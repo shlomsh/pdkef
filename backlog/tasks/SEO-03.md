@@ -324,5 +324,18 @@ Read: 2026-12-01, against the baseline above, logged in [findings doc section 8]
 - 2026-11-19, F5Bot keywords swapped early: no alert email in two days. Only "redact pdf" had hits (two, on
   2026-11-14 and 11-16, before the account existed, both app launch posts). Now, whole words: pdkef, redact a
   pdf, compress a pdf, sign a pdf, pdf redaction. "pdkef" catches mentions of the site itself.
+- 2026-11-28, Reddit, first F5Bot-sourced answer: r/claudeskills, "What would make you trust an AI skill to
+  redact a PDF?" (a disclosed Skill Almanac post). Shlomi's comment: redaction is deterministic work, not
+  an LLM's; where leaks hide (metadata, form fields, OCR layers, incremental saves); blur is fine when
+  flattened, a solid box for the truly sensitive; a copy-out and `qpdf` check. The OP replied with thanks.
+  No PDkef mention or link.
+- 2026-11-29, Reddit: r/sysadmin, "Another Adobe Acrobat Alternative Needed Post", in the sub-thread on a
+  PDF Craft redaction leak. Shlomi replied to the person who wanted to understand the technical answer, in
+  plain English: a page is drawing instructions, a black box is one more on top (taped paper over a
+  printed line), flattening is a photo of the covered letter, and the Ctrl+A paste-into-Notepad test.
+  No PDkef mention or link. Visible logged out (checked in incognito), so the sub's account-age rule
+  did not filter it.
+- F5Bot yield through 2026-11-29: every other match since the swap is a launch or self-promotion post
+  (Pagewright, dojotool, PDFaro, ahm4d.me, a paid redaction tool). "pdkef" has no mentions.
 - LinkedIn (Hebrew, origin story): posted about four months before the pilot, about 5,200 impressions; its
   first comment links `pdkef.vercel.app`, which redirects to pdkef.com.
