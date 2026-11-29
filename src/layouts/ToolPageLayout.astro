@@ -25,7 +25,7 @@ import OfflineProof from '../components/OfflineProof.astro';
 import { documentationShellMessages, type DocumentationShellMessages } from '../i18n/documentationMessages';
 import { getLocalizedToolContext, getPublishedEditionPaths } from '../i18n/localizedTools';
 import { toolFaqHeading } from '../i18n/faqHeading';
-import { EDITOR_LAYOUT_SLUGS, FILE_LIST_RESTORE_SLUGS, layoutOf, TOOL_PAGES } from '#lib/app/toolIds.ts';
+import { DRAFT_RESTORE_SLUGS, EDITOR_LAYOUT_SLUGS, FILE_LIST_RESTORE_SLUGS, layoutOf, TOOL_PAGES } from '#lib/app/toolIds.ts';
 import { registerToolPageStyles } from '../components/inlineStyles';
 import { appRating } from '../site-lib/ratingAggregate';
 import '../styles/toolPage.css';
@@ -101,7 +101,8 @@ const prePaintScript = `
         try {
           var segments = location.pathname.split('/').filter(Boolean);
           var slug = segments[segments.length - 1] || '';
-          var entryId = localStorage.getItem('pdf-toolkit:workspace:current:' + slug);
+          // Only a page whose island restores ever clears the hint; anywhere else it hid the empty state for good.
+          var entryId = (${slugsTest(DRAFT_RESTORE_SLUGS)}) ? localStorage.getItem('pdf-toolkit:workspace:current:' + slug) : null;
           var currentEntryIsKnown = false;
           if (entryId) {
             try {

@@ -338,7 +338,8 @@ export default defineConfig({
         // comment on the script.
         // HERO-02: the script also reads the hand-off marker
         // (pdkef:handoff-pending:<slug>, src/lib/handoff/handoffPending.ts).
-        hashes: ['sha256-tSI2Wf5j+8AncL1MQwlNRBAuJkI9IBKxDRkSwcLg1uc=']
+        // 2026-11-29: it reads the pointer only on `restoresDraft` pages (src/lib/app/toolIds.ts).
+        hashes: ['sha256-3LzbdjLQrDrvcIqBJAJBgRfwnFAmwxIfdHByhM8FiKg=']
       },
       styleDirective: { src: ["'self'"] }
     }

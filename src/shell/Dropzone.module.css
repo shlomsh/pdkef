@@ -36,8 +36,8 @@
    blank space instead - not misleading, and gone the moment hydration commits
    its real state. `[data-empty-state]` scopes this to DropzoneEmptyState only,
    never BasePdfTool's own checking-draft placeholder, which reuses .dropzone's
-   box styling but must stay visible. Only ever armed on /sign/ or /redact/ -
-   the only pages whose pre-paint script can set the attribute. */
+   box styling but must stay visible. Armed only on pages flagged `restoresDraft`
+   (src/lib/app/toolIds.ts), whose islands clear it once the restore settles. */
 :global(html[data-draft-hint]) .dropzone[data-empty-state] {
   display: none;
 }

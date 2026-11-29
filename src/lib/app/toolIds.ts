@@ -40,6 +40,13 @@ export interface ToolPage {
   readonly iconTone?: 'sign' | 'redact' | 'highlight';
   /** Merge: a remembered file list restores on load, so the first screen holds for it. */
   readonly restoresFileList?: true;
+  /**
+   * The island restores this page's current file on load and then clears `html[data-draft-hint]`
+   * (`useDraftRestore` and the hooks built on it). The head script sets the hint only here: on a page
+   * without it nothing would clear the hint, and the empty state stayed hidden (2026-11-29 outage,
+   * PDF to Image). `src/test/cross-tool/draftRestoreFlag.test.ts` keeps it matched to the code.
+   */
+  readonly restoresDraft?: true;
   /** Merge: the English page says that there is no file limit. */
   readonly unlimitedNote?: true;
   /** A finished output can be handed to this tool (the hand-off row after a download). */
@@ -52,13 +59,13 @@ const PDF: readonly FileKind[] = ['pdf'];
 const IMAGE: readonly FileKind[] = ['image'];
 
 export const TOOL_PAGES = [
-  { slug: 'sign', href: '/sign/', id: 'sign', folder: 'sign', label: 'Sign & Fill PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true, editorLayout: true, iconTone: 'sign', unlockReturn: true, handoffTarget: true },
-  { slug: 'highlight-pdf', href: '/highlight-pdf/', id: 'highlight-pdf', folder: 'highlight', label: 'Highlight PDF', accepts: { kinds: PDF, several: false }, editorLayout: true, iconTone: 'highlight', handoffTarget: true },
-  { slug: 'redact', href: '/redact/', id: 'redact', folder: 'redact', label: 'Blur & Redact', accepts: { kinds: PDF, several: false }, editorLayout: true, iconTone: 'redact', unlockReturn: true, handoffTarget: true },
-  { slug: 'merge', href: '/merge/', id: 'merge', folder: 'merge', label: 'Merge PDF', accepts: { kinds: ['pdf', 'image'], several: true, needsPdf: true }, localizedIsland: true, restoresFileList: true, unlimitedNote: true, unlockReturn: true, handoffTarget: true },
+  { slug: 'sign', href: '/sign/', id: 'sign', folder: 'sign', label: 'Sign & Fill PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true, editorLayout: true, iconTone: 'sign', unlockReturn: true, handoffTarget: true, restoresDraft: true },
+  { slug: 'highlight-pdf', href: '/highlight-pdf/', id: 'highlight-pdf', folder: 'highlight', label: 'Highlight PDF', accepts: { kinds: PDF, several: false }, editorLayout: true, iconTone: 'highlight', handoffTarget: true, restoresDraft: true },
+  { slug: 'redact', href: '/redact/', id: 'redact', folder: 'redact', label: 'Blur & Redact', accepts: { kinds: PDF, several: false }, editorLayout: true, iconTone: 'redact', unlockReturn: true, handoffTarget: true, restoresDraft: true },
+  { slug: 'merge', href: '/merge/', id: 'merge', folder: 'merge', label: 'Merge PDF', accepts: { kinds: ['pdf', 'image'], several: true, needsPdf: true }, localizedIsland: true, restoresFileList: true, unlimitedNote: true, unlockReturn: true, handoffTarget: true, restoresDraft: true },
   { slug: 'pdf-to-image', href: '/pdf-to-image/', id: 'pdf-to-image', folder: 'to-image', label: 'PDF to Image', accepts: { kinds: PDF, several: false }, localizedIsland: true },
   { slug: 'image-to-pdf', href: '/image-to-pdf/', id: 'image-to-pdf', folder: 'image-to-pdf', label: 'Image to PDF', accepts: { kinds: IMAGE, several: true }, localizedIsland: true },
-  { slug: 'scan-to-pdf', href: '/scan-to-pdf/', id: 'scan-to-pdf', folder: 'scan', label: 'Scan to PDF' },
+  { slug: 'scan-to-pdf', href: '/scan-to-pdf/', id: 'scan-to-pdf', folder: 'scan', label: 'Scan to PDF', restoresDraft: true },
   { slug: 'split', href: '/split/', id: 'split', folder: 'split', label: 'Split PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true },
   { slug: 'extract-pdf-pages', href: '/extract-pdf-pages/', id: 'split', folder: 'split', label: 'Extract PDF Pages', variantOf: 'split' },
   { slug: 'compress', href: '/compress/', id: 'compress', folder: 'compress', label: 'Compress PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true, unlockReturn: true, handoffTarget: true },
@@ -126,6 +133,7 @@ export const UNLOCK_RETURN_IDS = TOOL_PAGES.filter((p) => 'unlockReturn' in p).m
 
 /** Page slugs by layout flag, for the one script that cannot call `layoutOf` (the hashed pre-paint script in ToolPageLayout.astro). */
 export const EDITOR_LAYOUT_SLUGS: readonly string[] = pages.filter((p) => p.editorLayout).map((p) => p.slug);
+export const DRAFT_RESTORE_SLUGS: readonly string[] = pages.filter((p) => p.restoresDraft).map((p) => p.slug);
 export const FILE_LIST_RESTORE_SLUGS: readonly string[] = pages.filter((p) => p.restoresFileList).map((p) => p.slug);
 
 /** The registry flags for one page (layout decisions), all false for a slug that is not listed. */
