@@ -134,6 +134,13 @@ export const UNLOCK_RETURN_IDS = TOOL_PAGES.filter((p) => 'unlockReturn' in p).m
 /** Page slugs by layout flag, for the one script that cannot call `layoutOf` (the hashed pre-paint script in ToolPageLayout.astro). */
 export const EDITOR_LAYOUT_SLUGS: readonly string[] = pages.filter((p) => p.editorLayout).map((p) => p.slug);
 export const DRAFT_RESTORE_SLUGS: readonly string[] = pages.filter((p) => p.restoresDraft).map((p) => p.slug);
+/**
+ * True when the island behind hand-off key `key` restores its own current file (`restoresDraft`). A recent tile for
+ * any other tool is opened by the hand-off intake instead (`useHandoffFilesIntake`), since nothing else would.
+ */
+export function restoresDraftFor(key: string): boolean {
+  return pages.some((p) => p.restoresDraft && handoffKeyOf(p.slug) === key);
+}
 export const FILE_LIST_RESTORE_SLUGS: readonly string[] = pages.filter((p) => p.restoresFileList).map((p) => p.slug);
 
 /** The registry flags for one page (layout decisions), all false for a slug that is not listed. */

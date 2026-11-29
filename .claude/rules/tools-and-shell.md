@@ -125,6 +125,8 @@ blocks service workers: red 5 runs out of 5 without the fix, green 5 out of 5 wi
 asserts that a value left on `window` survived the Back, so it fails loudly rather than passing
 silently if a restore ever stops happening.
 
+**A recent tile opens its file on every tool.** The tile only moves the tool's pointer and leaves a one-shot `noteRecentOpen` mark; a `restoresDraft` tool follows the pointer itself (`useDraftRestore` takes the mark), and for every other tool `useHandoffFilesIntake` opens the pointed entry when the mark is there and no hand-off is pending (2026-11-29: PDF to Image, Compress, Split, Edit PDF and Unlock opened an empty dropzone). Guards: `useHandoffIntake.test.tsx` per registry row, `src/tools/to-image/e2e/recent-tile-opens-file.spec.js` across the real seam.
+
 **One hand-off key can open two pages.** `compress` is the key for Compress and Compress Image, which mount the same island, and a hand-off is taken by whichever loads first. `useHandoffIntake` therefore asks `takeHandoff(tool, accept)` for only what the page takes (`src/lib/handoff/handoffKinds.ts`: PDFs on `/compress/`, photos on `/compress-image/`) and the store leaves the rest in place, so a PDF parked for Compress never opened on Compress Image (reported 2026-10-15; there is no draft restore on either page).
 
 ## UX design guidelines

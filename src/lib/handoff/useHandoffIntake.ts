@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { peekHandoff } from '../drafts/draftStore.ts';
+import { loadRecentFile, peekHandoff, readCurrentEntryId } from '../drafts/draftStore.ts';
+import { restoresDraftFor } from '../app/toolIds.ts';
 import { handoffFitsPage, handoffKindsForPage } from './handoffKinds.ts';
-import { markArrival } from './fileArrival.ts';
+import { consumeRecentOpen, markArrival } from './fileArrival.ts';
 import { isHandoffSender } from '../telemetry/usageEventSchema.ts';
 import { settleHandoff } from './settleHandoff.ts';
 import { clearHandoffPending, releaseHandoffPending, releaseHandoffPendingWhenLoaded } from './handoffPending.ts';
@@ -21,6 +22,12 @@ export function filesFromHandoff(record: HandoffRecord | null | undefined): File
   return entries.map(
     (e) => new File([e.fileBytes as ArrayBuffer], e.fileName as string, { type: e.fileType || 'application/pdf' }),
   );
+}
+
+/** The files of the entry `tool` points at, when this page takes them; [] when it is gone or does not fit. */
+async function recentFiles(tool: string, fits: (record: HandoffRecord) => boolean): Promise<File[]> {
+  const entry = await loadRecentFile(readCurrentEntryId(tool)) as HandoffRecord | null;
+  return entry && fits(entry) ? filesFromHandoff(entry) : [];
 }
 
 /** DEBT-58: say the file about to open came by hand-off; `from` only when the sender is a known tool or page. */
@@ -47,6 +54,10 @@ export function markHandoffArrival(from: unknown): void {
  * back once the file is open). A receiver that has no use for it ignores the second argument.
  *
  * A multi-file record hands `onFile` its first file; `useHandoffFilesIntake` gets them all.
+ *
+ * With no hand-off pending, a home-page recent tile that asked for this tool (`consumeRecentOpen`) opens the
+ * entry the tool's pointer names, for every tool whose island restores no draft of its own (`restoresDraftFor`).
+ * Those islands follow nothing else, so the tile once landed on an empty dropzone (2026-11-29).
  *
  * Runs once per mount (`[tool]` deps only, via the `onFile` ref below) - a
  * result that resolves after unmount is dropped rather than calling a
@@ -77,12 +88,21 @@ export function useHandoffFilesIntake(tool: string, onFiles: (files: File[], fro
     // One key can open two pages (compress: Compress and Compress Image): take only what this page
     // does, and leave the rest for the page it was meant for (handoffKinds.ts).
     const kinds = handoffKindsForPage(tool, location.pathname);
-    const taken = kinds ? peekHandoff(tool, (r: HandoffRecord) => handoffFitsPage(r, kinds)) : peekHandoff(tool);
-    void taken.then(async (value) => { // reason: peekHandoff reports its own failure and resolves null
+    const fits = (r: HandoffRecord) => handoffFitsPage(r, kinds);
+    // A recent tile only moves this tool's pointer and navigates (FileDropzone's openRecent). A tool that restores
+    // its own draft follows the pointer and owns the tile's mark (useDraftRestore); for every other tool this is
+    // the only code on the page that would open the file, so it does, once, when the tile asked. Read before any
+    // await: the mark is one-shot.
+    const fromTile = !restoresDraftFor(tool) && consumeRecentOpen(tool);
+    const taken = kinds ? peekHandoff(tool, fits) : peekHandoff(tool);
+    void taken.then(async (value) => { // reason: peekHandoff and loadRecentFile report their own failures and resolve null
       const record = value as HandoffRecord | null;
-      const files = record ? filesFromHandoff(record) : [];
-      if (record && files.length > 0) await settleHandoff(tool, record);
+      const handed = record ? filesFromHandoff(record) : [];
+      if (record && handed.length > 0) await settleHandoff(tool, record);
       else clearHandoffPending(tool);
+      // A pending hand-off is a file picked one navigation ago, so it outranks the tile. The tile's entry is
+      // already durable, so it has nothing to settle.
+      const files = handed.length > 0 || !fromTile ? handed : await recentFiles(tool, fits);
       if (cancelled) {
         // The hook went away before the read settled: nobody is left to show the file, so
         // the held-back page must not stay hidden.
@@ -94,6 +114,11 @@ export function useHandoffFilesIntake(tool: string, onFiles: (files: File[], fro
         return;
       }
       cancelRelease = releaseHandoffPendingWhenLoaded();
+      if (handed.length === 0) {
+        markArrival('recent');
+        onFilesRef.current(files);
+        return;
+      }
       markHandoffArrival(record?.from);
       onFilesRef.current(files, record?.from);
     });

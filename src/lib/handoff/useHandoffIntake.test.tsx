@@ -6,7 +6,8 @@ import { drainPromises } from '../../test/support/drainPromises.ts';
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 import { cacheRecentFile, commitHandoff, peekHandoff, readRecentFiles, saveHandoff } from '../drafts/draftStore.ts';
-import { takeArrival, resetFileArrivalForTests } from './fileArrival.ts';
+import { consumeRecentOpen, noteRecentOpen, takeArrival, resetFileArrivalForTests } from './fileArrival.ts';
+import { TOOL_PAGES, handoffKeyOf, type ToolPage } from '../app/toolIds.ts';
 import { filesFromHandoff, markHandoffArrival, useHandoffFilesIntake, useHandoffIntake } from './useHandoffIntake.ts';
 
 // The real store runs on fake-indexeddb, with the real settle and recents behind it. The spy lets a test see
@@ -470,5 +471,87 @@ describe('hand-off survives a reload before it is stored (2026-11-12)', () => {
     expect(commitHandoff).toHaveBeenCalledTimes(1);
     expect(await peekHandoff('sign')).toBeNull();
     expect(onFiles.calls).toHaveLength(1);
+  });
+});
+
+// 2026-11-29: a home-page recent tile only moves the tool's pointer and navigates. Tools that restore a draft follow
+// the pointer themselves; the rest only ever took a hand-off, so the tile landed on an empty dropzone. The tile's
+// one-shot mark is what tells this hook to open the pointed entry instead.
+describe('a recent tile opens its file on a tool that restores no draft', () => {
+  let container: HTMLDivElement;
+  beforeEach(() => {
+    freshPage();
+    resetFileArrivalForTests();
+    history.replaceState(null, '', '/');
+    container = document.createElement('div');
+    document.body.appendChild(container);
+  });
+  afterEach(() => {
+    act(() => render(null, container));
+    container.remove();
+    history.replaceState(null, '', '/');
+  });
+
+  // What a hand-off cached (settleHandoff), then what the tile does (FileDropzone's openRecent).
+  const tileFor = async (tool: string, fileName = 'recent.pdf', text = '%PDF-1.7 recent') => {
+    expect(await cacheRecentFile(tool, { fileName, fileType: 'application/pdf', fileBytes: bytes(text) } as never)).toBe(true);
+    noteRecentOpen(tool);
+  };
+
+  const noRestore = [...new Set((TOOL_PAGES as readonly ToolPage[]).filter((p) => !p.restoresDraft).map((p) => handoffKeyOf(p.slug)))];
+  const restoring = [...new Set((TOOL_PAGES as readonly ToolPage[]).filter((p) => p.restoresDraft).map((p) => handoffKeyOf(p.slug)))];
+
+  it('covers the six tools named in the outage follow-up', () => {
+    expect(noRestore.sort()).toEqual(['compress', 'edit-pdf', 'image-to-pdf', 'pdf-to-image', 'split', 'unlock']);
+  });
+
+  it.each(noRestore)('%s: the tile\'s file arrives, marked as a recent open', async (tool) => {
+    await tileFor(tool);
+    let seen: ReturnType<typeof takeArrival>;
+    const [onFiles, arrived] = arrivalSpy<[File[], string?]>(() => { seen = takeArrival(); });
+    await act(async () => { render(<FilesHarness tool={tool} onFiles={onFiles} />, container); });
+    await act(async () => { await arrived; });
+    const [[files]] = onFiles.calls;
+    expect(files.map((f) => [f.name, f.type])).toEqual([['recent.pdf', 'application/pdf']]);
+    expect(new TextDecoder().decode(await files[0].arrayBuffer())).toBe('%PDF-1.7 recent');
+    expect(seen).toEqual({ source: 'recent' });
+    expect(commitHandoff).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing without the tile\'s mark: a pointer alone is not a request to reopen', async () => {
+    await tileFor('pdf-to-image');
+    sessionStorage.clear();
+    const onFiles = vi.fn();
+    await act(async () => { render(<FilesHarness tool="pdf-to-image" onFiles={onFiles} />, container); });
+    await drain();
+    expect(onFiles).not.toHaveBeenCalled();
+  });
+
+  it('a pending hand-off outranks the tile', async () => {
+    await tileFor('split', 'old.pdf');
+    await saveHandoff('split', { fileName: 'new.pdf', fileBytes: bytes('%PDF-1.7 new') });
+    const [onFiles, arrived] = arrivalSpy<[File[], string?]>();
+    await act(async () => { render(<FilesHarness tool="split" onFiles={onFiles} />, container); });
+    await act(async () => { await arrived; });
+    await drain();
+    expect(onFiles.calls.map(([files]) => files.map((f) => f.name))).toEqual([['new.pdf']]);
+  });
+
+  it('a PDF tile for Compress does not open on Compress Image, which shares its key', async () => {
+    await tileFor('compress');
+    history.replaceState(null, '', '/compress-image/');
+    const onFiles = vi.fn();
+    await act(async () => { render(<FilesHarness tool="compress" onFiles={onFiles} />, container); });
+    await drain();
+    expect(onFiles).not.toHaveBeenCalled();
+  });
+
+  it.each(restoring)('%s restores its own draft: the mark is left for useDraftRestore and nothing opens here', async (tool) => {
+    await tileFor(tool);
+    const onFiles = vi.fn();
+    await act(async () => { render(<FilesHarness tool={tool} onFiles={onFiles} />, container); });
+    await drain();
+    expect(onFiles).not.toHaveBeenCalled();
+    expect(consumeRecentOpen(tool)).toBe(true);
   });
 });

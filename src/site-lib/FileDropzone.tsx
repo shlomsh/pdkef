@@ -251,8 +251,8 @@ function FileDropzone({
   };
   // Opening a recent tile is a pointer move and a navigation, nothing more.
   // The entry already holds the bytes and the work; the tool restores itself
-  // from the pointer on the next page load, which is what Merge has always
-  // done and is now what every tool does.
+  // from the pointer on the next load, or (a tool with no draft restore of its
+  // own) its hand-off intake opens it on noteRecentOpen's one-shot mark.
   //
   // It must stay synchronous. Reading the entry first, to learn which tool it
   // belongs to, meant awaiting a record that carries the whole PDF out of
