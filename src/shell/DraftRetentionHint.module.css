@@ -50,6 +50,18 @@
   z-index: 10;
 }
 
+/* At the end of a row in Merge's scrolling rail, the bubble's end edge lines
+   up with the icon's and it opens back over the row, and upward: below the
+   row there is one more row before the region ends, too little for a
+   three-line bubble, while above it sit the Sort row and the file list. */
+.info-icon[data-align='end'] .tooltip-bubble {
+  top: auto;
+  bottom: calc(100% + 8px);
+  left: auto;
+  inset-inline-end: 0;
+  transform: none;
+}
+
 .info-icon:hover .tooltip-bubble,
 .info-icon:focus-visible .tooltip-bubble {
   display: flex;

@@ -3,11 +3,14 @@ import styles from './DraftRetentionHint.module.css';
 
 /** A quiet info affordance next to the "Draft saved" chip: what pdkef's
  * on-device draft cache actually promises (28 days, 6 files), stated once
- * rather than left to the FAQ. Static copy, not personalized to this draft. */
-export default function DraftRetentionHint({ label }: { label: string }) {
+ * rather than left to the FAQ. Static copy, not personalized to this draft.
+ * `align="end"` opens the bubble upward and back over the row, for an icon at
+ * the end of a row in a scrolling region (Merge's rail), where a centred,
+ * downward bubble would be cut off. */
+export default function DraftRetentionHint({ label, align = 'center' }: { label: string; align?: 'center' | 'end' }) {
   const tipId = useId();
   return (
-    <span class={styles['info-icon']} tabIndex={0} aria-describedby={tipId}>
+    <span class={styles['info-icon']} data-align={align} tabIndex={0} aria-describedby={tipId}>
       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="12" cy="12" r="9.25" stroke="currentColor" stroke-width="1.6" />
         <path d="M12 11v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />

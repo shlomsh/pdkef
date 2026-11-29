@@ -144,7 +144,7 @@ export default function MergeRailContent({
           ) : draftStatusLabel ? (
             <>
               <span>{draftStatusLabel}</span>
-              {showDraftRetentionHint && <DraftRetentionHint label={sm.draftRetentionInfo} />}
+              {showDraftRetentionHint && <DraftRetentionHint label={sm.draftRetentionInfo} align="end" />}
             </>
           ) : ' '}
         </div>

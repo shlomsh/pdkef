@@ -151,18 +151,33 @@
     max-height: min(calc(100svh - 3.5rem - 2 * var(--space-3)), calc(var(--first-screen) - 5.5rem - 45px));
   }
 
-  /* Only the file list scrolls when the rail outgrows the screen. A scrolling
-     `.rail-scroll` (the first try) turned the Draft saved tooltip's 14px of
-     overflow into a sideways scrollbar and cut the rail's start edge. */
+  /* When the rail outgrows the screen, Merge's file list shrinks first and
+     scrolls on its own (MergeRail.module.css). A tool without one (To Image,
+     Split, Edit PDF, Scan) has only fixed-height rows here, so this region
+     scrolls instead: without it the rows spilled out of the capped region and
+     Pages and the Include all / Skip all / Invert row were drawn over Download
+     (To Image, 2026-11-29, a 1030x808 window). A scrolling region clips on
+     both axes: the first try turned the Draft saved hint's 14px hit area into
+     a sideways scrollbar (`overflow-x: hidden` now), and its bubble opens
+     back over the row (`align="end"`) so the rail's end edge does not cut it
+     (src/tools/to-image/e2e/rail-fits.spec.js, merge-layout.spec.js). */
   .rail-scroll {
     flex: 1 1 auto;
     min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     /* Shlomi (2026-09-13): the focused Sort select lost its left ring. The
        global 2px focus outline is painted outside the border box. Two pixels
        of padding, taken back with the same negative margin so nothing else
        moves, give every ring room on all four sides. */
     padding: 2px;
     margin: -2px;
+    /* The quiet buttons' 44px hit area (hitTarget.module.css) reaches 4px
+       past their 36px box. Ending the region on them made it scroll by 2px
+       when everything fit, so the end padding covers all 4px. */
+    padding-block-end: 4px;
+    margin-block-end: -4px;
   }
 
   .rail-scroll > * {

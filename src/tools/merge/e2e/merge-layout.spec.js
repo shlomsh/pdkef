@@ -300,6 +300,20 @@ test('desktop rail stays inside the viewport and only its file list scrolls', as
     .filter((el) => ['auto', 'scroll'].includes(getComputedStyle(el).overflowX))
     .filter((el) => el.scrollWidth > el.clientWidth + 1).length);
   expect(sideways).toBe(0);
+
+  // The rail's options scroll, so they clip: the Draft saved hint at its end edge opens back over the row.
+  const draftRow = rail.getByTestId('draft-status-row');
+  await expect(draftRow).toContainText('Draft saved');
+  await draftRow.locator('[aria-describedby]').hover();
+  const [bubbleBox, scrollBox] = await Promise.all([
+    draftRow.getByRole('tooltip').boundingBox(),
+    rail.locator('[class*="rail-scroll"]').boundingBox(),
+  ]);
+  if (!bubbleBox || !scrollBox) throw new Error('The hint bubble or the rail has no bounding box');
+  expect(bubbleBox.x).toBeGreaterThanOrEqual(scrollBox.x);
+  expect(bubbleBox.x + bubbleBox.width).toBeLessThanOrEqual(scrollBox.x + scrollBox.width);
+  expect(bubbleBox.y).toBeGreaterThanOrEqual(scrollBox.y);
+  expect(bubbleBox.y + bubbleBox.height).toBeLessThanOrEqual(scrollBox.y + scrollBox.height);
 });
 
 /* Review finding (2026-09-14, tablet): between 768 and 1023px the Download
