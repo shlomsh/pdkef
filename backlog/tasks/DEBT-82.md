@@ -1,10 +1,9 @@
 ---
 id: "DEBT-82"
 title: "A page whose /Parent is broken or loops still opens in every pdf-lib tool"
-status: "in_progress"
+status: "done"
 priority: "P1"
 epic: "robustness"
-horizon: "now"
 depends_on: []
 ---
 

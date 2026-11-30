@@ -7,6 +7,7 @@ import {
   findEntry,
   matchEntry,
   toSlug,
+  unreachableFixes,
   validateRegistry,
 } from './errors-known.mjs';
 
@@ -199,7 +200,35 @@ describe('the real registry against real fingerprints', () => {
   });
   it('classifies a matched entry through a fake git', () => {
     const f = fp('pdf_tool_run|ReferenceError|pdf-lib.CqiVumd9.js:12:36319|unlock|chromium-154', '/unlock/');
-    const r = classify({ entry: findEntry(REGISTRY, f), build: 'abcdef1', run: fakeGit({ '01bf5820>abcdef1': false }) });
+    const r = classify({ entry: findEntry(REGISTRY, f), build: 'abcdef1', run: fakeGit({ '4353b505>abcdef1': false }) });
     expect(r).toMatchObject({ category: 'old_tab', ticket: 'DEBT-34' });
+  });
+});
+
+describe('unreachableFixes', () => {
+  const entries = [
+    { id: 'A', fixedIn: 'aaaaaaa1' },
+    { id: 'B', fixedIn: 'bbbbbbb2' },
+    { id: 'C', fixedIn: 'ccccccc3' },
+    { id: 'OPEN', open: true },
+  ];
+
+  it('lists entries whose fix is not an ancestor, or unknown, and skips open ones', () => {
+    const run = fakeGit({ 'aaaaaaa1>origin/main': true, 'bbbbbbb2>origin/main': false });
+    expect(unreachableFixes(entries, run)).toEqual([
+      { id: 'B', fixedIn: 'bbbbbbb2' },
+      { id: 'C', fixedIn: 'ccccccc3' },
+    ]);
+  });
+
+  it('is empty when every fix is on the ref, and honours a custom ref', () => {
+    const seen = [];
+    const run = (args) => (seen.push(args[3]), '');
+    expect(unreachableFixes(entries, run, 'main')).toEqual([]);
+    expect(new Set(seen)).toEqual(new Set(['main']));
+  });
+
+  it('has no unreachable fix in the shipped registry on a git that knows them all', () => {
+    expect(unreachableFixes(REGISTRY, () => '')).toEqual([]);
   });
 });

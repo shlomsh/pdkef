@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { sampleLines } from './errors-frames.mjs';
 import { driveSaveLines, funnelLines, perfLines, sumUsage } from './errors-funnel.mjs';
 import { addUntraced, failuresByBuild, fingerprintHistory, pageStartsByTool, parseDayReplies, sliceWindow, toolRates, untracedTools } from './errors-insights.mjs';
-import { validateRegistry } from './errors-known.mjs';
+import { unreachableFixes, validateRegistry } from './errors-known.mjs';
 import { renderTriage, triage } from './errors-triage.mjs';
 import { isEntry } from './is-entry.mjs';
 
@@ -227,6 +227,9 @@ export async function main(argv = [], { cwd = process.cwd(), env = process.env, 
     }
   } catch (error) {
     log(`${REGISTRY} could not be read (${error.message}); treating every report as unknown`);
+  }
+  for (const { id, fixedIn } of unreachableFixes(knownItems, runGit)) {
+    log(`WARNING known item ${id}: fix commit ${fixedIn} is not on origin/main, so its reports read as old tabs; point fixedIn at main's commit (DEBT-83)`);
   }
   const verdicts = triage({ table, samples, history: fingerprintHistory(perDay, days), entries: knownItems, run: runGit });
   for (const line of addUntraced(renderTriage(verdicts, toolRates(perDay, days)), untracedTools(perDay, days))) log(line);

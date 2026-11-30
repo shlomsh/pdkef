@@ -1,10 +1,9 @@
 ---
 id: "DEBT-83"
 title: "errors:read: every known item's fix commit is on main, and a missing one is a warning"
-status: "in_progress"
+status: "done"
 priority: "P1"
 epic: "robustness"
-horizon: "now"
 depends_on: []
 ---
 

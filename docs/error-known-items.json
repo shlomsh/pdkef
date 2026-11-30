@@ -10,7 +10,7 @@
       "slug": "merge",
       "module": "sortable.esm"
     },
-    "fixedIn": "10b3cf24"
+    "fixedIn": "b1ebcd5f"
   },
   {
     "id": "RED-57",
@@ -23,7 +23,7 @@
       "slug": "redact",
       "module": "pdf-lib"
     },
-    "fixedIn": "4ed205fc",
+    "fixedIn": "841d49b3",
     "note": "listed before ENC-02, which matches any pdf-lib error at Redact export; the first match wins"
   },
   {
@@ -51,8 +51,22 @@
       "slug": "redact",
       "module": "pdf-lib"
     },
-    "fixedIn": "caf9f4c5",
+    "fixedIn": "c6cff56e",
     "note": "listed before ENC-02, which matches any pdf-lib error at Redact list_objects; the first match wins"
+  },
+  {
+    "id": "DEBT-82",
+    "ticket": "DEBT-82",
+    "title": "A page whose /Parent is broken or loops fails Redact's object list and export",
+    "match": {
+      "area": "redact",
+      "name": ["Co", "RangeError"],
+      "step": ["list_objects", "export"],
+      "slug": "redact",
+      "module": "pdf-lib"
+    },
+    "fixedIn": "d9295e76",
+    "note": "listed before ENC-02, which matches any pdf-lib error at these steps; Co is pdf-lib's minified UnexpectedObjectTypeError on build f9c788c, so a rebuilt chunk may rename it"
   },
   {
     "id": "ENC-02",
@@ -68,7 +82,7 @@
       "slug": "redact",
       "module": "pdf-lib"
     },
-    "fixedIn": "bb156a5b",
+    "fixedIn": "7d0a27ff",
     "note": "the error name is a minified class, so the entry matches on area, step and chunk, not name"
   },
   {
@@ -81,7 +95,7 @@
       "step": "unlock",
       "slug": "unlock"
     },
-    "fixedIn": "01bf5820"
+    "fixedIn": "4353b505"
   },
   {
     "id": "DEBT-38",
@@ -91,7 +105,7 @@
       "name": "ReferenceError",
       "module": "pdf"
     },
-    "fixedIn": "7fcbfb1a",
+    "fixedIn": "adcd5701",
     "note": "any tool, any step: a ReferenceError from the pdf.js chunk is a built-in the browser lacks; old browsers are told once a file is added, and DEBT-42 polyfills the global from 7fcbfb1a"
   },
   {
@@ -107,7 +121,7 @@
       ],
       "module": "pdf"
     },
-    "fixedIn": "7fcbfb1a",
+    "fixedIn": "adcd5701",
     "note": "seen on Chromium 141 at render_page and read_glyphs; polyfilled in src/lib/pdfjsPolyfills.js on the page and in the worker from 7fcbfb1a"
   },
   {
@@ -120,7 +134,7 @@
       "step": "check_saved_file",
       "slug": "redact"
     },
-    "fixedIn": "4088b5b2",
+    "fixedIn": "06c99d38",
     "note": "iOS invalidates the saved Blob once the download starts; the check now falls back quietly"
   },
   {
@@ -134,7 +148,7 @@
       "slug": "edit-pdf",
       "module": "sortable.esm"
     },
-    "fixedIn": "caf9f4c5"
+    "fixedIn": "c6cff56e"
   },
   {
     "id": "DEBT-51",
@@ -146,7 +160,7 @@
       "step": "export",
       "slug": "redact"
     },
-    "fixedIn": "ac1c3ed1"
+    "fixedIn": "e6a9ac0a"
   },
   {
     "id": "MERGE-23",
@@ -157,7 +171,7 @@
       "slug": "merge",
       "module": "pdf-lib"
     },
-    "fixedIn": "331f830f",
+    "fixedIn": "ce7ee762",
     "ticket": "MERGE-23"
   },
   {
@@ -169,7 +183,7 @@
       "slug": "edit-pdf",
       "module": "pdf-lib"
     },
-    "fixedIn": "dafab5b6",
+    "fixedIn": "decde294",
     "ticket": "DEBT-54",
     "note": "the error name is a minified class, so the entry matches on area, step and chunk. Only a file with exactly one surviving page-tree root is repaired; a report from a build with the fix is a file it could not repair if a pdf_page_tree failed event shows on the same day, otherwise a regression"
   },
@@ -195,7 +209,7 @@
       "slug": "redact",
       "module": "pdf-lib"
     },
-    "fixedIn": "dc907fae",
+    "fixedIn": "260b937f",
     "ticket": "RED-68",
     "note": "the person's file: the form is skipped like a page stream that will not decode; any other error inside a form still reports"
   },
@@ -221,7 +235,7 @@
       "slug": "compress",
       "module": "pdf-lib"
     },
-    "fixedIn": "cbbede6e",
+    "fixedIn": "c50cee13",
     "ticket": "COMP-05",
     "note": "the person's file: a file with no %PDF- that pdf.js also rejects is skipped at intake; one with a header still reports"
   },
@@ -234,7 +248,7 @@
       "step": "render_compare_preview",
       "slug": "compress"
     },
-    "fixedIn": "cbbede6e",
+    "fixedIn": "c50cee13",
     "ticket": "COMP-05",
     "note": "the person's file: a file with no %PDF- that pdf.js also rejects is skipped at intake; one with a header still reports"
   },

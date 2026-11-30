@@ -91,7 +91,8 @@ describe('errors-read wiring', () => {
   it('leads with the verdict and counts the window only, while history informs first-seen and the baseline', async () => {
     const { code, stdout } = await readWith(['--days', '1', '--history', '3'], (n) => repliesFor(n, days));
     expect(code).toBe(0);
-    const lines = stdout.split('\n');
+    // Known-item reachability warnings (DEBT-83) depend on the clone's origin/main, not on this fixture.
+    const lines = stdout.split('\n').filter((l) => !l.startsWith('WARNING known item'));
     expect(lines[0]).toMatch(/^Needs attention \(\d+\)$/);
     expect(stdout).toContain('UNKNOWN  2x redact TypeError apply_boxes on redact (chromium-143)');
     expect(stdout).toContain('RISING  redact: failed 11 of 21 started (52%), none failed earlier');

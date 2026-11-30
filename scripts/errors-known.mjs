@@ -83,6 +83,14 @@ function ancestor(run, older, newer) {
   }
 }
 
+// Entries whose fixedIn is not on `ref` (a rewritten history leaves hashes that no build can contain, so every
+// report would read as an old tab). 'unknown' counts: a hash this clone does not have cannot classify anything.
+export function unreachableFixes(entries, run, ref = 'origin/main') {
+  return (entries ?? [])
+    .filter((entry) => entry.fixedIn && ancestor(run, entry.fixedIn, ref) !== 'yes')
+    .map(({ id, fixedIn }) => ({ id, fixedIn }));
+}
+
 export function classify({ entry, build, run }) {
   if (!entry) return { category: 'new', actionable: true, reason: 'not in the known items', ticket: null };
   const { ticket } = entry;
