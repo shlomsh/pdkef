@@ -29,6 +29,14 @@ Merge. Boards show all tools' notes on every page (`FILTER_NOTES_BY_TOOL` off) u
   Its `blur pdf` query: 37 to 68 clicks, CTR 8.5% to 15.2%, position 3.3 to 3.0.
 - Review snippets: 5 valid, 0 invalid.
 
+## Google (2026-11-30)
+
+- The Rich Results Test passes on `/sign/` (Shlomi): Organization, Review snippets and Software Apps, one valid item
+  each, crawled 2026-11-30.
+- Indexing requested (Shlomi) for `/sign/`, `/compress/`, `/image-to-pdf/`, `/pdf-to-image/`, `/split/`, `/he/sign/` and
+  `/he/compress/`.
+- Left: the Search Console read on 2026-12-22 (one-time reminder `pdkef-seo63-all-tools-stars-read-2026-12-22`).
+
 ## Done when
 
 - Production: every tool page carries `aggregateRating` on PDkef and the matching visible numbers.
