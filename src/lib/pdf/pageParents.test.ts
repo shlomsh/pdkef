@@ -54,6 +54,25 @@ describe('repairPageParents (DEBT-82)', () => {
     expect((await doc.save()).length).toBeGreaterThan(0);
   });
 
+  it('leaves a page listed under two /Pages nodes with the parent it names', async () => {
+    const { doc, root } = await build();
+    const rootRef = doc.catalog.get(PDFName.of('Pages')) as lib.PDFRef;
+    const [first, second] = doc.getPages();
+    const a = doc.context.register(doc.context.obj({ Type: 'Pages', Kids: [first.ref, second.ref], Count: 2, Parent: rootRef }));
+    const b = doc.context.register(doc.context.obj({ Type: 'Pages', Kids: [first.ref], Count: 1, Parent: rootRef }));
+    root.set(PDFName.of('Kids'), doc.context.obj([b, a])); // walked last-first, so a reaches the page first
+    first.node.set(PARENT, b); // valid: b lists it
+    second.node.set(PARENT, a);
+
+    expect(repairPageParents(doc, lib)).toBe(0);
+    expect(first.node.get(PARENT)).toBe(b);
+  });
+
+  it('returns 0 for bytes pdf-lib loads with no catalog at all', async () => {
+    const doc = await PDFDocument.load(new TextEncoder().encode('%PDF-1.4 this is not a PDF'));
+    expect(repairPageParents(doc, lib)).toBe(0);
+  });
+
   it('changes nothing in a healthy file', async () => {
     for (const twoLevel of [false, true]) {
       const { doc } = await build(twoLevel);

@@ -64,11 +64,18 @@ export function repairPageTree(doc: Doc, lib: PdfLib): boolean {
  */
 export function repairPageParents(doc: Doc, lib: PdfLib): number {
   const { PDFDict, PDFName, PDFRef, PDFArray } = lib;
-  const rootRef = doc.catalog.get(PDFName.of('Pages'));
+  // pdf-lib loads bytes with no trailer catalog (not a PDF at all) and leaves `catalog` undefined.
+  const rootRef = doc.catalog instanceof PDFDict ? doc.catalog.get(PDFName.of('Pages')) : undefined;
   if (!(rootRef instanceof PDFRef)) return 0;
   const root = doc.context.lookup(rootRef);
   if (!(root instanceof PDFDict)) return 0;
 
+  // A page some other /Pages node also lists keeps the parent it names, when that node lists it too.
+  const listsKid = (ref: import('@cantoo/pdf-lib').PDFRef, kidRef: import('@cantoo/pdf-lib').PDFRef) => {
+    const named = doc.context.lookup(ref);
+    const kids = named instanceof PDFDict ? doc.context.lookup(named.get(PDFName.of('Kids'))) : undefined;
+    return kids instanceof PDFArray && kids.asArray().some((k) => k instanceof PDFRef && k.tag === kidRef.tag);
+  };
   let changed = 0;
   if (root.has(PDFName.of('Parent'))) {
     root.delete(PDFName.of('Parent'));
@@ -85,7 +92,7 @@ export function repairPageParents(doc: Doc, lib: PdfLib): number {
       if (!(kid instanceof PDFDict) || seen.has(kid)) continue;
       seen.add(kid);
       const parent = kid.get(PDFName.of('Parent'));
-      if (!(parent instanceof PDFRef) || parent.tag !== node.ref.tag) {
+      if (!(parent instanceof PDFRef) || (parent.tag !== node.ref.tag && !listsKid(parent, kidRef))) {
         kid.set(PDFName.of('Parent'), node.ref);
         changed++;
       }

@@ -12,6 +12,7 @@
 import { getPdfLib } from './pdfLib.js';
 import { toBytes } from '../output/toBytes.js';
 import { diagnosePageTree, repairPageParents, repairPageTree } from './pdfPageTree';
+import { reportError } from '../telemetry/errorReport';
 import { beaconMaintenanceTransport, pdfPageTreeFailed, pdfPageTreeRepaired, reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
 
 type PdfLib = typeof import('@cantoo/pdf-lib');
@@ -97,12 +98,12 @@ export async function openPdfDoc(input: Input, options: OpenPdfDocOptions = {}):
   }
 }
 
-/** Best effort on the person's file: if the walk itself fails, the document stays as loaded. */
+/** The walk tolerates any damaged tree, so a throw here is our bug: report it, and the document stays as loaded. */
 function repairParentsQuietly(doc: Doc, lib: PdfLib) {
   try {
     repairPageParents(doc, lib);
-  } catch {
-    // expected: a page tree too damaged to walk keeps pdf-lib's own behaviour; opening never fails on this.
+  } catch (error) {
+    reportError('pdf_tool_run', error, 'repair_page_parents');
   }
 }
 
