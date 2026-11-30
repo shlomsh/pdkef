@@ -56,6 +56,8 @@ What is next across the board. Every lane, with its full order, is in [BACKLOG.m
 ### Robustness and debt
 
 - [DEBT-65](backlog/tasks/DEBT-65.md) P2 · Two layout-shift specs failed once each in the 2026-10-27 nightly (in progress)
+- [DEBT-82](backlog/tasks/DEBT-82.md) P1 · A page whose /Parent is broken or loops still opens in every pdf-lib tool (in progress)
+- [DEBT-83](backlog/tasks/DEBT-83.md) P1 · errors:read: every known item's fix commit is on main, and a missing one is a warning (in progress)
 - [MEM-32](backlog/tasks/MEM-32.md) P1 · An update fetches only the files that changed, not every page and /shared/ chunk (in progress)
 - [MEM-33](backlog/tasks/MEM-33.md) P1 · A guard counts the requests a new visitor costs, page plus worker install (in progress)
 - [MEM-34](backlog/tasks/MEM-34.md) P1 · Worker install reuses what the page just loaded, and a same-build page is not refetched (in progress)

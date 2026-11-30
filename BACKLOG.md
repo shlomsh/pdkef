@@ -2,7 +2,7 @@
 
 # Backlog
 
-The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 183 live: 78 up next, 24 then, 26 waiting, 55 parked.
+The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 185 live: 80 up next, 24 then, 26 waiting, 55 parked.
 
 ## Redact: finish removal
 
@@ -192,6 +192,8 @@ Production errors you can see, small tools that clean up after themselves, and d
 | ID | P | Task | Note |
 | --- | --- | --- | --- |
 | DEBT-65 | P2 | [DEBT-65](backlog/tasks/DEBT-65.md) · Two layout-shift specs failed once each in the 2026-10-27 nightly | In progress |
+| DEBT-82 | P1 | [DEBT-82](backlog/tasks/DEBT-82.md) · A page whose /Parent is broken or loops still opens in every pdf-lib tool | In progress |
+| DEBT-83 | P1 | [DEBT-83](backlog/tasks/DEBT-83.md) · errors:read: every known item's fix commit is on main, and a missing one is a warning | In progress |
 | MEM-32 | P1 | [MEM-32](backlog/tasks/MEM-32.md) · An update fetches only the files that changed, not every page and /shared/ chunk | In progress |
 | MEM-33 | P1 | [MEM-33](backlog/tasks/MEM-33.md) · A guard counts the requests a new visitor costs, page plus worker install | In progress |
 | MEM-34 | P1 | [MEM-34](backlog/tasks/MEM-34.md) · Worker install reuses what the page just loaded, and a same-build page is not refetched | In progress |
