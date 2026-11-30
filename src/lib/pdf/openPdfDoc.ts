@@ -6,11 +6,12 @@
  * `getPageCount()` throws. With `repair`, when exactly one page-tree root survives we repoint
  * the catalog at it, save, and hand back the repaired bytes so pdf.js (thumbnails) and export
  * read the same file. Anything we cannot repair rethrows the ORIGINAL error, so error reports
- * keep pdf-lib's frames.
+ * keep pdf-lib's frames. Every open also repoints broken /Parent links (DEBT-82), which would
+ * otherwise make `page.getSize()` throw.
  */
 import { getPdfLib } from './pdfLib.js';
 import { toBytes } from '../output/toBytes.js';
-import { diagnosePageTree, repairPageTree } from './pdfPageTree';
+import { diagnosePageTree, repairPageParents, repairPageTree } from './pdfPageTree';
 import { beaconMaintenanceTransport, pdfPageTreeFailed, pdfPageTreeRepaired, reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
 
 type PdfLib = typeof import('@cantoo/pdf-lib');
@@ -85,6 +86,7 @@ export async function openPdfDoc(input: Input, options: OpenPdfDocOptions = {}):
     }
   }
 
+  repairParentsQuietly(doc, lib);
   if (!repair) return { doc, bytes, repaired: false, pageCount: null, encrypted, unlocked };
   try {
     return { doc, bytes, repaired: false, pageCount: doc.getPageCount(), encrypted, unlocked };
@@ -92,6 +94,15 @@ export async function openPdfDoc(input: Input, options: OpenPdfDocOptions = {}):
     const recovered = await recoverPageTree(doc, lib);
     if (recovered) return { ...recovered, encrypted, unlocked };
     throw error;
+  }
+}
+
+/** Best effort on the person's file: if the walk itself fails, the document stays as loaded. */
+function repairParentsQuietly(doc: Doc, lib: PdfLib) {
+  try {
+    repairPageParents(doc, lib);
+  } catch {
+    // expected: a page tree too damaged to walk keeps pdf-lib's own behaviour; opening never fails on this.
   }
 }
 

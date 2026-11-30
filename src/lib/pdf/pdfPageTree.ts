@@ -55,3 +55,42 @@ export function repairPageTree(doc: Doc, lib: PdfLib): boolean {
     return false;
   }
 }
+
+/**
+ * Point every node's /Parent at the node whose /Kids lists it (DEBT-82). A /Parent that is a number, a
+ * missing object or a loop makes pdf-lib throw from `page.getSize()` (it climbs /Parent for the inherited
+ * MediaBox) although the pages are found fine by walking down /Kids. The root has no parent, so any /Parent
+ * on it goes. Returns how many nodes changed; a healthy file is not touched.
+ */
+export function repairPageParents(doc: Doc, lib: PdfLib): number {
+  const { PDFDict, PDFName, PDFRef, PDFArray } = lib;
+  const rootRef = doc.catalog.get(PDFName.of('Pages'));
+  if (!(rootRef instanceof PDFRef)) return 0;
+  const root = doc.context.lookup(rootRef);
+  if (!(root instanceof PDFDict)) return 0;
+
+  let changed = 0;
+  if (root.has(PDFName.of('Parent'))) {
+    root.delete(PDFName.of('Parent'));
+    changed++;
+  }
+  const seen = new Set<import('@cantoo/pdf-lib').PDFDict>([root]);
+  const stack = [{ ref: rootRef, dict: root }];
+  for (let node = stack.pop(); node; node = stack.pop()) {
+    const kids = doc.context.lookup(node.dict.get(PDFName.of('Kids')));
+    if (!(kids instanceof PDFArray)) continue;
+    for (const kidRef of kids.asArray()) {
+      if (!(kidRef instanceof PDFRef)) continue;
+      const kid = doc.context.lookup(kidRef);
+      if (!(kid instanceof PDFDict) || seen.has(kid)) continue;
+      seen.add(kid);
+      const parent = kid.get(PDFName.of('Parent'));
+      if (!(parent instanceof PDFRef) || parent.tag !== node.ref.tag) {
+        kid.set(PDFName.of('Parent'), node.ref);
+        changed++;
+      }
+      stack.push({ ref: kidRef, dict: kid });
+    }
+  }
+  return changed;
+}
