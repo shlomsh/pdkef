@@ -65,7 +65,7 @@
       "slug": "redact",
       "module": "pdf-lib"
     },
-    "fixedIn": "d9295e76",
+    "fixedIn": "99c4fcd6",
     "note": "listed before ENC-02, which matches any pdf-lib error at these steps; Co is pdf-lib's minified UnexpectedObjectTypeError on build f9c788c, so a rebuilt chunk may rename it"
   },
   {
