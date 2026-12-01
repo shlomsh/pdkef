@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { RatingTool, Stars } from '#lib/telemetry/ratingSchema.ts';
 import { reportRatingComment } from '#lib/telemetry/ratingReport.ts';
 import type { ShellMessages } from './shellMessages';
@@ -7,24 +7,53 @@ import styles from './RatingModal.module.css';
 
 export type RatingWordsMessages = Pick<
   ShellMessages,
-  'ratingWordsLabel' | 'ratingWordsHint' | 'ratingWordsSignature' | 'ratingWordsSigner' | 'ratingWordsPlaceholder' | 'ratingWordsShare' | 'ratingCommentSend' | 'ratingCommentThanks' | 'ratingSendFailed'
+  | 'ratingWordsLabel' | 'ratingWordsHint' | 'ratingWordsSignature' | 'ratingWordsSigner' | 'ratingWordsPlaceholder' | 'ratingWordsShare'
+  | 'ratingWordsAsk' | 'ratingWordsAskYes' | 'ratingWordsAskNo' | 'ratingCommentSend' | 'ratingCommentThanks' | 'ratingSendFailed'
 >;
+
+/** `idle`: not asked yet. `open`: Send was pressed with the box unticked and the question is showing. `answered`: asked once, never again. */
+type Ask = 'idle' | 'open' | 'answered';
 
 /**
  * Optional words after a high rating (SEO-56). The stars have already gone, so leaving sends nothing more.
- * The words stay private unless the person ticks the box; only a tick puts `share` on the wire.
+ * The words stay private unless the person says yes: a tick in the box, or "Yes, show them" when Send with the box
+ * unticked asks once (SEO-65). Only a yes puts `share` on the wire. Leaving while the question is open still sends
+ * the words, private, since the person already pressed Send.
  */
 export default function RatingWords({ tool, stars, messages }: { tool: RatingTool; stars: Stars; messages: RatingWordsMessages }) {
   const [words, setWords] = useState('');
   const [share, setShare] = useState(false);
+  const [ask, setAsk] = useState<Ask>('idle');
   const [sent, setSent] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The words waiting on the answer, so an unmount (Done, Escape, the backdrop) can still send them, private.
+  const pending = useRef<string | null>(null);
+
+  useEffect(() => () => {
+    if (pending.current !== null) reportRatingComment(tool, stars, pending.current, false);
+  }, []);
+
+  const deliver = (withShare: boolean) => {
+    const ok = reportRatingComment(tool, stars, words, withShare);
+    if (ok) pending.current = null;
+    setSent(ok);
+    setFailed(!ok);
+  };
 
   const send = (event: Event) => {
     event.preventDefault();
-    const ok = reportRatingComment(tool, stars, words, share);
-    setSent(ok);
-    setFailed(!ok);
+    if (!share && ask === 'idle') {
+      pending.current = words;
+      setAsk('open');
+      return;
+    }
+    deliver(share);
+  };
+
+  const answer = (yes: boolean) => {
+    setShare(yes);
+    setAsk('answered');
+    deliver(yes);
   };
 
   if (sent) return <p class={styles.text} role="status">{messages.ratingCommentThanks}</p>;
@@ -41,16 +70,33 @@ export default function RatingWords({ tool, stars, messages }: { tool: RatingToo
           maxLength={500}
           value={words}
           placeholder={messages.ratingWordsPlaceholder}
-          onInput={(event) => { setWords((event.currentTarget as HTMLTextAreaElement).value); setFailed(false); }}
+          onInput={(event) => {
+            const value = (event.currentTarget as HTMLTextAreaElement).value;
+            setWords(value);
+            setFailed(false);
+            if (pending.current !== null) pending.current = value;
+          }}
         />
       </label>
       <p class={styles.sign}>{messages.ratingWordsSignature} <b>{messages.ratingWordsSigner}</b></p>
-      <label class={styles.consent}>
-        <input type="checkbox" name="share" checked={share} onChange={(event) => setShare((event.currentTarget as HTMLInputElement).checked)} />
-        <span>{messages.ratingWordsShare}</span>
-      </label>
-      {failed && <p class={styles.error} role="alert">{messages.ratingSendFailed}</p>}
-      <button type="submit" class={`${dialogStyles.button} ${dialogStyles.secondary} ${styles.send}`} disabled={words.trim() === ''}>{messages.ratingCommentSend}</button>
+      {ask === 'open' ? (
+        <div class={styles.ask} role="group" aria-labelledby="rating-words-ask">
+          <p id="rating-words-ask" class={styles.askText}>{messages.ratingWordsAsk}</p>
+          <div class={styles.askButtons}>
+            <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={() => answer(true)}>{messages.ratingWordsAskYes}</button>
+            <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={() => answer(false)}>{messages.ratingWordsAskNo}</button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <label class={styles.consent}>
+            <input type="checkbox" name="share" checked={share} onChange={(event) => setShare((event.currentTarget as HTMLInputElement).checked)} />
+            <span>{messages.ratingWordsShare}</span>
+          </label>
+          {failed && <p class={styles.error} role="alert">{messages.ratingSendFailed}</p>}
+          <button type="submit" class={`${dialogStyles.button} ${dialogStyles.secondary} ${styles.send}`} disabled={words.trim() === ''}>{messages.ratingCommentSend}</button>
+        </>
+      )}
     </form>
   );
 }

@@ -139,26 +139,74 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     expect(container.textContent).not.toContain('What would you tell a friend');
   });
 
-  it('five stars may leave words: Send waits for some, and they stay private unless the box is ticked', async () => {
+  const comments = async () => (await events()).filter((e) => e.name === 'tool_rating_comment');
+  const SAVED = { tool: 'merge', stars: 5, comment: 'Saved my afternoon' };
+
+  it('five stars may leave words: Send waits for some, and an unticked box asks once before anything goes (SEO-65)', async () => {
     show();
     act(() => star(5).click());
     expect((button(/^send$/i) as HTMLButtonElement).disabled).toBe(true);
     type('Saved my afternoon');
     expect(share().checked).toBe(false);
     act(() => button(/^send$/i)!.click());
-    expect((await events()).at(-1)).toEqual({ name: 'tool_rating_comment', properties: { tool: 'merge', stars: 5, comment: 'Saved my afternoon' } });
-    expect(container.querySelector('textarea')).toBeNull();
+    expect(await comments()).toEqual([]);
+    expect(container.textContent).toContain('May PDkef show these words on the site, with your region and no name?');
     expect(button(/^send$/i)).toBeUndefined();
+    expect(button(/^yes, show them$/i)).toBeDefined();
+    expect(button(/^keep them private$/i)).toBeDefined();
+  });
+
+  it('Keep them private sends the words once, without the OK to show them', async () => {
+    show();
+    act(() => star(5).click());
+    type('Saved my afternoon');
+    act(() => button(/^send$/i)!.click());
+    act(() => button(/^keep them private$/i)!.click());
+    expect(await comments()).toEqual([{ name: 'tool_rating_comment', properties: SAVED }]);
+    expect(container.querySelector('textarea')).toBeNull();
     expect(container.textContent).toContain('Got it, thank you.');
   });
 
-  it('five stars with the box ticked sends the OK to show the words', async () => {
+  it('Yes, show them sends the words once, with the OK to show them', async () => {
+    show();
+    act(() => star(5).click());
+    type('Saved my afternoon');
+    act(() => button(/^send$/i)!.click());
+    act(() => button(/^yes, show them$/i)!.click());
+    expect(await comments()).toEqual([{ name: 'tool_rating_comment', properties: { ...SAVED, share: true } }]);
+    expect(container.textContent).toContain('Got it, thank you.');
+  });
+
+  it('leaving at the question still sends the words, private, once', async () => {
+    show();
+    act(() => star(5).click());
+    type('Saved my afternoon');
+    act(() => button(/^send$/i)!.click());
+    act(() => button(/^done$/i)!.click());
+    expect(await comments()).toEqual([{ name: 'tool_rating_comment', properties: SAVED }]);
+  });
+
+  it('the question reads in Hebrew with the Hebrew strings', () => {
+    const he = hebrewShellMessages;
+    act(() => render(<RatingPrompt tool="merge" downloaded messages={he} />, container));
+    act(() => { vi.advanceTimersByTime(1500); });
+    act(() => [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === he.ratingStarOther.replace('{count}', '5'))!.click());
+    type('חסך לי זמן');
+    act(() => [...container.querySelectorAll('button')].find((b) => b.textContent === he.ratingCommentSend)!.click());
+    const labels = [...container.querySelectorAll('button')].map((b) => b.textContent);
+    expect(container.textContent).toContain(he.ratingWordsAsk);
+    expect(labels).toContain(he.ratingWordsAskYes);
+    expect(labels).toContain(he.ratingWordsAskNo);
+  });
+
+  it('five stars with the box ticked sends the OK to show the words at once, with no question', async () => {
     show();
     act(() => star(5).click());
     type('Saved my afternoon');
     act(() => share().click());
     act(() => button(/^send$/i)!.click());
-    expect((await events()).at(-1)).toEqual({ name: 'tool_rating_comment', properties: { tool: 'merge', stars: 5, comment: 'Saved my afternoon', share: true } });
+    expect(await comments()).toEqual([{ name: 'tool_rating_comment', properties: { ...SAVED, share: true } }]);
+    expect(button(/^yes, show them$/i)).toBeUndefined();
   });
 
   it('Done with words typed but not sent sends only the stars', async () => {
@@ -176,9 +224,12 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     rec.restore();
     rec = installBeaconRecorder({ returns: false });
     act(() => button(/^send$/i)!.click());
+    act(() => button(/^keep them private$/i)!.click());
     expect(rec.calls.length).toBeGreaterThan(0); // the send was tried, and refused
     expect(container.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe('Saved my afternoon');
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(button(/^keep them private$/i)).toBeUndefined(); // asked once: the retry is a plain Send
+    expect(button(/^send$/i)).toBeDefined();
   });
 
   it('a low rating points a bug to GitHub issues and an idea to Discussions, in a new tab', () => {

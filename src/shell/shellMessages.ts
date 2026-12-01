@@ -178,6 +178,10 @@ export interface ShellMessages {
   ratingVotedUnknown: string;
   ratingWordsPlaceholder: string;
   ratingWordsShare: string;
+  /** SEO-65: asked once when words go with the share box unticked, and its two answers. */
+  ratingWordsAsk: string;
+  ratingWordsAskYes: string;
+  ratingWordsAskNo: string;
   ratingHelpPrompt: string;
   ratingReportBug: string;
   ratingSuggestIdea: string;
@@ -276,6 +280,9 @@ export const englishShellMessages: ShellMessages = {
   ratingVotedUnknown: 'Thank you for rating PDkef.',
   ratingWordsPlaceholder: 'Only if you feel like it',
   ratingWordsShare: 'PDkef may show these words on the site, with my region and no name.',
+  ratingWordsAsk: 'May PDkef show these words on the site, with your region and no name?',
+  ratingWordsAskYes: 'Yes, show them',
+  ratingWordsAskNo: 'Keep them private',
   ratingHelpPrompt: 'Is it a bug, or an idea? On GitHub I can write back to you. Here I can only read it.',
   ratingReportBug: 'Report a bug',
   ratingSuggestIdea: 'Suggest an idea',
@@ -379,6 +386,9 @@ export const hebrewShellMessages: ShellMessages = {
   ratingVotedUnknown: 'תודה שדירגתם את PDkef.',
   ratingWordsPlaceholder: 'רק אם בא לכם',
   ratingWordsShare: 'PDkef יכול להציג את המילים האלה באתר, עם האזור שלי וללא שם.',
+  ratingWordsAsk: 'האם PDkef יכול להציג את המילים האלה באתר, עם האזור שלכם וללא שם?',
+  ratingWordsAskYes: 'כן, להציג',
+  ratingWordsAskNo: 'להשאיר פרטי',
   ratingHelpPrompt: 'זה באג או רעיון? ב-GitHub אוכל לענות לכם. כאן אני יכול רק לקרוא.',
   ratingReportBug: 'דיווח על באג',
   ratingSuggestIdea: 'הצעת רעיון',

@@ -149,6 +149,27 @@
   accent-color: var(--color-primary);
 }
 
+/* SEO-65: the one question when words go with the share box unticked; both answers weigh the same. */
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  width: 100%;
+}
+
+.askText {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+.askButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .help {
   display: flex;
   flex-direction: column;
