@@ -14,7 +14,8 @@ reviewNotes: >-
   from a measured query volume. The control labels live in
   src/tools/image-to-pdf/messages.ts.
   2026-10-22: Shlomi's read-through; no changes.
-sourceHash: 'fnv1a64:fed88d44a1f41820'
+  2026-12-01: SEO-64 accuracy fixes, AI edit, pending Shlomi's read.
+sourceHash: 'fnv1a64:54b4f603fba8074a'
 seoTitle: 'המרת תמונה ל-PDF בחינם - JPG או PNG לקובץ אחד בלי סימן מים | PDkef'
 seoDescription: >-
   המירו תמונות JPG או PNG לקובץ PDF אחד בחינם. סדרו את העמודים והורידו, בלי
@@ -57,10 +58,12 @@ faq:
   - question: 'אילו סוגי תמונות אפשר להמיר?'
     answer: >-
       JPG ו-PNG. כל תמונה הופכת לעמוד משלה ב-PDF הסופי, לפי הסדר שבחרתם.
+      קובץ שאינו JPG או PNG קריא מדולג, והכלי אומר איזה.
   - question: 'האם התמונות יוקטנו או יכווצו?'
     answer: >-
       לא. כל תמונה מוטמעת בעמוד ה-PDF שלה באיכות המקורית ובמידות המקוריות,
-      בלי דחיסה חוזרת ובלי הקטנה.
+      בלי דחיסה חוזרת ובלי הקטנה. תמונה מהטלפון יוצאת ישרה, כמו שהטלפון
+      מציג אותה.
   - question: 'אפשר לאחד סריקות או צילומים של מצגת לקובץ PDF אחד?'
     answer: >-
       כן. זה בדיוק מה שהכלי נבנה לו. הוסיפו כמה עמודי תמונה שתרצו (דפים

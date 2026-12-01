@@ -12,11 +12,11 @@ reviewNotes: >-
   Pending his own read-through, like the Hebrew home page. The vocabulary
   (המרת PDF לתמונה, JPG, PNG) comes from Hebrew autocomplete, not from a
   measured query volume. The control labels live in src/tools/to-image/messages.ts.
-  10-15: hash moved only because h1Name was added; translation unchanged.
   2026-10-17: step 3 and two FAQ answers follow the new UI (no Convert button).
   2026-10-22: Shlomi's read-through; no changes.
   2026-10-25: pages FAQ follows the page grid; Shlomi approved it.
-sourceHash: 'fnv1a64:69ecea281c63fae3'
+  2026-12-01: SEO-64 accuracy fixes, AI edit, pending Shlomi's read.
+sourceHash: 'fnv1a64:301e0c04a42903f0'
 seoTitle: 'המרת PDF לתמונה בחינם - JPG או PNG בלי סימן מים | PDkef'
 seoDescription: >-
   המירו עמודי PDF לתמונות JPG או PNG בחינם ובלי סימן מים. ההמרה רצה בדפדפן,
@@ -35,7 +35,7 @@ aboutLead: >-
   ישירות בדפדפן וברזולוציה שאתם בוחרים. PDF עם כמה עמודים יורד כקבצי תמונה
   נפרדים ולא כקובץ zip, כך שכל תמונה מגיעה בנפרד.
 freeNoteLead: >-
-  המירו כמה קבצי PDF שתרצו ל-JPG או ל-PNG ברזולוציה מלאה, בלי סימן מים.
+  המירו כמה קבצי PDF שתרצו ל-JPG או ל-PNG ברזולוציה שאתם בוחרים, בלי סימן מים.
   ההמרה רצה על המכשיר שלכם, אז אין מה להעלות ואין עלות שרת שצריך להעביר
   אליכם.
 steps:
@@ -44,7 +44,7 @@ steps:
   - title: 'בחרו פורמט ואיכות'
     text: 'בחרו PNG או JPG, ורמת איכות מ"רגילה" ועד "מקסימלית".'
   - title: 'הורידו'
-    text: 'התמונות מוכנות ברגע שמפסיקים לכוונן. הורידו אותן, קובץ אחד לכל עמוד או תמונה אחת ארוכה.'
+    text: 'הורידו קובץ אחד לכל עמוד או תמונה אחת ארוכה. PDF קצר מוכן ברגע שמפסיקים לכוונן, וארוך נוצר כשלוחצים להוריד.'
 faq:
   - question: 'האם PDkef באמת חינמי?'
     answer: >-
@@ -52,7 +52,7 @@ faq:
       שהומרו.
   - question: 'האם PDkef מוסיף סימן מים לתמונות?'
     answer: >-
-      לא. ייצוא JPG ו-PNG כאן בלי סימן מים ובלי הורדת רזולוציה בכוח. ההמרה
+      לא. ייצוא JPG ו-PNG כאן בלי סימן מים, וכל רמות האיכות פתוחות לשימוש. ההמרה
       רצה על המכשיר שלכם, ולכן אין עלות שרת שצריך להחזיר בעזרת הגבלת האיכות.
   - question: 'האם קבצי ה-PDF שלי מועלים לשרת?'
     answer: >-

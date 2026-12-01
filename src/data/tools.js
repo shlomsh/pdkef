@@ -424,12 +424,12 @@ export const tools = [
     href: '/pdf-to-image/',
     icon: ImageUp,
     gridDescription:
-      'Convert PDF pages into high-quality JPG or PNG images at full resolution, with no watermark.',
+      'Convert PDF pages into high-quality JPG or PNG images at the resolution you pick, with no watermark.',
     sitemapPriority: '0.9',
     sitemapChangefreq: 'monthly',
     seoTitle: 'Convert PDF to Image Online Free - No Watermark | PDkef',
     seoDescription:
-      'Convert PDF pages to JPG or PNG online for free, with no watermark. Nothing is uploaded: the conversion runs on your device.',
+      'Convert PDF to image online for free: every page as a JPG or PNG, with no watermark. Nothing is uploaded: the conversion runs on your device.',
     schemaName: 'PDkef - PDF to Image',
     toolName: 'PDF to Image',
     h1: 'Convert PDF to Image Online Free',
@@ -441,7 +441,7 @@ export const tools = [
     aboutLead:
       'Turn a PDF into images for a slideshow, a social post, or a page you need to paste into an email - right in your browser, with a resolution you pick yourself. A multi-page PDF downloads as separate image files rather than one zip, so each one lands on its own.',
     freeNoteLead:
-      "Convert as many PDFs to JPG or PNG as you like, at full resolution with no watermark. Because conversion runs on your device, there's nothing to upload and no server cost to pass on to you.",
+      "Convert as many PDFs to JPG or PNG as you like, at the resolution you pick and with no watermark. Because conversion runs on your device, there's nothing to upload and no server cost to pass on to you.",
     aboutSketch: 'arcs',
     aboutIconPos: 'tr',
     faqSketch: 'rings',
@@ -449,11 +449,11 @@ export const tools = [
     steps: [
       { title: 'Add your PDF', text: 'Select or drag-and-drop the file you want to convert.' },
       { title: 'Choose format and quality', text: 'Pick PNG or JPG, and a quality level from Standard to Maximum.' },
-      { title: 'Download', text: 'Your images are ready as soon as you stop adjusting. Download them, one file per page or one tall image.' },
+      { title: 'Download', text: 'Download one file per page or one tall image. A short PDF is ready as soon as you stop adjusting; a long one is made when you tap Download.' },
     ],
     faq: [
       { question: 'Is PDkef really free?', answer: 'Yes. PDkef is completely free, with no limits, no signup, and no watermark on your converted images.' },
-      { question: 'Does PDkef add a watermark to converted images?', answer: 'No. JPG and PNG exports here have no watermark and no forced resolution downgrade. Because the conversion runs on your device, there is no server cost to recoup by limiting quality.' },
+      { question: 'Does PDkef add a watermark to converted images?', answer: 'No. JPG and PNG exports here have no watermark, and every quality level is free to use. Because the conversion runs on your device, there is no server cost to recoup by limiting quality.' },
       { question: 'Are my files uploaded to a server?', answer: 'No. Nothing is uploaded. The tool runs on your device, in your browser, and your PDF never leaves it. There is no processing server. For offline use, install PDkef and let its required assets load while connected.' },
       { question: 'What is the difference between PNG and JPG?', answer: 'PNG keeps a transparent background and is lossless, which is best for text-heavy or graphic pages. JPG uses a white background and smaller file sizes, which works well for photos and scans.' },
       { question: 'What happens with a multi-page PDF?', answer: 'Each page becomes its own image file by default. Download saves them one at a time rather than as a zip, so your browser may ask to allow multiple downloads the first time. Choose "One tall image" to stack every page into a single image instead.' },
@@ -473,7 +473,7 @@ export const tools = [
     sitemapChangefreq: 'monthly',
     seoTitle: 'Image to PDF Online Free - Combine JPG/PNG into One PDF | PDkef',
     seoDescription:
-      'Combine JPG or PNG images into one PDF online for free. Reorder pages, then download. No upload, no signup, no watermark.',
+      'Image to PDF online for free: combine JPG or PNG images into one PDF, reorder the pages, then download. No upload, no signup, no watermark.',
     schemaName: 'PDkef - Image to PDF',
     toolName: 'Image to PDF',
     h1: 'Image to PDF Online Free: Combine JPG & PNG',
@@ -498,8 +498,8 @@ export const tools = [
     faq: [
       { question: 'Is the image to PDF tool really free?', answer: 'Yes. Like all tools on PDkef, this is completely free with no limits, no signup, and no watermark on the resulting PDF.' },
       { question: 'Are my images uploaded to a server?', answer: 'No. Nothing is uploaded. The tool runs on your device, in your browser, and your images never leave it. There is no processing server. For offline use, install PDkef and let its required assets load while connected.' },
-      { question: 'What image formats are supported?', answer: 'JPG and PNG. Each image becomes its own page in the final PDF, in the order you arrange them.' },
-      { question: 'Will my images be resized or compressed?', answer: 'No. Each image is embedded into its PDF page at full, original quality and at its native dimensions - no recompression or downscaling.' },
+      { question: 'What image formats are supported?', answer: 'JPG and PNG. Each image becomes its own page in the final PDF, in the order you arrange them. A file that is not a readable JPG or PNG is skipped, and the tool says which one.' },
+      { question: 'Will my images be resized or compressed?', answer: 'No. Each image is embedded into its PDF page at full, original quality and at its native dimensions - no recompression or downscaling. A phone photo comes out upright, the way your phone shows it.' },
       { question: 'Can I combine scanned documents or school presentations into one PDF?', answer: 'Yes. This is exactly the use case it was built for - add as many image pages as you like (scanned pages, photographed slides, screenshots), reorder them, and download a single combined PDF.' },
       { question: 'Is there a limit on the number of images?', answer: "No artificial limit. The only constraint is your device's available memory, since everything runs locally." },
       { question: 'Can I mix JPG and PNG images in the same PDF?', answer: "Yes. Add any combination of JPG and PNG files and they combine into one PDF together, each embedded in its own format - there's no need to convert everything to one type first." },
@@ -777,7 +777,7 @@ export const tools = [
       { question: 'How do I turn sideways or upside-down pages upright?', answer: 'Click the page and press Rotate, or select it and press R. Each press turns that page 90 degrees, and the thumbnail updates straight away so you can check it before you download. Only the pages you rotate change, the rest stay as they were.' },
       { question: 'Can I add page numbers once the order is right?', answer: 'Yes. Tick "Add page numbers" before you download. The numbers are printed at the bottom centre of each page and count from 1 in the new order, so skipped pages are not counted.' },
       { question: 'Are my PDF files uploaded to a server?', answer: 'No. Nothing is uploaded. The tool runs on your device, in your browser, and your file never leaves it. Every step, reordering, skipping, rotating and numbering, happens there. There is no processing server. For offline use, install PDkef and let its required assets load while connected.' },
-      { question: 'Can I organize a password-protected PDF?', answer: 'A protected PDF shows an Unlock it button instead of the page grid. Unlock removes the protection on your device, and then you can organize the file. You need to know the password yourself, nothing is guessed or recovered for you.' },
+      { question: 'Can I organize a password-protected PDF?', answer: 'A protected PDF shows an Unlock it button instead of the page grid. Unlock removes the protection on your device, and then you can organize the file. A PDF that only blocks editing or printing unlocks with no password at all; one that asks for a password to open needs that password, and nothing is guessed or recovered for you.' },
       { question: 'Can I remove every page, or is there a file size limit?', answer: "There is no artificial size limit. The only constraint is your device's available memory, since everything runs in the browser. A PDF needs at least one page, so if every page is skipped there is nothing to download until you include one again." },
     ],
   },
