@@ -64,6 +64,7 @@ move today.
 | SEO-42 "No Upload" in Split and Compress titles | in progress | 2026-10-22 | Deployed and requested 10-08. **Confounded:** `/compress/` halved (901 to 451) at a better position while compress queries held and `/compress-image/` went 57 to 350; Split has had no impressions since about 10-17 | 2026-11-06, per query at matched positions, not page totals |
 | SEO-46 Real star ratings | open, later | 2026-10-21 | PDF24 shows `4.9 ★ (15,074) · Free` on its SERP from a per-tool opt-in vote form and a baked-in JSON-LD `aggregateRating`. Honest route: ask once in the done state, keep a durable per-tool aggregate, bake it in at build time, emit only past a minimum of real votes | markup emitted only from real votes, never fabricated (now one app-wide rating, SEO-58); design in the ticket |
 | SEO-58 One rating for the app | in progress | 2026-11-06 | Shlomi's call: results rate PDkef as a whole, so every tool's votes pool into one rating, the rated item is named PDkef, and it sat on the home page and Redact only at first (his call, same day); SEO-63 (2026-11-24) puts it on every tool page. Sites with stars rate per tool (live check 2026-11-06), so this is our own reading of Google's specific-item rule, which does not address it | stars and Free on the results of every page that carries it; bar is 10 votes across all tools, our own number, Google states none |
+| SEO-64 tool-page round, Unlock first | in progress | 2026-12-01 | `/unlock/` is indexed and current but was only ever sampled on protect queries; its FAQ told restriction-only searchers they need the password, which the tool does not. Copy corrected on Unlock and on four more pages that contradicted their code; six tool pages still never crawled; titles and H1s unchanged | indexing requests (Unlock, Organize, Rotate, Extract, Scan), then a query read after the recrawl and with SEO-63's 2026-12-22 read |
 | SEO-51 blur vs redact demand | blocked on read | 2026-10-29 | **Keyword Planner: `redact pdf` 10K-100K a month, `blur pdf` 1K-10K**, redact bid about six times higher. **`/redact/`'s title, H1, description and intro are frozen** (Shlomi, 2026-10-29): it carries 81% of clicks, and `redact pdf` is the incumbents' head term | Search Console, `/redact/` queries containing "redact" vs "blur": positions 8 to 15 means test a title with both phrases |
 | SEO-18 sign-in-your-language page | open, shipped | 2026-09-12 | `/sign-pdf-in-your-language/` live, hub `sign`; one page, eight-row table guarded by a test against `LANGUAGE_COVERAGE`; divergences named; indexing requested 2026-09-12 | 2026-10-08 crawl state, then the eight-week read 2026-11-07 |
 | SEO-16, 20 to 24, 26, 30 | open | | not started; 20 to 24 wait on the Week 4 gate | per section 4 |
@@ -90,6 +91,9 @@ move today.
 
 Durable lessons, one line each, newest first. The ticket has the evidence.
 
+- **Copy drifts from the tool, and the drift is in the searcher's question.** On 2026-12-01 five tool pages
+  stated something the code no longer did, `/unlock/`'s in the exact FAQ a restriction-only searcher reads. Audit
+  every sentence against the code before judging a page's ranking. ([SEO-64](../backlog/tasks/SEO-64.md))
 - **Search Console's query mix shows the title's word, not the searcher's.** Blur outclicked redact on
   `/redact/` because the title leads with "Blur PDF"; Keyword Planner on 2026-10-29 put `redact pdf` at
   10K-100K a month against 1K-10K for `blur pdf`. Compare vocabulary on an outside volume source before

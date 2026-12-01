@@ -15,7 +15,7 @@ reviewNotes: >-
   src/tools/image-to-pdf/messages.ts.
   2026-10-22: Shlomi's read-through; no changes.
   2026-12-01: SEO-64 accuracy fixes, AI edit, pending Shlomi's read.
-sourceHash: 'fnv1a64:54b4f603fba8074a'
+sourceHash: 'fnv1a64:0342f54bf69eab12'
 seoTitle: 'המרת תמונה ל-PDF בחינם - JPG או PNG לקובץ אחד בלי סימן מים | PDkef'
 seoDescription: >-
   המירו תמונות JPG או PNG לקובץ PDF אחד בחינם. סדרו את העמודים והורידו, בלי
@@ -58,7 +58,7 @@ faq:
   - question: 'אילו סוגי תמונות אפשר להמיר?'
     answer: >-
       JPG ו-PNG. כל תמונה הופכת לעמוד משלה ב-PDF הסופי, לפי הסדר שבחרתם.
-      קובץ שאינו JPG או PNG קריא מדולג, והכלי אומר איזה.
+      קובץ שאינו JPG או PNG תקין מדולג, והכלי מודיע על כך.
   - question: 'האם התמונות יוקטנו או יכווצו?'
     answer: >-
       לא. כל תמונה מוטמעת בעמוד ה-PDF שלה באיכות המקורית ובמידות המקוריות,

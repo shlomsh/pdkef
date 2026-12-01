@@ -83,7 +83,7 @@ hand before an edit). Three findings cover most pages:
 | `/compress/` | Page-one boundary on the 100KB family; SEO-42 still open and SEO-63's star read due 2026-12-22. No contradiction. The island also takes JPG and PNG, which the copy never says. | None now, so the star read stays clean. Mention images after 12-22. |
 | `/compress-image/` | Same 100KB boundary, photo queries. No contradiction. | None (SEO-63 read). |
 | `/merge/`, `/split/` | Brand-only since 10-08; SEO-52 found no copy cause. No contradiction. | None (SEO-52). |
-| `/he/merge/` | Fourth for its main Hebrew query with 5.0 stars, under an AI Overview, few clicks. | None: reviewed Hebrew copy, and SEO-61/63 read its stars. Raised with Shlomi. |
+| `/he/merge/` | Page one for its main Hebrew query with 5.0 stars, under an AI Overview, few clicks. | None: reviewed Hebrew copy, and SEO-61/63 read its stars. Raised with Shlomi. |
 | `/sign/` | Few impressions, all fill-and-sign at the edge of page one; incumbents own the field. No contradiction. | None. |
 | `/unlock/` | See above. | Description, subhead, step 2, FAQ. |
 | `/organize-pdf/` | Never crawled. FAQ said a protected PDF needs its password; the island sends restriction-only files to Unlock, which needs none (`unlockKinds` includes `owner-restricted`). | FAQ answer corrected. |
@@ -97,6 +97,15 @@ hand before an edit). Three findings cover most pages:
 
 Titles and H1s are unchanged everywhere: no page in this round had a measured case for moving a title lead, and
 the pages with real impressions are inside SEO-63's read.
+
+## Left after landing
+
+- Shlomi reads the two Hebrew edits (`he/pdf-to-image.yaml`, `he/image-to-pdf.yaml`, marked in `reviewNotes`).
+- Indexing requests (Shlomi): `/unlock/`, `/organize-pdf/`, `/rotate-pdf/`, `/extract-pdf-pages/`, `/scan-to-pdf/`,
+  `/highlight-pdf/`. `/image-to-pdf/` and `/pdf-to-image/` were requested on 2026-11-30; re-request only if they
+  are still uncrawled at the read.
+- Read on 2026-12-22 together with SEO-63: URL Inspection for the eight pages above (crawled or not), and
+  `/unlock/` queries for the restriction words.
 
 ## Done when
 

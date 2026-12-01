@@ -498,7 +498,7 @@ export const tools = [
     faq: [
       { question: 'Is the image to PDF tool really free?', answer: 'Yes. Like all tools on PDkef, this is completely free with no limits, no signup, and no watermark on the resulting PDF.' },
       { question: 'Are my images uploaded to a server?', answer: 'No. Nothing is uploaded. The tool runs on your device, in your browser, and your images never leave it. There is no processing server. For offline use, install PDkef and let its required assets load while connected.' },
-      { question: 'What image formats are supported?', answer: 'JPG and PNG. Each image becomes its own page in the final PDF, in the order you arrange them. A file that is not a readable JPG or PNG is skipped, and the tool says which one.' },
+      { question: 'What image formats are supported?', answer: 'JPG and PNG. Each image becomes its own page in the final PDF, in the order you arrange them. A file that is not a readable JPG or PNG is skipped, and the tool tells you.' },
       { question: 'Will my images be resized or compressed?', answer: 'No. Each image is embedded into its PDF page at full, original quality and at its native dimensions - no recompression or downscaling. A phone photo comes out upright, the way your phone shows it.' },
       { question: 'Can I combine scanned documents or school presentations into one PDF?', answer: 'Yes. This is exactly the use case it was built for - add as many image pages as you like (scanned pages, photographed slides, screenshots), reorder them, and download a single combined PDF.' },
       { question: 'Is there a limit on the number of images?', answer: "No artificial limit. The only constraint is your device's available memory, since everything runs locally." },
