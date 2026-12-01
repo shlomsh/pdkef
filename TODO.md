@@ -85,6 +85,7 @@ What is next across the board. Every lane, with its full order, is in [BACKLOG.m
 ### Search and languages
 
 - [SEO-03](backlog/tasks/SEO-03.md) P1 · External signals: the work that moves the constraint and does not live in this repo
+- [SEO-64](backlog/tasks/SEO-64.md) P1 · Tool-page SEO round: Unlock first, then every tool, from a Search Console read (in progress)
 - [LOC-18](backlog/tasks/LOC-18.md) P2 · Hebrew edition sign-off: Israeli portal-limit guides and Shlomi's own /he/ read-through (in progress)
 - [SEO-46](backlog/tasks/SEO-46.md) P2 · Real star ratings: ask once when a tool finishes, bake an honest aggregate into each tool page, and win the SERP stars (in progress)
 - [SEO-54](backlog/tasks/SEO-54.md) P2 · Academic paper reader: a visual guide to reading papers in Highlight PDF, and the /highlight-pdf/ audit fixes (in progress)

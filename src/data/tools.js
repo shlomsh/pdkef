@@ -706,13 +706,13 @@ export const tools = [
     sitemapChangefreq: 'weekly',
     seoTitle: 'Unlock or Protect a PDF Free - Add or Remove Password | PDkef',
     seoDescription:
-      'Add a password to protect a PDF, or remove one you already know, free and online. Nothing is uploaded: the file and its password stay on your device.',
+      'Unlock a PDF free: print and copy restrictions come off with no password, and an open password comes off if you know it. Or add one. Nothing is uploaded.',
     schemaName: 'PDkef - Protect & Unlock PDF',
     toolName: 'Protect & Unlock PDF',
     h1: 'Unlock or Protect a PDF Free',
     h1Name: 'Unlock or Protect a PDF',
     subhead:
-      'Add a password to protect a PDF, or remove one you already know - the tool detects which you need. Free, open source, and your file stays on your device.',
+      'Remove a PDF password you know, or add one of your own. Print and copy restrictions come off with no password at all. Free, open source, and your file stays on your device.',
     ariaLabel: 'PDF unlock tool',
     aboutHeading: 'How to unlock or password-protect a PDF online for free',
     aboutLead:
@@ -725,14 +725,14 @@ export const tools = [
     faqIconPos: 'br',
     steps: [
       { title: 'Open your PDF', text: 'Select or drag-and-drop the file you want to protect or unlock.' },
-      { title: 'Enter a password', text: 'Type the current password to remove it, or set a new one to add protection.' },
+      { title: 'Enter a password', text: 'If the PDF asks for a password to open, type it to remove it. If it only blocks printing or copying, there is nothing to type. To protect a file, set a new password.' },
       { title: 'Save and download', text: 'Click the button and save a copy with the password added or removed.' },
     ],
     faq: [
       { question: 'Is my PDF or its password uploaded anywhere?', answer: 'No. Nothing is uploaded. The password and the file are processed on your device, in your browser, whether you are adding or removing protection, and neither leaves it. There is no processing server. For offline use, install PDkef and let its required assets load while connected.' },
-      { question: 'How do I add a password to a PDF?', answer: 'Open a PDF that is not already encrypted and the tool switches to protect mode automatically. Set the password you want, click Protect PDF, and download a copy that requires that password to open.' },
-      { question: 'Do I need to know the PDF password to unlock it?', answer: 'Yes. To remove a password you must already know it - this tool does not crack, guess, or recover unknown passwords. To add a password, you choose it yourself.' },
-      { question: 'What if I enter the wrong password?', answer: 'You will see an error and can try again. No file data is sent anywhere when this happens, so there is no risk in retrying.' },
+      { question: 'Do I need to know the PDF password to unlock it?', answer: 'Only if the PDF asks for a password before it opens. A PDF that opens fine but will not let you print, copy or edit unlocks with no password at all: open it here and the tool takes the restrictions off on its own. A PDF that asks for a password to open needs that password. A wrong one just shows an error and you can try again, with nothing sent anywhere. This tool does not crack, guess, or recover unknown passwords.' },
+      { question: 'Why does my PDF open but not let me print or copy?', answer: 'It has a permissions password (the PDF standard calls it the owner password) and no open password. The file is still encrypted, but with a key any PDF reader can work out, and the restrictions are flags that ask the reader app to respect them. That is why they can come off here without a password: the tool saves a plain copy with no encryption, and that copy prints, copies and edits like any other PDF.' },
+      { question: 'How do I add a password to a PDF?', answer: 'Open a PDF that is not already encrypted and the tool switches to protect mode automatically. Set the password you want, click Protect PDF, and download a copy that requires that password to open. The copy is encrypted with AES-256, the strongest encryption the PDF format defines, so the password is the part that matters: a long one you do not use anywhere else is worth it.' },
       { question: 'Is there a limit on file size?', answer: "No artificial limit. Both protecting and unlocking run entirely on your device, so the only constraint is your device's available memory." },
     ],
   },
