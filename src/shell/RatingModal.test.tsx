@@ -186,6 +186,64 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     expect(await comments()).toEqual([{ name: 'tool_rating_comment', properties: SAVED }]);
   });
 
+  it('Escape at the question also sends the words, private, once', async () => {
+    show();
+    act(() => star(5).click());
+    type('Saved my afternoon');
+    act(() => button(/^send$/i)!.click());
+    act(() => { dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })); });
+    expect(await comments()).toEqual([{ name: 'tool_rating_comment', properties: SAVED }]);
+  });
+
+  it('an answer, then Done, sends the words only once', async () => {
+    show();
+    act(() => star(5).click());
+    type('Saved my afternoon');
+    act(() => button(/^send$/i)!.click());
+    act(() => button(/^yes, show them$/i)!.click());
+    act(() => button(/^done$/i)!.click());
+    expect(await comments()).toEqual([{ name: 'tool_rating_comment', properties: { ...SAVED, share: true } }]);
+  });
+
+  it('the words cannot change while the question is open, and focus moves to the first answer', () => {
+    show();
+    act(() => star(5).click());
+    type('Saved my afternoon');
+    act(() => button(/^send$/i)!.click());
+    expect(container.querySelector<HTMLTextAreaElement>('textarea')!.readOnly).toBe(true);
+    expect(document.activeElement).toBe(button(/^yes, show them$/i));
+  });
+
+  it('a failed answer keeps the tick, a retry sends it, and leaving after a failure sends nothing more', async () => {
+    show();
+    act(() => star(5).click());
+    type('Saved my afternoon');
+    act(() => button(/^send$/i)!.click());
+    rec.restore();
+    rec = installBeaconRecorder({ returns: false });
+    act(() => button(/^yes, show them$/i)!.click());
+    expect(share().checked).toBe(true);
+    expect(container.querySelector<HTMLTextAreaElement>('textarea')!.readOnly).toBe(false);
+    rec.restore();
+    rec = installBeaconRecorder();
+    act(() => button(/^done$/i)!.click());
+    expect(await comments()).toEqual([]);
+  });
+
+  it('a retry after a failed answer sends the OK it was given', async () => {
+    show();
+    act(() => star(5).click());
+    type('Saved my afternoon');
+    act(() => button(/^send$/i)!.click());
+    rec.restore();
+    rec = installBeaconRecorder({ returns: false });
+    act(() => button(/^yes, show them$/i)!.click());
+    rec.restore();
+    rec = installBeaconRecorder();
+    act(() => button(/^send$/i)!.click());
+    expect(await comments()).toEqual([{ name: 'tool_rating_comment', properties: { ...SAVED, share: true } }]);
+  });
+
   it('the question reads in Hebrew with the Hebrew strings', () => {
     const he = hebrewShellMessages;
     act(() => render(<RatingPrompt tool="merge" downloaded messages={he} />, container));

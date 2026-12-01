@@ -18,7 +18,7 @@ type Ask = 'idle' | 'open' | 'answered';
  * Optional words after a high rating (SEO-56). The stars have already gone, so leaving sends nothing more.
  * The words stay private unless the person says yes: a tick in the box, or "Yes, show them" when Send with the box
  * unticked asks once (SEO-65). Only a yes puts `share` on the wire. Leaving while the question is open still sends
- * the words, private, since the person already pressed Send.
+ * the words, private, since the person already pressed Send; the words are read-only while it is open.
  */
 export default function RatingWords({ tool, stars, messages }: { tool: RatingTool; stars: Stars; messages: RatingWordsMessages }) {
   const [words, setWords] = useState('');
@@ -33,9 +33,14 @@ export default function RatingWords({ tool, stars, messages }: { tool: RatingToo
     if (pending.current !== null) reportRatingComment(tool, stars, pending.current, false);
   }, []);
 
+  // Focus the first answer when the question opens, so a keyboard or screen reader lands on it.
+  const yesRef = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => { if (ask === 'open') yesRef.current?.focus(); }, [ask]);
+
   const deliver = (withShare: boolean) => {
+    // Tried once: whatever happens, leaving later sends nothing more. A failure keeps the words for a plain Send.
+    pending.current = null;
     const ok = reportRatingComment(tool, stars, words, withShare);
-    if (ok) pending.current = null;
     setSent(ok);
     setFailed(!ok);
   };
@@ -69,12 +74,12 @@ export default function RatingWords({ tool, stars, messages }: { tool: RatingToo
           rows={2}
           maxLength={500}
           value={words}
+          readOnly={ask === 'open'}
           placeholder={messages.ratingWordsPlaceholder}
           onInput={(event) => {
             const value = (event.currentTarget as HTMLTextAreaElement).value;
             setWords(value);
             setFailed(false);
-            if (pending.current !== null) pending.current = value;
           }}
         />
       </label>
@@ -83,7 +88,7 @@ export default function RatingWords({ tool, stars, messages }: { tool: RatingToo
         <div class={styles.ask} role="group" aria-labelledby="rating-words-ask">
           <p id="rating-words-ask" class={styles.askText}>{messages.ratingWordsAsk}</p>
           <div class={styles.askButtons}>
-            <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={() => answer(true)}>{messages.ratingWordsAskYes}</button>
+            <button ref={yesRef} type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={() => answer(true)}>{messages.ratingWordsAskYes}</button>
             <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={() => answer(false)}>{messages.ratingWordsAskNo}</button>
           </div>
         </div>
