@@ -42,7 +42,7 @@ The approved runtime licenses are MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clau
 | [hachure-fill](https://github.com/pshihn/hachure-fill#readme) | 0.5.2 | MIT |
 | [html-entities](https://github.com/mdevils/html-entities) | 2.6.0 | MIT |
 | [iso-3166-2](http://github.com/olahol/iso-3166-2.js) | 1.0.0 | MIT |
-| [lucide-preact](https://lucide.dev) | 1.73.0 | ISC |
+| [lucide-preact](https://lucide.dev) | 1.74.0 | ISC |
 | [node-html-better-parser](https://github.com/Sharcoux/node-html-parser) | 1.5.9 | MIT |
 | [path-data-parser](https://github.com/pshihn/path-data-parser#readme) | 0.1.0 | MIT |
 | [pdfjs-dist](https://mozilla.github.io/pdf.js/) | 6.5.438 | Apache-2.0 |
@@ -912,7 +912,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### lucide-preact (1.73.0) - ISC
+### lucide-preact (1.74.0) - ISC
 
 Eric Fennis
 

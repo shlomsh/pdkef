@@ -140,7 +140,7 @@ export const RUNTIME_LICENSE_PACKAGES = [
   },
   {
     "name": "lucide-preact",
-    "version": "1.73.0",
+    "version": "1.74.0",
     "license": "ISC",
     "url": "https://lucide.dev"
   },
