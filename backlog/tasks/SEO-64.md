@@ -32,8 +32,10 @@ reasoning, the decisions and the changes.
 - "remove restrictions from pdf" is a weaker field: one small site, then Reddit, Superuser and vendor forums.
   The people in the unlock query list who type "unsecure pdf", "secured pdf to unsecured" and "unprotect pdf"
   mostly have this case.
-- "unlock pdkef" shows no pdkef.com result while "pdkef" puts the home page first. That is the README and
-  brand-entity problem, fixed in the README change, not on this page.
+- "unlock pdkef" shows no pdkef.com result, while "pdkef" puts the home page first and `site:pdkef.com unlock`
+  lists `/unlock/` first under its current title. So the page is indexed and Google does not tie the brand to it
+  for that query. Nothing on this page explains that; the README change (links to the site) is the candidate,
+  unmeasured.
 
 ### Diagnosis
 
@@ -102,10 +104,11 @@ the pages with real impressions are inside SEO-63's read.
 
 - Shlomi reads the two Hebrew edits (`he/pdf-to-image.yaml`, `he/image-to-pdf.yaml`, marked in `reviewNotes`).
 - Indexing requests (Shlomi): `/unlock/`, `/organize-pdf/`, `/rotate-pdf/`, `/extract-pdf-pages/`, `/scan-to-pdf/`,
-  `/highlight-pdf/`. `/image-to-pdf/` and `/pdf-to-image/` were requested on 2026-11-30; re-request only if they
-  are still uncrawled at the read.
+  `/highlight-pdf/`. `/image-to-pdf/` and `/pdf-to-image/` were requested on 2026-11-30: after landing, check URL
+  Inspection; if either was crawled before this change went live, request it again so Google reads the new copy;
+  if still queued, leave it.
 - Read on 2026-12-22 together with SEO-63: URL Inspection for the eight pages above (crawled or not), and
-  `/unlock/` queries for the restriction words.
+  `/unlock/` queries for the restriction words, and a live search for "unlock pdkef".
 
 ## Done when
 
