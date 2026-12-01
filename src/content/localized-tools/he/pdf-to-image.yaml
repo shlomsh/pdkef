@@ -6,7 +6,7 @@ toolSlug: 'pdf-to-image'
 locale: 'he'
 status: 'published'
 reviewer: 'Shlomi Shemesh'
-reviewedAt: '2026-10-22'
+reviewedAt: '2026-12-01'
 reviewNotes: >-
   2026-10-14: AI draft published on Shlomi's request, not yet read by him.
   Pending his own read-through, like the Hebrew home page. The vocabulary
@@ -15,7 +15,7 @@ reviewNotes: >-
   2026-10-17: step 3 and two FAQ answers follow the new UI (no Convert button).
   2026-10-22: Shlomi's read-through; no changes.
   2026-10-25: pages FAQ follows the page grid; Shlomi approved it.
-  2026-12-01: SEO-64 accuracy fixes, AI edit, pending Shlomi's read.
+  2026-12-01: SEO-64 accuracy fixes; Shlomi read them in context, no changes.
 sourceHash: 'fnv1a64:301e0c04a42903f0'
 seoTitle: 'המרת PDF לתמונה בחינם - JPG או PNG בלי סימן מים | PDkef'
 seoDescription: >-

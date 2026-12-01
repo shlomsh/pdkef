@@ -6,7 +6,7 @@ toolSlug: 'image-to-pdf'
 locale: 'he'
 status: 'published'
 reviewer: 'Shlomi Shemesh'
-reviewedAt: '2026-10-22'
+reviewedAt: '2026-12-01'
 reviewNotes: >-
   2026-10-22: AI draft published on Shlomi's request, not yet read by him.
   Pending his own read-through, like the Hebrew home page. The vocabulary
@@ -14,7 +14,7 @@ reviewNotes: >-
   from a measured query volume. The control labels live in
   src/tools/image-to-pdf/messages.ts.
   2026-10-22: Shlomi's read-through; no changes.
-  2026-12-01: SEO-64 accuracy fixes, AI edit, pending Shlomi's read.
+  2026-12-01: SEO-64 accuracy fixes; Shlomi read them in context, no changes.
 sourceHash: 'fnv1a64:0342f54bf69eab12'
 seoTitle: 'המרת תמונה ל-PDF בחינם - JPG או PNG לקובץ אחד בלי סימן מים | PDkef'
 seoDescription: >-
