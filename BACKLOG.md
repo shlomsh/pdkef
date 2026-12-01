@@ -2,7 +2,7 @@
 
 # Backlog
 
-The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 185 live: 80 up next, 24 then, 26 waiting, 55 parked.
+The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 185 live: 79 up next, 25 then, 26 waiting, 55 parked.
 
 ## Redact: finish removal
 
@@ -219,6 +219,7 @@ Production errors you can see, small tools that clean up after themselves, and d
 | DEBT-47 | P2 | [DEBT-47](backlog/tasks/DEBT-47.md) · Sign's funnel has a clean baseline after the dropzone routing fix |  |
 | DEBT-53 | P2 | [DEBT-53](backlog/tasks/DEBT-53.md) · A Download tapped before the build lands still downloads on an iPhone | Needs Shlomi: A check on your iPhone |
 | MEM-41 | P2 | [MEM-41](backlog/tasks/MEM-41.md) · The bundling and stub guards cannot pass on a half-working build |  |
+| MEM-52 | P2 | [MEM-52](backlog/tasks/MEM-52.md) · A tool description edit changes one file, not every page |  |
 | QUAL-55 | P2 | [QUAL-55](backlog/tasks/QUAL-55.md) · The update tests' setup stops timing out waiting for a worker to take a tab |  |
 | QUAL-56 | P2 | [QUAL-56](backlog/tasks/QUAL-56.md) · Sign's rotate-page test passes every time, not most times |  |
 
@@ -294,7 +295,6 @@ Mostly waiting on dated Search Console reads. Two small things can ship now.
 | SEO-60 | P2 | [SEO-60](backlog/tasks/SEO-60.md) · Tool-page section headings say something, and guide cards sit on the page grid | In progress |
 | SEO-61 | P2 | [SEO-61](backlog/tasks/SEO-61.md) · Put the app rating on Merge, English and Hebrew, and read whether stars lift clicks | In progress |
 | SEO-63 | P2 | [SEO-63](backlog/tasks/SEO-63.md) · The app rating on every tool page | In progress |
-| SEO-65 | P2 | [SEO-65](backlog/tasks/SEO-65.md) · Words sent after five stars without the share box ask once whether the site may show them | In progress |
 | SCAN-01 | P3 | [SCAN-01](backlog/tasks/SCAN-01.md) · Scan to PDF: its own tool at /scan-to-pdf/, sharing Image to PDF's engine, plus a how-to-scan-to-PDF guide | In progress |
 
 ### Waiting
@@ -397,7 +397,7 @@ Done and retired tickets are not listed. Their files stay in [backlog/tasks/](ba
 - Form detector accuracy: 20 done, 1 retired
 - Robustness and debt: 108 done, 4 retired
 - Unify the tools, narrow the graph: 102 done, 0 retired
-- Search and languages: 18 done, 0 retired
+- Search and languages: 19 done, 0 retired
 - Honest tests: adopt landmines: 11 done, 0 retired
 - Polish: 38 done, 2 retired
 - Sign tool architecture: 37 done, 1 retired

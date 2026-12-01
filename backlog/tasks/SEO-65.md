@@ -1,10 +1,9 @@
 ---
 id: "SEO-65"
 title: "Words sent after five stars without the share box ask once whether the site may show them"
-status: "in_progress"
+status: "done"
 priority: "P2"
 epic: "search-and-languages"
-horizon: "now"
 depends_on: ["SEO-56", "SEO-62"]
 ---
 
@@ -29,4 +28,9 @@ not consent (Planet49, CJEU 2019).
 
 - Unit tests in `src/shell/RatingModal.test.tsx` cover: unticked Send asks and sends nothing; each answer sends once
   with the right `share`; ticked Send skips the question; leaving at the question sends private.
-- Checked in the dev server in English and Hebrew.
+- Checked in the dev server in English (Merge, after a real download); the Hebrew strings are covered by a unit test.
+
+## Review
+
+A fresh reviewer found: a second send on leaving after a failed send, words editable while the question was open,
+focus lost when the question opened, and Hebrew buttons that did not agree with "המילים". All fixed with tests first.
