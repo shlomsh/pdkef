@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_COMMENT_LENGTH as WIRE_MAX_COMMENT_LENGTH } from '../src/lib/telemetry/ratingSchema.ts';
 import { NOTES_KEY as WIRE_NOTES_KEY, parseNote } from '../src/site-lib/pinnedNote.ts';
-import { approvedRows, candidates, MAX_COMMENT_LENGTH, noteFrom, NOTES_KEY } from './ratings-approve.mjs';
+import { approvedRows, candidates, declinedRows, DECLINED_KEY, declineRecord, MAX_COMMENT_LENGTH, noteFrom, NOTES_KEY } from './ratings-approve.mjs';
 
 describe('NOTES_KEY', () => {
   it('names the list the site reads, so an approval lands where it is served', () => {
@@ -80,5 +80,33 @@ describe('noteFrom', () => {
     expect(() => noteFrom(entry('   '), 'Haifa')).toThrow();
     expect(() => noteFrom(entry('a'.repeat(501)), 'Haifa')).toThrow();
     expect(parseNote(noteFrom(entry('a'.repeat(500)), 'Haifa'))).not.toBeNull();
+  });
+});
+
+describe('declined comments', () => {
+  it('leave the candidates, and their vote stays in the entries untouched', () => {
+    const entries = [entry('a'), entry('b'), entry('c')];
+    const list = candidates(entries, [], [{ comment: 'b' }]);
+    expect(list.map((c) => [c.n, c.comment])).toEqual([[1, 'a'], [3, 'c']]);
+    expect(entries).toHaveLength(3);
+  });
+
+  it('are kept in their own list, never in the notes the site serves', () => {
+    expect(DECLINED_KEY).toBe('rating:declined');
+    expect(DECLINED_KEY).not.toBe(NOTES_KEY);
+  });
+
+  it('record the comment to match on, plus the vote facts to show, so a decline can be taken back', () => {
+    expect(JSON.parse(declineRecord(entry('so-so', { n: 4 })))).toEqual({ comment: 'so-so', tool: 'merge', stars: 5, day: '2026-11-06', country: 'KE' });
+  });
+
+  it('list by raw position with stars only, no comment text', () => {
+    const rows = declinedRows([
+      JSON.stringify({ comment: 'x', tool: 'redact', stars: 5, day: '2026-11-17', country: 'US' }),
+      'not json',
+      JSON.stringify({ comment: 'y', tool: 'merge', stars: 4, day: '2026-11-23', country: 'IN' }),
+    ]);
+    expect(rows.map((r) => r.id)).toEqual(['d1', 'd3']);
+    expect(rows[1].raw).toContain('"y"');
   });
 });
