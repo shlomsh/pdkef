@@ -2,7 +2,7 @@
 //   npm run ratings:approve                          list candidates and approved notes
 //   npm run ratings:approve -- <n> "Nakuru, Kenya"   approve candidate n, with a place written by hand
 //   npm run ratings:approve -- --remove a<number>    take an approved note down
-//   npm run ratings:approve -- --decline <n>         never show candidate n: only its stars stay (the vote still counts)
+//   npm run ratings:approve -- --decline <n>         never show candidate n and any comment with the same text: only stars stay (votes still count)
 //   npm run ratings:approve -- --undecline d<number> put a declined comment back among the candidates
 import { pathToFileURL } from 'node:url';
 import { TOOL_IDS } from '../src/lib/app/toolIds.ts';
@@ -18,7 +18,7 @@ export const MAX_COMMENT_LENGTH = 500;
 
 /** Comments a person agreed to show and that are not yet notes, oldest first as the store keeps them, numbered from 1. */
 export function candidates(entries, notes, declined = []) {
-  const taken = new Set([...notes, ...declined].map((n) => n.comment));
+  const taken = new Set([...notes, ...declined].map((n) => n?.comment));
   return entries
     .filter((e) => e.share === true && typeof e.comment === 'string' && e.comment !== '')
     .map((e, i) => ({ ...e, n: i + 1 }))
@@ -46,9 +46,15 @@ export function declinedRows(strings) {
   const rows = [];
   strings.forEach((raw, i) => {
     const [record] = parseEntries([raw]);
-    if (record) rows.push({ id: `d${i + 1}`, raw, record });
+    if (record && typeof record === 'object') rows.push({ id: `d${i + 1}`, raw, record });
   });
   return rows;
+}
+
+/** One line of the declined listing: the vote facts only, never the comment. */
+export function declinedLine(row) {
+  const r = row.record;
+  return [row.id, r.day, r.tool, `${r.stars}★`, r.country ?? 'unknown'].join('  ');
 }
 
 /** The note exactly as it is stored and served. Refuses what parseNote would drop, so an approval never vanishes quietly. */
@@ -101,7 +107,7 @@ async function main() {
   const noteStrings = notesReply?.result ?? [];
   const notes = parseEntries(noteStrings);
   const declinedStrings = declinedReply?.result ?? [];
-  const declined = parseEntries(declinedStrings);
+  const declined = parseEntries(declinedStrings).filter((d) => d && typeof d === 'object');
 
   if (undecline) {
     const target = declinedRows(declinedStrings).find((r) => r.id === args[1])?.raw;
@@ -165,7 +171,7 @@ async function main() {
   const declinedList = declinedRows(declinedStrings);
   if (declinedList.length > 0) {
     console.log('\nDeclined (stars only)');
-    for (const r of declinedList) console.log([r.id, r.record.day, r.record.tool, `${r.record.stars}★`, where(r.record)].join('  '));
+    for (const r of declinedList) console.log(declinedLine(r));
   }
 }
 

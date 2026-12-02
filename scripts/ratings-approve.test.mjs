@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_COMMENT_LENGTH as WIRE_MAX_COMMENT_LENGTH } from '../src/lib/telemetry/ratingSchema.ts';
 import { NOTES_KEY as WIRE_NOTES_KEY, parseNote } from '../src/site-lib/pinnedNote.ts';
-import { approvedRows, candidates, declinedRows, DECLINED_KEY, declineRecord, MAX_COMMENT_LENGTH, noteFrom, NOTES_KEY } from './ratings-approve.mjs';
+import { approvedRows, candidates, declinedLine, declinedRows, DECLINED_KEY, declineRecord, MAX_COMMENT_LENGTH, noteFrom, NOTES_KEY } from './ratings-approve.mjs';
 
 describe('NOTES_KEY', () => {
   it('names the list the site reads, so an approval lands where it is served', () => {
@@ -108,5 +108,22 @@ describe('declined comments', () => {
     ]);
     expect(rows.map((r) => r.id)).toEqual(['d1', 'd3']);
     expect(rows[1].raw).toContain('"y"');
+  });
+
+  it('prints stars only, never the comment text', () => {
+    const [row] = declinedRows([JSON.stringify({ comment: 'secret words', tool: 'redact', stars: 5, day: '2026-11-17', country: 'US' })]);
+    const line = declinedLine(row);
+    expect(line).toBe('d1  2026-11-17  redact  5★  US');
+    expect(line).not.toContain('secret');
+  });
+
+  it('survive a stored string that is not an object', () => {
+    expect(() => candidates([entry('a')], [], ['null', '5'].flatMap((x) => declinedRows([x]).map((r) => r.record)))).not.toThrow();
+    expect(() => candidates([entry('a')], [], [null])).not.toThrow();
+  });
+
+  it('hide every comment with the same text, because the match is on the text', () => {
+    const list = candidates([entry('Great!'), entry('Great!', { country: 'IN' })], [], [{ comment: 'Great!' }]);
+    expect(list).toEqual([]);
   });
 });
