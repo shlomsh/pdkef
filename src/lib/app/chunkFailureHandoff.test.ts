@@ -6,12 +6,14 @@ const chunkError = () => new TypeError('Failed to fetch dynamically imported mod
 // A target whose listener answers like installChunkReload: preventDefault when the page will reload.
 function target(willReload: boolean) {
   const seen: unknown[] = [];
+  const opens: unknown[] = [];
   const t = new EventTarget();
   t.addEventListener(CHUNK_FAILURE_EVENT, (event) => {
-    seen.push((event as CustomEvent).detail);
+    seen.push((event as CustomEvent).detail.error);
+    opens.push((event as CustomEvent).detail.onlyThisFileOpen);
     if (willReload) event.preventDefault();
   });
-  return { t, seen };
+  return { t, seen, opens };
 }
 
 describe('handOffChunkFailure', () => {
@@ -42,6 +44,12 @@ describe('handOffChunkFailure', () => {
     const { t, seen } = target(true);
     expect(handOffChunkFailure(chunkError(), { online: false, target: t })).toBe(false);
     expect(seen).toHaveLength(0);
+  });
+  it('says whether the failed file is the only thing open; by default it is not', () => {
+    const { t, opens } = target(true);
+    handOffChunkFailure(chunkError(), { online: true, target: t });
+    handOffChunkFailure(chunkError(), { online: true, target: t, onlyThisFileOpen: true });
+    expect(opens).toEqual([false, true]);
   });
   it('with nothing listening (no reload path installed) the caller shows its error', () => {
     expect(handOffChunkFailure(chunkError(), { online: true, target: new EventTarget() })).toBe(false);

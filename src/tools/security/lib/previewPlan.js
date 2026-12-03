@@ -20,3 +20,13 @@ export function planPreview({ mode, status, noPassword }, tags = englishSecurity
   if (noPassword) return { tag: tags.tagRestricted, source: 'input', locked: false, protectedDone: false };
   return { tag: tags.tagLocked, source: 'none', locked: true, protectedDone: false };
 }
+
+/**
+ * The result cell before there is a mode: the encryption check is running, or the file could not be read.
+ * @param {Pick<import('../messages.ts').SecurityMessages, 'tagChecking' | 'tagNotReadable'>} tags
+ * @param {boolean} unreadable
+ * @returns {{ tag: string, source: 'none', locked: boolean, protectedDone: boolean }}
+ */
+export function placeholderPlan(tags, unreadable) {
+  return { tag: unreadable ? tags.tagNotReadable : tags.tagChecking, source: 'none', locked: false, protectedDone: false };
+}

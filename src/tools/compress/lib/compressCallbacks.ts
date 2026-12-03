@@ -2,6 +2,7 @@ import type { MutableRef, Dispatch, StateUpdater } from 'preact/hooks';
 import type { Built } from '#lib/output/usePreparedOutput.ts';
 import { throwIfAborted } from '#lib/output/abort.js';
 import { deriveFileKind } from '#lib/handoff/fileKind.js';
+import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
@@ -134,6 +135,10 @@ interface CompressCallbacksInput {
   /** Told the failure the moment it is judged offline, so the card reads that verdict instead of deciding again at render. */
   onOffline?: (err: unknown) => void;
   isOnline?: () => boolean;
+  /** PDK-134: where a stale-build chunk failure is announced (a test supplies one; undefined is window). */
+  chunkFailureTarget?: EventTarget;
+  /** PDK-134: the page is reloading onto the current build, so the tool goes back to its empty state. */
+  onChunkReload?: () => void;
 }
 
 export interface CompressCallbacks {
@@ -143,7 +148,7 @@ export interface CompressCallbacks {
 }
 
 /** The build, failure and landing callbacks usePreparedOutput is handed; the island assigns them each render. */
-export function createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement, offlineNotReady, onOffline, isOnline = () => navigator.onLine }: CompressCallbacksInput): CompressCallbacks {
+export function createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement, offlineNotReady, onOffline, isOnline = () => navigator.onLine, chunkFailureTarget, onChunkReload }: CompressCallbacksInput): CompressCallbacks {
   // One build: reads the options and the file through refs (the render that carries them may not have
   // happened yet), and touches no state but the run counter. It returns what to land.
   const build = async (signal: AbortSignal, reportProgress: (fraction: number) => void): Promise<Built<CompressMeta>> => {
@@ -167,6 +172,11 @@ export function createCompressCallbacks({ t, machine, compare, currentFileRef, o
   };
 
   const fail = (err: unknown) => {
+    // PDK-134: a stale build's missing chunk, online: the page is reloading, so no error and no report.
+    if (handOffChunkFailure(err, { online: isOnline(), target: chunkFailureTarget, onlyThisFileOpen: true })) {
+      onChunkReload?.();
+      return;
+    }
     // MEM-44: the engine could not be fetched with no connection: not a bug and not a bad file, so nothing is reported.
     if (offlineNotReady && isOfflineEngineFailure(err, isOnline())) {
       onOffline?.(err);

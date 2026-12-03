@@ -327,6 +327,61 @@ describe('what the island reports (DEBT-44)', () => {
     });
   });
 
+  // PDK-134: online, the same failure is a stale build; the page reloads, so the file just goes.
+  describe('the PDF engine chunk is from a stale build', () => {
+    class EngineMissingFile extends File {
+      override async arrayBuffer(): Promise<ArrayBuffer> {
+        throw new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
+      }
+    }
+    const pick = async (file: File, target: EventTarget, isOnline = () => true) => {
+      act(() => render(<PdfMergeTool isOnline={isOnline} chunkFailureTarget={target} />, host));
+      await addToIsland([await pagesPdf([100, 100], 'a.pdf'), file]);
+      await waitUntil(() => rowsRead());
+      await harness.flush();
+    };
+    const rowNames = () => Array.from(host.querySelectorAll('ul[aria-describedby="reorder-hint"] > li')).map((r) => r.textContent ?? '');
+
+    it('listener takes it: the file is dropped, nothing is shown as failed, nothing is reported', async () => {
+      const target = new EventTarget();
+      target.addEventListener('pdkef:chunk-failure', (e) => e.preventDefault());
+      await pick(new EngineMissingFile(['x'], 'b.pdf', { type: 'application/pdf' }), target);
+      await waitUntil(() => rowNames().length === 1);
+      expect(rowNames().join('')).not.toContain('b.pdf');
+      expect(alertText()).toBeUndefined();
+      expect(harness.reports()).toEqual([]);
+    });
+
+    it('listener declines: the file is the unreadable-file error and is reported', async () => {
+      const target = new EventTarget();
+      await pick(new EngineMissingFile(['x'], 'b.pdf', { type: 'application/pdf' }), target);
+      await waitUntil(() => alertText() !== undefined);
+      expect(alertText()).toContain('"b.pdf" could not be read');
+      expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'inspect_pdf' }]);
+    });
+
+    it('a damaged file online never reaches the listener', async () => {
+      const target = new EventTarget();
+      let calls = 0;
+      target.addEventListener('pdkef:chunk-failure', (e) => { calls += 1; e.preventDefault(); });
+      await pick(new File([new TextEncoder().encode('%PDF-1.4 this is not a PDF')], 'broken.pdf', { type: 'application/pdf' }), target);
+      await waitUntil(() => alertText() !== undefined);
+      expect(alertText()).toContain('"broken.pdf" could not be read');
+      expect(calls).toBe(0);
+    });
+
+    it('offline: the offline line, and the listener is not asked', async () => {
+      const target = new EventTarget();
+      let calls = 0;
+      target.addEventListener('pdkef:chunk-failure', (e) => { calls += 1; e.preventDefault(); });
+      await pick(new EngineMissingFile(['x'], 'b.pdf', { type: 'application/pdf' }), target, () => false);
+      await waitUntil(() => alertText() !== undefined);
+      expect(alertText()).toContain("You're offline");
+      expect(calls).toBe(0);
+      expect(harness.reports()).toEqual([]);
+    });
+  });
+
   it('still counts a failure of the merge run itself', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const bytes = new Uint8Array(await (await pagesPdf([110, 110], 'b.pdf')).arrayBuffer());

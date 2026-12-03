@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { useReducer } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { useScanBoard } from './useScanBoard.ts';
 import { useScanPages } from './useScanPages.ts';
 import { useScanRefs } from './useScanRefs.ts';
@@ -25,6 +26,8 @@ describe('useScanPages', () => {
   let work: ScanWork;
   let board: ReturnType<typeof useScanBoard>;
   let online = true;
+  // One target for the render that built the callbacks (they capture it once); a test adds its listener.
+  let chunkTarget = new EventTarget();
 
   // The hooks the island builds it from, none of them replaced. The page list stays empty: no page is
   // watched for a result, so a test hands the queue the one run it looks at.
@@ -34,12 +37,13 @@ describe('useScanPages', () => {
     board = useScanBoard();
     const refs = useScanRefs();
     work = refs.work;
-    pages = useScanPages({ pages: [], setPages: () => undefined, work, unmountedRef: refs.unmountedRef, dispatch, settings, ...board, isOnline: () => online });
+    pages = useScanPages({ pages: [], setPages: () => undefined, work, unmountedRef: refs.unmountedRef, dispatch, settings, ...board, isOnline: () => online, chunkFailureTarget: chunkTarget });
     return null;
   }
 
   beforeEach(() => {
     online = true;
+    chunkTarget = new EventTarget();
     harness = installToolHarness({ trackIndexedDb: true });
     host = document.createElement('div');
     act(() => { render(<Probe />, host); });
@@ -73,9 +77,9 @@ describe('useScanPages', () => {
   // MEM-44: the pipeline chunk failing to load with no connection is not an unreadable photo.
   describe('the pipeline chunk could not be fetched', () => {
     const chunkFailure = () => new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/scanPipeline.js');
-    const addOne = async () => {
+    const addOne = async (failure: Error = chunkFailure()) => {
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the chunk fails only when the network is gone, which jsdom cannot show.
-      vi.mocked(pipeline.inspectPhoto).mockRejectedValueOnce(chunkFailure());
+      vi.mocked(pipeline.inspectPhoto).mockRejectedValueOnce(failure);
       act(() => { pages.addFiles([brokenPhoto('a.jpg')]); });
       await waitUntil(() => expect(pipeline.inspectPhoto).toHaveBeenCalled());
       await harness.flush();
@@ -93,6 +97,44 @@ describe('useScanPages', () => {
       await addOne();
       expect(board.rejectedFiles).toEqual([]);
       expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'scan_inspect_photo' }]);
+    });
+
+    // PDK-134: a stale-build chunk failure online goes to the reload path first.
+    const listening = (prevent: boolean) => {
+      let heard = 0;
+      chunkTarget.addEventListener(CHUNK_FAILURE_EVENT, (e) => { heard++; if (prevent) e.preventDefault(); });
+      return () => heard;
+    };
+
+    it('online, handed over and taken: no notice, no report', async () => {
+      const heard = listening(true);
+      await addOne();
+      expect(heard()).toBe(1);
+      expect(board.rejectedFiles).toEqual([]);
+      expect(harness.reports()).toEqual([]);
+    });
+
+    it('online, handed over and declined: reported as before', async () => {
+      const heard = listening(false);
+      await addOne();
+      expect(heard()).toBe(1);
+      expect(board.rejectedFiles).toEqual([]);
+      expect(harness.reports()).toMatchObject([{ step: 'scan_inspect_photo' }]);
+    });
+
+    it('a damaged photo online: reported as before, the listener is not called', async () => {
+      const heard = listening(true);
+      await addOne(new Error('bad image'));
+      expect(heard()).toBe(0);
+      expect(harness.reports()).toMatchObject([{ step: 'scan_inspect_photo' }]);
+    });
+
+    it('offline: the offline notice, the listener is not called', async () => {
+      online = false;
+      const heard = listening(true);
+      await addOne();
+      expect(heard()).toBe(0);
+      expect(board.rejectedFiles).toEqual([{ name: 'a.jpg', reason: 'offline' }]);
     });
   });
 

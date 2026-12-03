@@ -260,6 +260,80 @@ describe('loadPdf lifecycle', () => {
       expect(reportError).toHaveBeenCalledOnce();
     });
 
+    // PDK-134: online, a stale-build chunk failure is handed to the reload path, which owns the outcome.
+    describe('a stale-build engine chunk, online', () => {
+      const listen = (preventDefault: boolean) => {
+        const target = new EventTarget();
+        const heard: unknown[] = [];
+        target.addEventListener('pdkef:chunk-failure', (event) => {
+          heard.push(event);
+          if (preventDefault) event.preventDefault();
+        });
+        return { target, heard };
+      };
+
+      it('a reload that takes it: no error, nothing reported, load failure never set', async () => {
+        vi.spyOn(console, 'error');
+        vi.mocked(reportError).mockClear();
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build moved on, which jsdom cannot show.
+        vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+        const { target, heard } = listen(true);
+        const setLoadFailure = vi.fn();
+        const config = options({ isOnline: () => true, chunkFailureTarget: target, setLoadFailure });
+
+        await loadPdf(config);
+
+        expect(heard).toHaveLength(1);
+        expect(config.setStatus).not.toHaveBeenCalledWith('error');
+        expect(config.setAnnouncement).not.toHaveBeenCalled();
+        expect(reportError).not.toHaveBeenCalled();
+        expect(console.error).not.toHaveBeenCalled();
+        expect(setLoadFailure.mock.calls).toEqual([[null]]);
+      });
+
+      it('a reload that declines: the generic failure, reported, as before', async () => {
+        vi.spyOn(console, 'error');
+        vi.mocked(reportError).mockClear();
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build moved on, which jsdom cannot show.
+        vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+        const { target, heard } = listen(false);
+        const config = options({ isOnline: () => true, chunkFailureTarget: target });
+
+        await loadPdf(config);
+
+        expect(heard).toHaveLength(1);
+        expect(config.setStatus).toHaveBeenLastCalledWith('error');
+        expect(config.setAnnouncement).toHaveBeenLastCalledWith('Failed to load PDF file.');
+        expect(reportError).toHaveBeenCalledOnce();
+      });
+
+      it('a damaged file is never handed over', async () => {
+        vi.spyOn(console, 'error');
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a parse failure with a known message, without a fixture for it.
+        vi.mocked(getPdfjs).mockRejectedValueOnce(new Error('Invalid PDF structure'));
+        const { target, heard } = listen(true);
+        const config = options({ isOnline: () => true, chunkFailureTarget: target });
+
+        await loadPdf(config);
+
+        expect(heard).toHaveLength(0);
+        expect(config.setAnnouncement).toHaveBeenLastCalledWith('Failed to load PDF file.');
+      });
+
+      it('offline is never handed over', async () => {
+        vi.spyOn(console, 'error');
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+        vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+        const { target, heard } = listen(true);
+        const config = options({ isOnline: () => false, chunkFailureTarget: target });
+
+        await loadPdf(config);
+
+        expect(heard).toHaveLength(0);
+        expect(config.setStatus).toHaveBeenLastCalledWith('error');
+      });
+    });
+
     it('offline: a damaged file is still the generic failure', async () => {
       vi.spyOn(console, 'error');
       const config = options({ bytes: toBuffer(fixture('truncated')), isOnline: () => false });

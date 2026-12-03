@@ -15,6 +15,7 @@ import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
+import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 
 vi.mock('../lib/compressImages.js', { spy: true });
@@ -27,8 +28,8 @@ const FAST_QUIET: QuietPolicy = { baseMs: 5, stepMs: 0, maxMs: 5, burstWindowMs:
 
 type Api = ReturnType<typeof useCompressTool>;
 
-function Harness({ apiRef, quietPolicy = FAST_QUIET }: { apiRef: { current: Api | null }; quietPolicy?: QuietPolicy }) {
-  apiRef.current = useCompressTool({ quietPolicy });
+function Harness({ apiRef, quietPolicy = FAST_QUIET, chunkFailureTarget }: { apiRef: { current: Api | null }; quietPolicy?: QuietPolicy; chunkFailureTarget?: EventTarget }) {
+  apiRef.current = useCompressTool({ quietPolicy, chunkFailureTarget });
   return null;
 }
 
@@ -185,6 +186,60 @@ describe('useFileIntake', () => {
     probing.release();
     await waitUntil(() => expect(engineCalls()).toBe(1), { timeout: 2000 });
     await ready();
+  });
+
+  // PDK-134: the encryption probe loads the PDF engine; a stale-build chunk failure there is not a bad file.
+  describe('a stale-build chunk failure while opening a PDF', () => {
+    const chunkError = () => new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
+    const mountListening = (accept: boolean) => {
+      const target = new EventTarget();
+      const heard = { calls: 0 };
+      target.addEventListener(CHUNK_FAILURE_EVENT, (e) => {
+        heard.calls += 1;
+        if (accept) e.preventDefault();
+      });
+      act(() => render(<Harness apiRef={api} chunkFailureTarget={target} />, root));
+      return heard;
+    };
+
+    // A real File whose read fails the way the probe's engine load does: the catch in checkEncryption sees `error`.
+    const unreadablePdf = (error: Error) => {
+      const file = pdf('doc.pdf');
+      const read = file.arrayBuffer.bind(file);
+      let first = true; // only the encryption probe's read fails; later reads (analysis, the run) see the real bytes
+      file.arrayBuffer = () => {
+        if (!first) return read();
+        first = false;
+        return Promise.reject(error);
+      };
+      return file;
+    };
+
+    it('online, a reload that takes it reports nothing and leaves the empty state', async () => {
+      mountListening(true);
+      await add(unreadablePdf(chunkError()));
+      await act(async () => { await drainPromises(); });
+      expect(reportError).not.toHaveBeenCalled();
+      expect(api.current!.file).toBeNull();
+      expect(api.current!.machine.read().runnable).toBe(false);
+    });
+
+    it('online, a reload that declines is reported and the file carries on as today', async () => {
+      const heard = mountListening(false);
+      await add(unreadablePdf(chunkError()));
+      await act(async () => { await drainPromises(); });
+      expect(heard.calls).toBe(1);
+      expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.anything(), 'check_encryption');
+      expect(api.current!.file?.name).toBe('doc.pdf');
+    });
+
+    it('a damaged file online is reported and the reload is never asked', async () => {
+      const heard = mountListening(true);
+      await add(unreadablePdf(new Error('boom')));
+      await act(async () => { await drainPromises(); });
+      expect(heard.calls).toBe(0);
+      expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.anything(), 'check_encryption');
+    });
   });
 
   describe('the PDF analysis', () => {

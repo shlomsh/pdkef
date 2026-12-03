@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'preact/hooks';
 import { isAbortError } from '#lib/output/abort.js';
+import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import type { SkippedFile } from '../components/ScanSkippedNotice.tsx';
@@ -19,19 +20,23 @@ interface PdfPagesInput {
   inspect: (page: ScanPage) => void;
   /** Read at the catch (MEM-44); a test supplies it. */
   isOnline?: () => boolean;
+  /** Where a stale-build chunk failure is announced (PDK-134); a test supplies it, window otherwise. */
+  chunkFailureTarget?: EventTarget;
 }
 
 /** PDFs coming in: each sheet becomes one page per book page, appearing as the sheet finishes. pdf.js and
  * the sheet reader load only here, when a PDF arrives, so a photo scan ships neither. */
-export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skipped, inspect, isOnline = () => navigator.onLine }: PdfPagesInput) {
+export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skipped, inspect, isOnline = () => navigator.onLine, chunkFailureTarget }: PdfPagesInput) {
   useEffect(() => () => work.cancelPdfImport(), []);
 
   return useCallback(async (pdfs: File[]) => {
     const { signal } = work.pdfImport;
     // MEM-44: an engine chunk that could not be fetched offline is not a damaged file, and not reported.
-    /** Returns true when the import is over (aborted or unmounted), so the caller stops. */
+    /** Returns true when the import is over (aborted, unmounted, or the page is reloading onto the current build), so the caller stops. */
     const failed = (err: unknown, name: string): boolean => {
       if (isAbortError(err) || signal.aborted || unmountedRef.current) return true;
+      // PDK-134: a stale-build chunk failure reloads the page: no notice, no report.
+      if (handOffChunkFailure(err, { online: isOnline(), target: chunkFailureTarget })) return true;
       const offline = isOfflineEngineFailure(err, isOnline());
       if (!offline) reportError('pdf_tool_run', err, 'scan_open_pdf');
       skipped([{ name, reason: offline ? 'offline' : 'pdf' }]);

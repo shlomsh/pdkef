@@ -32,7 +32,7 @@ describe('decideChunkReload', () => {
   });
 });
 
-function setup(opts: { held?: boolean; online?: boolean; heldAfterFlush?: boolean; storage?: Storage | null; flush?: () => Promise<void>; store?: Map<string, string>; settle?: () => Promise<void> } = {}) {
+function setup(opts: { exportHeld?: boolean; held?: boolean; online?: boolean; heldAfterFlush?: boolean; storage?: Storage | null; flush?: () => Promise<void>; store?: Map<string, string>; settle?: () => Promise<void> } = {}) {
   const listeners = new Map<string, (event: any) => void>();
   const calls: string[] = [];
   const store = opts.store ?? new Map<string, string>();
@@ -60,6 +60,7 @@ function setup(opts: { held?: boolean; online?: boolean; heldAfterFlush?: boolea
     now: () => t,
     flush,
     isHeld: () => held,
+    isExportHeld: () => !!opts.exportHeld,
     isOnline: () => opts.online !== false,
     settle: opts.settle ?? (async () => {}),
   });
@@ -115,9 +116,46 @@ describe('installChunkReload while the page is leaving', () => {
 });
 
 describe('installChunkReload', () => {
+  // PDK-134: an 'open' hold guards a file that only sits in memory; when the file that just failed is all that is open, nothing is lost.
+  const handed = (onlyThisFileOpen: boolean) => ({ detail: { error: new TypeError('Failed to fetch dynamically imported module'), onlyThisFileOpen }, preventDefault: vi.fn() });
+  it('a handed-over failure with only the failed file open reloads past an open hold', async () => {
+    const s = setup({ held: true });
+    const event = handed(true);
+    s.listeners.get('pdkef:chunk-failure')!(event);
+    await flushMicrotasks();
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(s.win.location.reload).toHaveBeenCalledTimes(1);
+  });
+  it('the same failure seen first as a preload error, then handed over with only the file open, reloads past the open hold', async () => {
+    const s = setup({ held: true });
+    const preload = preloadEvent();
+    s.listeners.get('vite:preloadError')!(preload);
+    expect(preload.preventDefault).not.toHaveBeenCalled();
+    const event = handed(true);
+    s.listeners.get('pdkef:chunk-failure')!(event);
+    await flushMicrotasks();
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(s.win.location.reload).toHaveBeenCalledTimes(1);
+  });
+  it('an export in flight still holds it, even with only the failed file open', async () => {
+    const s = setup({ held: true, exportHeld: true });
+    const event = handed(true);
+    s.listeners.get('pdkef:chunk-failure')!(event);
+    await flushMicrotasks();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(s.win.location.reload).not.toHaveBeenCalled();
+  });
+  it('a handed-over failure with other work open respects the open hold', async () => {
+    const s = setup({ held: true });
+    const event = handed(false);
+    s.listeners.get('pdkef:chunk-failure')!(event);
+    await flushMicrotasks();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(s.win.location.reload).not.toHaveBeenCalled();
+  });
   it('a failure a tool caught and handed over reloads like an escaped one and says so', async () => {
     const s = setup();
-    const event = { detail: new TypeError('Failed to fetch dynamically imported module'), preventDefault: vi.fn() };
+    const event = { detail: { error: new TypeError('Failed to fetch dynamically imported module'), onlyThisFileOpen: false }, preventDefault: vi.fn() };
     s.listeners.get('pdkef:chunk-failure')!(event);
     await flushMicrotasks();
     expect(event.preventDefault).toHaveBeenCalledTimes(1);
@@ -127,10 +165,10 @@ describe('installChunkReload', () => {
   it('a handed-over failure on the reloaded page, inside the window, does not reload and lets the tool show its error', async () => {
     const store = new Map<string, string>();
     const first = setup({ store });
-    first.listeners.get('pdkef:chunk-failure')!({ detail: new TypeError('Failed to fetch dynamically imported module'), preventDefault: vi.fn() });
+    first.listeners.get('pdkef:chunk-failure')!({ detail: { error: new TypeError('Failed to fetch dynamically imported module'), onlyThisFileOpen: false }, preventDefault: vi.fn() });
     await flushMicrotasks();
     const second = setup({ store });
-    const event = { detail: new TypeError('Failed to fetch dynamically imported module'), preventDefault: vi.fn() };
+    const event = { detail: { error: new TypeError('Failed to fetch dynamically imported module'), onlyThisFileOpen: false }, preventDefault: vi.fn() };
     second.listeners.get('pdkef:chunk-failure')!(event);
     await flushMicrotasks();
     expect(event.preventDefault).not.toHaveBeenCalled();

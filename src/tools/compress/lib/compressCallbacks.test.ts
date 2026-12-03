@@ -14,11 +14,14 @@ import { useCompressMachine } from '../state/useCompressMachine.ts';
 import { compressImageToTarget } from './compressImage.js';
 import { compressPdf, compressPdfToTarget } from './compress.js';
 import { compressPdfImages, compressPdfImagesToTarget } from './compressImages.js';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { createCompressCallbacks, superseded } from './compressCallbacks.ts';
 
 vi.mock('./compressImage.js', { spy: true });
 vi.mock('./compress.js', { spy: true });
 vi.mock('./compressImages.js', { spy: true });
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the real compressor decodes the photo with createImageBitmap or a blob: Image, which jsdom lacks.
 vi.mocked(compressImageToTarget).mockImplementation((async (file: File) => ({
@@ -44,8 +47,9 @@ function realCompare() {
   return ref;
 }
 
-function setup(fileName = 'photo.png', { gateOpen = true, online = true } = {}) {
+function setup(fileName = 'photo.png', { gateOpen = true, online = true, chunkFailureTarget }: { gateOpen?: boolean; online?: boolean; chunkFailureTarget?: EventTarget } = {}) {
   const onOffline = vi.fn();
+  const onChunkReload = vi.fn();
   const file = new File([new Uint8Array(100)], fileName, { type: 'image/png' });
   const machine = realMachine();
   act(() => {
@@ -64,8 +68,10 @@ function setup(fileName = 'photo.png', { gateOpen = true, online = true } = {}) 
     offlineNotReady: 'offline line',
     onOffline,
     isOnline: () => online,
+    chunkFailureTarget,
+    onChunkReload,
   });
-  return { file, machine, compare, setAnnouncement, callbacks, onOffline };
+  return { file, machine, compare, setAnnouncement, callbacks, onOffline, onChunkReload };
 }
 
 describe('superseded', () => {
@@ -135,6 +141,58 @@ describe('createCompressCallbacks', () => {
     const { callbacks, setAnnouncement } = setup('photo.png', { online: true });
     callbacks.fail(new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js'));
     expect(setAnnouncement).toHaveBeenCalledWith(t.imageFailed);
+  });
+
+  // PDK-134: a stale-build chunk failure online is handed to MEM-38's reload, not shown as a bad file.
+  describe('a stale-build chunk failure', () => {
+    const chunkError = () => new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
+    const listening = (accept: boolean) => {
+      const target = new EventTarget();
+      const heard = { calls: 0 };
+      target.addEventListener(CHUNK_FAILURE_EVENT, (e) => {
+        heard.calls += 1;
+        if (accept) e.preventDefault();
+      }, { passive: false });
+      return { target, heard };
+    };
+
+    it('online, a reload that takes it shows no error, reports nothing and goes back to the empty state', () => {
+      const { target } = listening(true);
+      const { callbacks, setAnnouncement, onChunkReload, onOffline } = setup('photo.png', { chunkFailureTarget: target });
+      callbacks.fail(chunkError());
+      expect(onChunkReload).toHaveBeenCalledTimes(1);
+      expect(setAnnouncement).not.toHaveBeenCalled();
+      expect(onOffline).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('online, a reload that declines leaves the error as it is today', () => {
+      const { target, heard } = listening(false);
+      const { callbacks, setAnnouncement, onChunkReload } = setup('photo.png', { chunkFailureTarget: target });
+      callbacks.fail(chunkError());
+      expect(heard.calls).toBe(1);
+      expect(onChunkReload).not.toHaveBeenCalled();
+      expect(setAnnouncement).toHaveBeenCalledWith(t.imageFailed);
+      expect(reportError).toHaveBeenCalledTimes(1);
+    });
+
+    it('a damaged file online is an error and the reload is never asked', () => {
+      const { target, heard } = listening(true);
+      const { callbacks, setAnnouncement, onChunkReload } = setup('photo.png', { chunkFailureTarget: target });
+      callbacks.fail(new Error('boom'));
+      expect(heard.calls).toBe(0);
+      expect(onChunkReload).not.toHaveBeenCalled();
+      expect(setAnnouncement).toHaveBeenCalledWith(t.imageFailed);
+    });
+
+    it('offline keeps the offline line and the reload is never asked', () => {
+      const { target, heard } = listening(true);
+      const { callbacks, setAnnouncement, onChunkReload } = setup('photo.png', { online: false, chunkFailureTarget: target });
+      callbacks.fail(chunkError());
+      expect(heard.calls).toBe(0);
+      expect(onChunkReload).not.toHaveBeenCalled();
+      expect(setAnnouncement).toHaveBeenCalledWith('offline line');
+    });
   });
 
   it('land tells the machine, announces, clears and opens the compare', async () => {

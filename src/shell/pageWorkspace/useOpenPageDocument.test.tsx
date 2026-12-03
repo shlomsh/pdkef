@@ -5,6 +5,7 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { loadPdfWithPages } from '#lib/pdf/loadPdfPages.ts';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
+import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { recentActions, resetActionTrailForTests } from '#lib/telemetry/actionTrail.ts';
 import { repairedPdfLoader, useOpenPageDocument, type OpenPageDocument, type OpenPageDocumentOptions } from './useOpenPageDocument.ts';
@@ -219,6 +220,73 @@ describe('useOpenPageDocument', () => {
       expect(announce).toHaveBeenLastCalledWith('failed');
       expect(current.loadFailure).toBeNull();
       expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.anything(), 'load_document');
+    });
+  });
+
+  // PDK-134: a stale-build chunk failure is handed to the reload path; when it takes it, the page is reloading.
+  describe('a stale-build chunk failure', () => {
+    const chunkFailure = () => new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
+    const offlineMessages = { ...messages, offlineNotReady: 'offline, not ready' };
+
+    it('online, reload taken: no error, no report, back to the empty state', async () => {
+      vi.spyOn(console, 'error');
+      const target = new EventTarget();
+      const seen = vi.fn();
+      target.addEventListener(CHUNK_FAILURE_EVENT, (e) => { seen(); e.preventDefault(); });
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build changed under the page, which jsdom cannot show.
+      vi.mocked(loadPdfWithPages).mockRejectedValueOnce(chunkFailure());
+      mount({ messages: offlineMessages, isOnline: () => true, chunkFailureTarget: target });
+      await act(async () => { current.open(await pdfOfPages('a.pdf', 1)); });
+      await waitUntil(() => seen.mock.calls.length > 0);
+      await flush();
+      expect(reportError).not.toHaveBeenCalledWith('pdf_tool_run', expect.anything(), 'load_document');
+      expect(current.loadStatus).toBe('idle');
+      expect(current.loadFailure).toBeNull();
+      expect(current.file).toBeNull();
+      expect(current.workingFile).toBeNull();
+      expect(current.pageCount).toBe(0);
+      expect(announce).not.toHaveBeenCalled();
+    });
+
+    it('online, reload declined: the error is handled as before', async () => {
+      vi.spyOn(console, 'error');
+      const target = new EventTarget();
+      target.addEventListener(CHUNK_FAILURE_EVENT, () => {});
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build changed under the page, which jsdom cannot show.
+      vi.mocked(loadPdfWithPages).mockRejectedValueOnce(chunkFailure());
+      mount({ messages: offlineMessages, isOnline: () => true, chunkFailureTarget: target });
+      await act(async () => { current.open(await pdfOfPages('a.pdf', 1)); });
+      await waitUntil(() => current.loadStatus === 'error');
+      expect(announce).toHaveBeenLastCalledWith('failed');
+      expect(current.loadFailure).toBeNull();
+      expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.anything(), 'load_document');
+    });
+
+    it('online damaged file: the error shows and the listener is never called', async () => {
+      vi.spyOn(console, 'error');
+      const target = new EventTarget();
+      const seen = vi.fn();
+      target.addEventListener(CHUNK_FAILURE_EVENT, (e) => { seen(); e.preventDefault(); });
+      mount({ isOnline: () => true, chunkFailureTarget: target });
+      await act(async () => { current.open(new File(['this is not a pdf'], 'x.pdf', { type: 'application/pdf' })); });
+      await waitUntil(() => current.loadStatus === 'error');
+      expect(seen).not.toHaveBeenCalled();
+      expect(announce).toHaveBeenLastCalledWith('failed');
+      expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.anything(), 'load_document');
+    });
+
+    it('offline: the offline line, and the listener is never called', async () => {
+      vi.spyOn(console, 'error');
+      const target = new EventTarget();
+      const seen = vi.fn();
+      target.addEventListener(CHUNK_FAILURE_EVENT, (e) => { seen(); e.preventDefault(); });
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+      vi.mocked(loadPdfWithPages).mockRejectedValueOnce(chunkFailure());
+      mount({ messages: offlineMessages, isOnline: () => false, chunkFailureTarget: target });
+      await act(async () => { current.open(await pdfOfPages('a.pdf', 1)); });
+      await waitUntil(() => current.loadStatus === 'error');
+      expect(seen).not.toHaveBeenCalled();
+      expect(current.loadFailure).toBe('offline-not-ready');
     });
   });
 });

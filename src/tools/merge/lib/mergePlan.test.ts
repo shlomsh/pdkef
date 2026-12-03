@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  dropEntry,
   fileOrder,
   insertPages,
   isGrouped,
@@ -233,5 +234,20 @@ describe('sanitizeOutputName', () => {
 
   it('returns an empty string for a name that is only path separators and control characters', () => {
     expect(sanitizeOutputName('//\\\\ ')).toBe('');
+  });
+});
+
+describe('dropEntry', () => {
+  it('removes the entry and its pages and keeps the rest', () => {
+    const file = (name: string) => new File(['x'], name);
+    const model = {
+      entries: [{ id: 1, file: file('a.pdf') }, { id: 2, file: file('b.pdf') }] as never[],
+      plan: [{ fileId: 1, page: 0 }, { fileId: 2, page: 0 }] as never[],
+      sortMode: 'added' as const,
+    };
+    const next = dropEntry(model, 2);
+    expect(next.entries.map((e: { id: number }) => e.id)).toEqual([1]);
+    expect(next.plan).toEqual([{ fileId: 1, page: 0 }]);
+    expect(next.sortMode).toBe('added');
   });
 });

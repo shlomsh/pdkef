@@ -4,6 +4,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { classifyPdfOpen } from '#lib/pdf/pdfEncryption.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
+import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 
 type LoadStatus = 'loading' | 'editing' | 'error';
 
@@ -71,6 +72,8 @@ interface PdfLoadOptions {
   setLoadFailure?: (failure: 'offline-not-ready' | null) => void;
   /** Read at the catch; a test supplies it. */
   isOnline?: () => boolean;
+  /** PDK-134: where a stale-build chunk failure is announced; defaults to `window`. A test supplies it. */
+  chunkFailureTarget?: EventTarget;
 }
 
 export interface PdfLoadController {
@@ -109,6 +112,7 @@ export async function loadPdf({
   retireDocument,
   setLoadFailure,
   isOnline = () => navigator.onLine,
+  chunkFailureTarget,
 }: PdfLoadOptions) {
   const t: Required<PdfLoadMessages> = { ...englishPdfLoadMessages, ...messages };
   // A replacement is an ownership transfer: make the old load unable to write
@@ -196,6 +200,8 @@ export async function loadPdf({
       onNeedsUnlock(classifyPdfOpen({ opened: false, error }) as 'needs-password');
       return;
     }
+    // PDK-134: the page is reloading onto the current build, so no error, no report; status stays as it is.
+    if (handOffChunkFailure(error, { online: isOnline(), target: chunkFailureTarget })) return;
     // MEM-44: not a bug and not a bad file, so nothing is reported.
     if (isOfflineEngineFailure(error, isOnline())) {
       if (isCurrent()) setLoadFailure?.('offline-not-ready');

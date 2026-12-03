@@ -22,9 +22,9 @@
  * injected dependencies so it runs against fakes. The reporter loads on demand
  * (appUpdate.ts does the same): every page carries this file, few ever need it.
  */
-import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
+import { CHUNK_FAILURE_EVENT, type ChunkFailureDetail } from '#lib/app/chunkFailureHandoff.ts';
 import { isChunkLoadFailure } from '#lib/app/chunkLoadFailure.ts';
-import { flushBeforeUpdateReload, isUpdateHeld } from '#lib/appUpdate/updateHolds.ts';
+import { flushBeforeUpdateReload, isExportInFlight, isUpdateHeld } from '#lib/appUpdate/updateHolds.ts';
 
 /** @testSeam */
 export const CHUNK_RELOAD_WINDOW_MS = 60_000;
@@ -67,6 +67,8 @@ interface ChunkReloadDeps {
   report?: Report;
   flush?: () => Promise<void>;
   isHeld?: () => boolean;
+  /** Whether an export is in flight: the one hold a failure with nothing else open still waits for (PDK-134). */
+  isExportHeld?: () => boolean;
   isOnline?: () => boolean;
   /** Resolves once a failure has had time to show it was a navigation away (SETTLE_MS by default). */
   settle?: () => Promise<void>;
@@ -92,6 +94,7 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   const report = deps.report ?? lazyReport;
   const flush = deps.flush ?? flushBeforeUpdateReload;
   const isHeld = deps.isHeld ?? isUpdateHeld;
+  const isExportHeld = deps.isExportHeld ?? isExportInFlight;
   const isOnline = deps.isOnline ?? (() => navigator.onLine !== false);
   const settle = deps.settle ?? (() => new Promise<void>((resolve) => { setTimeout(resolve, SETTLE_MS); }));
   // Set once a reload is under way; the page is going away.
@@ -100,6 +103,7 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   let reported = false;
   // A failure is waiting for settle(); holds what its decision said, so a second failure gets the same answer.
   let pendingWillReload: boolean | null = null;
+  let pendingOnlyThisFile = false; // the waiting failure was handed over with only the failed file open
   let leaving = false;
 
   function readLastReload(): number | null {
@@ -148,10 +152,13 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
     });
   }
 
-  function decideNow(): { decision: ChunkReloadDecision; at: number } {
+  /** With only the failed file open, an 'open' hold guards nothing: only an export in flight holds. */
+  const heldFor = (onlyThisFileOpen: boolean) => (onlyThisFileOpen ? isExportHeld() : isHeld());
+
+  function decideNow(onlyThisFileOpen: boolean): { decision: ChunkReloadDecision; at: number } {
     const at = now();
     const decision = decideChunkReload({
-      held: isHeld(),
+      held: heldFor(onlyThisFileOpen),
       online: isOnline(),
       canRecord: canRecord(at),
       lastReloadAt: readLastReload(),
@@ -161,8 +168,8 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   }
 
   /** Runs once the failure has settled and the page is staying. */
-  function act(error: unknown): void {
-    const { decision, at } = decideNow();
+  function act(error: unknown, onlyThisFileOpen: boolean): void {
+    const { decision, at } = decideNow(onlyThisFileOpen);
     if (decision !== 'reload') {
       reported = true;
       void send(error, REPORT_STEP[decision]); // reason: send() catches its own rejection; the page carries on
@@ -178,7 +185,7 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
     void Promise.allSettled([sent, flush()]).then(() => { // reason: allSettled never rejects; the page reloads or stays
       // A hold can start while the flush runs (an export began): leave the page be.
       // A second report is sent here, it says why this reload did not happen.
-      if (isHeld()) {
+      if (heldFor(onlyThisFileOpen)) {
         void send(error, REPORT_STEP['report-held']); // reason: send() catches its own rejection
         return;
       }
@@ -192,16 +199,24 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
    * same message as a missing chunk, and reloading then would take the person back to the page they
    * were leaving. Once the page is gone the timer never fires; if it is still leaving, nothing happens.
    */
-  function handle(error: unknown): boolean {
+  function handle(error: unknown, onlyThisFileOpen = false): boolean {
     if (reloading) return true;
-    if (pendingWillReload !== null) return pendingWillReload;
+    if (pendingWillReload !== null) {
+      // PDK-134: Vite's preloadError comes first; a hand-off with only the failed file open decides again.
+      if (onlyThisFileOpen && !pendingOnlyThisFile) {
+        pendingOnlyThisFile = true;
+        pendingWillReload = decideNow(true).decision === 'reload';
+      }
+      return pendingWillReload;
+    }
     if (reported) return false;
     leaving = false;
-    const willReload = decideNow().decision === 'reload';
+    pendingOnlyThisFile = onlyThisFileOpen;
+    const willReload = decideNow(onlyThisFileOpen).decision === 'reload';
     pendingWillReload = willReload;
     void settle().then(() => { // reason: settle() only waits; act() catches its own failures
       pendingWillReload = null;
-      if (!leaving) act(error);
+      if (!leaving) act(error, pendingOnlyThisFile);
     });
     return willReload;
   }
@@ -215,7 +230,8 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   });
   // PDK-134: a failure a tool caught at a file open; preventDefault tells it the page will reload.
   win.addEventListener(CHUNK_FAILURE_EVENT, (event: Event) => {
-    if (handle((event as CustomEvent).detail)) event.preventDefault();
+    const { error, onlyThisFileOpen } = (event as CustomEvent<ChunkFailureDetail>).detail;
+    if (handle(error, onlyThisFileOpen)) event.preventDefault();
   });
   win.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
     if (isChunkLoadFailure(event.reason)) handle(event.reason);

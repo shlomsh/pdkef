@@ -17,6 +17,7 @@ import type { PageResult, ScanPage, ScanWork } from '../state/scanWork.ts';
 import { dropPageWork } from '../state/scanActions.ts';
 import { englishScanMessages as t } from '../messages.ts';
 import type { ScanDispatch, SetPages } from './scanHost.ts';
+import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { useScanPdfPages } from './useScanPdfPages.ts';
 import { useScanResults } from './useScanResults.ts';
@@ -37,20 +38,26 @@ interface ScanPagesInput {
   settings: Parameters<typeof useScanDraft>[0]['settings'];
   /** Read when a step fails (MEM-44); a test supplies it. */
   isOnline?: () => boolean;
+  /** Where a stale-build chunk failure is announced (PDK-134); a test supplies it, window otherwise. */
+  chunkFailureTarget?: EventTarget;
 }
 
-type InspectHost = Pick<ScanPagesInput, 'work' | 'unmountedRef' | 'dispatch' | 'setPages' | 'setRejectedFiles' | 'isOnline'>;
+type InspectHost = Pick<ScanPagesInput, 'work' | 'unmountedRef' | 'dispatch' | 'setPages' | 'setRejectedFiles' | 'isOnline' | 'chunkFailureTarget'>;
 
 /** One new photo through the queue: its preview and edge guess, or the mark that it could not be read. */
-function inspectPage(page: ScanPage, { work, unmountedRef, dispatch, setPages, setRejectedFiles, isOnline = () => navigator.onLine }: InspectHost, { fromCamera = false, restored = false } = {}) {
+function inspectPage(page: ScanPage, { work, unmountedRef, dispatch, setPages, setRejectedFiles, isOnline = () => navigator.onLine, chunkFailureTarget }: InspectHost, { fromCamera = false, restored = false } = {}) {
+  // PDK-134: a stale-build chunk failure reloads the page; the photo is not marked failed meanwhile.
+  let reloading = false;
   work.enqueue(async () => (work.removed.has(page.id) ? null : (await loadPipeline()).inspectPhoto(page.file)))
     .then((seen) => seen, (err) => {
+      if (handOffChunkFailure(err, { online: isOnline(), target: chunkFailureTarget })) { reloading = true; return null; }
       // MEM-44: the pipeline chunk could not be fetched offline: say so, rather than blame the photo, and report nothing.
       if (isOfflineEngineFailure(err, isOnline())) setRejectedFiles((current) => addSkipped(current, [{ name: page.file.name, reason: 'offline' }]));
       else reportError('pdf_tool_run', err, 'scan_inspect_photo');
       return null;
     })
     .then((seen) => {
+      if (reloading) return;
       if (seen && fromCamera) reportMaintenanceEvent(scanCameraPhoto(seen.width, seen.height), beaconMaintenanceTransport);
       if (work.removed.has(page.id) || unmountedRef.current) return;
       // A photo that could not be decoded: say so (failedIds), never "finding edges" forever.

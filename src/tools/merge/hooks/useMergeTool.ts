@@ -64,6 +64,8 @@ export interface PdfMergeToolProps {
   quietPolicy?: QuietPolicy;
   /** Tests only: whether the browser is online when a file's inspection fails. */
   isOnline?: () => boolean;
+  /** Tests only: where a stale-build chunk failure is announced (window by default). */
+  chunkFailureTarget?: EventTarget;
   /** Tests only: jsdom cannot navigate. */
   navigate?: (href: string) => void;
 }
@@ -91,6 +93,7 @@ export function useMergeTool({
   handoffHrefs,
   quietPolicy,
   isOnline,
+  chunkFailureTarget,
   navigate = (href) => { window.location.href = href; },
 }: PdfMergeToolProps = {}) {
   const t: MergeMessages = { ...englishMergeMessages, ...messagesProp };
@@ -163,7 +166,7 @@ export function useMergeTool({
 
   const {
     inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onSortChange, resetPageOrder, forgetPendingPlanIndexes,
-  } = useMergeFiles({ model: present, commitModel, amendModel, dispatch, announce: setAnnouncement, takeDropPosition, t, isOnline });
+  } = useMergeFiles({ model: present, commitModel, amendModel, dispatch, announce: setAnnouncement, takeDropPosition, t, isOnline, chunkFailureTarget });
   useRailSortables({ listRef, chipListRef, hasFiles, canReorderFiles, onReorder: applyFileReorder });
   const { requestInstall } = useInstallPrompt(state, dispatch, prepared.status);
 

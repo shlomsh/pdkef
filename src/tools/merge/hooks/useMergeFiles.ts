@@ -8,17 +8,19 @@ import { renderThumbnail } from '#lib/pdf/thumbnails.js';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
+import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { inspectPdf } from '../lib/merge.js';
 import { reportableCause } from '../lib/reportableCause.ts';
 import { toEntry, type FileEntry, type Model, type SortMode } from '../lib/mergeModel.ts';
 import {
   applyInspection,
+  dropEntry,
   fileIndexForPlanDrop,
   insertEntriesAt,
   moveEntryTo,
   recordPendingPlanIndexes,
-  regroupPlan,
   removeFile,
+  regroupPlan,
   settlePendingPlanIndexes,
   sortFiles,
   withFileOrder,
@@ -29,6 +31,8 @@ import type { MergeMessages } from '../messages';
 interface Options {
   /** Read at the catch (MEM-44: an engine chunk missing offline is not a bad file, and not reported); a test supplies it. */
   isOnline?: () => boolean;
+  /** Read at the catch (PDK-134: a stale-build chunk failure is handed to the reload path); undefined is window. A test supplies it. */
+  chunkFailureTarget?: EventTarget;
   model: Model;
   commitModel: (update: (current: Model) => Model) => void;
   amendModel: (update: (snapshot: Model) => Model) => void;
@@ -42,6 +46,34 @@ interface Options {
 // Module-level so the default has one identity: a fresh arrow per render would change inspectEntry's deps every render.
 const browserOnline = () => navigator.onLine;
 
+type AmendModel = Options['amendModel'];
+
+// An inspection that failed: handed to the reload path (PDK-134), shown offline (MEM-44), or unreadable.
+function handleInspectFailure(
+  err: unknown,
+  id: number,
+  amendModel: AmendModel,
+  pendingPlanIndexRef: { current: Map<number, number> },
+  isOnline: () => boolean,
+  chunkFailureTarget: EventTarget | undefined,
+) {
+  // Reported unless protected or with no `%PDF-` at all (reportableCause): a valid PDF the
+  // library cannot parse is ours, and only the report can tell it from a broken one.
+  const cause = reportableCause(err);
+  // PDK-134: online, a stale-build chunk failure reloads the page onto the current build: the file just goes.
+  if (handOffChunkFailure(cause, { online: isOnline(), target: chunkFailureTarget })) {
+    amendModel((snapshot) => dropEntry(snapshot, id));
+    pendingPlanIndexRef.current = settlePendingPlanIndexes(pendingPlanIndexRef.current, id, { pageCount: 0, encrypted: false });
+    return;
+  }
+  const offline = isOfflineEngineFailure(cause, isOnline());
+  if (cause && !offline) reportError('pdf_tool_run', cause, 'inspect_pdf');
+  amendModel((snapshot) => ({
+    ...snapshot,
+    entries: snapshot.entries.map((e) => (e.id === id ? { ...e, error: 'unreadable' as const, offline } : e)),
+  }));
+}
+
 /**
  * Every way the file list changes: adding, inspecting, removing, reordering
  * and sorting. Document edits go through the history stack: a user edit is a
@@ -49,7 +81,7 @@ const browserOnline = () => navigator.onLine;
  * is an `amend`, so Undo can never take it away. The decisions themselves
  * are pure functions in mergePlan.ts.
  */
-export function useMergeFiles({ model, commitModel, amendModel, dispatch, announce, takeDropPosition, t, isOnline = browserOnline }: Options) {
+export function useMergeFiles({ model, commitModel, amendModel, dispatch, announce, takeDropPosition, t, isOnline = browserOnline, chunkFailureTarget }: Options) {
   const { entries, plan } = model;
   /* MERGE-10: the plan index a file dropped onto the grid wants, recorded per
      new entry and consumed when its page count arrives, because the pages
@@ -70,17 +102,8 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
         amendModel((snapshot) => applyInspection(snapshot, entry.id, result, recorded));
         pendingPlanIndexRef.current = settlePendingPlanIndexes(pendingPlanIndexRef.current, entry.id, result);
       })
-      .catch((err) => {
-        // Reported unless protected or with no `%PDF-` at all (reportableCause): a valid PDF the
-        // library cannot parse is ours, and only the report can tell it from a broken one.
-        const cause = reportableCause(err);
-        const offline = isOfflineEngineFailure(cause, isOnline());
-        if (cause && !offline) reportError('pdf_tool_run', cause, 'inspect_pdf');
-        amendModel((snapshot) => ({
-          ...snapshot,
-          entries: snapshot.entries.map((e) => (e.id === entry.id ? { ...e, error: 'unreadable' as const, offline } : e)),
-        }));
-      });
+      // expected: handleInspectFailure reports it, or hands a stale build's chunk failure to the reload
+      .catch((err) => handleInspectFailure(err, entry.id, amendModel, pendingPlanIndexRef, isOnline, chunkFailureTarget));
     // Thumbnails are nice-to-have, not blocking: render as they resolve
     // instead of waiting before the file appears.
     const thumbnail = renderThumbnail(entry.file)
@@ -93,7 +116,7 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
       // expected: the thumbnail is decoration, encrypted or malformed user PDFs fail pdf.js by design
       .catch(() => {});
     return Promise.all([inspection, thumbnail]).then(() => undefined);
-  }, [amendModel, isOnline]);
+  }, [amendModel, isOnline, chunkFailureTarget]);
 
   // Adding files is not an undo step (amend): Undo takes back edits, never a
   // file the person just brought in.

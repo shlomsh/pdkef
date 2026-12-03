@@ -166,6 +166,11 @@ export function removeFile(plan: PlanEntry[], fileId: number): PlanEntry[] {
   return plan.filter((entry) => entry.fileId !== fileId);
 }
 
+/* The Model without a file that left before it was ever read (its entry and its pages). */
+export function dropEntry(snapshot: Model, id: number): Model {
+  return { ...snapshot, entries: snapshot.entries.filter((e) => e.id !== id), plan: removeFile(snapshot.plan, id) };
+}
+
 // Translates the plan's stable fileIds into the positional fileIndex shape
 // mergePdfs() consumes, against fileIds: the ordered array of File objects
 // the island is about to hand to mergePdfs. Throws if the plan references a

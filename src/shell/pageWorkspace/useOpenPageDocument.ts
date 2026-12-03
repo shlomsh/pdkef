@@ -13,6 +13,7 @@ import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { loadPdfWithPages } from '#lib/pdf/loadPdfPages.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
+import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { reportError, type ErrorArea } from '#lib/telemetry/errorReport.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
@@ -67,6 +68,8 @@ export interface OpenPageDocumentOptions {
   messages: { needsPassword: string; restricted?: string; loaded: string; loadFailed: string; offlineNotReady?: string };
   /** Read at the catch (MEM-44); a test supplies it. */
   isOnline?: () => boolean;
+  /** PDK-134: where a stale-build chunk failure is announced; undefined is the window. A test supplies it. */
+  chunkFailureTarget?: EventTarget;
   announce: (text: string) => void;
   /** Synchronous, before any await: reset the island's own state for a new document. */
   onPick: (file: File) => void;
@@ -147,7 +150,20 @@ export function useOpenPageDocument(options: OpenPageDocumentOptions): OpenPageD
       announce(formatMessage(messages.loaded, { name: selected.name, count: loaded.pageCount }));
       ticket.settle();
     } catch (err) {
-      const offline = isOfflineEngineFailure(err, (optionsRef.current.isOnline ?? (() => navigator.onLine))());
+      const online = (optionsRef.current.isOnline ?? (() => navigator.onLine))();
+      // PDK-134: a stale-build chunk failure the reload path took means the page is reloading: show nothing.
+      if (handOffChunkFailure(err, { online, target: optionsRef.current.chunkFailureTarget, onlyThisFileOpen: true })) {
+        if (!ticket.isCurrent()) return;
+        setFile(null);
+        setWorkingFile(null);
+        setPageCount(0);
+        setLoadStatus('idle');
+        setLoadFailure(null);
+        setNeedsUnlock(null);
+        ticket.settle();
+        return;
+      }
+      const offline = isOfflineEngineFailure(err, online);
       // MEM-44: not a bug and not a bad file, so nothing is reported.
       if (!offline) {
         reportError(optionsRef.current.loader.area, err, 'load_document');

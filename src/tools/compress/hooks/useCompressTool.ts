@@ -43,6 +43,8 @@ export interface PdfCompressToolProps {
   pickMany?: boolean;
   /** Test-only: whether the browser is online when a build fails (MEM-44). */
   isOnline?: () => boolean;
+  /** Test-only: where a stale-build chunk failure is announced (PDK-134); undefined is window. */
+  chunkFailureTarget?: EventTarget;
 }
 
 export function useCompressTool({
@@ -51,6 +53,7 @@ export function useCompressTool({
   quietPolicy,
   shellMessages,
   isOnline = () => navigator.onLine,
+  chunkFailureTarget,
 }: PdfCompressToolProps = {}) {
   const t: CompressMessages = { ...englishCompressMessages, ...messagesProp };
 
@@ -128,15 +131,15 @@ export function useCompressTool({
     t, kind, prepared: { ...prepared, passthrough: !!prepared.meta?.passthrough }, fileName: meta?.filename ?? '', setAnnouncement, analyticsTool,
   });
 
-  const { handleFilesAdded } = useFileIntake({
+  const { handleFilesAdded, resetToEmpty } = useFileIntake({
     t, machine, compare, flow, encryptionCheck, file, fileSeq, runnable, preparedStatus: prepared.status,
     prepareNow: prepared.prepareNow, forgetLast, currentFileRef,
     setFile, setFileSeq, setRejectedFiles, setAnnouncement, setNeedsUnlockBytes, setAnalysis,
-    batch, targetKB,
+    batch, targetKB, isOnline, chunkFailureTarget,
   });
 
   const offlineLine = shellMessages?.offlineNotReady ?? englishShellMessages.offlineNotReady;
-  callbacksRef.current = createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement, offlineNotReady: offlineLine, onOffline: setOfflineError, isOnline });
+  callbacksRef.current = createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement, offlineNotReady: offlineLine, onOffline: setOfflineError, isOnline, chunkFailureTarget, onChunkReload: resetToEmpty });
   // MEM-44: decided once, at the catch (createCompressCallbacks), so the card and the announcement agree and
   // reconnecting does not turn the line into the generic failure.
   const offlineNotReady = prepared.error && prepared.error === offlineError ? offlineLine : null;

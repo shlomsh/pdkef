@@ -2,7 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import { protectPdf, unlockPdf, UnreadablePdfError, WrongPasswordError } from './lib/security.js';
 import { isPdfFile } from '#lib/handoff/fileKind.js';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
-import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
+import { classifyOpenFailure, describeRunFailure } from './lib/openFailure.ts';
 import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
@@ -12,7 +12,7 @@ import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import UnlockVerb from './verb/UnlockVerb.tsx';
 import PagePreview from './components/PagePreview.tsx';
 import SecurityActions, { SecurityPhoneBar, SubmitButton, returnToolOf } from './components/SecurityActions.tsx';
-import { planPreview } from './lib/previewPlan.js';
+import { planPreview, placeholderPlan } from './lib/previewPlan.js';
 import ToolShell, { FileActions } from '#shell/ToolShell.tsx';
 import styles from './PdfSecurityTool.module.css';
 import layoutStyles from '#shell/loadedLayout.module.css';
@@ -27,22 +27,17 @@ import { outputFileName } from './lib/outputName.ts';
 import { englishSecurityMessages, type SecurityMessages } from './messages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
-export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', navigate = (href) => { window.location.href = href; }, messages, shellMessages, isOnline = () => navigator.onLine }: {
+export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', navigate = (href) => { window.location.href = href; }, messages, shellMessages, isOnline = () => navigator.onLine, chunkFailureTarget }: {
   intent?: string;
   /** Tests only: jsdom cannot navigate. */
   navigate?: (href: string) => void;
   messages?: Partial<SecurityMessages>;
   shellMessages?: Partial<ShellMessages>; isOnline?: () => boolean;
+  /** Tests only: where the PDK-134 chunk-failure hand-off is dispatched (default window). */
+  chunkFailureTarget?: EventTarget;
 }) {
   const t: SecurityMessages = { ...englishSecurityMessages, ...messages };
-  // The result cell before there is a mode: the encryption check is running, or the file could not be read.
-  const CHECKING_PLAN = { tag: t.tagChecking, source: 'none', locked: false, protectedDone: false } as const;
-  const UNREADABLE_PLAN = { tag: t.tagNotReadable, source: 'none', locked: false, protectedDone: false } as const;
   const WRONG_PASSWORD = t.wrongPassword;
-  const DAMAGED = t.damaged;
-  // Not the file's fault: the unlock itself threw something other than a password or a read error.
-  const UNLOCK_FAILED = t.unlockFailed;
-  const PROTECT_FAILED = t.protectFailed;
   const OFFLINE_NOT_READY = shellMessages?.offlineNotReady ?? englishShellMessages.offlineNotReady;
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState('');
@@ -121,22 +116,25 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
       // Same rule on the way out: a failure for a file nobody is looking at
       // any more must not put the loaded one into an error state.
       if (!run.isCurrent()) return;
+      const kind = classifyOpenFailure(err, { online: isOnline(), target: chunkFailureTarget });
+      if (kind === 'reloading') { backToEmpty(); return; }
       const wrongPassword = err instanceof WrongPasswordError;
-      const offline = isOfflineEngineFailure(err, isOnline()); // MEM-44: shown alone, never reported
       // A file that would not open wraps what pdf-lib threw; report that, it is the frame that says where.
-      if (!wrongPassword && !offline) reportError('pdf_tool_run', err instanceof UnreadablePdfError && err.cause instanceof Error ? err.cause : err, sourceMode);
+      if (!wrongPassword && kind === 'error') reportError('pdf_tool_run', err instanceof UnreadablePdfError && err.cause instanceof Error ? err.cause : err, sourceMode);
       run.settle();
       setStatus('error');
-      setErrorText(offline ? OFFLINE_NOT_READY : sourceMode !== 'unlock' ? PROTECT_FAILED : wrongPassword ? WRONG_PASSWORD : err instanceof UnreadablePdfError ? DAMAGED : UNLOCK_FAILED);
+      const failure = describeRunFailure(err, sourceMode, kind, { ...t, offline: OFFLINE_NOT_READY });
+      setErrorText(failure.text);
+      setAnnouncement(failure.announcement);
       if (wrongPassword) {
-        setAnnouncement(t.incorrectPassword);
         passwordRef.current?.focus();
         passwordRef.current?.select();
-      } else {
-        setAnnouncement(offline ? OFFLINE_NOT_READY : sourceMode === 'unlock' ? (err instanceof UnreadablePdfError ? DAMAGED : UNLOCK_FAILED) : (err as Error).message || t.errorFallback);
       }
     }
   };
+
+  // PDK-134: a stale-build chunk failure is being handled by a page reload; show nothing, report nothing.
+  const backToEmpty = () => { resetOutput(); setFile(null); setMode(null); setAnnouncement(''); };
 
   const handleFilesAdded = async (files: FileList | File[], from: string | null = null) => {
     const incoming = Array.from(files).filter((f) => isPdfFile(f));
@@ -159,7 +157,9 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
     } catch (err) {
       console.error(err);
       if (!run.isCurrent()) return;
-      const offline = isOfflineEngineFailure(err, isOnline());
+      const kind = classifyOpenFailure(err, { online: isOnline(), target: chunkFailureTarget });
+      if (kind === 'reloading') { backToEmpty(); return; }
+      const offline = kind === 'offline';
       if (!offline) reportError('pdf_tool_run', err, 'check_encryption');
       run.settle();
       const message = offline ? OFFLINE_NOT_READY : t.openFailed;
@@ -284,7 +284,7 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
           </div>
 
           {preview ? <PagePreview plan={preview} source={previewSource} failed={status === 'error'} label={t.firstPageLabel} /> : (
-            <PagePreview plan={readError ? UNREADABLE_PLAN : CHECKING_PLAN} source={null} pending={!readError} label={t.firstPageLabel} />
+            <PagePreview plan={placeholderPlan(t, !!readError)} source={null} pending={!readError} label={t.firstPageLabel} />
           )}
 
           <SecurityActions t={t} mode={mode} finished={finished} prepared={prepared} flow={downloadFlow} detail={finished ? isolateLtr(formatFileSize(outputBlob.size), t.dir) : ''} fileName={fileName} returnTool={returnTool} />

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { MutableRef, Dispatch, StateUpdater } from 'preact/hooks';
+import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { decideAfterProbe } from '../lib/intakeDecision.ts';
 import { deriveFileKind } from '#lib/handoff/fileKind.js';
@@ -39,12 +40,15 @@ interface FileIntakeInput {
   /** COMP-04: two or more photos go to the batch (hooks/useImageBatch.ts) instead of the single-file path. */
   batch: { choose: (files: File[], targetKB: number, leftOutPdfs: string[]) => void; clear: (leftOutPdfs?: string[]) => void };
   targetKB: number;
+  /** Test-only, with the same meaning as in useCompressTool (PDK-134). */
+  isOnline?: () => boolean;
+  chunkFailureTarget?: EventTarget;
 }
 
 /** Everything that happens when a file is picked, dropped or handed off: accept, check, analyse, open the gate. */
 export function useFileIntake(input: FileIntakeInput) {
   const { t, machine, compare, flow, encryptionCheck, file, fileSeq, runnable, preparedStatus, prepareNow, forgetLast, currentFileRef,
-    setFile, setFileSeq, setRejectedFiles, setAnnouncement, setNeedsUnlockBytes, setAnalysis, batch, targetKB } = input;
+    setFile, setFileSeq, setRejectedFiles, setAnnouncement, setNeedsUnlockBytes, setAnalysis, batch, targetKB, isOnline = () => navigator.onLine, chunkFailureTarget } = input;
 
   // Whatever the single-file path holds goes: its runs, result, previews and checks. `next` is the file
   // it opens, or null when the set goes to the batch instead.
@@ -156,6 +160,11 @@ export function useFileIntake(input: FileIntakeInput) {
       console.error(err);
       if (!run.isCurrent()) return;
       run.settle();
+      // PDK-134: a stale build's missing engine chunk, online: the page is reloading, so no report and nothing opened.
+      if (handOffChunkFailure(err, { online: isOnline(), target: chunkFailureTarget, onlyThisFileOpen: true })) {
+        resetSingle(null);
+        return;
+      }
       reportError('pdf_tool_run', err, 'check_encryption');
       compare.loadOriginal(pdf);
       openGate();
@@ -184,5 +193,5 @@ export function useFileIntake(input: FileIntakeInput) {
     if (machine.read().runnable && preparedStatus !== 'error') prepareNow();
   }, [runnable, fileSeq]);
 
-  return { handleFilesAdded };
+  return { handleFilesAdded, resetToEmpty: () => resetSingle(null) };
 }
