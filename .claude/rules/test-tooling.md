@@ -44,14 +44,16 @@ zero tests, and a git-grep fallback was rejected as unreliable), or no base - th
 the full suite" and keeps only the tests `vitest related` reaches; an empty diff runs no unit tests, and an
 unusable `--since` fails instead of widening. A **core-folder** change (`src/lib/`, `src/editor/`,
 `src/shell/`, `src/pages/`) does not force the whole suite for units; Nx's `CORE_PROJECTS` rule (below)
-still forces `everything` for e2e, font and export scope, which is unrelated. CI's `units` job (four shards) and
-`units-browser` (two, plus a `browser-test-count` job) run the whole unit suite, unnarrowed, on every push; `check:fast` and `check:push` select by impact on their own diff.
+still forces `everything` for e2e, font and export scope, which is unrelated. CI narrows units on a push too: `scope` runs `unit-scope.mjs` in `ci` mode, and seeds run `vitest related`
+across the same 4 + 2 shards (none skips both); `check:fast` and `check:push` select by impact on their own diff.
 
 **What runs where.** Local = the diff (guards, reachable units, `tsc`; `check:fast` runs no browser test). CI push =
-the full unit suite, `typecheck` as its own job, and e2e, fonts and export guards narrowed by scope. `plan` (beside
+units narrowed as above, `typecheck` as its own job, and e2e, fonts and export guards narrowed by scope. `plan` (beside
 `scope`) sizes the chromium e2e matrix, one to four shards, and `scripts/e2e-shard-plan.mjs` splits the specs by
 recorded time (`scripts/e2e-spec-seconds.json`; refresh with `node scripts/e2e-shard-plan.mjs --record <dir>`).
-Nightly = every chromium e2e spec twice (`--repeat-each=2`) to surface flaky specs.
+Nightly = every spec once, the backstop for whatever a narrowed push skipped; it re-runs when the last
+*successful* nightly was at another sha. A push diffs from the last green `ci.yml` run on `main` that is an
+ancestor of HEAD (`scripts/ci-base.mjs`; none means the full suite; PRs use their base; the schedule has none).
 
 Renames are a special case: `changedFilesWithStatus()` (in `change-scope.mjs`, used only by
 `unit-scope.mjs`) leaves git's rename detection on (`-M`), unlike `changedFiles()`'s own deliberate

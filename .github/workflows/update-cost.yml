@@ -1,0 +1,92 @@
+name: Update cost
+
+# MEM-21: what a returning client's service worker update downloads, between
+# the last two production deploys, against a target of about 500 KB brotli.
+# The deploys come from the GitHub deployments Vercel records: main's first
+# parent is not a deploy (a branch merged with main lands as a merge whose
+# first parent is the branch), and a docs-only push deploys nothing. One build
+# per commit, so it runs only nightly, and skips itself when its last
+# successful run was on this same commit.
+# A reading over the 500 KB target fails this run: a CSS Module edit changes only its own sheet
+# (MEM-26) and tool pages link their shared CSS instead of inlining it (MEM-27), so an ordinary
+# style deploy reads about 35 KB.
+# ARCH-136: this used to be a job of the CI nightly, where a real page-weight overrun turned the
+# test nightly red (six of its last eight red runs). It is its own workflow now, so a budget
+# overrun is no longer mistaken for a test failure.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: update-cost-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  # Schedule-only skip, like CI's `nightly_unchanged`: a manual run is an explicit ask. Fails open
+  # (unchanged=false) on the first run or any API error.
+  unchanged:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      unchanged: ${{ steps.last.outputs.unchanged }}
+    permissions:
+      actions: read
+      contents: read
+    steps:
+    - name: Check for commits since the last successful run
+      id: last
+      if: github.event_name == 'schedule'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        LAST_SHA=$(gh api "repos/${{ github.repository }}/actions/workflows/update-cost.yml/runs?event=schedule&status=success&per_page=1" \
+          --jq '.workflow_runs[0].head_sha // empty' || echo "")
+        if [ -n "$LAST_SHA" ] && [ "$LAST_SHA" = "${{ github.sha }}" ]; then
+          echo "unchanged=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "unchanged=false" >> "$GITHUB_OUTPUT"
+        fi
+
+  update-cost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: unchanged
+    if: needs.unchanged.outputs.unchanged != 'true'
+    permissions:
+      contents: read
+      deployments: read
+
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
+
+    - name: Use Node.js
+      uses: actions/setup-node@v5
+      with:
+        node-version: '22.x'
+        check-latest: true
+        cache: 'npm'
+
+    - name: Find the last two production deploys
+      id: deploys
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        node scripts/lastDeploys.mjs "${{ github.repository }}" >> "$GITHUB_OUTPUT"
+
+    # Both deploys build at one path: Astro hashes each island's absolute source path into its
+    # `uid`, so two paths rewrite every island page (about 880 KB of a 907 KB reading, 2026-10-28).
+    - name: Build both deploys
+      run: |
+        git worktree add --detach "$RUNNER_TEMP/build" "${{ steps.deploys.outputs.before }}"
+        for side in before after; do
+          sha=$([ "$side" = before ] && echo "${{ steps.deploys.outputs.before }}" || echo "${{ steps.deploys.outputs.after }}")
+          git -C "$RUNNER_TEMP/build" checkout --detach --force "$sha"
+          git -C "$RUNNER_TEMP/build" clean -fdxq
+          (cd "$RUNNER_TEMP/build" && npm ci && npm run build && mv dist "$RUNNER_TEMP/dist-$side")
+        done
+
+    - name: Measure the update cost
+      run: npm run measure:update-cost -- "$RUNNER_TEMP/dist-before" "$RUNNER_TEMP/dist-after"

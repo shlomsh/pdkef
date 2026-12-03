@@ -149,7 +149,8 @@ npx nx run-many -t test           18.7-19.8s wall, 15 projects (font-assets/font
 `run-many` is 40-50% slower end to end even though the 15 tasks run in parallel (nx reported a 9.7s
 critical path against an 18.7s total, so parallelism does help, just not enough to beat one process
 that pays Vitest's jsdom/transform setup cost once). This confirms the premise directly rather than
-assuming it: CI runs `npx vitest run ${unit_paths}` (one process, narrowed by directory) and
+assuming it: CI used to run `npx vitest run ${unit_paths}`; since ARCH-28 and ARCH-136 it runs
+`vitest related` on the seeds from `scripts/unit-scope.mjs` (one process), and
 `npx playwright test ${e2e_paths}` (one process per chromium shard, and one for the webkit job, QUAL-09),
 never `nx affected -t test`/`-t e2e`.
 
@@ -375,7 +376,7 @@ window were rightful, and the edge alone accounted for 25 of 44 historically-aff
 
 **The owner's decision (Shlomi, 2026-09-18):** the font guards prove the shipped fonts comply; if no
 font changed, they don't need to run per-push - a nightly cron (already shipped, `ci.yml`'s
-`schedule:`, self-skipping via `nightly_unchanged`) is the backstop for any other code change during
+`schedule:`, self-skipping via `nightly_unchanged`, which compares against the last *successful* nightly) is the backstop for any other code change during
 the day.
 
 **Two separate fixes landed together, because the 27 guards split into two different questions:**
@@ -516,3 +517,26 @@ compare the resulting JSON's `testResults[].name` against the actual failing tes
 This executes the tests (there is no side-effect-free way to get Vitest's own module-graph expansion
 otherwise), so it is slow across many commits, but it is the only way to get the exact set Vitest itself
 would select.
+
+## ARCH-136 (2026-12-03): a push diffs from the last green run
+
+**Base.** Every job diffs from the newest successful `ci.yml` run on `main` whose commit is an ancestor of
+HEAD (`scripts/ci-base.mjs`, resolved in both `scope` and `plan`), not `github.event.before`, so a red push
+followed by a docs push still tests the red push's change. No green ancestor or an API error means no base,
+which means the full suite. A PR uses its base sha; the schedule has no base and runs everything.
+
+**Units on a push are narrowed in CI too.** `scope` runs `scripts/unit-scope.mjs` in `ci` mode (its
+`tests:'all'` rows for the lockfile, configs and `ci.yml` still run everything). Seeds run `vitest related`
+across the same 4 + 2 shards (a seed set can still reach most of the suite: a replay of 30 pushes found three
+that did, and one job would have been slower than today); no seeds skips both.
+`.oxlintrc.json` has an unowned verdict of `none` (no e2e, no font guards).
+
+**Nightly.** It is the backstop: anything a narrowed push skipped is covered by the next nightly. It runs
+every spec once (no `--repeat-each=2`; the repeat caught three flaky specs in 2026-10 and nothing since),
+re-runs when the last *successful* nightly was at another sha, and `update-cost` lives in its own workflow
+(`.github/workflows/update-cost.yml`) so a page-weight budget no longer turns the test nightly red.
+
+**Nx stays the oracle, not the executor, and this was re-examined for ARCH-136.** Per-project
+`nx affected -t test` would select more than `vitest related`, because `editor`, `shell` and `lib` reach
+nearly every project in Nx's per-project graph, while `vitest related` follows file imports (a push that
+needed 12 unit files ran all 1088). The measurement section above still holds.

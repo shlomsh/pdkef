@@ -1128,7 +1128,7 @@ describe('ci.yml gates product e2e on product_e2e (QUAL-32, QUAL-42)', () => {
 });
 
 describe('unowned-file verdicts (QUAL-34)', () => {
-  const NONE = ['middleware.ts', 'vercel.json', 'api/report.ts', 'spikes/a/b.js', 'prototypes/x.html', '.gitignore', 'security/notes.md', '.github/dependabot.yml', '.github/ISSUE_TEMPLATE/bug.md', 'public/llms.txt', 'public/agents.md'];
+  const NONE = ['middleware.ts', 'vercel.json', 'api/report.ts', 'spikes/a/b.js', 'prototypes/x.html', '.gitignore', 'security/notes.md', '.github/dependabot.yml', '.github/ISSUE_TEMPLATE/bug.md', 'public/llms.txt', 'public/agents.md', '.oxlintrc.json'];
   const ALL = ['public/sw.js', 'public/images/scan-guide/a.jpg', '.github/workflows/ci.yml'];
   const scopeOf = (files, extra = {}) => deriveScope({ files, affected: [], roots: ROOTS, ...extra });
 

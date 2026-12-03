@@ -51,9 +51,19 @@ describe('ci.yml nightly dispatch', () => {
 
 // QUAL-39: the unit suite runs as parallel shards; QUAL-41: the spec-read guard runs in `checks`.
 describe('ci.yml units (QUAL-39)', () => {
-  it('is a matrix of the shards the guard checks, and none cancels another', () => {
-    expect(jobs.units.strategy.matrix.shard).toEqual(Array.from({ length: UNIT_SHARDS }, (_, i) => i + 1));
+  // ARCH-136: scope sizes the matrix (all shards, one when narrowed, none when nothing is selected).
+  it('is a matrix scope sizes, falling back to every shard the guard checks, and none cancels another', () => {
+    const shards = Array.from({ length: UNIT_SHARDS }, (_, i) => i + 1);
+    expect(jobs.units.strategy.matrix.shard).toBe(`\${{ fromJSON(needs.scope.outputs.unit_shards || '${JSON.stringify(shards)}') }}`);
     expect(jobs.units.strategy['fail-fast']).toBe(false);
+    expect(jobs.units.if).toContain("needs.scope.outputs.unit_shards != '[]'");
+  });
+
+  it('a narrowed run is vitest related on the seeds scope passed through env', () => {
+    const step = stepsOf('units').find((s) => /vitest related/.test(s.run ?? ''));
+    expect(step.env.UNIT_SEEDS).toBe('${{ needs.scope.outputs.unit_seeds }}');
+    expect(step.run).toContain("npx vitest related $UNIT_SEEDS --run --passWithNoTests --project='!browser' --shard=${{ matrix.shard }}/${{ strategy.job-total }}");
+    expect(step.run).not.toContain('needs.');
   });
 
   it('each shard runs vitest with its own --shard of the job total, once', () => {
@@ -76,7 +86,11 @@ describe('ci.yml browser tests', () => {
   const shards = Array.from({ length: BROWSER_SHARDS }, (_, i) => i + 1);
 
   it('each shard reports its own run', () => {
-    expect(jobs['units-browser'].strategy).toEqual({ 'fail-fast': false, matrix: { shard: shards } });
+    expect(jobs['units-browser'].strategy).toEqual({
+      'fail-fast': false,
+      matrix: { shard: `\${{ fromJSON(needs.scope.outputs.unit_browser_shards || '${JSON.stringify(shards)}') }}` },
+    });
+    expect(jobs['units-browser'].if).toContain("needs.scope.outputs.unit_browser_shards != '[]'");
     const vitest = runs('units-browser').filter((r) => /vitest run/.test(r));
     expect(vitest).toHaveLength(1);
     expect(vitest[0]).toContain('--project=browser --shard=${{ matrix.shard }}/${{ strategy.job-total }}');
@@ -92,9 +106,10 @@ describe('ci.yml browser tests', () => {
 
   it('the count reads every shard, and only after all of them passed', () => {
     const job = jobs['browser-test-count'];
-    expect(job.needs).toBe('units-browser');
+    expect(job.needs).toEqual(['scope', 'units-browser']);
     // No implicit success(): it is false whenever an ancestor was skipped, and scope is on a manual run.
-    expect(job.if).toBe("always() && needs.units-browser.result == 'success'");
+    // ARCH-136: a narrowed run (one shard) records a partial count, so it is not compared with the whole.
+    expect(job.if).toBe("always() && needs.units-browser.result == 'success' && needs.scope.outputs.unit_seeds == ''");
     const download = stepsOf('browser-test-count').find((s) => String(s.uses ?? '').startsWith('actions/download-artifact'));
     expect(download.with).toEqual({ pattern: 'browser-tests-*', 'merge-multiple': true, path: 'test-results' });
     expect(runs('browser-test-count').at(-1)).toBe(
@@ -104,14 +119,33 @@ describe('ci.yml browser tests', () => {
 });
 
 // plan runs beside scope, so it classifies the change itself and a finished plan says nothing about docs-only.
-describe('ci.yml plan beside scope', () => {
-  const baseOf = (step) => step.env?.BASE;
-  const scopeBase = () => baseOf(stepsOf('scope').find((s) => s.id === 'classify'));
-
-  it('waits for nothing and diffs against the same base as scope', () => {
+describe('ci.yml plan and scope', () => {
+  // ARCH-136: plan is on the e2e critical path, so it resolves the same last-green base itself instead of waiting.
+  it('plan waits for nothing and resolves the last green base itself', () => {
     expect(jobs.plan.needs).toBeUndefined();
-    expect(jobs.plan.env.BASE).toBe(scopeBase());
-    expect(JSON.stringify(jobs.plan)).not.toContain('needs.');
+    expect(JSON.stringify(jobs.plan)).not.toMatch(/needs\./);
+    const step = stepsOf('plan').find((s) => (s.run ?? '').includes('scripts/ci-base.mjs'));
+    expect(step.run).toContain('node scripts/ci-base.mjs --head "$GITHUB_SHA"');
+    expect(step.run).toContain('>> "$GITHUB_ENV"');
+    expect(jobs.plan.permissions.actions).toBe('read');
+  });
+
+  it('a push takes its base from the last green run (ci-base.mjs), once, in scope', () => {
+    const step = stepsOf('scope').find((s) => (s.run ?? '').includes('scripts/ci-base.mjs'));
+    expect(step.run).toContain('node scripts/ci-base.mjs --head "$GITHUB_SHA"');
+    expect(step.if).toBe("github.event_name == 'push'");
+    expect(step.env.GH_TOKEN).toBe('${{ github.token }}');
+    expect(jobs.scope.permissions.actions).toBe('read');
+    expect(stepsOf('scope').find((s) => String(s.uses ?? '').startsWith('actions/checkout')).with['fetch-depth']).toBe(0);
+    expect(jobs.scope.outputs.base).toBe('${{ steps.classify.outputs.base }}');
+    const classify = stepsOf('scope').find((s) => s.id === 'classify');
+    expect(classify.env.BASE).toContain('github.event.pull_request.base.sha');
+    expect(classify.env.BASE).toContain('steps.base.outputs.base');
+    expect(classify.env.BASE).not.toContain('event.before');
+  });
+
+  it('no job uses github.event.before', () => {
+    expect(ci).not.toContain('event.before');
   });
 
   it('classifies before it installs, and every later step is skipped on a docs-only change', () => {
@@ -136,20 +170,38 @@ describe('ci.yml plan beside scope', () => {
   });
 });
 
+// ARCH-136: a red night at the same sha runs again; only a success vouches for the commit.
+describe('ci.yml nightly_unchanged (ARCH-136)', () => {
+  it('compares with the last successful scheduled run', () => {
+    expect(ci).toContain('workflows/ci.yml/runs?event=schedule&status=success&per_page=1');
+    expect(ci).not.toContain('status=completed&per_page=1');
+  });
+});
+
 describe('ci.yml checks (QUAL-41)', () => {
   it('runs the spec-read guard', () => {
     expect(runs('checks')).toContain('npm run test:spec-file-reads');
   });
 });
 
-describe('ci.yml update-cost (MEM-21)', () => {
-  // The update-cost job's own text, from its key to the next job.
-  function updateCostJob() {
-    const start = ci.indexOf('\n  update-cost:\n');
-    expect(start).toBeGreaterThan(-1);
-    const next = ci.slice(start + 1).search(/\n {2}[\w-]+:\n/);
-    return next === -1 ? ci.slice(start) : ci.slice(start, start + 1 + next);
-  }
+describe('update-cost.yml (MEM-21, ARCH-136)', () => {
+  const updateCost = readFileSync(new URL('../.github/workflows/update-cost.yml', import.meta.url), 'utf8');
+  const updateCostJob = () => updateCost;
+
+  // A page-weight overrun is not a test failure, so it lives outside the test nightly.
+  it('lives in its own workflow, not in ci.yml', () => {
+    expect(jobs['update-cost']).toBeUndefined();
+    expect(ci).not.toContain('update-cost');
+    expect(ci).not.toContain('measure:update-cost');
+    const wf = parse(updateCost);
+    expect(wf.jobs['update-cost']).toBeDefined();
+    expect(wf.on.schedule).toEqual([{ cron: '17 3 * * *' }]);
+    expect(wf.on).toHaveProperty('workflow_dispatch');
+  });
+
+  it('skips itself when the last successful update-cost run was on this commit', () => {
+    expect(updateCost).toContain('workflows/update-cost.yml/runs?event=schedule&status=success&per_page=1');
+  });
 
   // Astro hashes each island's absolute source path into its `uid`, so two builds at two paths
   // differ on every island page; measured 2026-10-28, that was about 880 KB of a 907 KB reading.
@@ -178,9 +230,9 @@ describe('ci.yml builds once (QUAL-42)', () => {
     expect(jobs.plan).toBeDefined();
   });
 
-  it('npm run build runs only in plan and update-cost', () => {
+  it('npm run build runs only in plan (update-cost has its own workflow)', () => {
     const builders = Object.keys(jobs).filter((j) => runs(j).some((r) => /npm run build\b/.test(r)));
-    expect(builders.sort()).toEqual(['plan', 'update-cost']);
+    expect(builders.sort()).toEqual(['plan']);
   });
 
   it('affected-scope.mjs runs only in plan', () => {
@@ -228,7 +280,9 @@ describe('ci.yml builds once (QUAL-42)', () => {
     // An empty filter would run every spec; a shard that names files must find them.
     expect(run).toContain('if [ -z "$FILES" ]; then');
     expect(run).not.toContain('--pass-with-no-tests');
-    expect(run).toContain('npx playwright test --project=chromium $REPEAT $FILES');
+    expect(run).toContain('npx playwright test --project=chromium $FILES');
+    expect(ci).not.toContain('repeat-each');
+    expect(ci).not.toContain('REPEAT');
   });
 
   it('dependency-gate is gone, with every reference', () => {

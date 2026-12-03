@@ -14,6 +14,10 @@ describe('UNOWNED_VERDICTS (QUAL-34)', () => {
     expect(unownedVerdictOf('.github/workflows/ci.yml')).toEqual({ e2e: 'all' });
   });
 
+  it('lint configuration runs no e2e', () => {
+    expect(unownedVerdictOf('.oxlintrc.json')).toEqual({ e2e: 'none' });
+  });
+
   it('filesForNx drops table files and keeps the rest', () => {
     expect(filesForNx(['middleware.ts', 'vercel.json', 'src/lib/a.ts', 'package.json', 'public/sw.js'])).toEqual(['src/lib/a.ts', 'package.json']);
   });

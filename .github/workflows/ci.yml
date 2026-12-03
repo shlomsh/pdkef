@@ -10,7 +10,7 @@ on:
   # skips itself (via `scope`'s `nightly_unchanged` output) when nothing has
   # landed since its own last completed run - a quiet repo has nothing new for
   # it to catch, and the previous night's run already vouched for that commit.
-  # It also runs every chromium spec twice, as a flake pass (QUAL-24).
+  # ARCH-136: the nightly runs everything once; the page-weight reading has its own workflow.
   # A manual run with the `nightly` input set takes this same path on demand.
   schedule:
     - cron: "17 3 * * *"
@@ -27,7 +27,7 @@ on:
         type: boolean
         default: false
       nightly:
-        description: "Run the nightly path: scope, every chromium spec twice, update-cost, flake report"
+        description: "Run the nightly path: scope, every spec, flake report"
         type: boolean
         default: false
 
@@ -261,11 +261,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: scope
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true')
+    # ARCH-136: `unit_shards` is [1,2,3,4] whenever a unit test is reached and [] when none is; the shards
+    # stay when narrowed to `vitest related` seeds, because a seed set can still reach most of the suite
+    # (a replay of 30 pushes found three that did). An empty output (scope failed) runs everything.
+    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.scope.outputs.unit_shards != '[]' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true')
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.scope.outputs.unit_shards || '[1,2,3,4]') }}
 
     steps:
     - uses: actions/checkout@v5
@@ -330,10 +333,17 @@ jobs:
         path: ${{ runner.temp }}/poppler-debs
         key: ${{ steps.poppler-key.outputs.key }}
 
-    # QUAL-24 (2026-10-18) moved unit narrowing to local checks only; CI runs
-    # every unit file on every push.
+    # ARCH-136 (supersedes QUAL-24's "every unit file on every push"): scope runs
+    # scripts/unit-scope.mjs; seeds mean a narrowed run, no seeds the sharded whole suite.
     - name: Run tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
-      run: npx vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --project='!browser'
+      env:
+        UNIT_SEEDS: ${{ needs.scope.outputs.unit_seeds }}
+      run: |
+        if [ -n "$UNIT_SEEDS" ]; then
+          npx vitest related $UNIT_SEEDS --run --passWithNoTests --project='!browser' --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        else
+          npx vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --project='!browser'
+        fi
 
   # LAND-04 wave 5: the `*.browser.test.*` files run in headless Chromium (Vitest browser mode), so in
   # Playwright's own image like `e2e`, never waiting on the Ubuntu mirror for browser dependencies.
@@ -342,11 +352,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     needs: [scope, playwright-version]
-    if: always() && needs.playwright-version.result == 'success' && needs.scope.outputs.nightly_unchanged != 'true' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true')
+    # ARCH-136: sized by scope like `units`.
+    if: always() && needs.playwright-version.result == 'success' && needs.scope.outputs.nightly_unchanged != 'true' && needs.scope.outputs.unit_browser_shards != '[]' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true')
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: ${{ fromJSON(needs.scope.outputs.unit_browser_shards || '[1,2]') }}
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
       options: --ipc=host
@@ -365,9 +376,18 @@ jobs:
       run: npm ci
 
     - name: Run browser tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
-      run: npx vitest run --project=browser --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=test-results/browser-${{ matrix.shard }}.json
+      env:
+        UNIT_SEEDS: ${{ needs.scope.outputs.unit_seeds }}
+      run: |
+        if [ -n "$UNIT_SEEDS" ]; then
+          npx vitest related $UNIT_SEEDS --run --passWithNoTests --project=browser --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        else
+          npx vitest run --project=browser --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=test-results/browser-${{ matrix.shard }}.json
+        fi
 
+    # A narrowed run has no JSON report (and `browser-test-count` is skipped with it).
     - name: Upload the test report
+      if: needs.scope.outputs.unit_seeds == ''
       uses: actions/upload-artifact@v5
       with:
         name: browser-tests-${{ matrix.shard }}
@@ -379,8 +399,9 @@ jobs:
   browser-test-count:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: units-browser
-    if: always() && needs.units-browser.result == 'success'
+    needs: [scope, units-browser]
+    # ARCH-136: a narrowed run (vitest related seeds) records a partial count, so it is not compared with the whole.
+    if: always() && needs.units-browser.result == 'success' && needs.scope.outputs.unit_seeds == ''
 
     steps:
     - uses: actions/checkout@v5
@@ -412,8 +433,9 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+    permissions:
+      actions: read
+      contents: read
     outputs:
       docs_only: ${{ steps.change.outputs.docs_only }}
       product_e2e: ${{ steps.affected.outputs.product_e2e }}
@@ -427,6 +449,19 @@ jobs:
     - uses: actions/checkout@v5
       with:
         fetch-depth: 0
+
+    # ARCH-136: the same last-green base scope resolves (ci-base.mjs is a pure read of green ancestors), resolved
+    # here too so plan, on the e2e critical path, never waits for scope. A pull request keeps its base sha; a
+    # schedule or manual run gets none, which is the full suite.
+    - name: Resolve the base
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+      run: |
+        if [ "$GITHUB_EVENT_NAME" = pull_request ]; then BASE="$PR_BASE"
+        elif [ "$GITHUB_EVENT_NAME" = push ]; then BASE=$(node scripts/ci-base.mjs --head "$GITHUB_SHA")
+        else BASE=""; fi
+        echo "BASE=$BASE" >> "$GITHUB_ENV"
 
     # No --depth: the checkout is full history and the site build dates pages from it; a depth-limited fetch makes the clone shallow.
     - name: Classify the change against its base
@@ -620,19 +655,17 @@ jobs:
     # (`e2e-webkit`) instead of being sharded here alongside chromium.
     # $E2E_PATHS is empty (no filter, the full suite) only when affected-scope.mjs
     # saw everything=true; the job is skipped when product_e2e=false.
-    # On the nightly (cron or a nightly dispatch) every chromium spec runs twice (the chromium
-    # project has no retries), so a flaky spec turns the nightly red instead
-    # of a push (QUAL-24).
+    # ARCH-136: the nightly no longer runs every spec twice (the repeat flag caught three flaky specs in
+    # 2026-10 and nothing since).
     - name: Run Playwright e2e tests (product chromium, shard ${{ matrix.shard }}/${{ strategy.job-total }})
       env:
         E2E_PATHS: ${{ needs.plan.outputs.e2e_paths }}
-        REPEAT: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) && '--repeat-each=2' || '' }}
       run: |
         FILES=$(node scripts/e2e-shard-plan.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" --paths "$E2E_PATHS")
         if [ -z "$FILES" ]; then
           echo "no spec in this shard"
         else
-          npx playwright test --project=chromium $REPEAT $FILES
+          npx playwright test --project=chromium $FILES
         fi
 
     - name: Upload Playwright artifacts
@@ -792,7 +825,7 @@ jobs:
         node-version: '22.x'
 
     # This run is still in progress, so the completed-runs list cannot hold it,
-    # and it is the one run that repeats every spec. It is read first, by id.
+    # so it is read first, by id.
     - name: Download the JSON reports of this run and the last main runs
       run: |
         mkdir -p flake-reports
@@ -885,12 +918,18 @@ jobs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
       base: ${{ steps.classify.outputs.base }}
       nightly_unchanged: ${{ steps.nightly.outputs.unchanged }}
+      unit_shards: ${{ steps.units.outputs.unit_shards }}
+      unit_browser_shards: ${{ steps.units.outputs.unit_browser_shards }}
+      unit_seeds: ${{ steps.units.outputs.unit_seeds }}
     permissions:
       actions: read
       contents: read
 
     steps:
+    # ARCH-136: full history, for ci-base.mjs's ancestor test and unit-scope.mjs's diff.
     - uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
 
     - name: Use Node.js
       uses: actions/setup-node@v5
@@ -901,7 +940,7 @@ jobs:
     # The nightly cron is a backstop for a runner-image or browser change none
     # of our own commits made (see the workflow header); on a quiet repo there
     # is nothing new for it to catch. Compares HEAD against the most recent
-    # *completed* scheduled run's commit, not the last push - a push already
+    # *successful* scheduled run's commit (ARCH-136: a red night at the same sha runs again), not the last push - a push already
     # ran the full matrix itself, so what the nightly needs to know is whether
     # anything has landed since it last ran. Fails open (unchanged=false) on
     # the first-ever scheduled run or any API error, same policy as
@@ -913,7 +952,7 @@ jobs:
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
-        LAST_SHA=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?event=schedule&status=completed&per_page=1" \
+        LAST_SHA=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?event=schedule&status=success&per_page=1" \
           --jq '.workflow_runs[0].head_sha // empty' || echo "")
         if [ -n "$LAST_SHA" ] && [ "$LAST_SHA" = "${{ github.sha }}" ]; then
           echo "unchanged=true" >> "$GITHUB_OUTPUT"
@@ -921,14 +960,54 @@ jobs:
           echo "unchanged=false" >> "$GITHUB_OUTPUT"
         fi
 
+    # ARCH-136: a push diffs from the newest green run of this workflow whose commit is an ancestor
+    # of HEAD, not the push event's "before" sha, so a red push followed by a docs push still tests the red
+    # push's change. An empty line (no green ancestor, an API error) is an empty base: the full suite.
+    # A pull request keeps its base sha; the schedule keeps no base at all, so the nightly stays full.
+    - name: Resolve the last green base (push)
+      id: base
+      if: github.event_name == 'push'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: echo "base=$(node scripts/ci-base.mjs --head "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
+
     - name: Classify the change against its base
       id: classify
       env:
-        BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || steps.base.outputs.base }}
       run: |
-        if [ -n "$BASE" ]; then git fetch --no-tags --depth=1 origin "$BASE" || true; fi
         node scripts/change-scope.mjs --base "$BASE" >> "$GITHUB_OUTPUT"
         echo "base=$BASE" >> "$GITHUB_OUTPUT"
+
+    # ARCH-136: scripts/unit-scope.mjs needs no node_modules (it imports only change-scope.mjs and
+    # is-entry.mjs), so scope sizes the unit jobs and `units` never waits on `plan`'s build. An empty
+    # base (schedule, a first run, no green ancestor) is the whole suite, decided here, not by
+    # unit-scope's own fallback to origin/main.
+    - name: Select the unit tests the change reaches
+      id: units
+      env:
+        BASE: ${{ steps.classify.outputs.base }}
+      run: |
+        ALL=true SEEDS=""
+        if [ -n "$BASE" ]; then
+          OUT=$(node scripts/unit-scope.mjs --base "$BASE" --head HEAD) || OUT="all=true"
+          echo "$OUT" | sed 's/^/unit-scope: /'
+          ALL=$(echo "$OUT" | sed -n 's/^all=//p')
+          SEEDS=$(echo "$OUT" | sed -n 's/^seeds=//p')
+        fi
+        if [ "$ALL" != "false" ]; then
+          echo 'unit_shards=[1,2,3,4]' >> "$GITHUB_OUTPUT"
+          echo 'unit_browser_shards=[1,2]' >> "$GITHUB_OUTPUT"
+          echo 'unit_seeds=' >> "$GITHUB_OUTPUT"
+        elif [ -n "$SEEDS" ]; then
+          echo 'unit_shards=[1,2,3,4]' >> "$GITHUB_OUTPUT"
+          echo 'unit_browser_shards=[1,2]' >> "$GITHUB_OUTPUT"
+          echo "unit_seeds=$SEEDS" >> "$GITHUB_OUTPUT"
+        else
+          echo 'unit_shards=[]' >> "$GITHUB_OUTPUT"
+          echo 'unit_browser_shards=[]' >> "$GITHUB_OUTPUT"
+          echo 'unit_seeds=' >> "$GITHUB_OUTPUT"
+        fi
 
     # Dependency-free node scripts, so no `npm ci` here.
     - name: Validate backlog and generated indexes (docs-only change)
@@ -938,59 +1017,6 @@ jobs:
     - name: Validate agent guidance budget (docs-only change)
       if: steps.classify.outputs.docs_only == 'true'
       run: npm run check:guidance
-
-  # MEM-21: what a returning client's service worker update downloads, between
-  # the last two production deploys, against a target of about 500 KB brotli.
-  # The deploys come from the GitHub deployments Vercel records: main's first
-  # parent is not a deploy (a branch merged with main lands as a merge whose
-  # first parent is the branch), and a docs-only push deploys nothing. One build
-  # per commit, so it runs only on the nightly, and skips with it when nothing
-  # has landed (`nightly_unchanged`).
-  # A reading over the 500 KB target fails the nightly: a CSS Module edit changes only its own sheet
-  # (MEM-26) and tool pages link their shared CSS instead of inlining it (MEM-27), so an ordinary
-  # style deploy reads about 35 KB.
-  update-cost:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    needs: scope
-    if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) && needs.scope.outputs.nightly_unchanged != 'true'
-    permissions:
-      contents: read
-      deployments: read
-
-    steps:
-    - uses: actions/checkout@v5
-      with:
-        fetch-depth: 0
-
-    - name: Use Node.js
-      uses: actions/setup-node@v5
-      with:
-        node-version: '22.x'
-        check-latest: true
-        cache: 'npm'
-
-    - name: Find the last two production deploys
-      id: deploys
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        node scripts/lastDeploys.mjs "${{ github.repository }}" >> "$GITHUB_OUTPUT"
-
-    # Both deploys build at one path: Astro hashes each island's absolute source path into its
-    # `uid`, so two paths rewrite every island page (about 880 KB of a 907 KB reading, 2026-10-28).
-    - name: Build both deploys
-      run: |
-        git worktree add --detach "$RUNNER_TEMP/build" "${{ steps.deploys.outputs.before }}"
-        for side in before after; do
-          sha=$([ "$side" = before ] && echo "${{ steps.deploys.outputs.before }}" || echo "${{ steps.deploys.outputs.after }}")
-          git -C "$RUNNER_TEMP/build" checkout --detach --force "$sha"
-          git -C "$RUNNER_TEMP/build" clean -fdxq
-          (cd "$RUNNER_TEMP/build" && npm ci && npm run build && mv dist "$RUNNER_TEMP/dist-$side")
-        done
-
-    - name: Measure the update cost
-      run: npm run measure:update-cost -- "$RUNNER_TEMP/dist-before" "$RUNNER_TEMP/dist-after"
 
   # The 25 font screening guards (the `fonts` Playwright project): shaping guards per script, font
   # parity, Hebrew composition. Gated on plan's `fonts` verdict, which is the file-glob rule

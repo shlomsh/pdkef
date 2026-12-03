@@ -44,3 +44,5 @@ unpaired deletion or a CI oracle file widen the same way.
 - CI run 39141500514: `checks` ran every unit file in 194s and `typecheck` ran as its own job in
   63s, both beside the e2e shards; the whole run took 225s.
 - The nightly `--repeat-each=2` pass is wired but first runs on the next cron after this lands.
+
+*2026-12-03:* superseded by ARCH-136 for CI units (narrowed on push) and the nightly repeat (removed).
