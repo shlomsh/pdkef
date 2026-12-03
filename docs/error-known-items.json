@@ -163,6 +163,20 @@
     "fixedIn": "e6a9ac0a"
   },
   {
+    "id": "PDK-135",
+    "ticket": "PDK-135",
+    "title": "Merge reported a file with no %PDF- marker (not a PDF) at inspect_pdf",
+    "match": {
+      "area": "pdf_tool_run",
+      "name": "qo",
+      "step": "inspect_pdf",
+      "slug": "merge",
+      "module": "pdf-lib"
+    },
+    "fixedIn": "306e4c7b",
+    "note": "listed before MERGE-23, which matches any pdf-lib error at Merge's inspect_pdf; qo is pdf-lib's minified MissingPDFHeaderError on build f9c788c, so a rebuilt chunk may rename it"
+  },
+  {
     "id": "MERGE-23",
     "title": "Merge: an empty /CreationDate read as a damaged file",
     "match": {
