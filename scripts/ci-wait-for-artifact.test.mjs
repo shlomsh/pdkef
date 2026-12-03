@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decide, waitForArtifact } from './ci-wait-for-artifact.mjs';
+import { decide, httpError, waitForArtifact } from './ci-wait-for-artifact.mjs';
 
 /* scripts/ci-wait-for-artifact.mjs (ARCH-138): e2e jobs wait for the `dist` artifact
    of the parallel site-build job. Pure decision plus an injected polling loop. */
@@ -43,6 +43,7 @@ function harness({ artifactsByRound, jobsByRound, timeoutMs = 60000, intervalMs 
   const at = (list) => list[Math.min(round, list.length - 1)];
   return {
     logs,
+    elapsed: () => t,
     run: () =>
       waitForArtifact({
         ...args,
@@ -92,5 +93,30 @@ describe('waitForArtifact', () => {
     });
     expect(await h.run()).toEqual({ ok: true });
     expect(h.logs.some((l) => l.includes('502'))).toBe(true);
+  });
+  it('confirms a finished producer without the artifact on a second poll, which covers API lag', async () => {
+    const h = harness({
+      artifactsByRound: [[], [art()]],
+      jobsByRound: [[job('completed', 'success')]],
+    });
+    expect(await h.run()).toEqual({ ok: true });
+  });
+  it('fails after two polls in a row see the producer finished without the artifact', async () => {
+    const h = harness({ artifactsByRound: [[]], jobsByRound: [[job('completed', 'success')]] });
+    const r = await h.run();
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('without uploading dist');
+    expect(h.logs.filter((l) => l.includes('without uploading')).length).toBeGreaterThan(0);
+  });
+  it.each([401, 403, 404])('fails at once on HTTP %i: a bad token or path never recovers', async (status) => {
+    const h = harness({ artifactsByRound: [httpError(status)], jobsByRound: [[job('in_progress')]], timeoutMs: 600000 });
+    const r = await h.run();
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain(`HTTP ${status}`);
+    expect(h.elapsed()).toBe(0);
+  });
+  it.each([500, 502, 429])('keeps waiting on HTTP %i', async (status) => {
+    const h = harness({ artifactsByRound: [httpError(status), [art()]], jobsByRound: [[job('in_progress')]] });
+    expect(await h.run()).toEqual({ ok: true });
   });
 });

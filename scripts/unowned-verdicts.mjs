@@ -71,8 +71,9 @@ export function parseHunks(diffText) {
   return [...diffText.matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)].map((m) => ({ start: Number(m[1]), count: m[2] === undefined ? 1 : Number(m[2]) }));
 }
 
-// QUAL-42: font-guards downloads the `dist` that `plan` builds and uploads, so an edit to either job can break it.
-export const CI_FONT_JOBS = ['font-guards', 'plan'];
+// QUAL-42: font-guards downloads the `dist` that `site-build` builds and uploads (ARCH-138), and
+// `plan` decides whether it runs, so an edit to any of the three can break it.
+export const CI_FONT_JOBS = ['font-guards', 'plan', 'site-build'];
 export function ciChangeReachesFontGuards(ciText, hunks) {
   return CI_FONT_JOBS.some((job) => ciChangeTouchesJob(ciText, hunks, job));
 }

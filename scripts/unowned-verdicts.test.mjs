@@ -165,10 +165,16 @@ describe('ciChangeReachesFontGuards (QUAL-42)', () => {
     '  build:', // 12
     '    steps:', // 13
     '      - run: d', // 14
+    '  site-build:', // 15
+    '    steps:', // 16
+    '      - run: e', // 17
   ].join('\n');
 
-  it('a hunk inside plan reaches them: font-guards downloads the build plan uploads', () => {
+  it('a hunk inside plan reaches them: plan decides whether font-guards runs', () => {
     expect(ciChangeReachesFontGuards(ci, [{ start: 8, count: 1 }])).toBe(true);
+  });
+  it('a hunk inside site-build reaches them: font-guards downloads the dist site-build uploads (ARCH-138)', () => {
+    expect(ciChangeReachesFontGuards(ci, [{ start: 17, count: 1 }])).toBe(true);
   });
   it('a hunk inside font-guards reaches them', () => {
     expect(ciChangeReachesFontGuards(ci, [{ start: 11, count: 1 }])).toBe(true);

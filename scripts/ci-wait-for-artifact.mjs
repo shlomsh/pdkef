@@ -1,7 +1,7 @@
 /* ARCH-138: e2e jobs overlap their setup with the site build, then wait here for the
    `dist` artifact that the parallel `site-build` job uploads in the same run. The wait
-   fails fast when the producer job ends without the artifact, so a broken build never
-   costs the full timeout. Node built-ins and global fetch only (runs in the Playwright container). */
+   fails fast when the producer job ends without the artifact (seen on two polls in a row)
+   or the API refuses the token, so a broken build never costs the full timeout. Node built-ins and global fetch only (runs in the Playwright container). */
 
 import { pathToFileURL } from 'node:url';
 
@@ -16,24 +16,39 @@ export function decide({ artifacts, jobs, name, producer }) {
   return { state: 'wait', reason: job ? `${producer} is ${job.status}` : `${producer} not started yet` };
 }
 
+// 401/403/404 mean a bad token, a missing `actions: read` permission or a wrong path: no retry
+// recovers, so the wait fails at once instead of spending its whole timeout.
+const FATAL_STATUSES = new Set([401, 403, 404]);
+export function httpError(status) {
+  const err = new Error(`HTTP ${status}`);
+  err.fatal = FATAL_STATUSES.has(status);
+  return err;
+}
+
 export async function waitForArtifact({ name, producer, fetchArtifacts, fetchJobs, sleep, now, timeoutMs, intervalMs, log }) {
   const start = now();
   const secs = () => Math.round((now() - start) / 1000);
   let last = null;
+  let failedPolls = 0;
   for (;;) {
     let result;
     try {
       const [artifacts, jobs] = await Promise.all([fetchArtifacts(), fetchJobs()]);
       result = decide({ artifacts, jobs, name, producer });
     } catch (err) {
-      result = { state: 'wait', reason: `fetch failed (${err && err.message ? err.message : err}), retrying` };
+      const msg = err && err.message ? err.message : String(err);
+      if (err && err.fatal) return { ok: false, reason: `fetch failed (${msg})` };
+      result = { state: 'wait', reason: `fetch failed (${msg}), retrying` };
     }
+    // The artifact list can lag the job's completion, so a finished producer without the
+    // artifact must be seen on two polls in a row before the wait gives up.
+    failedPolls = result.state === 'failed' ? failedPolls + 1 : 0;
     if (result.reason !== last) {
       log(`[${secs()}s] ${result.state}: ${result.reason}`);
       last = result.reason;
     }
     if (result.state === 'ready') return { ok: true };
-    if (result.state === 'failed') return { ok: false, reason: result.reason };
+    if (result.state === 'failed' && failedPolls >= 2) return { ok: false, reason: result.reason };
     if (now() - start >= timeoutMs) {
       return { ok: false, reason: `timed out after ${Math.round(timeoutMs / 1000)} s waiting for ${name} (${result.reason})` };
     }
@@ -70,7 +85,7 @@ async function main() {
         'X-GitHub-Api-Version': '2022-11-28',
       },
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw httpError(res.status);
     return res.json();
   };
   const result = await waitForArtifact({
