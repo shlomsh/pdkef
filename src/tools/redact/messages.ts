@@ -228,6 +228,7 @@ export interface DetailsMessages {
 export interface FinishMessages {
   saving: string;
   saved: string;
+  savedPicture: string;
   cancelled: string;
   pageOne: string;
   pageMany: string;
@@ -492,6 +493,7 @@ export const englishRedactMessages: RedactMessages = {
   finish: {
     saving: 'Saving {name}… {pct}%',
     saved: 'Saved {name} · {pages}',
+    savedPicture: 'Saved {name}',
     cancelled: 'You changed something, so that download stopped. Download again when ready.',
     pageOne: '1 page',
     pageMany: '{count} pages',

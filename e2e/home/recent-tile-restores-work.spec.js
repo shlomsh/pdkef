@@ -69,7 +69,7 @@ test('reopening a document from the home page thumbnail brings its work back', a
   await expect(page.locator('[data-tool-shell]').getByText('Draft saved')).toBeVisible({ timeout: 10_000 });
 
   await page.goto('/');
-  const tile = page.getByRole('button', { name: new RegExp(`Open recent PDF, ${fileName.replace('.', '\\.')}`) });
+  const tile = page.getByRole('button', { name: new RegExp(`Open recent file, ${fileName.replace('.', '\\.')}`) });
   await expect(tile).toHaveCount(1);
   await tile.click();
 

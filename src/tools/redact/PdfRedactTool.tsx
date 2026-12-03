@@ -46,7 +46,8 @@ export default withIslandBoundary(function PdfRedactTool() {
   });
 
   // RED-77: a picture's bytes are not a PDF, so the Delete and Find machinery gets none.
-  const textBytes = pictureTypeOf(file) ? null : fileBytesRef.current;
+  const isPicture = pictureTypeOf(file) !== null;
+  const textBytes = isPicture ? null : fileBytesRef.current;
   const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: textBytes, pages });
   const { arming, editing, findKit } = editor;
   const details = useRedactDetails({
@@ -66,7 +67,8 @@ export default withIslandBoundary(function PdfRedactTool() {
       identity={{
         file,
         label: file?.name, rename: exp.identityRename,
-        meta: describeFile(file, numPages, isFullscreenActive ? currentPage : null),
+        // RED-77: a picture is one page by nature, so its line is the size alone.
+        meta: describeFile(file, isPicture ? 0 : numPages, isFullscreenActive ? currentPage : null),
       }}
       empty={{ art: <RedactVerb />, message: 'Select or drop a PDF or picture to redact' }}
       draft={{ saveState: draftSaveState, checking: isRestoring }}

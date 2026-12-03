@@ -58,7 +58,7 @@ test('a Back to the launcher can still open the next document', async ({ page })
   // "this run never restored the page" - the way this guard silently stopped
   // guarding once already.
   await page.evaluate(() => { window.__restoreProbe = 'launcher'; });
-  await page.getByRole('button', { name: /Open recent PDF, entry-a\.pdf/ }).click();
+  await page.getByRole('button', { name: /Open recent file, entry-a\.pdf/ }).click();
   await page.waitForURL('**/sign/');
 
   // `load` does not fire again on a restore, so the default wait never settles.
@@ -67,7 +67,7 @@ test('a Back to the launcher can still open the next document', async ({ page })
 
   const picker = page.locator('[data-home-picker]').first();
   await expect(picker).not.toContainText('Opening');
-  await page.getByRole('button', { name: /Open recent PDF, entry-b\.pdf/ }).click();
+  await page.getByRole('button', { name: /Open recent file, entry-b\.pdf/ }).click();
   await page.waitForURL('**/sign/');
   expect(await page.evaluate(() => localStorage.getItem('pdf-toolkit:workspace:current:sign')))
     .toBe('sha256:entry-b');

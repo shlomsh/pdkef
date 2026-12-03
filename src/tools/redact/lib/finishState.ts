@@ -17,6 +17,8 @@ export interface FinishFacts {
   deletionCount: number;
   /** Bytes of the saved file; null until saved. */
   fileSize: number | null;
+  /** RED-77: the saved file is a picture, so the lines say nothing about pages. */
+  picture?: boolean;
 }
 
 
@@ -28,7 +30,9 @@ export function finishStatusText(f: FinishFacts, messages: RedactMessages = engl
       return formatMessage(m.saving, { name: f.fileName, pct });
     }
     case 'saved': {
-      const base = formatMessage(m.saved, { name: f.fileName, pages: f.pageCount === 1 ? m.pageOne : formatMessage(m.pageMany, { count: f.pageCount }) });
+      const base = f.picture
+        ? formatMessage(m.savedPicture, { name: f.fileName })
+        : formatMessage(m.saved, { name: f.fileName, pages: f.pageCount === 1 ? m.pageOne : formatMessage(m.pageMany, { count: f.pageCount }) });
       return typeof f.fileSize === 'number' ? `${base} · ${formatFileSize(f.fileSize)}` : base;
     }
     case 'cancelled':
@@ -49,7 +53,7 @@ export function finishCountText(f: FinishFacts, messages: RedactMessages = engli
 
 export function finishPagesText(f: FinishFacts, messages: RedactMessages = englishRedactMessages): string | null {
   const m = messages.finish;
-  if (f.phase !== 'saved') return null;
+  if (f.phase !== 'saved' || f.picture) return null;
   if (f.picturePages <= 0) return m.everyPageText;
   if (f.picturePages >= f.pageCount) return m.everyPagePicture;
   const n = f.picturePages;

@@ -144,7 +144,7 @@ test.describe('opening a recent tile', () => {
     ]);
     await page.reload();
 
-    await page.getByRole('button', { name: /Open recent PDF, entry-b\.pdf/ }).click();
+    await page.getByRole('button', { name: /Open recent file, entry-b\.pdf/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.waitForURL('**/sign/');
     await page.waitForLoadState('load');
@@ -154,7 +154,7 @@ test.describe('opening a recent tile', () => {
     // Back on the home page, A's own tile still opens A: the click above
     // moved the pointer to B, it never touched A's entry or its tile.
     await page.goto('/');
-    await page.getByRole('button', { name: /Open recent PDF, entry-a\.pdf/ }).click();
+    await page.getByRole('button', { name: /Open recent file, entry-a\.pdf/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.waitForURL('**/sign/');
     expect(await page.evaluate(() => localStorage.getItem('pdf-toolkit:workspace:current:sign')))

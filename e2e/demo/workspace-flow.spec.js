@@ -109,7 +109,7 @@ test('complete stories, information, session handoff, and real bundled sample en
   // immediately, which is what the recents card below actually reads.
   await expect.poll(async () => (await currentIndexRow(page, 'sign'))?.fileName).toBe(SAMPLE_FILE_NAME);
   await page.goto('/');
-  const recent = page.locator('.workspace-launcher button[aria-label^="Open recent PDF"]');
+  const recent = page.locator('.workspace-launcher button[aria-label^="Open recent file"]');
   await expect(recent).toContainText(SAMPLE_FILE_NAME);
   await expect(recent).not.toContainText('Bundled sample');
   await recent.click();
@@ -162,7 +162,7 @@ test('the same source PDF is deduplicated to its latest tool and opens from the 
   // only reads it, so it must come back unchanged.
   const savedAt = await stableSavedAt(page, 'sign');
   await page.goto('/');
-  const icons = page.locator('.workspace-launcher li button[aria-label^="Open recent PDF"]');
+  const icons = page.locator('.workspace-launcher li button[aria-label^="Open recent file"]');
   // Both editor visits use the same sample bytes. The recent-files cache is
   // content-addressed, so one source stays one launcher card and its latest
   // tool is the natural resume destination.

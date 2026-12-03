@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import exif6Url from '../../../lib/__fixtures__/photo-exif-6.jpg?url';
 import { redactImage } from './redactImage.ts';
 import type { RedactElement } from './redactElements.ts';
 
@@ -81,11 +80,29 @@ describe('redactImage', () => {
     expect([after.width, after.height]).toEqual([W, H]);
   });
 
-  it('a JPEG with EXIF orientation 6 is saved the way it was shown: width and height swapped', async () => {
-    const bytes = await (await fetch(exif6Url)).arrayBuffer();
-    const stored = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }), { imageOrientation: 'none' });
-    const out = await redactImage({ bytes, type: 'image/jpeg' }, []);
+  it('a JPEG with EXIF orientation 6 is saved the way it was shown: turned clockwise, boxes where they were drawn', async () => {
+    // Stored 40 x 20, red left and blue right, tagged 6: shown 20 x 40, red on top. The reference is built here, not
+    // decoded, since Chrome reads `imageOrientation: 'none'` as 'from-image' and a decoded reference turns with the bug.
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#ff0000';
+    ctx.fillRect(0, 0, W / 2, H);
+    ctx.fillStyle = '#0000ff';
+    ctx.fillRect(W / 2, 0, W / 2, H);
+    const plain = new Uint8Array(await (await new Promise<Blob>((resolve) => canvas.toBlob((b) => resolve(b!), 'image/jpeg', 0.95))).arrayBuffer());
+    const exif = [0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+    const tagged = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, 0, exif.length + 2, ...exif, ...plain.slice(2)]);
+
+    // Blackout over the shown bottom quarter (the blue end).
+    const out = await redactImage({ bytes: tagged.buffer, type: 'image/jpeg' }, [box('blackout', 0, 75, 100, 25)]);
     const after = await pixels(out);
-    expect([after.width, after.height]).toEqual([stored.height, stored.width]);
+    expect([after.width, after.height]).toEqual([H, W]);
+    const [r, g, b] = at(after, H / 2, 5);
+    expect(r > 200 && g < 60 && b < 60, `top is red, got ${[r, g, b]}`).toBe(true);
+    const [r2, g2, b2] = at(after, H / 2, W / 2 + 4);
+    expect(b2 > 200 && r2 < 60 && g2 < 60, `below the middle is blue, got ${[r2, g2, b2]}`).toBe(true);
+    expect(at(after, H / 2, W - 3).slice(0, 3).every((v) => v < 30), 'the bottom quarter is black').toBe(true);
   });
 });

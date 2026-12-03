@@ -48,7 +48,7 @@ describe('RecentFiles', () => {
     const onOpenRecent = vi.fn();
     const file = { cacheId: 'sha256:x', tool: 'sign', fileName: 'contract.pdf', savedAt: Date.now() };
     mount([file], { onOpenRecent });
-    const button = container!.querySelector('button[aria-label^="Open recent PDF"]');
+    const button = container!.querySelector('button[aria-label^="Open recent file"]');
     expect(button).not.toBeNull();
     button.click();
     expect(onOpenRecent).toHaveBeenCalledWith(file);
@@ -67,7 +67,7 @@ describe('RecentFiles', () => {
     mount([file], { onOpenRecent });
 
     expect(container!.querySelector('a')).toBeNull();
-    const button = container!.querySelector('button[aria-label^="Open recent PDF"]');
+    const button = container!.querySelector('button[aria-label^="Open recent file"]');
     expect(button).not.toBeNull();
     expect(button.textContent).toContain('invoice + 2 more');
     expect(button.textContent).toContain('Merge PDF');
@@ -94,7 +94,7 @@ describe('RecentFiles', () => {
 
   it('routes the "just now" fallback through the same <bdi> wrapper', () => {
     mount([{ cacheId: 'sha256:x', tool: 'sign', fileName: 'a.pdf', savedAt: Date.now() }],
-      { messages: { ...englishRecentFilesMessages, heading: 'h', openSampleAriaLabel: 's {name}', openRecentAriaLabel: 'Open recent PDF, {name}', justNow: 'הרגע', pageCountOne: '1', pageCountOther: '{count}' } });
+      { messages: { ...englishRecentFilesMessages, heading: 'h', openSampleAriaLabel: 's {name}', openRecentAriaLabel: 'Open recent file, {name}', justNow: 'הרגע', pageCountOne: '1', pageCountOther: '{count}' } });
     const bdi = container!.querySelector('button bdi');
     expect(bdi).not.toBeNull();
     expect(bdi.textContent).toBe('הרגע');
@@ -132,7 +132,7 @@ describe('RecentFiles', () => {
     const soonToExpire = { cacheId: 'sha256:e', tool: 'sign', fileName: 'expiring.pdf', savedAt: now - 26 * DAY_MS };
     const ordinary = { cacheId: 'sha256:f', tool: 'sign', fileName: 'ordinary.pdf', savedAt: now - DAY_MS };
     mount([soonToExpire, ordinary]);
-    const buttons = container!.querySelectorAll('button[aria-label^="Open recent PDF"]');
+    const buttons = container!.querySelectorAll('button[aria-label^="Open recent file"]');
     expect(buttons).toHaveLength(2);
     const subCounts = Array.from(buttons).map((button) => button.querySelectorAll('[class*="sub"]').length);
     // Both tiles must carry the same sub-line count: the notice replaces text

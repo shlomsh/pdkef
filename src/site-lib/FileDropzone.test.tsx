@@ -186,7 +186,7 @@ describe('FileDropzone', () => {
       expect(container.textContent).toContain('contract.pdf');
       expect(container.textContent).toContain('Sign & Fill PDF');
       expect(container.querySelector('img[src="data:image/jpeg;base64,abc"]')).not.toBeNull();
-      expect(container.querySelector('button[aria-label^="Open recent PDF"]')).not.toBeNull();
+      expect(container.querySelector('button[aria-label^="Open recent file"]')).not.toBeNull();
       expect(container.querySelector('button[aria-label^="Open bundled sample PDF"]')).toBeNull();
       expect(container.textContent).not.toContain('Drop PDFs here');
       expect(container.textContent).toContain('or drop them here, then pick a tool below');
@@ -280,7 +280,7 @@ describe('FileDropzone', () => {
       await act(async () => { await Promise.resolve(); });
 
       await act(async () => {
-        container.querySelector('button[aria-label^="Open recent PDF"]').click();
+        container.querySelector('button[aria-label^="Open recent file"]').click();
         await drainPromises();
       });
 
@@ -308,7 +308,7 @@ describe('FileDropzone', () => {
       await act(async () => { await Promise.resolve(); });
 
       await act(async () => {
-        container.querySelector('button[aria-label^="Open recent PDF"]').click();
+        container.querySelector('button[aria-label^="Open recent file"]').click();
       });
 
       expect(setCurrentEntry).toHaveBeenCalledWith('redact', 'sha256:slow');
@@ -326,7 +326,7 @@ describe('FileDropzone', () => {
       ]);
       mount();
       await act(async () => { await Promise.resolve(); });
-      const tiles = () => Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Open recent PDF"]'));
+      const tiles = () => Array.from(container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Open recent file"]'));
 
       await act(async () => { tiles()[0].click(); });
       expect(setCurrentEntry).toHaveBeenLastCalledWith('sign', 'sha256:first');
@@ -362,7 +362,7 @@ describe('FileDropzone', () => {
       expect(item.textContent).toContain('7 pages');
 
       await act(async () => {
-        container.querySelector('button[aria-label^="Open recent PDF"]').click();
+        container.querySelector('button[aria-label^="Open recent file"]').click();
         await drainPromises();
       });
 
@@ -1100,7 +1100,7 @@ describe('FileDropzone', () => {
       if (!button) throw new Error(`no dialog button labelled ${label}`);
       await act(async () => { button.click(); });
     };
-    const tiles = () => container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Open recent PDF"]');
+    const tiles = () => container.querySelectorAll<HTMLButtonElement>('button[aria-label^="Open recent file"]');
 
     it('keeps the tile and shows a message when the removal fails', async () => {
       seedRecents(two());

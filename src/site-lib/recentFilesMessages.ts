@@ -36,7 +36,7 @@ export interface RecentFilesMessages {
 export const englishRecentFilesMessages: RecentFilesMessages = {
   heading: 'Recent files',
   openSampleAriaLabel: 'Open bundled sample PDF, {name}',
-  openRecentAriaLabel: 'Open recent PDF, {name}',
+  openRecentAriaLabel: 'Open recent file, {name}',
   justNow: 'just now',
   pageCountOne: '1 page',
   pageCountOther: '{count} pages',

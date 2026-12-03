@@ -2,6 +2,7 @@ import { useSaveToDrive } from '#shell/pageWorkspace/useSaveToDrive.ts';
 import { useDownloaded } from '#shell/RatingPrompt.tsx';
 import { finishPhaseOf, type RedactState } from '../state/redactState.ts';
 import type { FinishFacts, FinishPhase } from '../lib/finishState.ts';
+import { pictureTypeOf } from '../lib/pictureType.ts';
 import useFinishStrip from './useFinishStrip.ts';
 
 /**
@@ -28,6 +29,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
     boxCount: elements.filter((el) => el.type !== 'delete').length,
     deletionCount: elements.filter((el) => el.type === 'delete').length,
     fileSize: exportedForHandoff?.blob.size ?? null,
+    picture: pictureTypeOf(file) !== null,
   };
 
   const finishStrip = useFinishStrip(finishPhase, exportedForHandoff);

@@ -22,6 +22,10 @@ describe('finishStatusText', () => {
   it('adds the size once the file is saved', () => {
     expect(finishStatusText(f({ phase: 'saved', fileSize: 2048 }))).toBe('Saved redacted_x.pdf · 2 pages · 2.0 KB');
   });
+  it('names a saved picture with its size and no page count (RED-77)', () => {
+    expect(finishStatusText(f({ phase: 'saved', picture: true, fileName: 'redacted_shot.png', pageCount: 1, fileSize: 2048 })))
+      .toBe('Saved redacted_shot.png · 2.0 KB');
+  });
   it('says a change stopped the download', () => {
     expect(finishStatusText(f({ phase: 'cancelled' }))).toBe('You changed something, so that download stopped. Download again when ready.');
   });
@@ -45,6 +49,9 @@ describe('finishCountText', () => {
 });
 
 describe('finishPagesText', () => {
+  it('has no page line for a saved picture (RED-77)', () => {
+    expect(finishPagesText(f({ phase: 'saved', picture: true, pageCount: 1, picturePages: 1 }))).toBeNull();
+  });
   it('is null unless saved', () => {
     for (const phase of ['empty', 'ready', 'exporting', 'cancelled'] as const) {
       expect(finishPagesText(f({ phase, picturePages: 1 }))).toBeNull();

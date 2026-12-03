@@ -1,6 +1,6 @@
 import { canvasToBlob } from '#lib/images/canvasBlob.js';
 import { clampScaleToCanvas } from '#lib/images/canvasLimits.js';
-import { imageRotation } from '#lib/images/imagePage.js';
+import { imageRotation, jpegAsStored } from '#lib/images/imagePage.js';
 import { RASTER_JPEG_QUALITY } from '#editor/adapters/pdf/rasterPage.js';
 import { paintBoxes } from './redact.js';
 import { isDeleteElement, type RedactElement } from './redactElements.ts';
@@ -11,10 +11,12 @@ import { isDeleteElement, type RedactElement } from './redactElements.ts';
  * own (PNG is lossless); Delete elements are ignored (a picture has no text to remove).
  */
 export async function redactImage(source: { bytes: ArrayBuffer; type: 'image/png' | 'image/jpeg' }, elements: RedactElement[]): Promise<Blob> {
-  // The editor shows a JPEG upright through its EXIF orientation (as page /Rotate), so decode it as stored and rotate it
-  // by the same angle: the saved picture is the one the person marked up.
-  const bitmap = await createImageBitmap(new Blob([source.bytes], { type: source.type }), { imageOrientation: 'none' });
+  // The editor shows a JPEG upright through its EXIF orientation (as page /Rotate, never mirrored), so decode the
+  // pixels as stored and rotate them by the same angle: the saved picture is the one the person marked up. The tag is
+  // cleared before decoding because Chrome now reads `imageOrientation: 'none'` as 'from-image' and would turn it twice.
   const angle = imageRotation(new Uint8Array(source.bytes), source.type);
+  const stored = source.type === 'image/jpeg' ? jpegAsStored(source.bytes) : source.bytes;
+  const bitmap = await createImageBitmap(new Blob([stored], { type: source.type }));
   const turned = angle === 90 || angle === 270;
   const shownWidth = turned ? bitmap.height : bitmap.width;
   const shownHeight = turned ? bitmap.width : bitmap.height;

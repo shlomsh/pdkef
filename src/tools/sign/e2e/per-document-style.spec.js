@@ -96,7 +96,7 @@ async function replaceWithFile(page, buffer, fileName) {
 
 async function openRecent(page, fileName) {
   await page.goto('/?next=0');
-  const tile = page.getByRole('button', { name: new RegExp(`Open recent PDF, ${fileName.replace('.', '\\.')}`) });
+  const tile = page.getByRole('button', { name: new RegExp(`Open recent file, ${fileName.replace('.', '\\.')}`) });
   await expect(tile).toHaveCount(1);
   await tile.click();
   await page.waitForURL('**/sign/**', { timeout: 15_000 });

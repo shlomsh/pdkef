@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
-import { addImagePage, jpegOrientation, placeImage, PAGE_SIZES, UnreadableImageError, UnsupportedImageError } from './imagePage.js';
+import { addImagePage, jpegOrientation, jpegAsStored, placeImage, PAGE_SIZES, UnreadableImageError, UnsupportedImageError } from './imagePage.js';
 import { redrawPng } from './pngRedraw.ts';
 
 // The damaged-PNG cases that need the browser's redraw run in src/test/cross-tool/pngRedraw.browser.test.ts; here the spy only sees it is not called.
@@ -78,6 +78,27 @@ describe('jpegOrientation', () => {
 
   it('is 1 for an out-of-range value', () => {
     expect(jpegOrientation(jpegWithOrientation(9, false))).toBe(1);
+  });
+});
+
+describe('jpegAsStored', () => {
+  it.each([3, 6, 8])('returns a copy whose orientation %i reads 1, in both byte orders, and leaves the source alone', (value) => {
+    for (const little of [false, true]) {
+      const source = jpegWithOrientation(value, little);
+      const copy = jpegAsStored(source);
+      expect(jpegOrientation(copy)).toBe(1);
+      expect(jpegOrientation(source)).toBe(value);
+      expect(copy.length).toBe(source.length);
+    }
+  });
+
+  it('clears the exif-6 fixture', () => {
+    expect(jpegOrientation(jpegAsStored(fixture('photo-exif-6.jpg')))).toBe(1);
+  });
+
+  it('gives back the same bytes when there is nothing to clear', () => {
+    const plain = fixture('photo-1.jpg');
+    expect(jpegAsStored(plain)).toEqual(new Uint8Array(plain));
   });
 });
 

@@ -34,8 +34,26 @@ export function hasImageSignature(bytes, mimeType) {
 // IFD0 tag 0x0112. 1 (upright) when absent, unreadable, or not a JPEG.
 /** @testSeam */
 export function jpegOrientation(input) {
+  return orientationEntry(input)?.value ?? 1;
+}
+
+/**
+ * A copy of a JPEG whose EXIF orientation reads 1, so any decoder draws the pixels as stored whatever its
+ * `imageOrientation` handling (Chrome now treats 'none' as 'from-image'). The same bytes when there is no tag.
+ * @param {Uint8Array|ArrayBuffer} input
+ * @returns {Uint8Array<ArrayBuffer>}
+ */
+export function jpegAsStored(input) {
+  const bytes = new Uint8Array(input instanceof Uint8Array ? input : new Uint8Array(input)); // a fresh copy, never the caller's
+  const entry = orientationEntry(bytes);
+  if (entry) new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).setUint16(entry.at, 1, entry.little);
+  return bytes;
+}
+
+// Where the orientation value sits (its offset from the first byte), its byte order and value; null when there is none.
+function orientationEntry(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
-  if (!startsWith(bytes, JPEG_SIGNATURE)) return 1;
+  if (!startsWith(bytes, JPEG_SIGNATURE)) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let pos = 2;
   while (pos + 4 <= bytes.length && bytes[pos] === 0xff) {
@@ -43,35 +61,35 @@ export function jpegOrientation(input) {
     if (marker === 0xda || marker === 0xd9) break; // image data starts, no Exif before it
     const length = view.getUint16(pos + 2);
     if (marker === 0xe1 && length >= 8 && pos + 2 + length <= bytes.length) {
-      const orientation = tiffOrientation(view, pos + 4, pos + 2 + length);
-      if (orientation) return orientation;
+      const entry = tiffOrientation(view, pos + 4, pos + 2 + length);
+      if (entry) return entry;
     }
     pos += 2 + length;
   }
-  return 1;
+  return null;
 }
 
 function tiffOrientation(view, start, end) {
   // "Exif\0\0" then the TIFF header.
-  if (end - start < 14 || view.getUint32(start) !== 0x45786966 || view.getUint16(start + 4) !== 0) return 0;
+  if (end - start < 14 || view.getUint32(start) !== 0x45786966 || view.getUint16(start + 4) !== 0) return null;
   const tiff = start + 6;
   const little = view.getUint16(tiff) === 0x4949;
-  if (!little && view.getUint16(tiff) !== 0x4d4d) return 0;
+  if (!little && view.getUint16(tiff) !== 0x4d4d) return null;
   const u16 = (o) => view.getUint16(o, little);
   const u32 = (o) => view.getUint32(o, little);
-  if (u16(tiff + 2) !== 42) return 0;
+  if (u16(tiff + 2) !== 42) return null;
   const ifd = tiff + u32(tiff + 4);
-  if (ifd + 2 > end) return 0;
+  if (ifd + 2 > end) return null;
   const count = u16(ifd);
   for (let i = 0; i < count; i += 1) {
     const entry = ifd + 2 + i * 12;
-    if (entry + 12 > end) return 0;
+    if (entry + 12 > end) return null;
     if (u16(entry) === 0x0112) {
       const value = u16(entry + 8);
-      return value >= 1 && value <= 8 ? value : 0;
+      return value >= 1 && value <= 8 ? { value, at: entry + 8, little } : null;
     }
   }
-  return 0;
+  return null;
 }
 
 // The rotation part of an EXIF orientation. Mirrored values (2, 4, 5, 7) keep

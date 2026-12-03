@@ -35,7 +35,7 @@ test('a recent tile for PDF to Image opens its file', async ({ page }) => {
   await expect(download(page)).toBeVisible();
 
   await page.goto('/');
-  const tile = page.getByRole('button', { name: new RegExp(`Open recent PDF, ${FILE_NAME.replace('.', '\\.')}`) });
+  const tile = page.getByRole('button', { name: new RegExp(`Open recent file, ${FILE_NAME.replace('.', '\\.')}`) });
   await expect(tile).toHaveCount(1);
   await tile.click();
 

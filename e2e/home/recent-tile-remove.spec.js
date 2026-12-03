@@ -45,7 +45,7 @@ async function openWithWork(page) {
 async function removeFromHome(page) {
   await page.getByRole('button', { name: `Remove ${FILE_NAME} from recent files` }).click();
   await page.getByRole('dialog', { name: 'Remove this file?' }).getByRole('button', { name: 'Remove', exact: true }).click();
-  await expect(page.getByRole('button', { name: `Open recent PDF, ${FILE_NAME}` })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `Open recent file, ${FILE_NAME}` })).toHaveCount(0);
 }
 
 test('a tab with the file open empties when it is removed, and cannot write it back', async ({ page, context }) => {
@@ -61,7 +61,7 @@ test('a tab with the file open empties when it is removed, and cannot write it b
 
   await home.reload();
   await waitForIsland(home);
-  await expect(home.getByRole('button', { name: `Open recent PDF, ${FILE_NAME}` })).toHaveCount(0);
+  await expect(home.getByRole('button', { name: `Open recent file, ${FILE_NAME}` })).toHaveCount(0);
 });
 
 test('going Back to the tool after removing its file shows it empty', async ({ page }) => {
@@ -83,7 +83,7 @@ test('removing a file from its tile takes it and its work off the device', async
 
   await page.goto('/');
   await waitForIsland(page);
-  const open = page.getByRole('button', { name: `Open recent PDF, ${FILE_NAME}` });
+  const open = page.getByRole('button', { name: `Open recent file, ${FILE_NAME}` });
   await expect(open).toHaveCount(1);
 
   // Keyboard, so a control only a mouse can reveal fails here.
