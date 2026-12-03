@@ -231,13 +231,18 @@ for (const run of runs) {
   let webkit = null;
   if (webkitJob) {
     const webkitStep = findStep(webkitJob, /^Run Playwright e2e tests \(product webkit/);
-    const perfStep = findStep(jobs.find((j) => j.name === 'e2e-perf') ?? webkitJob, /^Run Playwright e2e tests \(performance budgets/);
+    const perfJob = jobs.find((j) => j.name === 'e2e-perf');
+    const perfStep = findStep(perfJob ?? webkitJob, /^Run Playwright e2e tests \(performance budgets/);
     let count = null;
     if (webkitStep && webkitStep.conclusion !== 'skipped') {
-      const log = cachedText(`job-${webkitJob.databaseId}-log`, () =>
-        gh(['api', `/repos/{owner}/{repo}/actions/jobs/${webkitJob.databaseId}/logs`])
-      );
-      const passed = [...log.matchAll(/(\d+) passed/g)].map((m) => Number(m[1]));
+      // The `N passed` lines of the webkit job, plus the perf job's since ARCH-137, so the count keeps
+      // covering both projects.
+      const passed = [webkitJob, perfJob].filter(Boolean).flatMap((job) => {
+        const log = cachedText(`job-${job.databaseId}-log`, () =>
+          gh(['api', `/repos/{owner}/{repo}/actions/jobs/${job.databaseId}/logs`])
+        );
+        return [...log.matchAll(/(\d+) passed/g)].map((m) => Number(m[1]));
+      });
       count = passed.length ? passed.reduce((a, b) => a + b, 0) : null;
     }
     webkit = {

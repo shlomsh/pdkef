@@ -151,7 +151,8 @@ critical path against an 18.7s total, so parallelism does help, just not enough 
 that pays Vitest's jsdom/transform setup cost once). This confirms the premise directly rather than
 assuming it: CI used to run `npx vitest run ${unit_paths}`; since ARCH-28 and ARCH-136 it runs
 `vitest related` on the seeds from `scripts/unit-scope.mjs` (one process), and
-`npx playwright test ${e2e_paths}` (one process per chromium shard, and one for the webkit job, QUAL-09),
+`npx playwright test ${e2e_paths}` (one process per chromium shard, up to six since ARCH-137, one for the webkit job, QUAL-09, and one
+for the perf job, ARCH-137),
 never `nx affected -t test`/`-t e2e`.
 
 ## The root-project trap, confirmed again
