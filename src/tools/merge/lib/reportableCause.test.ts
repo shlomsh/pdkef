@@ -16,6 +16,9 @@ describe('reportableCause', () => {
   it('reports nothing for a password-protected file, the gate handles it', () => {
     expect(reportableCause(mergeFileError('encrypted'))).toBeNull();
   });
+  it('reports nothing for a file with no %PDF- marker, it is the person\'s file (COMP-05)', () => {
+    expect(reportableCause(mergeFileError('not_pdf'))).toBeNull();
+  });
   it('passes any other error through', () => {
     const err = new TypeError('x');
     expect(reportableCause(err)).toBe(err);

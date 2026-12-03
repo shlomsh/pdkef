@@ -71,8 +71,8 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
         pendingPlanIndexRef.current = settlePendingPlanIndexes(pendingPlanIndexRef.current, entry.id, result);
       })
       .catch((err) => {
-        // Every failure is reported, whoever's file it turns out to be: a valid PDF the library
-        // cannot parse is ours, and only the report can tell it from a broken one.
+        // Reported unless protected or with no `%PDF-` at all (reportableCause): a valid PDF the
+        // library cannot parse is ours, and only the report can tell it from a broken one.
         const cause = reportableCause(err);
         const offline = isOfflineEngineFailure(cause, isOnline());
         if (cause && !offline) reportError('pdf_tool_run', cause, 'inspect_pdf');

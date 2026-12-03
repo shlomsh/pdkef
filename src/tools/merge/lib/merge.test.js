@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument, PDFName, PDFString } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { MergeFileError, inspectPdf, mergePdfs, mergedFileName, resolvePdfCreationDate } from './merge.js';
+import { reportableCause } from './reportableCause.ts';
 
 // The DEBT-75 cases (a PNG pdf-lib cannot decode) need the browser's decoder and run in src/test/cross-tool/pngRedraw.browser.test.ts.
 
@@ -273,13 +274,22 @@ describe('mergePdfs library integration with real fixtures', () => {
       }
     });
 
-    it('inspectPdf rejects with MergeFileError reason "unreadable" for garbage bytes', async () => {
-      const file = new File(['garbage'], 'garbage.pdf', { type: 'application/pdf' });
-      await expect(inspectPdf(file, 2)).rejects.toMatchObject({
-        name: 'MergeFileError',
-        reason: 'unreadable',
-        fileIndex: 2,
-      });
+    it('inspectPdf rejects with reason "not_pdf" and no cause for bytes with no %PDF- marker', async () => {
+      for (const bytes of [new TextEncoder().encode('hello, not a pdf'), new Uint8Array(0)]) {
+        const file = new File([bytes], 'x.pdf', { type: 'application/pdf' });
+        const err = await inspectPdf(file, 1).catch((e) => e);
+        expect(err).toBeInstanceOf(MergeFileError);
+        expect(err).toMatchObject({ reason: 'not_pdf', fileIndex: 1 });
+        expect(err.cause).toBeUndefined();
+      }
+    });
+
+    it('inspectPdf still hands a file that has the %PDF- marker to pdf-lib, so its failure is reported as before', async () => {
+      const file = new File([new TextEncoder().encode('%PDF-1.4\ngarbage')], 'garbage.pdf', { type: 'application/pdf' });
+      const err = await inspectPdf(file, 2).catch((e) => e);
+      expect(err).toBeInstanceOf(Error);
+      expect(err.reason).not.toBe('not_pdf');
+      expect(reportableCause(err)).not.toBeNull();
     });
 
     it('mergedFileName builds the "merged_<first>.pdf" download name', () => {

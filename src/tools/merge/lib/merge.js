@@ -5,6 +5,7 @@ import { getPdfLib } from '#lib/pdf/pdfLib.js';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { throwIfAborted } from '#lib/output/abort.js';
 import { addImagePage, hasImageSignature } from '#lib/images/imagePage.js';
+import { hasPdfHeader } from '#lib/pdf/pdfHeader.ts';
 import { deriveFileKind, mimeTypeOf } from '#lib/handoff/fileKind.js';
 
 export { mergedFileName };
@@ -30,8 +31,9 @@ async function loadSourceDoc(PDFDocument, file, bytes) {
 // in the merge, instead of a bare Error - the island needs fileIndex to
 // point at the offending file in its list, and reason to choose between
 // "ask for the password" (encrypted) and "this isn't a valid PDF"
-// (unreadable) messaging. `cause` carries the original pdf-lib error for
-// diagnostics/telemetry; it is never shown to the user (see CLAUDE.md - no
+// (unreadable) messaging; `not_pdf` is a file with no `%PDF-` marker at all,
+// shown as unreadable and never reported. `cause` carries the original
+// pdf-lib error for diagnostics/telemetry; it is never shown to the user (see CLAUDE.md - no
 // file bytes or file-derived content leave the device, and stack traces can
 // quote file content).
 export class MergeFileError extends Error {
@@ -79,6 +81,12 @@ export async function inspectPdf(file, fileIndex = 0) {
       return { pageCount: 1, encrypted: false, creationDate: null };
     }
     throw new MergeFileError(`Could not parse photo at index ${fileIndex}`, { fileIndex, reason: 'unreadable' });
+  }
+
+  // Neither reader can open a file with no `%PDF-` in it, so it is the person's file, not a
+  // bug: it surfaces as unreadable and is never reported (COMP-05).
+  if (!hasPdfHeader(new Uint8Array(bytes))) {
+    throw new MergeFileError(`Not a PDF at index ${fileIndex}`, { fileIndex, reason: 'not_pdf' });
   }
 
   const { PDFDocument } = await getPdfLib();

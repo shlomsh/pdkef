@@ -1,5 +1,5 @@
 import type { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
-import { hasPdfHeader } from './pdfHeader.ts';
+import { hasPdfHeader } from '#lib/pdf/pdfHeader.ts';
 
 type Protection = Awaited<ReturnType<typeof probeEncryption>>;
 
