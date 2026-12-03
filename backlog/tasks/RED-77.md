@@ -1,11 +1,9 @@
 ---
 id: "RED-77"
 title: "Redact takes a screenshot or photo and gives back the same kind of image"
-status: "in_progress"
+status: "done"
 priority: "P2"
 epic: "redact"
-horizon: "now"
-order: 1
 depends_on: []
 ---
 
@@ -80,5 +78,8 @@ and a control every other tool would then want.
   picture the browser gave no type is stored as a picture, not as a PDF.
 - **Finish row.** A picture offers Compress it only; it lands in Compress Image with the redacted
   picture (60.39 KB, 1440 x 900, checked in the dev server). The converter hand-off stays RED-79.
+- **Page copy** (approved by Shlomi): the first step reads "Open your PDF or picture", and a new
+  FAQ, "Can I blur or black out a screenshot or photo?", says a PNG stays a PNG and a JPG a JPG.
+  The FAQ JSON-LD is built from the same list.
 - No Chromium e2e was added: the page's shape comes from `imagesToPdf` "fit", which unit tests
   cover, and the dev-server check above measured it.
