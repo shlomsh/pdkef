@@ -2,7 +2,7 @@
 
 # Backlog
 
-The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 185 live: 80 up next, 24 then, 26 waiting, 55 parked.
+The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 184 live: 79 up next, 24 then, 26 waiting, 55 parked.
 
 ## Redact: finish removal
 
@@ -208,7 +208,6 @@ Production errors you can see, small tools that clean up after themselves, and d
 | MEM-50 | P1 | [MEM-50](backlog/tasks/MEM-50.md) · A telemetry change no longer needs a rise in the /open/ page budget |  |
 | MEM-36 | P2 | [MEM-36](backlog/tasks/MEM-36.md) · Pinned notes are baked into the page at build, not fetched per visit | In progress |
 | MEM-42 | P2 | [MEM-42](backlog/tasks/MEM-42.md) · The rating board's flags come as one file | In progress |
-| QUAL-56 | P2 | [QUAL-56](backlog/tasks/QUAL-56.md) · Sign's rotate-page test passes every time, not most times | In progress |
 | QUAL-57 | P2 | [QUAL-57](backlog/tasks/QUAL-57.md) · check:fast never starts a browser, and CI says when it slows down | In progress |
 | DEBT-55 | P3 | [DEBT-55](backlog/tasks/DEBT-55.md) · Every tool that loads with pdf-lib repairs a lost page list the way Edit Pages does | In progress |
 | MEM-24 | P3 | [MEM-24](backlog/tasks/MEM-24.md) · A service worker that cannot install, or never completes its precache, says so | In progress |
@@ -395,7 +394,7 @@ Done and retired tickets are not listed. Their files stay in [backlog/tasks/](ba
 - Page enhancement for Scan and Highlight: 7 done, 1 retired
 - Tool pages: show the verb: 9 done, 0 retired
 - Form detector accuracy: 20 done, 1 retired
-- Robustness and debt: 108 done, 4 retired
+- Robustness and debt: 109 done, 4 retired
 - Unify the tools, narrow the graph: 103 done, 0 retired
 - Search and languages: 19 done, 0 retired
 - Honest tests: adopt landmines: 11 done, 0 retired
