@@ -4,7 +4,7 @@ import { createShapingGuardTest } from './fixtures/shapingGuardHarness.js';
 
 /**
  * Malayalam correctness guard for the Anek Malayalam catalogue candidate
- * (FONT-03, TODO.md). Malayalam is a Brahmic script with vowel-sign
+ * (FONT-03). Malayalam is a Brahmic script with vowel-sign
  * reordering and conjunct formation, so - per CLAUDE.md's standing rule for
  * this class of script - this is a PIXEL guard on the Devanagari/Bengali
  * model, never the CJK advance-parity-only model: fontkit and Chromium can

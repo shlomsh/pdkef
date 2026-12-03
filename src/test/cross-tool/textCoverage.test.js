@@ -126,7 +126,7 @@ describe('findUnrepresentableCharacters', () => {
 
   // Was '한글' (Hangul) until Noto Sans KR was wired in and made it drawable
   // - the same drift fonts.test.js hit on its own CJK fixture. Emoji remains
-  // genuinely uncoverable by any bundled family (see TODO.md).
+  // genuinely uncoverable by any bundled family (see the old board, git history).
   it('flags what no bundled font can draw, and says which page', async () => {
     const found = await findUnrepresentableCharacters([text({ text: '😀🎉', pageIndex: 2 })], loadFont);
     expect(found.characters.length).toBeGreaterThan(0);

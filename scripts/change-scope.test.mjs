@@ -14,11 +14,9 @@ import { main, changedFiles, changedFilesWithStatus, classify, isDocsOnly } from
 
 describe('docs-only changes', () => {
   it.each([
-    'backlog/tasks/MERGE-19.md',
+    'docs/a.md',
     'docs/seo-competitive-findings.md',
     'docs/i18n-status/snapshot.json',
-    'BACKLOG.md',
-    'TODO.md',
     'README.md',
     'CLAUDE.md',
     'ANALYTICS.md', // ARCH-34: a hand-written doc, read by no test or build step
@@ -33,7 +31,7 @@ describe('docs-only changes', () => {
     'THIRD_PARTY_LICENSES.md',
     'src/pages/index.astro',
     'src/content/content-pages/pdf-wont-compress-to-100kb.yaml',
-    'scripts/generate-backlog.mjs',
+    'scripts/check-fast.mjs',
     '.github/workflows/ci.yml',
     'package.json',
     'public/manifest.webmanifest',
@@ -53,8 +51,8 @@ describe('docs-only changes', () => {
   });
 
   it('is docs-only only when every file is docs, and never for an empty change', () => {
-    expect(classify(['backlog/tasks/A.md', 'TODO.md']).docs_only).toBe(true);
-    expect(classify(['backlog/tasks/A.md', 'src/tools/merge/lib/merge.js']).docs_only).toBe(false);
+    expect(classify(['docs/a.md', 'README.md']).docs_only).toBe(true);
+    expect(classify(['docs/a.md', 'src/tools/merge/lib/merge.js']).docs_only).toBe(false);
     expect(classify([]).docs_only).toBe(false);
   });
 });
@@ -208,13 +206,13 @@ describe('CLI --head (a fixed commit range, the Vercel ignoreCommand form)', () 
     sh(['config', 'user.email', 't@example.com']);
     sh(['config', 'user.name', 't']);
     sh(['config', 'commit.gpgsign', 'false']);
-    mkdirSync(join(repo, 'backlog'));
+    mkdirSync(join(repo, 'docs'));
     mkdirSync(join(repo, 'src'));
-    writeFileSync(join(repo, 'backlog/a.md'), '1');
+    writeFileSync(join(repo, 'docs/a.md'), '1');
     sh(['add', '.']);
     sh(['commit', '-qm', 'first']);
     first = sh(['rev-parse', 'HEAD']);
-    writeFileSync(join(repo, 'backlog/a.md'), '2');
+    writeFileSync(join(repo, 'docs/a.md'), '2');
     sh(['commit', '-qam', 'docs']);
     docsCommit = sh(['rev-parse', 'HEAD']);
     writeFileSync(join(repo, 'src/x.js'), '1');

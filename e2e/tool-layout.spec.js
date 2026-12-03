@@ -359,7 +359,7 @@ test('keeps the tool card close to the section below it, not padded to the viewp
 // The same wrapper's `items-center` (below 1024px) centred a short card
 // vertically on phones, so /compress-image/'s pre-result state jumped ~108px
 // the instant a result made the page tall enough to stop being centred
-// (backlog/tasks/SEO-25.md). The card sits directly under the hero now.
+// (SEO-25). The card sits directly under the hero now.
 test('does not vertically centre a short tool card below the hero on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/compress-image/');

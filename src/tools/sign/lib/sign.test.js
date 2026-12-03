@@ -300,7 +300,7 @@ describe('sign.js signPdf', () => {
     // stopped being genuinely unrepresentable as its font landed (Noto Sans
     // SC/TC covering shared Han characters, see fonts.js's CATALOGUE comment;
     // Scheherazade New covering Pashto's eleven extra letters). Emoji is the
-    // one fixture stable against the catalogue growing (see TODO.md).
+    // one fixture stable against the catalogue growing (see the old board, git history).
     it('throws UnrepresentableTextError naming the characters, instead of returning a PDF missing them', async () => {
       const file = getFixtureFile();
       const element = {

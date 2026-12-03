@@ -10,7 +10,7 @@ import { tokenize, multiplyMatrix, applyMatrix } from '#editor/adapters/pdf/cont
  * operators, the same way `pdfObjects.js` is for text and image placements.
  *
  * Three things make this more than a regex over the stream, and each one was a
- * measured finding rather than a guess (see backlog/tasks/MOBI-03.md):
+ * measured finding rather than a guess (see MOBI-03):
  *
  * 1. **The CTM is not optional.** Income tax form 101 issues 370 `cm` operators
  *    on page 1, so raw operands share no baseline at all. Walking the stream

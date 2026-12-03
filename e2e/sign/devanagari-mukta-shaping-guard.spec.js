@@ -28,7 +28,7 @@ import { createShapingGuardTest } from './fixtures/shapingGuardHarness.js';
  * cluster can pass the pixel check while measurably under-advancing): all
  * 185 corpus cases matched to 0.000px, comfortably inside SIGN-19's
  * `glyphCount x 0.5px` rounding bound. Not wired as a standing assertion here
- * (that is SIGN-20's scope, tracked separately in TODO.md) - this was a
+ * (that is SIGN-20's scope, tracked separately in Linear) - this was a
  * one-off screening check, not a permanent guard.
  */
 

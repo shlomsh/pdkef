@@ -14,7 +14,7 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
  * 3840457a). Playwright's WebKit build DOES have the feature, so no local test
  * ever reproduced it; this guard deletes it in an init script to match iOS.
  *
- * See backlog/tasks/DEBT-27.md and src/lib/pdf/pdfTextItems.ts.
+ * See DEBT-27 and src/lib/pdf/pdfTextItems.ts.
  */
 
 const here = path.dirname(fileURLToPath(import.meta.url));

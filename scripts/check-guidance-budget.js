@@ -9,7 +9,7 @@
 //      which is the monolith coming back under a different filename.
 //   3. Every glob in `paths:` matches at least one file - a typo'd glob is a rule
 //      that silently never loads, which is worse than no rule.
-// Source-only; CI runs it right after check:backlog, before anything that builds.
+// Source-only; CI runs it first, before anything that builds.
 //
 // The budgets are bytes as well as lines, because bytes are what an agent pays for: a rule of
 // 124 lines held 23 KB in lines of up to 3,300 characters, and `package.json` loaded all of it.

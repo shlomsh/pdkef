@@ -1,6 +1,6 @@
 # LOC-09: Hebrew edition of the home page ("/" -> "/he/"). status: published
 # per Shlomi's explicit go-ahead to skip the separate draft/noindex-preview
-# step this ticket originally planned (see backlog/tasks/LOC-09.md) - the
+# step this ticket originally planned (see LOC-09) - the
 # copy is an AI draft (see reviewNotes below, which says so honestly), and
 # Shlomi will personally read through the rendered page before anything
 # reaches production, same as always; nothing about this file changes that.

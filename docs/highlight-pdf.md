@@ -2,7 +2,7 @@
 
 *Design record, 2026-11-01. Decisions are Shlomi's from the session of that day; open calls are marked.*
 Epic: the `highlight-pdf` lane, tickets READ-01 to READ-09. The hard requirements, with the numbers the
-sketches settled on and what building them taught, are in [READ-01](../backlog/tasks/READ-01.md); this
+sketches settled on and what building them taught, are in READ-01; this
 record says why, the ticket says exactly what.
 
 ## The principle
@@ -65,7 +65,7 @@ pages fetched; numbers are relative, not volumes). The full record is in
 The page fills the screen, fitted to its width and centred. On a desktop a yellow marker is already in the
 hand: the cursor over the page is a small highlighter in the armed color. No panel is open, nothing asks for
 a decision. A phone or iPad opens armed too, with "Swipe to highlight" beside the file name. A click or tap on
-Marker puts it down and another picks it up again; it stays in the hand between marks (R1, R50). The contract is [READ-01](../backlog/tasks/READ-01.md); this section is the story.
+Marker puts it down and another picks it up again; it stays in the hand between marks (R1, R50). The contract is READ-01; this section is the story.
 
 ### Marking
 

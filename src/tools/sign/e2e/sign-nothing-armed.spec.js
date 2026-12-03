@@ -6,7 +6,7 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { tapOnce } from '../../../../e2e/support/touch.js';
 
 /**
- * SIGN-45 (backlog/tasks/SIGN-45.md, docs/sign-fill-mode.md "Taps"): nothing is
+ * SIGN-45 (SIGN-45, docs/sign-fill-mode.md "Taps"): nothing is
  * armed by default. With no tool picked, the Text button is not pressed and a
  * click or tap on the page, blank or on a detected fill line, creates no text,
  * focuses no input and opens no keyboard. Pressing Text arms it (the same tap

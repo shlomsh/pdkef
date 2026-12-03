@@ -37,7 +37,7 @@
  * rather than an honest refusal. Confirmed not to be an artifact of
  * instancing the variable font to static Regular/Bold - the upstream
  * `NotoSansGurmukhi[wdth,wght].ttf` crashes identically. This is the same
- * engine limit TODO.md already records for Noto Nastaliq Urdu. Four OFL
+ * engine limit the old board (git history) already records for Noto Nastaliq Urdu. Four OFL
  * alternates were then screened against this corpus (Mukta Mahee, Anek
  * Gurmukhi, Noto Serif Gurmukhi, Baloo Paaji 2) and all four shape all 500
  * cases without crashing, so the fault is specific to the Noto Sans face,

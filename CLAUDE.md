@@ -8,7 +8,7 @@ short: it holds what every agent needs in every session. Everything else is load
   rule covers what. If you are working from a prompt alone, open the relevant rule before editing.
 - **[docs/troubleshooting.md](./docs/troubleshooting.md)** - read *before* debugging when an island
   silently does nothing, a whole Playwright suite goes red at once, or hydration dies on `'__H'`.
-- **[TODO.md](./TODO.md)** - what's next across the board, generated from `backlog/tasks/`; [BACKLOG.md](./BACKLOG.md) holds every lane. No task state here.
+- **Linear** (workspace PDkef, team `PDK`, through the Linear MCP connector) - every task. No task state in the repo.
 - **[README.md](./README.md)** - for humans and the GitHub landing page, not agent guidance.
 - **`docs/`** - design records for individual pieces of work, linked from the rule that needs them.
   [docs/sign-tool-product-decisions.md](./docs/sign-tool-product-decisions.md) is the confirmed Sign
@@ -74,10 +74,10 @@ npm run test:e2e:fonts    # the 25 font screening guards, unconditionally; CI na
 - **Simple wins.** Prefer the more elegant solution; three similar lines beat a premature abstraction.
 - **Engineering is a core principle.** Isolation, DRY, and tests aren't optional extras. If a change is
   quietly causing tech debt (a slowing build, duplicated logic, missing isolation or coverage), open a
-  `backlog/tasks/` ticket for it and spend the time on better engineering rather than pushing through.
-- **The board reflects reality.** Mark a ticket `in_progress` the moment work starts on it
-  (`backlog/tasks/`, see `backlog/README.md`). Don't let a ticket sit half-done and half-blocked —
-  split the remaining work into a new ticket so the original can close.
+  Linear issue for it and spend the time on better engineering rather than pushing through.
+- **The board reflects reality.** An issue goes In Progress when work starts; one lane project, one
+  `Prefix` label. Agents add progress as comments, never rewrite a description. Split a half-blocked
+  issue. Closed pre-Linear tickets (`RED-29`) are in git: `git log -- backlog/tasks/<ID>.md`.
 - **Worktrees are the default, and they get cleaned up.** Do non-trivial work in its own `git worktree`
   on its own branch. Land it on `main` with a direct push, no PR — confirm with the user first, and
   check `origin/main`'s tip right before pushing since it moves between sessions. After it's pushed,
@@ -167,7 +167,7 @@ there first, then in its LOC ticket. [content-and-copy]
 
 ## CI guardrails (invariants are checks, not prose)
 
-`ci.yml` runs, in order: `check:backlog`, `check:guidance`, `test`, `typecheck`,
+`ci.yml` runs, in order: `check:guidance`, `test`, `typecheck`,
 `test:editor-dependency-directions` (also the single-owner box-resize check), `test:module-boundaries`,
 `test:gesture-golden-rule`, `test:detection-purity`, `check-class-resolution`,
 `test:fonts`, `test:licenses`, `test:dependency-governance`, then `build`, `test:csp`, `test:seo`,

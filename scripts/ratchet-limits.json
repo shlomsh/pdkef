@@ -13,7 +13,6 @@
   "functionSize": {
     "functions": {
       "scripts/seo-refresh.mjs#main": 151,
-      "scripts/serve-backlog-board.mjs#client": 260,
       "src/editor-ui/EditorToolStatus.tsx#EditorToolStatus": 232,
       "src/editor-ui/hooks/useDraggableElement.js#useDraggableElement": 263,
       "src/editor-ui/hooks/useDraggableElement.js#useDraggableElement.handlePointerDown": 224,

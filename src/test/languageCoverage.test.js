@@ -277,7 +277,7 @@ describe('Sign Languages card: combination claims implied by the copy', () => {
     expect(row.families.length).toBeGreaterThan(0);
   });
 
-  it('Hebrew + Arabic has none - the card never claims a document can mix them, and TODO.md names this as the one open gap', () => {
+  it('Hebrew + Arabic has none - the card never claims a document can mix them, and the old board (git history) names this as the one open gap', () => {
     const row = COMBINATION_COVERAGE.find((c) => c.a === 'hebrew' && c.b === 'arabic');
     expect(row.families).toEqual([]);
   });
@@ -463,7 +463,7 @@ describe('Punjabi, Telugu and Tamil', () => {
     expect(note).toContain('Noto Sans Tamil');
     expect(note).toContain('Tiro Tamil');
     // Tamil is official in three countries on the traffic list, which is why
-    // it outranked larger scripts in TODO.md's ordering - the card says so.
+    // it outranked larger scripts in the old board's ordering - the card says so.
     for (const country of ['Sri Lanka', 'Singapore', 'Malaysia']) {
       expect(note).toContain(country);
     }

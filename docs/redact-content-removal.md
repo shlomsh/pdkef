@@ -53,7 +53,7 @@ The spike met the bar: the real forms and every Hebrew case had their boxed text
 falling back to a picture, every other glyph stayed exactly in place, and no secret survived in any
 output's bytes. It costs a few KB where today's picture costs up to hundreds per page. The build adds six
 rules the spike exposed (a cut letter's visible part, curves, shared field values, undeletable objects,
-fallback notes, painting the box); they are listed in `backlog/tasks/RED-18.md`'s Result.
+fallback notes, painting the box); they are listed in `RED-18`'s Result.
 
 ## Plan (2026-09-28): true redaction, and a check of the saved file
 

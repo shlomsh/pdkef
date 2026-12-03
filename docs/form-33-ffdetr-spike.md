@@ -6,7 +6,7 @@ words on precision. The surprise is the other direction: added as one more sourc
 vector detector, it lifts recall from 85.0% to 93.4% at the same precision (80.2% against 80.6%).
 Most of that is one form, the model is 116MB gzipped, and the training data may overlap the corpus,
 so it needs a wider, held-out corpus before anything is decided. Measured 2026-10-08, ticket
-[FORM-33](../backlog/tasks/FORM-33.md); every number sits next to [FORM-32](./form-32-ocr-detection-spike.md)'s.
+FORM-33; every number sits next to [FORM-32](./form-32-ocr-detection-spike.md)'s.
 
 ## The model
 

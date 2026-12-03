@@ -120,7 +120,7 @@ describe('ownerOf', () => {
   });
 
   it.each([
-    'backlog/tasks/ARCH-20.md',
+    'docs/x.md',
     '.github/workflows/ci.yml',
     'vitest.config.js',
     'middleware.ts',
@@ -374,7 +374,7 @@ describe('deriveScope', () => {
 
   it('does not widen for an unowned file that is docs-only', () => {
     const scope = deriveScope({
-      files: ['backlog/tasks/MERGE-19.md', 'src/tools/merge/PdfMergeTool.tsx'],
+      files: ['docs/x.md', 'src/tools/merge/PdfMergeTool.tsx'],
       affected: ['tool-merge'],
       roots: ROOTS,
     });
@@ -383,7 +383,7 @@ describe('deriveScope', () => {
 
   it('narrows to nothing for a purely docs-only change (affected=[])', () => {
     const scope = deriveScope({
-      files: ['backlog/tasks/MERGE-19.md', 'CLAUDE.md'],
+      files: ['docs/x.md', 'CLAUDE.md'],
       affected: [],
       roots: ROOTS,
     });
@@ -517,7 +517,7 @@ describe('deriveScope', () => {
   describe('the tooling project (ARCH-22)', () => {
     it('(a) a change to a flat scripts/ file narrows: no fonts, e2e_paths empty', () => {
       const scope = deriveScope({
-        files: ['scripts/backlog-data.mjs'],
+        files: ['scripts/check-ratchet-raises.mjs'],
         affected: ['tooling'],
         roots: ROOTS,
       });
@@ -570,7 +570,7 @@ describe('deriveScope', () => {
 
     it('a tooling change does not itself force fonts=true (nx affected walks dependents, and nothing depends on tooling)', () => {
       const scope = deriveScope({
-        files: ['scripts/backlog-epics.mjs'],
+        files: ['scripts/check-size-ratchet.mjs'],
         affected: ['tooling'],
         roots: ROOTS,
       });

@@ -40,7 +40,7 @@
  * real CI (Linux) measurement.** This guard's baseline claim of "~0.0001px"
  * had only ever been checked on the author's dev machine; the first time it
  * actually ran in CI (masked for a month by an unrelated flaky unit test -
- * see TODO.md's W1 update), every CJK/kana codepoint still matched to
+ * see the old board's W1 update entry (git history)), every CJK/kana codepoint still matched to
  * ~0.0001px, but ~110/3600 codepoints diverged by up to 1.3px each, and every
  * one of them was Basic Latin/digit/punctuation - never a single kanji or
  * kana character, and never a pure-CJK string. The mechanism: Chromium's

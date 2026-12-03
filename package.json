@@ -76,7 +76,6 @@
     "generate:font-manifest": "node scripts/generate-font-manifest.mjs",
     "generate:licenses": "node scripts/runtime-license-inventory.mjs --write",
     "generate:language-acceptance": "node scripts/generate-language-acceptance.mjs",
-    "generate:backlog": "node scripts/generate-backlog.mjs",
     "generate:practice-form": "node scripts/generate-practice-form.mjs",
     "sync:pdfjs-wasm": "node scripts/sync-pdfjs-wasm.mjs",
     "score:layout": "node --experimental-strip-types scripts/score-layout.mjs",
@@ -84,10 +83,8 @@
     "check:push": "node scripts/check-push.mjs",
     "check:e2e": "node scripts/check-push.mjs --e2e",
     "gate:ios": "node scripts/ios-gate/run.mjs",
-    "check:backlog": "node scripts/generate-backlog.mjs --check",
     "check:guidance": "node scripts/check-guidance-budget.js",
     "check:never-say": "node scripts/check-never-say.mjs",
-    "backlog:serve": "node scripts/serve-backlog-board.mjs",
     "seo:crawl-staleness": "node scripts/seo-crawl-staleness.mjs"
   },
   "dependencies": {

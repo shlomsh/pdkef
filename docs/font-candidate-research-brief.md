@@ -3,12 +3,12 @@
 # Font candidate research brief
 
 Rules for screening a new font before it is proposed for the Sign tool's catalogue, and the current
-state to screen against. Written for FONT-03/FONT-04/FONT-08 in [TODO.md](../TODO.md), and for any
+state to screen against. Written for FONT-03/FONT-04/FONT-08 in Linear, and for any
 research agent (human or otherwise) picking one of them up. **This document produces a shortlist, not a
 landed font.** Nothing here replaces the code-level verification (fontkit corpus run, `glyf` alignment
 check, real browser parity) that every prior addition went through before being wired in - see
 CLAUDE.md's "Fonts must render identically on screen and in the export" section and the per-font writeups
-in TODO.md's internationalization epic for the discipline this is extracted from.
+in the old board's internationalization epic for the discipline this is extracted from.
 
 ## What to screen for, per candidate
 
@@ -175,7 +175,7 @@ file Google Fonts ships.
 ## FONT-08b shortlist (2026-09-12 pass, verified against font bytes)
 
 A deep-research agent produced the candidate list from the prompt in
-[FONT-08](../backlog/tasks/FONT-08.md); every claim below was then re-checked locally against the TTF
+FONT-08; every claim below was then re-checked locally against the TTF
 Google Fonts distributes (`google/fonts` main, or the upstream repo where noted), with this repo's
 `@pdf-lib/fontkit`. What "verified" means per column:
 
@@ -197,9 +197,9 @@ Google Fonts distributes (`google/fonts` main, or the upstream repo where noted)
 a per-script spec; that is landing work, not research.
 ### FONT-08b - second choice, Arabic family (Scheherazade New + Vazirmatn, landed 2026-09-12)
 
-- **Naskh alternatives:** Noto Naskh Arabic (OFL, variable-only, claims Arabic/Urdu/Pashto/Sindhi/Punjabi/Farsi) and **Amiri** (Khaled Hosny/Amiri Project, OFL, static Regular/Bold/Italic/BoldItalic ~410-431KB, well-regarded classical Naskh revival - **already on record in TODO.md as the documented fallback if Scheherazade New disappoints**). Amiri's own docs advertise many ligatures/contextual substitutions - **flag explicit calt-adjacent risk**, same shape of claim that sank Playpen Sans Hebrew.
+- **Naskh alternatives:** Noto Naskh Arabic (OFL, variable-only, claims Arabic/Urdu/Pashto/Sindhi/Punjabi/Farsi) and **Amiri** (Khaled Hosny/Amiri Project, OFL, static Regular/Bold/Italic/BoldItalic ~410-431KB, well-regarded classical Naskh revival - **already on record in the old board (git history) as the documented fallback if Scheherazade New disappoints**). Amiri's own docs advertise many ligatures/contextual substitutions - **flag explicit calt-adjacent risk**, same shape of claim that sank Playpen Sans Hebrew.
 - **Geometric/modern alternative: Vazirmatn** (rastikerdar, OFL - mirror ships variable-only but the [upstream repo](https://github.com/rastikerdar/vazirmatn/tree/master/fonts/ttf) has real static Regular/Bold ~123KB each). Built explicitly for Persian/Arabic/Urdu, geometric sans, visually the furthest from Scheherazade New. **Top pick for a modern-feel second choice.** Cairo (OFL, variable-only, 599KB) is a second geometric option but larger and less explicitly multi-language-targeted.
-  **Landed 2026-09-12 (FONT-08, backlog/tasks/FONT-08.md's dated section has the full measurement record).** Carries `calt`/`ss01` - the documented risk class - but the shaping guard (`e2e/sign/arabic-vazirmatn-shaping-guard.spec.js`) and advance-parity guard (`e2e/sign/arabic-vazirmatn-font-parity.spec.js`) both passed cleanly (155/155 Arabic, 22/22 Pashto at 0.00% floor; 0.000px max advance delta on twelve realistic Arabic/Farsi/Urdu/Pashto words including a shadda+fatha stack and a lam-alef-heavy phrase), so the guard - not the feature list - decided, the same discipline IBM Plex Sans Thai's `calt` was judged by.
+  **Landed 2026-09-12 (FONT-08, FONT-08's dated section has the full measurement record).** Carries `calt`/`ss01` - the documented risk class - but the shaping guard (`e2e/sign/arabic-vazirmatn-shaping-guard.spec.js`) and advance-parity guard (`e2e/sign/arabic-vazirmatn-font-parity.spec.js`) both passed cleanly (155/155 Arabic, 22/22 Pashto at 0.00% floor; 0.000px max advance delta on twelve realistic Arabic/Farsi/Urdu/Pashto words including a shadda+fatha stack and a lam-alef-heavy phrase), so the guard - not the feature list - decided, the same discipline IBM Plex Sans Thai's `calt` was judged by.
 
 ### The research agent's errors, so the next pass knows what a report cannot be trusted for
 
@@ -249,7 +249,7 @@ Pulled from Google Fonts' own metadata, filtered to `category: Handwriting`.
 | Verdict | **screen further, the only Bengali candidate left** | **discard.** A new fontkit failure class: not a throw but a hang, which no `try/catch` in `signPdf` can turn into a clean refusal; the tab simply dies at Download |
 ### FONT-08b - Sriracha (second Thai handwriting face) - screened and landed 2026-09-12
 
-Confirmed real and current: OFL, Cadson Demak (2015) + Pablo Impallari (2014), single static Regular ~320KB, Thai+Latin, on Google Fonts since 2015. Its own listing advertises "2 stylistic sets" and "intelligent OpenType features to recreate handwriting" - flagged prominently before screening, the same shape of claim that sank Playpen Sans Hebrew. The flag turned out false: the shipped file carries no `calt` at all. Full screening record, including the recorded (not blocking) Latin-kerning delta, in the "Already screened" table below and backlog/tasks/FONT-08.md's "2026-09-12: Sriracha" entry.
+Confirmed real and current: OFL, Cadson Demak (2015) + Pablo Impallari (2014), single static Regular ~320KB, Thai+Latin, on Google Fonts since 2015. Its own listing advertises "2 stylistic sets" and "intelligent OpenType features to recreate handwriting" - flagged prominently before screening, the same shape of claim that sank Playpen Sans Hebrew. The flag turned out false: the shipped file carries no `calt` at all. Full screening record, including the recorded (not blocking) Latin-kerning delta, in the "Already screened" table below and FONT-08's "2026-09-12: Sriracha" entry.
 
 ### Punjabi/Gurmukhi (second choice next to Mukta Mahee)
 
@@ -388,13 +388,13 @@ mean it landed - see the result column.
 
 | Candidate | Script/gap | Result | Evidence |
 | --- | --- | --- | --- |
-| Mynerve | Greek handwriting (FONT-08b) | **Landed** 2026-09-12, first candidate tried | `e2e/sign/greek-shaping-guard.spec.js` (0/4 substituting cases failing, floor 0.01%), `e2e/sign/greek-font-parity.spec.js` (10/10 Greek names/phrases, 0.000px), `backlog/tasks/FONT-08.md`'s 2026-09-12 entry |
-| Mansalva | Greek handwriting (FONT-08b) | Not needed - fetched and coverage/crash-screened (66/66 Greek, 62/62 Latin ASCII, 0/37 fontkit throws) as the fallback, never wired in or run through the shaping/parity guards since Mynerve passed first | `backlog/tasks/FONT-08.md`'s 2026-09-12 entry |
-| Sarabun | Thai upright (FONT-08a) | Rejected - failed Guard A (1.4-3.0% of string width) | `backlog/tasks/FONT-08.md` |
-| Kanit | Thai upright (FONT-08a) | Rejected - failed Guard A (0.3-1.0% of string width) | `backlog/tasks/FONT-08.md` |
+| Mynerve | Greek handwriting (FONT-08b) | **Landed** 2026-09-12, first candidate tried | `e2e/sign/greek-shaping-guard.spec.js` (0/4 substituting cases failing, floor 0.01%), `e2e/sign/greek-font-parity.spec.js` (10/10 Greek names/phrases, 0.000px), `FONT-08`'s 2026-09-12 entry |
+| Mansalva | Greek handwriting (FONT-08b) | Not needed - fetched and coverage/crash-screened (66/66 Greek, 62/62 Latin ASCII, 0/37 fontkit throws) as the fallback, never wired in or run through the shaping/parity guards since Mynerve passed first | `FONT-08`'s 2026-09-12 entry |
+| Sarabun | Thai upright (FONT-08a) | Rejected - failed Guard A (1.4-3.0% of string width) | `FONT-08` |
+| Kanit | Thai upright (FONT-08a) | Rejected - failed Guard A (0.3-1.0% of string width) | `FONT-08` |
 | IBM Plex Sans Thai | Thai upright (FONT-08a) | **Landed** 2026-08-29 | `e2e/sign/thai-font-parity.spec.js` |
 | Mukta | Devanagari upright (FONT-08a) | **Landed** 2026-08-29, first candidate tried | `e2e/sign/devanagari-mukta-shaping-guard.spec.js` |
-Full three-check screenings run since the 2026-08-29 candidate pass above, with a landed-or-not verdict. Detailed measurements live in backlog/tasks/FONT-08.md and the commit that ran each screening; this table is the index so a future pass does not re-propose a candidate already ruled on.
+Full three-check screenings run since the 2026-08-29 candidate pass above, with a landed-or-not verdict. Detailed measurements live in FONT-08 and the commit that ran each screening; this table is the index so a future pass does not re-propose a candidate already ruled on.
 
 | Candidate | Script / slot | Verdict | Why |
 | --- | --- | --- | --- |
@@ -402,4 +402,4 @@ Full three-check screenings run since the 2026-08-29 candidate pass above, with 
 | Sarabun | Thai, upright | **Rejected** | Failed Guard A (fontkit-vs-browser advance parity) on ordinary Thai words, 1.4-3.0% of string width, despite no `calt`. |
 | Kanit | Thai, upright | **Rejected** | Failed Guard A on ordinary Thai words, 0.3-1.0% of string width, despite no `calt`. |
 | IBM Plex Sans Thai | Thai, upright | **Landed** | Carries `calt` (flagged) but passed Guard A cleanly (0.05px unhinted tolerance) on every sample, including the tall-consonant/tone-mark stress case ปั๊กฝ้ายให้ฟังกิ๊บ. Commit `e877548`. |
-| Sriracha | Thai, second handwriting face (next to Mali) | **Landed, 2026-09-12** | All 16 Thai samples (the four `thai-font-parity.spec.js` samples plus 12 ordinary words/names with spaces, including the tall-consonant/tone-mark case) matched fontkit and the browser to 0.000px - Thai shaping itself is clean, no `calt` in the shipped file despite the listing's "intelligent OpenType features" claim. The required Latin-kerning check (the font carries `kern`) does disagree: "Sarah Levi" is off by 1.024px (0.70% of string width, 10 glyphs), inside the same 0.3-3.0% band that sank Sarabun and Kanit on Guard A's Thai side. Decision (Shlomi, 2026-09-12): Thai parity is the check that decides a Thai face and it is clean; the Latin delta is the same debt class the catalogue already carries for Caveat (5.1px on this name, recorded `test.fixme` under SIGN-20), so it is recorded rather than blocking. Wired into `src/lib/fonts/fontManifest.ts`, shipped from `public/fonts/Sriracha-Regular.ttf`. See backlog/tasks/FONT-08.md's "2026-09-12: Sriracha" entry. |
+| Sriracha | Thai, second handwriting face (next to Mali) | **Landed, 2026-09-12** | All 16 Thai samples (the four `thai-font-parity.spec.js` samples plus 12 ordinary words/names with spaces, including the tall-consonant/tone-mark case) matched fontkit and the browser to 0.000px - Thai shaping itself is clean, no `calt` in the shipped file despite the listing's "intelligent OpenType features" claim. The required Latin-kerning check (the font carries `kern`) does disagree: "Sarah Levi" is off by 1.024px (0.70% of string width, 10 glyphs), inside the same 0.3-3.0% band that sank Sarabun and Kanit on Guard A's Thai side. Decision (Shlomi, 2026-09-12): Thai parity is the check that decides a Thai face and it is clean; the Latin delta is the same debt class the catalogue already carries for Caveat (5.1px on this name, recorded `test.fixme` under SIGN-20), so it is recorded rather than blocking. Wired into `src/lib/fonts/fontManifest.ts`, shipped from `public/fonts/Sriracha-Regular.ttf`. See FONT-08's "2026-09-12: Sriracha" entry. |

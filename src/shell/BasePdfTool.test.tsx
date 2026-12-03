@@ -1,4 +1,4 @@
-// @ts-nocheck - renamed from .jsx, not yet typed; see TODO.md 'Type the interactive shell'
+// @ts-nocheck - renamed from .jsx, not yet typed; see the old board's 'Type the interactive shell' entry (git history)
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi, afterEach } from 'vitest';

@@ -326,7 +326,7 @@ def kr_chars(work: Path) -> tuple[set[str], list[tuple[int, int]], str]:
     contiguous Unicode block (nothing to fetch or verify against a published
     list - the block itself, defined by the Unicode Standard and matching KS
     X 1001's completion, is the source), and the file-size tradeoff is
-    reported in the build log and in TODO.md rather than hidden - see the
+    reported in the build log and in the old board (git history) rather than hidden - see the
     per-family sizes recorded there. Given the alternative is a plausible,
     silent "your own name doesn't render" failure, that cost was accepted."""
     hangul = {chr(cp) for cp in range(HANGUL_SYLLABLES[0], HANGUL_SYLLABLES[1] + 1)}

@@ -240,7 +240,7 @@ describe('selectUnitTests: each blind-spot widen rule fires', () => {
       'scripts/fixtures/editor-dependency-directions/positive/src/editor/a.ts',
       'src/lib/text/format.js',
       'src/components/HeroDemo/HeroDemo.tsx',
-      'backlog/tasks/ARCH-28.md',
+      'docs/x.md',
       'scripts/errors-read.mjs',
       'e2e/home/project.json',
       '.git-blame-ignore-revs',

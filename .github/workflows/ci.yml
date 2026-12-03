@@ -89,15 +89,6 @@ jobs:
     - name: Install dependencies
       run: npm ci
 
-    # backlog/tasks/*.md is the canonical board; BACKLOG.md and TODO.md are
-    # generated from it. Fails on malformed task metadata, a dependency that
-    # does not resolve, or a stale generated view (ARCH-12). Source guards
-    # stay unconditional - nothing in scripts/, backlog/ or docs/ is claimed
-    # by any Nx project on purpose (see docs/nx-affected-ci.md's root-project
-    # trap), so `nx affected` was never going to narrow these anyway.
-    - name: Validate backlog and generated indexes
-      run: npm run check:backlog
-
     # CLAUDE.md loads into every agent session; the topic detail lives in
     # .claude/rules/*.md, loaded only for matching files. Fails if CLAUDE.md
     # exceeds its line budget, a rule lacks paths: frontmatter, or a glob
@@ -882,7 +873,7 @@ jobs:
         echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
   # Classifies the change, so the jobs above run only when it can reach them.
-  # `docs_only` (backlog, docs, guidance, root markdown: a third of the commits
+  # `docs_only` (docs, guidance, root markdown: a third of the commits
   # on main, which used to build the site and open browsers to validate a
   # task file) lives in scripts/change-scope.mjs, unchanged by ARCH-20 - it
   # answers "did anything buildable change at all," not a per-project
@@ -992,10 +983,6 @@ jobs:
         echo "$OUT" >> "$GITHUB_OUTPUT"
 
     # Dependency-free node scripts, so no `npm ci` here.
-    - name: Validate backlog and generated indexes (docs-only change)
-      if: steps.classify.outputs.docs_only == 'true'
-      run: npm run check:backlog
-
     - name: Validate agent guidance budget (docs-only change)
       if: steps.classify.outputs.docs_only == 'true'
       run: npm run check:guidance

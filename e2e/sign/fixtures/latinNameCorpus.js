@@ -18,7 +18,7 @@
  * ran, completely unknown: nobody had ever compared fontkit's shaped output
  * for them against the browser's own rendering. Measured 2026-08-27 by
  * comparing `font.layout()`'s glyph ids against a plain per-codepoint cmap
- * lookup (see TODO.md's W8 entry and the design doc's §1.3 table), `calt`
+ * lookup (see the old board's W8 entry (git history) and the design doc's §1.3 table), `calt`
  * fires on:
  *
  *   Pacifico        - every sample tested, including all five names below

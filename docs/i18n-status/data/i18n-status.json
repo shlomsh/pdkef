@@ -67,7 +67,7 @@
     "Tool islands take a server-rendered messages catalogue (src/i18n/toolMessages.ts); the shared shell (dropzone, file row, confirmations, app bar, footer) has its own. The Sign and Redact editor stays English behind a disclosed notice. The home page's interactive demo renders from its own catalogue (src/i18n/heroDemoMessages.ts), Hebrew since 2026-09-13.",
     "RTL is a layout property: logical CSS plus dir on the page; the app bar's arrows mirror, and so does the home demo, motion included (one --hero-dir multiplier flips its slides and pushes under dir=rtl). A language-purity check (scripts/localizedSeoChecks.mjs) scores each localized page's visible text and excludes only the disclosed-English tool islands; /he/ scores 0.930 with nothing excluded.",
     "Every edition carries reciprocal hreflang with x-default, its own sitemap entries, and an offline pack the page asks the service worker to warm. Search Console reads per locale start at the 2026-10-08 refresh (findings doc § 3.7).",
-    "Evidence for a decision lives in its LOC ticket under backlog/tasks/; this page holds the verdict, the numbers that carried it, and the date it comes back. Edit here, publish, and sync docs/i18n-status/data/i18n-status.json in the repo."
+    "Evidence for a decision lives in its LOC ticket in Linear; this page holds the verdict, the numbers that carried it, and the date it comes back. Edit here, publish, and sync docs/i18n-status/data/i18n-status.json in the repo."
   ],
   "languages": [
     {

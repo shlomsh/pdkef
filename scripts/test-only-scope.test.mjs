@@ -25,7 +25,7 @@ describe('narrowTestOnlyChange (ARCH-31)', () => {
   });
 
   it('unit tests plus docs select no Playwright at all', () => {
-    const scope = narrowTestOnlyChange(wideScope, ['src/lib/text/format.test.js', 'backlog/tasks/ARCH-31.md', 'scripts/check-push.test.mjs']);
+    const scope = narrowTestOnlyChange(wideScope, ['src/lib/text/format.test.js', 'docs/x.md', 'scripts/check-push.test.mjs']);
     expect(scope).toMatchObject({ everything: false, e2e_paths: '', fonts: false, export_guards: false });
   });
 

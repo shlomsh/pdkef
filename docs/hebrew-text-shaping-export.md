@@ -325,7 +325,7 @@ It is preserved as the tag `archive/hebrew-pdf-shaping` if the raster experiment
 reference. **Do not merge it.** Besides the rasterisation, it carries an unrelated Google Analytics
 integration that adds `googletagmanager.com` to `script-src` and three `google-analytics.com` origins to
 `connect-src`, via two `is:inline` scripts. That contradicts the privacy invariant and the recorded
-decision to drop GA (see TODO.md, "Google Analytics was dropped rather than disclosed").
+decision to drop GA (see the old board (git history), "Google Analytics was dropped rather than disclosed").
 
 ---
 

@@ -216,7 +216,7 @@ export const LANGUAGE_COVERAGE = {
 
 /**
  * The seven named script combinations from
- * docs/wysiwyg-text-architecture.md §4.1 / §8 stage 7 and TODO.md's W7
+ * docs/wysiwyg-text-architecture.md §4.1 / §8 stage 7 and the old board's W7 entry (git history)
  * entry. A family appears here only if it fully covers BOTH languages' real
  * character sets, not a loose union.
  *
@@ -234,7 +234,7 @@ export const COMBINATION_COVERAGE = [
 ];
 
 /**
- * The concrete anchor from TODO.md's W7 entry: which families fully cover
+ * The concrete anchor from the old board's W7 entry (git history): which families fully cover
  * all seven of Russian, Ukrainian, Belarusian, Bulgarian, Serbian,
  * Macedonian and Kazakh at once (whole alphabet, including capitals).
  *

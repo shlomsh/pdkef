@@ -16,7 +16,7 @@ import { flushBeforeUpdateReload, isUpdateHeld } from '../appUpdate/updateHolds.
 // A storage write can fail (quota, private browsing, a closed IndexedDB
 // connection) without throwing - draftStore.saveDraft resolves `false` rather
 // than rejecting. draftSaveState must report that as 'error', never 'saved':
-// this is the behavior TODO.md's SIGN-06 asked for.
+// this is the behavior SIGN-06 asked for.
 
 // The draft store runs for real on fake-indexeddb, with the real arrival note and update holds around it. The spy
 // lets a test see which calls happened; a failed write is a real one (an element structured clone refuses), a held

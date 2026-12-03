@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { test, expect } from '@playwright/test';
 
-// Guards MOBI-35 (backlog/tasks/MOBI-35.md): the desktop home launcher
+// Guards MOBI-35 (MOBI-35): the desktop home launcher
 // reserves two rows of recents (up to 6 files) from first paint, so neither
 // the picker (`[data-home-picker]`) nor the recents list
 // (`[data-home-recents] ul`) moves or resizes once real recents replace the

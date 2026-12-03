@@ -17,7 +17,7 @@
  *  - the four historical failure modes this guard exists for - a substituted
  *    font, a corrupted `glyf`, a subset missing composite components, a subset
  *    missing a glyph - all of which passed `pdffonts`, `pdftotext` and a zero
- *    exit code while rendering wrong (see TODO.md, W1);
+ *    exit code while rendering wrong (see the old board's W1 entry (git history));
  *  - one case per shipped script, because the guard map in
  *    docs/wysiwyg-text-architecture.md §1.3 says five of seven scripts have no
  *    agreement proof at all, and this is the first check any of them get on

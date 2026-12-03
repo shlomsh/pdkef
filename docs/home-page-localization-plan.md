@@ -13,7 +13,7 @@ more page family that doc never touched, and flags the one place the two plans n
 `x-default` / alternates contract, ยง6).
 
 This is a design document, not a shipped feature or a task tracker. Execution state, once work begins,
-belongs in `TODO.md`, following the same convention the Sign/guides doc uses.
+belongs in Linear, following the same convention the Sign/guides doc uses.
 
 ## Evidence and limits
 

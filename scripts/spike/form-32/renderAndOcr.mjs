@@ -2,7 +2,7 @@
 //
 // For each of the 12 scored corpus rows (baselines.json -> truth file; row id = truth basename without
 // .json) renders the scored page to a gray raster in several variants and OCRs the whole page, writing
-// the two halves of the contract in backlog/tasks/FORM-32.md for scoreArms.mjs to read:
+// the two halves of the contract in FORM-32 for scoreArms.mjs to read:
 //   <scratch>/raster/<row>-<variant>.png + .json   {row, pdf, pageIndex, variant, dpi, widthPx, heightPx,
 //                                                    pageWidthPts, pageHeightPts, view}
 //   <scratch>/ocr/<row>-<variant>.json             {row, variant, langs, psm, ms, lines, words}

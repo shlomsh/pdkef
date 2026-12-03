@@ -15,7 +15,7 @@
 
 // Measured 2026-10-27 over ten deploy pairs of main: median 398,025 bytes
 // (brotli q5) once MEM-19 and MEM-20 landed, down from a 1.58 MB median before
-// (backlog/tasks/MEM-19.md, Done section). A deploy that changes shared chunks
+// (MEM-19, Done section). A deploy that changes shared chunks
 // may exceed it; the summary says how many pages cascaded.
 export const UPDATE_COST_TARGET = 500_000;
 

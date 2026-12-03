@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Generates src/editor/text/fontCoverageReport.js: the catalogue coverage report
- * (W7, docs/wysiwyg-text-architecture.md §8 stage 7 and TODO.md's W7 entry).
+ * (W7, docs/wysiwyg-text-architecture.md §8 stage 7 and the old board's W7 entry (git history)).
  *
  * Answers, from the real font bytes and nothing else: for each language, and
  * for each of the seven named script combinations, which bundled families
@@ -102,7 +102,7 @@ function computeCombinationCoverage(languageCoverage) {
 
 /** The seven Cyrillic anchor languages, cross-checked against exactly which
  * families cover all seven at once - the concrete, already-measured claim
- * TODO.md's W7 entry and this task both name as the sanity anchor. */
+ * the old board's W7 entry (git history) and this task both name as the sanity anchor. */
 function computeCyrillicAnchor(languageCoverage) {
   const perLanguageFamilies = CYRILLIC_ANCHOR_LANGUAGES.map((id) => new Set(languageCoverage[id].full.map((f) => f.family)));
   const coversAllSeven = FAMILIES.filter((family) => perLanguageFamilies.every((set) => set.has(family)));
@@ -187,7 +187,7 @@ ${languageEntries}
 
 /**
  * The seven named script combinations from
- * docs/wysiwyg-text-architecture.md §4.1 / §8 stage 7 and TODO.md's W7
+ * docs/wysiwyg-text-architecture.md §4.1 / §8 stage 7 and the old board's W7 entry (git history)
  * entry. A family appears here only if it fully covers BOTH languages' real
  * character sets, not a loose union.
  *
@@ -199,7 +199,7 @@ ${combinationEntries}
 ];
 
 /**
- * The concrete anchor from TODO.md's W7 entry: which families fully cover
+ * The concrete anchor from the old board's W7 entry (git history): which families fully cover
  * all seven of Russian, Ukrainian, Belarusian, Bulgarian, Serbian,
  * Macedonian and Kazakh at once (whole alphabet, including capitals).
  *

@@ -13,7 +13,7 @@
  * quietly get wrong, and a generator that agrees with itself proves nothing
  * about that.
  *
- * The non-vacuity half is the concrete anchor from TODO.md's W7 entry: a
+ * The non-vacuity half is the concrete anchor from the old board's W7 entry (git history): a
  * family the report does NOT list as covering a language must genuinely be
  * unable to draw it (checked directly against fontFileHasGlyph, independent
  * of the report's own computation), and the reverse for a family it DOES
@@ -91,7 +91,7 @@ describe('fontCoverageReport is not stale', () => {
   });
 });
 
-describe('the concrete anchor from TODO.md W7: seven Cyrillic languages, four families, whole alphabet', () => {
+describe('the concrete anchor from the old board W7 entry: seven Cyrillic languages, four families, whole alphabet', () => {
   it('exactly Arimo, Tinos, Cousine and PT Sans fully cover all seven', () => {
     expect(CYRILLIC_ANCHOR.familiesCoveringAllSeven.map((f) => f.family).sort()).toEqual(['Arimo', 'Cousine', 'PT Sans', 'Tinos'].sort());
   });
@@ -104,7 +104,7 @@ describe('the concrete anchor from TODO.md W7: seven Cyrillic languages, four fa
 });
 
 describe('Hebrew + Arabic: the one combination with no answer today', () => {
-  it('the report says none, matching TODO.md W7 and docs/wysiwyg-text-architecture.md §4.1', () => {
+  it('the report says none, matching the old board W7 entry and docs/wysiwyg-text-architecture.md §4.1', () => {
     const row = COMBINATION_COVERAGE.find((c) => c.a === 'hebrew' && c.b === 'arabic');
     expect(row.families).toEqual([]);
   });

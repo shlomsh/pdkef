@@ -50,7 +50,7 @@ import { createShapingGuardTest } from './fixtures/shapingGuardHarness.js';
  * `glyphCount x 0.5px` (1.00px for the two-glyph cases, 0.50px for the
  * one-glyph cases) - not merely inside the bound, exact agreement. Not
  * wired as a standing assertion here (that is SIGN-20's scope, tracked
- * separately in TODO.md) - this was a one-off screening check, not a
+ * separately in the old board (git history)) - this was a one-off screening check, not a
  * permanent guard.
  *
  * **Handwriting kerning parity** (this catalogue's specific hazard for a

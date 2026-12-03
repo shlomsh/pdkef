@@ -2,7 +2,7 @@
  * @file shapingGuardHarness.js
  * @description Shared machinery behind every per-script shaping correctness
  * guard (devanagari-shaping-guard.spec.js, arabic-shaping-guard.spec.js, and
- * whichever script follows them - see TODO.md, "Making font additions
+ * whichever script follows them - see the old board (git history), "Making font additions
  * cheaper").
  *
  * Extracted after the Devanagari and Arabic guards were found to duplicate

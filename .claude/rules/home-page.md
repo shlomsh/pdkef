@@ -35,7 +35,7 @@ visitor into a tool user, not to be a dropzone wired to one tool, so judge chang
 answer is often the opposite of a tool page's: screens of story in front of `/sign` fight a visitor who
 arrived with intent, while on `/` they are the point. Register: documentation plus a working demo,
 never a marketing pitch. That is why the demo sits above the documentation; the four arguments and the
-conditions for re-opening it are in `backlog/tasks/DEMO-05.md`.
+conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/tasks/DEMO-05.md`).
 
 ## Layout invariants
 

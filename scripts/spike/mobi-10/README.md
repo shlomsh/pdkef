@@ -144,7 +144,7 @@ itc101.pdf page 1: native-widget=0  pdfjs-layout(combs=38, checkboxes=36)  text-
 health.pdf  page 1: native-widget=0  pdfjs-layout(combs=4,  checkboxes=51)  text-items=542 (rtl=361, suspected-reversed=0)
 ```
 
-- itc101's `38 combs / 36 checkboxes` matches the count already recorded in `backlog/tasks/MOBI-10.md`
+- itc101's `38 combs / 36 checkboxes` matches the count already recorded in `MOBI-10`
   ("Known evidence before testing") exactly.
 - health's `4 combs / 51 checkboxes` does **not** match the "~2 comb runs and ~127 checkboxes" ballpark
   given in this spike's task brief. Manually counting the visible checkbox pairs in

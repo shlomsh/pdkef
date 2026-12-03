@@ -50,10 +50,8 @@ const ROOTS = new Map([
 
 describe('fileCannotReachDist / reachesDist', () => {
   it.each([
-    'backlog/tasks/ARCH-29.md',
+    'docs/a.md',
     'docs/seo-competitive-findings.md',
-    'BACKLOG.md',
-    'TODO.md',
     'README.md',
     'CLAUDE.md',
     'LICENSE',
@@ -164,8 +162,8 @@ describe('fileCannotReachDist / reachesDist', () => {
   );
 
   it('reachesDist is true when ANY file in the diff reaches dist, even mixed with docs', () => {
-    expect(reachesDist(['backlog/tasks/ARCH-29.md', 'src/lib/text/format.js'])).toBe(true);
-    expect(reachesDist(['backlog/tasks/ARCH-29.md', 'docs/x.md'])).toBe(false);
+    expect(reachesDist(['docs/x.md', 'src/lib/text/format.js'])).toBe(true);
+    expect(reachesDist(['docs/x.md', 'docs/x.md'])).toBe(false);
     expect(reachesDist([])).toBe(false); // empty diff: guards only (QUAL-24)
   });
 });
@@ -197,7 +195,7 @@ describe('planSteps', () => {
   });
 
   it('a scripts-only diff (tooling, no build script touched): unit + typecheck, no build, no e2e', () => {
-    const files = ['scripts/generate-backlog.mjs'];
+    const files = ['scripts/check-fast.mjs'];
     const scope = deriveScope({ files, affected: ['tooling'], roots: ROOTS });
     const steps = planSteps({ ...scope, docsOnly: classify(files).docs_only, reachesDist: reachesDist(files) });
     expect(steps).toEqual([...ALWAYS_GUARD_STEPS, 'unit', 'typecheck']);
@@ -227,8 +225,8 @@ describe('planSteps', () => {
     expect(planSteps(scope)).toEqual([...ALWAYS_GUARD_STEPS, 'unit', 'typecheck']);
   });
 
-  it('a backlog + src/lib mix: docs_only is false (not every file is docs) and the core project widens to everything', () => {
-    const files = ['backlog/tasks/ARCH-29.md', 'src/lib/text/format.js'];
+  it('a docs + src/lib mix: docs_only is false (not every file is docs) and the core project widens to everything', () => {
+    const files = ['docs/x.md', 'src/lib/text/format.js'];
     expect(classify(files).docs_only).toBe(false);
     const scope = deriveScope({ files, affected: ['lib'], roots: ROOTS });
     expect(scope.everything).toBe(true);

@@ -1,6 +1,6 @@
 # App documentation and localization design
 
-Date: 2026-08-28. Scope: all user-facing app documentation, including the ten current standalone guides and documentation embedded on tool pages. This includes repository review, product/SEO recommendations, translation samples, and implementation specifications. This is not a shipped feature or a replacement task tracker; execution state belongs in `TODO.md`.
+Date: 2026-08-28. Scope: all user-facing app documentation, including the ten current standalone guides and documentation embedded on tool pages. This includes repository review, product/SEO recommendations, translation samples, and implementation specifications. This is not a shipped feature or a replacement task tracker; execution state belongs in Linear.
 
 Scope correction: Android, iPhone, Mac, Windows, installation, and related articles are primary deliverables, not optional extensions of the Sign page. Documentation discovery is organized by topic, not country. Internal engineering documents remain source material rather than customer translation targets.
 

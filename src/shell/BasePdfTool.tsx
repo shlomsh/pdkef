@@ -32,7 +32,7 @@ function renderTemplate(text: string, values: Record<string, string>, className:
   );
 }
 
-// Loosely typed on purpose (see TODO.md "Type the interactive shell"): the
+// Loosely typed on purpose (see the old board's "Type the interactive shell" entry (git history)): the
 // per-tool callbacks below carry domain shapes (elements, actions) that
 // aren't modeled yet, so they stay `any` rather than inventing types nothing
 // else uses.

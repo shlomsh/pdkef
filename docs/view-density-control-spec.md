@@ -5,7 +5,7 @@
 > **Status: landed.** `ViewControl.jsx`, `useViewDensity.js` and their tests are in the tree and wired
 > into both the Sign and Redact toolbars. This is kept as the design record for *why* the control works
 > the way it does, not as a task. Backlog state lives in
-> [TODO.md](../TODO.md).
+> Linear.
 >
 > This file used to be named `E9-...`, which collided with the board's unrelated E9 (offline-first app
 > shell). The prefix was dropped; the doc was never a board epic.

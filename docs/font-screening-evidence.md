@@ -101,7 +101,7 @@ tolerance rather than a visible failure. Let the harness partition it.
 across all 1,027 glyphs) and `npm run test:fonts` now fails the build on any unaligned bundled font.
 The lesson generalises past this one bug: **outline format does not predict whether a font subsets
 correctly.** Five other bundled families share Kalam's `indexToLocFormat` and are all fine. Test the
-font, not the format - and note that the older records disagree about this (TODO.md blames CFF and
+font, not the format - and note that the older records disagree about this (the old board (git history) blames CFF and
 variable builds, the design record says corruption reproduces on a static `glyf` font). Both
 generalised from one sample; alignment was the actual variable.
 

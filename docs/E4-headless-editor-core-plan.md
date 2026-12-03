@@ -3,7 +3,7 @@
 # E4 Low-Level Design — Headless TS Editor Core (Lane E)
 
 > Execution plan for backlog epic **E4** (tickets E4.2, E4.3, E4.4) on the
-> [TODO.md](../TODO.md). **Epic E4 is complete**; this is kept as the design record.
+> Linear. **Epic E4 is complete**; this is kept as the design record.
 > Design standard: [CLAUDE.md](../CLAUDE.md) Part II §1.2 (gesture hot path), §3.2 (editor core),
 > §3.1 (styling boundary), §4 (gesture golden rule), §5 (known hazards). **E4.1 and E4.2 are done**:
 > E4.1 introduced `src/editor/model/editorModel.ts` and `coords.ts`; E4.2 introduced the framework-free gesture

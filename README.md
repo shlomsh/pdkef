@@ -93,7 +93,7 @@ Offline support and installability come from a hand-written service worker (`pub
 
 PDkef itself is MIT licensed; third-party components retain their own licenses. Browser runtime dependencies use a reviewed permissive allowlist: MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause, Zlib, and 0BSD. The exact inventory and notices are checked in CI; see `THIRD_PARTY_LICENSES.md`. PDF processing dependencies run locally; the hosted site separately includes Vercel Web Analytics and Speed Insights for the limited anonymous aggregate maintenance and performance signals described above.
 
-See [CLAUDE.md](./CLAUDE.md) for architecture notes and the design standard, and [backlog/tasks](./backlog/tasks/) for the canonical backlog.
+See [CLAUDE.md](./CLAUDE.md) for architecture notes and the design standard. Work is tracked in Linear.
 
 ## Contributing
 

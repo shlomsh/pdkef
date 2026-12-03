@@ -1,7 +1,7 @@
 # Show the verb: a tool page's first screen
 
 **Status:** chosen 2026-10-14. The layout, the sheet, four verbs, drop anywhere and the first-screen guard are built (2026-10-15); the other four verbs and the drag-over caption are not. Lane `tool-pages`, tickets
-[HERO-01](../backlog/tasks/HERO-01.md) to [HERO-05](../backlog/tasks/HERO-05.md).
+HERO-01 to HERO-05.
 **Sketch:** [`docs/tool-hero-sketch/index.html`](./tool-hero-sketch/index.html), the source of the
 private artifact Shlomi reviewed (https://claude.ai/artifact/FMqEhG9ujBDNoFPE3VjsqN). It is rough on
 purpose and differs from this record where a decision below says so.

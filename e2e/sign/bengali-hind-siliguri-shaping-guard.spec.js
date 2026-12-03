@@ -78,7 +78,7 @@ import { createShapingGuardTest } from './fixtures/shapingGuardHarness.js';
  * this same browser's `measureText` on all 322 corpus + calibration strings:
  * **max widthDiff 0.000px**, comfortably inside SIGN-19's `glyphCount x
  * 0.5px` rounding bound (zero cases exceeded it). Not wired as a standing
- * assertion here (SIGN-20's scope, tracked separately in TODO.md) - a
+ * assertion here (SIGN-20's scope, tracked separately in Linear) - a
  * one-off screening check, not a permanent guard.
  */
 

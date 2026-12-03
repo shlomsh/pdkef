@@ -1,6 +1,6 @@
 # Search acquisition: what is true now, and what to do next
 
-**Owner:** the `SEO-*` and `LOC-*` tickets in [backlog/tasks/](../backlog/tasks/). Since the 2026-09-12
+**Owner:** the `SEO-*` and `LOC-*` tickets in Linear. Since the 2026-09-12
 re-filing they sit in five epics that answer what can move and what is waiting: `seo-awaiting-read`
 (shipped, blocked on a dated Search Console read), `english-base` (authority and on-page work that can
 move now), `new-tools-gated` (blocked on SEO-06's crawl read), `hebrew-edition` and
@@ -59,7 +59,7 @@ move today.
 | SEO-33 compress vocabulary | retired into SEO-39 | 2026-10-08 | **Read 10-08:** no head-term row for size reducer, shrink or resize; only kb-target variants at 12.6. Words stay, no more vocabulary work | |
 | SEO-34 home page targets `pdf tools` | retired into SEO-39 | 2026-10-08 | **Read 10-08:** indexed title is the targeted one; `pdf tools` has no row. `/` gets navigational clicks only. Authority term | |
 | SEO-35 merge decision | retired into SEO-39 | 2026-10-08 | **Read 10-08: not "small or none".** `/merge/` reached page one (1,597 merge and 551 combine impressions at 7.2 and 9.2) at 0.5% CTR, on the pre-09-12 title; SEO-35's own title has not been crawled | reindex `/merge/`, read its CTR next refresh |
-| SEO-45 Merge title lead | done | 2026-10-29 | **Read 10-29: not the title.** Ten days after the restored title was crawled (10-16 to 10-25 against 10-05 to 10-14), `/merge/` went from 818 impressions to 24, 12 of them the brand query `pdkef`; `merge pdf online` 163 to 0, `merge pdf free` 165 to 0. Outside Israel the property without `/merge/` held (3,708 to 3,665 impressions, 224 to 268 clicks); `/redact/` and `/compress/` grew, `/split/` fell the same way (251 to 33). Shown for its brand and nothing else reads like a page-level filter, inferred | compare `/merge/` and `/split/` with `/compress/` and `/redact/` for scaled-looking copy ([SEO-52](../backlog/tasks/SEO-52.md)) |
+| SEO-45 Merge title lead | done | 2026-10-29 | **Read 10-29: not the title.** Ten days after the restored title was crawled (10-16 to 10-25 against 10-05 to 10-14), `/merge/` went from 818 impressions to 24, 12 of them the brand query `pdkef`; `merge pdf online` 163 to 0, `merge pdf free` 165 to 0. Outside Israel the property without `/merge/` held (3,708 to 3,665 impressions, 224 to 268 clicks); `/redact/` and `/compress/` grew, `/split/` fell the same way (251 to 33). Shown for its brand and nothing else reads like a page-level filter, inferred | compare `/merge/` and `/split/` with `/compress/` and `/redact/` for scaled-looking copy (SEO-52) |
 | SEO-52 Merge and Split against the pages that held | done | 2026-10-30 | **No copy difference stands out.** From the live HTML: target-phrase density `/merge/` 2.71 per 100 body words against `/compress/` 2.72 and `/redact/` 2.65 (`/split/` 4.63); FAQ answers share no steps text on any page (max trigram overlap 0.03, `/redact/` 0.19); visible FAQ and JSON-LD match on all four. The one separator is length (668 and 635 main-content words against 965 and 1,130), and `/merge/` reached page one at that length, while its copy only grew before the drop. No copy change | effort goes to SEO-03; the 11-07 read (SEO-40, SEO-44) shows whether `/merge/` and `/split/` come back on their own |
 | SEO-42 "No Upload" in Split and Compress titles | in progress | 2026-10-22 | Deployed and requested 10-08. **Confounded:** `/compress/` halved (901 to 451) at a better position while compress queries held and `/compress-image/` went 57 to 350; Split has had no impressions since about 10-17 | 2026-11-06, per query at matched positions, not page totals |
 | SEO-46 Real star ratings | open, later | 2026-10-21 | PDF24 shows `4.9 ★ (15,074) · Free` on its SERP from a per-tool opt-in vote form and a baked-in JSON-LD `aggregateRating`. Honest route: ask once in the done state, keep a durable per-tool aggregate, bake it in at build time, emit only past a minimum of real votes | markup emitted only from real votes, never fabricated (now one app-wide rating, SEO-58); design in the ticket |
@@ -93,54 +93,54 @@ Durable lessons, one line each, newest first. The ticket has the evidence.
 
 - **Copy drifts from the tool, and the drift is in the searcher's question.** On 2026-12-01 five tool pages
   stated something the code no longer did, `/unlock/`'s in the exact FAQ a restriction-only searcher reads. Audit
-  every sentence against the code before judging a page's ranking. ([SEO-64](../backlog/tasks/SEO-64.md))
+  every sentence against the code before judging a page's ranking. (SEO-64)
 - **Search Console's query mix shows the title's word, not the searcher's.** Blur outclicked redact on
   `/redact/` because the title leads with "Blur PDF"; Keyword Planner on 2026-10-29 put `redact pdf` at
   10K-100K a month against 1K-10K for `blur pdf`. Compare vocabulary on an outside volume source before
-  calling a word unsearched. ([SEO-51](../backlog/tasks/SEO-51.md))
+  calling a word unsearched. (SEO-51)
 - **A page-one average on a head term can be a sample, not a ranking.** `merge pdf online` showed position
   5.0 on about 40 impressions a day against a 1M-10M family; Google was testing `/merge/` in a sliver of
   searches and stopped on 10-08, and Split, Sign and Unlock went the same way. Check impressions against
   the term's volume before calling a position won, and split the total by country before calling the
   domain flat: Israel's tripling hid a 38% drop everywhere else. Putting the old title back did not bring
   `/merge/` back: ten days after the recrawl it showed only for `pdkef`, while the rest of the domain held.
-  ([SEO-45](../backlog/tasks/SEO-45.md))
+  (SEO-45)
 - **Search Console Insights shows the title Google holds for each page.** Its "Your content" card is the
   cheapest staleness check there is: on 2026-10-08 it showed `/merge/` and `/he/merge/` under titles from
   before their 09-12 and 09-17 edits, while `/redact/` and `/compress/` matched the live page. Check it
-  before reading any CTR. ([SEO-39](../backlog/tasks/SEO-39.md))
+  before reading any CTR. (SEO-39)
 - **The domain is being re-weighed without any change of ours.** `/merge/` went from position 36 to 7.3
   on a title Google had held since before 09-12, and the blur thirteen went from zero clicks to 7.4% once
   the 09-11 recrawl put the live title in the index. A page-one, zero-click page is first a crawl
-  question, then a snippet question. ([SEO-39](../backlog/tasks/SEO-39.md), [SEO-04](../backlog/tasks/SEO-04.md))
+  question, then a snippet question. (SEO-39, SEO-04)
 - **Requests buy one crawl; traffic does not buy the next.** `/redact/` (81% of clicks) and `/split/` sat
   27 days on their 09-11 request date while `/unlock/` and five other pages were recrawled unrequested.
-  So every copy change ends with its own request. ([SEO-39](../backlog/tasks/SEO-39.md))
+  So every copy change ends with its own request. (SEO-39)
 - **At this growth rate every percentage-change view in Search Console misleads.** Read 2026-09-22:
   205 of the trailing quarter's 223 clicks and 4.9K of its 5.5K impressions fell in the last 28 days.
   So Insights renders a query that lost one click as "down 100%", Top countries shows every country
   losing share against a denominator that roughly tripled, and the incomplete final day reads as a
   cliff beside record highs. All three were mistaken for a ranking loss on 09-22. Read absolute clicks
-  over complete windows until the curve flattens. ([SEO-02](../backlog/tasks/SEO-02.md))
+  over complete windows until the curve flattens. (SEO-02)
 - **An indexing request on a starved URL is acted on the same day, and the ranking re-score comes
   with it.** `/redact/` was crawled on 2026-09-11, the day it was requested after 65 days; site
   clicks stepped from 36 to 86 a week that day and `/redact/` moved from 13 to 7. The unrequested
   control `/unlock/` stayed at 08-21, so the visit was bought, not earned. A dated request is the
-  cheapest lever on this domain and it is used once per URL. ([SEO-04](../backlog/tasks/SEO-04.md),
-  [SEO-28](../backlog/tasks/SEO-28.md))
+  cheapest lever on this domain and it is used once per URL. (SEO-04,
+  SEO-28)
 - **Competitor titles in a language are not evidence of how natives say it.** LOC-01 read "מיזוג PDF"
   as the Hebrew market term off PDF24, Adobe and Sejda's `/he/` titles; Shlomi's native read is that
   Israelis say איחוד, and Trends (Israel, 12 months) has the two at near parity, 60 to 52. Those
   titles are translations of "merge". Carry both words, lead with the native one, and check a
   synonym on Trends before trusting the incumbents' word choice. Also: צירוף is attach, not merge,
   so `צירוף קבצים` at position 9 with zero clicks was wrong intent, not a snippet problem.
-  ([LOC-03](../backlog/tasks/LOC-03.md))
+  (LOC-03)
 - **The on-device claim is copyable in words, and in Indonesian it has been.** gethonestpdf.com ranks
   third for `kompres pdf 1 mb` saying "langsung di browser" with our target sizes and portal angle,
   the fourth language after Vietnamese, Spanish and Italian where a local site holds the claim. Only
   the demonstrable behaviour (offline in devtools, the installable app) and the open source are not
   copyable in a snippet; positioning reviews (section 7) should lean on those. Reviewer spend on the
-  Indonesian page is deferred to its read. ([LOC-15](../backlog/tasks/LOC-15.md))
+  Indonesian page is deferred to its read. (LOC-15)
 - **AI-feature impressions concentrate on Redact, and the one-in-five share is now stale.** The
   Generative AI features report (first pulled 2026-09-17, 28 days) showed 407 impressions site-wide,
   `/redact/` 363 of them (89%), single digits in August to 58 a day, tracking the recrawl: about one in
@@ -148,17 +148,17 @@ Durable lessons, one line each, newest first. The ticket has the evidence.
   (28 days, UI not export): `/redact/` 536, up 48% in five days, next page 34. Site impressions grew
   faster over the same days, so the count rose while the share fell; the 10-08 export settles it.
   Impressions only. Pull it with every refresh; it is the instrument for "cited but not clicked".
-  ([SEO-04](../backlog/tasks/SEO-04.md))
+  (SEO-04)
 - **At the page-one boundary a snippet cannot be tested.** `compress pdf to 100kb` is nine exact-match
   titles with Adobe and PDF24 stars, and we sit at ten. SEO-05's meta hypothesis is untestable from
-  there; the gap is rank, and rank in that field is authority. ([SEO-05](../backlog/tasks/SEO-05.md))
+  there; the gap is rank, and rank in that field is authority. (SEO-05)
 - **An AI Overview citation is not an asset you hold.** On 2026-09-11 the overview for `blur text in
   pdf` named PDkef first; on 2026-09-17 it cites Smallpdf and argues against blurring at all. Do not
   plan around being cited, and expect an overview that steers away from the query's verb to sit under
-  any page titled with it. ([SEO-04](../backlog/tasks/SEO-04.md))
+  any page titled with it. (SEO-04)
 - **The Coverage -> Valid export carries `Last crawled` for every indexed URL in one file**, so the
   crawl-date capture no longer needs URL Inspection one URL at a time; only the Not-indexed export
-  says whether an absent URL was ever fetched. ([SEO-01](../backlog/tasks/SEO-01.md))
+  says whether an absent URL was ever fetched. (SEO-01)
 - **We win where Trends is flat and lose where it is tall; do not chase the tallest line.** A
   three-instrument read on 2026-09-12 (Google Trends past 12 months worldwide; iLovePDF's Keyword
   Planner export; Keyword Planner's ideas list for pdkef.com) said three things at once. `blur pdf`
@@ -172,8 +172,8 @@ Durable lessons, one line each, newest first. The ticket has the evidence.
   extend the proven `/compress/` position into the reduce/shrink/resize vocabulary (SEO-33), give `/`
   a query (SEO-34), add "combine" to merge and otherwise redirect merge effort to SEO-03 (SEO-35);
   localization stays on hold exactly as LOC-07/LOC-10 concluded, since localizing a head term is
-  fighting the tallest line in a second language with the same authority. ([SEO-33](../backlog/tasks/SEO-33.md),
-  [SEO-34](../backlog/tasks/SEO-34.md), [SEO-35](../backlog/tasks/SEO-35.md))
+  fighting the tallest line in a second language with the same authority. (SEO-33,
+  SEO-34, SEO-35)
 - **In-language search volume is necessary and not sufficient; the field and the domain's authority
   decide.** Indonesian cleared the demand gate cleanly (Trends parity with English on 2 of 4 anchor
   tasks, the strongest result any language in this epic produced) and still wasn't worth building: the
@@ -182,7 +182,7 @@ Durable lessons, one line each, newest first. The ticket has the evidence.
   36.13, 0 clicks) - and Indonesian is on Google's translated-results list, so the marginal gain over
   an auto-translated English page is unmeasured. A translated page inherits the domain's authority, not
   the competitors'; check whether the domain can already compete in that field in English before
-  spending a paid reviewer's budget on a native edition of the same fight. ([LOC-07](../backlog/tasks/LOC-07.md), retiring [LOC-04](../backlog/tasks/LOC-04.md))
+  spending a paid reviewer's budget on a native edition of the same fight. (LOC-07, retiring LOC-04)
 - **Absence of a localized competitor page is itself a data point, and it can mean either "no demand"
   or "no one has bothered yet" - only Trends tells the two apart.** Checking Tamil and Telugu directly
   (fetching each major's own `/ta/`/`/te/` URLs rather than guessing from a screenshot) found PDF24 has
@@ -190,7 +190,7 @@ Durable lessons, one line each, newest first. The ticket has the evidence.
   despite it resolving with a `200`; Sejda's `/ta/` route carries a `lang="ta"` tag on an entirely
   English page. Direct URL fetches like this are a cheap first pass before spending Shlomi's Trends
   screenshot budget on a language - they can rule a phrasing in or out, but never substitute for the
-  real `hl`/`gl` SERP. ([LOC-08](../backlog/tasks/LOC-08.md))
+  real `hl`/`gl` SERP. (LOC-08)
 - **Page localization, measured across twelve languages (2026-09-11/12): keep the mechanism, build
   nothing generic, and grow the English base before localizing anything.** Three findings, each
   the opposite of what the previous one suggested, so read all three. (1) In-language search is the
@@ -206,9 +206,9 @@ Durable lessons, one line each, newest first. The ticket has the evidence.
   localize only a query family this domain already ranks for, only where the native SERP for that
   family is thin, and only once the English number is big enough that a fraction of it is readable.
   Today that number is about 70 clicks a quarter, which is why LOC-13 is held. Hebrew stays as the
-  one live experiment and reads 2026-11-06. ([LOC-10](../backlog/tasks/LOC-10.md) decision,
-  [LOC-11](../backlog/tasks/LOC-11.md) evidence, [LOC-12](../backlog/tasks/LOC-12.md) re-check,
-  [LOC-13](../backlog/tasks/LOC-13.md) pilot on hold)
+  one live experiment and reads 2026-11-06. (LOC-10 decision,
+  LOC-11 evidence, LOC-12 re-check,
+  LOC-13 pilot on hold)
 - **On a language Google machine-translates results into, a SERP full of "translated incumbents" is a
   sign of thin native demand, not an opening.** Telugu and Tamil (`hl=te`/`hl=ta`, `gl=IN`) returned
   top tens where nearly every result carried Google's "translated, see original (English)" badge -
@@ -217,19 +217,19 @@ Durable lessons, one line each, newest first. The ticket has the evidence.
   is machine-translated") was written for a competitor's sloppy localization; when the translator is
   Google, a native edition competes with Google's translation of the whole English field, and the
   badge count says there was no native field for anyone to build. Read it as a "no" signal, alongside a
-  flat Trends line. ([LOC-08](../backlog/tasks/LOC-08.md))
+  flat Trends line. (LOC-08)
 - **"Free, open submission" directories commonly gate on traction anyway, and it is rarely visible until
   you try.** openalternative.co hard-blocks under 10 GitHub stars (confirmed by the form itself, not
   documentation); awesome-selfhosted gates on a tagged release 4+ months old, found only by reading its
   real `CONTRIBUTING.md`, not its README. Check each venue's actual submission path (form validation,
   contributing doc, issue template) before drafting anything for it - a directory with no stated barrier
-  on its landing page can still have one. ([SEO-03](../backlog/tasks/SEO-03.md))
+  on its landing page can still have one. (SEO-03)
 - **Search Console cannot see non-English demand on an English-only site.** It lists only queries we
   got impressions for, and an English page gets none on `כיווץ קובץ pdf`; so "every India query is in
   English" describes what we rank for, not what people type. The blind spot is measured from outside
   GSC (Trends by country, autocomplete, incumbents' localized pages) in the `localized-search` epic,
-  [LOC-01](../backlog/tasks/LOC-01.md) first; localized *tool* pages, not guides, are what compete for
-  those queries. ([SEO-27](../backlog/tasks/SEO-27.md) addendum)
+  LOC-01 first; localized *tool* pages, not guides, are what compete for
+  those queries. (SEO-27 addendum)
 - **The non-PDF `file compressor to 100kb` query started converting**, ahead of the scheduled refresh:
   Shlomi's Search Console screenshot (28-day view, captured 2026-09-11) shows 4 clicks / 95 impressions,
   4.2% CTR, avg. position 9.4, with clicks first appearing around 2026-09-02 and climbing through
@@ -237,61 +237,61 @@ Durable lessons, one line each, newest first. The ticket has the evidence.
   position 9.60, 0 clicks, as of the 2026-09-10 export). **Do not credit this to the SEO-05/SEO-13 copy
   changes** - both shipped 2026-09-10/11 and, per SEO-05's own indexing check, were still unindexed as of
   2026-09-11, so the uptick predates them being visible in the SERP at all. Logged as a pre-fix baseline
-  ahead of the 2026-10-08 refresh, not a verdict. ([SEO-05](../backlog/tasks/SEO-05.md))
+  ahead of the 2026-10-08 refresh, not a verdict. (SEO-05)
 - **These guides document PDkef's own flow; they are not a place to lead with a comparison, even to a
   built-in OS tool.** A subhead draft that opened by naming the built-in tool's limits (matching what
   `/how-to-sign-a-pdf-on-mac/` already does) was reversed on direct product guidance mid-ticket: the
   page's job is to show the tool working, not to frame it against alternatives. The shipped fix was
   three real screenshots of `/sign/` instead. Read this before drafting comparison-led copy for any
-  future how-to guide. ([SEO-08](../backlog/tasks/SEO-08.md))
+  future how-to guide. (SEO-08)
 - **Against a peer group of similarly-resourced competitors (not the Adobe/HowToGeek authority tier),
   the ranking gap is a visible date or byline, not content depth.** Every one of ten SERP results for
   "how to sign a pdf on android" carries a publish date, an "updated" stamp, or an author byline; none
-  of our content pages did. **Closed by [SEO-29](../backlog/tasks/SEO-29.md) on 2026-09-11**: the
+  of our content pages did. **Closed by SEO-29 on 2026-09-11**: the
   date the sitemap already derived from git now renders in every content page's header, and in its
   Markdown twin, from one shared module. Note that shipping it re-dated all eleven pages to the same day
   (the template changed), so the 2026-10-08 refresh should not read that as per-page freshness.
-  ([SEO-08](../backlog/tasks/SEO-08.md), [SEO-29](../backlog/tasks/SEO-29.md))
+  (SEO-08, SEO-29)
 - **"Indexed" is not "current".** Google held `/redact/`'s title from before 2026-08-29 while the live
   page served the new one; a copy change is not measurable until the *indexed snippet* changes. Check
-  the SERP title before reading any CTR as a verdict. ([SEO-01](../backlog/tasks/SEO-01.md#addendum-2026-09-11-an-indexed-page-can-be-stale-enough-to-hide-shipped-work), [SEO-04](../backlog/tasks/SEO-04.md))
+  the SERP title before reading any CTR as a verdict. ([SEO-01](SEO-01#addendum-2026-09-11-an-indexed-page-can-be-stale-enough-to-hide-shipped-work), SEO-04)
 - **A copy ticket's definition of done includes an indexing request**, or the work is merged and
-  invisible. `/redact/` was 65 days stale, `/split/` 35. ([SEO-01](../backlog/tasks/SEO-01.md))
+  invisible. `/redact/` was 65 days stale, `/split/` 35. (SEO-01)
 - **The pages that earn the most are recrawled the least**, and it is not internal links, headers or
-  `lastmod` - all checked, all equal or better. Read 2026-10-08: still true, and requests are the answer (see above). ([SEO-28](../backlog/tasks/SEO-28.md))
+  `lastmod` - all checked, all equal or better. Read 2026-10-08: still true, and requests are the answer (see above). (SEO-28)
 - **Resubmitting a URL does not move it up the crawl queue** (Google's own dialog). Submit once, leave it.
 - **AI Overviews cite us and cost us the click.** On `blur text in pdf online free` PDkef is the first
   tool named, accurately, and gets 0% CTR at position 6.65. Being cited is a GEO asset, not a click; no
-  snippet rewrite reaches it. ([SEO-04](../backlog/tasks/SEO-04.md#the-real-serp-captured-at-last-2026-09-11))
+  snippet rewrite reaches it. ([SEO-04](SEO-04#the-real-serp-captured-at-last-2026-09-11))
 - **Judge a phrasing by the impressions it loses, not the clicks it wins.** The "Top queries" view
   flatters whatever the title already says. Summing zero-click rows: generic `blur pdf` loses ~26% of
   its demand, `blur text in pdf` loses ~72%, but generic is four times the size, so it stays primary.
   `blur text in pdf` alone is a page-two rank gap on a how-to SERP, not a snippet problem.
-  ([SEO-04](../backlog/tasks/SEO-04.md#which-blur-phrasing-to-optimise-for-decided-from-the-2026-09-11-export))
+  ([SEO-04](SEO-04#which-blur-phrasing-to-optimise-for-decided-from-the-2026-09-11-export))
 - **Google discards our meta description on some queries** and snippets from body copy, so the intro
-  paragraph in `src/data/tools.js` is doing snippet work whether we meant it to or not. ([SEO-04](../backlog/tasks/SEO-04.md))
+  paragraph in `src/data/tools.js` is doing snippet work whether we meant it to or not. (SEO-04)
 - **Never fabricate `AggregateRating`.** PDF24 carries review stars on every blur SERP; fabricated
-  structured data is worse than none. Ratings are now collected by [SEO-46](../backlog/tasks/SEO-46.md), and the markup is one rating for PDkef, emitted only from 10 real votes across all tools ([SEO-58](../backlog/tasks/SEO-58.md)). ([SEO-04](../backlog/tasks/SEO-04.md))
+  structured data is worse than none. Ratings are now collected by SEO-46, and the markup is one rating for PDkef, emitted only from 10 real votes across all tools (SEO-58). (SEO-04)
 - **The Sign query cluster is device intent, not language intent, and it ranks on the OS guides, not
   `/sign/`.** All 58 queries are iphone/android/computer/whatsapp phrasings at positions 43-66;
   `/sign/` itself ranks on queries GSC withholds, so we do not know what it ranks for. The language
-  advantage's search demand is **unmeasured**. ([SEO-07](../backlog/tasks/SEO-07.md), [SEO-12](../backlog/tasks/SEO-12.md))
+  advantage's search demand is **unmeasured**. (SEO-07, SEO-12)
 - **Check which page a query cluster actually lands on before analysing its SERP.** Cross-reference
   the cluster against the By-page table; SEO-12 nearly analysed the wrong page's competitors.
 - **Unique-text share does not discriminate winners from losers** (`/redact/` 52.9%, `/merge/` 28.8%),
   inflates when any text is added, and penalises cross-link cards. Do not use it as a diagnosis.
-  ([SEO-06](../backlog/tasks/SEO-06.md)) Nor do phrase density, FAQ-to-steps overlap or the shared template:
+  (SEO-06) Nor do phrase density, FAQ-to-steps overlap or the shared template:
   `/merge/` and `/split/` showed only for the brand from 10-16 to 10-25 with the same profile as the pages that held.
-  ([SEO-52](../backlog/tasks/SEO-52.md))
+  (SEO-52)
 - **Google blocks scripted SERP fetches from this environment.** Real Google SERPs come from Shlomi's
   screenshots; Bing/DuckDuckGo are a proxy for *who competes*, never for *our* Google position.
 - **Search Console's `Queries.csv` drops low-volume queries** (privacy filter); cluster totals are a
-  lower bound, `Pages.csv` is exact. ([SEO-02](../backlog/tasks/SEO-02.md))
+  lower bound, `Pages.csv` is exact. (SEO-02)
 - **External audits guess at what we already have.** The report that started this epic proposed
   building target-size compression that had shipped before it was written. Verify any gap list against
   `src/data/tools.js` and `src/lib/` first.
 - **The favicon Google shows is a separate crawler with its own cache**; do not rename the icon to
-  bust it. Re-check after `/` is recrawled. ([SEO-04](../backlog/tasks/SEO-04.md))
+  bust it. Re-check after `/` is recrawled. (SEO-04)
 
 ---
 
@@ -396,7 +396,7 @@ Recrawled since 09-17 without a request: `/unlock/` 09-16 (from 08-21), `/sign/`
 URLs are stale (content changed after the last crawl); only the photo-size page and the Android guide
 are current. Search Console Insights shows the titles Google holds for `/merge/` and `/he/merge/` are
 the ones from before their 09-12 and 09-17 edits. The 2026-09-11 baseline is in
-[SEO-01](../backlog/tasks/SEO-01.md); dates in `docs/seo-last-crawled.json`.
+SEO-01; dates in `docs/seo-last-crawled.json`.
 
 **2026-10-26: it is not a patience game (SEO-47).** `/he/pdf-to-image/` went live 10-14 and was indexed
 within about 12 days. English `/pdf-to-image/` is still "Discovered - currently not indexed", never
@@ -444,7 +444,7 @@ column here. Positions marked "after" are the 09-09 to 10-05 window (see the top
 
 ### 3.7 By locale
 
-**Read 2026-10-08** from the three-month export ([LOC-06](../backlog/tasks/LOC-06.md)); LOC-03's
+**Read 2026-10-08** from the three-month export (LOC-06); LOC-03's
 eight-week read is 2026-11-06. `node scripts/seo-refresh.mjs` prints this section too (section 6 step 2);
 paste its output over the tables below.
 
@@ -733,7 +733,7 @@ Update in place; do not append a new list each pass.
   `privacy`, `privacy-tools`, `offline-first`, `static-site`, `astro`, `preact`, `webassembly`,
   `open-source`, `pwa`. README's language paragraph corrected from naming 11 languages to the real 20
   (`src/data/tools.js`'s `languages.supported` array) - it had gone stale as scripts shipped and was
-  undercounting the product's own strongest differentiator. Full change: [SEO-03](../backlog/tasks/SEO-03.md#implementation-2026-09-11).
+  undercounting the product's own strongest differentiator. Full change: [SEO-03](SEO-03#implementation-2026-09-11).
 - **Release history** - done. [v1.0.0](https://github.com/shlomsh/pdkef/releases/tag/v1.0.0)
   published 2026-09-11 19:54 UTC, tag at `038b5d7` on `main`, notes in
   [docs/archive/release-notes-v1.0.0.md](./archive/release-notes-v1.0.0.md) (nine tools, 20-language Sign, on-device

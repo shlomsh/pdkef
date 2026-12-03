@@ -1,7 +1,7 @@
 # Validate and version drafts at restore
 
 > Execution plan for backlog item **SIGN-11** ("Versioned, validated shared persistence") on
-> [TODO.md](../../TODO.md). Design standard: [CLAUDE.md](../../CLAUDE.md) "Draft persistence feature"
+> Linear. Design standard: [CLAUDE.md](../../CLAUDE.md) "Draft persistence feature"
 > (Architecture section) and the privacy invariants (no PDF content in diagnostics). This plan covers
 > the validate-on-restore + schema-version + migrate slice of SIGN-11 only — see "Out of scope" below
 > for what of SIGN-11 stays open after this lands. **Landed 2026-09-02** — see SIGN-11's task file for
@@ -128,9 +128,9 @@ Lines 214-217's `presetElements = (preset.elements || []).map(({ style, ...eleme
 type: element.type || style || 'blackout' }))` goes away — `migrateDraftRecord` now does this before
 `onRestore` ever calls `loadPdf`, so `preset.elements` arriving here is already migrated and validated.
 
-### 5. TODO.md
+### 5. The board
 
-Update SIGN-11's row once this lands to note the validate/version/migrate/quarantine slice is done, and
+Update SIGN-11 once this lands to note the validate/version/migrate/quarantine slice is done, and
 restate what of SIGN-11 remains open (multi-tab coordination, saved-signature/preference versioning,
 PDF-byte dedup storage), matching the file's existing style of recording what shipped and why.
 

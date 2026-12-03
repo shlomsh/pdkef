@@ -4,7 +4,7 @@ import { createShapingGuardTest } from './fixtures/shapingGuardHarness.js';
 
 /**
  * Devanagari correctness guard for the Kalam catalogue candidate
- * (TODO.md, "Internationalization: fonts for scripts beyond Hebrew/Latin",
+ * (the old board's "Internationalization: fonts for scripts beyond Hebrew/Latin" entry, git history,
  * the Devanagari entry). Not a port of Hebrew's Tier 1/2/3 guards - Devanagari's
  * correctness question is glyph *selection* and *visual order* (reordering,
  * ligation), not mark position given shaping order was already right, so this
@@ -64,7 +64,7 @@ import { createShapingGuardTest } from './fixtures/shapingGuardHarness.js';
  * floor/tolerance was mostly the removable rasteriser-mismatch artefact
  * SIGN-19 describes, not real Devanagari shaping noise, and no new
  * divergence surfaced once it was removed. Telugu/Gurmukhi/Tamil remain at
- * the old 100px geometry and are out of scope here - see TODO.md.
+ * the old 100px geometry and are out of scope here - see the old board (git history).
  */
 
 const CALIBRATION_VOWEL_SIGN = 'ा'; // plain post-base AA - not pre-base, not tested by the corpus itself
@@ -85,7 +85,7 @@ createShapingGuardTest({
   // the Arabic and Bengali guards under SIGN-19. This guard had NOT been
   // re-measured at the corrected geometry until FONT-08a's Mukta screening
   // caught it - Telugu/Gurmukhi/Tamil are in the same unfixed state and are
-  // out of scope here (see TODO.md).
+  // out of scope here (see the old board, git history).
   size: 400,
   canvasWidth: 2000,
   canvasHeight: 800,

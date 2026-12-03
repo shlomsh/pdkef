@@ -57,7 +57,7 @@ export { FormFlattenError } from './flatten.js';
 // almost always what a recipient wants from a returned form; the tradeoff
 // (the document stops being fillable) is accepted because the answers are
 // already baked into page content by the time export runs. See
-// backlog/tasks/MOBI-02.md for the two alternatives considered and rejected.
+// MOBI-02 for the two alternatives considered and rejected.
 //
 // Each element is baked through its registry owner by `drawElements` (src/editor/export).
 // Document loading, font caching, page turns, coverage and flattening stay here.

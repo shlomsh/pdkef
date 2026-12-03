@@ -144,7 +144,7 @@ export const HEBREW_CAPABLE_FONTS = FONT_MANIFEST
  * handwritten character. Full reasoning in
  * docs/hebrew-text-shaping-export.md.
  *
- * **Almarai, dropped 2026-08-28.** Not a shaping bug, a screened upgrade: TODO.md's
+ * **Almarai, dropped 2026-08-28.** Not a shaping bug, a screened upgrade: the old board's
  * Pashto entry found eleven Pashto letters (ټ ځ څ ډ ړ ږ ښ ګ ڼ ې ۍ) absent from
  * every bundled font including Almarai, and the question was whether a single
  * face could carry Arabic, Farsi/Dari, Urdu *and* Pashto so the catalogue keeps
@@ -191,7 +191,7 @@ export const FONT_STYLE_TAGS = Object.freeze(Object.fromEntries(
  * four at once, and `resolveFontSubstitution` has no signal for which region
  * the writer means - it ranks by style tag, then handwriting-class, then
  * this array's order, none of which encode "this is Chinese, not Japanese".
- * JP is listed first only because it shipped first (see TODO.md's Chinese
+ * JP is listed first only because it shipped first (see the old board's Chinese
  * entry); that means a Chinese sentence built entirely from joyo/jinmeiyo
  * kanji still silently resolves to Japanese letterforms unless the user
  * explicitly picks Noto Sans SC or TC, exactly the "half there, wrong

@@ -88,7 +88,7 @@ function signature(overrides: Omit<SignatureElement, 'pageIndex' | 'type'>): Sig
   return { pageIndex: 0, type: 'signature', ...overrides };
 }
 
-// TODO.md (post-mortem of the two shipped "element jumps/disappears on
+// the old board (git history) (post-mortem of the two shipped "element jumps/disappears on
 // resize" regressions — ca411be/ea10349, see CLAUDE.md Part II §5). The whiteout
 // type already has this coverage (DraggableWrapper.interaction.test.tsx,
 // PdfRedactTool.test.tsx); this file generalizes the three gesture invariants

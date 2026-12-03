@@ -1,8 +1,8 @@
 # The O: the home page's scroll story
 
-**Status:** built on the English home page, 2026-09-28 ([DEMO-10](../backlog/tasks/DEMO-10.md)). The
+**Status:** built on the English home page, 2026-09-28 (DEMO-10). The
 Hebrew home page keeps the founder-story card until its own beat 4 exists
-([DEMO-11](../backlog/tasks/DEMO-11.md)).
+(DEMO-11).
 **Source:** [`src/components/TheO.astro`](../src/components/TheO.astro) (markup, the geometry notes and
 the one small script) and [`src/components/theO.css`](../src/components/theO.css). The first prototype,
 [`prototypes/home-scroll/the-o/index.html`](../prototypes/home-scroll/the-o/index.html), is kept for

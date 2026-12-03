@@ -70,7 +70,7 @@ brief that commissioned this work.
    Mali) and routing rows; nothing exports as nothing, because `findUnrepresentableCharacters` refuses
    first. **Fixed 2026-08-27**, and the replacement carries the rule the old text was missing: having all
    five stages is not agreement.
-2. **`TODO.md`'s stage table marked layer 2 "no" and its H6 entry was still open**, four days after
+2. **The old board's stage table marked layer 2 "no" and its H6 entry was still open**, four days after
    `f10af8e` shipped it - the commit whose own message says so. **Fixed 2026-08-27**; H6 is struck through
    with what actually landed.
 3. **`docs/hebrew-text-shaping-export.md` headers still say layers 1, 2 and 3 are open** (lines 330, 475,
@@ -78,7 +78,7 @@ brief that commissioned this work.
    `HEBREW_CAPABLE_FONTS` is "six since 2026-08-23"; it is seven - Alef was added
    ([fonts.js:84](../src/editor/text/fonts.js#L84)). **Left as written on purpose**, the way that document
    already keeps its three superseded "why not" sections: it is a reasoning trail dated to when it was
-   taken, and this document is the current-state record. `TODO.md`'s design-record index says so, so a
+   taken, and this document is the current-state record. The old board's design-record index says so, so a
    reader arrives forewarned rather than misled.
 4. **The task brief's own two claims about guard gaps are also stale in one direction and understated in
    the other.** `assertNotSubsetEmbedded`'s throw path *does* have a test
@@ -469,7 +469,7 @@ is. So: *is there an OFL or Apache-2.0 face carrying both Hebrew and Arabic in o
 quality?* That is one afternoon of screening, and the existing pre-screen plus the Arabic and Hebrew
 guard harnesses already exist to judge the answer.
 
-**CJK.** Not a coverage question, a size question. TODO.md's recommendation (build-time `pyftsubset`, not
+**CJK.** Not a coverage question, a size question. The old board's recommendation (build-time `pyftsubset`, not
 the runtime subsetter) stands, but for a different reason than either document originally gave.
 
 **Correction (2026-08-27): both this document's and TODO's diagnosis of the 2026-08-25 CJK spike were
@@ -501,7 +501,7 @@ runtime subsetter works, once the font it is handed is aligned), it is because a
 and a Japanese name only needs a few thousand glyphs from it - and the two compose, since a build-time
 subset that passes the alignment guard gets subsetted again at export, down to roughly 900 bytes for four
 kanji. Full account, including why "the corruption reproduces on a glyf-only font" was itself a
-correct-but-incomplete finding, is in `TODO.md`'s CJK entries.
+correct-but-incomplete finding, is in the old board's CJK entries.
 
 **Emoji.** A different problem entirely (`COLR`/`CBDT` colour formats, which pdf-lib's outline embedder
 has no path to) and it should not inherit CJK's answer. The app already knows how to embed an image.
@@ -596,7 +596,7 @@ and emoji.
 ### Option 2b - the same idea via re-export
 
 Instead of painting from fontkit, run `signPdf` on a debounce and render the produced page with pdf.js.
-The preview then *is* the export, with no second renderer written at all. TODO.md already proposes
+The preview then *is* the export, with no second renderer written at all. The old board (git history) already proposes
 exactly this pattern for Redact's delete mode, for exactly this reason ("this reuses the export code
 path, so preview and download cannot drift apart"), including the stale-generation guard it needs.
 

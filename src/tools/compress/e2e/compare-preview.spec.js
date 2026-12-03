@@ -10,7 +10,7 @@ const MIXED = fs.readFileSync(new URL('../__fixtures__/mixed.pdf', import.meta.u
 // SEO-25 - the before/after compare panel opens by default as soon as a
 // result exists (Shlomi, 2026-09-12: "it turned out amazing, it is however
 // very hidden, keep it open by default so it is visible before the user
-// downloads" - see backlog/tasks/SEO-25.md's "Open by default" section and
+// downloads" - see SEO-25's "Open by default" section and
 // PdfCompressTool.tsx's `openCompare` doc comment), rather than waiting for
 // a tap. Since it now runs for every PDF result rather than only a tapped
 // one, the mobile-cost constraint in CLAUDE.md applies to every visitor who

@@ -122,7 +122,7 @@ size first.
 
 ## Learned models (measured 2026-11-04, SCAN-19)
 
-Numbers and method are in [SCAN-19](../backlog/tasks/SCAN-19.md). Short version:
+Numbers and method are in SCAN-19. Short version:
 
 - **Level 2 (UVDoc) does not beat level 1.** On the 8-page book PDF, rotating each half by its lean
   reaches the glyph noise floor (median 2.03 px, from 11.62 px); UVDoc alone gives 4.40 px and makes 15 of

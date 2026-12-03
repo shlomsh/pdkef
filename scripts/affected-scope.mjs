@@ -171,7 +171,7 @@ function realBuildPipelineFiles() {
   return realBuildFiles;
 }
 
-// ARCH-23 (2026-09-18, owner's decision on backlog/tasks/ARCH-23.md): the 27
+// ARCH-23 (2026-09-18, owner's decision on ARCH-23): the 27
 // font screening guards (now 25 - the export render guard and language
 // acceptance moved to their own `export-guards` project, see below) exist to
 // prove the shipped fonts comply, not to catch a Sign/Redact UI regression -

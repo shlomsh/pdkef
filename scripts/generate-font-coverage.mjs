@@ -3,7 +3,7 @@
  * Generates src/editor/text/fontCoverageTable.js from the real font bytes in
  * public/fonts/.
  *
- * This is the substrate for W3 (see TODO.md and docs/wysiwyg-text-architecture.md
+ * This is the substrate for W3 (see the old board (git history) and docs/wysiwyg-text-architecture.md
  * §3.1/§3.2/§3.4): a coverage-based font resolver needs to ask "does this exact
  * embedded file have a glyph for this codepoint" synchronously, from both the
  * editor and the exporter, without fetching or parsing a TTF at runtime. So the

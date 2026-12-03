@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { uniqueId, seedUniqueId } from './ids.ts';
 
-// Moved from sign.js's own test file (TODO.md ARCH-01): these two only ever
+// Moved from sign.js's own test file (ARCH-01): these two only ever
 // tested ID bookkeeping, not anything PDF-specific.
 describe('uniqueId', () => {
   it('should generate sequential string IDs', () => {

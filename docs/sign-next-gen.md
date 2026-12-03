@@ -1,6 +1,6 @@
 # Sign, next generation: plan of record
 
-*Opened 2026-09-25.* This is the plan for the next-generation Sign editor, and the record of why it exists. Its tickets are the `SNG-*` epic in `backlog/tasks/`. The normative rules that follow from it (interaction grammar, why there is no field walk, the viewport, accessibility, testing, and the review checklist) are in [sign-next-gen-guidelines.md](./sign-next-gen-guidelines.md).
+*Opened 2026-09-25.* This is the plan for the next-generation Sign editor, and the record of why it exists. Its tickets are the `SNG-*` epic in Linear. The normative rules that follow from it (interaction grammar, why there is no field walk, the viewport, accessibility, testing, and the review checklist) are in [sign-next-gen-guidelines.md](./sign-next-gen-guidelines.md).
 
 It comes out of one day of work:
 - seven code audits;

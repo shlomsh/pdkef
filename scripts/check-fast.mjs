@@ -38,7 +38,6 @@ const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 
 // The cheap source guards check:fast has always run, in the same order.
 export const GUARD_STEPS = [
-  'check:backlog',
   'check:guidance',
   'check:never-say',
   'check-orphaned-selectors',

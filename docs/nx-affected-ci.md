@@ -3,7 +3,7 @@
 Filed from the `arch-20` worktree, forked from `main` at `27c637f` - after ARCH-15 through ARCH-19:
 every tool is a real folder under `src/tools/<tool>/`, `src/shell/`/`src/editor-ui/`/`src/editor/`/
 `src/lib/` are real folders, and `src/components/` holds only `.astro` files, `HeroDemo/` and
-`compareFigure.css`. This is the design record ARCH-20 lands with; see `backlog/tasks/ARCH-20.md` for
+`compareFigure.css`. This is the design record ARCH-20 lands with; see `ARCH-20` for
 the ticket and `docs/module-boundaries.md` for the layout this configuration mirrors.
 
 An earlier prep branch, `arch-20-prep` (forked at `ef18a21`, after ARCH-16/19 but before ARCH-17/18),
@@ -369,7 +369,7 @@ Filed from CI run 35380358167: a commit touching only `src/editor-ui/ArmHint.tsx
 tooltip's markup, its CSS, a unit test) ran all 27 font guards, because `fonts`
 (`e2e/sign/project.json`) declared `editor`, `lib` and `tool-sign` as whole-project
 `implicitDependencies` - Nx's directory-rooted model has no way to say "only the six specs that
-navigate to `/sign`, not the other twenty-one" short of a real file move. `backlog/tasks/ARCH-23.md`
+navigate to `/sign`, not the other twenty-one" short of a real file move. `ARCH-23`
 measured this edge across a 62-push window: **0 of 8** narrow-verdict `fonts=true` triggers in that
 window were rightful, and the edge alone accounted for 25 of 44 historically-affected runs once
 `wide()`'s own unconditional `fonts: true` is factored out.
@@ -471,8 +471,7 @@ reads (things `import` cannot see), Vite-specific import kinds (`?raw`/`?url`/CS
 work correctly with no rule needed), global inputs (`vitest.config.js`, `tsconfig*.json`, `package*
 .json` - all confirmed zero-selection blind spots; `src/test/support/setup.js` and the `astro:content` alias
 target were the pleasant surprises, already handled correctly by Vitest itself), whole-repository guard
-tests (`pdfRender.test.js`, `noCamelCaseSvgAttrs.test.js`, the import-scan guard,
-`backlog-data.test.mjs`), and deletions/renames (`vitest related` on a missing path exits 0 with zero
+tests (`pdfRender.test.js`, `noCamelCaseSvgAttrs.test.js`, the import-scan guard), and deletions/renames (`vitest related` on a missing path exits 0 with zero
 tests, silently - the danger case a script has to catch itself, not something Vitest flags).
 
 **Renames vs. deletions:** `changedFilesWithStatus()` (`change-scope.mjs`) is a second, ARCH-28-only diff

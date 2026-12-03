@@ -50,7 +50,7 @@ Text pipeline map, verified from code: [docs/wysiwyg-text-architecture.md](../..
   of the whole e2e suite while guarding code that changes in roughly one commit in three, and their old
   gate - `e2e/sign/project.json` declaring `editor`, `lib` and `tool-sign` as whole-project
   `implicitDependencies` - ran all of them on any Sign/Redact toolbar or tooltip change with zero
-  measured coverage benefit (`backlog/tasks/ARCH-23.md`'s "Measured" sections: 0 of 8 narrow-verdict
+  measured coverage benefit (ARCH-23's "Measured" sections, in git history: 0 of 8 narrow-verdict
   triggers in a 62-push window were rightful). `scripts/affected-scope.mjs` now decides `fonts` with a
   small, explicit file-glob (`matchesFontsGlob`): `public/fonts/**` (font assets), `src/editor/text/**`
   (the whole directory - the catalogue and its shaping/runtime code share one Nx-project directory, so

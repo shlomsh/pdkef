@@ -77,7 +77,7 @@ function createWhiteoutElement(element: WhiteoutFixture): WhiteoutElement {
   return { ...element, type: 'whiteout', pageIndex: 0 };
 }
 
-// This file covers CLAUDE.md Part II §6 guardrail #4 / TODO.md: the
+// This file covers CLAUDE.md Part II §6 guardrail #4 / the old board (git history): the
 // interaction/visual states existing unit tests miss — active outline,
 // floating-toolbar visibility + stable top placement, RTL toolbar alignment + leftward
 // growth, dark mode, mobile full-width toolbar (see SignToolbar.test.tsx for

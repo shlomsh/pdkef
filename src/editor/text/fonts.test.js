@@ -267,7 +267,7 @@ describe('resolveFontSubstitution', () => {
 
     // Was '你好' (CJK) until Noto Sans SC/TC were wired in and made it
     // drawable - exactly the drift bebc24b's Japanese fixture hit first. Emoji
-    // remains genuinely uncoverable by any bundled family (see TODO.md).
+    // remains genuinely uncoverable by any bundled family (see the old board, git history).
     it('is unchanged for a script no bundled font can draw at all (emoji)', () => {
       const emoji = resolveFontSubstitution('Arimo', '😀🎉');
       expect(emoji.family).toBe('Arimo');

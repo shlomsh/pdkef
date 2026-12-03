@@ -8,7 +8,7 @@ import { requestedFontFile } from '../../src/editor/text/fonts.js';
 /**
  * Guard A (fontkit-vs-browser advance parity) for Sriracha, Thai's second
  * handwriting face next to Mali (FONT-08b; screening record in
- * backlog/tasks/FONT-08.md, "2026-09-12: Sriracha"). Every sample shapes as a
+ * FONT-08, "2026-09-12: Sriracha"). Every sample shapes as a
  * whole run, the way the export does, so kerning across a space counts:
  * "Sarah Levi" was 1.024px off until FONT-10. Mark placement, which no
  * advance can see, is thai-shaping-guard.spec.js.

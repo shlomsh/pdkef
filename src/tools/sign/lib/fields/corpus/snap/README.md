@@ -2,7 +2,7 @@
 
 Scores `snapToPrintedLine`: given a tap on a rendered page, does the function snap to the printed rule the
 person meant, snap to the wrong thing, or decline? Different question from the sibling corpora here, which
-score whole-page field detection. Research and decisions: `backlog/tasks/SNG-09.md` (2026-10-01).
+score whole-page field detection. Research and decisions: `SNG-09` (2026-10-01).
 
 **One metric, three outcomes per tap.** Correct snap, wrong snap, declined. Snap precision =
 correct / (correct + wrong), gated on the lower bound of a one-sided 95% Clopper-Pearson interval over at

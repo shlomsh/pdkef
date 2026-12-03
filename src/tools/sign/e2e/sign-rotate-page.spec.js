@@ -5,7 +5,7 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 
 /**
- * SIGN-43 (backlog/tasks/SIGN-43.md): Rotate in the page header turns that page a
+ * SIGN-43 (SIGN-43): Rotate in the page header turns that page a
  * quarter turn clockwise, on screen and in the export, and every mark stays on the
  * same printed content. jsdom has no canvas pixels, no layout and no real download
  * or IndexedDB reload, so the whole claim is proved here once, in the browser.

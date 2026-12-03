@@ -32,8 +32,7 @@ belongs to: `resolveUnitScope()` feeds the changed files to `vitest related <fil
 something that imports it), transitively. `WIDEN_RULES` is the one pure, exported, unit-tested table
 for what that import graph cannot see - a file a test reads with `node:fs`/`readdirSync` instead of
 `import` (PDF fixtures, font binaries, a handful of one-off text reads), a test that walks the whole
-repository at run time (`pdfRender.test.js`, `noCamelCaseSvgAttrs.test.js`, the import-scan guard,
-`backlog-data.test.mjs`), or global config that changes what "related" even means
+repository at run time (`pdfRender.test.js`, `noCamelCaseSvgAttrs.test.js`, the import-scan guard), or global config that changes what "related" even means
 (`vitest.config.js`, `astro.config.mjs`, `tsconfig*.json`, `package*.json`) - each row backed by the
 ARCH-28 blind-spot inventory. A matching row either adds specific test files to the seed list (passing
 a test file's own path as a `related` seed selects exactly that file - Vitest seeds its "affected" set
@@ -115,7 +114,7 @@ which unit test files run; see the section above for that.
   file-glob rule in `affected-scope.mjs` (`matchesFontsGlob`, ARCH-23), not whether Nx's `fonts`
   project is affected: that project's own `editor`/`lib`/`tool-sign` dependency edges produced only
   false positives (a Sign toolbar or tooltip change ran all 27, formerly, for zero coverage benefit -
-  see `backlog/tasks/ARCH-23.md`). The two export-pipeline guards (the real `signPdf`, rasterised
+  see ARCH-23 in git history). The two export-pipeline guards (the real `signPdf`, rasterised
   against a baseline, and language acceptance) moved to their own `export-guards` project
   (`e2e/export/`) in the same change: they keep a coarse whole-project Nx dependency on
   `editor`/`lib`/`tool-sign`, which is correct for them (only two cheap specs, and they exercise the
@@ -139,11 +138,11 @@ needs, stopping at the first failure. It never re-derives the scope itself - it 
 merge-base of `origin/main` and `HEAD`) and one file list (the working tree against that base,
 uncommitted and untracked files included, so it works before a commit too). The one question it adds
 that the oracle doesn't answer is whether the diff reaches `dist/` at
-all - `fileCannotReachDist()`'s allowlist (docs, backlog, `.github/`, `*.test.*`, `src/test/`, `e2e/`
+all - `fileCannotReachDist()`'s allowlist (docs, `.github/`, `*.test.*`, `src/test/`, `e2e/`
 specs, and `scripts/` other than the handful `npm run build` itself invokes) gates the build and its
 dist guards; anything not on that allowlist defaults to "reaches dist," same fail-open direction as
 every rule above. A diff that only needs Playwright still triggers a build even when it doesn't reach
-`dist/` on its own - Playwright cannot run against a stale one. QUAL-36: the scripts a dist guard runs, their relative imports, and any `scripts/*.json` (guard data) count as reaching dist. A docs-only diff runs only `check:backlog` and
+`dist/` on its own - Playwright cannot run against a stale one. QUAL-36: the scripts a dist guard runs, their relative imports, and any `scripts/*.json` (guard data) count as reaching dist. A docs-only diff runs only
 `check:guidance`, as CI does; an empty diff, or no resolvable base, runs the guards and `tsc` only:
 no unit tests and no build, since CI runs both in full.
 

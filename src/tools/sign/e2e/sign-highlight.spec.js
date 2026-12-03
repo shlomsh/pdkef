@@ -4,7 +4,7 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 
 /**
- * SIGN-46 (backlog/tasks/SIGN-46.md, docs/sign-highlight.md): the Highlight
+ * SIGN-46 (SIGN-46, docs/sign-highlight.md): the Highlight
  * tool lays a straight band on the text line under a swipe. The band finds the
  * line from the painted page pixels, so one path serves a digital PDF and a
  * scan. jsdom cannot prove where a band lands on the rendered page, so this

@@ -29,7 +29,7 @@ export interface MergeMapEntry {
   skipped: boolean;
 }
 
-// MERGE-03 (2026-09-13, Shlomi - reversal, see backlog/tasks/MERGE-03.md's
+// MERGE-03 (2026-09-13, Shlomi - reversal, see MERGE-03's
 // history): back to a `merged_` prefix after all, the same shape as Sign's
 // `signed_` and Redact's `redacted_` - every other tool marks its output
 // with the tool's name on the source file's own name, and `<first> + N more`

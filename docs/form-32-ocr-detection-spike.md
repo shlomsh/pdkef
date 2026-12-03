@@ -5,7 +5,7 @@ raster, Tesseract *word* boxes give the detectors nearly everything perfect text
 63.7% with no text, 79.4% with OCR words, 84.1% with perfect text), but perfect text itself only
 lifts recall from 36.9% to 44.5%, against 85.0% for the same forms read from their vectors. Raster
 geometry comes first (FORM-07), and OCR is worth re-measuring only once it has moved.
-Measured 2026-10-08, ticket [FORM-32](../backlog/tasks/FORM-32.md).
+Measured 2026-10-08, ticket FORM-32.
 
 ## What was measured
 

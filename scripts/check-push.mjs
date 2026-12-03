@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ARCH-29: one local pre-push command that runs exactly what CI would run for
 // the current diff, instead of the whole ci.yml chain (48s alone, 104s under
-// worktree contention, before build and e2e - see backlog/tasks/ARCH-27.md's
+// worktree contention, before build and e2e - see ARCH-27's
 // Result). The oracle is the same one CI uses: scripts/affected-scope.mjs
 // (which itself reuses scripts/change-scope.mjs). This file adds exactly one
 // question neither of those answers - "does this diff touch anything that
@@ -57,8 +57,8 @@ const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 // acceptance.mjs --check, `astro build`, scripts/generate-precache-
 // manifest.mjs) and astro.config.mjs, not inferred:
 //
-//   - isDocsOnly() (change-scope.mjs) covers backlog/**, docs/**, the exact
-//     top-level docs files (README.md, TODO.md, BACKLOG.md, CLAUDE.md,
+//   - isDocsOnly() (change-scope.mjs) covers docs/**, the exact
+//     top-level docs files (README.md, CLAUDE.md,
 //     LICENSE), .claude/** and .impeccable/** - the same set CI's own
 //     `build` job already skips on (`scope` job's docs_only output), so this
 //     is reused evidence, not a new claim. THIRD_PARTY_LICENSES.md is
@@ -167,7 +167,6 @@ export function portOwnerVerdict({ ownerCwd, root }) {
 // besides the unit suite and typecheck (those two are scope-narrowed and
 // docs_only-gated separately - see planSteps below), in the same order.
 export const ALWAYS_GUARD_STEPS = [
-  'check:backlog',
   'check:guidance',
   'check:never-say',
   'check-orphaned-selectors',
@@ -218,7 +217,7 @@ export const DIST_GUARD_STEPS = ['test:csp', 'test:seo', 'test:redirects', 'test
 // reachesDist) - see scripts/check-push.test.mjs for the scenarios this
 // covers.
 // A docs-only diff runs what ci.yml's `scope` job runs for one, nothing more.
-export const DOCS_ONLY_STEPS = ['check:backlog', 'check:guidance'];
+export const DOCS_ONLY_STEPS = ['check:guidance'];
 
 // Two modes. 'gate' (the default, `check:push`) is everything but Playwright:
 // guards, unit, typecheck, build and the dist guards. 'e2e' (`check:e2e`) is

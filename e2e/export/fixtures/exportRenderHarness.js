@@ -9,7 +9,7 @@
  * of the four defects that got through here (a substituted font, a corrupted
  * `glyf`, a subset missing composite components, a subset missing a glyph)
  * left the text items intact and the ink wrong, and every one of them passed
- * `pdffonts`, `pdftotext` and a zero exit code. See TODO.md, W1, and
+ * `pdffonts`, `pdftotext` and a zero exit code. See the old board's W1 entry (git history), and
  * docs/wysiwyg-text-architecture.md §8 stage 1.
  *
  * ---

@@ -3,7 +3,7 @@
  * e2e/sign/arabic-shaping-guard.spec.js.
  *
  * Modeled on devanagariCorpus.js's "enumerated corpus, not a handful of
- * examples" discipline (TODO.md, "Internationalization: fonts for scripts
+ * examples" discipline (the old board (git history), "Internationalization: fonts for scripts
  * beyond Hebrew/Latin"), but targets what Arabic actually needs checked:
  * *joining* (init/medi/fina/isol positional forms and cursive connection),
  * not reordering or conjunct formation - Arabic has no equivalent of
@@ -144,10 +144,10 @@ export const suppliedWysiwygCases = WYSIWYG_ARABIC_SHAPING_CASES.map(({ id, text
 /**
  * Dari/Farsi cases, included in ARABIC_CORPUS rather than a separate corpus
  * file - Dari renders through the same Scheherazade New font (Almarai's
- * replacement, see TODO.md's Pashto entry and RETIRED_FONTS in
+ * replacement, see the old board's Pashto entry (git history) and RETIRED_FONTS in
  * src/lib/fonts.js) and the same `ArabicShaper` fontkit uses for Arabic
  * (Unicode's joining classes don't distinguish "Arabic" from "Persian"
- * letters, only joining behaviour - see TODO.md's "Almarai may already cover
+ * letters, only joining behaviour - see the old board's "Almarai may already cover
  * Farsi and Urdu's extra letters" finding, which held for Scheherazade New
  * too), so one guard covers both rather than duplicating the harness config
  * for a font this corpus already exercises.
@@ -201,7 +201,7 @@ export const ARABIC_CORPUS = [
 
 /**
  * The eleven letters that make Pashto script-complete and that no bundled
- * font could draw before Scheherazade New replaced Almarai (TODO.md's
+ * font could draw before Scheherazade New replaced Almarai (the old board's
  * Pashto entry): ttee, dhah, tteh with a ring, ddal, rre, rre with dot
  * above, seen with a small v, gaf, nnoon, yeh with a small v, and yeh with
  * tail - ټ ځ څ ډ ړ ږ ښ ګ ڼ ې ۍ.

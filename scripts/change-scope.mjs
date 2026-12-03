@@ -7,10 +7,10 @@
 //
 // One verdict today:
 //
-//   docs_only  Every changed file is a backlog task, a design record, the
-//              agent guidance, or a root markdown file. A third of the commits
-//              on main are board updates; they need check:backlog and
-//              check:guidance and nothing that builds or opens a browser.
+//   docs_only  Every changed file is a design record, the agent guidance,
+//              or a root markdown file. A third of the commits on main are
+//              docs updates; they need check:guidance and nothing that
+//              builds or opens a browser.
 //              THIRD_PARTY_LICENSES.md is not in this class: a unit test reads
 //              it against the licenses page. DOCS_ONLY is a deliberate list of
 //              exact root files, not a `*.md` pattern - ARCH-22 checked
@@ -64,10 +64,7 @@ import { execFileSync } from 'node:child_process';
 import { isEntry } from './is-entry.mjs';
 
 export const DOCS_ONLY = [
-  /^backlog\//,
   /^docs\//,
-  /^BACKLOG\.md$/,
-  /^TODO\.md$/,
   /^README\.md$/,
   /^CLAUDE\.md$/,
   /^ANALYTICS\.md$/, // ARCH-34: a hand-written doc; no test, build step or page reads it
@@ -215,7 +212,7 @@ export function main(argv = [], { cwd = process.cwd(), log = console.log, err = 
     const files = changedFiles(base, head, run);
     scope = classify(files);
     if (scope.docs_only) {
-      err(`change-scope: all ${files.length} changed files since ${base.slice(0, 7)} are docs or backlog; only the backlog and guidance checks apply.`);
+      err(`change-scope: all ${files.length} changed files since ${base.slice(0, 7)} are docs; only the guidance check applies.`);
     } else {
       err(`change-scope: ${files.length} changed files since ${base.slice(0, 7)} are not all docs; the build and test jobs apply.`);
     }

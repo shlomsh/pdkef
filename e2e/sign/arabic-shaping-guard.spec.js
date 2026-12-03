@@ -4,7 +4,7 @@ import { createShapingGuardTest } from './fixtures/shapingGuardHarness.js';
 
 /**
  * Arabic correctness guard for the Scheherazade New catalogue candidate
- * (TODO.md, "Internationalization: fonts for scripts beyond Hebrew/Latin",
+ * (the old board's "Internationalization: fonts for scripts beyond Hebrew/Latin" entry, git history,
  * the Pashto entry - Scheherazade New replaced Almarai 2026-08-28 after a
  * five-candidate screening found it the only face that also draws Pashto's
  * eleven missing letters; see RETIRED_FONTS in src/lib/fonts.js). Modeled on

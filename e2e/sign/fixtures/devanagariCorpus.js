@@ -3,7 +3,7 @@
  * e2e/sign/devanagari-shaping-guard.spec.js.
  *
  * This is the "enumerated corpus, not a handful of examples" the Kalam
- * follow-up spike (TODO.md, "Internationalization: fonts for scripts beyond
+ * follow-up spike (the old board (git history), "Internationalization: fonts for scripts beyond
  * Hebrew/Latin") called for before a Devanagari font could be proposed for
  * the catalogue. It targets the two axes Devanagari actually needs checked
  * (glyph *selection* and *visual order*, via reordering/ligation) rather than

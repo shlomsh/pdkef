@@ -3,7 +3,7 @@
 // and prose that points at nothing sends an agent hunting. check-guidance-budget.js runs this scan.
 //
 // What counts as a cited path: a token that starts with a top-level folder (ROOT_DIRS: src/, scripts/,
-// docs/, e2e/, api/, public/, .claude/, .github/, patches/, backlog/) or is a bare root file (ROOT_FILES).
+// docs/, e2e/, api/, public/, .claude/, .github/, patches/) or is a bare root file (ROOT_FILES).
 // A trailing :line or :line-line and trailing punctuation are stripped. A token with a glob or
 // placeholder character (* { } ? < > $ ...) is a pattern, not a path, and is skipped. A token glued
 // to a longer path or a URL (preceded by / . : word-char) is skipped, so https://x.dev/src/a.ts and
@@ -11,15 +11,15 @@
 //
 // Where it looks: markdown (CLAUDE.md, .claude/**/*.md, docs/*.md, not docs/archive/) takes the whole
 // text; source files (.ts .tsx .js .mjs .astro) take comments only: // line comments, block comments
-// and <!-- --> in .astro. backlog/ and docs/archive/ are history and are never scanned, and neither is
+// and <!-- --> in .astro. docs/archive/ is history and is never scanned, and neither is
 // a file git ignores (repo-files.mjs).
 import { readFileSync, existsSync, globSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoFiles, repoPathExists } from './repo-files.mjs';
 
-const ROOT_DIRS = ['src', 'scripts', 'docs', 'e2e', 'api', 'public', '.claude', '.github', 'patches', 'backlog'];
-const ROOT_FILES = ['CLAUDE.md', 'README.md', 'TODO.md', 'BACKLOG.md', 'package.json', 'vercel.json', 'middleware.ts', 'astro.config.mjs', 'playwright.config.js', 'vitest.config.js'];
+const ROOT_DIRS = ['src', 'scripts', 'docs', 'e2e', 'api', 'public', '.claude', '.github', 'patches'];
+const ROOT_FILES = ['CLAUDE.md', 'README.md', 'package.json', 'vercel.json', 'middleware.ts', 'astro.config.mjs', 'playwright.config.js', 'vitest.config.js'];
 const dirAlt = ROOT_DIRS.map((d) => d.replace('.', '\\.')).join('|');
 const fileAlt = ROOT_FILES.map((f) => f.replace(/\./g, '\\.')).join('|');
 // Leading context must not be part of a longer path or URL; the token itself swallows pattern characters.
@@ -47,7 +47,7 @@ export function commentText(text, file) {
 }
 
 const isMarkdown = (file) => file.endsWith('.md');
-const skipped = (file) => file.startsWith('docs/archive/') || file.startsWith('backlog/');
+const skipped = (file) => file.startsWith('docs/archive/');
 
 // Dead paths cited by one file. `exists` is injected so tests need no tree.
 export function findDeadPaths({ file, text, exists }) {

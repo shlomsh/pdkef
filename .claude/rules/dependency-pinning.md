@@ -33,6 +33,6 @@ Astro is pinned to `^7.0.3`, not the `@vite-pwa/astro`-certified `^5.x` line, **
 
 **Revisit when `@astrojs/preact` lists preact 11 in its peer range.** Check with
 `npm view @astrojs/preact version peerDependencies`; the ticket that owns this is
-[DEBT-40](../../backlog/tasks/DEBT-40.md). When the range admits 11, delete the `preact` entry under
+DEBT-40 (in Linear). When the range admits 11, delete the `preact` entry under
 `ignore:` in `dependabot.yml`, run the full CI chain on a branch, and close the ticket. Our code has no
 reason to move earlier, so a preact 11 PR before that is noise, not a missed upgrade.

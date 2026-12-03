@@ -23,9 +23,8 @@ describe('check-cited-paths', () => {
   it('does not treat globs or patterns as paths', () => {
     expect(citedPaths('`src/tools/*/e2e/` `src/**` `src/tools/<tool>/x.ts` `src/a.{ts,tsx}`')).toEqual([]);
   });
-  it('skips docs/archive/ and backlog/ files', () => {
+  it('skips docs/archive/ files', () => {
     expect(dead('docs/archive/old.md', '`src/nowhere.ts`')).toEqual([]);
-    expect(dead('backlog/tasks/X.md', '`src/nowhere.ts`')).toEqual([]);
   });
   it('skips a path inside a URL or a relative path', () => {
     expect(citedPaths('https://example.com/src/a.ts and ../src/b.ts and ./src/c.ts')).toEqual([]);

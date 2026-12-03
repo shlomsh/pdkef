@@ -2,7 +2,7 @@
 
 Scan to PDF is its own tool at `/scan-to-pdf/` (folder `src/tools/scan/`, registry slug, analytics tool
 and hand-off key all `scan-to-pdf`). It shares Image to PDF's engine instead of copying it. Scope,
-demand data and acceptance are in `backlog/tasks/SCAN-01.md`; this record says how it is built.
+demand data and acceptance are in `SCAN-01`; this record says how it is built.
 
 ## The flow
 
@@ -150,7 +150,7 @@ export async function fitScanToBudget<H>(input: {
 Both inputs take `image/jpeg,image/png`. With HEIC left out of `accept`, iOS Safari converts a library
 photo to the first listed type, JPEG (WebKit bug 303803 documents the conversion); listing `image/heic`
 would hand HEIC over, which Chrome and Firefox cannot decode. The evidence and what is still to check on a
-real iPhone are in `backlog/tasks/SCAN-01.md` (open questions).
+real iPhone are in `SCAN-01` (open questions).
 
 ## Home dock
 

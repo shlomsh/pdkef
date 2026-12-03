@@ -4,7 +4,7 @@ import { createShapingGuardTest } from './fixtures/shapingGuardHarness.js';
 
 /**
  * Arabic/Pashto correctness guard for Vazirmatn, FONT-08's second Arabic-family
- * candidate (backlog/tasks/FONT-08.md, docs/font-candidate-research-brief.md's
+ * candidate (FONT-08, docs/font-candidate-research-brief.md's
  * "second choice, Arabic family" entry - Vazirmatn was that entry's top pick
  * for "a modern-feel second choice"). Scheherazade New (arabic-shaping-guard.spec.js)
  * is a traditional Naskh face; Vazirmatn is an upright geometric/humanist sans,

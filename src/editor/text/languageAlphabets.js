@@ -25,7 +25,7 @@
  * Sources are the standard modern alphabets for each language as taught and
  * published (not exhaustive Unicode blocks, which include historical,
  * liturgical or minority-language letters most fonts never claim to need):
- * - Cyrillic: the seven anchor languages named in TODO.md's W7 entry
+ * - Cyrillic: the seven anchor languages named in the old board's W7 entry (git history)
  *   (Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian, Kazakh),
  *   each as its own modern 30-something-letter alphabet, not one shared
  *   Cyrillic superset - Ukrainian needs Ґ/І/Ї/Є and does not use Ы/Э/Ъ, and a
@@ -58,7 +58,7 @@
  * - Pashto: the same 28 base Arabic letters plus the four Perso-Arabic extra
  *   letters Farsi also needs, plus the eleven letters that make Pashto
  *   script-complete and that no bundled font drew before Scheherazade New
- *   (ټ ځ څ ډ ړ ږ ښ ګ ڼ ې ۍ - see TODO.md's Pashto entry), reusing Farsi's
+ *   (ټ ځ څ ډ ړ ږ ښ ګ ڼ ې ۍ - see the old board's Pashto entry (git history)), reusing Farsi's
  *   Extended Arabic-Indic digit block since no Pashto-specific digit set is
  *   modeled here yet.
  * - Vietnamese: every tone-and-diacritic Latin letter modern Vietnamese
@@ -161,7 +161,7 @@ const PERSO_ARABIC_DIGITS = '۰۱۲۳۴۵۶۷۸۹'; // Extended Arabic-Indic (Fa
 // in which extra letters they need beyond base Arabic).
 const URDU_EXTRA_LETTERS = 'ٹڈڑںےہۃ';
 
-// Pashto: the eleven letters TODO.md names as the only gap between Almarai's
+// Pashto: the eleven letters the old board (git history) names as the only gap between Almarai's
 // Arabic coverage and a script-complete Pashto alphabet - ttee (ټ), dhal
 // variant hah (ځ), tsse (څ), ddal (ډ), rre (ړ), rre with dot above (ږ), seen
 // with dot below/above (ښ), gaf (ګ), nnoon (ڼ), yeh with small v (ې) and yeh
@@ -483,7 +483,7 @@ export const LANGUAGES = {
 };
 
 /**
- * The seven Cyrillic-script languages named as the anchor in TODO.md's W7
+ * The seven Cyrillic-script languages named as the anchor in the old board's W7 entry (git history)
  * entry - kept as a named group so the report and its test can single them
  * out without re-typing the id list.
  */
@@ -499,7 +499,7 @@ export const CYRILLIC_ANCHOR_LANGUAGES = [
 
 /**
  * The seven named combinations from docs/wysiwyg-text-architecture.md §4.1 /
- * §8 stage 7 and TODO.md's W7 entry. `cyrillicRussian` stands in for
+ * §8 stage 7 and the old board's W7 entry (git history). `cyrillicRussian` stands in for
  * "Cyrillic" in this table the way §4.1's matrix used one representative
  * probe set - the per-language Cyrillic anchor check above is what actually
  * verifies all seven.

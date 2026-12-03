@@ -2,7 +2,7 @@
 
 A read-only architecture review of `main` at `86e5a17`, run the day the module-boundaries epic
 (ARCH-15 to ARCH-20, QUAL-05) closed. It is the context and reasoning behind the `architecture-debt`
-epic (`backlog/tasks/DEBT-*.md`); the tickets carry only the execution. Everything below tagged
+epic (the DEBT-* tickets in Linear); the tickets carry only the execution. Everything below tagged
 *measured* was produced by running a command on that checkout; *inferred* is an estimate from those
 numbers. `docs/module-boundaries.md` is the layout this review judged; `docs/nx-affected-ci.md` is
 the CI mechanism.
@@ -108,7 +108,7 @@ own 40 commits: 0 narrow. QUAL-08 measures the real week; expect it to land near
 - `.claude/rules/fonts-and-text.md` still says `scripts/change-scope.mjs`'s `FONT_GUARD_INPUTS` is
   the one list and that nothing under `src/tools/sign/` is an input; ARCH-20 deleted the list and
   `e2e/sign/project.json` makes `fonts` depend on `tool-sign` (six of the 27 guard specs drive
-  `/sign`). `backlog/tasks/ARCH-21.md` cites `src/tools/sign/hooks/useWorkspaceGestures.ts`, which lives in
+  `/sign`). `ARCH-21` cites `src/tools/sign/hooks/useWorkspaceGestures.ts`, which lives in
   `src/tools/sign/`.
 - `ruleViolation('editor', 'site', ...)` returns `null`: no rule forbids a core folder importing
   `src/pages/`, `src/layouts/` or `src/styles/`. Latent, no such edge exists.

@@ -7,7 +7,7 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 
 /**
- * SIGN-33 and SIGN-35 (backlog/tasks/SIGN-33.md, SIGN-35.md), as product-path
+ * SIGN-33 and SIGN-35 (SIGN-33, SIGN-35.md), as product-path
  * specs. SIGN-33 guards per-document style: every setting a person chooses in a
  * document is its own, and going back to a document, through recents or after a
  * reload, brings its own settings back. SIGN-35 is the refinement on top: the

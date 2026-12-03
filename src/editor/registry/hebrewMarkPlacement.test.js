@@ -58,7 +58,7 @@ const FONT_DIR = join(process.cwd(), 'public', 'fonts');
  *
  * Each value is the EXACT figure measured when this table was built, not a
  * rounded-down safety margin - any further regression past today's number
- * still fails. See TODO.md, "Hebrew text export", for the follow-up this
+ * still fails. See the old board's "Hebrew text export" entry (git history), for the follow-up this
  * is tracked under.
  */
 const KNOWN_SHEVA_DIVERGENCE = new Map([

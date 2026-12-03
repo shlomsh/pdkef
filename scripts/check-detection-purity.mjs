@@ -18,7 +18,7 @@
 // the `createRequire` line below is the reference for why plain `import ts
 // from 'typescript'` breaks under Vite/Vitest).
 //
-// Rules (backlog/tasks/FORM-22.md):
+// Rules (FORM-22):
 //   1. No import of pdfjs-dist, @cantoo/pdf-lib or preact - static, dynamic
 //      `import(...)`, or a bare `require(...)` - in a detection module,
 //      except a file on the BOUNDARY_SHIMS allowlist, which is exempt from
@@ -62,7 +62,7 @@
 // declaration in the file can explain - is a real, undeclared global by
 // construction; that is the whole trick, and it costs one Program per file
 // (still comfortably sub-second across all ten - see the "Landed" note in
-// backlog/tasks/FORM-22.md for the measured run).
+// FORM-22 for the measured run).
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -90,7 +90,7 @@ const ROOT = path.resolve(__dirname, '..');
 // applyPageEdits.js, deleteObjects.js, fieldLabels.js, deleteObjects.js and
 // the corpus's own document builders are NOT detection and are deliberately
 // left off this list), so this is an explicit file list rather than a
-// directory walk. ARCH-24 (backlog/tasks/ARCH-24.md) moves the capability and
+// directory walk. ARCH-24 (ARCH-24) moves the capability and
 // its corpus into one folder under src/tools/sign/ - once that lands, this
 // constant collapses to that folder's contents plus DETECTION_ENTRY_POINT
 // below, a one-line change rather than a rewrite of this script.
