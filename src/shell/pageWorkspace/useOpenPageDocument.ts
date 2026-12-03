@@ -152,8 +152,8 @@ export function useOpenPageDocument(options: OpenPageDocumentOptions): OpenPageD
     } catch (err) {
       const online = (optionsRef.current.isOnline ?? (() => navigator.onLine))();
       // PDK-134: a stale-build chunk failure the reload path took means the page is reloading: show nothing.
-      if (handOffChunkFailure(err, { online, target: optionsRef.current.chunkFailureTarget, onlyThisFileOpen: true })) {
-        if (!ticket.isCurrent()) return;
+      // Only the current pick may ask: a superseded one would reload over the newer file.
+      if (ticket.isCurrent() && handOffChunkFailure(err, { online, target: optionsRef.current.chunkFailureTarget, onlyThisFileOpen: true })) {
         setFile(null);
         setWorkingFile(null);
         setPageCount(0);

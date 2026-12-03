@@ -248,6 +248,29 @@ describe('useOpenPageDocument', () => {
       expect(announce).not.toHaveBeenCalled();
     });
 
+    it('a stale pick that fails with a chunk error after a newer pick loaded asks for no reload', async () => {
+      const target = new EventTarget();
+      const seen = vi.fn();
+      target.addEventListener(CHUNK_FAILURE_EVENT, (e) => { seen(); e.preventDefault(); });
+      let failOld: (e: unknown) => void = () => {};
+      let oldReachedLoad: () => void = () => {};
+      const oldLoadStarted = new Promise<void>((r) => { oldReachedLoad = r; });
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build changed under the page, which jsdom cannot show; the newer pick loads for real.
+      vi.mocked(loadPdfWithPages).mockImplementationOnce(() => new Promise((_, reject) => { failOld = reject; oldReachedLoad(); }));
+      mount({ isOnline: () => true, chunkFailureTarget: target });
+      const older = await pdfOfPages('old.pdf', 2);
+      const newer = await pdfOfPages('new.pdf', 5);
+      await act(async () => { current.open(older); });
+      await oldLoadStarted;
+      await act(async () => { current.open(newer); });
+      await waitUntil(() => current.file === newer && current.pageCount === 5);
+      await act(async () => { failOld(chunkFailure()); });
+      await flush();
+      expect(seen).not.toHaveBeenCalled();
+      expect(current.file).toBe(newer);
+      expect(current.pageCount).toBe(5);
+    });
+
     it('online, reload declined: the error is handled as before', async () => {
       vi.spyOn(console, 'error');
       const target = new EventTarget();

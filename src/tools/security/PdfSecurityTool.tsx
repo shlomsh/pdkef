@@ -117,7 +117,7 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
       // any more must not put the loaded one into an error state.
       if (!run.isCurrent()) return;
       const kind = classifyOpenFailure(err, { online: isOnline(), target: chunkFailureTarget });
-      if (kind === 'reloading') { backToEmpty(); return; }
+      if (kind === 'reloading') { run.settle(); backToEmpty(); return; }
       const wrongPassword = err instanceof WrongPasswordError;
       // A file that would not open wraps what pdf-lib threw; report that, it is the frame that says where.
       if (!wrongPassword && kind === 'error') reportError('pdf_tool_run', err instanceof UnreadablePdfError && err.cause instanceof Error ? err.cause : err, sourceMode);
@@ -158,7 +158,7 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
       console.error(err);
       if (!run.isCurrent()) return;
       const kind = classifyOpenFailure(err, { online: isOnline(), target: chunkFailureTarget });
-      if (kind === 'reloading') { backToEmpty(); return; }
+      if (kind === 'reloading') { run.settle(); backToEmpty(); return; }
       const offline = kind === 'offline';
       if (!offline) reportError('pdf_tool_run', err, 'check_encryption');
       run.settle();
