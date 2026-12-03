@@ -1,4 +1,4 @@
-import { FileSignature, ImageDown, Shrink, type LucideIcon } from 'lucide-preact';
+import { FileInput, FileSignature, Shrink, type LucideIcon } from 'lucide-preact';
 import ExportHandoffs from '#shell/ExportHandoffs.tsx';
 import { formatFileSize } from '#lib/text/format.js';
 import pdfToolStyles from '#shell/PdfTool.module.css';
@@ -9,11 +9,11 @@ import type { PictureType } from '../lib/pictureType.ts';
 import { finishPagesText, finishStatusText, type FinishFacts } from '../lib/finishState.ts';
 import { finishHandoffs } from '../lib/finishHandoffs.ts';
 
-/** Each target's words and icon: the icon is the one the target tool carries in `src/data/tools.js`. */
+/** Each target's words and icon: the icon is the one the target tool carries in `src/data/tools.js` (`redactHandoffIcons.test.tsx`). */
 const HANDOFF_FACE = {
   compress: { label: t.compressIt, Icon: Shrink },
   sign: { label: t.signIt, Icon: FileSignature },
-  'image-to-pdf': { label: t.makeItPdf, Icon: ImageDown },
+  'image-to-pdf': { label: t.makeItPdf, Icon: FileInput },
 } satisfies Record<RedactHandoffTarget, { label: string; Icon: LucideIcon }>;
 
 /** The saved result: what was saved, then the one line about pictures. Shared by the pinned strip and the bottom row. */

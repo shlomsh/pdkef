@@ -25,7 +25,7 @@ import {
   FileSignature,
   Merge,
   ImageUp,
-  ImageDown,
+  FileInput,
   Split,
   Shrink,
   FileLock2,
@@ -421,7 +421,7 @@ export const tools = [
   {
     slug: 'image-to-pdf',
     href: '/image-to-pdf/',
-    icon: ImageDown,
+    icon: FileInput,
     gridDescription:
       'Combine JPG or PNG images into one PDF at their original quality, with no watermark.',
     sitemapPriority: '0.9',
