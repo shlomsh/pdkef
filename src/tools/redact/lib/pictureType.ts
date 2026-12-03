@@ -1,4 +1,4 @@
-import { deriveFileKind } from '#lib/handoff/fileKind.js';
+import { mimeTypeOf } from '#lib/handoff/fileKind.js';
 
 export type PictureType = 'image/png' | 'image/jpeg';
 
@@ -7,8 +7,9 @@ export type PictureType = 'image/png' | 'image/jpeg';
  * (Download, Share, Drive, a hand-off) and the toolbar ask this one question.
  */
 export function pictureTypeOf(file: File | null): PictureType | null {
-  if (!file || deriveFileKind(file) !== 'image') return null;
-  return file.type === 'image/png' || /\.png$/i.test(file.name) ? 'image/png' : 'image/jpeg';
+  // The same reading imagesToPdf made when it built the page that was shown: the type, and the name only without one.
+  const type = file ? mimeTypeOf(file) : null;
+  return type === 'image/png' || type === 'image/jpeg' ? type : null;
 }
 
 /** The extension a saved picture carries: `.png` or `.jpg`; `.pdf` for a PDF. */

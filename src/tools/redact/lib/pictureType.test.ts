@@ -13,6 +13,11 @@ describe('pictureTypeOf', () => {
     expect(pictureTypeOf(new File(['x'], 'shot.PNG'))).toBe('image/png');
     expect(pictureTypeOf(new File(['x'], 'photo.jpeg'))).toBe('image/jpeg');
   });
+
+  it('trusts the type over the name, as the page that was shown did', () => {
+    expect(pictureTypeOf(new File(['x'], 'photo.png', { type: 'image/jpeg' }))).toBe('image/jpeg');
+    expect(pictureTypeOf(new File(['x'], 'shot.jpg', { type: 'image/png' }))).toBe('image/png');
+  });
 });
 
 describe('savedExtension', () => {

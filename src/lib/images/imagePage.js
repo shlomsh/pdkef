@@ -50,6 +50,34 @@ export function jpegAsStored(input) {
   return bytes;
 }
 
+/**
+ * A copy of a PNG without its eXIf chunk, so a browser draws the pixels as stored: Chrome turns a PNG by that chunk's
+ * orientation, while pdf-lib's PNG page never does. The same bytes when there is none, or for anything not a PNG.
+ * @param {Uint8Array|ArrayBuffer} input
+ * @returns {Uint8Array<ArrayBuffer>}
+ */
+export function pngAsStored(input) {
+  const bytes = new Uint8Array(input instanceof Uint8Array ? input : new Uint8Array(input)); // a fresh copy, never the caller's
+  if (!startsWith(bytes, PNG_SIGNATURE)) return bytes;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const kept = [bytes.subarray(0, PNG_SIGNATURE.length)];
+  let dropped = false;
+  let pos = PNG_SIGNATURE.length;
+  while (pos + 12 <= bytes.length) {
+    const end = pos + 12 + view.getUint32(pos);
+    if (end > bytes.length) break;
+    const isExif = bytes[pos + 4] === 0x65 && bytes[pos + 5] === 0x58 && bytes[pos + 6] === 0x49 && bytes[pos + 7] === 0x66;
+    if (isExif) dropped = true;
+    else kept.push(bytes.subarray(pos, end));
+    pos = end;
+  }
+  if (!dropped) return bytes;
+  kept.push(bytes.subarray(pos));
+  const out = new Uint8Array(kept.reduce((n, part) => n + part.length, 0));
+  kept.reduce((at, part) => (out.set(part, at), at + part.length), 0);
+  return out;
+}
+
 // Where the orientation value sits (its offset from the first byte), its byte order and value; null when there is none.
 function orientationEntry(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);

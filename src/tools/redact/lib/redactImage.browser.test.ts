@@ -105,4 +105,26 @@ describe('redactImage', () => {
     expect(b2 > 200 && r2 < 60 && g2 < 60, `below the middle is blue, got ${[r2, g2, b2]}`).toBe(true);
     expect(at(after, H / 2, W - 3).slice(0, 3).every((v) => v < 30), 'the bottom quarter is black').toBe(true);
   });
+
+  it('a PNG with an eXIf orientation is saved as stored, the way its page showed it', async () => {
+    // Chrome turns a PNG by its eXIf chunk, while the page Redact shows (pdf-lib's PNG) never does.
+    const plain = new Uint8Array(await sourcePng());
+    const table = Array.from({ length: 256 }, (_, n) => {
+      let k = n;
+      for (let j = 0; j < 8; j++) k = k & 1 ? 0xedb88320 ^ (k >>> 1) : k >>> 1;
+      return k >>> 0;
+    });
+    const crc = (bytes: number[]) => (bytes.reduce((v, y) => table[(v ^ y) & 255] ^ (v >>> 8), 0xffffffff) ^ 0xffffffff) >>> 0;
+    const tiff = [0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+    const body = [0x65, 0x58, 0x49, 0x66, ...tiff];
+    const sum = crc(body);
+    const exif = [0, 0, 0, tiff.length, ...body, sum >>> 24, (sum >>> 16) & 255, (sum >>> 8) & 255, sum & 255];
+    const afterIhdr = 8 + 8 + 13 + 4;
+    const tagged = new Uint8Array([...plain.slice(0, afterIhdr), ...exif, ...plain.slice(afterIhdr)]);
+
+    const out = await redactImage({ bytes: tagged.buffer, type: 'image/png' }, []);
+    const after = await pixels(out);
+    expect([after.width, after.height]).toEqual([W, H]);
+    expect(at(after, 5, H / 2)).toEqual([255, 0, 0, 255]);
+  });
 });

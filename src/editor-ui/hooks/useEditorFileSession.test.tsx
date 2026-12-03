@@ -252,6 +252,12 @@ describe('useEditorFileSession', () => {
       expect(spies.setLoadStatus).toHaveBeenLastCalledWith('editing');
     });
 
+    it('remembers a picture the browser gave no type as a picture, so its recent tile reopens it', async () => {
+      const { session } = mount({ opensImages: true });
+      await act(async () => { await session().handleFilesAdded([picture('drop.png', '')]); });
+      expect(cacheRecentFile).toHaveBeenCalledWith('redact', expect.objectContaining({ fileName: 'drop.png', fileType: 'image/png' }));
+    });
+
     it('announces the opening in the tool\'s picture words, not as a PDF', async () => {
       const { spies, session } = mount({
         opensImages: true,

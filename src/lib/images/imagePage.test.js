@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
-import { addImagePage, jpegOrientation, jpegAsStored, placeImage, PAGE_SIZES, UnreadableImageError, UnsupportedImageError } from './imagePage.js';
+import { addImagePage, jpegOrientation, jpegAsStored, pngAsStored, placeImage, PAGE_SIZES, UnreadableImageError, UnsupportedImageError } from './imagePage.js';
 import { redrawPng } from './pngRedraw.ts';
 
 // The damaged-PNG cases that need the browser's redraw run in src/test/cross-tool/pngRedraw.browser.test.ts; here the spy only sees it is not called.
@@ -164,5 +164,27 @@ describe('addImagePage with a page size', () => {
     const page = await addImagePage(doc, fixture('photo-1.jpg'), 'image/jpeg', 'photo-1.jpg', { pageSize: 'a4' }); // 60x40, wide
     expect(page.getSize().width).toBeCloseTo(PAGE_SIZES.a4[1]);
     expect(page.getSize().height).toBeCloseTo(PAGE_SIZES.a4[0]);
+  });
+});
+
+describe('pngAsStored', () => {
+  // A PNG chunk: length, type, data, then a CRC this module never reads.
+  const chunk = (type, data) => [0, 0, 0, data.length, ...[...type].map((c) => c.charCodeAt(0)), ...data, 0, 0, 0, 0];
+  const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  const png = (...chunks) => new Uint8Array([...SIGNATURE, ...chunks.flat()]);
+  const ihdr = chunk('IHDR', [0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0]);
+  const idat = chunk('IDAT', [1, 2, 3]);
+  const iend = chunk('IEND', []);
+
+  it('drops an eXIf chunk, which a browser would turn the picture by, and keeps every other byte in order', () => {
+    const exif = chunk('eXIf', [0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
+    expect(pngAsStored(png(ihdr, exif, idat, iend))).toEqual(png(ihdr, idat, iend));
+  });
+
+  it('gives back the same bytes when there is no eXIf chunk, and for a non-PNG', () => {
+    expect(pngAsStored(png(ihdr, idat, iend))).toEqual(png(ihdr, idat, iend));
+    const real = fixture('photo-2.png');
+    expect(pngAsStored(real)).toEqual(new Uint8Array(real));
+    expect(pngAsStored(new Uint8Array([1, 2, 3]))).toEqual(new Uint8Array([1, 2, 3]));
   });
 });

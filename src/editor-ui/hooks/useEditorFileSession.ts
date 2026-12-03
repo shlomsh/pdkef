@@ -9,7 +9,7 @@ import {
 import { seedUniqueId } from '#editor/model/ids.ts';
 import type { HistoryElement } from '#editor/model/actionHistory.ts';
 import { cacheRecentFile } from '#lib/drafts/draftStore.ts';
-import { deriveFileKind, isPdfFile } from '#lib/handoff/fileKind.js';
+import { deriveFileKind, isPdfFile, mimeTypeOf } from '#lib/handoff/fileKind.js';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import type { EditorToolId } from '#lib/app/toolIds.ts';
 import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
@@ -174,7 +174,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
         // the file avoids advertising a corrupt PDF on the home page.
         void cacheRecentFile(tool, { // reason: cacheRecentFile reports its own store failure
           fileName: selected.name,
-          fileType: selected.type || 'application/pdf',
+          fileType: mimeTypeOf(selected) ?? 'application/pdf', // a picture dropped with no type is still a picture
           fileBytes: bytes,
         });
       },
