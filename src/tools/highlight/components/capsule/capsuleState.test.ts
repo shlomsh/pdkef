@@ -38,12 +38,20 @@ describe('capsuleReducer', () => {
 
   it.each<[string, Partial<CapsuleState>]>([
     ['hovered', { hovered: true }],
-    ['focused', { focused: true }],
     ['a menu open', { openMenus: ['marker'] }],
   ])('nothing dozes it while %s', (_, held) => {
     const s = awake(held);
     expect(run([{ type: 'pagePress' }], s).mode).toBe('awake');
     expect(run([{ type: 'scroll', dy: 100 }], s).mode).toBe('awake');
+  });
+
+  // The press arrives on pointerdown, before focus leaves the button the reader last clicked, so focus left in the
+  // capsule must not outlast a press on the page. Scrolling leaves focus where it is, so it still holds.
+  it('a page press dozes it even while a capsule button holds focus; a scroll does not', () => {
+    const s = awake({ focused: true });
+    expect(run([{ type: 'scroll', dy: 100 }], s).mode).toBe('awake');
+    expect(run([{ type: 'pagePress' }], s).mode).toBe('dozing');
+    expect(run([{ type: 'pagePress' }, { type: 'scroll', dy: 100 }], s).mode).toBe('dozing');
   });
 
   it('one menu closing leaves it held while another is still open', () => {

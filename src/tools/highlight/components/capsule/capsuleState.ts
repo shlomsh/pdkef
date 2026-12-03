@@ -42,7 +42,8 @@ export function capsuleReducer(s: CapsuleState, e: CapsuleEvent): CapsuleState {
     case 'pointerLeave': return { ...s, hovered: false };
     case 'focusOut': return { ...s, focused: false };
     case 'menuClose': return { ...s, openMenus: s.openMenus.filter((m) => m !== e.menu) };
-    case 'pagePress': return doze(s);
+    // A press on the page takes focus out of the capsule; it arrives first, so it lets go of the focus itself.
+    case 'pagePress': return doze({ ...s, focused: false });
     case 'scroll': {
       if (s.mode === 'dozing') return s;
       const sum = s.scrolledSinceWake + Math.abs(e.dy);
