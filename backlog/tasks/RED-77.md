@@ -54,3 +54,31 @@ and a control every other tool would then want.
 - One Chromium e2e only if a rendered fact needs it (the page shows at the image's shape).
 - `/redact/` copy and FAQ mention images only once this ships, in the voice guide's words; the
   FAQ JSON-LD matches.
+
+## Result (2026-12-03)
+
+- **Intake.** Redact takes one PNG or JPG: its `accept` list and its `toolIds.ts` row, so the home
+  chooser lights Blur & Redact for a single picture (checked in the dev server).
+- **Opening.** `useEditorFileSession` (`opensImages`, Redact only) turns the picture into a
+  one-page PDF through `imagesToPdf` "fit" for pdf.js alone. The picture's own bytes stay the
+  source: draft identity, autosave and recents. A 1440 x 900 screenshot shows as a 1.6 page, and
+  an EXIF-6 phone photo shows upright. The line reads "Opened the picture ...".
+- **Tools that need text.** Delete and Find are hidden for a picture; Peek stays.
+- **Saving.** `redactImage` draws the picture at its own pixel size, paints the boxes with the PDF
+  export's `paintBoxes`, and encodes PNG losslessly or JPG at `RASTER_JPEG_QUALITY` (0.95).
+  Download, Share, Drive and the hand-offs all take that one blob. In the dev server a 1440 x 900
+  PNG saved as `redacted_Screenshot 2026-12-03.png`, 1440 x 900, black under Blackout, blurred
+  under Blur, untouched elsewhere.
+- **Orientation.** The saved picture is the page that was shown. A JPEG's EXIF tag is cleared and
+  the pixels turned once by the page's /Rotate angle; a PNG's eXIf chunk is dropped, since its
+  page is never turned. Chrome 156 reads `imageOrientation: 'none'` as 'from-image' and follows a
+  PNG's eXIf, so both were saved sideways before the fix; browser tests build their references
+  instead of decoding them.
+- **Wording.** The header meta is the size alone; the saved line is "Saved <name> · <size>" with no
+  page count. A recent tile says "Open recent file" now that a recent can be a picture.
+- **Memory.** A picture sits in recents with its own thumbnail and restores its boxes on reload; a
+  picture the browser gave no type is stored as a picture, not as a PDF.
+- **Finish row.** A picture offers Compress it only; it lands in Compress Image with the redacted
+  picture (60.39 KB, 1440 x 900, checked in the dev server). The converter hand-off stays RED-79.
+- No Chromium e2e was added: the page's shape comes from `imagesToPdf` "fit", which unit tests
+  cover, and the dev-server check above measured it.
