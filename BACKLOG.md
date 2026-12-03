@@ -12,7 +12,7 @@ Find covers exactly what it matched, Delete reaches every object, and the saved-
 
 | ID | P | Task | Note |
 | --- | --- | --- | --- |
-| RED-77 | P2 | [RED-77](backlog/tasks/RED-77.md) · Redact takes a screenshot or photo and gives back the same kind of image |  |
+| RED-77 | P2 | [RED-77](backlog/tasks/RED-77.md) · Redact takes a screenshot or photo and gives back the same kind of image | In progress |
 | RED-78 | P2 | [RED-78](backlog/tasks/RED-78.md) · Image to PDF and PDF to Image can receive a file handed off from another tool |  |
 
 ### Then, in order

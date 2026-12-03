@@ -1,7 +1,7 @@
 ---
 id: "RED-77"
 title: "Redact takes a screenshot or photo and gives back the same kind of image"
-status: "open"
+status: "in_progress"
 priority: "P2"
 epic: "redact"
 horizon: "now"

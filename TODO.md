@@ -8,7 +8,7 @@ What is next across the board. Every lane, with its full order, is in [BACKLOG.m
 
 ### Redact: finish removal
 
-- [RED-77](backlog/tasks/RED-77.md) P2 · Redact takes a screenshot or photo and gives back the same kind of image
+- [RED-77](backlog/tasks/RED-77.md) P2 · Redact takes a screenshot or photo and gives back the same kind of image (in progress)
 - [RED-78](backlog/tasks/RED-78.md) P2 · Image to PDF and PDF to Image can receive a file handed off from another tool
 
 ### Highlight PDF: a tool for reading
