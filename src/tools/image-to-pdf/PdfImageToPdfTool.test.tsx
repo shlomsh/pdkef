@@ -210,6 +210,33 @@ describe('PdfImageToPdfTool UI flow', () => {
     expect(container.querySelector('ul[aria-describedby="reorder-hint"] > li > button:not([aria-label])').textContent).toContain('Add images');
   });
 
+  it('shapes each tile like its image, so a landscape screenshot reads as a landscape page', async () => {
+    mount();
+    await loadFiles(['wide.png']);
+    const page = container.querySelector('[data-page]');
+    const img = page.querySelector('img');
+    Object.defineProperty(img, 'naturalWidth', { value: 2880 });
+    Object.defineProperty(img, 'naturalHeight', { value: 1800 });
+    await act(async () => { img.dispatchEvent(new Event('load')); });
+    expect(page.style.getPropertyValue('--page-ratio')).toBe('1.6');
+  });
+
+  it('keeps a long scrolling screenshot and a thin banner readable, and an unreadable image at 3 / 4', async () => {
+    mount();
+    await loadFiles(['long.png', 'banner.png', 'broken.png']);
+    const pages = Array.from(container.querySelectorAll('[data-page]'));
+    const sizes = [[1440, 12000], [4000, 200], [0, 0]];
+    await act(async () => {
+      pages.forEach((page, i) => {
+        const img = page.querySelector('img');
+        Object.defineProperty(img, 'naturalWidth', { value: sizes[i][0] });
+        Object.defineProperty(img, 'naturalHeight', { value: sizes[i][1] });
+        img.dispatchEvent(new Event('load'));
+      });
+    });
+    expect(pages.map((page) => page.style.getPropertyValue('--page-ratio'))).toEqual(['0.4', '3', '']);
+  });
+
   it('revokes every thumbnail URL on unmount, including ones added after the first render', async () => {
     const created = [];
     const revoked = [];

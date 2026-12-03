@@ -94,6 +94,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 12px;
+  align-items: start;
 }
 
 @media (max-width: 600px) {
@@ -108,11 +109,12 @@
   min-width: 0;
 }
 
-/* A page-like box: the image fits inside it whole, never cropped. */
+/* A page-like box shaped like the page it becomes: the image's own ratio (set inline once it loads),
+   3 / 4 until then. The image fits inside it whole, never cropped. */
 .page {
   position: relative;
   display: block;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: var(--page-ratio, 3 / 4);
   overflow: hidden;
   background: var(--color-surface);
   border: 1px solid var(--color-border);

@@ -1,11 +1,9 @@
 ---
 id: "QUAL-61"
 title: "Image to PDF tiles take their image's shape, so a landscape screenshot reads as landscape"
-status: "in_progress"
+status: "done"
 priority: "P2"
 epic: "polish"
-horizon: "now"
-order: 1
 depends_on: []
 ---
 
@@ -26,5 +24,12 @@ had a fixed `aspect-ratio: 3 / 4` (`PdfImageToPdfTool.module.css`) with the imag
 
 ## Acceptance
 
-- Unit (written first, seen failing): a 2880 x 1800 image gives its tile `--page-ratio: 1.6`.
-- Checked at desktop and phone widths in the dev server with one landscape and one portrait image.
+- Unit (written first, seen failing): a 2880 x 1800 image gives its tile `--page-ratio: 1.6`; a
+  1440 x 12000 image clamps to 0.4, a 4000 x 200 banner to 3, and an unreadable image keeps 3 / 4.
+- Checked at 1400px and 375px in the dev server with a landscape, a portrait and a long screenshot.
+  Dragging a tile across tiles of other shapes reorders as before.
+
+## Result (2026-12-03)
+
+Done as described. The ratio is read on the thumbnail's `load` and set as an inline custom
+property, the one runtime-geometry exception the styling rules allow.

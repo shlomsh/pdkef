@@ -2,7 +2,7 @@
 
 # Backlog
 
-The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 190 live: 83 up next, 26 then, 26 waiting, 55 parked.
+The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 188 live: 81 up next, 26 then, 26 waiting, 55 parked.
 
 ## Redact: finish removal
 
@@ -370,9 +370,7 @@ Small, independent, good for a spare hour.
 | ID | P | Task | Note |
 | --- | --- | --- | --- |
 | DRIVE-01 | P2 | [DRIVE-01](backlog/tasks/DRIVE-01.md) · /drive/ picks a file: saved token, one tap where it is proven, the popup everywhere else | In progress |
-| QUAL-61 | P2 | [QUAL-61](backlog/tasks/QUAL-61.md) · Image to PDF tiles take their image's shape, so a landscape screenshot reads as landscape | In progress |
 | DRIVE-02 | P2 | [DRIVE-02](backlog/tasks/DRIVE-02.md) · The home dropzone opens from Google Drive | In progress |
-| QUAL-62 | P2 | [QUAL-62](backlog/tasks/QUAL-62.md) · Redact's Google Drive arrow sits level with Download instead of 1px above it | In progress |
 | DRIVE-03 | P2 | [DRIVE-03](backlog/tasks/DRIVE-03.md) · iPhone check of the real Google Drive build | Needs Shlomi: A run on your iPhone, Chrome and Safari |
 | QUAL-21 | P2 | [QUAL-21](backlog/tasks/QUAL-21.md) · Pages render at the size they are shown, and the practice form's logo is sharp | In progress |
 | SIGN-44 | P2 | [SIGN-44](backlog/tasks/SIGN-44.md) · Sign: a comment on a highlight, kept in the PDF as a standard annotation | In progress |
@@ -414,7 +412,7 @@ Done and retired tickets are not listed. Their files stay in [backlog/tasks/](ba
 - Unify the tools, narrow the graph: 102 done, 0 retired
 - Search and languages: 19 done, 0 retired
 - Honest tests: adopt landmines: 11 done, 0 retired
-- Polish: 38 done, 2 retired
+- Polish: 40 done, 2 retired
 - Sign tool architecture: 37 done, 1 retired
 - Editor architecture: 14 done, 0 retired
 - Fonts and script support: 6 done, 3 retired

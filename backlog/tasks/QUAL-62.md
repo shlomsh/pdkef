@@ -1,11 +1,9 @@
 ---
 id: "QUAL-62"
 title: "Redact's Google Drive arrow sits level with Download instead of 1px above it"
-status: "in_progress"
+status: "done"
 priority: "P2"
 epic: "polish"
-horizon: "now"
-order: 2
 depends_on: []
 ---
 
@@ -31,5 +29,13 @@ joins Download at its full height") allowed a 1px difference, and its stand-in a
 ## Acceptance
 
 - The e2e guard uses the real arrow class and holds top, bottom and the gap within 0.5px. It is
-  run before the fix and seen failing, then passing (already tightened in the
-  `fix/img2pdf-redact-polish` worktree, not yet run).
+  run before the fix and seen failing, then passing.
+
+## Result (2026-12-03)
+
+- Before the fix the guard failed at 1280px with `{"top":1,"bottom":1,"gap":0}`. After it, the guard
+  and the rest of `toolbar-finish-groups.spec.js` and `toolbar-tile-finish.spec.js` pass (21 tests).
+- In the dev server with Drive connected, Redact's real arrow measures top 0, bottom 0, gap 0,
+  both halves 42px.
+- Highlight's tile finish has no step: the real arrow class beside its Download measures 0 / 0 / 0
+  at 44px, so it needed no change.

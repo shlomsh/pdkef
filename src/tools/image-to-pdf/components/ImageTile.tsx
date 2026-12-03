@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { ImageToPdfMessages } from '../messages';
 import styles from '../PdfImageToPdfTool.module.css';
@@ -14,6 +15,9 @@ interface ImageTileProps {
 }
 
 export default function ImageTile({ id, name, thumbnail, index, total, t, onKeyDown, onRemove }: ImageTileProps) {
+  // The PDF page is exactly the image's size, so the tile takes the image's shape once it has loaded,
+  // within a range that keeps a long scrolling screenshot or a thin banner a readable tile.
+  const [ratio, setRatio] = useState<string | null>(null);
   return (
     <li class={styles.tile} data-id={id}>
       <div
@@ -23,8 +27,17 @@ export default function ImageTile({ id, name, thumbnail, index, total, t, onKeyD
         role="button"
         aria-label={formatMessage(t.tileLabel, { name, position: index + 1, total })}
         onKeyDown={(e) => onKeyDown(e, id)}
+        style={ratio ? { '--page-ratio': ratio } : undefined}
       >
-        <img src={thumbnail} alt="" draggable={false} />
+        <img
+          src={thumbnail}
+          alt=""
+          draggable={false}
+          onLoad={(e) => {
+            const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+            if (w && h) setRatio(String(Math.min(3, Math.max(0.4, w / h))));
+          }}
+        />
         <span class={styles.badge} aria-hidden="true">{index + 1}</span>
       </div>
       <button

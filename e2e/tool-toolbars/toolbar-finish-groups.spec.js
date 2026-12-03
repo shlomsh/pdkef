@@ -160,7 +160,8 @@ test('Redact: Find open and Peek held are not the armed teal fill', async ({ pag
 
 /* With Drive connected, Download and its arrow read as one outlined control in both
    label states. Signing in to Drive is not possible here, so a stand-in arrow with the
-   hook the finish styles (`data-drive-arrow`) goes right after Download. */
+   real DriveSaveMenu class and the hook the finish styles (`data-drive-arrow`) goes right
+   after Download. The halves meet edge to edge: a 1px step between them is visible. */
 for (const viewport of VIEWPORTS) {
   test(`Redact at ${viewport.width}px: the Drive arrow joins Download at its full height`, async ({ page }) => {
     await stubSharePresent(page);
@@ -169,8 +170,12 @@ for (const viewport of VIEWPORTS) {
     const join = await page.evaluate(() => {
       const toolbar = document.querySelector('[data-editor-toolbar]');
       const download = [...toolbar.children].find((el) => /download/i.test(el.textContent ?? ''));
+      const arrowClass = [...document.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } })
+        .map((rule) => rule.selectorText?.match(/^\.(_arrow_[\w-]+)\.\1\.\1\.\1$/)?.[1]).find(Boolean);
+      if (!arrowClass) throw new Error('DriveSaveMenu arrow class not found in the page sheets');
       const arrow = document.createElement('button');
       arrow.type = 'button';
+      arrow.className = arrowClass;
       arrow.setAttribute('data-drive-arrow', '');
       arrow.setAttribute('aria-label', 'Save to Google Drive');
       download.after(arrow);
@@ -178,9 +183,9 @@ for (const viewport of VIEWPORTS) {
       const a = arrow.getBoundingClientRect();
       return { top: Math.abs(a.top - d.top), bottom: Math.abs(a.bottom - d.bottom), gap: a.left - d.right };
     });
-    expect(join.top, JSON.stringify(join)).toBeLessThanOrEqual(1);
-    expect(join.bottom, JSON.stringify(join)).toBeLessThanOrEqual(1);
-    expect(Math.abs(join.gap), JSON.stringify(join)).toBeLessThanOrEqual(2);
+    expect(join.top, JSON.stringify(join)).toBeLessThanOrEqual(0.5);
+    expect(join.bottom, JSON.stringify(join)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(join.gap), JSON.stringify(join)).toBeLessThanOrEqual(0.5);
     expect(await oneLine(page), 'control centres within 1px').toBeLessThanOrEqual(1);
   });
 }
