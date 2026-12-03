@@ -41,3 +41,8 @@ the converted file.
   this ticket names which one gives way, before it closes.
   **Decided 2026-12-03:** Shlomi keeps all three for a PDF result (Compress it · Sign it · Save as
   images), on condition they fit one row at 375px; if they don't, that is reported, not squeezed.
+  **Measured 2026-12-03 (dev server, 375 x 812, macOS system font):** they do not fit. The row is
+  343px, so each third is 109px. "Save as images" needs 125px on one line, so its icon stacks over
+  the label and the whole row grows from 44 to 55px. Equal thirds fit from a 423px viewport. Even
+  "Compress it" only just fits a third (106px), and in Verdana, the local stand-in for CI's Linux
+  font, it needs 110px. A shorter third label alone does not make three thirds safe at 375px.
