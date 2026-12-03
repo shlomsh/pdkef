@@ -311,3 +311,28 @@ describe('ci.yml job timeouts', () => {
     }
   });
 });
+
+// 2026-12-03, run 47110965809: restored .debs went through one `dpkg -i`, which takes them in name
+// order, so libasound2-data 1.3 was refused while the installed libasound2t64 was still 1.2 (Breaks),
+// leaving dpkg half done; the apt fallback then stopped on "unmet dependencies". A second pass
+// finishes the set, and the fallback repairs dpkg's state before it asks apt for anything.
+describe('ci.yml restores cached .deb files in two dpkg passes and repairs before falling back', () => {
+  const restoring = Object.entries(jobs).flatMap(([name, job]) =>
+    (job.steps ?? []).filter((s) => /dpkg -i "\$debs"\/\*\.deb/.test(s.run ?? '')).map((s) => [name, s]),
+  );
+  it('finds the three restore steps (units, font-guards, export-guards)', () => {
+    expect(restoring.map(([n]) => n).sort()).toEqual(['export-guards', 'font-guards', 'units']);
+  });
+  for (const [name, step] of restoring) {
+    it(`${name}: a failed first pass gets a second one`, () => {
+      expect(step.run).toMatch(/\{ sudo dpkg -i "\$debs"\/\*\.deb \|\| sudo dpkg -i "\$debs"\/\*\.deb; \}/);
+    });
+    // units has no apt fallback after its restore (it only warns), so only the guard jobs repair.
+    it.runIf(name !== 'units')(`${name}: the apt fallback first repairs a half-installed set`, () => {
+      const repair = step.run.indexOf('bash scripts/ci-bounded-apt.sh 120 300 apt-get -f install -y');
+      const fallback = step.run.search(/bash scripts\/ci-bounded-apt\.sh 120 300 (?!apt-get -f)/);
+      expect(repair).toBeGreaterThan(-1);
+      expect(repair).toBeLessThan(fallback);
+    });
+  }
+});

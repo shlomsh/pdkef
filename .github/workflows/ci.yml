@@ -318,7 +318,7 @@ jobs:
           mkdir -p "$debs"
           bash scripts/ci-bounded-apt.sh 120 300 bash -c "apt-get update && apt-get install -y --download-only poppler-utils && cp /var/cache/apt/archives/*.deb '$debs'/" || true
         fi
-        if ls "$debs"/*.deb >/dev/null 2>&1 && sudo dpkg -i "$debs"/*.deb && command -v pdftotext >/dev/null; then
+        if ls "$debs"/*.deb >/dev/null 2>&1 && { sudo dpkg -i "$debs"/*.deb || sudo dpkg -i "$debs"/*.deb; } && command -v pdftotext >/dev/null; then
           echo "ok=true" >> "$GITHUB_OUTPUT"
           if [ "$CACHE_HIT" = "true" ]; then echo "fresh=false" >> "$GITHUB_OUTPUT"; else echo "fresh=true" >> "$GITHUB_OUTPUT"; fi
         else
@@ -1059,7 +1059,7 @@ jobs:
     # QUAL-33: apt is bounded at 120 s, retry 300 s; the browser download is separate.
     # QUAL-54: these jobs must stay on the plain runner (pixel thresholds measured against its own
     # fonts, see the job comment above), so the libraries come from .deb files kept in `actions/cache`
-    # and installed with `dpkg -i`. Apt runs only on a miss or a failed dpkg, then the packages are
+    # and installed with `dpkg -i` (two passes). Apt runs only on a miss or a failed dpkg, then the packages are
     # saved. Unlike the units job this step fails the job: the guards cannot run without them.
     - name: Key the Playwright system dependencies cache on the runner image
       id: deps-key
@@ -1080,9 +1080,16 @@ jobs:
         CACHE_HIT: ${{ steps.deps-cache.outputs.cache-hit }}
       run: |
         debs="$RUNNER_TEMP/playwright-deps-debs"
-        if [ "$CACHE_HIT" = "true" ] && ls "$debs"/*.deb >/dev/null 2>&1 && sudo dpkg -i "$debs"/*.deb; then
+        # dpkg takes the files in name order, so a set where a -data package must follow its library
+        # (libasound2-data after libasound2t64, run 47110965809) fails the first pass; the second finishes it.
+        if [ "$CACHE_HIT" = "true" ] && ls "$debs"/*.deb >/dev/null 2>&1 && { sudo dpkg -i "$debs"/*.deb || sudo dpkg -i "$debs"/*.deb; }; then
           echo "fresh=false" >> "$GITHUB_OUTPUT"
           exit 0
+        fi
+        # A restore that still failed can leave packages unpacked but unconfigured, and apt refuses to
+        # install anything over that ("unmet dependencies"), so repair first.
+        if [ "$CACHE_HIT" = "true" ]; then
+          bash scripts/ci-bounded-apt.sh 120 300 apt-get -f install -y || true
         fi
         if [ "$CACHE_HIT" != "true" ]; then
           sudo rm -f /var/cache/apt/archives/*.deb
@@ -1173,7 +1180,7 @@ jobs:
     # QUAL-33: apt is bounded at 120 s, retry 300 s; the browser download is separate.
     # QUAL-54: these jobs must stay on the plain runner (pixel thresholds measured against its own
     # fonts, see the job comment above), so the libraries come from .deb files kept in `actions/cache`
-    # and installed with `dpkg -i`. Apt runs only on a miss or a failed dpkg, then the packages are
+    # and installed with `dpkg -i` (two passes). Apt runs only on a miss or a failed dpkg, then the packages are
     # saved. Unlike the units job this step fails the job: the guards cannot run without them.
     - name: Key the Playwright system dependencies cache on the runner image
       id: deps-key
@@ -1194,9 +1201,16 @@ jobs:
         CACHE_HIT: ${{ steps.deps-cache.outputs.cache-hit }}
       run: |
         debs="$RUNNER_TEMP/playwright-deps-debs"
-        if [ "$CACHE_HIT" = "true" ] && ls "$debs"/*.deb >/dev/null 2>&1 && sudo dpkg -i "$debs"/*.deb; then
+        # dpkg takes the files in name order, so a set where a -data package must follow its library
+        # (libasound2-data after libasound2t64, run 47110965809) fails the first pass; the second finishes it.
+        if [ "$CACHE_HIT" = "true" ] && ls "$debs"/*.deb >/dev/null 2>&1 && { sudo dpkg -i "$debs"/*.deb || sudo dpkg -i "$debs"/*.deb; }; then
           echo "fresh=false" >> "$GITHUB_OUTPUT"
           exit 0
+        fi
+        # A restore that still failed can leave packages unpacked but unconfigured, and apt refuses to
+        # install anything over that ("unmet dependencies"), so repair first.
+        if [ "$CACHE_HIT" = "true" ]; then
+          bash scripts/ci-bounded-apt.sh 120 300 apt-get -f install -y || true
         fi
         if [ "$CACHE_HIT" != "true" ]; then
           sudo rm -f /var/cache/apt/archives/*.deb
