@@ -474,3 +474,38 @@ describe('ci.yml node_modules cache (PDK-133)', () => {
     expect(NM_KEY).toContain('-node22-');
   });
 });
+
+describe('ci.yml concurrency (QUAL-26, PDK-133)', () => {
+  // Evaluates the group expression for a given github context, so the test pins who shares a
+  // group (and is cancelled by a newer run), not the spelling of the expression.
+  const { concurrency } = parse(ci);
+  const groupFor = (github) => {
+    const js = concurrency.group.replace(/\$\{\{(.*?)\}\}/g, (_, e) => `\${${e.replaceAll('==', '===')}}`);
+    return new Function('github', `return \`${js}\`;`)(github);
+  };
+  const push = (run_id) => ({ event_name: 'push', ref: 'refs/heads/main', run_id, event: {} });
+
+  it('cancel-in-progress is the literal true (an expression left the older PR run going, PR #41)', () => {
+    expect(concurrency['cancel-in-progress']).toBe(true);
+  });
+
+  it('a newer push to main joins the running push run, so it cancels it', () => {
+    expect(groupFor(push(1))).toBe(groupFor(push(2)));
+  });
+
+  it('a newer push to a pull request joins its older run, and two pull requests stay apart', () => {
+    const pr = (number, run_id) => ({ event_name: 'pull_request', ref: `refs/pull/${number}/merge`, run_id, event: { pull_request: { number } } });
+    expect(groupFor(pr(41, 1))).toBe(groupFor(pr(41, 2)));
+    expect(groupFor(pr(41, 1))).not.toBe(groupFor(pr(42, 3)));
+  });
+
+  it('the nightly and a manual dispatch never join or cancel anything', () => {
+    const others = [
+      { event_name: 'schedule', ref: 'refs/heads/main', run_id: 3, event: {} },
+      { event_name: 'workflow_dispatch', ref: 'refs/heads/main', run_id: 4, event: {} },
+      { event_name: 'workflow_dispatch', ref: 'refs/heads/main', run_id: 5, event: {} },
+    ];
+    const groups = [push(1), ...others].map(groupFor);
+    expect(new Set(groups).size).toBe(groups.length);
+  });
+});

@@ -49,13 +49,15 @@ on:
 # DEBT-35: the one build here is stamped with the commit, exactly like a Vercel build, so the build
 # guards run on what ships and e2e/error-report-build.spec.js (which reads this variable) fails if
 # a stamped build ever stops carrying the tag. Workflow-level, not per step.
-# QUAL-26: a newer push to the same pull request cancels its older run. Every
-# other event (push to main, the nightly, a manual dispatch) gets a group of
-# its own run id, which nothing else ever joins, so it always runs to the end.
+# QUAL-26: a newer push to the same pull request cancels its older run. PDK-133: a newer push
+# to main cancels the running push run too, since a run is 23+ jobs and two at once queue on the
+# 20-job limit. The cancelled commit's change is still tested: the next push diffs from the last
+# *green* ancestor (scripts/ci-base.mjs), which covers both commits. The nightly and a manual
+# dispatch get a group of their own run id, which nothing else ever joins, so they run to the end.
 # A `cancel-in-progress` expression on the event name queued the newer PR run
 # but left the running one going (PR #41), hence the literal `true`.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.event_name == 'push' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
