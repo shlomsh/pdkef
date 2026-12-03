@@ -30,26 +30,21 @@ describe('RedactDoneStrip', () => {
   const byText = (t: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes(t))!;
 
   /** Each hand-off's own words, without the size note Compress carries. */
-  const handoffLabels = () => Array.from(container.querySelectorAll('button'))
-    .map((b) => Array.from(b.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('').trim())
-    .filter((l) => ['Compress it', 'Sign it', 'Save as images', 'Make it a PDF'].includes(l));
+  const handoffLabels = () => Array.from(container.querySelectorAll('[class*="handoff-row"] button'))
+    .map((b) => Array.from(b.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('').trim());
 
-  it('shows Compress it and Make it a PDF for a picture, Compress it, Sign it and Save as images for a PDF', () => {
+  it('shows Compress it and Make it a PDF for a picture, Compress it and Sign it for a PDF', () => {
     mount(facts(), { picture: 'image/jpeg' });
     expect(handoffLabels()).toEqual(['Compress it', 'Make it a PDF']);
     act(() => render(null, container));
     mount(facts());
-    expect(handoffLabels()).toEqual(['Compress it', 'Sign it', 'Save as images']);
+    expect(handoffLabels()).toEqual(['Compress it', 'Sign it']);
   });
 
-  it('hands each converter its own target', () => {
-    const { onHandoff } = mount(facts());
-    act(() => byText('Save as images').click());
-    expect(onHandoff).toHaveBeenCalledWith('pdf-to-image');
-    act(() => render(null, container));
-    const picture = mount(facts(), { picture: 'image/png' });
+  it('hands Make it a PDF to Image to PDF', () => {
+    const { onHandoff } = mount(facts(), { picture: 'image/png' });
     act(() => byText('Make it a PDF').click());
-    expect(picture.onHandoff).toHaveBeenCalledWith('image-to-pdf');
+    expect(onHandoff).toHaveBeenCalledWith('image-to-pdf');
   });
 
   it('is a labelled section with result, pictures line and the size on Compress', () => {

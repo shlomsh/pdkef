@@ -156,9 +156,9 @@ describe('useRedactExport of a picture', () => {
     expect(options?.href).toBeUndefined();
   });
 
-  it.each(['sign', 'pdf-to-image'] as const)('never hands a picture to %s, which takes PDFs only', async (tool) => {
+  it('never hands a picture to Sign, which takes PDFs only', async () => {
     await openPicture();
-    await act(async () => { await api.requestHandoff(tool); });
+    await act(async () => { await api.requestHandoff('sign'); });
     expect(sendHandoff).not.toHaveBeenCalled();
     expect(redactImage, 'refused before any export is made').not.toHaveBeenCalled();
   });
@@ -210,7 +210,7 @@ describe('useRedactExport hand-offs of a PDF', () => {
     vi.mocked(applyPageEdits).mockImplementation(async () => ({ blob: new Blob(['%PDF-redacted'], { type: 'application/pdf' }) }));
   }
 
-  it.each(['compress', 'sign', 'pdf-to-image'] as const)('hands %s the redacted PDF, never the source, on its own page', async (tool) => {
+  it.each(['compress', 'sign'] as const)('hands %s the redacted PDF, never the source, on its own page', async (tool) => {
     openPdf();
     await act(async () => { await api.requestHandoff(tool); });
     expect(sendHandoff).toHaveBeenCalledTimes(1);

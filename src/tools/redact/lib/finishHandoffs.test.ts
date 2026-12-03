@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { finishHandoffHref, finishHandoffs } from './finishHandoffs.ts';
 
 describe('finishHandoffs', () => {
-  it('offers a picture Compress and Image to PDF, never Sign or PDF to Image', () => {
+  it('offers a picture Compress and Image to PDF, never Sign', () => {
     expect(finishHandoffs(true)).toEqual(['compress', 'image-to-pdf']);
   });
 
-  it('offers a PDF Compress, Sign and PDF to Image, in that order', () => {
-    expect(finishHandoffs(false)).toEqual(['compress', 'sign', 'pdf-to-image']);
+  // Shlomi, 2026-12-03: a third hand-off (Save as images) does not fit one row at 375px, so a PDF keeps two.
+  it('offers a PDF Compress and Sign, in that order', () => {
+    expect(finishHandoffs(false)).toEqual(['compress', 'sign']);
   });
 });
 
@@ -20,7 +21,6 @@ describe('finishHandoffHref', () => {
   it.each([
     ['compress', false],
     ['sign', false],
-    ['pdf-to-image', false],
     ['image-to-pdf', true],
   ] as const)('leaves %s (picture: %s) on its own page', (tool, picture) => {
     expect(finishHandoffHref(tool, picture)).toBeUndefined();

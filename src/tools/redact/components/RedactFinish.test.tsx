@@ -30,10 +30,10 @@ describe('RedactFinish', () => {
   }
   const buttons = () => Array.from(container.querySelectorAll('button')).map((b) => b.textContent?.trim());
 
-  it('offers Compress it, Sign it and Save as images for a PDF, Compress it and Make it a PDF for a picture', () => {
-    const handoffs = () => buttons().filter((l) => ['Compress it', 'Sign it', 'Save as images', 'Make it a PDF'].includes(l ?? ''));
+  it('offers Compress it and Sign it for a PDF, Compress it and Make it a PDF for a picture', () => {
+    const handoffs = () => Array.from(container.querySelectorAll('[class*="handoff-row"] button')).map((b) => b.textContent?.trim());
     mount(facts());
-    expect(handoffs()).toEqual(['Compress it', 'Sign it', 'Save as images']);
+    expect(handoffs()).toEqual(['Compress it', 'Sign it']);
     act(() => render(null, container));
     mount(facts(), { picture: 'image/png' });
     expect(handoffs()).toEqual(['Compress it', 'Make it a PDF']);

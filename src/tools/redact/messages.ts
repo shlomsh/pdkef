@@ -103,8 +103,6 @@ export interface RedactMessages {
   handoffFailed: string;
   compressIt: string;
   signIt: string;
-  /** RED-79: a PDF result's hand-off to PDF to Image. */
-  saveAsImages: string;
   /** RED-79: a picture result's hand-off to Image to PDF. */
   makeItPdf: string;
   emptyFinish: string;
@@ -369,7 +367,6 @@ export const englishRedactMessages: RedactMessages = {
   handoffFailed: 'Could not hand this off. Download it instead and open it there.',
   compressIt: 'Compress it',
   signIt: 'Sign it',
-  saveAsImages: 'Save as images',
   makeItPdf: 'Make it a PDF',
   emptyFinish:'Draw a box or delete something, then download it here.',
   downloadTitle: 'Download the redacted PDF',

@@ -10,11 +10,10 @@ describe('handoffKindsForPage', () => {
     ['compress', '/he/compress-image/', ['image']],
     ['compress', '/compress/', ['pdf']],
     ['compress', '/he/compress/', ['pdf']],
-    // RED-78: each converter takes only what it converts, so a PDF handed to Image to PDF (or a photo
-    // to PDF to Image) stays parked instead of opening as a file the page cannot use.
+    // RED-78: Image to PDF takes only pictures, so a PDF handed to it stays parked instead of opening
+    // as a file the page cannot use.
     ['image-to-pdf', '/image-to-pdf/', ['image']],
     ['image-to-pdf', '/he/image-to-pdf/', ['image']],
-    ['pdf-to-image', '/pdf-to-image/', ['pdf']],
   ])('%s on %s takes %j', (tool, pathname, kinds) => {
     expect(handoffKindsForPage(tool, pathname)).toEqual(kinds);
   });

@@ -1,4 +1,4 @@
-import { FileSignature, ImageDown, ImageUp, Shrink, type LucideIcon } from 'lucide-preact';
+import { FileSignature, ImageDown, Shrink, type LucideIcon } from 'lucide-preact';
 import ExportHandoffs from '#shell/ExportHandoffs.tsx';
 import { formatFileSize } from '#lib/text/format.js';
 import pdfToolStyles from '#shell/PdfTool.module.css';
@@ -13,7 +13,6 @@ import { finishHandoffs } from '../lib/finishHandoffs.ts';
 const HANDOFF_FACE = {
   compress: { label: t.compressIt, Icon: Shrink },
   sign: { label: t.signIt, Icon: FileSignature },
-  'pdf-to-image': { label: t.saveAsImages, Icon: ImageUp },
   'image-to-pdf': { label: t.makeItPdf, Icon: ImageDown },
 } satisfies Record<RedactHandoffTarget, { label: string; Icon: LucideIcon }>;
 

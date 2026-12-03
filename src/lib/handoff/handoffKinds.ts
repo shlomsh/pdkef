@@ -12,13 +12,12 @@ type Kind = 'pdf' | 'image';
 type HandoffEntry = { fileName?: string; fileType?: string; fileBytes?: ArrayBuffer };
 type HandoffRecord = HandoffEntry & { files?: HandoffEntry[] };
 
-// RED-78: each converter takes only what it converts, so a file parked for the wrong one stays parked.
-const CONVERTER_KINDS: Record<string, readonly Kind[]> = { 'image-to-pdf': ['image'], 'pdf-to-image': ['pdf'] };
-
 /** The kinds of file the page at `pathname` collects `tool`'s hand-off for, or null for no restriction. */
 export function handoffKindsForPage(tool: string, pathname: string): readonly Kind[] | null {
   if (tool === 'compress') return pathname.split('/').includes('compress-image') ? ['image'] : ['pdf'];
-  return CONVERTER_KINDS[tool] ?? null;
+  // RED-78: Image to PDF converts pictures only, so a PDF parked for it stays parked.
+  if (tool === 'image-to-pdf') return ['image'];
+  return null;
 }
 
 /** True when every file of the record is a kind the page takes. A missing type reads as a PDF, as `filesFromHandoff` builds it. */
