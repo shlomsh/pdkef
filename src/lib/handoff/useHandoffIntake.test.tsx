@@ -493,10 +493,14 @@ describe('a recent tile opens its file on a tool that restores no draft', () => 
   });
 
   // What a hand-off cached (settleHandoff), then what the tile does (FileDropzone's openRecent).
-  const tileFor = async (tool: string, fileName = 'recent.pdf', text = '%PDF-1.7 recent') => {
-    expect(await cacheRecentFile(tool, { fileName, fileType: 'application/pdf', fileBytes: bytes(text) } as never)).toBe(true);
+  const tileFor = async (tool: string, fileName = 'recent.pdf', text = '%PDF-1.7 recent', fileType = 'application/pdf') => {
+    expect(await cacheRecentFile(tool, { fileName, fileType, fileBytes: bytes(text) } as never)).toBe(true);
     noteRecentOpen(tool);
   };
+  // RED-78: Image to PDF takes only pictures (handoffKinds.ts), so its tile holds one.
+  const recentOf = (tool: string) => (tool === 'image-to-pdf'
+    ? { name: 'recent.png', type: 'image/png', text: 'png recent' }
+    : { name: 'recent.pdf', type: 'application/pdf', text: '%PDF-1.7 recent' });
 
   const noRestore = [...new Set((TOOL_PAGES as readonly ToolPage[]).filter((p) => !p.restoresDraft).map((p) => handoffKeyOf(p.slug)))];
   const restoring = [...new Set((TOOL_PAGES as readonly ToolPage[]).filter((p) => p.restoresDraft).map((p) => handoffKeyOf(p.slug)))];
@@ -506,14 +510,15 @@ describe('a recent tile opens its file on a tool that restores no draft', () => 
   });
 
   it.each(noRestore)('%s: the tile\'s file arrives, marked as a recent open', async (tool) => {
-    await tileFor(tool);
+    const recent = recentOf(tool);
+    await tileFor(tool, recent.name, recent.text, recent.type);
     let seen: ReturnType<typeof takeArrival>;
     const [onFiles, arrived] = arrivalSpy<[File[], string?]>(() => { seen = takeArrival(); });
     await act(async () => { render(<FilesHarness tool={tool} onFiles={onFiles} />, container); });
     await act(async () => { await arrived; });
     const [[files]] = onFiles.calls;
-    expect(files.map((f) => [f.name, f.type])).toEqual([['recent.pdf', 'application/pdf']]);
-    expect(new TextDecoder().decode(await files[0].arrayBuffer())).toBe('%PDF-1.7 recent');
+    expect(files.map((f) => [f.name, f.type])).toEqual([[recent.name, recent.type]]);
+    expect(new TextDecoder().decode(await files[0].arrayBuffer())).toBe(recent.text);
     expect(seen).toEqual({ source: 'recent' });
     expect(commitHandoff).not.toHaveBeenCalled();
   });

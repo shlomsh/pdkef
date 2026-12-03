@@ -63,8 +63,8 @@ export const TOOL_PAGES = [
   { slug: 'highlight-pdf', href: '/highlight-pdf/', id: 'highlight-pdf', folder: 'highlight', label: 'Highlight PDF', accepts: { kinds: PDF, several: false }, editorLayout: true, iconTone: 'highlight', handoffTarget: true, restoresDraft: true },
   { slug: 'redact', href: '/redact/', id: 'redact', folder: 'redact', label: 'Blur & Redact', accepts: { kinds: ['pdf', 'image'], several: false }, editorLayout: true, iconTone: 'redact', unlockReturn: true, handoffTarget: true, restoresDraft: true },
   { slug: 'merge', href: '/merge/', id: 'merge', folder: 'merge', label: 'Merge PDF', accepts: { kinds: ['pdf', 'image'], several: true, needsPdf: true }, localizedIsland: true, restoresFileList: true, unlimitedNote: true, unlockReturn: true, handoffTarget: true, restoresDraft: true },
-  { slug: 'pdf-to-image', href: '/pdf-to-image/', id: 'pdf-to-image', folder: 'to-image', label: 'PDF to Image', accepts: { kinds: PDF, several: false }, localizedIsland: true },
-  { slug: 'image-to-pdf', href: '/image-to-pdf/', id: 'image-to-pdf', folder: 'image-to-pdf', label: 'Image to PDF', accepts: { kinds: IMAGE, several: true }, localizedIsland: true },
+  { slug: 'pdf-to-image', href: '/pdf-to-image/', id: 'pdf-to-image', folder: 'to-image', label: 'PDF to Image', accepts: { kinds: PDF, several: false }, localizedIsland: true, handoffTarget: true },
+  { slug: 'image-to-pdf', href: '/image-to-pdf/', id: 'image-to-pdf', folder: 'image-to-pdf', label: 'Image to PDF', accepts: { kinds: IMAGE, several: true }, localizedIsland: true, handoffTarget: true },
   { slug: 'scan-to-pdf', href: '/scan-to-pdf/', id: 'scan-to-pdf', folder: 'scan', label: 'Scan to PDF', restoresDraft: true },
   { slug: 'split', href: '/split/', id: 'split', folder: 'split', label: 'Split PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true },
   { slug: 'extract-pdf-pages', href: '/extract-pdf-pages/', id: 'split', folder: 'split', label: 'Extract PDF Pages', variantOf: 'split' },
@@ -120,8 +120,8 @@ export const FILE_CAPABILITIES = pages.flatMap((p) => (p.accepts ? [{ slug: p.sl
 
 export type HandoffTargetId = Extract<(typeof TOOL_PAGES)[number], { handoffTarget: true }>['id'];
 
-/** The tools Redact's done state hands a finished file to (a subset of the registry's hand-off targets). */
-export type RedactHandoffTarget = Extract<HandoffTargetId, 'compress' | 'sign'>;
+/** The tools Redact's done state hands a finished file to (a subset of the registry's hand-off targets); RED-79 adds the converters. */
+export type RedactHandoffTarget = Extract<HandoffTargetId, 'compress' | 'sign' | 'image-to-pdf' | 'pdf-to-image'>;
 
 /** The two tools that run on the shared editor core. */
 export type EditorToolId = Extract<ToolId, 'sign' | 'redact' | 'highlight-pdf'>;
