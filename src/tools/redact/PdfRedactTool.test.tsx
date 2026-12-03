@@ -23,6 +23,6 @@ describe('PdfRedactTool before a file is opened', () => {
 
     const dropzone = container.querySelector('[data-dropzone]');
     expect(dropzone).not.toBeNull();
-    expect(dropzone?.textContent).toContain('Select or drop a PDF to redact');
+    expect(dropzone?.textContent).toContain('Select or drop a PDF or picture to redact');
   });
 });

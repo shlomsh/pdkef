@@ -102,7 +102,7 @@ async function flattenPage(pdfjsPage, pageElements) {
 }
 
 /** Paints the page's redaction boxes onto its rendered canvas. */
-function paintBoxes(ctx, viewport, canvas, pageElements) {
+export function paintBoxes(ctx, viewport, canvas, pageElements) {
   // The page may have rendered below RASTER_SCALE (RED-57 canvas cap).
   const scale = viewport.scale;
 

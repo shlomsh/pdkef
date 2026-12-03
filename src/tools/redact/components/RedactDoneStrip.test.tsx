@@ -29,6 +29,12 @@ describe('RedactDoneStrip', () => {
   }
   const byText = (t: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes(t))!;
 
+  it('shows Compress it and not Sign it for a picture', () => {
+    mount(facts(), { picture: 'image/jpeg' });
+    expect(byText('Compress it')).toBeDefined();
+    expect(Array.from(container.querySelectorAll('button')).some((b) => b.textContent?.includes('Sign it'))).toBe(false);
+  });
+
   it('is a labelled section with result, pictures line and the size on Compress', () => {
     mount(facts());
     const root = container.querySelector('[data-redact-done-strip]')!;

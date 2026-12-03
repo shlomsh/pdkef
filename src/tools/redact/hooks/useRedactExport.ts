@@ -12,8 +12,9 @@ import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { HistoryPlace } from '#editor/model/actionHistory.ts';
 import type { NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import type { DetailEdits } from '../lib/detailEdits.js';
-import type { SavedPlace } from '../lib/check/types.ts';
+import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
+import { pictureTypeOf, savedExtension } from '../lib/pictureType.ts';
 import { englishRedactMessages as t } from '../messages.ts';
 import { announceShareResult } from '../lib/shareResult.ts';
 import { selectDetailEdits, selectRemovedPlaces, type RedactAction, type RedactState, type SavedExport } from '../state/redactState.ts';
@@ -34,7 +35,10 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   getFileBytes: () => ArrayBuffer | null;
 }) {
   const { file, status } = state.document;
-  const { parts: { fileName: outputFileName }, identityRename } = useOutputNameOverride(file, { prefix: 'redacted_', dedupePrefix: true });
+  // RED-77: a picture opened is a picture saved, by every exit.
+  const picture = pictureTypeOf(file);
+  const { parts: { fileName: outputFileName }, identityRename } = useOutputNameOverride(file, { prefix: 'redacted_', dedupePrefix: true, extension: savedExtension(picture) });
+  const words = picture ? t.picture : t;
   const { elements, documentRevision } = state.edits;
   const { exportedForHandoff } = state.finish;
   // Draft persistence needs an editor-owned baseline, not a guess based on
@@ -94,14 +98,14 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   const exportRedacted = async (exportAction: 'download' | 'share' | 'handoff' = 'download', overrides: ExportOverrides = {}): Promise<SavedExport | null> => {
     if (!file) return null;
     if (elements.length === 0) {
-      setAnnouncement(t.drawFirst);
+      setAnnouncement(words.drawFirst);
       return null;
     }
 
     const hasBoxes = elements.some((el) => el.type !== 'delete');
     dispatch({
       type: 'EXPORT_STARTED',
-      announcement: hasBoxes ? t.exportSaving : t.exportDeleting,
+      announcement: hasBoxes ? words.exportSaving : t.exportDeleting,
     });
     recordAction('export');
     reportToolLifecycleEvent('tool_operation_started', 'redact');
@@ -116,23 +120,11 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     const sourceBytes = getFileBytes() ?? sourceFile;
 
     try {
-      // DEBT-20: applyPageEdits pulls in @cantoo/pdf-lib, which is only needed
-      // to write the export. Importing it here instead of at module scope keeps
-      // it out of everything /redact/ downloads and compiles before a file is
-      // even open. A failed chunk load lands in the same catch as a failed
-      // export, which is the right outcome: the boxes stay, the message is
-      // "try again". Repeat exports reuse the module registry's copy.
-      const [{ applyPageEdits }, { removePlaces }] = await Promise.all([
-        import('../lib/applyPageEdits.js'),
-        import('../lib/check/removePlaces.ts'),
-      ]);
-      // RED-60: every removal replays, oldest first, onto the new document.
-      const places = [...(overrides.removedPlaces ?? selectRemovedPlaces(state))].reverse();
-      const { blob: redactedBlob } = await applyPageEdits(sourceBytes, elements, (p) => {
-        if (run.isCurrent()) dispatch({ type: 'EXPORT_PROGRESS', progress: p });
-      }, {
-        finish: (doc) => removePlaces(doc, places as SavedPlace[]),
+      const redactedBlob = await buildRedactedFile({
+        picture, source: sourceBytes, elements,
+        removedPlaces: overrides.removedPlaces ?? selectRemovedPlaces(state),
         details: overrides.details ?? selectDetailEdits(state),
+        onProgress: (progress) => { if (run.isCurrent()) dispatch({ type: 'EXPORT_PROGRESS', progress }); },
       });
       if (!run.isCurrent()) return null;
       run.settle();
@@ -145,7 +137,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
         // The chips want the file, not a download: make it, keep it, deliver nothing.
         dispatch({ type: 'EXPORT_DELIVERED', announcement: t.readyHandoff });
       } else if (exportAction === 'share' && prepare(redactedBlob, outputFileName)) {
-        dispatch({ type: 'EXPORT_DELIVERED', announcement: t.readyShare });
+        dispatch({ type: 'EXPORT_DELIVERED', announcement: words.readyShare });
         reportToolLifecycleEvent('tool_result_ready', 'redact');
       } else {
         recordAction('download');
@@ -179,7 +171,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       // fails the same way (seen 2026-10-22: one tab, four tries). A reload fixes it and restores the draft.
       const detail = dropCause(err) === 'module_load'
         ? t.exportUpdated
-        : t.exportFailed;
+        : words.exportFailed;
       dispatch({ type: 'EXPORT_FAILED', detail, announcement: formatMessage(t.downloadStoppedDetail, { detail }) });
       return null;
     }
@@ -212,7 +204,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     return exported ? { blob: exported.blob, fileName: exported.name } : null;
   };
 
-  const handleSharePdf = async () => announceShareResult(await sharePrepared(), setAnnouncement);
+  const handleSharePdf = async () => announceShareResult(await sharePrepared(), setAnnouncement, words);
 
   // Finding #4: hands the redacted bytes to Compress or Sign without
   // re-picking, the same one-shot baton Merge's own hand-off uses
@@ -229,7 +221,13 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     try {
       const exported = exportedForHandoff ?? await exportRedacted('handoff');
       if (!exported) throw new Error('export');
-      await sendHandoff(tool, { fileName: exported.name, fileType: 'application/pdf', fileBytes: await exported.blob.arrayBuffer(), from: 'redact' }, { proceed: () => { reportHandedOn('redact'); return true; } });
+      // RED-77: a picture goes to Compress Image (same hand-off key, its own page); Sign takes PDFs only.
+      const isPicture = exported.blob.type.startsWith('image/');
+      if (isPicture && tool !== 'compress') throw new Error('handoff');
+      await sendHandoff(tool, { fileName: exported.name, fileType: exported.blob.type || 'application/pdf', fileBytes: await exported.blob.arrayBuffer(), from: 'redact' }, {
+        ...(isPicture ? { href: '/compress-image/' } : {}),
+        proceed: () => { reportHandedOn('redact'); return true; },
+      });
     } catch (err) {
       // expected: saveHandoff reports its own failure, this shows the handoff-failed state
       console.error(err);
@@ -238,5 +236,5 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     }
   };
 
-  return { canSharePdf, shareReady, handoffBusy, handleSavePdf, handleDownloadPdf, handleSharePdf, requestHandoff, buildForDrive, outputFileName, identityRename };
+  return { canSharePdf, shareReady, handoffBusy, handleSavePdf, handleDownloadPdf, handleSharePdf, requestHandoff, buildForDrive, outputFileName, identityRename, picture };
 }

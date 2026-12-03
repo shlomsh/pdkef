@@ -33,6 +33,12 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 // switch beside it, sized by the longest of them - the extra clause was a
 // third line that every tool's row then paid for (e2e/tool-toolbars/
 // toolbar-phone-row.spec.js).
+/** The Download and Share titles: the PDF lines, or the picture ones (RED-77). */
+const exportTitles = (words: Pick<typeof t.picture, 'toolbarDrawFirst' | 'downloadTitle' | 'shareTitleReady' | 'toolbarPrepareShare'>, empty: boolean, shareReady: boolean) => ({
+  downloadTitle: empty ? words.toolbarDrawFirst : words.downloadTitle,
+  shareTitle: empty ? words.toolbarDrawFirst : (shareReady ? words.shareTitleReady : words.toolbarPrepareShare),
+});
+
 const TOOL_COPY: Record<RedactToolType, ToolCopy> = t.toolCopy;
 
 // RED-32: the same tools armed as a brush. The brush stays on until Esc or a
@@ -93,6 +99,8 @@ interface RedactToolbarProps {
     run?: () => void;
   };
   elementsCount: number;
+  /** RED-77: a picture is open. It has no text layer, so Delete and Find are not offered, and the copy says picture. */
+  picture?: boolean;
   status?: {
     /** A message from the island (export progress, done, an export cancelled by
      * an edit) for the status slot. The undo chip wins the slot when both exist. */
@@ -133,6 +141,7 @@ export default function RedactToolbar({
   history,
   undoChip = {},
   elementsCount,
+  picture = false,
   status = {},
   find = {},
   slots = {},
@@ -157,6 +166,7 @@ export default function RedactToolbar({
   const { brushControls, doneStrip = null } = slots;
   const { active: peeking = false, onChange: onPeekChange } = peek;
   const { requestReplace } = useToolShell();
+  const words = picture ? t.picture : t;
 
   // One-shot arming, double-click to lock - the same gesture the Sign toolbar
   // uses, from the same module. This tool used to have no such model at all:
@@ -242,9 +252,9 @@ export default function RedactToolbar({
           // QUAL-10: restored work is not a newcomer's first visit, so it gets
           // no tip; the empty idle row still holds the stack's reserved height.
           idle={showWelcomeTip
-            ? 'Tip: pick a tool. A box covers what is under it; Delete takes text or an image out of the file.'
+            ? words.idleTip
             : restoredNote ? 'Your changes from last time are back. Undo still works.' : ''}
-          reserveCopies={[...Object.values(TOOL_COPY), ...Object.values(BRUSH_COPY)]}
+          reserveCopies={[...Object.entries(TOOL_COPY).filter(([name]) => !(picture && name === 'delete')).map(([, copy]) => copy), ...Object.values(BRUSH_COPY)]}
           // Finding #3: one slot, and the undo chip wins it - matching
           // PdfMergeTool.tsx's own `undoAction ? <chip/> : <otherHint/>`. While
           // it is showing, the armed-tool hint is not lost, just deferred: it
@@ -271,11 +281,11 @@ export default function RedactToolbar({
         {withBrushMenu('blur', armableTool('blur', BlurToolIcon))}
         {armableTool('blackout', BlackoutToolIcon)}
         {withBrushMenu('whiteout', armableTool('whiteout', WhiteoutIcon))}
-        {armableTool('delete', EraserIcon)}
+        {!picture && armableTool('delete', EraserIcon)}
 
         {/* RED-02: Find is an action, not a tool to arm - it opens a row of
             its own under these buttons and never draws on a page. */}
-        {onToggleFind && (
+        {onToggleFind && !picture && (
           <button
             type="button"
             className={styles.button}
@@ -346,10 +356,7 @@ export default function RedactToolbar({
           confirmed={downloadConfirmed}
           downloadMenu={downloadMenu}
           onPrepareShare={handlePrepareShare} onShare={handleSharePdf}
-          downloadTitle={elementsCount === 0 ? 'Draw a box or delete something first' : 'Download the redacted PDF'}
-          shareTitle={elementsCount === 0
-            ? 'Draw a box or delete something first'
-            : (shareReady ? 'Share the redacted PDF' : 'Apply redactions and prepare the PDF for sharing')}
+          {...exportTitles(words, elementsCount === 0, shareReady)}
         />
 
       </div>

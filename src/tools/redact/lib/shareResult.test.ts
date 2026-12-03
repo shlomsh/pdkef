@@ -19,4 +19,11 @@ describe('announceShareResult', () => {
     announceShareResult({ status: 'unavailable' }, say);
     expect(say).not.toHaveBeenCalled();
   });
+
+  it('says the picture line for a canceled share of a picture', () => {
+    const say = vi.fn();
+    announceShareResult({ status: 'canceled' }, say, t.picture);
+    expect(say).toHaveBeenCalledWith(t.picture.shareCanceled);
+    expect(t.picture.shareCanceled).toContain('picture');
+  });
 });

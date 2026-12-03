@@ -34,7 +34,7 @@ const facts = (over: Partial<FinishFacts> = {}): FinishFacts => ({
 function makeExp(over: Record<string, unknown> = {}) {
   // Forced: the real hook reaches these states only through a real export, a share sheet and a hand-off that leaves the page; it runs in useRedactExport.test.tsx.
   return {
-    canSharePdf: false, shareReady: false, handoffBusy: false,
+    canSharePdf: false, shareReady: false, handoffBusy: false, picture: null,
     handleSavePdf: vi.fn(), handleSharePdf: vi.fn(), requestHandoff: vi.fn(),
     ...over,
   } as unknown as Exp & { handleSavePdf: ReturnType<typeof vi.fn>; handleSharePdf: ReturnType<typeof vi.fn>; requestHandoff: ReturnType<typeof vi.fn> };
@@ -446,6 +446,13 @@ describe('RedactWorkspaceToolbar wiring', () => {
       expect(strip.querySelector('[data-rating]')).not.toBeNull();
       click(strip.querySelector('button[aria-label="Close"]')!);
       expect(finish.closeStrip).toHaveBeenCalledTimes(1);
+    });
+
+    it('offers Compress it and not Sign it for a picture', () => {
+      mount({ exp: makeExp({ picture: 'image/png' }), finish: saved() });
+      const labels = Array.from(q('[data-redact-done-strip]')!.querySelectorAll('button')).map((b) => b.textContent);
+      expect(labels.some((l) => l?.includes('Compress it'))).toBe(true);
+      expect(labels.some((l) => l?.includes('Sign it'))).toBe(false);
     });
 
     it('hands off to the chosen tool, through the export, and says when it is busy or failed', () => {

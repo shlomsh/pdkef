@@ -5,6 +5,7 @@ import styles from './RedactFinish.module.css';
 import { englishRedactMessages as t } from '../messages.ts';
 import { DoneHandoffs, DoneResult } from './RedactDone.tsx';
 import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
+import type { PictureType } from '../lib/pictureType.ts';
 import { finishCountText, finishStatusText, type FinishFacts } from '../lib/finishState.ts';
 
 export interface RedactFinishProps {
@@ -17,6 +18,8 @@ export interface RedactFinishProps {
   onHandoff(tool: RedactHandoffTarget): void;
   handoffBusy: boolean;
   handoffFailed: boolean;
+  /** RED-77: the picture opened (exp.picture), or null for a PDF. */
+  picture?: PictureType | null;
   /** The saved-file check slot, rendered last. */
   children?: ComponentChildren;
   /** The rating ask, rendered after the check. */
@@ -24,9 +27,10 @@ export interface RedactFinishProps {
 }
 
 export default function RedactFinish({
-  facts, canShare, shareReady, onDownload, onPrepareShare, onShare, onHandoff, handoffBusy, handoffFailed, children, rating,
+  facts, canShare, shareReady, onDownload, onPrepareShare, onShare, onHandoff, handoffBusy, handoffFailed, picture = null, children, rating,
 }: RedactFinishProps) {
   const { phase } = facts;
+  const words = picture ? t.picture : t;
   const saved = phase === 'saved';
   const status = finishStatusText(facts);
   const count = saved ? null : finishCountText(facts);
@@ -41,8 +45,8 @@ export default function RedactFinish({
         onDownload={onDownload}
         onPrepareShare={onPrepareShare}
         onShare={onShare}
-        downloadTitle={t.downloadTitle}
-        shareTitle={shareReady ? t.shareTitleReady : t.shareTitlePrepare}
+        downloadTitle={words.downloadTitle}
+        shareTitle={shareReady ? words.shareTitleReady : words.shareTitlePrepare}
       />
       {count && <p class={styles.caption} data-redact-count>{count}</p>}
     </div>
@@ -51,7 +55,7 @@ export default function RedactFinish({
   return (
     <div class={styles.finish}>
       {phase === 'empty' ? (
-        <p class={styles.empty}>{t.emptyFinish}</p>
+        <p class={styles.empty}>{words.emptyFinish}</p>
       ) : (
         <>
           {saved && <DoneResult facts={facts} />}
@@ -67,7 +71,7 @@ export default function RedactFinish({
           {phase === 'cancelled' && status && <p class={styles.line} role="status">{status}</p>}
           {/* Everywhere Download is enabled: a tap makes the export first if none matches the document. */}
           {phase !== 'exporting' && (
-            <DoneHandoffs fileSize={facts.fileSize} busy={handoffBusy} failed={handoffFailed} onHandoff={onHandoff} />
+            <DoneHandoffs fileSize={facts.fileSize} busy={handoffBusy} failed={handoffFailed} onHandoff={onHandoff} picture={picture} />
           )}
         </>
       )}

@@ -107,9 +107,17 @@ export interface RedactMessages {
   downloadTitle: string;
   shareTitleReady: string;
   shareTitlePrepare: string;
+  /* Toolbar status and titles (the PDF wording the toolbar used to hold inline). */
+  idleTip: string;
+  toolbarDrawFirst: string;
+  toolbarPrepareShare: string;
+  /** RED-77: the lines a person sees while a picture is open. */
+  picture: PictureMessages;
   checkLabel: string;
   /* The file session's announcements. */
   invalidPdf: string;
+  invalidImage: string;
+  pictureLoadedTemplate: string;
   needsPassword: string;
   ownerRestricted: string;
   /* The saved-file check (check/checkCopy.ts). */
@@ -124,6 +132,22 @@ export interface RedactMessages {
   boxLabels: Record<'blur' | 'blackout' | 'whiteout' | 'blurStroke' | 'whiteoutStroke' | 'fallback', string>;
   /* History descriptions for linked boxes (useLinkedBoxes.ts). */
   linked: LinkedMessages;
+}
+
+/** RED-77: the same lines as the PDF ones, worded for a picture. */
+interface PictureMessages {
+  idleTip: string;
+  toolbarDrawFirst: string;
+  toolbarPrepareShare: string;
+  downloadTitle: string;
+  shareTitleReady: string;
+  shareTitlePrepare: string;
+  drawFirst: string;
+  emptyFinish: string;
+  exportSaving: string;
+  readyShare: string;
+  shareCanceled: string;
+  exportFailed: string;
 }
 
 export interface CheckMessages {
@@ -344,8 +368,27 @@ export const englishRedactMessages: RedactMessages = {
   downloadTitle: 'Download the redacted PDF',
   shareTitleReady: 'Share the redacted PDF',
   shareTitlePrepare: 'Prepare the redacted PDF for sharing',
+  idleTip: 'Tip: pick a tool. A box covers what is under it; Delete takes text or an image out of the file.',
+  toolbarDrawFirst: 'Draw a box or delete something first',
+  toolbarPrepareShare: 'Apply redactions and prepare the PDF for sharing',
+  picture: {
+    idleTip: 'Tip: pick a tool. A box covers what is under it.',
+    toolbarDrawFirst: 'Draw a box first',
+    toolbarPrepareShare: 'Apply the boxes and prepare the picture for sharing',
+    downloadTitle: 'Download the redacted picture',
+    shareTitleReady: 'Share the redacted picture',
+    shareTitlePrepare: 'Prepare the redacted picture for sharing',
+    drawFirst: 'Draw a box first.',
+    emptyFinish: 'Draw a box, then download it here.',
+    exportSaving: 'Saving the redacted picture…',
+    readyShare: 'Your redacted picture is ready to share.',
+    shareCanceled: 'Sharing canceled. Your redacted picture is still ready to share.',
+    exportFailed: 'Could not save the picture. Your edits are still here. Try again.',
+  },
   checkLabel: 'Check of the saved file',
   invalidPdf: 'Choose a PDF file.',
+  invalidImage: 'This picture could not be opened. A PNG or JPG works.',
+  pictureLoadedTemplate: 'Opened the picture "{name}".',
   needsPassword: 'This PDF has a password. Unlock opens it.',
   ownerRestricted: 'This PDF is protected. Unlock takes the protection off.',
   check: {

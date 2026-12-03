@@ -44,6 +44,16 @@ describe('usePdfShare sharePrepared', () => {
     expect(payload.files.map((f) => f.name)).toEqual(['signed.pdf']);
   });
 
+  it('prepares a PNG as image/png, not as a PDF', async () => {
+    act(() => {
+      apiRef.current.prepare(new Blob(['png'], { type: 'image/png' }), 'redacted_photo.png');
+    });
+    expect(apiRef.current.shareReady).toBe(true);
+    await act(async () => { await apiRef.current.sharePrepared(); });
+    const [file] = nativeShare.share.mock.calls[0][0].files;
+    expect([file.name, file.type]).toEqual(['redacted_photo.png', 'image/png']);
+  });
+
   function prepareSignedPdf() {
     act(() => {
       apiRef.current.prepare(new Blob(['%PDF-1.4'], { type: 'application/pdf' }), 'signed.pdf');

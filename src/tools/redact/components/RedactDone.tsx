@@ -5,6 +5,7 @@ import pdfToolStyles from '#shell/PdfTool.module.css';
 import styles from './RedactDone.module.css';
 import { englishRedactMessages as t } from '../messages.ts';
 import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
+import type { PictureType } from '../lib/pictureType.ts';
 import { finishPagesText, finishStatusText, type FinishFacts } from '../lib/finishState.ts';
 
 /** The saved result: what was saved, then the one line about pictures. Shared by the pinned strip and the bottom row. */
@@ -25,15 +26,17 @@ export interface DoneHandoffsProps {
   busy: boolean;
   failed: boolean;
   onHandoff(tool: RedactHandoffTarget): void;
+  /** RED-77: set when a picture was opened; Sign takes PDFs only, so it is not offered. */
+  picture?: PictureType | null;
 }
 
-/** Compress it (carrying the size) and Sign it, plus the failure line. */
-export function DoneHandoffs({ fileSize, busy, failed, onHandoff }: DoneHandoffsProps) {
+/** Compress it (carrying the size) and Sign it (a PDF only), plus the failure line. */
+export function DoneHandoffs({ fileSize, busy, failed, onHandoff, picture = null }: DoneHandoffsProps) {
   const compress = { tool: 'compress', label: t.compressIt, Icon: Shrink, ...(typeof fileSize === 'number' ? { detail: formatFileSize(fileSize) } : {}) };
   return (
     <>
       <ExportHandoffs
-        items={[compress, { tool: 'sign', label: t.signIt, Icon: FileSignature }]}
+        items={picture ? [compress] : [compress, { tool: 'sign', label: t.signIt, Icon: FileSignature }]}
         busy={busy}
         onHandoff={(tool) => onHandoff(tool as RedactHandoffTarget)}
       />

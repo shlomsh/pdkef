@@ -44,7 +44,8 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
     status,
     setLoadStatus,
     setAnnouncement,
-    messages: { invalidPdf: t.invalidPdf, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted },
+    opensImages: true,
+    messages: { invalidPdf: t.invalidPdf, invalidImage: t.invalidImage, pictureLoadedTemplate: t.pictureLoadedTemplate, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted },
     onNeedsUnlock: setNeedsUnlock,
     initialize: ({ file: selected, preset, restored }) => {
       setNeedsUnlock(null);

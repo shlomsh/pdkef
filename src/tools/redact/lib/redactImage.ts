@@ -1,0 +1,37 @@
+import { canvasToBlob } from '#lib/images/canvasBlob.js';
+import { clampScaleToCanvas } from '#lib/images/canvasLimits.js';
+import { imageRotation } from '#lib/images/imagePage.js';
+import { RASTER_JPEG_QUALITY } from '#editor/adapters/pdf/rasterPage.js';
+import { paintBoxes } from './redact.js';
+import { isDeleteElement, type RedactElement } from './redactElements.ts';
+
+/**
+ * RED-77: draws the opened picture at its own pixel size, paints the Blur, Blackout and Whiteout boxes on it with
+ * the same code the PDF export uses, and encodes it as the picture's own type. Uncovered pixels are the picture's
+ * own (PNG is lossless); Delete elements are ignored (a picture has no text to remove).
+ */
+export async function redactImage(source: { bytes: ArrayBuffer; type: 'image/png' | 'image/jpeg' }, elements: RedactElement[]): Promise<Blob> {
+  // The editor shows a JPEG upright through its EXIF orientation (as page /Rotate), so decode it as stored and rotate it
+  // by the same angle: the saved picture is the one the person marked up.
+  const bitmap = await createImageBitmap(new Blob([source.bytes], { type: source.type }), { imageOrientation: 'none' });
+  const angle = imageRotation(new Uint8Array(source.bytes), source.type);
+  const turned = angle === 90 || angle === 270;
+  const shownWidth = turned ? bitmap.height : bitmap.width;
+  const shownHeight = turned ? bitmap.width : bitmap.height;
+
+  // A picture past the browser's canvas limit comes back blank, so it is saved smaller (canvasLimits.js), as the PDF export does.
+  const scale = clampScaleToCanvas(shownWidth, shownHeight, 1);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(shownWidth * scale));
+  canvas.height = Math.max(1, Math.round(shownHeight * scale));
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(scale, scale);
+  ctx.translate(shownWidth / 2, shownHeight / 2);
+  ctx.rotate((angle * Math.PI) / 180);
+  ctx.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  bitmap.close();
+
+  paintBoxes(ctx, { width: canvas.width, height: canvas.height, scale: 1 }, canvas, elements.filter((el) => !isDeleteElement(el)));
+  return canvasToBlob(canvas, source.type, source.type === 'image/jpeg' ? RASTER_JPEG_QUALITY : undefined);
+}

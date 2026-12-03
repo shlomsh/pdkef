@@ -22,7 +22,10 @@ describe('RedactToolbar returning-work status', () => {
     container = document.createElement('div');
   });
 
-  function mount({ activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false }: {
+  function mount({ activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false }: {
+    picture?: boolean;
+    elementsCount?: number;
+    shareReady?: boolean;
     findOpen?: boolean;
     peeking?: boolean;
     activeStyle?: 'delete' | 'blackout' | 'whiteout' | 'blur' | null;
@@ -39,10 +42,11 @@ describe('RedactToolbar returning-work status', () => {
           tool={{ active: activeStyle, locked: false, set: vi.fn(), brushMode }}
           announce={vi.fn()}
           fullscreen={{ active: false, toggle: vi.fn() }}
-          output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn() }}
+          output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn(), shareReady, canShare: true }}
           history={{ entries: [], undo: vi.fn(), redo: vi.fn(), canRedo: false }}
           undoChip={{ action: undoAction }}
-          elementsCount={0}
+          elementsCount={elementsCount}
+          picture={picture}
           status={{ message: statusMessage, welcomeTip: showWelcomeTip, restoredNote }}
           find={{ open: findOpen, toggle: vi.fn() }}
           peek={{ active: peeking, onChange: vi.fn() }}
@@ -58,6 +62,33 @@ describe('RedactToolbar returning-work status', () => {
     expect(button).not.toBeNull();
     expect(button!.hasAttribute('aria-pressed')).toBe(false);
     expect(button!.hasAttribute('data-locked')).toBe(false);
+  });
+
+  const toolLabels = () => Array.from(container.querySelectorAll('[role="toolbar"] button span')).map((el) => el.textContent);
+
+  it('RED-77: a PDF offers Blur, Blackout, Whiteout, Delete, Find and Peek', () => {
+    mount();
+    expect(toolLabels()).toContain('Delete');
+    expect(container.querySelector('[data-redact-find-toggle]')).not.toBeNull();
+    expect(container.textContent).toContain('Delete takes text or an image out of the file');
+  });
+
+  it('RED-77: a picture keeps Blur, Blackout, Whiteout and Peek but has no Delete and no Find', () => {
+    mount({ picture: true });
+    for (const name of ['Blur', 'Blackout', 'Whiteout']) expect(toolLabels()).toContain(name);
+    expect(container.querySelector('[data-redact-peek]')).not.toBeNull();
+    expect(toolLabels()).not.toContain('Delete');
+    expect(container.querySelector('[data-redact-find-toggle]')).toBeNull();
+    expect(container.textContent).toContain('Tip: pick a tool.');
+    expect(container.textContent).not.toContain('Delete');
+    expect(container.textContent).not.toContain('delete');
+  });
+
+  it('RED-77: a picture\'s Download and Share say picture, not PDF', () => {
+    mount({ picture: true, elementsCount: 1 });
+    expect(container.querySelector('[title="Download the redacted picture"]')).not.toBeNull();
+    expect(container.querySelector('[title="Apply the boxes and prepare the picture for sharing"]')).not.toBeNull();
+    expect(container.querySelector('[role="toolbar"]')!.innerHTML).not.toContain('PDF');
   });
 
   it('keeps the neutral starter tip for a manually opened file', () => {

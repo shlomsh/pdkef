@@ -14,9 +14,9 @@ describe('routeFiles', () => {
     ['one pdf plus skipped', [f('n.txt', 'text/plain'), f('a.pdf'), f('p.heic')], 'choose', [...PDF_TOOLS], ['a.pdf'], ['n.txt', 'p.heic']],
     ['two pdfs keep order', [f('b.pdf'), f('a.PDF', 'application/pdf')], 'open', 'merge', ['b.pdf', 'a.PDF'], []],
     ['two pdfs plus skipped', [f('x.txt'), f('b.pdf'), f('y.heic'), f('a.pdf')], 'open', 'merge', ['b.pdf', 'a.pdf'], ['x.txt', 'y.heic']],
-    ['one photo by type', [f('p', 'image/png')], 'choose', ['image-to-pdf', 'compress-image'], ['p'], []],
-    ['one photo uppercase ext', [f('P.JPEG')], 'choose', ['image-to-pdf', 'compress-image'], ['P.JPEG'], []],
-    ['one photo plus skipped', [f('p.jpg'), f('n.txt')], 'choose', ['image-to-pdf', 'compress-image'], ['p.jpg'], ['n.txt']],
+    ['one photo by type', [f('p', 'image/png')], 'choose', ['redact', 'image-to-pdf', 'compress-image'], ['p'], []],
+    ['one photo uppercase ext', [f('P.JPEG')], 'choose', ['redact', 'image-to-pdf', 'compress-image'], ['P.JPEG'], []],
+    ['one photo plus skipped', [f('p.jpg'), f('n.txt')], 'choose', ['redact', 'image-to-pdf', 'compress-image'], ['p.jpg'], ['n.txt']],
     ['two photos keep order', [f('z.PNG'), f('a.jpg', 'image/jpeg')], 'open', 'image-to-pdf', ['z.PNG', 'a.jpg'], []],
     ['two photos plus skipped', [f('s.heic'), f('z.png'), f('a.JPG')], 'open', 'image-to-pdf', ['z.png', 'a.JPG'], ['s.heic']],
     ['pdf and photo', [f('a.pdf'), f('p.jpg'), f('n.txt')], 'open', 'merge', ['a.pdf', 'p.jpg'], ['n.txt']],
@@ -51,6 +51,22 @@ describe('routeFiles', () => {
       assert(r.kind === 'choose');
       expect(r.tools).toEqual(order.filter((s: string) => r.tools.includes(s as never)));
     }
+  });
+});
+
+describe('routeFiles: Redact opens one picture (RED-77)', () => {
+  it('offers Redact for one PNG and for one JPG', () => {
+    for (const photo of [f('a.png', 'image/png'), f('a.jpg', 'image/jpeg')]) {
+      const r = routeFiles([photo]);
+      assert(r.kind === 'choose');
+      expect(r.tools).toContain('redact');
+    }
+  });
+
+  it('does not offer Redact for two pictures (it opens one file)', () => {
+    const r = routeFiles([f('a.png', 'image/png'), f('b.jpg', 'image/jpeg')]);
+    assert(r.kind === 'open');
+    expect(r.tool).toBe('image-to-pdf');
   });
 });
 

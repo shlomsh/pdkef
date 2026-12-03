@@ -59,6 +59,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
         run: editing.runUndoChip,
       }}
       elementsCount={state.edits.elements.length}
+      picture={exp.picture !== null}
       status={{
         message: showStrip ? null : finishStatusText(finish.finishFacts),
         welcomeTip: state.document.showWelcomeTip,
@@ -110,6 +111,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
             handoffFailed={state.finish.handoffFailed}
             onHandoff={(tool) => { void exp.requestHandoff(tool); /* reason: requestHandoff catches its own failure and shows the hand-off error */ }}
             onClose={finish.closeStrip}
+            picture={exp.picture}
           >
             {rating}
           </RedactDoneStrip>

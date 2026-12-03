@@ -39,7 +39,7 @@ export function usePdfShare() {
     return true;
   }, []);
 
-  const prepare = useCallback((blob, filename, type = 'application/pdf') =>
+  const prepare = useCallback((blob, filename, type = blob.type || 'application/pdf') =>
     prepareFiles([{ blob, filename, type }]), [prepareFiles]);
 
   const clearPrepared = useCallback(() => setPreparedFiles([]), []);

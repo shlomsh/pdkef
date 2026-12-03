@@ -21,6 +21,7 @@ import useRedactDetails from './hooks/useRedactDetails.ts';
 import useRedactFinish from './hooks/useRedactFinish.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import { describeFile } from '#lib/text/format.js';
+import { pictureTypeOf } from './lib/pictureType.ts';
 import { englishRedactMessages as t } from './messages.ts';
 
 export default withIslandBoundary(function PdfRedactTool() {
@@ -44,10 +45,12 @@ export default withIslandBoundary(function PdfRedactTool() {
     resetForNewFile: () => editor.resetForNewFile(),
   });
 
-  const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: fileBytesRef.current, pages });
+  // RED-77: a picture's bytes are not a PDF, so the Delete and Find machinery gets none.
+  const textBytes = pictureTypeOf(file) ? null : fileBytesRef.current;
+  const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: textBytes, pages });
   const { arming, editing, findKit } = editor;
   const details = useRedactDetails({
-    state, dispatch, setAnnouncement, fileBytes: fileBytesRef.current, findKit, handleSavePdf: exp.handleSavePdf,
+    state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, handleSavePdf: exp.handleSavePdf,
   });
   const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName });
   // SEO-46's ask, mounted once: in the strip while it is open, else last in the
@@ -59,13 +62,13 @@ export default withIslandBoundary(function PdfRedactTool() {
     <BasePdfTool
       hasFiles={!!file}
       onFilesAdded={handleFilesAdded}
-      intake={{ multiple: false, accept: '.pdf,application/pdf' }}
+      intake={{ multiple: false, accept: '.pdf,application/pdf,.png,image/png,.jpg,.jpeg,image/jpeg' }}
       identity={{
         file,
         label: file?.name, rename: exp.identityRename,
         meta: describeFile(file, numPages, isFullscreenActive ? currentPage : null),
       }}
-      empty={{ art: <RedactVerb />, message: 'Select or drop a PDF to redact' }}
+      empty={{ art: <RedactVerb />, message: 'Select or drop a PDF or picture to redact' }}
       draft={{ saveState: draftSaveState, checking: isRestoring }}
       analytics={{ tool: 'redact' }}
       owns={{ shell: true, rating: true }}

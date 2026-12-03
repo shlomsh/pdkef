@@ -78,6 +78,16 @@ function tiffOrientation(view, start, end) {
 // only their rotation: the page is never flipped.
 const ORIENTATION_ROTATION = { 1: 0, 2: 0, 3: 180, 4: 180, 5: 90, 6: 90, 7: 270, 8: 270 };
 
+/**
+ * The clockwise rotation a picture is shown at: a JPEG's EXIF orientation as the page /Rotate it gets (0 for a PNG).
+ * @param {Uint8Array|ArrayBuffer} bytes
+ * @param {string} type
+ * @returns {0|90|180|270}
+ */
+export function imageRotation(bytes, type) {
+  return type === 'image/jpeg' ? ORIENTATION_ROTATION[jpegOrientation(bytes)] : 0;
+}
+
 // Page sizes in PDF points (portrait). Scan lays its pages on these.
 /** @testSeam */
 export const PAGE_SIZES = { a4: [595.28, 841.89], letter: [612, 792] };

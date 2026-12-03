@@ -9,6 +9,7 @@ import { useEditorFileSession, type EditorFileSessionOptions } from './useEditor
 import { loadPdf as loadEditorPdf } from '#editor/workspace/loadPdf.ts';
 import { useEditorDraftPersistence } from '#editor/workspace/useEditorDraftPersistence.ts';
 import { cacheRecentFile } from '#lib/drafts/draftStore.ts';
+import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
 import { uniqueId } from '#editor/model/ids.ts';
 import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
 
@@ -17,11 +18,13 @@ import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
 vi.mock('#editor/workspace/loadPdf.ts', { spy: true });
 vi.mock('#editor/workspace/useEditorDraftPersistence.ts', { spy: true });
 vi.mock('#lib/drafts/draftStore.ts', { spy: true });
+vi.mock('#lib/images/imageToPdfBytes.ts', { spy: true });
 
 declare const process: { cwd(): string };
 
 const mockedLoad = vi.mocked(loadEditorPdf);
 const mockedDraft = vi.mocked(useEditorDraftPersistence);
+const mockedConvert = vi.mocked(imageToPdfBytes);
 
 type Session = ReturnType<typeof useEditorFileSession>;
 
@@ -33,7 +36,18 @@ afterEach(() => {
   delete (window as any).launchQueue;
 });
 let plainBytes: Uint8Array;
-beforeAll(async () => { plainBytes = await buildPdf([{ lines: ['hello'] }]); });
+beforeAll(async () => {
+  // jsdom's Blob has no arrayBuffer(); the picture conversion reads its PDF Blob with it.
+  Blob.prototype.arrayBuffer ??= function (this: Blob) {
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(this);
+    });
+  };
+  plainBytes = await buildPdf([{ lines: ['hello'] }]);
+});
 beforeEach(() => {
   indexedDB = new IDBFactory();
   localStorage.clear();
@@ -212,6 +226,92 @@ describe('useEditorFileSession', () => {
     session().loadStartedRef.current = true;
     await act(async () => { await consumer({ files: [{ getFile: async () => pdf() }] }); });
     expect(mockedLoad).not.toHaveBeenCalled();
+  });
+
+  describe('RED-77: a tool that opens pictures', () => {
+    const pngBytes = () => new Uint8Array(readFileSync(`${process.cwd()}/src/lib/__fixtures__/photo-2.png`));
+    const picture = (name = 'scan.png', type = 'image/png', bytes: Uint8Array = pngBytes()) => {
+      const file = new File([bytes as BlobPart], name, { type });
+      (file as any).arrayBuffer = async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+      return file;
+    };
+    const magic = (bytes: ArrayBuffer) => new TextDecoder().decode(new Uint8Array(bytes, 0, 5));
+
+    it('hands pdf.js the converted PDF while the picture stays the source', async () => {
+      const { spies, session } = mount({ opensImages: true });
+      await act(async () => { await session().handleFilesAdded([picture()]); });
+
+      expect(mockedConvert).toHaveBeenCalledTimes(1);
+      const loaded = mockedLoad.mock.calls[0][0];
+      expect(magic(loaded.bytes)).toBe('%PDF-');
+      expect(loaded.bytes).not.toBe(session().fileBytesRef.current);
+      expect(spies.initialize).toHaveBeenCalledWith(expect.objectContaining({ bytes: expect.any(ArrayBuffer) }));
+      const sourceBytes = new Uint8Array(session().fileBytesRef.current!);
+      expect(Array.from(sourceBytes)).toEqual(Array.from(pngBytes()));
+      expect(cacheRecentFile).toHaveBeenCalledWith('redact', expect.objectContaining({ fileName: 'scan.png', fileType: 'image/png', fileBytes: session().fileBytesRef.current }));
+      expect(spies.setLoadStatus).toHaveBeenLastCalledWith('editing');
+    });
+
+    it('announces the opening in the tool\'s picture words, not as a PDF', async () => {
+      const { spies, session } = mount({
+        opensImages: true,
+        messages: { invalidPdf: 'x', needsPassword: 'x', ownerRestricted: 'x', pictureLoadedTemplate: 'Opened the picture "{name}".' },
+      });
+      await act(async () => { await session().handleFilesAdded([picture('scan.png')]); });
+      expect(spies.setAnnouncement).toHaveBeenCalledWith('Opened the picture "scan.png".');
+      expect(spies.setAnnouncement).not.toHaveBeenCalledWith(expect.stringContaining('Loaded PDF'));
+    });
+
+    it('refuses a picture when the tool does not open pictures (Sign)', async () => {
+      const { spies, session } = mount();
+      await act(async () => { await session().handleFilesAdded([picture()]); });
+      expect(mockedLoad).not.toHaveBeenCalled();
+      expect(spies.setAnnouncement).toHaveBeenCalledWith('Choose a PDF file.');
+    });
+
+    it('still opens a PDF first-come when pictures are accepted too', async () => {
+      const { session } = mount({ opensImages: true });
+      await act(async () => { await session().handleFilesAdded([new File(['x'], 'n.txt'), pdf('one.pdf'), picture()]); });
+      expect(mockedConvert).not.toHaveBeenCalled();
+      expect(mockedLoad.mock.calls[0][0].file.name).toBe('one.pdf');
+    });
+
+    it('announces invalidImage and errors when the picture cannot be converted', async () => {
+      const unreadable = new Uint8Array([7, 1, 4, 2, 9]);
+      const { spies, session } = mount({ opensImages: true, messages: { invalidPdf: 'Bad PDF', invalidImage: 'Bad picture', needsPassword: 'p', ownerRestricted: 'o' } });
+      await act(async () => { await session().handleFilesAdded([picture('broken.png', 'image/png', unreadable)]); });
+      expect(mockedLoad).not.toHaveBeenCalled();
+      expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
+      expect(spies.setAnnouncement).toHaveBeenCalledWith('Bad picture');
+    });
+
+    it('a newer pick wins over a picture still being converted', async () => {
+      const real = await vi.importActual<typeof import('#lib/images/imageToPdfBytes.ts')>('#lib/images/imageToPdfBytes.ts');
+      let release: () => void = () => {};
+      const held = new Promise<void>((resolve) => { release = resolve; });
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: holds the picture's conversion open to prove a newer pick wins
+      mockedConvert.mockImplementationOnce(async (file, bytes) => { await held; return real.imageToPdfBytes(file, bytes); });
+      const { session } = mount({ opensImages: true });
+      const first = session().handleFilesAdded([picture('old.png')]);
+      await act(async () => { await session().handleFilesAdded([picture('new.png')]); });
+      release();
+      await act(async () => { await first; });
+      expect(mockedLoad).toHaveBeenCalledTimes(1);
+      expect(mockedLoad.mock.calls[0][0].file.name).toBe('new.png');
+    });
+
+    it('restores a stored picture through the conversion', async () => {
+      const { spies, session } = mount({ opensImages: true });
+      const options = mockedDraft.mock.calls[0][0];
+      const stored = new File([pngBytes() as BlobPart], 'kept.png', { type: 'image/png' });
+      await act(async () => {
+        await options.loadPdf(stored, pngBytes().buffer.slice(0) as ArrayBuffer, { elements: [{ id: 'el-1' }], actionHistory: [] } as any, true);
+      });
+      expect(mockedConvert).toHaveBeenCalledTimes(1);
+      expect(mockedLoad.mock.calls[0][0].restored).toBe(true);
+      expect(Array.from(new Uint8Array(session().fileBytesRef.current!))).toEqual(Array.from(pngBytes()));
+      expect(spies.initialize).toHaveBeenCalledWith(expect.objectContaining({ restored: true }));
+    });
   });
 
   it('is fine without a launchQueue', () => {

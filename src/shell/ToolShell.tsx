@@ -18,6 +18,8 @@ interface FileAction {
 export interface IdentityRename {
   /** The whole editable name without its extension. */
   name: string;
+  /** What follows the name, shown after it: `.pdf` unless the tool saves another kind. */
+  extension?: string;
   onRename: (next: string) => void;
   onEditingChange?: (editing: boolean) => void;
   /** aria-label of the editable name. */

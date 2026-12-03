@@ -17,4 +17,10 @@ describe('outputNameParts', () => {
   it('a typed name is kept as typed, even one that starts with the prefix', () => {
     expect(outputNameParts('x.pdf', { prefix: 'redacted_', custom: 'redacted_y', dedupePrefix: true }).fileName).toBe('redacted_y.pdf');
   });
+  it('ends in .pdf unless asked for another extension, which a typed name keeps too', () => {
+    expect(outputNameParts('x.pdf', { prefix: 'redacted_' }).fileName).toBe('redacted_x.pdf');
+    expect(outputNameParts('photo.png', { prefix: 'redacted_', extension: '.png' })).toEqual({ name: 'redacted_photo', fileName: 'redacted_photo.png' });
+    expect(outputNameParts('photo.jpeg', { prefix: 'redacted_', extension: '.jpg' }).fileName).toBe('redacted_photo.jpg');
+    expect(outputNameParts('photo.png', { prefix: 'redacted_', extension: '.png', custom: 'Final' }).fileName).toBe('Final.png');
+  });
 });

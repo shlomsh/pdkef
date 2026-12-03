@@ -9,9 +9,10 @@ import {
 import { seedUniqueId } from '#editor/model/ids.ts';
 import type { HistoryElement } from '#editor/model/actionHistory.ts';
 import { cacheRecentFile } from '#lib/drafts/draftStore.ts';
-import { isPdfFile } from '#lib/handoff/fileKind.js';
+import { deriveFileKind, isPdfFile } from '#lib/handoff/fileKind.js';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import type { EditorToolId } from '#lib/app/toolIds.ts';
+import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
 import { useDocumentRetirement } from './useDocumentRetirement.ts';
 
 /**
@@ -32,6 +33,10 @@ export interface EditorSessionMessages {
   invalidPdf: string;
   needsPassword: string;
   ownerRestricted: string;
+  /** RED-77: a picture could not be turned into a page. Falls back to `invalidPdf`. */
+  invalidImage?: string;
+  /** RED-77: the loaded line for a picture ({name}), where the PDF line would say "PDF". */
+  pictureLoadedTemplate?: string;
   /** Timeout, failure, loaded and restored lines (see loadPdf.ts). */
   load?: PdfLoadMessages;
 }
@@ -61,10 +66,42 @@ export interface EditorFileSessionOptions<TElement extends HistoryElement> {
    * Those bytes are what pdf.js, the export, the draft and recents all get. Not undoable, never logged.
    */
   prepareFile?: (bytes: ArrayBuffer) => Promise<{ bytes: ArrayBuffer; elements: TElement[] }>;
+  /**
+   * RED-77: a tool that opens pictures has the session turn one into PDF bytes for pdf.js. The picture's own bytes stay
+   * the source: the draft identity, recents and `fileBytesRef` hold them, so the same picture finds its
+   * saved work again. Only pdf.js sees the PDF. Without this option a picture is refused, as today (Sign).
+   */
+  opensImages?: boolean;
   /** pdf.js accepted the file. Resolve with page sizes etc.; the session adds it to recents after. */
   onDocument: (document: PDFDocumentProxy, isCurrent: () => boolean) => Promise<void> | void;
   draft: DraftOptions<TElement>;
   messages: EditorSessionMessages;
+}
+
+/**
+ * RED-77: the PDF bytes pdf.js reads for a picture, or null when the load stops here: a newer load took
+ * over while it converted, or the picture could not be read (the person is told, nothing else changes).
+ */
+async function pictureAsPdf(
+  selected: File,
+  bytes: ArrayBuffer,
+  ticket: number,
+  ticketRef: { current: number },
+  optionsRef: { current: EditorFileSessionOptions<any> },
+): Promise<ArrayBuffer | null> {
+  try {
+    const converted = await imageToPdfBytes(selected, bytes);
+    if (ticket !== ticketRef.current) return null;
+    // pdf.js may detach what it is given: it gets its own copy, never the source's buffer.
+    return converted === bytes ? converted.slice(0) : converted;
+  } catch {
+    // expected: a picture neither decoder can read; the person is told, nothing else changes
+    if (ticket !== ticketRef.current) return null;
+    const live = optionsRef.current;
+    live.setLoadStatus('error');
+    live.setAnnouncement(live.messages.invalidImage ?? live.messages.invalidPdf);
+    return null;
+  }
 }
 
 export function useEditorFileSession<TElement extends HistoryElement>(options: EditorFileSessionOptions<TElement>) {
@@ -103,7 +140,12 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     const ticket = ++prepareTicketRef.current;
     const fresh = preset.elements.length === 0 && preset.actionHistory.length === 0;
     const prepareFile = optionsRef.current.prepareFile;
-    if (fresh && prepareFile) {
+    // The bytes pdf.js reads: the source bytes unless a picture was turned into a page.
+    let pdfBytes: ArrayBuffer | null = null;
+    if (optionsRef.current.opensImages && deriveFileKind(selected) === 'image') {
+      pdfBytes = await pictureAsPdf(selected, bytes, ticket, prepareTicketRef, optionsRef);
+      if (!pdfBytes) return;
+    } else if (fresh && prepareFile) {
       const prepared = await prepareFile(bytes);
       if (ticket !== prepareTicketRef.current) return;
       bytes = prepared.bytes;
@@ -112,10 +154,10 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     const live = optionsRef.current;
     const m = live.messages;
     await loadEditorPdf({
-      file: selected, bytes, restored, loadIdRef, loadControllerRef, retireDocument, clearDraft,
+      file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, clearDraft,
       setStatus: live.setLoadStatus,
       setAnnouncement: live.setAnnouncement,
-      messages: m.load,
+      messages: pdfBytes && m.pictureLoadedTemplate ? { ...m.load, loadedTemplate: m.pictureLoadedTemplate } : m.load,
       onNeedsUnlock: (kind) => {
         live.onNeedsUnlock(kind);
         live.setAnnouncement(kind === 'needs-password' ? m.needsPassword : m.ownerRestricted);
@@ -152,7 +194,8 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   // No confirmation here: BasePdfTool asks before a replacement that would cost anything, so a file
   // reaching this handler has already been agreed to.
   const handleFilesAdded = async (fileList: FileList | File[]) => {
-    const pdfs = Array.from(fileList).filter((f) => isPdfFile(f));
+    const acceptsImages = !!optionsRef.current.opensImages;
+    const pdfs = Array.from(fileList).filter((f) => isPdfFile(f) || (acceptsImages && deriveFileKind(f) === 'image'));
     if (pdfs.length === 0) {
       optionsRef.current.setAnnouncement(messages.invalidPdf);
       return;

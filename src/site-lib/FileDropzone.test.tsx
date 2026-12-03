@@ -634,18 +634,18 @@ describe('FileDropzone', () => {
     ])('scrolls the first lit tool clear of the start edge fade (%s)', async (direction, rect, expected) => {
       dock.style.direction = direction;
       dock.getBoundingClientRect = () => ({ left: 0, right: 375 }) as DOMRect;
-      link('image-to-pdf').getBoundingClientRect = () => rect as DOMRect;
+      link('redact').getBoundingClientRect = () => rect as DOMRect;
       mount();
       await pick([new File(['x'], 'photo.jpg', { type: 'image/jpeg' })]);
       expect(vi.mocked(dock.scrollTo).mock.calls[0][0]).toMatchObject({ left: expected });
     });
 
     // Merge takes photos too, but only alongside a PDF does the toolbar offer it (MERGE-22).
-    it('lights the two image tools for one photo, not Merge', async () => {
+    it('lights Redact and the two image tools for one photo, not Merge', async () => {
       mount();
       await pick([photo()]);
-      expect(lit()).toEqual(['image-to-pdf', 'compress-image']);
-      expect(document.activeElement).toBe(link('image-to-pdf'));
+      expect(lit()).toEqual(['redact', 'image-to-pdf', 'compress-image']);
+      expect(document.activeElement).toBe(link('redact'));
     });
 
     it('hands the file to the clicked lit tool, Compress Image under the compress key', async () => {

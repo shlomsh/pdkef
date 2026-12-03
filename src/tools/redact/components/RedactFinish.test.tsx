@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { englishRedactMessages as t } from '../messages.ts';
 import RedactFinish from './RedactFinish.tsx';
 import type { FinishFacts } from '../lib/finishState.ts';
 
@@ -28,6 +29,28 @@ describe('RedactFinish', () => {
     return { onHandoff };
   }
   const buttons = () => Array.from(container.querySelectorAll('button')).map((b) => b.textContent?.trim());
+
+  it('offers Compress it and not Sign it when a picture was opened, both for a PDF', () => {
+    mount(facts());
+    expect(buttons()).toEqual(expect.arrayContaining(['Compress it', 'Sign it']));
+    act(() => render(null, container));
+    mount(facts(), { picture: 'image/png' });
+    const labels = buttons().join('|');
+    expect(labels).toContain('Compress it');
+    expect(labels).not.toContain('Sign it');
+  });
+
+  it('words Download and the empty line for a picture, and keeps the PDF lines for a PDF', () => {
+    mount(facts());
+    expect(container.querySelector('button[title="Download the redacted PDF"]')).not.toBeNull();
+    act(() => render(null, container));
+    mount(facts(), { picture: 'image/png' });
+    expect(container.querySelector('button[title="Download the redacted picture"]')).not.toBeNull();
+    act(() => render(null, container));
+    mount(facts({ phase: 'empty', boxCount: 0, deletionCount: 0 }), { picture: 'image/png' });
+    expect(container.textContent).toContain(t.picture.emptyFinish);
+    expect(t.picture.emptyFinish).not.toBe(t.emptyFinish);
+  });
 
   it('shows a sentence, not a button, when empty', () => {
     mount(facts({ phase: 'empty', boxCount: 0, deletionCount: 0 }));
