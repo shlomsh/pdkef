@@ -18,9 +18,6 @@ on:
     - cron: "17 3 * * *"
   workflow_dispatch:
 
-concurrency:
-  group: update-cost-${{ github.run_id }}
-  cancel-in-progress: false
 
 jobs:
   # Schedule-only skip, like CI's `nightly_unchanged`: a manual run is an explicit ask. Fails open

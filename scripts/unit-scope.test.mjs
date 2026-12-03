@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { selectUnitTests, runUnitByImpact, WIDEN_RULES, ORACLE_FILES } from './unit-scope.mjs';
+import { selectUnitTests, runUnitByImpact, WIDEN_RULES, ORACLE_FILES, ciUnitOutputs } from './unit-scope.mjs';
 const ORACLE_FILE = 'scripts/unit-scope.mjs';
 
 /* scripts/unit-scope.mjs (ARCH-28) selects unit tests by file impact
@@ -376,5 +376,32 @@ describe('selectUnitTests: local mode (QUAL-24) never widens to the whole suite'
   it('ci mode is unchanged for the same oracle input', () => {
     expect(selectUnitTests({ files: [file(ORACLE_FILE)], exists: () => true }).all).toBe(true);
     expect(selectUnitTests({ files: [], exists: () => true }).all).toBe(true);
+  });
+});
+
+// ARCH-136: the outputs ci.yml's scope job sizes `units` and `units-browser` with. Anything short of a
+// clean narrowed scope (no scope, all, garbled) is the whole suite.
+describe('ciUnitOutputs', () => {
+  const FULL = { unit_shards: '[1,2,3,4]', unit_browser_shards: '[1,2]', unit_seeds: '' };
+  it('no scope (no base, a failed selection) runs the whole suite', () => {
+    expect(ciUnitOutputs(null)).toEqual(FULL);
+  });
+  it('all runs the whole suite', () => {
+    expect(ciUnitOutputs({ all: true, seeds: ['a.js'] })).toEqual(FULL);
+  });
+  it('a scope without a boolean all runs the whole suite', () => {
+    expect(ciUnitOutputs({ seeds: [] })).toEqual(FULL);
+  });
+  it('seeds keep the shards and pass the seeds', () => {
+    expect(ciUnitOutputs({ all: false, seeds: ['src/a.js', 'src/b.test.js'] })).toEqual({ unit_shards: '[1,2,3,4]', unit_browser_shards: '[1,2]', unit_seeds: 'src/a.js src/b.test.js' });
+  });
+  it('no seeds skips both unit jobs', () => {
+    expect(ciUnitOutputs({ all: false, seeds: [] })).toEqual({ unit_shards: '[]', unit_browser_shards: '[]', unit_seeds: '' });
+  });
+  it('a seed with whitespace (the outputs are space-separated) runs the whole suite instead', () => {
+    expect(ciUnitOutputs({ all: false, seeds: ['src/a b.js'] })).toEqual(FULL);
+  });
+  it('bracketed route folders pass through (ci.yml turns globbing off with set -f)', () => {
+    expect(ciUnitOutputs({ all: false, seeds: ['src/pages/[locale]/index.astro'] }).unit_seeds).toBe('src/pages/[locale]/index.astro');
   });
 });

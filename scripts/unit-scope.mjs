@@ -570,6 +570,18 @@ export function runUnitByImpact(scope, spawn = spawnSync, { browser = true } = {
   return result.status ?? 1;
 }
 
+// ARCH-136: what ci.yml's scope job sizes `units` and `units-browser` with. Only a clean narrowed scope
+// narrows: no scope, `all`, anything malformed or a seed with whitespace (the seeds travel
+// space-separated) is the whole suite. A narrowed run keeps the shards, because a seed set can still
+// reach most of the suite.
+export function ciUnitOutputs(scope) {
+  const full = { unit_shards: '[1,2,3,4]', unit_browser_shards: '[1,2]', unit_seeds: '' };
+  if (!scope || scope.all !== false || !Array.isArray(scope.seeds)) return full;
+  if (scope.seeds.some((s) => typeof s !== 'string' || /\s/.test(s) || s === '')) return full;
+  if (scope.seeds.length === 0) return { unit_shards: '[]', unit_browser_shards: '[]', unit_seeds: '' };
+  return { ...full, unit_seeds: scope.seeds.join(' ') };
+}
+
 function printScope(scope) {
   console.log(`all=${scope.all}`);
   console.log(`seeds=${scope.seeds.join(' ')}`);
@@ -586,6 +598,10 @@ function main(argv) {
   console.error(`unit-scope: ${scope.reasons.join(' | ')}`);
 
   if (argv.includes('--run')) return runUnitByImpact(scope);
+  if (argv.includes('--github-output')) {
+    for (const [k, v] of Object.entries(ciUnitOutputs(scope))) console.log(`${k}=${v}`);
+    return 0;
+  }
 
   printScope(scope);
   return 0;

@@ -340,6 +340,7 @@ jobs:
         UNIT_SEEDS: ${{ needs.scope.outputs.unit_seeds }}
       run: |
         if [ -n "$UNIT_SEEDS" ]; then
+          set -f  # seeds such as src/pages/[locale]/... are paths, never globs
           npx vitest related $UNIT_SEEDS --run --passWithNoTests --project='!browser' --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         else
           npx vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --project='!browser'
@@ -380,6 +381,7 @@ jobs:
         UNIT_SEEDS: ${{ needs.scope.outputs.unit_seeds }}
       run: |
         if [ -n "$UNIT_SEEDS" ]; then
+          set -f  # seeds such as src/pages/[locale]/... are paths, never globs
           npx vitest related $UNIT_SEEDS --run --passWithNoTests --project=browser --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         else
           npx vitest run --project=browser --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=test-results/browser-${{ matrix.shard }}.json
@@ -987,27 +989,16 @@ jobs:
       id: units
       env:
         BASE: ${{ steps.classify.outputs.base }}
+      # ciUnitOutputs (unit-scope.mjs, unit-tested) decides; a crash or no base is the whole suite.
       run: |
-        ALL=true SEEDS=""
+        FULL=$'unit_shards=[1,2,3,4]\nunit_browser_shards=[1,2]\nunit_seeds='
         if [ -n "$BASE" ]; then
-          OUT=$(node scripts/unit-scope.mjs --base "$BASE" --head HEAD) || OUT="all=true"
-          echo "$OUT" | sed 's/^/unit-scope: /'
-          ALL=$(echo "$OUT" | sed -n 's/^all=//p')
-          SEEDS=$(echo "$OUT" | sed -n 's/^seeds=//p')
-        fi
-        if [ "$ALL" != "false" ]; then
-          echo 'unit_shards=[1,2,3,4]' >> "$GITHUB_OUTPUT"
-          echo 'unit_browser_shards=[1,2]' >> "$GITHUB_OUTPUT"
-          echo 'unit_seeds=' >> "$GITHUB_OUTPUT"
-        elif [ -n "$SEEDS" ]; then
-          echo 'unit_shards=[1,2,3,4]' >> "$GITHUB_OUTPUT"
-          echo 'unit_browser_shards=[1,2]' >> "$GITHUB_OUTPUT"
-          echo "unit_seeds=$SEEDS" >> "$GITHUB_OUTPUT"
+          OUT=$(node scripts/unit-scope.mjs --base "$BASE" --head HEAD --github-output) || OUT="$FULL"
         else
-          echo 'unit_shards=[]' >> "$GITHUB_OUTPUT"
-          echo 'unit_browser_shards=[]' >> "$GITHUB_OUTPUT"
-          echo 'unit_seeds=' >> "$GITHUB_OUTPUT"
+          OUT="$FULL"
         fi
+        echo "$OUT" | sed 's/^/unit-scope: /'
+        echo "$OUT" >> "$GITHUB_OUTPUT"
 
     # Dependency-free node scripts, so no `npm ci` here.
     - name: Validate backlog and generated indexes (docs-only change)
