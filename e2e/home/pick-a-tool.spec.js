@@ -21,15 +21,17 @@ const pick = async (page, file) => {
 test.describe('phone', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('one photo lights the two image tools and scrolls both fully into view', async ({ page }) => {
+  // RED-77: a photo lights Blur & Redact, first in the dock, and the two image tools eight tiles later. The lit
+  // tiles move to the front of a scrolling dock (CSS order, no DOM change), so all three fit one phone screen.
+  test('one photo lights the three tools that take it and scrolls all of them fully into view', async ({ page }) => {
     await pick(page, { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: PHOTO });
 
     const lit = page.locator('.home-dock a[data-fits]');
-    await expect(lit).toHaveCount(2);
+    await expect(lit).toHaveCount(3);
     expect(await lit.evaluateAll((links) => links.map((link) => link.dataset.tool).sort()))
-      .toEqual(['compress-image', 'image-to-pdf']);
+      .toEqual(['compress-image', 'image-to-pdf', 'redact']);
 
-    // The dock scrolls smoothly; poll until both sit inside the viewport.
+    // The dock scrolls smoothly; poll until all of them sit inside the viewport.
     await expect
       .poll(() =>
         lit.evaluateAll((links) =>

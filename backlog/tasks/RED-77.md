@@ -83,3 +83,13 @@ and a control every other tool would then want.
   The FAQ JSON-LD is built from the same list.
 - No Chromium e2e was added: the page's shape comes from `imagesToPdf` "fit", which unit tests
   cover, and the dev-server check above measured it.
+- **Phone dock** (Shlomi's pick, after the landing's CI caught it): a photo now lights three
+  tools, Blur & Redact first in the dock and the two image tools eight cards later, so on a phone
+  the image tools sat off-screen. While a file waits, the lit cards lead a scrolling dock (under
+  940px) through CSS `order`, no DOM move, and `e2e/home/pick-a-tool.spec.js` holds all three in
+  view at 375px.
+- **Landing CI** (run 47100442051) also caught an `instanceof ArrayBuffer` byte check (now
+  `toBytes`, per `pdfPrimitives.test.js`) and six new browser tests past the record of 156. The
+  six `redactImage` tests became one that keeps every assertion, as did `canvasBlob`'s two, so
+  the count stays 156. Neither guard runs in `check:fast` or `check:push` for this diff; the full
+  unit suite and `check:e2e` ran before the fix was pushed.

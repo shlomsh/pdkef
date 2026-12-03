@@ -1,11 +1,10 @@
 import type { HistoryPlace } from '#editor/model/actionHistory.ts';
+import { toBytes } from '#lib/output/toBytes.js';
 import type { DetailEdits } from './detailEdits.js';
 import type { SavedPlace } from './check/types.ts';
 import type { PictureType } from './pictureType.ts';
 import type { RedactElement } from './redactElements.ts';
 
-/** The source as bytes: what the session read at load, or the file itself read once more when it kept none. */
-const toBuffer = (source: ArrayBuffer | File): Promise<ArrayBuffer> => (source instanceof ArrayBuffer ? Promise.resolve(source) : source.arrayBuffer());
 
 /**
  * The redacted file for the open document: a picture in the same kind (RED-77), else a PDF.
@@ -23,7 +22,8 @@ export async function buildRedactedFile(opts: {
   if (picture) {
     // One step, no page loop. Delete elements mean nothing on a picture; redactImage ignores them.
     const { redactImage } = await import('./redactImage.ts');
-    const blob = await redactImage({ bytes: await toBuffer(source), type: picture }, elements);
+    // The source is what the session read at load, or the file itself read once more when it kept none.
+    const blob = await redactImage({ bytes: await toBytes(source), type: picture }, elements);
     onProgress(1);
     return blob;
   }

@@ -264,6 +264,13 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
        is what e2e/home/scrollable-hero.spec.js already asserts is intended -
        rather than cutting the dock in half. */
     .home-dock { gap: 12px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-inline: contain; min-height: min-content; }
+    /* While a file waits for a tool, the tools that take it lead the scrolling
+       dock, so every lit tool shows on the row's first screen: a photo lights
+       Blur & Redact, first in the dock, and the two image tools eight cards
+       later (RED-77). CSS order only, never a DOM move; the start fade strip
+       keeps its place ahead of them. */
+    .home-hero[data-picking] .app-card[data-fits] { order: -1; }
+    .home-dock::before { order: -2; }
     /* A hidden tooltip still counts toward scrollable overflow, so the last
        card's 200px tooltip left 46px of empty dock past the end of the row. */
     .app-tooltip { display: none; }

@@ -10,12 +10,12 @@ import { isDeleteElement, type RedactElement } from './redactElements.ts';
  * the same code the PDF export uses, and encodes it as the picture's own type. Uncovered pixels are the picture's
  * own (PNG is lossless); Delete elements are ignored (a picture has no text to remove).
  */
-export async function redactImage(source: { bytes: ArrayBuffer; type: 'image/png' | 'image/jpeg' }, elements: RedactElement[]): Promise<Blob> {
+export async function redactImage(source: { bytes: ArrayBuffer | Uint8Array; type: 'image/png' | 'image/jpeg' }, elements: RedactElement[]): Promise<Blob> {
   // The editor shows a JPEG upright through its EXIF orientation (as page /Rotate, never mirrored), so decode the
   // pixels as stored and rotate them by the same angle: the saved picture is the one the person marked up. The tag is
   // cleared before decoding because Chrome now reads `imageOrientation: 'none'` as 'from-image' and would turn it twice.
   // A PNG's page is never turned, so its eXIf chunk (which Chrome also follows) goes the same way.
-  const angle = imageRotation(new Uint8Array(source.bytes), source.type);
+  const angle = imageRotation(source.bytes, source.type);
   const stored = source.type === 'image/jpeg' ? jpegAsStored(source.bytes) : pngAsStored(source.bytes);
   const bitmap = await createImageBitmap(new Blob([stored], { type: source.type }));
   const turned = angle === 90 || angle === 270;

@@ -20,7 +20,7 @@ const decoded = async (blob: Blob) => {
 };
 
 describe('canvasToBlob', () => {
-  it('encodes the canvas as the type it was asked for, with its size and pixels, and passes the quality through to a JPEG', async () => {
+  it('encodes the canvas as the type it was asked for, with its size and pixels, passes the quality through to a JPEG, and rejects a canvas it cannot export', async () => {
     const blob = await canvasToBlob(painted(7, 5, '#ff0000'), 'image/png');
     expect(blob.type, 'png type').toBe('image/png');
     expect(await decoded(blob), 'png size and pixels').toEqual({ width: 7, height: 5, pixel: [255, 0, 0, 255] });
@@ -31,9 +31,9 @@ describe('canvasToBlob', () => {
     expect(low.type, 'low quality type').toBe('image/jpeg');
     expect(high.type, 'high quality type').toBe('image/jpeg');
     expect(low.size, 'quality passed through').toBeLessThan(high.size);
-  });
 
-  it('rejects when the canvas cannot be exported, as a zero-size canvas cannot', async () => {
-    await expect(canvasToBlob(painted(0, 0, '#000000'), 'image/png')).rejects.toThrow('Canvas export failed');
+    // Rejects when the canvas cannot be exported, as a zero-size canvas cannot. (Merged from its own test: the browser
+    // layer stays small, docs/landmines/no-test-doubles.md.)
+    await expect(canvasToBlob(painted(0, 0, '#000000'), 'image/png'), 'zero-size canvas').rejects.toThrow('Canvas export failed');
   });
 });

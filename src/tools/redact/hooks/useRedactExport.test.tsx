@@ -123,7 +123,10 @@ describe('useRedactExport of a picture', () => {
     await openPicture();
     await act(async () => { await api.requestHandoff('compress'); });
     expect(redactImage).toHaveBeenCalledTimes(1);
-    expect(redactImage).toHaveBeenCalledWith({ bytes: pictureBytes, type: 'image/png' }, [box]);
+    const [source, elements] = vi.mocked(redactImage).mock.calls[0]!;
+    expect(source.type).toBe('image/png');
+    expect(Array.from(new Uint8Array(source.bytes)), 'the source picture\'s bytes').toEqual(Array.from(new Uint8Array(pictureBytes)));
+    expect(elements).toEqual([box]);
     expect(applyPageEdits).not.toHaveBeenCalled();
   });
 
