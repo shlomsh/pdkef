@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadPdfWithPages } from '#lib/pdf/loadPdfPages.ts';
 import { hebrewSplitMessages } from './messages';
-import { hebrewShellMessages } from '#shell/shellMessages.ts';
+import { englishShellMessages, hebrewShellMessages } from '#shell/shellMessages.ts';
 import { fixtureFile, pdf, fivePages, useSplitTool, waitUntil } from './components/splitTool.test-helper.tsx';
 
 vi.mock('#lib/pdf/loadPdfPages.ts', { spy: true });
@@ -78,6 +78,18 @@ describe('PdfSplitTool loading a file', () => {
     expect(await s.events('tool_operation_failed')).toBe(1);
     await s.click(s.button('Replace file'));
     expect(s.replaceDialog().open).toBe(true);
+  });
+
+  it('offline before the first install, the failure card says only the offline line', async () => {
+    vi.spyOn(console, 'error');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: as above.
+    vi.mocked(loadPdfWithPages).mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js'));
+    s.mount();
+    await s.pick(pdf('a.pdf', await fivePages()));
+    await waitUntil(() => expect(s.findButton('Replace file')).toBeDefined());
+    expect(s.alert()?.textContent).toBe(englishShellMessages.offlineNotReady);
   });
 
   it.each([

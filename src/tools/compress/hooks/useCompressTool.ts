@@ -9,7 +9,7 @@ import { compressHandoffItems } from '../lib/handoffs.ts';
 import { useLastResult } from './useLastResult.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { englishCompressMessages, type CompressMessages } from '../messages';
-import { type ShellMessages } from '#shell/shellMessages.ts';
+import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import { type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
 import { useCompressMachine } from '../state/useCompressMachine.ts';
 import { createCompressCallbacks, superseded, type CompressCallbacks, type CompressMeta } from '../lib/compressCallbacks.ts';
@@ -41,15 +41,20 @@ export interface PdfCompressToolProps {
   quietPolicy?: QuietPolicy;
   /** COMP-04: the picker selects several photos at once (/compress-image/). A drop of several works on every page. */
   pickMany?: boolean;
+  /** Test-only: whether the browser is online when a build fails (MEM-44). */
+  isOnline?: () => boolean;
 }
 
 export function useCompressTool({
   messages: messagesProp,
   analyticsTool = 'compress',
   quietPolicy,
+  shellMessages,
+  isOnline = () => navigator.onLine,
 }: PdfCompressToolProps = {}) {
   const t: CompressMessages = { ...englishCompressMessages, ...messagesProp };
 
+  const [offlineError, setOfflineError] = useState<unknown>(null);
   const [file, setFile] = useState<File | null>(null);
   const [level, setLevel] = useState<Level>('medium');
   const [targetKB, setTargetKB] = useState(100);
@@ -130,7 +135,11 @@ export function useCompressTool({
     batch, targetKB,
   });
 
-  callbacksRef.current = createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement });
+  const offlineLine = shellMessages?.offlineNotReady ?? englishShellMessages.offlineNotReady;
+  callbacksRef.current = createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement, offlineNotReady: offlineLine, onOffline: setOfflineError, isOnline });
+  // MEM-44: decided once, at the catch (createCompressCallbacks), so the card and the announcement agree and
+  // reconnecting does not turn the line into the generic failure.
+  const offlineNotReady = prepared.error && prepared.error === offlineError ? offlineLine : null;
 
   const { warmBuild, handleLevelChange, handleFlattenChange, handleTargetKBChange, retry } = useRunActions({
     analyticsTool, machine, compare, flow, prepared, fresh, passthrough, retryTap,
@@ -160,6 +169,6 @@ export function useCompressTool({
     actions: { warmBuild, handleLevelChange, handleFlattenChange, handleTargetKBChange, retry },
     file, level, targetKB, flatten, rejectedFiles, announcement, needsUnlockBytes, analysis,
     runnable, runCount, retryTap, fresh, meta, passthrough, unchanged, dimensions, rasterBytes, compressedSize,
-    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, view, finishShown, handoffs, detail, note, arrow, sizes,
+    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, view, finishShown, handoffs, detail, note, arrow, sizes, offlineNotReady,
   };
 }

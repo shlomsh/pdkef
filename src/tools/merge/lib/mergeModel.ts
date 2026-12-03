@@ -18,6 +18,8 @@ export interface FileEntry {
   /** MERGE-04: a file that cannot take part is kept in the list, marked, so
    * the error block and the row agree on which one it is. */
   error: 'encrypted' | 'unreadable' | null;
+  /** MEM-44: an `unreadable` entry whose PDF engine could not be fetched offline, not a bad file. */
+  offline?: boolean;
 }
 
 /* Direction A wave 2 (Shlomi): Reverse folded into the Sort select as its

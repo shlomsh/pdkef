@@ -17,6 +17,7 @@ import type { PageResult, ScanPage, ScanWork } from '../state/scanWork.ts';
 import { dropPageWork } from '../state/scanActions.ts';
 import { englishScanMessages as t } from '../messages.ts';
 import type { ScanDispatch, SetPages } from './scanHost.ts';
+import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { useScanPdfPages } from './useScanPdfPages.ts';
 import { useScanResults } from './useScanResults.ts';
 
@@ -34,15 +35,19 @@ interface ScanPagesInput {
   forgetTurned: (match: (key: string) => boolean) => void;
   /** The whole PDF's choices (useScanSettings): a remembered scan keeps them, and brings them back. */
   settings: Parameters<typeof useScanDraft>[0]['settings'];
+  /** Read when a step fails (MEM-44); a test supplies it. */
+  isOnline?: () => boolean;
 }
 
-type InspectHost = Pick<ScanPagesInput, 'work' | 'unmountedRef' | 'dispatch' | 'setPages'>;
+type InspectHost = Pick<ScanPagesInput, 'work' | 'unmountedRef' | 'dispatch' | 'setPages' | 'setRejectedFiles' | 'isOnline'>;
 
 /** One new photo through the queue: its preview and edge guess, or the mark that it could not be read. */
-function inspectPage(page: ScanPage, { work, unmountedRef, dispatch, setPages }: InspectHost, { fromCamera = false, restored = false } = {}) {
+function inspectPage(page: ScanPage, { work, unmountedRef, dispatch, setPages, setRejectedFiles, isOnline = () => navigator.onLine }: InspectHost, { fromCamera = false, restored = false } = {}) {
   work.enqueue(async () => (work.removed.has(page.id) ? null : (await loadPipeline()).inspectPhoto(page.file)))
     .then((seen) => seen, (err) => {
-      reportError('pdf_tool_run', err, 'scan_inspect_photo');
+      // MEM-44: the pipeline chunk could not be fetched offline: say so, rather than blame the photo, and report nothing.
+      if (isOfflineEngineFailure(err, isOnline())) setRejectedFiles((current) => addSkipped(current, [{ name: page.file.name, reason: 'offline' }]));
+      else reportError('pdf_tool_run', err, 'scan_inspect_photo');
       return null;
     })
     .then((seen) => {

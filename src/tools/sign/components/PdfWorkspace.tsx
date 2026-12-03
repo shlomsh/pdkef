@@ -2,6 +2,7 @@ import { useRef, useCallback, useEffect, useMemo } from 'preact/hooks';
 import { PAGE_WIDTH_DEFAULT_PTS, PAGE_HEIGHT_DEFAULT_PTS, DEFAULT_COLOR_BLUE, DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE_PT } from '#editor/model/signGeometry.js';
 import PdfPageCanvas from '#editor-ui/PdfPageCanvas.tsx';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
+import ErrorMessage from '#shell/ErrorMessage.tsx';
 import EditorPageHeader from '#editor-ui/EditorPageHeader.tsx';
 import DraggableWrapper from './DraggableWrapper.tsx';
 import { createElementRenderers } from '#editor/registry/renderers.ts';
@@ -135,9 +136,18 @@ function formDetectionSummary(formRegions: NonNullable<PdfWorkspaceProps['docume
   };
 }
 
+/** MEM-44: when the engine could not load offline the card is that one line; otherwise the usual lead-in. */
+function ErrorCard({ t, errorDetail, offline }: { t: SignMessages; errorDetail: string | null; offline: boolean }) {
+  if (offline && !errorDetail) return <ErrorMessage title="" fullWidth>{t.pdfOfflineNotReady}</ErrorMessage>;
+  return (
+    <ErrorMessage title={t.signingStoppedLabel} fullWidth>{errorDetail || t.pdfMayBeProtectedOrEncrypted}</ErrorMessage>
+  );
+}
+
 export default function PdfWorkspace({
   status,
   errorDetail = null,
+  loadFailure = null,
   fieldNavigation = NOOP_FIELD_NAVIGATION,
   messages,
   document: documentProps,
@@ -668,18 +678,7 @@ export default function PdfWorkspace({
       )}
 
       {/* Error Message */}
-      {(status === 'error' || errorDetail) && (
-        <div className={`${pdfToolStyles['error-message']} ${pdfToolStyles['error-message--full-width']}`} role="alert">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" />
-            <path d="M12 8v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-            <circle cx="12" cy="16" r="1" fill="currentColor" />
-          </svg>
-          <span>
-            <strong>{t.signingStoppedLabel}</strong> {errorDetail || t.pdfMayBeProtectedOrEncrypted}
-          </span>
-        </div>
-      )}
+      {(status === 'error' || errorDetail) && <ErrorCard t={t} errorDetail={errorDetail} offline={status === 'error' && loadFailure === 'offline-not-ready'} />}
     </div></CommentNumbersScope>
   );
 }

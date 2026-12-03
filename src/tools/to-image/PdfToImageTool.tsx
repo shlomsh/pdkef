@@ -69,13 +69,13 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
   // an owner-restricted file renders and converts as it is.
   const {
     present, canUndo, canRedo, onPlanChange, handleUndo, handleRedo,
-    file, pageCount, loadId, loadStatus, needsUnlock,
+    file, pageCount, loadId, loadStatus, loadFailure, needsUnlock,
     handleFilesAdded, onIncludeAll, onSkipAll, onInvert, onSelectPages,
   } = usePageToolSession({
     tool: 'pdf-to-image',
     loader: thumbnailPdfLoader,
     unlockKinds: ['needs-password'],
-    messages: t,
+    messages: { ...t, offlineNotReady: sm.offlineNotReady },
     announce: setAnnouncement,
     onPick: () => {
       resetDownloadFlowRef.current();
@@ -205,7 +205,7 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
         <ToolShellBridge>
           {({ requestReplace }) => (
             <>
-              <ErrorMessage>{t.convertFailed}</ErrorMessage>
+              <ErrorMessage title={loadFailure ? '' : undefined}>{loadFailure ? sm.offlineNotReady : t.convertFailed}</ErrorMessage>
               {replaceRow(requestReplace)}
             </>
           )}

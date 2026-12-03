@@ -17,7 +17,7 @@ backend. Working with no connection is a main reason to choose it, and the tool 
 Two consequences follow, and both are the owner's call:
 
 1. **Opening a tool means you intend to use it.** So a tool page fetches everything that tool needs on the
-   first visit, whether or not a file is opened. Like an app, that downloads more than a quick look needs.
+   first visit, whether or not a file is opened. Like an app, that downloads more than a quick look needs. With data saver on or a 2g connection (MEM-44), a tool page waits for a file to be opened before installing.
 2. **Only that tool.** The home page, article pages and other tools are not fetched ahead of need. The unit
    of eager download is one tool.
 
@@ -140,7 +140,7 @@ Measure after each one. The estimates are sums of today's sizes, not builds.
 
 | Page | Worker registers | Installs |
 | --- | --- | --- |
-| A tool page | On the first visit (MEM-43) | That tool's files. Not the home page (MEM-40). |
+| A tool page | On the first visit (MEM-43); with data saver on or a 2g connection, once a file is opened (MEM-44) | That tool's files. Not the home page (MEM-40). |
 | Home, articles, `/drive/`, `/open/` | Only if a file was opened before on this device, or the app is installed (MEM-39) | The open page |
 | The install page | On the first visit | The open page |
 | Any page, app installed | At launch | The home page too, so the app opens offline (MEM-40) |
@@ -167,7 +167,7 @@ change.
 | A2 | Tools change rarely once they settle | Accepting bigger re-downloads after an edit | `git log --since` on `src/tools/<tool>/` against returning-visitor share | Split the tool's bundles finer, vendor code first |
 | A3 | The bill is per request, not per byte | Counting files; merging small files | Vercel's plan page and the usage dashboard | If bytes are billed, the engine's 680 KB becomes the target and merging stops mattering |
 | A4 | A 304 re-check is billed | Not relying on the browser cache for stable-named files | Compare a day's CDN request count with the day's page views and the file counts here | If free, repeat visits without a worker cost almost nothing and less urgency applies there |
-| A5 | Entering a tool means intending to use it | The first-visit install on tool pages (about 20 extra requests) | Share of tool page views that open a file (the page-load funnel, by lane) | If most people leave without opening a file, install on file open instead (MEM-39's rule) and change the airplane line |
+| A5 | Entering a tool means intending to use it | The first-visit install on tool pages (about 20 extra requests) | Share of tool page views that open a file (the page-load funnel, by lane) | If most people leave without opening a file, install on file open instead (MEM-39's rule) and change the airplane line. With data saver on or a 2g connection, a tool page already waits for a file to be opened before installing (MEM-44) |
 | A6 | Offline is a reason people choose PDkef | The whole stance | Installs, offline sessions, what people write in the rating notes | Then the install is cost without benefit; revisit from the top |
 | A7 | We stay on the Hobby plan | Treating 1,000,000 as a hard wall | The plan | A paid plan turns this into a money question, not a survival one |
 | A8 | Deploys happen several times a day | No long cache on stable-named scripts, and the interface guard below instead of fingerprinted names | `git log` on main | With rare deploys, fingerprinted names and long caches may beat stable names, and the guard can go |

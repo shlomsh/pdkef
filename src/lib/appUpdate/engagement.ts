@@ -11,7 +11,8 @@
  * - the page is the install page (a person there asked for offline use),
  * - the page is a tool page (MEM-43: every tool page says "airplane mode still works", so
  *   it must be true for a first-time visitor who has not opened a file; the page carries
- *   a `data-tool-page` marker, no path list lives here),
+ *   a `data-tool-page` marker, no path list lives here), except on data saver or a 2g
+ *   connection (MEM-44), where the install's 1-1.5 MB waits for a file like any other page,
  * - otherwise it waits for a file to be opened (`markFileOpened`, called by
  *   the tool shell) or for the browser's `appinstalled` event.
  *
@@ -70,10 +71,22 @@ interface EngagedDeps {
   pathname?: () => string;
   /** MEM-43: true on a page that shows a tool. */
   toolPage?: () => boolean;
+  /** MEM-44: data saver on, or a 2g connection; a tool page then waits for a file like any other page. */
+  slowConnection?: () => boolean;
   window: {
     addEventListener(type: string, listener: () => void): void;
     removeEventListener(type: string, listener: () => void): void;
   };
+}
+
+interface NetworkInformation {
+  saveData?: boolean;
+  effectiveType?: string;
+}
+
+function browserSlowConnection(): boolean {
+  const connection = (navigator as { connection?: NetworkInformation }).connection;
+  return connection?.saveData === true || /^(slow-)?2g$/.test(connection?.effectiveType ?? '');
 }
 
 function browserEngagedDeps(): EngagedDeps {
@@ -84,6 +97,7 @@ function browserEngagedDeps(): EngagedDeps {
     standalone: safely(() => (navigator as { standalone?: boolean }).standalone, undefined),
     pathname: () => location.pathname,
     toolPage: () => document.querySelector('[data-tool-page]') !== null,
+    slowConnection: browserSlowConnection,
     window,
   };
 }
@@ -103,7 +117,7 @@ export function whenEngaged(deps: EngagedDeps = browserEngagedDeps()): Promise<v
       safely(() => deps.storage?.getItem(FILE_OPENED_KEY) != null, false)
       || deps.standalone === true
       || safely(() => isInstallPage(deps.pathname?.() ?? ''), false)
-      || safely(() => deps.toolPage?.() === true, false)
+      || safely(() => deps.toolPage?.() === true && deps.slowConnection?.() !== true, false)
       || safely(() => deps.matchMedia?.('(display-mode: standalone)').matches === true, false);
     if (synchronous) return finish();
 

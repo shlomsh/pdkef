@@ -82,13 +82,13 @@ export default withIslandBoundary(function PdfSplitTool({
   // open path, PDF filtering, hand-off intake and the bulk actions. What is Split's own is reset in onPick.
   const {
     present, canUndo, canRedo, onPlanChange, handleUndo, handleRedo,
-    file, workingFile, pageCount, loadId, loadStatus, needsUnlock,
+    file, workingFile, pageCount, loadId, loadStatus, loadFailure, needsUnlock,
     handleFilesAdded, onIncludeAll, onSkipAll, onInvert, onSelectPages,
   } = usePageToolSession({
     tool: 'split',
     loader: repairedPdfLoader,
     unlockKinds: ['needs-password', 'owner-restricted'],
-    messages: t,
+    messages: { ...t, offlineNotReady: sm.offlineNotReady },
     announce: setAnnouncement,
     onPick: () => {
       resetDownloadFlowRef.current();
@@ -193,8 +193,8 @@ export default withIslandBoundary(function PdfSplitTool({
   );
 
   const failure = (
-    <ErrorMessage>
-      {withSlot(t.splitFailedBody, '{unlock}', <a href="/unlock/">{t.unlockLink}</a>)}
+    <ErrorMessage title={loadFailure ? '' : undefined}>
+      {loadFailure ? sm.offlineNotReady : withSlot(t.splitFailedBody, '{unlock}', <a href="/unlock/">{t.unlockLink}</a>)}
     </ErrorMessage>
   );
 

@@ -300,6 +300,33 @@ describe('what the island reports (DEBT-44)', () => {
     expect(await failedEvents()).toEqual([]);
   });
 
+  // MEM-44: the PDF engine chunk failing to load with no connection is not a bad file.
+  describe('the PDF engine could not be fetched', () => {
+    class EngineMissingFile extends File {
+      override async arrayBuffer(): Promise<ArrayBuffer> {
+        throw new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
+      }
+    }
+    const pick = async (isOnline: () => boolean) => {
+      act(() => render(<PdfMergeTool isOnline={isOnline} />, host));
+      await addToIsland([await pagesPdf([100, 100], 'a.pdf'), new EngineMissingFile(['x'], 'b.pdf', { type: 'application/pdf' })]);
+      await waitUntil(() => alertText() !== undefined);
+      await harness.flush();
+    };
+
+    it('offline: shows only the offline line and reports nothing', async () => {
+      await pick(() => false);
+      expect(alertText()).toBe("You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.");
+      expect(harness.reports()).toEqual([]);
+    });
+
+    it('online: the same failure is the unreadable-file error and is reported', async () => {
+      await pick(() => true);
+      expect(alertText()).toContain('"b.pdf" could not be read');
+      expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'inspect_pdf' }]);
+    });
+  });
+
   it('still counts a failure of the merge run itself', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const bytes = new Uint8Array(await (await pagesPdf([110, 110], 'b.pdf')).arrayBuffer());

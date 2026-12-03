@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdf as loadEditorPdf, type PdfLoadController, type PdfLoadMessages } from '#editor/workspace/loadPdf.ts';
 import {
@@ -110,6 +110,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   optionsRef.current = options;
 
   const fileBytesRef = useRef<ArrayBuffer | null>(null);
+  const [loadFailure, setLoadFailure] = useState<'offline-not-ready' | null>(null); // MEM-44: why the load failed, for the card
   const retireDocument = useDocumentRetirement(pdfDocument);
   const loadIdRef = useRef(0);
   const loadControllerRef = useRef<PdfLoadController | null>(null);
@@ -154,7 +155,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     const live = optionsRef.current;
     const m = live.messages;
     await loadEditorPdf({
-      file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, clearDraft,
+      file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, clearDraft, setLoadFailure,
       setStatus: live.setLoadStatus,
       setAnnouncement: live.setAnnouncement,
       messages: pdfBytes && m.pictureLoadedTemplate ? { ...m.load, loadedTemplate: m.pictureLoadedTemplate } : m.load,
@@ -241,12 +242,11 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   }, []);
 
   return {
-    handleFilesAdded,
+    handleFilesAdded, loadFailure,
     loadPdf,
     /** The source PDF's bytes as last loaded: what draft autosave and export read. */
     fileBytesRef,
-    loadStartedRef,
-    loadIdRef,
+    loadStartedRef, loadIdRef,
     loadControllerRef,
     clearDraft,
     isRestoring,

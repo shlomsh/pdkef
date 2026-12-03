@@ -379,6 +379,8 @@ export interface SignMessages {
    * these four keys are only where Sign sources that param's overrides from. */
   pdfLoadTimeout: string;
   pdfLoadFailedGeneric: string;
+  /** MEM-44: the PDF engine could not be fetched and there is no connection. */
+  pdfOfflineNotReady: string;
   pdfRestoredTemplate: string;
   pdfLoadedTemplate: string;
   lang: string;

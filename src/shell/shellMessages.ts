@@ -62,6 +62,8 @@ export interface DownloadMessages {
  * since the dropzone and the confirmations are the shell, not the editor.
  */
 export interface ShellMessages {
+  /** MEM-44: a page tool's PDF engine could not be fetched and there is no connection; the file is fine. */
+  offlineNotReady: string;
   dropHereMany: string;
   dropHereOne: string;
   /** Replaces the sheet's heading, by CSS alone, while a file is dragged over the page. */
@@ -193,6 +195,7 @@ export interface ShellMessages {
 }
 
 export const englishShellMessages: ShellMessages = {
+  offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
   dropHereMany: 'Drop PDFs here',
   dropHereOne: 'Drop PDF here',
   dragCaptionMany: 'Let go to add your files',
@@ -300,6 +303,7 @@ export const englishShellMessages: ShellMessages = {
 };
 
 export const hebrewShellMessages: ShellMessages = {
+  offlineNotReady: 'אין חיבור לאינטרנט, והכלי עוד לא סיים להתכונן לעבודה בלי רשת. התחברו פעם נוספת ופתחו את הקובץ שוב.',
   dropHereMany: 'גררו לכאן קבצי PDF',
   dropHereOne: 'גררו לכאן קובץ PDF',
   dragCaptionMany: 'גררו לכאן כדי להוסיף קבצים',

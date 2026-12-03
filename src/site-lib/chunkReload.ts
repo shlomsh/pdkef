@@ -22,6 +22,7 @@
  * injected dependencies so it runs against fakes. The reporter loads on demand
  * (appUpdate.ts does the same): every page carries this file, few ever need it.
  */
+import { isChunkLoadFailure } from '#lib/app/chunkLoadFailure.ts';
 import { flushBeforeUpdateReload, isUpdateHeld } from '#lib/appUpdate/updateHolds.ts';
 
 /** @testSeam */
@@ -29,15 +30,6 @@ export const CHUNK_RELOAD_WINDOW_MS = 60_000;
 const STORAGE_KEY = 'pdkef:chunk-reload-at';
 // Long enough for a navigation that cancelled module loads to unload this page first.
 const SETTLE_MS = 1500;
-
-// Each browser's own wording of a failed dynamic import, then (MEM-51) the guard's own error and the link errors
-// of a shared chunk that has no guard export yet; scripts/chunkInterfaceGuard.mjs owns both names.
-const IMPORT_FAILURE = /failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module|pdkef:chunk-interface-mismatch|\bpdkefIface\b/i;
-
-/** @testSeam */
-export function isChunkLoadFailure(reason: unknown): boolean {
-  return reason instanceof Error && IMPORT_FAILURE.test(reason.message);
-}
 
 type ChunkReloadDecision = 'reload' | 'report-held' | 'report-repeat' | 'report-unrecorded' | 'report-offline';
 

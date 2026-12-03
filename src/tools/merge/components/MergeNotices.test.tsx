@@ -30,6 +30,7 @@ describe('MergeNotices', () => {
         unlockHref="/unlock/"
         onRemove={() => {}}
         t={englishMergeMessages}
+        offlineNotReady="offline line"
         {...props}
       />,
       container,

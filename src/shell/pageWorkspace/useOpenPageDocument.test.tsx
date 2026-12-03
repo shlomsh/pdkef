@@ -179,4 +179,46 @@ describe('useOpenPageDocument', () => {
     await flush();
     expect(recentActions().at(-1)).toMatch(/replace_file/);
   });
+
+  // MEM-44: the PDF engine chunk failing to load with no connection is not a bad file.
+  describe('the PDF engine could not be fetched', () => {
+    const chunkFailure = () => new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
+    const offlineMessages = { ...messages, offlineNotReady: 'offline, not ready' };
+
+    it('offline: announces the offline line and reports nothing', async () => {
+      vi.spyOn(console, 'error');
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+      vi.mocked(loadPdfWithPages).mockRejectedValueOnce(chunkFailure());
+      mount({ messages: offlineMessages, isOnline: () => false });
+      await act(async () => { current.open(await pdfOfPages('a.pdf', 1)); });
+      await waitUntil(() => current.loadStatus === 'error');
+      expect(announce).toHaveBeenLastCalledWith('offline, not ready');
+      expect(reportError).not.toHaveBeenCalledWith('pdf_tool_run', expect.anything(), 'load_document');
+      expect(current.loadFailure).toBe('offline-not-ready');
+    });
+
+    it('a later successful open clears the offline failure', async () => {
+      vi.spyOn(console, 'error');
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+      vi.mocked(loadPdfWithPages).mockRejectedValueOnce(chunkFailure());
+      mount({ messages: offlineMessages, isOnline: () => false });
+      await act(async () => { current.open(await pdfOfPages('a.pdf', 1)); });
+      await waitUntil(() => current.loadFailure === 'offline-not-ready');
+      await act(async () => { current.open(await pdfOfPages('b.pdf', 2)); });
+      await waitUntil(() => current.loadStatus === 'idle' && current.pageCount === 2);
+      expect(current.loadFailure).toBeNull();
+    });
+
+    it('online: the same failure is the generic one and is reported', async () => {
+      vi.spyOn(console, 'error');
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+      vi.mocked(loadPdfWithPages).mockRejectedValueOnce(chunkFailure());
+      mount({ messages: offlineMessages, isOnline: () => true });
+      await act(async () => { current.open(await pdfOfPages('a.pdf', 1)); });
+      await waitUntil(() => current.loadStatus === 'error');
+      expect(announce).toHaveBeenLastCalledWith('failed');
+      expect(current.loadFailure).toBeNull();
+      expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.anything(), 'load_document');
+    });
+  });
 });

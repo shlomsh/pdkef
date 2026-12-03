@@ -3,6 +3,7 @@ import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { classifyPdfOpen } from '#lib/pdf/pdfEncryption.ts';
+import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 
 type LoadStatus = 'loading' | 'editing' | 'error';
 
@@ -21,6 +22,8 @@ export interface PdfLoadMessages {
   loadFailed?: string;
   restoredTemplate?: string;
   loadedTemplate?: string;
+  /** MEM-44: the PDF engine could not be fetched and there is no connection; the file is fine. */
+  offlineNotReady?: string;
 }
 
 const englishPdfLoadMessages: Required<PdfLoadMessages> = {
@@ -28,6 +31,7 @@ const englishPdfLoadMessages: Required<PdfLoadMessages> = {
   loadFailed: 'Failed to load PDF file.',
   restoredTemplate: 'Restored your last draft of "{name}".',
   loadedTemplate: 'Loaded PDF "{name}" with {pages} pages.',
+  offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
 };
 
 function formatPdfLoadMessage(template: string, params: Record<string, string | number>): string {
@@ -60,6 +64,13 @@ interface PdfLoadOptions {
    * report, no `onDocument`. A tool that passes none (Sign) loads exactly as before.
    */
   onNeedsUnlock?: (kind: 'needs-password' | 'owner-restricted') => void;
+  /**
+   * MEM-44: why the load failed, where the card needs more than the status. Null when a load starts;
+   * 'offline-not-ready' when the engine could not be fetched offline (the file is fine).
+   */
+  setLoadFailure?: (failure: 'offline-not-ready' | null) => void;
+  /** Read at the catch; a test supplies it. */
+  isOnline?: () => boolean;
 }
 
 export interface PdfLoadController {
@@ -96,6 +107,8 @@ export async function loadPdf({
   messages,
   onNeedsUnlock,
   retireDocument,
+  setLoadFailure,
+  isOnline = () => navigator.onLine,
 }: PdfLoadOptions) {
   const t: Required<PdfLoadMessages> = { ...englishPdfLoadMessages, ...messages };
   // A replacement is an ownership transfer: make the old load unable to write
@@ -125,6 +138,7 @@ export async function loadPdf({
   };
   loadControllerRef.current = controller;
   initialize();
+  setLoadFailure?.(null);
   setStatus('loading');
 
   const isCurrent = () => !cancelled && loadIdRef.current === loadId && loadControllerRef.current === controller;
@@ -180,6 +194,12 @@ export async function loadPdf({
     if (!isCurrent()) return;
     if (onNeedsUnlock && Reflect.get(Object(error), 'name') === 'PasswordException') {
       onNeedsUnlock(classifyPdfOpen({ opened: false, error }) as 'needs-password');
+      return;
+    }
+    // MEM-44: not a bug and not a bad file, so nothing is reported.
+    if (isOfflineEngineFailure(error, isOnline())) {
+      if (isCurrent()) setLoadFailure?.('offline-not-ready');
+      fail(t.offlineNotReady);
       return;
     }
     reportError('pdf_render', error, 'load_document');

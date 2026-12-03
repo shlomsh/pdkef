@@ -1,11 +1,13 @@
 import { formatMessage } from '#lib/text/formatMessage.ts';
+import ErrorMessage from '#shell/ErrorMessage.tsx';
+import { englishShellMessages } from '#shell/shellMessages.ts';
 import pdfToolStyles from '#shell/PdfTool.module.css';
 import { englishScanMessages as t } from '../messages.ts';
 
 /** A picked file that is not among the pages: 'type' is a file that is not a photo or PDF, 'pdf' a PDF that could not be opened. */
 export interface SkippedFile {
   name: string;
-  reason: 'type' | 'pdf';
+  reason: 'type' | 'pdf' | 'offline';
 }
 
 /** The skipped list with these added, a name already there kept once. */
@@ -18,7 +20,8 @@ export function addSkipped(current: SkippedFile[], more: SkippedFile[]): Skipped
 export default function ScanSkippedNotice({ names: files }: { names: SkippedFile[] }) {
   const types = files.filter((f) => f.reason === 'type');
   const pdfs = files.filter((f) => f.reason === 'pdf').map((f) => f.name);
-  if (types.length === 0 && pdfs.length === 0) return null;
+  const offline = files.some((f) => f.reason === 'offline');
+  if (types.length === 0 && pdfs.length === 0 && !offline) return null;
   return (
     <>
       {types.length > 0 && (
@@ -28,6 +31,7 @@ export default function ScanSkippedNotice({ names: files }: { names: SkippedFile
             : formatMessage(t.skippedMany, { count: types.length })}
         </p>
       )}
+      {offline && <ErrorMessage title="">{englishShellMessages.offlineNotReady}</ErrorMessage>}
       {pdfs.length > 0 && (
         <p class={pdfToolStyles['hint-message']} role="status">
           {pdfs.length === 1

@@ -94,6 +94,31 @@ describe('whenEngaged', () => {
     expect(await track(whenEngaged(deps)).isDone()).toBe(true);
   });
 
+  it('a tool page on a slow connection stays pending (MEM-44)', async () => {
+    const { deps } = engagedDeps({ toolPage: () => true, slowConnection: () => true });
+    expect(await track(whenEngaged(deps)).isDone()).toBe(false);
+  });
+
+  it('a tool page on a slow connection resolves when a file is opened', async () => {
+    const { deps, win } = engagedDeps({ toolPage: () => true, slowConnection: () => true });
+    const t = track(whenEngaged(deps));
+    expect(await t.isDone()).toBe(false);
+    win.fire(FILE_OPENED_EVENT);
+    expect(await t.isDone()).toBe(true);
+  });
+
+  it('a tool page on a normal connection still resolves at once', async () => {
+    const { deps } = engagedDeps({ toolPage: () => true, slowConnection: () => false });
+    expect(await track(whenEngaged(deps)).isDone()).toBe(true);
+  });
+
+  it('a stored file, standalone and the install page still win on a slow connection', async () => {
+    const slow = { slowConnection: () => true };
+    expect(await track(whenEngaged(engagedDeps({ ...slow, storage: { getItem: (k: string) => (k === FILE_OPENED_KEY ? '1' : null) } }).deps)).isDone()).toBe(true);
+    expect(await track(whenEngaged(engagedDeps({ ...slow, standalone: true }).deps)).isDone()).toBe(true);
+    expect(await track(whenEngaged(engagedDeps({ ...slow, pathname: () => '/install-pdf-app/' }).deps)).isDone()).toBe(true);
+  });
+
   it('does not resolve for a page that is not a tool page, or when the marker check throws', async () => {
     expect(await track(whenEngaged(engagedDeps({ toolPage: () => false }).deps)).isDone()).toBe(false);
     expect(await track(whenEngaged(engagedDeps({ toolPage: () => { throw new Error('no document'); } }).deps)).isDone()).toBe(false);

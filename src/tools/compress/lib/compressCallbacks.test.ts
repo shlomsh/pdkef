@@ -44,7 +44,8 @@ function realCompare() {
   return ref;
 }
 
-function setup(fileName = 'photo.png', { gateOpen = true } = {}) {
+function setup(fileName = 'photo.png', { gateOpen = true, online = true } = {}) {
+  const onOffline = vi.fn();
   const file = new File([new Uint8Array(100)], fileName, { type: 'image/png' });
   const machine = realMachine();
   act(() => {
@@ -60,8 +61,11 @@ function setup(fileName = 'photo.png', { gateOpen = true } = {}) {
     currentFileRef: { current: file },
     optionsRef: { current: { level: 'medium', targetKB: 5, flatten: false } },
     setAnnouncement: setAnnouncement as never,
+    offlineNotReady: 'offline line',
+    onOffline,
+    isOnline: () => online,
   });
-  return { file, machine, compare, setAnnouncement, callbacks };
+  return { file, machine, compare, setAnnouncement, callbacks, onOffline };
 }
 
 describe('superseded', () => {
@@ -104,6 +108,32 @@ describe('createCompressCallbacks', () => {
   it('fail announces the image failure for an image file', () => {
     const { callbacks, setAnnouncement } = setup();
     callbacks.fail(new Error('boom'));
+    expect(setAnnouncement).toHaveBeenCalledWith(t.imageFailed);
+  });
+
+  // MEM-44: the PDF engine chunk failing to load with no connection is not a bad file.
+  it('fail says the offline line when the engine chunk could not be fetched offline', () => {
+    const { callbacks, setAnnouncement } = setup('photo.png', { online: false });
+    callbacks.fail(new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js'));
+    expect(setAnnouncement).toHaveBeenCalledWith('offline line');
+  });
+
+  it('fail records the offline failure once, at the catch, for the card to read', () => {
+    const { callbacks, onOffline } = setup('photo.png', { online: false });
+    const err = new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
+    callbacks.fail(err);
+    expect(onOffline).toHaveBeenCalledExactlyOnceWith(err);
+  });
+
+  it('fail records nothing for the same error online', () => {
+    const { callbacks, onOffline } = setup('photo.png', { online: true });
+    callbacks.fail(new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js'));
+    expect(onOffline).not.toHaveBeenCalled();
+  });
+
+  it('fail keeps the generic failure for the same error online', () => {
+    const { callbacks, setAnnouncement } = setup('photo.png', { online: true });
+    callbacks.fail(new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js'));
     expect(setAnnouncement).toHaveBeenCalledWith(t.imageFailed);
   });
 

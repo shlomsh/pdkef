@@ -2,6 +2,8 @@ import { useRef, useState } from 'preact/hooks';
 import { protectPdf, unlockPdf, UnreadablePdfError, WrongPasswordError } from './lib/security.js';
 import { isPdfFile } from '#lib/handoff/fileKind.js';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
+import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
+import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { useObjectUrls } from '#lib/output/useObjectUrls.js';
@@ -25,11 +27,12 @@ import { outputFileName } from './lib/outputName.ts';
 import { englishSecurityMessages, type SecurityMessages } from './messages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
-export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', navigate = (href) => { window.location.href = href; }, messages }: {
+export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', navigate = (href) => { window.location.href = href; }, messages, shellMessages, isOnline = () => navigator.onLine }: {
   intent?: string;
   /** Tests only: jsdom cannot navigate. */
   navigate?: (href: string) => void;
   messages?: Partial<SecurityMessages>;
+  shellMessages?: Partial<ShellMessages>; isOnline?: () => boolean;
 }) {
   const t: SecurityMessages = { ...englishSecurityMessages, ...messages };
   // The result cell before there is a mode: the encryption check is running, or the file could not be read.
@@ -40,6 +43,7 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
   // Not the file's fault: the unlock itself threw something other than a password or a read error.
   const UNLOCK_FAILED = t.unlockFailed;
   const PROTECT_FAILED = t.protectFailed;
+  const OFFLINE_NOT_READY = shellMessages?.offlineNotReady ?? englishShellMessages.offlineNotReady;
   const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState('idle'); // idle | processing | done | error
@@ -111,27 +115,25 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
       outputGenerationRef.current += 1;
       setOutputBlob(blob);
       setStatus('done');
-      setAnnouncement(sourceMode === 'unlock'
-        ? t.readyUnlocked
-        : t.readyProtected
-      );
+      setAnnouncement(sourceMode === 'unlock' ? t.readyUnlocked : t.readyProtected);
     } catch (err) {
       console.error(err);
       // Same rule on the way out: a failure for a file nobody is looking at
       // any more must not put the loaded one into an error state.
       if (!run.isCurrent()) return;
       const wrongPassword = err instanceof WrongPasswordError;
+      const offline = isOfflineEngineFailure(err, isOnline()); // MEM-44: shown alone, never reported
       // A file that would not open wraps what pdf-lib threw; report that, it is the frame that says where.
-      if (!wrongPassword) reportError('pdf_tool_run', err instanceof UnreadablePdfError && err.cause instanceof Error ? err.cause : err, sourceMode);
+      if (!wrongPassword && !offline) reportError('pdf_tool_run', err instanceof UnreadablePdfError && err.cause instanceof Error ? err.cause : err, sourceMode);
       run.settle();
       setStatus('error');
-      setErrorText(sourceMode !== 'unlock' ? PROTECT_FAILED : wrongPassword ? WRONG_PASSWORD : err instanceof UnreadablePdfError ? DAMAGED : UNLOCK_FAILED);
+      setErrorText(offline ? OFFLINE_NOT_READY : sourceMode !== 'unlock' ? PROTECT_FAILED : wrongPassword ? WRONG_PASSWORD : err instanceof UnreadablePdfError ? DAMAGED : UNLOCK_FAILED);
       if (wrongPassword) {
         setAnnouncement(t.incorrectPassword);
         passwordRef.current?.focus();
         passwordRef.current?.select();
       } else {
-        setAnnouncement(sourceMode === 'unlock' ? (err instanceof UnreadablePdfError ? DAMAGED : UNLOCK_FAILED) : (err as Error).message || t.errorFallback);
+        setAnnouncement(offline ? OFFLINE_NOT_READY : sourceMode === 'unlock' ? (err instanceof UnreadablePdfError ? DAMAGED : UNLOCK_FAILED) : (err as Error).message || t.errorFallback);
       }
     }
   };
@@ -139,7 +141,6 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
   const handleFilesAdded = async (files: FileList | File[], from: string | null = null) => {
     const incoming = Array.from(files).filter((f) => isPdfFile(f));
     if (incoming.length === 0) return;
-    
     const selectedFile = incoming[0];
     setFile(selectedFile);
     setPassword('');
@@ -158,12 +159,13 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
     } catch (err) {
       console.error(err);
       if (!run.isCurrent()) return;
-      reportError('pdf_tool_run', err, 'check_encryption');
+      const offline = isOfflineEngineFailure(err, isOnline());
+      if (!offline) reportError('pdf_tool_run', err, 'check_encryption');
       run.settle();
-      const message = t.openFailed;
+      const message = offline ? OFFLINE_NOT_READY : t.openFailed;
       setReadError(message);
       setStatus('error');
-      setAnnouncement(formatMessage(t.couldNotRead, { message }));
+      setAnnouncement(offline ? message : formatMessage(t.couldNotRead, { message }));
       return;
     }
     // A slower check on a file that has since been replaced must not decide
@@ -242,12 +244,12 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
           </div>
           <div class={styles.controls}>
           {!mode && status === 'error' && readError && (
-            <ErrorMessage title={t.readErrorTitle}>{readError}</ErrorMessage>
+            <ErrorMessage title={readError === OFFLINE_NOT_READY ? '' : t.readErrorTitle}>{readError}</ErrorMessage>
           )}
           {mode && (noPassword ? (
             <p class={styles.line}>
               {status === 'error'
-                ? t.noPasswordFailed
+                ? (errorText === OFFLINE_NOT_READY ? null : t.noPasswordFailed)
                 : status === 'done'
                   ? t.noPasswordDone
                   : status === 'processing' ? t.noPasswordProcessing : t.noPasswordTakesOff}
@@ -278,7 +280,7 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
             </form>
           ))}
 
-          {mode && status === 'error' && <ErrorMessage>{errorText}</ErrorMessage>}
+          {mode && status === 'error' && <ErrorMessage title={errorText === OFFLINE_NOT_READY ? '' : undefined}>{errorText}</ErrorMessage>}
           </div>
 
           {preview ? <PagePreview plan={preview} source={previewSource} failed={status === 'error'} label={t.firstPageLabel} /> : (

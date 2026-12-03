@@ -114,6 +114,17 @@ describe('useEditorFileSession', () => {
     expect(spies.setLoadStatus).toHaveBeenLastCalledWith('editing');
   });
 
+  it('holds the load failure the loader reports and clears it when the next load starts', async () => {
+    const { session } = mount();
+    expect(session().loadFailure).toBeNull();
+    await act(async () => { await session().handleFilesAdded([pdf('one.pdf')]); });
+    const report = mockedLoad.mock.calls[0][0].setLoadFailure!;
+    act(() => report('offline-not-ready'));
+    expect(session().loadFailure).toBe('offline-not-ready');
+    await act(async () => { await session().handleFilesAdded([pdf('two.pdf')]); });
+    expect(session().loadFailure).toBeNull();
+  });
+
   it('says so, and loads nothing, when no picked file is a PDF', async () => {
     const { spies, session } = mount();
     await act(async () => { await session().handleFilesAdded([new File(['x'], 'notes.txt')]); });

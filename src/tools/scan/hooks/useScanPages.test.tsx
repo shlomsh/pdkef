@@ -12,6 +12,7 @@ import { FULL_QUAD } from '../lib/quad.ts';
 import { initialScanState, reduceScan } from '../state/scanState.ts';
 import type { ScanWork } from '../state/scanWork.ts';
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
+import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { brokenPhoto } from '../../../test/support/scanPhotos.ts';
 
 // The pipeline runs for real; the spy only lets a test see whether its warp was asked for.
@@ -22,20 +23,23 @@ describe('useScanPages', () => {
   let host: HTMLDivElement;
   let pages: ReturnType<typeof useScanPages>;
   let work: ScanWork;
+  let board: ReturnType<typeof useScanBoard>;
+  let online = true;
 
   // The hooks the island builds it from, none of them replaced. The page list stays empty: no page is
   // watched for a result, so a test hands the queue the one run it looks at.
   function Probe() {
     const [, dispatch] = useReducer(reduceScan, initialScanState);
     const settings = useScanSettings();
-    const board = useScanBoard();
+    board = useScanBoard();
     const refs = useScanRefs();
     work = refs.work;
-    pages = useScanPages({ pages: [], setPages: () => undefined, work, unmountedRef: refs.unmountedRef, dispatch, settings, ...board });
+    pages = useScanPages({ pages: [], setPages: () => undefined, work, unmountedRef: refs.unmountedRef, dispatch, settings, ...board, isOnline: () => online });
     return null;
   }
 
   beforeEach(() => {
+    online = true;
     harness = installToolHarness({ trackIndexedDb: true });
     host = document.createElement('div');
     act(() => { render(<Probe />, host); });
@@ -64,6 +68,32 @@ describe('useScanPages', () => {
     await busy;
     expect(await outcome).toBe('AbortError');
     expect(pipeline.processPage).not.toHaveBeenCalled();
+  });
+
+  // MEM-44: the pipeline chunk failing to load with no connection is not an unreadable photo.
+  describe('the pipeline chunk could not be fetched', () => {
+    const chunkFailure = () => new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/scanPipeline.js');
+    const addOne = async () => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the chunk fails only when the network is gone, which jsdom cannot show.
+      vi.mocked(pipeline.inspectPhoto).mockRejectedValueOnce(chunkFailure());
+      act(() => { pages.addFiles([brokenPhoto('a.jpg')]); });
+      await waitUntil(() => expect(pipeline.inspectPhoto).toHaveBeenCalled());
+      await harness.flush();
+      await act(async () => { await work.enqueue(async () => undefined); });
+    };
+
+    it('offline: leaves the offline notice and reports nothing', async () => {
+      online = false;
+      await addOne();
+      expect(board.rejectedFiles).toEqual([{ name: 'a.jpg', reason: 'offline' }]);
+      expect(harness.reports()).toEqual([]);
+    });
+
+    it('online: the same failure is reported and no offline notice shows', async () => {
+      await addOne();
+      expect(board.rejectedFiles).toEqual([]);
+      expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'scan_inspect_photo' }]);
+    });
   });
 
   it('runs the warp with the page\'s own arguments when nothing moved before its turn', async () => {

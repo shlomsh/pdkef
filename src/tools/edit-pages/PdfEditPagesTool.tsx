@@ -60,13 +60,13 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
   // pdf-lib stays lazy: the loader imports it on the first pick.
   const {
     present, canUndo, canRedo, onPlanChange, handleUndo, handleRedo,
-    file, workingFile, pageCount, loadId, loadStatus, needsUnlock,
+    file, workingFile, pageCount, loadId, loadStatus, loadFailure, needsUnlock,
     handleFilesAdded, onIncludeAll, onSkipAll, onInvert,
   } = usePageToolSession({
     tool: 'edit-pdf',
     loader: repairedPdfLoader,
     unlockKinds: ['needs-password', 'owner-restricted'],
-    messages: t,
+    messages: { ...t, offlineNotReady: sm.offlineNotReady },
     announce: setAnnouncement,
     onPick: () => {
       resetDownloadFlowRef.current();
@@ -154,8 +154,8 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
   );
 
   const failure = (
-    <ErrorMessage>
-      {t.failureLead} <a href="/unlock/">{t.failureUnlock}</a> {t.failureTail}
+    <ErrorMessage title={loadFailure ? '' : undefined}>
+      {loadFailure ? sm.offlineNotReady : <>{t.failureLead} <a href="/unlock/">{t.failureUnlock}</a> {t.failureTail}</>}
     </ErrorMessage>
   );
 

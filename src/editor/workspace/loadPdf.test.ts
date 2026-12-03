@@ -209,4 +209,80 @@ describe('loadPdf lifecycle', () => {
       expect(config.setStatus).toHaveBeenLastCalledWith('error');
     });
   });
+
+  // MEM-44: the engine chunk failing to load with no connection is not a bad file.
+  describe('the PDF engine could not be fetched', () => {
+    const OFFLINE_LINE = "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.";
+    const chunkFailure = () => new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
+
+    it('offline: announces the offline line and reports nothing', async () => {
+      vi.spyOn(console, 'error');
+      vi.mocked(reportError).mockClear();
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+      vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+      const config = options({ isOnline: () => false });
+
+      await loadPdf(config);
+
+      expect(config.setStatus).toHaveBeenLastCalledWith('error');
+      expect(config.setAnnouncement).toHaveBeenLastCalledWith(OFFLINE_LINE);
+      expect(reportError).not.toHaveBeenCalled();
+    });
+
+    it('offline: tells setLoadFailure, after clearing it at the start', async () => {
+      vi.spyOn(console, 'error');
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+      vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+      const setLoadFailure = vi.fn();
+      await loadPdf(options({ isOnline: () => false, setLoadFailure }));
+      expect(setLoadFailure.mock.calls).toEqual([[null], ['offline-not-ready']]);
+    });
+
+    it('online: the same failure never sets the offline value', async () => {
+      vi.spyOn(console, 'error');
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+      vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+      const setLoadFailure = vi.fn();
+      await loadPdf(options({ isOnline: () => true, setLoadFailure }));
+      expect(setLoadFailure.mock.calls).toEqual([[null]]);
+    });
+
+    it('online: the same failure is the generic one and is reported', async () => {
+      vi.spyOn(console, 'error');
+      vi.mocked(reportError).mockClear();
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+      vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+      const config = options({ isOnline: () => true });
+
+      await loadPdf(config);
+
+      expect(config.setAnnouncement).toHaveBeenLastCalledWith('Failed to load PDF file.');
+      expect(reportError).toHaveBeenCalledOnce();
+    });
+
+    it('offline: a damaged file is still the generic failure', async () => {
+      vi.spyOn(console, 'error');
+      const config = options({ bytes: toBuffer(fixture('truncated')), isOnline: () => false });
+
+      await loadPdf(config);
+
+      expect(config.setAnnouncement).toHaveBeenLastCalledWith('Failed to load PDF file.');
+    });
+
+    it('offline: a password file still reaches the unlock callback', async () => {
+      const onNeedsUnlock = vi.fn();
+      const config = options({ bytes: toBuffer(fixture('needs-password')), onNeedsUnlock, isOnline: () => false });
+      await loadPdf(config);
+      expect(onNeedsUnlock).toHaveBeenCalledExactlyOnceWith('needs-password');
+    });
+
+    it('uses a supplied message', async () => {
+      vi.spyOn(console, 'error');
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+      vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+      const config = options({ isOnline: () => false, messages: { offlineNotReady: 'שלום' } });
+      await loadPdf(config);
+      expect(config.setAnnouncement).toHaveBeenLastCalledWith('שלום');
+    });
+  });
 });

@@ -111,6 +111,7 @@ type FlatProps = {
   handoffFailed?: boolean;
   onHandoff?: (tool: string) => void;
   errorDetail?: string | null;
+  loadFailure?: 'offline-not-ready' | null;
   fieldNavigation?: ComponentProps<typeof PdfWorkspace>['fieldNavigation'];
   messages?: ComponentProps<typeof PdfWorkspace>['messages'];
 };
@@ -141,6 +142,7 @@ function defaultProps(overrides: Partial<FlatProps> = {}): Omit<ComponentProps<t
   return {
     status: f.status,
     errorDetail: f.errorDetail,
+    loadFailure: f.loadFailure,
     fieldNavigation: f.fieldNavigation,
     messages: f.messages,
     document: { numPages: f.numPages, pageSizes: f.pageSizes, formRegions: f.formRegions, pdfDocument: f.pdfDocument },
@@ -241,6 +243,17 @@ describe('PdfWorkspace Component', () => {
       document.body.removeChild(host);
       host = null;
     }
+  });
+
+  it('shows only the offline line when the engine could not load offline', () => {
+    host = mountWorkspace({ state: testState(), props: { status: 'error', loadFailure: 'offline-not-ready' } });
+    const card = host.querySelector('[role="alert"]')!;
+    expect(card.textContent).toBe(englishSignMessages.pdfOfflineNotReady);
+  });
+
+  it('keeps the generic error line for any other failed load', () => {
+    host = mountWorkspace({ state: testState(), props: { status: 'error', loadFailure: null } });
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain(englishSignMessages.pdfMayBeProtectedOrEncrypted);
   });
 
   it('keeps the same rendered page mounted while signing', () => {

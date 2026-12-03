@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
+import { englishShellMessages } from '#shell/shellMessages.ts';
 import NeedsUnlock, { type NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import { FileActions } from '#shell/ToolShell.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
@@ -58,7 +59,7 @@ export default withIslandBoundary(function PdfHighlightTool() {
     status,
     setLoadStatus: setStatus,
     setAnnouncement,
-    messages: { invalidPdf: t.invalidPdf, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted },
+    messages: { invalidPdf: t.invalidPdf, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted, load: { offlineNotReady: englishShellMessages.offlineNotReady } },
     onNeedsUnlock: setNeedsUnlock,
     prepareFile: readBackAnnotations,
     initialize: ({ file: selected, preset }) => {
@@ -127,9 +128,16 @@ export default withIslandBoundary(function PdfHighlightTool() {
       )}
 
       {status === 'error' && !needsUnlock && (
-        <ErrorMessage title={t.didntOpen} fullWidth>
-          <LoadErrorBody />
-        </ErrorMessage>
+        session.loadFailure === 'offline-not-ready' ? (
+          <ErrorMessage title="" fullWidth>
+            {englishShellMessages.offlineNotReady}
+            <FileActions />
+          </ErrorMessage>
+        ) : (
+          <ErrorMessage title={t.didntOpen} fullWidth>
+            <LoadErrorBody />
+          </ErrorMessage>
+        )
       )}
     </BasePdfTool>
   );

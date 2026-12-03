@@ -7,6 +7,7 @@ import { moveEntry } from '#lib/pages/pageOrder.js';
 import { renderThumbnail } from '#lib/pdf/thumbnails.js';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { inspectPdf } from '../lib/merge.js';
 import { reportableCause } from '../lib/reportableCause.ts';
 import { toEntry, type FileEntry, type Model, type SortMode } from '../lib/mergeModel.ts';
@@ -26,6 +27,8 @@ import type { MergeAction } from '../state/mergeState.ts';
 import type { MergeMessages } from '../messages';
 
 interface Options {
+  /** Read at the catch (MEM-44: an engine chunk missing offline is not a bad file, and not reported); a test supplies it. */
+  isOnline?: () => boolean;
   model: Model;
   commitModel: (update: (current: Model) => Model) => void;
   amendModel: (update: (snapshot: Model) => Model) => void;
@@ -36,6 +39,9 @@ interface Options {
   t: MergeMessages;
 }
 
+// Module-level so the default has one identity: a fresh arrow per render would change inspectEntry's deps every render.
+const browserOnline = () => navigator.onLine;
+
 /**
  * Every way the file list changes: adding, inspecting, removing, reordering
  * and sorting. Document edits go through the history stack: a user edit is a
@@ -43,7 +49,7 @@ interface Options {
  * is an `amend`, so Undo can never take it away. The decisions themselves
  * are pure functions in mergePlan.ts.
  */
-export function useMergeFiles({ model, commitModel, amendModel, dispatch, announce, takeDropPosition, t }: Options) {
+export function useMergeFiles({ model, commitModel, amendModel, dispatch, announce, takeDropPosition, t, isOnline = browserOnline }: Options) {
   const { entries, plan } = model;
   /* MERGE-10: the plan index a file dropped onto the grid wants, recorded per
      new entry and consumed when its page count arrives, because the pages
@@ -68,10 +74,11 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
         // Every failure is reported, whoever's file it turns out to be: a valid PDF the library
         // cannot parse is ours, and only the report can tell it from a broken one.
         const cause = reportableCause(err);
-        if (cause) reportError('pdf_tool_run', cause, 'inspect_pdf');
+        const offline = isOfflineEngineFailure(cause, isOnline());
+        if (cause && !offline) reportError('pdf_tool_run', cause, 'inspect_pdf');
         amendModel((snapshot) => ({
           ...snapshot,
-          entries: snapshot.entries.map((e) => (e.id === entry.id ? { ...e, error: 'unreadable' as const } : e)),
+          entries: snapshot.entries.map((e) => (e.id === entry.id ? { ...e, error: 'unreadable' as const, offline } : e)),
         }));
       });
     // Thumbnails are nice-to-have, not blocking: render as they resolve
@@ -86,7 +93,7 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
       // expected: the thumbnail is decoration, encrypted or malformed user PDFs fail pdf.js by design
       .catch(() => {});
     return Promise.all([inspection, thumbnail]).then(() => undefined);
-  }, [amendModel]);
+  }, [amendModel, isOnline]);
 
   // Adding files is not an undo step (amend): Undo takes back edits, never a
   // file the person just brought in.

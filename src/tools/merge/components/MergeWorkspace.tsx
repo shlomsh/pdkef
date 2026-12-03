@@ -155,6 +155,7 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
             unlockHref={p.unlockHref}
             onRemove={p.onRemove}
             t={t}
+            offlineNotReady={sm.offlineNotReady}
           />
 
           {!p.needsUnlock && PageGrid && plan.length > 0 && (

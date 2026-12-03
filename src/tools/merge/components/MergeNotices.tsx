@@ -14,15 +14,17 @@ interface MergeNoticesProps {
   needsUnlock: NeedsUnlockView | null;
   probeSettled: boolean;
   failedEntry: FileEntry | null;
-  failedReason: 'encrypted' | 'unreadable' | null;
+  failedReason: 'encrypted' | 'unreadable' | 'offline' | null;
   otherError: boolean;
   unlockHref: string;
   onRemove: (id: number) => void;
   t: MergeMessages;
+  /** MEM-44: shown alone when the PDF engine could not be fetched offline. */
+  offlineNotReady: string;
 }
 
 /** What replaces or precedes the page grid when a file cannot take part. */
-export default function MergeNotices({ needsUnlock, probeSettled, failedEntry, failedReason, otherError, unlockHref, onRemove, t }: MergeNoticesProps) {
+export default function MergeNotices({ needsUnlock, probeSettled, failedEntry, failedReason, otherError, unlockHref, onRemove, t, offlineNotReady }: MergeNoticesProps) {
   return (
     <>
       {needsUnlock && (
@@ -69,6 +71,10 @@ export default function MergeNotices({ needsUnlock, probeSettled, failedEntry, f
             {t.removeAndMergeRest}
           </button>
         </ErrorMessage>
+      )}
+
+      {!needsUnlock && probeSettled && failedEntry && failedReason === 'offline' && (
+        <ErrorMessage title="">{offlineNotReady}</ErrorMessage>
       )}
 
       {!needsUnlock && otherError && <ErrorMessage>{t.errorTooLarge}</ErrorMessage>}

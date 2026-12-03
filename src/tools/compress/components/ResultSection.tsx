@@ -79,6 +79,8 @@ interface ResultSectionProps {
   compressedSize: number | null;
   compareCaption: string;
   view: ResultView;
+  /** MEM-44: set when the PDF engine could not be fetched offline; shown alone instead of the failure. */
+  offlineNotReady?: string | null;
   /** COMP-04: above everything else in the stage (a set's way back to its list). */
   header?: ComponentChildren;
 }
@@ -87,7 +89,7 @@ interface ResultSectionProps {
  *  Notes about a compressed file sit beside Download instead (ResultNotes). */
 export default function ResultSection(props: ResultSectionProps) {
   const { t, compare, file, lastBlob, status, kind, arrow, isDone, showCompare, passthrough, unchanged, rasterBytes,
-    dimensions, compressedSize, compareCaption, view, header } = props;
+    dimensions, compressedSize, compareCaption, view, header, offlineNotReady } = props;
   const { savingsPercent, resultTitle, resultNotice } = view;
   // The page's width over height, measured from the first image of this file to load: the column sizes the
   // preview to its real shape. Until then the image and its caption stay hidden, so the stage never paints them
@@ -153,11 +155,13 @@ export default function ResultSection(props: ResultSectionProps) {
         )
       )}
 
-      {status === 'error' && (
+      {status === 'error' && (offlineNotReady ? (
+        <ErrorMessage title="">{offlineNotReady}</ErrorMessage>
+      ) : (
         <ErrorMessage title={t.compressionFailedTitle}>
           {kind === 'image' ? t.imageCompressionFailedBody : t.compressionFailedBody}
         </ErrorMessage>
-      )}
+      ))}
 
       {isDone && passthrough && resultTitle && <p class={styles['stats-title']} data-stats-title>{resultTitle}</p>}
 

@@ -31,6 +31,7 @@ interface Case {
   rasterBytes?: number | null;
   compressedSize?: number | null;
   dimensions?: Dimensions | null;
+  offlineNotReady?: string | null;
 }
 
 const pdfFile = (name = 'doc.pdf', bytes = 400_000) => new File([new Uint8Array(bytes)], name, { type: 'application/pdf' });
@@ -72,6 +73,7 @@ function Stage({ apiRef, c }: { apiRef: { current: Compare | null }; c: Case }) 
         compressedSize={c.compressedSize ?? null}
         compareCaption={t.compareCaptionPdf}
         view={view}
+        offlineNotReady={c.offlineNotReady}
       />
       <ResultNotes view={view} isDone={isDone} passthrough={passthrough} />
     </>
@@ -109,6 +111,12 @@ describe('ResultSection', () => {
       expect(alert.textContent).toContain('Compression failed.');
       expect(alert.textContent).toContain(englishCompressMessages.compressionFailedBody);
       expect(panel()).toBeNull();
+    });
+
+    // MEM-44
+    it('shows only the offline line when the engine could not be fetched offline', () => {
+      mountStage({ file: pdfFile(), kind: 'pdf', status: 'error', offlineNotReady: 'offline line' });
+      expect(host!.querySelector('[role="alert"]')!.textContent).toBe('offline line');
     });
 
     it('words the failure for a photo', () => {

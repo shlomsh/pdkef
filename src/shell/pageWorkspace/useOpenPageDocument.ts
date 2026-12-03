@@ -12,6 +12,7 @@ import { useCallback, useRef, useState } from 'preact/hooks';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { loadPdfWithPages } from '#lib/pdf/loadPdfPages.ts';
+import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { reportError, type ErrorArea } from '#lib/telemetry/errorReport.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
@@ -63,7 +64,9 @@ export interface OpenPageDocumentOptions {
   /** Which kinds of protection stop the tool: PDF to Image renders an owner-restricted file as it is. */
   unlockKinds: readonly NeedsUnlockKind[];
   /** `loaded` is a template with {name} and {count}; `restricted` is only read when `unlockKinds` names it. */
-  messages: { needsPassword: string; restricted?: string; loaded: string; loadFailed: string };
+  messages: { needsPassword: string; restricted?: string; loaded: string; loadFailed: string; offlineNotReady?: string };
+  /** Read at the catch (MEM-44); a test supplies it. */
+  isOnline?: () => boolean;
   announce: (text: string) => void;
   /** Synchronous, before any await: reset the island's own state for a new document. */
   onPick: (file: File) => void;
@@ -71,6 +74,8 @@ export interface OpenPageDocumentOptions {
 }
 
 export type OpenLoadStatus = 'idle' | 'loading-file' | 'error';
+/** MEM-44: why a load failed, when the card should say something other than its usual body. */
+type OpenLoadFailure = 'offline-not-ready' | null;
 export interface NeedsUnlockState { kind: NeedsUnlockKind; bytes: ArrayBuffer }
 
 export interface OpenPageDocument {
@@ -81,6 +86,7 @@ export interface OpenPageDocument {
   /** Bumped on every pick: the prepared key's file identity, since two PDFs can share a name, size and date. */
   loadId: number;
   loadStatus: OpenLoadStatus;
+  loadFailure: OpenLoadFailure;
   needsUnlock: NeedsUnlockState | null;
   open: (file: File) => Promise<void>;
 }
@@ -91,6 +97,7 @@ export function useOpenPageDocument(options: OpenPageDocumentOptions): OpenPageD
   const [pageCount, setPageCount] = useState(0);
   const [loadId, setLoadId] = useState(0);
   const [loadStatus, setLoadStatus] = useState<OpenLoadStatus>('idle');
+  const [loadFailure, setLoadFailure] = useState<OpenLoadFailure>(null);
   const [needsUnlock, setNeedsUnlock] = useState<NeedsUnlockState | null>(null);
   // A load that finishes after a newer pick is stale: begin() supersedes the earlier run.
   const run = useLatestRun();
@@ -107,6 +114,7 @@ export function useOpenPageDocument(options: OpenPageDocumentOptions): OpenPageD
     setWorkingFile(selected);
     setLoadId((n) => n + 1);
     setLoadStatus('loading-file');
+    setLoadFailure(null);
     setNeedsUnlock(null);
     setPageCount(0);
     onPick(selected);
@@ -139,14 +147,19 @@ export function useOpenPageDocument(options: OpenPageDocumentOptions): OpenPageD
       announce(formatMessage(messages.loaded, { name: selected.name, count: loaded.pageCount }));
       ticket.settle();
     } catch (err) {
-      reportError(optionsRef.current.loader.area, err, 'load_document');
-      console.error(err);
+      const offline = isOfflineEngineFailure(err, (optionsRef.current.isOnline ?? (() => navigator.onLine))());
+      // MEM-44: not a bug and not a bad file, so nothing is reported.
+      if (!offline) {
+        reportError(optionsRef.current.loader.area, err, 'load_document');
+        console.error(err);
+      }
       if (!ticket.isCurrent()) return;
       setLoadStatus('error');
-      announce(messages.loadFailed);
+      setLoadFailure(offline && messages.offlineNotReady ? 'offline-not-ready' : null);
+      announce(offline && messages.offlineNotReady ? messages.offlineNotReady : messages.loadFailed);
       ticket.settle();
     }
   }, [run]);
 
-  return { file, workingFile, pageCount, loadId, loadStatus, needsUnlock, open };
+  return { file, workingFile, pageCount, loadId, loadStatus, loadFailure, needsUnlock, open };
 }

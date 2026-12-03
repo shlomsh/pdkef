@@ -68,6 +68,7 @@ function sessionMessages(t: SignMessages): EditorSessionMessages {
     load: {
       timeout: t.pdfLoadTimeout,
       loadFailed: t.pdfLoadFailedGeneric,
+      offlineNotReady: t.pdfOfflineNotReady,
       restoredTemplate: t.pdfRestoredTemplate,
       loadedTemplate: t.pdfLoadedTemplate,
     },
@@ -163,7 +164,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
   });
 
   // The file session (load, add, recents, unique ids, draft, "Open with") is shared with Redact.
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring } = useEditorFileSession<EditorElement>({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailure } = useEditorFileSession<EditorElement>({
     tool: 'sign',
     file,
     pdfDocument,
@@ -293,7 +294,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
             <FillContext.Provider value={enabled ? fillContextValue : FILL_OFF}>
               <PdfWorkspace
                 status={status}
-                errorDetail={errorDetail}
+                errorDetail={errorDetail} loadFailure={loadFailure}
                 fieldNavigation={fieldNavigation}
                 messages={t}
                 document={{ numPages, pageSizes: turned.pageSizes, formRegions: turned.formRegions, pdfDocument }} turned={turned}

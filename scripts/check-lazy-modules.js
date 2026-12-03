@@ -232,18 +232,20 @@ for (const page of PAGES) {
  * other tools share rides in `tools-common.js` (MEM-46). Three promises, read off every built page (not only PAGES):
  *   1. no page loads a `*-late.js` on first paint (a late group that became eager costs every visit);
  *   2. `<tool>-late.js` is in the closure of that tool's pages only, the ones that load `<tool>-tool.js` eagerly,
- *      so no tool carries another tool's code; `editor-late.js` only in Sign, Redact and Highlight;
+ *      so no tool carries another tool's code; `editor-late.js` only in Sign, Redact and Highlight; `enhance-late.js` only in Scan and Highlight;
  *   3. a page's lazy JS file count stays at its measured figure, the files a worker install fetches beyond what
  *      the page loaded (pdf.js, pdf-lib and the workers are the engine and not counted).
  */
 const LATE = /^(?:[\w-]+-late|sign-vendor)\.js$/;
 // Every late bundle expected today. One going missing means a grouping rule broke, not that the code is gone.
-const EXPECTED_LATE = ['sign-late', 'sign-vendor', 'redact-late', 'scan-late', 'compress-late', 'merge-late', 'highlight-late', 'editor-late'];
+const EXPECTED_LATE = ['sign-late', 'sign-vendor', 'redact-late', 'scan-late', 'compress-late', 'merge-late', 'highlight-late', 'editor-late', 'enhance-late'];
 const EDITOR_TOOL_BUNDLES = ['sign-tool.js', 'redact-tool.js', 'highlight-tool.js'];
+// enhance-late.js (page straightening) is Scan's and Highlight's alone.
+const ENHANCE_TOOL_BUNDLES = ['scan-tool.js', 'highlight-tool.js'];
 const ENGINE = /^(?:pdf|pdf-lib)\.js$|[Ww]orker/;
 // Set to the measured counts. Budgets only go down. A page with no entry is not an island page and has 1.
 // MEM-48: signals and sha256 are in ui.js, eager, so each page lost those two.
-const LAZY_FILE_BUDGET = { '': 0, he: 0, sign: 3, 'he/sign': 3, redact: 2, 'highlight-pdf': 2, merge: 1, 'he/merge': 1, compress: 1, 'he/compress': 1, 'compress-image': 1, 'scan-to-pdf': 1, split: 0, unlock: 0, 'image-to-pdf': 0, 'organize-pdf': 0, 'rotate-pdf': 0, 'remove-pages': 0, 'add-page-numbers-to-pdf': 0, 'extract-pdf-pages': 0, 'pdf-to-image': 0, 'he/split': 0, 'he/image-to-pdf': 0, 'he/pdf-to-image': 0 };
+const LAZY_FILE_BUDGET = { '': 0, he: 0, sign: 3, 'he/sign': 3, redact: 2, 'highlight-pdf': 3, merge: 1, 'he/merge': 1, compress: 1, 'he/compress': 1, 'compress-image': 1, 'scan-to-pdf': 2, split: 0, unlock: 0, 'image-to-pdf': 0, 'organize-pdf': 0, 'rotate-pdf': 0, 'remove-pages': 0, 'add-page-numbers-to-pdf': 0, 'extract-pdf-pages': 0, 'pdf-to-image': 0, 'he/split': 0, 'he/image-to-pdf': 0, 'he/pdf-to-image': 0 };
 
 // MEM-46: tools-late was folded into tools-common and swInstallReport into site; a regrouping that builds either
 // file again undoes it (two more requests on every first visit).
@@ -281,8 +283,9 @@ for (const [relative, html] of view.files) {
   for (const file of reach) {
     if (!LATE.test(file)) continue;
     const owner = file.replace(/-(?:late|vendor)\.js$/, '');
-    const allowed = owner === 'editor' ? EDITOR_TOOL_BUNDLES.some((bundle) => eager.has(bundle)) : eager.has(`${owner}-tool.js`);
-    if (!allowed) errors.push(`/${page}/ lists ${file} but does not run the ${owner === 'editor' ? 'Sign, Redact or Highlight' : owner} tool: a tool's late bundle may be reached by its own pages only.`);
+    const shared = owner === 'editor' ? EDITOR_TOOL_BUNDLES : owner === 'enhance' ? ENHANCE_TOOL_BUNDLES : null;
+    const allowed = shared ? shared.some((bundle) => eager.has(bundle)) : eager.has(`${owner}-tool.js`);
+    if (!allowed) errors.push(`/${page}/ lists ${file} but does not run the ${owner === 'editor' ? 'Sign, Redact or Highlight' : owner === 'enhance' ? 'Scan or Highlight' : owner} tool: a tool's late bundle may be reached by its own pages only.`);
   }
   if (page in LAZY_FILE_BUDGET) {
     const lazy = [...reach].filter((file) => /\.js$/.test(file) && !eager.has(file) && !ENGINE.test(file));

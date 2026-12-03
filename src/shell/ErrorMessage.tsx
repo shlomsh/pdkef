@@ -5,6 +5,7 @@ import pdfToolStyles from './PdfTool.module.css';
  * The alert box a tool shows after a failed operation: same icon and wrapper
  * everywhere, only the lead-in phrase and the explanation differ per tool
  * (and per failure - Security switches text on WrongPasswordError).
+ * An empty title shows the explanation alone (MEM-44's offline line is one sentence).
  */
 export default function ErrorMessage({ title = "That didn't work.", fullWidth, children }: { title?: string; fullWidth?: boolean; children?: ComponentChildren }) {
   const className = fullWidth
@@ -18,7 +19,7 @@ export default function ErrorMessage({ title = "That didn't work.", fullWidth, c
         <circle cx="12" cy="16" r="1" fill="currentColor" />
       </svg>
       <span>
-        <strong>{title}</strong> {children}
+        {title ? <><strong>{title}</strong> </> : null}{children}
       </span>
     </div>
   );

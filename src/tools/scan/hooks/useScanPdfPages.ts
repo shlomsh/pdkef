@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from 'preact/hooks';
 import { isAbortError } from '#lib/output/abort.js';
+import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import type { SkippedFile } from '../components/ScanSkippedNotice.tsx';
 import { newPage } from '../lib/scanPages.ts';
@@ -16,16 +17,34 @@ interface PdfPagesInput {
   skipped: (files: SkippedFile[]) => void;
   /** The new page through the queue, for its preview and size; the corners it arrives with are kept. */
   inspect: (page: ScanPage) => void;
+  /** Read at the catch (MEM-44); a test supplies it. */
+  isOnline?: () => boolean;
 }
 
 /** PDFs coming in: each sheet becomes one page per book page, appearing as the sheet finishes. pdf.js and
  * the sheet reader load only here, when a PDF arrives, so a photo scan ships neither. */
-export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skipped, inspect }: PdfPagesInput) {
+export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skipped, inspect, isOnline = () => navigator.onLine }: PdfPagesInput) {
   useEffect(() => () => work.cancelPdfImport(), []);
 
   return useCallback(async (pdfs: File[]) => {
     const { signal } = work.pdfImport;
-    const { pdfSheets } = await import('../lib/pdfSheets.ts');
+    // MEM-44: an engine chunk that could not be fetched offline is not a damaged file, and not reported.
+    /** Returns true when the import is over (aborted or unmounted), so the caller stops. */
+    const failed = (err: unknown, name: string): boolean => {
+      if (isAbortError(err) || signal.aborted || unmountedRef.current) return true;
+      const offline = isOfflineEngineFailure(err, isOnline());
+      if (!offline) reportError('pdf_tool_run', err, 'scan_open_pdf');
+      skipped([{ name, reason: offline ? 'offline' : 'pdf' }]);
+      return false;
+    };
+    let pdfSheets: typeof import('../lib/pdfSheets.ts').pdfSheets;
+    try {
+      ({ pdfSheets } = await import('../lib/pdfSheets.ts'));
+    } catch (err) {
+      // expected: failed() reports it, except offline where the chunk is simply not there yet (MEM-44)
+      failed(err, pdfs[0].name);
+      return;
+    }
     let first = true;
     for (const pdf of pdfs) {
       try {
@@ -38,9 +57,8 @@ export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skippe
           for (const page of added) inspect(page);
         }
       } catch (err) {
-        if (isAbortError(err) || signal.aborted || unmountedRef.current) return;
-        reportError('pdf_tool_run', err, 'scan_open_pdf');
-        skipped([{ name: pdf.name, reason: 'pdf' }]);
+        // expected: failed() reports it, except offline where the chunk is simply not there yet (MEM-44)
+        if (failed(err, pdf.name)) return;
       }
     }
   }, []);

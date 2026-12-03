@@ -6,6 +6,7 @@ import { initialRedactStateFromPreferences } from './lib/initialRedactState.ts';
 import { redactReducer } from './state/redactState.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
+import { englishShellMessages } from '#shell/shellMessages.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
 import RatingPrompt from '#shell/RatingPrompt.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
@@ -40,7 +41,7 @@ export default withIslandBoundary(function PdfRedactTool() {
     state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current
   });
 
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring } = useRedactFileSession({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailure } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock, renderedPageNumbersRef: pages.renderedPageNumbersRef,
     resetForNewFile: () => editor.resetForNewFile(),
   });
@@ -116,9 +117,16 @@ export default withIslandBoundary(function PdfRedactTool() {
 
       {/* Error */}
       {status === 'error' && !needsUnlock && (
-        <ErrorMessage title={t.didntOpen} fullWidth>
-          <LoadErrorBody />
-        </ErrorMessage>
+        loadFailure === 'offline-not-ready' ? (
+          <ErrorMessage title="" fullWidth>
+            {englishShellMessages.offlineNotReady}
+            <FileActions />
+          </ErrorMessage>
+        ) : (
+          <ErrorMessage title={t.didntOpen} fullWidth>
+            <LoadErrorBody />
+          </ErrorMessage>
+        )
       )}
 
     </BasePdfTool>

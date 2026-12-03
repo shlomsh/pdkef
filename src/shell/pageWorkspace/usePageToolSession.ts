@@ -36,6 +36,8 @@ export interface PageToolSessionOptions {
     announceRestricted?: string;
     loaded: string;
     loadFailed: string;
+    /** MEM-44: the shell's line (shellMessages.ts), for a PDF engine that could not be fetched offline. */
+    offlineNotReady?: string;
     undoneAnnouncement: string;
     redoneAnnouncement: string;
     allIncluded: string;
@@ -78,6 +80,7 @@ export function usePageToolSession({
       restricted: messages.announceRestricted,
       loaded: messages.loaded,
       loadFailed: messages.loadFailed,
+      offlineNotReady: messages.offlineNotReady,
     },
     announce,
     onPick: (file) => {

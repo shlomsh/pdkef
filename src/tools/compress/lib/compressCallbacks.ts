@@ -2,6 +2,7 @@ import type { MutableRef, Dispatch, StateUpdater } from 'preact/hooks';
 import type { Built } from '#lib/output/usePreparedOutput.ts';
 import { throwIfAborted } from '#lib/output/abort.js';
 import { deriveFileKind } from '#lib/handoff/fileKind.js';
+import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { compressPdf, compressPdfToTarget } from './compress.js';
@@ -128,6 +129,11 @@ interface CompressCallbacksInput {
   currentFileRef: MutableRef<File | null>;
   optionsRef: MutableRef<{ level: string; targetKB: number; flatten: boolean }>;
   setAnnouncement: Dispatch<StateUpdater<string>>;
+  /** MEM-44: the line a failed PDF-engine fetch shows offline, and how the browser's connection is read (a test supplies it). */
+  offlineNotReady?: string;
+  /** Told the failure the moment it is judged offline, so the card reads that verdict instead of deciding again at render. */
+  onOffline?: (err: unknown) => void;
+  isOnline?: () => boolean;
 }
 
 export interface CompressCallbacks {
@@ -137,7 +143,7 @@ export interface CompressCallbacks {
 }
 
 /** The build, failure and landing callbacks usePreparedOutput is handed; the island assigns them each render. */
-export function createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement }: CompressCallbacksInput): CompressCallbacks {
+export function createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement, offlineNotReady, onOffline, isOnline = () => navigator.onLine }: CompressCallbacksInput): CompressCallbacks {
   // One build: reads the options and the file through refs (the render that carries them may not have
   // happened yet), and touches no state but the run counter. It returns what to land.
   const build = async (signal: AbortSignal, reportProgress: (fraction: number) => void): Promise<Built<CompressMeta>> => {
@@ -161,6 +167,12 @@ export function createCompressCallbacks({ t, machine, compare, currentFileRef, o
   };
 
   const fail = (err: unknown) => {
+    // MEM-44: the engine could not be fetched with no connection: not a bug and not a bad file, so nothing is reported.
+    if (offlineNotReady && isOfflineEngineFailure(err, isOnline())) {
+      onOffline?.(err);
+      setAnnouncement(offlineNotReady);
+      return;
+    }
     reportError('pdf_tool_run', err, 'compress');
     setAnnouncement(currentFileRef.current && deriveFileKind(currentFileRef.current) === 'image' ? t.imageFailed : t.failed);
   };

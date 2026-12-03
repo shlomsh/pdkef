@@ -35,6 +35,7 @@ import { entryFileName, chunkFileName, assetFileName, cssAssetKeys, cssModuleCla
 //   <tool>-late                 (MEM-44) late code, no entry reaches it statically, reached by one tool
 //   sign-vendor                 (MEM-44) the third-party half of Sign's late code (the font library and what it pulls in), its own file so an edit to Sign's code does not re-download it
 //   editor-late                 late code reached by Sign, Redact and Highlight only
+//   enhance-late                (MEM-44) late code reached by Scan to PDF and Highlight PDF only (page straightening, src/lib/pageEnhance/**)
 //   (tools-late, MEM-46)        late code reached by other sets of tools is no group of its own: it is folded into
 //                               tools-common, and src/site-lib/swInstallReport.ts into site, so a tool page's install
 //                               fetches two files fewer (neither imports the PDF engine; check-lazy-modules.js
@@ -134,6 +135,7 @@ function lateBundleOf(id, ctx) {
   const kinds = [...entryKindsReaching(id, ctx)];
   if (kinds.length === 0 || kinds.some((k) => k === 'site' || k === 'drive' || ISLAND_KINDS.has(k))) return null;
   if (kinds.length === 1) return `${kinds[0]}-late`;
+  if (kinds.length === 2 && kinds.includes('scan') && kinds.includes('highlight')) return 'enhance-late';
   return kinds.every((k) => EDITOR_TOOLS.has(k)) ? 'editor-late' : 'tools-late';
 }
 
@@ -184,6 +186,7 @@ const clientCodeSplitting = {
     // One group per tool, below every shared group.
     toolBundle,
     lateBundle('editor-late', 0.6),
+    lateBundle('enhance-late', 0.6),
     signVendorBundle,
     lateToolBundle,
   ],

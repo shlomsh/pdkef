@@ -2,7 +2,7 @@ import { act } from 'preact/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { recentActions } from '#lib/telemetry/actionTrail.ts';
-import { protectPdf } from './lib/security.js';
+import { protectPdf, unlockPdf, UnreadablePdfError } from './lib/security.js';
 import { BYTES, UNLOCK_PASSWORD, realFile, useSecurityTool, waitUntil } from './components/securityTool.test-helper.tsx';
 import { HeldFile } from '../../test/support/heldFile.ts';
 import { mockNativeFileShare } from '../../test/support/mockFileShare.js';
@@ -166,6 +166,63 @@ describe('PdfSecurityTool', () => {
     expect(s.text()).not.toContain('It may be damaged.');
     expect(s.harness.usageEvents('tool_operation_failed')).toMatchObject([{ properties: { tool: 'unlock' } }]);
     expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'unlock', type: 'ReferenceError' }]);
+  });
+
+  // MEM-44: the PDF engine chunk failing to load with no connection is not a bad file.
+  describe('the PDF engine could not be fetched', () => {
+    const OFFLINE_LINE = "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.";
+    const chunkFailure = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js'));
+    const alertText = () => s.text();
+
+    it('offline, while checking the file: shows only the offline line and reports nothing', async () => {
+      const file = realFile('needs-password');
+      file.arrayBuffer = chunkFailure;
+      s.mount({ isOnline: () => false });
+      await s.load(file);
+      await waitUntil(() => expect(alertText()).toContain(OFFLINE_LINE));
+      expect(alertText()).not.toContain('Could not read');
+      expect(alertText()).not.toContain('damaged');
+      expect(s.harness.reports()).toEqual([]);
+    });
+
+    it('offline, while unlocking: shows only the offline line and reports nothing', async () => {
+      const file = realFile('needs-password');
+      const original = file.arrayBuffer.bind(file);
+      let failNext = false;
+      file.arrayBuffer = () => { if (!failNext) return original(); failNext = false; return chunkFailure(); };
+      s.mount({ isOnline: () => false });
+      await s.load(file);
+      failNext = true;
+      await s.submitPassword(UNLOCK_PASSWORD);
+      expect(alertText()).toContain(OFFLINE_LINE);
+      expect(alertText()).not.toContain('Something went wrong while unlocking');
+      expect(s.harness.reports()).toEqual([]);
+    });
+
+    it('offline, a chunk failure wrapped in UnreadablePdfError still shows the offline line', async () => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: unlockPdf wraps pdf-lib's failure in UnreadablePdfError; the wrapped chunk failure cannot be produced with real bytes.
+      vi.mocked(unlockPdf).mockRejectedValueOnce(new UnreadablePdfError(new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js')));
+      s.mount({ isOnline: () => false });
+      await s.load(realFile('needs-password'));
+      await s.submitPassword(UNLOCK_PASSWORD);
+      expect(alertText()).toContain(OFFLINE_LINE);
+      expect(alertText()).not.toContain('may be damaged');
+      expect(s.harness.reports()).toEqual([]);
+    });
+
+    it('online: the same failure keeps the generic message and is reported', async () => {
+      const file = realFile('needs-password');
+      const original = file.arrayBuffer.bind(file);
+      let failNext = false;
+      file.arrayBuffer = () => { if (!failNext) return original(); failNext = false; return chunkFailure(); };
+      s.mount({ isOnline: () => true });
+      await s.load(file);
+      failNext = true;
+      await s.submitPassword(UNLOCK_PASSWORD);
+      expect(alertText()).toContain('Something went wrong while unlocking this file. Please try again.');
+      expect(alertText()).not.toContain(OFFLINE_LINE);
+      expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'unlock' }]);
+    });
   });
 
   it('reports what made a file unreadable, not the wrapper that says so', async () => {
