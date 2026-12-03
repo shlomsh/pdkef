@@ -1,15 +1,13 @@
 ---
 id: "RED-79"
-title: "Redact's finish offers the other format as a hand-off: Make it a PDF, or Save as images"
-status: "in_progress"
+title: "Redact's finish offers a picture result Make it a PDF, a hand-off to Image to PDF"
+status: "done"
 priority: "P2"
 epic: "redact"
-horizon: "next"
-order: 1
 depends_on: ["RED-77", "RED-78"]
 ---
 
-# RED-79 · Redact's finish offers the other format as a hand-off: Make it a PDF, or Save as images
+# RED-79 · Redact's finish offers a picture result Make it a PDF, a hand-off to Image to PDF
 
 *Filed 2026-12-03 with RED-77.* The default stays one click in the input's format (RED-77). The
 other format is a hand-off to the tool whose job it is, chosen by the file in hand:
@@ -46,3 +44,20 @@ the converted file.
   the label and the whole row grows from 44 to 55px. Equal thirds fit from a 423px viewport. Even
   "Compress it" only just fits a third (106px), and in Verdana, the local stand-in for CI's Linux
   font, it needs 110px. A shorter third label alone does not make three thirds safe at 375px.
+  **Decided 2026-12-03, after the measurement:** Shlomi dropped Save as images. A PDF result keeps
+  Compress it · Sign it, Merge's pair, and RED-78 narrows to Image to PDF.
+
+## Result (2026-12-03)
+
+- **One list.** `src/tools/redact/lib/finishHandoffs.ts` names the hand-offs by result kind: a
+  picture gets Compress it · Make it a PDF, a PDF gets Compress it · Sign it. `finishHandoffHref`
+  sends a picture's Compress to `/compress-image/`; every other hand-off lands on its own page.
+- **Both surfaces.** `DoneHandoffs` (`RedactDone.tsx`) builds its buttons from that list, each with
+  the target tool's own icon from `src/data/tools.js` (`ImageDown` for Image to PDF). The strip and
+  the bottom row tests read every button in the hand-off row, so an extra button fails them.
+- **Privacy line.** `requestHandoff` refuses a target that is not on the list before any export is
+  made. Unit tests check that Compress, Sign and Make it a PDF each park the redacted output, never
+  the source bytes.
+- **Checked in the dev server at 375 x 812:** a picture's row is two 167px halves at 44px. Make it
+  a PDF opened Image to PDF with the redacted picture (the card number blacked out, the name
+  untouched), named `redacted_screenshot.pdf`, built at once and ready to Download.

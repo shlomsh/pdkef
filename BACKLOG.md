@@ -2,18 +2,11 @@
 
 # Backlog
 
-The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 188 live: 82 up next, 25 then, 26 waiting, 55 parked.
+The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 186 live: 80 up next, 25 then, 26 waiting, 55 parked.
 
 ## Redact: finish removal
 
 Find covers exactly what it matched, Delete reaches every object, and the saved-file check can remove what it finds.
-
-### Up next
-
-| ID | P | Task | Note |
-| --- | --- | --- | --- |
-| RED-79 | P2 | [RED-79](backlog/tasks/RED-79.md) · Redact's finish offers the other format as a hand-off: Make it a PDF, or Save as images | In progress |
-| RED-78 | P2 | [RED-78](backlog/tasks/RED-78.md) · Image to PDF and PDF to Image can receive a file handed off from another tool | In progress |
 
 ### Waiting
 
@@ -396,7 +389,7 @@ Small, independent, good for a spare hour.
 
 Done and retired tickets are not listed. Their files stay in [backlog/tasks/](backlog/tasks/) as the record.
 
-- Redact: finish removal: 34 done, 1 retired
+- Redact: finish removal: 36 done, 1 retired
 - Sign: finish fill mode: 4 done, 1 retired
 - Highlight PDF: a tool for reading: 12 done, 1 retired
 - Scan: camera to WhatsApp: 28 done, 0 retired

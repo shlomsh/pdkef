@@ -368,7 +368,7 @@ export const englishRedactMessages: RedactMessages = {
   compressIt: 'Compress it',
   signIt: 'Sign it',
   makeItPdf: 'Make it a PDF',
-  emptyFinish:'Draw a box or delete something, then download it here.',
+  emptyFinish: 'Draw a box or delete something, then download it here.',
   downloadTitle: 'Download the redacted PDF',
   shareTitleReady: 'Share the redacted PDF',
   shareTitlePrepare: 'Prepare the redacted PDF for sharing',
