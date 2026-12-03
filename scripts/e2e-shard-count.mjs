@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // QUAL-42: size CI's chromium e2e matrix by how many spec FILES are in scope,
-// instead of always running 4 shards.
+// instead of always running every shard.
 //
 // Usage: node scripts/e2e-shard-count.mjs [--everything] [--paths "<space separated e2e_paths>"]
 // Prints one line, `e2e_shards=[1,2,...]`, meant to be appended to $GITHUB_OUTPUT.
 //
+// ARCH-137: six shards at most (four left the webkit job as the long pole).
 // PER_SHARD (8 spec files per shard) is a guess, to be tuned from CI timings.
-// Any failure to list or parse fails open to all four shards.
+// Any failure to list or parse fails open to all six shards.
 import { spawnSync } from 'node:child_process';
 
-export const MAX_SHARDS = 4;
+export const MAX_SHARDS = 6;
 export const PER_SHARD = 8;
 
 /** [1..N] with N = clamp(ceil(count / perShard), 1, max). */

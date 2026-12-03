@@ -48,7 +48,7 @@ across the 4 node/jsdom shards and the 2 browser shards run whole (none skips bo
 
 **What runs where.** Local = the diff (guards, reachable units, `tsc`; `check:fast` runs no browser test). CI push =
 units narrowed as above, `typecheck` as its own job, and e2e, fonts and export guards narrowed by scope. `plan` (beside
-`scope`) sizes the chromium e2e matrix, one to four shards, and `scripts/e2e-shard-plan.mjs` splits the specs by
+`scope`) sizes the chromium e2e matrix, one to six shards, and `scripts/e2e-shard-plan.mjs` splits the specs by
 recorded time (`scripts/e2e-spec-seconds.json`; refresh with `node scripts/e2e-shard-plan.mjs --record <dir>`).
 Nightly = every spec once, the backstop for whatever a narrowed push skipped; it re-runs when the last
 *successful* nightly was at another sha. A push diffs from the last green `ci.yml` run on `main` that is an

@@ -38,14 +38,14 @@ on:
 # QUAL-42: `plan` runs once per run. It resolves the affected scope (`scripts/affected-scope.mjs`,
 # which needs node_modules for `nx`, hence cannot live in `scope`), sizes the e2e matrix by the number
 # of specs in scope, builds `dist/` and uploads it as the `dist` artifact. `build` (the guards that
-# read dist/), each `e2e` shard, `e2e-webkit`, each `font-guards` shard and `export-guards` download
+# read dist/), each `e2e` shard, `e2e-webkit`, `e2e-perf`, each `font-guards` shard and `export-guards` download
 # that artifact and read the scope from plan's outputs instead of installing, resolving and building
 # for themselves. `checks` and `units` read no build and run beside it. `scope` stays free of
 # `npm ci` (about 6s) and adds a `base` output, the resolved base sha, that plan and `checks` reuse so
 # every job agrees on the same diff. The affected computation is described in docs/nx-affected-ci.md.
 #
-# `e2e` is a matrix beside `build` (QUAL-05, QUAL-23); `e2e-webkit` (QUAL-09) is a separate,
-# unsharded job, so the chromium shards run chromium only.
+# `e2e` is a matrix beside `build` (QUAL-05, QUAL-23); `e2e-webkit` (QUAL-09) and `e2e-perf` (ARCH-137) are separate,
+# unsharded jobs, so the chromium shards run chromium only.
 # DEBT-35: the one build here is stamped with the commit, exactly like a Vercel build, so the build
 # guards run on what ships and e2e/error-report-build.spec.js (which reads this variable) fails if
 # a stamped build ever stops carrying the tag. Workflow-level, not per step.
@@ -410,7 +410,7 @@ jobs:
   # `dist` and reads the scope from these outputs. A dependency bump that breaks the build fails here
   # once (this replaces the old dependabot-only build gate). Full history, because the site build
   # dates pages from git (see `build`). `product_e2e` false means no e2e job runs; `e2e_shards` is a
-  # JSON array of 1..4 numbers sized by the spec count in scope (scripts/e2e-shard-count.mjs).
+  # JSON array of 1..6 numbers sized by the spec count in scope (scripts/e2e-shard-count.mjs).
   # It starts beside `scope` and classifies the change itself, so the build does not wait for another
   # runner. It therefore succeeds on a docs-only change too, with nothing built: every consumer reads
   # its `docs_only`. An empty base with --head is never docs-only.
@@ -672,8 +672,8 @@ jobs:
         retention-days: 30
         if-no-files-found: ignore
 
-  # QUAL-09: webkit and the perf budgets run once here, unsharded, so the `e2e` shards run chromium
-  # only. Like them it downloads plan's `dist` and gates on plan's `product_e2e`.
+  # QUAL-09: webkit runs once here, unsharded, so the `e2e` shards run chromium only (the perf budgets
+  # have their own job, `e2e-perf`, ARCH-137). Like them it downloads plan's `dist` and gates on plan's `product_e2e`.
   e2e-webkit:
     # Pinned (QUAL-28, 2026-10-25): ubuntu-latest became Ubuntu 26.04 and
     # Playwright's WebKit build cannot start there (no libicudata.so.74), so
@@ -723,16 +723,6 @@ jobs:
         PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-json/webkit.json
       run: npx playwright test --project=webkit --pass-with-no-tests $E2E_PATHS
 
-    # The wall-clock budget specs, on one worker so nothing else on the
-    # runner is in the measurement (see PERF_BUDGETS in playwright.config.js).
-    # Moved here from `e2e` shard 1 by QUAL-09: this job has the spare time
-    # once the chromium shards stop installing webkit.
-    - name: Run Playwright e2e tests (performance budgets, one worker)
-      env:
-        E2E_PATHS: ${{ needs.plan.outputs.e2e_paths }}
-        PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-json/perf.json
-      run: npx playwright test --project=perf --workers=1 --pass-with-no-tests $E2E_PATHS
-
     - name: Upload Playwright artifacts
       if: failure()
       uses: actions/upload-artifact@v5
@@ -749,6 +739,81 @@ jobs:
       uses: actions/upload-artifact@v5
       with:
         name: playwright-json-product-webkit
+        path: playwright-json/
+        retention-days: 30
+        if-no-files-found: ignore
+
+  # ARCH-137: the perf budgets left `e2e-webkit` for a job of their own. That step alone was 19-37 s at the
+  # end of a webkit job that finished 15-49 s behind the last chromium shard. Still alone on its runner
+  # with `--workers=1` (see PERF_BUDGETS in playwright.config.js); same gate, image and setup.
+  e2e-perf:
+    # Pinned (QUAL-28, 2026-10-25): ubuntu-latest became Ubuntu 26.04 and
+    # Playwright's WebKit build cannot start there (no libicudata.so.74), so
+    # every webkit test failed at launch. Back to ubuntu-latest once a
+    # Playwright release runs WebKit on 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: [scope, plan, playwright-version]
+    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success'
+    # QUAL-29 (2026-10-26): Playwright's own image, with chromium, webkit and every system library they
+    # need already in it. `install-deps` used to fetch about 119 MB of WebKit libraries from the Azure
+    # Ubuntu mirror on every run, usually in 30s but in 35-55 min on 6 runs that day (48 kB/s, run
+    # 40361495800). The tag is the lockfile's Playwright version (the `playwright-version` job), so the
+    # browsers in the image are the ones the tests expect.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright-version.outputs.version }}-noble
+      # Docker's 64 MB /dev/shm is too small for Chromium (the perf budgets run here); Playwright's
+      # Docker guide asks for the host's IPC namespace.
+      options: --ipc=host
+
+    steps:
+    - uses: actions/checkout@v5
+
+    # The container's git did not create the workspace, so it would refuse it as "dubious ownership".
+    - name: Trust the workspace for git
+      run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+    - name: Use Node.js
+      uses: actions/setup-node@v5
+      with:
+        node-version: '22.x'
+        check-latest: true
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Download dist
+      uses: actions/download-artifact@v5
+      with:
+        name: dist
+        path: dist
+
+    # The wall-clock budget specs, on one worker so nothing else on the
+    # runner is in the measurement. Moved here from `e2e` shard 1 by QUAL-09, then out of
+    # `e2e-webkit` by ARCH-137.
+    - name: Run Playwright e2e tests (performance budgets, one worker)
+      env:
+        E2E_PATHS: ${{ needs.plan.outputs.e2e_paths }}
+        PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-json/perf.json
+      run: npx playwright test --project=perf --workers=1 --pass-with-no-tests $E2E_PATHS
+
+    - name: Upload Playwright artifacts
+      if: failure()
+      uses: actions/upload-artifact@v5
+      with:
+        name: playwright-artifacts-product-perf
+        path: |
+          playwright-report/
+          test-results/
+        if-no-files-found: ignore
+
+    # ARCH-85: the JSON report of every run, kept for the nightly flake aggregation.
+    - name: Upload Playwright JSON report
+      if: always()
+      uses: actions/upload-artifact@v5
+      with:
+        name: playwright-json-product-perf
         path: playwright-json/
         retention-days: 30
         if-no-files-found: ignore
@@ -791,7 +856,7 @@ jobs:
   flake-report:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [scope, e2e, e2e-webkit]
+    needs: [scope, e2e, e2e-webkit, e2e-perf]
     if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
     continue-on-error: true
     permissions:
@@ -851,7 +916,7 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: node scripts/narrowing-share.mjs --limit 50
 
-  # The Playwright version the `e2e` and `e2e-webkit` containers are tagged with: Playwright's image
+  # The Playwright version the `e2e`, `e2e-webkit` and `e2e-perf` containers are tagged with: Playwright's image
   # carries the browsers of one release, so the tag comes from the lockfile, never a copy kept by hand.
   # Its own job, not a step of `scope`, because `scope` is skipped on workflow_dispatch and both e2e
   # jobs run then too.

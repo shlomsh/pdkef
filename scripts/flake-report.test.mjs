@@ -77,7 +77,7 @@ describe('the nightly counts its own run (QUAL-53)', () => {
     expect(job).toContain('--limit "$((RUNS - 1))"');
   });
 
-  it('the job waits for both jobs that upload a JSON report', () => {
-    expect(job).toMatch(/^ {4}needs: \[scope, e2e, e2e-webkit\]$/m);
+  it('the job waits for every job that uploads a JSON report', () => {
+    expect(job).toMatch(/^ {4}needs: \[scope, e2e, e2e-webkit, e2e-perf\]$/m);
   });
 });

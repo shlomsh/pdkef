@@ -1097,7 +1097,7 @@ describe('ci.yml gates product e2e on product_e2e (QUAL-32, QUAL-42)', () => {
   // The step's own `if:` key line (indented), never a comment that mentions one.
   const ifLine = (step) => step.split('\n').find((l) => /^\s+if: /.test(l))?.trim();
 
-  it.each(['e2e', 'e2e-webkit'])('%s: the job itself is gated on plan\'s product_e2e', (name) => {
+  it.each(['e2e', 'e2e-webkit', 'e2e-perf'])('%s: the job itself is gated on plan\'s product_e2e', (name) => {
     const job = jobText(name);
     expect(job).not.toBe('');
     const jobIf = job.split('\n').find((l) => /^    if: /.test(l));
@@ -1105,7 +1105,7 @@ describe('ci.yml gates product e2e on product_e2e (QUAL-32, QUAL-42)', () => {
     expect(jobIf).toContain("needs.plan.result == 'success'");
   });
 
-  it.each([['e2e', 1], ['e2e-webkit', 2]])('%s: reads its paths from plan and has no scope or build step of its own', (name, minPlaywrightSteps) => {
+  it.each([['e2e', 1], ['e2e-webkit', 1], ['e2e-perf', 1]])('%s: reads its paths from plan and has no scope or build step of its own', (name, minPlaywrightSteps) => {
     const job = jobText(name);
     const all = steps(job);
     expect(all.some((s) => /^name: (Build|Resolve affected scope)\n/.test(s))).toBe(false);

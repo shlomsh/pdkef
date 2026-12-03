@@ -1,6 +1,6 @@
 // QUAL-42: unit tests for the e2e shard-count helper (pure parts only).
 import { describe, expect, it } from 'vitest';
-import { countSpecFiles, shardsFor } from './e2e-shard-count.mjs';
+import { MAX_SHARDS, PER_SHARD, countSpecFiles, shardsFor } from './e2e-shard-count.mjs';
 
 describe('shardsFor', () => {
   it.each([
@@ -12,9 +12,18 @@ describe('shardsFor', () => {
     [17, [1, 2, 3]],
     [24, [1, 2, 3]],
     [25, [1, 2, 3, 4]],
-    [200, [1, 2, 3, 4]],
+    [40, [1, 2, 3, 4, 5]],
+    [41, [1, 2, 3, 4, 5, 6]],
+    [48, [1, 2, 3, 4, 5, 6]],
+    [200, [1, 2, 3, 4, 5, 6]],
   ])('%i spec files -> %j', (n, expected) => {
     expect(shardsFor(n)).toEqual(expected);
+  });
+
+  it('ARCH-137: the cap is six shards of eight files, and an unknown count (fail open) is all six', () => {
+    expect(MAX_SHARDS).toBe(6);
+    expect(PER_SHARD).toBe(8);
+    expect(shardsFor(Infinity)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it('honours max and perShard overrides', () => {

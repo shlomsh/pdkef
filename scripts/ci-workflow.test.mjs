@@ -165,7 +165,7 @@ describe('ci.yml plan and scope', () => {
   // plan also succeeds with nothing built, so its own verdict gates whoever downloads dist: scope can fail on a docs-only change.
   it('every consumer skips a docs-only change by the verdict that skipped the build', () => {
     expect(jobs.plan.outputs.docs_only).toBe('${{ steps.change.outputs.docs_only }}');
-    for (const j of ['build', 'e2e', 'e2e-webkit', 'font-guards', 'export-guards']) {
+    for (const j of ['build', 'e2e', 'e2e-webkit', 'e2e-perf', 'font-guards', 'export-guards']) {
       expect([].concat(jobs[j].needs), j).toContain('scope');
       expect(jobs[j].if, j).toContain(
         "always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true'",
@@ -226,7 +226,7 @@ describe('update-cost.yml (MEM-21, ARCH-136)', () => {
 // QUAL-42: CI resolves scope and builds dist/ once, in `plan`; every other job downloads it.
 describe('ci.yml builds once (QUAL-42)', () => {
   const needsOf = (job) => [].concat(jobs[job].needs ?? []);
-  const PLAN_CONSUMERS = ['build', 'e2e', 'e2e-webkit', 'font-guards', 'export-guards'];
+  const PLAN_CONSUMERS = ['build', 'e2e', 'e2e-webkit', 'e2e-perf', 'font-guards', 'export-guards'];
   const usesDist = (job) =>
     stepsOf(job).some((s) => String(s.uses ?? '').startsWith('actions/download-artifact') && s.with?.name === 'dist');
 
@@ -287,6 +287,26 @@ describe('ci.yml builds once (QUAL-42)', () => {
     expect(run).toContain('npx playwright test --project=chromium $FILES');
     expect(ci).not.toContain('repeat-each');
     expect(ci).not.toContain('REPEAT');
+  });
+
+  // ARCH-137: the perf step alone was 19-37 s at the end of a webkit job that finished 15-49 s behind the last chromium shard.
+  it('perf budgets run in their own job, alone and on one worker; e2e-webkit keeps only webkit', () => {
+    const perf = runs('e2e-perf').filter((r) => r.includes('playwright test'));
+    expect(perf).toHaveLength(1);
+    expect(perf[0]).toContain('--project=perf --workers=1');
+    const webkit = runs('e2e-webkit').filter((r) => r.includes('playwright test'));
+    expect(webkit).toHaveLength(1);
+    expect(webkit[0]).toContain('--project=webkit');
+    expect(runs('e2e-webkit').some((r) => r.includes('--project=perf'))).toBe(false);
+    expect(jobs['e2e-perf'].if).toBe(jobs['e2e-webkit'].if);
+    expect(jobs['e2e-perf'].needs).toEqual(jobs['e2e-webkit'].needs);
+    expect(jobs['e2e-perf'].container).toEqual(jobs['e2e-webkit'].container);
+    expect(jobs['e2e-perf']['runs-on']).toBe(jobs['e2e-webkit']['runs-on']);
+  });
+
+  it('every e2e job uploads its own uniquely named JSON report', () => {
+    const names = ['e2e-webkit', 'e2e-perf'].map((j) => stepsOf(j).find((s) => /playwright-json/.test(s.with?.name ?? '')).with.name);
+    expect(new Set(names).size).toBe(2);
   });
 
   it('dependency-gate is gone, with every reference', () => {

@@ -224,14 +224,14 @@ for (const run of runs) {
     return { name: job.name, seconds, count, jobSeconds: jobSeconds(job) };
   });
 
-  // QUAL-09's job: two Playwright steps, webkit then the perf budgets, one
-  // log. Their `N passed` lines are summed rather than "last match wins" so
+  // QUAL-09's job: webkit (the perf budgets moved to the `e2e-perf` job, ARCH-137; its step is read
+  // from there, or from this job on runs before that). Their `N passed` lines are summed rather than "last match wins" so
   // the count covers both steps.
   const webkitJob = jobs.find((j) => j.name === 'e2e-webkit');
   let webkit = null;
   if (webkitJob) {
     const webkitStep = findStep(webkitJob, /^Run Playwright e2e tests \(product webkit/);
-    const perfStep = findStep(webkitJob, /^Run Playwright e2e tests \(performance budgets/);
+    const perfStep = findStep(jobs.find((j) => j.name === 'e2e-perf') ?? webkitJob, /^Run Playwright e2e tests \(performance budgets/);
     let count = null;
     if (webkitStep && webkitStep.conclusion !== 'skipped') {
       const log = cachedText(`job-${webkitJob.databaseId}-log`, () =>
