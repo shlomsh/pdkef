@@ -431,7 +431,10 @@ describe('ci.yml node_modules cache (PDK-133)', () => {
   });
 
   it('a cache hit still runs the part of postinstall that writes outside node_modules', () => {
-    const [patch, sync] = pkg.scripts.postinstall.split(' && ');
+    // A third part added to postinstall would be skipped on every hit until the lockfile changes.
+    const parts = pkg.scripts.postinstall.split(' && ');
+    expect(parts).toHaveLength(2);
+    const [patch, sync] = parts;
     expect(patch).toBe('patch-package');
     for (const job of installers) {
       const steps = stepsOf(job);
@@ -451,6 +454,11 @@ describe('ci.yml node_modules cache (PDK-133)', () => {
     expect(stepsOf('plan')[i - 1].run).toBe('npm ci');
     expect(s.if).toContain("steps.nm.outputs.cache-hit != 'true'");
     expect(s.if).toContain('docs_only');
+  });
+
+  it('`npm ci` is the only install form, so no job installs around the cache', () => {
+    const installs = allSteps.filter(({ s }) => /\bnpm (ci|install|i)\b/.test(s.run ?? ''));
+    expect(installs.map(({ s }) => s.run).filter((r) => r !== 'npm ci')).toEqual([]);
   });
 
   it("no job restores npm's download cache: node_modules replaces it", () => {
