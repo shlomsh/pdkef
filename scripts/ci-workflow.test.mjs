@@ -404,3 +404,65 @@ describe('ci.yml restores cached .deb files in two dpkg passes and repairs befor
     });
   }
 });
+
+// PDK-133: every job restores node_modules and runs npm ci only on a miss; `plan` alone saves, right
+// after its own npm ci, so no job's build or test output (tool caches written into node_modules)
+// travels to the next commit. Trial runs 47152182642/47153308511: setup 12-31 s -> 5-12 s per job.
+describe('ci.yml node_modules cache (PDK-133)', () => {
+  const NM_KEY = "node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}";
+  const installers = Object.keys(jobs).filter((j) => stepsOf(j).some((s) => s.run === 'npm ci'));
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const allSteps = Object.entries(jobs).flatMap(([job, j]) => (j.steps ?? []).map((s, i) => ({ job, i, s })));
+  const touchesNodeModules = (s) => typeof s.uses === 'string' && s.uses.startsWith('actions/cache') && s.with?.path === 'node_modules';
+
+  it('every job that installs restores node_modules first and runs npm ci only on a miss', () => {
+    expect(installers.length).toBeGreaterThan(10);
+    for (const job of installers) {
+      const steps = stepsOf(job);
+      const at = steps.findIndex((s) => s.run === 'npm ci');
+      const restore = steps[at - 1];
+      expect(restore.uses, job).toBe('actions/cache/restore@v4');
+      expect(restore.id, job).toBe('nm');
+      expect(restore.with, job).toEqual({ path: 'node_modules', key: NM_KEY });
+      expect(steps[at].if, job).toContain("steps.nm.outputs.cache-hit != 'true'");
+      // A job whose install is skipped on a docs-only change skips the restore too.
+      expect(String(restore.if).includes('docs_only'), job).toBe(steps[at].if.includes('docs_only'));
+    }
+  });
+
+  it('a cache hit still runs the part of postinstall that writes outside node_modules', () => {
+    const [patch, sync] = pkg.scripts.postinstall.split(' && ');
+    expect(patch).toBe('patch-package');
+    for (const job of installers) {
+      const steps = stepsOf(job);
+      const at = steps.findIndex((s) => s.run === 'npm ci');
+      const hit = steps.slice(at + 1).find((s) => s.run === sync);
+      expect(hit, job).toBeDefined();
+      expect(hit.if, job).toContain("steps.nm.outputs.cache-hit == 'true'");
+    }
+  });
+
+  it('only plan saves node_modules, in the step right after its npm ci, on a miss', () => {
+    const saves = allSteps.filter(({ s }) => touchesNodeModules(s) && !s.uses.startsWith('actions/cache/restore'));
+    expect(saves.map(({ job }) => job)).toEqual(['plan']);
+    const [{ i, s }] = saves;
+    expect(s.uses).toBe('actions/cache/save@v4');
+    expect(s.with).toEqual({ path: 'node_modules', key: NM_KEY });
+    expect(stepsOf('plan')[i - 1].run).toBe('npm ci');
+    expect(s.if).toContain("steps.nm.outputs.cache-hit != 'true'");
+    expect(s.if).toContain('docs_only');
+  });
+
+  it("no job restores npm's download cache: node_modules replaces it", () => {
+    const setups = allSteps.filter(({ s }) => String(s.uses).startsWith('actions/setup-node'));
+    expect(setups.length).toBeGreaterThan(10);
+    for (const { job, s } of setups) expect(s.with?.cache, job).toBeUndefined();
+  });
+
+  it('the key names the Node major every job installs, since native addons are built for it', () => {
+    for (const { job, s } of allSteps.filter(({ s }) => String(s.uses).startsWith('actions/setup-node'))) {
+      expect(String(s.with['node-version']).split('.')[0], job).toBe('22');
+    }
+    expect(NM_KEY).toContain('-node22-');
+  });
+});

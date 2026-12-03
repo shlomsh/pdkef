@@ -130,6 +130,11 @@ refreshed with `--record`), and publishes the verdicts as job outputs; the e2e, 
 outputs and download the `dist` artifact that the separate `site-build` job (ARCH-138, from time zero, so e2e setup overlaps the build) uploads instead of each resolving the scope and building for themselves. The per-project `test` targets
 were removed in ARCH-34 (nothing in `ci.yml` or `package.json` called them since ARCH-28).
 
+Every job restores `node_modules` from one cache keyed on the lockfile, `patches/**` and the Node major,
+and runs `npm ci` only on a miss; a hit runs just the pdf.js wasm sync, the part of `postinstall` that
+writes outside `node_modules`. Only `plan` saves, straight after its install, so no job's build or
+test output reaches the cache (PDK-133: setup 12-31 s -> 5-12 s per job, e2e tests start about 30 s earlier).
+
 **ARCH-28 (2026-09-25) superseded the `vitest run <paths>` half of this** - see that section, near the
 end of this record, for the full change. ARCH-34 deleted `deriveScope()`'s `unit_paths` field, which
 nothing read after that; the rules below that talk about it describe the history.

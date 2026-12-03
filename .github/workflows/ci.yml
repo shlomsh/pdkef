@@ -84,10 +84,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     # CLAUDE.md loads into every agent session; the topic detail lives in
     # .claude/rules/*.md, loaded only for matching files. Fails if CLAUDE.md
@@ -275,10 +284,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     # QUAL-54: poppler-utils gives the W6 extraction guard (src/tools/sign/lib/sign.test.js) its
     # `pdftotext` half, and no unit job may depend on an apt server during the run (three main runs on
@@ -362,10 +380,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     # ARCH-136: always the whole shard, never `vitest related`: run 47119593948 took 74 s narrowed to 25
     # of 45 files against 49 s for all of them. The job is skipped only when no unit test is reached.
@@ -459,11 +486,28 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
-    - name: Install dependencies
+    - name: Restore node_modules
+      id: nm
       if: steps.change.outputs.docs_only != 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
+    - name: Install dependencies
+      if: steps.change.outputs.docs_only != 'true' && steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    # PDK-133: the one save of node_modules, straight after the install and before any build or test
+    # writes into it. Every other job only restores; on a miss it installs and saves nothing.
+    - name: Save node_modules
+      if: steps.change.outputs.docs_only != 'true' && steps.nm.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.change.outputs.docs_only != 'true' && steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     # An empty e2e_paths is ambiguous (everything=true or nothing e2e-relevant is affected) and an
     # empty filter runs every spec, so the e2e jobs are gated on `product_e2e` (QUAL-32).
@@ -504,10 +548,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     - name: Build
       run: npm run build
@@ -540,10 +593,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     - name: Typecheck
       run: npm run typecheck
@@ -569,10 +631,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     - name: Download dist
       uses: actions/download-artifact@v5
@@ -648,10 +719,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     - name: Wait for the site build's dist
       env:
@@ -740,10 +820,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     - name: Wait for the site build's dist
       env:
@@ -820,10 +909,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     - name: Wait for the site build's dist
       env:
@@ -884,10 +982,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     - name: Write the narrowing summary
       env:
@@ -953,10 +1060,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     - name: Write the narrowed share of the last main pushes
       env:
@@ -1124,10 +1240,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     - name: Download dist
       uses: actions/download-artifact@v5
@@ -1245,10 +1370,19 @@ jobs:
       with:
         node-version: '22.x'
         check-latest: true
-        cache: 'npm'
 
+    - name: Restore node_modules
+      id: nm
+      uses: actions/cache/restore@v4
+      with:
+        path: node_modules
+        key: node-modules-v1-${{ runner.os }}-node22-${{ hashFiles('package-lock.json', 'patches/**') }}
     - name: Install dependencies
+      if: steps.nm.outputs.cache-hit != 'true'
       run: npm ci
+    - name: Sync pdf.js wasm on a cache hit
+      if: steps.nm.outputs.cache-hit == 'true'
+      run: node scripts/sync-pdfjs-wasm.mjs
 
     - name: Download dist
       uses: actions/download-artifact@v5
