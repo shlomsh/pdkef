@@ -327,7 +327,8 @@ describe('ci.yml builds once (QUAL-42, ARCH-138)', () => {
     // An empty filter would run every spec; a shard that names files must find them.
     expect(run).toContain('if [ -z "$FILES" ]; then');
     expect(run).not.toContain('--pass-with-no-tests');
-    expect(run).toContain('npx playwright test --project=chromium $FILES');
+    // PDK-133: a third worker took the slowest shard's tests from 125 s to 112 s, with no flake (run 47141322611).
+    expect(run).toContain('npx playwright test --project=chromium --workers=3 $FILES');
     expect(ci).not.toContain('repeat-each');
     expect(ci).not.toContain('REPEAT');
   });
@@ -339,7 +340,7 @@ describe('ci.yml builds once (QUAL-42, ARCH-138)', () => {
     expect(perf[0]).toContain('--project=perf --workers=1');
     const webkit = runs('e2e-webkit').filter((r) => r.includes('playwright test'));
     expect(webkit).toHaveLength(1);
-    expect(webkit[0]).toContain('--project=webkit');
+    expect(webkit[0]).toContain('--project=webkit --workers=3');
     expect(runs('e2e-webkit').some((r) => r.includes('--project=perf'))).toBe(false);
     expect(jobs['e2e-perf'].if).toBe(jobs['e2e-webkit'].if);
     expect(jobs['e2e-perf'].needs).toEqual(jobs['e2e-webkit'].needs);

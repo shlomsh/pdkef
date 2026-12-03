@@ -670,6 +670,8 @@ jobs:
     # saw everything=true; the job is skipped when product_e2e=false.
     # ARCH-136: the nightly no longer runs every spec twice (the repeat flag caught three flaky specs in
     # 2026-10 and nothing since).
+    # PDK-133: 3 workers, not the config's CI default of 2. The 4-vCPU runner's workers were busy the whole
+    # step on 2; on 3 each test ran 12-20% slower but the slowest shard's tests went 125 s -> 112 s.
     - name: Run Playwright e2e tests (product chromium, shard ${{ matrix.shard }}/${{ strategy.job-total }})
       env:
         E2E_PATHS: ${{ needs.plan.outputs.e2e_paths }}
@@ -678,7 +680,7 @@ jobs:
         if [ -z "$FILES" ]; then
           echo "no spec in this shard"
         else
-          npx playwright test --project=chromium $FILES
+          npx playwright test --project=chromium --workers=3 $FILES
         fi
 
     - name: Upload Playwright artifacts
@@ -758,7 +760,7 @@ jobs:
       env:
         E2E_PATHS: ${{ needs.plan.outputs.e2e_paths }}
         PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-json/webkit.json
-      run: npx playwright test --project=webkit --pass-with-no-tests $E2E_PATHS
+      run: npx playwright test --project=webkit --workers=3 --pass-with-no-tests $E2E_PATHS
 
     - name: Upload Playwright artifacts
       if: failure()

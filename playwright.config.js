@@ -144,6 +144,7 @@ export default defineConfig({
   // already names each guard's bundle uniquely for the same reason. Measured
   // on an M2 Pro: 221s serialized, 84s on 3 workers, 69s on 5. The one spec
   // that failed under load (home/handoff) had a real setup race, fixed there.
+  // CI's product chromium and webkit jobs pass --workers=3 (PDK-133); the guard jobs keep 2.
   workers: process.env.CI ? 2 : 4,
   // ARCH-85: the JSON report is what the nightly flake aggregation reads; its own folder, because the html reporter owns playwright-report/.
   reporter: process.env.CI

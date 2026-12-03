@@ -47,7 +47,7 @@ npm run test:e2e:fonts    # the 25 font screening guards, unconditionally; CI na
   per subagent. A subagent's brief names `check:fast -- --since <task start commit>` (or one spec). [test-tooling]
 - E2E tests are sparse guardrails, roughly 1 e2e per 10 unit tests, only for what jsdom cannot prove
   (rendered rects, drag-time behaviour, page-edge behaviour, hydration/CSP flows). Playwright runs on
-  4 workers (2 in CI); a spec that asserts a wall-clock budget goes in `PERF_BUDGETS` in
+  4 workers (2 in CI, 3 for the product e2e jobs); a spec that asserts a wall-clock budget goes in `PERF_BUDGETS` in
   `playwright.config.js`, which always runs alone. [fonts-and-text] for the font guards.
 - **One preview, on 4173, per worktree.** `astro preview` is a one-instance daemon and Playwright reuses
   whatever owns the port, so a second preview or a per-agent port silently tests another build.
