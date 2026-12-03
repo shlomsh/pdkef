@@ -528,7 +528,9 @@ which means the full suite. A PR uses its base sha; the schedule has no base and
 **Units on a push are narrowed in CI too.** `scope` runs `scripts/unit-scope.mjs` in `ci` mode (its
 `tests:'all'` rows for the lockfile, configs and `ci.yml` still run everything). Seeds run `vitest related`
 across the same 4 + 2 shards (a seed set can still reach most of the suite: a replay of 30 pushes found three
-that did, and one job would have been slower than today); no seeds skips both.
+that did, and one job would have been slower than today); no seeds skips both. The browser shards run
+whole whenever a unit test is reached: run 47119593948 took 74 s for `vitest related` over 25 of 45
+browser files, against 49 s for all 45, because `related` first builds the whole import graph.
 `.oxlintrc.json` has an unowned verdict of `none` (no e2e, no font guards).
 
 **Nightly.** It is the backstop: anything a narrowed push skipped is covered by the next nightly. It runs

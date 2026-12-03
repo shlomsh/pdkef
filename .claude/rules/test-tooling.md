@@ -45,7 +45,7 @@ the full suite" and keeps only the tests `vitest related` reaches; an empty diff
 unusable `--since` fails instead of widening. A **core-folder** change (`src/lib/`, `src/editor/`,
 `src/shell/`, `src/pages/`) does not force the whole suite for units; Nx's `CORE_PROJECTS` rule (below)
 still forces `everything` for e2e, font and export scope, which is unrelated. CI narrows units on a push too: `scope` runs `unit-scope.mjs` in `ci` mode, and seeds run `vitest related`
-across the same 4 + 2 shards (none skips both); `check:fast` and `check:push` select by impact on their own diff.
+across the 4 node/jsdom shards and the 2 browser shards run whole (none skips both); `check:fast` and `check:push` select by impact on their own diff.
 
 **What runs where.** Local = the diff (guards, reachable units, `tsc`; `check:fast` runs no browser test). CI push =
 units narrowed as above, `typecheck` as its own job, and e2e, fonts and export guards narrowed by scope. `plan` (beside

@@ -1,10 +1,9 @@
 ---
 id: "ARCH-136"
 title: "A push runs what it affects since the last green run; the nightly runs everything"
-status: "in_progress"
+status: "done"
 priority: "P2"
 epic: "unify-and-narrow"
-horizon: "now"
 ---
 
 # ARCH-136 · Push runs what it affects, the nightly runs the rest
@@ -51,3 +50,27 @@ Per-project Nx `test` targets, an Nx cache, and turning widen rules into Nx `inp
 - `docs/nx-affected-ci.md` and `.claude/rules/test-tooling.md` describe the new policy.
 - The landing run widens (it edits `ci.yml`); the first ordinary push after it shows narrowed units,
   recorded here with run ids and wall time against the ~295 s / ~157 s baselines.
+
+## Result (2026-12-03)
+
+- Landed as e9e074f87; the follow-up 7308bed8b fixed the font and export guards' cached `.deb`
+  restore (one `dpkg -i` took the files in name order and stopped on libasound2's Breaks rule).
+- Both landing runs went wide as expected and held the base at the last green commit (f5af33c) while
+  RED-77 was red, so a red push was never followed by a narrowed green one.
+- First ordinary push, run 47119593948 (1c17a5854, RED-78/79), against the full run 47114209516:
+
+| | narrowed | full |
+| --- | --- | --- |
+| base | 7308bed, last green | f5af33c |
+| unit files | 295 of 1052 | 1052 |
+| unit test steps, summed | 199 s | 329 s |
+| browser test steps, summed | 74 s (25 of 45 files) | 49 s |
+| e2e specs | 180 of 180 | 180 of 180 |
+| wall | 304 s | 299 s |
+
+- Units save about 40% of their runner time; `vitest related` builds the whole import graph first,
+  so the saving is smaller than the file count. Narrowed browser tests were slower than the whole
+  project, so the browser shards now always run whole when any unit test is reached.
+- Wall time is unchanged on a push like this one: it touched `src/lib/`, which every tool reaches, so
+  e2e ran everything, and e2e is the long pole. Shortening a typical push needs e2e selection by the
+  pages a change reaches, which this ticket did not take on.

@@ -2,7 +2,7 @@
 
 # Backlog
 
-The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 186 live: 80 up next, 25 then, 26 waiting, 55 parked.
+The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 185 live: 79 up next, 25 then, 26 waiting, 55 parked.
 
 ## Redact: finish removal
 
@@ -257,7 +257,6 @@ Every tool on one shell and one set of PDF primitives, and a change reaching onl
 | ID | P | Task | Note |
 | --- | --- | --- | --- |
 | ARCH-85 | P3 | [ARCH-85](backlog/tasks/ARCH-85.md) · Per-spec flake rates are recorded and read nightly | In progress |
-| ARCH-136 | P2 | [ARCH-136](backlog/tasks/ARCH-136.md) · A push runs what it affects since the last green run; the nightly runs everything | In progress |
 | QUAL-32 | P2 | [QUAL-32](backlog/tasks/QUAL-32.md) · CI skips Playwright when a push reaches no e2e | In progress |
 | QUAL-33 | P2 | [QUAL-33](backlog/tasks/QUAL-33.md) · A stalled apt install costs at most one retry, not ten minutes | In progress |
 
@@ -397,7 +396,7 @@ Done and retired tickets are not listed. Their files stay in [backlog/tasks/](ba
 - Tool pages: show the verb: 9 done, 0 retired
 - Form detector accuracy: 20 done, 1 retired
 - Robustness and debt: 108 done, 4 retired
-- Unify the tools, narrow the graph: 102 done, 0 retired
+- Unify the tools, narrow the graph: 103 done, 0 retired
 - Search and languages: 19 done, 0 retired
 - Honest tests: adopt landmines: 11 done, 0 retired
 - Polish: 40 done, 2 retired

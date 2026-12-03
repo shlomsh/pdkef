@@ -95,7 +95,11 @@ describe('ci.yml browser tests', () => {
     expect(vitest).toHaveLength(1);
     expect(vitest[0]).toContain('--project=browser --shard=${{ matrix.shard }}/${{ strategy.job-total }}');
     expect(vitest[0]).toContain('--outputFile.json=test-results/browser-${{ matrix.shard }}.json');
+    // ARCH-136, run 47119593948: `vitest related` over the browser project took 74 s for 25 of 45 files,
+    // against 49 s for all 45, so whenever a unit test is reached the browser shards run in full.
+    expect(runs('units-browser').some((r) => /vitest related/.test(r))).toBe(false);
     const upload = stepsOf('units-browser').find((s) => String(s.uses ?? '').startsWith('actions/upload-artifact'));
+    expect(upload.if).toBeUndefined();
     expect(upload.with).toMatchObject({
       name: 'browser-tests-${{ matrix.shard }}',
       path: 'test-results/browser-${{ matrix.shard }}.json',
@@ -108,8 +112,8 @@ describe('ci.yml browser tests', () => {
     const job = jobs['browser-test-count'];
     expect(job.needs).toEqual(['scope', 'units-browser']);
     // No implicit success(): it is false whenever an ancestor was skipped, and scope is on a manual run.
-    // ARCH-136: a narrowed run (one shard) records a partial count, so it is not compared with the whole.
-    expect(job.if).toBe("always() && needs.units-browser.result == 'success' && needs.scope.outputs.unit_seeds == ''");
+    // A skipped units-browser (no unit test reached) is not 'success', so the count does not run then.
+    expect(job.if).toBe("always() && needs.units-browser.result == 'success'");
     const download = stepsOf('browser-test-count').find((s) => String(s.uses ?? '').startsWith('actions/download-artifact'));
     expect(download.with).toEqual({ pattern: 'browser-tests-*', 'merge-multiple': true, path: 'test-results' });
     expect(runs('browser-test-count').at(-1)).toBe(

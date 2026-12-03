@@ -376,20 +376,12 @@ jobs:
     - name: Install dependencies
       run: npm ci
 
+    # ARCH-136: always the whole shard, never `vitest related`: run 47119593948 took 74 s narrowed to 25
+    # of 45 files against 49 s for all of them. The job is skipped only when no unit test is reached.
     - name: Run browser tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
-      env:
-        UNIT_SEEDS: ${{ needs.scope.outputs.unit_seeds }}
-      run: |
-        if [ -n "$UNIT_SEEDS" ]; then
-          set -f  # seeds such as src/pages/[locale]/... are paths, never globs
-          npx vitest related $UNIT_SEEDS --run --passWithNoTests --project=browser --shard=${{ matrix.shard }}/${{ strategy.job-total }}
-        else
-          npx vitest run --project=browser --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=test-results/browser-${{ matrix.shard }}.json
-        fi
+      run: npx vitest run --project=browser --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=github-actions --reporter=json --outputFile.json=test-results/browser-${{ matrix.shard }}.json
 
-    # A narrowed run has no JSON report (and `browser-test-count` is skipped with it).
     - name: Upload the test report
-      if: needs.scope.outputs.unit_seeds == ''
       uses: actions/upload-artifact@v5
       with:
         name: browser-tests-${{ matrix.shard }}
@@ -402,8 +394,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [scope, units-browser]
-    # ARCH-136: a narrowed run (vitest related seeds) records a partial count, so it is not compared with the whole.
-    if: always() && needs.units-browser.result == 'success' && needs.scope.outputs.unit_seeds == ''
+    if: always() && needs.units-browser.result == 'success'
 
     steps:
     - uses: actions/checkout@v5
