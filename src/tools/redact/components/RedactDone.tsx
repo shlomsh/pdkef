@@ -1,4 +1,4 @@
-import { FileSignature, Shrink } from 'lucide-preact';
+import { FileSignature, ImageDown, ImageUp, Shrink, type LucideIcon } from 'lucide-preact';
 import ExportHandoffs from '#shell/ExportHandoffs.tsx';
 import { formatFileSize } from '#lib/text/format.js';
 import pdfToolStyles from '#shell/PdfTool.module.css';
@@ -7,6 +7,15 @@ import { englishRedactMessages as t } from '../messages.ts';
 import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { PictureType } from '../lib/pictureType.ts';
 import { finishPagesText, finishStatusText, type FinishFacts } from '../lib/finishState.ts';
+import { finishHandoffs } from '../lib/finishHandoffs.ts';
+
+/** Each target's words and icon: the icon is the one the target tool carries in `src/data/tools.js`. */
+const HANDOFF_FACE = {
+  compress: { label: t.compressIt, Icon: Shrink },
+  sign: { label: t.signIt, Icon: FileSignature },
+  'pdf-to-image': { label: t.saveAsImages, Icon: ImageUp },
+  'image-to-pdf': { label: t.makeItPdf, Icon: ImageDown },
+} satisfies Record<RedactHandoffTarget, { label: string; Icon: LucideIcon }>;
 
 /** The saved result: what was saved, then the one line about pictures. Shared by the pinned strip and the bottom row. */
 export function DoneResult({ facts, live = true }: { facts: FinishFacts; live?: boolean }) {
@@ -26,17 +35,18 @@ export interface DoneHandoffsProps {
   busy: boolean;
   failed: boolean;
   onHandoff(tool: RedactHandoffTarget): void;
-  /** RED-77: set when a picture was opened; Sign takes PDFs only, so it is not offered. */
+  /** RED-77: set when a picture was opened; the list is `finishHandoffs`' for that kind (RED-79). */
   picture?: PictureType | null;
 }
 
-/** Compress it (carrying the size) and Sign it (a PDF only), plus the failure line. */
+/** The next tools for what was saved (Compress carries the size), plus the failure line. */
 export function DoneHandoffs({ fileSize, busy, failed, onHandoff, picture = null }: DoneHandoffsProps) {
-  const compress = { tool: 'compress', label: t.compressIt, Icon: Shrink, ...(typeof fileSize === 'number' ? { detail: formatFileSize(fileSize) } : {}) };
+  const size = typeof fileSize === 'number' ? { detail: formatFileSize(fileSize) } : {};
+  const items = finishHandoffs(picture !== null).map((tool) => ({ tool, ...HANDOFF_FACE[tool], ...(tool === 'compress' ? size : {}) }));
   return (
     <>
       <ExportHandoffs
-        items={picture ? [compress] : [compress, { tool: 'sign', label: t.signIt, Icon: FileSignature }]}
+        items={items}
         busy={busy}
         onHandoff={(tool) => onHandoff(tool as RedactHandoffTarget)}
       />

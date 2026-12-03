@@ -30,14 +30,13 @@ describe('RedactFinish', () => {
   }
   const buttons = () => Array.from(container.querySelectorAll('button')).map((b) => b.textContent?.trim());
 
-  it('offers Compress it and not Sign it when a picture was opened, both for a PDF', () => {
+  it('offers Compress it, Sign it and Save as images for a PDF, Compress it and Make it a PDF for a picture', () => {
+    const handoffs = () => buttons().filter((l) => ['Compress it', 'Sign it', 'Save as images', 'Make it a PDF'].includes(l ?? ''));
     mount(facts());
-    expect(buttons()).toEqual(expect.arrayContaining(['Compress it', 'Sign it']));
+    expect(handoffs()).toEqual(['Compress it', 'Sign it', 'Save as images']);
     act(() => render(null, container));
     mount(facts(), { picture: 'image/png' });
-    const labels = buttons().join('|');
-    expect(labels).toContain('Compress it');
-    expect(labels).not.toContain('Sign it');
+    expect(handoffs()).toEqual(['Compress it', 'Make it a PDF']);
   });
 
   it('words Download and the empty line for a picture, and keeps the PDF lines for a PDF', () => {

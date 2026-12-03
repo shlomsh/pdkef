@@ -143,10 +143,90 @@ describe('useRedactExport of a picture', () => {
     expect(options?.href).toBe('/compress-image/');
   });
 
+  it('hands Make it a PDF the painted picture, landing on Image to PDF\'s own page', async () => {
+    await openPicture();
+    await act(async () => { await api.requestHandoff('image-to-pdf'); });
+    expect(sendHandoff).toHaveBeenCalledTimes(1);
+    const [target, payload, options] = vi.mocked(sendHandoff).mock.calls[0]!;
+    expect(target).toBe('image-to-pdf');
+    const sent = payload as { fileName: string; fileType: string; fileBytes: ArrayBuffer };
+    expect(sent.fileName).toBe('redacted_photo.png');
+    expect(sent.fileType).toBe('image/png');
+    expect(new TextDecoder().decode(sent.fileBytes), 'the redacted picture, never the source').toBe('painted');
+    expect(options?.href).toBeUndefined();
+  });
+
+  it.each(['sign', 'pdf-to-image'] as const)('never hands a picture to %s, which takes PDFs only', async (tool) => {
+    await openPicture();
+    await act(async () => { await api.requestHandoff(tool); });
+    expect(sendHandoff).not.toHaveBeenCalled();
+    expect(redactImage, 'refused before any export is made').not.toHaveBeenCalled();
+  });
+
   it('says picture, not PDF, when there is nothing to save yet', async () => {
     await openPicture([]);
     await act(async () => { await api.handleSavePdf('download'); });
     expect(said).toEqual([t.picture.drawFirst]);
     expect(t.picture.drawFirst).not.toBe(t.drawFirst);
+  });
+});
+
+describe('useRedactExport hand-offs of a PDF', () => {
+  let container = document.createElement('div');
+  let api: ReturnType<typeof useRedactExport>;
+  let dispatchAction: (action: RedactAction) => void = () => {};
+  const sourceBytes = new TextEncoder().encode('%PDF-source').buffer;
+
+  function Probe() {
+    const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
+    dispatchAction = dispatch;
+    api = useRedactExport({ state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => sourceBytes });
+    return null;
+  }
+
+  afterEach(() => {
+    act(() => render(null, container));
+    container.remove();
+    container = document.createElement('div');
+    vi.mocked(applyPageEdits).mockClear();
+    vi.mocked(sendHandoff).mockClear();
+  });
+
+  function openPdf() {
+    document.body.appendChild(container);
+    act(() => render(<Probe />, container));
+    act(() => dispatchAction({
+      type: 'FILE_INITIALIZED',
+      file: new File(['%PDF-source'], 'secret.pdf', { type: 'application/pdf' }),
+      restored: false,
+      elements: [box],
+      past: [],
+      carried: undefined,
+      brush: { mode: 'box', size: 12 },
+      activeColor: '#ffffff',
+      activeBlurStrength: 0.3,
+    }));
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom cannot render a page; applyPageEdits itself is tested on real pdf.js
+    vi.mocked(applyPageEdits).mockImplementation(async () => ({ blob: new Blob(['%PDF-redacted'], { type: 'application/pdf' }) }));
+  }
+
+  it.each(['compress', 'sign', 'pdf-to-image'] as const)('hands %s the redacted PDF, never the source, on its own page', async (tool) => {
+    openPdf();
+    await act(async () => { await api.requestHandoff(tool); });
+    expect(sendHandoff).toHaveBeenCalledTimes(1);
+    const [target, payload, options] = vi.mocked(sendHandoff).mock.calls[0]!;
+    expect(target).toBe(tool);
+    const sent = payload as { fileName: string; fileType: string; fileBytes: ArrayBuffer };
+    expect(sent.fileName).toBe('redacted_secret.pdf');
+    expect(sent.fileType).toBe('application/pdf');
+    expect(new TextDecoder().decode(sent.fileBytes)).toBe('%PDF-redacted');
+    expect(options?.href).toBeUndefined();
+  });
+
+  it('never hands a PDF to Image to PDF, which takes pictures only', async () => {
+    openPdf();
+    await act(async () => { await api.requestHandoff('image-to-pdf'); });
+    expect(sendHandoff).not.toHaveBeenCalled();
+    expect(applyPageEdits, 'refused before any export is made').not.toHaveBeenCalled();
   });
 });

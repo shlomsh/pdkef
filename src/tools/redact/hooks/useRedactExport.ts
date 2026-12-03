@@ -13,6 +13,7 @@ import type { HistoryPlace } from '#editor/model/actionHistory.ts';
 import type { NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import type { DetailEdits } from '../lib/detailEdits.js';
 import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
+import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { pictureTypeOf, savedExtension } from '../lib/pictureType.ts';
 import { englishRedactMessages as t } from '../messages.ts';
@@ -206,7 +207,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
 
   const handleSharePdf = async () => announceShareResult(await sharePrepared(), setAnnouncement, words);
 
-  // Finding #4: hands the redacted bytes to Compress or Sign without
+  // Finding #4: hands the redacted bytes to the next tool (RED-79's list) without
   // re-picking, the same one-shot baton Merge's own hand-off uses
   // (draftStore.js's saveHandoff/takeHandoff, consumed on the other end by
   // useHandoffIntake.ts) - reused here rather than copied, since Redact is
@@ -215,17 +216,17 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   // still matches the document (any edit drops it) is handed on as is, else
   // the same export Download runs is made first, without saving it to the device.
   const requestHandoff = async (tool: RedactHandoffTarget) => {
-    if (handoffBusy) return;
+    // The finish rows offer only this list: any other target is a caller's mistake and makes no export.
+    if (handoffBusy || !finishHandoffs(picture !== null).includes(tool)) return;
     setHandoffBusy(true);
     dispatch({ type: 'HANDOFF_STARTED' });
     try {
       const exported = exportedForHandoff ?? await exportRedacted('handoff');
       if (!exported) throw new Error('export');
-      // RED-77: a picture goes to Compress Image (same hand-off key, its own page); Sign takes PDFs only.
-      const isPicture = exported.blob.type.startsWith('image/');
-      if (isPicture && tool !== 'compress') throw new Error('handoff');
+      // RED-77: the result keeps its input's kind; a picture's Compress lands on Compress Image (same key).
+      const href = finishHandoffHref(tool, picture !== null);
       await sendHandoff(tool, { fileName: exported.name, fileType: exported.blob.type || 'application/pdf', fileBytes: await exported.blob.arrayBuffer(), from: 'redact' }, {
-        ...(isPicture ? { href: '/compress-image/' } : {}),
+        ...(href ? { href } : {}),
         proceed: () => { reportHandedOn('redact'); return true; },
       });
     } catch (err) {

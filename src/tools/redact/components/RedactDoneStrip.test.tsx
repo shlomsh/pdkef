@@ -29,10 +29,27 @@ describe('RedactDoneStrip', () => {
   }
   const byText = (t: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes(t))!;
 
-  it('shows Compress it and not Sign it for a picture', () => {
+  /** Each hand-off's own words, without the size note Compress carries. */
+  const handoffLabels = () => Array.from(container.querySelectorAll('button'))
+    .map((b) => Array.from(b.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join('').trim())
+    .filter((l) => ['Compress it', 'Sign it', 'Save as images', 'Make it a PDF'].includes(l));
+
+  it('shows Compress it and Make it a PDF for a picture, Compress it, Sign it and Save as images for a PDF', () => {
     mount(facts(), { picture: 'image/jpeg' });
-    expect(byText('Compress it')).toBeDefined();
-    expect(Array.from(container.querySelectorAll('button')).some((b) => b.textContent?.includes('Sign it'))).toBe(false);
+    expect(handoffLabels()).toEqual(['Compress it', 'Make it a PDF']);
+    act(() => render(null, container));
+    mount(facts());
+    expect(handoffLabels()).toEqual(['Compress it', 'Sign it', 'Save as images']);
+  });
+
+  it('hands each converter its own target', () => {
+    const { onHandoff } = mount(facts());
+    act(() => byText('Save as images').click());
+    expect(onHandoff).toHaveBeenCalledWith('pdf-to-image');
+    act(() => render(null, container));
+    const picture = mount(facts(), { picture: 'image/png' });
+    act(() => byText('Make it a PDF').click());
+    expect(picture.onHandoff).toHaveBeenCalledWith('image-to-pdf');
   });
 
   it('is a labelled section with result, pictures line and the size on Compress', () => {
