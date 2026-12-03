@@ -31,7 +31,8 @@ async function openSign(page, buffer) {
 }
 
 /** The printed word's ink box on the page canvas, and the mark's box, both as
- * fractions of the page wrapper, so a turn is comparable at any rendered size. */
+ * fractions of the page wrapper, so a turn is comparable at any rendered size.
+ * `ink` is null until pdf.js has painted the word. */
 async function measure(page) {
   return page.evaluate(() => {
     const wrap = document.querySelector('[class*="page-wrapper"]');
@@ -48,7 +49,7 @@ async function measure(page) {
         }
       }
     }
-    const ink = { cx: (x0 + x1) / 2 / canvas.width, cy: (y0 + y1) / 2 / canvas.height };
+    const ink = x1 < 0 ? null : { cx: (x0 + x1) / 2 / canvas.width, cy: (y0 + y1) / 2 / canvas.height };
     const m = document.querySelector('[data-editor-element]')?.getBoundingClientRect();
     return {
       width: w.width, height: w.height, ink,
@@ -57,14 +58,22 @@ async function measure(page) {
   });
 }
 
+/** The first measure taken with the word painted. A blank canvas has no ink box: before this
+ * wait, its fallback midpoint put the drag at the page's centre, below the fold of the 1280x720
+ * viewport, so no mark was made (QUAL-56). */
+async function measurePainted(page) {
+  let m;
+  await expect.poll(async () => (m = await measure(page)).ink).not.toBeNull();
+  return m;
+}
+
 test('Rotate turns the page on screen and in the export; marks stay on their content', async ({ page }) => {
   const source = await makePdfBuffer(null, { title: false, lines: [{ text: 'ROTATEME', x: 72, y: 700, size: 30, gray: 0 }] });
   const sourceRotate = (await PDFDocument.load(source)).getPage(0).getRotation().angle;
   await openSign(page, source);
-  await expect.poll(async () => (await measure(page)).ink.cx).toBeGreaterThan(0);
 
   // A covering mark dragged over the printed word.
-  const before0 = await measure(page);
+  const before0 = await measurePainted(page);
   expect(before0.height).toBeGreaterThan(before0.width);
   const whiteout = toolbar(page).getByRole('button', { name: 'Whiteout', exact: true });
   await whiteout.click();
@@ -82,13 +91,17 @@ test('Rotate turns the page on screen and in the export; marks stay on their con
   expect(Math.abs(before.mark.cy - before.ink.cy)).toBeLessThan(0.03);
 
   // Rotate: landscape, and the mark still sits on the word (clockwise: (x,y) -> (1-y, x)).
+  // The canvas repaints after a turn, so the whole reading is retried until the turned page is painted.
   await page.getByRole('button', { name: 'Rotate', exact: true }).first().click();
-  await expect.poll(async () => { const m = await measure(page); return m.width > m.height; }).toBe(true);
-  const turned = await measure(page);
-  expect(Math.abs(turned.ink.cx - (1 - before.ink.cy))).toBeLessThan(0.03);
-  expect(Math.abs(turned.ink.cy - before.ink.cx)).toBeLessThan(0.03);
-  expect(Math.abs(turned.mark.cx - turned.ink.cx)).toBeLessThan(0.03);
-  expect(Math.abs(turned.mark.cy - turned.ink.cy)).toBeLessThan(0.03);
+  await expect(async () => {
+    const turned = await measure(page);
+    expect(turned.width).toBeGreaterThan(turned.height);
+    expect(turned.ink).not.toBeNull();
+    expect(Math.abs(turned.ink.cx - (1 - before.ink.cy))).toBeLessThan(0.03);
+    expect(Math.abs(turned.ink.cy - before.ink.cx)).toBeLessThan(0.03);
+    expect(Math.abs(turned.mark.cx - turned.ink.cx)).toBeLessThan(0.03);
+    expect(Math.abs(turned.mark.cy - turned.ink.cy)).toBeLessThan(0.03);
+  }).toPass({ timeout: 10_000 });
 
   // Undo is one step back to portrait with the mark where it was.
   await toolbar(page).getByRole('button', { name: 'Undo', exact: true }).click();
@@ -104,10 +117,13 @@ test('Rotate turns the page on screen and in the export; marks stay on their con
   await page.reload();
   await waitForIsland(page);
   await expect(mark(page)).toBeVisible({ timeout: 15_000 });
-  await expect.poll(async () => { const m = await measure(page); return m.width > m.height; }).toBe(true);
-  const restored = await measure(page);
-  expect(Math.abs(restored.mark.cx - restored.ink.cx)).toBeLessThan(0.03);
-  expect(Math.abs(restored.mark.cy - restored.ink.cy)).toBeLessThan(0.03);
+  await expect(async () => {
+    const restored = await measure(page);
+    expect(restored.width).toBeGreaterThan(restored.height);
+    expect(restored.ink).not.toBeNull();
+    expect(Math.abs(restored.mark.cx - restored.ink.cx)).toBeLessThan(0.03);
+    expect(Math.abs(restored.mark.cy - restored.ink.cy)).toBeLessThan(0.03);
+  }).toPass({ timeout: 15_000 });
 
   // The export opens turned by exactly one more quarter turn.
   const download = page.locator('[class*="export-actions"]').last().getByRole('button', { name: 'Download' });

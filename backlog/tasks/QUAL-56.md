@@ -1,7 +1,7 @@
 ---
 id: "QUAL-56"
 title: "Sign's rotate-page test passes every time, not most times"
-status: "open"
+status: "in_progress"
 priority: "P2"
 epic: "robustness"
 horizon: "next"
