@@ -115,6 +115,27 @@ describe('installChunkReload while the page is leaving', () => {
 });
 
 describe('installChunkReload', () => {
+  it('a failure a tool caught and handed over reloads like an escaped one and says so', async () => {
+    const s = setup();
+    const event = { detail: new TypeError('Failed to fetch dynamically imported module'), preventDefault: vi.fn() };
+    s.listeners.get('pdkef:chunk-failure')!(event);
+    await flushMicrotasks();
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(s.calls.indexOf('flush')).toBeLessThan(s.calls.indexOf('reload'));
+    expect(s.win.location.reload).toHaveBeenCalledTimes(1);
+  });
+  it('a handed-over failure on the reloaded page, inside the window, does not reload and lets the tool show its error', async () => {
+    const store = new Map<string, string>();
+    const first = setup({ store });
+    first.listeners.get('pdkef:chunk-failure')!({ detail: new TypeError('Failed to fetch dynamically imported module'), preventDefault: vi.fn() });
+    await flushMicrotasks();
+    const second = setup({ store });
+    const event = { detail: new TypeError('Failed to fetch dynamically imported module'), preventDefault: vi.fn() };
+    second.listeners.get('pdkef:chunk-failure')!(event);
+    await flushMicrotasks();
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(second.win.location.reload).not.toHaveBeenCalled();
+  });
   it('reloads after the flush, records the time and reports once', async () => {
     const s = setup();
     const event = preloadEvent();

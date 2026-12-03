@@ -22,6 +22,7 @@
  * injected dependencies so it runs against fakes. The reporter loads on demand
  * (appUpdate.ts does the same): every page carries this file, few ever need it.
  */
+import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { isChunkLoadFailure } from '#lib/app/chunkLoadFailure.ts';
 import { flushBeforeUpdateReload, isUpdateHeld } from '#lib/appUpdate/updateHolds.ts';
 
@@ -211,6 +212,10 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   win.addEventListener('pageshow', (event: PageTransitionEvent) => { if (event.persisted) leaving = false; });
   win.addEventListener('vite:preloadError', (event: Event) => {
     if (handle((event as Event & { payload?: unknown }).payload)) event.preventDefault();
+  });
+  // PDK-134: a failure a tool caught at a file open; preventDefault tells it the page will reload.
+  win.addEventListener(CHUNK_FAILURE_EVENT, (event: Event) => {
+    if (handle((event as CustomEvent).detail)) event.preventDefault();
   });
   win.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
     if (isChunkLoadFailure(event.reason)) handle(event.reason);

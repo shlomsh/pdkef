@@ -5,3 +5,13 @@ const IMPORT_FAILURE = /failed to fetch dynamically imported module|importing a 
 export function isChunkLoadFailure(reason: unknown): boolean {
   return reason instanceof Error && IMPORT_FAILURE.test(reason.message);
 }
+
+/** Whether the error, or any error in its `cause` chain, is a chunk-load failure; a tool that wraps one keeps it as `cause`. */
+export function hasChunkLoadFailure(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  for (let e: unknown = error; e && !seen.has(e); e = (e as { cause?: unknown }).cause) {
+    seen.add(e);
+    if (isChunkLoadFailure(e)) return true;
+  }
+  return false;
+}
