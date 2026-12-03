@@ -61,6 +61,19 @@ Four more CI runs failed at line 79, all in product shard 4 of 4: 44535809489 (a
 
 Left open on purpose: no retry, wait or skip was added for it.
 
+## Seen again (2026-12-03)
+
+It failed at line 79 twice more on main, now in product shard 3 of 4 (test 130 of 141, worker 0, right after
+`fill-mode-zoom.spec.js`): 47101205964 (`e9e074f87`) and 47110965809's first attempt (`7bac3d8aa`). Its rerun
+passed, as did 47100442051 (`357942e84`), which ran the same 141 tests in the same order on the same worker.
+
+- **Same snapshot both times**: the two `error-context.md` files are byte-identical. Whiteout is armed,
+  Undo is disabled, and there is no `[data-editor-element]`.
+- **Not reproduced on a Mac**: 24 plain repeats on 6 workers, then 16 at 8 times CPU throttling on 4 workers.
+- **The ink poll at line 64 cannot wait.** With no dark pixel on the canvas, `ink.cx` comes out near 0.5, which
+  already passes `> 0`. So the test has no "page painted" gate before it measures. That does not explain a
+  missing mark, since a drag anywhere on the page should still create one, but it is a gap in the test.
+
 ## Done when
 
 - The cause is named, with a run that reproduces the failure on demand (for example `--repeat-each`).
