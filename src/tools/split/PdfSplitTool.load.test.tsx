@@ -82,9 +82,9 @@ describe('PdfSplitTool loading a file', () => {
 
   it('offline before the first install, the failure card says only the offline line', async () => {
     vi.spyOn(console, 'error');
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's navigator.onLine is always true, and the open hook reads it to pick the offline line.
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: as above.
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a lost network shows up as this failed engine-chunk import, which jsdom cannot produce.
     vi.mocked(loadPdfWithPages).mockRejectedValueOnce(new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js'));
     s.mount();
     await s.pick(pdf('a.pdf', await fivePages()));
