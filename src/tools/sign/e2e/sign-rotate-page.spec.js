@@ -86,7 +86,7 @@ test('Rotate turns the page on screen and in the export; marks stay on their con
   await page.mouse.move(box.x + box.width * (cx + 0.1), box.y + box.height * (cy + 0.02), { steps: 6 });
   await page.mouse.up();
   await expect(mark(page)).toBeVisible();
-  const before = await measure(page);
+  const before = await measurePainted(page);
   expect(Math.abs(before.mark.cx - before.ink.cx)).toBeLessThan(0.03);
   expect(Math.abs(before.mark.cy - before.ink.cy)).toBeLessThan(0.03);
 

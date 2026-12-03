@@ -87,8 +87,8 @@ every failure snapshot: Whiteout armed, Undo disabled, no `[data-editor-element]
   `getImageData` read blank for 1.5 s after its first read, fails at line 79 in 6 of 6 runs, and its page
   snapshot is byte-identical to CI's `error-context.md`. Without the shim, a drag at the page's centre makes
   no mark in 20 of 20 runs; the same drag over the word makes one in 8 of 8.
-- **Fix**: `measure()` returns `ink: null` until a dark pixel exists, the drag waits for it
-  (`measurePainted`), and the readings after Rotate and after the reload retry with `toPass` until the
+- **Fix**: `measure()` returns `ink: null` until a dark pixel exists, the readings either side of
+  the drag wait for it (`measurePainted`), and the readings after Rotate and after the reload retry with `toPass` until the
   repainted page agrees. Under the same shim the fixed spec passes 6 of 6, and 12 plain repeats pass.
 - **In CI's container**: the fixed spec ran 60 times right after `fill-mode-zoom.spec.js` on CI's two
   workers (run 47127537620, Playwright's own image): 240 of 240 passed, and in 18 of the 60 runs the first
@@ -104,5 +104,5 @@ every failure snapshot: Whiteout armed, Undo disabled, no `[data-editor-element]
 ## Result (2026-12-03)
 
 Done. The cause is the test's ink wait, reproduced on demand, fixed in the spec, and the fixed test passed 60
-of 60 in CI's container. No product change. The download timeout at line 120, counted separately above,
-was not seen in these runs.
+of 60 in CI's container. No product change. The download timeout in the export step (`waitForEvent('download')`),
+counted separately above, was not seen in these runs.
