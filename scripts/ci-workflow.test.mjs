@@ -223,10 +223,11 @@ describe('update-cost.yml (MEM-21, ARCH-136)', () => {
   });
 });
 
-// QUAL-42: CI resolves scope and builds dist/ once, in `plan`; every other job downloads it.
-describe('ci.yml builds once (QUAL-42)', () => {
+// QUAL-42: CI builds dist/ once; every other job downloads it. ARCH-138: the build is its own `site-build` job, which starts at time zero.
+describe('ci.yml builds once (QUAL-42, ARCH-138)', () => {
   const needsOf = (job) => [].concat(jobs[job].needs ?? []);
   const PLAN_CONSUMERS = ['build', 'e2e', 'e2e-webkit', 'e2e-perf', 'font-guards', 'export-guards'];
+  const E2E_JOBS = ['e2e', 'e2e-webkit', 'e2e-perf'];
   const usesDist = (job) =>
     stepsOf(job).some((s) => String(s.uses ?? '').startsWith('actions/download-artifact') && s.with?.name === 'dist');
 
@@ -234,9 +235,51 @@ describe('ci.yml builds once (QUAL-42)', () => {
     expect(jobs.plan).toBeDefined();
   });
 
-  it('npm run build runs only in plan (update-cost has its own workflow)', () => {
+  it('npm run build runs only in site-build (update-cost has its own workflow)', () => {
     const builders = Object.keys(jobs).filter((j) => runs(j).some((r) => /npm run build\b/.test(r)));
-    expect(builders.sort()).toEqual(['plan']);
+    expect(builders.sort()).toEqual(['site-build']);
+  });
+
+  it('plan neither builds nor uploads dist', () => {
+    expect(stepsOf('plan').some((s) => s.name === 'Build' || s.name === 'Upload dist')).toBe(false);
+    expect(stepsOf('plan').some((s) => String(s.uses ?? '').startsWith('actions/upload-artifact'))).toBe(false);
+  });
+
+  it('site-build waits for nothing, checks out full history and builds', () => {
+    expect(jobs['site-build']).toBeDefined();
+    expect(jobs['site-build'].needs).toBeUndefined();
+    expect(jobs['site-build'].if).toBeUndefined();
+    expect(jobs['site-build']['runs-on']).toBe(jobs.plan['runs-on']);
+    expect(jobs['site-build']['timeout-minutes']).toBe(jobs.plan['timeout-minutes']);
+    const co = stepsOf('site-build').find((s) => String(s.uses ?? '').startsWith('actions/checkout'));
+    expect(co?.with?.['fetch-depth']).toBe(0);
+    const order = stepsOf('site-build').map((s) => s.run ?? s.uses);
+    expect(order.indexOf('npm ci')).toBeGreaterThan(-1);
+    expect(order.indexOf('npm run build')).toBeGreaterThan(order.indexOf('npm ci'));
+  });
+
+  it('non-e2e dist downloaders need site-build and require it to have succeeded', () => {
+    const downloaders = Object.keys(jobs).filter(usesDist);
+    for (const j of downloaders.filter((d) => !E2E_JOBS.includes(d))) {
+      expect(needsOf(j), j).toContain('site-build');
+      expect(jobs[j].if, j).toContain("needs.site-build.result == 'success'");
+    }
+  });
+
+  // The e2e jobs start their setup beside the build and wait inside a step, after checkout and npm ci.
+  it('e2e jobs do not need site-build; they wait for the artifact before downloading it', () => {
+    for (const j of E2E_JOBS) {
+      expect(needsOf(j), j).not.toContain('site-build');
+      expect(jobs[j].permissions, j).toEqual({ actions: 'read', contents: 'read' });
+      const steps = stepsOf(j);
+      const wait = steps.findIndex((s) => s.name === "Wait for the site build's dist");
+      const download = steps.findIndex((s) => s.name === 'Download dist');
+      const install = steps.findIndex((s) => s.run === 'npm ci');
+      expect(steps[wait]?.run, j).toBe('node scripts/ci-wait-for-artifact.mjs --name dist --producer site-build --timeout 600');
+      expect(steps[wait]?.env?.GITHUB_TOKEN, j).toBe('${{ github.token }}');
+      expect(wait, j).toBeGreaterThan(install);
+      expect(download, j).toBe(wait + 1);
+    }
   });
 
   it('affected-scope.mjs runs only in plan', () => {
@@ -255,8 +298,8 @@ describe('ci.yml builds once (QUAL-42)', () => {
     }
   });
 
-  it('plan uploads dist with hidden files', () => {
-    const up = stepsOf('plan').find((s) => String(s.uses ?? '').startsWith('actions/upload-artifact'));
+  it('site-build uploads dist with hidden files', () => {
+    const up = stepsOf('site-build').find((s) => String(s.uses ?? '').startsWith('actions/upload-artifact'));
     expect(up?.with?.name).toBe('dist');
     expect(up?.with?.path).toBe('dist/');
     expect(up?.with?.['include-hidden-files']).toBe(true);
@@ -272,7 +315,7 @@ describe('ci.yml builds once (QUAL-42)', () => {
     expect(shallow.map((s) => s.name)).toEqual([]);
   });
 
-  it('plan checks out full history', () => {
+  it('plan checks out full history (its change classification needs it)', () => {
     const co = stepsOf('plan').find((s) => String(s.uses ?? '').startsWith('actions/checkout'));
     expect(co?.with?.['fetch-depth']).toBe(0);
   });

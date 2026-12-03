@@ -37,10 +37,10 @@ on:
 #
 # QUAL-42: `plan` runs once per run. It resolves the affected scope (`scripts/affected-scope.mjs`,
 # which needs node_modules for `nx`, hence cannot live in `scope`), sizes the e2e matrix by the number
-# of specs in scope, builds `dist/` and uploads it as the `dist` artifact. `build` (the guards that
-# read dist/), each `e2e` shard, `e2e-webkit`, `e2e-perf`, each `font-guards` shard and `export-guards` download
-# that artifact and read the scope from plan's outputs instead of installing, resolving and building
-# for themselves. `checks` and `units` read no build and run beside it. `scope` stays free of
+# of specs in scope. `site-build` (ARCH-138, a separate job from time zero) builds `dist/` and uploads it
+# as the `dist` artifact. `build` (the guards that read dist/), each `e2e` shard, `e2e-webkit`, `e2e-perf`,
+# each `font-guards` shard and `export-guards` download that artifact and read the scope from plan's
+# outputs instead of installing, resolving and building for themselves. `checks` and `units` read no build and run beside it. `scope` stays free of
 # `npm ci` (about 6s) and adds a `base` output, the resolved base sha, that plan and `checks` reuse so
 # every job agrees on the same diff. The affected computation is described in docs/nx-affected-ci.md.
 #
@@ -406,13 +406,12 @@ jobs:
     - name: Refuse more browser tests than recorded
       run: node scripts/check-browser-test-count.mjs test-results/browser-1.json test-results/browser-2.json
 
-  # QUAL-42: the one place that resolves the affected scope and builds. Every consumer downloads
-  # `dist` and reads the scope from these outputs. A dependency bump that breaks the build fails here
-  # once (this replaces the old dependabot-only build gate). Full history, because the site build
-  # dates pages from git (see `build`). `product_e2e` false means no e2e job runs; `e2e_shards` is a
+  # QUAL-42: the one place that resolves the affected scope. Every consumer reads the scope from these
+  # outputs (the build itself is `site-build` below, ARCH-138). Full history, because the change
+  # classification diffs against the base. `product_e2e` false means no e2e job runs; `e2e_shards` is a
   # JSON array of 1..6 numbers sized by the spec count in scope (scripts/e2e-shard-count.mjs).
-  # It starts beside `scope` and classifies the change itself, so the build does not wait for another
-  # runner. It therefore succeeds on a docs-only change too, with nothing built: every consumer reads
+  # It starts beside `scope` and classifies the change itself, so nothing waits for another
+  # runner. It therefore succeeds on a docs-only change too, with nothing resolved: every consumer reads
   # its `docs_only`. An empty base with --head is never docs-only.
   plan:
     runs-on: ubuntu-latest
@@ -486,13 +485,35 @@ jobs:
           node scripts/e2e-shard-count.mjs --paths "$E2E_PATHS" >> "$GITHUB_OUTPUT"
         fi
 
+  # ARCH-138: the site build starts at time zero, beside plan, so the e2e jobs' setup (container pull,
+  # checkout, npm ci) overlaps it instead of waiting for plan to finish building. Full history, because the
+  # build dates pages from git. It has no `if` and does not wait for scope's docs_only: a docs-only push
+  # spends about one runner-minute building a `dist` nobody reads, accepted for simplicity. The e2e jobs do not
+  # list it in `needs` (that would start them after it); they poll for the artifact in a step instead.
+  site-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
+
+    - name: Use Node.js
+      uses: actions/setup-node@v5
+      with:
+        node-version: '22.x'
+        check-latest: true
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
     - name: Build
-      if: steps.change.outputs.docs_only != 'true'
       run: npm run build
 
     # include-hidden-files: dist/.well-known is a dot directory and would be dropped without it.
     - name: Upload dist
-      if: steps.change.outputs.docs_only != 'true'
       uses: actions/upload-artifact@v5
       with:
         name: dist
@@ -503,7 +524,7 @@ jobs:
         if-no-files-found: error
 
   # The guards that read dist/. The product e2e suite is the `e2e` job below and the font guards have
-  # their own job further down; all of them download plan's build.
+  # their own job further down; all of them download site-build's dist.
   # astro check is CI-only since QUAL-24; local checks run tsc.
   typecheck:
     runs-on: ubuntu-latest
@@ -530,8 +551,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [scope, plan]
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true'
+    needs: [scope, plan, site-build]
+    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.site-build.result == 'success'
 
     steps:
     - uses: actions/checkout@v5
@@ -595,11 +616,14 @@ jobs:
   # The product e2e suite, a matrix sized by plan from the spec count in scope (QUAL-42; QUAL-05 and
   # QUAL-23 split it). Files shard whole, balanced by recorded time
   # (scripts/e2e-shard-plan.mjs). Every chromium spec except the font guards (their own job below) and
-  # webkit/perf (`e2e-webkit`, QUAL-09). Each shard downloads plan's `dist` instead of building,
+  # webkit/perf (`e2e-webkit`, QUAL-09). Each shard downloads site-build's `dist` instead of building,
   # so the guards in `build` vouch for exactly what these specs load.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
     needs: [scope, plan, playwright-version]
     if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success'
     strategy:
@@ -628,6 +652,11 @@ jobs:
 
     - name: Install dependencies
       run: npm ci
+
+    - name: Wait for the site build's dist
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: node scripts/ci-wait-for-artifact.mjs --name dist --producer site-build --timeout 600
 
     - name: Download dist
       uses: actions/download-artifact@v5
@@ -673,7 +702,7 @@ jobs:
         if-no-files-found: ignore
 
   # QUAL-09: webkit runs once here, unsharded, so the `e2e` shards run chromium only (the perf budgets
-  # have their own job, `e2e-perf`, ARCH-137). Like them it downloads plan's `dist` and gates on plan's `product_e2e`.
+  # have their own job, `e2e-perf`, ARCH-137). Like them it downloads site-build's `dist` and gates on plan's `product_e2e`.
   e2e-webkit:
     # Pinned (QUAL-28, 2026-10-25): ubuntu-latest became Ubuntu 26.04 and
     # Playwright's WebKit build cannot start there (no libicudata.so.74), so
@@ -681,6 +710,9 @@ jobs:
     # Playwright release runs WebKit on 26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
     needs: [scope, plan, playwright-version]
     if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success'
     # QUAL-29 (2026-10-26): Playwright's own image, with chromium, webkit and every system library they
@@ -710,6 +742,11 @@ jobs:
 
     - name: Install dependencies
       run: npm ci
+
+    - name: Wait for the site build's dist
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: node scripts/ci-wait-for-artifact.mjs --name dist --producer site-build --timeout 600
 
     - name: Download dist
       uses: actions/download-artifact@v5
@@ -753,6 +790,9 @@ jobs:
     # Playwright release runs WebKit on 26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
     needs: [scope, plan, playwright-version]
     if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success'
     # QUAL-29 (2026-10-26): Playwright's own image, with chromium, webkit and every system library they
@@ -782,6 +822,11 @@ jobs:
 
     - name: Install dependencies
       run: npm ci
+
+    - name: Wait for the site build's dist
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: node scripts/ci-wait-for-artifact.mjs --name dist --producer site-build --timeout 600
 
     - name: Download dist
       uses: actions/download-artifact@v5
@@ -1062,8 +1107,8 @@ jobs:
   font-guards:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [scope, plan]
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.fonts != 'false'
+    needs: [scope, plan, site-build]
+    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.fonts != 'false' && needs.site-build.result == 'success'
     strategy:
       fail-fast: false
       matrix:
@@ -1183,12 +1228,12 @@ jobs:
   # verdict from scripts/affected-scope.mjs, not a glob: a Sign toolbar or
   # tooltip change still runs these two (cheap, well under a minute combined),
   # it just no longer drags the other 25 font guards with it. No matrix - two
-  # specs do not need sharding. Gated on plan's `export_guards`, downloads plan's `dist`.
+  # specs do not need sharding. Gated on plan's `export_guards`, downloads site-build's `dist`.
   export-guards:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [scope, plan]
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.export_guards != 'false'
+    needs: [scope, plan, site-build]
+    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.export_guards != 'false' && needs.site-build.result == 'success'
 
     steps:
     - uses: actions/checkout@v5
