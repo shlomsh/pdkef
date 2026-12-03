@@ -1,0 +1,56 @@
+---
+id: "RED-77"
+title: "Redact takes a screenshot or photo and gives back the same kind of image"
+status: "open"
+priority: "P2"
+epic: "redact"
+horizon: "now"
+order: 1
+depends_on: []
+---
+
+# RED-77 · Redact takes a screenshot or photo and gives back the same kind of image
+
+*Filed 2026-12-03 from Shlomi's session.* A person with a PNG or JPG who wants it redacted has no
+path today. Redact's intake is PDF only (`src/tools/redact/PdfRedactTool.tsx:62`,
+`accept: '.pdf,application/pdf'`), its registry row accepts PDFs only (`src/lib/app/toolIds.ts:64`),
+so the home chooser never offers it for an image, and every save is a PDF. Shlomi's own workaround
+was Image to PDF first, then Redact on the PDF, then a PDF where he wanted an image.
+
+Decided in the session: **the output keeps the input's format, with no format setting anywhere.**
+A PNG in gives a PNG out; a JPG in gives a JPG out; a PDF in gives a PDF out, exactly as today. A
+person who wants the other format takes the hand-off to the converter tool (RED-79). Format
+switches on Download, Share or the file name were considered and dropped: four exits, one choice,
+and a control every other tool would then want.
+
+## Outcome
+
+- **Intake.** Redact accepts one PNG or JPG: its `accept` list, its `toolIds.ts` row, so
+  `routeFiles` offers Redact in the home chooser for a single image. HEIC stays out (nothing in
+  `src/` decodes it). Several images at once stay out.
+- **Opening.** The image opens as a one-page document at its own pixel size, through the existing
+  `imagesToPdf` "fit" path (1 px = 1 pt), so the editor itself does not change. The page reads the
+  same as the image: no letterbox, no page margin.
+- **Tools that need text.** Whatever needs a PDF text layer (Delete, Find; check Peek) is hidden or
+  says plainly that a picture has no text. Blur, Blackout and Whiteout work as on a PDF.
+- **Saving.** Download, Share and Save to Google Drive give a file of the input's type at the
+  image's own pixel size, named `redacted_<name>.png` / `.jpg`. Today a page with a box is saved as
+  a JPEG at 2.5x (`src/tools/redact/lib/redact.js:98-100`, RED-46); an image needs its own export
+  that draws the boxes onto the image at 1x and encodes PNG losslessly or JPG at a quality chosen
+  in this ticket. The file name in the header shows the real extension (`OutputName`'s
+  `extension` prop, default `.pdf`).
+- **Memory.** An opened image sits in recents and restores its boxes like a PDF
+  (`src/lib/drafts/draftStore.ts`), one memory space.
+- **Finish row.** Image out offers "Compress it" (lands in Compress Image through the existing
+  `compress` key and `handoffKinds.ts`). "Sign it" is not offered for an image. The converter
+  hand-off is RED-79.
+
+## Acceptance
+
+- Unit: `routeFiles` offers Redact for one PNG and one JPG; Redact's intake takes both; the saved
+  file's type, extension and pixel size match the input (a 2880 x 1800 PNG saves as 2880 x 1800
+  PNG); the covered pixels are covered in the saved bytes.
+- Unit: hand-offs from an image result carry the redacted image, never the original bytes.
+- One Chromium e2e only if a rendered fact needs it (the page shows at the image's shape).
+- `/redact/` copy and FAQ mention images only once this ships, in the voice guide's words; the
+  FAQ JSON-LD matches.

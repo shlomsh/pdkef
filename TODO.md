@@ -6,6 +6,11 @@ What is next across the board. Every lane, with its full order, is in [BACKLOG.m
 
 ## Up next
 
+### Redact: finish removal
+
+- [RED-77](backlog/tasks/RED-77.md) P2 · Redact takes a screenshot or photo and gives back the same kind of image
+- [RED-78](backlog/tasks/RED-78.md) P2 · Image to PDF and PDF to Image can receive a file handed off from another tool
+
 ### Highlight PDF: a tool for reading
 
 - [READ-03](backlog/tasks/READ-03.md) P2 · Highlight PDF: the tool at /highlight-pdf/, highlights with a comment on each, and its page (in progress)
@@ -102,7 +107,9 @@ What is next across the board. Every lane, with its full order, is in [BACKLOG.m
 ### Polish
 
 - [DRIVE-01](backlog/tasks/DRIVE-01.md) P2 · /drive/ picks a file: saved token, one tap where it is proven, the popup everywhere else (in progress)
+- [QUAL-61](backlog/tasks/QUAL-61.md) P2 · Image to PDF tiles take their image's shape, so a landscape screenshot reads as landscape (in progress)
 - [DRIVE-02](backlog/tasks/DRIVE-02.md) P2 · The home dropzone opens from Google Drive (in progress)
+- [QUAL-62](backlog/tasks/QUAL-62.md) P2 · Redact's Google Drive arrow sits level with Download instead of 1px above it (in progress)
 - [DRIVE-03](backlog/tasks/DRIVE-03.md) P2 · iPhone check of the real Google Drive build
 - [QUAL-21](backlog/tasks/QUAL-21.md) P2 · Pages render at the size they are shown, and the practice form's logo is sharp (in progress)
 - [SIGN-44](backlog/tasks/SIGN-44.md) P2 · Sign: a comment on a highlight, kept in the PDF as a standard annotation (in progress)

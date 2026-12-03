@@ -2,11 +2,24 @@
 
 # Backlog
 
-The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 185 live: 79 up next, 25 then, 26 waiting, 55 parked.
+The canonical backlog is the task-file collection in [backlog/tasks/](backlog/tasks/). This view is generated and read-only. 190 live: 83 up next, 26 then, 26 waiting, 55 parked.
 
 ## Redact: finish removal
 
 Find covers exactly what it matched, Delete reaches every object, and the saved-file check can remove what it finds.
+
+### Up next
+
+| ID | P | Task | Note |
+| --- | --- | --- | --- |
+| RED-77 | P2 | [RED-77](backlog/tasks/RED-77.md) · Redact takes a screenshot or photo and gives back the same kind of image |  |
+| RED-78 | P2 | [RED-78](backlog/tasks/RED-78.md) · Image to PDF and PDF to Image can receive a file handed off from another tool |  |
+
+### Then, in order
+
+| ID | P | Task | Note |
+| --- | --- | --- | --- |
+| RED-79 | P2 | [RED-79](backlog/tasks/RED-79.md) · Redact's finish offers the other format as a hand-off: Make it a PDF, or Save as images |  |
 
 ### Waiting
 
@@ -357,7 +370,9 @@ Small, independent, good for a spare hour.
 | ID | P | Task | Note |
 | --- | --- | --- | --- |
 | DRIVE-01 | P2 | [DRIVE-01](backlog/tasks/DRIVE-01.md) · /drive/ picks a file: saved token, one tap where it is proven, the popup everywhere else | In progress |
+| QUAL-61 | P2 | [QUAL-61](backlog/tasks/QUAL-61.md) · Image to PDF tiles take their image's shape, so a landscape screenshot reads as landscape | In progress |
 | DRIVE-02 | P2 | [DRIVE-02](backlog/tasks/DRIVE-02.md) · The home dropzone opens from Google Drive | In progress |
+| QUAL-62 | P2 | [QUAL-62](backlog/tasks/QUAL-62.md) · Redact's Google Drive arrow sits level with Download instead of 1px above it | In progress |
 | DRIVE-03 | P2 | [DRIVE-03](backlog/tasks/DRIVE-03.md) · iPhone check of the real Google Drive build | Needs Shlomi: A run on your iPhone, Chrome and Safari |
 | QUAL-21 | P2 | [QUAL-21](backlog/tasks/QUAL-21.md) · Pages render at the size they are shown, and the practice form's logo is sharp | In progress |
 | SIGN-44 | P2 | [SIGN-44](backlog/tasks/SIGN-44.md) · Sign: a comment on a highlight, kept in the PDF as a standard annotation | In progress |
