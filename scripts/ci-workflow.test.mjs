@@ -45,7 +45,7 @@ describe('ci.yml nightly dispatch', () => {
     const scopeAt = lines.findIndex((l) => /^  scope:\s*$/.test(l));
     const scopeIf = lines.slice(scopeAt, scopeAt + 5).find((l) => /^\s*if:/.test(l));
     expect(scopeIf).toContain('inputs.nightly');
-    expect(ci).toMatch(/if: \$\{\{ always\(\) && inputs\.update-export-render-baseline \}\}/);
+    expect(ci).toMatch(/if: \$\{\{ !cancelled\(\) && inputs\.update-export-render-baseline \}\}/);
   });
 });
 
@@ -113,7 +113,7 @@ describe('ci.yml browser tests', () => {
     expect(job.needs).toEqual(['scope', 'units-browser']);
     // No implicit success(): it is false whenever an ancestor was skipped, and scope is on a manual run.
     // A skipped units-browser (no unit test reached) is not 'success', so the count does not run then.
-    expect(job.if).toBe("always() && needs.units-browser.result == 'success'");
+    expect(job.if).toBe("${{ !cancelled() && needs.units-browser.result == 'success' }}");
     const download = stepsOf('browser-test-count').find((s) => String(s.uses ?? '').startsWith('actions/download-artifact'));
     expect(download.with).toEqual({ pattern: 'browser-tests-*', 'merge-multiple': true, path: 'test-results' });
     expect(runs('browser-test-count').at(-1)).toBe(
@@ -168,7 +168,7 @@ describe('ci.yml plan and scope', () => {
     for (const j of ['build', 'e2e', 'e2e-webkit', 'e2e-perf', 'font-guards', 'export-guards']) {
       expect([].concat(jobs[j].needs), j).toContain('scope');
       expect(jobs[j].if, j).toContain(
-        "always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true'",
+        "!cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true'",
       );
     }
   });
@@ -487,6 +487,17 @@ describe('ci.yml concurrency (QUAL-26, PDK-133)', () => {
 
   it('cancel-in-progress is the literal true (an expression left the older PR run going, PR #41)', () => {
     expect(concurrency['cancel-in-progress']).toBe(true);
+  });
+
+  // A job or step whose `if` holds always() keeps running through a cancel, so the older run held
+  // the group to its end and the newer push waited for it (runs 47210884159 and 47211106868).
+  // !cancelled() still runs after an upstream failure or skip, and stops on a cancel.
+  it('no job or step runs through a cancel with always()', () => {
+    const ifs = Object.entries(jobs).flatMap(([name, job]) => [
+      [name, job.if],
+      ...stepsOf(name).map((step) => [`${name} > ${step.name}`, step.if]),
+    ]);
+    expect(ifs.filter(([, cond]) => String(cond).includes('always()')).map(([where]) => where)).toEqual([]);
   });
 
   it('a newer push to main joins the running push run, so it cancels it', () => {

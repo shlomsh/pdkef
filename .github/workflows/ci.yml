@@ -55,7 +55,9 @@ on:
 # *green* ancestor (scripts/ci-base.mjs), which covers both commits. The nightly and a manual
 # dispatch get a group of their own run id, which nothing else ever joins, so they run to the end.
 # A `cancel-in-progress` expression on the event name queued the newer PR run
-# but left the running one going (PR #41), hence the literal `true`.
+# but left the running one going (PR #41), hence the literal `true`. No job or step
+# uses always(): such a job runs through a cancel, so the older run held the group to its
+# end and the newer push waited for it. !cancelled() still runs after a failure or skip.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.event_name == 'push' && github.ref || github.run_id }}
   cancel-in-progress: true
@@ -70,7 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: scope
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true')
+    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
 
     steps:
     - uses: actions/checkout@v5
@@ -266,7 +268,7 @@ jobs:
     # ARCH-136: `unit_shards` is [1,2,3,4] whenever a unit test is reached and [] when none is; the shards
     # stay when narrowed to `vitest related` seeds, because a seed set can still reach most of the suite
     # (a replay of 30 pushes found three that did). An empty output (scope failed) runs everything.
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.scope.outputs.unit_shards != '[]' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true')
+    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.scope.outputs.unit_shards != '[]' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
     strategy:
       fail-fast: false
       matrix:
@@ -365,7 +367,7 @@ jobs:
     timeout-minutes: 20
     needs: [scope, playwright-version]
     # ARCH-136: sized by scope like `units`.
-    if: always() && needs.playwright-version.result == 'success' && needs.scope.outputs.nightly_unchanged != 'true' && needs.scope.outputs.unit_browser_shards != '[]' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true')
+    if: ${{ !cancelled() && needs.playwright-version.result == 'success' && needs.scope.outputs.nightly_unchanged != 'true' && needs.scope.outputs.unit_browser_shards != '[]' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
     strategy:
       fail-fast: false
       matrix:
@@ -414,7 +416,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [scope, units-browser]
-    if: always() && needs.units-browser.result == 'success'
+    if: ${{ !cancelled() && needs.units-browser.result == 'success' }}
 
     steps:
     - uses: actions/checkout@v5
@@ -585,7 +587,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: scope
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true')
+    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
 
     steps:
     - uses: actions/checkout@v5
@@ -616,7 +618,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [scope, plan, site-build]
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.site-build.result == 'success'
+    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.site-build.result == 'success' }}
 
     steps:
     - uses: actions/checkout@v5
@@ -698,7 +700,7 @@ jobs:
       actions: read
       contents: read
     needs: [scope, plan, playwright-version]
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success'
+    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -777,7 +779,7 @@ jobs:
 
     # ARCH-85: the JSON report of every run, kept for the nightly flake aggregation.
     - name: Upload Playwright JSON report
-      if: always()
+      if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v5
       with:
         name: playwright-json-product-shard-${{ matrix.shard }}
@@ -798,7 +800,7 @@ jobs:
       actions: read
       contents: read
     needs: [scope, plan, playwright-version]
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success'
+    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success' }}
     # QUAL-29 (2026-10-26): Playwright's own image, with chromium, webkit and every system library they
     # need already in it. `install-deps` used to fetch about 119 MB of WebKit libraries from the Azure
     # Ubuntu mirror on every run, usually in 30s but in 35-55 min on 6 runs that day (48 kB/s, run
@@ -865,7 +867,7 @@ jobs:
 
     # ARCH-85: the JSON report of every run, kept for the nightly flake aggregation.
     - name: Upload Playwright JSON report
-      if: always()
+      if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v5
       with:
         name: playwright-json-product-webkit
@@ -887,7 +889,7 @@ jobs:
       actions: read
       contents: read
     needs: [scope, plan, playwright-version]
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success'
+    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success' }}
     # QUAL-29 (2026-10-26): Playwright's own image, with chromium, webkit and every system library they
     # need already in it. `install-deps` used to fetch about 119 MB of WebKit libraries from the Azure
     # Ubuntu mirror on every run, usually in 30s but in 35-55 min on 6 runs that day (48 kB/s, run
@@ -957,7 +959,7 @@ jobs:
 
     # ARCH-85: the JSON report of every run, kept for the nightly flake aggregation.
     - name: Upload Playwright JSON report
-      if: always()
+      if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v5
       with:
         name: playwright-json-product-perf
@@ -1013,7 +1015,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [scope, e2e, e2e-webkit, e2e-perf]
-    if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) }}
     continue-on-error: true
     permissions:
       actions: read
@@ -1047,7 +1049,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: scope
-    if: always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) }}
     continue-on-error: true
     permissions:
       actions: read
@@ -1228,7 +1230,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [scope, plan, site-build]
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.fonts != 'false' && needs.site-build.result == 'success'
+    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.fonts != 'false' && needs.site-build.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -1362,7 +1364,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [scope, plan, site-build]
-    if: always() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.export_guards != 'false' && needs.site-build.result == 'success'
+    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.export_guards != 'false' && needs.site-build.result == 'success' }}
 
     steps:
     - uses: actions/checkout@v5
@@ -1471,10 +1473,10 @@ jobs:
     # receive. Moved here from `font-guards` (ARCH-23) alongside the guard
     # that owns the baseline; no shard to gate on any more.
     - name: Recapture exported-PDF render baseline (manual runs only)
-      # always(), because a step's `if` otherwise still implies success() and
+      # !cancelled(), because a step's `if` otherwise still implies success() and
       # the e2e step above is exactly the one expected to be red when a
       # baseline needs recapturing.
-      if: ${{ always() && inputs.update-export-render-baseline }}
+      if: ${{ !cancelled() && inputs.update-export-render-baseline }}
       env:
         UPDATE_EXPORT_RENDER_BASELINE: '1'
       run: |
