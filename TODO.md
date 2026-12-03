@@ -8,7 +8,8 @@ What is next across the board. Every lane, with its full order, is in [BACKLOG.m
 
 ### Redact: finish removal
 
-- [RED-78](backlog/tasks/RED-78.md) P2 · Image to PDF and PDF to Image can receive a file handed off from another tool
+- [RED-79](backlog/tasks/RED-79.md) P2 · Redact's finish offers the other format as a hand-off: Make it a PDF, or Save as images (in progress)
+- [RED-78](backlog/tasks/RED-78.md) P2 · Image to PDF and PDF to Image can receive a file handed off from another tool (in progress)
 
 ### Highlight PDF: a tool for reading
 

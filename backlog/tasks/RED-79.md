@@ -1,7 +1,7 @@
 ---
 id: "RED-79"
 title: "Redact's finish offers the other format as a hand-off: Make it a PDF, or Save as images"
-status: "open"
+status: "in_progress"
 priority: "P2"
 epic: "redact"
 horizon: "next"
@@ -39,3 +39,5 @@ the converted file.
 - Unit: the parked bytes for each hand-off are the redacted output.
 - The PDF case has three hand-offs where every other tool has two; Shlomi confirmed the third, or
   this ticket names which one gives way, before it closes.
+  **Decided 2026-12-03:** Shlomi keeps all three for a PDF result (Compress it · Sign it · Save as
+  images), on condition they fit one row at 375px; if they don't, that is reported, not squeezed.

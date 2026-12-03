@@ -1,7 +1,7 @@
 ---
 id: "RED-78"
 title: "Image to PDF and PDF to Image can receive a file handed off from another tool"
-status: "open"
+status: "in_progress"
 priority: "P2"
 epic: "redact"
 horizon: "now"
