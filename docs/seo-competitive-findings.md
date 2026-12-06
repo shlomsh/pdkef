@@ -84,6 +84,7 @@ move today.
 | LOC-13 Spanish target-size pilot | open | 2026-09-12 | One Mexican portal-limits page (SEO-17's model), paid native reviewer, standalone localized page (not an hreflang twin); reads eight weeks after indexing | Reviewer sourcing, portal limits research |
 | LOC-14 Indonesian target-size gate | done | 2026-09-12 | Keyword Planner 50,000/month on `kompres pdf 1 mb`, Trends steady at 1 MB, second-tier field, gate passed at 1 MB only | LOC-15 builds |
 | LOC-15 Indonesian target-size pilot | done, reviewer deferred | 2026-09-17 | `/id/kompres-pdf-di-bawah-1-mb/` live under AI review, indexing requested 09-13 and 09-17; **field re-read with `hl=id&gl=id`: not thin at 1 MB, and gethonestpdf.com holds the on-device claim natively at position three**; reviewer hire waits for the read; any second page is 100 KB (three of nine results translated) | LOC-17, 2026-11-08 |
+| LOC-19 Indonesian tool pilot | in progress | 2026-12-06 | Shlomi overrode the LOC-07 hold for Indonesian only: `/id/compress/` (`kompres pdf`) and `/id/sign/` (`tanda tangan pdf`) live as hreflang twins with Indonesian islands, Claude's own translation, no native reviewer; headline on generic `kompres pdf`, the 1 MB niche left to the guide, which now links both ways. Baseline GSC Indonesia 3 months: 1 click / 151 impressions | indexing request, then the eight-week read from first crawl (re-check 2027-02-07) |
 
 ---
 
