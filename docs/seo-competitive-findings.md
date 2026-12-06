@@ -383,6 +383,10 @@ and nothing has been crawled from that list since.
 
 **Scan to PDF, 2026-11-23:** neither `/scan-to-pdf/` nor `/how-to-scan-a-document-to-pdf/` is indexed (SCAN-01).
 Queries containing "scan", whole site, 10-25 to 11-21: 0 clicks / 1 impression at 19.0 ("scan and compress image").
+**Re-check, 2026-12-06:** both are now indexed, both last crawled 12-03 (after the 11-23 requests). Queries
+containing "scan", whole site, 11-07 to 12-04: 0 clicks / 0 impressions. By page over the same days:
+`/scan-to-pdf/` 0 clicks / 2 impressions at 1.0, all on 12-04, queries anonymized; the guide 0 / 0. Indexed is
+not ranking yet: no "scan" query has reached either page.
 
 **`/he/sign/` dropped out and came back.** Indexed 09-11, missing from the Valid export (indexed count 22
 to 21 on 09-22), and indexed again per URL Inspection on 10-08: last crawled 10-05, after the export's
