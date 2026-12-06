@@ -17,6 +17,7 @@
     "tool-highlight",
     "tool-security",
     "tool-to-image",
-    "tool-edit-pages"
+    "tool-edit-pages",
+    "tool-scan"
   ]
 }
