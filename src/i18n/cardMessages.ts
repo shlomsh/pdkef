@@ -71,6 +71,57 @@ const hebrewToolCards: Record<string, CardCopy> = {
   },
 };
 
+const indonesianToolCards: Record<string, CardCopy> = {
+  sign: {
+    title: 'Tanda Tangan PDF',
+    description: 'Tambahkan teks, tanda centang, dan tanda tangan ke PDF di ponsel atau komputer. Gratis, tanpa daftar, tanpa unggah.',
+  },
+  redact: {
+    title: 'Redaksi PDF',
+    description: 'Buramkan, hitamkan, atau hapus teks dan gambar pribadi dari PDF. Berkas tetap di perangkat Anda.',
+  },
+  merge: {
+    title: 'Gabung PDF',
+    description: 'Gabungkan beberapa PDF menjadi satu dokumen, dalam urutan apa pun, tanpa batas halaman dan tanpa tanda air.',
+  },
+  'pdf-to-image': {
+    title: 'PDF ke Gambar',
+    description: 'Ubah halaman PDF menjadi gambar JPG atau PNG beresolusi penuh dan berkualitas tinggi, tanpa tanda air.',
+  },
+  'image-to-pdf': {
+    title: 'Gambar ke PDF',
+    description: 'Gabungkan gambar JPG atau PNG menjadi satu PDF dengan kualitas asli, tanpa tanda air.',
+  },
+  'highlight-pdf': {
+    title: 'Sorot PDF',
+    description: 'Tandai baris dengan stabilo dan tambahkan catatan di samping setiap sorotan, bahkan pada halaman hasil pindai.',
+  },
+  'scan-to-pdf': {
+    title: 'Pindai ke PDF',
+    description: 'Ubah foto halaman menjadi PDF yang rapi: setiap halaman diluruskan, pencahayaan merata, dan ukuran berkas kecil.',
+  },
+  split: {
+    title: 'Pisah PDF',
+    description: 'Ambil halaman tertentu atau pisahkan PDF menjadi beberapa berkas, tanpa batas halaman dan tanpa tanda air.',
+  },
+  compress: {
+    title: 'Kompres PDF',
+    description: 'Perkecil PDF hingga ukuran target seperti 100KB, dengan kendali kualitas dan tanpa kuota harian.',
+  },
+  'compress-image': {
+    title: 'Kompres Gambar',
+    description: 'Perkecil JPG atau PNG hingga ukuran target seperti 100KB, untuk situs yang membatasi ukuran gambar secara terpisah.',
+  },
+  unlock: {
+    title: 'Proteksi dan Buka Kunci',
+    description: 'Tambahkan kata sandi untuk melindungi PDF, atau hapus kata sandi yang Anda ketahui.',
+  },
+  'organize-pdf': {
+    title: 'Edit Halaman PDF',
+    description: 'Hapus, putar, dan susun ulang halaman, serta tambahkan nomor halaman, semuanya sekaligus.',
+  },
+};
+
 const hebrewGuideCards: Record<string, CardCopy> = {
   'sign-pdf-no-signup': {
     title: 'חתימה בלי חשבון',
@@ -142,7 +193,7 @@ const hebrewGuideCards: Record<string, CardCopy> = {
   },
 };
 
-const toolCards: Partial<Record<DocumentationLocaleId, Record<string, CardCopy>>> = { he: hebrewToolCards };
+const toolCards: Partial<Record<DocumentationLocaleId, Record<string, CardCopy>>> = { he: hebrewToolCards, id: indonesianToolCards };
 const guideCards: Partial<Record<DocumentationLocaleId, Record<string, CardCopy>>> = { he: hebrewGuideCards };
 
 export function getToolCardCopy(locale: string, slug: string): CardCopy | undefined {

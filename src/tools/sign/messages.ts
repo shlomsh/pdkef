@@ -7,6 +7,7 @@
 import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { englishSignMessages, hebrewSignMessages } from '#editor/registry/signMessages.ts';
+import { indonesianSignMessages } from './lib/indonesianMessages';
 
 export type { SignMessages };
 export { englishSignMessages, hebrewSignMessages };
@@ -14,6 +15,7 @@ export { englishSignMessages, hebrewSignMessages };
 const signMessages: Partial<Record<DocumentationLocaleId, SignMessages>> = {
   en: englishSignMessages,
   he: hebrewSignMessages,
+  id: indonesianSignMessages,
 };
 
 export function getSignMessages(locale: DocumentationLocaleId): SignMessages {

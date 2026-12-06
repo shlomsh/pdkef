@@ -20,7 +20,8 @@
 import { Image } from 'astro:assets';
 import logo from '../assets/logo.png';
 import type { AppBarMessages } from '../i18n/documentationMessages';
-import { documentationHomePath, getDocumentationLocale, type DocumentationLocaleId } from '../i18n/documentationLocales';
+import { getLocalizedHomeVariants, homeHrefFor } from '../i18n/localizedHome';
+import { getDocumentationLocale } from '../i18n/documentationLocales';
 
 interface Props {
   toolName?: string;
@@ -36,7 +37,7 @@ interface Props {
 }
 const { toolName, isHome = false, labels = {} as AppBarMessages, locale = 'en' } = Astro.props;
 const localeRecord = getDocumentationLocale(locale) ?? getDocumentationLocale('en')!;
-const homeHref = documentationHomePath(locale as DocumentationLocaleId);
+const homeHref = homeHrefFor(locale, await getLocalizedHomeVariants());
 const isRtl = localeRecord.dir === 'rtl';
 
 // One toolbar geometry and one brand-pill style for every page - home and

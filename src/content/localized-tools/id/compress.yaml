@@ -1,0 +1,112 @@
+# LOC-15/LOC-19: Indonesian twin of /compress/, translated from the English tool
+# in src/data/tools.js. AI-reviewed only; a native reviewer is deferred.
+#
+# Target query is "kompres pdf" (Indonesians write "kompres", not "mampatkan"
+# or "kompresi"), so seoTitle, h1 and seoDescription all open with "Kompres PDF".
+# The headline stays on the generic "kompres pdf" rather than the English
+# page's 100KB: Indonesian 100-300 KB queries sit below Trends' floor (LOC-14),
+# and the 1 MB niche belongs to the guide this page links from freeNoteLead.
+toolSlug: 'compress'
+locale: 'id'
+status: 'published'
+reviewer: 'Claude (AI review, no native speaker)'
+reviewedAt: '2026-12-06'
+reviewNotes: >-
+  2026-12-06: AI-reviewed only, no native speaker; native review deferred per LOC-15 and LOC-19.
+sourceHash: 'fnv1a64:cb82826fef5dd10d'
+seoTitle: 'Kompres PDF Online Gratis, Tanpa Unggah | PDkef'
+seoDescription: >-
+  Kompres PDF gratis langsung di browser, juga ke ukuran tertentu seperti 1 MB
+  atau 200 KB. Jika target tidak tercapai, alat ini memberi tahu Anda. Tanpa
+  unggah, tanpa daftar, tanpa tanda air.
+schemaName: 'PDkef - Kompres PDF'
+toolName: 'Kompres PDF'
+h1: 'Kompres PDF Gratis: Perkecil Ukuran File PDF'
+h1Name: 'Kompres PDF'
+subhead: >-
+  Perkecil PDF ke batas ukuran seperti 1 MB atau 200 KB, untuk portal pendaftaran dan
+  formulir unggah yang membatasi ukuran file. Gambar di dalamnya jadi lebih
+  kecil, sedangkan teks dan tautan tetap persis seperti semula. Gratis, sumber
+  terbuka, dan file Anda tidak pernah meninggalkan perangkat.
+ariaLabel: 'Alat kompres PDF'
+aboutHeading: 'Cara mengompres PDF secara gratis di browser'
+aboutLead: >-
+  Perkecil ukuran file PDF Anda langsung di browser. Tanpa unggah, tanpa server. Sebagian besar bobot PDF biasanya berasal dari gambarnya, jadi gambarlah yang diperkecil: foto dan hasil pindai dikompres ulang di tempat, sementara teks, gambar garis, dan tautan tetap tajam dan bisa dipilih. PDF yang hanya berisi teks dan gambar garis tidak punya apa-apa untuk diperkecil dengan cara ini, dan alat ini memberi tahu Anda sebelum mulai. Jika sebuah file tidak bisa lebih kecil lagi, file asli tetap Anda simpan dan alat ini memberi tahu Anda. Untuk hasil pindai yang harus lebih kecil lagi, Anda bisa mengubah halaman menjadi gambar, tetapi teksnya tidak bisa dipilih lagi dan tautannya tidak berfungsi.
+freeNoteLead: >-
+  Kompres PDF ke target seperti 100KB untuk batas portal yang ketat, sebanyak
+  yang Anda perlukan, tanpa tanda air dan tanpa batas harian. Karena kompresi
+  berjalan di perangkat Anda, tidak ada yang diunggah dan tidak ada biaya server
+  yang dibebankan kepada Anda. Perlu panduan untuk mengecilkan PDF di bawah 1 MB
+  untuk portal unggah? Baca <a href="/id/kompres-pdf-di-bawah-1-mb/">cara
+  mengompres PDF di bawah 1 MB</a>.
+steps:
+  - title: 'Buka PDF Anda'
+    text: 'Pilih atau seret file yang ingin dikompres ke dalam alat. File tetap berada di perangkat Anda.'
+  - title: 'Pilih tingkat'
+    text: >-
+      PDF Anda langsung dikompres pada tingkat Seimbang. Pilih tingkat lain
+      (Terkecil, Seimbang, atau Tertajam), atau pilih Ukuran tepat lalu
+      masukkan batas tertentu seperti 100 KB, 200 KB, atau 1 MB.
+  - title: 'Kompres dan unduh'
+    text: 'Bandingkan halaman 1 sebelum dan sesudah beserta ukurannya, lalu unduh file hasil kompresi.'
+faq:
+  - question: 'Bisakah saya mengompres PDF ke 100KB secara gratis?'
+    answer: >-
+      Ya, Anda bisa menetapkan 100KB sebagai target tanpa biaya. Pilih Ukuran
+      pasti, lalu pilih pintasan 100 KB. Alat ini berusaha mencapai batas itu
+      atau di bawahnya, bukan tepat 100KB. PDF yang panjang atau sangat
+      detail mungkin tidak muat; periksa ukuran hasil sebenarnya dan
+      keterbacaannya sebelum mengunggahnya ke tempat lain.
+  - question: 'Bagaimana kompresi ke ukuran target bekerja?'
+    answer: >-
+      Jika file sudah di bawah target, file dibiarkan apa adanya. Jika belum, alat ini mengompres ulang gambar di dalamnya, turun bertahap dari kualitas terbaik sampai ada satu langkah yang muat, lalu menyetel halus antara langkah itu dan langkah di atasnya agar hasil tertajam yang masih muat tetap dipertahankan. Teks dan tautan tidak disentuh. Jika tidak ada langkah yang muat, Anda mendapat hasil terkecil beserta catatan bahwa target tidak tercapai; mengubah halaman menjadi gambar bisa menghasilkan ukuran lebih kecil lagi, dengan akibat teks tidak bisa dipilih. Semuanya terjadi di browser Anda.
+  - question: 'Apakah PDF saya diunggah ke suatu tempat?'
+    answer: >-
+      Tidak. Tidak ada yang diunggah. Kompresi berjalan di perangkat Anda, di
+      browser Anda, dan file Anda, entah itu catatan pajak, KTP hasil pindai,
+      atau kontrak, tidak pernah meninggalkannya. Tidak ada server
+      pemrosesan. Untuk penggunaan offline, pasang PDkef dan biarkan
+      aset yang dibutuhkan termuat saat Anda terhubung ke internet.
+  - question: 'Apa beda tingkat-tingkat kompresi?'
+    answer: >-
+      Terkecil, Seimbang, dan Tertajam hanya mengompres ulang gambar. Terkecil memperkecil setiap gambar hingga paling banyak 1000 piksel pada sisi terpanjangnya dengan kualitas JPEG 40, Seimbang hingga 1600 piksel dengan kualitas 60, dan Tertajam hingga 2400 piksel dengan kualitas 80. Teks dan gambar garis sama di setiap tingkat. Penghematannya bergantung pada seberapa banyak isi file berupa gambar, jadi PDF yang sebagian besar teks mungkin tidak mengecil. Ukuran tepat turun melewati tingkat-tingkat ini, dan lebih jauh lagi bila perlu, sampai file muat.
+  - question: 'Apakah mengompres PDF memengaruhi pencarian atau penyalinan teks?'
+    answer: >-
+      Tidak. Kompresi hanya mengompres ulang gambar, jadi teks tetap bisa
+      dipilih dan dicari, dan tautan tetap berfungsi. Satu pengecualian adalah
+      tombol Ubah halaman menjadi gambar, yang Anda aktifkan sendiri: tombol itu
+      menjadikan setiap halaman sebuah gambar, sehingga hasilnya kehilangan
+      teks yang bisa dipilih dan tautan. Simpan file asli jika Anda
+      membutuhkannya.
+  - question: 'Apakah ada batas ukuran file yang bisa dikompres?'
+    answer: >-
+      Tidak ada batas buatan: tanpa batas tugas harian, tanpa tanda air, tanpa
+      paywall. Kebanyakan kompresor online memberi batas karena pemrosesan di
+      server memakan biaya. Alat ini berjalan sepenuhnya di perangkat Anda,
+      jadi satu-satunya batas adalah memori yang tersedia di perangkat.
+  - question: 'Bisakah saya memilih ukuran sendiri, seperti 110KB atau 250KB, bukan hanya pilihan cepat?'
+    answer: >-
+      Bisa. Pilihan cepat 100 KB, 200 KB, 500 KB, dan 1 MB hanyalah pintasan.
+      Masukkan batas Anda sendiri di kolom KB, lalu periksa apakah hasil
+      unduhan memenuhinya. Target bukan jaminan bahwa setiap PDF bisa muat
+      sambil tetap terbaca.
+  - question: 'Apakah alat ini mengubah ukuran halaman PDF?'
+    answer: >-
+      Alat ini mengubah ukuran file, bukan dimensi halaman. Ukuran tepat
+      memperkecil jumlah byte yang dipakai file di penyimpanan. Ukuran kertas
+      dan dimensi halaman tidak berubah, dan setiap halaman tetap memiliki
+      lebar dan tinggi aslinya. Jika Anda perlu mengubah ukuran halaman itu
+      sendiri, ini bukan alat yang tepat.
+  - question: 'Apakah ini pengecil ukuran PDF?'
+    answer: >-
+      Ya. Pilih Ukuran tepat, pilih atau masukkan batas seperti 100KB, dan
+      alat ini memperkecil gambar di dalam PDF agar mencapai batas itu atau
+      di bawahnya, sementara teks dan tautan tetap seperti semula. Jika gambar
+      saja tidak cukup untuk membawa file ke bawah batas, alat ini
+      memberitahukannya dan menampilkan ukuran terkecil yang berhasil dicapai.
+  - question: 'Bisakah saya mengompres PDF yang ada di Google Drive?'
+    answer: >-
+      Bisa. Ketuk Pilih berkas lalu pilih Google Drive di pemilih file perangkat
+      Anda (di iPhone atau iPad, ketuk Telusuri), atau, di komputer, klik kanan
+      PDF di Drive, pilih Buka dengan, lalu PDkef. Dalam kedua cara, PDF
+      berpindah dari Drive ke perangkat Anda dan tidak ke tempat lain.

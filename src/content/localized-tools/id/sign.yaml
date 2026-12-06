@@ -1,0 +1,140 @@
+# LOC-15/LOC-19: Indonesian twin of /sign/, translated from the English source
+# in src/data/tools.js (the 'sign' entry), AI-reviewed with no native speaker.
+# The page copy lives here; the editor's own strings are the Indonesian
+# catalogue in src/editor/registry/signMessages.ts.
+#
+# Title and h1 lead with "Tanda Tangan PDF", the query this page targets
+# (also "tanda tangani pdf", "ttd pdf"). This is a drawn or typed signature
+# placed on a PDF, not a certified electronic signature (tanda tangan
+# elektronik tersertifikasi), so nothing here implies legal certification.
+#
+# FAQ is a translated subset of the English FAQ (20 items there, many
+# language-specific; toolFields caps this collection at 12), in the same order
+# as English. The Hebrew-, Arabic- and other script-specific items are left
+# out; the language-coverage item stays because it is about the download.
+toolSlug: 'sign'
+locale: 'id'
+status: 'published'
+reviewer: 'Claude (AI review, no native speaker)'
+reviewedAt: '2026-12-06'
+reviewNotes: >-
+  2026-12-06: AI-reviewed only, native reviewer deferred per LOC-15/LOC-19.
+sourceHash: 'fnv1a64:8b06e6f0586aa9ed'
+seoTitle: 'Tanda Tangan PDF Online Gratis, Isi Formulir Tanpa Daftar | PDkef'
+seoDescription: >-
+  Tanda tangan PDF di iPhone, Android, atau komputer secara gratis. Tambahkan
+  teks, tanda centang, dan tanda tangan ke formulir, termasuk lampiran
+  WhatsApp. Tanpa daftar dan tanpa unggah.
+schemaName: 'PDkef - Tanda Tangan PDF'
+toolName: 'Tanda Tangan & Isi PDF'
+h1: 'Tanda Tangan PDF Online Gratis: Isi dan Tanda Tangani Formulir'
+h1Name: 'Tanda Tangan PDF'
+subhead: >-
+  Isi dan tanda tangani PDF di ponsel atau komputer, tanpa cetak dan tanpa
+  pindai. Tambahkan teks, tanda centang, dan tanda tangan dalam 20 bahasa dan
+  aksara, atau isi deretan kotak cetak dengan satu huruf per kotak. Gratis,
+  sumber terbuka, dan dokumen Anda tetap ada di perangkat Anda.
+ariaLabel: 'Alat tanda tangan PDF'
+aboutHeading: 'Cara mengisi dan menandatangani file PDF'
+aboutLead: >-
+  Buka PDF dari WhatsApp, email, atau perangkat Anda, lalu tambahkan teks dan
+  tanda tangan tanpa mencetak. Alat ini berjalan di browser Anda, di ponsel
+  maupun komputer, tanpa unggah.
+freeNoteLead: >-
+  Isi dan tanda tangani PDF tanpa akun, tanpa tanda air, dan tanpa batas
+  halaman. Tanda tangan dan file Anda diproses secara lokal, dan draf bisa
+  disimpan di browser ini agar Anda bisa melanjutkannya nanti.
+steps:
+  - title: 'Buka formulir Anda'
+    text: >-
+      Simpan PDF dari WhatsApp atau email ke perangkat Anda, lalu pilih di
+      sini atau seret ke dalam alat ini. File tidak diunggah ke mana pun.
+  - title: 'Tambahkan teks dan tanda tangan'
+    text: >-
+      Klik untuk menempatkan teks, tanda, atau tanda tangan di halaman. Jika
+      formulir punya deretan kotak cetak, satu per huruf, ketuk deretan itu
+      dan teks Anda masuk satu karakter per kotak.
+  - title: 'Tanda tangan dengan mudah'
+    text: >-
+      Gambar tanda tangan Anda di layar, ketik dengan huruf sambung, atau
+      unggah gambar tanda tangan.
+  - title: 'Atur posisi dan ukuran'
+    text: >-
+      Seret item agar tepat berada di tempat yang seharusnya dalam dokumen.
+  - title: 'Unduh dan kirim'
+    text: >-
+      Pilih Unduh, periksa PDF yang sudah selesai, lalu lampirkan file baru
+      itu pada balasan Anda. Di ponsel yang mendukung, mengetuk Bagikan
+      menyiapkan salinan, dan mengetuknya lagi membuka menu berbagi.
+faq:
+  - question: 'Bagaimana cara tanda tangan PDF di komputer atau ponsel?'
+    answer: >-
+      Buka PDF di sini, di browser Anda. Tambahkan teks atau tanda centang,
+      lalu gambar tanda tangan, ketik nama Anda, atau pilih gambar tanda tangan.
+      Tempatkan di halaman dan pilih Unduh. Anda bisa memakai mouse di
+      komputer atau jari di ponsel. Tidak perlu akun atau memasang aplikasi.
+  - question: 'Bagaimana cara tanda tangan PDF yang dikirim lewat WhatsApp?'
+    answer: >-
+      Simpan dulu lampirannya ke perangkat Anda: ke Files di iPhone, atau ke
+      folder unduhan di Android atau komputer. Buka PDF yang tersimpan itu di
+      sini, isi dan tanda tangani, lalu unduh salinan yang sudah selesai.
+      Kembali ke obrolan dan lampirkan PDF baru sebagai dokumen. Di ponsel
+      yang mendukung, mengetuk Bagikan dua kali bisa mengirimnya lewat menu
+      berbagi sistem.
+  - question: 'Apakah saya perlu membuat akun untuk tanda tangan PDF?'
+    answer: >-
+      Tidak. Tidak ada pendaftaran, tidak ada verifikasi email, dan tidak ada
+      masa percobaan. Buka alatnya dan langsung mulai menandatangani.
+  - question: 'Bisakah saya menandatangani surat persetujuan study tour sekolah?'
+    answer: >-
+      Bisa. Alat ini cocok untuk surat persetujuan study tour anak, lembar
+      izin, dan formulir PDF biasa. Anda bisa mengetik nama anak, mencentang
+      kotak persetujuan, dan menggambar tanda tangan orang tua.
+  - question: 'Formulirnya punya deretan kotak kecil, satu per huruf. Bagaimana cara mengisinya?'
+    answer: >-
+      Pilih alat Teks, dan alat ini akan menandai samar deretan kotak cetak
+      yang ditemukannya di halaman. Ketuk salah satunya dan teks Anda masuk
+      satu karakter per kotak, di tengah tiap kotak, bukan berjalan melintasi
+      kotak seperti teks biasa. Begitulah cara mengisi tanggal, nomor
+      identitas, atau kode referensi pada formulir yang sudah tercetak. Jika
+      jumlah kotaknya keliru, Anda bisa menambah atau menguranginya dari
+      toolbar, dan alat Centang mendapat perlakuan yang sama untuk kotak
+      centang cetak, sehingga centang masuk ke dalam kotak, bukan di
+      sebelahnya. Kotak-kotak itu dicari di PDF yang sudah terbuka di browser
+      Anda; tidak ada bagian halaman yang diunggah untuk mendeteksinya.
+  - question: 'Apakah tanda tangan saya aman di sini?'
+    answer: >-
+      Ya. Alat ini berjalan sepenuhnya di perangkat Anda, jadi tidak ada akun
+      dan tidak ada salinan dokumen di server. Gambar tanda tangan Anda
+      disematkan ke PDF di memori dan file Anda tidak pernah meninggalkan
+      komputer atau ponsel Anda.
+  - question: 'Bisakah saya mengetik tanda tangan, bukan menggambar?'
+    answer: >-
+      Bisa. Jika Anda tidak ingin menggambar dengan mouse atau sentuhan, pilih
+      opsi Ketik. Nama Anda akan ditampilkan dengan huruf tulisan tangan dan
+      disematkan sebagai tanda tangan.
+  - question: 'Bagaimana jika browser macet saat saya mengisi formulir?'
+    answer: >-
+      Pekerjaan Anda tidak hilang. Saat Anda menambahkan teks, tanda, dan
+      tanda tangan, alat ini menyimpan kemajuan secara otomatis di penyimpanan
+      lokal browser Anda, lalu memulihkannya otomatis saat Anda membuka alat
+      ini lagi di perangkat yang sama. Karena ini terjadi di perangkat Anda,
+      file Anda tetap tidak diunggah. Membuka file lain juga tidak menghapus
+      yang ini: file tetap ada di daftar file terbaru di beranda, siap
+      dilanjutkan, hingga 28 hari.
+  - question: 'Apakah bahasa saya akan tampil benar di PDF yang diunduh, atau berubah jadi kotak kosong?'
+    answer: >-
+      Tampil benar untuk 20 bahasa yang didukung, karena font disertakan di
+      dalam alat ini, bukan bergantung pada apa yang terpasang di perangkat
+      Anda. Setiap font yang disertakan diperiksa terhadap huruf yang
+      benar-benar ada di file font, dan font itu ikut tertanam di PDF yang
+      Anda unduh, sehingga teks Anda tampak sama di perangkat mana pun yang
+      membukanya, tanpa kotak kosong di tempat aksara Anda seharusnya berada.
+      Jika Anda memilih font yang tidak bisa menggambar aksara Anda, alat ini
+      otomatis beralih ke font yang bisa, lalu memberi tahu Anda.
+  - question: 'Bisakah saya menandatangani PDF yang ada di Google Drive?'
+    answer: >-
+      Bisa. Ketuk Pilih berkas dan pilih Google Drive di pemilih file perangkat
+      Anda (di iPhone atau iPad, ketuk Jelajahi), atau, di komputer, klik
+      kanan PDF di Drive, pilih Buka dengan, lalu PDkef. Dalam kedua cara,
+      PDF berpindah dari Drive ke perangkat Anda dan tidak ke tempat lain.

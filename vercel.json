@@ -329,6 +329,16 @@
       "permanent": true
     },
     {
+      "source": "/id/compress",
+      "destination": "/id/compress/",
+      "permanent": true
+    },
+    {
+      "source": "/id/sign",
+      "destination": "/id/sign/",
+      "permanent": true
+    },
+    {
       "source": "/id/kompres-pdf-di-bawah-1-mb",
       "destination": "/id/kompres-pdf-di-bawah-1-mb/",
       "permanent": true

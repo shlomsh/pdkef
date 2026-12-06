@@ -144,6 +144,13 @@ export async function getLocalizedHomeVariants(): Promise<LocalizedHomeVariant[]
   ];
 }
 
+/** The app bar's home link for a locale: its own `/<prefix>/` when
+ * [locale]/index.astro builds one (any localizedHome entry, English always),
+ * otherwise `/`, so a locale with tool pages but no home never links a 404. */
+export function homeHrefFor(locale: string, variants: Pick<LocalizedHomeVariant, 'locale' | 'path'>[]): string {
+  return variants.find((variant) => variant.locale === locale)?.path ?? '/';
+}
+
 export async function getLocalizedHomeContext(requestedLocale: string = 'en') {
   const locale = localeId(requestedLocale);
   const allVariants = await getLocalizedHomeVariants();

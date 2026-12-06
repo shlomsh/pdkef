@@ -67,7 +67,7 @@ const ASSET_DIRS = ['_astro', 'shared'].map((dir) => path.join(DIST, dir));
 const LAZY_ONLY = [
   // MEM-44: the code a tool loads late is grouped per tool (`<tool>-late`), so these rows name the bundle that
   // now holds each module. Each keeps its meaning: never in a first paint, reachable from the pages listed.
-  { chunk: /^sign-vendor\./, why: "Sign's font library and what it pulls in (MEM-44): the third-party half of Sign's late code, a file of its own so an edit to Sign does not re-download it", reachableFrom: ['sign', 'he/sign'] },
+  { chunk: /^sign-vendor\./, why: "Sign's font library and what it pulls in (MEM-44): the third-party half of Sign's late code, a file of its own so an edit to Sign does not re-download it", reachableFrom: ['sign', 'he/sign', 'id/sign'] },
   { chunk: /^sign-late\./, why: "Sign's late code, field detection among it - the one entry point (ARCH-24, MEM-44)", reachableFrom: ['sign'] },
   {
     chunk: /^pdf-lib\./,
@@ -108,7 +108,7 @@ const PAGES = [
   'sign', 'redact', 'merge', 'compress', 'compress-image', 'split',
   'unlock', 'image-to-pdf', 'scan-to-pdf', 'organize-pdf', 'rotate-pdf', 'remove-pages',
   'add-page-numbers-to-pdf', 'extract-pdf-pages', 'pdf-to-image', 'highlight-pdf',
-  'he/sign', 'he/merge', 'he/compress',
+  'he/sign', 'he/merge', 'he/compress', 'id/sign', 'id/compress',
   'about', 'blur-vs-blackout-vs-delete-pdf', 'he/photo-and-signature-size-for-forms',
 ];
 
@@ -245,7 +245,7 @@ const ENHANCE_TOOL_BUNDLES = ['scan-tool.js', 'highlight-tool.js'];
 const ENGINE = /^(?:pdf|pdf-lib)\.js$|[Ww]orker/;
 // Set to the measured counts. Budgets only go down. A page with no entry is not an island page and has 1.
 // MEM-48: signals and sha256 are in ui.js, eager, so each page lost those two.
-const LAZY_FILE_BUDGET = { '': 0, he: 0, sign: 3, 'he/sign': 3, redact: 2, 'highlight-pdf': 3, merge: 1, 'he/merge': 1, compress: 1, 'he/compress': 1, 'compress-image': 1, 'scan-to-pdf': 2, split: 0, unlock: 0, 'image-to-pdf': 0, 'organize-pdf': 0, 'rotate-pdf': 0, 'remove-pages': 0, 'add-page-numbers-to-pdf': 0, 'extract-pdf-pages': 0, 'pdf-to-image': 0, 'he/split': 0, 'he/image-to-pdf': 0, 'he/pdf-to-image': 0 };
+const LAZY_FILE_BUDGET = { '': 0, he: 0, sign: 3, 'he/sign': 3, 'id/sign': 3, redact: 2, 'highlight-pdf': 3, merge: 1, 'he/merge': 1, compress: 1, 'he/compress': 1, 'id/compress': 1, 'compress-image': 1, 'scan-to-pdf': 2, split: 0, unlock: 0, 'image-to-pdf': 0, 'organize-pdf': 0, 'rotate-pdf': 0, 'remove-pages': 0, 'add-page-numbers-to-pdf': 0, 'extract-pdf-pages': 0, 'pdf-to-image': 0, 'he/split': 0, 'he/image-to-pdf': 0, 'he/pdf-to-image': 0 };
 
 // MEM-46: tools-late was folded into tools-common and swInstallReport into site; a regrouping that builds either
 // file again undoes it (two more requests on every first visit).
