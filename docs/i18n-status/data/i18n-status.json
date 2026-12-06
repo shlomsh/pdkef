@@ -1,6 +1,6 @@
 {
   "meta": {
-    "updated": "2026-11-08",
+    "updated": "2026-12-06",
     "reCheck": {
       "date": "2026-11-12",
       "ticket": "LOC-12"
@@ -79,9 +79,9 @@
       "decision": "keep",
       "decisionTicket": "LOC-03",
       "decisionDate": "2026-09-11",
-      "reCheck": "2026-11-06",
+      "reCheck": "2027-01-03",
       "reasoning": "Chosen first because review costs nothing (in-house), Israel already converts best of any country from English queries, and the Hebrew incumbents are visibly weak: machine-flavoured, LTR-laid-out, none claiming on-device processing or real RTL support. LOC-01 called Hebrew's small Trends share \"informative, not decisive\" for exactly that reason. LOC-11 later confirmed Hebrew is one of the weakest demand cases measured; the decision stands because the marginal cost is zero.",
-      "next": "2026-11-08 trend (Search Console, 3 months): /he/merge/ took off mid-September and was still climbing at the start of November, 12.1K impressions, 70 clicks, 0.6% CTR, position 7.9; /he/compress/ follows the same shape on a smaller scale, 1.06K impressions, 11 clicks, 1% CTR, position 14.2, peaking near 85 impressions a day in late October. /he/sign/ is the best converter of the three despite position 20.8: 913 impressions, 30 clicks, 3.3% CTR, a quarter of the Hebrew clicks, on long-tail signing queries where no starred incumbent takes the click. Keep what is live, add nothing: on merge and compress the gap is CTR, not ranking. Read 2026-11-06 (LOC-03). Impressions are past the success bar already; what is left to read is clicks and CTR per query, Israel only. The click gap is the results page, not the copy: under a starred PDF24 and an AI Overview, so the levers are SEO-46's real ratings and being a tool the AI Overview names. Gate question for the 11-08 Indonesian read (LOC-17): Hebrew ranks natively where /merge/ cannot hold page one in English, so the field half of the ROI gate may be better measured on the native SERP.",
+      "next": "2026-12-06 read (Search Console, 3 months to 12-04; Trends rerun): hold as is, keep what is live, add nothing. Hebrew pages took 314 clicks and 32.1K impressions, about half of the site's clicks outside /redact/ and 43% of its impressions; only 131 of those clicks (20.4K impressions) carry a country, all Israel, the rest are privacy-filtered so 131 is the floor. The last 28 days (11-07 to 12-04) had 194 clicks and 17.4K impressions against 96 and 12.3K in the 28 days before: merge 61 to 96 clicks, sign 20 to 62, compress 9 to 25. Hebrew queries landing on English pages are about 1 impression, so the Hebrew pages opened demand the English ones could not reach. Only merge, sign and compress carry the edition; split, pdf-to-image and image-to-pdf brought 6, 1 and 0 clicks. English compress out-clicks Hebrew compress (167 against 36). Cost is low and falling: commits touching Hebrew paths were 10% of all commits from 09-11 to 10-12, 6.6% to 11-12, 2.3% since; 5 of 258 product-code commits since 11-12 touched Hebrew files. Tools without Hebrew: sixteen Hebrew phrasings across Unlock, Scan, Highlight and Compress Image show near zero on Trends (IL, 12 months) against merge at about 57. Scan is the one to watch (סורק מסמכים: spikes near 35, a steady 13 in the last weeks, about 2 to 3% of merge). Re-check 2027-01-03: one more Trends read on Scan, and clicks per query for merge and sign. Open debt: LOC-18, the /he/ read-through. Earlier reads follow. 2026-11-08 trend (Search Console, 3 months): /he/merge/ took off mid-September and was still climbing at the start of November, 12.1K impressions, 70 clicks, 0.6% CTR, position 7.9; /he/compress/ follows the same shape on a smaller scale, 1.06K impressions, 11 clicks, 1% CTR, position 14.2, peaking near 85 impressions a day in late October. /he/sign/ is the best converter of the three despite position 20.8: 913 impressions, 30 clicks, 3.3% CTR, a quarter of the Hebrew clicks, on long-tail signing queries where no starred incumbent takes the click. Keep what is live, add nothing: on merge and compress the gap is CTR, not ranking. Read 2026-11-06 (LOC-03). Impressions are past the success bar already; what is left to read is clicks and CTR per query, Israel only. The click gap is the results page, not the copy: under a starred PDF24 and an AI Overview, so the levers are SEO-46's real ratings and being a tool the AI Overview names. Gate question for the 11-08 Indonesian read (LOC-17): Hebrew ranks natively where /merge/ cannot hold page one in English, so the field half of the ROI gate may be better measured on the native SERP.",
       "evidence": [
         {
           "metric": "Trends share vs English, 4 anchor tasks (IL)",
@@ -159,6 +159,55 @@
           "gate": "enough Hebrew demand to build an edition",
           "verdict": "fail",
           "source": "Trends screenshot 2026-10-22; no Hebrew Redact"
+        },
+        {
+          "metric": "GSC, pages under /he/, 3 months to 2026-12-04",
+          "value": "314 clicks, 32.1K impressions, 1.0% CTR, position 8.6; 131 clicks and 20.4K impressions carry a country (Israel), the rest are privacy-filtered",
+          "gate": "site total 2.99K clicks, 73.9K impressions; 599 clicks outside /redact/",
+          "verdict": "pass",
+          "source": "Search Console pull 2026-12-06"
+        },
+        {
+          "metric": "GSC, last 28 days (11-07 to 12-04) against the 28 days before (10-10 to 11-06)",
+          "value": "194 clicks, 17.4K impressions against 96 and 12.3K; merge 61 to 96, sign 20 to 62, compress 9 to 25",
+          "gate": "still growing",
+          "verdict": "pass",
+          "source": "Search Console pull 2026-12-06"
+        },
+        {
+          "metric": "Hebrew-script queries landing on English pages, 3 months",
+          "value": "about 1 impression; Israel reaches English pages only for the home page (brand) and /redact/ (10 clicks)",
+          "gate": "demand the English pages could not capture",
+          "verdict": "pass",
+          "source": "Search Console pull 2026-12-06"
+        },
+        {
+          "metric": "Translated pages beyond merge, sign and compress, 3 months",
+          "value": "/he/split/ 6 clicks, /he/pdf-to-image/ 1, /he/image-to-pdf/ 0",
+          "gate": "clicks a page needs to earn its upkeep",
+          "verdict": "fail",
+          "source": "Search Console pull 2026-12-06"
+        },
+        {
+          "metric": "Share of commits touching Hebrew paths, 09-11 to 10-12 / to 11-12 / since",
+          "value": "10% / 6.6% / 2.3%; product-code commits touching Hebrew since 11-12: 5 of 258",
+          "gate": "upkeep cost",
+          "verdict": "pass",
+          "source": "git log origin/main, 2026-12-06"
+        },
+        {
+          "metric": "Trends, IL, 12 months (12-06), four phrasings each: Unlock, Highlight, Compress Image against איחוד קבצי pdf at about 57",
+          "value": "Unlock one spike near 38, otherwise zero; Highlight zero; Compress Image one spike near 40 and 5 to 8 in the last weeks",
+          "gate": "enough Hebrew demand to build an edition",
+          "verdict": "fail",
+          "source": "Trends 2026-12-06"
+        },
+        {
+          "metric": "Trends, IL, 12 months (12-06): סריקה ל pdf, סורק מסמכים, סרוק מסמך לטלפון, סורק pdf",
+          "value": "spikes near 35 twice and one near 45, a steady 13 in the last weeks; about 2 to 3% of merge's average",
+          "gate": "enough Hebrew demand to build an edition",
+          "verdict": "na",
+          "source": "Trends 2026-12-06; read again at the re-check"
         }
       ],
       "coverage": {
