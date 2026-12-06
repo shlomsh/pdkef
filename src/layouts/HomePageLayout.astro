@@ -17,6 +17,7 @@
 // the `home` prop instead of hardcoded.
 import BaseLayout from './BaseLayout.astro';
 import SeoSchema from '../components/SeoSchema.astro';
+import OfflineNotice from '../components/OfflineNotice.astro';
 import HomeHero from '../components/home/HomeHero.astro';
 import HomeInformation from '../components/home/HomeInformation.astro';
 import { appRating } from '../site-lib/ratingAggregate';
@@ -163,6 +164,7 @@ if (video) Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`
     />
   </Fragment>
 
+  <OfflineNotice lang={lang} />
   <main id="home-content">
     <HomeHero h1Prefix={h1Prefix} h1Accent={home.h1Accent} subhead={home.subhead} dir={dir} locale={locale} messages={messages} homeTools={homeTools} dropzoneMessages={dropzoneMessages} recentFilesMessages={recentFilesMessages} signToolDisplayName={signToolDisplayName} toolHrefs={toolHrefs} />
     {showTheO && <TheO story={home.theO} />}
