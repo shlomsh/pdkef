@@ -193,8 +193,79 @@ const hebrewGuideCards: Record<string, CardCopy> = {
   },
 };
 
+const indonesianGuideCards: Record<string, CardCopy> = {
+  'sign-pdf-no-signup': {
+    title: 'Tanda tangan tanpa akun',
+    description: 'Tanpa akun, tanpa email, tanpa masa percobaan yang habis.',
+  },
+  'install-pdf-app': {
+    title: 'Memasang sebagai aplikasi',
+    description: 'Pasang sekali, dan setiap alat yang pernah Anda buka tetap berfungsi tanpa koneksi.',
+  },
+  'offline-pdf-form-filler': {
+    title: 'Mengisi formulir tanpa internet',
+    description: 'Tanpa unggah, dan bisa dipakai untuk hasil pindai dan PDF tanpa kolom isian.',
+  },
+  'open-source-pdf-editor': {
+    title: 'Sumber terbuka dan cara memeriksanya',
+    description: 'Lisensi MIT, ditambah uji satu menit yang membuktikan tidak ada yang diunggah.',
+  },
+  'blur-vs-blackout-vs-delete-pdf': {
+    title: 'Buramkan, hitamkan, atau hapus?',
+    description: 'Panduan bergambar untuk tiap pilihan, dan arti menyimpan halaman sebagai gambar.',
+  },
+  'permanently-delete-text-from-pdf': {
+    title: 'Hapus teks dan gambar dari PDF',
+    description: 'Hapus teks atau gambar, dan sisa halaman tetap bisa dipilih.',
+  },
+  'remove-camscanner-watermark-from-pdf': {
+    title: 'Hapus tanda air CamScanner',
+    description: 'Hilangkan baris "Scanned with CamScanner" dengan sekali ketuk, di ponsel atau komputer.',
+  },
+  'pdf-wont-compress-to-100kb': {
+    title: 'Kenapa 100KB tidak muat',
+    description: 'Contoh yang benar-benar diukur: berapa halaman yang muat sebelum teks mulai buram.',
+  },
+  'photo-and-signature-size-for-forms': {
+    title: 'Batas ukuran foto dan tanda tangan',
+    description: 'Apa yang menentukan foto diterima portal, dan apa yang tidak dilakukan alat ini.',
+  },
+  'how-to-scan-a-document-to-pdf': {
+    title: 'Memindai dokumen ke PDF',
+    description: 'Cara bawaan di iPhone, Android, Windows, dan Mac, dan kapan foto lebih mudah.',
+  },
+  'sign-pdf-in-your-language': {
+    title: 'Tanda tangan dalam bahasa Anda',
+    description: 'Font mana yang menggambar bahasa mana, dibuat dari file font yang sebenarnya.',
+  },
+  'academic-paper-reader': {
+    title: 'Membaca makalah akademik',
+    description: 'Sorot makalah, beri komentar di samping bagiannya, dan cetak beserta catatan Anda.',
+  },
+  'how-to-open-a-pdf-from-google-drive': {
+    title: 'Buka PDF dari Google Drive',
+    description: 'Menu Buka dengan di Drive, atau pemilih file perangkat Anda. File hanya pindah ke perangkat Anda.',
+  },
+  'how-to-sign-a-pdf-on-windows': {
+    title: 'Windows',
+    description: 'Tanda tangani PDF tanpa mencetak dan memindainya.',
+  },
+  'how-to-sign-a-pdf-on-mac': {
+    title: 'Mac',
+    description: 'Apa yang bisa dilakukan Preview, dan di mana batasnya.',
+  },
+  'how-to-sign-a-pdf-on-iphone': {
+    title: 'iPhone',
+    description: 'Apa yang bisa dilakukan Markup, dan di mana batasnya.',
+  },
+  'how-to-sign-a-pdf-on-android': {
+    title: 'Android',
+    description: 'Tanda tangani PDF di Android tanpa memasang aplikasi.',
+  },
+};
+
 const toolCards: Partial<Record<DocumentationLocaleId, Record<string, CardCopy>>> = { he: hebrewToolCards, id: indonesianToolCards };
-const guideCards: Partial<Record<DocumentationLocaleId, Record<string, CardCopy>>> = { he: hebrewGuideCards };
+const guideCards: Partial<Record<DocumentationLocaleId, Record<string, CardCopy>>> = { he: hebrewGuideCards, id: indonesianGuideCards };
 
 export function getToolCardCopy(locale: string, slug: string): CardCopy | undefined {
   return toolCards[locale as DocumentationLocaleId]?.[slug];

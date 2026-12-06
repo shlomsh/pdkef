@@ -1,7 +1,7 @@
 /**
  * MEM-10: the four strings of the update line (`AppUpdateLine.astro`). They
  * live in the static markup, never in the registration script, so the line
- * costs no JavaScript to localize. English for every locale but Hebrew. `critical` is MEM-13's forced update, the
+ * costs no JavaScript to localize. English for every locale but Hebrew and Indonesian. `critical` is MEM-13's forced update, the
  * same line in its force variant.
  */
 export interface AppUpdateMessages {
@@ -32,6 +32,18 @@ const hebrew: AppUpdateMessages = {
   notSavedOffline: 'כל כלי נשמר במכשיר שלכם בפעם הראשונה שפותחים אותו, וכך PDkef נשאר קל. פתחו את הכלי הזה פעם אחת כשיש חיבור, ומאז הוא יעבוד גם בלי.',
 };
 
+const indonesian: AppUpdateMessages = {
+  waiting: 'Versi baru sudah siap. Versi ini dimuat setelah Anda selesai di tab PDkef yang lain.',
+  blocked: 'Versi baru sudah siap. Tutup tab PDkef lainnya untuk memuatnya.',
+  critical: 'Perbaikan penting untuk PDkef sudah siap. Halaman ini akan dimuat ulang sebentar lagi.',
+  dismiss: 'Sembunyikan sampai halaman berikutnya',
+  notSavedOfflineTitle: 'Alat ini belum tersimpan untuk dipakai tanpa internet',
+  notSavedOffline: 'Setiap alat disimpan di perangkat Anda saat pertama kali dibuka, supaya PDkef tetap ringan. Buka alat ini sekali saat sedang online, dan sejak itu alat ini juga berfungsi tanpa internet.',
+};
+
 export function getAppUpdateMessages(lang: string): AppUpdateMessages {
-  return lang.toLowerCase().startsWith('he') ? hebrew : english;
+  const code = lang.toLowerCase();
+  if (code.startsWith('he')) return hebrew;
+  if (code === 'id' || code.startsWith('id-')) return indonesian;
+  return english;
 }

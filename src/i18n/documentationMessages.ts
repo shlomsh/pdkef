@@ -216,9 +216,9 @@ const hebrewMessages = {
   installGuidesAriaLabel: 'מדריכי התקנה לפי מכשיר',
 } satisfies DocumentationShellMessages;
 
-// LOC-15: the Indonesian pilot's shell copy. There is no Indonesian tool
-// island yet, so `openSignTool`/`toolControlsEnglishNotice` still point at the
-// English editor the way the Hebrew pilot did before its own island shipped.
+// LOC-15/LOC-19: the Indonesian shell copy. Compress and Sign have Indonesian
+// islands (LOC-19); `openSignTool`/`toolControlsEnglishNotice` still describe
+// the English editor for pages that link /sign/ or tools with no Indonesian island.
 const indonesianMessages = {
   homeAriaLabel: 'Beranda PDkef, semua alat',
   onDevice: 'Berjalan di perangkat',
@@ -260,13 +260,13 @@ const indonesianMessages = {
   lastUpdated: 'Terakhir diperbarui',
   airplaneModeNotice: 'Aktifkan mode pesawat dan coba sendiri. Tetap berfungsi.',
   heroPhoneLine: 'Gratis, privat, langsung di browser Anda.',
-  notesHeading: 'Free PDF tools, rated by the people who use them',
-  notesIntro: 'After a download I ask how it went. This is what people said.',
+  notesHeading: 'Alat PDF gratis, dinilai oleh orang yang memakainya',
+  notesIntro: 'Setelah mengunduh, saya bertanya bagaimana hasilnya. Inilah kata mereka.',
   notesBy: '{tool} {place}',
-  notesMore: 'Read more',
-  notesLess: 'Show less',
-  ratingBoardCount: '{count} ratings from {countries} countries',
-  ratingBoardInvite: 'Yours could go here after your next download.',
+  notesMore: 'Baca selengkapnya',
+  notesLess: 'Tampilkan lebih sedikit',
+  ratingBoardCount: '{count} penilaian dari {countries} negara',
+  ratingBoardInvite: 'Penilaian Anda bisa muncul di sini setelah unduhan berikutnya.',
   homepageAriaLabel: 'Beranda PDkef',
   toolDockAriaLabel: 'Alat PDF',
   installGuidesAriaLabel: 'Panduan instalasi per perangkat',
