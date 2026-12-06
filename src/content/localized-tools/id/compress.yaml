@@ -45,7 +45,7 @@ steps:
   - title: 'Pilih tingkat'
     text: >-
       PDF Anda langsung dikompres pada tingkat Seimbang. Pilih tingkat lain
-      (Terkecil, Seimbang, atau Tertajam), atau pilih Ukuran tepat lalu
+      (Terkecil, Seimbang, atau Paling tajam), atau pilih Ukuran tepat lalu
       masukkan batas tertentu seperti 100 KB, 200 KB, atau 1 MB.
   - title: 'Kompres dan unduh'
     text: 'Bandingkan halaman 1 sebelum dan sesudah beserta ukurannya, lalu unduh file hasil kompresi.'
@@ -53,7 +53,7 @@ faq:
   - question: 'Bisakah saya mengompres PDF ke 100KB secara gratis?'
     answer: >-
       Ya, Anda bisa menetapkan 100KB sebagai target tanpa biaya. Pilih Ukuran
-      pasti, lalu pilih pintasan 100 KB. Alat ini berusaha mencapai batas itu
+      tepat, lalu pilih pintasan 100 KB. Alat ini berusaha mencapai batas itu
       atau di bawahnya, bukan tepat 100KB. PDF yang panjang atau sangat
       detail mungkin tidak muat; periksa ukuran hasil sebenarnya dan
       keterbacaannya sebelum mengunggahnya ke tempat lain.
@@ -69,7 +69,7 @@ faq:
       aset yang dibutuhkan termuat saat Anda terhubung ke internet.
   - question: 'Apa beda tingkat-tingkat kompresi?'
     answer: >-
-      Terkecil, Seimbang, dan Tertajam hanya mengompres ulang gambar. Terkecil memperkecil setiap gambar hingga paling banyak 1000 piksel pada sisi terpanjangnya dengan kualitas JPEG 40, Seimbang hingga 1600 piksel dengan kualitas 60, dan Tertajam hingga 2400 piksel dengan kualitas 80. Teks dan gambar garis sama di setiap tingkat. Penghematannya bergantung pada seberapa banyak isi file berupa gambar, jadi PDF yang sebagian besar teks mungkin tidak mengecil. Ukuran tepat turun melewati tingkat-tingkat ini, dan lebih jauh lagi bila perlu, sampai file muat.
+      Terkecil, Seimbang, dan Paling tajam hanya mengompres ulang gambar. Terkecil memperkecil setiap gambar hingga paling banyak 1000 piksel pada sisi terpanjangnya dengan kualitas JPEG 40, Seimbang hingga 1600 piksel dengan kualitas 60, dan Paling tajam hingga 2400 piksel dengan kualitas 80. Teks dan gambar garis sama di setiap tingkat. Penghematannya bergantung pada seberapa banyak isi file berupa gambar, jadi PDF yang sebagian besar teks mungkin tidak mengecil. Ukuran tepat turun melewati tingkat-tingkat ini, dan lebih jauh lagi bila perlu, sampai file muat.
   - question: 'Apakah mengompres PDF memengaruhi pencarian atau penyalinan teks?'
     answer: >-
       Tidak. Kompresi hanya mengompres ulang gambar, jadi teks tetap bisa
@@ -106,7 +106,7 @@ faq:
       memberitahukannya dan menampilkan ukuran terkecil yang berhasil dicapai.
   - question: 'Bisakah saya mengompres PDF yang ada di Google Drive?'
     answer: >-
-      Bisa. Ketuk Pilih berkas lalu pilih Google Drive di pemilih file perangkat
+      Bisa. Ketuk Pilih file lalu pilih Google Drive di pemilih file perangkat
       Anda (di iPhone atau iPad, ketuk Telusuri), atau, di komputer, klik kanan
       PDF di Drive, pilih Buka dengan, lalu PDkef. Dalam kedua cara, PDF
       berpindah dari Drive ke perangkat Anda dan tidak ke tempat lain.
