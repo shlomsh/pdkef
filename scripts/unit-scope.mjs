@@ -347,6 +347,12 @@ export const WIDEN_RULES = [
     tests: ['src/test/cross-tool/toolFolders.test.js'],
   },
   {
+    id: 'tools-inline-english',
+    reason: 'toolsHaveNoInlineEnglish.test.js reads every non-test .ts/.tsx under src/tools/ as text (LOC-19: a new catalogue outside messages.ts reached main)',
+    match: (f) => f.startsWith('src/tools/') && /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f),
+    tests: ['src/test/cross-tool/toolsHaveNoInlineEnglish.test.js'],
+  },
+  {
     id: 'llms-txt',
     reason: 'public/llms.txt is read with fs.readFileSync(path.join(process.cwd(), ...))',
     match: (f) => f === 'public/llms.txt',

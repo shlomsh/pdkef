@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { englishSignMessages } from '#editor/registry/signMessages.ts';
-import { indonesianSignMessages } from './indonesianMessages';
+import { indonesianSignMessages } from './messages';
 
 const placeholders = (value: unknown) =>
   typeof value === 'string' ? [...value.matchAll(/\{\w+\}/g)].map((m) => m[0]).sort() : [];

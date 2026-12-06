@@ -142,6 +142,15 @@ describe('selectUnitTests: a core-folder change narrows, it does not force the w
     expect(scope.seeds).toContain('scripts/errors-read.test.mjs');
   });
 
+  // LOC-19: a new src/tools/sign/lib/*.ts holding Indonesian sentences reached main because
+  // check:push never ran the guard that reads every tool .ts/.tsx as text.
+  it('a tool source file selects the inline-English guard, which reads every tool module as text', () => {
+    for (const path of ['src/tools/sign/lib/indonesian/messages.ts', 'src/tools/compress/components/LevelPicker.tsx']) {
+      const scope = selectUnitTests({ files: [file(path, 'A')], exists: () => true });
+      expect(scope.seeds).toContain('src/test/cross-tool/toolsHaveNoInlineEnglish.test.js');
+    }
+  });
+
   it('src/lib/drafts/draftIdb.ts selects the service-worker sync guard, which reads its DB constants as text', () => {
     const scope = selectUnitTests({ files: [file('src/lib/drafts/draftIdb.ts')], exists: () => true });
     expect(scope.seeds).toContain('src/lib/drafts/draftStoreServiceWorkerSync.test.js');

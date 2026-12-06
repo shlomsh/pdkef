@@ -7,7 +7,7 @@
 import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { englishSignMessages, hebrewSignMessages } from '#editor/registry/signMessages.ts';
-import { indonesianSignMessages } from './lib/indonesianMessages';
+import { indonesianSignMessages } from './lib/indonesian/messages';
 
 export type { SignMessages };
 export { englishSignMessages, hebrewSignMessages };
