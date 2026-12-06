@@ -41,6 +41,18 @@ describe('Organization JSON-LD', () => {
     expect(organization.founder['@type']).toBe('Person');
     expect(organization.sameAs).toContain('https://github.com/shlomsh/pdkef');
   });
+
+  it("links the founder's own channels through the founder's sameAs", () => {
+    expect(organization.founder.sameAs).toEqual([
+      'https://www.youtube.com/@rakshlomi',
+      'https://www.linkedin.com/in/shlomish/',
+    ]);
+  });
+
+  it('lists the directory profiles in sameAs', () => {
+    expect(organization.sameAs).toContain('https://alternativeto.net/software/pdkef/');
+    expect(organization.sameAs).toContain('https://pwastore.io/app/pdkef');
+  });
 });
 
 describe('WebSite JSON-LD', () => {
@@ -49,5 +61,9 @@ describe('WebSite JSON-LD', () => {
     expect(website.name).toBe(organization.name);
     expect(website.url).toBe(organization.url);
     expect(website.publisher.name).toBe(organization.name);
+  });
+
+  it('gives Google the domain as an alternate site name', () => {
+    expect(website.alternateName).toEqual(['pdkef.com']);
   });
 });

@@ -28,8 +28,18 @@ export const organization = {
   logo: 'https://pdkef.com/icons/icon-512.png',
   description:
     'PDkef is a free, open-source suite of PDF tools that run entirely in the browser, built and maintained by Shlomi Shemesh.',
-  founder: { '@type': 'Person', name: 'Shlomi Shemesh', url: 'https://github.com/shlomsh' },
-  sameAs: [GITHUB_REPO_URL, 'https://github.com/shlomsh'],
+  founder: {
+    '@type': 'Person',
+    name: 'Shlomi Shemesh',
+    url: 'https://github.com/shlomsh',
+    sameAs: ['https://www.youtube.com/@rakshlomi', 'https://www.linkedin.com/in/shlomish/'],
+  },
+  sameAs: [
+    GITHUB_REPO_URL,
+    'https://github.com/shlomsh',
+    'https://alternativeto.net/software/pdkef/',
+    'https://pwastore.io/app/pdkef',
+  ],
   contactPoint: {
     '@type': 'ContactPoint',
     contactType: 'customer support',
@@ -42,6 +52,7 @@ export const website = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
   name: 'PDkef',
+  alternateName: ['pdkef.com'],
   url: SITE_URL,
   description:
     'A free, open-source suite of PDF tools that run entirely in your browser. Merge, sign, split, redact, compress, and convert PDFs with nothing uploaded, no account, and no watermark.',
