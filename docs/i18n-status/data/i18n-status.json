@@ -2,8 +2,8 @@
   "meta": {
     "updated": "2026-12-06",
     "reCheck": {
-      "date": "2026-11-12",
-      "ticket": "LOC-12"
+      "date": "2027-03-06",
+      "ticket": "regular SEO refresh (LOC-12 read 2026-12-06)"
     },
     "englishPages": {
       "tools": [
@@ -253,9 +253,9 @@
       "decision": "hold",
       "decisionTicket": "LOC-13",
       "decisionDate": "2026-09-12",
-      "reCheck": "2026-11-12",
+      "reCheck": null,
       "reasoning": "Generic tool pages: demand clears by 13x-20x but the field is the most saturated measured (iLovePDF's home language) and UnePDF already holds the on-device claim at position 3 on unir pdf. The niche pilot (a Mexican target-size compress page on a real government 1 MB limit) got its go/no-go data the same day: the target-size terms sit below Trends' floor and the field is already occupied by dedicated pages (Pi7, 11zon, Smallpdf, Adobe). Shlomi: hold, not kill - \"as scoped, the page would produce a number too small to learn from (the Hebrew problem).\"",
-      "next": "Unblocks when LOC-14 (Indonesian target-size) has run and LOC-12 (2026-11-12) has re-read the countries. If Spanish is still the best door then, build the page as scoped, on the Prepa en Línea-SEP 1 MB hook, covering PDF and photo size limits.",
+      "next": "2026-12-06 re-check (LOC-12): hold, nothing moved. Generic demand is stronger than in September (Trends MX: comprimir pdf 40 vs compress pdf 2, unir pdf 77 vs merge pdf 3, 20x to 26x) but it sits on the field the majors own. The niche this domain wins has no Spanish search (blur pdf 0 in MX), and GSC shows 5 Spanish queries site-wide (1 click / 16 impressions). Mexico fell from 16th to 38th (8 clicks / 196 impressions, 1 Spanish query); Spain is 28th (19 / 186, none Spanish). Still blocked on LOC-17, the Indonesian read, whose page is not indexed. Earlier: unblocks when LOC-14 (Indonesian target-size) has run and LOC-12 has re-read the countries; if Spanish is still the best door then, build the page as scoped, on the Prepa en Línea-SEP 1 MB hook, covering PDF and photo size limits.",
       "evidence": [
         {
           "metric": "Trends, MX: comprimir pdf vs compress pdf",
@@ -298,6 +298,27 @@
           "gate": "a citable portal limit",
           "verdict": "pass",
           "source": "LOC-13 § Go/no-go 2026-09-12"
+        },
+        {
+          "metric": "Trends, MX, 12 months: comprimir pdf / unir pdf vs compress pdf / merge pdf",
+          "value": "40 / 77 vs 2 / 3 (20x to 26x); blur pdf 0",
+          "gate": "demand",
+          "verdict": "pass",
+          "source": "Trends 2026-12-06 (LOC-12)"
+        },
+        {
+          "metric": "GSC, Spanish-phrased queries site-wide, 3 months to 2026-12-04",
+          "value": "5 queries, 1 click / 16 impressions (dividir pdf gratis sin límite, censurar pdf, comprimir pdf a 100kb)",
+          "gate": "in-language queries visible in GSC",
+          "verdict": "fail",
+          "source": "Search Console pull 2026-12-06 (LOC-12)"
+        },
+        {
+          "metric": "GSC Mexico / Spain, 3 months",
+          "value": "MX 38th, 8 / 196 at 5.2, 1 Spanish query; ES 28th, 19 / 186 at 6.5, all English blur and merge",
+          "gate": "field on the niche",
+          "verdict": "pass",
+          "source": "Search Console pull 2026-12-06 (LOC-12)"
         }
       ]
     },
@@ -391,13 +412,13 @@
       "name": "Urdu",
       "native": "اردو",
       "dir": "rtl",
-      "stage": "measured",
-      "decision": "hold",
-      "decisionTicket": "LOC-11",
-      "decisionDate": "2026-09-12",
-      "reCheck": "2026-11-12",
-      "reasoning": "Not charted on Trends or a real SERP. Deprioritized rather than closed: Pakistan is not in the site's top twenty countries and both neighbours measured (India, Bangladesh) search this niche in English. No native incumbent exists (PDF24 /ur/ is English; Sejda tags an English page lang=ur).",
-      "next": "Needs a fresh case: Pakistan entering the top twenty in LOC-12's country re-check, or an in-language query cluster appearing in GSC's non-Latin script clustering.",
+      "stage": "decided",
+      "decision": "no",
+      "decisionTicket": "LOC-12",
+      "decisionDate": "2026-12-06",
+      "reCheck": null,
+      "reasoning": "Charted for the first time in the 2026-12-06 re-check: no in-language demand. Every Urdu-script and romanized form (pdf compress kaise kare, pdf compress karne ka tarika, pdf ko 100kb, پی ڈی ایف کمپریس) averages 0 on Trends (PK, 12 months) against compress pdf 43 to 71 and merge pdf 78; the bare word پی ڈی ایف ('PDF') reaches 9. Pakistan did climb (7th to 6th, 70 clicks at position 5.2), but all 103 of its queries are English blur and 100kb, which the English pages already serve. The earlier note that Pakistan was outside the top twenty was wrong: LOC-11 ranked it 7th on 2026-09-12.",
+      "next": "No. Pakistan searches this niche in English; its growth is English traffic the existing pages already take.",
       "evidence": [
         {
           "metric": "Incumbent check (/ur/ routes)",
@@ -408,10 +429,31 @@
         },
         {
           "metric": "Country rank",
-          "value": "Pakistan outside the top twenty",
+          "value": "7th on 2026-09-12 (LOC-11 table), 6th on 2026-12-06: 70 clicks / 655 impressions at 5.2",
           "gate": "demand proxy",
+          "verdict": "pass",
+          "source": "LOC-11 § table; Search Console pull 2026-12-06 (LOC-12)"
+        },
+        {
+          "metric": "Trends, PK, 12 months: Urdu-script and romanized forms against compress pdf / merge pdf",
+          "value": "all 0 (bare پی ڈی ایف at 9) against 43 to 71 / 78",
+          "gate": "demand: native of the order of English",
           "verdict": "fail",
-          "source": "LOC-11 § table"
+          "source": "Trends 2026-12-06 (LOC-12)"
+        },
+        {
+          "metric": "GSC Pakistan, 3 months to 2026-12-04",
+          "value": "103 queries, all English (blur, 100kb); 0 Arabic-script; romanized Hindi/Urdu 3 queries, 4 impressions site-wide",
+          "gate": "in-language queries visible in GSC",
+          "verdict": "fail",
+          "source": "Search Console pull 2026-12-06 (LOC-12)"
+        },
+        {
+          "metric": "GSC Pakistan, average position",
+          "value": "5.2 on English blur and 100kb queries",
+          "gate": "field",
+          "verdict": "pass",
+          "source": "Search Console pull 2026-12-06 (LOC-12)"
         }
       ]
     },
@@ -491,7 +533,7 @@
       "decisionDate": "2026-09-12",
       "reCheck": null,
       "reasoning": "Demand clears (13x on compress, parity on sign) but the field is the same saturated one. The target-size niche is real in related searches and autocomplete but too small for Trends, the same shape as Spanish; Turkish is named as the clearest target-size cluster of the four niche candidates but was not opened as its own ticket.",
-      "next": "A documented option, not an open ticket: if the Spanish target-size pilot (LOC-13) ever runs and works, Turkish is the next market with the same shape.",
+      "next": "2026-12-06 re-check (LOC-12): still no. Turkey entered the top ten (10th, 38 clicks / 336 impressions at 6.0, all English), but native demand is generic compress only: pdf küçültme 73 vs compress pdf 6 (12x). Sign has flipped to English since LOC-11 read parity (sign pdf 35, pdf imzalama 3), and blur is 0 in both languages. GSC shows one Turkish query (pdf bulanıklaştırma, 9 impressions). A documented option, not an open ticket: if the Spanish target-size pilot (LOC-13) ever runs and works, Turkish is the next market with the same shape.",
       "evidence": [
         {
           "metric": "Trends, TR: pdf küçültme vs compress pdf",
@@ -520,6 +562,27 @@
           "gate": "field",
           "verdict": "fail",
           "source": "LOC-11 § GSC by country"
+        },
+        {
+          "metric": "Trends, TR, 12 months: pdf küçültme vs compress pdf",
+          "value": "73 vs 6 (12x)",
+          "gate": "demand",
+          "verdict": "pass",
+          "source": "Trends 2026-12-06 (LOC-12)"
+        },
+        {
+          "metric": "Trends, TR, 12 months: pdf imzalama vs sign pdf; blur",
+          "value": "3 vs 35 (0.1x, was parity); blur pdf and pdf bulanıklaştırma 0",
+          "gate": "demand on sign and the niche",
+          "verdict": "fail",
+          "source": "Trends 2026-12-06 (LOC-12)"
+        },
+        {
+          "metric": "GSC Turkey, 3 months to 2026-12-04",
+          "value": "10th, 38 clicks / 336 impressions at 6.0; one Turkish query, 9 impressions",
+          "gate": "in-language queries visible in GSC",
+          "verdict": "fail",
+          "source": "Search Console pull 2026-12-06 (LOC-12)"
         }
       ]
     },
@@ -656,7 +719,7 @@
       "decisionDate": "2026-09-12",
       "reCheck": null,
       "reasoning": "Measured for the UAE: English leads native Arabic terms by 10x (compress) to 17x (merge), so demand fails outright. The native field is a full ecosystem (iLovePDF, Smallpdf, PDF Candy...), moot without demand, and Arabic is on Google's translated-results list.",
-      "next": "No for the UAE. Egypt and Saudi Arabia are unmeasured and outside the top twenty; would need a country to enter the top twenty in LOC-12.",
+      "next": "2026-12-06 re-check (LOC-12): still no. The UAE entered the top ten (9th, 43 clicks / 450 impressions at 6.7) on English queries; Trends AE: ضغط pdf 4 vs compress pdf 35, دمج pdf 6 vs merge pdf 76 (0.1x). Arabic-script queries site-wide: 4 impressions. Egypt (16th) and Saudi Arabia (14th) are now in the top twenty, both unmeasured on Trends.",
       "evidence": [
         {
           "metric": "Trends, AE: English vs native, 4 tasks",
@@ -671,6 +734,20 @@
           "gate": "field",
           "verdict": "fail",
           "source": "LOC-11 § SERPs"
+        },
+        {
+          "metric": "Trends, AE, 12 months: ضغط pdf / دمج pdf vs compress pdf / merge pdf",
+          "value": "4 / 6 vs 35 / 76 (0.1x)",
+          "gate": "demand",
+          "verdict": "fail",
+          "source": "Trends 2026-12-06 (LOC-12)"
+        },
+        {
+          "metric": "GSC, Arabic-script queries site-wide, 3 months to 2026-12-04",
+          "value": "4 queries, 4 impressions, 0 clicks",
+          "gate": "in-language queries visible in GSC",
+          "verdict": "fail",
+          "source": "Search Console pull 2026-12-06 (LOC-12)"
         }
       ]
     },
