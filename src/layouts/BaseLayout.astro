@@ -138,9 +138,11 @@ const ogImageURL = new URL(ogImage.src, Astro.site);
       import { whenReadyToRegister } from '../site-lib/registrationReady.ts';
       import { cacheHomeInBrowser, whenEngaged } from '#lib/appUpdate/engagement.ts';
       import { installChunkReload } from '../site-lib/chunkReload.ts';
+      import { startOfflineNotice } from '../site-lib/offlineNotice.ts';
       // MEM-38: after a deploy a failed chunk import reloads the page once, on
       // every page, with or without a worker.
       installChunkReload();
+      startOfflineNotice();
       if ('serviceWorker' in navigator) {
         if (import.meta.env.PROD) {
           // MEM-10: registration (after load, hydration and an idle moment,

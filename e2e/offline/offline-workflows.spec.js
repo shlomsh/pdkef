@@ -494,3 +494,29 @@ test.describe('the offline line on a tool page (MEM-39)', () => {
     });
   });
 });
+
+// A tool never opened online has no cached copy; offline the worker answers with the home page.
+// The person is told why, instead of seeing a page that ignores them.
+test.describe('a tool never opened online, visited offline', () => {
+  test('says the tool is not saved on the device yet, and why', async ({ page, context }) => {
+    await page.goto('/highlight-pdf/');
+    await waitForIsland(page);
+    await waitForServiceWorkerControl(page);
+    await pollInPage(page, async () => !!(await caches.match('/__pdkef/precache-complete/')), null, 60_000);
+    await page.goto('/');
+    await pollInPage(page, async () => {
+      const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => l.getAttribute('href'));
+      return sheets.length > 0 && (await Promise.all(sheets.map((h) => caches.match(h)))).every(Boolean);
+    }, null, 60_000);
+    await context.setOffline(true);
+    try {
+      await page.goto('/scan-to-pdf/').catch(() => {});
+      const notice = page.locator('[data-offline-notice]');
+      await expect(notice).toBeVisible();
+      await expect(notice).toContainText("This tool isn't saved for offline yet");
+      await expect(notice).toContainText('Open this one once while you');
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+});

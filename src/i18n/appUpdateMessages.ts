@@ -9,6 +9,9 @@ export interface AppUpdateMessages {
   blocked: string;
   critical: string;
   dismiss: string;
+  /** Offline, on a tool page that was never opened online. */
+  notSavedOfflineTitle: string;
+  notSavedOffline: string;
 }
 
 const english: AppUpdateMessages = {
@@ -16,6 +19,8 @@ const english: AppUpdateMessages = {
   blocked: 'A new version is ready. Close your other PDkef tabs to load it.',
   critical: 'An important fix for PDkef is ready. This page reloads in a moment.',
   dismiss: 'Hide until the next page',
+  notSavedOfflineTitle: "This tool isn't saved for offline yet",
+  notSavedOffline: "Each tool is saved on your device the first time you open it, which keeps PDkef light. Open this one once while you're online and it will work offline from then on.",
 };
 
 const hebrew: AppUpdateMessages = {
@@ -23,6 +28,8 @@ const hebrew: AppUpdateMessages = {
   blocked: 'גרסה חדשה מוכנה. סגרו את שאר הלשוניות של PDkef כדי לטעון אותה.',
   critical: 'תיקון חשוב ל-PDkef מוכן. העמוד הזה ייטען מחדש בעוד רגע.',
   dismiss: 'הסתרה עד העמוד הבא',
+  notSavedOfflineTitle: 'הכלי הזה עדיין לא שמור לשימוש בלי אינטרנט',
+  notSavedOffline: 'כל כלי נשמר במכשיר שלכם בפעם הראשונה שפותחים אותו, וכך PDkef נשאר קל. פתחו את הכלי הזה פעם אחת כשיש חיבור, ומאז הוא יעבוד גם בלי.',
 };
 
 export function getAppUpdateMessages(lang: string): AppUpdateMessages {
