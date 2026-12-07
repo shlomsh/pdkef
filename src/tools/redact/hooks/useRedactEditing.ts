@@ -9,7 +9,8 @@ import { isDeleteElement, type RedactElement } from '../lib/redactElements.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { describeRedactUpdate } from '../lib/describeRedactUpdate.ts';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import { englishRedactMessages, type RedactMessages } from '../messages.ts';
 import useRedactCommands from './useRedactCommands.ts';
 import useDeleteTool from './useDeleteTool.ts';
 import useLinkedBoxes from './useLinkedBoxes.ts';
@@ -21,8 +22,8 @@ import type { RedactArming } from './useRedactArming.ts';
  * The command path's label for an update: the box's own type in the shared voice.
  * @testSeam useRedactCommands.test.ts runs this real wrapper over the spied describeRedactUpdate.
  */
-export const describeElementUpdate = (kind: ElementUpdateKind, element: { type: string }): string =>
-  describeRedactUpdate(kind, element.type);
+export const describeElementUpdate = (kind: ElementUpdateKind, element: { type: string }, t: RedactMessages = englishRedactMessages): string =>
+  describeRedactUpdate(kind, element.type, t);
 
 /**
  * Everything that changes the boxes: the command path every edit goes through,
@@ -38,6 +39,7 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
   samplePage: (pageIndex: number, box: PercentBox) => string | null;
   arming: RedactArming;
 }) {
+  const t = useRedactMessages();
   const { elements } = state.edits;
   const { file, numPages, pdfDocument } = state.document;
   const { selectedBoxId } = state.selection;
@@ -53,7 +55,7 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
     elements,
     commit: (commit) => dispatch({ type: 'EDIT_COMMITTED', ...commit }),
     registerUndo,
-    describeUpdate: describeElementUpdate,
+    describeUpdate: (kind, element) => describeElementUpdate(kind, element, t),
   });
 
   const { handlePointerDown, commitDrawn, addStroke, drawingPreviewRef } = useRedactDrawing({

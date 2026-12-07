@@ -1,4 +1,5 @@
 import { useRef } from 'preact/hooks';
+import { useRedactEditorMessages, useRedactMessages } from '../state/redactMessagesContext.tsx';
 import RedactBoxBar from './RedactBoxBar.tsx';
 import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
 import { useFloating, offset, flip, shift, autoUpdate } from '@floating-ui/react';
@@ -120,6 +121,7 @@ export default function RedactBox({
   repeatGroup = {},
   findSet = {},
 }: RedactBoxProps) {
+  const [t, editorText] = [useRedactMessages(), useRedactEditorMessages()];
   const { width: pageWidthPoints, height: pageHeightPoints } = pageSize;
   const { onSelect, onChange, getPageWrapper, onHoverEnter, onHoverLeave } = pointer;
   const { onDelete, onDuplicate, onChangeStrength } = actions;
@@ -180,7 +182,6 @@ export default function RedactBox({
   // top handles stay grabbable under the pill.
   const toolbarGapSign = placement.startsWith('bottom') ? 1 : -1;
   const toolbarTransform = `${floatingStyles.transform || ''} translateY(calc(${toolbarGapSign} * ${BOX_TOOLBAR_GAP}px / var(--vv-scale, 1))) scale(calc(1 / var(--vv-scale, 1)))`;
-
   // Drag-to-move and resize gestures, shared with the Sign tool's element
   // wrapper (E7.5) - blackout/blur/whiteout never hit the line/text-specific
   // branches in either hook, so the box-only path applies unmodified.
@@ -305,7 +306,7 @@ export default function RedactBox({
       data-redact-box-id={el.id}
       tabIndex={0}
       role="group"
-      aria-label={boxAriaLabel(el.type)}
+      aria-label={boxAriaLabel(el.type, t)}
       onKeyDown={handleKeyDown}
       onMouseDown={isStroke ? () => onSelect(el.id) : handlePress}
       onTouchStart={isStroke ? undefined : handlePress}
@@ -334,7 +335,7 @@ export default function RedactBox({
       {isStroke ? null : (
         <ElementResizers
           element={el}
-          isActive={isSelected}
+          isActive={isSelected} messages={editorText}
           onResizeStart={(e: EditorPointerEvent, handle?: ResizeHandle) => handleResizeStart(e, handle)}
         />
       )}

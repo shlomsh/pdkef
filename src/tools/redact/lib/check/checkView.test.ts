@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_CLEAR, NOTHING_COVERED_SHORT, picturePagesNote } from './checkCopy.ts';
+import { picturePagesNote } from './checkCopy.ts';
+import { englishRedactMessages } from '../../messages.ts';
+
+const { allClear: ALL_CLEAR, nothingCoveredShort: NOTHING_COVERED_SHORT } = englishRedactMessages.check;
 import { checkView } from './checkView.ts';
 import type { Finding, TermResult } from './types.ts';
 

@@ -1,4 +1,4 @@
-import { DETAILS_REVIEW } from '../../lib/check/checkCopy.ts';
+import { useRedactMessages } from '../../state/redactMessagesContext.tsx';
 import styles from './Details.module.css';
 
 /**
@@ -7,6 +7,7 @@ import styles from './Details.module.css';
  * below (the finish row) does not move when the summary arrives.
  */
 export function DetailsFooter({ summary, onReview, reading = false }: { summary: string[]; onReview: () => void; reading?: boolean }) {
+  const t = useRedactMessages();
   if (summary.length === 0) return reading ? <p data-details-reading aria-hidden="true" class={`${styles.footer} ${styles.reading}`} /> : null;
   return (
     <p data-details-footer class={styles.footer}>
@@ -18,7 +19,7 @@ export function DetailsFooter({ summary, onReview, reading = false }: { summary:
           </>
         ))}
       </span>
-      <button type="button" class={styles.review} onClick={onReview}>{DETAILS_REVIEW}</button>
+      <button type="button" class={styles.review} onClick={onReview}>{t.details.review}</button>
     </p>
   );
 }

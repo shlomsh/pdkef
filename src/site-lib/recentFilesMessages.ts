@@ -72,9 +72,30 @@ const hebrewRecentFilesMessages: RecentFilesMessages = {
   removeFailed: 'זה לא הצליח. אפשר לנסות שוב.',
 };
 
+// LOC-20: Indonesian, reviewed with indonesianFileDropzoneMessages.
+const indonesianRecentFilesMessages: RecentFilesMessages = {
+  heading: 'File terbaru',
+  openSampleAriaLabel: 'Buka contoh PDF bawaan, {name}',
+  openRecentAriaLabel: 'Buka file terbaru, {name}',
+  justNow: 'baru saja',
+  pageCountOne: '1 halaman',
+  pageCountOther: '{count} halaman',
+  expiresInDaysOne: 'Berakhir dalam 1 hari',
+  expiresInDaysOther: 'Berakhir dalam {count} hari',
+  oldestKeptFile: 'Terlama dari {count} file',
+  removeAriaLabel: 'Hapus {name} dari file terbaru',
+  removeTitle: 'Hapus file ini?',
+  removeBody: '{name} dan semua pekerjaan di dalamnya akan hilang dari perangkat ini.',
+  removeConfirm: 'Hapus',
+  cancel: 'Batal',
+  closeDialog: 'Tutup dialog',
+  removeFailed: 'Itu tidak berhasil. Silakan coba lagi.',
+};
+
 const recentFilesMessages: Partial<Record<DocumentationLocaleId, RecentFilesMessages>> = {
   en: englishRecentFilesMessages,
   he: hebrewRecentFilesMessages,
+  id: indonesianRecentFilesMessages,
 };
 
 export function getRecentFilesMessages(locale: DocumentationLocaleId): RecentFilesMessages {

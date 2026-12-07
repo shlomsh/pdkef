@@ -15,6 +15,7 @@ import { getSplitMessages } from '../tools/split/messages';
 import { getToImageMessages } from '../tools/to-image/messages';
 import { getImageToPdfMessages } from '../tools/image-to-pdf/messages';
 import { getSignMessages } from '../tools/sign/messages';
+import { getRedactMessages } from '../tools/redact/messages';
 
 const getters = {
   merge: getMergeMessages,
@@ -23,6 +24,7 @@ const getters = {
   'pdf-to-image': getToImageMessages,
   'image-to-pdf': getImageToPdfMessages,
   sign: getSignMessages,
+  redact: getRedactMessages,
 } as const;
 
 /** The slugs that have a message catalogue. */

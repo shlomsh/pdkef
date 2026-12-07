@@ -77,8 +77,8 @@ const indonesianToolCards: Record<string, CardCopy> = {
     description: 'Tambahkan teks, tanda centang, dan tanda tangan ke PDF di ponsel atau komputer. Gratis, tanpa daftar, tanpa unggah.',
   },
   redact: {
-    title: 'Redaksi PDF',
-    description: 'Buramkan, hitamkan, atau hapus teks dan gambar pribadi dari PDF. Berkas tetap di perangkat Anda.',
+    title: 'Blur PDF',
+    description: 'Blur, hitamkan, atau hapus teks dan gambar pribadi dari PDF. File tetap di perangkat Anda.',
   },
   merge: {
     title: 'Gabung PDF',

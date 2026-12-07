@@ -339,6 +339,16 @@
       "permanent": true
     },
     {
+      "source": "/id/redact",
+      "destination": "/id/redact/",
+      "permanent": true
+    },
+    {
+      "source": "/id",
+      "destination": "/id/",
+      "permanent": true
+    },
+    {
       "source": "/id/kompres-pdf-di-bawah-1-mb",
       "destination": "/id/kompres-pdf-di-bawah-1-mb/",
       "permanent": true

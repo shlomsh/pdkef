@@ -3,24 +3,26 @@ import ExportHandoffs from '#shell/ExportHandoffs.tsx';
 import { formatFileSize } from '#lib/text/format.js';
 import pdfToolStyles from '#shell/PdfTool.module.css';
 import styles from './RedactDone.module.css';
-import { englishRedactMessages as t } from '../messages.ts';
+import type { RedactMessages } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { PictureType } from '../lib/pictureType.ts';
 import { finishPagesText, finishStatusText, type FinishFacts } from '../lib/finishState.ts';
 import { finishHandoffs } from '../lib/finishHandoffs.ts';
 
 /** Each target's words and icon: the icon is the one the target tool carries in `src/data/tools.js` (`redactHandoffIcons.test.tsx`). */
-const HANDOFF_FACE = {
+const handoffFace = (t: RedactMessages) => ({
   compress: { label: t.compressIt, Icon: Shrink },
   sign: { label: t.signIt, Icon: FileSignature },
   'image-to-pdf': { label: t.makeItPdf, Icon: FileInput },
-} satisfies Record<RedactHandoffTarget, { label: string; Icon: LucideIcon }>;
+} satisfies Record<RedactHandoffTarget, { label: string; Icon: LucideIcon }>);
 
 /** The saved result: what was saved, then the one line about pictures. Shared by the pinned strip and the bottom row. */
 export function DoneResult({ facts, live = true }: { facts: FinishFacts; live?: boolean }) {
+  const t = useRedactMessages();
   if (facts.phase !== 'saved') return null;
-  const status = finishStatusText(facts);
-  const pages = finishPagesText(facts);
+  const status = finishStatusText(facts, t);
+  const pages = finishPagesText(facts, t);
   return (
     <div class={styles.result} data-redact-done-result>
       {status && <p class={styles.line} role={live ? 'status' : undefined}>{status}</p>}
@@ -40,8 +42,10 @@ export interface DoneHandoffsProps {
 
 /** The next tools for what was saved (Compress carries the size), plus the failure line. */
 export function DoneHandoffs({ fileSize, busy, failed, onHandoff, picture = null }: DoneHandoffsProps) {
+  const t = useRedactMessages();
+  const face = handoffFace(t);
   const size = typeof fileSize === 'number' ? { detail: formatFileSize(fileSize) } : {};
-  const items = finishHandoffs(picture !== null).map((tool) => ({ tool, ...HANDOFF_FACE[tool], ...(tool === 'compress' ? size : {}) }));
+  const items = finishHandoffs(picture !== null).map((tool) => ({ tool, ...face[tool], ...(tool === 'compress' ? size : {}) }));
   return (
     <>
       <ExportHandoffs

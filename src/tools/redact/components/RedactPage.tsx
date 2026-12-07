@@ -1,5 +1,7 @@
 import PdfPageCanvas from '#editor-ui/PdfPageCanvas.tsx';
 import EditorPageHeader from '#editor-ui/EditorPageHeader.tsx';
+import { formatMessage } from '#lib/text/formatMessage.ts';
+import { useRedactEditorMessages, useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { redactionDrawingPreviewStyle, renderRedactionDrawingPreviewContent } from '#editor/registry/redactionSurface.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
@@ -32,13 +34,16 @@ export default function RedactPage({ index: i, state, dispatch, pages, arming, e
   const { peekAll, brushKind } = arming;
   const { deleteTool } = editing;
   const { find, pageSizesPt } = findKit;
+  const t = useRedactMessages();
+  const editorText = useRedactEditorMessages();
   return (
     <div data-editor-page-card>
       <EditorPageHeader
         pageNumber={i + 1}
+        pageLabel={formatMessage(editorText.pageLabel, { number: i + 1 })} clearLabel={editorText.clearPageLabel}
         onClear={elements.some(el => el.pageIndex === i) ? () => editing.clearPage(i) : null}
         clearOptions={editing.clearPageOptions(i)}
-        clearTitle="Clear every box on this page"
+        clearTitle={t.clearPageTitle}
       />
       <div
         className={`${workspaceStyles['page-wrapper']} redact-draw-area`}

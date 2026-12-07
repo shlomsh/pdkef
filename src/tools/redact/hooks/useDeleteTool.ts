@@ -7,10 +7,10 @@ import useObjectPreviews from './useObjectPreviews.ts';
 import type { DeletablePdfObject } from '../components/DeletableObjectOverlay.tsx';
 import { snapshotRect, type Lift } from '../components/DeleteLift.tsx';
 import type { RedactCommands } from './useRedactCommands.ts';
-import { englishRedactMessages } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { deletedSummary } from '../lib/deleteMarquee.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
-import { EVERY_PAGE_MESSAGE, restOfImage, sharedImageMessage } from '../lib/sameImage.ts';
+import { restOfImage, sharedImageMessage } from '../lib/sameImage.ts';
 
 // See redactElements.ts's own comment on RedactElement for why the
 // island's element type, not RedactElement, is what this hook takes.
@@ -49,6 +49,7 @@ export interface UseDeleteToolResult {
  */
 export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolResult {
   const { elements, file, fileBytes, pdfDocument, pageWrapperRefs, add, announce, disarmTool, readPreviews = true } = deps;
+  const t = useRedactMessages();
 
   // ENC-02: both pdf-lib readers wait for pdf.js to have opened the document, so a protected file
   // (which pdf-lib refuses) never reaches PDFDocument.load.
@@ -110,7 +111,7 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
     });
     if (newLifts.length) setLifts((prev) => [...prev, ...newLifts]);
     // RED-33: one drag is one history entry, so one undo restores them all.
-    const summary = options.summary ?? deletedSummary(objects);
+    const summary = options.summary ?? deletedSummary(objects, t);
     // RED-26: one image that other pages also draw offers "Every page" on the
     // chip, which says so; the history entry keeps the plain summary.
     let chipMessage: string | undefined;
@@ -118,9 +119,9 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
     if (!options.summary && objects.length === 1) {
       const { rest, otherPages } = restOfImage(deletableObjects, markedForDeletionIds, objects[0]);
       if (otherPages > 0) {
-        chipMessage = sharedImageMessage(otherPages);
+        chipMessage = sharedImageMessage(otherPages, t);
         // Through a ref: this runs on a later render, and `add` must see that render's elements.
-        undoExtra = { label: englishRedactMessages.deleted.everyPageLabel, onSelect: () => latest.current(rest, { summary: EVERY_PAGE_MESSAGE }) };
+        undoExtra = { label: t.deleted.everyPageLabel, onSelect: () => latest.current(rest, { summary: t.deleted.everyPageMessage }) };
       }
     }
     add(created, { type: 'ADD_DELETE', description: summary, undoChip: true, undoExtra, chipMessage });

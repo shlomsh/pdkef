@@ -26,6 +26,6 @@ describe('getToolMessages', () => {
   });
 
   it('has nothing for a tool without a localized island', () => {
-    expect(getToolMessages('redact', 'en')).toBeUndefined();
+    expect(getToolMessages('highlight-pdf', 'en')).toBeUndefined();
   });
 });

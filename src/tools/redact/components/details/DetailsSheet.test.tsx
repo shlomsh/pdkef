@@ -5,9 +5,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DetailsSheet } from './DetailsSheet.tsx';
 import type { DetailRow } from '../../lib/details/describeDetails.ts';
 import type { DetailEdits } from '../../lib/detailEdits.js';
-import {
-  DETAILS_THUMBS, DETAIL_DELETE, DETAIL_DONE, DETAIL_EDIT, DETAIL_IMPLIED, DETAIL_UNDO, DETAILS_CLOSE,
-} from '../../lib/check/checkCopy.ts';
+import { englishRedactMessages } from '../../messages.ts';
+
+const { thumbs: DETAILS_THUMBS, delete: DETAIL_DELETE, done: DETAIL_DONE, edit: DETAIL_EDIT, implied: DETAIL_IMPLIED, undo: DETAIL_UNDO, close: DETAILS_CLOSE } = englishRedactMessages.details;
 
 const ROWS: DetailRow[] = [
   { id: 'title', label: 'Title', text: 'Q3 plan', editable: true },

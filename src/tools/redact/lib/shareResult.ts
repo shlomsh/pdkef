@@ -1,8 +1,8 @@
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
-import { englishRedactMessages as t } from '../messages.ts';
+import { englishRedactMessages, type RedactMessages } from '../messages.ts';
 
 /** What the share sheet answered, said to the person. */
-export function announceShareResult(result: { status: string; error?: unknown }, setAnnouncement: (text: string) => void, words: Pick<typeof t.picture, 'shareCanceled'> = t) {
+export function announceShareResult(result: { status: string; error?: unknown }, setAnnouncement: (text: string) => void, words: Pick<RedactMessages['picture'], 'shareCanceled'> = englishRedactMessages, t: Pick<RedactMessages, 'shared' | 'shareError'> = englishRedactMessages) {
   if (result.status === 'shared') {
     setAnnouncement(t.shared);
     recordAction('share');

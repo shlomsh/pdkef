@@ -108,7 +108,7 @@ const PAGES = [
   'sign', 'redact', 'merge', 'compress', 'compress-image', 'split',
   'unlock', 'image-to-pdf', 'scan-to-pdf', 'organize-pdf', 'rotate-pdf', 'remove-pages',
   'add-page-numbers-to-pdf', 'extract-pdf-pages', 'pdf-to-image', 'highlight-pdf',
-  'he/sign', 'he/merge', 'he/compress', 'id/sign', 'id/compress',
+  'he/sign', 'he/merge', 'he/compress', 'id/sign', 'id/compress', 'id/redact', 'id',
   'about', 'blur-vs-blackout-vs-delete-pdf', 'he/photo-and-signature-size-for-forms',
 ];
 
@@ -116,7 +116,7 @@ const PAGES = [
  * MEM-37: the home page's bundle (`home.js`) belongs to the home pages alone. A page script that also runs on tool
  * pages (OfflineProof, VideoPoster, PinnedNotes) once counted as "home" and dragged its 121 KB onto /sign/.
  */
-const HOME_ONLY = { chunk: /^home\./, pages: new Set(['', 'he']) };
+const HOME_ONLY = { chunk: /^home\./, pages: new Set(['', 'he', 'id']) };
 
 /**
  * MEM-37, MEM-48: the UI glue (`ui.js`: Preact, its hooks and signals, the code the home page, /open/
@@ -245,7 +245,7 @@ const ENHANCE_TOOL_BUNDLES = ['scan-tool.js', 'highlight-tool.js'];
 const ENGINE = /^(?:pdf|pdf-lib)\.js$|[Ww]orker/;
 // Set to the measured counts. Budgets only go down. A page with no entry is not an island page and has 1.
 // MEM-48: signals and sha256 are in ui.js, eager, so each page lost those two.
-const LAZY_FILE_BUDGET = { '': 0, he: 0, sign: 3, 'he/sign': 3, 'id/sign': 3, redact: 2, 'highlight-pdf': 3, merge: 1, 'he/merge': 1, compress: 1, 'he/compress': 1, 'id/compress': 1, 'compress-image': 1, 'scan-to-pdf': 2, split: 0, unlock: 0, 'image-to-pdf': 0, 'organize-pdf': 0, 'rotate-pdf': 0, 'remove-pages': 0, 'add-page-numbers-to-pdf': 0, 'extract-pdf-pages': 0, 'pdf-to-image': 0, 'he/split': 0, 'he/image-to-pdf': 0, 'he/pdf-to-image': 0 };
+const LAZY_FILE_BUDGET = { '': 0, he: 0, sign: 3, 'he/sign': 3, 'id/sign': 3, redact: 2, 'highlight-pdf': 3, merge: 1, 'he/merge': 1, compress: 1, 'he/compress': 1, 'id/compress': 1, 'id/redact': 2, id: 0, 'compress-image': 1, 'scan-to-pdf': 2, split: 0, unlock: 0, 'image-to-pdf': 0, 'organize-pdf': 0, 'rotate-pdf': 0, 'remove-pages': 0, 'add-page-numbers-to-pdf': 0, 'extract-pdf-pages': 0, 'pdf-to-image': 0, 'he/split': 0, 'he/image-to-pdf': 0, 'he/pdf-to-image': 0 };
 
 // MEM-46: tools-late was folded into tools-common and swInstallReport into site; a regrouping that builds either
 // file again undoes it (two more requests on every first visit).

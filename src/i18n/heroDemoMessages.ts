@@ -329,6 +329,100 @@ export const hebrewHeroDemoMessages: HeroDemoMessages = {
   blurSentLabel: 'נשלח',
 };
 
+// LOC-20: Indonesian, an AI draft pending a native read-through. Story one is
+// a school parents' chat with a field-trip permission slip; story two is the
+// same utility-bill shape with Indonesian names and rupiah. Blurred values
+// stay the same digits/code as in English (HERO_DEMO_UNIVERSAL_KEYS). Labels
+// are kept close to the English length because they are animated.
+/** @testSeam */
+export const indonesianHeroDemoMessages: HeroDemoMessages = {
+  ariaLabel: 'Cara kerja PDkef, dalam dua cerita singkat',
+  signSrOnly:
+    'Surat izin karyawisata sekolah masuk sebagai file di pesan obrolan. Mengetuknya membuka formulir langsung di dalam obrolan. Judul cetak formulir, kalimat yang menyebut tujuan, tanggal, dan jam karyawisata, serta label kotak centang sudah ada sejak awal, dengan ruang kosong untuk nama siswa, nama orang tua, nomor kontak darurat, dan catatan alergi atau kesehatan. Saat halaman digulir, keempat isian kosong itu terisi, kedua kotak izin tercentang, dan tanda tangan tergambar di garisnya. Lembar bagikan lalu muncul membawa file yang sudah ditandatangani, dan kembali di obrolan, formulir yang sudah ditandatangani terkirim dan tampil sebagai terkirim.',
+  blurSrOnly:
+    'Sebuah email meminta salinan tagihan listrik. Saat dibuka, tampak beberapa baris rincian tagihan. Saat halaman digulir, ID pelanggan diburamkan hingga tidak terbaca, nomor akun dihitamkan, satu baris dihapus menjadi kertas kosong, dan satu baris yang tidak terkait dibuang, menyisakan ruang kosong. Dokumen yang sudah dibersihkan lalu dilampirkan ke balasan dan dikirim.',
+  signCaption: { before: 'Isi, ', marker: 'tanda tangani', after: ',', line2: 'kirim kembali.' },
+  blurCaption: { before: 'Jaga yang ', marker: 'pribadi', after: '', line2: 'tetap pribadi.' },
+  scrollHint: { line1: 'Gulir untuk', line2: 'menjelajah' },
+
+  signChatHead: 'Orang tua kelas Maya',
+  signChatMessage: 'Halo semua, surat izin karyawisata terlampir 🙏',
+  signFileName: 'surat-izin-karyawisata.pdf',
+  signFileSize: '248 KB',
+  signSentLabel: 'Terkirim',
+  signFormHeading: 'Surat Izin Karyawisata',
+  signTripSentence: 'Kelas 4B akan ke Museum Sains pada Jumat, 14 Mei, pukul 08.00 sampai 15.30.',
+  signFieldStudentLabel: 'Nama Siswa',
+  signFieldStudentValue: 'Maya Putri',
+  signFieldParentLabel: 'Orang Tua/Wali',
+  signFieldParentValue: 'Elena Putri',
+  signFieldEmergencyLabel: 'Kontak Darurat',
+  signFieldEmergencyValue: '0812-0000-0193',
+  signFieldAllergiesLabel: 'Alergi / Kesehatan',
+  signFieldAllergiesValue: 'Alergi kacang',
+  signCheckAttendLabel: 'Anak saya boleh mengikuti',
+  signCheckPhotoLabel: 'Boleh difoto selama acara',
+  signConfirmLine: 'Tanda tangani di bawah untuk memberi izin.',
+  signSigLabel: 'Orang Tua atau Wali',
+  signDateLabel: 'Tanggal',
+  signDateValue: '14/05',
+  signToolChipText: 'Teks',
+  signToolChipMark: 'Tanda',
+  signToolChipSign: 'Tanda tangan',
+  signToolChipShare: 'Bagikan',
+  signFileSizeSigned: 'Bertanda tangan - 248 KB',
+  signShareMessages: 'Pesan',
+  signShareMail: 'Email',
+  signShareMore: 'Lainnya',
+
+  blurMailHead: 'Kotak Masuk',
+  blurEmailFromUnread: 'Resepsionis',
+  blurEmailTimeUnread: '9:41',
+  blurEmailSubjectUnread: 'Minta tolong, butuh tagihan untuk arsip',
+  blurEmailPreviewUnread: 'Halo, bisakah mengirim salinan tagihan listrik Anda untuk arsip kami?',
+  blurAvatarFrontDesk: 'RS',
+  blurAvatarTeam: 'TM',
+  blurEmailFromMuted: 'Tim',
+  blurEmailTimeMuted: 'Sel',
+  blurEmailSubjectMuted: 'Makan siang hari Jumat?',
+  blurBillFileName: 'tagihan-listrik.pdf',
+  blurToolChipBlur: 'Blur',
+  blurToolChipBlackout: 'Hitamkan',
+  blurToolChipWhiteout: 'Tipe-X',
+  blurToolChipDelete: 'Hapus',
+  blurBillAccountHolderLabel: 'Pemegang Akun',
+  blurBillAccountHolderValue: 'J. Santoso',
+  blurBillServiceAddressLabel: 'Alamat Layanan',
+  blurBillServiceAddressValue: 'Jl. Melati 14',
+  blurBillPeriodLabel: 'Periode Tagihan',
+  blurBillPeriodValue: '1 Jul sampai 1 Agu',
+  blurBillCustomerIdLabel: 'ID Pelanggan',
+  blurBillCustomerIdValue: '302-45-6789',
+  blurBillAccountNoLabel: 'No. Akun',
+  blurBillAccountNoValue: '0001 1488 25',
+  blurBillRatePlanLabel: 'Golongan Tarif',
+  blurBillRatePlanValue: 'Rumah Tangga',
+  blurBillMeterSerialLabel: 'No. Meter',
+  blurBillMeterSerialValue: 'MTR-88291',
+  blurBillMeterPriorLabel: 'Angka Meter, Lalu',
+  blurBillMeterPriorValue: '04821',
+  blurBillMeterCurrentLabel: 'Angka Meter, Kini',
+  blurBillMeterCurrentValue: '05114',
+  blurBillUsageLabel: 'Pemakaian',
+  blurBillUsageValue: '293 kWh',
+  blurBillLateFeeLabel: 'Catatan Denda',
+  blurBillLateFeeValue: 'Termasuk biaya pengingat Rp12.000',
+  blurBillAmountDueLabel: 'Jumlah Tagihan',
+  blurBillAmountDueValue: 'Rp104.200',
+  blurBillDueDateLabel: 'Jatuh Tempo',
+  blurBillDueDateValue: '28 Sep',
+  blurReplyHead: 'Balas',
+  blurReplyText: 'Ini dia.',
+  blurAttachTag: 'bersih',
+  blurSendButton: 'Kirim',
+  blurSentLabel: 'Terkirim',
+};
+
 /**
  * Universal values this catalogue deliberately keeps identical in every
  * locale: the blurred/blacked-out/whited-out bill values (see the interface
@@ -347,12 +441,15 @@ export const HERO_DEMO_UNIVERSAL_KEYS: ReadonlyArray<keyof HeroDemoMessages> = [
   'blurBillMeterCurrentValue',
 ];
 
-/** Resolves at build time; anything but 'he' gets the English catalogue, and
- * a locale that IS 'he' still gets every English value as a fallback under
+/** Resolves at build time; anything but 'he' or 'id' gets the English catalogue, and
+ * a locale that IS 'he' or 'id' still gets every English value as a fallback under
  * it, so a key missing from a future partial edit can never render empty. */
 export function getHeroDemoMessages(locale: string): HeroDemoMessages {
   if (locale === 'he') {
     return { ...englishHeroDemoMessages, ...hebrewHeroDemoMessages };
+  }
+  if (locale === 'id') {
+    return { ...englishHeroDemoMessages, ...indonesianHeroDemoMessages };
   }
   return englishHeroDemoMessages;
 }

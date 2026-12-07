@@ -5,7 +5,11 @@ import SavedFileCheck from './SavedFileCheck.tsx';
 import type { SavedFileCheckState } from '../hooks/useSavedFileCheck.ts';
 import type { Finding } from '../lib/check/types.ts';
 import type { DocumentTraces } from '../lib/documentTraces.js';
-import { ALL_CLEAR, CHECK_UPDATED, picturePagesNote, DETAILS_CHANGED, DETAILS_REVIEW, DETAILS_SURVIVED } from '../lib/check/checkCopy.ts';
+import { picturePagesNote, detailsChangedText as DETAILS_CHANGED, detailsSurvivedText as DETAILS_SURVIVED } from '../lib/check/checkCopy.ts';
+import { englishRedactMessages } from '../messages.ts';
+
+const { allClear: ALL_CLEAR, updated: CHECK_UPDATED } = englishRedactMessages.check;
+const DETAILS_REVIEW = englishRedactMessages.details.review;
 
 const EMPTY: DocumentTraces = {
   title: null, author: null, subject: null, keywords: null, creator: null, producer: null,

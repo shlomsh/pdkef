@@ -1,0 +1,18 @@
+---
+import LocalizedToolLayout from '../../layouts/LocalizedToolLayout.astro';
+import { localizedToolPaths, loadLocalizedToolPage } from '../../site-lib/localizedToolPage';
+import { getSignMessages } from '../../tools/sign/messages';
+import PdfRedactTool from '../../tools/redact/PdfRedactTool.tsx';
+
+export function getStaticPaths() {
+  return localizedToolPaths('redact');
+}
+
+const page = await loadLocalizedToolPage('redact', Astro.props.localeId, Astro.params.locale ?? '');
+// Redact's box toolbar and brush controls are the shared editor chrome, whose strings are Sign's table.
+const editorMessages = getSignMessages(Astro.props.localeId);
+---
+
+<LocalizedToolLayout page={page}>
+  <PdfRedactTool client:load messages={page.toolMessages} editorMessages={editorMessages} shellMessages={page.shellMessages} />
+</LocalizedToolLayout>

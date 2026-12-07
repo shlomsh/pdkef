@@ -4,7 +4,7 @@ import { useHistoryShortcuts } from '#lib/history/useHistoryShortcuts.js';
 import type { ActionHistoryEntry } from '#editor/model/actionHistory.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { canRedo as canRedoOf, type RedactAction, type RedactState } from '../state/redactState.ts';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 
 // Redact design-review finding #3: one Undo chip, one slot, timed by
 // useUndoWindow - a second eligible action before it elapses replaces the
@@ -16,6 +16,7 @@ export default function useRedactUndo({ state, dispatch }: {
   dispatch: (action: RedactAction) => void;
 }) {
   const { undoAction } = state.edits;
+  const t = useRedactMessages();
   const actionHistory = state.edits.history.past;
 
   // Undo history mirrors the Sign tool's atomic add/delete/update commands

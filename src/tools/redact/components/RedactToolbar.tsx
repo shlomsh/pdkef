@@ -1,7 +1,7 @@
 import type { ComponentChildren, ComponentType, VNode } from 'preact';
 import { Search, Eye } from 'lucide-preact';
 import FullscreenButton from '#editor-ui/FullscreenButton.tsx';
-import EditorToolStatus, { type ToolCopy } from '#editor-ui/EditorToolStatus.tsx';
+import EditorToolStatus from '#editor-ui/EditorToolStatus.tsx';
 import ArmHint from '#editor-ui/ArmHint.tsx';
 import useBrushRowFade from '../hooks/useBrushRowFade.ts';
 import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
@@ -16,7 +16,8 @@ import UndoRedoButtons from '#editor-ui/UndoRedoButtons.tsx';
 import redactStyles from '../PdfRedactTool.module.css';
 import barStyles from './RedactToolbar.module.css';
 import BrushToolMenu from './BrushToolMenu.tsx';
-import { englishRedactMessages as t } from '../messages.ts';
+import type { RedactMessages } from '../messages.ts';
+import { useRedactEditorMessages, useRedactMessages, useRedactShellMessages } from '../state/redactMessagesContext.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
 // What each tool is called in front of a user and what it is waiting for -
@@ -34,18 +35,14 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 // third line that every tool's row then paid for (e2e/tool-toolbars/
 // toolbar-phone-row.spec.js).
 /** The Download and Share titles: the PDF lines, or the picture ones (RED-77). */
-const exportTitles = (words: Pick<typeof t.picture, 'toolbarDrawFirst' | 'downloadTitle' | 'shareTitleReady' | 'toolbarPrepareShare'>, empty: boolean, shareReady: boolean) => ({
+const exportTitles = (words: Pick<RedactMessages['picture'], 'toolbarDrawFirst' | 'downloadTitle' | 'shareTitleReady' | 'toolbarPrepareShare'>, empty: boolean, shareReady: boolean) => ({
   downloadTitle: empty ? words.toolbarDrawFirst : words.downloadTitle,
   shareTitle: empty ? words.toolbarDrawFirst : (shareReady ? words.shareTitleReady : words.toolbarPrepareShare),
 });
 
-const TOOL_COPY: Record<RedactToolType, ToolCopy> = t.toolCopy;
-
 // RED-32: the same tools armed as a brush. The brush stays on until Esc or a
 // second press of its tool, so it shows no keep-on switch (RED-42).
-const BRUSH_COPY: Record<'blur' | 'whiteout', ToolCopy> = t.brushCopy;
-
-const isRedactToolType = (tool: string): tool is RedactToolType => tool in TOOL_COPY;
+const isRedactToolType = (tool: string, toolCopy: RedactMessages['toolCopy']): tool is RedactToolType => tool in toolCopy;
 
 /** iOS starts a text selection from a long press on the label; `selectstart`
  * is not in Preact's JSX types, so it is bound by ref. Same function every
@@ -147,6 +144,8 @@ export default function RedactToolbar({
   slots = {},
   peek = {},
 }: RedactToolbarProps) {
+  const [t, editorText, shellText] = [useRedactMessages(), useRedactEditorMessages(), useRedactShellMessages()];
+  const { toolCopy: TOOL_COPY, brushCopy: BRUSH_COPY } = t; // brush copy: RED-32, no keep-on switch (RED-42)
   const { active: activeStyle, locked: toolLocked, set: setTool, brushMode = false } = tool;
   const { active: isFullscreen, toggle: toggleFullscreen } = fullscreen;
   const {
@@ -159,15 +158,12 @@ export default function RedactToolbar({
     downloadConfirmed = false,
     downloadMenu,
   } = output;
-  const { entries: actionHistory, undo: onUndo, redo: onRedo, canRedo } = history;
-  const { action: undoAction = null, run: onUndoAction } = undoChip;
+  const { entries: actionHistory, undo: onUndo, redo: onRedo, canRedo } = history, { action: undoAction = null, run: onUndoAction } = undoChip;
   const { message: statusMessage, welcomeTip: showWelcomeTip = true, restoredNote = false } = status;
   const { open: findOpen = false, toggle: onToggleFind, bar: findBar = null } = find;
-  const { brushControls, doneStrip = null } = slots;
-  const { active: peeking = false, onChange: onPeekChange } = peek;
+  const { brushControls, doneStrip = null } = slots, { active: peeking = false, onChange: onPeekChange } = peek;
   const { requestReplace } = useToolShell();
   const words = picture ? t.picture : t;
-
   // One-shot arming, double-click to lock - the same gesture the Sign toolbar
   // uses, from the same module. This tool used to have no such model at all:
   // a style stayed selected forever, which on a phone meant every drag on the
@@ -176,7 +172,7 @@ export default function RedactToolbar({
   const armTool = useArmTool({
     selectedTool: activeStyle,
     arm: (next: string | null) => {
-      if (next !== null && !isRedactToolType(next)) return;
+      if (next !== null && !isRedactToolType(next, TOOL_COPY)) return;
       setTool(next);
       if (next) {
         setAnnouncement(formatMessage(t.toolActive, { tool: TOOL_COPY[next].button, action: TOOL_COPY[next].action }));
@@ -184,10 +180,9 @@ export default function RedactToolbar({
       }
     },
     lock: (tool: string) => {
-      if (isRedactToolType(tool)) lockTool(tool);
+      if (isRedactToolType(tool, TOOL_COPY)) lockTool(tool);
     },
   });
-
   const lockTool = (tool: RedactToolType) => {
     setTool(tool, true);
     setAnnouncement(formatMessage(t.toolStaysOn, { tool: TOOL_COPY[tool].button }));
@@ -222,7 +217,7 @@ export default function RedactToolbar({
   );
 
   const armableTool = (tool: RedactToolType, Icon: ComponentType<{ size?: number }>) => (
-    <ArmHint tool={tool} label={TOOL_COPY[tool].button} action={TOOL_COPY[tool].action} locked={activeStyle === tool && toolLocked} autoShowTool={autoShowTool}>
+    <ArmHint tool={tool} label={TOOL_COPY[tool].button} action={TOOL_COPY[tool].action} locked={activeStyle === tool && toolLocked} autoShowTool={autoShowTool} hintTemplate={editorText.armHint} touchHintTemplate={editorText.armHintTouch}>
       <button
         type="button"
         className={`${styles.button}${activeStyle === tool ? ` ${styles.active}` : ''}${activeStyle === tool && toolLocked ? ` ${styles.locked}` : ''}`}
@@ -249,11 +244,13 @@ export default function RedactToolbar({
           locked={toolLocked}
           onToggleKeepOn={() => activeStyle && (toolLocked ? unlockTool(activeStyle) : lockTool(activeStyle))}
           showKeepOn={!brushArmed}
+          keepOnLabel={editorText.keepOn} keepOnShort={editorText.keepOnShort} keepOnTitleOn={editorText.keepOnTitleOn} keepOnTitleOff={editorText.keepOnTitleOff}
+          hintEsc={editorText.hintEsc} hintDoubleClick={editorText.hintDoubleClick} lang={editorText.lang} dir={editorText.dir}
           // QUAL-10: restored work is not a newcomer's first visit, so it gets
           // no tip; the empty idle row still holds the stack's reserved height.
           idle={showWelcomeTip
             ? words.idleTip
-            : restoredNote ? 'Your changes from last time are back. Undo still works.' : ''}
+            : restoredNote ? t.restoredNote : ''}
           reserveCopies={[...Object.entries(TOOL_COPY).filter(([name]) => !(picture && name === 'delete')).map(([, copy]) => copy), ...Object.values(BRUSH_COPY)]}
           // Finding #3: one slot, and the undo chip wins it - matching
           // PdfMergeTool.tsx's own `undoAction ? <chip/> : <otherHint/>`. While
@@ -277,7 +274,7 @@ export default function RedactToolbar({
         />
       }
     >
-      <div className={`${styles.toolbar} ${barStyles.bar}`} role="toolbar" aria-label={t.toolbarLabel} dir="ltr" lang="en" data-editor-toolbar data-finish="strip" data-labels="stack">
+      <div className={`${styles.toolbar} ${barStyles.bar}`} role="toolbar" aria-label={t.toolbarLabel} dir="ltr" data-editor-toolbar data-finish="strip" data-labels="stack">
         {withBrushMenu('blur', armableTool('blur', BlurToolIcon))}
         {armableTool('blackout', BlackoutToolIcon)}
         {withBrushMenu('whiteout', armableTool('whiteout', WhiteoutIcon))}
@@ -328,9 +325,9 @@ export default function RedactToolbar({
             timeline redundant and its selective revert fought linear redo. Do
             not bring it back. Folding undo and redo into one button is what
             once left a phone unable to redo at all - keep them as two. */}
-        <UndoRedoButtons onUndo={onUndo} onRedo={onRedo} canUndo={actionHistory.length > 0} canRedo={canRedo} iconOnly groupStart />
+        <UndoRedoButtons onUndo={onUndo} onRedo={onRedo} canUndo={actionHistory.length > 0} canRedo={canRedo} iconOnly groupStart labels={{ undoTitle: editorText.undoButton, undoButton: editorText.undoButton, redoTitle: editorText.redoButton, redoButton: editorText.redoButton }} />
 
-        <FullscreenButton isFullscreen={isFullscreen} toggleFullscreen={toggleFullscreen} />
+        <FullscreenButton isFullscreen={isFullscreen} toggleFullscreen={toggleFullscreen} label={editorText.viewFullscreen} exitLabel={editorText.viewExitFullscreen} />
 
         {/* The united file action, in the exact slot Start over used to hold.
             Both meant "I want a different file"; this one says it once. */}
@@ -338,24 +335,23 @@ export default function RedactToolbar({
           type="button"
           className={styles.button} data-replace
           onClick={requestReplace}
-          title={FILE_ACTIONS.replace.title}
-          aria-label={FILE_ACTIONS.replace.label}
+          title={shellText.replaceTitle}
+          aria-label={shellText.replaceLabel}
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d={FILE_ACTIONS.replace.icon} />
           </svg>
-          <span className={styles.label}>{FILE_ACTIONS.replace.shortLabel}</span>
+          <span className={styles.label}>{shellText.replaceShort}</span>
         </button>
 
         <EditorExportActions
-          variant="toolbar"
-          keepDownloadOnPhone
+          variant="toolbar" lang={editorText.lang} dir={editorText.dir} keepDownloadOnPhone
           canShare={canSharePdf} shareReady={shareReady}
           disabled={elementsCount === 0 || exporting}
           onDownload={handleDownloadPdf}
           confirmed={downloadConfirmed}
           downloadMenu={downloadMenu}
-          onPrepareShare={handlePrepareShare} onShare={handleSharePdf}
+          onPrepareShare={handlePrepareShare} onShare={handleSharePdf} shareLabel={editorText.shareButton} downloadLabel={editorText.downloadButton} confirmedLabel={t.downloadSaved}
           {...exportTitles(words, elementsCount === 0, shareReady)}
         />
 

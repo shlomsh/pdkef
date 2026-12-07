@@ -33,7 +33,7 @@
       "src/tools/merge/lib/merge.js#mergePdfs": 188,
       "src/tools/redact/components/FindBar.tsx#FindBar": 177,
       "src/tools/redact/components/RedactBox.tsx#RedactBox": 256,
-      "src/tools/redact/components/RedactToolbar.tsx#RedactToolbar": 233,
+      "src/tools/redact/components/RedactToolbar.tsx#RedactToolbar": 232,
       "src/tools/redact/components/details/DetailsSheet.tsx#DetailsSheet": 152,
       "src/tools/redact/hooks/useRedactExport.ts#useRedactExport": 211,
       "src/tools/redact/state/redactState.ts#redactReducer": 236,
@@ -136,7 +136,7 @@
   },
   "unusedExports": {
     "neverUsed": 0,
-    "ownFileOnly": 147,
+    "ownFileOnly": 146,
     "testOnly": 188
   }
 }

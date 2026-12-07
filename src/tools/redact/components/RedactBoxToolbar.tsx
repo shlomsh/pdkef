@@ -4,7 +4,7 @@ import BlurStrengthSlider from './BlurStrengthSlider.tsx';
 import ToolbarMenu from '#editor-ui/ToolbarMenu.tsx';
 import { TrashIcon } from '#editor-ui/toolIcons.tsx';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
-import { englishSignMessages as t } from '#editor/registry/signMessages.ts';
+import { useRedactEditorMessages } from '../state/redactMessagesContext.tsx';
 import { whiteoutColorLabels } from '#editor/registry/signLabels.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { RedactBoxElement, RedactStrokeElement } from '../lib/redactElements.ts';
@@ -44,6 +44,7 @@ export default function RedactBoxToolbar({
   onDuplicate, onDelete, onRepeatOnEveryPage, repeatGroupSize, onUnlinkFromGroup, onKeepOnlyThisPage,
   onRemoveGroup, findSetSize, onRemoveFindSet, recentColors = [],
 }: RedactBoxToolbarProps) {
+  const t = useRedactEditorMessages();
   const isWhiteout = element.type === 'whiteout' || element.type === 'whiteoutStroke';
   const isBlur = element.type === 'blur' || element.type === 'blurStroke';
   const auto = isWhiteout && (element as { colorMode?: string }).colorMode === 'auto';

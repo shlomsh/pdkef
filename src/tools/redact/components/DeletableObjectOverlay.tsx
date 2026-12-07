@@ -1,5 +1,5 @@
 import styles from '../PdfRedactTool.module.css';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
 export interface DeletablePdfObject {
@@ -32,6 +32,7 @@ export default function DeletableObjectOverlay({ objects, markedIds, onSelect }:
   markedIds: ReadonlySet<string>;
   onSelect: (object: DeletablePdfObject) => void;
 }) {
+  const t = useRedactMessages();
   return objects
     .filter((object) => !markedIds.has(object.id))
     .map((object) => (

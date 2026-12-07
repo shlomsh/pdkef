@@ -16,7 +16,7 @@ import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { pictureTypeOf, savedExtension } from '../lib/pictureType.ts';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { announceShareResult } from '../lib/shareResult.ts';
 import { selectDetailEdits, selectRemovedPlaces, type RedactAction, type RedactState, type SavedExport } from '../state/redactState.ts';
 
@@ -39,6 +39,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   // RED-77: a picture opened is a picture saved, by every exit.
   const picture = pictureTypeOf(file);
   const { parts: { fileName: outputFileName }, identityRename } = useOutputNameOverride(file, { prefix: 'redacted_', dedupePrefix: true, extension: savedExtension(picture) });
+  const t = useRedactMessages();
   const words = picture ? t.picture : t;
   const { elements, documentRevision } = state.edits;
   const { exportedForHandoff } = state.finish;
@@ -60,7 +61,6 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   statusRef.current = status;
   const { canSharePdf, shareReady, prepare, clearPrepared, download, downloadPrepared, sharePrepared } = usePdfShare();
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
-
   useEffect(() => () => {
     // An export resolving after the editor has left the tree must not fire a
     // download for a tool the person walked away from (Sign does the same
@@ -205,7 +205,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     return exported ? { blob: exported.blob, fileName: exported.name } : null;
   };
 
-  const handleSharePdf = async () => announceShareResult(await sharePrepared(), setAnnouncement, words);
+  const handleSharePdf = async () => announceShareResult(await sharePrepared(), setAnnouncement, words, t);
 
   // Finding #4: hands the redacted bytes to the next tool (RED-79's list) without
   // re-picking, the same one-shot baton Merge's own hand-off uses

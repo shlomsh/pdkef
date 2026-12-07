@@ -1,10 +1,10 @@
 import { Pipette } from 'lucide-preact';
 import ColorPickerMenu from '#editor-ui/ColorPickerMenu.tsx';
 import { presetColorNames } from '#editor-ui/colorNames.ts';
-import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import type { DocumentStyle } from '#editor/model/documentStyle.ts';
+import type { RedactMessages } from '../messages.ts';
 import styles from './BrushControls.module.css';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactEditorMessages, useRedactMessages } from '../state/redactMessagesContext.tsx';
 
 // RED-32: the Box / Brush choice inside Blur and Whiteout, the brush's size,
 // and (whiteout only) its colour. No new top-level tool buttons: with a mouse this
@@ -19,7 +19,7 @@ export const BRUSH_MAX_SIZE = 40;
 export const DEFAULT_BRUSH: BrushSettings = { mode: 'box', size: 12 };
 
 /** Quick colours: white, a warm paper grey, light blue. Values, not styling. */
-export const QUICK_COLORS: readonly { color: string; label: string }[] = [
+const quickColors = (t: Pick<RedactMessages, 'colourWhite' | 'colourPaperGrey' | 'colourLightBlue'>): readonly { color: string; label: string }[] => [
   { color: '#ffffff', label: t.colourWhite },
   { color: '#ecebe6', label: t.colourPaperGrey },
   { color: '#dbeafe', label: t.colourLightBlue },
@@ -65,6 +65,9 @@ export default function BrushControls({
   hung?: boolean;
   faded?: boolean;
 }) {
+  const t = useRedactMessages();
+  const editorT = useRedactEditorMessages();
+  const QUICK_COLORS = quickColors(t);
   const brush = settings.mode === 'brush';
   const modeButton = (mode: BrushMode, label: string) => (
     <button
@@ -123,7 +126,7 @@ export default function BrushControls({
               ref={(el) => { if (el) el.style.setProperty('--swatch', color); }}
             />
           )}
-          <ColorPickerMenu value={color} onChange={onColor} title={t.moreColours} names={presetColorNames(englishSignMessages)} defaultColor="#ffffff" />
+          <ColorPickerMenu value={color} onChange={onColor} title={t.moreColours} names={presetColorNames(editorT)} defaultColor="#ffffff" />
           <button
             type="button"
             className={`${styles.pipette}${eyedropping ? ` ${styles.on}` : ''}`}

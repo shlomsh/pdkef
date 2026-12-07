@@ -16,7 +16,7 @@ vi.mock('../lib/check/runCheck.ts', { spy: true });
 
 import useSavedFileCheck from './useSavedFileCheck.ts';
 import type { SavedFileCheckState } from './useSavedFileCheck.ts';
-import { DETAILS_SURVIVED_ANNOUNCEMENT } from '../lib/check/checkCopy.ts';
+import { detailsSurvivedAnnouncement as DETAILS_SURVIVED_ANNOUNCEMENT } from '../lib/check/checkCopy.ts';
 import { runSavedFileCheck } from '../lib/check/runCheck.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';

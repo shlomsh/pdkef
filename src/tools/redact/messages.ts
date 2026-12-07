@@ -1,9 +1,12 @@
 /**
- * Redact's strings. English only for now. Components read the English table directly (there is no
- * localized edition to thread).
+ * Redact's strings. English is the baseline; `getRedactMessages` picks a locale's table and
+ * PdfRedactTool provides it to the island through state/redactMessagesContext.tsx.
  * `{name}`-style tokens are filled with formatMessage; a sentence that holds a link is split
  * around it and the component supplies the link.
  */
+import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
+import { indonesianRedactMessages } from './lib/indonesian/messages.ts';
+
 export interface RedactToolCopy {
   /** The status line while the tool is armed. */
   action: string;
@@ -22,6 +25,12 @@ export interface RedactMessages {
   toolBackToOne: string;
   undo: string;
   toolbarLabel: string;
+  /** The empty state's line, before a file is chosen. */
+  emptyMessage: string;
+  /** The page header's clear button. */
+  clearPageTitle: string;
+  /** The Download button's brief confirmation after a download. */
+  downloadSaved: string;
   find: string;
   findTitle: string;
   peek: string;
@@ -58,6 +67,18 @@ export interface RedactMessages {
   coverAll: string;
   coverAllCount: string;
   closeFind: string;
+  findReading: string;
+  findFailed: string;
+  findNoMatches: string;
+  findPosition: string;
+  findOnPages: string;
+  findCovered: string;
+  findReadingAfter: string;
+  findThenCovering: string;
+  presetLabels: Record<'email' | 'phone' | 'idNumber', string>;
+  restoredNote: string;
+  doneStripLabel: string;
+  doneStripClose: string;
   /* Island: commands, announcements, errors. */
   addedBox: string;
   movedBox: string;
@@ -197,6 +218,9 @@ export interface CheckMessages {
 
 export interface DetailsMessages {
   title: string;
+  /** Screen-reader prefixes before a deleted or altered detail. */
+  deletedPrefix: string;
+  alteredPrefix: string;
   review: string;
   edit: string;
   delete: string;
@@ -292,6 +316,9 @@ export const englishRedactMessages: RedactMessages = {
   toolBackToOne: '{tool} is back to one at a time.',
   undo: 'Undo',
   toolbarLabel: 'PDF redaction',
+  emptyMessage: 'Select or drop a PDF or picture to redact',
+  clearPageTitle: 'Clear every box on this page',
+  downloadSaved: 'Saved',
   find: 'Find',
   findTitle: 'Find text to redact',
   peek: 'Peek',
@@ -325,6 +352,18 @@ export const englishRedactMessages: RedactMessages = {
   coverAll: 'Cover all',
   coverAllCount: 'Cover all {count}',
   closeFind: 'Close find',
+  findReading: 'Reading page {done} of {of}',
+  findFailed: "Could not read this file's text",
+  findNoMatches: 'No matches',
+  findPosition: '{position} of {total}',
+  findOnPages: ' on {pages} pages',
+  findCovered: ', {covered} covered',
+  findReadingAfter: '. {reading}',
+  findThenCovering: '. {reading}, then covering all',
+  presetLabels: { email: 'Email addresses', phone: 'Phone numbers', idNumber: 'ID and card numbers' },
+  restoredNote: 'Your changes from last time are back. Undo still works.',
+  doneStripLabel: 'Your download',
+  doneStripClose: 'Close',
   addedBox: 'Added {type} box',
   movedBox: 'Moved {type} box',
   resizedBox: 'Resized {type} box',
@@ -454,6 +493,8 @@ export const englishRedactMessages: RedactMessages = {
   },
   details: {
     title: 'Details',
+    deletedPrefix: 'Deleted: ',
+    alteredPrefix: 'Altered: ',
     review: 'Review',
     edit: 'Edit',
     delete: 'Delete',
@@ -548,3 +589,12 @@ export const englishRedactMessages: RedactMessages = {
     addedMoreMany: 'Added the box to {count} more pages',
   },
 };
+
+const redactMessages: Partial<Record<DocumentationLocaleId, RedactMessages>> = {
+  en: englishRedactMessages,
+  id: indonesianRedactMessages,
+};
+
+export function getRedactMessages(locale: DocumentationLocaleId): RedactMessages {
+  return redactMessages[locale] ?? englishRedactMessages;
+}

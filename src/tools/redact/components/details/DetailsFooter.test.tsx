@@ -2,7 +2,9 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DetailsFooter } from './DetailsFooter.tsx';
-import { DETAILS_REVIEW } from '../../lib/check/checkCopy.ts';
+import { englishRedactMessages } from '../../messages.ts';
+
+const DETAILS_REVIEW = englishRedactMessages.details.review;
 
 let host: HTMLElement | null = null;
 function mount(vnode: preact.VNode) {

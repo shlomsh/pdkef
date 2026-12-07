@@ -11,7 +11,6 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages } from '../../messages.ts';
 import type { RedactMessages } from '../../messages.ts';
 
-const en = englishRedactMessages;
 
 export interface DetailRow {
   id: string;
@@ -43,7 +42,7 @@ function formatDate(iso: string, locale: string, now: Date): string {
 const hasHidden = (t: DocumentTraces) => t.xmp.present || t.otherInfoKeys.length > 0 || t.pageDetails.length > 0;
 const hasScripts = (t: DocumentTraces) => t.scripts.document || t.scripts.pages.length > 0;
 
-export function describeDetails(traces: DocumentTraces, options: { locale: string; now: Date }, messages: RedactMessages = en): DetailRow[] {
+export function describeDetails(traces: DocumentTraces, options: { locale: string; now: Date }, messages: RedactMessages = englishRedactMessages): DetailRow[] {
   const { locale, now } = options;
   const m = messages.details;
   const rows: DetailRow[] = [];
@@ -95,7 +94,7 @@ export function describeDetails(traces: DocumentTraces, options: { locale: strin
  * deletes with it (`expandDetailEdits`), is left out; an altered one shows its
  * new value. Empty when the file has no details (nothing is rendered then).
  */
-export function detailsSummary(rows: DetailRow[], edits: DetailEdits, messages: RedactMessages = en): string[] {
+export function detailsSummary(rows: DetailRow[], edits: DetailEdits, messages: RedactMessages = englishRedactMessages): string[] {
   const m = messages.details;
   if (rows.length === 0) return [];
   const effective = expandDetailEdits(edits);
@@ -123,7 +122,7 @@ export interface ChangePiece {
 }
 
 /** What the person changed, in row order, one piece each. Only explicit edits (the implied Hidden row is not one). */
-export function changesPieces(rows: DetailRow[], edits: DetailEdits, messages: RedactMessages = en): ChangePiece[] {
+export function changesPieces(rows: DetailRow[], edits: DetailEdits, messages: RedactMessages = englishRedactMessages): ChangePiece[] {
   const parts: ChangePiece[] = [];
   for (const row of rows) {
     const edit = edits[row.id];
@@ -135,7 +134,7 @@ export function changesPieces(rows: DetailRow[], edits: DetailEdits, messages: R
   return parts;
 }
 
-export const changesSummary = (rows: DetailRow[], edits: DetailEdits, messages: RedactMessages = en): string => (
+export const changesSummary = (rows: DetailRow[], edits: DetailEdits, messages: RedactMessages = englishRedactMessages): string => (
   changesPieces(rows, edits, messages).map((piece) => `${piece.name} ${messages.details.verbs[piece.verb]}`).join(', ')
 );
 
@@ -174,7 +173,7 @@ export function survivedDetails(edits: DetailEdits, saved: DocumentTraces): stri
  * Page pictures and app data always go on export, whatever the person edited,
  * so finding either in the saved file is a failure of its own. Labels, not ids.
  */
-export function survivedAlways(saved: DocumentTraces, messages: RedactMessages = en): string[] {
+export function survivedAlways(saved: DocumentTraces, messages: RedactMessages = englishRedactMessages): string[] {
   const out: string[] = [];
   if (saved.thumbnails.length > 0) out.push(messages.details.pagePictures);
   if (saved.pieceInfo) out.push(messages.details.appData);
@@ -183,7 +182,7 @@ export function survivedAlways(saved: DocumentTraces, messages: RedactMessages =
 
 
 /** A survivor's label for the alert: from its row, or its plain label while the rows are still loading. */
-export function survivorLabel(id: string, rows: DetailRow[], messages: RedactMessages = en): string {
+export function survivorLabel(id: string, rows: DetailRow[], messages: RedactMessages = englishRedactMessages): string {
   const { labels } = messages.details;
   const plain: Record<string, string> = { made: labels.app, scripts: labels.scripts, hidden: labels.hidden, created: labels.created, changed: labels.changed };
   const row = rows.find((r) => r.id === id);

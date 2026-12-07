@@ -3,26 +3,13 @@ import { useState } from 'preact/hooks';
 import type { ChangePiece } from '../lib/details/describeDetails.ts';
 import pdfToolStyles from '#shell/PdfTool.module.css';
 import styles from './SavedFileCheck.module.css';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import {
   canCover,
   canRemove,
-  CHECK_FAILED,
-  CHECK_LEAD,
-  CHECK_UPDATED,
-  CHECKING,
-  COVER_IT,
-  COVER_IT_NOTE,
-  DETAILS_CHANGED,
-  DETAILS_REVIEW,
-  DETAILS_SURVIVED,
+  detailsChangedText,
+  detailsSurvivedText,
   findingText,
-  NO_MATCH,
-  REMOVE_IT,
-  REMOVING,
-  SEARCH_BUTTON,
-  SEARCH_LABEL,
-  SEARCH_SUMMARY,
   unsolidNote,
 } from '../lib/check/checkCopy.ts';
 import type { InPlaceFinding } from '../lib/check/checkCopy.ts';
@@ -78,18 +65,19 @@ export default function SavedFileCheck({
   detailsSurvived?: readonly string[];
   onReviewDetails?: () => void;
 }) {
+  const t = useRedactMessages();
   const [query, setQuery] = useState('');
   const [opened, setOpened] = useState(false);
   if (state.status === 'idle') return null;
   if (state.status === 'checking') {
-    return <p className={pdfToolStyles['hint-message']} role="status">{CHECKING}</p>;
+    return <p className={pdfToolStyles['hint-message']} role="status">{t.check.checking}</p>;
   }
   if (state.status === 'failed') {
-    return <p className={pdfToolStyles['hint-message']} role="status">{CHECK_FAILED}</p>;
+    return <p className={pdfToolStyles['hint-message']} role="status">{t.check.failed}</p>;
   }
 
   if (state.status === 'updated') {
-    return <p className={pdfToolStyles['hint-message']} role="status">{CHECK_UPDATED}</p>;
+    return <p className={pdfToolStyles['hint-message']} role="status">{t.check.updated}</p>;
   }
 
   const { outcome, typed } = state;
@@ -102,8 +90,8 @@ export default function SavedFileCheck({
     unsolidPages: outcome.unsolidPages,
     detailsSurvived: detailsSurvived.length,
     hasNote: Boolean(note),
-  });
-  const unsolid = unsolidNote(outcome.unsolidPages);
+  }, t);
+  const unsolid = unsolidNote(outcome.unsolidPages, t);
 
   return (
     <section className={styles.check} aria-label={t.checkLabel} data-saved-file-check>
@@ -111,40 +99,40 @@ export default function SavedFileCheck({
       {note && <p className={styles.note} role="status" data-check-removed>{note}</p>}
       {detailsSurvived.length > 0 ? (
         <p className={styles.danger} role="alert" data-details-survived>
-          {withPieces(DETAILS_SURVIVED, detailsSurvived, (label) => <bdi>{label}</bdi>)}
+          {withPieces((labels) => detailsSurvivedText(labels, t), detailsSurvived, (label) => <bdi>{label}</bdi>)}
         </p>
       ) : (
         detailsChanged.length > 0 && (
           <p className={styles.details} data-details-changed>
-            {withPieces(DETAILS_CHANGED, detailsChanged, ({ name, verb }) => <><bdi>{name}</bdi> {t.details.verbs[verb]}</>)}
-            <button type="button" className={styles.review} onClick={onReviewDetails}>{DETAILS_REVIEW}</button>
+            {withPieces((summary) => detailsChangedText(summary, t), detailsChanged, ({ name, verb }) => <><bdi>{name}</bdi> {t.details.verbs[verb]}</>)}
+            <button type="button" className={styles.review} onClick={onReviewDetails}>{t.details.review}</button>
           </p>
         )
       )}
       {view.lines.map((line) => <p key={line} className={styles.note}>{line}</p>)}
       <details className={styles.more} open={view.expanded || opened} data-check-more onToggle={(event) => setOpened((event.currentTarget as HTMLDetailsElement).open)}>
-        <summary className={styles.summary}>{SEARCH_SUMMARY}</summary>
-        <p className={styles.lead}>{CHECK_LEAD}</p>
+        <summary className={styles.summary}>{t.check.searchSummary}</summary>
+        <p className={styles.lead}>{t.check.lead}</p>
       {view.rows.length > 0 && (
         <ul className={styles.terms}>
           {view.rows.map(({ term, findings }) => (
             <li key={`${term.source}:${term.label}`} data-check-term={term.label}>
               <span className={styles.term}>&ldquo;{term.label}&rdquo;</span>
               {findings.length === 0 ? (
-                <span className={styles.finding}>{NO_MATCH}</span>
+                <span className={styles.finding}>{t.check.noMatch}</span>
               ) : (
                 <ul className={styles.findings}>
                   {findings.map((finding) => (
-                    <li key={finding.kind === 'in-place' ? `place:${finding.placeIndex}` : findingText(finding)} className={styles.finding}>
-                      {findingText(finding)}
+                    <li key={finding.kind === 'in-place' ? `place:${finding.placeIndex}` : findingText(finding, t)} className={styles.finding}>
+                      {findingText(finding, t)}
                       {canCover(finding) && (
                         <button type="button" className={styles.cover} onClick={() => onCover(term, finding.pageIndex)}>
-                          {COVER_IT}
+                          {t.check.coverIt}
                         </button>
                       )}
                       {onRemove && canRemove(finding) && (
                         <button type="button" className={styles.cover} disabled={removing} onClick={() => onRemove(finding)}>
-                          {removing ? REMOVING : REMOVE_IT}
+                          {removing ? t.check.removing : t.check.removeIt}
                         </button>
                       )}
                     </li>
@@ -155,7 +143,7 @@ export default function SavedFileCheck({
           ))}
         </ul>
       )}
-      {view.rows.some(({ findings }) => findings.some(canCover)) && <p className={styles.note}>{COVER_IT_NOTE}</p>}
+      {view.rows.some(({ findings }) => findings.some(canCover)) && <p className={styles.note}>{t.check.coverItNote}</p>}
       <form
         className={styles.search}
         onSubmit={(event) => {
@@ -166,7 +154,7 @@ export default function SavedFileCheck({
         }}
       >
         <label className={styles.label}>
-          {SEARCH_LABEL}
+          {t.check.searchLabel}
           <input
             className={styles.input}
             type="search"
@@ -174,7 +162,7 @@ export default function SavedFileCheck({
             onInput={(event) => setQuery((event.currentTarget as HTMLInputElement).value)}
           />
         </label>
-        <button type="submit" className={styles.submit} disabled={!query.trim()}>{SEARCH_BUTTON}</button>
+        <button type="submit" className={styles.submit} disabled={!query.trim()}>{t.check.searchButton}</button>
       </form>
       </details>
     </section>

@@ -4,6 +4,7 @@ import {
   englishHeroDemoMessages,
   getHeroDemoMessages,
   hebrewHeroDemoMessages,
+  indonesianHeroDemoMessages,
 } from './heroDemoMessages';
 
 const EM_DASH = '—';
@@ -27,6 +28,7 @@ function flatten(messages: object): Record<string, string> {
 
 const flatEnglish = flatten(englishHeroDemoMessages);
 const flatHebrew = flatten(hebrewHeroDemoMessages);
+const flatIndonesian = flatten(indonesianHeroDemoMessages);
 
 // Two edge cases inside the nested caption objects, not covered by
 // HERO_DEMO_UNIVERSAL_KEYS (which is typed to the catalogue's own top-level
@@ -98,6 +100,32 @@ describe('hero demo messages', () => {
   it('keeps every universal-allowlisted key identical between locales', () => {
     for (const key of HERO_DEMO_UNIVERSAL_KEYS) {
       expect(flatHebrew[key], key).toBe(flatEnglish[key]);
+    }
+  });
+
+  it('gives the Indonesian catalogue the exact same keys as the English one', () => {
+    expect(Object.keys(flatIndonesian).sort()).toEqual(Object.keys(flatEnglish).sort());
+  });
+
+  it('returns the Indonesian catalogue, spread over English, for "id"', () => {
+    expect(getHeroDemoMessages('id')).toEqual({ ...englishHeroDemoMessages, ...indonesianHeroDemoMessages });
+  });
+
+  it('Indonesian values are non-empty (bar the documented suffix) and never use em or en dashes', () => {
+    for (const [key, value] of Object.entries(flatIndonesian)) {
+      expect(value.length || ALLOWED_EMPTY_KEYS.has(key), key).toBeTruthy();
+      expect(value.includes(EM_DASH) || value.includes('–'), key).toBe(false);
+    }
+  });
+
+  it('Indonesian differs from English on every key except the universal allowlist', () => {
+    const universal = new Set<string>(HERO_DEMO_UNIVERSAL_KEYS);
+    for (const key of Object.keys(flatEnglish)) {
+      if (universal.has(key) || NESTED_UNIVERSAL_KEYS.has(key)) continue;
+      // Loanwords written the same in both languages (the file size unit, "Blur", "Email").
+      if (['signFileSize', 'blurToolChipBlur', 'signShareMail', 'blurBillUsageValue', 'signDateValue', 'signFieldStudentValue', 'blurAvatarTeam'].includes(key)) continue;
+      if (flatEnglish[key] === '') continue; // an empty join (blurCaption.after) has nothing to translate
+      expect(flatIndonesian[key], key).not.toBe(flatEnglish[key]);
     }
   });
 });

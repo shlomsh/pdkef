@@ -10,7 +10,7 @@ import type { RedactElement } from '../lib/redactElements.ts';
 import { BLACKOUT_COLOR, drawnBoxElement, type DrawnBoxType } from '../lib/drawnBox.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactCommands } from './useRedactCommands.ts';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import styles from '../PdfRedactTool.module.css';
 
 type RedactPointerEvent = (MouseEvent | TouchEvent) & { currentTarget: HTMLElement };
@@ -30,6 +30,7 @@ export default function useRedactDrawing({ state, dispatch, setAnnouncement, dis
   add: RedactCommands<RedactElement>['add'];
 }) {
   const { activeStyle, activeBlurStrength } = state.tool;
+  const t = useRedactMessages();
   const { getPointerPercent } = usePdfCoordinates();
   const drawingPreviewRef = useRef<HTMLDivElement | null>(null);
   const cancelDrawingRef = useRef<(() => void) | null>(null);

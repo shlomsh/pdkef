@@ -6,8 +6,7 @@ import { resolveBrush } from '../components/BrushControls.tsx';
 import { resolveWhiteoutColor, resolveRedactBlurStrength } from '../lib/redactStyle.ts';
 import { isDirty, type RedactAction, type RedactState } from '../state/redactState.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
-import { englishRedactMessages as t } from '../messages.ts';
-import { englishShellMessages } from '#shell/shellMessages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 
 // RED-14: RedactElement itself now lives in redactElements.ts (see its
 // own comment there for why it isn't just RedactElement, and why that's also
@@ -25,14 +24,17 @@ function isRedactElement(value: unknown): value is RedactElement {
  * the file just left (the Delete tool's lifts, the Find panel), which live in hooks
  * declared after this one.
  */
-export default function useRedactFileSession({ state, dispatch, setAnnouncement, setNeedsUnlock, renderedPageNumbersRef, resetForNewFile }: {
+export default function useRedactFileSession({ state, dispatch, setAnnouncement, setNeedsUnlock, renderedPageNumbersRef, resetForNewFile, offlineNotReady }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   setNeedsUnlock: (kind: NeedsUnlockKind | null) => void;
   renderedPageNumbersRef: { current: Set<number> };
   resetForNewFile: () => void;
+  /** The shell's "not ready offline" line, in the island's language. */
+  offlineNotReady: string;
 }) {
+  const t = useRedactMessages();
   const { file, pdfDocument, status } = state.document;
   // loadPdf.ts reports a coarse status; each one is its own transition here.
   const setLoadStatus = (next: 'loading' | 'editing' | 'error') =>
@@ -46,7 +48,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
     setLoadStatus,
     setAnnouncement,
     opensImages: true,
-    messages: { invalidPdf: t.invalidPdf, invalidImage: t.invalidImage, pictureLoadedTemplate: t.pictureLoadedTemplate, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted, load: { offlineNotReady: englishShellMessages.offlineNotReady } },
+    messages: { invalidPdf: t.invalidPdf, invalidImage: t.invalidImage, pictureLoadedTemplate: t.pictureLoadedTemplate, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted, load: { offlineNotReady: offlineNotReady } },
     onNeedsUnlock: setNeedsUnlock,
     initialize: ({ file: selected, preset, restored }) => {
       setNeedsUnlock(null);

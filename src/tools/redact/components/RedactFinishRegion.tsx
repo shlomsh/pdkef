@@ -8,7 +8,7 @@ import { DetailsFooter } from './details/DetailsFooter.tsx';
 import RedactFinish from './RedactFinish.tsx';
 import SavedFileCheck from './SavedFileCheck.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 
 /** Under the pages: the document details footer and the one finish row with the export error and saved-file check. */
 export default function RedactFinishRegion({ state, exp, finish, details, rating }: {
@@ -18,11 +18,12 @@ export default function RedactFinishRegion({ state, exp, finish, details, rating
   details: RedactDetails;
   rating: ComponentChildren;
 }) {
+  const t = useRedactMessages();
   const { rows, savedCheck } = details;
   const { errorDetail } = state.document;
   return (
     <>
-      <DetailsFooter summary={detailsSummary(rows, state.edits.details)} onReview={details.openDetails} reading={details.traces === null} />
+      <DetailsFooter summary={detailsSummary(rows, state.edits.details, t)} onReview={details.openDetails} reading={details.traces === null} />
 
       {/* RED-36: the one finish row - what will be saved, Download (with
           its progress while saving), what was saved, then Compress it and
@@ -48,7 +49,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, rating
             {errorDetail}
           </ErrorMessage>
         )}
-        <SavedFileCheck state={savedCheck.state} onSearch={savedCheck.search} onCover={details.coverFromCheck} onRemove={details.removeFromCheck} removing={state.finish.removing} note={state.finish.removedNote} detailsChanged={changesPieces(rows, state.edits.details)} detailsSurvived={savedCheck.detailsSurvived} onReviewDetails={details.openDetails} />
+        <SavedFileCheck state={savedCheck.state} onSearch={savedCheck.search} onCover={details.coverFromCheck} onRemove={details.removeFromCheck} removing={state.finish.removing} note={state.finish.removedNote} detailsChanged={changesPieces(rows, state.edits.details, t)} detailsSurvived={savedCheck.detailsSurvived} onReviewDetails={details.openDetails} />
       </RedactFinish>
     </>
   );

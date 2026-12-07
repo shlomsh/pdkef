@@ -1,4 +1,5 @@
 import DriveSaveMenu from '#shell/DriveSaveMenu.tsx';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { ComponentChildren } from 'preact';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { canRedo as canRedoOf, restoredNoteVisible, type RedactAction, type RedactState } from '../state/redactState.ts';
@@ -27,6 +28,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   finish: RedactFinishState;
   rating: ComponentChildren;
 }) {
+  const t = useRedactMessages();
   const { activeStyle, toolLocked, activeColor, brush, eyedropping } = state.tool;
   const { undoAction } = state.edits;
   const { showStrip } = finish;
@@ -61,7 +63,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
       elementsCount={state.edits.elements.length}
       picture={exp.picture !== null}
       status={{
-        message: showStrip ? null : finishStatusText(finish.finishFacts),
+        message: showStrip ? null : finishStatusText(finish.finishFacts, t),
         welcomeTip: state.document.showWelcomeTip,
         restoredNote: restoredNoteVisible(state),
       }}

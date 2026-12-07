@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { EVERY_PAGE_MESSAGE, restOfImage, sharedImageMessage } from './sameImage.ts';
+import { restOfImage, sharedImageMessage } from './sameImage.ts';
+import { englishRedactMessages } from '../messages.ts';
+
+const EVERY_PAGE_MESSAGE = englishRedactMessages.deleted.everyPageMessage;
 import type { DeletablePdfObject } from '../components/DeletableObjectOverlay.tsx';
 
 const img = (id: string, pageIndex: number, imageRef?: string, kind: 'image' | 'text' = 'image'): DeletablePdfObject =>

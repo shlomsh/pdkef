@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import EditorExportActions from '#editor-ui/EditorExportActions.tsx';
 import pdfToolStyles from '#shell/PdfTool.module.css';
 import styles from './RedactFinish.module.css';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactEditorMessages, useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { DoneHandoffs, DoneResult } from './RedactDone.tsx';
 import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { PictureType } from '../lib/pictureType.ts';
@@ -29,23 +29,25 @@ export interface RedactFinishProps {
 export default function RedactFinish({
   facts, canShare, shareReady, onDownload, onPrepareShare, onShare, onHandoff, handoffBusy, handoffFailed, picture = null, children, rating,
 }: RedactFinishProps) {
+  const [t, editorText] = [useRedactMessages(), useRedactEditorMessages()];
   const { phase } = facts;
   const words = picture ? t.picture : t;
   const saved = phase === 'saved';
-  const status = finishStatusText(facts);
-  const count = saved ? null : finishCountText(facts);
+  const status = finishStatusText(facts, t);
+  const count = saved ? null : finishCountText(facts, t);
 
   const actions = (
     <div class={styles['action-row']}>
       <EditorExportActions
         variant="completion"
+        lang={editorText.lang} dir={editorText.dir}
         canShare={canShare}
         shareReady={shareReady}
         disabled={phase === 'exporting'}
         onDownload={onDownload}
         onPrepareShare={onPrepareShare}
         onShare={onShare}
-        downloadTitle={words.downloadTitle}
+        downloadTitle={words.downloadTitle} downloadLabel={editorText.downloadButton} shareLabel={editorText.shareButton}
         shareTitle={shareReady ? words.shareTitleReady : words.shareTitlePrepare}
       />
       {count && <p class={styles.caption} data-redact-count>{count}</p>}

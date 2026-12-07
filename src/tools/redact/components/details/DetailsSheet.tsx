@@ -3,9 +3,7 @@ import { useModalDialog } from '#shell/useModalDialog.ts';
 import { expandDetailEdits } from '../../lib/detailEdits.js';
 import type { DetailEdit, DetailEdits } from '../../lib/detailEdits.js';
 import type { DetailRow } from '../../lib/details/describeDetails.ts';
-import {
-  DETAILS_CLOSE, DETAILS_THUMBS, DETAILS_TITLE, DETAIL_DELETE, DETAIL_DONE, DETAIL_EDIT, DETAIL_IMPLIED, DETAIL_UNDO,
-} from '../../lib/check/checkCopy.ts';
+import { useRedactMessages } from '../../state/redactMessagesContext.tsx';
 import styles from './Details.module.css';
 
 interface Props {
@@ -17,9 +15,6 @@ interface Props {
   onClose: () => void;
 }
 
-const DELETED_PREFIX = 'Deleted: ';
-const ALTERED_PREFIX = 'Altered: ';
-
 type RowState = 'kept' | 'deleted' | 'altered' | 'implied' | 'editing';
 
 /**
@@ -29,6 +24,7 @@ type RowState = 'kept' | 'deleted' | 'altered' | 'implied' | 'editing';
  * the sheet, or cancels an edit in progress, and nothing else.
  */
 export function DetailsSheet({ open, rows, edits, onEdit, onRestore, onClose }: Props) {
+  const t = useRedactMessages();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -42,7 +38,6 @@ export function DetailsSheet({ open, rows, edits, onEdit, onRestore, onClose }: 
   }, [editingId]);
   // Where focus goes once the row has re-rendered into its next state.
   const pendingFocus = useRef<{ id: string; action: 'edit' | 'delete' | 'undo' } | null>(null);
-
   useModalDialog(dialogRef, open, onEscape);
 
   useEffect(() => {
@@ -124,8 +119,8 @@ export function DetailsSheet({ open, rows, edits, onEdit, onRestore, onClose }: 
       onClick={(event) => { if (event.target === event.currentTarget) closeSheet(); }}
     >
       <div class={styles.sheetHeader}>
-        <h3 id="details-sheet-title">{DETAILS_TITLE}</h3>
-        <button type="button" class={styles.done} onClick={closeSheet}>{DETAILS_CLOSE}</button>
+        <h3 id="details-sheet-title">{t.details.title}</h3>
+        <button type="button" class={styles.done} onClick={closeSheet}>{t.details.close}</button>
       </div>
       <ul class={styles.rows}>
         {rows.map((row) => {
@@ -146,27 +141,27 @@ export function DetailsSheet({ open, rows, edits, onEdit, onRestore, onClose }: 
                     onKeyDown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); commit(row); } }}
                   />
                   <span class={styles.actions}>
-                    <button type="button" class={styles.action} data-action="done" aria-label={`${DETAIL_DONE} ${nameOf(row)}`} onClick={() => commit(row)}>{DETAIL_DONE}</button>
+                    <button type="button" class={styles.action} data-action="done" aria-label={`${t.details.done} ${nameOf(row)}`} onClick={() => commit(row)}>{t.details.done}</button>
                   </span>
                 </>
               ) : (
                 <>
                   <span class={styles.value}>
-                    {state === 'deleted' && <span class="sr-only">{DELETED_PREFIX}</span>}
-                    {state === 'altered' && <span class="sr-only">{ALTERED_PREFIX}</span>}
+                    {state === 'deleted' && <span class="sr-only">{t.details.deletedPrefix}</span>}
+                    {state === 'altered' && <span class="sr-only">{t.details.alteredPrefix}</span>}
                     {struck ? <s>{value(row, row.text)}</s> : value(row, currentText(row))}
-                    {state === 'implied' && <span class={styles.implied}>{DETAIL_IMPLIED}</span>}
+                    {state === 'implied' && <span class={styles.implied}>{t.details.implied}</span>}
                   </span>
                   <span class={styles.actions}>
                     {state === 'deleted' && (
-                      <button type="button" class={styles.action} data-action="undo" aria-label={`${DETAIL_UNDO} ${nameOf(row)}`} onClick={() => undo(row)}>{DETAIL_UNDO}</button>
+                      <button type="button" class={styles.action} data-action="undo" aria-label={`${t.details.undo} ${nameOf(row)}`} onClick={() => undo(row)}>{t.details.undo}</button>
                     )}
                     {(state === 'kept' || state === 'altered') && (
                       <>
                         {row.editable && (
-                          <button type="button" class={styles.action} data-action="edit" aria-label={`${DETAIL_EDIT} ${nameOf(row)}`} onClick={() => startEdit(row)}>{DETAIL_EDIT}</button>
+                          <button type="button" class={styles.action} data-action="edit" aria-label={`${t.details.edit} ${nameOf(row)}`} onClick={() => startEdit(row)}>{t.details.edit}</button>
                         )}
-                        <button type="button" class={styles.action} data-action="delete" aria-label={`${DETAIL_DELETE} ${nameOf(row)}`} onClick={() => remove(row)}>{DETAIL_DELETE}</button>
+                        <button type="button" class={styles.action} data-action="delete" aria-label={`${t.details.delete} ${nameOf(row)}`} onClick={() => remove(row)}>{t.details.delete}</button>
                       </>
                     )}
                   </span>
@@ -176,7 +171,7 @@ export function DetailsSheet({ open, rows, edits, onEdit, onRestore, onClose }: 
           );
         })}
       </ul>
-      <p class={styles.thumbs}><span aria-hidden="true">✓</span> {DETAILS_THUMBS}</p>
+      <p class={styles.thumbs}><span aria-hidden="true">✓</span> {t.details.thumbs}</p>
     </dialog>
   );
 }

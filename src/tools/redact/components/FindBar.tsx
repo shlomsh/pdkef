@@ -4,19 +4,13 @@ import ToolbarMenu from '#editor-ui/ToolbarMenu.tsx';
 import type { PresetKey } from '../lib/find/types.ts';
 import { coverAllQueueStep } from '../lib/find/coverAllQueue.ts';
 import styles from './FindBar.module.css';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
 /** What a found match becomes. Whiteout is left out on purpose: it hides
  * text on a white page only, and a search result is exactly where that
  * assumption would go unchecked. */
 export type FindRedactStyle = 'blackout' | 'blur';
-
-const PRESET_LABELS: Record<PresetKey, string> = {
-  email: 'Email addresses',
-  phone: 'Phone numbers',
-  idNumber: 'ID and card numbers',
-};
 
 export interface FindSummary {
   /** Matches not yet under a redaction box. */
@@ -65,9 +59,9 @@ export default function FindBar({
   onRedactAll: () => void;
   onClose: () => void;
 }) {
+  const t = useRedactMessages();
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => { inputRef.current?.focus(); }, []);
-
   // RED-38: Cover all pressed mid-read waits for every page, then fires once
   // through the same callback. Closing Find unmounts the bar, which cancels it.
   const [queued, setQueued] = useState(false);
@@ -97,16 +91,16 @@ export default function FindBar({
     }
   };
 
-  const readingStatus = summary.reading ? `Reading page ${summary.reading.done} of ${summary.reading.of}` : '';
+  const readingStatus = summary.reading ? formatMessage(t.findReading, { done: summary.reading.done, of: summary.reading.of }) : '';
   let status = '';
-  if (summary.failed) status = 'Could not read this file\'s text';
-  else if (!searching) status = summary.reading ? readingStatus : '';
-  else if (!hasMatches) status = summary.reading ? readingStatus : 'No matches';
+  if (summary.failed) status = t.findFailed;
+  else if (!searching) status = readingStatus;
+  else if (!hasMatches) status = summary.reading ? readingStatus : t.findNoMatches;
   else {
-    status = `${summary.position} of ${summary.total}`;
-    if (summary.pages > 1) status += ` on ${summary.pages} pages`;
-    if (summary.covered > 0) status += `, ${summary.covered} covered`;
-    if (summary.reading) status += queued ? `. ${readingStatus}, then covering all` : `. ${readingStatus}`;
+    status = formatMessage(t.findPosition, { position: summary.position, total: summary.total });
+    if (summary.pages > 1) status += formatMessage(t.findOnPages, { pages: summary.pages });
+    if (summary.covered > 0) status += formatMessage(t.findCovered, { covered: summary.covered });
+    if (summary.reading) status += formatMessage(queued ? t.findThenCovering : t.findReadingAfter, { reading: readingStatus });
   }
 
   // A phone has room for the count alone; the full sentence stays for
@@ -119,7 +113,7 @@ export default function FindBar({
         <Search size={16} aria-hidden="true" className={styles['field-icon']} />
         {preset ? (
           <span className={styles.chip} data-redact-find-preset-chip>
-            {PRESET_LABELS[preset]}
+            {t.presetLabels[preset]}
             <button type="button" className={styles['chip-clear']} onClick={() => { onPresetChange(null); inputRef.current?.focus(); }} aria-label={t.clear}>
               <X size={12} aria-hidden="true" />
             </button>
@@ -148,8 +142,8 @@ export default function FindBar({
           triggerClassName={styles['preset-trigger']}
           triggerAttrs={{ 'data-redact-find-presets': true }}
           triggerContent={<><span>{t.kinds}</span><ChevronDown size={14} aria-hidden="true" /></>}
-          items={(Object.keys(PRESET_LABELS) as PresetKey[]).map((key) => ({
-            label: PRESET_LABELS[key],
+          items={(Object.keys(t.presetLabels) as PresetKey[]).map((key) => ({
+            label: t.presetLabels[key],
             onSelect: () => { onPresetChange(key); inputRef.current?.focus(); },
             attrs: { 'data-redact-find-preset': key },
           }))}

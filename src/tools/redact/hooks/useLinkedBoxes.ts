@@ -3,11 +3,12 @@ import { withoutFindSet } from '../lib/findSet.ts';
 import { linkedChanges, linkMembers, type LinkedElement, type LinkKind } from '../lib/links.ts';
 import type { RedactCommands } from './useRedactCommands.ts';
 import type { ToolbarMenuItem } from '#editor-ui/ToolbarMenu.tsx';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import type { RedactMessages } from '../messages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
 /** removeLinked's history type and description for each kind, by member count. */
-const REMOVE_LINKED_LABEL: Record<LinkKind, (count: number) => { type: string; description: string }> = {
+const removeLinkedLabel = (t: RedactMessages): Record<LinkKind, (count: number) => { type: string; description: string }> => ({
   repeatGroup: (count) => ({
     type: 'REMOVE_REPEAT_GROUP',
     description: count === 1 ? t.removedFromOnePage : formatMessage(t.removedFromPages, { count }),
@@ -16,7 +17,7 @@ const REMOVE_LINKED_LABEL: Record<LinkKind, (count: number) => { type: string; d
     type: 'REMOVE_FIND_SET',
     description: formatMessage(t.removedFromSearch, { count }),
   }),
-};
+});
 
 export interface UseLinkedBoxesDeps<T extends LinkedElement> {
   elements: readonly T[];
@@ -52,6 +53,7 @@ export default function useLinkedBoxes<T extends LinkedElement>(
   deps: UseLinkedBoxesDeps<T>,
 ): UseLinkedBoxesResult<T> {
   const { elements, numPages, uniqueId, commands, select, derive } = deps;
+  const t = useRedactMessages();
   const withDerived = (element: T): T => (derive ? { ...element, ...derive(element, element) } : element);
 
   // RED-03: a linked box's edit reaches every member of its repeat group.
@@ -131,7 +133,7 @@ export default function useLinkedBoxes<T extends LinkedElement>(
   const removeLinked = (id: string, kind: LinkKind) => {
     const members = linkMembers(elements, id, kind);
     if (members.length === 0) return;
-    const { type, description } = REMOVE_LINKED_LABEL[kind](members.length);
+    const { type, description } = removeLinkedLabel(t)[kind](members.length);
     commands.remove(new Set(members.map((member) => member.id)), { type, description, pageIndex: members[0].pageIndex });
   };
 

@@ -4,7 +4,7 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import type { FindMatch } from '../lib/find/types.ts';
 import type { RedactState } from '../state/redactState.ts';
-import { englishRedactMessages as t } from '../messages.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import useFind from './useFind.ts';
 import usePageSizesPt, { needsPageSizes } from './usePageSizesPt.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
@@ -22,6 +22,7 @@ export default function useRedactFind({ state, setAnnouncement, commands, brushA
   brushArmed: boolean;
 }) {
   const { elements } = state.edits;
+  const t = useRedactMessages();
   const { pdfDocument, numPages } = state.document;
   const { activeBlurStrength } = state.tool;
   const find = useFind(pdfDocument, numPages, elements);

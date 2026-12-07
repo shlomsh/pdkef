@@ -3,7 +3,6 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFDict, PDFDocument, PDFName, PDFRawStream, StandardFonts } from '@cantoo/pdf-lib';
 import PdfRedactTool from './PdfRedactTool.tsx';
-import { CHECKING } from './lib/check/checkCopy.ts';
 import { englishRedactMessages } from './messages.ts';
 import { applyPageEdits } from './lib/applyPageEdits.js';
 import { recentActions } from '#lib/telemetry/actionTrail.ts';
@@ -22,6 +21,8 @@ import { useRedactSuite, required, query, settleUntil, buildPdf, makePdfFile, cl
 import numOneUrl from '../../lib/__fixtures__/num-1.pdf?url';
 import ownerOnlyUrl from '../../lib/__fixtures__/encrypted/owner-only.pdf?url';
 import needsPasswordUrl from '../../lib/__fixtures__/encrypted/needs-password.pdf?url';
+
+const CHECKING = englishRedactMessages.check.checking;
 
 answerNetwork();
 

@@ -1,4 +1,5 @@
 import type { ComponentChildren } from 'preact';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import DoneStrip from '#shell/DoneStrip.tsx';
 import { DoneHandoffs, DoneResult } from './RedactDone.tsx';
 import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
@@ -19,8 +20,9 @@ export interface RedactDoneStripProps {
 
 /** The done state pinned under the toolbar: result, next tools, then feedback. */
 export default function RedactDoneStrip({ facts, handoffBusy, handoffFailed, onHandoff, onClose, picture = null, children }: RedactDoneStripProps) {
+  const t = useRedactMessages();
   return (
-    <DoneStrip label="Your download" closeLabel="Close" onClose={onClose} data-redact-done-strip>
+    <DoneStrip label={t.doneStripLabel} closeLabel={t.doneStripClose} onClose={onClose} data-redact-done-strip>
       <DoneResult facts={facts} live={false} />
       <DoneHandoffs fileSize={facts.fileSize} busy={handoffBusy} failed={handoffFailed} onHandoff={onHandoff} picture={picture} />
       {children}

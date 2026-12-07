@@ -6,6 +6,7 @@
 // EDIT_COMMITTED, so the harness applies each commit with the real reducer
 // (state/redactState.ts) and reads elements, history, the document revision
 // and the selection back from it.
+import { englishRedactMessages } from '../messages.ts';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { reportEdit, resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { describeRedactUpdate } from '../lib/describeRedactUpdate.ts';
@@ -161,7 +162,7 @@ describe('useRedactCommands.update', () => {
 
     expect(h.getElements()).toEqual([box({ id: 'a', left: 10, top: 0 })]);
     expect(h.getRevision()).toBe(1);
-    expect(describeRedactUpdate).toHaveBeenCalledWith('move', 'blackout');
+    expect(describeRedactUpdate).toHaveBeenCalledWith('move', 'blackout', englishRedactMessages);
     const entry = h.getHistory().past[0];
     expect(entry.operation).toBe('update');
     expect(entry.description).toBe('Moved blackout box');
@@ -198,14 +199,14 @@ describe('useRedactCommands.update', () => {
   it('describes an entry by the primary change, so a move that re-sampled a colour is still a move', () => {
     const h = makeHarness([box({ id: 'a', left: 0, top: 0, color: '#fff' })]);
     h.commands.update('a', [{ id: 'a', changes: { left: 5, top: 6, color: '#000' } }], { primary: { left: 5, top: 6 } });
-    expect(describeRedactUpdate).toHaveBeenCalledWith('move', 'blackout');
+    expect(describeRedactUpdate).toHaveBeenCalledWith('move', 'blackout', englishRedactMessages);
     expect(h.getHistory().past[0].description).toBe('Moved blackout box');
   });
 
   it('without a primary the same changes read as a style change', () => {
     const h = makeHarness([box({ id: 'a', left: 0, top: 0, color: '#fff' })]);
     h.commands.update('a', [{ id: 'a', changes: { left: 5, top: 6, color: '#000' } }]);
-    expect(describeRedactUpdate).toHaveBeenCalledWith('style', 'blackout');
+    expect(describeRedactUpdate).toHaveBeenCalledWith('style', 'blackout', englishRedactMessages);
     expect(h.getHistory().past[0].description).toBe('Changed blackout box color');
   });
 

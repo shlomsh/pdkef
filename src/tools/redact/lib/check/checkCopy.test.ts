@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CHECK_LEAD,
   attachmentsNote,
   canCover,
   canRemove,
@@ -9,21 +8,29 @@ import {
   pageList,
   picturePagesNote,
   unsolidNote,
-  DETAILS_TITLE,
-  DETAILS_REVIEW,
-  DETAIL_EDIT,
-  DETAIL_DELETE,
-  DETAIL_UNDO,
-  DETAIL_DONE,
-  DETAILS_CLOSE,
-  DETAIL_IMPLIED,
-  DETAILS_THUMBS,
-  DETAILS_CHANGED,
-  DETAILS_SURVIVED,
-  DETAILS_CHANGED_ANNOUNCEMENT,
-  DETAILS_SURVIVED_ANNOUNCEMENT,
+  detailsChangedText,
+  detailsSurvivedText,
+  detailsChangedAnnouncement,
+  detailsSurvivedAnnouncement,
 } from './checkCopy.ts';
+import { englishRedactMessages } from '../../messages.ts';
 import type { Finding, PlaceKind } from './types.ts';
+
+const CHECK_LEAD = englishRedactMessages.check.lead;
+const d = englishRedactMessages.details;
+const DETAILS_TITLE = d.title;
+const DETAILS_REVIEW = d.review;
+const DETAIL_EDIT = d.edit;
+const DETAIL_DELETE = d.delete;
+const DETAIL_UNDO = d.undo;
+const DETAIL_DONE = d.done;
+const DETAILS_CLOSE = d.close;
+const DETAIL_IMPLIED = d.implied;
+const DETAILS_THUMBS = d.thumbs;
+const DETAILS_CHANGED = detailsChangedText;
+const DETAILS_SURVIVED = detailsSurvivedText;
+const DETAILS_CHANGED_ANNOUNCEMENT = detailsChangedAnnouncement;
+const DETAILS_SURVIVED_ANNOUNCEMENT = detailsSurvivedAnnouncement;
 
 describe('pageList', () => {
   it('renders one page', () => {

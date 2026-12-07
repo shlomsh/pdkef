@@ -3,7 +3,8 @@
  * on its own, which summary lines lead it, and which term rows it lists. The
  * component only renders this.
  */
-import { ALL_CLEAR, NOTHING_COVERED_SHORT, picturePagesNote } from './checkCopy.ts';
+import { englishRedactMessages, type RedactMessages } from '../../messages.ts';
+import { picturePagesNote } from './checkCopy.ts';
 import type { TermResult } from './types.ts';
 
 export interface CheckView {
@@ -23,7 +24,7 @@ export function checkView(input: {
   unsolidPages: number[];
   detailsSurvived: number;
   hasNote: boolean;
-}): CheckView {
+}, messages: RedactMessages = englishRedactMessages): CheckView {
   const { results, typed, pageCount, picturePages, unsolidPages, detailsSurvived, hasNote } = input;
   const found = (list: TermResult[]) => list.some(({ findings }) => findings.length > 0);
   const expanded = found(results) || found(typed) || unsolidPages.length > 0 || detailsSurvived > 0 || hasNote;
@@ -31,9 +32,9 @@ export function checkView(input: {
   const hasText = !allPictures;
 
   const lines: string[] = [];
-  if (hasText && results.length > 0 && !expanded) lines.push(ALL_CLEAR);
-  else if (hasText && results.length === 0) lines.push(NOTHING_COVERED_SHORT);
-  const pictures = picturePagesNote(picturePages);
+  if (hasText && results.length > 0 && !expanded) lines.push(messages.check.allClear);
+  else if (hasText && results.length === 0) lines.push(messages.check.nothingCoveredShort);
+  const pictures = picturePagesNote(picturePages, messages);
   if (pictures) lines.push(pictures);
 
   const rows = [...results.filter(({ findings }) => !allPictures || findings.length > 0), ...typed];

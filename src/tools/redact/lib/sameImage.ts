@@ -33,5 +33,3 @@ export function sharedImageMessage(otherPages: number, messages: RedactMessages 
   const m = messages.deleted;
   return formatMessage(otherPages === 1 ? m.sharedImageOne : m.sharedImageMany, { count: otherPages });
 }
-
-export const EVERY_PAGE_MESSAGE = englishRedactMessages.deleted.everyPageMessage;

@@ -1,0 +1,89 @@
+# LOC-20: Indonesian edition of the home page ("/" -> "/id/"). A door to the
+# tools translated into Indonesian (dockTools: translated), not the whole
+# suite: Compress, Sign and Redact, the three Indonesians use most (Redact far
+# ahead, its visitors search "blur pdf"). The subhead and description name
+# those three, so they say what the page lists.
+#
+# Terminology follows the LOC-19 pages (/id/compress/, /id/sign/) and
+# src/i18n/cardMessages.ts's indonesianToolCards: "file", not "berkas";
+# standard "Anda". AI-drafted, no native reviewer, like LOC-19.
+#
+# sourceHash is the normalized hash of src/data/homeContent.js's
+# HOME_SOURCE_FIELDS (src/i18n/localizedHome.ts); recompute it and re-read
+# this file if the English source changes.
+title: 'Alat PDF Gratis di Perangkat Anda, Tanpa Unggah | PDkef'
+description: 'Alat PDF gratis yang berjalan di perangkat Anda: kompres, tanda tangani, dan blur PDF. Tidak ada yang diunggah. Tanpa akun, tanpa tanda air, sumber terbuka.'
+h1: 'Alat PDF gratis yang berjalan di perangkat Anda'
+h1Accent: 'di perangkat Anda'
+subhead: 'Kompres PDF, tanda tangani dan isi formulir, atau blur bagian yang pribadi. Tanpa daftar, tanpa instal, dan tidak ada yang meninggalkan perangkat Anda.'
+faqKicker: 'Beberapa jawaban yang berguna'
+faq:
+  - question: 'Apakah alat ini benar-benar gratis?'
+    answer: 'Ya. Setiap alat gratis, tanpa biaya berlangganan, tanpa batas pemakaian, dan tanpa tanda air.'
+  - question: 'Apakah saya perlu mendaftar atau membuat akun?'
+    answer: 'Tidak perlu akun, email, atau masa uji coba. Cukup buka alatnya dan mulai.'
+  - question: 'Apakah file saya diunggah ke server?'
+    answer: 'Tidak. PDF Anda tetap di perangkat Anda. Setiap alat berjalan langsung di browser, di komputer maupun di HP.'
+  - question: 'Apakah PDkef sumber terbuka?'
+    answer: 'Ya. Kodenya berlisensi MIT dan terbuka bagi siapa saja untuk diperiksa, dipakai, atau diperbaiki.'
+  - question: 'Bisakah saya blur PDF tanpa daftar?'
+    answer: 'Ya. Buka Blur PDF, tarik kotak di atas bagian yang ingin disamarkan, lalu unduh. Tanpa daftar dan tanpa akun. Untuk data yang benar-benar rahasia, pakai kotak hitam, karena blur hanya menyamarkan.'
+founderStory:
+  kicker: 'Kenapa saya membuat ini'
+  heading: 'Alat PDF sederhana, dibuat untuk dibagikan'
+  paragraph1: 'Pasangan saya perlu menggabungkan slide kuliah sebelum ujian dan menandatangani formulir perkemahan musim panas dari WhatsApp. Alat yang kami temukan membatasi jumlah halaman, meminta langganan, atau meminta kami mengunggah dokumen pribadi.'
+  paragraph2: 'Jadi saya membuat PDkef. Saya ingin alat PDF sehari-hari gratis dan tersedia untuk semua orang, di perangkat apa pun. Lalu saya ingin membagikannya.'
+  paragraph3: 'Semuanya berjalan di browser Anda. Karena itu file Anda tetap pribadi, dan biaya alatnya cukup rendah untuk tetap gratis.'
+  pills:
+    - title: 'Gratis'
+      subtitle: 'Tanpa batas, tanpa tanda air, tanpa syarat'
+    - title: 'Pribadi'
+      subtitle: 'File tidak pernah meninggalkan perangkat Anda'
+    - title: 'Sumber terbuka'
+      subtitle: 'Periksa sendiri kodenya'
+draftPersistence:
+  kicker: 'Privasi dan kemudahan'
+  heading: 'Tutup tab. Pekerjaan Anda tetap tersimpan.'
+  paragraph: 'PDF dan suntingan Anda disimpan di browser ini selagi Anda bekerja. Tutup tab, nyalakan ulang komputer, atau buka file lain: semuanya tetap di tempat Anda berhenti, siap di daftar file terbaru di halaman utama.'
+  pill: 'Tersimpan otomatis di perangkat'
+  availability: 'Tersedia di <strong>Tanda Tangan PDF</strong> dan <strong>Blur PDF</strong>. Pekerjaan yang tersimpan tetap di perangkat ini; menghapus data browser akan menghapusnya.'
+offlineInstall:
+  heading: 'Alat PDF Anda, bahkan tanpa internet'
+  lead: 'Pasang PDkef agar ada di layar utama Anda. Setelah sebuah alat siap dipakai offline, Anda bisa bekerja tanpa koneksi internet.'
+  tabs:
+    - label: 'Chrome dan Edge'
+      steps:
+        - 'Buka situs ini di Chrome atau Edge.'
+        - 'Klik ikon <strong>Instal</strong> (layar dengan panah ke bawah) di sebelah kanan bilah alamat.'
+        - 'Atau, klik menu browser (tiga titik), pilih <strong>Simpan dan bagikan</strong>, lalu klik <strong>Instal PDkef</strong>.'
+    - label: 'Safari (iOS)'
+      steps:
+        - 'Buka situs ini di <strong>Safari</strong> pada iPhone atau iPad Anda.'
+        - 'Ketuk tombol <strong>Bagikan</strong> (kotak dengan panah ke atas) di bilah alat.'
+        - 'Gulir daftar pilihan ke bawah dan pilih <strong>Tambah ke Layar Utama</strong>.'
+    - label: 'Safari (macOS)'
+      steps:
+        - 'Buka situs ini di <strong>Safari</strong> pada Mac Anda.'
+        - 'Klik tombol <strong>Bagikan</strong> di bilah alat Safari, di kanan atas.'
+        - 'Pilih <strong>Tambahkan ke Dock...</strong> dari menu lalu klik <strong>Tambahkan</strong>.'
+privacyOpenSource:
+  kicker: 'Pribadi dan terbuka'
+  heading: 'Pribadi sejak dirancang. Terbuka untuk diperiksa.'
+  privacyHeading: 'Privasi'
+  privacyBody: 'Kompres, tanda tangani, blur, dan lainnya langsung di browser Anda. PDF Anda tetap di perangkat Anda, tanpa unggahan dan tanpa server pemrosesan.'
+  openSourceHeading: 'Sumber terbuka'
+  openSourceBody: 'PDkef berlisensi MIT. <a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">Baca kodenya di GitHub</a>, atau lihat <a href="/licenses/">lisensi sumber terbuka</a> di balik alat-alatnya.'
+  openSourcePill: 'Lisensi MIT'
+closing:
+  heading: 'Silakan dicoba.'
+  headingStroke: 'dicoba'
+  backLink: 'Kembali ke ruang kerja Anda ↑'
+dockTools: 'translated'
+locale: 'id'
+status: 'published'
+reviewer: 'Claude (AI review, no native speaker)'
+reviewedAt: '2026-12-07'
+reviewNotes: >-
+  2026-12-07: AI-drafted and AI-reviewed only, no native speaker; native review deferred per
+  LOC-19 and LOC-20. Lists only the tools translated into Indonesian.
+sourceHash: 'fnv1a64:9675c60057ccfc99'

@@ -81,9 +81,29 @@ const hebrewFileDropzoneMessages: FileDropzoneMessages = {
   openFromDrive: 'פתיחה מ-Google Drive',
 };
 
+// LOC-20: Indonesian, glossary from LOC-19 (file, Unduh, Pilih file, seret, perangkat).
+const indonesianFileDropzoneMessages: FileDropzoneMessages = {
+  handoffFailed: 'PDkef tidak dapat menyimpan file ini di perangkat Anda. Silakan coba lagi.',
+  recentFileUnavailable: 'File terbaru itu sudah tidak tersedia di browser ini.',
+  sampleLoadFailed: 'Contoh tidak dapat dimuat. Silakan coba lagi atau pilih PDF Anda sendiri.',
+  opening: 'Membuka…',
+  chooseFiles: 'Pilih file',
+  orDropThenPick: 'atau seret ke sini, lalu pilih alat di bawah',
+  orDropThem: 'atau seret ke sini',
+  pickAToolBelow: 'Sekarang pilih alat di bawah',
+  change: 'Ganti',
+  fileCount: '{count} file',
+  openingTool: 'Membuka {tool}…',
+  leftOut: 'Tidak disertakan: {names}',
+  unsupportedFiles: 'Pilih PDF, atau foto JPEG dan PNG.',
+  practiceDocumentCaption: 'Dokumen latihan · dibuka di {tool}',
+  openFromDrive: 'Buka dari Google Drive',
+};
+
 const fileDropzoneMessages: Partial<Record<DocumentationLocaleId, FileDropzoneMessages>> = {
   en: englishFileDropzoneMessages,
   he: hebrewFileDropzoneMessages,
+  id: indonesianFileDropzoneMessages,
 };
 
 export function getFileDropzoneMessages(locale: DocumentationLocaleId): FileDropzoneMessages {

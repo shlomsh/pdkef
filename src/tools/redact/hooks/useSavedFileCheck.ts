@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { checkSavedFile } from '../lib/check/checkSavedFile.ts';
 import type { CheckOutcome } from '../lib/check/runCheck.ts';
@@ -9,7 +10,7 @@ import { dropCause, reportError } from '#lib/telemetry/errorReport.ts';
 import { changesSummary, survivedAlways, survivedDetails, survivorLabel } from '../lib/details/describeDetails.ts';
 import type { DetailRow } from '../lib/details/describeDetails.ts';
 import type { DetailEdits } from '../lib/detailEdits.js';
-import { DETAILS_CHANGED_ANNOUNCEMENT, DETAILS_SURVIVED_ANNOUNCEMENT } from '../lib/check/checkCopy.ts';
+import { detailsChangedAnnouncement, detailsSurvivedAnnouncement } from '../lib/check/checkCopy.ts';
 
 /** en-GB reads "7 Oct 09:14", the approved form for a plain English page. */
 export function traceLocale(): string {
@@ -56,6 +57,7 @@ export default function useSavedFileCheck({
   detailEdits: DetailEdits;
   detailRows: DetailRow[];
 }) {
+  const t = useRedactMessages();
   const [state, setState] = useState<SavedFileCheckState>({ status: 'idle' });
   const [detailsSurvived, setDetailsSurvived] = useState<string[]>([]);
   // The check reads the latest edits and rows when it finishes, without a new edit re-running it.
@@ -98,16 +100,16 @@ export default function useSavedFileCheck({
         setState({ status: 'done', outcome, typed: [] });
         const { detailEdits, detailRows } = latest.current;
         const labels = [
-          ...survivedDetails(detailEdits, outcome.traces.saved).map((id) => survivorLabel(id, detailRows)),
-          ...survivedAlways(outcome.traces.saved),
+          ...survivedDetails(detailEdits, outcome.traces.saved).map((id) => survivorLabel(id, detailRows, t)),
+          ...survivedAlways(outcome.traces.saved, t),
         ];
         setDetailsSurvived(labels);
-        const changes = changesSummary(detailRows, detailEdits);
+        const changes = changesSummary(detailRows, detailEdits, t);
         if (labels.length > 0) {
-          announce?.(DETAILS_SURVIVED_ANNOUNCEMENT(labels.join(', ')));
+          announce?.(detailsSurvivedAnnouncement(labels.join(', '), t));
           reportError('redact', new Error('trace survived export'), 'export_trace_survived');
         } else if (changes) {
-          announce?.(DETAILS_CHANGED_ANNOUNCEMENT(changes));
+          announce?.(detailsChangedAnnouncement(changes, t));
         }
       } catch (error) {
         reportError('redact', error, 'check_saved_file');

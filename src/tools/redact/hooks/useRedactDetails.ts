@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, useEffect } from 'preact/hooks';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { uniqueId } from '#editor/model/ids.ts';
 import type { PlaceHistoryEntry } from '#editor/model/actionHistory.ts';
 import { checkBoxesFromElements } from '../lib/check/checkBoxes.ts';
@@ -27,6 +28,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   findKit: RedactFind;
   handleSavePdf: (mode: 'download' | 'share', overrides?: ExportOverrides) => Promise<boolean>;
 }) {
+  const t = useRedactMessages();
   const { elements, documentRevision } = state.edits;
   const { pdfDocument } = state.document;
   const { exportedForHandoff, removing } = state.finish;
@@ -38,7 +40,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   const checkBoxes = checkBoxesFromElements(elements);
   // RED-59: what the file says about itself, as it was opened.
   const traces = useDocumentDetails(fileBytes, pdfDocument !== null);
-  const rows = useMemo(() => (traces ? describeDetails(traces, { locale: traceLocale(), now: new Date() }) : []), [traces]);
+  const rows = useMemo(() => (traces ? describeDetails(traces, { locale: traceLocale(), now: new Date() }, t) : []), [traces, t]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsAtOpenRef = useRef<DetailEdits>({});
   const openDetails = () => { detailsAtOpenRef.current = state.edits.details; setDetailsOpen(true); };
@@ -97,13 +99,13 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
       operation: 'remove-place',
       place,
       pageIndex: place.pageIndex ?? 0,
-      description: removedMessage(place).replace(/ Saved again and downloaded\.$/, '').replace(/\.$/, ''),
+      description: removedMessage(place, t).replace(` ${t.check.removedDone}`, '').replace(/\.$/, ''),
       timestamp: Date.now(),
     };
     await reexport(
       () => dispatch({ type: 'PLACE_REMOVED', entry }),
       { removedPlaces: [place, ...selectRemovedPlaces(state)] },
-      removedMessage(place),
+      removedMessage(place, t),
     );
   };
 

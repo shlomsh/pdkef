@@ -6,7 +6,9 @@ import { initialRedactStateFromPreferences } from './lib/initialRedactState.ts';
 import { redactReducer } from './state/redactState.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
-import { englishShellMessages } from '#shell/shellMessages.ts';
+import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
+import type { SignMessages } from '#editor/registry/messages.ts';
+import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
 import RatingPrompt from '#shell/RatingPrompt.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
@@ -23,9 +25,31 @@ import useRedactFinish from './hooks/useRedactFinish.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import { describeFile } from '#lib/text/format.js';
 import { pictureTypeOf } from './lib/pictureType.ts';
-import { englishRedactMessages as t } from './messages.ts';
+import { englishRedactMessages, type RedactMessages } from './messages.ts';
+import { RedactMessagesProvider, useRedactMessages } from './state/redactMessagesContext.tsx';
 
-export default withIslandBoundary(function PdfRedactTool() {
+interface PdfRedactToolProps {
+  messages?: Partial<RedactMessages>;
+  editorMessages?: Partial<SignMessages>;
+  shellMessages?: Partial<ShellMessages>;
+}
+
+/** Merges each table over its English one, so a partial edition falls back word by word. */
+export default withIslandBoundary(function PdfRedactTool({ messages, editorMessages, shellMessages }: PdfRedactToolProps = {}) {
+  return (
+    <RedactMessagesProvider
+      messages={{ ...englishRedactMessages, ...messages }}
+      editorMessages={{ ...englishSignMessages, ...editorMessages }}
+      shellMessages={{ ...englishShellMessages, ...shellMessages }}
+    >
+      <PdfRedactToolInner shellMessages={shellMessages} />
+    </RedactMessagesProvider>
+  );
+});
+
+function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMessages> }) {
+  const t = useRedactMessages();
+  const shell: ShellMessages = { ...englishShellMessages, ...shellMessages };
   // SNG-08: the island's state lives in redactState.ts; the preferences it
   // starts from are read once, here.
   const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
@@ -43,7 +67,7 @@ export default withIslandBoundary(function PdfRedactTool() {
 
   const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailure } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock, renderedPageNumbersRef: pages.renderedPageNumbersRef,
-    resetForNewFile: () => editor.resetForNewFile(),
+    resetForNewFile: () => editor.resetForNewFile(), offlineNotReady: shell.offlineNotReady,
   });
 
   // RED-77: a picture's bytes are not a PDF, so the Delete and Find machinery gets none.
@@ -69,12 +93,13 @@ export default withIslandBoundary(function PdfRedactTool() {
         file,
         label: file?.name, rename: exp.identityRename,
         // RED-77: a picture is one page by nature, so its line is the size alone.
-        meta: describeFile(file, isPicture ? 0 : numPages, isFullscreenActive ? currentPage : null),
+        meta: describeFile(file, isPicture ? 0 : numPages, isFullscreenActive ? currentPage : null, shell),
       }}
-      empty={{ art: <RedactVerb />, message: 'Select or drop a PDF or picture to redact' }}
+      empty={{ art: <RedactVerb />, message: t.emptyMessage }}
       draft={{ saveState: draftSaveState, checking: isRestoring }}
       analytics={{ tool: 'redact' }}
       owns={{ shell: true, rating: true }}
+      shellMessages={shellMessages}
     >
       <div className="sr-only" role="status" aria-live="polite">
         {announcement}
@@ -119,7 +144,7 @@ export default withIslandBoundary(function PdfRedactTool() {
       {status === 'error' && !needsUnlock && (
         loadFailure === 'offline-not-ready' ? (
           <ErrorMessage title="" fullWidth>
-            {englishShellMessages.offlineNotReady}
+            {shell.offlineNotReady}
             <FileActions />
           </ErrorMessage>
         ) : (
@@ -131,13 +156,14 @@ export default withIslandBoundary(function PdfRedactTool() {
 
     </BasePdfTool>
   );
-});
+}
 
 // RED-39: a failed load used to leave no way out on a phone - the file is
 // already set, so no dropzone shows, and Replace lives in the toolbar that
 // never mounted. It renders inside BasePdfTool, so the shell's own Replace
 // (FileActions, through useToolShell().requestReplace) is in reach.
 function LoadErrorBody() {
+  const t = useRedactMessages();
   return (
     <>
       {t.loadErrorLead} <a href="/unlock/">{t.loadErrorUnlock}</a> {t.loadErrorTail}
