@@ -23,6 +23,12 @@ const { locale, class: className = '' } = Astro.props;
     <path d="M11 4.9 8.3 9.6h5.4Z M11 11.1 8.3 6.4h5.4Z" fill="none" stroke="#0038b8" stroke-width="0.7" stroke-linejoin="round" />
     <rect width="22" height="16" rx="2" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="0.5" />
   </svg>
+) : locale === 'id' ? (
+  <svg class={className} width="20" height="14" viewBox="0 0 22 16" aria-hidden="true" focusable="false">
+    <rect width="22" height="16" rx="2" fill="#fff" />
+    <path d="M0 2a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2v6H0Z" fill="#ce1126" />
+    <rect width="22" height="16" rx="2" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="0.5" />
+  </svg>
 ) : locale === 'en' ? (
   <svg class={className} width="20" height="14" viewBox="0 0 22 16" aria-hidden="true" focusable="false">
     <rect width="22" height="16" rx="2" fill="#fff" />
