@@ -48,4 +48,10 @@ describe('UndoRedoButtons', () => {
     const { buttons } = mount({ groupStart: true });
     expect(buttons.map((b) => b.hasAttribute('data-group-start'))).toEqual([true, false]);
   });
+
+  it('marks both arrows to mirror in right-to-left, so Undo points toward the start', () => {
+    const { buttons } = mount();
+    const arrows = buttons.map((b) => b.querySelector('svg')!);
+    expect(arrows.every((a) => a.getAttribute('class')?.includes('rtl-mirror'))).toBe(true);
+  });
 });

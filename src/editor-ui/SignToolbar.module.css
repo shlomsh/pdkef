@@ -115,6 +115,8 @@
 .button:disabled:not(.download):not(.share) { cursor: not-allowed; }
 .button:disabled:not(.download):not(.share):hover { color: var(--color-text); background: var(--color-surface); border-color: var(--color-border); }
 .button:disabled:not(.download):not(.share):active { transform: none; }
+/* Undo and Redo arrows are directional: in RTL "back" points right. */
+.rtl-mirror:dir(rtl) { transform: scaleX(-1); }
 .label { display: inline; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Download <-> Saved swap (RED-66): both cells share one grid cell so the button
    is as wide as the wider label; the inactive one only holds the width. */
