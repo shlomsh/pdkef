@@ -194,7 +194,7 @@ export default function ToolShell({ editor = false, inlineStatus = false, status
         <span class={styles.text}>
           {fileRename ? (
             <span class={`${styles.name} ${styles['name-editable']}`} data-output-name>
-              <OutputName {...fileRename} label={fileRename.label ?? 'File name, editable'} />
+              <OutputName {...fileRename} label={fileRename.label ?? messages.fileNameEditableLabel} />
             </span>
           ) : (
             // The block keeps the page's alignment; inside it the name cuts in the middle, so a long name

@@ -68,6 +68,8 @@ export interface DocumentationShellMessages {
   lastUpdated: string;
   /** Shown on Sign/Redact tool pages, invites the visitor to test offline. */
   airplaneModeNotice: string;
+  /** OfflineProof's live line, shown only while the page is offline and a service worker controls it. */
+  offlineLive: string;
   /** SEO-46/58: the visible line for PDkef's one rating, on the home and tool pages. `{average}` and `{count}` are filled with the same numbers the JSON-LD carries; the numbers are never translated. */
   /** SEO-57: the pinned notes section. `notesBy` takes `{tool}` and `{place}`. */
   notesHeading: string;
@@ -111,6 +113,7 @@ export type FooterMessages = Pick<
 const englishMessages = {
   homeAriaLabel: 'PDkef home, all tools',
   onDevice: 'On-device',
+  offlineLive: "You're offline right now. It still works.",
   language: 'Language',
   previewNotice: 'Preview translation for native review. This page is not indexed.',
   stalePreviewNotice: 'Preview translation needs review after its English source changed. This page is not indexed.',
@@ -165,6 +168,7 @@ const englishMessages = {
 const hebrewMessages = {
   homeAriaLabel: 'דף הבית של PDkef, כל הכלים',
   onDevice: 'עובד מקומית',
+  offlineLive: 'אין חיבור לאינטרנט כרגע, והכול עדיין עובד.',
   language: 'שפה',
   previewNotice: 'תרגום בתצוגה מקדימה לבדיקת דוברי עברית. דף זה אינו מאונדקס.',
   stalePreviewNotice: 'התרגום בתצוגה מקדימה דורש בדיקה לאחר שינוי במקור האנגלי. דף זה אינו מאונדקס.',
@@ -222,6 +226,7 @@ const hebrewMessages = {
 const indonesianMessages = {
   homeAriaLabel: 'Beranda PDkef, semua alat',
   onDevice: 'Berjalan di perangkat',
+  offlineLive: 'Anda sedang offline. Alat ini tetap berfungsi.',
   language: 'Bahasa',
   previewNotice: 'Terjemahan pratinjau untuk ditinjau oleh penutur asli. Halaman ini tidak diindeks.',
   stalePreviewNotice: 'Terjemahan pratinjau perlu ditinjau ulang setelah sumber bahasa Inggrisnya berubah. Halaman ini tidak diindeks.',
@@ -254,7 +259,7 @@ const indonesianMessages = {
   privacy: 'Privasi',
   toolControlsEnglishNotice: 'Tombol dan menu alat ini masih berbahasa Inggris.',
   starOnGithub: 'Beri kami bintang di GitHub',
-  openSource: 'Open source',
+  openSource: 'Sumber terbuka',
   worksOffline: 'Berfungsi tanpa internet',
   inEnglish: 'dalam bahasa Inggris',
   lastUpdated: 'Terakhir diperbarui',

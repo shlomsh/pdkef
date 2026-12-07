@@ -43,6 +43,23 @@ describe('ToolShell editor variant', () => {
     });
   };
 
+  // /id/sign/ and /id/redact/ never set a label of their own, so the shell's catalogue names the field.
+  it('labels the editable file name from the shell messages', () => {
+    const file = new File(['%PDF-1.4'], 'form.pdf', { type: 'application/pdf' });
+    const messages = { ...englishShellMessages, fileNameEditableLabel: 'Nama file, bisa diedit' };
+    act(() => {
+      render(
+        <ToolShellContext.Provider
+          value={{ requestReplace: vi.fn(), requestClear: vi.fn(), file, fileRename: { name: 'form', onRename: vi.fn() }, messages }}
+        >
+          <ToolShell editor status={<span />}><button type="button">tool</button></ToolShell>
+        </ToolShellContext.Provider>,
+        container,
+      );
+    });
+    expect(container.querySelector('[aria-label="Nama file, bisa diedit"]')).not.toBeNull();
+  });
+
   // Highlight's phone hint sits beside the name; only the editor shell honours it.
   it('adds the status-beside class only on the editor variant', () => {
     mount(true, { statusBeside: true });

@@ -123,7 +123,7 @@ export default function ElementToolbar({
             // must not replace a family the person deliberately picked.
             onChange={(fontFamily: string) => onChange({ fontFamily, fontFamilyExplicit: true })}
             onPreview={onPreviewFont}
-            onPreviewEnd={onPreviewFontEnd}
+            onPreviewEnd={onPreviewFontEnd} messages={t}
           />
           <div className={styles.divider} />
           <button

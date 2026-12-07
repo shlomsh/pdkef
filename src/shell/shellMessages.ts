@@ -64,6 +64,8 @@ export interface DownloadMessages {
 export interface ShellMessages {
   /** MEM-44: a page tool's PDF engine could not be fetched and there is no connection; the file is fine. */
   offlineNotReady: string;
+  /** aria-label of the editable output name on Sign and Redact, which set none of their own. */
+  fileNameEditableLabel: string;
   dropHereMany: string;
   dropHereOne: string;
   /** Replaces the sheet's heading, by CSS alone, while a file is dragged over the page. */
@@ -196,6 +198,7 @@ export interface ShellMessages {
 
 export const englishShellMessages: ShellMessages = {
   offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
+  fileNameEditableLabel: 'File name, editable',
   dropHereMany: 'Drop PDFs here',
   dropHereOne: 'Drop PDF here',
   dragCaptionMany: 'Let go to add your files',
@@ -304,6 +307,7 @@ export const englishShellMessages: ShellMessages = {
 
 export const hebrewShellMessages: ShellMessages = {
   offlineNotReady: 'אין חיבור לאינטרנט, והכלי עוד לא סיים להתכונן לעבודה בלי רשת. התחברו פעם נוספת ופתחו את הקובץ שוב.',
+  fileNameEditableLabel: 'שם הקובץ, ניתן לעריכה',
   dropHereMany: 'גררו לכאן קבצי PDF',
   dropHereOne: 'גררו לכאן קובץ PDF',
   dragCaptionMany: 'גררו לכאן כדי להוסיף קבצים',
@@ -411,6 +415,7 @@ export const hebrewShellMessages: ShellMessages = {
 
 const indonesianShellMessages: ShellMessages = {
   offlineNotReady: 'Anda sedang offline, dan alat ini belum selesai bersiap untuk bekerja tanpa internet. Sambungkan sekali lagi, lalu buka filenya lagi.',
+  fileNameEditableLabel: 'Nama file, bisa diedit',
   dropHereMany: 'Letakkan PDF di sini',
   dropHereOne: 'Letakkan PDF di sini',
   dragCaptionMany: 'Lepaskan untuk menambahkan file Anda',

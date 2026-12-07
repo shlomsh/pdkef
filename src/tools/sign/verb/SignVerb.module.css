@@ -159,6 +159,14 @@
   content: 'נועה לוי';
 }
 
+:global(:lang(id)) .fl::before {
+  content: 'NAMA LENGKAP';
+}
+
+:global(:lang(id)) .typed::before {
+  content: 'Siti Rahayu';
+}
+
 @keyframes type {
   from {
     width: 0;

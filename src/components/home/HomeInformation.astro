@@ -1,5 +1,7 @@
 ---
 import OfflineProof from '../OfflineProof.astro';
+import { documentationShellMessages } from '../../i18n/documentationMessages';
+import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
 import Footer from '../Footer.astro';
 import FounderStoryCard from './FounderStoryCard.astro';
 import DraftPersistenceCard from './DraftPersistenceCard.astro';
@@ -33,7 +35,7 @@ const closingVariantGroups = locale === 'en' ? variantGroups(tools) : [];
 ---
 <div id="home-information">
   {/* The O's window beat says this itself while the visitor is offline. */}
-  {!showTheO && <OfflineProof />}
+  {!showTheO && <OfflineProof live={documentationShellMessages[locale as DocumentationLocaleId]?.offlineLive} />}
   <div class="card-stack">
     {!showTheO && <FounderStoryCard founderStory={founderStory} dir={dir} />}
     {video && <VideoCard video={video} />}

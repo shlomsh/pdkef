@@ -7,6 +7,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, afterEach, vi } from 'vitest';
 import ElementToolbar from './ElementToolbar.tsx';
+import { indonesianSignMessages } from '../lib/indonesian/messages';
 
 describe('ElementToolbar font picker wiring', () => {
   let container: HTMLDivElement | null;
@@ -23,12 +24,12 @@ describe('ElementToolbar font picker wiring', () => {
     document.body.innerHTML = '';
   });
 
-  function mountAndOpenFontMenu(element: any) {
+  function mountAndOpenFontMenu(element: any, messages?: any) {
     container = document.createElement('div');
     document.body.appendChild(container);
     act(() => {
       render(
-        <ElementToolbar element={element} onChange={() => {}} onClone={() => {}} onDelete={() => {}} />,
+        <ElementToolbar element={element} onChange={() => {}} onClone={() => {}} onDelete={() => {}} messages={messages} />,
         container as any
       );
     });
@@ -38,6 +39,12 @@ describe('ElementToolbar font picker wiring', () => {
     });
     return { trigger, menu: document.body.querySelector('[data-font-picker-menu]') as HTMLElement };
   }
+
+  it('speaks the page language inside the font picker, so /id/sign/ shows "Cari font", not "Search fonts"', () => {
+    const { menu } = mountAndOpenFontMenu({ id: 'e1', type: 'text', fontFamily: 'Caveat', text: 'Budi' }, indonesianSignMessages);
+    const search = menu.querySelector('input') as HTMLInputElement;
+    expect(search.placeholder).toBe('Cari font');
+  });
 
   it('highlights the effective font (Gveret Levin) when Caveat is picked but the text is Hebrew', () => {
     const element = { id: 'e1', type: 'text', fontFamily: 'Caveat', text: 'שלום עולם' };

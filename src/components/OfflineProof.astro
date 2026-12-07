@@ -22,9 +22,16 @@
 // auto-hashing only covers scripts that go through its bundling pipeline.
 // See CLAUDE.md's CSP section and BaseLayout.astro's service worker
 // registration script for the working pattern this follows.
+//
+// `live` is the line in the page's language; the script reads it from the
+// element, since a bundled script cannot take props.
+interface Props {
+  live?: string;
+}
+const { live = "You're offline right now. It still works." } = Astro.props;
 ---
 
-<p class="type-body offline-status mx-auto max-w-[30rem] px-5 text-center font-semibold text-[var(--color-primary-text)]" data-offline-status aria-live="polite"></p>
+<p class="type-body offline-status mx-auto max-w-[30rem] px-5 text-center font-semibold text-[var(--color-primary-text)]" data-offline-status data-live={live} aria-live="polite"></p>
 
 <style>
   /* Collapses to nothing, padding included, in the common case (online, or
@@ -53,7 +60,7 @@
     // MEM-39: "it still works" is true only when a worker controls the page; without one the
     // tool's lazy parts may not be on the device.
     const worksOffline = !navigator.onLine && !!navigator.serviceWorker?.controller;
-    statusEl.textContent = worksOffline ? "You're offline right now. It still works." : '';
+    statusEl.textContent = worksOffline ? (statusEl as HTMLElement).dataset.live ?? '' : '';
   }
 
   window.addEventListener('online', renderStatus);

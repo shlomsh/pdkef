@@ -224,7 +224,7 @@ if (video) Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`
   {/* OfflineProof (DEMO-04): only Sign and Redact, the live status line
       only - see the component's own header comment for why the claim
       sentence is not rendered here anymore. */}
-  {isEditor && <OfflineProof />}
+  {isEditor && <OfflineProof live={messages.offlineLive} />}
 
   {/* Only Sign declares `languages` today; every other tool renders nothing
       here. It goes above "How it works" because "will my language come out
