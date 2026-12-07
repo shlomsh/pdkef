@@ -31,6 +31,10 @@ export interface RecentFilesMessages {
   cancel: string;
   closeDialog: string;
   removeFailed: string;
+  /** A localized home page's own names for its tools, keyed by slug, so the
+   * tile under a file matches the dock (HomePageLayout.astro). Absent on
+   * English and on tool pages, which fall back to the registry's gridTitle. */
+  toolTitles?: Record<string, string>;
 }
 
 export const englishRecentFilesMessages: RecentFilesMessages = {

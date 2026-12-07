@@ -1,8 +1,6 @@
-# LOC-20: Indonesian edition of the home page ("/" -> "/id/"). A door to the
-# tools translated into Indonesian (dockTools: translated), not the whole
-# suite: Compress, Sign and Redact, the three Indonesians use most (Redact far
-# ahead, its visitors search "blur pdf"). The subhead and description name
-# those three, so they say what the page lists.
+# LOC-20: Indonesian edition of the home page ("/" -> "/id/"). The dock lists
+# every tool, like /he/: a tool with an Indonesian page links to it, the rest
+# link to their English page (HomePageLayout.astro).
 #
 # Terminology follows the LOC-19 pages (/id/compress/, /id/sign/) and
 # src/i18n/cardMessages.ts's indonesianToolCards: "file", not "berkas";
@@ -12,10 +10,10 @@
 # HOME_SOURCE_FIELDS (src/i18n/localizedHome.ts); recompute it and re-read
 # this file if the English source changes.
 title: 'Alat PDF Gratis di Perangkat Anda, Tanpa Unggah | PDkef'
-description: 'Alat PDF gratis yang berjalan di perangkat Anda: kompres, tanda tangani, dan blur PDF. Tidak ada yang diunggah. Tanpa akun, tanpa tanda air, sumber terbuka.'
+description: 'Alat PDF gratis yang berjalan di perangkat Anda: gabungkan, pisahkan, kompres, tanda tangani, blur, dan ubah PDF. Tidak ada yang diunggah. Tanpa akun, tanpa tanda air, sumber terbuka.'
 h1: 'Alat PDF gratis yang berjalan di perangkat Anda'
 h1Accent: 'di perangkat Anda'
-subhead: 'Kompres PDF, tanda tangani dan isi formulir, atau blur bagian yang pribadi. Tanpa daftar, tanpa instal, dan tidak ada yang meninggalkan perangkat Anda.'
+subhead: 'Gabungkan, pisahkan, kompres, tanda tangani, blur, dan ubah PDF. Sebelas alat PDF, tanpa daftar, tanpa instal, dan tidak ada yang meninggalkan perangkat Anda.'
 faqKicker: 'Beberapa jawaban yang berguna'
 faq:
   - question: 'Apakah alat ini benar-benar gratis?'
@@ -26,8 +24,8 @@ faq:
     answer: 'Tidak. PDF Anda tetap di perangkat Anda. Setiap alat berjalan langsung di browser, di komputer maupun di HP.'
   - question: 'Apakah PDkef sumber terbuka?'
     answer: 'Ya. Kodenya berlisensi MIT dan terbuka bagi siapa saja untuk diperiksa, dipakai, atau diperbaiki.'
-  - question: 'Bisakah saya blur PDF tanpa daftar?'
-    answer: 'Ya. Buka Blur PDF, tarik kotak di atas bagian yang ingin disamarkan, lalu unduh. Tanpa daftar dan tanpa akun. Untuk data yang benar-benar rahasia, pakai kotak hitam, karena blur hanya menyamarkan.'
+  - question: 'Apakah ini kumpulan alat PDF gratis tanpa daftar?'
+    answer: 'Ya. PDkef adalah kumpulan alat PDF gratis untuk menggabungkan, memisahkan, mengompres, menandatangani, blur, dan mengubah PDF, tanpa daftar dan tanpa akun. Setiap alat berjalan di perangkat Anda, jadi file Anda tidak pernah diunggah.'
 founderStory:
   kicker: 'Kenapa saya membuat ini'
   heading: 'Alat PDF sederhana, dibuat untuk dibagikan'
@@ -70,7 +68,7 @@ privacyOpenSource:
   kicker: 'Pribadi dan terbuka'
   heading: 'Pribadi sejak dirancang. Terbuka untuk diperiksa.'
   privacyHeading: 'Privasi'
-  privacyBody: 'Kompres, tanda tangani, blur, dan lainnya langsung di browser Anda. PDF Anda tetap di perangkat Anda, tanpa unggahan dan tanpa server pemrosesan.'
+  privacyBody: 'Gabungkan, tanda tangani, sensor, dan lainnya langsung di browser Anda. PDF Anda tetap di perangkat Anda, tanpa unggahan dan tanpa server pemrosesan.'
   openSourceHeading: 'Sumber terbuka'
   openSourceBody: 'PDkef berlisensi MIT. <a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">Baca kodenya di GitHub</a>, atau lihat <a href="/licenses/">lisensi sumber terbuka</a> di balik alat-alatnya.'
   openSourcePill: 'Lisensi MIT'
@@ -78,12 +76,11 @@ closing:
   heading: 'Silakan dicoba.'
   headingStroke: 'dicoba'
   backLink: 'Kembali ke ruang kerja Anda ↑'
-dockTools: 'translated'
 locale: 'id'
 status: 'published'
 reviewer: 'Claude (AI review, no native speaker)'
 reviewedAt: '2026-12-07'
 reviewNotes: >-
   2026-12-07: AI-drafted and AI-reviewed only, no native speaker; native review deferred per
-  LOC-19 and LOC-20. Lists only the tools translated into Indonesian.
+  LOC-19 and LOC-20.
 sourceHash: 'fnv1a64:9675c60057ccfc99'

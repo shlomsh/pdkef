@@ -54,6 +54,7 @@ export default function RecentFiles({
         {files.map((file, index) => {
           const meta = pageForToolId(file.tool);
           if (!meta) return null;
+          const toolTitle = messages.toolTitles?.[meta.slug] ?? meta.gridTitle;
           const isBundledSample = file.bundledSample === true;
           const notice = retentionNotice(file, index, files.length, messages);
           const savedAtLabel = notice || formatSavedAt(file.savedAt, messages);
@@ -80,7 +81,7 @@ export default function RecentFiles({
                 onClick={onOpenSample}
               >
                 {identity}
-                <span class={styles.sub}>{meta.gridTitle}</span>
+                <span class={styles.sub}>{toolTitle}</span>
               </button>
             ) : (
               // MEM-03: every recent entry, Merge's file set included, opens
@@ -101,7 +102,7 @@ export default function RecentFiles({
                     reserved for the name plus two detail lines (RecentFiles.module.css),
                     and a third one is clipped (e2e/home/recent-tile-fits.spec.js). */}
                 <span class={styles.sub}>
-                  {meta.gridTitle}
+                  {toolTitle}
                   {typeof file.pageCount === 'number' && ` · ${
                     file.pageCount === 1 ? messages.pageCountOne : formatMessage(messages.pageCountOther, { count: file.pageCount })
                   }`}

@@ -44,6 +44,14 @@ describe('RecentFiles', () => {
     expect(button.textContent).toContain('Sign & Fill PDF');
   });
 
+  it('names the tool from messages.toolTitles when the page has its own name for it, so /id/ shows Blur PDF', () => {
+    const messages = { ...englishRecentFilesMessages, toolTitles: { redact: 'Blur PDF' } };
+    mount([{ tool: 'redact', fileName: 'contoh.pdf', cacheId: 'sha256:r', savedAt: Date.now() }], { messages });
+    const button = container!.querySelector('button[aria-label^="Open recent file"]');
+    expect(button.textContent).toContain('Blur PDF');
+    expect(button.textContent).not.toContain('Blur & Redact');
+  });
+
   it('renders an ordinary cached file as a button that calls onOpenRecent', () => {
     const onOpenRecent = vi.fn();
     const file = { cacheId: 'sha256:x', tool: 'sign', fileName: 'contract.pdf', savedAt: Date.now() };

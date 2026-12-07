@@ -53,8 +53,6 @@ const home = context.effectiveLocale === 'en'
   : mergeLocalizedHome(homeContent, (context.entry as { data: Record<string, any> }).data);
 
 const messages = getDocumentationShellMessages(context.effectiveLocale);
-const translatedToolsOnly = context.effectiveLocale !== 'en'
-  && (context.entry as { data: Record<string, any> }).data.dockTools === 'translated';
 
 // The practice-document caption names its destination tool by name (docs/
 // home-page-localization-plan.md, section 2 row 21) - use that tool's own
@@ -79,5 +77,4 @@ const signTool = signContext.effectiveLocale === 'en'
   variants={context.variants}
   messages={messages}
   signToolDisplayName={signTool.toolName}
-  translatedToolsOnly={translatedToolsOnly}
 />

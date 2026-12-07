@@ -411,10 +411,6 @@ const localizedHome = defineCollection({
     offlineInstall: homeOfflineInstall,
     privacyOpenSource: homePrivacyOpenSource,
     closing: homeClosing,
-    // LOC-20: 'translated' lists only the tools that have a published edition in this locale, for
-    // a language whose home is a door to a few translated tools rather than the whole suite.
-    // Structural, not copy: it is not one of HOME_SOURCE_FIELDS and never reaches the source hash.
-    dockTools: z.enum(['all', 'translated']).optional(),
     locale: z.enum(DOCUMENTATION_LOCALE_IDS).refine((locale) => locale !== 'en', 'English stays in src/data/homeContent.js'),
     status: z.enum(['draft', 'published']),
     sourceHash: z.string().regex(/^fnv1a64:[a-f0-9]{16}$/, 'must be the normalized English home source hash'),

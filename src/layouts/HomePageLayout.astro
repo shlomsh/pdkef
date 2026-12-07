@@ -62,8 +62,6 @@ interface Props {
    * localized Sign tool name (docs/home-page-localization-plan.md, section 2
    * row 21). */
   signToolDisplayName?: string;
-  /** LOC-20: list only the tools with a published edition in this locale (localized-home `dockTools: translated`). */
-  translatedToolsOnly?: boolean;
 }
 
 const {
@@ -74,7 +72,6 @@ const {
   locale = 'en',
   messages = documentationShellMessages.en!,
   signToolDisplayName = 'Sign & Fill',
-  translatedToolsOnly = false,
 }: Props = Astro.props;
 
 // Same fallback ToolPageLayout.astro uses: a caller that already computed its
@@ -103,14 +100,12 @@ if (showTheO) registerInlineStyle(Astro.csp, theOStyle);
 const h1Prefix = home.h1.slice(0, home.h1.length - home.h1Accent.length);
 
 const dropzoneMessages = getFileDropzoneMessages(locale as any);
-const recentFilesMessages = getRecentFilesMessages(locale as any);
 
 // The tool list (home grid + hero card) comes from the shared registry, so it
 // stays in sync with the tool pages and the sitemap. Ordered by SEO priority.
 // The dock leads with its own pick of tools (src/data/homeDock.js) without changing the registry or sitemap order.
 //
-// The home dock holds every listed tool (twelve cards; see the gap maths on `.home-dock`), or on a
-// locale whose home sets `dockTools: translated`, only the tools translated into it.
+// The home dock holds every listed tool (twelve cards; see the gap maths on `.home-dock`).
 const homeToolsOrder = dockOrder(listedTools);
 
 // Dock labels and links, localized the same way ToolCrossLinks.astro already
@@ -124,9 +119,7 @@ const homeToolsOrder = dockOrder(listedTools);
 // resolving that open question.
 const dockEditionPaths = locale === 'en' ? [] : await getPublishedEditionPaths(locale as any);
 const dockPublished = new Set(dockEditionPaths);
-const homeTools = homeToolsOrder
-  .filter((tool) => !translatedToolsOnly || dockPublished.has(documentationPath(tool.slug, locale as any)))
-  .map((tool) => {
+const homeTools = homeToolsOrder.map((tool) => {
   const copy = getToolCardCopy(locale, tool.slug);
   const localizedHref = locale === 'en' ? tool.href : documentationPath(tool.slug, locale as any);
   const href = dockPublished.has(localizedHref) ? localizedHref : tool.href;
@@ -141,6 +134,10 @@ const homeTools = homeToolsOrder
 // a localized page needs the table; English keeps FileDropzone's `/${slug}/`
 // default and its serialized island props unchanged.
 const toolHrefs = locale === 'en' ? undefined : Object.fromEntries(homeTools.map((tool) => [tool.slug, tool.href]));
+// The tile under a recent file names its tool the way the dock does.
+const recentFilesMessages = locale === 'en'
+  ? getRecentFilesMessages(locale as any)
+  : { ...getRecentFilesMessages(locale as any), toolTitles: Object.fromEntries(homeTools.map((tool) => [tool.slug, tool.gridTitle])) };
 const rating = await appRating();
 // The video follows The O, so the home page that has the story has the video, and its player's frame.
 const video = showTheO ? toolVideos.redact : undefined;
