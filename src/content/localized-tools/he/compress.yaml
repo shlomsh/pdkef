@@ -22,7 +22,7 @@ reviewNotes: >-
 # 10-08 (SEO-42): English title gained "No Upload"; the Hebrew title is its own phrasing and stays. Hash refreshed mechanically.
 # 12-08 (SEO-42): English title tail became "No Upload, No Login, No Ads"; the Hebrew title stays. Hash refreshed mechanically.
 # 12-08 (SEO-42): English subhead opens "Shrink or resize a PDF" for resize queries; the Hebrew subhead stays. Hash refreshed mechanically.
-# 12-08: English step 2 became "Pick how small" (the picker's label); the Hebrew step stays. Hash refreshed mechanically.
+# 12-08: English step 2 became "Pick how small" (the picker's label); the Hebrew step follows as "בחרו כמה לכווץ"; Shlomi approved it. Hash refreshed mechanically.
 sourceHash: 'fnv1a64:66aae5f84d0a1a8e'
 seoTitle: 'כיווץ קובץ PDF ל-100KB בחינם - הקטנת גודל | PDkef'
 seoDescription: >-
@@ -48,9 +48,9 @@ freeNoteLead: >-
 steps:
   - title: 'פתחו את קובץ ה-PDF'
     text: 'בחרו או גררו לתוך הכלי את הקובץ שרוצים לכווץ. הוא נשאר במכשיר שלכם.'
-  - title: 'בחרו רמה'
+  - title: 'בחרו כמה לכווץ'
     text: >-
-      הקובץ מתכווץ מיד ברמה "מאוזן". בחרו רמה אחרת (הכי קטן, מאוזן או הכי חד), או בחרו גודל מדויק
+      הקובץ מתכווץ מיד ברמה "מאוזן". בחרו במקום זה "הכי קטן" או "הכי חד", או "גודל מדויק"
       והקלידו מגבלה כמו 100KB, 200KB או 1MB.
   - title: 'כווצו והורידו'
     text: 'השוו את עמוד 1 לפני ואחרי לפי הגדלים שמוצגים, והורידו את הקובץ המכווץ.'

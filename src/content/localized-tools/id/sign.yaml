@@ -19,7 +19,7 @@ reviewer: 'Claude (AI review, no native speaker)'
 reviewedAt: '2026-12-06'
 reviewNotes: >-
   2026-12-06: AI-reviewed only, native reviewer deferred per LOC-15/LOC-19.
-# 2026-12-08: English step 3 became "Make your signature" (names Draw, Type, Upload); the Indonesian step stays. Hash refreshed mechanically.
+# 2026-12-08: English step 3 became "Make your signature" (names Draw, Type, Upload); the Indonesian step follows as "Buat tanda tangan Anda" (AI draft). Hash refreshed mechanically.
 sourceHash: 'fnv1a64:3e878d9d365da260'
 seoTitle: 'Tanda Tangan PDF Online Gratis, Isi Formulir Tanpa Daftar | PDkef'
 seoDescription: >-
@@ -55,10 +55,10 @@ steps:
       Klik untuk menempatkan teks, tanda, atau tanda tangan di halaman. Jika
       formulir punya deretan kotak cetak, satu per huruf, ketuk deretan itu
       dan teks Anda masuk satu karakter per kotak.
-  - title: 'Tanda tangan dengan mudah'
+  - title: 'Buat tanda tangan Anda'
     text: >-
-      Gambar tanda tangan Anda di layar, ketik dengan huruf sambung, atau
-      unggah gambar tanda tangan.
+      Pilih Gambar untuk membuatnya di layar, Ketik untuk menulisnya dengan
+      huruf sambung, atau Unggah untuk memakai foto tanda tangan Anda.
   - title: 'Atur posisi dan ukuran'
     text: >-
       Seret item agar tepat berada di tempat yang seharusnya dalam dokumen.

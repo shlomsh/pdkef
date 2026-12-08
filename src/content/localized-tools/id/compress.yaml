@@ -14,7 +14,7 @@ reviewedAt: '2026-12-06'
 reviewNotes: >-
   2026-12-06: AI-reviewed only, no native speaker; native review deferred per LOC-15 and LOC-19.
 # 2026-12-08 (SEO-42): English title tail became "No Upload, No Login, No Ads", and the subhead opens "Shrink or resize a PDF"; the Indonesian copy stays. Hash refreshed mechanically.
-# 2026-12-08: English step 2 became "Pick how small" (the picker's label); the Indonesian step stays. Hash refreshed mechanically.
+# 2026-12-08: English step 2 became "Pick how small" (the picker's label); the Indonesian step follows as "Pilih seberapa kecil" (AI draft). Hash refreshed mechanically.
 sourceHash: 'fnv1a64:66aae5f84d0a1a8e'
 seoTitle: 'Kompres PDF Online Gratis, Tanpa Unggah | PDkef'
 seoDescription: >-
@@ -44,11 +44,11 @@ freeNoteLead: >-
 steps:
   - title: 'Buka PDF Anda'
     text: 'Pilih atau seret file yang ingin dikompres ke dalam alat. File tetap berada di perangkat Anda.'
-  - title: 'Pilih tingkat'
+  - title: 'Pilih seberapa kecil'
     text: >-
-      PDF Anda langsung dikompres pada tingkat Seimbang. Pilih tingkat lain
-      (Terkecil, Seimbang, atau Paling tajam), atau pilih Ukuran tepat lalu
-      masukkan batas tertentu seperti 100 KB, 200 KB, atau 1 MB.
+      PDF Anda langsung mengecil pada tingkat Seimbang. Pilih Terkecil atau
+      Paling tajam sebagai gantinya, atau Ukuran tepat lalu masukkan batas
+      seperti 100 KB, 200 KB, atau 1 MB.
   - title: 'Kompres dan unduh'
     text: 'Bandingkan halaman 1 sebelum dan sesudah beserta ukurannya, lalu unduh file hasil kompresi.'
 faq:

@@ -41,7 +41,7 @@ reviewNotes: >-
   10-27: lead is "חתימה על מסמך PDF" (LOC-03).
   11-03: Drive FAQ is an AI draft (MERGE-27).
   11-12: Mark, SIGN-48.
-# 2026-12-08: English step 3 became "Make your signature" (names Draw, Type, Upload); the Hebrew step stays. Hash refreshed mechanically.
+# 2026-12-08: English step 3 became "Make your signature" (names Draw, Type, Upload); the Hebrew step follows as "צרו את החתימה שלכם"; Shlomi approved it. Hash refreshed mechanically.
 sourceHash: 'fnv1a64:3e878d9d365da260'
 seoTitle: 'חתימה על מסמך PDF ומילוי טפסים בחינם, גם בעברית | PDkef'
 seoDescription: >-
@@ -77,8 +77,8 @@ steps:
       הקישו כדי למקם בלוקי טקסט, סימנים, או חתימות על העמודים. אם בטופס
       יש שורת תיבות מודפסת, אחת לכל אות, הקישו עליה והטקסט שלכם ייכנס
       אות אחת בכל תיבה.
-  - title: 'חתמו בקלות'
-    text: 'ציירו את החתימה שלכם על המסך, הקלידו אותה בגופן כתב יד, או העלו תמונת חתימה.'
+  - title: 'צרו את החתימה שלכם'
+    text: 'בחרו "ציור" כדי לחתום על המסך, "הקלדה" כדי לכתוב אותה בגופן כתב יד, או "העלאה" כדי להשתמש בתמונה של החתימה שלכם.'
   - title: 'מקמו וגודלו'
     text: 'גררו פריטים כדי למקם אותם בדיוק במקום שהם שייכים במסמך.'
   - title: 'הורידו ושלחו'
