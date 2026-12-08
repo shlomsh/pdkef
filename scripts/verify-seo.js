@@ -66,6 +66,14 @@ for (const file of htmlFiles) {
     error(`Expected exactly 1 <h1>, found ${h1s.length}`);
   }
 
+  // 1b. 2026-12-08: Google's snippets read "1Open your PDF" and "1הוסיפו": a step badge's digit was
+  // page text flush against the step. A list item's text never opens with a number glued to a word;
+  // the badges draw their digit from CSS (STEP_NUMBER_CLASS with data-step).
+  const glued = Array.from(document.querySelectorAll('li'), (li) => li.textContent.trim()).filter((text) => /^\d+\p{L}/u.test(text));
+  if (glued.length > 0) {
+    error(`${glued.length} list item(s) open with a number glued to the text, e.g. "${glued[0].slice(0, 30)}"`);
+  }
+
   // 2. <title>, meta description, canonical
   if (!document.querySelector('title')) error(`Missing <title>`);
   if (!document.querySelector('meta[name="description"]')) error(`Missing meta description`);

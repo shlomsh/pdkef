@@ -59,7 +59,7 @@ const resolvedTag = tag ?? labels.howItWorks;
     <p class={CONTENT_PARAGRAPH_CLASS}>{lead}</p>
     <ol class={STEP_LIST_CLASS}>
       {steps.map((step, n) => (
-        <li class={STEP_ITEM_CLASS}><span class={STEP_NUMBER_CLASS}>{n + 1}</span><span class={STEP_TEXT_CLASS}><strong class="font-semibold">{step.title}.</strong> {step.text}</span></li>
+        <li class={STEP_ITEM_CLASS}><span class={STEP_NUMBER_CLASS} data-step={n + 1} /><span class={STEP_TEXT_CLASS}><strong class="font-semibold">{step.title}.</strong> {step.text}</span></li>
       ))}
     </ol>
     </div>

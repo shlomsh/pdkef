@@ -32,7 +32,7 @@ const COLUMNS = 'space-layout-gap grid grid-cols-3 max-[768px]:grid-cols-1';
     {section.blocks.map((block: any) => (
       <Fragment>
         {block.kind === 'prose' && <p class={CONTENT_PARAGRAPH_CLASS} set:html={renderInline(block.text)} />}
-        {(block.kind === 'steps' || block.kind === 'checklist') && (() => { const ListTag = block.kind === 'steps' ? 'ol' : 'ul'; return <ListTag class={STEP_LIST_CLASS}>{block.items.map((item: string, n: number) => <li class={STEP_ITEM_CLASS}><span class={STEP_NUMBER_CLASS}>{n + 1}</span><span class={STEP_TEXT_CLASS} set:html={renderInline(item)} /></li>)}</ListTag>; })()}
+        {(block.kind === 'steps' || block.kind === 'checklist') && (() => { const ListTag = block.kind === 'steps' ? 'ol' : 'ul'; return <ListTag class={STEP_LIST_CLASS}>{block.items.map((item: string, n: number) => <li class={STEP_ITEM_CLASS}><span class={STEP_NUMBER_CLASS} data-step={n + 1} /><span class={STEP_TEXT_CLASS} set:html={renderInline(item)} /></li>)}</ListTag>; })()}
         {block.kind === 'compare' && <CompareTable builtInLabel={block.builtInLabel} rows={block.rows} caption={block.caption} />}
         {block.kind === 'image' && <ContentImage {...block} />}
         {block.kind === 'compareFigure' && <CompareFigure {...block} />}

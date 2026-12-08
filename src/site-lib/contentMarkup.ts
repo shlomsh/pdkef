@@ -61,10 +61,15 @@ type InlineTone = keyof typeof STRONG_CLASS;
  */
 export const CONTENT_FLOW_CLASS = 'flex flex-col gap-[var(--space-content-row)]';
 export const CONTENT_PARAGRAPH_CLASS = 'type-lead m-0 text-[var(--color-text)]';
-export const STEP_LIST_CLASS = 'type-lead space-layout-gap m-0 flex list-none flex-col p-0';
+export const STEP_LIST_CLASS = 'type-lead m-0 flex list-none flex-col gap-4 p-0';
 export const STEP_ITEM_CLASS = 'flex items-start gap-4';
+/**
+ * The step badge is a mint circle: primary-tint, because primary-soft vanished on the tool card's
+ * mint fade. It draws its digit from `data-step` through `::before`, so the number is not page text:
+ * as text it sat flush against the step and Google's snippets read "1Open your PDF" (test:seo, 1b).
+ */
 export const STEP_NUMBER_CLASS =
-  'mt-[0.1rem] flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary-soft)] text-[0.8rem] font-bold text-[var(--color-primary-text)]';
+  'mt-[0.1rem] flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary-tint)] text-[0.8rem] font-bold text-[var(--color-primary-text)] before:content-[attr(data-step)]';
 export const STEP_TEXT_CLASS = 'type-lead text-[var(--color-text)]';
 
 const TAG = /<[^>]*>/g;
