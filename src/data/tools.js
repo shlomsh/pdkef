@@ -222,7 +222,7 @@ export const tools = [
     steps: [
       { title: 'Open your form', text: 'Save the PDF from WhatsApp or email to your device, then choose it here or drag it into the tool. It is not uploaded.' },
       { title: 'Add text & signatures', text: 'Click to place text blocks, marks, or signatures on the pages. If the form has a printed row of boxes, one per letter, tap it and your text lands one character per box.' },
-      { title: 'Sign with ease', text: 'Draw your signature on screen, type it out using a cursive font, or upload a signature image.' },
+      { title: 'Make your signature', text: 'Choose Draw to sign on screen, Type to write it in a cursive font, or Upload to use an image of your signature.' },
       { title: 'Position & resize', text: 'Drag items to place them exactly where they belong in the agreement.' },
       { title: 'Download and send', text: 'Choose Download, review the completed PDF, then attach the new file to your reply. On supported phones, tapping Share prepares a copy, and tapping it again opens your share sheet.' },
     ],
@@ -493,7 +493,7 @@ export const tools = [
     faqIconPos: 'bl',
     steps: [
       { title: 'Open your PDF', text: 'Select the PDF file you want to split or drag-and-drop it into the tool.' },
-      { title: 'Choose split mode', text: 'Extract your pages into a single combined PDF, or split each page into a separate PDF.' },
+      { title: 'Choose one file or one per page', text: 'One PDF, already selected, puts the pages you keep into a single file. One PDF per page saves each page as its own PDF.' },
       { title: 'Select pages', text: 'Type page numbers and ranges (e.g., 1-3, 5, 8-), or skip the pages you do not want with the eye button on each page. Include all, Skip all and Invert work on the whole document, and Rotate turns any page the right way up.' },
       { title: 'Download', text: 'Tap Download 1 PDF, or Download N PDFs for one file per page. The files are prepared while you choose, so they are ready when you are.' },
     ],
@@ -681,7 +681,7 @@ export const tools = [
     steps: [
       { title: 'Open your PDF', text: 'Select or drag-and-drop the file you want to protect or unlock.' },
       { title: 'Enter a password', text: 'If the PDF asks for a password to open, type it to remove it. If it only blocks printing or copying, there is nothing to type. To protect a file, set a new password.' },
-      { title: 'Save and download', text: 'Click the button and save a copy with the password added or removed.' },
+      { title: 'Unlock or protect, then download', text: 'Click Unlock PDF or Protect PDF. When the copy is ready, download it with the password removed or added.' },
     ],
     faq: [
       { question: 'Is my PDF or its password uploaded anywhere?', answer: 'No. Nothing is uploaded. The password and the file are processed on your device, in your browser, whether you are adding or removing protection, and neither leaves it. There is no processing server. For offline use, install PDkef and let its required assets load while connected.' },

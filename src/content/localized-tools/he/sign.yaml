@@ -41,7 +41,8 @@ reviewNotes: >-
   10-27: lead is "חתימה על מסמך PDF" (LOC-03).
   11-03: Drive FAQ is an AI draft (MERGE-27).
   11-12: Mark, SIGN-48.
-sourceHash: 'fnv1a64:8b06e6f0586aa9ed'
+# 2026-12-08: English step 3 became "Make your signature" (names Draw, Type, Upload); the Hebrew step stays. Hash refreshed mechanically.
+sourceHash: 'fnv1a64:3e878d9d365da260'
 seoTitle: 'חתימה על מסמך PDF ומילוי טפסים בחינם, גם בעברית | PDkef'
 seoDescription: >-
   חתמו על מסמך PDF והוסיפו חתימה, טקסט וסימוני וי לטפסים, אונליין ובחינם,

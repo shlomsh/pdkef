@@ -19,7 +19,8 @@ reviewer: 'Claude (AI review, no native speaker)'
 reviewedAt: '2026-12-06'
 reviewNotes: >-
   2026-12-06: AI-reviewed only, native reviewer deferred per LOC-15/LOC-19.
-sourceHash: 'fnv1a64:8b06e6f0586aa9ed'
+# 2026-12-08: English step 3 became "Make your signature" (names Draw, Type, Upload); the Indonesian step stays. Hash refreshed mechanically.
+sourceHash: 'fnv1a64:3e878d9d365da260'
 seoTitle: 'Tanda Tangan PDF Online Gratis, Isi Formulir Tanpa Daftar | PDkef'
 seoDescription: >-
   Tanda tangan PDF di iPhone, Android, atau komputer secara gratis. Tambahkan

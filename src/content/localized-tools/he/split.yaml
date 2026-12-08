@@ -17,7 +17,8 @@ reviewNotes: >-
   2026-10-22: Shlomi's read-through; no changes.
   2026-10-25: select step follows the page grid; Shlomi approved it.
   2026-10-26: SEO-47, the page tool is now הסרת עמודי PDF; awaiting Shlomi.
-sourceHash: 'fnv1a64:eb96310b9ee830f4'
+# 2026-12-08: English step 2 became "Choose one file or one per page" (names One PDF, One PDF per page); the Hebrew step stays. Hash refreshed mechanically.
+sourceHash: 'fnv1a64:09824ea3a33bbbf2'
 seoTitle: 'פיצול PDF בחינם - חילוץ עמודים ישירות בדפדפן, בלי העלאה | PDkef'
 seoDescription: >-
   פצלו קובץ PDF או חלצו ממנו עמודים מסוימים, בחינם ובלי הגבלה. הכול קורה
