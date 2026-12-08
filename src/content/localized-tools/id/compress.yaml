@@ -13,7 +13,8 @@ reviewer: 'Claude (AI review, no native speaker)'
 reviewedAt: '2026-12-06'
 reviewNotes: >-
   2026-12-06: AI-reviewed only, no native speaker; native review deferred per LOC-15 and LOC-19.
-sourceHash: 'fnv1a64:cb82826fef5dd10d'
+# 2026-12-08 (SEO-42): English title tail became "No Upload, No Login, No Ads"; the Indonesian title stays. Hash refreshed mechanically.
+sourceHash: 'fnv1a64:3e9b98cbf1d9c4fb'
 seoTitle: 'Kompres PDF Online Gratis, Tanpa Unggah | PDkef'
 seoDescription: >-
   Kompres PDF gratis langsung di browser, juga ke ukuran tertentu seperti 1 MB

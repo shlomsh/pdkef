@@ -20,7 +20,8 @@ reviewNotes: >-
   10-15: h1Name added; steps and FAQ renamed to the new levels, no Compress button; awaiting Shlomi's read.
   11-03: Drive FAQ is an AI draft (MERGE-27).
 # 10-08 (SEO-42): English title gained "No Upload"; the Hebrew title is its own phrasing and stays. Hash refreshed mechanically.
-sourceHash: 'fnv1a64:cb82826fef5dd10d'
+# 12-08 (SEO-42): English title tail became "No Upload, No Login, No Ads"; the Hebrew title stays. Hash refreshed mechanically.
+sourceHash: 'fnv1a64:3e9b98cbf1d9c4fb'
 seoTitle: 'כיווץ קובץ PDF ל-100KB בחינם - הקטנת גודל | PDkef'
 seoDescription: >-
   כווצו קובץ PDF ל-100KB בחינם, ישירות בדפדפן. גם דחיסת PDF וגם הקטנת קובץ

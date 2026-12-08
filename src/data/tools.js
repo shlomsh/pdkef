@@ -568,7 +568,7 @@ export const tools = [
       'Shrink a PDF toward a size limit like 100KB, with quality controls and no daily cap.',
     sitemapPriority: '0.9',
     sitemapChangefreq: 'monthly',
-    seoTitle: 'Compress PDF to 100KB Free - No Upload, Reduce Size | PDkef',
+    seoTitle: 'Compress PDF to 100KB Free - No Upload, No Login, No Ads | PDkef',
     seoDescription:
       "Compress PDF to 100KB free, right in your browser. If it can't hit the target, we say so instead of guessing. No upload, signup, or watermark.",
     schemaName: 'PDkef - Compress PDF',
