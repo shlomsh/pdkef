@@ -7,7 +7,7 @@ import { pageTextDirection } from '#editor/text/textDirection.js';
 import { readTextItems } from '#lib/pdf/pdfTextItems.ts';
 import { describeFormDetectionFailure } from '../lib/formDetectionDetail.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import type { PageKind } from '#lib/telemetry/maintenanceEventSchema.ts';
+import type { PageKind, FormDetectionMissing } from '#lib/telemetry/maintenanceEventSchema.ts';
 
 /** A page-percent `{left, top, width, height}` box - what `toPagePercentBox`
  * actually returns, which is `FieldRegion` minus `pageIndex` (the caller's to
@@ -116,6 +116,8 @@ export interface FormFieldRegions {
    * it is what the Feedback report carries. The status line never reads it.
    */
   detectionIssue?: string;
+  /** Which input was missing when detection never started; only on `not-started`. */
+  detectionMissing?: FormDetectionMissing;
   combs: CombRegion[];
   checkboxes: FieldRegion[];
   cells: FieldRegion[];
@@ -173,6 +175,19 @@ function describeUnmetPreconditions(
   return `Detection did not start: ${unmet.join(', ')}. bytes=${bytes ? bytes.byteLength : 'null'}, pages=${numPages}, document=${pdfDocument ? 'yes' : 'no'}`;
 }
 
+/** The same three inputs as a closed-list value for telemetry: the one that was missing, or `several`. */
+function whichPreconditionMissing(
+  bytes: ArrayBuffer | null,
+  numPages: number,
+  pdfDocument: PDFDocumentProxy | null,
+): FormDetectionMissing {
+  const missing: FormDetectionMissing[] = [];
+  if (!bytes || bytes.byteLength === 0) missing.push('bytes');
+  if (numPages <= 0) missing.push('pages');
+  if (!pdfDocument) missing.push('document');
+  return missing.length === 1 ? missing[0] : 'several';
+}
+
 /** The page's own text runs, in `formCells.js`'s page-percent shape. Only the
  * opening of the document differs between this caller and the scored corpus,
  * so the conversion itself lives in `textRuns.js` and both perform the
@@ -223,11 +238,12 @@ export default function useFormFieldRegions(
       // bail. Reporting that would be reporting an empty page.
       if (!bytes && numPages <= 0 && !pdfDocument) return undefined;
       const reason = unmet ?? 'Detection did not start.';
+      const missing = whichPreconditionMissing(bytes, numPages, pdfDocument);
       const timer = setTimeout(() => {
         if (!current) return;
         issueRef.current.issue = reason;
         console.warn(reason);
-        setRegions({ ...NOT_STARTED, detectionIssue: reason });
+        setRegions({ ...NOT_STARTED, detectionIssue: reason, detectionMissing: missing });
       }, PRECONDITION_GRACE_MS);
       return () => { current = false; clearTimeout(timer); };
     }

@@ -125,7 +125,7 @@ describe('loadPdf lifecycle', () => {
     expect(document.loadingTask.destroyed).toBe(true);
   });
 
-  it('a 20s timeout fails the load, destroys the loading task and reports nothing', async () => {
+  it('a 20s timeout fails the load and destroys the loading task', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); // pdf.js hangs under full fake timers
     try {
       vi.mocked(reportError).mockClear();
@@ -143,10 +143,60 @@ describe('loadPdf lifecycle', () => {
       expect(config.setAnnouncement).toHaveBeenCalledOnce();
       expect(openedTasks()).toHaveLength(1);
       expect(openedTasks()[0].destroyed).toBe(true);
-      expect(reportError).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // A hung open used to be invisible to us: the timeout told the person but reported nothing.
+  describe('a timed-out open is reported with the stage it stuck at', () => {
+    it('stuck parsing: one report, step load_timeout_parse, named PdfOpenTimeout', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      try {
+        vi.mocked(reportError).mockClear();
+        const loading = loadPdf(options());
+        await vi.mocked(getPdfjs).mock.results[0].value;
+        vi.advanceTimersByTime(20_001);
+        await loading;
+
+        expect(reportError).toHaveBeenCalledOnce();
+        const [kind, error, step] = vi.mocked(reportError).mock.calls[0];
+        expect(kind).toBe('pdf_render');
+        expect((error as Error).name).toBe('PdfOpenTimeout');
+        expect(step).toBe('load_timeout_parse');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stuck importing pdf.js: step load_timeout_pdfjs_import', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      try {
+        vi.mocked(reportError).mockClear();
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine import never settling is a network hang jsdom cannot show.
+        vi.mocked(getPdfjs).mockImplementationOnce(() => new Promise(() => {}));
+        const config = options();
+        void loadPdf(config);
+        vi.advanceTimersByTime(20_001);
+
+        expect(config.setStatus).toHaveBeenLastCalledWith('error');
+        expect(reportError).toHaveBeenCalledOnce();
+        const [kind, error, step] = vi.mocked(reportError).mock.calls[0];
+        expect(kind).toBe('pdf_render');
+        expect((error as Error).name).toBe('PdfOpenTimeout');
+        expect(step).toBe('load_timeout_pdfjs_import');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a load that completes reports nothing', async () => {
+      vi.mocked(reportError).mockClear();
+      const config = options();
+      await loadPdf(config);
+      expect(config.setStatus).toHaveBeenLastCalledWith('editing');
+      expect(reportError).not.toHaveBeenCalled();
+    });
   });
 
   describe('onNeedsUnlock', () => {

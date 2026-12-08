@@ -137,6 +137,15 @@ describe('eventCommands', () => {
   });
 });
 
+describe('eventCommands missing input', () => {
+  it('ends the not_started field with the missing input, before the engine', () => {
+    const event = { name: 'sign_form_detection', properties: { outcome: 'failure', error_code: 'not_started', missing: 'document' } } as const;
+    expect(eventCommands(event, 'chromium-158', '2026-10-01')[0]).toEqual([
+      'HINCRBY', 'events:2026-10-01', 'sign_form_detection|failure|not_started|document|chromium-158', 1,
+    ]);
+  });
+});
+
 describe('eventCommands page kind', () => {
   it('counts a detection success with its page kind in the field', () => {
     const event = { name: 'sign_form_detection', properties: { outcome: 'success', field_count_bucket: 'none', page_kind: 'vector' } } as const;

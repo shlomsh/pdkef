@@ -153,12 +153,19 @@ export async function loadPdf({
     setAnnouncement(message);
   };
 
+  // Where the open is waiting, so a timeout can say which stage hung (the person only sees "too long").
+  let stage: 'pdfjs_import' | 'parse' | 'permissions' | 'on_document' = 'pdfjs_import';
+
   const timeoutId = window.setTimeout(() => {
     if (!isCurrent()) return;
     loadIdRef.current++;
     if (restored) void clearDraft(); // reason: clearDraft goes through draftStore, which reports its own failure
     setStatus('error');
     setAnnouncement(t.timeout);
+    // A hung open used to be invisible to us; the stage tells a stuck engine import from a stuck parse.
+    const timeoutError = new Error(`PDF open timed out after 20s at ${stage}`);
+    timeoutError.name = 'PdfOpenTimeout';
+    reportError('pdf_render', timeoutError, `load_timeout_${stage}`);
     // Last, so the error state is already written; cancel only releases the task and document, and
     // the rejection it causes is dropped by the `isCurrent()` guard in the catch below.
     controller.cancel();
@@ -168,6 +175,7 @@ export async function loadPdf({
     const lib = await getPdfjs();
     if (!isCurrent()) return;
     loadingTask = lib.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
+    stage = 'parse';
     document = await loadingTask.promise;
     if (!isCurrent()) {
       // A loading task can resolve at the exact moment it is replaced. Its
@@ -177,6 +185,7 @@ export async function loadPdf({
       return;
     }
     if (onNeedsUnlock) {
+      stage = 'permissions';
       const protection = classifyPdfOpen({ opened: true, permissions: await document.getPermissions() });
       if (!isCurrent()) return;
       if (protection === 'owner-restricted') {
@@ -185,6 +194,7 @@ export async function loadPdf({
       }
     }
     published = true;
+    stage = 'on_document';
     await onDocument(document, isCurrent);
     if (!isCurrent()) return;
     completed = true;

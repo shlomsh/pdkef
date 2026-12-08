@@ -2775,3 +2775,68 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     }
   });
 });
+
+describe('an empty hashed script is never kept', () => {
+  // An empty body is a valid ES module: stored once, it breaks `import()` of that chunk for good.
+  const CHUNK = 'https://pdkef.test/_astro/chunk.A1.js';
+  const request = () => new Request(CHUNK);
+  const settle = async (worker, ids) => {
+    const { response, background } = await dispatchFetch(worker, request(), ids);
+    await awaitAll(background);
+    return response;
+  };
+
+  it('serves an empty chunk from the network on a runtime fetch without storing it', async () => {
+    const worker = createWorker((async () => new Response('', { status: 200 })), []);
+    const response = await settle(worker);
+    expect(response.status).toBe(200);
+    expect(await worker.holds(CHUNK)).toBe(false);
+  });
+
+  // A cache hit is checked off the page's path, so a warm load never waits for a full read:
+  // the empty copy is served once (the page's loader reloads on it) and dropped behind it.
+  it('serves an empty cached chunk once, drops it, and the next request stores the network body', async () => {
+    let fetched = 0;
+    const worker = createWorker((async () => { fetched++; return new Response('export default 1;'); }), []);
+    await worker.store(CHUNK, new Response(''));
+    const first = await settle(worker);
+    expect((await first.arrayBuffer()).byteLength).toBe(0);
+    expect(fetched).toBe(0);
+    expect(await worker.holds(CHUNK)).toBe(false);
+    const second = await settle(worker);
+    expect(await second.text()).toBe('export default 1;');
+    expect(await (await worker.stored(CHUNK)).text()).toBe('export default 1;');
+  });
+
+  it('keeps serving a non-empty cached chunk without asking the network', async () => {
+    let fetched = 0;
+    const worker = createWorker((async () => { fetched++; return new Response('export default 2;'); }), []);
+    await worker.store(CHUNK, new Response('export default 1;'));
+    expect(await (await settle(worker)).text()).toBe('export default 1;');
+    expect(fetched).toBe(0);
+    expect(await worker.holds(CHUNK)).toBe(true);
+  });
+
+  it('does not precache an empty hashed chunk at install, and keeps a non-empty one', async () => {
+    const worker = createWorker(manifestResponder(['/', '/_astro/empty.A1.js', '/_astro/full.B1.js'], (pathname) => (pathname === '/_astro/empty.A1.js' ? new Response('') : new Response('export {};'))));
+    await dispatchInstall(worker);
+    await untilHeld(worker, '/', '/_astro/full.B1.js');
+    expect(await worker.holds('https://pdkef.test/_astro/full.B1.js')).toBe(true);
+    expect(await worker.holds('https://pdkef.test/_astro/empty.A1.js')).toBe(false);
+  });
+
+  it('serves and stores a non-empty chunk as before, and answers a hit from the cache', async () => {
+    const worker = createWorker((async () => new Response('export default 2;')), []);
+    expect(await (await settle(worker)).text()).toBe('export default 2;');
+    expect(await (await worker.stored(CHUNK)).text()).toBe('export default 2;');
+    worker.site = offline;
+    expect(await (await settle(worker)).text()).toBe('export default 2;');
+  });
+
+  it('still stores an empty file that is not a hashed script', async () => {
+    const worker = createWorker((async () => new Response('')), []);
+    const { background } = await dispatchFetch(worker, new Request('https://pdkef.test/_astro/empty.A1.css'));
+    await awaitAll(background);
+    expect(await worker.holds('https://pdkef.test/_astro/empty.A1.css')).toBe(true);
+  });
+});

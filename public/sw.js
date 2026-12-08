@@ -400,6 +400,19 @@ function isHashedUrl(url) {
   return url.startsWith('/_astro/');
 }
 
+// An empty body is a valid ES module, so a zero-byte 200 for a hashed script,
+// once cached, would make `import()` of it resolve with no exports for good.
+// Judged on the body (a clone, taken before the first await), since a compressed
+// or chunked reply has no length.
+async function isEmptyScript(pathname, response) {
+  if (!isHashedUrl(pathname) || !/\.m?js$/.test(pathname)) return false;
+  try {
+    return (await response.clone().blob()).size === 0;
+  } catch {
+    return false;
+  }
+}
+
 // Which manifest URLs install copies out of a previous build's cache and which
 // it fetches. Pure: previouslyCached is the set of pathnames those caches hold.
 // A hashed URL already held there is copied. An unhashed one held there with a
@@ -642,6 +655,12 @@ async function precacheUrls(cache, urls, previousCaches, { skipCached = false, h
         if (!response.ok) throw new Error(`Failed to precache ${url}: ${response.status}`);
         const expected = hashes[url];
         if (!expected) {
+          if (isHashedUrl(url) && /\.m?js$/.test(url)) {
+            const bytes = await trackProgress(response, touch).arrayBuffer();
+            if (bytes.byteLength === 0) throw new Error(`Failed to precache ${url}: empty script`);
+            await asStorage(() => cache.put(url, new Response(bytes, { status: response.status, statusText: response.statusText, headers: response.headers })));
+            return;
+          }
           await asStorage(() => cache.put(url, trackProgress(response, touch)));
           return;
         }
@@ -1535,14 +1554,21 @@ self.addEventListener('fetch', (event) => {
       if (!isHashedUrl(url.pathname)) return fetch(request);
     }
     const cached = await cache.match(request.url);
-    if (cached) return cached;
+    if (cached) {
+      // Checked behind the response, so a warm load never waits on a full read. An empty copy is
+      // served this once (the page's loader reloads on a module without exports) and dropped.
+      event.waitUntil(isEmptyScript(url.pathname, cached)
+        .then((empty) => (empty ? cache.delete(request.url) : undefined))
+        .catch(() => {}));
+      return cached;
+    }
     const response = await fetch(request);
     if (response.ok) {
       // The page gets the network response now; whether this build's cache
       // may keep it is decided on the clone, in the background.
       const copy = response.clone();
       event.waitUntil(mayStore(cache, url.pathname, copy)
-        .then((ok) => (ok ? cache.put(request.url, copy) : undefined))
+        .then(async (ok) => (ok && !await isEmptyScript(url.pathname, copy) ? cache.put(request.url, copy) : undefined))
         .catch(() => {}));
     }
     return response;

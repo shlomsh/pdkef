@@ -4,6 +4,7 @@ import {
   EXPORT_ERROR_CODES,
   FIELD_COUNT_BUCKETS,
   PAGE_KINDS,
+  FORM_DETECTION_MISSING,
   PAGE_TREE_OUTCOMES,
   PAGE_TREE_ROOTS,
   PAGE_TREE_SHAPES,
@@ -141,6 +142,23 @@ describe('parseMaintenanceEvent rejects', () => {
     expect(
       parseMaintenanceEvent({ name: 'sign_export', properties: { outcome: 'success', duration_bucket: 'under_1s', page_kind: 'text' } }),
     ).toBeNull();
+  });
+
+  it('missing: each value on not_started, and nowhere else', () => {
+    expect([...FORM_DETECTION_MISSING]).toEqual(['document', 'pages', 'bytes', 'several']);
+    for (const missing of FORM_DETECTION_MISSING) {
+      expect(parseMaintenanceEvent({ name: 'sign_form_detection', properties: { outcome: 'failure', error_code: 'not_started', missing } })?.properties).toEqual({
+        outcome: 'failure',
+        error_code: 'not_started',
+        missing,
+      });
+    }
+    for (const bad of ['all', '', 'Document', 'document ', null, undefined, 1, ['document']]) {
+      expect(parseMaintenanceEvent({ name: 'sign_form_detection', properties: { outcome: 'failure', error_code: 'not_started', missing: bad } })).toBeNull();
+    }
+    expect(parseMaintenanceEvent({ name: 'sign_form_detection', properties: { outcome: 'failure', error_code: 'cancelled', missing: 'document' } })).toBeNull();
+    expect(parseMaintenanceEvent({ name: 'sign_form_detection', properties: { outcome: 'success', field_count_bucket: 'none', missing: 'document' } })).toBeNull();
+    expect(parseMaintenanceEvent({ name: 'sign_export', properties: { outcome: 'success', duration_bucket: 'under_1s', missing: 'document' } })).toBeNull();
   });
 
   it('crossed shapes', () => {

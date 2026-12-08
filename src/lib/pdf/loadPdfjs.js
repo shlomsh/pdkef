@@ -3,7 +3,7 @@ import { installPdfjsPolyfills } from './pdfjsPolyfills.js';
 
 /**
  * Sets pdf.js up around an import the caller supplies. Callers use `getPdfjs()` below;
- * this stays exported for a test that passes the legacy build.
+ * this stays exported for tests that pass a legacy build or a broken module.
  *
  * Installs the built-ins an older browser lacks before pdf.js is first imported (it
  * calls some at load, DEBT-42), and points pdf.js at the bundled worker, which installs
@@ -11,10 +11,20 @@ import { installPdfjsPolyfills } from './pdfjsPolyfills.js';
  *
  * @param {() => Promise<typeof import('pdfjs-dist')>} importPdfjs
  * @returns {Promise<typeof import('pdfjs-dist')>}
+ * @testSeam
  */
-async function loadPdfjs(importPdfjs) {
+export async function loadPdfjs(importPdfjs) {
   installPdfjsPolyfills();
   const pdfjsLib = await importPdfjs();
+  // A cached empty chunk can resolve to a module without its API. The browser keeps that
+  // module record for the page's life, so only a reload helps: the message hands it to the reload path.
+  // GlobalWorkerOptions is a class in pdf.js (typeof 'function'), so only its presence is checked.
+  if (typeof pdfjsLib?.getDocument !== 'function' || !pdfjsLib?.GlobalWorkerOptions) {
+    const empty = !pdfjsLib || Object.keys(pdfjsLib).length === 0;
+    const error = new Error('pdkef:chunk-interface-mismatch: pdf.js arrived without its API');
+    error.name = empty ? 'PdfjsModuleEmpty' : 'PdfjsModulePartial';
+    throw error;
+  }
   pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
   return pdfjsLib;
 }

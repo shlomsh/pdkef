@@ -15,6 +15,14 @@ describe('formDetectionEvent', () => {
     expect(formDetectionEvent({ ...base, detection: 'failed', detectionError: new Error('x') })?.properties).toMatchObject({ outcome: 'failure' });
   });
 
+  it('passes the missing input through on a run that never started', () => {
+    expect(formDetectionEvent({ ...base, detection: 'not-started', detectionMissing: 'bytes' })?.properties).toEqual({
+      outcome: 'failure',
+      error_code: 'not_started',
+      missing: 'bytes',
+    });
+  });
+
   it('reports a finished walk as a bucketed count with the first page kind', () => {
     const event = formDetectionEvent({ ...base, detection: 'done', pageKind: 'text' });
     expect(event?.properties).toMatchObject({ outcome: 'success', page_kind: 'text' });

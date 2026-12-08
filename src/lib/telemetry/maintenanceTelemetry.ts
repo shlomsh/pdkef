@@ -20,6 +20,7 @@ import type {
   ExportErrorCode,
   FieldCountBucket,
   PageKind,
+  FormDetectionMissing,
   PageTreeRoots,
   PageTreeShape,
   MaintenanceEvent,
@@ -124,12 +125,13 @@ export function signFormDetectionFailed(error: unknown): MaintenanceEvent {
  * The run never happened: the bytes, the page count or the pdf.js document
  * were not all there when the effect ran, and it returned early. Worth its
  * own code because it is the only outcome with no exception behind it, so a
- * rate here is the only way it is visible in aggregate at all.
+ * rate here is the only way it is visible in aggregate at all. `missing` says
+ * which input was absent, off a closed list; left out when it is not known.
  */
-export function signFormDetectionNotStarted(): MaintenanceEvent {
+export function signFormDetectionNotStarted(missing?: FormDetectionMissing): MaintenanceEvent {
   return Object.freeze({
     name: 'sign_form_detection',
-    properties: Object.freeze({ outcome: 'failure', error_code: 'not_started' }),
+    properties: Object.freeze({ outcome: 'failure', error_code: 'not_started', ...(missing ? { missing } : {}) }),
   });
 }
 

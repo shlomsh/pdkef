@@ -25,7 +25,7 @@ export function formDetectionEvent(regions: FormFieldRegions): MaintenanceEvent 
     case 'pending':
       return null;
     case 'not-started':
-      return signFormDetectionNotStarted();
+      return signFormDetectionNotStarted(regions.detectionMissing);
     case 'unavailable':
       return signFormDetectionUnavailable();
     case 'failed':

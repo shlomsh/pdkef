@@ -56,6 +56,16 @@ export const FORM_DETECTION_ERROR_CODES = [...EXPORT_ERROR_CODES, 'modules_unava
 type FormDetectionErrorCode = (typeof FORM_DETECTION_ERROR_CODES)[number];
 
 /**
+ * Which of a detection run's three inputs (the bytes, the page count, the
+ * pdf.js document) were missing when it never started: one of them, or
+ * `several` when more than one was. Sent only with `not_started`; never
+ * document content.
+ * @testSeam
+ */
+export const FORM_DETECTION_MISSING = ['document', 'pages', 'bytes', 'several'] as const;
+export type FormDetectionMissing = (typeof FORM_DETECTION_MISSING)[number];
+
+/**
  * A PDF whose page list could not be read as written (DEBT-54), one event per
  * such failure. `shape` is what the catalog's /Pages was: it had no key, it
  * pointed at an object the parser does not hold, or at something that is not a
@@ -133,7 +143,7 @@ type SignExportProperties =
 /** The detection walk's outcome. No duration: it is not a performance question. */
 type FormDetectionProperties =
   | Readonly<{ outcome: 'success'; field_count_bucket: FieldCountBucket; page_kind?: PageKind }>
-  | Readonly<{ outcome: 'failure'; error_code: FormDetectionErrorCode }>;
+  | Readonly<{ outcome: 'failure'; error_code: FormDetectionErrorCode; missing?: FormDetectionMissing }>;
 
 /**
  * Keyed on the name, so `sign_export` cannot be handed a field count and have
@@ -189,6 +199,10 @@ function parseDetection(p: Record<string, unknown>): FormDetectionProperties | n
   if (p.outcome === 'failure' && exactKeys(p, ['outcome', 'error_code'])) {
     if (!has(FORM_DETECTION_ERROR_CODES, p.error_code)) return null;
     return Object.freeze({ outcome: 'failure', error_code: p.error_code as FormDetectionErrorCode });
+  }
+  if (p.outcome === 'failure' && p.error_code === 'not_started' && exactKeys(p, ['outcome', 'error_code', 'missing'])) {
+    if (!has(FORM_DETECTION_MISSING, p.missing)) return null;
+    return Object.freeze({ outcome: 'failure', error_code: 'not_started', missing: p.missing as FormDetectionMissing });
   }
   return null;
 }
@@ -262,13 +276,13 @@ export function parseMaintenanceEvent(value: unknown): MaintenanceEvent | null {
 
 /**
  * The counter field an event is stored under, with the browser family the
- * endpoint derived: `sign_form_detection|failure|not_started|ios-17`,
+ * endpoint derived: `sign_form_detection|failure|not_started|document|ios-17`,
  * `sign_export|success|under_5s|chromium-140`,
  * `sw_install|failure|storage|0|chromium-140`. Values in a fixed order, so one
  * outcome is always one field.
  */
 export function maintenanceEventField(event: MaintenanceEvent, engine: string): string {
   const p = event.properties as Record<string, string>;
-  const detail = [p.field_count_bucket, p.page_kind, p.shape, p.roots, p.duration_bucket, p.error_code, p.reason, p.missed, p.long_edge].filter(Boolean);
+  const detail = [p.field_count_bucket, p.page_kind, p.shape, p.roots, p.duration_bucket, p.error_code, p.reason, p.missed, p.long_edge, p.missing].filter(Boolean);
   return [event.name, p.outcome, ...detail, engine].join('|');
 }

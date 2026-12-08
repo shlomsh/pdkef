@@ -101,7 +101,8 @@ page 1 has a text layer, line or box ink, only an image, or none of these), and
 one `error_code` on failure (`modules_unavailable` when the detector's own
 chunks never loaded, which is what a shell cached from before a deploy does,
 and `not_started` when the run never happened because its inputs were not all
-there - the one outcome with no exception behind it).
+there - the one outcome with no exception behind it; it also says which input was
+missing, from a closed list: `document`, `pages`, `bytes` or `several`).
 It answers one question no other signal can - whether detection is coming back
 empty in the wild, and whether it is empty because the document has nothing in
 it or because the detector never ran. `page_kind` (FORM-35) tells us how often

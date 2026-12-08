@@ -131,12 +131,12 @@ describe('anonymous maintenance telemetry', () => {
   // its inputs were not all there. Nothing throws, so a rate here is the only
   // way it is visible at all.
   it('gives a run that never started its own code too', () => {
-    expect(signFormDetectionNotStarted()).toEqual({
+    expect(signFormDetectionNotStarted('document')).toEqual({
       name: 'sign_form_detection',
-      properties: { outcome: 'failure', error_code: 'not_started' },
+      properties: { outcome: 'failure', error_code: 'not_started', missing: 'document' },
     });
     const codes = [
-      signFormDetectionNotStarted(),
+      signFormDetectionNotStarted('several'),
       signFormDetectionUnavailable(),
       signFormDetectionFailed(new TypeError('boom')),
     ].map((event) => (event.properties as { error_code: string }).error_code);

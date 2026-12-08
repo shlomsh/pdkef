@@ -86,6 +86,7 @@ describe('useFormFieldRegions detection state', () => {
     // never leave this module.
     expect(regions.detectionIssue).toContain('bytes=4096');
     expect(regions.detectionIssue).toContain('pages=3');
+    expect(regions.detectionMissing).toBe('document');
   });
 
   it('names an empty or detached buffer as such, rather than letting it look like an empty form', async () => {
@@ -95,6 +96,7 @@ describe('useFormFieldRegions detection state', () => {
     expect(regions.detection).toBe('not-started');
     expect(regions.detectionIssue).toContain('0 bytes');
     expect(regions.detectionIssue).toContain('empty or detached');
+    expect(regions.detectionMissing).toBe('bytes');
   });
 
   // The blank editor before a file is chosen is not a bail, and saying so
