@@ -23,8 +23,9 @@ reviewNotes: >-
 # 12-08 (SEO-42): English title tail became "No Upload, No Login, No Ads"; the Hebrew title stays. Hash refreshed mechanically.
 # 12-08 (SEO-42): English subhead opens "Shrink or resize a PDF" for resize queries; the Hebrew subhead stays. Hash refreshed mechanically.
 # 12-08: English step 2 became "Pick how small" (the picker's label); the Hebrew step follows as "בחרו כמה לכווץ"; Shlomi approved it. Hash refreshed mechanically.
+# 12-08 (PDK-128 follow-on): seoTitle leads with כיווץ and הקטנת and drops 100KB (no Hebrew query in 28 days has it); tail בלי מנוי ובלי הרשמה, Shlomi's pick.
 sourceHash: 'fnv1a64:66aae5f84d0a1a8e'
-seoTitle: 'כיווץ קובץ PDF ל-100KB בחינם - הקטנת גודל | PDkef'
+seoTitle: 'כיווץ והקטנת קובץ PDF בחינם, בלי מנוי ובלי הרשמה | PDkef'
 seoDescription: >-
   כווצו קובץ PDF ל-100KB בחינם, ישירות בדפדפן. גם דחיסת PDF וגם הקטנת קובץ
   PDF, בלי העלאה לשרת. אם אי אפשר להגיע ליעד, נגיד את זה במקום לנחש. בלי
