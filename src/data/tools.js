@@ -589,7 +589,7 @@ export const tools = [
     faqIconPos: 'tr',
     steps: [
       { title: 'Open your PDF', text: 'Select or drag in the file you want to compress. It stays on your device.' },
-      { title: 'Choose a level', text: 'Your PDF is compressed at once at the Balanced level. Pick another level (Smallest, Balanced, or Sharpest), or select Exact size and enter a specific limit like 100 KB, 200 KB, or 1 MB.' },
+      { title: 'Pick how small', text: 'Your PDF shrinks right away at Balanced. Pick Smallest or Sharpest instead, or Exact size and enter a limit like 100 KB, 200 KB, or 1 MB.' },
       { title: 'Compress and download', text: 'Compare page 1 before and after with the sizes shown, and download your compressed file.' },
     ],
     faq: [
