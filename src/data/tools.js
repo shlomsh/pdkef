@@ -576,7 +576,7 @@ export const tools = [
     h1: 'Compress PDF to 100KB Free: Reduce File Size',
     h1Name: 'Compress PDF to 100KB',
     subhead:
-      'Shrink a PDF to a size limit like 100KB, for application portals and upload forms that cap the file. The images inside get smaller, while text and links stay exactly as they are. Free, open source, and your file stays on your device.',
+      'Shrink or resize a PDF to a size limit like 100KB, for application portals and upload forms that cap the file. The images inside get smaller, while text and links stay exactly as they are. Free, open source, and your file stays on your device.',
     ariaLabel: 'PDF compress tool',
     aboutHeading: 'How to compress a PDF online for free',
     aboutLead:
