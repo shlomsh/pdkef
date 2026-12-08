@@ -22,12 +22,13 @@ reviewNotes: >-
   h1's second line says אונליין, בחינם וללא הרשמה, Shlomi's words, after he
   read the first screen. 12-08: new seoTitle tail, PDK-128 CTR test (Shlomi).
 # 12-08 (PDK-128), before Google showed that tail: it becomes אין גרסה בתשלום and the description says מוצר ישראלי, Shlomi's pick and wording. The lead איחוד ומיזוג stays: in 28 days איחוד queries had 5,396 impressions, מיזוג 2,616.
+# 12-08: the description ends בלי הרשמה ובלי אותיות קטנות instead of בלי סימן מים, Shlomi's wording.
 sourceHash: 'fnv1a64:032cb8203f4a7c78'
 seoTitle: 'איחוד ומיזוג קבצי PDF בחינם, אין גרסה בתשלום | PDkef'
 seoDescription: >-
   אחדו קבצי PDF ותמונות לקובץ אחד, בחינם ובלי הגבלה: גררו לסדר הרצוי
   והורידו. מוצר ישראלי שרץ בדפדפן, הקבצים לא עולים לשום שרת. בלי הרשמה ובלי
-  סימן מים.
+  אותיות קטנות.
 schemaName: 'PDkef - איחוד PDF'
 toolName: 'איחוד PDF'
 h1: 'איחוד קבצי PDF אונליין, בחינם וללא הרשמה'
