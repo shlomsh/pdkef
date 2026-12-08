@@ -338,7 +338,7 @@ export const tools = [
       'Combine multiple PDFs into one document, in any order, with no page limit or watermark.',
     sitemapPriority: '0.9',
     sitemapChangefreq: 'monthly',
-    seoTitle: 'Merge PDF Online Free - Combine PDFs in Your Browser | PDkef',
+    seoTitle: 'Merge PDF Online Free - No Subscription, No Signup | PDkef',
     seoDescription:
       'Merge PDF files online for free, with no file limit. Drag, reorder, and combine PDFs on your device. No upload, no signup, no watermark.',
     schemaName: 'PDkef - Merge PDF',
