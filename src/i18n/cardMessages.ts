@@ -189,7 +189,7 @@ const hebrewGuideCards: Record<string, CardCopy> = {
   },
   'sign-pdf-in-your-language': {
     title: 'חתימה בשפה שלכם',
-    description: 'איזה גופן מצייר איזו שפה, לפי קובצי הגופן בפועל.',
+    description: 'איזה גופן מצייר איזו שפה, לפי קבצי הגופן בפועל.',
   },
 };
 

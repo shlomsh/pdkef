@@ -417,7 +417,7 @@ export const hebrewCompressMessages: CompressMessages = {
   batchSharedSuccessfully: 'התמונות המכווצות שותפו.',
   batchSharingCanceled: 'השיתוף בוטל. התמונות המכווצות עדיין מוכנות.',
   batchLeftOutPdfOne: 'השארנו בחוץ את "{name}". פתחו PDF לבד כדי לכווץ אותו.',
-  batchLeftOutPdfMany: 'השארנו בחוץ {count} קובצי PDF. פתחו PDF לבד כדי לכווץ אותו.',
+  batchLeftOutPdfMany: 'השארנו בחוץ {count} קבצי PDF. פתחו PDF לבד כדי לכווץ אותו.',
 };
 
 // LOC-ID pilot: Indonesian UI catalogue, not yet reviewed by a native speaker.
