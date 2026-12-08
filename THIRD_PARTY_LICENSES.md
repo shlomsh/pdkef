@@ -55,7 +55,7 @@ The approved runtime licenses are MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clau
 | [signature_pad](https://github.com/szimek/signature_pad) | 5.1.4 | MIT |
 | [sortablejs](https://github.com/SortableJS/Sortable) | 1.15.7 | MIT |
 | [tabbable](https://github.com/focus-trap/tabbable#readme) | 6.5.0 | MIT |
-| [tslib](https://www.typescriptlang.org/) | 2.8.1 | 0BSD |
+| [tslib](https://www.typescriptlang.org/) | 2.9.1 | 0BSD |
 | [unicode-properties](https://github.com/devongovett/unicode-properties) | 2.0.2 | MIT |
 | [unicode-trie](https://github.com/devongovett/unicode-trie) | 3.0.0 | MIT |
 
@@ -1439,7 +1439,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### tslib (2.8.1) - 0BSD
+### tslib (2.9.1) - 0BSD
 
 Microsoft Corp.
 

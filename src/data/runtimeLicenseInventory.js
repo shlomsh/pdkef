@@ -218,7 +218,7 @@ export const RUNTIME_LICENSE_PACKAGES = [
   },
   {
     "name": "tslib",
-    "version": "2.8.1",
+    "version": "2.9.1",
     "license": "0BSD",
     "url": "https://www.typescriptlang.org/"
   },
