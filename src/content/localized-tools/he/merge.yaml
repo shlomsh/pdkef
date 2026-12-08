@@ -18,11 +18,11 @@ reviewNotes: >-
   photos FAQ (MERGE-22); 11-03: Drive FAQ gains the Open with route
   (MERGE-27). Those three Hebrew answers are AI drafts pending review. Hash
   refreshed at each English change. 11-08: seoTitle and seoDescription gain
-  "לקובץ אחד" and images from the GSC and autocomplete query read (LOC-03),
-  approved by Shlomi. 11-08: h1's second line says אונליין, בחינם וללא הרשמה,
-  Shlomi's words, after he read the first screen.
+  "לקובץ אחד" and images (LOC-03 query read), approved by Shlomi. 11-08:
+  h1's second line says אונליין, בחינם וללא הרשמה, Shlomi's words, after he
+  read the first screen. 12-08: new seoTitle tail, PDK-128 CTR test (Shlomi).
 sourceHash: 'fnv1a64:a2af572dda1e8a51'
-seoTitle: 'איחוד ומיזוג קבצי PDF לקובץ אחד, בחינם ובלי העלאה | PDkef'
+seoTitle: 'איחוד ומיזוג קבצי PDF בחינם, בלי מנוי ובלי הרשמה | PDkef'
 seoDescription: >-
   אחדו קבצי PDF ותמונות לקובץ אחד, בחינם ובלי הגבלה: גררו לסדר הרצוי
   והורידו. הכול קורה בדפדפן, הקבצים לא עולים לשום שרת. בלי הרשמה ובלי סימן
