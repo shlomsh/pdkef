@@ -363,6 +363,43 @@
   transition: opacity 0.25s var(--ease-out);
 }
 
+/* Live numbers while a page is dragged. Sortable reorders the DOM during the
+   gesture but the plan (and so each rendered number) only changes on drop, so
+   the numbers would show the old order mid-drag. A CSS counter over the DOM
+   order takes over for the length of the drag. It counts output pages only,
+   like the rendered number: a skipped page adds one for its own label (it
+   shows the position it would take) and takes it back on the next sibling.
+   Sortable's floating copy is not counted and shows no number; the slot
+   carries it. */
+:global(html[data-page-dragging]) .grid {
+  counter-reset: page;
+}
+
+:global(html[data-page-dragging]) .grid > .page:not([data-skipped], :global(.sortable-fallback)) {
+  counter-increment: page;
+}
+
+:global(html[data-page-dragging]) .grid > .page[data-skipped]:not(:global(.sortable-fallback)) .number {
+  counter-increment: page;
+}
+
+:global(html[data-page-dragging]) .grid > .page[data-skipped]:not(:global(.sortable-fallback)) .skipped-word {
+  counter-increment: page -1;
+}
+
+:global(html[data-page-dragging]) .grid > .page .number {
+  font-size: 0;
+}
+
+:global(html[data-page-dragging]) .grid > .page .number::after {
+  content: counter(page);
+  font-size: 0.78rem;
+}
+
+:global(html[data-page-dragging]) .grid > :global(.sortable-fallback) .number {
+  visibility: hidden;
+}
+
 .skipped-word {
   margin-top: -0.25rem;
   font-size: 0.7rem;

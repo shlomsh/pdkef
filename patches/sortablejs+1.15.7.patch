@@ -1,0 +1,61 @@
+diff --git a/node_modules/sortablejs/modular/sortable.esm.js b/node_modules/sortablejs/modular/sortable.esm.js
+index 3941579..f3c6493 100644
+--- a/node_modules/sortablejs/modular/sortable.esm.js
++++ b/node_modules/sortablejs/modular/sortable.esm.js
+@@ -1818,7 +1818,7 @@ Sortable.prototype = /** @lends Sortable.prototype */{
+           pastFirstInvertThresh = false;
+           isCircumstantialInvert = !differentRowCol && options.invertSwap || differentLevel;
+         }
+-        direction = _getSwapDirection(evt, target, targetRect, vertical, differentRowCol ? 1 : options.swapThreshold, options.invertedSwapThreshold == null ? options.swapThreshold : options.invertedSwapThreshold, isCircumstantialInvert, lastTarget === target);
++        direction = _getSwapDirection(_rtlMirror(evt, this.el), target, _rtlMirror(targetRect, this.el), vertical, differentRowCol ? 1 : options.swapThreshold, options.invertedSwapThreshold == null ? options.swapThreshold : options.invertedSwapThreshold, isCircumstantialInvert, lastTarget === target);
+         var sibling;
+         if (direction !== 0) {
+           // Check if target is beside dragEl in respective direction (ignoring hidden elements)
+@@ -2242,15 +2242,43 @@ function _disableDraggable(el) {
+ function _unsilent() {
+   _silent = false;
+ }
++/**
++ * In a right-to-left container the inline axis runs from right to left, so
++ * "after" is further left. Every horizontal comparison below is written for
++ * left-to-right; mirroring x (negating it, which swaps left and right) lets
++ * the same comparisons read in the container's own direction.
++ * @param  {Object} rectOrEvt   A rect ({ left, right, top, bottom }) or a pointer event
++ * @param  {HTMLElement} el     The sortable container
++ * @return {Object}             The value as is (LTR), or a mirrored copy (RTL)
++ */
++function _rtlMirror(rectOrEvt, el) {
++  if (!rectOrEvt || css(el, 'direction') !== 'rtl') return rectOrEvt;
++  if ('clientX' in rectOrEvt) {
++    return {
++      clientX: -rectOrEvt.clientX,
++      clientY: rectOrEvt.clientY
++    };
++  }
++  return {
++    top: rectOrEvt.top,
++    bottom: rectOrEvt.bottom,
++    height: rectOrEvt.height,
++    width: rectOrEvt.width,
++    left: -rectOrEvt.right,
++    right: -rectOrEvt.left
++  };
++}
+ function _ghostIsFirst(evt, vertical, sortable) {
+-  var firstElRect = getRect(getChild(sortable.el, 0, sortable.options, true));
+-  var childContainingRect = getChildContainingRectFromElement(sortable.el, sortable.options, ghostEl);
++  var firstElRect = _rtlMirror(getRect(getChild(sortable.el, 0, sortable.options, true)), sortable.el);
++  var childContainingRect = _rtlMirror(getChildContainingRectFromElement(sortable.el, sortable.options, ghostEl), sortable.el);
++  evt = _rtlMirror(evt, sortable.el);
+   var spacer = 10;
+   return vertical ? evt.clientX < childContainingRect.left - spacer || evt.clientY < firstElRect.top && evt.clientX < firstElRect.right : evt.clientY < childContainingRect.top - spacer || evt.clientY < firstElRect.bottom && evt.clientX < firstElRect.left;
+ }
+ function _ghostIsLast(evt, vertical, sortable) {
+-  var lastElRect = getRect(lastChild(sortable.el, sortable.options.draggable));
+-  var childContainingRect = getChildContainingRectFromElement(sortable.el, sortable.options, ghostEl);
++  var lastElRect = _rtlMirror(getRect(lastChild(sortable.el, sortable.options.draggable)), sortable.el);
++  var childContainingRect = _rtlMirror(getChildContainingRectFromElement(sortable.el, sortable.options, ghostEl), sortable.el);
++  evt = _rtlMirror(evt, sortable.el);
+   var spacer = 10;
+   return vertical ? evt.clientX > childContainingRect.right + spacer || evt.clientY > lastElRect.bottom && evt.clientX > lastElRect.left : evt.clientY > childContainingRect.bottom + spacer || evt.clientX > lastElRect.right && evt.clientY > lastElRect.top;
+ }
