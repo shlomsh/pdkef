@@ -222,6 +222,13 @@
           "gate": "where the hide-a-word intent goes instead",
           "verdict": "na",
           "source": "Trends read in Chrome 2026-12-09; the intent likely sits inside generic edit pdf, mostly in English"
+        },
+        {
+          "metric": "Trends, IL, 12 months (12-09), long tail: לטשטש pdf, להסתיר טקסט ב pdf, למחוק טקסט מ pdf, טשטוש תעודת זהות, טשטוש תמונה, לטשטש תמונה vs איחוד קבצי pdf",
+          "value": "1, 0, 0, 0, 0, 0 vs 52; neighbours עריכת pdf 17, הסרת רקע 12",
+          "gate": "an untapped hide-something cluster in Israel",
+          "verdict": "fail",
+          "source": "Trends read in Chrome 2026-12-09; partial sweep, Related queries and document terms (תלוש שכר) not read"
         }
       ],
       "coverage": {
@@ -916,6 +923,20 @@
           "gate": "which word India uses",
           "verdict": "na",
           "source": "Trends read in Chrome 2026-12-09; blur leads, as in Indonesia, and all of it is English"
+        },
+        {
+          "metric": "Trends, IN, 12 months (12-09), long tail vs merge pdf 78",
+          "value": "masked aadhaar ~1; blur image or photo ~2 (images, not PDF); pdf blur ~0.3; redact pdf, remove text from pdf, black out pdf ~0.1 each (chained, within 2x); neighbours pdf editor 55, edit pdf 22",
+          "gate": "an untapped hide-something cluster in India",
+          "verdict": "na",
+          "source": "Trends read in Chrome 2026-12-09; the one sharp intent is masking an Aadhaar number, about 1% of merge, in English"
+        },
+        {
+          "metric": "Trends, IN, 12 months (12-09): pdf blur kaise kare, pdf me text hide kaise kare, pdf me se text delete, पीडीएफ एडिट vs edit pdf",
+          "value": "0 all vs 73",
+          "gate": "in-language demand",
+          "verdict": "fail",
+          "source": "Trends read in Chrome 2026-12-09; reconfirms LOC-01"
         }
       ]
     },
