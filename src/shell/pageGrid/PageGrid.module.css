@@ -199,13 +199,37 @@
   box-shadow: var(--shadow-lg);
 }
 
-.page.is-ghost {
-  opacity: 0.35;
+/* The placeholder where the dragged page will land: a solid, tinted slot the
+   size of the thumbnail, its contents hidden, so the drop target reads as an
+   empty place rather than a faded copy. The number stays, showing the new
+   position. */
+.page.is-ghost .thumb-box {
+  background: var(--color-primary-tint);
+  border: 2px dashed var(--color-primary);
+  box-shadow: none;
 }
 
-.page.is-ghost .thumb-box {
-  background: var(--color-primary-soft);
-  border: 1px dashed var(--color-primary);
+.page.is-ghost .thumb-box > * {
+  visibility: hidden;
+}
+
+.page.is-ghost .cell-tag {
+  visibility: hidden;
+}
+
+/* The whole grid is the drop area for the length of a drag: a tinted field with a
+   dashed edge, so there is one clear region to move the page within. */
+:global(html[data-page-dragging]) .grid {
+  background: color-mix(in srgb, var(--color-primary-tint) 35%, transparent);
+  outline: 2px dashed var(--color-primary);
+  outline-offset: -2px;
+  transition: background 120ms ease;
+}
+
+/* The page in the hand: lifted and a touch larger than its neighbours. */
+:global(.sortable-fallback) .thumb-box {
+  box-shadow: var(--shadow-lg);
+  transform: scale(1.04);
 }
 
 .page.is-dragging {
