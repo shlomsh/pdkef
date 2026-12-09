@@ -9,14 +9,12 @@ import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 type LoadStatus = 'loading' | 'editing' | 'error';
 
 /**
- * LOC-16: loadPdf.ts is shared by Sign and Redact, and Redact's editor stays
- * English (LOC-02's pilot decision unchanged), so this takes its own small,
- * locally-typed message overrides rather than the whole SignMessages
- * catalogue - every field defaults to the exact English string this module
- * always rendered, so Redact (which passes none of this) is unaffected.
- * PdfSignTool.tsx sources its overrides from SignMessages's matching
- * `pdfLoadTimeout`/`pdfLoadFailedGeneric`/`pdfRestoredTemplate`/
- * `pdfLoadedTemplate` keys.
+ * LOC-16: loadPdf.ts is shared by Sign and Redact, each with its own
+ * catalogue, so this takes its own small, locally-typed message overrides
+ * rather than either whole catalogue - every field defaults to the exact
+ * English string this module always rendered. PdfSignTool.tsx sources its overrides from SignMessages's
+ * `pdfLoad*`/`pdfRestoredTemplate`/`pdfLoadedTemplate` keys, Redact from
+ * RedactMessages's (tools/redact/lib/sessionMessages.ts).
  */
 export interface PdfLoadMessages {
   timeout?: string;

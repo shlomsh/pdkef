@@ -135,6 +135,11 @@ export const indonesianRedactMessages: RedactMessages = {
   pictureLoadedTemplate: 'Gambar "{name}" dibuka.',
   needsPassword: 'PDF ini memakai kata sandi. Unlock dapat membukanya.',
   ownerRestricted: 'PDF ini dilindungi. Unlock dapat melepas perlindungannya.',
+  pdfLoadTimeout: 'PDF ini terlalu lama dimuat, mungkin rusak. Silakan coba file lain.',
+  pdfLoadTimeoutRestored: 'PDF ini terlalu lama dibuka. Pekerjaan Anda di file ini tetap tersimpan, jadi Anda bisa memuat ulang halaman untuk mencoba lagi.',
+  pdfLoadFailed: 'Gagal memuat file PDF.',
+  pdfRestoredTemplate: 'Draf terakhir "{name}" Anda dipulihkan.',
+  pdfLoadedTemplate: 'PDF "{name}" dimuat dengan {pages} halaman.',
   check: {
     lead: 'Saya mencari di teks, kolom formulir, komentar, penanda, dan detail dokumen pada file yang disimpan. Teks di dalam gambar tidak dapat dicari, jadi Anda yang memutuskan apakah aman untuk dibagikan.',
     checking: 'Memeriksa file yang disimpan...',

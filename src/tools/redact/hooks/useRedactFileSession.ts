@@ -7,6 +7,7 @@ import { resolveWhiteoutColor, resolveRedactBlurStrength } from '../lib/redactSt
 import { isDirty, type RedactAction, type RedactState } from '../state/redactState.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import { redactSessionMessages } from '../lib/sessionMessages.ts';
 
 // RED-14: RedactElement itself now lives in redactElements.ts (see its
 // own comment there for why it isn't just RedactElement, and why that's also
@@ -48,7 +49,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
     setLoadStatus,
     setAnnouncement,
     opensImages: true,
-    messages: { invalidPdf: t.invalidPdf, invalidImage: t.invalidImage, pictureLoadedTemplate: t.pictureLoadedTemplate, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted, load: { offlineNotReady: offlineNotReady } },
+    messages: redactSessionMessages(t, offlineNotReady),
     onNeedsUnlock: setNeedsUnlock,
     initialize: ({ file: selected, preset, restored }) => {
       setNeedsUnlock(null);
