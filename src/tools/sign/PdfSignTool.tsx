@@ -67,6 +67,7 @@ function sessionMessages(t: SignMessages): EditorSessionMessages {
     ownerRestricted: t.protectedOwnerOnlyTitle,
     load: {
       timeout: t.pdfLoadTimeout,
+      timeoutRestored: t.pdfLoadTimeoutRestored,
       loadFailed: t.pdfLoadFailedGeneric,
       offlineNotReady: t.pdfOfflineNotReady,
       restoredTemplate: t.pdfRestoredTemplate,

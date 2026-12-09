@@ -277,6 +277,7 @@ export const indonesianSignMessages: SignMessages = {
   addedShapeDescriptionTemplate: 'Menambahkan {label}',
   addedShapeAnnouncementTemplate: '{label} ditambahkan.',
   pdfLoadTimeout: 'PDF ini terlalu lama dimuat, mungkin rusak. Silakan coba file lain.',
+  pdfLoadTimeoutRestored: 'PDF ini terlalu lama dibuka. Pekerjaan Anda di file ini tetap tersimpan, jadi Anda bisa memuat ulang halaman untuk mencoba lagi.',
   pdfLoadFailedGeneric: 'Gagal memuat file PDF.',
   pdfOfflineNotReady: 'Anda sedang offline, dan alat ini belum selesai bersiap untuk bekerja offline. Sambungkan sekali lagi, lalu buka file itu kembali.',
   pdfRestoredTemplate: 'Draf terakhir "{name}" Anda dipulihkan.',

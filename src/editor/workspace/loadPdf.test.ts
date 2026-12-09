@@ -159,8 +159,22 @@ describe('loadPdf lifecycle', () => {
       await loading;
 
       expect(config.setStatus).toHaveBeenLastCalledWith('error');
-      expect(config.setAnnouncement).toHaveBeenCalledOnce();
+      expect(config.setAnnouncement).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Your work on it is saved'));
       expect(config.clearDraft).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a fresh open that times out keeps the plain timeout message, since nothing is saved yet', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const config = options({ messages: { timeout: 'plain', timeoutRestored: 'saved' } });
+      const loading = loadPdf(config);
+      await vi.mocked(getPdfjs).mock.results[0].value;
+      vi.advanceTimersByTime(20_001);
+      await loading;
+      expect(config.setAnnouncement).toHaveBeenCalledExactlyOnceWith('plain');
     } finally {
       vi.useRealTimers();
     }

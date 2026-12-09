@@ -20,6 +20,8 @@ type LoadStatus = 'loading' | 'editing' | 'error';
  */
 export interface PdfLoadMessages {
   timeout?: string;
+  /** A reopened file that timed out: its saved work is kept, so the message says so (PDK-140). */
+  timeoutRestored?: string;
   loadFailed?: string;
   restoredTemplate?: string;
   loadedTemplate?: string;
@@ -29,6 +31,7 @@ export interface PdfLoadMessages {
 
 const englishPdfLoadMessages: Required<PdfLoadMessages> = {
   timeout: 'This PDF is taking too long to load - it may be corrupted. Please try a different file.',
+  timeoutRestored: 'This PDF is taking too long to open. Your work on it is saved, so you can reload the page to try again.',
   loadFailed: 'Failed to load PDF file.',
   restoredTemplate: 'Restored your last draft of "{name}".',
   loadedTemplate: 'Loaded PDF "{name}" with {pages} pages.',
@@ -161,7 +164,7 @@ export async function loadPdf({
     loadIdRef.current++;
     // The saved work stays: a hang is most likely this browser's copy of pdf.js, not the file (PDK-140).
     setStatus('error');
-    setAnnouncement(t.timeout);
+    setAnnouncement(restored ? t.timeoutRestored : t.timeout);
     // A hung open used to be invisible to us; the stage tells a stuck engine import from a stuck parse.
     const timeoutError = new Error(`PDF open timed out after 20s at ${stage}`);
     timeoutError.name = 'PdfOpenTimeout';
