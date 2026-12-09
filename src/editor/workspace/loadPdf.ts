@@ -159,7 +159,7 @@ export async function loadPdf({
   const timeoutId = window.setTimeout(() => {
     if (!isCurrent()) return;
     loadIdRef.current++;
-    if (restored) void clearDraft(); // reason: clearDraft goes through draftStore, which reports its own failure
+    // The saved work stays: a hang is most likely this browser's copy of pdf.js, not the file (PDK-140).
     setStatus('error');
     setAnnouncement(t.timeout);
     // A hung open used to be invisible to us; the stage tells a stuck engine import from a stuck parse.

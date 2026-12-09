@@ -148,6 +148,24 @@ describe('loadPdf lifecycle', () => {
     }
   });
 
+  // A hang is most likely the browser's copy of pdf.js, not the person's file: their saved work stays.
+  it('a restored open that times out shows the error and keeps the saved work', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const config = options({ restored: true });
+      const loading = loadPdf(config);
+      await vi.mocked(getPdfjs).mock.results[0].value;
+      vi.advanceTimersByTime(20_001);
+      await loading;
+
+      expect(config.setStatus).toHaveBeenLastCalledWith('error');
+      expect(config.setAnnouncement).toHaveBeenCalledOnce();
+      expect(config.clearDraft).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // A hung open used to be invisible to us: the timeout told the person but reported nothing.
   describe('a timed-out open is reported with the stage it stuck at', () => {
     it('stuck parsing: one report, step load_timeout_parse, named PdfOpenTimeout', async () => {
