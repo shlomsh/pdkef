@@ -35,8 +35,9 @@ const dateOf = (day: string, locale: string) => {
   }
 };
 
-const placeOf = (n: PinnedNote, locale: string) =>
-  [n.region, countryName(n.country ?? '', locale)].filter(Boolean).join(', ');
+// English in every language: the region is a place name as the vote carried it (Latin script), and an approved
+// note's hand-written place is English, so a localized country made the cards read in two formats.
+const placeOf = (n: PinnedNote) => [n.region, countryName(n.country ?? '', 'en')].filter(Boolean).join(', ');
 
 interface Props {
   /** Already the notes for this page's tool, newest first. */
@@ -120,7 +121,7 @@ function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, onT
                 onError={(e) => e.currentTarget.remove()}
               />
             )}
-            {n.place ?? placeOf(n, locale)}
+            {n.place ?? placeOf(n)}
           </span>
           {formatMessage(after, { tool: toolLabel(n.tool) })}
         </p>

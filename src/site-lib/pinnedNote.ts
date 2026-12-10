@@ -11,7 +11,7 @@ export interface PinnedNote {
   readonly comment?: string;
   /** Written out by hand at approval, "Nakuru, Kenya". Never a name. */
   readonly place?: string;
-  /** The country code: the flag on any note, and a vote's country name in the page's language. */
+  /** The country code: the flag on any note, and a vote's country name (English on every page, like an approved note's place). */
   readonly country?: string;
   /** A vote's region, by name, when it has one. */
   readonly region?: string;

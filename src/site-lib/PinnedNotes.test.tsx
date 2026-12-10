@@ -42,7 +42,7 @@ describe('PinnedNotes', () => {
     expect(container!.querySelectorAll('li')).toHaveLength(1);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
-  it('shows a vote with no words as stars, tool and the country in the page language', () => {
+  it('shows a vote with no words as stars, tool and the country named in English on every page', () => {
     const vote = { tool: 'merge', stars: 4, country: 'KE' };
     mount([{ ...vote, region: 'Nakuru' }]);
     expect(container!.textContent).toContain('Merge PDF Nakuru, Kenya');
@@ -52,7 +52,9 @@ describe('PinnedNotes', () => {
     expect(container!.querySelector('svg')!.getAttribute('aria-label')).toBe('4 / 5');
     act(() => render(null, container!));
     mount([vote], { locale: 'he', byLine: '{tool}, מישהו ב{place}' });
-    expect(container!.textContent).toContain('קניה');
+    // Same format as an approved note's hand-written place, whatever the page language.
+    expect(container!.textContent).toContain('Kenya');
+    expect(container!.textContent).not.toContain('קניה');
   });
 
   it('puts the country flag beside the place, and none without a country', () => {
