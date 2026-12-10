@@ -139,7 +139,7 @@ describe('RatingPrompt', () => {
   it('a high rating sends, remembers, and offers Share and GitHub', async () => {
     showAfterDelay();
     act(() => stars()[3].click());
-    expect(await rec.bodies()).toContainEqual({ name: 'tool_rating', properties: { tool: 'compress', stars: 4 } });
+    expect(await rec.bodies()).toContainEqual({ name: 'tool_rating', properties: { tool: 'compress', stars: 4, key: localStorage.getItem('pdkef:my-vote-key') } });
     expect(localStorage.getItem('pdkef:rated:compress')).toBe('1');
     expect(localStorage.getItem('pdkef:my-stars')).toBe('4');
     expect(container.textContent).toContain("Thank you, that really helps. Know someone who'd use it?");
@@ -169,7 +169,7 @@ describe('RatingPrompt', () => {
   it('a low rating offers the issues link', async () => {
     showAfterDelay();
     act(() => stars()[1].click());
-    expect(await rec.bodies()).toContainEqual({ name: 'tool_rating', properties: { tool: 'compress', stars: 2 } });
+    expect(await rec.bodies()).toContainEqual({ name: 'tool_rating', properties: { tool: 'compress', stars: 2, key: localStorage.getItem('pdkef:my-vote-key') } });
     expect(container.textContent).toContain("Thank you. If something went wrong, I'd love to hear about it.");
     const a = container.querySelector('a') as HTMLAnchorElement;
     expect(a.textContent).toBe('Tell me on GitHub');
@@ -218,7 +218,7 @@ describe('RatingPrompt', () => {
       vi.advanceTimersByTime(1000);
       submit('moved');
       expect(await comments()).toHaveLength(1);
-      expect((await comments())[0]).toEqual({ name: 'tool_rating_comment', properties: { tool: 'compress', stars: 5, comment: 'moved' } });
+      expect((await comments())[0]).toEqual({ name: 'tool_rating_comment', properties: { tool: 'compress', stars: 5, comment: 'moved', key: localStorage.getItem('pdkef:my-vote-key') } });
     });
 
     it('keeps the thanks, not a fresh form, when the prompt moves after a comment', async () => {
@@ -245,7 +245,7 @@ describe('RatingPrompt', () => {
       act(() => stars()[3].click());
       submit(' lovely ');
       expect(await comments()).toHaveLength(1);
-      expect((await comments())[0]).toEqual({ name: 'tool_rating_comment', properties: { tool: 'compress', stars: 4, comment: 'lovely' } });
+      expect((await comments())[0]).toEqual({ name: 'tool_rating_comment', properties: { tool: 'compress', stars: 4, comment: 'lovely', key: localStorage.getItem('pdkef:my-vote-key') } });
       expect(form()).toBeNull();
       expect(container.textContent).toContain('Got it, thank you.');
     });

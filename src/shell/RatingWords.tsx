@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { RatingTool, Stars } from '#lib/telemetry/ratingSchema.ts';
-import { reportRatingComment } from '#lib/telemetry/ratingReport.ts';
+import { markWordsKept, reportRatingComment, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
 import type { ShellMessages } from './shellMessages';
 import dialogStyles from './Dialog.module.css';
 import styles from './RatingModal.module.css';
@@ -20,7 +20,7 @@ type Ask = 'idle' | 'open' | 'answered';
  * unticked asks once (SEO-65). Only a yes puts `share` on the wire. Leaving while the question is open still sends
  * the words, private, since the person already pressed Send; the words are read-only while it is open.
  */
-export default function RatingWords({ tool, stars, messages }: { tool: RatingTool; stars: Stars; messages: RatingWordsMessages }) {
+export default function RatingWords({ tool, stars, messages, storage }: { tool: RatingTool; stars: Stars; messages: RatingWordsMessages; storage: RatingStorage | null }) {
   const [words, setWords] = useState('');
   const [share, setShare] = useState(false);
   const [ask, setAsk] = useState<Ask>('idle');
@@ -29,8 +29,15 @@ export default function RatingWords({ tool, stars, messages }: { tool: RatingToo
   // The words waiting on the answer, so an unmount (Done, Escape, the backdrop) can still send them, private.
   const pending = useRef<string | null>(null);
 
+  // Words sent private are remembered, so a later visit can offer "Show my words" (PDK-143).
+  const sendWords = (text: string, withShare: boolean): boolean => {
+    const ok = reportRatingComment(tool, stars, text, withShare, voteKey(storage));
+    if (ok && !withShare) markWordsKept(storage);
+    return ok;
+  };
+
   useEffect(() => () => {
-    if (pending.current !== null) reportRatingComment(tool, stars, pending.current, false);
+    if (pending.current !== null) sendWords(pending.current, false);
   }, []);
 
   // Focus the first answer when the question opens, so a keyboard or screen reader lands on it.
@@ -40,7 +47,7 @@ export default function RatingWords({ tool, stars, messages }: { tool: RatingToo
   const deliver = (withShare: boolean) => {
     // Tried once: whatever happens, leaving later sends nothing more. A failure keeps the words for a plain Send.
     pending.current = null;
-    const ok = reportRatingComment(tool, stars, words, withShare);
+    const ok = sendWords(words, withShare);
     setSent(ok);
     setFailed(!ok);
   };

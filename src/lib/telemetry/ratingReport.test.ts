@@ -2,18 +2,20 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 
 import { setReportingEnabledForTests } from './errorReport.ts';
-import { hasRated, markAsked, markRated, MY_STARS_KEY, ownStars, ratedKey, RATING_ASK_GAP_MS, ASKED_AT_KEY, reportRating, reportRatingComment, shouldAsk } from './ratingReport.ts';
+import { clearWordsKept, hasRated, markAsked, markRated, markWordsKept, MY_STARS_KEY, ownStars, ownVote, reportRatingChange, voteKey, ratedKey, RATING_ASK_GAP_MS, ASKED_AT_KEY, reportRating, reportRatingComment, shouldAsk } from './ratingReport.ts';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
   return {
     getItem: (k: string) => data.get(k) ?? null,
     setItem: (k: string, v: string) => void data.set(k, v),
+    removeItem: (k: string) => void data.delete(k),
   };
 }
 const blocked = {
   getItem: () => { throw new Error('blocked'); },
   setItem: () => { throw new Error('blocked'); },
+  removeItem: () => { throw new Error('blocked'); },
 };
 
 const NOW = 1_800_000_000_000;
@@ -141,5 +143,72 @@ describe('reportRatingComment', () => {
   it('never throws', () => {
     breakBeacon();
     expect(reportRatingComment('compress', 4, 'hi')).toBe(false);
+  });
+});
+
+describe('vote key (PDK-143)', () => {
+  const KEY = 'ab'.repeat(16);
+
+  it('makes a 32-hex key once, stores it, and returns the same one after', () => {
+    const s = memoryStorage();
+    const key = voteKey(s)!;
+    expect(key).toMatch(/^[0-9a-f]{32}$/);
+    expect(s.getItem('pdkef:my-vote-key')).toBe(key);
+    expect(voteKey(s)).toBe(key);
+  });
+
+  it('is undefined with no storage or blocked storage', () => {
+    expect(voteKey(null)).toBeUndefined();
+    expect(voteKey(blocked)).toBeUndefined();
+  });
+
+  it('markRated writes the vote tool only when a key is given', () => {
+    const s = memoryStorage();
+    markRated(s, 'merge', 3);
+    expect(s.getItem('pdkef:my-vote-tool')).toBeNull();
+    markRated(s, 'merge', 3, KEY);
+    expect(s.getItem('pdkef:my-vote-tool')).toBe('merge');
+  });
+
+  it('keeps words private until cleared', () => {
+    const s = memoryStorage();
+    markWordsKept(s);
+    expect(s.getItem('pdkef:my-words-kept')).toBe('1');
+    clearWordsKept(s);
+    expect(s.getItem('pdkef:my-words-kept')).toBeNull();
+    expect(() => clearWordsKept(blocked)).not.toThrow();
+  });
+
+  it('ownVote needs key, a valid tool and stars', () => {
+    const full: Record<string, string> = { 'pdkef:my-vote-key': KEY, 'pdkef:my-vote-tool': 'merge', 'pdkef:my-stars': '5', 'pdkef:my-words-kept': '1' };
+    expect(ownVote(memoryStorage(full))).toEqual({ tool: 'merge', key: KEY, stars: 5, wordsKept: true });
+    const { 'pdkef:my-words-kept': _kept, ...noWords } = full;
+    expect(ownVote(memoryStorage(noWords))?.wordsKept).toBe(false);
+    for (const missing of Object.keys(full).filter((k) => k !== 'pdkef:my-words-kept')) {
+      const { [missing]: _drop, ...rest } = full;
+      expect(ownVote(memoryStorage(rest))).toBeNull();
+    }
+    expect(ownVote(memoryStorage({ ...full, 'pdkef:my-vote-tool': 'nope' }))).toBeNull();
+    expect(ownVote(memoryStorage({ ...full, 'pdkef:my-vote-key': 'xyz' }))).toBeNull();
+    expect(ownVote(null)).toBeNull();
+    expect(ownVote(blocked)).toBeNull();
+  });
+
+  it('puts the key on the rating, comment and change beacons', async () => {
+    expect(reportRating('merge', 4, KEY)).toBe(true);
+    expect(reportRatingComment('merge', 4, 'hello there', true, KEY)).toBe(true);
+    expect(reportRatingChange('merge', KEY, { stars: 5 })).toBe(true);
+    expect(reportRatingChange('merge', KEY, { share: true })).toBe(true);
+    expect(await recorder.bodies()).toEqual([
+      { name: 'tool_rating', properties: { tool: 'merge', stars: 4, key: KEY } },
+      { name: 'tool_rating_comment', properties: { tool: 'merge', stars: 4, comment: 'hello there', share: true, key: KEY } },
+      { name: 'tool_rating_change', properties: { tool: 'merge', key: KEY, stars: 5 } },
+      { name: 'tool_rating_change', properties: { tool: 'merge', key: KEY, share: true } },
+    ]);
+  });
+
+  it('rejects an empty change and a bad key', () => {
+    expect(reportRatingChange('merge', KEY, {})).toBe(false);
+    expect(reportRatingChange('merge', 'bad', { stars: 5 })).toBe(false);
   });
 });

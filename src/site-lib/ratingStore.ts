@@ -1,7 +1,7 @@
 // Pure pieces of the star-rating path (SEO-46): which keys a vote lands in and how the counts are read
 // back. Unlike every other count in errorReportStore.ts, a rating is permanent: one hash per tool,
 // `rating:<tool>`, a count per star value, never given an expiry. Only the day's cap total expires.
-import type { RatingCommentEvent, RatingEvent } from '../lib/telemetry/ratingSchema.js';
+import type { RatingChangeEvent, RatingCommentEvent, RatingEvent } from '../lib/telemetry/ratingSchema.js';
 import type { Command } from './errorReportStore.js';
 import { NOTES_KEY, NOTES_MAX, NOTES_PER_TOOL, parseNote, type PinnedNote } from './pinnedNote.js';
 
@@ -43,6 +43,7 @@ export function ratingEntryCommands(
   event: RatingEvent | RatingCommentEvent,
   geo: { country?: string; region?: string },
   day: string,
+  k?: string,
 ): Command[] {
   const { tool, stars } = event.properties;
   const entry = {
@@ -50,6 +51,7 @@ export function ratingEntryCommands(
     stars,
     day,
     ...geo,
+    ...(k ? { k } : {}),
     ...('comment' in event.properties ? { comment: event.properties.comment } : {}),
     ...('share' in event.properties ? { share: true } : {}),
   };
@@ -57,6 +59,50 @@ export function ratingEntryCommands(
     ['RPUSH', RATING_ENTRIES_KEY, JSON.stringify(entry)],
     ['LTRIM', RATING_ENTRIES_KEY, -RATING_ENTRIES_KEEP, -1],
   ];
+}
+
+/** What a browser keeps of its vote key on the server: 32 hex of the SHA-256. The raw key is never stored. */
+export async function voteKeyHash(key: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+
+/**
+ * PDK-143: a browser changing its own vote. `rows` is the raw LRANGE reply of the whole record; a row's index in
+ * it is its list index. Below RATING_ENTRIES_KEEP a new vote only appends, so the indices read stay right; once
+ * the record is full every vote trims the front and shifts them, so a change then does nothing rather than risk
+ * writing over someone else's row. Two changes from one browser in the same instant could each move the count;
+ * there is no lock, and a browser sends one change per tap. No match, or no difference, is no commands.
+ */
+export function ratingChangeCommands(rows: readonly unknown[], k: string, change: RatingChangeEvent['properties']): Command[] {
+  if (rows.length >= RATING_ENTRIES_KEEP) return [];
+  const matches: { i: number; row: Record<string, unknown> }[] = [];
+  rows.forEach((raw, i) => {
+    try {
+      const row = JSON.parse(String(raw));
+      if (row && typeof row === 'object' && row.k === k && row.tool === change.tool) matches.push({ i, row });
+    } catch {
+      // expected: an unreadable row matches nothing
+    }
+  });
+  const commands: Command[] = [];
+  const set = (i: number, row: Record<string, unknown>, next: Record<string, unknown>) => {
+    const json = JSON.stringify(next);
+    if (json !== JSON.stringify(row)) commands.push(['LSET', RATING_ENTRIES_KEY, i, json]);
+  };
+  // The latest vote row is the vote; a browser votes once, and moving one row keeps the rows and the count in step.
+  const vote = matches.filter(({ row }) => row.comment === undefined).at(-1);
+  if (vote && change.stars !== undefined) set(vote.i, vote.row, { ...vote.row, stars: change.stars });
+  // Words keep the stars they were written with. Sharing reaches only words given with five stars, the one place
+  // the site asks to show them; a reason left with a low rating never.
+  if (change.share) {
+    for (const { i, row } of matches) if (row.comment !== undefined && row.stars === 5) set(i, row, { ...row, share: true });
+  }
+  if (vote && change.stars !== undefined && change.stars !== vote.row.stars) {
+    const hash = `rating:${change.tool}`;
+    commands.push(['HINCRBY', hash, String(vote.row.stars), -1], ['HINCRBY', hash, String(change.stars), 1]);
+  }
+  return commands;
 }
 
 /** Build-time read: the whole hash for each tool. */

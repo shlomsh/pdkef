@@ -6,10 +6,12 @@ import {
   ratingCapCommands,
   ratingCommands,
   ratingCountsFromResults,
+  ratingChangeCommands,
   ratingEntryCommands,
   ratingGeo,
   ratingReadCommands,
   ratingTotalKey,
+  voteKeyHash,
   notesFromResults,
   notesReadCommands,
 } from './ratingStore.js';
@@ -184,6 +186,84 @@ describe('ratingStore', () => {
       const words = JSON.stringify({ tool: 'sign', stars: 5, comment: 'Lovely', place: 'Haifa, Israel' });
       const notes = notesFromResults({ result: [words] }, { result: [vote('merge', 'KE'), vote('redact', 'AU')] }, names);
       expect(notes[0]!.comment).toBe('Lovely');
+    });
+  });
+  describe('vote keys (PDK-143)', () => {
+    const KEY = 'a'.repeat(32);
+    const HASH = 'b'.repeat(32);
+    const row = (o: object) => JSON.stringify({ tool: 'merge', stars: 5, day: '2026-12-10', k: HASH, ...o });
+
+    it('hashes a key to the first 32 hex characters of its SHA-256', async () => {
+      const full = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(KEY))))
+        .map((b) => b.toString(16).padStart(2, '0')).join('');
+      expect(await voteKeyHash(KEY)).toBe(full.slice(0, 32));
+    });
+
+    it('stores k on an entry when given, and never key', () => {
+      const event = { name: 'tool_rating' as const, properties: { tool: 'merge' as const, stars: 4 as const, key: KEY } };
+      const [push] = ratingEntryCommands(event, {}, '2026-12-10', HASH);
+      expect(JSON.parse(String(push[2]))).toEqual({ tool: 'merge', stars: 4, day: '2026-12-10', k: HASH });
+      expect(String(push[2])).not.toContain(KEY);
+      expect(JSON.parse(String(ratingEntryCommands(event, {}, '2026-12-10')[0][2]))).not.toHaveProperty('k');
+    });
+
+    const change = (p: object) => ({ tool: 'merge' as const, key: KEY, ...p });
+
+    it('moves the count and rewrites only the vote row: words keep the stars they were written with', () => {
+      const rows = [row({ k: 'c'.repeat(32) }), row({}), row({ stars: 3, comment: 'ok' })];
+      expect(ratingChangeCommands(rows, HASH, change({ stars: 2 }))).toEqual([
+        ['LSET', RATING_ENTRIES_KEY, 1, row({ stars: 2 })],
+        ['HINCRBY', 'rating:merge', '5', -1],
+        ['HINCRBY', 'rating:merge', '2', 1],
+      ]);
+    });
+
+    it('adds share only to the row with a comment, and moves no count', () => {
+      const rows = [row({}), row({ comment: 'ok' })];
+      expect(ratingChangeCommands(rows, HASH, change({ share: true }))).toEqual([
+        ['LSET', RATING_ENTRIES_KEY, 1, row({ comment: 'ok', share: true })],
+      ]);
+    });
+
+    it('never shares a reason written with a low rating, even after the vote became five stars', () => {
+      const rows = [row({}), row({ stars: 2, comment: 'it was slow' }), row({ comment: 'great now' })];
+      expect(ratingChangeCommands(rows, HASH, change({ share: true }))).toEqual([
+        ['LSET', RATING_ENTRIES_KEY, 2, row({ comment: 'great now', share: true })],
+      ]);
+    });
+
+    it('changes nothing once the record is full, since every new vote then shifts the indices it read', () => {
+      const rows = [...Array(RATING_ENTRIES_KEEP - 1).fill(row({ k: 'c'.repeat(32) })), row({})];
+      expect(ratingChangeCommands(rows, HASH, change({ stars: 2 }))).toEqual([]);
+    });
+
+    it('moves only the latest vote row when a key somehow has two, so rows and count stay in step', () => {
+      const rows = [row({ stars: 4 }), row({})];
+      expect(ratingChangeCommands(rows, HASH, change({ stars: 2 }))).toEqual([
+        ['LSET', RATING_ENTRIES_KEY, 1, row({ stars: 2 })],
+        ['HINCRBY', 'rating:merge', '5', -1],
+        ['HINCRBY', 'rating:merge', '2', 1],
+      ]);
+    });
+
+    it('returns nothing for an unknown key, another tool, or no difference', () => {
+      expect(ratingChangeCommands([row({})], 'd'.repeat(32), change({ stars: 1 }))).toEqual([]);
+      expect(ratingChangeCommands([row({ tool: 'sign' })], HASH, change({ stars: 1 }))).toEqual([]);
+      expect(ratingChangeCommands([row({})], HASH, change({ stars: 5 }))).toEqual([]);
+      expect(ratingChangeCommands([row({})], HASH, change({ share: true }))).toEqual([]);
+      expect(ratingChangeCommands(['junk', 7, null], HASH, change({ stars: 1 }))).toEqual([]);
+    });
+
+    it('reads the 0 a decrement leaves as 0', () => {
+      const counts = ratingCountsFromResults(['merge'], [{ result: ['5', '0', '4', '2'] }]);
+      expect(counts.merge).toEqual({ 1: 0, 2: 0, 3: 0, 4: 2, 5: 0 });
+    });
+
+    it('serves notes without the k of the entries they came from', () => {
+      const entries = { result: [row({ country: 'IL' })] };
+      const notes = notesFromResults({ result: [] }, entries, () => undefined);
+      expect(notes.length).toBe(1);
+      for (const n of notes) expect(n).not.toHaveProperty('k');
     });
   });
 });

@@ -164,6 +164,8 @@ export interface ShellMessages {
   ratingExplainHint: string;
   ratingBack: string;
   ratingSendFailed: string;
+  /** PDK-143: a change to your own vote, or Show my words, could not be sent (offline). */
+  ratingChangeFailed: string;
   ratingThanksTitle: string;
   ratingThanksLowModal: string;
   ratingDone: string;
@@ -180,6 +182,9 @@ export interface ShellMessages {
   ratingVotedTailHigh: string;
   ratingVotedTailLow: string;
   ratingVotedUnknown: string;
+  ratingChange: string;
+  ratingShowWords: string;
+  ratingWordsNowShown: string;
   ratingWordsPlaceholder: string;
   ratingWordsShare: string;
   /** SEO-65: asked once when words go with the share box unticked, and its two answers. */
@@ -271,6 +276,7 @@ export const englishShellMessages: ShellMessages = {
   ratingExplainHint: 'A sentence or two is plenty. It helps me see what to fix.',
   ratingBack: 'Back',
   ratingSendFailed: "That didn't go through just now. Your words are still here, so you can try again.",
+  ratingChangeFailed: "That didn't go through just now. You can try again.",
   ratingThanksTitle: 'Thank you',
   ratingThanksLowModal: "Thank you for telling me. I'll use it to make PDkef better.",
   ratingDone: 'Done',
@@ -284,6 +290,9 @@ export const englishShellMessages: ShellMessages = {
   ratingVotedTailHigh: '. Thank you.',
   ratingVotedTailLow: '. Thank you for telling me.',
   ratingVotedUnknown: 'Thank you for rating PDkef.',
+  ratingChange: 'Change',
+  ratingShowWords: 'Show my words',
+  ratingWordsNowShown: 'Thank you. Your words may now appear on the site, with your region and no name.',
   ratingWordsPlaceholder: 'Only if you feel like it',
   ratingWordsShare: 'PDkef may show these words on the site, with my region and no name.',
   ratingWordsAsk: 'May PDkef show these words on the site, with your region and no name?',
@@ -379,6 +388,7 @@ export const hebrewShellMessages: ShellMessages = {
   ratingExplainHint: 'משפט או שניים מספיקים. זה עוזר לי להבין מה לתקן.',
   ratingBack: 'חזרה',
   ratingSendFailed: 'זה לא יצא הפעם. המילים שלכם עדיין כאן, אפשר לנסות שוב.',
+  ratingChangeFailed: 'זה לא יצא הפעם. אפשר לנסות שוב.',
   ratingThanksTitle: 'תודה',
   ratingThanksLowModal: 'תודה ששיתפתם אותי. אשתמש בזה כדי לשפר את PDkef.',
   ratingDone: 'סיום',
@@ -392,6 +402,9 @@ export const hebrewShellMessages: ShellMessages = {
   ratingVotedTailHigh: '. תודה.',
   ratingVotedTailLow: '. תודה ששיתפתם אותי.',
   ratingVotedUnknown: 'תודה שדירגתם את PDkef.',
+  ratingChange: 'שינוי',
+  ratingShowWords: 'הציגו את המילים שלי',
+  ratingWordsNowShown: 'תודה. המילים שלכם עשויות להופיע עכשיו באתר, עם האזור שלכם ובלי שם.',
   ratingWordsPlaceholder: 'רק אם בא לכם',
   ratingWordsShare: 'PDkef יכול להציג את המילים האלה באתר, עם האזור שלי וללא שם.',
   ratingWordsAsk: 'האם PDkef יכול להציג את המילים האלה באתר, עם האזור שלכם וללא שם?',
@@ -483,6 +496,7 @@ const indonesianShellMessages: ShellMessages = {
   ratingExplainHint: 'Satu atau dua kalimat sudah cukup. Ini membantu saya melihat apa yang perlu diperbaiki.',
   ratingBack: 'Kembali',
   ratingSendFailed: 'Tadi tidak terkirim. Tulisan Anda masih ada di sini, jadi Anda bisa mencoba lagi.',
+  ratingChangeFailed: 'Tadi tidak terkirim. Anda bisa mencoba lagi.',
   ratingThanksTitle: 'Terima kasih',
   ratingThanksLowModal: 'Terima kasih sudah memberi tahu saya. Saya akan memakainya untuk membuat PDkef lebih baik.',
   ratingDone: 'Selesai',
@@ -496,6 +510,9 @@ const indonesianShellMessages: ShellMessages = {
   ratingVotedTailHigh: '. Terima kasih.',
   ratingVotedTailLow: '. Terima kasih sudah memberi tahu saya.',
   ratingVotedUnknown: 'Terima kasih sudah menilai PDkef.',
+  ratingChange: 'Ubah',
+  ratingShowWords: 'Tampilkan kata-kata saya',
+  ratingWordsNowShown: 'Terima kasih. Kata-kata Anda kini bisa muncul di situs, dengan wilayah Anda dan tanpa nama.',
   ratingWordsPlaceholder: 'Hanya jika Anda mau',
   ratingWordsShare: 'PDkef boleh menampilkan kata-kata ini di situs, dengan wilayah saya dan tanpa nama.',
   ratingWordsAsk: 'Bolehkah PDkef menampilkan kata-kata ini di situs, dengan wilayah Anda dan tanpa nama?',

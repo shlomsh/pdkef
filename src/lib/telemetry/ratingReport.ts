@@ -4,9 +4,9 @@
  * Payload is `{tool, stars}` and nothing else, plus an optional short `comment` sent as its own event (see ratingSchema.ts).
  */
 import { sendBeacon } from './errorReport.ts';
-import { parseRatingCommentEvent, parseRatingEvent, RATING_TOOLS, type RatingTool, type Stars } from './ratingSchema.ts';
+import { isVoteKey, parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent, RATING_TOOLS, type RatingTool, type Stars, type VoteKey } from './ratingSchema.ts';
 
-export type RatingStorage = Pick<Storage, 'getItem' | 'setItem'>;
+export type RatingStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 /** @testSeam */
 export const ratedKey = (tool: RatingTool): string => `pdkef:rated:${tool}`;
@@ -72,23 +72,81 @@ export function markAsked(storage: RatingStorage | null, now: number): void {
   }
 }
 
-export function markRated(storage: RatingStorage | null, tool: RatingTool, stars: Stars): void {
+/** PDK-143: this browser's random vote key, the tool it voted on, and whether it kept its words private. */
+const VOTE_KEY_KEY = 'pdkef:my-vote-key';
+const VOTE_TOOL_KEY = 'pdkef:my-vote-tool';
+const WORDS_KEPT_KEY = 'pdkef:my-words-kept';
+
+/** The stored vote key; made (16 random bytes as hex) and stored on first use. Undefined when storage is null or blocked. */
+export function voteKey(storage: RatingStorage | null): VoteKey | undefined {
+  try {
+    if (storage === null) return undefined;
+    const stored = storage.getItem(VOTE_KEY_KEY);
+    if (isVoteKey(stored)) return stored;
+    const key = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    storage.setItem(VOTE_KEY_KEY, key);
+    return key;
+  } catch {
+    // expected: blocked storage means a vote without a key, which just cannot be changed later
+    return undefined;
+  }
+}
+
+/** Remember that this browser's words were sent private, so a later visit can offer to show them. */
+export function markWordsKept(storage: RatingStorage | null): void {
+  try {
+    storage?.setItem(WORDS_KEPT_KEY, '1');
+  } catch {
+    // expected: blocked storage only means no "Show my words" link later
+  }
+}
+
+export function clearWordsKept(storage: RatingStorage | null): void {
+  try {
+    storage?.removeItem(WORDS_KEPT_KEY);
+  } catch {
+    // expected: blocked storage has nothing to clear
+  }
+}
+
+/** This browser's own vote, or null unless the key, a valid tool and the stars are all present (a legacy vote has no key). */
+export function ownVote(storage: RatingStorage | null): { tool: RatingTool; key: VoteKey; stars: Stars; wordsKept: boolean } | null {
+  try {
+    const key = storage?.getItem(VOTE_KEY_KEY);
+    const tool = storage?.getItem(VOTE_TOOL_KEY);
+    const stars = ownStars(storage);
+    if (!isVoteKey(key) || stars === null || !(RATING_TOOLS as readonly (string | null | undefined)[]).includes(tool)) return null;
+    return { tool: tool as RatingTool, key, stars, wordsKept: storage?.getItem(WORDS_KEPT_KEY) === '1' };
+  } catch {
+    // expected: blocked storage has nothing to read
+    return null;
+  }
+}
+
+export function markRated(storage: RatingStorage | null, tool: RatingTool, stars: Stars, key?: VoteKey): void {
   try {
     storage?.setItem(ratedKey(tool), '1');
     storage?.setItem(MY_STARS_KEY, String(stars));
+    if (key !== undefined) storage?.setItem(VOTE_TOOL_KEY, tool);
   } catch {
     // expected: blocked storage only means the question can come back on a later visit
   }
 }
 
 /** Hands one rating to `/api/report` by beacon; false when invalid or not sent. Never throws. */
-export function reportRating(tool: RatingTool, stars: Stars): boolean {
-  const event = parseRatingEvent({ name: 'tool_rating', properties: { tool, stars } });
+export function reportRating(tool: RatingTool, stars: Stars, key?: VoteKey): boolean {
+  const event = parseRatingEvent({ name: 'tool_rating', properties: { tool, stars, ...(key ? { key } : {}) } });
   return event !== null && sendBeacon(event);
 }
 
 /** Hands the optional comment to `/api/report` by beacon; false when invalid (empty, too long) or not sent. Never throws. `share` is the person's OK to show it. */
-export function reportRatingComment(tool: RatingTool, stars: Stars, comment: string, share = false): boolean {
-  const event = parseRatingCommentEvent({ name: 'tool_rating_comment', properties: { tool, stars, comment, ...(share ? { share } : {}) } });
+export function reportRatingComment(tool: RatingTool, stars: Stars, comment: string, share = false, key?: VoteKey): boolean {
+  const event = parseRatingCommentEvent({ name: 'tool_rating_comment', properties: { tool, stars, comment, ...(key ? { key } : {}), ...(share ? { share } : {}) } });
+  return event !== null && sendBeacon(event);
+}
+
+/** PDK-143: changes this browser's own vote (new stars, or a yes to showing its kept words) by beacon; false when invalid or not sent. Never throws. */
+export function reportRatingChange(tool: RatingTool, key: VoteKey, change: { stars?: Stars; share?: true }): boolean {
+  const event = parseRatingChangeEvent({ name: 'tool_rating_change', properties: { tool, key, ...change } });
   return event !== null && sendBeacon(event);
 }

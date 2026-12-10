@@ -465,6 +465,46 @@ describe('/api/report stays silent', () => {
       expect(commands.filter(([name]) => name === 'HINCRBY')).toEqual([]);
     });
 
+    const KEY = 'a'.repeat(32);
+    const hashOf = async (key) =>
+      Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))))
+        .map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+
+    it('stores the hash of a vote key as k, never the key', async () => {
+      const seen = storeAnswers(answerTotal(7), answerTotal(1));
+      expect((await post({ ...rating, properties: { ...rating.properties, key: KEY } })).status).toBe(204);
+      const commands = (await sentPipelines(seen)).flat();
+      const push = commands.find(([name]) => name === 'RPUSH');
+      expect(JSON.parse(push[2]).k).toBe(await hashOf(KEY));
+      expect(JSON.stringify(commands)).not.toContain(KEY);
+    });
+
+    describe('a change of vote', () => {
+      const change = { name: 'tool_rating_change', properties: { tool: 'merge', key: KEY, stars: 2 } };
+      const storedRow = async (o = {}) => JSON.stringify({ tool: 'merge', stars: 5, day: '2026-12-10', k: await hashOf(KEY), ...o });
+
+      it('moves the count and rewrites the vote row, leaving the words as written', async () => {
+        const rows = [await storedRow(), await storedRow({ comment: 'ok' })];
+        const seen = storeAnswers(answerTotal(7), () => HttpResponse.json([{ result: rows }]), answerTotal(1));
+        expect((await post(change)).status).toBe(204);
+        const [, read, counting] = await sentPipelines(seen);
+        expect(read).toEqual([['LRANGE', 'rating:entries', 0, -1]]);
+        expect(counting).toEqual([
+          ['LSET', 'rating:entries', 0, await storedRow({ stars: 2 })],
+          ['HINCRBY', 'rating:merge', '5', -1],
+          ['HINCRBY', 'rating:merge', '2', 1],
+        ]);
+      });
+
+      it('writes nothing but the cap counter for an unknown key', async () => {
+        const other = await storedRow({ k: 'c'.repeat(32) });
+        const seen = storeAnswers(answerTotal(7), () => HttpResponse.json([{ result: [other] }]), answerTotal(1));
+        expect((await post(change)).status).toBe(204);
+        const commands = (await sentPipelines(seen)).flat();
+        expect(commands.filter(([name]) => !['INCR', 'LRANGE', 'EXPIRE'].includes(name))).toEqual([]);
+      });
+    });
+
     it('counts a comment over 500 characters as a reject', async () => {
       const seen = storeAnswers(answerTotal(1), answerTotal(1));
       const long = { name: 'tool_rating_comment', properties: { tool: 'merge', stars: 3, comment: 'x'.repeat(501) } };

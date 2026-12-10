@@ -1,7 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
-import type { RatingTool, Stars } from '#lib/telemetry/ratingSchema.ts';
+import type { RatingTool, Stars, VoteKey } from '#lib/telemetry/ratingSchema.ts';
 import { STARS } from '#lib/telemetry/ratingSchema.ts';
-import { markRated, reportRating, reportRatingComment, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
+import { markRated, reportRating, reportRatingChange, reportRatingComment, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { ShellMessages } from './shellMessages';
 import { useModalDialog } from './useModalDialog.ts';
@@ -12,7 +12,7 @@ import styles from './RatingModal.module.css';
 export type RatingModalMessages = Pick<
   ShellMessages,
   | 'ratingModalTitle' | 'ratingModalIntro' | 'ratingNotNow' | 'ratingExplainTitle' | 'ratingExplainBody' | 'ratingExplainLabel' | 'ratingExplainHint'
-  | 'ratingBack' | 'ratingSendFailed' | 'ratingThanksTitle' | 'ratingThanksHighModal' | 'ratingShareLead' | 'ratingThanksLowModal' | 'ratingDone'
+  | 'ratingBack' | 'ratingSendFailed' | 'ratingChangeFailed' | 'ratingThanksTitle' | 'ratingThanksHighModal' | 'ratingShareLead' | 'ratingThanksLowModal' | 'ratingDone'
   | 'ratingShare' | 'ratingShareCopied' | 'ratingStarGithub' | 'ratingCommentSend' | 'ratingStarOne' | 'ratingStarOther'
   | 'ratingHelpPrompt' | 'ratingReportBug' | 'ratingSuggestIdea'
 > & RatingWordsMessages;
@@ -20,7 +20,53 @@ export type RatingModalMessages = Pick<
 /** A low rating needs a real reason: this many characters once trimmed, about a short sentence. Send stays off below it. */
 const MIN_REASON_LENGTH = 20;
 
+/** The star outline, 24-unit viewBox, shared by the pick row, the reason step and the thanks row. */
+const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
+
 type Step = 'pick' | 'explain' | 'thanks';
+
+/** PDK-143: the vote this browser already cast, being changed from the quiet line on a later visit. */
+export interface RatingChange {
+  key: VoteKey;
+  tool: RatingTool;
+  stars: Stars;
+}
+
+/** The five buttons that pick a rating. With a pick made (the reason step) they show it: filled up to it, pressed on it. */
+function StarRow({ size, stars, starLabel, onPick }: { size: number; stars: Stars | null; starLabel: (n: number) => string; onPick: (n: Stars) => void }) {
+  return (
+    <div class={styles.stars}>
+      {STARS.map((n) => (
+        <button
+          key={n}
+          type="button"
+          class={styles.star}
+          aria-label={starLabel(n)}
+          aria-pressed={stars === null ? undefined : n === stars}
+          data-filled={stars !== null && n <= stars ? 'true' : undefined}
+          onClick={() => onPick(n)}
+        >
+          <svg width={size} height={size} viewBox="0 0 24 24" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d={STAR_PATH} />
+          </svg>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The first step: the ask and five stars, or, when changing a vote, its stars filled in and a line if the change did not go through. */
+function PickStep({ messages, stars, failed, starLabel, onPick }: {
+  messages: RatingModalMessages; stars: Stars | null; failed: boolean; starLabel: (n: number) => string; onPick: (n: Stars) => void;
+}) {
+  return (
+    <>
+      <p class={styles.text}>{messages.ratingModalIntro}</p>
+      <StarRow size={34} stars={stars} starLabel={starLabel} onPick={onPick} />
+      {failed && <p class={styles.error} role="alert">{messages.ratingChangeFailed}</p>}
+    </>
+  );
+}
 
 /** Beside the reason: a bug or an idea has a place where a person can be answered, which this anonymous box is not. */
 function ReasonHelp({ githubUrl, messages }: { githubUrl: string; messages: RatingModalMessages }) {
@@ -38,7 +84,8 @@ function ReasonHelp({ githubUrl, messages }: { githubUrl: string; messages: Rati
 /**
  * The rating ask as a modal, opened by RatingPrompt after a finished download. Five stars send at once, then may leave words;
  * one to four stars ask what happened first and send the rating and the words together, so a low vote
- * always arrives with its reason. Not now, Escape and the backdrop all leave without sending anything.
+ * always arrives with its reason. On the reason step the picked stars stay in view and can be changed, and five goes straight to the five-star thanks. Not now, Escape and the backdrop all leave without sending anything.
+ * With `change` it changes that earlier vote instead: the pick step shows the current stars, a different pick sends one change and goes straight to the thanks (no reason step).
  * `showModal()` through useModalDialog, so it also shows over a fullscreen editor.
  */
 export default function RatingModal({
@@ -50,6 +97,7 @@ export default function RatingModal({
   shareState,
   shareLink,
   onClose,
+  change,
 }: {
   tool: RatingTool;
   messages: RatingModalMessages;
@@ -59,19 +107,35 @@ export default function RatingModal({
   shareState: 'idle' | 'copied' | 'link';
   shareLink: string;
   onClose: () => void;
+  change?: RatingChange;
 }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [step, setStep] = useState<Step>('pick');
-  const [stars, setStars] = useState<Stars | null>(null);
+  const [stars, setStars] = useState<Stars | null>(change?.stars ?? null);
   const [words, setWords] = useState('');
   const [failed, setFailed] = useState(false);
   useModalDialog(dialogRef, true, onClose, { escape: 'cancel' });
 
+  const pickChange = (c: RatingChange, n: Stars) => {
+    if (n === c.stars) return;
+    // Not sent (offline): say so and leave the device as it was, so it never shows stars the server does not have.
+    if (!reportRatingChange(c.tool, c.key, { stars: n })) {
+      setFailed(true);
+      return;
+    }
+    setFailed(false);
+    markRated(storage, c.tool, n, c.key);
+    setStars(n);
+    setStep('thanks');
+  };
+
   const pick = (n: Stars) => {
+    if (change) return pickChange(change, n);
     setStars(n);
     if (n === 5) {
-      reportRating(tool, n);
-      markRated(storage, tool, n);
+      const key = voteKey(storage);
+      reportRating(tool, n, key);
+      markRated(storage, tool, n, key);
       setStep('thanks');
     } else {
       setStep('explain');
@@ -83,12 +147,13 @@ export default function RatingModal({
     const text = words.trim();
     if (stars === null || text.length < MIN_REASON_LENGTH) return;
     // The words go first: if they cannot be sent the rating stays unsent too, so a low vote never lands without its reason.
-    if (!reportRatingComment(tool, stars, text)) {
+    const key = voteKey(storage);
+    if (!reportRatingComment(tool, stars, text, false, key)) {
       setFailed(true);
       return;
     }
-    reportRating(tool, stars);
-    markRated(storage, tool, stars);
+    reportRating(tool, stars, key);
+    markRated(storage, tool, stars, key);
     setFailed(false);
     setStep('thanks');
   };
@@ -109,22 +174,10 @@ export default function RatingModal({
         <h3 id="rating-modal-title">{title}</h3>
       </div>
       <div class={`${dialogStyles.body} ${styles.body}`}>
-        {step === 'pick' && (
-          <>
-            <p class={styles.text}>{messages.ratingModalIntro}</p>
-            <div class={styles.stars}>
-              {STARS.map((n) => (
-                <button key={n} type="button" class={styles.star} aria-label={starLabel(n)} onClick={() => pick(n)}>
-                  <svg width="34" height="34" viewBox="0 0 24 24" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z" />
-                  </svg>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+        {step === 'pick' && <PickStep messages={messages} stars={change?.stars ?? null} failed={failed && !!change} starLabel={starLabel} onPick={pick} />}
         {step === 'explain' && (
           <form id="rating-explain" onSubmit={send}>
+            <StarRow size={28} stars={stars} starLabel={starLabel} onPick={pick} />
             <p class={styles.text}>{messages.ratingExplainBody}</p>
             <textarea
               class={styles.words}
@@ -147,12 +200,12 @@ export default function RatingModal({
             <div class={styles.given} role="img" aria-label={starLabel(5)}>
               {STARS.map((n) => (
                 <svg key={n} width="30" height="30" viewBox="0 0 24 24" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z" />
+                  <path d={STAR_PATH} />
                 </svg>
               ))}
             </div>
             <p class={styles.text} role="status">{messages.ratingThanksHighModal}</p>
-            <RatingWords tool={tool} stars={stars} messages={messages} />
+            <RatingWords tool={change?.tool ?? tool} stars={stars} messages={messages} storage={storage} />
             <div class={styles.quiet}>
               {messages.ratingShareLead}
               {shareState === 'link' ? (

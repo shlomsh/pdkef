@@ -37,7 +37,8 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     act(() => { box.value = text; box.dispatchEvent(new Event('input', { bubbles: true })); });
   };
   const share = () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-  const events = async () => (await rec.bodies()) as { name: string; properties: Record<string, unknown> }[];
+  // The vote key is covered in RatingChange.test.tsx; here the payloads are compared without it.
+  const events = async () => ((await rec.bodies()) as { name: string; properties: Record<string, unknown> }[]).map(({ name, properties: { key: _key, ...properties } }) => ({ name, properties }));
 
   it('opens a modal dialog after the download delay, and not before', () => {
     mount();
@@ -324,6 +325,37 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     expect(localStorage.getItem('pdkef:rated:merge')).not.toBeNull();
     act(() => button(/^done$/i)!.click());
     expect(dialog()).toBeNull();
+  });
+
+  it('the reason step keeps the five stars in view with the picked ones filled and pressed', () => {
+    show();
+    act(() => star(2).click());
+    const stars = [1, 2, 3, 4, 5].map((n) => star(n));
+    expect(stars).toHaveLength(5);
+    expect(stars.map((b) => b.getAttribute('data-filled'))).toEqual(['true', 'true', null, null, null]);
+    expect(stars.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false', 'false', 'false']);
+  });
+
+  it('changing to five stars on the reason step sends only the rating and shows the five-star thanks', async () => {
+    show();
+    act(() => star(1).click());
+    type('I pressed one instead of five');
+    act(() => star(5).click());
+    expect(await events()).toEqual([{ name: 'tool_rating', properties: { tool: 'merge', stars: 5 } }]);
+    expect(container.textContent).toContain('Thank you, that really helps.');
+    expect(localStorage.getItem('pdkef:my-stars')).toBe('5');
+  });
+
+  it('changing to another low rating keeps the typed reason and sends it with the new stars', async () => {
+    show();
+    act(() => star(1).click());
+    type('The page order came out wrong');
+    act(() => star(3).click());
+    expect(rec.calls).toHaveLength(0);
+    expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('The page order came out wrong');
+    act(() => button(/^send$/i)!.click());
+    expect((await events()).find((e) => e.name === 'tool_rating')!.properties).toEqual({ tool: 'merge', stars: 3 });
+    expect((await events()).find((e) => e.name === 'tool_rating_comment')!.properties).toEqual({ tool: 'merge', stars: 3, comment: 'The page order came out wrong' });
   });
 
   it('a low rating can still be walked away from: nothing is sent or remembered as rated', () => {

@@ -21,7 +21,7 @@
 // a rating), no full user agent, no time finer than the day. Nothing from the request is logged.
 import { MAX_REPORT_BYTES, parseDropRecord, parseErrorReport } from '../src/lib/telemetry/errorReportSchema.js';
 import { parseMaintenanceEvent } from '../src/lib/telemetry/maintenanceEventSchema.js';
-import { parseRatingCommentEvent, parseRatingEvent } from '../src/lib/telemetry/ratingSchema.js';
+import { parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent } from '../src/lib/telemetry/ratingSchema.js';
 import { parseUsageEvent } from '../src/lib/telemetry/usageEventSchema.js';
 import {
   DAILY_CAP,
@@ -48,10 +48,13 @@ import {
 import {
   RATING_DAILY_CAP,
   ratingCapCommands,
+  ratingChangeCommands,
   ratingCommands,
   ratingEntryCommands,
   ratingGeo,
   ratingTotalKey,
+  RATING_ENTRIES_KEY,
+  voteKeyHash,
 } from '../src/site-lib/ratingStore.js';
 
 // No @types/node in this repo; the function runtime provides process.env.
@@ -122,8 +125,9 @@ export async function POST(request: Request): Promise<Response> {
     const usage = report || event || drop ? null : parseUsageEvent(json);
     const rating = report || event || drop || usage ? null : parseRatingEvent(json);
     const comment = report || event || drop || usage || rating ? null : parseRatingCommentEvent(json);
+    const change = report || event || drop || usage || rating || comment ? null : parseRatingChangeEvent(json);
     if (!store) return NO_CONTENT();
-    if (!report && !event && !drop && !usage && !rating && !comment) {
+    if (!report && !event && !drop && !usage && !rating && !comment && !change) {
       await countReject(store, request, declared, body);
       return NO_CONTENT();
     }
@@ -140,15 +144,25 @@ export async function POST(request: Request): Promise<Response> {
       }
       return NO_CONTENT();
     }
-    if (rating || comment) {
+    if (rating || comment || change) {
       if (day === cappedRatingDay) return NO_CONTENT();
       const [total] = await pipeline(store, ratingCapCommands(day));
       if (typeof total?.result === 'number' && total.result > RATING_DAILY_CAP) cappedRatingDay = day;
       else if (typeof total?.result === 'number') {
         const geo = ratingGeo(request.headers);
-        const counting = rating
-          ? [...ratingCommands(rating), ...ratingEntryCommands(rating, geo, day)]
-          : ratingEntryCommands(comment!, geo, day);
+        const voted = rating ?? comment;
+        let counting: Command[];
+        if (change) {
+          const k = await voteKeyHash(change.properties.key);
+          const [entries] = await pipeline(store, [['LRANGE', RATING_ENTRIES_KEY, 0, -1]]);
+          counting = ratingChangeCommands(Array.isArray(entries?.result) ? entries.result : [], k, change.properties);
+        } else {
+          const key = voted!.properties.key;
+          const k = key ? await voteKeyHash(key) : undefined;
+          counting = rating
+            ? [...ratingCommands(rating), ...ratingEntryCommands(rating, geo, day, k)]
+            : ratingEntryCommands(comment!, geo, day, k);
+        }
         await pipeline(store, withDayExpiry(ratingTotalKey(day), total.result, counting));
       }
       return NO_CONTENT();

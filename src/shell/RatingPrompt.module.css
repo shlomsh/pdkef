@@ -90,6 +90,16 @@
   cursor: pointer;
 }
 
+/* PDK-143: "Change" / "Show my words" after the voted line: a quiet link with a 44px target. */
+.voteAction {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-inline-start: 0.5rem;
+  padding: 0 0.5rem;
+  vertical-align: middle;
+}
+
 /* The 4-5 star follow-up: Share and Star sit on their own row on a phone, beside the thanks on a wide screen. */
 .actions {
   display: flex;

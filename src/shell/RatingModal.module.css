@@ -45,6 +45,16 @@
   stroke: var(--color-primary);
 }
 
+.star[data-filled] svg {
+  fill: var(--color-primary);
+  stroke: var(--color-primary);
+}
+
+/* The reason step's stars sit above its text inside the form, outside .body's gap (PDK-142). */
+.stars + .text {
+  margin-top: 1rem;
+}
+
 .stars:hover .star:has(~ .star:hover) svg {
   fill: var(--color-primary);
   stroke: var(--color-primary);

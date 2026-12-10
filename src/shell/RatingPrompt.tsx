@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import styles from './RatingPrompt.module.css';
 import { onAction } from '#lib/telemetry/actionTrail.ts';
-import { hasRated, markAsked, markRated, ownStars, reportRating, reportRatingComment, shouldAsk, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
+import { hasRated, markAsked, markRated, reportRating, reportRatingComment, shouldAsk, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
 import type { RatingTool, Stars } from '#lib/telemetry/ratingSchema.ts';
 import { STARS } from '#lib/telemetry/ratingSchema.ts';
 import { englishShellMessages, type ShellMessages } from './shellMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
-import RatingModal, { type RatingModalMessages } from './RatingModal.tsx';
+import RatingModal, { type RatingChange, type RatingModalMessages } from './RatingModal.tsx';
+import RatingVotedLine, { type VotedLineMessages } from './RatingVotedLine.tsx';
 
 type RatingMessages = Pick<
   ShellMessages,
-  'ratingQuestion' | 'ratingThanksHigh' | 'ratingShare' | 'ratingShareCopied' | 'ratingStarGithub' | 'ratingThanksLow' | 'ratingTellMe' | 'ratingStarOne' | 'ratingStarOther' | 'ratingCommentLabel' | 'ratingCommentSend' | 'ratingCommentThanks' | 'ratingVotedLead' | 'ratingVotedTailHigh' | 'ratingVotedTailLow' | 'ratingVotedUnknown'
+  'ratingQuestion' | 'ratingThanksHigh' | 'ratingShare' | 'ratingShareCopied' | 'ratingStarGithub' | 'ratingThanksLow' | 'ratingTellMe' | 'ratingStarOne' | 'ratingStarOther' | 'ratingCommentLabel' | 'ratingCommentSend' | 'ratingCommentThanks'
 > &
+  VotedLineMessages &
   RatingModalMessages;
 
 /** These tools ask in a dialog right after the download; every other tool keeps the quiet inline row. */
@@ -64,25 +66,6 @@ export function resetRatingPromptForTests(): void {
 
 const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
 
-/** One quiet line for a device that already rated: its own stars, thanked. Never asks again. */
-function VotedLine({ messages, stars }: { messages: RatingMessages; stars: Stars | null }) {
-  if (stars === null) return <p class={styles.voted} role="note">{messages.ratingVotedUnknown}</p>;
-  const label = stars === 1 ? messages.ratingStarOne : formatMessage(messages.ratingStarOther, { count: String(stars) });
-  return (
-    <p class={styles.voted} role="note">
-      {messages.ratingVotedLead}{' '}
-      <span class={styles.mini} role="img" aria-label={label}>
-        {STARS.map((n) => (
-          <svg key={n} data-filled={n <= stars ? 'true' : undefined} width="15" height="15" viewBox="0 0 24 24" stroke-linejoin="round" aria-hidden="true">
-            <path d={STAR_PATH} />
-          </svg>
-        ))}
-      </span>
-      {stars === 5 ? messages.ratingVotedTailHigh : messages.ratingVotedTailLow}
-    </p>
-  );
-}
-
 /**
  * SEO-46: a quiet support ask under a finished download. Appears ~1.5s after the first download
  * on a device not asked in the last 14 days; one tap sends `{tool, stars}`, remembers it, and
@@ -124,8 +107,10 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
   if (phase === 'hidden' || phase === 'closed') return null;
 
   const rate = (stars: Stars) => {
-    reportRating(tool, stars);
-    markRated(localStore(), tool, stars);
+    const store = localStore();
+    const key = voteKey(store);
+    reportRating(tool, stars, key);
+    markRated(store, tool, stars, key);
     swappedAt.current = Date.now();
     liveStars.set(tool, stars);
     setStars(stars);
@@ -149,29 +134,30 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
     }
   };
 
-  if (phase === 'voted') return <VotedLine messages={messages} stars={ownStars(localStore())} />;
+  const modal = (onClose: () => void, change?: RatingChange) => (
+    <RatingModal
+      tool={tool}
+      messages={messages}
+      storage={localStore()}
+      githubUrl={GITHUB_REPO_URL}
+      onShare={onShare}
+      shareState={share}
+      shareLink={pageUrl()}
+      onClose={onClose}
+      change={change}
+    />
+  );
 
-  if (MODAL_TOOLS.has(tool)) {
-    return (
-      <RatingModal
-        tool={tool}
-        messages={messages}
-        storage={localStore()}
-        githubUrl={GITHUB_REPO_URL}
-        onShare={onShare}
-        shareState={share}
-        shareLink={pageUrl()}
-        onClose={() => setPhase('closed')}
-      />
-    );
-  }
+  if (phase === 'voted') return <RatingVotedLine messages={messages} storage={localStore()} changeModal={(change, onClose) => modal(onClose, change)} />;
+
+  if (MODAL_TOOLS.has(tool)) return modal(() => setPhase('closed'));
 
   const onComment = (event: Event) => {
     event.preventDefault();
     const input = (event.currentTarget as HTMLFormElement).elements.namedItem('comment') as HTMLInputElement;
     if (stars === null || input.value.trim() === '') return;
     // Not sent (too long once encoded, or no beacon): the form stays, so the words are not silently lost.
-    if (!reportRatingComment(tool, stars, input.value)) return;
+    if (!reportRatingComment(tool, stars, input.value, false, voteKey(localStore()))) return;
     liveCommented.add(tool);
     setCommented(true);
   };
