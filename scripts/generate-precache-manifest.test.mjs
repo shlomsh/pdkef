@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { main } from './generate-precache-manifest.mjs';
+import { pageHash } from './pageHash.mjs';
 
 const script = fileURLToPath(new URL('./generate-precache-manifest.mjs', import.meta.url));
 const page = (body) => `<!doctype html><html><head>${body}</head><body></body></html>`;
@@ -100,6 +101,18 @@ describe('generate-precache-manifest', () => {
     expect(Object.keys(manifest.hashes).sort()).toEqual(
       ['/', '/about/', '/favicon.svg', '/fonts/Unused-Regular.ttf', '/manifest.webmanifest', '/sign/'].sort(),
     );
+  });
+
+  // PDK-146: a code identity for every precached /_astro/ file; `hashes` must stay free of them (it switches on refuse-and-retry).
+  it('records "<hash16>:<bytes>" in codeChecks for every precached /_astro/ file, and for nothing else', () => {
+    const astro = [...manifest.shell, ...Object.values(manifest.pages).flat()].filter((url) => url.startsWith('/_astro/'));
+    expect(Object.keys(manifest.codeChecks).sort()).toEqual([...new Set(astro)].sort());
+    for (const [url, value] of Object.entries(manifest.codeChecks)) {
+      const bytes = fs.readFileSync(path.join(distDir, url));
+      expect(value).toBe(`${pageHash(bytes)}:${bytes.length}`);
+    }
+    expect(manifest.codeChecks['/_astro/signChunk.js']).toMatch(/^[0-9a-f]{16}:\d+$/);
+    expect(Object.keys(manifest.hashes).filter((url) => url.startsWith('/_astro/'))).toEqual([]);
   });
 
   it('stamps one build id into the manifest, the worker and the about page', () => {

@@ -231,6 +231,21 @@ export function manifestIdentityProblems(manifest, { readPage, workerSource, dis
   for (const [url, hash] of Object.entries(hashes)) {
     if (expected.has(url) && pageHash(readPage(url)) !== hash) problems.push(`${url}: hash ${hash} does not match the file in dist/`);
   }
+  // PDK-146: every precached /_astro/ file must still be the bytes the manifest recorded (a step that rewrites chunks after it).
+  if (manifest.codeChecks !== undefined) {
+    const codeChecks = manifest.codeChecks ?? {};
+    const astro = new Set([...manifest.shell, ...Object.values(manifest.pages).flat()].filter((url) => url.startsWith('/_astro/')));
+    for (const url of astro) if (!(url in codeChecks)) problems.push(`${url}: is a precached /_astro/ file but has no codeChecks entry`);
+    for (const [url, check] of Object.entries(codeChecks)) {
+      if (!astro.has(url)) {
+        problems.push(`${url}: has a codeChecks entry but is not a precached /_astro/ file`);
+        continue;
+      }
+      const bytes = readPage(url);
+      const actual = `${pageHash(bytes)}:${Buffer.byteLength(bytes)}`;
+      if (actual !== check) problems.push(`${url}: codeChecks ${check} does not match the file in dist/ (${actual}); was it rewritten after the manifest?`);
+    }
+  }
   return problems;
 }
 

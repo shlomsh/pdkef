@@ -111,7 +111,15 @@ for (const url of [...unhashedUrls].sort()) {
   const relative = decodeURIComponent(url.endsWith('/') ? `${url}index.html` : url);
   hashes[url] = pageHash(fs.readFileSync(path.join(distDir, relative)));
 }
-fs.writeFileSync(path.join(distDir, manifestName), `${JSON.stringify({ version: 2, build: buildId, headers: responseHeaders, shell, pages, hashes }, null, 2)}\n`);
+// PDK-146: "<hash16>:<bytes>" of every precached /_astro/ file's final bytes, so a build can prove a code file
+// is the one the manifest names. Deliberately not in `hashes`: that map makes the worker refuse and retry.
+const codeChecks = {};
+const astroUrls = new Set([...shell, ...Object.values(pages).flat()].filter((url) => url.startsWith('/_astro/')));
+for (const url of [...astroUrls].sort()) {
+  const bytes = fs.readFileSync(path.join(distDir, decodeURIComponent(url)));
+  codeChecks[url] = `${pageHash(bytes)}:${bytes.length}`;
+}
+fs.writeFileSync(path.join(distDir, manifestName), `${JSON.stringify({ version: 2, build: buildId, headers: responseHeaders, shell, pages, hashes, codeChecks }, null, 2)}\n`);
 
 log(`✅ Precache manifest: ${shell.length} shell files and ${Object.keys(pages).length} pages (pdkef-${buildId}).`);
 }

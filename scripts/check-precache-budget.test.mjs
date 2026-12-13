@@ -214,6 +214,35 @@ describe('manifestIdentityProblems (MEM-22)', () => {
   });
 });
 
+describe('manifestIdentityProblems codeChecks (PDK-146)', () => {
+  const js = { '/_astro/x.js': 'export const x=1', '/_astro/y.js': 'export const y=2' };
+  const readPage = (u) => js[u] ?? '<html></html>';
+  const workerSource = 'const b=`0123456789ab`;const c=`pdkef-c3-0123456789ab`;';
+  const check = (url) => `${pageHash(js[url])}:${Buffer.byteLength(js[url])}`;
+  const base = { build: '0123456789ab', shell: ['/_astro/x.js'], pages: { '/a/': ['/a/', '/_astro/y.js'] }, hashes: { '/a/': pageHash('<html></html>') } };
+  const codeChecks = { '/_astro/x.js': check('/_astro/x.js'), '/_astro/y.js': check('/_astro/y.js') };
+  it('passes when every /_astro/ file matches its entry', () => {
+    expect(manifestIdentityProblems({ ...base, codeChecks }, { readPage, workerSource })).toEqual([]);
+  });
+  it('names a /_astro/ file whose bytes changed after the manifest was written', () => {
+    const f = manifestIdentityProblems({ ...base, codeChecks }, { readPage: (u) => (u === '/_astro/y.js' ? 'export const y=3' : readPage(u)), workerSource });
+    expect(f).toHaveLength(1);
+    expect(f[0]).toContain('/_astro/y.js');
+  });
+  it('names a size mismatch even when the hash part is right', () => {
+    const f = manifestIdentityProblems({ ...base, codeChecks: { ...codeChecks, '/_astro/x.js': `${pageHash(js['/_astro/x.js'])}:1` } }, { readPage, workerSource });
+    expect(f.join('\n')).toContain('/_astro/x.js');
+  });
+  it('names a precached /_astro/ file missing from codeChecks', () => {
+    const { '/_astro/y.js': _y, ...rest } = codeChecks;
+    expect(manifestIdentityProblems({ ...base, codeChecks: rest }, { readPage, workerSource }).join('\n')).toContain('/_astro/y.js');
+  });
+  it('names a codeChecks entry that is not a precached /_astro/ file', () => {
+    const f = manifestIdentityProblems({ ...base, codeChecks: { ...codeChecks, '/a/': 'abc:1' } }, { readPage, workerSource });
+    expect(f.join('\n')).toContain('/a/');
+  });
+});
+
 describe('distFontUrls (MEM-22)', () => {
   it('lists every file in dist/fonts, whatever its name', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fonts-'));
