@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { stopLines } from './errors-stops.mjs';
 import { fileURLToPath } from 'node:url';
 import { sampleLines } from './errors-frames.mjs';
 import { driveSaveLines, funnelLines, perfLines, sumUsage } from './errors-funnel.mjs';
@@ -249,6 +250,9 @@ export async function main(argv = [], { cwd = process.cwd(), env = process.env, 
     for (const line of sampleLines(sample, runGit)) log(line);
   }
   if (!table.length) log(`(no reports in the last ${days} days)`);
+
+  log('\nWhere things stopped');
+  for (const line of stopLines(table, samples, days)) log(line);
 
   printSections({ dropReplies, rejectReplies, eventReplies, usageReplies, fetched, allKeys, perDay, days }, log);
   return 0;

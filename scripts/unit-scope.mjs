@@ -445,8 +445,8 @@ export const WIDEN_RULES = [
   {
     id: 'errors-read-child-process',
     reason: 'errors-read.test.mjs runs scripts/errors-read.mjs with execFile, not import; a heading rename broke it unseen (DEBT-54)',
-    match: (f) => f === 'scripts/errors-read.mjs',
-    tests: ['scripts/errors-read.test.mjs'],
+    match: (f) => f === 'scripts/errors-read.mjs' || f === 'scripts/errors-stops.mjs',
+    tests: ['scripts/errors-read.test.mjs', 'scripts/errors-stops.test.mjs'],
   },
 ];
 

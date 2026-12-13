@@ -103,6 +103,15 @@ describe('errors-read wiring', () => {
     expect(stdout).toContain('window 1 day, history 3');
   });
 
+  it('groups reports by where things stopped, after the fingerprint table', async () => {
+    const sample = JSON.stringify({ stack: ['redact.Zn9K1YuS.js:44:99875'], step: 'open', tool: '/redact/', diary: 'open_new.0 pdfjs_req.0 open_stall.4 net_off.5' });
+    const one = [{ counts: { [X]: 2 }, samples: { [X]: sample }, errorTotal: 2 }];
+    const { stdout } = await readWith(['--days', '1', '--history', '2'], (n) => repliesFor(n, one));
+    expect(stdout).toContain('Where things stopped');
+    expect(stdout).toContain('2 | redact | redact | apply_boxes: after pdfjs_req, never doc_req | offline');
+    expect(stdout.indexOf('Where things stopped')).toBeGreaterThan(stdout.indexOf('count | area | name | frame'));
+  });
+
   it('warns before the verdict when the store answered with errors, instead of an all-clear', async () => {
     const { stdout } = await readWith(['--days', '1', '--history', '2'], (n) => Array.from({ length: n }, () => ({ error: 'ERR boom' })));
     const lines = stdout.split('\n');
