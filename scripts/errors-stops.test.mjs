@@ -26,6 +26,13 @@ describe('stopLines', () => {
     expect(line.endsWith('| new version, offline, tab hidden')).toBe(true);
   });
 
+  it('names the environment codes as context and never counts them as chain steps', () => {
+    const line = one('open_new.0 mem_low.0 disk_low.1 net_slow.1 sw_waiting.2')[1];
+    expect(line).toContain('after open_new, never doc_req');
+    expect(line.endsWith('| little storage, low memory, slow connection, update waiting')).toBe(true);
+    expect(one('mem_low.0 disk_low.1', 'not_started_document')[1]).toContain('no open in diary | little storage, low memory');
+  });
+
   it('sums counts of fields in the same group and strips slashes from the tool', () => {
     const a = f('sign', 'open');
     const b = `sign|Error|b.js:1:2|open|chromium-150`;

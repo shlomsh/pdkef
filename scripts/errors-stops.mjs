@@ -1,7 +1,15 @@
 // "Where things stopped": groups error reports by the step diary in their sample (PDK-146). Pure: no I/O.
 const CHAIN = ['open_new|open_saved', 'pdfjs_req', 'pdfjs_ok', 'doc_req', 'doc_data', 'doc_ok', 'open_ok'].map((c) => c.split('|'));
 const HARD = new Set(['doc_req', 'doc_ok', 'open_ok']);
-const CONTEXT = { tab_hidden: 'tab hidden', net_off: 'offline', sw_new: 'new version' };
+const CONTEXT = {
+  tab_hidden: 'tab hidden',
+  net_off: 'offline',
+  sw_new: 'new version',
+  mem_low: 'low memory',
+  disk_low: 'little storage',
+  net_slow: 'slow connection',
+  sw_waiting: 'update waiting',
+};
 const NO_DIARY = 'no diary (older page)';
 
 function outcomeOf(codes) {

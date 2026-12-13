@@ -124,6 +124,7 @@ function parseOpen(value: unknown): OpenFacts | null {
 export const STEP_CODES = [
   'open_new', 'open_saved', 'pdfjs_req', 'pdfjs_ok', 'pdfjs_err', 'doc_req', 'doc_data', 'doc_ok', 'doc_err',
   'open_ok', 'open_stall', 'tab_hidden', 'tab_shown', 'net_off', 'net_on', 'sw_new',
+  'mem_low', 'disk_low', 'net_slow', 'sw_waiting',
 ] as const;
 export type StepCode = (typeof STEP_CODES)[number];
 export const MAX_STEPS = 20;

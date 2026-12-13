@@ -1,5 +1,6 @@
 import { reportSavedFileChecks } from '#lib/telemetry/swFileCheckReport.ts';
 import type { OpenFacts } from '#lib/telemetry/errorReportSchema.ts';
+import { recordEnvironment } from '#lib/telemetry/environmentSteps.ts';
 import { recordStep, watchPageSignals } from '#lib/telemetry/stepDiary.ts';
 
 const MiB = 1024 * 1024;
@@ -19,6 +20,7 @@ export function bucketOpenSize(byteLength: number): OpenFacts['size'] {
 export function watchOpen(byteLength: number, restored = false) {
   try {
     recordStep(restored ? 'open_saved' : 'open_new'); // the diary's first step of this open (PDK-146)
+    recordEnvironment();
     watchPageSignals();
     void reportSavedFileChecks(); // reason: evidence only, it catches its own errors and never rejects
   } catch {
