@@ -9,6 +9,7 @@ import ToolShell, { FileActions, ToolShellContext, type IdentityRename } from '.
 import { unsupportedBrowser, type UnsupportedBrowser } from '#lib/app/browserSupport.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { useRunLifecycle } from './useRunLifecycle.ts';
 import { reportToolLifecycleEvent, type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
 import { markArrival } from '#lib/handoff/fileArrival.ts';
 import { useFileAccepted } from './useFileAccepted.ts';
@@ -182,7 +183,6 @@ function BasePdfTool({
   // being opened on the strength of that agreement, so the file coming back is
   // not put through the gate a second time.
   const agreedRef = useRef(false);
-  const previousAnalyticsStatusRef = useRef<string | undefined>(undefined);
 
   // Null on the server and on the first client render (no navigator to read),
   // so hydration matches. It is only shown once a file is added: an old
@@ -205,19 +205,7 @@ function BasePdfTool({
 
   useFileAccepted({ analyticsTool, hasFiles, file, multiple });
 
-  useEffect(() => {
-    if (!analyticsTool || !analyticsStatus) return;
-    if (analyticsStatus === previousAnalyticsStatusRef.current) return;
-    previousAnalyticsStatusRef.current = analyticsStatus;
-
-    if (['processing', 'converting'].includes(analyticsStatus)) {
-      reportToolLifecycleEvent('tool_operation_started', analyticsTool);
-    } else if (analyticsStatus === 'done') {
-      reportToolLifecycleEvent('tool_result_ready', analyticsTool);
-    } else if (analyticsStatus === 'error') {
-      reportToolLifecycleEvent('tool_operation_failed', analyticsTool);
-    }
-  }, [analyticsStatus, analyticsTool]);
+  useRunLifecycle(analyticsTool, analyticsStatus);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !hasFiles && fileInputRef.current) {

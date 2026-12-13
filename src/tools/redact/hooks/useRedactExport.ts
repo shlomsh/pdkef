@@ -3,6 +3,7 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { dropCause, reportError } from '#lib/telemetry/errorReport.ts';
 import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
+import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { reportHandedOn, reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { usePdfShare } from '#lib/output/usePdfShare.js';
@@ -60,6 +61,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   const statusRef = useRef(status);
   statusRef.current = status;
   const { canSharePdf, shareReady, prepare, clearPrepared, download, downloadPrepared, sharePrepared } = usePdfShare();
+  const stall = useStallWatch('redact', 'stall_export', 60_000); // PDK-146
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
   useEffect(() => () => {
     // An export resolving after the editor has left the tree must not fire a
@@ -81,6 +83,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     // export superseded the first", and only the first case should hand the
     // editor back. Mirrors PdfSignTool.tsx's own invalidation effect.
     if (!exportRun.invalidate()) return;
+    stall.disarm();
     // Only the export's own screen is ours to take down. A replacement file
     // invalidates the export too, and its loader has already put the
     // workspace into 'loading' - saying "editing" over that would show an
@@ -110,14 +113,12 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     });
     recordAction('export');
     reportToolLifecycleEvent('tool_operation_started', 'redact');
-
-    // DEBT-18: everything this run is an export *of*, captured before the
-    // first await. `sourceFile` is used below instead of `file` so the name
-    // on the result can never be a newer file's.
+    stall.arm();
+    // DEBT-18: everything this run is an export *of*, captured before the first await;
+    // `sourceFile` keeps a newer file's name off the result.
     const run = exportRun.begin();
     const sourceFile = file;
-    // DEBT-51: the bytes read at load time, so a file moved on disk after
-    // picking cannot fail the export (the browser rejects a second read).
+    // DEBT-51: the bytes read at load time, so a file moved on disk after picking cannot fail the export.
     const sourceBytes = getFileBytes() ?? sourceFile;
 
     try {
@@ -170,11 +171,11 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       // failed document load, which never gets this far).
       // A tab left open across a deploy asks for chunks the new deploy no longer serves, so a retry
       // fails the same way (seen 2026-10-22: one tab, four tries). A reload fixes it and restores the draft.
-      const detail = dropCause(err) === 'module_load'
-        ? t.exportUpdated
-        : words.exportFailed;
+      const detail = dropCause(err) === 'module_load' ? t.exportUpdated : words.exportFailed;
       dispatch({ type: 'EXPORT_FAILED', detail, announcement: formatMessage(t.downloadStoppedDetail, { detail }) });
       return null;
+    } finally {
+      stall.disarm();
     }
   };
 
