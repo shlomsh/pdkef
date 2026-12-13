@@ -160,6 +160,31 @@ describe('loadPdf lifecycle', () => {
     expect(shared.setStatus).toHaveBeenLastCalledWith('editing');
   });
 
+  it('a superseded load writes no doc_ok, only the replacement does (PDK-146)', async () => {
+    const gate = Promise.withResolvers<void>();
+    let parsed: Promise<unknown> | undefined;
+    const holdOpen = (task: PDFDocumentLoadingTask) => {
+      parsed = task.promise;
+      Object.defineProperty(task, 'promise', { value: task.promise.then((doc) => gate.promise.then(() => doc)) });
+      return task;
+    };
+    const { getDocument: realGetDocument } = await vi.importActual<typeof import('pdfjs-dist')>('pdfjs-dist');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the first load's document arrives late (a held real task); pdf.js has no way to be slow on demand
+    vi.mocked(getDocument).mockImplementationOnce((params) => holdOpen(realGetDocument(params as never)));
+    const shared = options();
+    const first = loadPdf(shared);
+    await vi.waitUntil(() => parsed !== undefined);
+    await parsed;
+    await loadPdf({ ...shared, file: new File(['%PDF-1.4'], 'replacement.pdf', { type: 'application/pdf' }) });
+    gate.resolve();
+    await first;
+    await drainPromises();
+
+    const codes = stepCodes(recentSteps());
+    expect(codes.filter((c) => c === 'doc_ok')).toHaveLength(1);
+    expect(codes.lastIndexOf('doc_ok')).toBeGreaterThan(codes.lastIndexOf('open_new'));
+  });
+
   it('destroys the active document when its owner unmounts', async () => {
     const config = options();
 

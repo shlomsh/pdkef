@@ -14,12 +14,16 @@ let watching = false;
  * A repeat of the last code replaces it, so a stalled retry cannot push the useful history out.
  */
 export function recordStep(code: StepCode, now: number = performance.now()): void {
-  if (!KNOWN.has(code)) return;
-  const entry = { code, digit: stepTimeDigit(now) };
-  if (steps.length && steps[steps.length - 1].code === code) steps[steps.length - 1] = entry;
-  else {
-    steps.push(entry);
-    if (steps.length > MAX_STEPS) steps.shift();
+  try {
+    if (!KNOWN.has(code)) return;
+    const entry = { code, digit: stepTimeDigit(now) };
+    if (steps.length && steps[steps.length - 1].code === code) steps[steps.length - 1] = entry;
+    else {
+      steps.push(entry);
+      if (steps.length > MAX_STEPS) steps.shift();
+    }
+  } catch {
+    // expected: the diary is evidence only and must never stop an open
   }
 }
 
@@ -34,11 +38,15 @@ export function recentSteps(): string {
 export function watchPageSignals(): void {
   if (watching || typeof window === 'undefined' || typeof document === 'undefined') return;
   watching = true;
-  document.addEventListener('visibilitychange', () => {
-    recordStep(document.visibilityState === 'hidden' ? 'tab_hidden' : 'tab_shown');
-  });
-  window.addEventListener('offline', () => recordStep('net_off'));
-  window.addEventListener('online', () => recordStep('net_on'));
+  try {
+    document.addEventListener('visibilitychange', () => {
+      recordStep(document.visibilityState === 'hidden' ? 'tab_hidden' : 'tab_shown');
+    });
+    window.addEventListener('offline', () => recordStep('net_off'));
+    window.addEventListener('online', () => recordStep('net_on'));
+  } catch {
+    // expected: the diary is evidence only and must never stop an open
+  }
   try {
     navigator.serviceWorker?.addEventListener('controllerchange', () => recordStep('sw_new'));
   } catch {

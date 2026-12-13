@@ -16,8 +16,12 @@ export function bucketOpenSize(byteLength: number): OpenFacts['size'] {
  * `bytesSent` is whether pdf.js was handed the file yet; `markReceived` is for its onProgress.
  */
 export function watchOpen(byteLength: number, restored = false) {
-  recordStep(restored ? 'open_saved' : 'open_new'); // the diary's first step of this open (PDK-146)
-  watchPageSignals();
+  try {
+    recordStep(restored ? 'open_saved' : 'open_new'); // the diary's first step of this open (PDK-146)
+    watchPageSignals();
+  } catch {
+    // expected: the diary is evidence only and must never stop an open
+  }
   const doc = globalThis.document;
   let hidden = doc.visibilityState === 'hidden';
   let received = false;

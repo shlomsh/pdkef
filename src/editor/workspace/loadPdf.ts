@@ -184,10 +184,9 @@ export async function loadPdf({
     loadingTask = lib.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
     // pdf.js calls this once, when the worker has the file's data.
     recordStep('doc_req');
-    loadingTask.onProgress = watch.markReceived;
+    loadingTask.onProgress = () => { if (isCurrent()) watch.markReceived(); };
     stage = 'parse';
     document = await loadingTask.promise;
-    recordStep('doc_ok');
     if (!isCurrent()) {
       // A loading task can resolve at the exact moment it is replaced. Its
       // controller was already cancelled, so dispose the newly surfaced
@@ -195,6 +194,7 @@ export async function loadPdf({
       disposePdfHandle(document);
       return;
     }
+    recordStep('doc_ok');
     if (onNeedsUnlock) {
       stage = 'permissions';
       const protection = classifyPdfOpen({ opened: true, permissions: await document.getPermissions() });
