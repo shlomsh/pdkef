@@ -12,8 +12,6 @@ let watching = false;
 
 /**
  * A repeat of the last code replaces it, so a stalled retry cannot push the useful history out.
- * Call sites arrive with the next slice of PDK-146.
- * @testSeam
  */
 export function recordStep(code: StepCode, now: number = performance.now()): void {
   if (!KNOWN.has(code)) return;
@@ -32,8 +30,6 @@ export function recentSteps(): string {
 
 /**
  * Records tab, network and service-worker signals. Installs once per page; does nothing without a window.
- * Call site arrives with the next slice of PDK-146.
- * @testSeam
  */
 export function watchPageSignals(): void {
   if (watching || typeof window === 'undefined' || typeof document === 'undefined') return;

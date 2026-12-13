@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { loadPdf } from './loadPdf.ts';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { recentSteps, resetStepsForTest } from '#lib/telemetry/stepDiary.ts';
 import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
 import { getDocument, type PDFDocumentLoadingTask } from 'pdfjs-dist';
 import '../../test/support/realPdfjs.ts';
@@ -22,6 +23,7 @@ const toBuffer = (bytes: Uint8Array) => bytes.buffer.slice(bytes.byteOffset, byt
 const page = (lines: string[]) => ({ lines });
 
 beforeEach(() => {
+  resetStepsForTest();
   vi.mocked(getPdfjs).mockClear();
   vi.mocked(getDocument).mockClear();
 });
@@ -48,6 +50,52 @@ function options(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+const stepCodes = (diary: string) => diary.split(' ').filter(Boolean).map((token) => token.slice(0, -2));
+
+describe('loadPdf writes its steps to the diary (PDK-146)', () => {
+  const only = (codes: string[], keep: string[]) => codes.filter((c) => keep.includes(c));
+
+  it('a fresh open leaves open_new, doc_req, doc_ok, open_ok in order', async () => {
+    await loadPdf(options());
+    expect(only(stepCodes(recentSteps()), ['open_new', 'open_saved', 'doc_req', 'doc_ok', 'open_ok'])).toEqual(['open_new', 'doc_req', 'doc_ok', 'open_ok']);
+  });
+
+  it('a restored open starts with open_saved', async () => {
+    await loadPdf(options({ restored: true }));
+    expect(stepCodes(recentSteps())[0]).toBe('open_saved');
+  });
+
+  const stalled = async (importHangs: boolean) => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      let seen = '';
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: reads the diary at the moment of the report, which the spy alone cannot show.
+      vi.mocked(reportError).mockImplementationOnce(() => { seen = recentSteps(); });
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine import never settling is a network hang jsdom cannot show.
+      if (importHangs) vi.mocked(getPdfjs).mockImplementationOnce(() => new Promise(() => {}));
+      const loading = loadPdf(options());
+      if (!importHangs) await vi.mocked(getPdfjs).mock.results[0].value;
+      vi.advanceTimersByTime(20_001);
+      if (!importHangs) await loading; // a hung import never settles
+      return stepCodes(seen);
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('an import that hangs reports a diary ending open_stall with no doc_req', async () => {
+    const codes = await stalled(true);
+    expect(codes.at(-1)).toBe('open_stall');
+    expect(codes).not.toContain('doc_req');
+  });
+
+  it('a parse that hangs reports a diary with doc_req, ending open_stall', async () => {
+    const codes = await stalled(false);
+    expect(codes).toContain('doc_req');
+    expect(codes.at(-1)).toBe('open_stall');
+  });
+});
 
 describe('loadPdf lifecycle', () => {
   it('cancels a superseded loading task and only lets the replacement write state', async () => {

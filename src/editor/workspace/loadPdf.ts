@@ -5,6 +5,7 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { classifyPdfOpen } from '#lib/pdf/pdfEncryption.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
+import { recordStep } from '#lib/telemetry/stepDiary.ts';
 import { watchOpen } from './openFacts.ts';
 
 type LoadStatus = 'loading' | 'editing' | 'error';
@@ -158,7 +159,7 @@ export async function loadPdf({
   // Where the open is waiting, so a timeout can say which stage hung (the person only sees "too long").
   let stage: 'pdfjs_import' | 'parse' | 'permissions' | 'on_document' = 'pdfjs_import';
 
-  const watch = watchOpen(bytes.byteLength); // facts for a timeout report (PDK-144)
+  const watch = watchOpen(bytes.byteLength, restored); // facts for a timeout report (PDK-144)
 
   const timeoutId = window.setTimeout(() => {
     if (!isCurrent()) return;
@@ -169,6 +170,7 @@ export async function loadPdf({
     // A hung open used to be invisible to us; the stage tells a stuck engine import from a stuck parse.
     const timeoutError = new Error(`PDF open timed out after 20s at ${stage}`);
     timeoutError.name = 'PdfOpenTimeout';
+    recordStep('open_stall'); // before the report, so it carries this
     reportError('pdf_render', timeoutError, `load_timeout_${stage}`, { open: watch.facts(loadingTask !== null, isOnline()) });
     watch.stop(); // a hung import never reaches the `finally`, so stop listening here too
     // Last, so the error state is already written; cancel only releases the task and document, and
@@ -181,9 +183,11 @@ export async function loadPdf({
     if (!isCurrent()) return;
     loadingTask = lib.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
     // pdf.js calls this once, when the worker has the file's data.
+    recordStep('doc_req');
     loadingTask.onProgress = watch.markReceived;
     stage = 'parse';
     document = await loadingTask.promise;
+    recordStep('doc_ok');
     if (!isCurrent()) {
       // A loading task can resolve at the exact moment it is replaced. Its
       // controller was already cancelled, so dispose the newly surfaced
@@ -205,6 +209,7 @@ export async function loadPdf({
     await onDocument(document, isCurrent);
     if (!isCurrent()) return;
     completed = true;
+    recordStep('open_ok');
     setStatus('editing');
     setAnnouncement(
       restored
@@ -225,6 +230,7 @@ export async function loadPdf({
       fail(t.offlineNotReady);
       return;
     }
+    recordStep('doc_err');
     reportError('pdf_render', error, 'load_document');
     console.error(error);
     fail(t.loadFailed);

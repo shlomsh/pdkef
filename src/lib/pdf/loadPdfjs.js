@@ -1,5 +1,6 @@
 import workerUrl from './pdfjsWorker.js?worker&url';
 import { installPdfjsPolyfills } from './pdfjsPolyfills.js';
+import { recordStep } from '../telemetry/stepDiary.ts';
 
 /**
  * Sets pdf.js up around an import the caller supplies. Callers use `getPdfjs()` below;
@@ -40,7 +41,14 @@ let pdfjsPromise;
  * @returns {Promise<typeof import('pdfjs-dist')>}
  */
 export async function getPdfjs() {
-  pdfjsPromise ??= loadPdfjs(() => import('pdfjs-dist'));
+  if (!pdfjsPromise) {
+    // A new import writes its steps to the diary (PDK-146); a memo hit writes none.
+    recordStep('pdfjs_req');
+    pdfjsPromise = loadPdfjs(() => import('pdfjs-dist')).then(
+      (lib) => { recordStep('pdfjs_ok'); return lib; },
+      (error) => { recordStep('pdfjs_err'); throw error; },
+    );
+  }
   try {
     return await pdfjsPromise;
   } catch (error) {

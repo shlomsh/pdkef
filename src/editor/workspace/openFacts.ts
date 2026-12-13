@@ -1,4 +1,5 @@
 import type { OpenFacts } from '#lib/telemetry/errorReportSchema.ts';
+import { recordStep, watchPageSignals } from '#lib/telemetry/stepDiary.ts';
 
 const MiB = 1024 * 1024;
 
@@ -14,7 +15,9 @@ export function bucketOpenSize(byteLength: number): OpenFacts['size'] {
  * Watches one open for the facts a timeout report carries (PDK-144). Call `stop` when the open ends.
  * `bytesSent` is whether pdf.js was handed the file yet; `markReceived` is for its onProgress.
  */
-export function watchOpen(byteLength: number) {
+export function watchOpen(byteLength: number, restored = false) {
+  recordStep(restored ? 'open_saved' : 'open_new'); // the diary's first step of this open (PDK-146)
+  watchPageSignals();
   const doc = globalThis.document;
   let hidden = doc.visibilityState === 'hidden';
   let received = false;
@@ -25,6 +28,7 @@ export function watchOpen(byteLength: number) {
   return {
     markReceived: () => {
       received = true;
+      recordStep('doc_data');
     },
     stop: () => doc.removeEventListener('visibilitychange', onChange),
     facts: (bytesSent: boolean, online: boolean): OpenFacts => ({
