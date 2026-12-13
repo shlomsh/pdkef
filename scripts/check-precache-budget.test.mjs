@@ -156,7 +156,7 @@ describe('checkPrecache coverage', () => {
 });
 
 describe('manifestIdentityProblems (MEM-22)', () => {
-  const bytes = { '/a/': '<html>a</html>', '/b/': '<html>b</html>', '/icons/i.png': 'png' };
+  const bytes = { '/a/': '<html>a</html>', '/b/': '<html>b</html>', '/icons/i.png': 'png', '/_astro/x.js': 'x', '/_astro/y.js': 'y' };
   const readPage = (url) => bytes[url];
   const workerSource = 'const b=`0123456789ab`;const c=`pdkef-c3-0123456789ab`;';
   const clean = {
@@ -164,6 +164,7 @@ describe('manifestIdentityProblems (MEM-22)', () => {
     shell: ['/icons/i.png', '/_astro/x.js'],
     pages: { '/a/': ['/a/', '/_astro/y.js'], '/b/': ['/b/', '/icons/i.png'] },
     hashes: { '/a/': pageHash(bytes['/a/']), '/b/': pageHash(bytes['/b/']), '/icons/i.png': pageHash(bytes['/icons/i.png']) },
+    codeChecks: Object.fromEntries(['/_astro/x.js', '/_astro/y.js'].map((u) => [u, `${pageHash(bytes[u])}:${Buffer.byteLength(bytes[u])}`])),
   };
   it('passes a manifest whose build is in the worker and whose hashes match', () => {
     expect(manifestIdentityProblems(clean, { readPage, workerSource })).toEqual([]);
@@ -236,6 +237,10 @@ describe('manifestIdentityProblems codeChecks (PDK-146)', () => {
   it('names a precached /_astro/ file missing from codeChecks', () => {
     const { '/_astro/y.js': _y, ...rest } = codeChecks;
     expect(manifestIdentityProblems({ ...base, codeChecks: rest }, { readPage, workerSource }).join('\n')).toContain('/_astro/y.js');
+  });
+  it('reports a manifest with no codeChecks at all', () => {
+    const f = manifestIdentityProblems(base, { readPage, workerSource });
+    expect(f.join('\n')).toContain('codeChecks');
   });
   it('names a codeChecks entry that is not a precached /_astro/ file', () => {
     const f = manifestIdentityProblems({ ...base, codeChecks: { ...codeChecks, '/a/': 'abc:1' } }, { readPage, workerSource });

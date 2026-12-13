@@ -232,7 +232,9 @@ export function manifestIdentityProblems(manifest, { readPage, workerSource, dis
     if (expected.has(url) && pageHash(readPage(url)) !== hash) problems.push(`${url}: hash ${hash} does not match the file in dist/`);
   }
   // PDK-146: every precached /_astro/ file must still be the bytes the manifest recorded (a step that rewrites chunks after it).
-  if (manifest.codeChecks !== undefined) {
+  // The generator always emits codeChecks; a manifest without it means the guard would pass on nothing.
+  if (manifest.codeChecks === undefined || manifest.codeChecks === null) problems.push('manifest: no "codeChecks" (the generator always writes it)');
+  {
     const codeChecks = manifest.codeChecks ?? {};
     const astro = new Set([...manifest.shell, ...Object.values(manifest.pages).flat()].filter((url) => url.startsWith('/_astro/')));
     for (const url of astro) if (!(url in codeChecks)) problems.push(`${url}: is a precached /_astro/ file but has no codeChecks entry`);

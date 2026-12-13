@@ -2934,6 +2934,41 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     expect(await hitsOf()).toEqual([]);
   });
 
+  it('keeps the page-written sent list when it rewrites the record', async () => {
+    const worker = await installed({ [WORKER_FILE]: expectOf(GOOD), '/_astro/c.A1.css': expectOf(GOOD) }, ['pdkef-previous'], ['/', WORKER_FILE, '/_astro/c.A1.css']);
+    await worker.store(WORKER_FILE, new Response('x'));
+    await serve(worker, WORKER_FILE);
+    const maint = await cacheStorage.open(MAINT);
+    await maint.put(RECORD, new Response(JSON.stringify({ v: 1, build: '__BUILD_ID__', hits: ['pdfjs_worker:serve:shorter'], sent: ['pdfjs_worker:serve:shorter'] })));
+    await worker.store('/_astro/c.A1.css', new Response('y'));
+    await serve(worker, '/_astro/c.A1.css');
+    const record = await (await maint.match(RECORD)).json();
+    expect(record.sent).toEqual(['pdfjs_worker:serve:shorter']);
+    expect(record.hits).toEqual(['pdfjs_worker:serve:shorter', 'css:serve:shorter']);
+  });
+
+  it('does not add a hit that is already in the record', async () => {
+    const worker = await installed({ [WORKER_FILE]: expectOf(GOOD) });
+    const maint = await cacheStorage.open(MAINT);
+    await maint.put(RECORD, new Response(JSON.stringify({ v: 1, build: '__BUILD_ID__', hits: ['pdfjs_worker:serve:shorter'], sent: ['pdfjs_worker:serve:shorter'] })));
+    await worker.store(WORKER_FILE, new Response('x'));
+    await serve(worker, WORKER_FILE);
+    const record = await (await maint.match(RECORD)).json();
+    expect(record.hits).toEqual(['pdfjs_worker:serve:shorter']);
+    expect(record.sent).toEqual(['pdfjs_worker:serve:shorter']);
+  });
+
+  it('removes a record for an older build when the current build records', async () => {
+    const worker = await installed({ [WORKER_FILE]: expectOf(GOOD) });
+    const maint = await cacheStorage.open(MAINT);
+    const OLD = 'https://pdkef.test/__maint/sw-file-check/oldbuild';
+    await maint.put(OLD, new Response(JSON.stringify({ v: 1, build: 'oldbuild', hits: ['css:copy:same'] })));
+    await worker.store(WORKER_FILE, new Response('x'));
+    await serve(worker, WORKER_FILE);
+    expect(await maint.match(OLD)).toBeUndefined();
+    expect(await hitsOf()).toEqual(['pdfjs_worker:serve:shorter']);
+  });
+
   it('keeps at most 8 distinct hits', async () => {
     const names = ['/_astro/pdfjsWorker.A1.js', '/_astro/pdf.A1.js', '/_astro/c.A1.wasm', '/_astro/c.A1.css', '/_astro/c.A1.png'];
     const checks = Object.fromEntries(names.map((name) => [name, expectOf(GOOD)]));

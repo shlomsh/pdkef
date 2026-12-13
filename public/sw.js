@@ -206,15 +206,21 @@ function recordFileCheck(hit) {
       const key = resolve(`/__maint/sw-file-check/${BUILD_ID}`);
       const found = await cache.match(key);
       let hits = [];
+      let sent = [];
       try {
         const record = found ? await found.json() : null;
         if (Array.isArray(record?.hits)) hits = record.hits.filter((entry) => typeof entry === 'string');
+        if (Array.isArray(record?.sent)) sent = record.sent.filter((entry) => typeof entry === 'string');
       } catch {
         // An unreadable record starts over.
       }
       if (hits.includes(hit) || hits.length >= FILE_CHECK_MAX_HITS) return;
       hits.push(hit);
-      await cache.put(key, new Response(JSON.stringify({ v: 1, build: BUILD_ID, hits })));
+      await cache.put(key, new Response(JSON.stringify({ v: 1, build: BUILD_ID, hits, sent })));
+      // Bound growth: records of other builds are no longer needed once this build has one.
+      for (const request of await cache.keys()) {
+        if (request.url !== key && new URL(request.url).pathname.startsWith('/__maint/sw-file-check/')) await cache.delete(request);
+      }
     } catch {
       // Reporting is best effort; it must not change what is stored or served.
     }
