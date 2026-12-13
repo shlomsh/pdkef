@@ -222,6 +222,104 @@ describe('loadPdf lifecycle', () => {
       }
     });
 
+    describe('closed-list facts about the open (PDK-144)', () => {
+      const reportedOpen = () => vi.mocked(reportError).mock.calls[0][3]?.open;
+      const stubVisibility = (state: 'visible' | 'hidden') =>
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no way to hide a tab.
+        Object.defineProperty(globalThis.document, 'visibilityState', { configurable: true, get: () => state });
+      afterEach(() => {
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: undoes the visibility stub above.
+        Reflect.deleteProperty(globalThis.document, 'visibilityState');
+      });
+
+      /** Opens, lets `during` run once pdf.js's task exists, passes 20s, and returns the reported facts. */
+      async function timedOut(overrides: Record<string, unknown> = {}, during: () => void = () => {}) {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        try {
+          vi.mocked(reportError).mockClear();
+          const loading = loadPdf(options(overrides));
+          await vi.mocked(getPdfjs).mock.results[0].value;
+          during();
+          vi.advanceTimersByTime(20_001);
+          await loading;
+          return reportedOpen();
+        } finally {
+          vi.useRealTimers();
+        }
+      }
+
+      it('stuck importing pdf.js: bytes were not sent to the worker', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        try {
+          vi.mocked(reportError).mockClear();
+          // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine import never settling is a network hang jsdom cannot show.
+          vi.mocked(getPdfjs).mockImplementationOnce(() => new Promise(() => {}));
+          void loadPdf(options());
+          vi.advanceTimersByTime(20_001);
+          expect(reportedOpen()).toEqual({ size: 'under_1mb', bytes: 'not_sent', hidden: 'no', online: 'yes' });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('stuck parsing with no progress from the worker: not_received', async () => {
+        expect(await timedOut()).toMatchObject({ bytes: 'not_received' });
+      });
+
+      it('stuck parsing after the worker reported the data loaded: received', async () => {
+        const open = await timedOut({}, () => openedTasks()[0].onProgress?.({ loaded: 1, total: 1 }));
+        expect(open).toMatchObject({ bytes: 'received' });
+      });
+
+      it('size is bucketed from the input bytes', async () => {
+        const open = await timedOut({ bytes: new ArrayBuffer(2 * 1024 * 1024) });
+        expect(open).toMatchObject({ size: 'under_10mb' });
+      });
+
+      it('a tab hidden when the open starts is hidden', async () => {
+        stubVisibility('hidden');
+        expect(await timedOut()).toMatchObject({ hidden: 'yes' });
+      });
+
+      it('a tab hidden mid-open is hidden, even if it came back', async () => {
+        const open = await timedOut({}, () => {
+          stubVisibility('hidden');
+          globalThis.document.dispatchEvent(new Event('visibilitychange'));
+          stubVisibility('visible');
+          globalThis.document.dispatchEvent(new Event('visibilitychange'));
+        });
+        expect(open).toMatchObject({ hidden: 'yes' });
+      });
+
+      it('a tab that stays visible is not hidden', async () => {
+        expect(await timedOut()).toMatchObject({ hidden: 'no' });
+      });
+
+      it('offline at the moment of the timeout is online: no', async () => {
+        expect(await timedOut({ isOnline: () => false })).toMatchObject({ online: 'no' });
+      });
+
+      it('stops listening for visibility once the open ends', async () => {
+        const add = vi.spyOn(globalThis.document, 'addEventListener');
+        const remove = vi.spyOn(globalThis.document, 'removeEventListener');
+        try {
+          await loadPdf(options());
+          const added = add.mock.calls.filter(([type]) => type === 'visibilitychange');
+          expect(added).toHaveLength(1);
+          expect(remove).toHaveBeenCalledWith('visibilitychange', added[0][1]);
+        } finally {
+          add.mockRestore();
+          remove.mockRestore();
+        }
+      });
+
+      it('a successful open reports no open facts', async () => {
+        vi.mocked(reportError).mockClear();
+        await loadPdf(options());
+        expect(vi.mocked(reportError).mock.calls.filter((c) => c[3]?.open)).toEqual([]);
+      });
+    });
+
     it('a load that completes reports nothing', async () => {
       vi.mocked(reportError).mockClear();
       const config = options();

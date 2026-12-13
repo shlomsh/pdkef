@@ -5,6 +5,7 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { classifyPdfOpen } from '#lib/pdf/pdfEncryption.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
+import { watchOpen } from './openFacts.ts';
 
 type LoadStatus = 'loading' | 'editing' | 'error';
 
@@ -157,6 +158,8 @@ export async function loadPdf({
   // Where the open is waiting, so a timeout can say which stage hung (the person only sees "too long").
   let stage: 'pdfjs_import' | 'parse' | 'permissions' | 'on_document' = 'pdfjs_import';
 
+  const watch = watchOpen(bytes.byteLength); // facts for a timeout report (PDK-144)
+
   const timeoutId = window.setTimeout(() => {
     if (!isCurrent()) return;
     loadIdRef.current++;
@@ -166,7 +169,7 @@ export async function loadPdf({
     // A hung open used to be invisible to us; the stage tells a stuck engine import from a stuck parse.
     const timeoutError = new Error(`PDF open timed out after 20s at ${stage}`);
     timeoutError.name = 'PdfOpenTimeout';
-    reportError('pdf_render', timeoutError, `load_timeout_${stage}`);
+    reportError('pdf_render', timeoutError, `load_timeout_${stage}`, { open: watch.facts(loadingTask !== null, isOnline()) });
     // Last, so the error state is already written; cancel only releases the task and document, and
     // the rejection it causes is dropped by the `isCurrent()` guard in the catch below.
     controller.cancel();
@@ -176,6 +179,8 @@ export async function loadPdf({
     const lib = await getPdfjs();
     if (!isCurrent()) return;
     loadingTask = lib.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
+    // pdf.js calls this once, when the worker has the file's data.
+    loadingTask.onProgress = watch.markReceived;
     stage = 'parse';
     document = await loadingTask.promise;
     if (!isCurrent()) {
@@ -224,6 +229,7 @@ export async function loadPdf({
     fail(t.loadFailed);
   } finally {
     window.clearTimeout(timeoutId);
+    watch.stop();
     // The completed, current controller retains its document for the canvas.
     // Every other path (error, timeout, replacement, unmount) releases it.
     if (!completed) controller.cancel();
