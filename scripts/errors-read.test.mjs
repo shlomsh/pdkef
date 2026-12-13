@@ -108,7 +108,7 @@ describe('errors-read wiring', () => {
     const one = [{ counts: { [X]: 2 }, samples: { [X]: sample }, errorTotal: 2 }];
     const { stdout } = await readWith(['--days', '1', '--history', '2'], (n) => repliesFor(n, one));
     expect(stdout).toContain('Where things stopped');
-    expect(stdout).toContain('2 | redact | redact | apply_boxes: after pdfjs_req, never doc_req | offline');
+    expect(stdout).toContain('2 | redact | redact | apply_boxes: open stalled after pdfjs_req, never doc_req | offline');
     expect(stdout.indexOf('Where things stopped')).toBeGreaterThan(stdout.indexOf('count | area | name | frame'));
   });
 
