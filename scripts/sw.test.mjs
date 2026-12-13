@@ -2840,3 +2840,115 @@ describe('an empty hashed script is never kept', () => {
     expect(await worker.holds('https://pdkef.test/_astro/empty.A1.css')).toBe(true);
   });
 });
+
+// PDK-146 (report only): a saved /_astro/ code file that does not match the manifest's `codeChecks`
+// entry is noted in the maint cache. What is stored, copied and served never changes.
+describe.each([['source', workerSource], ['minified source', minifiedWorkerSource]])('saved code file check (%s)', (_label, source) => {
+  const MAINT = 'maint-sw-v1';
+  const RECORD = 'https://pdkef.test/__maint/sw-file-check/__BUILD_ID__';
+  const expectOf = (body) => `${crypto.createHash('sha256').update(body).digest('hex').slice(0, 16)}:${Buffer.byteLength(body)}`;
+  const hitsOf = async () => {
+    if (!(await cacheStorage.keys()).includes(MAINT)) return [];
+    const stored = await (await cacheStorage.open(MAINT)).match(RECORD);
+    return stored ? (await stored.json()).hits : [];
+  };
+  const GOOD = 'export const good = 1;';
+  const WORKER_FILE = '/_astro/pdfjsWorker.A1.js';
+  const installed = async (codeChecks, cacheKeys = ['pdkef-previous'], urls = ['/', WORKER_FILE], counting = {}) => {
+    const worker = createWorker(manifestResponder(urls, () => new Response(GOOD), {}, {}, codeChecks ? { codeChecks } : {}), cacheKeys, source, SHIPPED_CRITICAL, counting);
+    await dispatchInstall(worker);
+    return worker;
+  };
+  const serve = async (worker, pathname) => {
+    const { response, background } = await dispatchFetch(worker, new Request(`https://pdkef.test${pathname}`));
+    await awaitAll(background);
+    return response;
+  };
+
+  it('records nothing for a file that matches, and serves it', async () => {
+    const worker = await installed({ [WORKER_FILE]: expectOf(GOOD) });
+    expect(await (await serve(worker, WORKER_FILE)).text()).toBe(GOOD);
+    expect(await hitsOf()).toEqual([]);
+  });
+
+  it.each([
+    ['shorter', 'export const good = 1', 'pdfjs_worker:serve:shorter'],
+    ['longer', 'export const good = 1;;;', 'pdfjs_worker:serve:longer'],
+    ['same', 'export const goof = 1;', 'pdfjs_worker:serve:same'],
+  ])('records a %s copy once and still serves it unchanged', async (_name, body, hit) => {
+    // The stored copy is `body`; the manifest expects GOOD's hash, sized so the relation is the one named.
+    const worker = await installed({ [WORKER_FILE]: expectOf(GOOD) });
+    await worker.store(WORKER_FILE, new Response(body));
+    expect(await (await serve(worker, WORKER_FILE)).text()).toBe(body);
+    expect(await hitsOf()).toEqual([hit]);
+    expect(await (await worker.stored(WORKER_FILE)).text()).toBe(body);
+  });
+
+  it('names the kind from the file', async () => {
+    const files = { '/_astro/pdf.A1.mjs': 'pdfjs', '/_astro/codec.A1.wasm': 'wasm', '/_astro/app.A1.css': 'css', '/_astro/font.A1.ttf': 'other' };
+    const checks = Object.fromEntries(Object.keys(files).map((file) => [file, expectOf(GOOD)]));
+    const worker = await installed(checks, ['pdkef-previous'], ['/', ...Object.keys(files)]);
+    for (const file of Object.keys(files)) {
+      await worker.store(file, new Response('different'));
+      await serve(worker, file);
+    }
+    expect((await hitsOf()).sort()).toEqual(Object.values(files).map((kind) => `${kind}:serve:shorter`).sort());
+  });
+
+  it('hashes a URL once per worker start, however often it is served', async () => {
+    let digests = 0;
+    const counting = { crypto: { subtle: { digest: (...args) => { digests += 1; return crypto.webcrypto.subtle.digest(...args); } } } };
+    const worker = await installed({ [WORKER_FILE]: expectOf(GOOD) }, ['pdkef-previous'], ['/', WORKER_FILE], counting);
+    await worker.store(WORKER_FILE, new Response('x'));
+    const before = digests;
+    await serve(worker, WORKER_FILE);
+    await serve(worker, WORKER_FILE);
+    expect(digests - before).toBe(1);
+    expect(await hitsOf()).toHaveLength(1);
+  });
+
+  it('records nothing when the manifest has no codeChecks, or none for the file', async () => {
+    const none = await installed(undefined);
+    await none.store(WORKER_FILE, new Response('x'));
+    expect(await (await serve(none, WORKER_FILE)).text()).toBe('x');
+    const other = await installed({ '/_astro/other.A1.js': expectOf(GOOD) });
+    await other.store(WORKER_FILE, new Response('x'));
+    await serve(other, WORKER_FILE);
+    expect(await hitsOf()).toEqual([]);
+  });
+
+  it('records a mismatch found while copying from the previous build, and still copies', async () => {
+    const worker = createWorker(manifestResponder(['/', WORKER_FILE], () => new Response(GOOD), {}, {}, { codeChecks: { [WORKER_FILE]: expectOf(GOOD) } }), ['pdkef-old'], source);
+    await worker.store(WORKER_FILE, new Response('old'), 'pdkef-old');
+    await dispatchInstall(worker);
+    expect(worker.fetchedPaths()).not.toContain(WORKER_FILE);
+    expect(await (await worker.stored(WORKER_FILE)).text()).toBe('old');
+    expect(await hitsOf()).toEqual(['pdfjs_worker:copy:shorter']);
+  });
+
+  it('records nothing for a matching copy', async () => {
+    const worker = createWorker(manifestResponder(['/', WORKER_FILE], () => new Response('new'), {}, {}, { codeChecks: { [WORKER_FILE]: expectOf(GOOD) } }), ['pdkef-old'], source);
+    await worker.store(WORKER_FILE, new Response(GOOD), 'pdkef-old');
+    await dispatchInstall(worker);
+    expect(await (await worker.stored(WORKER_FILE)).text()).toBe(GOOD);
+    expect(await hitsOf()).toEqual([]);
+  });
+
+  it('keeps at most 8 distinct hits', async () => {
+    const names = ['/_astro/pdfjsWorker.A1.js', '/_astro/pdf.A1.js', '/_astro/c.A1.wasm', '/_astro/c.A1.css', '/_astro/c.A1.png'];
+    const checks = Object.fromEntries(names.map((name) => [name, expectOf(GOOD)]));
+    const first = await installed(checks, ['pdkef-previous'], ['/', ...names]);
+    // Each worker start checks a URL once, so three starts with three kinds of difference give 15 distinct hits to keep 8 of.
+    let worker = first;
+    for (const body of ['x', `${GOOD};`, 'export const goof = 1;']) {
+      for (const name of names) {
+        await worker.store(name, new Response(body));
+        await serve(worker, name);
+      }
+      worker = createWorker(first.site, ['pdkef-previous'], source);
+    }
+    const hits = await hitsOf();
+    expect(hits).toHaveLength(8);
+    expect(new Set(hits).size).toBe(8);
+  });
+});

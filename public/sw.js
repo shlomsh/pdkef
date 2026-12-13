@@ -183,6 +183,73 @@ async function recordInstallFailure(reason, bucket) {
   }
 }
 
+// PDK-146 (report only): a saved /_astro/ code file whose bytes do not match the manifest's
+// `codeChecks` entry ("<hash16>:<bytes>") is noted in the maint cache, once per kind, place and
+// size relation. Nothing stored, copied or served changes. Writes are queued one at a time
+// because each is a read-modify-write of one record.
+const FILE_CHECK_MAX_HITS = 8;
+const checkedOnServe = new Set();
+let fileCheckQueue = Promise.resolve();
+
+function codeFileKind(pathname) {
+  if (pathname.includes('pdfjsWorker')) return 'pdfjs_worker';
+  if (pathname.endsWith('.wasm')) return 'wasm';
+  if (pathname.endsWith('.css')) return 'css';
+  if (pathname.includes('pdf') && /\.m?js$/.test(pathname)) return 'pdfjs';
+  return 'other';
+}
+
+function recordFileCheck(hit) {
+  fileCheckQueue = fileCheckQueue.then(async () => {
+    try {
+      const cache = await caches.open(MAINT_CACHE);
+      const key = resolve(`/__maint/sw-file-check/${BUILD_ID}`);
+      const found = await cache.match(key);
+      let hits = [];
+      try {
+        const record = found ? await found.json() : null;
+        if (Array.isArray(record?.hits)) hits = record.hits.filter((entry) => typeof entry === 'string');
+      } catch {
+        // An unreadable record starts over.
+      }
+      if (hits.includes(hit) || hits.length >= FILE_CHECK_MAX_HITS) return;
+      hits.push(hit);
+      await cache.put(key, new Response(JSON.stringify({ v: 1, build: BUILD_ID, hits })));
+    } catch {
+      // Reporting is best effort; it must not change what is stored or served.
+    }
+  });
+  return fileCheckQueue;
+}
+
+// Never throws. A missing or malformed expectation checks nothing.
+async function checkCodeFile(pathname, bytes, expected, where) {
+  try {
+    const parsed = typeof expected === 'string' ? /^([0-9a-f]{16}):(\d+)$/.exec(expected) : null;
+    if (!parsed || await hashBytes(bytes) === parsed[1]) return;
+    const length = bytes.byteLength;
+    const relation = length < Number(parsed[2]) ? 'shorter' : length > Number(parsed[2]) ? 'longer' : 'same';
+    await recordFileCheck(`${codeFileKind(pathname)}:${where}:${relation}`);
+  } catch {
+    // Reporting is best effort; it must not change what is stored or served.
+  }
+}
+
+// A cache hit's check runs behind the response, on a fresh read of the stored copy, once per URL
+// per worker start.
+async function checkServedCodeFile(cache, pathname) {
+  try {
+    if (!isHashedUrl(pathname) || checkedOnServe.has(pathname)) return;
+    const expected = (await manifestOfThisBuild(cache))?.codeChecks?.[pathname];
+    if (typeof expected !== 'string' || checkedOnServe.has(pathname)) return;
+    checkedOnServe.add(pathname);
+    const stored = await cache.match(resolve(pathname));
+    if (stored) await checkCodeFile(pathname, await stored.arrayBuffer(), expected, 'serve');
+  } catch {
+    // Reporting is best effort.
+  }
+}
+
 // The install awaits the record, but never for long.
 async function recordBounded(reason, bucket) {
   let timer;
@@ -567,12 +634,12 @@ function missingHeldPages(manifestPages, previousPaths, currentPaths) {
 // The manifest's `shell` list is build-time data for the budget guard only; the
 // worker no longer installs it (MEM-35), so it is neither required nor kept.
 function validManifest(manifest) {
-  const { version, build, pages, hashes, headers } = manifest ?? {};
+  const { version, build, pages, hashes, headers, codeChecks } = manifest ?? {};
   if (version !== 2 || !pages || typeof pages !== 'object') {
     throw new Error('Precache manifest has no URLs.');
   }
   if (!hashes || typeof hashes !== 'object') throw new Error('Precache manifest has no hashes.');
-  return { version, build, pages, hashes, headers: typeof headers === 'string' ? headers : undefined };
+  return { version, build, pages, hashes, headers: typeof headers === 'string' ? headers : undefined, codeChecks: codeChecks && typeof codeChecks === 'object' ? codeChecks : undefined };
 }
 
 // Run task over items with at most `limit` in flight. A rejection propagates and
@@ -595,7 +662,7 @@ async function forEachLimited(items, limit, task) {
 // handler below, so a miss costs nothing but the offline guarantee for that one
 // asset. Only REQUIRED_URL ('/') is load-bearing enough to fail the install
 // over. Resolves to the URLs it did not cache.
-async function precacheUrls(cache, urls, previousCaches, { skipCached = false, hashes = {}, sameHeaders = [], reason = 'update' } = {}) {
+async function precacheUrls(cache, urls, previousCaches, { skipCached = false, hashes = {}, sameHeaders = [], reason = 'update', codeChecks = {} } = {}) {
   const missed = [];
   // MEM-16, MEM-32: carry unchanged files over from the previous build's cache
   // instead of downloading them again. Activate deletes those caches only
@@ -615,7 +682,9 @@ async function precacheUrls(cache, urls, previousCaches, { skipCached = false, h
       if (toCopy.has(url)) {
         const kept = await findInPrevious(previousCaches, url).catch(() => null);
         if (kept) {
+          const probe = typeof codeChecks[url] === 'string' ? kept.clone() : null;
           await asStorage(() => cache.put(url, kept));
+          if (probe) await checkCodeFile(url, await probe.arrayBuffer().catch(() => null), codeChecks[url], 'copy');
           return;
         }
       }
@@ -723,7 +792,7 @@ async function precacheAppShell({ skipCached = false } = {}) {
     // No readable cache: only the open pages and `/`.
   }
   const urls = installPaths(manifest, await openPagePaths(), held);
-  const missed = await precacheUrls(cache, urls, previousCaches, { skipCached, hashes: manifest.hashes, sameHeaders, reason: skipCached || previousCaches.length > 0 ? 'update' : 'install' });
+  const missed = await precacheUrls(cache, urls, previousCaches, { skipCached, hashes: manifest.hashes, codeChecks: manifest.codeChecks, sameHeaders, reason: skipCached || previousCaches.length > 0 ? 'update' : 'install' });
   if (missed.length > 0) {
     console.warn(`[pdkef] ${missed.length}/${urls.length} assets are not cached for offline use; they will load from the network.`);
   }
@@ -1033,7 +1102,7 @@ async function cacheRestOfPage(cache, cacheKey, reason = 'addtool') {
   try {
     const manifest = await manifestOfThisBuild(cache);
     const closure = manifest?.pages?.[cacheKey];
-    if (Array.isArray(closure)) await precacheUrls(cache, closure, [], { skipCached: true, hashes: manifest.hashes, reason });
+    if (Array.isArray(closure)) await precacheUrls(cache, closure, [], { skipCached: true, hashes: manifest.hashes, codeChecks: manifest.codeChecks, reason });
   } catch {
     // Silent, as the install's own misses are.
   }
@@ -1560,6 +1629,7 @@ self.addEventListener('fetch', (event) => {
       event.waitUntil(isEmptyScript(url.pathname, cached)
         .then((empty) => (empty ? cache.delete(request.url) : undefined))
         .catch(() => {}));
+      event.waitUntil(checkServedCodeFile(cache, url.pathname));
       return cached;
     }
     const response = await fetch(request);
