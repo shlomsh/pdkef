@@ -53,6 +53,14 @@ describe('reportError', () => {
     reportError('drafts', errorAt('Act.js:1:2'), 'save_draft');
     expect((await bodies())[0]!.actions).toEqual(['add_files', 'clear_all']);
   });
+  it('sends the open facts when the call site passes them, and none otherwise (PDK-144)', async () => {
+    const open = { size: 'under_10mb', bytes: 'received', hidden: 'no', online: 'yes' } as const;
+    reportError('pdf_tool_run', errorAt('O.js:1:2'), 'open_file', { open });
+    reportError('pdf_tool_run', errorAt('P.js:1:2'), 'open_file');
+    const sent = await bodies();
+    expect(sent[0]!.open).toEqual(open);
+    expect('open' in sent[1]!).toBe(false);
+  });
   it('keeps two call sites over one throw site apart', async () => {
     const e = errorAt('S.js:1:2');
     reportError('drafts', e, 'save_draft');

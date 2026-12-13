@@ -106,6 +106,22 @@ describe('translated in the sample', () => {
   });
 });
 
+describe('open facts in the sample (PDK-144)', () => {
+  const open = { size: 'over_50mb', bytes: 'not_sent', hidden: 'no', online: 'yes' };
+  const cmds = (r: object) => countCommands(r as typeof report, 'ios-26', '2026-10-01');
+  const fieldOf = (c: readonly (readonly unknown[])[], name: string) => c.filter((x) => x[0] === name);
+  it('keeps open in the sample and leaves the count field unchanged', () => {
+    const withOpen = cmds({ ...report, open });
+    const sample = JSON.parse(withOpen.find((c) => c[0] === 'HSET')![3] as string);
+    expect(sample.open).toEqual(open);
+    expect(fieldOf(withOpen, 'HINCRBY')[0][2]).toBe(fieldOf(cmds(report), 'HINCRBY')[0][2]);
+    expect(fieldOf(withOpen, 'HSET')[0][2]).toBe(fieldOf(cmds(report), 'HSET')[0][2]);
+  });
+  it('leaves it out when the report has none', () => {
+    expect('open' in JSON.parse(cmds(report).find((c) => c[0] === 'HSET')![3] as string)).toBe(false);
+  });
+});
+
 describe('build in the sample', () => {
   const sampleOf = (r: object) =>
     JSON.parse(countCommands(r as typeof report, 'ios-26', '2026-10-01').find((c) => c[0] === 'HSET')![3] as string);

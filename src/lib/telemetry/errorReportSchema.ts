@@ -33,6 +33,8 @@
  *   `translated-ltr` or `translated-rtl`). A flag only, never the language or any text; it tells a
  *   translation-extension DOM breakage from our own defect (SIGN-40). Optional, and sent only when
  *   true, so every shape above may carry it;
+ * - `open` (PDK-144), optional: what a stalled file open looked like, as four closed-list facts
+ *   (`size` bucket, whether the `bytes` arrived, `hidden` tab, `online`). No name, count or text;
  * - `installed` (display-mode standalone), `sw` (a service worker controls the
  *   page), and `age`, how long the page had been open, bucketed. No online
  *   flag: nothing is sent offline, so it would always say true.
@@ -90,9 +92,35 @@ export const ACTIONS = [
 ] as const;
 export type ActionName = (typeof ACTIONS)[number];
 
+/** @testSeam */
+export const OPEN_SIZES = ['under_1mb', 'under_10mb', 'under_50mb', 'over_50mb'] as const;
+/** @testSeam */
+export const OPEN_BYTES = ['received', 'not_received', 'not_sent'] as const;
+export type OpenSize = (typeof OPEN_SIZES)[number];
+export type OpenBytes = (typeof OPEN_BYTES)[number];
+export interface OpenFacts { size: OpenSize; bytes: OpenBytes; hidden: 'yes' | 'no'; online: 'yes' | 'no' }
+
+const OPEN_KEYS = ['bytes', 'hidden', 'online', 'size'];
+const OPEN_SIZE_SET: ReadonlySet<string> = new Set(OPEN_SIZES);
+const OPEN_BYTES_SET: ReadonlySet<string> = new Set(OPEN_BYTES);
+const YES_NO: ReadonlySet<string> = new Set(['yes', 'no']);
+
+function parseOpen(value: unknown): OpenFacts | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const keys = Object.keys(value).sort();
+  if (keys.length !== OPEN_KEYS.length || keys.some((key, i) => key !== OPEN_KEYS[i])) return null;
+  const { size, bytes, hidden, online } = value as Record<string, unknown>;
+  if (typeof size !== 'string' || !OPEN_SIZE_SET.has(size)) return null;
+  if (typeof bytes !== 'string' || !OPEN_BYTES_SET.has(bytes)) return null;
+  if (typeof hidden !== 'string' || !YES_NO.has(hidden)) return null;
+  if (typeof online !== 'string' || !YES_NO.has(online)) return null;
+  return { size, bytes, hidden, online } as OpenFacts;
+}
+
 export type ErrorReport = Readonly<{
   build?: string;
   translated?: boolean;
+  open?: OpenFacts;
   actions: readonly ActionName[];
   area: ErrorArea;
   name: string;
@@ -105,7 +133,7 @@ export type ErrorReport = Readonly<{
 }>;
 
 /** The page facts a report carries, read once per report in the browser. */
-export type PageContext = Pick<ErrorReport, 'tool' | 'installed' | 'sw' | 'age' | 'actions' | 'build' | 'translated'>;
+export type PageContext = Pick<ErrorReport, 'tool' | 'installed' | 'sw' | 'age' | 'actions' | 'build' | 'translated' | 'open'>;
 
 /** The largest body the endpoint accepts. The largest valid report is about 1.5KB. */
 export const MAX_REPORT_BYTES = 2048;
@@ -136,10 +164,12 @@ const TOOL = /^\/(?:[a-z0-9-]{1,40}\/){0,3}$/;
  */
 export function parseErrorReport(value: unknown): ErrorReport | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const keys = Object.keys(value).filter((key) => key !== 'translated').sort();
+  const keys = Object.keys(value).filter((key) => key !== 'translated' && key !== 'open').sort();
   const expected = 'build' in value ? KEYS_WITH_BUILD : 'actions' in value ? KEYS_WITH_ACTIONS : KEYS;
   if (keys.length !== expected.length || keys.some((key, i) => key !== expected[i])) return null;
   if ('translated' in value && typeof value.translated !== 'boolean') return null;
+  const open = 'open' in value ? parseOpen(value.open) : undefined;
+  if (open === null) return null;
   const { actions, build, area, name, stack, step, tool, installed, sw, age } = value as Record<string, unknown>;
   if (typeof area !== 'string' || !AREAS.has(area)) return null;
   if (typeof name !== 'string' || !NAME.test(name)) return null;
@@ -156,6 +186,7 @@ export function parseErrorReport(value: unknown): ErrorReport | null {
   return Object.freeze({
     ...('build' in value ? { build: build as string } : {}),
     ...('translated' in value ? { translated: value.translated as boolean } : {}),
+    ...(open ? { open: Object.freeze(open) } : {}),
     actions: Object.freeze([...trail] as ActionName[]),
     area: area as ErrorArea,
     name,

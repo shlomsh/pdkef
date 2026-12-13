@@ -192,6 +192,13 @@ describe('sampleLines', () => {
     expect(sampleLines({ ...sample, translated: true }, run)[0]).toContain(' · translated');
   });
 
+  it('prints the open facts only when the sample has them (PDK-144)', () => {
+    const run = () => { throw new Error('x'); };
+    const open = { size: 'under_10mb', bytes: 'not_received', hidden: 'yes', online: 'no' };
+    expect(sampleLines(sample, run)[0]).not.toContain(' · open');
+    expect(sampleLines({ ...sample, open }, run)[0]).toContain(' · open size=under_10mb bytes=not_received hidden=yes online=no');
+  });
+
   it('says all vendor when nothing is ours', () => {
     const out = sampleLines({ ...sample, stack: [stack[0]] }, () => { throw new Error('x'); });
     expect(out).toContain('    all frames are vendor code');

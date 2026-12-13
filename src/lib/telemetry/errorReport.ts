@@ -18,6 +18,7 @@ import {
   type DropRecord,
   type DropType,
   type ErrorReport,
+  type OpenFacts,
   type PageContext,
   MAX_FRAMES,
 } from './errorReportSchema.ts';
@@ -196,10 +197,13 @@ function safely<T>(read: () => T, fallback: T): T {
  * caller does next. `step` names what the call site was doing; every call site
  * passes one (DEBT-27).
  */
-export function reportError(area: ErrorArea, error: unknown, step: string): void {
+export function reportError(area: ErrorArea, error: unknown, step: string, extra?: { open?: OpenFacts }): void {
   try {
     if (!canSend()) return;
-    const report = toErrorReport(area, error, step, readPageContext());
+    const report = toErrorReport(area, error, step, {
+      ...readPageContext(),
+      ...(extra?.open ? { open: extra.open } : {}),
+    });
     if (!report) {
       // A window error outside our code is extension noise, with no counted failure to explain.
       if (area !== 'uncaught') sendDrop(toDropRecord(area, error, step, readBuildCommit()));

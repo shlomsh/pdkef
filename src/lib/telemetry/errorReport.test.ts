@@ -282,6 +282,32 @@ describe('translated field (SIGN-40)', () => {
   });
 });
 
+describe('open facts (PDK-144)', () => {
+  const base = { area: 'drafts', name: 'TypeError', stack: ['A.js:1:1'], step: 'x', tool: '/sign/', installed: false, sw: true, age: 'under_1m', actions: [], build: 'abc1234' };
+  const open = { size: 'under_1mb', bytes: 'not_received', hidden: 'yes', online: 'no' };
+  it('accepts and keeps a valid open beside every shape', () => {
+    expect(parseErrorReport({ ...base, open })?.open).toEqual(open);
+    const { build: _b, ...noBuild } = base;
+    expect(parseErrorReport({ ...noBuild, open })?.open).toEqual(open);
+    const { actions: _a, ...bare } = noBuild;
+    expect(parseErrorReport({ ...bare, open })?.open).toEqual(open);
+    expect(JSON.stringify({ ...base, open }).length).toBeLessThan(MAX_REPORT_BYTES);
+  });
+  it('leaves a report without open unchanged', () => {
+    expect('open' in (parseErrorReport(base) as object)).toBe(false);
+  });
+  it('rejects an unknown key, a missing key, a value off the list and a non-object', () => {
+    expect(parseErrorReport({ ...base, open: { ...open, extra: 'x' } })).toBeNull();
+    const { online: _o, ...missing } = open;
+    expect(parseErrorReport({ ...base, open: missing })).toBeNull();
+    expect(parseErrorReport({ ...base, open: { ...open, size: 'huge' } })).toBeNull();
+    expect(parseErrorReport({ ...base, open: { ...open, bytes: 'maybe' } })).toBeNull();
+    expect(parseErrorReport({ ...base, open: { ...open, hidden: true } })).toBeNull();
+    expect(parseErrorReport({ ...base, open: { ...open, online: 'YES' } })).toBeNull();
+    for (const bad of ['x', 1, true, null, undefined, [], [open]]) expect(parseErrorReport({ ...base, open: bad })).toBeNull();
+  });
+});
+
 describe('toDropRecord (DEBT-44)', () => {
   const noFrame = (e: Error): Error => {
     e.stack = `${e.name}: x\n    at f (chrome-extension://abc/inject.js:1:2)`;

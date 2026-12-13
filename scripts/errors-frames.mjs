@@ -95,6 +95,9 @@ export function staleVerdict({ module, build, run, sources }) {
   }
 }
 
+const openSuffix = (o) =>
+  o && typeof o === 'object' ? ` · open size=${o.size} bytes=${o.bytes} hidden=${o.hidden} online=${o.online}` : '';
+
 // Everything errors:read prints under a fingerprint row for one stored sample.
 export function sampleLines(sample, run) {
   const build = BUILD.test(String(sample.build ?? '')) ? sample.build : null;
@@ -107,7 +110,7 @@ export function sampleLines(sample, run) {
   }
   const { frames, firstOurs } = labelStack(stack, sources);
   const out = [
-    `    ${sample.step} · ${sample.tool} · ${sample.installed ? 'installed' : 'browser'}/${sample.sw ? 'sw' : 'no-sw'} · ${sample.age} · ${build ? `build ${build}` : 'build unknown (older tab)'}${sample.translated === true ? ' · translated' : ''}`,
+    `    ${sample.step} · ${sample.tool} · ${sample.installed ? 'installed' : 'browser'}/${sample.sw ? 'sw' : 'no-sw'} · ${sample.age} · ${build ? `build ${build}` : 'build unknown (older tab)'}${sample.translated === true ? ' · translated' : ''}${openSuffix(sample.open)}`,
     `    actions: ${Array.isArray(sample.actions) && sample.actions.length ? sample.actions.join(', ') : '(none)'}`,
   ];
   frames.forEach((f, n) => out.push(`    #${n + 1} ${f.label}  ${f.raw}`));
