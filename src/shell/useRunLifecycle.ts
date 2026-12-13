@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { reportToolLifecycleEvent, type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
+import { reportSavedFileChecks } from '#lib/telemetry/swFileCheckReport.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 
 /**
@@ -10,6 +11,9 @@ import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 export function useRunLifecycle(analyticsTool: AnalyticsTool | undefined, analyticsStatus: string | undefined): void {
   const previousStatusRef = useRef<string | undefined>(undefined);
   const stall = useStallWatch('pdf_tool_run', 'stall_run', 60_000);
+  useEffect(() => {
+    void reportSavedFileChecks();
+  }, []);
   useEffect(() => {
     if (!analyticsTool || !analyticsStatus) return;
     if (analyticsStatus === previousStatusRef.current) return;

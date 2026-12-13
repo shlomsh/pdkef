@@ -1,3 +1,4 @@
+import { reportSavedFileChecks } from '#lib/telemetry/swFileCheckReport.ts';
 import type { OpenFacts } from '#lib/telemetry/errorReportSchema.ts';
 import { recordStep, watchPageSignals } from '#lib/telemetry/stepDiary.ts';
 
@@ -19,6 +20,7 @@ export function watchOpen(byteLength: number, restored = false) {
   try {
     recordStep(restored ? 'open_saved' : 'open_new'); // the diary's first step of this open (PDK-146)
     watchPageSignals();
+    void reportSavedFileChecks();
   } catch {
     // expected: the diary is evidence only and must never stop an open
   }
