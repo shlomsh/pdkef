@@ -35,6 +35,9 @@
  *   true, so every shape above may carry it;
  * - `open` (PDK-144), optional: what a stalled file open looked like, as four closed-list facts
  *   (`size` bucket, whether pdf.js's worker received the file's data (`not_sent` when pdf.js was never handed it), `hidden` tab, `online`). No name, count or text;
+ * - `diary` (PDK-146), optional: the last few steps of the page's own file-open path and its signals, as
+ *   `code.d` tokens joined by single spaces. `code` is off `STEP_CODES`, `d` one digit bucketing the time since page
+ *   load. No name, count, size or text;
  * - `installed` (display-mode standalone), `sw` (a service worker controls the
  *   page), and `age`, how long the page had been open, bucketed. No online
  *   flag: nothing is sent offline, so it would always say true.
@@ -117,8 +120,34 @@ function parseOpen(value: unknown): OpenFacts | null {
   return { size, bytes, hidden, online } as OpenFacts;
 }
 
+/** What the step diary may say, closed on purpose (PDK-146): a code here is the only way a step reaches a report. */
+export const STEP_CODES = [
+  'open_new', 'open_saved', 'pdfjs_req', 'pdfjs_ok', 'pdfjs_err', 'doc_req', 'doc_data', 'doc_ok', 'doc_err',
+  'open_ok', 'open_stall', 'tab_hidden', 'tab_shown', 'net_off', 'net_on', 'sw_new',
+] as const;
+export type StepCode = (typeof STEP_CODES)[number];
+export const MAX_STEPS = 20;
+
+/** One digit for time since page load: 0 <1s, 1 <2s, 2 <5s, 3 <10s, 4 <30s, 5 <60s, 6 <5min, 7 later. */
+export function stepTimeDigit(ms: number): string {
+  if (!(ms >= 0)) return '0';
+  const edges = [1000, 2000, 5000, 10_000, 30_000, 60_000, 300_000];
+  const index = edges.findIndex((edge) => ms < edge);
+  return String(index === -1 ? 7 : index);
+}
+
+const STEP_CODE_SET: ReadonlySet<string> = new Set(STEP_CODES);
+
+function validDiary(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const tokens = value.split(' ');
+  if (tokens.length > MAX_STEPS) return false;
+  return tokens.every((token) => /^[a-z_]+\.[0-7]$/.test(token) && STEP_CODE_SET.has(token.slice(0, -2)));
+}
+
 export type ErrorReport = Readonly<{
   build?: string;
+  diary?: string;
   translated?: boolean;
   open?: OpenFacts;
   actions: readonly ActionName[];
@@ -133,9 +162,9 @@ export type ErrorReport = Readonly<{
 }>;
 
 /** The page facts a report carries, read once per report in the browser. */
-export type PageContext = Pick<ErrorReport, 'tool' | 'installed' | 'sw' | 'age' | 'actions' | 'build' | 'translated' | 'open'>;
+export type PageContext = Pick<ErrorReport, 'tool' | 'installed' | 'sw' | 'age' | 'actions' | 'build' | 'translated' | 'open' | 'diary'>;
 
-/** The largest body the endpoint accepts. The largest valid report, with every optional field, is about 1.6KB. */
+/** The largest body the endpoint accepts. The largest valid report, with every optional field, is about 1.9KB. */
 export const MAX_REPORT_BYTES = 2048;
 
 /**
@@ -164,10 +193,11 @@ const TOOL = /^\/(?:[a-z0-9-]{1,40}\/){0,3}$/;
  */
 export function parseErrorReport(value: unknown): ErrorReport | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const keys = Object.keys(value).filter((key) => key !== 'translated' && key !== 'open').sort();
+  const keys = Object.keys(value).filter((key) => key !== 'translated' && key !== 'open' && key !== 'diary').sort();
   const expected = 'build' in value ? KEYS_WITH_BUILD : 'actions' in value ? KEYS_WITH_ACTIONS : KEYS;
   if (keys.length !== expected.length || keys.some((key, i) => key !== expected[i])) return null;
   if ('translated' in value && typeof value.translated !== 'boolean') return null;
+  if ('diary' in value && !validDiary(value.diary)) return null;
   const open = 'open' in value ? parseOpen(value.open) : undefined;
   if (open === null) return null;
   const { actions, build, area, name, stack, step, tool, installed, sw, age } = value as Record<string, unknown>;
@@ -187,6 +217,7 @@ export function parseErrorReport(value: unknown): ErrorReport | null {
     ...('build' in value ? { build: build as string } : {}),
     ...('translated' in value ? { translated: value.translated as boolean } : {}),
     ...(open ? { open: Object.freeze(open) } : {}),
+    ...('diary' in value ? { diary: value.diary as string } : {}),
     actions: Object.freeze([...trail] as ActionName[]),
     area: area as ErrorArea,
     name,

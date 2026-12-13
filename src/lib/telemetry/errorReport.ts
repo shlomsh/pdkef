@@ -25,6 +25,7 @@ import {
 
 export * from './errorReportSchema.ts';
 import { recentActions } from './actionTrail.ts';
+import { recentSteps } from './stepDiary.ts';
 import { sendToSink } from './analyticsSink.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
 
@@ -152,6 +153,7 @@ export function readPageContext(): PageContext {
   // One fact per guard: a browser missing one API keeps the other three.
   const path = safely(() => location.pathname, '/');
   const build = readBuildCommit();
+  const diary = safely(() => recentSteps(), '');
   return {
     // Same shape as the schema's TOOL; a path outside it must not kill the report.
     tool: /^\/(?:[a-z0-9-]{1,40}\/){0,3}$/.test(path) ? path : '/',
@@ -161,6 +163,7 @@ export function readPageContext(): PageContext {
     actions: safely(() => recentActions(), []),
     ...(build ? { build } : {}),
     ...(readTranslated() ? { translated: true } : {}),
+    ...(diary ? { diary } : {}),
   };
 }
 

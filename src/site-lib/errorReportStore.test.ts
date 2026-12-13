@@ -122,6 +122,20 @@ describe('open facts in the sample (PDK-144)', () => {
   });
 });
 
+describe('diary in the sample (PDK-146)', () => {
+  const cmds = (r: object) => countCommands(r as typeof report, 'ios-26', '2026-10-01');
+  it('keeps the diary in the sample and out of the fingerprint', () => {
+    const withDiary = cmds({ ...report, diary: 'open_new.0 open_stall.4' });
+    const sample = JSON.parse(withDiary.find((c) => c[0] === 'HSET')![3] as string);
+    expect(sample.diary).toBe('open_new.0 open_stall.4');
+    expect(withDiary.find((c) => c[0] === 'HINCRBY')![2]).toBe(cmds(report).find((c) => c[0] === 'HINCRBY')![2]);
+    expect(fingerprintField({ ...report, diary: 'open_new.0' } as typeof report, 'e')).toBe(fingerprintField(report, 'e'));
+  });
+  it('leaves it out when the report has none', () => {
+    expect('diary' in JSON.parse(cmds(report).find((c) => c[0] === 'HSET')![3] as string)).toBe(false);
+  });
+});
+
 describe('build in the sample', () => {
   const sampleOf = (r: object) =>
     JSON.parse(countCommands(r as typeof report, 'ios-26', '2026-10-01').find((c) => c[0] === 'HSET')![3] as string);

@@ -192,6 +192,14 @@ describe('sampleLines', () => {
     expect(sampleLines({ ...sample, translated: true }, run)[0]).toContain(' · translated');
   });
 
+  it('prints the diary line only when the sample has one (PDK-146)', () => {
+    const run = () => { throw new Error('x'); };
+    expect(sampleLines(sample, run).some((l) => l.includes('diary:'))).toBe(false);
+    const out = sampleLines({ ...sample, diary: 'open_new.0 open_stall.4' }, run);
+    expect(out[2]).toBe('    diary: open_new.0 open_stall.4');
+    expect(out[1]).toContain('actions:');
+  });
+
   it('prints the open facts only when the sample has them (PDK-144)', () => {
     const run = () => { throw new Error('x'); };
     const open = { size: 'under_10mb', bytes: 'not_received', hidden: 'yes', online: 'no' };

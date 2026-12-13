@@ -113,6 +113,7 @@ export function sampleLines(sample, run) {
     `    ${sample.step} · ${sample.tool} · ${sample.installed ? 'installed' : 'browser'}/${sample.sw ? 'sw' : 'no-sw'} · ${sample.age} · ${build ? `build ${build}` : 'build unknown (older tab)'}${sample.translated === true ? ' · translated' : ''}${openSuffix(sample.open)}`,
     `    actions: ${Array.isArray(sample.actions) && sample.actions.length ? sample.actions.join(', ') : '(none)'}`,
   ];
+  if (typeof sample.diary === 'string' && sample.diary) out.push(`    diary: ${sample.diary}`);
   frames.forEach((f, n) => out.push(`    #${n + 1} ${f.label}  ${f.raw}`));
   out.push(firstOurs ? `    first of ours: #${firstOurs.index + 1} ${firstOurs.module}` : '    all frames are vendor code');
   if (firstOurs && build) {

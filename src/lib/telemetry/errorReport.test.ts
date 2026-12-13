@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { recordStep, resetStepsForTest } from './stepDiary.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import {
@@ -6,8 +7,11 @@ import {
   MAX_ACTIONS,
   MAX_FRAMES,
   MAX_REPORT_BYTES,
+  MAX_STEPS,
+  STEP_CODES,
   parseErrorReport,
   readBuildCommit,
+  readPageContext,
   reportError,
   resetErrorReportingForTests,
   setReportingEnabledForTests,
@@ -212,11 +216,49 @@ describe('build field', () => {
       build: 'abc1234',
       translated: true,
       open: { size: 'under_50mb', bytes: 'not_received', hidden: 'yes', online: 'yes' },
+      diary: Array(MAX_STEPS).fill(`${[...STEP_CODES].sort((a, b) => b.length - a.length)[0]}.7`).join(' '),
     };
     expect(parseErrorReport(largest)).not.toBeNull();
     const bytes = new TextEncoder().encode(JSON.stringify(largest)).length;
-    expect(bytes).toBe(1656);
+    expect(bytes).toBe(1926);
     expect(bytes).toBeLessThan(MAX_REPORT_BYTES);
+  });
+});
+
+describe('diary (PDK-146)', () => {
+  const base = { ...CTX, area: 'drafts', name: 'TypeError', stack: ['a.abc123.js:1:1'], step: 'export' };
+  it('accepts 1 to MAX_STEPS tokens and keeps the string', () => {
+    expect(parseErrorReport({ ...base, diary: 'open_new.0' })?.diary).toBe('open_new.0');
+    expect(parseErrorReport({ ...base, diary: Array(MAX_STEPS).fill('net_on.7').join(' ') })).not.toBeNull();
+  });
+  it('has no diary key when none was sent', () => {
+    expect('diary' in (parseErrorReport(base) as object)).toBe(false);
+  });
+  it.each([
+    ['unknown code', 'nope.1'],
+    ['bad digit', 'open_new.8'],
+    ['no digit', 'open_new'],
+    ['two digits', 'open_new.10'],
+    ['21 tokens', Array(MAX_STEPS + 1).fill('net_on.1').join(' ')],
+    ['double space', 'open_new.0  open_ok.1'],
+    ['empty', ''],
+    ['leading space', ' open_new.0'],
+    ['trailing space', 'open_new.0 '],
+    ['a number', 5],
+    ['an array', ['open_new.0']],
+    ['null', null],
+  ])('rejects the whole report for %s', (_label, diary) => {
+    expect(parseErrorReport({ ...base, diary })).toBeNull();
+  });
+  it('reads the page diary into the context only when it has one', () => {
+    expect('diary' in readPageContext()).toBe(false);
+    recordStep('open_new', 0);
+    expect(readPageContext().diary).toBe('open_new.0');
+    resetStepsForTest();
+  });
+  it('is not part of the analytics count', () => {
+    const report = parseErrorReport({ ...base, diary: 'open_new.0' })!;
+    expect(JSON.stringify(toErrorCount(report))).not.toContain('open_new');
   });
 });
 
