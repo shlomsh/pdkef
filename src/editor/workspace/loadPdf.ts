@@ -170,6 +170,7 @@ export async function loadPdf({
     const timeoutError = new Error(`PDF open timed out after 20s at ${stage}`);
     timeoutError.name = 'PdfOpenTimeout';
     reportError('pdf_render', timeoutError, `load_timeout_${stage}`, { open: watch.facts(loadingTask !== null, isOnline()) });
+    watch.stop(); // a hung import never reaches the `finally`, so stop listening here too
     // Last, so the error state is already written; cancel only releases the task and document, and
     // the rejection it causes is dropped by the `isCurrent()` guard in the catch below.
     controller.cancel();

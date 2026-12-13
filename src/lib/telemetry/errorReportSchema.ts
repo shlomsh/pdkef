@@ -34,7 +34,7 @@
  *   translation-extension DOM breakage from our own defect (SIGN-40). Optional, and sent only when
  *   true, so every shape above may carry it;
  * - `open` (PDK-144), optional: what a stalled file open looked like, as four closed-list facts
- *   (`size` bucket, whether the `bytes` arrived, `hidden` tab, `online`). No name, count or text;
+ *   (`size` bucket, whether pdf.js's worker received the file's data (`not_sent` when pdf.js was never handed it), `hidden` tab, `online`). No name, count or text;
  * - `installed` (display-mode standalone), `sw` (a service worker controls the
  *   page), and `age`, how long the page had been open, bucketed. No online
  *   flag: nothing is sent offline, so it would always say true.
@@ -135,7 +135,7 @@ export type ErrorReport = Readonly<{
 /** The page facts a report carries, read once per report in the browser. */
 export type PageContext = Pick<ErrorReport, 'tool' | 'installed' | 'sw' | 'age' | 'actions' | 'build' | 'translated' | 'open'>;
 
-/** The largest body the endpoint accepts. The largest valid report is about 1.5KB. */
+/** The largest body the endpoint accepts. The largest valid report, with every optional field, is about 1.6KB. */
 export const MAX_REPORT_BYTES = 2048;
 
 /**

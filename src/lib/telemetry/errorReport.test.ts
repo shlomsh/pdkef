@@ -210,10 +210,12 @@ describe('build field', () => {
       sw: true,
       age: 'under_10m',
       build: 'abc1234',
+      translated: true,
+      open: { size: 'under_50mb', bytes: 'not_received', hidden: 'yes', online: 'yes' },
     };
     expect(parseErrorReport(largest)).not.toBeNull();
     const bytes = new TextEncoder().encode(JSON.stringify(largest)).length;
-    expect(bytes).toBe(1556);
+    expect(bytes).toBe(1656);
     expect(bytes).toBeLessThan(MAX_REPORT_BYTES);
   });
 });
@@ -291,7 +293,6 @@ describe('open facts (PDK-144)', () => {
     expect(parseErrorReport({ ...noBuild, open })?.open).toEqual(open);
     const { actions: _a, ...bare } = noBuild;
     expect(parseErrorReport({ ...bare, open })?.open).toEqual(open);
-    expect(JSON.stringify({ ...base, open }).length).toBeLessThan(MAX_REPORT_BYTES);
   });
   it('leaves a report without open unchanged', () => {
     expect('open' in (parseErrorReport(base) as object)).toBe(false);

@@ -313,6 +313,25 @@ describe('loadPdf lifecycle', () => {
         }
       });
 
+      it('stops listening for visibility when the engine import never settles', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        const add = vi.spyOn(globalThis.document, 'addEventListener');
+        const remove = vi.spyOn(globalThis.document, 'removeEventListener');
+        try {
+          // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine import never settling is a network hang jsdom cannot show.
+          vi.mocked(getPdfjs).mockImplementationOnce(() => new Promise(() => {}));
+          void loadPdf(options());
+          vi.advanceTimersByTime(20_001);
+          const added = add.mock.calls.filter(([type]) => type === 'visibilitychange');
+          expect(added).toHaveLength(1);
+          expect(remove).toHaveBeenCalledWith('visibilitychange', added[0][1]);
+        } finally {
+          add.mockRestore();
+          remove.mockRestore();
+          vi.useRealTimers();
+        }
+      });
+
       it('a successful open reports no open facts', async () => {
         vi.mocked(reportError).mockClear();
         await loadPdf(options());
