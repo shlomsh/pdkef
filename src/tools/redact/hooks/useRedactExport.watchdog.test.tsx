@@ -116,6 +116,18 @@ describe('useRedactExport stall watchdog (PDK-146)', () => {
     expect(stalls()).toHaveLength(1);
   });
 
+  it('keeps the newest run watched when a superseded run settles first', async () => {
+    const a = hang();
+    act(() => { void api.handleSavePdf('handoff' as 'download'); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    hang();
+    act(() => { void api.handleSavePdf('handoff' as 'download'); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    await act(async () => { a.release(); await vi.advanceTimersByTimeAsync(1000); });
+    await pastDeadline();
+    expect(stalls(), 'the second run never settled').toHaveLength(1);
+  });
+
   it('reports nothing when the component unmounts mid-run', async () => {
     hang();
     act(() => { void api.handleSavePdf('handoff' as 'download'); });

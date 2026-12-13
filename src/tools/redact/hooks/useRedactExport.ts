@@ -113,7 +113,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     });
     recordAction('export');
     reportToolLifecycleEvent('tool_operation_started', 'redact');
-    stall.arm();
+    const releaseStall = stall.arm();
     // DEBT-18: everything this run is an export *of*, captured before the first await;
     // `sourceFile` keeps a newer file's name off the result.
     const run = exportRun.begin();
@@ -175,7 +175,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       dispatch({ type: 'EXPORT_FAILED', detail, announcement: formatMessage(t.downloadStoppedDetail, { detail }) });
       return null;
     } finally {
-      stall.disarm();
+      releaseStall();
     }
   };
 
