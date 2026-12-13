@@ -67,7 +67,7 @@ describe('reportSavedFileChecks', () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom cannot go offline
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
     await reportSavedFileChecks();
-    // oxlint-disable-next-line landmines/no-test-doubles -- Restores the navigator.onLine override above
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: undoes the navigator.onLine override above
     Reflect.deleteProperty(navigator, 'onLine');
     expect(reportError).not.toHaveBeenCalled();
     expect(store.get(`${PREFIX}b1`)).toEqual(record);
