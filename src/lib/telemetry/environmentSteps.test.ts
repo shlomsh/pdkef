@@ -70,8 +70,22 @@ describe('recordEnvironment', () => {
     expect(codes()).toEqual(['disk_low']);
     resetStepsForTest();
     resetEnvironmentForTest();
-    stub('storage', { estimate: async () => ({ quota: 500 * MiB, usage: 100 * MiB }) });
+    // exactly 100 MiB free is the edge: not low
+    stub('storage', { estimate: async () => ({ quota: 500 * MiB, usage: 400 * MiB }) });
     recordEnvironment();
+    await settle();
+    expect(codes()).toEqual([]);
+    resetStepsForTest();
+    resetEnvironmentForTest();
+    // one byte under the edge: low
+    stub('storage', { estimate: async () => ({ quota: 500 * MiB, usage: 400 * MiB + 1 }) });
+    recordEnvironment();
+    await settle();
+    expect(codes()).toEqual(['disk_low']);
+  });
+  it('records nothing when estimate rejects asynchronously', async () => {
+    stub('storage', { estimate: () => Promise.reject(new Error('no')) });
+    expect(() => recordEnvironment()).not.toThrow();
     await settle();
     expect(codes()).toEqual([]);
   });
