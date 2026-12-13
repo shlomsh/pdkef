@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_STEPS, STEP_CODES, stepTimeDigit, type StepCode } from './errorReportSchema.ts';
 import { recentSteps, recordStep, resetStepsForTest, watchPageSignals } from './stepDiary.ts';
 
@@ -77,5 +77,17 @@ describe('watchPageSignals', () => {
     delete (document as { visibilityState?: unknown }).visibilityState;
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: restore jsdom's own value
     delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+  });
+
+  it('notes a page that is already hidden when the signals are installed', async () => {
+    vi.resetModules();
+    const fresh = await import('./stepDiary.ts');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom cannot hide a page
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+    fresh.resetStepsForTest();
+    fresh.watchPageSignals();
+    expect(fresh.recentSteps().split(' ').map((t) => t.split('.')[0])).toEqual(['tab_hidden']);
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: restore jsdom's own value
+    delete (document as { visibilityState?: unknown }).visibilityState;
   });
 });

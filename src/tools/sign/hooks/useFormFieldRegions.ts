@@ -188,6 +188,14 @@ function whichPreconditionMissing(
   return missing.length === 1 ? missing[0] : 'several';
 }
 
+/** The reason text stays on the device (console); only the closed value of what was missing is sent. */
+function warnNotStarted(reason: string, missing: FormDetectionMissing): void {
+  console.warn(reason);
+  const notStarted = new Error('form field check did not start');
+  notStarted.name = 'FieldCheckNotStarted';
+  reportError('sign_form_detection', notStarted, `not_started_${missing}`);
+}
+
 /** The page's own text runs, in `formCells.js`'s page-percent shape. Only the
  * opening of the document differs between this caller and the scored corpus,
  * so the conversion itself lives in `textRuns.js` and both perform the
@@ -242,7 +250,7 @@ export default function useFormFieldRegions(
       const timer = setTimeout(() => {
         if (!current) return;
         issueRef.current.issue = reason;
-        console.warn(reason);
+        warnNotStarted(reason, missing);
         setRegions({ ...NOT_STARTED, detectionIssue: reason, detectionMissing: missing });
       }, PRECONDITION_GRACE_MS);
       return () => { current = false; clearTimeout(timer); };

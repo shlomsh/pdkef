@@ -36,6 +36,7 @@ export function watchPageSignals(): void {
   if (watching || typeof window === 'undefined' || typeof document === 'undefined') return;
   watching = true;
   try {
+    if (document.visibilityState === 'hidden') recordStep('tab_hidden');
     document.addEventListener('visibilitychange', () => {
       recordStep(document.visibilityState === 'hidden' ? 'tab_hidden' : 'tab_shown');
     });
