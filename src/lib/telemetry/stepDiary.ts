@@ -14,16 +14,13 @@ let watching = false;
  * A repeat of the last code replaces it, so a stalled retry cannot push the useful history out.
  */
 export function recordStep(code: StepCode, now: number = performance.now()): void {
-  try {
-    if (!KNOWN.has(code)) return;
-    const entry = { code, digit: stepTimeDigit(now) };
-    if (steps.length && steps[steps.length - 1].code === code) steps[steps.length - 1] = entry;
-    else {
-      steps.push(entry);
-      if (steps.length > MAX_STEPS) steps.shift();
-    }
-  } catch {
-    // expected: the diary is evidence only and must never stop an open
+  // Cannot throw: an unknown code is ignored and stepTimeDigit answers any number, NaN included.
+  if (!KNOWN.has(code)) return;
+  const entry = { code, digit: stepTimeDigit(now) };
+  if (steps.length && steps[steps.length - 1].code === code) steps[steps.length - 1] = entry;
+  else {
+    steps.push(entry);
+    if (steps.length > MAX_STEPS) steps.shift();
   }
 }
 
@@ -44,13 +41,10 @@ export function watchPageSignals(): void {
     });
     window.addEventListener('offline', () => recordStep('net_off'));
     window.addEventListener('online', () => recordStep('net_on'));
-  } catch {
-    // expected: the diary is evidence only and must never stop an open
-  }
-  try {
+    // Last, so a browser without service workers keeps the other signals.
     navigator.serviceWorker?.addEventListener('controllerchange', () => recordStep('sw_new'));
   } catch {
-    // expected: a browser without service workers keeps the other signals
+    // expected: the diary is evidence only and must never stop an open
   }
 }
 

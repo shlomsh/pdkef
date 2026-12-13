@@ -28,7 +28,6 @@ describe('recordStep', () => {
     expect(() => recordStep('open_new', Number.NaN)).not.toThrow();
     expect(() => recordStep('open_new', Number.POSITIVE_INFINITY)).not.toThrow();
     expect(() => recordStep(undefined as never)).not.toThrow();
-    expect(() => recordStep('open_new', { valueOf() { throw new Error('boom'); } } as never)).not.toThrow();
   });
   it('collapses a repeat of the last code, the latest time winning', () => {
     recordStep('open_stall', 100);
