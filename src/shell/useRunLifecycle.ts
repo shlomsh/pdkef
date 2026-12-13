@@ -12,7 +12,7 @@ export function useRunLifecycle(analyticsTool: AnalyticsTool | undefined, analyt
   const previousStatusRef = useRef<string | undefined>(undefined);
   const stall = useStallWatch('pdf_tool_run', 'stall_run', 60_000);
   useEffect(() => {
-    void reportSavedFileChecks();
+    void reportSavedFileChecks(); // reason: evidence only, it catches its own errors and never rejects
   }, []);
   useEffect(() => {
     if (!analyticsTool || !analyticsStatus) return;

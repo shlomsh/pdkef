@@ -20,7 +20,7 @@ export function watchOpen(byteLength: number, restored = false) {
   try {
     recordStep(restored ? 'open_saved' : 'open_new'); // the diary's first step of this open (PDK-146)
     watchPageSignals();
-    void reportSavedFileChecks();
+    void reportSavedFileChecks(); // reason: evidence only, it catches its own errors and never rejects
   } catch {
     // expected: the diary is evidence only and must never stop an open
   }
