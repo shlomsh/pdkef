@@ -13,7 +13,12 @@ export function toolFaqHeading(messages: FaqMessages, locale: string, slug: stri
   return formatMessage(messages.toolFaqHeading, { tool });
 }
 
+// Guides about the whole suite. Their hub only says where the card sits, so it
+// must not name the questions.
+const SUITE_GUIDES = new Set(['pdf-tools-without-uploading', 'ilovepdf-smallpdf-alternative']);
+
 export function guideFaqHeading(messages: FaqMessages, locale: string, pageId: string): string {
+  if (SUITE_GUIDES.has(pageId)) return messages.faqHeading;
   const hub = contentPages.find((page) => page.href === `/${pageId}/`)?.hub;
   return hub ? toolFaqHeading(messages, locale, hub) : messages.faqHeading;
 }

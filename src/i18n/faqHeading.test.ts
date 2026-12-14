@@ -19,6 +19,12 @@ describe('FAQ heading', () => {
     expect(guideFaqHeading(en, 'en', 'pdf-wont-compress-to-100kb')).toBe('Compress PDF questions');
   });
 
+  it('uses the general heading on a guide about the whole suite, whatever its hub', () => {
+    for (const pageId of ['pdf-tools-without-uploading', 'ilovepdf-smallpdf-alternative']) {
+      expect(guideFaqHeading(en, 'en', pageId)).toBe('Questions about these free PDF tools');
+    }
+  });
+
   it('falls back to the general heading for a page with no tool', () => {
     expect(guideFaqHeading(en, 'en', 'no-such-guide')).toBe('Questions about these free PDF tools');
   });

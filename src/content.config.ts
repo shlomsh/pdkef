@@ -99,6 +99,9 @@ const blocks = z.discriminatedUnion('kind', [
     caption: plain(20, 200),
     headers: z.array(plain(2, 60)).min(2).max(4),
     rows: z.array(z.array(plain(1, 220)).min(2).max(4)).min(2).max(8),
+    // On a phone, show each row as its own block with the headers as labels,
+    // for a table whose later columns matter too much to sit off screen.
+    stack: z.boolean().optional(),
   }).superRefine((table, ctx) => {
     table.rows.forEach((row, index) => {
       if (row.length !== table.headers.length) {

@@ -45,7 +45,7 @@ primaryCta:
   href: '/merge/'
   label: 'Try it with a merge'
 sections:
-  - sketch: 'grid'
+  - sketch: 'arcs'
     icon: 'Compass'
     iconPos: 'tr'
     kicker: 'Side by side'
@@ -53,6 +53,7 @@ sections:
     blocks:
       - kind: 'table'
         caption: 'The web versions, as each company described its own on 14 December 2026'
+        stack: true
         headers: ['Tool', 'Where your file is worked on', 'Free use', 'A good pick when']
         rows:
           - - 'PDkef'
