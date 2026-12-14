@@ -6,7 +6,6 @@ import { staticPages } from './staticPages.js';
 import { contentPages } from './contentPages.js';
 
 const llmsTxt = fs.readFileSync(path.join(process.cwd(), 'public/llms.txt'), 'utf8');
-const agentsMd = fs.readFileSync(path.join(process.cwd(), 'public/agents.md'), 'utf8');
 
 // The llms.txt spec (llmstxt.org): an H1 is the only required section, and a
 // blockquote summary must come right after it. Everything else is free-form,
@@ -55,12 +54,5 @@ describe('public/llms.txt', () => {
       const isKnownFile = /\.(xml|md)$/.test(link);
       expect(isCanonicalPage || isKnownFile, `unexpected non-canonical internal link: ${link}`).toBe(true);
     }
-  });
-});
-
-describe('public/agents.md', () => {
-  it('names every listed tool by its address', () => {
-    const missing = listedTools.map((tool) => tool.href).filter((href) => !agentsMd.includes(href));
-    expect(missing).toEqual([]);
   });
 });

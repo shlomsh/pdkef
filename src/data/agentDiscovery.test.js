@@ -46,6 +46,11 @@ describe('agent discovery files', () => {
     expect(ard.entries[0].url).toBe('https://pdkef.com' + entry.url);
   });
 
+  it('agents.md names every listed tool by its address', () => {
+    const missing = listedTools.map((t) => t.href).filter((href) => !read('public/agents.md').includes(href));
+    expect(missing).toEqual([]);
+  });
+
   it('writes no em dashes', () => {
     for (const p of [skillPath, 'public/agents.md', 'public/.well-known/ard.json']) expect(read(p)).not.toContain('—');
   });
