@@ -56,7 +56,7 @@ sections:
     heading: 'Where your file goes with six PDF tools'
     blocks:
       - kind: 'table'
-        caption: 'The web versions, as each company described its own on 14 December 2026'
+        caption: 'The web versions, as each company described its own on 14 December 2026. I make PDkef.'
         stack: true
         headers: ['Tool', 'Where your file is worked on', 'Free use', 'A good pick when']
         rows:
@@ -91,23 +91,23 @@ sections:
     kicker: 'Start from the job'
     heading: 'Which one fits what you need to do'
     blocks:
-      - kind: 'checklist'
-        items:
-          - >-
-            <strong>A contract, payslip or ID that should stay with you:</strong> PDkef, or a desktop
-            app from iLovePDF, Smallpdf, PDF24 or Sejda.
-          - >-
-            <strong>Turning a scan into searchable text, or a PDF into Word:</strong> one of the other
-            five. PDkef does neither.
-          - >-
-            <strong>Changing words that are already in the PDF:</strong> Sejda does this. PDkef can
-            <a href="/permanently-delete-text-from-pdf/">delete text and images</a> and add new text.
-          - >-
-            <strong>Asking someone else to sign a document:</strong> iLovePDF or Adobe. PDkef is for
-            filling and signing your own copy.
-          - >-
-            <strong>Working on a train or a plane:</strong> PDkef once its tool page has loaded, or a
-            desktop app.
+      - kind: 'table'
+        caption: 'The short verdict, job by job'
+        stack: true
+        headers: ['If you need to', 'Use']
+        rows:
+          - - 'Keep a contract, payslip or ID on your own device'
+            - 'PDkef, or a desktop app from iLovePDF, Smallpdf, PDF24 or Sejda'
+          - - 'Merge, split or compress with no daily count'
+            - 'PDkef or PDF24'
+          - - 'Turn a scan into searchable text, or a PDF into Word'
+            - 'iLovePDF, Smallpdf, Adobe, PDF24 or Sejda. PDkef does neither'
+          - - 'Change words that are already in the PDF'
+            - 'Sejda. PDkef can delete text and images, and add new text'
+          - - 'Ask someone else to sign a document'
+            - 'iLovePDF or Adobe. PDkef is for filling and signing your own copy'
+          - - 'Work on a train or a plane'
+            - 'PDkef once its tool page has loaded, or a desktop app'
   - sketch: 'arcs'
     icon: 'ShieldCheck'
     iconPos: 'tr'
@@ -126,7 +126,7 @@ sections:
           (and its <a href="https://www.sejda.com/merge-pdf" target="_blank" rel="noopener noreferrer">merge limits</a>).
       - kind: 'prose'
         text: >-
-          I make PDkef, so do not take my row on trust either. The
+          Do not take my own row on trust either. The
           <a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">code is
           public</a>, and there is a short way to
           <a href="/pdf-tools-without-uploading/">check in your browser that a file is not
