@@ -97,7 +97,7 @@ sections:
         headers: ['If you need to', 'Use']
         rows:
           - - 'Keep a contract, payslip or ID on your own device'
-            - 'PDkef, or a desktop app from iLovePDF, Smallpdf, PDF24 or Sejda'
+            - 'PDkef, or a desktop app from iLovePDF (Premium), Smallpdf, PDF24 or Sejda'
           - - 'Merge, split or compress with no daily count'
             - 'PDkef or PDF24'
           - - 'Turn a scan into searchable text, or a PDF into Word'
