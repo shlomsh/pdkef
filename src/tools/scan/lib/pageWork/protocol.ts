@@ -24,4 +24,7 @@ export type PageJobResult<J extends PageJob> = J extends { kind: 'probe' } ? boo
   : ProcessedWithReport;
 
 export interface PageRequest { id: number; job: PageJob }
+/** A busy worker's sign of life, every HEARTBEAT_MS while a job runs; it carries no id and answers nothing. */
+export interface PageHeartbeat { alive: true }
+export const HEARTBEAT_MS = 5_000;
 export type PageReply = { id: number; ok: true; value: unknown } | { id: number; ok: false; error: unknown };

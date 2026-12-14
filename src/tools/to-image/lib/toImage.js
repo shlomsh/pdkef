@@ -118,7 +118,15 @@ export async function convertPdfToImages(
   const lib = await getPdfjs();
   const bytes = await toBytes(file);
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
-  const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_to_image_open');
+  const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_to_image_open', {
+    progress: (restart) => {
+      const prev = loadingTask.onProgress;
+      loadingTask.onProgress = (p) => {
+        prev?.(p);
+        restart();
+      };
+    },
+  });
   const baseName = imageBaseName(file.name);
   const extension = imageExtension(format);
   const pageNumbers = parsePageSelector(pages, pdf.numPages);

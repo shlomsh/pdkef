@@ -52,7 +52,15 @@ const toJpeg = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject
 export async function openPdfSheetReader(pdf: File, signal?: AbortSignal): Promise<SheetReader> {
   const { getDocument } = await getPdfjs();
   const task = getDocument({ data: new Uint8Array(await pdf.arrayBuffer()), wasmUrl: PDFJS_WASM_URL });
-  const doc: PDFDocumentProxy = await withDeadline(task.promise, 60_000, 'pdf_render', 'deadline_scan_pdf_open');
+  const doc: PDFDocumentProxy = await withDeadline(task.promise, 60_000, 'pdf_render', 'deadline_scan_pdf_open', {
+    progress: (restart) => {
+      const prev = task.onProgress;
+      task.onProgress = (p: { loaded: number; total: number }) => {
+        prev?.(p);
+        restart();
+      };
+    },
+  });
   return {
     pageCount: doc.numPages,
     async rightToLeft(pageNumber) {

@@ -11,6 +11,7 @@ import type { PageRequest } from './protocol.ts';
 type Answer = (request: PageRequest) => { ok: true; value: unknown } | { ok: false; error: unknown } | null;
 let answer: Answer;
 let workers: FakeWorker[] = [];
+let requests: PageRequest[] = [];
 
 class FakeWorker {
   onmessage: ((e: { data: unknown }) => void) | null = null;
@@ -18,6 +19,7 @@ class FakeWorker {
   terminated = false;
   constructor(public url: URL, public options: WorkerOptions) { workers.push(this); }
   postMessage(request: PageRequest) {
+    requests.push(request);
     setTimeout(() => {
       if (this.terminated) return;
       const reply = answer(request);
@@ -33,6 +35,7 @@ const inspected = { quad: null, width: 4, height: 3, preview: photo };
 beforeEach(() => {
   resetPageWorker();
   workers = [];
+  requests = [];
   answer = (request) => ({ ok: true, value: request.job.kind === 'probe' ? true : inspected });
   // oxlint-disable-next-line landmines/no-test-doubles -- Forced: node has no module Worker, and no real browser worker answers its probe no or never answers it
   vi.stubGlobal('Worker', FakeWorker);
@@ -46,7 +49,7 @@ afterEach(() => {
 });
 
 describe('offThread', () => {
-  it('retires a worker whose job never answers after a minute, reports it once, and hands the job back', async () => {
+  it('retires a worker whose job never answers after 60 s of silence, reports it once, and hands the job back', async () => {
     vi.useFakeTimers();
     const report = vi.spyOn(errorReport, 'reportError');
     answer = (request) => (request.job.kind === 'probe' ? { ok: true, value: true } : null);
@@ -59,6 +62,22 @@ describe('offThread', () => {
     expect(steps.filter((s) => s === 'scan_worker_retired')).toHaveLength(1);
     expect(steps).toContain('deadline_scan_page_job');
     expect(await offThread({ kind: 'inspect', photo })).toBe(NO_WORKER);
+    report.mockRestore();
+  });
+
+  it('keeps a worker that heartbeats every 5 s for two minutes and then answers', async () => {
+    vi.useFakeTimers();
+    const report = vi.spyOn(errorReport, 'reportError');
+    answer = (request) => (request.job.kind === 'probe' ? { ok: true, value: true } : null);
+    const job = offThread({ kind: 'inspect', photo });
+    await vi.advanceTimersByTimeAsync(0);
+    const beat = setInterval(() => workers[0].onmessage?.({ data: { alive: true } }), 5_000);
+    await vi.advanceTimersByTimeAsync(120_000);
+    clearInterval(beat);
+    workers[0].onmessage?.({ data: { id: requests[requests.length - 1].id, ok: true, value: inspected } });
+    expect(await job).toBe(inspected);
+    expect(workers[0].terminated).toBe(false);
+    expect(report).not.toHaveBeenCalled();
     report.mockRestore();
   });
 

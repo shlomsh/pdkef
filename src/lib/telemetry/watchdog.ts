@@ -44,36 +44,47 @@ export function watchStep(
  * otherwise a `DeadlineExceeded` rejection, reported once under the caller's area and step, so the tool shows
  * its normal error instead of waiting forever and we learn where it stopped. The error is made when the limit
  * is set, so its stack names the caller. A timer that fires long after its deadline (a sleeping laptop, a
- * throttled tab) waits another full span rather than failing work that was simply paused. `step` matches the
- * report STEP pattern; callers use `deadline_<what>`. The work itself is not cancelled.
+ * throttled tab) waits another full span rather than failing work that was simply paused. With `progress`,
+ * the limit is on silence, not on total time: the caller hooks the given `restart` to whatever says the work
+ * is still moving (pdf.js loading progress, a worker's heartbeat), so slow work that keeps moving never fails
+ * and only a real hang does. `step` matches the report STEP pattern; callers use `deadline_<what>`. The work
+ * itself is not cancelled.
  */
 export function withDeadline<T>(
   work: Promise<T>,
   ms: number,
   area: ErrorArea,
   step: string,
-  now: () => number = () => performance.now(),
+  { now = () => performance.now(), progress }: { now?: () => number; progress?: (restart: () => void) => void } = {},
 ): Promise<T> {
   const exceeded = new Error(`did not finish within ${ms} ms`);
   exceeded.name = 'DeadlineExceeded';
   return new Promise<T>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout>;
+    let settled = false;
     const arm = () => {
+      clearTimeout(timer);
       const deadline = now() + ms;
       timer = setTimeout(() => {
         if (now() - deadline > LATE_FIRE_MS) return arm();
+        settled = true;
         reject(exceeded);
         reportError(area, exceeded, step);
       }, ms);
     };
     arm();
+    progress?.(() => {
+      if (!settled) arm();
+    });
     work.then(
       (value) => {
+        settled = true;
         clearTimeout(timer);
         resolve(value);
       },
       (error: unknown) => {
         // expected: not swallowed, the work's own rejection goes to the caller unchanged
+        settled = true;
         clearTimeout(timer);
         reject(error);
       },

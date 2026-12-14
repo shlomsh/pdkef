@@ -1,7 +1,7 @@
 // The main thread's side of the page worker (SCAN-21): started on the first page, kept for the rest of
 // the visit, and given up on, for good, where it cannot do the work as the main thread would. A job the
 // worker cannot take comes back as NO_WORKER, and the caller runs it on the main thread instead.
-import type { PageJob, PageJobResult, PageReply } from './protocol.ts';
+import type { PageHeartbeat, PageJob, PageJobResult, PageReply } from './protocol.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { PROBE_MS, canStartWorker, supervise, type Phase, type Signal } from './workerSupervisor.ts';
@@ -15,16 +15,21 @@ let nextId = 0;
 const waiting = new Map<number, Waiting>();
 
 const JOB_DEADLINE_MS = 60_000;
+/** Each in-flight job's way to restart its silence limit: a heartbeat from the worker calls them all. */
+const restarts = new Map<number, () => void>();
 const retired = new WeakSet<Worker>();
 
-/** A job that gets no reply in a minute retires the worker, so this and every later job run on the main thread. */
+/** A job whose worker is silent for 60 s (a busy one speaks every 5 s between steps; one long synchronous step can be silent for a while) retires the worker, so this and every later job run on the main thread. */
 function send(worker: Worker, job: PageJob): Promise<unknown> {
   const id = (nextId += 1);
   const reply = new Promise<unknown>((resolve, reject) => {
     waiting.set(id, { resolve, reject });
     worker.postMessage({ id, job });
   });
-  return withDeadline(reply, JOB_DEADLINE_MS, 'pdf_tool_run', 'deadline_scan_page_job').catch((error: unknown) => {
+  const guarded = withDeadline(reply, JOB_DEADLINE_MS, 'pdf_tool_run', 'deadline_scan_page_job', {
+    progress: (restart) => { restarts.set(id, restart); },
+  }).finally(() => restarts.delete(id));
+  return guarded.catch((error: unknown) => {
     if (error instanceof Error && error.name === 'DeadlineExceeded') retire(worker);
     throw error;
   });
@@ -63,7 +68,11 @@ function start(): Promise<Worker | null> {
     if (next.retire) retire(worker);
     return phase === 'ready' ? worker : null;
   };
-  worker.onmessage = (e: MessageEvent<PageReply>) => {
+  worker.onmessage = (e: MessageEvent<PageReply | PageHeartbeat>) => {
+    if ('alive' in e.data) {
+      for (const restart of restarts.values()) restart();
+      return;
+    }
     const reply = e.data;
     const job = waiting.get(reply.id);
     if (!job) return;
@@ -98,4 +107,5 @@ export async function offThread<J extends PageJob>(job: J): Promise<PageJobResul
 export function resetPageWorker() {
   ready = null;
   waiting.clear();
+  restarts.clear();
 }

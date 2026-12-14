@@ -66,4 +66,24 @@ describe('probeEncryption when pdf.js never answers', () => {
     await settled;
     expect(destroy).toHaveBeenCalled();
   });
+
+  it('keeps waiting while the loading task reports progress, however long the open takes', async () => {
+    vi.useFakeTimers();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a real open of a slow file cannot be made to take minutes; this drives the loading task's onProgress on a fake clock.
+    const task: { promise: Promise<unknown>; destroy: () => Promise<void>; onProgress?: (p: unknown) => void } = {
+      promise: new Promise((resolve) => {
+        setTimeout(() => resolve({ getPermissions: async () => null, destroy: async () => {} }), 180_000);
+      }),
+      destroy: async () => {},
+    };
+    const stub = (async () => ({ getDocument: () => task })) as never;
+    const probe = probeEncryption(new Uint8Array([1]), stub);
+    const settled = expect(probe).resolves.toBe('open');
+    for (let t = 50_000; t < 180_000; t += 50_000) {
+      await vi.advanceTimersByTimeAsync(50_000);
+      task.onProgress?.({ loaded: t, total: 1_000_000 });
+    }
+    await vi.advanceTimersByTimeAsync(30_000);
+    await settled;
+  });
 });

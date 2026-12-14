@@ -182,12 +182,16 @@ export default function useDeletePreviews(
         const built = await Promise.all(
           changedPages.map(async (pageIndex) => {
             const bytes = await buildDeletePreviewPage(sourceDoc, pageIndex, byPage.get(pageIndex)!);
-            const proxy = await withDeadline(
-              lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL }).promise,
-              20_000,
-              'pdf_render',
-              'deadline_redact_preview_open',
-            );
+            const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
+            const proxy = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_redact_preview_open', {
+              progress: (restart) => {
+                const prev = loadingTask.onProgress;
+                loadingTask.onProgress = (p: { loaded: number; total: number }) => {
+                  prev?.(p);
+                  restart();
+                };
+              },
+            });
             return [pageIndex, proxy] as const;
           }),
         );

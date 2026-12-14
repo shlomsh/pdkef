@@ -159,4 +159,37 @@ describe('convertPdfToImages when pdf.js never opens the file', () => {
       vi.useRealTimers();
     }
   });
+
+  it('keeps waiting while the loading task reports progress, however long the open takes', async () => {
+    const bytes = fs.readFileSync(path.resolve(__dirname, '../../../lib/__fixtures__', 'num-4.pdf'));
+    const real = getDocument({ data: new Uint8Array(bytes) });
+    const doc = await real.promise;
+    vi.useFakeTimers();
+    try {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a real open of a slow file cannot be made to take minutes; this drives the loading task's onProgress on a fake clock.
+      let finishOpen;
+      const task = {
+        promise: new Promise((resolve) => {
+          finishOpen = () => resolve(doc);
+        }),
+        destroy: async () => {},
+        onProgress: undefined,
+      };
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real PDF reports progress for minutes on demand, and a slow open that keeps reporting progress is the case under test.
+      vi.mocked(getDocument).mockReturnValueOnce(task);
+      const file = new File([bytes], 'num-4.pdf', { type: 'application/pdf' });
+      const run = convertPdfToImages(file);
+      const settled = expect(run).resolves.toHaveLength(1);
+      for (let t = 50_000; t <= 150_000; t += 50_000) {
+        await vi.advanceTimersByTimeAsync(50_000);
+        task.onProgress?.({ loaded: t, total: 1_000_000 });
+      }
+      await vi.advanceTimersByTimeAsync(30_000);
+      vi.useRealTimers();
+      finishOpen();
+      await settled;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

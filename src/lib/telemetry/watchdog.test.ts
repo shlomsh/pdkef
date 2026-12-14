@@ -79,7 +79,7 @@ describe('withDeadline (PDK-147)', () => {
 
   it('waits another full span instead of failing when the timer fires long after its deadline (a sleeping laptop)', async () => {
     let t = 0;
-    const out = withDeadline(new Promise(() => {}), 1000, 'drafts', 'deadline_open', () => t);
+    const out = withDeadline(new Promise(() => {}), 1000, 'drafts', 'deadline_open', { now: () => t });
     const caught = out.catch((e: unknown) => e);
     t = 60_000; // the machine slept through the deadline
     vi.advanceTimersByTime(1000);
@@ -87,5 +87,40 @@ describe('withDeadline (PDK-147)', () => {
     t = 61_000;
     vi.advanceTimersByTime(1000);
     expect(((await caught) as Error).name).toBe('DeadlineExceeded');
+  });
+});
+
+describe('withDeadline with progress (PDK-147)', () => {
+  it('restarts its clock on each progress signal, so slow work that keeps moving never fails', async () => {
+    let restart = () => {};
+    let finish: (v: string) => void = () => {};
+    const out = withDeadline(new Promise<string>((r) => { finish = r; }), 1000, 'pdf_render', 'deadline_x', { progress: (r) => { restart = r; } });
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(900);
+      restart();
+    }
+    finish('opened');
+    await expect(out).resolves.toBe('opened');
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('still fails once the work goes silent for the whole span', async () => {
+    let restart = () => {};
+    const out = withDeadline(new Promise(() => {}), 1000, 'pdf_render', 'deadline_x', { progress: (r) => { restart = r; } });
+    const caught = out.catch((e: unknown) => e);
+    vi.advanceTimersByTime(900);
+    restart();
+    vi.advanceTimersByTime(1000);
+    expect(((await caught) as Error).name).toBe('DeadlineExceeded');
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores progress after the work settled', async () => {
+    let restart = () => {};
+    const out = withDeadline(Promise.resolve(1), 1000, 'pdf_render', 'deadline_x', { progress: (r) => { restart = r; } });
+    await out;
+    restart();
+    vi.advanceTimersByTime(5000);
+    expect(reportError).not.toHaveBeenCalled();
   });
 });
