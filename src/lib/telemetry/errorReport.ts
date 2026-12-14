@@ -27,6 +27,7 @@ export * from './errorReportSchema.ts';
 import { recentActions } from './actionTrail.ts';
 import { recentSteps } from './stepDiary.ts';
 import { sendToSink } from './analyticsSink.ts';
+import { chunkIdsByFile, toExceptionEvent } from './exceptionEvent.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
 
 /** @testSeam */
@@ -221,9 +222,21 @@ export function reportError(area: ErrorArea, error: unknown, step: string, extra
     if (sent.has(key) || (report.area === 'uncaught' && sentSites.has(site))) return;
     sent.add(key);
     sentSites.add(site);
-    if (sendBeacon(report)) sendToSink(toErrorCount(report));
+    if (sendBeacon(report)) {
+      sendToSink(toErrorCount(report));
+      sendException(report);
+    }
   } catch {
     // expected: Reporting must never change what the caller does next.
+  }
+}
+
+/** The same report as a PostHog `$exception`, so error tracking groups it and resolves its frames. Never throws. */
+function sendException(report: ErrorReport): void {
+  try {
+    sendToSink(toExceptionEvent(report, location.origin, chunkIdsByFile(globalThis._posthogChunkIds)));
+  } catch {
+    // expected: telemetry never throws, a failed exception event is simply not sent
   }
 }
 

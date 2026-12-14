@@ -94,17 +94,21 @@ describe('error and drop counts go to the analytics sink only after the /api/rep
     worker.events.removeListener('request:start', noteOrder);
   });
 
-  it('an error report is one beacon to /api/report and one count to the sink, with no stack', async () => {
+  it('an error report is one beacon to /api/report, one count with no stack and one $exception to the sink', async () => {
     const reports = answerInTurn('post', REPORT, ...ANSWERS);
     const sink = answerInTurn('post', SINK, ...ANSWERS);
     reportError('drafts', errorAt('SecretFrame.Zz9.js:1:2'), 'save_draft');
     reportControl();
     expect(await settle(reports)).toHaveLength(1);
-    await sink.arrived(2);
-    expect(order).toEqual([REPORT, '/i/v0/e/', REPORT, '/i/v0/e/']);
+    await sink.arrived(4);
+    expect(order).toEqual([REPORT, '/i/v0/e/', '/i/v0/e/', REPORT, '/i/v0/e/', '/i/v0/e/']);
     expect(sentHeaders(sink[0]!)).toEqual({ 'content-type': 'text/plain' });
     const text = await sink[0]!.text();
     expect(JSON.parse(text)).toMatchObject({ event: 'error_reported', properties: { area: 'drafts', step: 'save_draft', error: 'TypeError' } });
     expect(text).not.toContain('SecretFrame');
+    // the second event is the $exception: frames to source, still no message text
+    const exceptionText = await sink[1]!.text();
+    expect(JSON.parse(exceptionText)).toMatchObject({ event: '$exception', properties: { area: 'drafts', step: 'save_draft', $exception_level: 'error' } });
+    expect(exceptionText).not.toContain('boom');
   });
 });

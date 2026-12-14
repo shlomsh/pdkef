@@ -165,7 +165,8 @@ describe('error and drop counts go to the analytics sink only after the /api/rep
   it('a drop record sends one error_dropped', async () => {
     reportError('redact', 'boom', 'export');
     reportControl();
-    expect(beacons.urls()).toEqual([REPORT, SINK, REPORT, SINK]);
+    // the control is an error report, so it adds its count and its $exception after the beacon
+    expect(beacons.urls()).toEqual([REPORT, SINK, REPORT, SINK, SINK]);
     expect((await bodies())[1]).toMatchObject({ event: 'error_dropped', properties: { area: 'redact', step: 'export', reason: 'non_error' } });
   });
   it('no drop count when the /api/report beacon returns false', () => {
@@ -180,8 +181,10 @@ describe('error and drop counts go to the analytics sink only after the /api/rep
     reportError('drafts', error, 'save_draft');
     reportError('drafts', error, 'save_draft');
     reportControl();
-    const counts = (await bodies()).filter((_, i) => beacons.calls[i]!.url === SINK);
+    const counts = (await bodies()).filter((body, i) => beacons.calls[i]!.url === SINK && body.event === 'error_reported');
     expect(counts.map((count) => (count.properties as Body).step)).toEqual(['save_draft', CONTROL]);
+    const exceptions = (await bodies()).filter((body) => body.event === '$exception');
+    expect(exceptions.map((event) => (event.properties as Body).step)).toEqual(['save_draft', CONTROL]);
   });
   it('with the build variables unset nothing goes to the sink', () => {
     vi.stubEnv('PUBLIC_ANALYTICS_HOST', '');
