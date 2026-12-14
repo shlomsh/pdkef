@@ -684,8 +684,9 @@ async function precacheUrls(cache, urls, previousCaches, { skipCached = false, h
   }
   const toCopy = new Set(plan.copy);
   const toVerify = new Set(plan.verify);
-  // Copies that failed their check: downloaded past the HTTP cache, which may hold the same bytes (PDK-147).
-  const stale = new Set();
+  // Copies that failed their check, by URL: downloaded past the HTTP cache, which may hold the same bytes, and kept
+  // if that download fails, so the file still works offline (PDK-147).
+  const stale = new Map();
   try {
   await forEachLimited(urls, PRECACHE_CONCURRENCY, async (url) => {
     if (skipCached && await cache.match(url)) return;
@@ -700,7 +701,7 @@ async function precacheUrls(cache, urls, previousCaches, { skipCached = false, h
           await asStorage(() => cache.put(url, kept));
           return;
         }
-        if (kept) stale.add(url);
+        if (kept) stale.set(url, kept);
       }
       if (toVerify.has(url)) {
         const unchanged = await findUnchangedInPrevious(sameHeaders, url, hashes[url]).catch(() => null);
@@ -764,6 +765,9 @@ async function precacheUrls(cache, urls, previousCaches, { skipCached = false, h
       });
     } catch (error) {
       if (url === REQUIRED_URL) throw tagFailure(error, 'root_unreachable');
+      // A stale copy whose fresh download failed is kept: it runs, and the next update checks it again.
+      const fallback = stale.get(url);
+      if (fallback && await asStorage(() => cache.put(url, fallback)).then(() => true, () => false)) return;
       missed.push(url);
     }
   });

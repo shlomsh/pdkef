@@ -2930,6 +2930,14 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     expect(await hitsOf()).toEqual(['pdfjs_worker:copy:shorter']);
   });
 
+  it('keeps the old copy when the fresh download fails, so the file still works offline', async () => {
+    const worker = createWorker(manifestResponder(['/', WORKER_FILE], (path) => (path === WORKER_FILE ? new Response('gone', { status: 503 }) : new Response(GOOD)), {}, {}, { codeChecks: { [WORKER_FILE]: expectOf(GOOD) } }), ['pdkef-old'], source);
+    await worker.store(WORKER_FILE, new Response('old'), 'pdkef-old');
+    await dispatchInstall(worker);
+    expect(worker.fetchedPaths()).toContain(WORKER_FILE);
+    expect(await (await worker.stored(WORKER_FILE)).text()).toBe('old');
+  });
+
   it('still copies a matching file without downloading it', async () => {
     const worker = createWorker(manifestResponder(['/', WORKER_FILE], () => new Response(GOOD), {}, {}, { codeChecks: { [WORKER_FILE]: expectOf(GOOD) } }), ['pdkef-old'], source);
     await worker.store(WORKER_FILE, new Response(GOOD), 'pdkef-old');
