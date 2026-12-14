@@ -2,6 +2,7 @@
 // Loaded lazily (dynamic import) so it never blocks the initial page paint.
 // The worker is a same-origin bundled asset, never fetched from a CDN (see loadPdfjs.js).
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { parsePageSelector } from '#lib/pages/pageSelector.js';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { renderPageToCanvas } from '#lib/pdf/renderPage.js';
@@ -117,7 +118,7 @@ export async function convertPdfToImages(
   const lib = await getPdfjs();
   const bytes = await toBytes(file);
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
-  const pdf = await loadingTask.promise;
+  const pdf = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_to_image_open');
   const baseName = imageBaseName(file.name);
   const extension = imageExtension(format);
   const pageNumbers = parsePageSelector(pages, pdf.numPages);

@@ -295,6 +295,26 @@ describe('sign.js signPdf', () => {
     expect(fonts.requested().some((name) => name.includes('Arimo-Regular.ttf'))).toBe(false);
   });
 
+  it('stops waiting for a font that never arrives and takes the same refusal path (PDK-147)', async () => {
+    let asked = false;
+    server.use(http.get('/fonts/Pacifico-Regular.ttf', () => { asked = true; return new Promise(() => {}); }));
+    const element = {
+      id: 'el-hung-font', type: 'text', pageIndex: 0, left: 10, top: 10,
+      text: 'Signed hung', fontFamily: 'Pacifico', fontSize: 20, color: '#000000',
+    };
+    const file = getFixtureFile();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const done = expect(signPdf(file, [element])).rejects.toMatchObject({ name: 'FontUnavailableError', family: 'Pacifico' });
+      // Real time passes to open the file and start the request; the fake clock then jumps the deadline.
+      await vi.waitFor(() => expect(asked).toBe(true));
+      await vi.advanceTimersByTimeAsync(20_000);
+      await done;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe('refuses rather than silently drop characters no bundled font can draw (H5)', () => {
     // Chinese, then Pashto, were this suite's example in turn, and each
     // stopped being genuinely unrepresentable as its font landed (Noto Sans

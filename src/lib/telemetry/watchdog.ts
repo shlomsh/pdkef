@@ -2,7 +2,7 @@
  * A deadline for one step (PDK-146): if `done()` has not been called within `ms`, the step is reported as
  * `StepStalled` under the caller's area. Evidence only, never throws, and a fire that arrives long after its
  * deadline (a throttled timer, a sleeping laptop) says nothing about the step, so it sends nothing. Imported
- * only by the tools that arm one; never by errorReport.ts, stepDiary.ts or any site-wide script.
+ * only by the code that arms one; never by errorReport.ts or stepDiary.ts.
  */
 import { reportError } from './errorReport.ts';
 import type { ErrorArea } from './errorReportSchema.ts';
@@ -37,4 +37,46 @@ export function watchStep(
       if (timer !== undefined) clearTimeout(timer);
     },
   };
+}
+
+/**
+ * A time limit for work that can hang (PDK-147): the work's own result or rejection when it settles in time;
+ * otherwise a `DeadlineExceeded` rejection, reported once under the caller's area and step, so the tool shows
+ * its normal error instead of waiting forever and we learn where it stopped. The error is made when the limit
+ * is set, so its stack names the caller. A timer that fires long after its deadline (a sleeping laptop, a
+ * throttled tab) waits another full span rather than failing work that was simply paused. `step` matches the
+ * report STEP pattern; callers use `deadline_<what>`. The work itself is not cancelled.
+ */
+export function withDeadline<T>(
+  work: Promise<T>,
+  ms: number,
+  area: ErrorArea,
+  step: string,
+  now: () => number = () => performance.now(),
+): Promise<T> {
+  const exceeded = new Error(`did not finish within ${ms} ms`);
+  exceeded.name = 'DeadlineExceeded';
+  return new Promise<T>((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      const deadline = now() + ms;
+      timer = setTimeout(() => {
+        if (now() - deadline > LATE_FIRE_MS) return arm();
+        reject(exceeded);
+        reportError(area, exceeded, step);
+      }, ms);
+    };
+    arm();
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        // expected: not swallowed, the work's own rejection goes to the caller unchanged
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 }

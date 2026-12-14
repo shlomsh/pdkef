@@ -1,6 +1,7 @@
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { getElementDefinition } from '#editor/registry/index.ts';
 import { blurRadiusPx } from '#editor/model/blurStrength.ts';
@@ -218,7 +219,7 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   // We need pdf.js to render pages to an image canvas for flattening
   const pdfjs = await getPdfjs();
   const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
-  const pdfjsDoc = await loadingTask.promise;
+  const pdfjsDoc = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_redact_export_open');
 
   const covered = new Map();
   const pageCount = sourceDoc.getPageCount();

@@ -2,6 +2,8 @@
 // the visit, and given up on, for good, where it cannot do the work as the main thread would. A job the
 // worker cannot take comes back as NO_WORKER, and the caller runs it on the main thread instead.
 import type { PageJob, PageJobResult, PageReply } from './protocol.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { PROBE_MS, canStartWorker, supervise, type Phase, type Signal } from './workerSupervisor.ts';
 
 export const NO_WORKER = Symbol('NO_WORKER');
@@ -12,16 +14,30 @@ let ready: Promise<Worker | null> | null = null;
 let nextId = 0;
 const waiting = new Map<number, Waiting>();
 
+const JOB_DEADLINE_MS = 60_000;
+const retired = new WeakSet<Worker>();
+
+/** A job that gets no reply in a minute retires the worker, so this and every later job run on the main thread. */
 function send(worker: Worker, job: PageJob): Promise<unknown> {
   const id = (nextId += 1);
-  return new Promise((resolve, reject) => {
+  const reply = new Promise<unknown>((resolve, reject) => {
     waiting.set(id, { resolve, reject });
     worker.postMessage({ id, job });
+  });
+  return withDeadline(reply, JOB_DEADLINE_MS, 'pdf_tool_run', 'deadline_scan_page_job').catch((error: unknown) => {
+    if (error instanceof Error && error.name === 'DeadlineExceeded') retire(worker);
+    throw error;
   });
 }
 
 /** No more worker: every job still waiting on it is handed back, to run on the main thread. */
 function retire(worker: Worker): null {
+  if (!retired.has(worker)) {
+    retired.add(worker);
+    const stopped = new Error('The page worker was retired');
+    stopped.name = 'WorkerRetired';
+    reportError('pdf_tool_run', stopped, 'scan_worker_retired');
+  }
   worker.terminate();
   ready = Promise.resolve(null);
   const gone = new Error('The page worker stopped');

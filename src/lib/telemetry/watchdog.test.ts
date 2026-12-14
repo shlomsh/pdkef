@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportError } from './errorReport.ts';
-import { watchStep } from './watchdog.ts';
+import { withDeadline, watchStep } from './watchdog.ts';
 
 vi.mock('./errorReport.ts', { spy: true });
 
@@ -50,5 +50,42 @@ describe('watchStep', () => {
     clock = 1000 + 5000;
     vi.advanceTimersByTime(1000);
     expect(reportError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('withDeadline (PDK-147)', () => {
+  it('passes the result through when the work settles in time, and reports nothing', async () => {
+    const out = withDeadline(Promise.resolve(7), 1000, 'drafts', 'deadline_open');
+    await expect(out).resolves.toBe(7);
+    vi.advanceTimersByTime(2000);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('passes a rejection through unchanged', async () => {
+    const boom = new Error('boom');
+    await expect(withDeadline(Promise.reject(boom), 1000, 'drafts', 'deadline_open')).rejects.toBe(boom);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('rejects with DeadlineExceeded and reports it once when the work hangs', async () => {
+    const out = withDeadline(new Promise(() => {}), 1000, 'pdf_render', 'deadline_get_document');
+    const caught = out.catch((e: unknown) => e);
+    vi.advanceTimersByTime(1000);
+    const error = (await caught) as Error;
+    expect(error.name).toBe('DeadlineExceeded');
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(reportError).mock.calls[0]).toEqual(['pdf_render', error, 'deadline_get_document']);
+  });
+
+  it('waits another full span instead of failing when the timer fires long after its deadline (a sleeping laptop)', async () => {
+    let t = 0;
+    const out = withDeadline(new Promise(() => {}), 1000, 'drafts', 'deadline_open', () => t);
+    const caught = out.catch((e: unknown) => e);
+    t = 60_000; // the machine slept through the deadline
+    vi.advanceTimersByTime(1000);
+    expect(reportError).not.toHaveBeenCalled();
+    t = 61_000;
+    vi.advanceTimersByTime(1000);
+    expect(((await caught) as Error).name).toBe('DeadlineExceeded');
   });
 });

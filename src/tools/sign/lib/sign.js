@@ -5,6 +5,7 @@ import { drawElements } from '#editor/export/drawElements.ts';
 import { findUnrepresentableCharacters } from './textCoverage.js';
 import { embeddedFontFile, resolveTypography } from '#editor/text/fonts.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { applyRotation } from '#lib/pages/pageOps.js';
 import { flattenDoc } from './flatten.js';
@@ -77,7 +78,7 @@ export async function signPdf(file, sourceElements, onProgress, { pageTurns = {}
 
   const fetchFont = async (fileName) => {
     if (loadedFonts[fileName]) return loadedFonts[fileName];
-    const res = await fetch(`/fonts/${fileName}`);
+    const res = await withDeadline(fetch(`/fonts/${fileName}`), 20_000, 'sign_export', 'deadline_font_fetch');
     if (!res.ok) throw new Error(`${fileName}: ${res.status}`);
     const customFont = await pdfDoc.embedFont(await res.arrayBuffer(), { subset: true });
     loadedFonts[fileName] = customFont;
@@ -97,7 +98,8 @@ export async function signPdf(file, sourceElements, onProgress, { pageTurns = {}
       // expected. Classified by its message, read here and never sent; any other
       // TypeError, like WebKit's `undefined is not a function`, is ours.
       const network = error instanceof TypeError && /fetch|load failed|network/i.test(error.message);
-      if (!network) reportError('fonts', error, 'fetch_custom_font');
+      // A deadline is already reported by withDeadline, under its own step.
+      if (!network && error?.name !== 'DeadlineExceeded') reportError('fonts', error, 'fetch_custom_font');
       console.warn(`Could not load custom font ${fileName}`, error);
       return null;
     }

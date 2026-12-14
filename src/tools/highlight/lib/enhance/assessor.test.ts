@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { leaning, gray } from '#lib/pageEnhance/leaning.test-helper.ts';
+import * as errorReport from '#lib/telemetry/errorReport.ts';
 import { openAssessor, WorkerLostError } from './assessor.ts';
 
 const SHEET = gray(leaning(200, 120, 0));
@@ -39,5 +40,25 @@ describe('openAssessor', () => {
     const worker = FakeWorker.last;
     worker.onmessage?.({ data: { id: worker.sent[0].id, ok: false, error: 'boom' } });
     await expect(asked).rejects.toThrow('boom');
+  });
+
+  it('retires a worker that never answers after a minute, reports it once, and reads on the main thread', async () => {
+    vi.useFakeTimers();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a worker that never answers
+    vi.stubGlobal('Worker', FakeWorker);
+    const report = vi.spyOn(errorReport, 'reportError');
+    const assessor = openAssessor();
+    const asked = assessor.assess({ ...SHEET, data: new Uint8ClampedArray(SHEET.data) });
+    const settled = expect(asked).rejects.toBeInstanceOf(WorkerLostError);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settled;
+    const steps = report.mock.calls.map((c) => c[2]);
+    expect(steps.filter((s) => s === 'assessor_worker_retired')).toHaveLength(1);
+    expect(steps).toContain('deadline_assessor_job');
+    const read = assessor.assess(SHEET);
+    await vi.advanceTimersByTimeAsync(10);
+    expect((await read).crooked).toBe(false);
+    vi.useRealTimers();
+    report.mockRestore();
   });
 });

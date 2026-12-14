@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as errorReport from '#lib/telemetry/errorReport.ts';
 import { NO_WORKER, offThread, resetPageWorker } from './offThread.ts';
 import type { PageRequest } from './protocol.ts';
 
@@ -45,6 +46,22 @@ afterEach(() => {
 });
 
 describe('offThread', () => {
+  it('retires a worker whose job never answers after a minute, reports it once, and hands the job back', async () => {
+    vi.useFakeTimers();
+    const report = vi.spyOn(errorReport, 'reportError');
+    answer = (request) => (request.job.kind === 'probe' ? { ok: true, value: true } : null);
+    const job = offThread({ kind: 'inspect', photo });
+    const settled = expect(job).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(60_000);
+    await settled;
+    expect(workers[0].terminated).toBe(true);
+    const steps = report.mock.calls.map((c) => c[2]);
+    expect(steps.filter((s) => s === 'scan_worker_retired')).toHaveLength(1);
+    expect(steps).toContain('deadline_scan_page_job');
+    expect(await offThread({ kind: 'inspect', photo })).toBe(NO_WORKER);
+    report.mockRestore();
+  });
+
   it('gives up on a worker whose probe says no, for good', async () => {
     answer = (request) => ({ ok: true, value: request.job.kind === 'probe' ? false : inspected });
     expect(await offThread({ kind: 'inspect', photo })).toBe(NO_WORKER);

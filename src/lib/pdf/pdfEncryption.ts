@@ -15,6 +15,7 @@
  */
 import { getPdfjs } from './loadPdfjs.js';
 import { PDFJS_WASM_URL } from './pdfjsWasm.js';
+import { withDeadline } from '../telemetry/watchdog.ts';
 
 type PdfProtection = 'open' | 'needs-password' | 'owner-restricted' | 'unreadable';
 
@@ -62,7 +63,7 @@ export async function probeEncryption(
   const task = pdfjs.getDocument({ data, wasmUrl: PDFJS_WASM_URL });
   let outcome: PdfOpenOutcome;
   try {
-    const doc = await task.promise;
+    const doc = await withDeadline(task.promise, 20_000, 'pdf_render', 'deadline_encryption_check');
     outcome = { opened: true, permissions: await doc.getPermissions() };
   } catch (error) {
     // expected: the failure is the answer, classifyPdfOpen names it or rethrows what it does not know

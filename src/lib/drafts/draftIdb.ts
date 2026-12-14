@@ -1,11 +1,13 @@
 import { reportError } from '../telemetry/errorReport.ts';
+import { withDeadline } from '../telemetry/watchdog.ts';
 
 // The catches below also cover opening the database, which fails in private or
 // locked-down windows (InvalidStateError, UnknownError). That is the
-// environment, not a defect, so those two names are not reported.
+// environment, not a defect, so those two names are not reported. A DeadlineExceeded was already reported by
+// withDeadline under its own step (PDK-147), so it is not reported twice.
 export function reportStoreError(area: Parameters<typeof reportError>[0], error: unknown, step: string) {
   const name = (error as { name?: string } | null)?.name;
-  if (name === 'InvalidStateError' || name === 'UnknownError') return;
+  if (name === 'InvalidStateError' || name === 'UnknownError' || name === 'DeadlineExceeded') return;
   reportError(area, error, step);
 }
 
@@ -30,8 +32,12 @@ export function hasIndexedDB() {
   }
 }
 
+// A hung open or transaction would leave the tool waiting forever (PDK-147); after this long the call
+// rejects like any other storage failure, which every caller already handles.
+const IDB_DEADLINE_MS = 10_000;
+
 function openDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  const opening = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
@@ -41,7 +47,18 @@ function openDb(): Promise<IDBDatabase> {
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
+    // Another tab holds the database: report once and keep waiting, the open can still succeed.
+    request.onblocked = () => {
+      try {
+        const blocked = new Error('indexedDB open is blocked by another connection');
+        blocked.name = 'IdbOpenBlocked';
+        reportError('drafts', blocked, 'idb_open_blocked');
+      } catch {
+        // expected: reporting is evidence only
+      }
+    };
   });
+  return withDeadline(opening, IDB_DEADLINE_MS, 'drafts', 'deadline_idb_open');
 }
 
 // Run a single transaction against the workspace store and resolve with `resultFn`'s
@@ -49,7 +66,7 @@ function openDb(): Promise<IDBDatabase> {
 export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => T | Promise<T>): Promise<T> {
   const db = await openDb();
   try {
-    return await new Promise<T>((resolve, reject) => {
+    return await withDeadline(new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, mode);
       const store = tx.objectStore(STORE_NAME);
       let result: T;
@@ -62,7 +79,7 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
       tx.oncomplete = () => resolve(result);
       tx.onabort = () => reject(tx.error);
       tx.onerror = () => reject(tx.error);
-    });
+    }), IDB_DEADLINE_MS, 'drafts', 'deadline_idb_tx');
   } finally {
     db.close();
   }

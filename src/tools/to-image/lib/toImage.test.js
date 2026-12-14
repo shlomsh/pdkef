@@ -3,7 +3,10 @@ import path from 'path';
 import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument, degrees } from '@cantoo/pdf-lib';
 import '../../../test/support/realPdfjs.ts';
+import { getDocument } from 'pdfjs-dist';
 import { convertPdfToImages } from './toImage.js';
+
+vi.mock('pdfjs-dist', { spy: true });
 
 describe('convertPdfToImages library integration with real fixtures', () => {
   function getFixtureFile(name) {
@@ -139,5 +142,21 @@ describe('convertPdfToImages library integration with real fixtures', () => {
       const file = await pagedFile(0, 2);
       expect(await sizesOf(file, { layout: 'concatenated', rotations: { 2: 90 } })).toEqual([[200, 300]]);
     });
+  });
+});
+
+describe('convertPdfToImages when pdf.js never opens the file', () => {
+  it('rejects with DeadlineExceeded after 20 s', async () => {
+    vi.useFakeTimers();
+    try {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real PDF makes pdf.js hang forever, and a never-settling open is the case under test.
+      vi.mocked(getDocument).mockReturnValueOnce({ promise: new Promise(() => {}), destroy: async () => {} });
+      const file = new File([new Uint8Array([1, 2, 3])], 'x.pdf', { type: 'application/pdf' });
+      const run = expect(convertPdfToImages(file)).rejects.toMatchObject({ name: 'DeadlineExceeded' });
+      await vi.advanceTimersByTimeAsync(20_000);
+      await run;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

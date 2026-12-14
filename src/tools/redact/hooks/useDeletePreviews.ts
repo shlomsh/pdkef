@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 
 const REBUILD_DEBOUNCE_MS = 120;
@@ -181,7 +182,12 @@ export default function useDeletePreviews(
         const built = await Promise.all(
           changedPages.map(async (pageIndex) => {
             const bytes = await buildDeletePreviewPage(sourceDoc, pageIndex, byPage.get(pageIndex)!);
-            const proxy = await lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL }).promise;
+            const proxy = await withDeadline(
+              lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL }).promise,
+              20_000,
+              'pdf_render',
+              'deadline_redact_preview_open',
+            );
             return [pageIndex, proxy] as const;
           }),
         );

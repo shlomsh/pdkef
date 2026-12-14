@@ -14,6 +14,7 @@ import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { readGlyphs } from '../readGlyphs.js';
 import { pageGeometryFromPdfJsPage } from '#editor/geometry/coords.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { readTextItems } from '#lib/pdf/pdfTextItems.ts';
 import type { SearchablePage } from '../find/findMatches.ts';
 import { GLYPH_BUDGET } from '../find/itemGlyphs.ts';
@@ -95,7 +96,7 @@ export async function runSavedFileCheck({
 
   const loadingTask = pdfjs.getDocument({ data: savedBytes.slice(), wasmUrl: PDFJS_WASM_URL });
   try {
-    const savedDoc = await loadingTask.promise;
+    const savedDoc = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_redact_check_open');
     const saved = await readSavedFile(pdfjs, savedDoc, { picturePages, bytes: savedBytes });
 
     const unsolidPages: number[] = [];

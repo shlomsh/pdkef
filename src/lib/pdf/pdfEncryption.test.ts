@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { classifyPdfOpen, probeEncryption } from './pdfEncryption';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`../__fixtures__/encrypted/${name}.pdf`, import.meta.url)));
@@ -49,5 +49,21 @@ describe('probeEncryption on real files', () => {
     const bytes = fixture('plain');
     await probeEncryption(bytes, legacyPdfjs);
     expect(bytes.byteLength).toBeGreaterThan(0);
+  });
+});
+
+describe('probeEncryption when pdf.js never answers', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('gives up after 20 s and destroys the task, through the failed-open path', async () => {
+    vi.useFakeTimers();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real PDF makes pdf.js hang forever; this records the destroy call on the never-settling task.
+    const destroy = vi.fn(async () => {});
+    const stub = (async () => ({ getDocument: () => ({ promise: new Promise(() => {}), destroy }) })) as never;
+    const probe = probeEncryption(new Uint8Array([1]), stub);
+    const settled = expect(probe).rejects.toMatchObject({ name: 'DeadlineExceeded' });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await settled;
+    expect(destroy).toHaveBeenCalled();
   });
 });

@@ -5,6 +5,7 @@
 // the no-third-party-network privacy guarantee.
 import { renderPageToCanvas } from './renderPage.js';
 import { throwIfAborted } from '../output/abort.js';
+import { withDeadline } from '../telemetry/watchdog.ts';
 import { PDFJS_WASM_URL } from './pdfjsWasm.js';
 import { getPdfjs } from './loadPdfjs.js';
 import { deriveFileKind } from '../handoff/fileKind.js';
@@ -196,7 +197,7 @@ export async function renderThumbnailWithMeta(file, opts = {}) {
   const lib = await getPdfjs();
   const bytes = await file.arrayBuffer();
   const loadingTask = openDocument(lib, bytes);
-  const pdf = await loadingTask.promise;
+  const pdf = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_thumbnails_open');
   try {
     const page = await pdf.getPage(1);
     const { dataUrl, width, height } = await renderPageToDataUrl(page, opts);
@@ -281,7 +282,7 @@ export async function openThumbnailSource(file) {
   const lib = await getPdfjs();
   const bytes = await file.arrayBuffer();
   const loadingTask = openDocument(lib, bytes);
-  const pdf = await loadingTask.promise;
+  const pdf = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_thumbnails_open');
   let destroyed = false;
 
   return {

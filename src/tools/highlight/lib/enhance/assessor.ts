@@ -1,6 +1,8 @@
 // The main thread's side of enhance.worker.ts: one worker for one read, or `assess` itself between pages
 // where a module worker cannot start (the same fallback as Scan's page worker, SCAN-21).
 import { assess, type Assessment } from '#lib/pageEnhance/plan.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import type { GrayImage } from '#lib/pageEnhance/quad.ts';
 
 export interface AssessRequest { id: number; gray: GrayImage }
@@ -14,6 +16,8 @@ export interface Assessor {
 
 /** The worker stopped with a sheet's pixels in it: those pixels went with it, so the caller reads that page again. */
 export class WorkerLostError extends Error {}
+
+const JOB_DEADLINE_MS = 60_000;
 
 function startWorker(): Worker | null {
   if (typeof Worker !== 'function') return null;
@@ -34,6 +38,11 @@ export function openAssessor(): Assessor {
   let nextId = 0;
 
   const retire = () => {
+    if (worker) {
+      const stopped = new Error('The scan check worker was retired');
+      stopped.name = 'WorkerRetired';
+      reportError('pdf_tool_run', stopped, 'assessor_worker_retired');
+    }
     worker?.terminate();
     worker = null;
     waiting?.reject(new WorkerLostError('The scan check worker stopped'));
@@ -63,7 +72,14 @@ export function openAssessor(): Assessor {
       const id = (nextId += 1);
       const answer = new Promise<Assessment>((resolve, reject) => { waiting = { id, resolve, reject }; });
       worker.postMessage({ id, gray } satisfies AssessRequest, [gray.data.buffer]);
-      return answer;
+      // A minute with no reply retires the worker; the page is then read again, on the main thread (WorkerLostError).
+      return withDeadline(answer, JOB_DEADLINE_MS, 'pdf_tool_run', 'deadline_assessor_job').catch((error: unknown) => {
+        if (error instanceof Error && error.name === 'DeadlineExceeded') {
+          retire();
+          throw new WorkerLostError('The scan check worker stopped answering');
+        }
+        throw error;
+      });
     },
     close() {
       worker?.terminate();
