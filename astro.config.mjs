@@ -268,7 +268,7 @@ export default defineConfig({
     environments: {
       // Astro scans every component and page under src for dependencies on a cold `astro dev`; a test that reaches a native
       // module (@napi-rs/canvas) fails the scan and no island hydrates. Guard: scripts/dev-scan-entries.test.mjs.
-      client: { optimizeDeps: { entries: ['!**/*.test.*', '!**/*.test-helper.*', '!**/src/test/**'] }, build: { rolldownOptions: { output: { entryFileNames: entryFileName, chunkFileNames: chunkFileName, assetFileNames: assetFileName('client'), codeSplitting: clientCodeSplitting, minifyInternalExports: false } } } },
+      client: { optimizeDeps: { entries: ['!**/*.test.*', '!**/*.test-helper.*', '!**/src/test/**'] }, build: { sourcemap: 'hidden', rolldownOptions: { output: { entryFileNames: entryFileName, chunkFileNames: chunkFileName, assetFileNames: assetFileName('client'), codeSplitting: clientCodeSplitting, minifyInternalExports: false } } } },
       prerender: { build: { rolldownOptions: { output: { assetFileNames: assetFileName('prerender') } } } },
     },
     css: { modules: { generateScopedName: cssModuleClassName } },
