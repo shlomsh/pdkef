@@ -44,6 +44,7 @@ import {
   BookOpen,
   HardDriveDownload,
   ShieldCheck,
+  Compass,
 } from 'lucide-preact';
 
 const landingPages = [
@@ -92,6 +93,16 @@ const landingPages = [
     label: 'Working without uploading',
     blurb: 'Which jobs never send your file anywhere, and a two-minute check for any site.',
     icon: ShieldCheck,
+    hub: 'organize-pdf',
+    alsoHub: ['redact'],
+    sitemapPriority: '0.6',
+    sitemapChangefreq: 'monthly',
+  },
+  {
+    href: '/ilovepdf-smallpdf-alternative/',
+    label: 'How PDkef compares',
+    blurb: 'Where six PDF tools work on your file, and when another one suits you better.',
+    icon: Compass,
     hub: 'organize-pdf',
     alsoHub: ['redact'],
     sitemapPriority: '0.6',

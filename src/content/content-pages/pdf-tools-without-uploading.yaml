@@ -77,7 +77,8 @@ sections:
           <a href="/privacy/">privacy page</a> lists what is in them. A single check like this is not
           a full review: for that, the
           <a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">source
-          is on GitHub</a>.
+          is on GitHub</a>. If you are choosing between services, see
+          <a href="/ilovepdf-smallpdf-alternative/">how PDkef compares with five others</a>.
 faq:
   - question: 'Can I merge a PDF without uploading it?'
     answer: >-

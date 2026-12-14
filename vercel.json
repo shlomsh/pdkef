@@ -214,6 +214,11 @@
       "permanent": true
     },
     {
+      "source": "/ilovepdf-smallpdf-alternative",
+      "destination": "/ilovepdf-smallpdf-alternative/",
+      "permanent": true
+    },
+    {
       "source": "/permanently-delete-text-from-pdf",
       "destination": "/permanently-delete-text-from-pdf/",
       "permanent": true

@@ -1,0 +1,144 @@
+# The one page that names other products (SEO-67, Shlomi 2026-12-14). Rules:
+# .claude/rules/content-and-copy.md, voice principle 1.
+#
+# Every statement about another product comes from that company's own pages, read
+# on 2026-12-14. Before changing a row, read the page again and move the date, here
+# and in the page text. What could not be read is left out: no prices, and no
+# iLovePDF size numbers (its pricing page showed only "Limited").
+#
+# iLovePDF
+#   https://www.ilovepdf.com/help/security   servers, EEA by default, deleted within 2 hours, ads, desktop is local
+#   https://www.ilovepdf.com/pricing         free plan: limited tools and document processing
+#   https://www.ilovepdf.com/                Office conversion, signature requests
+# Smallpdf
+#   https://smallpdf.com/merge-pdf           cloud processing, deleted after one hour, Windows app
+#   https://smallpdf.com/support             "after one hour of processing (for most tools)", 2 conversions a day
+#   https://smallpdf.com/download            Windows app works offline
+# Adobe Acrobat online
+#   https://www.adobe.com/acrobat/online/merge-pdf.html          Adobe servers, deleted unless you sign in to save
+#   https://www.adobe.com/acrobat/online/pdf-editor.html         the editor asks for a free Adobe account
+#   https://www.adobe.com/acrobat/online/request-signature.html  two signature requests every 30 days, free account
+#   https://www.adobe.com/acrobat/online.html                    OCR, Office conversion
+# PDF24
+#   https://tools.pdf24.org/en/              own servers, one hour, no limits, ads, Creator is the offline version
+#   https://tools.pdf24.org/en/merge-pdf     merged on their servers
+#   https://tools.pdf24.org/en/compare-pdf   one tool that runs in the browser
+#   https://tools.pdf24.org/en/creator       Windows only, files stay on the PC, free
+# Sejda
+#   https://www.sejda.com/pricing            servers, no signup, paid limits
+#   https://www.sejda.com/merge-pdf          deleted after 2 hours, 50 pages or 50 MB, 3 tasks an hour
+#   https://www.sejda.com/desktop            local processing, Mac, Windows, Linux, 3 tasks a day free
+#   https://www.sejda.com/                   edit existing PDF text, OCR, Office conversion
+title: 'iLovePDF and Smallpdf Alternative, Compared | PDkef'
+description: >-
+  PDkef works on your PDF inside your browser, free and with no account. See how it compares with
+  iLovePDF, Smallpdf, Adobe, PDF24 and Sejda, and when each fits.
+breadcrumb: 'Compared'
+icon: 'Compass'
+kicker: 'Checked on 14 December 2026'
+h1: 'An iLovePDF or Smallpdf Alternative That Keeps Files on Your Device'
+subhead: >-
+  PDkef is a free, open source alternative that works on your PDF inside your browser, with no
+  upload and no account. The web versions of iLovePDF, Smallpdf, Adobe, PDF24 and Sejda mostly send
+  your file to their servers, and each of them also does things PDkef does not.
+primaryCta:
+  href: '/merge/'
+  label: 'Try it with a merge'
+sections:
+  - sketch: 'grid'
+    icon: 'Compass'
+    iconPos: 'tr'
+    kicker: 'Side by side'
+    heading: 'Where your file goes with six PDF tools'
+    blocks:
+      - kind: 'table'
+        caption: 'The web versions, as each company described its own on 14 December 2026'
+        headers: ['Tool', 'Where your file is worked on', 'Free use', 'A good pick when']
+        rows:
+          - - 'PDkef'
+            - 'On your device. The file is not uploaded.'
+            - 'No account, no watermark, no daily count. Very large files depend on your device''s memory.'
+            - 'The file should stay with you and the job is merging, splitting, compressing, signing, redacting or highlighting.'
+          - - 'iLovePDF'
+            - 'On its servers, in the European Economic Area by default. Deleted within 2 hours; signed documents are kept longer.'
+            - 'Free with ads, limited tools and limited document processing.'
+            - 'You need OCR, Word or Excel conversion, signatures from other people, or its desktop app, which works on your computer.'
+          - - 'Smallpdf'
+            - 'On its servers. Removed after one hour for most tools.'
+            - 'Up to 2 conversions a day without a paid account.'
+            - 'You need Office conversion or OCR, or want its Windows app that works offline.'
+          - - 'Adobe Acrobat online'
+            - 'On Adobe servers. Deleted unless you sign in to save it.'
+            - 'Some tools, such as the editor, ask for a free Adobe account. More with a paid plan.'
+            - 'You want to ask others to sign (2 requests every 30 days free), need OCR, or already work in Acrobat.'
+          - - 'PDF24'
+            - 'Mostly on its servers, removed within an hour. Its Windows program keeps files on your PC.'
+            - 'No limits of its own, paid for by ads.'
+            - 'You want a very long list of tools, including OCR, or a free Windows program.'
+          - - 'Sejda'
+            - 'On its servers, deleted after 2 hours. Sejda Desktop keeps files on your computer.'
+            - 'No signup. Merging: up to 50 pages or 50 MB, 3 tasks an hour.'
+            - 'You need to change text already in a PDF, or a desktop app for Mac, Windows or Linux.'
+  - variant: 'highlight'
+    sketch: 'rings'
+    icon: 'ListChecks'
+    iconPos: 'br'
+    kicker: 'Start from the job'
+    heading: 'Which one fits what you need to do'
+    blocks:
+      - kind: 'checklist'
+        items:
+          - >-
+            <strong>A contract, payslip or ID that should stay with you:</strong> PDkef, or a desktop
+            app from iLovePDF, Smallpdf, PDF24 or Sejda.
+          - >-
+            <strong>Turning a scan into searchable text, or a PDF into Word:</strong> one of the other
+            five. PDkef does neither.
+          - >-
+            <strong>Changing words that are already in the PDF:</strong> Sejda does this. PDkef can
+            <a href="/permanently-delete-text-from-pdf/">delete text and images</a> and add new text.
+          - >-
+            <strong>Sending a document to someone else to sign and tracking it:</strong> iLovePDF,
+            Smallpdf or Adobe. PDkef is for filling and signing your own copy.
+          - >-
+            <strong>Working on a train or a plane:</strong> PDkef once its tool page has loaded, or a
+            desktop app.
+  - sketch: 'arcs'
+    icon: 'ShieldCheck'
+    iconPos: 'tr'
+    kicker: 'Sources'
+    heading: 'Read it from each company, and check ours'
+    blocks:
+      - kind: 'prose'
+        text: >-
+          Plans and limits change, so these are the pages to trust over this one:
+          <a href="https://www.ilovepdf.com/help/security" target="_blank" rel="noopener noreferrer">iLovePDF</a>,
+          <a href="https://smallpdf.com/support" target="_blank" rel="noopener noreferrer">Smallpdf</a>,
+          <a href="https://www.adobe.com/acrobat/online.html" target="_blank" rel="noopener noreferrer">Adobe Acrobat online</a>,
+          <a href="https://tools.pdf24.org/en/" target="_blank" rel="noopener noreferrer">PDF24</a> and
+          <a href="https://www.sejda.com/pricing" target="_blank" rel="noopener noreferrer">Sejda</a>.
+      - kind: 'prose'
+        text: >-
+          I make PDkef, so do not take my row on trust either. The
+          <a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">code is
+          public</a>, and there is a short way to
+          <a href="/pdf-tools-without-uploading/">check in your browser that a file is not
+          uploaded</a>, which works on any of these sites.
+faq:
+  - question: 'Is there an iLovePDF alternative that does not upload my files?'
+    answer: >-
+      Yes. PDkef merges, splits, compresses and signs PDFs inside your browser, so the file is not
+      sent to a server. It is free and open source, and needs no account.
+  - question: 'Is there a free Smallpdf alternative without a daily limit?'
+    answer: >-
+      PDkef has no daily count and no account. Because your own device does the work, very large
+      files depend on how much memory it has.
+  - question: 'Do the other tools keep my files?'
+    answer: >-
+      As of 14 December 2026, their own pages said files are removed after one hour for most Smallpdf
+      tools, within an hour at PDF24, within 2 hours at iLovePDF, after 2 hours at Sejda, and at
+      Adobe unless you sign in to save them. Signed documents can be kept longer.
+  - question: 'What do these tools do that PDkef does not?'
+    answer: >-
+      OCR and conversion to Word or Excel, for a start, and some of them can edit existing text or
+      collect signatures from other people. If you need one of those, they are the better choice.

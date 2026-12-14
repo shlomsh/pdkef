@@ -675,6 +675,10 @@ ours to say*. State our own fact so plainly that the comparison happens in the r
 does not leave your device" does that; "unlike other tools, we don't upload your file" makes us sound
 like everyone else. CLAUDE.md, voice principle 1.
 
+One page is excepted since 2026-12-14 (SEO-67): `/ilovepdf-smallpdf-alternative/`, a dated and
+sourced table. The conditions are in `.claude/rules/content-and-copy.md`; the rule above holds
+everywhere else.
+
 ### The per-tool method
 
 Every review ticket (SEO-12 through SEO-16) follows this:

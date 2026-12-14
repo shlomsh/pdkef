@@ -151,7 +151,13 @@ const staysHome = () => svg('0 0 220 140', `<rect x="24" y="34" width="112" heig
   <path d="M150 58h44a14 14 0 0 0 0-28 19 19 0 0 0-36-4 14 14 0 0 0-8 32z" fill="${surface}" stroke="${soft}" stroke-width="1.6"/>
   <path d="M152 24l40 40M192 24l-40 40" stroke="${pencil}" stroke-width="2.2"/>`);
 
+// Comparing tools: two sheets side by side, each with its pencil tick.
+const compared = () => svg('0 0 220 140', `${page(36, 24, 62, 94)}${lines(46, [42, 54, 66, 78], [42, 42, 34, 26])}
+  ${page(122, 24, 62, 94)}${lines(132, [42, 54, 66, 78], [42, 42, 34, 26])}
+  <path d="M52 100l8 8 16-18M138 100l8 8 16-18" stroke="${pencil}" stroke-width="2.6"/>`);
+
 const ART = {
+  'ilovepdf-smallpdf-alternative': compared,
   'pdf-tools-without-uploading': staysHome,
   'pdf-wont-compress-to-100kb': compressTo100kb,
   'photo-and-signature-size-for-forms': photoAndSignatureSize,

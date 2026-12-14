@@ -119,6 +119,11 @@ something and wants to share it.
    competitors or take an us-vs-them tone. "Your file stays on your device" carries itself and needs no
    "unlike [Competitor]" attached. (`src/data/tools.js` FAQs no longer name competitors; do not add that
    framing back.)
+   **One exception (SEO-67, Shlomi 2026-12-14):** `/ilovepdf-smallpdf-alternative/` names other
+   products, because people ask AI assistants and search engines for an alternative by name. Names stay
+   on that page only (not on cards, tool pages or `llms.txt`); every statement about another product
+   comes from that company's own page, dated, with the source listed in the YAML; it says what they do
+   better; a claim that cannot be read on their site is left out. A second such page needs a new yes.
 2. **Lead with discovery, not fear.** The strongest hook is telling people something genuinely useful
    they may not know, for example "you can fill and sign a PDF without printing and scanning." That is a
    gift, not a pitch. Privacy is a reason to trust the tool, not the headline.

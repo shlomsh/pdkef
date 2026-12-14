@@ -143,6 +143,10 @@ const hebrewGuideCards: Record<string, CardCopy> = {
     title: 'עבודה בלי להעלות קבצים',
     description: 'אילו פעולות לא שולחות את הקובץ לשום מקום, ובדיקה קצרה שמתאימה לכל אתר.',
   },
+  'ilovepdf-smallpdf-alternative': {
+    title: 'PDkef לעומת כלים אחרים',
+    description: 'איפה שישה כלי PDF עובדים על הקובץ, ומתי כלי אחר מתאים יותר.',
+  },
   'blur-vs-blackout-vs-delete-pdf': {
     title: 'טשטוש, השחרה או מחיקה?',
     description: 'מדריך חזותי לכל אפשרות, עם הסבר על השיטוח האוטומטי.',
@@ -217,6 +221,10 @@ const indonesianGuideCards: Record<string, CardCopy> = {
   'pdf-tools-without-uploading': {
     title: 'Bekerja tanpa mengunggah',
     description: 'Tugas yang tidak pernah mengirim file Anda, dan cara singkat memeriksa situs apa pun.',
+  },
+  'ilovepdf-smallpdf-alternative': {
+    title: 'Perbandingan PDkef',
+    description: 'Di mana enam alat PDF mengolah file Anda, dan kapan alat lain lebih cocok.',
   },
   'blur-vs-blackout-vs-delete-pdf': {
     title: 'Buramkan, hitamkan, atau hapus?',
