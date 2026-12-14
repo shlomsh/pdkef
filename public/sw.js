@@ -228,16 +228,19 @@ function recordFileCheck(hit) {
   return fileCheckQueue;
 }
 
-// Never throws. A missing or malformed expectation checks nothing.
+// Never throws. A missing or malformed expectation checks nothing. Resolves false only for a copy that is known to
+// differ from this build (PDK-147: the copy step then downloads the file fresh); true otherwise.
 async function checkCodeFile(pathname, bytes, expected, where) {
   try {
     const parsed = typeof expected === 'string' ? /^([0-9a-f]{16}):(\d+)$/.exec(expected) : null;
-    if (!parsed || await hashBytes(bytes) === parsed[1]) return;
+    if (!parsed || await hashBytes(bytes) === parsed[1]) return true;
     const length = bytes.byteLength;
     const relation = length < Number(parsed[2]) ? 'shorter' : length > Number(parsed[2]) ? 'longer' : 'same';
     await recordFileCheck(`${codeFileKind(pathname)}:${where}:${relation}`);
+    return false;
   } catch {
-    // Reporting is best effort; it must not change what is stored or served.
+    // Reporting is best effort; on any doubt the copy is kept, as before.
+    return true;
   }
 }
 
@@ -681,18 +684,23 @@ async function precacheUrls(cache, urls, previousCaches, { skipCached = false, h
   }
   const toCopy = new Set(plan.copy);
   const toVerify = new Set(plan.verify);
+  // Copies that failed their check: downloaded past the HTTP cache, which may hold the same bytes (PDK-147).
+  const stale = new Set();
   try {
   await forEachLimited(urls, PRECACHE_CONCURRENCY, async (url) => {
     if (skipCached && await cache.match(url)) return;
     try {
       if (toCopy.has(url)) {
         const kept = await findInPrevious(previousCaches, url).catch(() => null);
-        if (kept) {
-          const probe = typeof codeChecks[url] === 'string' ? kept.clone() : null;
+        // PDK-147: a copy that differs from this build is not carried forward (it would be carried again on every
+        // update); it falls through to a fresh download below, so a stale or damaged copy heals.
+        const matches = !kept || typeof codeChecks[url] !== 'string'
+          || await checkCodeFile(url, await kept.clone().arrayBuffer().catch(() => null), codeChecks[url], 'copy');
+        if (kept && matches) {
           await asStorage(() => cache.put(url, kept));
-          if (probe) await checkCodeFile(url, await probe.arrayBuffer().catch(() => null), codeChecks[url], 'copy');
           return;
         }
+        if (kept) stale.add(url);
       }
       if (toVerify.has(url)) {
         const unchanged = await findUnchangedInPrevious(sameHeaders, url, hashes[url]).catch(() => null);
@@ -726,7 +734,7 @@ async function precacheUrls(cache, urls, previousCaches, { skipCached = false, h
           }
         }
         addReason(resolve(url), reason);
-        let response = isHashedUrl(url) ? await fetch(new Request(resolve(url), { signal })) : await fetchFresh(url, signal);
+        let response = isHashedUrl(url) && !stale.has(url) ? await fetch(new Request(resolve(url), { signal })) : await fetchFresh(url, signal);
         if (!response.ok) throw new Error(`Failed to precache ${url}: ${response.status}`);
         const expected = hashes[url];
         if (!expected) {

@@ -2841,8 +2841,8 @@ describe('an empty hashed script is never kept', () => {
   });
 });
 
-// PDK-146 (report only): a saved /_astro/ code file that does not match the manifest's `codeChecks`
-// entry is noted in the maint cache. What is stored, copied and served never changes.
+// PDK-146: a saved /_astro/ code file that does not match the manifest's `codeChecks` entry is noted in the maint
+// cache. Serving never changes; since PDK-147 a mismatched copy is downloaded fresh instead of carried forward.
 describe.each([['source', workerSource], ['minified source', minifiedWorkerSource]])('saved code file check (%s)', (_label, source) => {
   const MAINT = 'maint-sw-v1';
   const RECORD = 'https://pdkef.test/__maint/sw-file-check/__BUILD_ID__';
@@ -2917,13 +2917,25 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     expect(await hitsOf()).toEqual([]);
   });
 
-  it('records a mismatch found while copying from the previous build, and still copies', async () => {
+  // PDK-147: a saved copy that differs from this build is not carried forward; it is downloaded again, so a stale or
+  // damaged copy heals on the next update (seen 2026-12-14: copies saved before the build added chunk ids).
+  it('records a mismatch found while copying from the previous build, and downloads the file fresh instead', async () => {
     const worker = createWorker(manifestResponder(['/', WORKER_FILE], () => new Response(GOOD), {}, {}, { codeChecks: { [WORKER_FILE]: expectOf(GOOD) } }), ['pdkef-old'], source);
     await worker.store(WORKER_FILE, new Response('old'), 'pdkef-old');
     await dispatchInstall(worker);
-    expect(worker.fetchedPaths()).not.toContain(WORKER_FILE);
-    expect(await (await worker.stored(WORKER_FILE)).text()).toBe('old');
+    expect(worker.fetchedPaths()).toContain(WORKER_FILE);
+    // past the browser's HTTP cache, which may hold the same stale bytes under the same immutable URL
+    expect(worker.requests.filter((r) => new URL(r.url).pathname === WORKER_FILE).map((r) => r.cache)).toEqual(['no-cache']);
+    expect(await (await worker.stored(WORKER_FILE)).text()).toBe(GOOD);
     expect(await hitsOf()).toEqual(['pdfjs_worker:copy:shorter']);
+  });
+
+  it('still copies a matching file without downloading it', async () => {
+    const worker = createWorker(manifestResponder(['/', WORKER_FILE], () => new Response(GOOD), {}, {}, { codeChecks: { [WORKER_FILE]: expectOf(GOOD) } }), ['pdkef-old'], source);
+    await worker.store(WORKER_FILE, new Response(GOOD), 'pdkef-old');
+    await dispatchInstall(worker);
+    expect(worker.fetchedPaths()).not.toContain(WORKER_FILE);
+    expect(await (await worker.stored(WORKER_FILE)).text()).toBe(GOOD);
   });
 
   it('records nothing for a matching copy', async () => {
