@@ -54,8 +54,8 @@ sections:
     blocks:
       - kind: 'prose'
         text: >-
-          Use a sample file, not a private one, and do this on a computer. It works on PDkef and on
-          every other PDF site, which is the point: you do not have to believe anyone.
+          Use a sample file, not a private one, and do this on a computer in Chrome or Edge. It works
+          on PDkef and on every other PDF site, which is the point: you do not have to believe anyone.
       - kind: 'steps'
         items:
           - >-
@@ -65,17 +65,18 @@ sections:
             <strong>Clear the list,</strong> then add your file and run the tool as you normally
             would.
           - >-
-            <strong>Look for POST or PUT requests.</strong> Click one and look at what was sent. If one,
-            or several together, are about the size of your file, the file went up.
+            <strong>Look for what was sent.</strong> Right-click a column header, turn on Method, and
+            click any POST, PUT or PATCH request. If the Content-Length under its request headers, alone
+            or added up over several, is about the size of your file, the file went up.
           - >-
             <strong>Then try it offline:</strong> let the page load, turn off the network and run the
             job again. If it still finishes, your device did the work.
       - kind: 'prose'
         text: >-
-          On PDkef you may see a few small requests to its own addresses. They are anonymous page
-          counts and notes about how the tools are doing, never your file or its name, and the
-          <a href="/privacy/">privacy page</a> lists what is in them. A single check like this is not
-          a full review: for that, the
+          On PDkef you may see a few small requests to its own addresses: anonymous page counts and
+          notes about how the tools are doing, and your rating if you give one. They never hold your
+          file or its name, and the <a href="/privacy/">privacy page</a> says more. A quiet list is a
+          good sign rather than proof: for a full review, the
           <a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">source
           is on GitHub</a>. If you are choosing between services, see
           <a href="/ilovepdf-smallpdf-alternative/">how PDkef compares with five others</a>.
@@ -90,8 +91,9 @@ faq:
       can also install PDkef as an app.
   - question: 'Does PDkef send anything at all?'
     answer: >-
-      Yes, small anonymous notes about how the tools are doing, such as whether one worked. They hold
-      no file contents, filenames or typed text, and nothing that identifies you.
+      Yes: anonymous page counts and notes about how the tools are doing, such as whether one worked.
+      These never hold your file, its name or what you typed into a document. If you rate a tool, your
+      stars and any note you choose to write are sent too.
   - question: 'Is opening from Google Drive an upload?'
     answer: >-
       Drive is optional. If you use it, the files you pick travel directly between your device and

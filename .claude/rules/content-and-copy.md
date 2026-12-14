@@ -121,7 +121,7 @@ something and wants to share it.
    framing back.)
    **One exception (SEO-67, Shlomi 2026-12-14):** `/ilovepdf-smallpdf-alternative/` names other
    products, because people ask AI assistants and search engines for an alternative by name. Names stay
-   on that page only (not on cards, tool pages or `llms.txt`); every statement about another product
+   on that page only (its address aside: no names on cards, tool pages or link text elsewhere); every statement about another product
    comes from that company's own page, dated, with the source listed in the YAML; it says what they do
    better; a claim that cannot be read on their site is left out. A second such page needs a new yes.
 2. **Lead with discovery, not fear.** The strongest hook is telling people something genuinely useful

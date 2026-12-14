@@ -7,20 +7,24 @@
 # iLovePDF size numbers (its pricing page showed only "Limited").
 #
 # iLovePDF
-#   https://www.ilovepdf.com/help/security   servers, EEA by default, deleted within 2 hours, ads, desktop is local
-#   https://www.ilovepdf.com/pricing         free plan: limited tools and document processing
-#   https://www.ilovepdf.com/                Office conversion, signature requests
+#   https://www.ilovepdf.com/help/security   servers, EEA by default, deleted within 2 hours, signed
+#                                            documents kept 5 years, ads, desktop is local
+#   https://www.ilovepdf.com/pricing         free plan: limited tools and document processing; Premium
+#                                            includes desktop
+#   https://www.ilovepdf.com/                OCR, Office conversion, signatures from others
 # Smallpdf
-#   https://smallpdf.com/merge-pdf           cloud processing, deleted after one hour, Windows app
+#   https://smallpdf.com/merge-pdf           cloud processing, deleted after one hour, Windows app,
+#                                            OCR and Office conversion among its tools
 #   https://smallpdf.com/support             "after one hour of processing (for most tools)", 2 conversions a day
 #   https://smallpdf.com/download            Windows app works offline
 # Adobe Acrobat online
 #   https://www.adobe.com/acrobat/online/merge-pdf.html          Adobe servers, deleted unless you sign in to save
 #   https://www.adobe.com/acrobat/online/pdf-editor.html         the editor asks for a free Adobe account
 #   https://www.adobe.com/acrobat/online/request-signature.html  two signature requests every 30 days, free account
-#   https://www.adobe.com/acrobat/online.html                    OCR, Office conversion
+#   https://www.adobe.com/acrobat/online.html                    OCR, Office conversion, e-signatures
 # PDF24
 #   https://tools.pdf24.org/en/              own servers, one hour, no limits, ads, Creator is the offline version
+#   https://tools.pdf24.org/en/all-tools     OCR, Office conversion both ways
 #   https://tools.pdf24.org/en/merge-pdf     merged on their servers
 #   https://tools.pdf24.org/en/compare-pdf   one tool that runs in the browser
 #   https://tools.pdf24.org/en/creator       Windows only, files stay on the PC, free
@@ -31,8 +35,8 @@
 #   https://www.sejda.com/                   edit existing PDF text, OCR, Office conversion
 title: 'iLovePDF and Smallpdf Alternative, Compared | PDkef'
 description: >-
-  PDkef works on your PDF inside your browser, free and with no account. See how it compares with
-  iLovePDF, Smallpdf, Adobe, PDF24 and Sejda, and when each fits.
+  An iLovePDF and Smallpdf alternative that works on your PDF inside your browser, free with no
+  account. Compared with Adobe, PDF24 and Sejda too.
 breadcrumb: 'Compared'
 icon: 'Compass'
 kicker: 'Checked on 14 December 2026'
@@ -63,7 +67,7 @@ sections:
           - - 'iLovePDF'
             - 'On its servers, in the European Economic Area by default. Deleted within 2 hours; signed documents are kept longer.'
             - 'Free with ads, limited tools and limited document processing.'
-            - 'You need OCR, Word or Excel conversion, signatures from other people, or its desktop app, which works on your computer.'
+            - 'You need OCR, Word or Excel conversion, signatures from other people, or its Premium desktop app, which works on your computer.'
           - - 'Smallpdf'
             - 'On its servers. Removed after one hour for most tools.'
             - 'Up to 2 conversions a day without a paid account.'
@@ -99,8 +103,8 @@ sections:
             <strong>Changing words that are already in the PDF:</strong> Sejda does this. PDkef can
             <a href="/permanently-delete-text-from-pdf/">delete text and images</a> and add new text.
           - >-
-            <strong>Sending a document to someone else to sign and tracking it:</strong> iLovePDF,
-            Smallpdf or Adobe. PDkef is for filling and signing your own copy.
+            <strong>Asking someone else to sign a document:</strong> iLovePDF or Adobe. PDkef is for
+            filling and signing your own copy.
           - >-
             <strong>Working on a train or a plane:</strong> PDkef once its tool page has loaded, or a
             desktop app.
@@ -114,10 +118,12 @@ sections:
         text: >-
           Plans and limits change, so these are the pages to trust over this one:
           <a href="https://www.ilovepdf.com/help/security" target="_blank" rel="noopener noreferrer">iLovePDF</a>,
-          <a href="https://smallpdf.com/support" target="_blank" rel="noopener noreferrer">Smallpdf</a>,
+          <a href="https://smallpdf.com/support" target="_blank" rel="noopener noreferrer">Smallpdf</a>
+          (and its <a href="https://smallpdf.com/merge-pdf" target="_blank" rel="noopener noreferrer">merge page</a>),
           <a href="https://www.adobe.com/acrobat/online.html" target="_blank" rel="noopener noreferrer">Adobe Acrobat online</a>,
           <a href="https://tools.pdf24.org/en/" target="_blank" rel="noopener noreferrer">PDF24</a> and
-          <a href="https://www.sejda.com/pricing" target="_blank" rel="noopener noreferrer">Sejda</a>.
+          <a href="https://www.sejda.com/pricing" target="_blank" rel="noopener noreferrer">Sejda</a>
+          (and its <a href="https://www.sejda.com/merge-pdf" target="_blank" rel="noopener noreferrer">merge limits</a>).
       - kind: 'prose'
         text: >-
           I make PDkef, so do not take my row on trust either. The
@@ -138,7 +144,7 @@ faq:
     answer: >-
       As of 14 December 2026, their own pages said files are removed after one hour for most Smallpdf
       tools, within an hour at PDF24, within 2 hours at iLovePDF, after 2 hours at Sejda, and at
-      Adobe unless you sign in to save them. Signed documents can be kept longer.
+      Adobe unless you sign in to save them. iLovePDF keeps signed documents longer.
   - question: 'What do these tools do that PDkef does not?'
     answer: >-
       OCR and conversion to Word or Excel, for a start, and some of them can edit existing text or
