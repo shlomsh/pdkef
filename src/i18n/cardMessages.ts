@@ -139,6 +139,10 @@ const hebrewGuideCards: Record<string, CardCopy> = {
     title: 'קוד פתוח ואיך לוודא זאת',
     description: 'רישיון MIT, ובדיקה של דקה שמוכיחה ששום דבר לא מועלה.',
   },
+  'pdf-tools-without-uploading': {
+    title: 'עבודה בלי להעלות קבצים',
+    description: 'אילו פעולות לא שולחות את הקובץ לשום מקום, ובדיקה קצרה שמתאימה לכל אתר.',
+  },
   'blur-vs-blackout-vs-delete-pdf': {
     title: 'טשטוש, השחרה או מחיקה?',
     description: 'מדריך חזותי לכל אפשרות, עם הסבר על השיטוח האוטומטי.',
@@ -209,6 +213,10 @@ const indonesianGuideCards: Record<string, CardCopy> = {
   'open-source-pdf-editor': {
     title: 'Sumber terbuka dan cara memeriksanya',
     description: 'Lisensi MIT, ditambah uji satu menit yang membuktikan tidak ada yang diunggah.',
+  },
+  'pdf-tools-without-uploading': {
+    title: 'Bekerja tanpa mengunggah',
+    description: 'Tugas yang tidak pernah mengirim file Anda, dan cara singkat memeriksa situs apa pun.',
   },
   'blur-vs-blackout-vs-delete-pdf': {
     title: 'Buramkan, hitamkan, atau hapus?',

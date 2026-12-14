@@ -43,6 +43,7 @@ import {
   Languages,
   BookOpen,
   HardDriveDownload,
+  ShieldCheck,
 } from 'lucide-preact';
 
 const landingPages = [
@@ -81,6 +82,16 @@ const landingPages = [
     label: 'Open source & how to verify it',
     blurb: 'MIT licensed, plus a one-minute test that proves nothing uploads.',
     icon: Code2,
+    hub: 'organize-pdf',
+    alsoHub: ['redact'],
+    sitemapPriority: '0.6',
+    sitemapChangefreq: 'monthly',
+  },
+  {
+    href: '/pdf-tools-without-uploading/',
+    label: 'Working without uploading',
+    blurb: 'Which jobs never send your file anywhere, and a two-minute check for any site.',
+    icon: ShieldCheck,
     hub: 'organize-pdf',
     alsoHub: ['redact'],
     sitemapPriority: '0.6',

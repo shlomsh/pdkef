@@ -145,7 +145,14 @@ const openSourceEditor = () => svg('0 0 220 140', `<rect x="20" y="16" width="15
   <circle cx="150" cy="84" r="25" fill="var(--color-primary-soft)" stroke="${pencil}" stroke-width="2.2"/><path d="M138 84h24" stroke="${ink}" stroke-width="4.5"/>
   <path d="M168 102l20 20" stroke="${pencil}" stroke-width="4"/>`);
 
+// Working without uploading: a sheet inside the laptop, and the cloud it never reaches, crossed out.
+const staysHome = () => svg('0 0 220 140', `<rect x="24" y="34" width="112" height="76" rx="6" fill="${surface}" stroke="${ink}" stroke-width="1.6"/><path d="M12 120h136l-9 10H21z" fill="${surface}" stroke="${ink}" stroke-width="1.6"/>
+  ${page(58, 46, 44, 54, 3)}${lines(65, [58, 68, 78, 88], [30, 30, 24, 16])}
+  <path d="M150 58h44a14 14 0 0 0 0-28 19 19 0 0 0-36-4 14 14 0 0 0-8 32z" fill="${surface}" stroke="${soft}" stroke-width="1.6"/>
+  <path d="M152 24l40 40M192 24l-40 40" stroke="${pencil}" stroke-width="2.2"/>`);
+
 const ART = {
+  'pdf-tools-without-uploading': staysHome,
   'pdf-wont-compress-to-100kb': compressTo100kb,
   'photo-and-signature-size-for-forms': photoAndSignatureSize,
   'install-pdf-app': installApp,

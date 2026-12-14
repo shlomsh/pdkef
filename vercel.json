@@ -209,6 +209,11 @@
       "permanent": true
     },
     {
+      "source": "/pdf-tools-without-uploading",
+      "destination": "/pdf-tools-without-uploading/",
+      "permanent": true
+    },
+    {
       "source": "/permanently-delete-text-from-pdf",
       "destination": "/permanently-delete-text-from-pdf/",
       "permanent": true

@@ -1,0 +1,101 @@
+title: 'PDF Tools That Don''t Upload Your Files | PDkef'
+description: >-
+  Merge, split, compress and sign PDFs without uploading them. PDkef works inside your browser, free
+  with no account, and here is how to check that on any PDF site.
+breadcrumb: 'No upload'
+icon: 'ShieldCheck'
+kicker: 'Your file stays with you'
+h1: 'PDF Tools That Don''t Upload Your Files, and How to Check'
+subhead: >-
+  Yes, you can merge, split, compress, sign and redact a PDF without uploading it. PDkef does the
+  work inside your browser, free and with no account, so the file stays on your device. Here is how
+  to use it, and how to check that for yourself.
+primaryCta:
+  href: '/merge/'
+  label: 'Merge a PDF'
+sections:
+  - sketch: 'grid'
+    icon: 'Compass'
+    iconPos: 'tr'
+    kicker: 'Pick the job'
+    heading: 'What you can do without uploading anything'
+    blocks:
+      - kind: 'checklist'
+        items:
+          - '<a href="/merge/">Merge PDF files</a> into one, in the order you choose.'
+          - '<a href="/split/">Split a PDF</a> into separate files or pull out some pages.'
+          - '<a href="/compress/">Compress a PDF</a> to fit an email or an upload form.'
+          - '<a href="/sign/">Fill in and sign a PDF</a>, including scans with no form fields.'
+          - '<a href="/redact/">Black out, blur or delete</a> what should not be seen.'
+          - '<a href="/organize-pdf/">Reorder, rotate or remove pages</a> and add page numbers.'
+          - '<a href="/highlight-pdf/">Highlight and comment</a> on a paper you are reading.'
+          - '<a href="/unlock/">Add or remove a password</a> on a PDF.'
+  - variant: 'highlight'
+    sketch: 'rings'
+    icon: 'ListChecks'
+    iconPos: 'br'
+    kicker: 'Three steps'
+    heading: 'How to work on a PDF on your own device'
+    blocks:
+      - kind: 'steps'
+        items:
+          - '<strong>Open the tool</strong> for your job from the list above.'
+          - >-
+            <strong>Choose your file.</strong> It is read by your own browser and is not sent
+            anywhere.
+          - >-
+            <strong>Make your change and download the result.</strong> The new file is written on your
+            device.
+  - sketch: 'arcs'
+    icon: 'WifiOff'
+    iconPos: 'tr'
+    kicker: 'Two minutes, any site'
+    heading: 'How to check whether a PDF tool uploads your file'
+    blocks:
+      - kind: 'prose'
+        text: >-
+          Use a sample file, not a private one, and do this on a computer. It works on PDkef and on
+          every other PDF site, which is the point: you do not have to believe anyone.
+      - kind: 'steps'
+        items:
+          - >-
+            <strong>Open the developer tools</strong> with F12, or Option + Command + I on a Mac, and
+            choose the Network tab.
+          - >-
+            <strong>Clear the list,</strong> then add your file and run the tool as you normally
+            would.
+          - >-
+            <strong>Look for POST or PUT requests.</strong> Click one and look at what was sent. If one,
+            or several together, are about the size of your file, the file went up.
+          - >-
+            <strong>Then try it offline:</strong> let the page load, turn off the network and run the
+            job again. If it still finishes, your device did the work.
+      - kind: 'prose'
+        text: >-
+          On PDkef you may see a few small requests to its own addresses. They are anonymous page
+          counts and notes about how the tools are doing, never your file or its name, and the
+          <a href="/privacy/">privacy page</a> lists what is in them. A single check like this is not
+          a full review: for that, the
+          <a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">source
+          is on GitHub</a>.
+faq:
+  - question: 'Can I merge a PDF without uploading it?'
+    answer: >-
+      Yes. Open Merge on PDkef, choose your files, put them in order and download the result. The
+      files are read and combined by your own browser.
+  - question: 'Do these PDF tools work offline?'
+    answer: >-
+      Once a tool page and the fonts it needs have loaded, it keeps working with no connection. You
+      can also install PDkef as an app.
+  - question: 'Does PDkef send anything at all?'
+    answer: >-
+      Yes, small anonymous notes about how the tools are doing, such as whether one worked. They hold
+      no file contents, filenames or typed text, and nothing that identifies you.
+  - question: 'Is opening from Google Drive an upload?'
+    answer: >-
+      Drive is optional. If you use it, the files you pick travel directly between your device and
+      Google, and a finished file goes to your Drive only when you choose to save it there.
+  - question: 'Is there a file size limit?'
+    answer: >-
+      PDkef sets none for working on your files. Your device does the work, so the practical limit is
+      how much memory it has.
