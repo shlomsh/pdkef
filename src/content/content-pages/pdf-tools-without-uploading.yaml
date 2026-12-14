@@ -74,8 +74,8 @@ sections:
       - kind: 'prose'
         text: >-
           On PDkef you may see a few small requests to its own addresses: anonymous page counts and
-          notes about how the tools are doing, and your rating if you give one. They never hold your
-          file or its name, and the <a href="/privacy/">privacy page</a> says more. A quiet list is a
+          notes about how the tools are doing, and your rating if you give one. They never carry your
+          file or anything from inside it, and the <a href="/privacy/">privacy page</a> says more. A quiet list is a
           good sign rather than proof: for a full review, the
           <a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">source
           is on GitHub</a>. If you are choosing between services, see
@@ -92,8 +92,8 @@ faq:
   - question: 'Does PDkef send anything at all?'
     answer: >-
       Yes: anonymous page counts and notes about how the tools are doing, such as whether one worked.
-      These never hold your file, its name or what you typed into a document. If you rate a tool, your
-      stars and any note you choose to write are sent too.
+      These never carry your file or anything from inside it, and error messages are scrubbed on your
+      device first. If you rate a tool, your stars and any note you choose to write are sent too.
   - question: 'Is opening from Google Drive an upload?'
     answer: >-
       Drive is optional. If you use it, the files you pick travel directly between your device and
