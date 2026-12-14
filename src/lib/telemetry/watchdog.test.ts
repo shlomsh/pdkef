@@ -124,3 +124,31 @@ describe('withDeadline with progress (PDK-147)', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 });
+
+describe('withDeadline with a ceiling (PDK-147)', () => {
+  it('fails at the ceiling even while progress keeps coming, so a busy-looking hang is still caught', async () => {
+    let restart = () => {};
+    const out = withDeadline(new Promise(() => {}), 1000, 'pdf_tool_run', 'deadline_x', { progress: (r) => { restart = r; }, max: 5000 });
+    const caught = out.catch((e: unknown) => e);
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(900);
+      restart();
+    }
+    // 4.5 s in, the last signal 0 ms ago: the silence limit is nowhere near
+    vi.advanceTimersByTime(499);
+    expect(reportError).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1); // 5 s: the ceiling, with only 500 ms of silence
+    expect(((await caught) as Error).name).toBe('DeadlineExceeded');
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves work that finishes before the ceiling alone', async () => {
+    let finish: (v: number) => void = () => {};
+    const out = withDeadline(new Promise<number>((r) => { finish = r; }), 1000, 'pdf_tool_run', 'deadline_x', { max: 5000 });
+    vi.advanceTimersByTime(500);
+    finish(3);
+    await expect(out).resolves.toBe(3);
+    vi.advanceTimersByTime(10_000);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+});

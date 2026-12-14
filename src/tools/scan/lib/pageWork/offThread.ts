@@ -15,6 +15,7 @@ let nextId = 0;
 const waiting = new Map<number, Waiting>();
 
 const JOB_DEADLINE_MS = 60_000;
+const JOB_CEILING_MS = 300_000;
 /** Each in-flight job's way to restart its silence limit: a heartbeat from the worker calls them all. */
 const restarts = new Map<number, () => void>();
 const retired = new WeakSet<Worker>();
@@ -28,6 +29,8 @@ function send(worker: Worker, job: PageJob): Promise<unknown> {
   });
   const guarded = withDeadline(reply, JOB_DEADLINE_MS, 'pdf_tool_run', 'deadline_scan_page_job', {
     progress: (restart) => { restarts.set(id, restart); },
+    // A heartbeat proves the worker is alive, not that this job moves: five minutes is the most any page takes.
+    max: JOB_CEILING_MS,
   }).finally(() => restarts.delete(id));
   return guarded.catch((error: unknown) => {
     if (error instanceof Error && error.name === 'DeadlineExceeded') retire(worker);

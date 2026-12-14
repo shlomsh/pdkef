@@ -81,6 +81,24 @@ describe('offThread', () => {
     report.mockRestore();
   });
 
+  it('retires a worker that keeps beating but never answers, at the 5-minute ceiling', async () => {
+    vi.useFakeTimers();
+    const report = vi.spyOn(errorReport, 'reportError');
+    answer = (request) => (request.job.kind === 'probe' ? { ok: true, value: true } : null);
+    const job = offThread({ kind: 'inspect', photo });
+    const settled = expect(job).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(0);
+    const beat = setInterval(() => workers[0].onmessage?.({ data: { alive: true } }), 5_000);
+    await vi.advanceTimersByTimeAsync(299_000);
+    expect(workers[0].terminated).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    clearInterval(beat);
+    await settled;
+    expect(workers[0].terminated).toBe(true);
+    expect(report.mock.calls.map((c) => c[2])).toContain('deadline_scan_page_job');
+    report.mockRestore();
+  });
+
   it('gives up on a worker whose probe says no, for good', async () => {
     answer = (request) => ({ ok: true, value: request.job.kind === 'probe' ? false : inspected });
     expect(await offThread({ kind: 'inspect', photo })).toBe(NO_WORKER);
