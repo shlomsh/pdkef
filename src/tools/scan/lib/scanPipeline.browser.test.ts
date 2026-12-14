@@ -164,7 +164,7 @@ describe('a page worker that dies mid-job', () => {
     resetPageWorker();
     setReportingEnabledForTests(true);
     resetErrorReportingForTests();
-    const reports = answerInTurn('post', '/api/report', ...Array.from({ length: 3 }, () => () => new HttpResponse(null, { status: 204 })));
+    const reports = answerInTurn('post', '/api/report', ...Array.from({ length: 4 }, () => () => new HttpResponse(null, { status: 204 })));
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a worker that answers its probe, then crashes on the first job
     vi.stubGlobal('Worker', DyingWorker);
     const made = createObjectURL();
@@ -178,8 +178,10 @@ describe('a page worker that dies mid-job', () => {
     let landed = 0;
     do await reports.arrived(++landed);
     while (!(await reports[landed - 1].clone().text()).includes('control_step'));
-    expect(landed).toBe(2);
-    expect(await reports[0].json()).toMatchObject({ area: 'pdf_tool_run', step: 'scan_page_worker' });
+    // the worker's failure, then its retirement (PDK-147), then the control
+    expect(landed).toBe(3);
+    const steps = [await reports[0].json(), await reports[1].json()].map((r) => r.step).sort();
+    expect(steps).toEqual(['scan_page_worker', 'scan_worker_retired']);
   });
 });
 

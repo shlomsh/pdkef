@@ -219,7 +219,7 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   // We need pdf.js to render pages to an image canvas for flattening
   const pdfjs = await getPdfjs();
   const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
-  const pdfjsDoc = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_redact_export_open');
+  const pdfjsDoc = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_redact_export_open');
 
   const covered = new Map();
   const pageCount = sourceDoc.getPageCount();

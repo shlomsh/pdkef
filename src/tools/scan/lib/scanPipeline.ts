@@ -76,7 +76,8 @@ async function offThreadOr<J extends PageJob>(job: J, here: () => Promise<PageJo
     workerError = err;
   }
   const done = await here();
-  if (workerError) reportError('pdf_tool_run', workerError, 'scan_page_worker');
+  // A worker that ran out of time was already reported by its deadline and its retirement.
+  if (workerError && (workerError as { name?: string }).name !== 'DeadlineExceeded') reportError('pdf_tool_run', workerError, 'scan_page_worker');
   return done;
 }
 

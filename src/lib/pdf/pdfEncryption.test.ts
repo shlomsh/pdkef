@@ -55,14 +55,14 @@ describe('probeEncryption on real files', () => {
 describe('probeEncryption when pdf.js never answers', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('gives up after 20 s and destroys the task, through the failed-open path', async () => {
+  it('gives up after 60 s and destroys the task, through the failed-open path', async () => {
     vi.useFakeTimers();
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real PDF makes pdf.js hang forever; this records the destroy call on the never-settling task.
     const destroy = vi.fn(async () => {});
     const stub = (async () => ({ getDocument: () => ({ promise: new Promise(() => {}), destroy }) })) as never;
     const probe = probeEncryption(new Uint8Array([1]), stub);
     const settled = expect(probe).rejects.toMatchObject({ name: 'DeadlineExceeded' });
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(60_000);
     await settled;
     expect(destroy).toHaveBeenCalled();
   });

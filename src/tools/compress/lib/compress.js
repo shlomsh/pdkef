@@ -39,7 +39,7 @@ export async function compressPdf(file, { level = 'medium', onProgress } = {}) {
   const { PDFDocument } = await getPdfLib();
   const bytes = await toBytes(file);
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
-  const pdf = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_compress_open');
+  const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_compress_open');
 
   const pdfDoc = await PDFDocument.create();
 
@@ -188,7 +188,7 @@ export async function compressPdfToTarget(file, { targetKB, onProgress } = {}) {
   const { PDFDocument } = await getPdfLib();
   const bytes = await toBytes(file);
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
-  const pdf = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_compress_reopen');
+  const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_compress_reopen');
 
   try {
     const totalPages = pdf.numPages;

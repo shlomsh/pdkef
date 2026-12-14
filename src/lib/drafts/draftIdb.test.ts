@@ -60,17 +60,34 @@ describe('draftIdb', () => {
       expect(await pending).toMatchObject({ name: 'DeadlineExceeded' });
     });
 
-    it('rejects a transaction that never completes after 10 s and closes the connection', async () => {
+    it('reports a slow transaction after 10 s but lets it finish, then closes the connection', async () => {
       vi.useFakeTimers();
       const close = vi.fn();
-      const db = { transaction: () => ({ objectStore: () => ({}) }), close };
-      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real IndexedDB transaction hangs on demand, and a never-completing transaction is the case under test.
+      const tx: Record<string, unknown> = { objectStore: () => ({}) };
+      const db = { transaction: () => tx, close };
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real IndexedDB transaction is slow on demand, and a slow commit is the case under test.
       vi.stubGlobal('indexedDB', { open: () => { const r: Record<string, unknown> = {}; queueMicrotask(() => { r.result = db; (r.onsuccess as () => void)(); }); return r; } });
+      const saving = withStore('readwrite', () => 'saved');
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'StepStalled' }), 'stall_idb_tx');
+      (tx.oncomplete as () => void)(); // the slow save commits after all
+      await expect(saving).resolves.toBe('saved');
+      expect(close).toHaveBeenCalled();
+    });
+
+    it('closes a connection whose open succeeds only after the time limit', async () => {
+      vi.useFakeTimers();
+      const close = vi.fn();
+      const request = never();
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real IndexedDB opens late on demand, and a late open is the case under test.
+      vi.stubGlobal('indexedDB', { open: () => request });
       const caught = withStore('readonly', () => 1).catch((e: Error) => e);
       await vi.advanceTimersByTimeAsync(10_000);
       expect(await caught).toMatchObject({ name: 'DeadlineExceeded' });
-      expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'DeadlineExceeded' }), 'deadline_idb_tx');
-      expect(close).toHaveBeenCalled();
+      request.result = { close };
+      (request.onsuccess as () => void)();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(close).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -197,7 +197,7 @@ export async function renderThumbnailWithMeta(file, opts = {}) {
   const lib = await getPdfjs();
   const bytes = await file.arrayBuffer();
   const loadingTask = openDocument(lib, bytes);
-  const pdf = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_thumbnails_open');
+  const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_thumbnails_open');
   try {
     const page = await pdf.getPage(1);
     const { dataUrl, width, height } = await renderPageToDataUrl(page, opts);
@@ -282,7 +282,7 @@ export async function openThumbnailSource(file) {
   const lib = await getPdfjs();
   const bytes = await file.arrayBuffer();
   const loadingTask = openDocument(lib, bytes);
-  const pdf = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_thumbnails_open');
+  const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_thumbnails_open');
   let destroyed = false;
 
   return {

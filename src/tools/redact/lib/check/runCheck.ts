@@ -96,7 +96,7 @@ export async function runSavedFileCheck({
 
   const loadingTask = pdfjs.getDocument({ data: savedBytes.slice(), wasmUrl: PDFJS_WASM_URL });
   try {
-    const savedDoc = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_redact_check_open');
+    const savedDoc = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_redact_check_open');
     const saved = await readSavedFile(pdfjs, savedDoc, { picturePages, bytes: savedBytes });
 
     const unsolidPages: number[] = [];

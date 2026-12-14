@@ -146,14 +146,14 @@ describe('convertPdfToImages library integration with real fixtures', () => {
 });
 
 describe('convertPdfToImages when pdf.js never opens the file', () => {
-  it('rejects with DeadlineExceeded after 20 s', async () => {
+  it('rejects with DeadlineExceeded after 60 s', async () => {
     vi.useFakeTimers();
     try {
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real PDF makes pdf.js hang forever, and a never-settling open is the case under test.
       vi.mocked(getDocument).mockReturnValueOnce({ promise: new Promise(() => {}), destroy: async () => {} });
       const file = new File([new Uint8Array([1, 2, 3])], 'x.pdf', { type: 'application/pdf' });
       const run = expect(convertPdfToImages(file)).rejects.toMatchObject({ name: 'DeadlineExceeded' });
-      await vi.advanceTimersByTimeAsync(20_000);
+      await vi.advanceTimersByTimeAsync(60_000);
       await run;
     } finally {
       vi.useRealTimers();

@@ -1,5 +1,5 @@
 import { reportError } from '../telemetry/errorReport.ts';
-import { withDeadline } from '../telemetry/watchdog.ts';
+import { watchStep, withDeadline } from '../telemetry/watchdog.ts';
 
 // The catches below also cover opening the database, which fails in private or
 // locked-down windows (InvalidStateError, UnknownError). That is the
@@ -58,15 +58,26 @@ function openDb(): Promise<IDBDatabase> {
       }
     };
   });
-  return withDeadline(opening, IDB_DEADLINE_MS, 'drafts', 'deadline_idb_open');
+  return withDeadline(opening, IDB_DEADLINE_MS, 'drafts', 'deadline_idb_open').catch((error: unknown) => {
+    // A connection that opens after the caller gave up would stay open and block other tabs: close it.
+    if ((error as { name?: string } | null)?.name === 'DeadlineExceeded') {
+      opening.then(
+        (db) => db.close(),
+        (late: unknown) => reportStoreError('drafts', late, 'idb_open_late'),
+      );
+    }
+    throw error;
+  });
 }
 
 // Run a single transaction against the workspace store and resolve with `resultFn`'s
 // value once the transaction commits. Closes the connection afterwards.
 export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => T | Promise<T>): Promise<T> {
   const db = await openDb();
+  // A save can be slow on a phone and still commit, so a slow transaction is reported, never failed.
+  const stall = watchStep('drafts', 'stall_idb_tx', IDB_DEADLINE_MS);
   try {
-    return await withDeadline(new Promise<T>((resolve, reject) => {
+    return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, mode);
       const store = tx.objectStore(STORE_NAME);
       let result: T;
@@ -79,8 +90,9 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
       tx.oncomplete = () => resolve(result);
       tx.onabort = () => reject(tx.error);
       tx.onerror = () => reject(tx.error);
-    }), IDB_DEADLINE_MS, 'drafts', 'deadline_idb_tx');
+    });
   } finally {
+    stall.done();
     db.close();
   }
 }

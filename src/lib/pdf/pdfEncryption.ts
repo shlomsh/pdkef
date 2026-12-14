@@ -63,7 +63,7 @@ export async function probeEncryption(
   const task = pdfjs.getDocument({ data, wasmUrl: PDFJS_WASM_URL });
   let outcome: PdfOpenOutcome;
   try {
-    const doc = await withDeadline(task.promise, 20_000, 'pdf_render', 'deadline_encryption_check');
+    const doc = await withDeadline(task.promise, 60_000, 'pdf_render', 'deadline_encryption_check');
     outcome = { opened: true, permissions: await doc.getPermissions() };
   } catch (error) {
     // expected: the failure is the answer, classifyPdfOpen names it or rethrows what it does not know
