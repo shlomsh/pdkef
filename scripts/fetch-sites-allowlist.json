@@ -1,7 +1,7 @@
 [
   {
     "file": "src/tools/sign/lib/sign.js",
-    "includes": "await fetch(`/fonts/",
+    "includes": "withDeadline(fetch(`/fonts/",
     "reason": "GET of a same-origin font file to embed in the exported PDF. No request body; nothing leaves the device."
   },
   {
