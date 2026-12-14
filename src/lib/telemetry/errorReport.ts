@@ -5,6 +5,7 @@
  */
 
 import { errorName, stackFrames } from './errorIdentity.ts';
+import { scrubMessage } from './errorMessage.ts';
 import {
   DROP_NAMES,
   ERROR_REPORT_PATH,
@@ -21,6 +22,7 @@ import {
   type OpenFacts,
   type PageContext,
   MAX_FRAMES,
+  MAX_REPORT_BYTES,
 } from './errorReportSchema.ts';
 
 export * from './errorReportSchema.ts';
@@ -58,7 +60,47 @@ export function toErrorReport(
   if (IGNORED_ERROR_NAMES.has(name) || isPdfLibEncryptedError(error)) return null;
   const stack = stackFrames(error, MAX_FRAMES);
   if (stack.length === 0) return null;
-  return parseErrorReport({ area, name, stack, step, ...context });
+  return fitReport({ area, name, stack, step, ...context, ...messageAndChain(error) });
+}
+
+const MAX_CHAIN_LEVELS = 3;
+
+/** The scrubbed message and the `cause` chain, each only when present. A throwing getter yields less, never an exception. */
+function messageAndChain(error: Error): { message?: string; chain?: string[] } {
+  const out: { message?: string; chain?: string[] } = {};
+  try {
+    const message = scrubMessage(error.message);
+    if (message) out.message = message;
+    const chain: string[] = [];
+    let level: unknown = error.cause;
+    while (chain.length < MAX_CHAIN_LEVELS && level instanceof Error) {
+      const text = scrubMessage(level.message);
+      chain.push(text ? `${errorName(level)}: ${text}` : errorName(level));
+      level = level.cause;
+    }
+    if (chain.length) out.chain = chain;
+  } catch {
+    // expected: a throwing getter costs the message or the rest of the chain, never the report
+  }
+  return out;
+}
+
+const byteLength = (value: object) => new TextEncoder().encode(JSON.stringify(value)).length;
+
+/** Parses the candidate, shedding the newest fields until it fits the endpoint's limit: chain, then trailing frames (never the first), then message. */
+function fitReport(candidate: Record<string, unknown> & { stack: string[] }): ErrorReport | null {
+  let { chain, message, stack } = candidate as { chain?: string[]; message?: string; stack: string[] };
+  const build = () => {
+    const { chain: _c, message: _m, ...rest } = candidate;
+    return { ...rest, stack, ...(message ? { message } : {}), ...(chain ? { chain } : {}) };
+  };
+  while (byteLength(build()) > MAX_REPORT_BYTES) {
+    if (chain) chain = undefined;
+    else if (stack.length > 1) stack = stack.slice(0, -1);
+    else if (message) message = undefined;
+    else break;
+  }
+  return parseErrorReport(build());
 }
 
 const safeName = (name?: string) => name && (/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(name) ? name : 'other');

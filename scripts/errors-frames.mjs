@@ -114,6 +114,8 @@ export function sampleLines(sample, run) {
     `    actions: ${Array.isArray(sample.actions) && sample.actions.length ? sample.actions.join(', ') : '(none)'}`,
   ];
   if (typeof sample.diary === 'string' && sample.diary) out.push(`    diary: ${sample.diary}`);
+  if (typeof sample.message === 'string' && sample.message) out.push(`    message: ${sample.message}`);
+  if (Array.isArray(sample.chain) && sample.chain.length) out.push(`    caused by: ${sample.chain.join(' ← ')}`);
   frames.forEach((f, n) => out.push(`    #${n + 1} ${f.label}  ${f.raw}`));
   out.push(firstOurs ? `    first of ours: #${firstOurs.index + 1} ${firstOurs.module}` : '    all frames are vendor code');
   if (firstOurs && build) {

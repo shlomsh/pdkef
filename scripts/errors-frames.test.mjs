@@ -200,6 +200,14 @@ describe('sampleLines', () => {
     expect(out[1]).toContain('actions:');
   });
 
+  it('prints message and caused-by lines only when the sample has them (PDK-147)', () => {
+    const run = () => { throw new Error('x'); };
+    expect(sampleLines(sample, run).some((l) => l.includes('message:') || l.includes('caused by:'))).toBe(false);
+    const out = sampleLines({ ...sample, message: 'undefined is not a function', chain: ['Error: a', 'RangeError: b'] }, run);
+    expect(out).toContain('    message: undefined is not a function');
+    expect(out).toContain('    caused by: Error: a ← RangeError: b');
+  });
+
   it('prints the open facts only when the sample has them (PDK-144)', () => {
     const run = () => { throw new Error('x'); };
     const open = { size: 'under_10mb', bytes: 'not_received', hidden: 'yes', online: 'no' };

@@ -65,7 +65,7 @@ export const MAX_COMMENT_LENGTH = 500;
  * The endpoint's body limit, MAX_REPORT_BYTES in errorReportSchema.ts (no import here; a test keeps them equal).
  * @testSeam
  */
-export const REPORT_BYTE_LIMIT = 2048;
+export const REPORT_BYTE_LIMIT = 4096;
 
 export interface RatingCommentEvent {
   readonly name: 'tool_rating_comment';

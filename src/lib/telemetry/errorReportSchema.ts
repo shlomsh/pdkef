@@ -42,10 +42,14 @@
  *   page), and `age`, how long the page had been open, bucketed. No online
  *   flag: nothing is sent offline, so it would always say true.
  *
- * Never a message, not even an engine's: a message is built from whatever the
- * thrower was holding, and it is the one field that has ever leaked a label,
- * a line of a form or a filename (FORM-11). The browser posts only to its own
- * origin, so `connect-src 'self'` and the privacy page's sentence about it
+ * - `message` (PDK-147), optional: the error's message after `scrubMessage` on the device, one line of
+ *   printable ASCII, at most 200 characters. A message is built from whatever the thrower was holding
+ *   and has leaked a label or a filename before (FORM-11), so the scrub is best-effort: technical
+ *   context only. Dropped, with the report kept, if it does not fit the shape;
+ * - `chain` (PDK-147), optional: up to three levels of `error.cause`, each `Name` or `Name: message`
+ *   under the same rules.
+ *
+ * The browser posts only to its own origin, so `connect-src 'self'` and the privacy page's sentence about it
  * stay literally true.
  */
 
@@ -80,7 +84,7 @@ export const PAGE_AGES = ['under_10s', 'under_1m', 'under_10m', 'over_10m'] as c
 /** @testSeam */
 export type PageAge = (typeof PAGE_AGES)[number];
 
-export const MAX_FRAMES = 8;
+export const MAX_FRAMES = 20;
 export const MAX_ACTIONS = 10;
 
 /**
@@ -149,6 +153,8 @@ function validDiary(value: unknown): value is string {
 export type ErrorReport = Readonly<{
   build?: string;
   diary?: string;
+  message?: string;
+  chain?: readonly string[];
   translated?: boolean;
   open?: OpenFacts;
   actions: readonly ActionName[];
@@ -165,8 +171,8 @@ export type ErrorReport = Readonly<{
 /** The page facts a report carries, read once per report in the browser. */
 export type PageContext = Pick<ErrorReport, 'tool' | 'installed' | 'sw' | 'age' | 'actions' | 'build' | 'translated' | 'open' | 'diary'>;
 
-/** The largest body the endpoint accepts. The largest valid report, with every optional field, is about 1.9KB. */
-export const MAX_REPORT_BYTES = 2048;
+/** The largest body the endpoint accepts. The largest valid report, with every optional field, is under 4KB. */
+export const MAX_REPORT_BYTES = 4096;
 
 /**
  * The eight keys an older build sends; the DEBT-31 build adds `actions`, a later one adds `build`.
@@ -180,6 +186,18 @@ const AREAS: ReadonlySet<string> = new Set(ERROR_AREAS);
 const AGES: ReadonlySet<string> = new Set(PAGE_AGES);
 const ACTION_NAMES: ReadonlySet<string> = new Set(ACTIONS);
 const NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const MAX_CHAIN = 3;
+const MESSAGE = /^[\x20-\x7E]{1,200}$/;
+const CHAIN_ENTRY = /^[A-Za-z][A-Za-z0-9_]{0,63}(?:: [\x20-\x7E]{1,200})?$/;
+
+function validMessage(value: unknown): value is string {
+  return typeof value === 'string' && MESSAGE.test(value);
+}
+
+function validChain(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length >= 1 && value.length <= MAX_CHAIN
+    && value.every((entry) => typeof entry === 'string' && CHAIN_ENTRY.test(entry));
+}
 const FRAME = /^(?:(?:site|shared)\/)?[A-Za-z0-9_.-]{1,120}\.m?js:\d{1,7}:\d{1,7}$/;
 const STEP = /^[a-z][a-z0-9_]{0,31}$/;
 /** Lowercase path segments, each closed by a slash: `/`, `/sign/`, `/he/sign/`. */
@@ -194,7 +212,7 @@ const TOOL = /^\/(?:[a-z0-9-]{1,40}\/){0,3}$/;
  */
 export function parseErrorReport(value: unknown): ErrorReport | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
-  const keys = Object.keys(value).filter((key) => key !== 'translated' && key !== 'open' && key !== 'diary').sort();
+  const keys = Object.keys(value).filter((key) => key !== 'translated' && key !== 'open' && key !== 'diary' && key !== 'message' && key !== 'chain').sort();
   const expected = 'build' in value ? KEYS_WITH_BUILD : 'actions' in value ? KEYS_WITH_ACTIONS : KEYS;
   if (keys.length !== expected.length || keys.some((key, i) => key !== expected[i])) return null;
   if ('translated' in value && typeof value.translated !== 'boolean') return null;
@@ -219,6 +237,8 @@ export function parseErrorReport(value: unknown): ErrorReport | null {
     ...('translated' in value ? { translated: value.translated as boolean } : {}),
     ...(open ? { open: Object.freeze(open) } : {}),
     ...('diary' in value ? { diary: value.diary as string } : {}),
+    ...('message' in value && validMessage(value.message) ? { message: value.message } : {}),
+    ...('chain' in value && validChain(value.chain) ? { chain: Object.freeze([...value.chain]) } : {}),
     actions: Object.freeze([...trail] as ActionName[]),
     area: area as ErrorArea,
     name,

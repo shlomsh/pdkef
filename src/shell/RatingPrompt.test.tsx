@@ -235,8 +235,9 @@ describe('RatingPrompt', () => {
     it('keeps the form when the comment could not be sent', async () => {
       showAfterDelay();
       act(() => stars()[4].click());
-      submit('\u0001'.repeat(500));
-      expect(await comments()).toHaveLength(0);
+      rec.restore();
+      rec = installBeaconRecorder({ returns: false }); // the browser refuses the beacon
+      submit('hello');
       expect(form()).not.toBeNull();
     });
 

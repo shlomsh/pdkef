@@ -55,6 +55,15 @@ describe('toExceptionEvent', () => {
       in_app: true,
     });
   });
+  it('uses the message as the exception value and sends the chain, falling back to the name', () => {
+    const list = (e: ReturnType<typeof toExceptionEvent>) => (e.properties.$exception_list as { value: string }[])[0];
+    const plain = toExceptionEvent(REPORT, ORIGIN, new Map());
+    expect(list(plain).value).toBe('TypeError');
+    expect(plain.properties).not.toHaveProperty('chain');
+    const rich = toExceptionEvent({ ...REPORT, message: 'undefined is not a function', chain: ['Error: inner'] }, ORIGIN, new Map());
+    expect(list(rich).value).toBe('undefined is not a function');
+    expect(rich.properties.chain).toEqual(['Error: inner']);
+  });
   it('adds chunk_id only for a file the registry knows', () => {
     const f = frames(toExceptionEvent(REPORT, ORIGIN, new Map([['site/entry.js', 'cid']])));
     expect(f.map((x) => x.chunk_id)).toEqual([undefined, 'cid', undefined]);

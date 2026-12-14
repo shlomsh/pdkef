@@ -33,12 +33,58 @@ function errorAt(frame: string, message = 'boom', name?: string): Error {
 const CTX: PageContext = { tool: '/sign/', installed: false, sw: true, age: 'under_1m', actions: [] };
 
 describe('toErrorReport', () => {
-  it('carries no message text', () => {
+  it('carries the scrubbed message and never a label, path or filename from it', () => {
     const e = errorAt('PdfSignTool.Ab12Cd.js:12:345', 'Cannot read "Social Security Number" of /Users/me/tax return 2024.pdf');
     const report = toErrorReport('sign_export', e, 'export', CTX);
-    expect(report).toEqual({ area: 'sign_export', name: 'TypeError', stack: ['PdfSignTool.Ab12Cd.js:12:345'], step: 'export', ...CTX });
+    expect(report).toEqual({ area: 'sign_export', name: 'TypeError', stack: ['PdfSignTool.Ab12Cd.js:12:345'], step: 'export', message: 'Cannot read ... of ... return ...', ...CTX });
     const json = JSON.stringify(report);
-    for (const leak of ['Social', 'Users', 'tax', '2024.pdf', 'Cannot']) expect(json).not.toContain(leak);
+    for (const leak of ['Social', 'Users', 'tax', '2024.pdf']) expect(json).not.toContain(leak);
+  });
+  it('omits message and chain when the message is empty and there is no cause', () => {
+    const report = toErrorReport('sign_export', errorAt('A.js:1:1', ''), 'export', CTX);
+    expect(report).not.toHaveProperty('message');
+    expect(report).not.toHaveProperty('chain');
+  });
+  it('carries up to three Error causes as Name or Name: message', () => {
+    const e = errorAt('A.js:1:1', 'top');
+    const c3 = new RangeError('three');
+    const c2 = new Error('two', { cause: c3 });
+    c2.name = 'Wrapped';
+    const c1 = new Error('', { cause: c2 });
+    c1.name = 'Inner';
+    const c0 = new Error('deep', { cause: c1 });
+    e.cause = new TypeError('one', { cause: c2 });
+    expect(toErrorReport('drafts', e, 'save_draft', CTX)?.chain).toEqual(['TypeError: one', 'Wrapped: two', 'RangeError: three']);
+    e.cause = c0;
+    e.cause = new Error('x', { cause: c1 });
+    expect(toErrorReport('drafts', e, 'save_draft', CTX)?.chain).toEqual(['Error: x', 'Inner', 'Wrapped: two']);
+    e.cause = 'a string';
+    expect(toErrorReport('drafts', e, 'save_draft', CTX)).not.toHaveProperty('chain');
+  });
+  it('survives a throwing message or cause getter', () => {
+    const e = errorAt('A.js:1:1');
+    Object.defineProperty(e, 'cause', { get() { throw new Error('nope'); } });
+    const report = toErrorReport('drafts', e, 'save_draft', CTX);
+    expect(report?.name).toBe('TypeError');
+    expect(report).not.toHaveProperty('chain');
+  });
+  it('fits MAX_REPORT_BYTES by dropping the chain first and keeping the message and every frame', () => {
+    const bytes = (r: unknown) => new TextEncoder().encode(JSON.stringify(r)).length;
+    const frame = (n: number) => `${'a'.repeat(118)}${String(n).padStart(2, '0')}.js:1234567:1234567`;
+    const cause = (c: string, next?: Error) => new Error(c.repeat(200), { cause: next });
+    const e = new Error('m'.repeat(200), { cause: cause('c', cause('d', cause('f'))) });
+    e.name = 'Z'.repeat(60);
+    e.stack = `${e.name}\n${Array.from({ length: MAX_FRAMES }, (_, n) => `    at f (https://pdkef.com/_astro/${frame(n)})`).join('\n')}`;
+    const ctx: PageContext = { ...CTX, tool: '/he/sign/', actions: Array(MAX_ACTIONS).fill('save_to_drive'), diary: Array(MAX_STEPS).fill('open_stall.7').join(' '), build: 'abc1234' };
+    expect(toErrorReport('drafts', e, 'save_draft', CTX)?.chain).toHaveLength(3);
+    const report = toErrorReport('drafts', e, 'save_draft', ctx);
+    expect(bytes(report)).toBeLessThanOrEqual(MAX_REPORT_BYTES);
+    expect(report).not.toHaveProperty('chain');
+    expect(report?.message).toBe('m'.repeat(200));
+    expect(report?.stack).toHaveLength(MAX_FRAMES);
+  });
+  it('has a schema ceiling of 4096 bytes', () => {
+    expect(MAX_REPORT_BYTES).toBe(4096);
   });
   it('drops ignored names, extension-only stacks and non-errors', () => {
     expect(toErrorReport('pdf_render', errorAt('A.js:1:1', 'x', 'PasswordException'), 'save_draft', CTX)).toBeNull();
@@ -63,13 +109,14 @@ describe('toErrorReport', () => {
     expect(toErrorReport('redact', enc, 'details_read', CTX)).toBeNull();
     expect(toErrorReport('redact', errorAt('PdfRedactTool.Ab12Cd.js:1:1', 'something else broke'), 'details_read', CTX)).not.toBeNull();
   });
-  it('cuts 12 frames to 8 and skips frames from other origins', () => {
+  it('cuts 30 frames to MAX_FRAMES and skips frames from other origins', () => {
     const e = new TypeError('x');
-    const lines = Array.from({ length: 12 }, (_, i) => `    at f (https://pdkef.com/_astro/A.js:${i + 1}:1)\n    at g (https://cdn.x/o.js:${i}:1)`);
+    const lines = Array.from({ length: 30 }, (_, i) => `    at f (https://pdkef.com/_astro/A.js:${i + 1}:1)\n    at g (https://cdn.x/o.js:${i}:1)`);
     e.stack = `TypeError: x\n${lines.join('\n')}`;
     const report = toErrorReport('drafts', e, 'save_draft', CTX);
-    expect(report?.stack).toHaveLength(8);
-    expect(report?.stack[7]).toBe('A.js:8:1');
+    expect(MAX_FRAMES).toBe(20);
+    expect(report?.stack).toHaveLength(20);
+    expect(report?.stack[19]).toBe('A.js:20:1');
   });
   it('never reads a frame out of a multi-line message', () => {
     const e = new TypeError("bad\n    at x (https://pdkef.com/_astro/Secret.js:1:1)");
@@ -78,6 +125,36 @@ describe('toErrorReport', () => {
   });
   it('is null when the schema rejects the step', () => {
     expect(toErrorReport('drafts', errorAt('A.js:1:1'), 'has space', CTX)).toBeNull();
+  });
+});
+
+describe('message and chain fields (PDK-147)', () => {
+  const base = { ...CTX, area: 'drafts', name: 'TypeError', stack: ['a.abc123.js:1:1'], step: 'export' };
+  it('accepts a 1-200 printable ASCII message and keeps it', () => {
+    expect(parseErrorReport({ ...base, message: 'x' })?.message).toBe('x');
+    expect(parseErrorReport({ ...base, message: 'x'.repeat(200) })?.message).toHaveLength(200);
+  });
+  it('drops an invalid message or chain and keeps the report', () => {
+    for (const bad of ['', 'x'.repeat(201), 'caf\u00e9', 'a\nb', 5, null]) {
+      const parsed = parseErrorReport({ ...base, message: bad });
+      expect(parsed).not.toBeNull();
+      expect(parsed).not.toHaveProperty('message');
+    }
+    for (const bad of [[], ['a', 'b', 'c', 'd'], ['1bad'], ['Name: caf\u00e9'], 'Name', [5]]) {
+      const parsed = parseErrorReport({ ...base, chain: bad });
+      expect(parsed).not.toBeNull();
+      expect(parsed).not.toHaveProperty('chain');
+    }
+  });
+  it('accepts a chain of Name and Name: message entries', () => {
+    expect(parseErrorReport({ ...base, chain: ['TypeError: x y', 'Error'] })?.chain).toEqual(['TypeError: x y', 'Error']);
+  });
+  it('still rejects an unknown extra key', () => {
+    expect(parseErrorReport({ ...base, message: 'x', extra: 1 })).toBeNull();
+  });
+  it('allows 20 frames and not 21', () => {
+    expect(parseErrorReport({ ...base, stack: Array(20).fill('a.js:1:1') })).not.toBeNull();
+    expect(parseErrorReport({ ...base, stack: Array(21).fill('a.js:1:1') })).toBeNull();
   });
 });
 
@@ -111,7 +188,7 @@ describe('parseErrorReport', () => {
     expect(parseErrorReport({ ...ok, stack: ['site/a/X.js:1:2'] })).toBeNull();
   });
   it('rejects extra keys, unknown areas, spaced names and slashed frames', () => {
-    expect(parseErrorReport({ ...ok, message: 'x' })).toBeNull();
+    expect(parseErrorReport({ ...ok, extra: 'x' })).toBeNull();
     expect(parseErrorReport({ ...ok, area: 'other' })).toBeNull();
     expect(parseErrorReport({ ...ok, name: 'Type Error' })).toBeNull();
     expect(parseErrorReport({ ...ok, stack: ['/_astro/A.js:1:2'] })).toBeNull();
@@ -171,7 +248,7 @@ describe('actions field', () => {
     };
     expect(parseErrorReport(largest)).not.toBeNull();
     const bytes = new TextEncoder().encode(JSON.stringify(largest)).length;
-    expect(bytes).toBe(1538);
+    expect(bytes).toBe(3242);
     expect(bytes).toBeLessThan(MAX_REPORT_BYTES);
   });
 });
@@ -220,7 +297,7 @@ describe('build field', () => {
     };
     expect(parseErrorReport(largest)).not.toBeNull();
     const bytes = new TextEncoder().encode(JSON.stringify(largest)).length;
-    expect(bytes).toBe(1926);
+    expect(bytes).toBe(3630);
     expect(bytes).toBeLessThan(MAX_REPORT_BYTES);
   });
 });

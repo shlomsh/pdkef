@@ -122,7 +122,7 @@ describe('/api/report stays silent', () => {
 
   it('answers 204 and counts a body over the byte limit as an oversize reject', async () => {
     const seen = storeAnswers(answerTotal(1), answerTotal(1));
-    const big = JSON.stringify({ ...report, name: 'A'.repeat(3000) });
+    const big = JSON.stringify({ ...report, name: 'A'.repeat(5000) });
     const res = await POST(new Request('https://pdkef.com/api/report', { method: 'POST', body: big }));
     expect(res.status).toBe(204);
     expect(await rejectCounts(seen)).toEqual(['oversize|other']);
@@ -179,7 +179,7 @@ describe('/api/report stays silent', () => {
       'bad_drop|ios-17': JSON.stringify({ kind: 'dropped', area: 'nope' }),
       'bad_event|ios-17': JSON.stringify({ name: 'tool_result_ready', properties: { tool: 'nope' } }),
       'bad_other|ios-17': JSON.stringify({ hello: 'world' }),
-      'oversize|ios-17': JSON.stringify({ ...report, name: 'A'.repeat(3000) }),
+      'oversize|ios-17': JSON.stringify({ ...report, name: 'A'.repeat(5000) }),
     };
     for (const [field, text] of Object.entries(cases)) {
       it(`counts ${field.split('|')[0]} with its engine, as rejects:<day> after rejects:total:<day>`, async () => {

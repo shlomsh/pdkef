@@ -1,7 +1,7 @@
 /**
  * PDK-147: the `$exception` event PostHog error tracking groups and resolves to source. It carries the
- * same frames a report does (positions in our own built files), the error's type name and our flat
- * context; never message text. Pure: the page's origin and the chunk-id registry come in as arguments.
+ * same frames a report does (positions in our own built files), the error's type name, its scrubbed message
+ * and cause chain when it has them, and our flat context. Pure: the page's origin and the chunk-id registry come in as arguments.
  */
 
 import type { ErrorReport } from './errorReportSchema.ts';
@@ -47,14 +47,14 @@ export function toExceptionEvent(
 ): { name: '$exception'; properties: Record<string, unknown> } {
   // PostHog reads oldest call first, the throwing frame last.
   const frames = [...report.stack].reverse().map((frame) => toFrame(frame, origin, chunkIds));
-  const { area, step, tool, installed, sw, age, actions, build, translated, open, diary } = report;
+  const { area, step, tool, installed, sw, age, actions, build, translated, open, diary, message, chain } = report;
   return {
     name: '$exception',
     properties: {
       $exception_list: [
         {
           type: report.name,
-          value: report.name,
+          value: message ?? report.name,
           mechanism: { handled: area !== 'uncaught', synthetic: false, type: 'generic' },
           stacktrace: { type: 'raw', frames },
         },
@@ -66,6 +66,7 @@ export function toExceptionEvent(
       ...(translated !== undefined ? { translated } : {}),
       ...(open ? { open } : {}),
       ...(diary ? { diary } : {}),
+      ...(chain ? { chain } : {}),
     },
   };
 }

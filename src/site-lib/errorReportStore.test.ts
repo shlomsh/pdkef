@@ -77,6 +77,21 @@ describe('commands', () => {
   });
 });
 
+describe('message and chain in the sample (PDK-147)', () => {
+  const sampleOf = (r: object) =>
+    JSON.parse(countCommands(r as typeof report, 'ios-26', '2026-10-01').find((c) => c[0] === 'HSET')![3] as string);
+  it('keeps both when present, and leaves them out of the fingerprint', () => {
+    const rich = { ...report, message: 'undefined is not a function', chain: ['Error: inner'] };
+    expect(sampleOf(rich)).toMatchObject({ message: 'undefined is not a function', chain: ['Error: inner'] });
+    expect(fingerprintField(rich, 'ios-26')).toBe(fingerprintField(report, 'ios-26'));
+    expect(countCommands(rich, 'ios-26', '2026-10-01')[0]).toEqual(countCommands(report, 'ios-26', '2026-10-01')[0]);
+  });
+  it('writes neither key when absent', () => {
+    expect(sampleOf(report)).not.toHaveProperty('message');
+    expect(sampleOf(report)).not.toHaveProperty('chain');
+  });
+});
+
 describe('actions in the sample', () => {
   const actions = ['add_files', 'clear_all', 'add_files'] as const;
   const fieldOf = (cmds: readonly (readonly unknown[])[], name: string) => cmds.filter((c) => c[0] === name);
@@ -250,7 +265,7 @@ describe('dropCommands', () => {
 describe('rejectReason', () => {
   it('names oversize by the declared length or the body', () => {
     expect(rejectReason(5000, undefined)).toBe('oversize');
-    expect(rejectReason(0, 'x'.repeat(3000))).toBe('oversize');
+    expect(rejectReason(0, 'x'.repeat(5000))).toBe('oversize');
   });
   it('names unparseable JSON bad_json', () => {
     expect(rejectReason(1, '{')).toBe('bad_json');

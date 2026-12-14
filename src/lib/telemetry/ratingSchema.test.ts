@@ -47,10 +47,10 @@ describe('parseRatingCommentEvent', () => {
   it('mirrors the endpoint body limit', () => {
     expect(REPORT_BYTE_LIMIT).toBe(MAX_REPORT_BYTES);
   });
-  it('refuses a comment whose event would not fit the 2,048-byte report limit', () => {
-    const control = '\u0001'.repeat(MAX_COMMENT_LENGTH); // 6 bytes each once JSON-encoded
-    expect(parseRatingCommentEvent({ ...note, properties: { ...note.properties, comment: control } })).toBeNull();
-    const cjk = '字'.repeat(MAX_COMMENT_LENGTH); // 1,500 bytes: fits
+  it('fits the 4,096-byte report limit even for the worst-encoding comment', () => {
+    const control = '\u0001'.repeat(MAX_COMMENT_LENGTH); // 6 bytes each once JSON-encoded: 3,000
+    expect(parseRatingCommentEvent({ ...note, properties: { ...note.properties, comment: control } })).not.toBeNull();
+    const cjk = '字'.repeat(MAX_COMMENT_LENGTH); // 1,500 bytes
     expect(parseRatingCommentEvent({ ...note, properties: { ...note.properties, comment: cjk } })).not.toBeNull();
   });
   it('rejects extra keys, bad stars and unknown tools', () => {
