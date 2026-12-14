@@ -70,7 +70,10 @@ export const BUDGETS = {
   // PDK-147: owner-approved rise (2026-12-14): on-device storage gets time limits and reports a blocked open
   // (draftIdb.ts with withDeadline); /shared/ui.js +314 B; measured 48,544 for /open/ locally, CI runs about
   // 55 B larger (48,650 approved).
-  other: 48_650, // was 48,350, 47,800, 47,400, 46,800, 46,600, 46,500, 46,400, 46,300, 46,200, 45,600, 45,200, 44,200, 42,000 before MEM-48 (measured 35,329 for /open/, +19%)
+  // PDK-147: owner-approved rise (2026-12-14): time limits measure silence when the work reports progress, with a
+  // ceiling (withDeadline's progress and max); measured 48,659 for /open/ locally, CI runs about 55 B larger
+  // (48,750 approved).
+  other: 48_750, // was 48,650, 48,350, 47,800, 47,400, 46,800, 46,600, 46,500, 46,400, 46,300, 46,200, 45,600, 45,200, 44,200, 42,000 before MEM-48 (measured 35,329 for /open/, +19%)
   // Not headroom: a decision (MEM-15, MEM-35). The worker installs only the tools a person uses, so a first
   // visit costs the `/` document plus one page's closure: the heaviest of those (see installPaths) stays under this.
   // MEM-35 lowered it from the whole-app 5,000,000 (3,203,299 measured, 183 urls) to the single-page line.
