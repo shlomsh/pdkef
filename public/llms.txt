@@ -25,9 +25,8 @@ Not a fit: batch or headless PDF processing with no browser involved, or server-
 ## Key Features
 - **Open Source**: The entire codebase is public under the MIT license - anyone can inspect exactly what runs on their device.
 - **Zero Uploads**: All processing is performed client-side using `@cantoo/pdf-lib`. Files are never sent to a server.
-- **Completely Free**: No limits on file size, page count, or number of merges. No signups, paywalls, or watermarks.
-- **Flexible Sorting**: Reorder files manually via drag-and-drop, or sort them automatically by file name (natural/numeric sorting) or modification date.
-- **Page Previews**: Lazy-loads page-1 thumbnails using `pdfjs-dist` to help verify sorting before merging.
+- **Completely Free**: No signup, no paywall, no watermark and no limit of its own on file size or page count. Very large files depend on the device's memory.
+- **Optional Google Drive**: Files can be opened from or saved to the person's own Drive. They travel directly between their device and Google.
 - **Offline Capable**: Serves as a Progressive Web App (PWA) with a custom service worker (`public/sw.js`) that caches all code for offline use.
 - **Markdown available**: Every tool page, guide, and trust-anchor page also serves a plain-Markdown copy - append `.md` to the path (e.g. https://pdkef.com/sign.md), or request the page with `Accept: text/markdown`.
 
@@ -36,6 +35,27 @@ Not a fit: batch or headless PDF processing with no browser involved, or server-
 - **Security**: Content-Security-Policy (CSP) is strictly configured to prevent execution of unbundled scripts and locks connections down to PDkef's own addresses, including a backstop against third-party connections. PDF content must never be sent in telemetry.
 - **Privacy**: The hosted site uses limited anonymous aggregate maintenance analytics, separate from PDF processing. It does not use accounts or cookies, and document content, filenames, typed text, signatures, and user or document IDs are excluded. Full detail: https://pdkef.com/privacy/
 - **Dependencies**: Browser runtime code uses a reviewed permissive allowlist: MIT, Apache-2.0, ISC, BSD-2-Clause, BSD-3-Clause, Zlib, and 0BSD. The exact inventory and notices are checked in CI.
+
+## Guides
+- [PDF tools that don't upload your files](https://pdkef.com/pdf-tools-without-uploading/): which jobs run on the device, and how to check any PDF site.
+- [How PDkef compares with other PDF tools](https://pdkef.com/ilovepdf-smallpdf-alternative/): where each works on your file, dated and sourced.
+- [Open source PDF editor](https://pdkef.com/open-source-pdf-editor/): the license and how to verify local processing.
+- [Sign a PDF without an account](https://pdkef.com/sign-pdf-no-signup/)
+- [Sign a PDF in your own language](https://pdkef.com/sign-pdf-in-your-language/)
+- [Sign a PDF on Windows](https://pdkef.com/how-to-sign-a-pdf-on-windows/)
+- [Sign a PDF on a Mac](https://pdkef.com/how-to-sign-a-pdf-on-mac/)
+- [Sign a PDF on iPhone](https://pdkef.com/how-to-sign-a-pdf-on-iphone/)
+- [Sign a PDF on Android](https://pdkef.com/how-to-sign-a-pdf-on-android/)
+- [Fill out a PDF form with no internet](https://pdkef.com/offline-pdf-form-filler/)
+- [Install PDkef as an app](https://pdkef.com/install-pdf-app/)
+- [Blur, blackout, whiteout or delete](https://pdkef.com/blur-vs-blackout-vs-delete-pdf/)
+- [Delete text and images from a PDF](https://pdkef.com/permanently-delete-text-from-pdf/)
+- [Remove the CamScanner watermark](https://pdkef.com/remove-camscanner-watermark-from-pdf/)
+- [Why a PDF won't compress to 100KB](https://pdkef.com/pdf-wont-compress-to-100kb/)
+- [Photo and signature size limits for forms](https://pdkef.com/photo-and-signature-size-for-forms/)
+- [Scan a document to PDF](https://pdkef.com/how-to-scan-a-document-to-pdf/)
+- [Read academic papers](https://pdkef.com/academic-paper-reader/)
+- [Open a PDF from Google Drive](https://pdkef.com/how-to-open-a-pdf-from-google-drive/)
 
 ## Pages
 - [Home](https://pdkef.com/): Tool directory and entry point.
