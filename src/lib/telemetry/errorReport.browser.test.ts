@@ -106,9 +106,10 @@ describe('error and drop counts go to the analytics sink only after the /api/rep
     const text = await sink[0]!.text();
     expect(JSON.parse(text)).toMatchObject({ event: 'error_reported', properties: { area: 'drafts', step: 'save_draft', error: 'TypeError' } });
     expect(text).not.toContain('SecretFrame');
-    // the second event is the $exception: frames to source, still no message text
+    // the second event is the $exception: frames to source, with the scrubbed message as its value (PDK-147)
     const exceptionText = await sink[1]!.text();
-    expect(JSON.parse(exceptionText)).toMatchObject({ event: '$exception', properties: { area: 'drafts', step: 'save_draft', $exception_level: 'error' } });
-    expect(exceptionText).not.toContain('boom');
+    const exception = JSON.parse(exceptionText);
+    expect(exception).toMatchObject({ event: '$exception', properties: { area: 'drafts', step: 'save_draft', $exception_level: 'error' } });
+    expect(exception.properties.$exception_list[0].value).toBe('boom');
   });
 });
