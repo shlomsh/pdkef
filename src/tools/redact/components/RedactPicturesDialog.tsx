@@ -1,0 +1,20 @@
+import ConfirmDialog from '#shell/ConfirmDialog.tsx';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+
+/** Asked once, after a PDF that pdf-lib cannot parse fails to export: save the pages as pictures, or leave it. */
+export default function RedactPicturesDialog({ open, onConfirm, onCancel }: { open: boolean; onConfirm: () => void; onCancel: () => void }) {
+  const t = useRedactMessages();
+  return (
+    <ConfirmDialog
+      open={open}
+      titleId="redact-pictures-title"
+      title={t.picturesTitle}
+      confirmLabel={t.picturesConfirm}
+      cancelLabel={t.picturesCancel}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    >
+      {t.picturesBody}
+    </ConfirmDialog>
+  );
+}

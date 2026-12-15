@@ -440,6 +440,20 @@ describe('exporting', () => {
     expect(s.view.announcement).toBe('stopped');
   });
 
+  it('EXPORT_PICTURES_OFFERED leaves redacting like a failure, with no error, and sets the offer', () => {
+    const s = run(fresh(), { type: 'EXPORT_STARTED', announcement: 'x' }, { type: 'EXPORT_PICTURES_OFFERED', action: 'share', announcement: 'Title' });
+    expect(s.document).toMatchObject({ status: 'editing', errorDetail: null });
+    expect(s.finish.picturesOffer).toBe('share');
+    expect(s.view.announcement).toBe('Title');
+  });
+
+  it('EXPORT_PICTURES_DECLINED clears the offer, and EXPORT_STARTED does too', () => {
+    const offered = run(fresh(), { type: 'EXPORT_STARTED', announcement: 'x' }, { type: 'EXPORT_PICTURES_OFFERED', action: 'download', announcement: 'T' });
+    expect(redactReducer(offered, { type: 'EXPORT_PICTURES_DECLINED' }).finish.picturesOffer).toBeNull();
+    expect(redactReducer(offered, { type: 'EXPORT_STARTED', announcement: 'y' }).finish.picturesOffer).toBeNull();
+    expect(fresh().finish.picturesOffer).toBeNull();
+  });
+
   it('EXPORT_CANCELLED returns to editing, zeroes progress and flags the cancellation', () => {
     const s = run(fresh(), { type: 'EXPORT_STARTED', announcement: 'x' }, { type: 'EXPORT_PROGRESS', progress: 0.4 }, { type: 'EXPORT_CANCELLED', announcement: 'You changed something' });
     expect(s.document).toMatchObject({ status: 'editing', progress: 0, exportCancelled: true });
@@ -499,7 +513,7 @@ describe('the hand-off, Find terms and Remove it', () => {
     let s = run(fresh(), { type: 'EXPORT_SAVED', saved }, { type: 'HANDOFF_FAILED' }, { type: 'REMOVE_STARTED' }, { type: 'REMOVAL_NOTED', note: 'x' });
     expect(s.finish).toMatchObject({ handoffFailed: true, removing: true, removedNote: 'x' });
     s = load(s);
-    expect(s.finish).toEqual({ exportedForHandoff: saved, handoffFailed: false, removing: false, removedNote: null });
+    expect(s.finish).toEqual({ exportedForHandoff: saved, handoffFailed: false, removing: false, removedNote: null, picturesOffer: null });
     expect(redactReducer(s, { type: 'REMOVAL_NOTED', note: 'late' })).toBe(s);
     expect(redactReducer(s, { type: 'REMOVE_SETTLED' })).toBe(s);
   });

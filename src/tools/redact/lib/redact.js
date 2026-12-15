@@ -4,6 +4,7 @@ import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
+import { toBytes } from '#lib/output/toBytes.js';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { getElementDefinition } from '#editor/registry/index.ts';
 import { blurRadiusPx } from '#editor/model/blurStrength.ts';
@@ -241,4 +242,40 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   const redactedBytes = await assemble(sourceDoc, covered, options);
 
   return { blob: new Blob([redactedBytes], { type: 'application/pdf' }) };
+}
+
+/**
+ * The picture-only export, for a file pdf.js opens but pdf-lib cannot parse:
+ * every page, marked or not, is rendered, painted and saved as one picture in
+ * a new document. The source is never parsed with pdf-lib (openPdfDoc would
+ * throw). Nothing else is carried over (no metadata, links, annotations or
+ * attachments); that is by design, since the source cannot be read.
+ *
+ * @param {File|Blob|ArrayBuffer} file
+ * @param {Array} elements
+ * @param {Function} [onProgress]
+ * @returns {Promise<{ blob: Blob }>}
+ */
+export async function redactPdfAsPictures(file, elements, onProgress) {
+  const bytes = await toBytes(file);
+  const pdfjs = await getPdfjs();
+  const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
+  try {
+    const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_pictures', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_pictures_open', {
+      progress: pdfjsProgress(loadingTask),
+      facts: () => ({ elements: elements.length }),
+    });
+    const newDoc = await PDFDocument.create({ updateMetadata: false });
+    const pageCount = pdfjsDoc.numPages;
+    for (let i = 0; i < pageCount; i++) {
+      const pageElements = elements.filter((el) => el.pageIndex === i);
+      const page = await flattenPage(await pdfjsDoc.getPage(i + 1), pageElements);
+      await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
+      onProgress?.((i + 1) / pageCount);
+    }
+    const saved = await newDoc.save();
+    return { blob: new Blob([saved], { type: 'application/pdf' }) };
+  } finally {
+    await loadingTask.destroy();
+  }
 }

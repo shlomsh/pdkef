@@ -5,6 +5,7 @@ import type { RedactDetails } from '../hooks/useRedactDetails.ts';
 import type useRedactExport from '../hooks/useRedactExport.ts';
 import { changesPieces, detailsSummary } from '../lib/details/describeDetails.ts';
 import { DetailsFooter } from './details/DetailsFooter.tsx';
+import RedactPicturesDialog from './RedactPicturesDialog.tsx';
 import RedactFinish from './RedactFinish.tsx';
 import SavedFileCheck from './SavedFileCheck.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
@@ -51,6 +52,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, rating
         )}
         <SavedFileCheck state={savedCheck.state} onSearch={savedCheck.search} onCover={details.coverFromCheck} onRemove={details.removeFromCheck} removing={state.finish.removing} note={state.finish.removedNote} detailsChanged={changesPieces(rows, state.edits.details, t)} detailsSurvived={savedCheck.detailsSurvived} onReviewDetails={details.openDetails} />
       </RedactFinish>
+      <RedactPicturesDialog open={state.finish.picturesOffer !== null} onConfirm={exp.acceptPictures} onCancel={exp.declinePictures} />
     </>
   );
 }

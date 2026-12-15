@@ -15,7 +15,7 @@ import { readGlyphs } from '../readGlyphs.js';
 import { pageGeometryFromPdfJsPage } from '#editor/geometry/coords.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
-import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
+import { PdfOpenTimedOut, PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { readTextItems } from '#lib/pdf/pdfTextItems.ts';
 import type { SearchablePage } from '../find/findMatches.ts';
@@ -29,6 +29,12 @@ import { uniqueTerms } from './deletedTerms.ts';
 import { readSavedFile } from './readSavedFile.ts';
 import { checkBoxesOnPage } from './renderBoxes.ts';
 import type { CheckBox, CheckTerm, SavedFile, TermResult } from './types.ts';
+
+const NO_TRACES: DocumentTraces = {
+  title: null, author: null, subject: null, keywords: null, creator: null, producer: null,
+  creationDate: null, modDate: null, otherInfoKeys: [], xmp: { present: false, hasHistory: false },
+  attachments: [], scripts: { document: false, pages: [] }, pieceInfo: false, thumbnails: [], pageDetails: [],
+};
 
 export interface CheckContext {
   original: SearchablePage[];
@@ -116,7 +122,12 @@ export async function runSavedFileCheck({
     const terms = uniqueTerms([...coveredTerms(coveredPages), ...extraTerms]);
     const readTraces = async (bytes: Uint8Array) =>
       readDocumentTraces((await openPdfDoc(bytes, { updateMetadata: false, fast: true })).doc);
-    const traces = { original: await readTraces(originalBytes), saved: await readTraces(savedBytes) };
+    // A file pdf-lib cannot parse was saved as pictures only; it has no traces to read, so the check runs against the saved file alone.
+    const originalTraces = await readTraces(originalBytes).catch((error: unknown) => {
+      if (error instanceof PdfParseFailed) return NO_TRACES;
+      throw error;
+    });
+    const traces = { original: originalTraces, saved: await readTraces(savedBytes) };
     return { context, results: checkSavedFile({ ...context, terms }), unsolidPages, traces };
   } finally { void loadingTask.destroy(); /* reason: destroy is best effort cleanup after the check has finished */ }
 }

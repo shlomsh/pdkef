@@ -116,6 +116,11 @@ export interface RedactMessages {
   downloadStoppedDetail: string;
   exportUpdated: string;
   exportFailed: string;
+  /** A PDF pdf-lib cannot parse: offered once, saved as pictures only if the person agrees. */
+  picturesTitle: string;
+  picturesBody: string;
+  picturesConfirm: string;
+  picturesCancel: string;
   didntOpen: string;
   loadErrorLead: string;
   loadErrorUnlock: string;
@@ -405,6 +410,10 @@ export const englishRedactMessages: RedactMessages = {
   downloadStoppedDetail: 'The download stopped. {detail}',
   exportUpdated: 'PDkef was updated while this page was open. Reload the page to continue. Your edits are kept.',
   exportFailed: 'Could not export the PDF. Your edits are still here. Try again.',
+  picturesTitle: "This PDF can't be saved with its text",
+  picturesBody: "We can save your redacted pages as pictures instead. What you covered is gone for good, but the text can't be selected or searched.",
+  picturesConfirm: 'Save as pictures',
+  picturesCancel: 'Cancel',
   didntOpen: "This PDF didn't open.",
   loadErrorLead: 'It may be damaged, or locked with a password. A locked PDF opens in',
   loadErrorUnlock: 'Unlock',

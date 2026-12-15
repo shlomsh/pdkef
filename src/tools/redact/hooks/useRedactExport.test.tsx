@@ -1,17 +1,21 @@
 import { render } from 'preact';
 import { useReducer } from 'preact/hooks';
 import { act } from 'preact/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useRedactExport from './useRedactExport.ts';
 import { redactImage } from '../lib/redactImage.ts';
 import { applyPageEdits } from '../lib/applyPageEdits.js';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
+import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
+import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
+import RedactPicturesDialog from '../components/RedactPicturesDialog.tsx';
 import { redactReducer, type RedactAction } from '../state/redactState.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import { englishRedactMessages as t } from '../messages.ts';
 
 vi.mock('../lib/redactImage.ts', { spy: true });
 vi.mock('../lib/applyPageEdits.js', { spy: true });
+vi.mock('../lib/buildRedactedFile.ts', { spy: true });
 vi.mock('#lib/handoff/sendHandoff.ts', { spy: true });
 
 const box = { id: 'b1', type: 'blackout' as const, pageIndex: 0, left: 10, top: 10, width: 20, height: 20 };
@@ -228,5 +232,128 @@ describe('useRedactExport hand-offs of a PDF', () => {
     await act(async () => { await api.requestHandoff('image-to-pdf'); });
     expect(sendHandoff).not.toHaveBeenCalled();
     expect(applyPageEdits, 'refused before any export is made').not.toHaveBeenCalled();
+  });
+});
+
+describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', () => {
+  let container = document.createElement('div');
+  let api: ReturnType<typeof useRedactExport>;
+  let dispatchAction: (action: RedactAction) => void = () => {};
+  let currentState: ReturnType<typeof initialRedactStateFromPreferences>;
+  const sourceBytes = new TextEncoder().encode('%PDF-source').buffer;
+  const parseFailed = () => new PdfParseFailed({ bytes: new Uint8Array([1]), cause: new Error('bad xref') });
+  const deleteElement = { id: 'd1', type: 'delete' as const, pageIndex: 0, left: 10, top: 10, width: 20, height: 20 };
+
+  function Probe() {
+    const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
+    dispatchAction = dispatch;
+    currentState = state;
+    api = useRedactExport({ state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => sourceBytes });
+    return <RedactPicturesDialog open={state.finish.picturesOffer !== null} onConfirm={api.acceptPictures} onCancel={api.declinePictures} />;
+  }
+
+  let clicks: string[];
+  const onClick = (event: Event) => { const a = event.target as HTMLAnchorElement; if (a.download) clicks.push(a.download); };
+
+  function openPdf(elements: unknown[] = [box]) {
+    document.body.appendChild(container);
+    act(() => render(<Probe />, container));
+    act(() => dispatchAction({
+      type: 'FILE_INITIALIZED',
+      file: new File(['%PDF-source'], 'secret.pdf', { type: 'application/pdf' }),
+      restored: false,
+      elements: elements as never,
+      past: [],
+      carried: undefined,
+      brush: { mode: 'box', size: 12 },
+      activeColor: '#ffffff',
+      activeBlurStrength: 0.3,
+    }));
+  }
+
+  const buttons = () => Array.from(container.querySelectorAll('dialog button')).map((b) => b.textContent?.trim());
+  const press = (label: string) => act(() => { (Array.from(container.querySelectorAll('dialog button')).find((b) => b.textContent?.trim() === label) as HTMLElement).click(); });
+
+  beforeEach(() => {
+    clicks = [];
+    document.addEventListener('click', onClick, { capture: true });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
+  });
+  afterEach(() => {
+    document.removeEventListener('click', onClick, { capture: true });
+    act(() => render(null, container));
+    container.remove();
+    container = document.createElement('div');
+    vi.mocked(buildRedactedFile).mockReset();
+    vi.restoreAllMocks();
+  });
+
+  it('opens the dialog with the approved words and shows no export error', async () => {
+    openPdf();
+    vi.mocked(buildRedactedFile).mockRejectedValueOnce(parseFailed());
+    await act(async () => { api.handleDownloadPdf(); });
+    expect(container.querySelector('dialog')?.textContent).toContain("This PDF can't be saved with its text");
+    expect(container.querySelector('dialog')?.textContent).toContain("We can save your redacted pages as pictures instead. What you covered is gone for good, but the text can't be selected or searched.");
+    expect(buttons()).toContain('Save as pictures');
+    expect(currentState.finish.picturesOffer).toBe('download');
+    expect(currentState.document).toMatchObject({ errorDetail: null, status: 'editing' });
+  });
+
+  it('Save as pictures builds again with pictures: true and downloads the file', async () => {
+    openPdf();
+    vi.mocked(buildRedactedFile).mockRejectedValueOnce(parseFailed());
+    await act(async () => { api.handleDownloadPdf(); });
+    vi.mocked(buildRedactedFile).mockResolvedValueOnce(new Blob(['%PDF-pictures'], { type: 'application/pdf' }));
+    await act(async () => { press('Save as pictures'); });
+    expect(vi.mocked(buildRedactedFile).mock.calls[1]![0]).toMatchObject({ pictures: true });
+    expect(clicks).toEqual(['redacted_secret.pdf']);
+    expect(currentState.finish.picturesOffer).toBeNull();
+    expect(container.querySelector('dialog')?.hasAttribute('open') ?? false).toBe(false);
+  });
+
+  it('Cancel closes the dialog and delivers nothing', async () => {
+    openPdf();
+    vi.mocked(buildRedactedFile).mockRejectedValueOnce(parseFailed());
+    await act(async () => { api.handleDownloadPdf(); });
+    await act(async () => { press('Cancel'); });
+    expect(currentState.finish.picturesOffer).toBeNull();
+    expect(currentState.document.errorDetail).toBeNull();
+    expect(buildRedactedFile).toHaveBeenCalledTimes(1);
+    expect(clicks).toEqual([]);
+  });
+
+  it('a failure while exporting pictures is today\'s failure, not a second offer', async () => {
+    openPdf();
+    vi.mocked(buildRedactedFile).mockRejectedValueOnce(parseFailed());
+    await act(async () => { api.handleDownloadPdf(); });
+    vi.mocked(buildRedactedFile).mockRejectedValueOnce(parseFailed());
+    await act(async () => { press('Save as pictures'); });
+    expect(currentState.finish.picturesOffer).toBeNull();
+    expect(currentState.document.errorDetail).toBe(t.exportFailed);
+  });
+
+  it('a run with a delete element keeps today\'s failure', async () => {
+    openPdf([box, deleteElement]);
+    vi.mocked(buildRedactedFile).mockRejectedValueOnce(parseFailed());
+    await act(async () => { api.handleDownloadPdf(); });
+    expect(currentState.finish.picturesOffer).toBeNull();
+    expect(currentState.document.errorDetail).toBe(t.exportFailed);
+  });
+
+  it('any other error keeps today\'s failure', async () => {
+    openPdf();
+    vi.mocked(buildRedactedFile).mockRejectedValueOnce(new Error('boom'));
+    await act(async () => { api.handleDownloadPdf(); });
+    expect(currentState.finish.picturesOffer).toBeNull();
+    expect(currentState.document.errorDetail).toBe(t.exportFailed);
+  });
+
+  it('a hand-off keeps today\'s failure', async () => {
+    openPdf();
+    vi.mocked(buildRedactedFile).mockRejectedValueOnce(parseFailed());
+    await act(async () => { await api.requestHandoff('compress'); });
+    expect(currentState.finish.picturesOffer).toBeNull();
+    expect(currentState.document.errorDetail).toBe(t.exportFailed);
   });
 });

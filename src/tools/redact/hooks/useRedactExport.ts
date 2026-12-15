@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { dropCause, reportError } from '#lib/telemetry/errorReport.ts';
+import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
@@ -32,7 +33,7 @@ class RedactExportStalled extends DocumentError {
 }
 
 /** A call right after a dispatch passes the fresh values the closure has not seen yet (removedPlaces newest first). */
-export type ExportOverrides = { removedPlaces?: HistoryPlace[]; details?: DetailEdits };
+export type ExportOverrides = { removedPlaces?: HistoryPlace[]; details?: DetailEdits; pictures?: boolean };
 
 /**
  * The export Download, Share and the hand-off chips all run, and the retirement
@@ -136,6 +137,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
         picture, source: sourceBytes, elements,
         removedPlaces: overrides.removedPlaces ?? selectRemovedPlaces(state),
         details: overrides.details ?? selectDetailEdits(state),
+        pictures: overrides.pictures,
         onProgress: (progress) => { if (run.isCurrent()) dispatch({ type: 'EXPORT_PROGRESS', progress }); },
       });
       if (!run.isCurrent()) return null;
@@ -174,6 +176,12 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       // current boxes for a run they replaced.
       if (!run.isCurrent()) return null;
       run.settle();
+      // A PDF pdf-lib cannot parse fails the same way on every retry: say so once and let the person
+      // choose pictures. A deletion cannot be applied to a picture, and a hand-off has no dialog to answer.
+      if (err instanceof PdfParseFailed && (exportAction === 'download' || exportAction === 'share') && !overrides.pictures && !elements.some((el) => el.type === 'delete')) {
+        dispatch({ type: 'EXPORT_PICTURES_OFFERED', action: exportAction, announcement: t.picturesTitle });
+        return null;
+      }
       reportToolLifecycleEvent('tool_operation_failed', 'redact');
       // Recoverable: keep the workspace mounted so the boxes that caused the
       // failure are still there to fix, instead of unmounting the editor
@@ -208,6 +216,10 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     }
     void handleSavePdf('download'); // reason: exportRedacted catches and reports its own failure
   };
+
+  const picturesOffer = state.finish.picturesOffer;
+  const acceptPictures = () => { if (picturesOffer) void exportRedacted(picturesOffer, { pictures: true }); /* reason: exportRedacted catches and reports its own failure */ };
+  const declinePictures = () => dispatch({ type: 'EXPORT_PICTURES_DECLINED' });
 
   // Save to Drive: the same export Download runs (kept when it still matches the document), delivered nowhere.
   const buildForDrive = async () => {
@@ -248,5 +260,5 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     }
   };
 
-  return { canSharePdf, shareReady, handoffBusy, handleSavePdf, handleDownloadPdf, handleSharePdf, requestHandoff, buildForDrive, outputFileName, identityRename, picture };
+  return { acceptPictures, declinePictures, canSharePdf, shareReady, handoffBusy, handleSavePdf, handleDownloadPdf, handleSharePdf, requestHandoff, buildForDrive, outputFileName, identityRename, picture };
 }

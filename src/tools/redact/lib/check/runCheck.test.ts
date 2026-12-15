@@ -3,6 +3,8 @@ import { getDocument } from 'pdfjs-dist';
 import { describe, expect, it, vi } from 'vitest';
 import { GLYPH_BUDGET } from '../find/itemGlyphs.ts';
 import { termFinder } from '../find/finders.ts';
+import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
+import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { boxAroundLine, buildPdf, openOriginal } from '../../../../test/support/redactCheckPdfs.test-helper.ts';
 import type { PageSpec } from '../../../../test/support/redactCheckPdfs.test-helper.ts';
@@ -163,5 +165,30 @@ describe('runSavedFileCheck', () => {
     const opened = vi.mocked(getDocument).mock.results.map((result) => result.value as ReturnType<typeof getDocument>);
     expect(opened).toHaveLength(1);
     expect(opened[0].destroyed).toBe(true);
+  });
+
+  it('checks the saved file alone when the original cannot be parsed by pdf-lib', async () => {
+    const good = await buildPdf([SECRET]);
+    const originalBytes = new Uint8Array([...new TextEncoder().encode('%PDF-'), ...good.slice(8)]);
+    await expect(openPdfDoc(originalBytes, { updateMetadata: false })).rejects.toBeInstanceOf(PdfParseFailed);
+    const savedBytes = await buildPdf([{}], { title: 'Saved title' });
+    const { doc, close } = await openOriginal(originalBytes, PDFJS_WASM_URL);
+    try {
+      const out = await runSavedFileCheck({ originalDoc: doc, originalBytes, savedBytes, boxes: [blackout(0, 0)], extraTerms: [], picturePages: [0] });
+      expect(out.traces.original).toMatchObject({ title: null, attachments: [], thumbnails: [], pageDetails: [], pieceInfo: false });
+      expect(out.traces.saved.title).toBe('Saved title');
+    } finally {
+      await close();
+    }
+  });
+
+  it('still throws when the original fails for another reason', async () => {
+    const savedBytes = await buildPdf([SECRET]);
+    const { doc, close } = await openOriginal(await buildPdf([SECRET]), PDFJS_WASM_URL);
+    try {
+      await expect(runSavedFileCheck({ originalDoc: doc, originalBytes: new Uint8Array(), savedBytes, boxes: [], extraTerms: [], picturePages: [] })).rejects.toThrow();
+    } finally {
+      await close();
+    }
   });
 });

@@ -3,8 +3,10 @@ import path from 'path';
 import { describe, expect, it, vi, beforeAll, beforeEach, afterAll } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
-import { PDFDocument } from '@cantoo/pdf-lib';
-import { redactPdf } from './redact.js';
+import { PDFDocument, PDFName, PDFDict } from '@cantoo/pdf-lib';
+import { redactPdf, redactPdfAsPictures } from './redact.js';
+import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
+import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { MAX_CANVAS_AREA, RASTER_SCALE } from '#editor/adapters/pdf/rasterPage.js';
 
 beforeAll(() => {
@@ -456,5 +458,42 @@ describe('redactPdf: brush strokes', () => {
     ]);
     // 8pt brush: medium radius = 0.4 x 24pt = 9.6pt = 24px.
     expect(appliedFilters[0]).toMatch(/^blur\(24(\.\d+)?px\)$/);
+  });
+  // pdf.js recovers from a missing version in the header; pdf-lib does not parse it.
+  describe('a file pdf.js opens but pdf-lib cannot parse', () => {
+    async function headerless() {
+      const bytes = new Uint8Array(await getFixtureFile('num-5.pdf').arrayBuffer());
+      const header = new TextDecoder('latin1').decode(bytes.slice(0, 8));
+      expect(header).toMatch(/^%PDF-1\.\d$/);
+      return new Uint8Array([...new TextEncoder().encode('%PDF-'), ...bytes.slice(8)]);
+    }
+
+    it('is the fixture shape: openPdfDoc rejects it, pdf.js opens it', async () => {
+      const bytes = await headerless();
+      await expect(openPdfDoc(bytes, { updateMetadata: false })).rejects.toBeInstanceOf(PdfParseFailed);
+      const task = pdfjs.getDocument({ data: bytes.slice(), useWorkerFetch: false, isEvalSupported: false });
+      expect((await task.promise).numPages).toBe(5);
+      await task.destroy();
+    });
+
+    it('fails redactPdf with PdfParseFailed', async () => {
+      await expect(redactPdf((await headerless()).buffer, [])).rejects.toBeInstanceOf(PdfParseFailed);
+    });
+
+    it('redactPdfAsPictures saves every page, marked or not, as one picture and nothing else', async () => {
+      const progress = vi.fn();
+      const box = [{ id: 'r1', type: 'blackout', pageIndex: 1, left: 10, top: 10, width: 30, height: 20, color: '#000000' }];
+      const { blob } = await redactPdfAsPictures((await headerless()).buffer, box, progress);
+      expect(blob.type).toBe('application/pdf');
+      expect(progress).toHaveBeenCalledTimes(5);
+      expect(progress).toHaveBeenLastCalledWith(1);
+      const out = await PDFDocument.load(await blob.arrayBuffer());
+      expect(out.getPageCount()).toBe(5);
+      for (const page of out.getPages()) {
+        const xobjects = page.node.Resources().lookup(PDFName.of('XObject'), PDFDict);
+        expect(xobjects.keys()).toHaveLength(1);
+      }
+      expect((await getPdfDocDetails(blob)).pageTexts).toEqual(['', '', '', '', '']);
+    });
   });
 });

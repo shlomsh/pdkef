@@ -17,14 +17,23 @@ export async function buildRedactedFile(opts: {
   removedPlaces: HistoryPlace[];
   details: DetailEdits;
   onProgress: (progress: number) => void;
+  /** The source cannot be parsed by pdf-lib: every page becomes a picture and nothing else is kept. */
+  pictures?: boolean;
 }): Promise<Blob> {
-  const { picture, source, elements, removedPlaces, details, onProgress } = opts;
+  const { picture, source, elements, removedPlaces, details, onProgress, pictures } = opts;
   if (picture) {
     // One step, no page loop. Delete elements mean nothing on a picture; redactImage ignores them.
     const { redactImage } = await import('./redactImage.ts');
     // The source is what the session read at load, or the file itself read once more when it kept none.
     const blob = await redactImage({ bytes: await toBytes(source), type: picture }, elements);
     onProgress(1);
+    return blob;
+  }
+  if (pictures) {
+    // Picture-only export of a file pdf-lib cannot parse: removePlaces and details need a parsed document, so they are skipped.
+    // DEBT-20: lazy for the same reason as below, so pdf-lib stays out of the first download.
+    const { redactPdfAsPictures } = await import('./redact.js');
+    const { blob } = await redactPdfAsPictures(source, elements, onProgress);
     return blob;
   }
   // DEBT-20: applyPageEdits pulls in @cantoo/pdf-lib, which is only needed

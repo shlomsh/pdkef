@@ -112,6 +112,8 @@ export interface RedactState {
     handoffFailed: boolean;
     removing: boolean;
     removedNote: string | null;
+    /** A PDF pdf-lib cannot parse: which export to redo as pictures once the person agrees. */
+    picturesOffer: 'download' | 'share' | null;
   };
   view: {
     isFullscreen: boolean;
@@ -234,6 +236,8 @@ export type RedactAction =
   | { type: 'EXPORT_SAVED'; saved: SavedExport }
   | { type: 'EXPORT_DELIVERED'; announcement: string }
   | { type: 'EXPORT_FAILED'; detail: string; announcement: string }
+  | { type: 'EXPORT_PICTURES_OFFERED'; action: 'download' | 'share'; announcement: string }
+  | { type: 'EXPORT_PICTURES_DECLINED' }
   | { type: 'EXPORT_CANCELLED'; announcement: string }
   | { type: 'EXPORT_ERROR_CLEARED' }
   | { type: 'SAVED_EXPORT_DISCARDED' }
@@ -339,7 +343,7 @@ function withView(state: RedactState, patch: Partial<RedactState['view']>): Reda
 }
 
 /** The finish fields a new file starts with; `exportedForHandoff` is not here, the island's invalidation effect owns it. */
-const NO_FINISH = { handoffFailed: false, removing: false, removedNote: null } as const;
+const NO_FINISH = { handoffFailed: false, removing: false, removedNote: null, picturesOffer: null } as const;
 
 const NO_SELECTION: RedactState['selection'] = { activeBoxId: null, selectedBoxId: null };
 
@@ -561,7 +565,7 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
       return {
         ...state,
         document: { ...state.document, errorDetail: null, exportCancelled: false, status: 'redacting', progress: 0 },
-        finish: { ...state.finish, removedNote: null },
+        finish: { ...state.finish, removedNote: null, picturesOffer: null },
         view: { ...state.view, announcement: action.announcement },
       };
     case 'EXPORT_PROGRESS':
@@ -584,6 +588,15 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
         document: { ...state.document, status: 'editing', errorDetail: action.detail },
         view: { ...state.view, announcement: action.announcement },
       };
+    case 'EXPORT_PICTURES_OFFERED':
+      return {
+        ...state,
+        finish: { ...state.finish, exportedForHandoff: null, picturesOffer: action.action },
+        document: { ...state.document, status: 'editing', errorDetail: null },
+        view: { ...state.view, announcement: action.announcement },
+      };
+    case 'EXPORT_PICTURES_DECLINED':
+      return state.finish.picturesOffer === null ? state : withFinish(state, { picturesOffer: null });
     case 'EXPORT_CANCELLED':
       return {
         ...state,
