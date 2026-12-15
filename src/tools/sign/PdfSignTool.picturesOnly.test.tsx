@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import PdfSignTool from './PdfSignTool.tsx';
@@ -12,6 +12,9 @@ import { sourceIdForBytes } from '#lib/drafts/draftSourceId.ts';
 import { serveFonts } from '#editor/adapters/pdf/fontServer.test-helper.ts';
 import { loadDraft } from '#lib/drafts/draftStore.ts';
 import * as rebuildModule from './lib/rebuildAsPicturePdf.ts';
+import './lib/pdfLibReadable.ts';
+import { getPdfLib } from '#lib/pdf/pdfLib.js';
+import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import * as textItemsModule from '#lib/pdf/pdfTextItems.ts';
 import '../../test/support/realPdfjs.ts';
 import { pdfLibCannotParse } from '../../test/support/pdfLibCannotParse.ts';
@@ -37,6 +40,12 @@ serveFonts();
 vi.mock('#lib/drafts/draftStore.ts', { spy: true });
 
 describe('PdfSignTool, a file only pictures can stand in for', () => {
+  // The first test paid for loading pdf.js, pdf-lib and the probe on a slow CI runner and timed out (CI, 2026-12-15);
+  // load them once here, under the hook's own time limit, so each test measures only its own work.
+  beforeAll(async () => {
+    await Promise.all([getPdfLib(), getPdfjs()]);
+  });
+
   let harness: ToolHarness;
   let container: HTMLElement;
   const noticeDialog = () => document.querySelector<HTMLDialogElement>('dialog[aria-labelledby="sign-pictures-only-title"]');
@@ -69,16 +78,16 @@ describe('PdfSignTool, a file only pictures can stand in for', () => {
     (Array.from(document.querySelectorAll<HTMLButtonElement>('dialog button')).find((b) => b.textContent?.trim() === label))!.click();
   });
 
-  it('says so in the approved words for such a file, and not for a normal one', async () => {
+  it('says so in the approved words for such a file', async () => {
     await open(await brokenPdf(), 'no-version.pdf');
     await waitUntil(noticeOpen);
     const notice = noticeDialog()!;
     expect(notice.querySelector('h3')?.textContent).toBe('This PDF can only be used as pictures');
     expect(notice.textContent).toContain("You can still fill and sign it, and what you add stays real text. The pages themselves become pictures, so their text can't be selected or searched.");
     expect(Array.from(notice.querySelectorAll('button')).map((b) => b.textContent?.trim())).toEqual(expect.arrayContaining(['Continue', 'Choose another file']));
+  });
 
-    act(() => render(null, container));
-    container.remove();
+  it('says nothing for a normal file', async () => {
     const normal = new Uint8Array(await (await PDFDocument.create().then(async (d) => { d.addPage([300, 400]); return d.save(); }))) as Uint8Array<ArrayBuffer>;
     await open(normal, 'normal.pdf');
     await waitUntil(() => query(container, '[data-file-identity]'));
