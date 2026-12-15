@@ -40,6 +40,59 @@ export function isPdfLibParseError(error: unknown): boolean {
 
 const latin1 = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes);
 
+/** Program families, first match wins, so a specific name sits before the general one it contains. Only the token is ever sent. */
+const MAKER_FAMILIES: readonly (readonly [string, RegExp])[] = [
+  ['adobe_scan', /Adobe Scan/i],
+  ['google_docs', /Google Docs/i],
+  ['microsoft_print', /Microsoft: Print To PDF/i],
+  ['word', /Microsoft.*Word/i],
+  ['excel', /Microsoft.*Excel/i],
+  ['powerpoint', /Microsoft.*PowerPoint/i],
+  ['acrobat', /Acrobat|Adobe PDF Library|Distiller/i],
+  ['libreoffice', /LibreOffice|OpenOffice/i],
+  ['chrome', /Skia\/PDF|Chrom/i],
+  ['safari_quartz', /Quartz PDFContext|macOS|Mac OS X/i],
+  ['ghostscript', /Ghostscript/i],
+  ['itext', /iText/i],
+  ['pdfium', /PDFium/i],
+  ['pdf_lib', /pdf-lib/i],
+  ['wkhtmltopdf', /wkhtmltopdf/i],
+  ['tcpdf', /TCPDF/i],
+  ['fpdf', /\bFPDF/i],
+  ['reportlab', /ReportLab/i],
+  ['prince', /\bPrince\b/i],
+  ['latex', /pdfTeX|LuaTeX|XeTeX|dvipdfm/i],
+  ['camscanner', /CamScanner/i],
+  ['scansnap', /ScanSnap/i],
+  ['genius_scan', /Genius Scan/i],
+  ['ilovepdf', /iLovePDF/i],
+  ['smallpdf', /Smallpdf/i],
+  ['sejda', /Sejda/i],
+  ['foxit', /Foxit/i],
+  ['nitro', /Nitro/i],
+  ['pdfsam', /PDFsam/i],
+  ['canon', /\bCanon\b/i],
+  ['hp', /\bHP\b|Hewlett/i],
+  ['epson', /\bEpson\b/i],
+  ['xerox', /\bXerox\b/i],
+  ['ricoh', /\bRicoh\b/i],
+  ['kyocera', /\bKyocera\b/i],
+  ['brother', /\bBrother\b/i],
+  ['sharp', /\bSharp\b/i],
+  ['konica', /\bKonica\b/i],
+];
+
+/** Which program family wrote a literal-string entry (`/Producer (...)`) in the file's first and last 64 KiB: a name from MAKER_FAMILIES, `other`, or nothing. The string itself never leaves here, it can hold a person's file name. Pure. */
+function makerFamily(bytes: Uint8Array, key: 'Producer' | 'Creator'): string | undefined {
+  const window = 64 * 1024;
+  const text = bytes.byteLength <= 2 * window ? latin1(bytes) : `${latin1(bytes.subarray(0, window))}\n${latin1(bytes.subarray(bytes.byteLength - window))}`;
+  // A literal string up to 200 characters: any escaped character, or any character but the closing parenthesis.
+  const found = new RegExp(`/${key}\\s*\\(((?:\\\\[\\s\\S]|[^\\\\)]){0,200})\\)`).exec(text);
+  const raw = found?.[1]?.trim();
+  if (!raw) return undefined;
+  return MAKER_FAMILIES.find(([, pattern]) => pattern.test(raw))?.[0] ?? 'other';
+}
+
 /** What the file's first and last few KiB say about its structure: markers and keywords only, never content. Pure. */
 function shapeOf(bytes: Uint8Array) {
   const head = latin1(bytes.subarray(0, 1024));
@@ -59,13 +112,17 @@ function shapeOf(bytes: Uint8Array) {
 export class PdfParseFailed extends DocumentError {
   constructor({ bytes, cause }: { bytes: Uint8Array; cause: unknown }) {
     const at = cause instanceof Error ? /\(line:(\d+) col:(\d+) offset=(\d+)\)/.exec(cause.message) : null;
+    const producerFamily = makerFamily(bytes, 'Producer');
+    const creatorFamily = makerFamily(bytes, 'Creator');
     super(
       'PdfParseFailed',
       'pdf-lib could not parse the PDF',
       {
         ...(cause instanceof Error ? { library_error: cause.name } : {}),
-        ...(at ? { at_line: Number(at[1]), at_col: Number(at[2]), at_offset: Number(at[3]) } : {}),
+        ...(at ? { at_line: Number(at[1]), at_offset: Number(at[3]) } : {}),
         ...shapeOf(bytes),
+        ...(producerFamily ? { producer_family: producerFamily } : {}),
+        ...(creatorFamily ? { creator_family: creatorFamily } : {}),
       },
       { cause },
     );

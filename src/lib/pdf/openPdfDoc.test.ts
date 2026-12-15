@@ -33,7 +33,9 @@ describe('openPdfDoc', () => {
   });
 
   it('turns a file pdf-lib cannot parse into a PdfParseFailed that keeps pdf-lib\'s error and says the file\'s shape', async () => {
-    const bytes = new TextEncoder().encode('%PDF-\n1 0 obj\n<<>>\nendobj\n%%EOF');
+    // No version (header_version fixes that), and an earlier startxref with no number while the last one has its number
+    // (startxref only mends the last one): after both repairs pdf-lib still fails on the first, so none of them opens it.
+    const bytes = new TextEncoder().encode('%PDF-\n1 0 obj\n<<>>\nendobj\nstartxref\nendobj\nstartxref\n0\n%%EOF');
     const error = await openPdfDoc(bytes).catch((e: unknown) => e) as Error & { facts: Record<string, unknown> };
     expect(error.name).toBe('PdfParseFailed');
     expect((error.cause as Error).name).toBe('NumberParsingError');

@@ -11,6 +11,7 @@
  */
 import { getPdfLib } from './pdfLib.js';
 import { PdfParseFailed, isPdfLibParseError } from './pdfErrors.ts';
+import { PDF_REPAIRS } from './pdfRepairs.ts';
 import { toBytes } from '../output/toBytes.js';
 import { diagnosePageTree, repairCatalogType, repairPageParents, repairPageTree } from './pdfPageTree';
 import { reportError } from '../telemetry/errorReport';
@@ -61,9 +62,33 @@ export async function openPdfDoc(input: Input, options: OpenPdfDocOptions = {}):
   try {
     return await open(bytes, options);
   } catch (error) {
+    if (!isPdfLibParseError(error) || isPasswordFailure(error)) throw error;
     // A file pdf-lib cannot parse says what it looks like, so the next report shows its shape (Redact, 2026-12-15).
-    throw isPdfLibParseError(error) ? new PdfParseFailed({ bytes, cause: error }) : error;
+    const failure = new PdfParseFailed({ bytes, cause: error });
+    const repaired = await openRepairedCopy(bytes, options, failure);
+    if (repaired) return repaired;
+    throw failure;
   }
+}
+
+/** Repair before falling back: every repair that applies, each on the previous one's output, loading after each until one opens. It reports what broke and what fixed it, once. */
+async function openRepairedCopy(bytes: Uint8Array, options: OpenPdfDocOptions, failure: PdfParseFailed) {
+  let current = bytes;
+  const applied: string[] = [];
+  for (const { name, apply } of PDF_REPAIRS) {
+    const copy = apply(current);
+    if (!copy) continue;
+    current = copy;
+    applied.push(name);
+    try {
+      const opened = await open(current, options);
+      reportError('pdf_tool_run', failure.add({ repaired_by: applied.join('+') }), 'pdf_repaired');
+      return { ...opened, bytes: current, repaired: true };
+    } catch {
+      // expected: the damage is not all mended yet; the next repair may finish it, and none means the original error
+    }
+  }
+  return null;
 }
 
 async function open(bytes: Uint8Array, options: OpenPdfDocOptions): Promise<OpenedPdfDoc> {

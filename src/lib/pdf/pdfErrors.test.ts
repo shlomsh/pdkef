@@ -30,7 +30,7 @@ describe('PdfParseFailed', () => {
     expect(error.pillar).toBe('document');
     expect(error.cause).toBe(cause);
     expect(error.facts).toEqual({
-      library_error: 'NumberParsingError', at_line: 2, at_col: 3, at_offset: 25,
+      library_error: 'NumberParsingError', at_line: 2, at_offset: 25,
       bytes: bytes.byteLength, version: '1.7', binary_marker: true, xref: 'table', startxref: true, eof: true,
     });
   });
@@ -56,5 +56,47 @@ describe('isPdfLibParseError', () => {
       expect(isPdfLibParseError(Object.assign(new Error('x'), { name }))).toBe(false);
     }
     expect(isPdfLibParseError('x')).toBe(false);
+  });
+});
+
+describe('PdfParseFailed producer and creator families', () => {
+  const failed = (tail: string) => new PdfParseFailed({ bytes: latin1(`%PDF-\n${tail}`), cause: new Error('x') });
+
+  it('names only the family, never a document name or a year', () => {
+    const error = failed('/Producer (Acrobat Distiller 9.0 \\(Windows\\)) /Creator (Microsoft Word - Tax return 2024.docx)');
+    expect(error.facts).toMatchObject({ producer_family: 'acrobat', creator_family: 'word' });
+    expect(error.facts).not.toHaveProperty('producer');
+    expect(error.facts).not.toHaveProperty('creator');
+    for (const secret of ['Tax', 'return', '2024', 'docx', '9.0']) {
+      expect(JSON.stringify(error.facts)).not.toContain(secret);
+      expect(error.message).not.toContain(secret);
+    }
+  });
+
+  it('files an unknown maker under other, and reads the head as well as the tail', () => {
+    expect(failed('/Producer (My Own Tool 3)').facts.producer_family).toBe('other');
+    expect(failed(`/Producer (Skia/PDF m120)${' '.repeat(200_000)}`).facts.producer_family).toBe('chrome');
+  });
+
+  it('picks the first family in order: Google Docs before Chrome, Adobe Scan before Acrobat', () => {
+    expect(failed('/Producer (Skia/PDF m99 Google Docs Renderer)').facts.producer_family).toBe('google_docs');
+    expect(failed('/Creator (Adobe Scan 24.1)').facts.creator_family).toBe('adobe_scan');
+    expect(failed('/Producer (Microsoft: Print To PDF)').facts.producer_family).toBe('microsoft_print');
+  });
+
+  it('has no fact for a hex string, a string over 200 characters, or no maker at all', () => {
+    const hex = failed(`/Producer <4142> /Creator (${'b'.repeat(201)})`);
+    expect(hex.facts).not.toHaveProperty('producer_family');
+    expect(hex.facts).not.toHaveProperty('creator_family');
+    const none = failed('trailer << /Size 1 >>');
+    expect(none.facts).not.toHaveProperty('producer_family');
+    expect(none.facts).not.toHaveProperty('creator_family');
+  });
+
+  it('leaves room for repaired_by to be added after every other fact', () => {
+    const error = new PdfParseFailed({ bytes: latin1('%PDF-\n/Producer (iText) /Creator (Word)'), cause: Object.assign(new Error('x (line:2 col:3 offset=25)'), { name: 'NumberParsingError' }) });
+    error.add({ repaired_by: 'header_version+startxref' });
+    expect(error.facts.repaired_by).toBe('header_version+startxref');
+    expect(error.facts).toHaveProperty('creator_family');
   });
 });
