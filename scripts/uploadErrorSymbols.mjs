@@ -1,9 +1,12 @@
 // PDK-147: error tracking symbols. After every step that rewrites built JS (none do today) and before the precache
-// manifest hashes dist/, this stamps every built .js with PostHog chunk ids (deterministic, offline), uploads the
+// manifest hashes dist/, this stamps the built .js with PostHog chunk ids (deterministic, offline), uploads the
 // source maps the server does not already have (only when the real credentials are in the environment, i.e. Vercel
 // Production) and deletes every .map, because maps are never served.
+// A file named by its content (/_astro/: the workers) is never stamped: the build already named it, and a name must
+// always mean the same bytes, or a device that saved the file keeps a different copy under it (2026-12-14). Their
+// labels would not help anyway: a page reads only its own chunk ids, never a worker's. The build stops if one is.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +35,18 @@ export function listMaps(relativePaths) {
 }
 
 
+/** The inject command: every built JS file except the content-named ones under /_astro/. */
+export function injectArgs(dist) {
+  return ['sourcemap', 'inject', '--directory', dist, '--exclude', '**/_astro/**'];
+}
+
+const LABEL = /\/\/# chunkId=|_posthogChunkIds/;
+
+/** The content-named code files (`_astro/*.js`, `.mjs`) that carry a chunk id label, from `{ path, text }` entries. Pure. */
+export function labelledContentNamed(files) {
+  return files.filter(({ path: file, text }) => /^_astro\/[^/]+\.m?js$/.test(file) && LABEL.test(text)).map(({ path: file }) => file);
+}
+
 /** The CLI's whole environment: PATH, a throwaway HOME, and the given settings; nothing else from the build. */
 export function cliEnv(parent, settings, home) {
   return { PATH: String(parent.PATH ?? ''), HOME: home, ...settings };
@@ -52,10 +67,16 @@ function runCli(bin, args, env) {
 function main() {
   const dist = path.join(root, 'dist');
   const bin = path.join(root, 'node_modules', '.bin', 'posthog-cli');
-  const inject = runCli(bin, ['sourcemap', 'inject', '--directory', dist], INJECT_ENV);
+  const inject = runCli(bin, injectArgs(dist), INJECT_ENV);
   if (inject.status !== 0) {
     console.error(inject.stdout, inject.stderr);
     throw new Error('uploadErrorSymbols: chunk id injection failed; it changes served bytes, so the build stops');
+  }
+  const astro = path.join(dist, '_astro');
+  const codeFiles = readdirSync(astro).filter((name) => /\.m?js$/.test(name)).map((name) => ({ path: `_astro/${name}`, text: readFileSync(path.join(astro, name), 'utf8') }));
+  const labelled = labelledContentNamed(codeFiles);
+  if (labelled.length) {
+    throw new Error(`uploadErrorSymbols: a content-named file changed after the build named it, so the build stops: ${labelled.join(', ')}`);
   }
   const real = uploadEnv(process.env);
   if (!real) {
