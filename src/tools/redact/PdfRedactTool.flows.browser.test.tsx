@@ -19,6 +19,7 @@ import { installBrowserToolHarness } from '../../test/harness/browserToolHarness
 import { answerNetwork } from '../../test/support/network.browser.ts';
 import { useRedactSuite, required, query, settleUntil, buildPdf, makePdfFile, clientPoint, centerOf, percentOn } from '../../test/support/redactTool.browser.tsx';
 import numOneUrl from '../../lib/__fixtures__/num-1.pdf?url';
+import numFiveUrl from '../../lib/__fixtures__/num-5.pdf?url';
 import ownerOnlyUrl from '../../lib/__fixtures__/encrypted/owner-only.pdf?url';
 import needsPasswordUrl from '../../lib/__fixtures__/encrypted/needs-password.pdf?url';
 
@@ -325,6 +326,64 @@ describe('PdfRedactTool flows', () => {
     await act(async () => { downloadButton().click(); });
     await settleUntil('the saved name', () => s.container.textContent.includes('Saved Board minutes.pdf'))
     expect(downloads.map((d) => d.name)).toEqual(['redacted_test_secret.pdf', 'redacted_test_secret.pdf', 'Board minutes.pdf']);
+  });
+
+  it('a PDF that pdf.js opens and pdf-lib cannot parse says so at open, keeps the file on Escape, and Download saves it as pictures first time', async () => {
+    // The header with no version: pdf.js recovers it, pdf-lib throws.
+    const source = new Uint8Array(await (await fetch(numFiveUrl)).arrayBuffer());
+    const headerEnd = source.indexOf(0x0a);
+    const broken = new Uint8Array([...new TextEncoder().encode('%PDF-'), ...source.subarray(headerEnd)]);
+    expect(new TextDecoder().decode(broken.subarray(0, 6))).toBe('%PDF-\n');
+    await expect(PDFDocument.load(broken.slice())).rejects.toThrow();
+    const task = (await loadPdfjs()).getDocument({ data: broken.slice() });
+    const sourcePages = (await task.promise).numPages;
+    await task.destroy();
+    expect(sourcePages).toBe(5);
+
+    const noticeDialog = () => document.querySelector<HTMLDialogElement>('dialog[aria-labelledby="redact-pictures-only-title"]');
+    const buttonsOf = (dialog: HTMLDialogElement) => Array.from(dialog.querySelectorAll('button')).map((b) => b.textContent?.trim());
+    const drawArea = await loadFileWithoutArming(new File([broken], 'no-version.pdf', { type: 'application/pdf' }));
+    expect(s.container.querySelectorAll('canvas').length).toBeGreaterThan(0);
+    await settleUntil('the pictures-only notice', () => noticeDialog()?.open === true);
+    const notice = required(noticeDialog(), 'notice dialog');
+    expect(notice.querySelector('h3')?.textContent).toBe('This PDF can only be saved as pictures');
+    expect(buttonsOf(notice)).toEqual(expect.arrayContaining(['Continue', 'Choose another file']));
+
+    // Escape counts as Continue: the dialog closes and the file stays open.
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+    await settleUntil('the notice to close', () => noticeDialog()?.open === false);
+    expect(s.container.querySelector('.redact-draw-area')).toBe(drawArea);
+    expect(s.container.querySelector('[data-workspace]')).not.toBeNull();
+
+    // Details say so in one line; there is no sheet to open, so the line is the whole of it.
+    expect(query(s.container, '[data-details-unavailable]').textContent).toBe('Not available for this file.');
+
+    await armTool('Blackout');
+    await drawBox(drawArea, 50, 200, 200, 500);
+    expect(query(s.container, '[data-redact-count]').textContent).toBe('Saves with 1 box');
+    await act(async () => { downloadButton().click(); });
+    await settleUntil('the download or a failure', () => downloads.length === 1 || s.container.textContent.includes('Could not export') || s.container.textContent.includes('The download stopped.'));
+    expect(s.container.textContent).not.toContain('Could not export');
+    expect(s.container.textContent).not.toContain('The download stopped.');
+    expect(s.container.querySelector('[role="alert"]')).toBeNull();
+    // Detected at open, so no export-time offer.
+    expect(document.querySelector('dialog[aria-labelledby="redact-pictures-title"]')?.hasAttribute('open') ?? false).toBe(false);
+    expect(noticeDialog()?.open ?? false).toBe(false);
+    expect(downloads.map((d) => d.name)).toEqual(['redacted_no-version.pdf']);
+
+    const saved = await (await savedFile(0)).arrayBuffer();
+    const out = await PDFDocument.load(saved.slice(0));
+    expect(out.getPageCount()).toBe(sourcePages);
+    for (const page of out.getPages()) {
+      const xObjects = required(page.node.Resources(), 'page resources').lookup(PDFName.of('XObject'), PDFDict);
+      expect(xObjects.keys()).toHaveLength(1);
+    }
+    const reread = (await loadPdfjs()).getDocument({ data: new Uint8Array(saved.slice(0)) });
+    const doc = await reread.promise;
+    for (let n = 1; n <= doc.numPages; n += 1) {
+      expect((await (await doc.getPage(n)).getTextContent()).items).toHaveLength(0);
+    }
+    await reread.destroy();
   });
 
   it('a valid PDF is shared, and a file that can no longer be read still exports twice from the held bytes', async () => {
