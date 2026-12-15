@@ -1,3 +1,4 @@
+import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
@@ -220,9 +221,9 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   // We need pdf.js to render pages to an image canvas for flattening
   const pdfjs = await getPdfjs();
   const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
-  const pdfjsDoc = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_redact_export_open', {
+  const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_export', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_export_open', {
     progress: pdfjsProgress(loadingTask),
-    facts: () => ({ bytes: bytes.byteLength, elements: elements.length }),
+    facts: () => ({ elements: elements.length }),
   });
 
   const covered = new Map();

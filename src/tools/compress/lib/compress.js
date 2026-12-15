@@ -1,3 +1,4 @@
+import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
@@ -40,9 +41,8 @@ export async function compressPdf(file, { level = 'medium', onProgress } = {}) {
   const { PDFDocument } = await getPdfLib();
   const bytes = await toBytes(file);
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
-  const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_compress_open', {
+  const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'compress', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_compress_open', {
     progress: pdfjsProgress(loadingTask),
-    facts: () => ({ bytes: bytes.byteLength }),
   });
 
   const pdfDoc = await PDFDocument.create();
@@ -192,9 +192,8 @@ export async function compressPdfToTarget(file, { targetKB, onProgress } = {}) {
   const { PDFDocument } = await getPdfLib();
   const bytes = await toBytes(file);
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
-  const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_compress_reopen', {
+  const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'compress_reopen', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_compress_reopen', {
     progress: pdfjsProgress(loadingTask),
-    facts: () => ({ bytes: bytes.byteLength }),
   });
 
   try {

@@ -2,9 +2,9 @@
 // the visit, and given up on, for good, where it cannot do the work as the main thread would. A job the
 // worker cannot take comes back as NO_WORKER, and the caller runs it on the main thread instead.
 import type { PageHeartbeat, PageJob, PageJobResult, PageReply } from './protocol.ts';
-import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { ScanPageJobTimedOut, ScanPageWorkerRetired } from './pageWorkErrors.ts';
 import { PROBE_MS, canStartWorker, supervise, type Phase, type Signal } from './workerSupervisor.ts';
 
 export const NO_WORKER = Symbol('NO_WORKER');
@@ -29,14 +29,14 @@ function send(worker: Worker, job: PageJob): Promise<unknown> {
     waiting.set(id, { resolve, reject });
     worker.postMessage({ id, job });
   });
-  const guarded = withDeadline(reply, JOB_DEADLINE_MS, 'pdf_tool_run', 'deadline_scan_page_job', {
+  const guarded = withDeadline(reply, new ScanPageJobTimedOut({ limitMs: JOB_DEADLINE_MS, ceilingMs: JOB_CEILING_MS, jobKind }), 'pdf_tool_run', 'deadline_scan_page_job', {
     progress: (restart) => { restarts.set(id, restart); },
     // A heartbeat proves the worker is alive, not that this job moves: five minutes is the most any page takes.
     max: JOB_CEILING_MS,
     facts: () => ({ job_kind: jobKind, jobs_waiting: waiting.size }),
   }).finally(() => restarts.delete(id));
   return guarded.catch((error: unknown) => {
-    if (error instanceof Error && error.name === 'DeadlineExceeded') retire(worker, 'deadline', 'working', jobKind);
+    if (error instanceof ScanPageJobTimedOut) retire(worker, 'deadline', 'working', jobKind);
     throw error;
   });
 }
@@ -49,12 +49,7 @@ const causeOf = (signal: Signal): string => (
 function retire(worker: Worker, cause: string, phase: Phase | 'working', jobKind = 'none'): null {
   if (!retired.has(worker)) {
     retired.add(worker);
-    const stopped = new DiagnosedError('WorkerRetired', 'the page worker was retired', {
-      cause,
-      phase,
-      jobs_dropped: waiting.size,
-      job_kind: jobKind,
-    });
+    const stopped = new ScanPageWorkerRetired({ cause, phase, jobsDropped: waiting.size, jobKind });
     reportError('pdf_tool_run', stopped, 'scan_worker_retired');
   }
   worker.terminate();

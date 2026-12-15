@@ -76,7 +76,7 @@ describe('PdfToImageTool on the real canvas', () => {
     const sources = await Promise.all(vi.mocked(openThumbnailSource).mock.results.map((result) => result.value));
     const states = await Promise.all(sources.map((source) => source.render(0).then(
       () => 'open',
-      (error: Error) => (error.name === 'ThumbnailAfterDestroy' ? 'destroyed' : `failed: ${error.message}`),
+      (error: Error) => (error.name === 'ThumbnailRenderAfterDestroy' ? 'destroyed' : `failed: ${error.message}`),
     )));
     expect(states.filter((state) => state === 'open')).toHaveLength(1);
     expect(states.filter((state) => state !== 'open' && state !== 'destroyed')).toEqual([]);

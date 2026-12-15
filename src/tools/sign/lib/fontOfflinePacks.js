@@ -1,5 +1,19 @@
 import { FONT_BY_FAMILY, isPrecachedFontFile } from '#lib/fonts/fontManifest.ts';
-import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
+import { CodeError } from '#lib/telemetry/diagnosedError.ts';
+
+/** The browser has no service worker or message channel to set offline fonts up with. */
+class SignOfflineFontsUnavailable extends CodeError {
+  constructor({ hasController, hasMessageChannel }) {
+    super('SignOfflineFontsUnavailable', 'Offline font setup is unavailable in this browser.', { has_controller: hasController, has_message_channel: hasMessageChannel });
+  }
+}
+
+/** The service worker answered that it could not update the offline fonts; its text is the cause. */
+class SignOfflineFontsUpdateFailed extends CodeError {
+  constructor({ packs, type, cause }) {
+    super('SignOfflineFontsUpdateFailed', 'Could not update offline fonts.', { packs, type }, cause ? { cause } : undefined);
+  }
+}
 
 export const FONT_PACK_MESSAGE = Object.freeze({
   status: 'pdkef:font-pack-status',
@@ -31,7 +45,7 @@ async function serviceWorkerTarget() {
 async function requestWorker(type, packs) {
   const worker = await serviceWorkerTarget();
   if (!worker || typeof MessageChannel === 'undefined') {
-    throw new DiagnosedError('OfflineFontsUnavailable', 'Offline font setup is unavailable in this browser.', { has_controller: !!worker, has_message_channel: typeof MessageChannel !== 'undefined' });
+    throw new SignOfflineFontsUnavailable({ hasController: !!worker, hasMessageChannel: typeof MessageChannel !== 'undefined' });
   }
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
@@ -39,7 +53,7 @@ async function requestWorker(type, packs) {
       channel.port1.close();
       if (data?.ok) resolve(data);
       // The worker's own error text stays as the cause, so a report keeps what the worker said.
-      else reject(new DiagnosedError('OfflineFontsUpdateFailed', 'Could not update offline fonts.', { packs: packs.length, type }, data?.error ? { cause: new Error(String(data.error)) } : undefined));
+      else reject(new SignOfflineFontsUpdateFailed({ packs: packs.length, type, cause: data?.error ? new Error(String(data.error)) : undefined }));
     };
     worker.postMessage({ type, packs }, [channel.port2]);
   });

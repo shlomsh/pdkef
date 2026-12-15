@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportError } from './errorReport.ts';
 import { reportSavedFileChecks, resetSavedFileChecksForTest } from './swFileCheckReport.ts';
-import { DiagnosedError } from './diagnosedError.ts';
+import { CodeError } from './diagnosedError.ts';
 
 vi.mock('./errorReport.ts', { spy: true });
 
@@ -45,9 +45,9 @@ describe('reportSavedFileChecks', () => {
     const [area, error, step] = vi.mocked(reportError).mock.calls[0]!;
     expect(area).toBe('chunk_load');
     expect(step).toBe('sw_pdfjs_worker_served');
-    expect(error).toBeInstanceOf(DiagnosedError);
-    expect((error as DiagnosedError).name).toBe('StaleCodeServed');
-    expect((error as DiagnosedError).facts).toEqual({
+    expect(error).toBeInstanceOf(CodeError);
+    expect((error as CodeError).name).toBe('StaleCodeFileServed');
+    expect((error as CodeError).facts).toEqual({
       file: 'pdfjsWorker.A1.js', have_hash: '0f3a9c1e22b4d5e6', have_bytes: 1000, want_hash: '9e8d7c6b5a493827', want_bytes: 1200,
       from_build: 'c16-oldbuild', from_commit: 'abc1234', to_build: 'c16-newbuild',
     });
@@ -60,11 +60,11 @@ describe('reportSavedFileChecks', () => {
     const message = (vi.mocked(reportError).mock.calls[0]![1] as Error).message.slice(0, 200);
     for (const part of ['from_commit=abc1234', 'from_build=c16-2fbc50a0ed20', 'to_build=c16-9a8b7c6d5e4f', 'have_bytes=1000', 'want_bytes=1200']) expect(message).toContain(part);
   });
-  it('names a copy kept after a failed download StaleCodeKept', async () => {
+  it('names a copy kept after a failed download StaleCodeFileKept', async () => {
     stubCaches({ b1: { v: 2, hits: [hit('app.A1.css', 'kept', { kind: 'css' })] } });
     await reportSavedFileChecks();
     const [, error, step] = vi.mocked(reportError).mock.calls[0]!;
-    expect((error as Error).name).toBe('StaleCodeKept');
+    expect((error as Error).name).toBe('StaleCodeFileKept');
     expect(step).toBe('sw_css_kept');
   });
   it('skips invalid and old-format hits silently', async () => {

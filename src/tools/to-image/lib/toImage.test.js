@@ -152,7 +152,7 @@ describe('convertPdfToImages when pdf.js never opens the file', () => {
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real PDF makes pdf.js hang forever, and a never-settling open is the case under test.
       vi.mocked(getDocument).mockReturnValueOnce({ promise: new Promise(() => {}), destroy: async () => {} });
       const file = new File([new Uint8Array([1, 2, 3])], 'x.pdf', { type: 'application/pdf' });
-      const run = expect(convertPdfToImages(file)).rejects.toMatchObject({ name: 'DeadlineExceeded' });
+      const run = expect(convertPdfToImages(file)).rejects.toMatchObject({ name: 'PdfOpenTimedOut' });
       await vi.advanceTimersByTimeAsync(60_000);
       await run;
     } finally {

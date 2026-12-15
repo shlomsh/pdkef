@@ -1,3 +1,4 @@
+import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
@@ -184,9 +185,9 @@ export default function useDeletePreviews(
           changedPages.map(async (pageIndex) => {
             const bytes = await buildDeletePreviewPage(sourceDoc, pageIndex, byPage.get(pageIndex)!);
             const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
-            const proxy = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_redact_preview_open', {
+            const proxy = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_preview', limitMs: 20_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_preview_open', {
               progress: pdfjsProgress(loadingTask),
-              facts: () => ({ bytes: bytes.byteLength, changed_pages: changedPages.length, page_index: pageIndex }),
+              facts: () => ({ changed_pages: changedPages.length, page_index: pageIndex }),
             });
             return [pageIndex, proxy] as const;
           }),

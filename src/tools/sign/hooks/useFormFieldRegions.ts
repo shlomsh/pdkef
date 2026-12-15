@@ -7,7 +7,7 @@ import { pageTextDirection } from '#editor/text/textDirection.js';
 import { readTextItems } from '#lib/pdf/pdfTextItems.ts';
 import { describeFormDetectionFailure } from '../lib/formDetectionDetail.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import type { PageKind, FormDetectionMissing } from '#lib/telemetry/maintenanceEventSchema.ts';
 
 /** A page-percent `{left, top, width, height}` box - what `toPagePercentBox`
@@ -189,10 +189,17 @@ function whichPreconditionMissing(
   return missing.length === 1 ? missing[0] : 'several';
 }
 
+/** The form field check could not start because the file, its pages or the document was missing. */
+class SignFieldCheckNotStarted extends DocumentError {
+  constructor({ bytes, pages, hasDocument, missing }: { bytes: number; pages: number; hasDocument: boolean; missing: string }) {
+    super('SignFieldCheckNotStarted', 'form field check did not start', { bytes, pages, has_document: hasDocument, missing });
+  }
+}
+
 /** The reason text stays on the device (console); only the closed value of what was missing is sent. */
 function warnNotStarted(reason: string, missing: FormDetectionMissing, facts: { bytes: number; pages: number; has_document: boolean }): void {
   console.warn(reason);
-  const notStarted = new DiagnosedError('FieldCheckNotStarted', 'form field check did not start', { ...facts, missing });
+  const notStarted = new SignFieldCheckNotStarted({ bytes: facts.bytes, pages: facts.pages, hasDocument: facts.has_document, missing });
   reportError('sign_form_detection', notStarted, `not_started_${missing}`);
 }
 

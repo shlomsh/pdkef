@@ -1,6 +1,6 @@
 import type { MutableRef } from 'preact/hooks';
 import { moveEntry } from '#lib/pages/pageOrder.js';
-import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { reportEdit } from '#lib/telemetry/productAnalytics.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
@@ -16,6 +16,13 @@ import type { Spine } from '#lib/pageEnhance/spine.ts';
 import { afterRemoval, newPage, patchPage, restoredPages, splitPage, tileDelta, turnPage } from '../lib/scanPages.ts';
 import { englishScanMessages as t } from '../messages.ts';
 import type { HeldRemoval, PageResult, ScanPage, ScanWork } from './scanWork.ts';
+
+/** Splitting a sheet at the spine gave fewer than two pages. */
+class ScanSplitTooFewPages extends DocumentError {
+  constructor({ quads, sheetBytes, spineTop, spineBottom }: { quads: number; sheetBytes: number; spineTop: number; spineBottom: number }) {
+    super('ScanSplitTooFewPages', 'the split gave fewer than two pages', { quads, sheet_bytes: sheetBytes, spine_top: spineTop, spine_bottom: spineBottom });
+  }
+}
 
 interface DropHost {
   work: ScanWork;
@@ -302,11 +309,11 @@ export function createEditActions(input: EditActionsInput) {
     work.enqueue(async () => (await loadPipeline()).splitQuads(work.previewBlobs.get(page.id) ?? page.file, spine))
       .then((quads) => {
         if (quads.length < 2) {
-          throw new DiagnosedError('SplitTooFewPages', 'the split gave fewer than two pages', {
+          throw new ScanSplitTooFewPages({
             quads: quads.length,
-            sheet_bytes: (work.previewBlobs.get(page.id) ?? page.file).size,
-            spine_top: Math.round(spine.top * 1000) / 1000,
-            spine_bottom: Math.round(spine.bottom * 1000) / 1000,
+            sheetBytes: (work.previewBlobs.get(page.id) ?? page.file).size,
+            spineTop: Math.round(spine.top * 1000) / 1000,
+            spineBottom: Math.round(spine.bottom * 1000) / 1000,
           });
         }
         return quads;

@@ -70,7 +70,7 @@ describe('useRedactExport stall watchdog (PDK-146)', () => {
     await pastDeadline();
     expect(stalls()).toHaveLength(1);
     expect(stalls()[0]![0]).toBe('redact');
-    expect((stalls()[0]![1] as Error).name).toBe('StepStalled');
+    expect((stalls()[0]![1] as Error).name).toBe('RedactExportStalled');
   });
 
   it('reports nothing for a run that finishes', async () => {

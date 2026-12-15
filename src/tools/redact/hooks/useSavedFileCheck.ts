@@ -7,7 +7,14 @@ import type { CheckBox, CheckTerm, TermResult } from '../lib/check/types.ts';
 import { termFinder } from '../lib/find/finders.ts';
 import type { MeasureText } from '../lib/find/matchBoxes.ts';
 import { dropCause, reportError } from '#lib/telemetry/errorReport.ts';
-import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+
+/** A detail marked for removal was still in the saved file. */
+class RedactTraceSurvivedExport extends DocumentError {
+  constructor({ labels, traces, picturePages, heldBytes, savedBytes, boxes }: { labels: number; traces: number; picturePages: number; heldBytes: number; savedBytes: number; boxes: number }) {
+    super('RedactTraceSurvivedExport', 'trace survived export', { labels, traces, picture_pages: picturePages, held_bytes: heldBytes, saved_bytes: savedBytes, boxes });
+  }
+}
 import { changesSummary, survivedAlways, survivedDetails, survivorLabel } from '../lib/details/describeDetails.ts';
 import type { DetailRow } from '../lib/details/describeDetails.ts';
 import type { DetailEdits } from '../lib/detailEdits.js';
@@ -109,7 +116,7 @@ export default function useSavedFileCheck({
         const changes = changesSummary(detailRows, detailEdits, t);
         if (labels.length > 0) {
           announce?.(detailsSurvivedAnnouncement(labels.join(', '), t));
-          reportError('redact', new DiagnosedError('TraceSurvivedExport', 'trace survived export', { labels: labels.length, traces: survivedIds.length, picture_pages: picturePages.length, held_bytes: heldBytes.byteLength, saved_bytes: savedBytes.byteLength, boxes: boxes.length }), 'export_trace_survived');
+          reportError('redact', new RedactTraceSurvivedExport({ labels: labels.length, traces: survivedIds.length, picturePages: picturePages.length, heldBytes: heldBytes.byteLength, savedBytes: savedBytes.byteLength, boxes: boxes.length }), 'export_trace_survived');
         } else if (changes) {
           announce?.(detailsChangedAnnouncement(changes, t));
         }

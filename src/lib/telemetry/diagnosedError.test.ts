@@ -1,30 +1,61 @@
 import { describe, expect, it } from 'vitest';
-import { DiagnosedError, diagnosisOf } from './diagnosedError.ts';
+import { CodeError, DocumentError, WorkError, diagnosisOf, type Facts } from './diagnosedError.ts';
 
-const cleanFacts = (facts: unknown) => new DiagnosedError('X', 'x', facts as never).facts;
+class Sample extends CodeError {
+  constructor(name: string, what: string, facts: Facts = {}, options?: ErrorOptions) {
+    super(name, what, facts, options);
+  }
+}
+class SampleOpenTimedOut extends DocumentError {
+  constructor({ limitMs, bytes }: { limitMs: number; bytes: number }) {
+    super('SampleOpenTimedOut', 'sample open hit its time limit', { bytes }, { limitMs });
+  }
+}
+class SampleStoreStalled extends WorkError {
+  constructor() {
+    super('SampleStoreStalled', 'sample store did not finish');
+  }
+}
+const cleanFacts = (facts: unknown) => new Sample('X', 'x', facts as never).facts;
 
 describe('DiagnosedError', () => {
   it('names the error and puts the facts in its message, in the order given', () => {
-    const error = new DiagnosedError('StepStalled', 'stall_run did not finish', { limit_ms: 60000, elapsed_ms: 63210, pages: 12 });
+    const error = new Sample('StepStalled', 'stall_run did not finish', { limit_ms: 60000, elapsed_ms: 63210, pages: 12 });
     expect(error.name).toBe('StepStalled');
     expect(error.message).toBe('stall_run did not finish: limit_ms=60000 elapsed_ms=63210 pages=12');
     expect(error).toBeInstanceOf(Error);
   });
 
   it('is just the sentence when there are no facts', () => {
-    expect(new DiagnosedError('WorkerRetired', 'worker retired').message).toBe('worker retired');
+    expect(new Sample('WorkerRetired', 'worker retired').message).toBe('worker retired');
   });
 
   it('keeps a cause', () => {
     const cause = new Error('inner');
-    expect(new DiagnosedError('X', 'outer', {}, { cause }).cause).toBe(cause);
+    expect(new Sample('X', 'outer', {}, { cause }).cause).toBe(cause);
   });
 
   it('adds facts learnt later and rewrites the message', () => {
-    const error = new DiagnosedError('DeadlineExceeded', 'deadline_compress_open hit its limit', { limit_ms: 60000 });
+    const error = new Sample('DeadlineExceeded', 'deadline_compress_open hit its limit', { limit_ms: 60000 });
     error.add({ elapsed_ms: 60012, restarts: 3 });
     expect(error.facts).toEqual({ limit_ms: 60000, elapsed_ms: 60012, restarts: 3 });
     expect(error.message).toBe('deadline_compress_open hit its limit: limit_ms=60000 elapsed_ms=60012 restarts=3');
+  });
+});
+
+describe('the pillar bases', () => {
+  it('give each case its pillar, and a time limit its limit as a field and the first fact', () => {
+    const timedOut = new SampleOpenTimedOut({ limitMs: 60000, bytes: 512 });
+    expect(timedOut).toBeInstanceOf(DocumentError);
+    expect(timedOut).toBeInstanceOf(Error);
+    expect(timedOut.pillar).toBe('document');
+    expect(timedOut.name).toBe('SampleOpenTimedOut');
+    expect(timedOut.limitMs).toBe(60000);
+    expect(timedOut.message).toBe('sample open hit its time limit: limit_ms=60000 bytes=512');
+    const stalled = new SampleStoreStalled();
+    expect(stalled.pillar).toBe('work');
+    expect(stalled.limitMs).toBeUndefined();
+    expect(new Sample('X', 'x').pillar).toBe('code');
   });
 });
 
@@ -60,7 +91,7 @@ describe('cleanFacts', () => {
 
 describe('diagnosisOf', () => {
   it('reads the sentence and facts of a DiagnosedError', () => {
-    expect(diagnosisOf(new DiagnosedError('X', 'what happened', { n: 1 }))).toEqual({ what: 'what happened', facts: { n: 1 } });
+    expect(diagnosisOf(new Sample('X', 'what happened', { n: 1 }))).toEqual({ pillar: 'code', what: 'what happened', facts: { n: 1 } });
   });
 
   it('is undefined for any other error or value', () => {

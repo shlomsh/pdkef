@@ -61,7 +61,7 @@ describe('probeEncryption when pdf.js never answers', () => {
     const destroy = vi.fn(async () => {});
     const stub = (async () => ({ getDocument: () => ({ promise: new Promise(() => {}), destroy }) })) as never;
     const probe = probeEncryption(new Uint8Array([1]), stub);
-    const settled = expect(probe).rejects.toMatchObject({ name: 'DeadlineExceeded' });
+    const settled = expect(probe).rejects.toMatchObject({ name: 'PdfOpenTimedOut' });
     await vi.advanceTimersByTimeAsync(60_000);
     await settled;
     expect(destroy).toHaveBeenCalled();

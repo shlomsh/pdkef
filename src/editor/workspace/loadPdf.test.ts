@@ -255,7 +255,7 @@ describe('loadPdf lifecycle', () => {
 
   // A hung open used to be invisible to us: the timeout told the person but reported nothing.
   describe('a timed-out open is reported with the stage it stuck at', () => {
-    it('stuck parsing: one report, step load_timeout_parse, named PdfOpenTimeout', async () => {
+    it('stuck parsing: one report, step load_timeout_parse, named PdfOpenTimedOut', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
       try {
         vi.mocked(reportError).mockClear();
@@ -267,7 +267,7 @@ describe('loadPdf lifecycle', () => {
         expect(reportError).toHaveBeenCalledOnce();
         const [kind, error, step] = vi.mocked(reportError).mock.calls[0];
         expect(kind).toBe('pdf_render');
-        expect((error as Error).name).toBe('PdfOpenTimeout');
+        expect((error as Error).name).toBe('PdfOpenTimedOut');
         expect(step).toBe('load_timeout_parse');
       } finally {
         vi.useRealTimers();
@@ -288,7 +288,7 @@ describe('loadPdf lifecycle', () => {
         expect(reportError).toHaveBeenCalledOnce();
         const [kind, error, step] = vi.mocked(reportError).mock.calls[0];
         expect(kind).toBe('pdf_render');
-        expect((error as Error).name).toBe('PdfOpenTimeout');
+        expect((error as Error).name).toBe('PdfOpenTimedOut');
         expect(step).toBe('load_timeout_pdfjs_import');
       } finally {
         vi.useRealTimers();

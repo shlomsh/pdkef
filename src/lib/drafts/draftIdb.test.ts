@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../telemetry/errorReport.ts', { spy: true });
 
 import { reportError } from '../telemetry/errorReport.ts';
-import { hasIndexedDB, reportStoreError, withStore } from './draftIdb.ts';
+import { DraftStoreOpenTimedOut, hasIndexedDB, reportStoreError, withStore } from './draftIdb.ts';
 
 describe('draftIdb', () => {
   afterEach(() => { vi.mocked(reportError).mockClear(); });
@@ -12,8 +12,8 @@ describe('draftIdb', () => {
   it('does not report the two environment errors', () => {
     reportStoreError('drafts', Object.assign(new Error('x'), { name: 'InvalidStateError' }), 'open');
     reportStoreError('drafts', Object.assign(new Error('x'), { name: 'UnknownError' }), 'open');
-    // a DeadlineExceeded was already reported by withDeadline under its own step (PDK-147)
-    reportStoreError('drafts', Object.assign(new Error('x'), { name: 'DeadlineExceeded' }), 'save');
+    // a DraftStoreOpenTimedOut was already reported by withDeadline under its own step (PDK-147)
+    reportStoreError('drafts', new DraftStoreOpenTimedOut({ limitMs: 10_000, dbVersion: 1 }), 'save');
     expect(reportError).not.toHaveBeenCalled();
   });
 
@@ -39,8 +39,8 @@ describe('draftIdb', () => {
       await vi.advanceTimersByTimeAsync(9_999);
       expect(open).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(1);
-      expect(await caught).toMatchObject({ name: 'DeadlineExceeded' });
-      expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'DeadlineExceeded' }), 'deadline_idb_open');
+      expect(await caught).toMatchObject({ name: 'DraftStoreOpenTimedOut', pillar: 'work' });
+      expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'DraftStoreOpenTimedOut' }), 'deadline_idb_open');
       const second = withStore('readonly', () => 1).catch(() => undefined);
       expect(open).toHaveBeenCalledTimes(2);
       await vi.advanceTimersByTimeAsync(10_000);
@@ -55,9 +55,9 @@ describe('draftIdb', () => {
       const pending = withStore('readonly', () => 1).catch((e: Error) => e);
       (request.onblocked as () => void)();
       expect(reportError).toHaveBeenCalledTimes(1);
-      expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'IdbOpenBlocked' }), 'idb_open_blocked');
+      expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'DraftStoreOpenBlocked' }), 'idb_open_blocked');
       await vi.advanceTimersByTimeAsync(10_000);
-      expect(await pending).toMatchObject({ name: 'DeadlineExceeded' });
+      expect(await pending).toMatchObject({ name: 'DraftStoreOpenTimedOut' });
     });
 
     it('reports a slow transaction after 10 s but lets it finish, then closes the connection', async () => {
@@ -69,7 +69,7 @@ describe('draftIdb', () => {
       vi.stubGlobal('indexedDB', { open: () => { const r: Record<string, unknown> = {}; queueMicrotask(() => { r.result = db; (r.onsuccess as () => void)(); }); return r; } });
       const saving = withStore('readwrite', () => 'saved');
       await vi.advanceTimersByTimeAsync(10_000);
-      expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'StepStalled' }), 'stall_idb_tx');
+      expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'DraftStoreTransactionStalled' }), 'stall_idb_tx');
       (tx.oncomplete as () => void)(); // the slow save commits after all
       await expect(saving).resolves.toBe('saved');
       expect(close).toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe('draftIdb', () => {
       vi.stubGlobal('indexedDB', { open: () => request });
       const caught = withStore('readonly', () => 1).catch((e: Error) => e);
       await vi.advanceTimersByTimeAsync(10_000);
-      expect(await caught).toMatchObject({ name: 'DeadlineExceeded' });
+      expect(await caught).toMatchObject({ name: 'DraftStoreOpenTimedOut' });
       request.result = { close };
       (request.onsuccess as () => void)();
       await vi.advanceTimersByTimeAsync(0);

@@ -5,7 +5,7 @@
  */
 
 import type { ErrorReport } from './errorReportSchema.ts';
-import type { Facts } from './diagnosedError.ts';
+import type { Diagnosis } from './diagnosedError.ts';
 
 declare global {
   // Set by the chunk-id snippet every built JS file carries: an `Error().stack` string -> chunk id.
@@ -53,7 +53,7 @@ export function toExceptionEvent(
   report: ErrorReport,
   origin: string,
   chunkIds: Map<string, string>,
-  diagnosis?: { what: string; facts: Facts },
+  diagnosis?: Diagnosis,
 ): { name: '$exception'; properties: Record<string, unknown> } {
   // PostHog reads oldest call first, the throwing frame last.
   const frames = [...report.stack].reverse().map((frame) => toFrame(frame, origin, chunkIds));
@@ -82,12 +82,13 @@ export function toExceptionEvent(
   };
 }
 
-function grouping(report: ErrorReport, { what, facts }: { what: string; facts: Facts }): Record<string, unknown> {
+function grouping(report: ErrorReport, { pillar, what, facts }: Diagnosis): Record<string, unknown> {
   const tool = toolSlug(report.tool);
   return {
     $exception_fingerprint: `${report.name}|${report.step}|${tool}`,
     $issue_name: `${report.name} at ${report.step} on ${tool}`,
     $issue_description: what,
+    pillar,
     ...(Object.keys(facts).length ? { facts } : {}),
   };
 }

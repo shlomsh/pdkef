@@ -6,26 +6,27 @@
  */
 import { reportError } from './errorReport.ts';
 import type { ErrorArea } from './errorReportSchema.ts';
-import { DiagnosedError, type Facts } from './diagnosedError.ts';
+import type { Facts, TimedError } from './diagnosedError.ts';
 
 const LATE_FIRE_MS = 5_000;
 
 /**
- * `step` must match the report STEP pattern; callers use `stall_<what>`. The error is made at the call, so its
- * stack names the caller; `facts` is read when the time is up and adds what the caller knows then.
+ * `step` must match the report STEP pattern; callers use `stall_<what>`. `stalled` is the case's own error (a
+ * ToolRunStalled, a DraftStoreTransactionStalled...), made by the caller so its stack names it; its `limitMs` is the
+ * time allowed. `facts` is read when the time is up and adds what the caller knows then.
  */
 export function watchStep(
   area: ErrorArea,
   step: string,
-  ms: number,
+  stalled: TimedError,
   now: () => number = () => performance.now(),
   facts?: () => Facts,
 ): { done(): void } {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
+    const ms = stalled.limitMs;
     const start = now();
     const deadline = start + ms;
-    const stalled = new DiagnosedError('StepStalled', `${step} did not finish`, { limit_ms: ms });
     timer = setTimeout(() => {
       try {
         if (now() - deadline > LATE_FIRE_MS) return;
@@ -47,9 +48,10 @@ export function watchStep(
 
 /**
  * A time limit for work that can hang (PDK-147): the work's own result or rejection when it settles in time;
- * otherwise a `DeadlineExceeded` rejection, reported once under the caller's area and step, so the tool shows
+ * otherwise `exceeded`, the case's own error (a PdfOpenTimedOut, a ScanPageJobTimedOut...) with the time allowed as its
+ * `limitMs`, reported once under the caller's area and step, so the tool shows
  * its normal error instead of waiting forever and we learn where it stopped. The error is made when the limit
- * is set, so its stack names the caller. A timer that fires long after its deadline (a sleeping laptop, a
+ * is set, by the caller, so its stack names the caller. A timer that fires long after its deadline (a sleeping laptop, a
  * throttled tab) waits another full span rather than failing work that was simply paused. With `progress`,
  * the limit is on silence, not on total time: the caller hooks the given `restart` to whatever says the work
  * is still moving (pdf.js loading progress, a worker's heartbeat), so slow work that keeps moving never fails
@@ -62,7 +64,7 @@ export function watchStep(
  */
 export function withDeadline<T>(
   work: Promise<T>,
-  ms: number,
+  exceeded: TimedError,
   area: ErrorArea,
   step: string,
   {
@@ -77,10 +79,8 @@ export function withDeadline<T>(
     facts?: () => Facts;
   } = {},
 ): Promise<T> {
-  const exceeded = new DiagnosedError('DeadlineExceeded', `${step} hit its time limit`, {
-    limit_ms: ms,
-    ...(max !== undefined ? { ceiling_ms: max } : {}),
-  });
+  const ms = exceeded.limitMs;
+  if (max !== undefined) exceeded.add({ ceiling_ms: max });
   const start = now();
   let lastSignal = start;
   let restarts = 0;

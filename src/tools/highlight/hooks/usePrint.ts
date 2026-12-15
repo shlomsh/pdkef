@@ -4,7 +4,14 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { EditorElement } from '#editor/model/editorModel.ts';
 import type { PageTurns } from '#editor/geometry/pageTurn.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+
+/** The print sheets were not ready within their time limit. */
+class HighlightPrintSheetsNotReady extends DocumentError {
+  constructor({ limitMs, elements, pages, pageTurns, hasPencil }: { limitMs: number; elements: number; pages: number; pageTurns: number; hasPencil: boolean }) {
+    super('HighlightPrintSheetsNotReady', 'The print sheets were not ready in time', { elements, pages, page_turns: pageTurns, has_pencil: hasPencil }, { limitMs });
+  }
+}
 import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { hatchIfLoaded, loadHatch } from '../lib/outline/hatchLoader.ts';
 import type { PrintNotes } from '../lib/print/printMenu.ts';
@@ -65,7 +72,7 @@ export function usePrint({ pdfDocument, elements, pageTurns }: { pdfDocument: PD
   useEffect(() => {
     if (!job || ready) return;
     const timer = window.setTimeout(() => {
-      reportError('pdf_render', new DiagnosedError('PrintSheetsNotReady', 'The print sheets were not ready in time', { limit_ms: PRINT_TIMEOUT_MS, elements: latest.current.elements.length, pages: latest.current.pages, page_turns: latest.current.turns, has_pencil: hasPencil.current }), 'print_timeout');
+      reportError('pdf_render', new HighlightPrintSheetsNotReady({ limitMs: PRINT_TIMEOUT_MS, elements: latest.current.elements.length, pages: latest.current.pages, pageTurns: latest.current.turns, hasPencil: hasPencil.current }), 'print_timeout');
       reportToolLifecycleEvent('tool_operation_failed', 'highlight-pdf');
       open.current = false;
       setJob(null);

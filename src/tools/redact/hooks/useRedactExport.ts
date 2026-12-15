@@ -3,6 +3,7 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { dropCause, reportError } from '#lib/telemetry/errorReport.ts';
 import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { reportHandedOn, reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
@@ -20,6 +21,15 @@ import { pictureTypeOf, savedExtension } from '../lib/pictureType.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { announceShareResult } from '../lib/shareResult.ts';
 import { selectDetailEdits, selectRemovedPlaces, type RedactAction, type RedactState, type SavedExport } from '../state/redactState.ts';
+
+/** An export still running after a minute. */
+class RedactExportStalled extends DocumentError {
+  declare readonly limitMs: number;
+
+  constructor({ limitMs }: { limitMs: number }) {
+    super('RedactExportStalled', 'a redact export is taking longer than expected', {}, { limitMs });
+  }
+}
 
 /** A call right after a dispatch passes the fresh values the closure has not seen yet (removedPlaces newest first). */
 export type ExportOverrides = { removedPlaces?: HistoryPlace[]; details?: DetailEdits };
@@ -61,7 +71,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   const statusRef = useRef(status);
   statusRef.current = status;
   const { canSharePdf, shareReady, prepare, clearPrepared, download, downloadPrepared, sharePrepared } = usePdfShare();
-  const stall = useStallWatch('redact', 'stall_export', 60_000); // PDK-146
+  const stall = useStallWatch('redact', 'stall_export', () => new RedactExportStalled({ limitMs: 60_000 })); // PDK-146
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
   useEffect(() => () => {
     // An export resolving after the editor has left the tree must not fire a

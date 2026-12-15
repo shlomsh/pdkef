@@ -6,9 +6,17 @@ import { findUnrepresentableCharacters } from './textCoverage.js';
 import { embeddedFontFile, resolveTypography } from '#editor/text/fonts.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { CodeError } from '#lib/telemetry/diagnosedError.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { applyRotation } from '#lib/pages/pageOps.js';
 import { flattenDoc } from './flatten.js';
+
+/** A font file did not arrive within its time limit. */
+class SignFontFetchTimedOut extends CodeError {
+  constructor({ limitMs }) {
+    super('SignFontFetchTimedOut', 'The font download timed out', {}, { limitMs });
+  }
+}
 
 /**
  * Thrown by signPdf's coverage pre-pass (docs/hebrew-text-shaping-export.md,
@@ -78,7 +86,7 @@ export async function signPdf(file, sourceElements, onProgress, { pageTurns = {}
 
   const fetchFont = async (fileName) => {
     if (loadedFonts[fileName]) return loadedFonts[fileName];
-    const res = await withDeadline(fetch(`/fonts/${fileName}`), 20_000, 'sign_export', 'deadline_font_fetch', {
+    const res = await withDeadline(fetch(`/fonts/${fileName}`), new SignFontFetchTimedOut({ limitMs: 20_000 }), 'sign_export', 'deadline_font_fetch', {
       facts: () => ({ fonts_loaded: Object.keys(loadedFonts).length, online: navigator.onLine }),
     });
     if (!res.ok) throw new Error(`${fileName}: ${res.status}`);
@@ -101,7 +109,7 @@ export async function signPdf(file, sourceElements, onProgress, { pageTurns = {}
       // TypeError, like WebKit's `undefined is not a function`, is ours.
       const network = error instanceof TypeError && /fetch|load failed|network/i.test(error.message);
       // A deadline is already reported by withDeadline, under its own step.
-      if (!network && error?.name !== 'DeadlineExceeded') reportError('fonts', error, 'fetch_custom_font');
+      if (!network && !(error instanceof SignFontFetchTimedOut)) reportError('fonts', error, 'fetch_custom_font');
       console.warn(`Could not load custom font ${fileName}`, error);
       return null;
     }

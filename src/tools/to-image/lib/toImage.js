@@ -1,6 +1,7 @@
 // Renders every page of a PDF to an image Blob (PNG or JPEG) using PDF.js.
 // Loaded lazily (dynamic import) so it never blocks the initial page paint.
 // The worker is a same-origin bundled asset, never fetched from a CDN (see loadPdfjs.js).
+import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { canvasToBlob } from '#lib/images/canvasBlob.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
@@ -110,9 +111,8 @@ export async function convertPdfToImages(
   const lib = await getPdfjs();
   const bytes = await toBytes(file);
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
-  const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_to_image_open', {
+  const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'to_image', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_to_image_open', {
     progress: pdfjsProgress(loadingTask),
-    facts: () => ({ bytes: bytes.byteLength }),
   });
   const baseName = imageBaseName(file.name);
   const extension = imageExtension(format);

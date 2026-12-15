@@ -1,7 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportError } from './errorReport.ts';
 import { withDeadline, watchStep } from './watchdog.ts';
-import { DiagnosedError } from './diagnosedError.ts';
+import { CodeError } from './diagnosedError.ts';
+
+class TestStalled extends CodeError {
+  declare readonly limitMs: number;
+
+  constructor(limitMs: number) {
+    super('TestStalled', 'test step did not finish', {}, { limitMs });
+  }
+}
+class TestTimedOut extends CodeError {
+  declare readonly limitMs: number;
+
+  constructor(limitMs: number) {
+    super('TestTimedOut', 'test work hit its time limit', {}, { limitMs });
+  }
+}
 
 vi.mock('./errorReport.ts', { spy: true });
 
@@ -12,8 +27,8 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('watchStep', () => {
-  it('reports StepStalled with the area and step once the time is up', () => {
-    watchStep('sign_form_detection', 'stall_fields', 1000);
+  it('reports the caller\'s stall error with the area and step once the time is up', () => {
+    watchStep('sign_form_detection', 'stall_fields', new TestStalled(1000));
     vi.advanceTimersByTime(999);
     expect(reportError).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
@@ -21,18 +36,18 @@ describe('watchStep', () => {
     const [area, error, step] = vi.mocked(reportError).mock.calls[0];
     expect(area).toBe('sign_form_detection');
     expect(step).toBe('stall_fields');
-    expect((error as Error).name).toBe('StepStalled');
-    expect((error as Error).message).toBe('stall_fields did not finish: limit_ms=1000 elapsed_ms=1000');
-    expect(error).toBeInstanceOf(DiagnosedError);
+    expect((error as Error).name).toBe('TestStalled');
+    expect((error as Error).message).toBe('test step did not finish: limit_ms=1000 elapsed_ms=1000');
+    expect(error).toBeInstanceOf(CodeError);
   });
 
   it('reports nothing when done() comes first, and done() twice or after firing is fine', () => {
-    const w = watchStep('sign_form_detection', 'stall_fields', 1000);
+    const w = watchStep('sign_form_detection', 'stall_fields', new TestStalled(1000));
     w.done();
     w.done();
     vi.advanceTimersByTime(5000);
     expect(reportError).not.toHaveBeenCalled();
-    const late = watchStep('sign_form_detection', 'stall_fields', 10);
+    const late = watchStep('sign_form_detection', 'stall_fields', new TestStalled(10));
     vi.advanceTimersByTime(10);
     expect(() => late.done()).not.toThrow();
     expect(reportError).toHaveBeenCalledTimes(1);
@@ -40,7 +55,7 @@ describe('watchStep', () => {
 
   it('reports nothing when the timer fired more than 5 s late (page frozen)', () => {
     let clock = 0;
-    watchStep('sign_form_detection', 'stall_fields', 1000, () => clock);
+    watchStep('sign_form_detection', 'stall_fields', new TestStalled(1000), () => clock);
     clock = 1000 + 5001;
     vi.advanceTimersByTime(1000);
     expect(reportError).not.toHaveBeenCalled();
@@ -48,7 +63,7 @@ describe('watchStep', () => {
 
   it('still reports when the timer is only slightly late', () => {
     let clock = 0;
-    watchStep('sign_form_detection', 'stall_fields', 1000, () => clock);
+    watchStep('sign_form_detection', 'stall_fields', new TestStalled(1000), () => clock);
     clock = 1000 + 5000;
     vi.advanceTimersByTime(1000);
     expect(reportError).toHaveBeenCalledTimes(1);
@@ -57,7 +72,7 @@ describe('watchStep', () => {
 
 describe('withDeadline (PDK-147)', () => {
   it('passes the result through when the work settles in time, and reports nothing', async () => {
-    const out = withDeadline(Promise.resolve(7), 1000, 'drafts', 'deadline_open');
+    const out = withDeadline(Promise.resolve(7), new TestTimedOut(1000), 'drafts', 'deadline_open');
     await expect(out).resolves.toBe(7);
     vi.advanceTimersByTime(2000);
     expect(reportError).not.toHaveBeenCalled();
@@ -65,30 +80,30 @@ describe('withDeadline (PDK-147)', () => {
 
   it('passes a rejection through unchanged', async () => {
     const boom = new Error('boom');
-    await expect(withDeadline(Promise.reject(boom), 1000, 'drafts', 'deadline_open')).rejects.toBe(boom);
+    await expect(withDeadline(Promise.reject(boom), new TestTimedOut(1000), 'drafts', 'deadline_open')).rejects.toBe(boom);
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it('rejects with DeadlineExceeded and reports it once when the work hangs', async () => {
-    const out = withDeadline(new Promise(() => {}), 1000, 'pdf_render', 'deadline_get_document');
+  it('rejects with the caller\'s time-limit error and reports it once when the work hangs', async () => {
+    const out = withDeadline(new Promise(() => {}), new TestTimedOut(1000), 'pdf_render', 'deadline_get_document');
     const caught = out.catch((e: unknown) => e);
     vi.advanceTimersByTime(1000);
     const error = (await caught) as Error;
-    expect(error.name).toBe('DeadlineExceeded');
+    expect(error.name).toBe('TestTimedOut');
     expect(reportError).toHaveBeenCalledTimes(1);
     expect(vi.mocked(reportError).mock.calls[0]).toEqual(['pdf_render', error, 'deadline_get_document']);
   });
 
   it('waits another full span instead of failing when the timer fires long after its deadline (a sleeping laptop)', async () => {
     let t = 0;
-    const out = withDeadline(new Promise(() => {}), 1000, 'drafts', 'deadline_open', { now: () => t });
+    const out = withDeadline(new Promise(() => {}), new TestTimedOut(1000), 'drafts', 'deadline_open', { now: () => t });
     const caught = out.catch((e: unknown) => e);
     t = 60_000; // the machine slept through the deadline
     vi.advanceTimersByTime(1000);
     expect(reportError).not.toHaveBeenCalled();
     t = 61_000;
     vi.advanceTimersByTime(1000);
-    expect(((await caught) as Error).name).toBe('DeadlineExceeded');
+    expect(((await caught) as Error).name).toBe('TestTimedOut');
   });
 });
 
@@ -96,7 +111,7 @@ describe('withDeadline with progress (PDK-147)', () => {
   it('restarts its clock on each progress signal, so slow work that keeps moving never fails', async () => {
     let restart = () => {};
     let finish: (v: string) => void = () => {};
-    const out = withDeadline(new Promise<string>((r) => { finish = r; }), 1000, 'pdf_render', 'deadline_x', { progress: (r) => { restart = r; } });
+    const out = withDeadline(new Promise<string>((r) => { finish = r; }), new TestTimedOut(1000), 'pdf_render', 'deadline_x', { progress: (r) => { restart = r; } });
     for (let i = 0; i < 5; i++) {
       vi.advanceTimersByTime(900);
       restart();
@@ -108,18 +123,18 @@ describe('withDeadline with progress (PDK-147)', () => {
 
   it('still fails once the work goes silent for the whole span', async () => {
     let restart = () => {};
-    const out = withDeadline(new Promise(() => {}), 1000, 'pdf_render', 'deadline_x', { progress: (r) => { restart = r; } });
+    const out = withDeadline(new Promise(() => {}), new TestTimedOut(1000), 'pdf_render', 'deadline_x', { progress: (r) => { restart = r; } });
     const caught = out.catch((e: unknown) => e);
     vi.advanceTimersByTime(900);
     restart();
     vi.advanceTimersByTime(1000);
-    expect(((await caught) as Error).name).toBe('DeadlineExceeded');
+    expect(((await caught) as Error).name).toBe('TestTimedOut');
     expect(reportError).toHaveBeenCalledTimes(1);
   });
 
   it('ignores progress after the work settled', async () => {
     let restart = () => {};
-    const out = withDeadline(Promise.resolve(1), 1000, 'pdf_render', 'deadline_x', { progress: (r) => { restart = r; } });
+    const out = withDeadline(Promise.resolve(1), new TestTimedOut(1000), 'pdf_render', 'deadline_x', { progress: (r) => { restart = r; } });
     await out;
     restart();
     vi.advanceTimersByTime(5000);
@@ -130,7 +145,7 @@ describe('withDeadline with progress (PDK-147)', () => {
 describe('withDeadline with a ceiling (PDK-147)', () => {
   it('fails at the ceiling even while progress keeps coming, so a busy-looking hang is still caught', async () => {
     let restart = () => {};
-    const out = withDeadline(new Promise(() => {}), 1000, 'pdf_tool_run', 'deadline_x', { progress: (r) => { restart = r; }, max: 5000 });
+    const out = withDeadline(new Promise(() => {}), new TestTimedOut(1000), 'pdf_tool_run', 'deadline_x', { progress: (r) => { restart = r; }, max: 5000 });
     const caught = out.catch((e: unknown) => e);
     for (let i = 0; i < 5; i++) {
       vi.advanceTimersByTime(900);
@@ -140,13 +155,13 @@ describe('withDeadline with a ceiling (PDK-147)', () => {
     vi.advanceTimersByTime(499);
     expect(reportError).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1); // 5 s: the ceiling, with only 500 ms of silence
-    expect(((await caught) as Error).name).toBe('DeadlineExceeded');
+    expect(((await caught) as Error).name).toBe('TestTimedOut');
     expect(reportError).toHaveBeenCalledTimes(1);
   });
 
   it('leaves work that finishes before the ceiling alone', async () => {
     let finish: (v: number) => void = () => {};
-    const out = withDeadline(new Promise<number>((r) => { finish = r; }), 1000, 'pdf_tool_run', 'deadline_x', { max: 5000 });
+    const out = withDeadline(new Promise<number>((r) => { finish = r; }), new TestTimedOut(1000), 'pdf_tool_run', 'deadline_x', { max: 5000 });
     vi.advanceTimersByTime(500);
     finish(3);
     await expect(out).resolves.toBe(3);
@@ -164,18 +179,18 @@ describe('the facts a time limit reports (launch)', () => {
   it('watchStep adds the caller\'s facts, read when the time is up', () => {
     const c = clock();
     let pages = 1;
-    watchStep('pdf_tool_run', 'stall_run', 1000, c.now, () => ({ pages }));
+    watchStep('pdf_tool_run', 'stall_run', new TestStalled(1000), c.now, () => ({ pages }));
     pages = 7;
     c.set(1200);
     vi.advanceTimersByTime(1000);
-    const error = vi.mocked(reportError).mock.calls[0][1] as DiagnosedError;
+    const error = vi.mocked(reportError).mock.calls[0][1] as CodeError;
     expect(error.facts).toEqual({ limit_ms: 1000, elapsed_ms: 1200, pages: 7 });
   });
 
   it('withDeadline on silence: elapsed, silent time, restarts, the last progress and the caller\'s facts', async () => {
     const c = clock();
     let restart: (facts?: Record<string, number>) => void = () => {};
-    const p = withDeadline(new Promise(() => {}), 1000, 'pdf_render', 'deadline_x', {
+    const p = withDeadline(new Promise(() => {}), new TestTimedOut(1000), 'pdf_render', 'deadline_x', {
       now: c.now,
       progress: (r) => { restart = r; },
       facts: () => ({ bytes: 5000 }),
@@ -184,28 +199,28 @@ describe('the facts a time limit reports (launch)', () => {
     c.set(500); vi.advanceTimersByTime(500); restart({ loaded: 100, total: 5000 });
     c.set(900); vi.advanceTimersByTime(400); restart({ loaded: 200, total: 5000 });
     c.set(1900); vi.advanceTimersByTime(1000);
-    const error = await p.catch((e: unknown) => e) as DiagnosedError;
-    expect(error).toBeInstanceOf(DiagnosedError);
+    const error = await p.catch((e: unknown) => e) as CodeError;
+    expect(error).toBeInstanceOf(CodeError);
     expect(error.facts).toEqual({ limit_ms: 1000, by: 'silence', elapsed_ms: 1900, silent_ms: 1000, restarts: 2, loaded: 200, total: 5000, bytes: 5000 });
-    expect(error.message).toBe('deadline_x hit its time limit: limit_ms=1000 by=silence elapsed_ms=1900 silent_ms=1000 restarts=2 loaded=200 total=5000 bytes=5000');
+    expect(error.message).toBe('test work hit its time limit: limit_ms=1000 by=silence elapsed_ms=1900 silent_ms=1000 restarts=2 loaded=200 total=5000 bytes=5000');
   });
 
   it('withDeadline at the ceiling says so', async () => {
     const c = clock();
     let restart: () => void = () => {};
-    const p = withDeadline(new Promise(() => {}), 1000, 'pdf_render', 'deadline_x', { now: c.now, progress: (r) => { restart = r; }, max: 2500 });
+    const p = withDeadline(new Promise(() => {}), new TestTimedOut(1000), 'pdf_render', 'deadline_x', { now: c.now, progress: (r) => { restart = r; }, max: 2500 });
     p.catch(() => {});
     for (let t = 800; t <= 2400; t += 800) { c.set(t); vi.advanceTimersByTime(800); restart(); }
     c.set(2500); vi.advanceTimersByTime(100);
-    const error = await p.catch((e: unknown) => e) as DiagnosedError;
+    const error = await p.catch((e: unknown) => e) as CodeError;
     expect(error.facts).toMatchObject({ limit_ms: 1000, ceiling_ms: 2500, by: 'ceiling', elapsed_ms: 2500, restarts: 3 });
   });
 
   it('still rejects and reports when the caller\'s facts throw', async () => {
-    const p = withDeadline(new Promise(() => {}), 1000, 'pdf_render', 'deadline_x', { facts: () => { throw new Error('boom'); } });
+    const p = withDeadline(new Promise(() => {}), new TestTimedOut(1000), 'pdf_render', 'deadline_x', { facts: () => { throw new Error('boom'); } });
     p.catch(() => {});
     vi.advanceTimersByTime(1000);
-    await expect(p).rejects.toMatchObject({ name: 'DeadlineExceeded' });
+    await expect(p).rejects.toMatchObject({ name: 'TestTimedOut' });
     expect(reportError).toHaveBeenCalledTimes(1);
   });
 });

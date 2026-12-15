@@ -5,6 +5,7 @@
 // around the pure modules beside it.
 import { fitScanToBudget, type FitResult } from './scanBudget.ts';
 import { canvasToBlob } from '#lib/images/canvasBlob.js';
+import { ScanPageJobTimedOut } from './pageWork/pageWorkErrors.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { throwIfAborted } from '#lib/output/abort.js';
 import { imagesToPdf } from '#lib/images/imagesToPdf.js';
@@ -77,7 +78,7 @@ async function offThreadOr<J extends PageJob>(job: J, here: () => Promise<PageJo
   }
   const done = await here();
   // A worker that ran out of time was already reported by its deadline and its retirement.
-  if (workerError && (workerError as { name?: string }).name !== 'DeadlineExceeded') reportError('pdf_tool_run', workerError, 'scan_page_worker');
+  if (workerError && !(workerError instanceof ScanPageJobTimedOut)) reportError('pdf_tool_run', workerError, 'scan_page_worker');
   return done;
 }
 

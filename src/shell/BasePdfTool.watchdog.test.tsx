@@ -35,7 +35,7 @@ describe('BasePdfTool run watchdog (PDK-146)', () => {
     const [area, error, step] = vi.mocked(reportError).mock.calls[0]!;
     expect(area).toBe('pdf_tool_run');
     expect(step).toBe('stall_run');
-    expect((error as Error).name).toBe('StepStalled');
+    expect((error as Error).name).toBe('ToolRunStalled');
   });
 
   it('reports a run stuck in converting', () => {

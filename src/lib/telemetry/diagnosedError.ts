@@ -34,16 +34,32 @@ const withFacts = (what: string, facts: Facts): string => {
   return text ? `${what}: ${text}` : what;
 };
 
-export class DiagnosedError extends Error {
+/** The three things that can go wrong, one per pillar of the app. */
+type Pillar = 'document' | 'code' | 'work';
+
+type Options = ErrorOptions & { limitMs?: number };
+
+/**
+ * The base of every error we raise ourselves. Never raised directly, and never subclassed directly either: every
+ * case derives from its pillar's base (DocumentError, CodeError, WorkError) and is its own class with its own
+ * constructor parameters (PdfOpenTimedOut, ScanPageWorkerRetired, StaleCodeFileServed...), so a report's name says
+ * exactly what went wrong and its pillar says where to look. The name is passed as a literal because minification
+ * renames classes. A case that is a time limit passes `limitMs`; `withDeadline` and `watchStep` read it.
+ */
+abstract class DiagnosedError extends Error {
+  readonly pillar: Pillar;
   readonly what: string;
+  readonly limitMs?: number;
   facts: Facts;
 
-  constructor(name: string, what: string, facts: Facts = {}, options?: ErrorOptions) {
-    const clean = cleanFacts(facts);
+  protected constructor(pillar: Pillar, name: string, what: string, facts: Facts = {}, { limitMs, ...options }: Options = {}) {
+    const clean = cleanFacts(limitMs === undefined ? facts : { limit_ms: limitMs, ...facts });
     super(withFacts(what, clean), options);
+    this.pillar = pillar;
     this.name = name;
     this.what = what;
     this.facts = clean;
+    if (limitMs !== undefined) this.limitMs = limitMs;
   }
 
   /** Facts learnt after the error was made (it is often made early, so its stack names the caller). */
@@ -54,7 +70,33 @@ export class DiagnosedError extends Error {
   }
 }
 
-/** The sentence and facts a DiagnosedError carries; undefined for any other value. Pure. */
-export function diagnosisOf(error: unknown): { what: string; facts: Facts } | undefined {
-  return error instanceof DiagnosedError ? { what: error.what, facts: error.facts } : undefined;
+/** A case that is a time limit, as `withDeadline` and `watchStep` take it. */
+export type TimedError = DiagnosedError & { readonly limitMs: number };
+
+/** Pillar one, the person's file: opening, reading, rendering or writing a PDF or picture they gave us. */
+export abstract class DocumentError extends DiagnosedError {
+  protected constructor(name: string, what: string, facts: Facts = {}, options: Options = {}) {
+    super('document', name, what, facts, options);
+  }
 }
+
+/** Pillar two, our code: the code itself, how it reached the device (cached files, workers, fonts) and the browser it runs in. */
+export abstract class CodeError extends DiagnosedError {
+  protected constructor(name: string, what: string, facts: Facts = {}, options: Options = {}) {
+    super('code', name, what, facts, options);
+  }
+}
+
+/** Pillar three, the person's work: the changes they made and the on-device store that keeps them across a pause. */
+export abstract class WorkError extends DiagnosedError {
+  protected constructor(name: string, what: string, facts: Facts = {}, options: Options = {}) {
+    super('work', name, what, facts, options);
+  }
+}
+
+/** The pillar, sentence and facts a DiagnosedError carries; undefined for any other value. Pure. */
+export function diagnosisOf(error: unknown): Diagnosis | undefined {
+  return error instanceof DiagnosedError ? { pillar: error.pillar, what: error.what, facts: error.facts } : undefined;
+}
+
+export type Diagnosis = { pillar: Pillar; what: string; facts: Facts };

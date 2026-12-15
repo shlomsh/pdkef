@@ -1,5 +1,5 @@
 import { reportError } from './errorReport.ts';
-import { DiagnosedError } from './diagnosedError.ts';
+import { CodeError, type Facts } from './diagnosedError.ts';
 
 // Tool pages only: the service worker records which saved code files differed from the build, and a tool
 // page sends them. Kept out of the site-wide script on purpose (its size budget has no room).
@@ -9,36 +9,51 @@ const KIND = /^(?:pdfjs_worker|pdfjs|wasm|css|other)$/;
 const CHECK = /^([0-9a-f]{16}):(\d+)$/;
 
 // A served stale file ran; a kept one will run (its fresh download failed). Anything else is not reported.
-const NAMES: Record<string, { name: string; what: string }> = {
-  served: { name: 'StaleCodeServed', what: 'ran from a saved copy that differs from this build' },
-  kept: { name: 'StaleCodeKept', what: 'kept a saved copy that differs from this build' },
-};
+type StaleFacts = { file: string; facts: Facts };
+
+/** A saved copy of one of our code files, different from this build, was served to a page. */
+class StaleCodeFileServed extends CodeError {
+  constructor({ file, facts }: StaleFacts) {
+    super('StaleCodeFileServed', `${file} ran from a saved copy that differs from this build`, facts);
+  }
+}
+
+/** A saved copy of one of our code files, different from this build, was kept because its fresh download failed. */
+class StaleCodeFileKept extends CodeError {
+  constructor({ file, facts }: StaleFacts) {
+    super('StaleCodeFileKept', `${file} kept a saved copy that differs from this build`, facts);
+  }
+}
+
+const CASES: Record<string, new (stale: StaleFacts) => CodeError> = { served: StaleCodeFileServed, kept: StaleCodeFileKept };
 
 type Hit = { file: string; kind: string; outcome: string; have: string; want: string; from?: unknown; from_commit?: unknown; to?: unknown };
 
 const asHit = (value: unknown): Hit | null => {
   const hit = value as Partial<Hit> | null;
-  if (!hit || typeof hit !== 'object' || typeof hit.file !== 'string' || typeof hit.outcome !== 'string' || !NAMES[hit.outcome]) return null;
+  if (!hit || typeof hit !== 'object' || typeof hit.file !== 'string' || typeof hit.outcome !== 'string' || !CASES[hit.outcome]) return null;
   if (typeof hit.kind !== 'string' || !KIND.test(hit.kind) || typeof hit.have !== 'string' || typeof hit.want !== 'string') return null;
   return hit as Hit;
 };
 
-/** The error for one note: the file by name, what its copy holds against what the build expects, and both builds. */
-function staleCodeError(hit: Hit): DiagnosedError {
+/** The error for one note: the file by name, both builds, then what its copy holds against what the build expects. */
+function staleCodeError(hit: Hit): CodeError {
   const have = CHECK.exec(hit.have);
   const want = CHECK.exec(hit.want);
-  const { name, what } = NAMES[hit.outcome]!;
   // Builds and sizes first, so they fit the report's 200-character message; the hashes may be cut there and stay
   // whole in the event's structured facts. The file is named in the sentence.
-  return new DiagnosedError(name, `${hit.file} ${what}`, {
-    ...(typeof hit.from_commit === 'string' ? { from_commit: hit.from_commit } : {}),
-    ...(typeof hit.from === 'string' ? { from_build: hit.from } : {}),
-    ...(typeof hit.to === 'string' ? { to_build: hit.to } : {}),
-    ...(have ? { have_bytes: Number(have[2]) } : {}),
-    ...(want ? { want_bytes: Number(want[2]) } : {}),
-    ...(have ? { have_hash: have[1]! } : {}),
-    ...(want ? { want_hash: want[1]! } : {}),
+  return new CASES[hit.outcome]!({
     file: hit.file,
+    facts: {
+      ...(typeof hit.from_commit === 'string' ? { from_commit: hit.from_commit } : {}),
+      ...(typeof hit.from === 'string' ? { from_build: hit.from } : {}),
+      ...(typeof hit.to === 'string' ? { to_build: hit.to } : {}),
+      ...(have ? { have_bytes: Number(have[2]) } : {}),
+      ...(want ? { want_bytes: Number(want[2]) } : {}),
+      ...(have ? { have_hash: have[1]! } : {}),
+      ...(want ? { want_hash: want[1]! } : {}),
+      file: hit.file,
+    },
   });
 }
 

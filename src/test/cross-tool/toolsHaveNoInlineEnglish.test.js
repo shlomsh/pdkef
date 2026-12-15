@@ -114,6 +114,14 @@ function isCodeLiteral(node) {
     if (ts.isIdentifier(callee) && LOGGERS.has(callee.text)) return true;
   }
   for (let up = parent; up; up = up.parent) if (ts.isNewExpression(up) && ts.isIdentifier(up.expression) && up.expression.text.endsWith('Error')) return true;
+  // An error class's own sentence, passed to its base (`class X extends CodeError { ... super('X', 'what happened') }`).
+  for (let up = parent; up; up = up.parent) {
+    if (!ts.isCallExpression(up) || up.expression.kind !== ts.SyntaxKind.SuperKeyword) continue;
+    let owner = up.parent;
+    while (owner && !ts.isClassLike(owner)) owner = owner.parent;
+    const base = owner?.heritageClauses?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
+    if (base && ts.isIdentifier(base) && base.text.endsWith('Error')) return true;
+  }
   return false;
 }
 
@@ -146,8 +154,10 @@ describe('findInlineEnglishInTs', () => {
       if (k === 'two words') {}
       console.error('Could not read this');
       reportError('redact', 'load the file');
+      class Gone extends CodeError { constructor() { super('Gone', 'the page worker was retired'); } }
+      class Plain extends Base { constructor() { super('Still a sentence here'); } }
       const cls = 'row';`);
-    expect(found).toEqual(['Saved again', 'Page {} done']);
+    expect(found).toEqual(['Saved again', 'Page {} done', 'Still a sentence here']);
   });
 
   it('counts a single word in a copy module', () => {

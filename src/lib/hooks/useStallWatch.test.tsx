@@ -3,6 +3,15 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useStallWatch } from './useStallWatch.ts';
 import { reportError } from '../telemetry/errorReport.ts';
+import { CodeError } from '../telemetry/diagnosedError.ts';
+
+class TestStalled extends CodeError {
+  declare readonly limitMs: number;
+
+  constructor() {
+    super('TestStalled', 'test step did not finish', {}, { limitMs: 1000 });
+  }
+}
 
 vi.mock('../telemetry/errorReport.ts', { spy: true });
 
@@ -10,7 +19,7 @@ describe('useStallWatch (PDK-146)', () => {
   let container: HTMLElement;
   let watch: ReturnType<typeof useStallWatch>;
   function Probe() {
-    watch = useStallWatch('redact', 'stall_test', 1000);
+    watch = useStallWatch('redact', 'stall_test', () => new TestStalled());
     return null;
   }
   beforeEach(() => {

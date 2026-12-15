@@ -209,7 +209,7 @@ describe('thumbnails.js', () => {
       await source.destroy();
 
       await expect(source.render(0)).rejects.toThrow(/after destroy/);
-      await expect(source.render(2)).rejects.toMatchObject({ name: "ThumbnailAfterDestroy", facts: { page_index: 2, source: "pdf" } });
+      await expect(source.render(2)).rejects.toMatchObject({ name: "ThumbnailRenderAfterDestroy", facts: { page_index: 2, source: "pdf" } });
     });
 
     it('cancels the pdf.js RenderTask when the signal fires mid-render, and rejects with AbortError', async () => {
