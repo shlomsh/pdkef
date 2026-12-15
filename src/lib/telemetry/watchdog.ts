@@ -100,8 +100,12 @@ export function withDeadline<T>(
         silent_ms: Math.round(at - lastSignal),
         ...(progress ? { restarts } : {}),
         ...signalFacts,
-        ...facts?.(),
       });
+      try {
+        exceeded.add({ ...facts?.() });
+      } catch {
+        // expected: a caller's facts are evidence only and must never stop the limit from rejecting
+      }
       reject(exceeded);
       reportError(area, exceeded, step);
     };

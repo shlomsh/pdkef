@@ -200,4 +200,12 @@ describe('the facts a time limit reports (launch)', () => {
     const error = await p.catch((e: unknown) => e) as DiagnosedError;
     expect(error.facts).toMatchObject({ limit_ms: 1000, ceiling_ms: 2500, by: 'ceiling', elapsed_ms: 2500, restarts: 3 });
   });
+
+  it('still rejects and reports when the caller\'s facts throw', async () => {
+    const p = withDeadline(new Promise(() => {}), 1000, 'pdf_render', 'deadline_x', { facts: () => { throw new Error('boom'); } });
+    p.catch(() => {});
+    vi.advanceTimersByTime(1000);
+    await expect(p).rejects.toMatchObject({ name: 'DeadlineExceeded' });
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
 });

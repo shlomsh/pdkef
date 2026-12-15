@@ -2,9 +2,9 @@
 // Loaded lazily (dynamic import) so it never blocks the initial page paint.
 // The worker is a same-origin bundled asset, never fetched from a CDN (see loadPdfjs.js).
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { canvasToBlob } from '#lib/images/canvasBlob.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
-import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 import { parsePageSelector } from '#lib/pages/pageSelector.js';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { renderPageToCanvas } from '#lib/pdf/renderPage.js';
@@ -24,16 +24,6 @@ export const imageBaseName = (fileName) => outputBase(fileName, { fallback: 'pag
 /** @param {string} baseName @param {string} extension @param {number | string | null} [page] */
 export const imageFileName = (baseName, extension, page = null) =>
   withAffixes(baseName, { suffix: page === null ? '' : `-page-${page}`, ext: extension });
-
-function canvasToBlob(canvas, type, quality) {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new DiagnosedError('CanvasExportFailed', 'canvas export failed', { width: canvas.width, height: canvas.height, type, quality }))),
-      type,
-      quality,
-    );
-  });
-}
 
 function fillWhiteIfJpeg(context, width, height, format) {
   if (format !== 'image/jpeg') return;

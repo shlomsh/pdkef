@@ -11,7 +11,7 @@ const CHECK = /^([0-9a-f]{16}):(\d+)$/;
 // A served stale file ran; a kept one will run (its fresh download failed). Anything else is not reported.
 const NAMES: Record<string, { name: string; what: string }> = {
   served: { name: 'StaleCodeServed', what: 'ran from a saved copy that differs from this build' },
-  kept: { name: 'StaleCodeKept', what: 'kept a saved copy that differs from this build, its fresh download failed' },
+  kept: { name: 'StaleCodeKept', what: 'kept a saved copy that differs from this build' },
 };
 
 type Hit = { file: string; kind: string; outcome: string; have: string; want: string; from?: unknown; from_commit?: unknown; to?: unknown };
@@ -28,13 +28,17 @@ function staleCodeError(hit: Hit): DiagnosedError {
   const have = CHECK.exec(hit.have);
   const want = CHECK.exec(hit.want);
   const { name, what } = NAMES[hit.outcome]!;
+  // Builds and sizes first, so they fit the report's 200-character message; the hashes may be cut there and stay
+  // whole in the event's structured facts. The file is named in the sentence.
   return new DiagnosedError(name, `${hit.file} ${what}`, {
-    file: hit.file,
-    ...(have ? { have_hash: have[1]!, have_bytes: Number(have[2]) } : {}),
-    ...(want ? { want_hash: want[1]!, want_bytes: Number(want[2]) } : {}),
-    ...(typeof hit.from === 'string' ? { from_build: hit.from } : {}),
     ...(typeof hit.from_commit === 'string' ? { from_commit: hit.from_commit } : {}),
+    ...(typeof hit.from === 'string' ? { from_build: hit.from } : {}),
     ...(typeof hit.to === 'string' ? { to_build: hit.to } : {}),
+    ...(have ? { have_bytes: Number(have[2]) } : {}),
+    ...(want ? { want_bytes: Number(want[2]) } : {}),
+    ...(have ? { have_hash: have[1]! } : {}),
+    ...(want ? { want_hash: want[1]! } : {}),
+    file: hit.file,
   });
 }
 

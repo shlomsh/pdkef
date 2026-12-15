@@ -19,4 +19,12 @@ describe('pdfjsProgress', () => {
     task.onProgress?.({ loaded: 1, total: 2 });
     expect(restart).toHaveBeenCalledWith({ loaded: 1, total: 2 });
   });
+
+  it('still restarts when pdf.js calls it with nothing', () => {
+    const task: { onProgress?: unknown } = {};
+    const restart = vi.fn();
+    pdfjsProgress(task)(restart);
+    (task.onProgress as (p?: unknown) => void)();
+    expect(restart).toHaveBeenCalledWith({});
+  });
 });

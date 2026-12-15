@@ -11,9 +11,9 @@ type Progress = { loaded: number; total: number };
 export function pdfjsProgress(task: { onProgress?: unknown }) {
   return (restart: (facts?: Facts) => void): void => {
     const earlier = task.onProgress;
-    task.onProgress = (progress: Progress) => {
+    task.onProgress = (progress?: Progress) => {
       if (typeof earlier === 'function') earlier(progress);
-      restart({ loaded: progress.loaded, total: progress.total });
+      restart(progress ? { loaded: progress.loaded, total: progress.total } : {});
     };
   };
 }
