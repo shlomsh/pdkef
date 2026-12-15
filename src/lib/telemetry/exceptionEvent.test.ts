@@ -83,4 +83,19 @@ describe('toExceptionEvent', () => {
     const full = toExceptionEvent({ ...REPORT, build: 'abc1234', translated: true, diary: 'x.1' }, ORIGIN, new Map()).properties;
     expect(full).toMatchObject({ $exception_release: 'abc1234', build: 'abc1234', translated: true, diary: 'x.1' });
   });
+  it('groups a diagnosed error by name, step and tool, names the issue, and sends its facts', () => {
+    const diagnosis = { what: 'stall_run did not finish', facts: { limit_ms: 60000, elapsed_ms: 61000 } };
+    const p = toExceptionEvent({ ...REPORT, name: 'StepStalled', step: 'stall_run', tool: '/he/pdf-to-image/' }, ORIGIN, new Map(), diagnosis).properties;
+    expect(p.$exception_fingerprint).toBe('StepStalled|stall_run|pdf-to-image');
+    expect(p.$issue_name).toBe('StepStalled at stall_run on pdf-to-image');
+    expect(p.$issue_description).toBe('stall_run did not finish');
+    expect(p.facts).toEqual({ limit_ms: 60000, elapsed_ms: 61000 });
+  });
+  it('names the home page tool and leaves a library error to the default grouping', () => {
+    const home = toExceptionEvent({ ...REPORT, tool: '/' }, ORIGIN, new Map(), { what: 'w', facts: {} }).properties;
+    expect(home.$exception_fingerprint).toBe('TypeError|export|home');
+    expect('facts' in home).toBe(false);
+    const plain = toExceptionEvent(REPORT, ORIGIN, new Map()).properties;
+    for (const k of ['$exception_fingerprint', '$issue_name', '$issue_description', 'facts']) expect(k in plain).toBe(false);
+  });
 });

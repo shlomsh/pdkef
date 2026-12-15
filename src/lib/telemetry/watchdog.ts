@@ -6,25 +6,31 @@
  */
 import { reportError } from './errorReport.ts';
 import type { ErrorArea } from './errorReportSchema.ts';
+import { DiagnosedError, type Facts } from './diagnosedError.ts';
 
 const LATE_FIRE_MS = 5_000;
 
-/** `step` must match the report STEP pattern; callers use `stall_<what>`. */
+/**
+ * `step` must match the report STEP pattern; callers use `stall_<what>`. The error is made at the call, so its
+ * stack names the caller; `facts` is read when the time is up and adds what the caller knows then.
+ */
 export function watchStep(
   area: ErrorArea,
   step: string,
   ms: number,
   now: () => number = () => performance.now(),
+  facts?: () => Facts,
 ): { done(): void } {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const deadline = now() + ms;
+    const start = now();
+    const deadline = start + ms;
+    const stalled = new DiagnosedError('StepStalled', `${step} did not finish`, { limit_ms: ms });
     timer = setTimeout(() => {
       try {
         if (now() - deadline > LATE_FIRE_MS) return;
-        const e = new Error('step did not finish in time');
-        e.name = 'StepStalled';
-        reportError(area, e, step);
+        stalled.add({ elapsed_ms: Math.round(now() - start), ...facts?.() });
+        reportError(area, stalled, step);
       } catch {
         // expected: the watchdog is evidence only
       }
@@ -50,6 +56,9 @@ export function watchStep(
  * and only a real hang does. A signal proves only that something is alive, not that this work moves (a worker's
  * heartbeat keeps beating while one of its awaits hangs), so `max` caps the total time whatever the signals say.
  * `step` matches the report STEP pattern; callers use `deadline_<what>`. The work itself is not cancelled.
+ * The error says which limit ran out (`by`: silence or ceiling), the time spent, how long the work was silent,
+ * how many signals came, the facts the last signal carried (`restart({ loaded, total })`), and the caller's
+ * own `facts`, read at the failure.
  */
 export function withDeadline<T>(
   work: Promise<T>,
@@ -60,18 +69,39 @@ export function withDeadline<T>(
     now = () => performance.now(),
     progress,
     max,
-  }: { now?: () => number; progress?: (restart: () => void) => void; max?: number } = {},
+    facts,
+  }: {
+    now?: () => number;
+    progress?: (restart: (facts?: Facts) => void) => void;
+    max?: number;
+    facts?: () => Facts;
+  } = {},
 ): Promise<T> {
-  const exceeded = new Error(`did not finish within ${ms} ms`);
-  exceeded.name = 'DeadlineExceeded';
+  const exceeded = new DiagnosedError('DeadlineExceeded', `${step} hit its time limit`, {
+    limit_ms: ms,
+    ...(max !== undefined ? { ceiling_ms: max } : {}),
+  });
+  const start = now();
+  let lastSignal = start;
+  let restarts = 0;
+  let signalFacts: Facts = {};
   return new Promise<T>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout>;
     let ceiling: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
-    const fail = () => {
+    const fail = (by: 'silence' | 'ceiling') => {
       settled = true;
       clearTimeout(timer);
       clearTimeout(ceiling);
+      const at = now();
+      exceeded.add({
+        by,
+        elapsed_ms: Math.round(at - start),
+        silent_ms: Math.round(at - lastSignal),
+        ...(progress ? { restarts } : {}),
+        ...signalFacts,
+        ...facts?.(),
+      });
       reject(exceeded);
       reportError(area, exceeded, step);
     };
@@ -80,13 +110,17 @@ export function withDeadline<T>(
       const deadline = now() + ms;
       timer = setTimeout(() => {
         if (now() - deadline > LATE_FIRE_MS) return arm();
-        fail();
+        fail('silence');
       }, ms);
     };
     arm();
-    if (max !== undefined) ceiling = setTimeout(fail, max);
-    progress?.(() => {
-      if (!settled) arm();
+    if (max !== undefined) ceiling = setTimeout(() => fail('ceiling'), max);
+    progress?.((more) => {
+      if (settled) return;
+      restarts += 1;
+      lastSignal = now();
+      if (more) signalFacts = more;
+      arm();
     });
     work.then(
       (value) => {

@@ -5,6 +5,7 @@
  */
 
 import type { ErrorReport } from './errorReportSchema.ts';
+import type { Facts } from './diagnosedError.ts';
 
 declare global {
   // Set by the chunk-id snippet every built JS file carries: an `Error().stack` string -> chunk id.
@@ -39,11 +40,20 @@ function toFrame(frame: string, origin: string, chunkIds: Map<string, string>) {
   };
 }
 
-/** The `$exception` event for an accepted error report. Pure. */
+/** The tool a page path names, without its language: `/he/merge/` -> `merge`, `/` -> `home`. Pure. */
+const toolSlug = (path: string): string => path.split('/').filter(Boolean).pop() ?? 'home';
+
+/**
+ * The `$exception` event for an accepted error report. Pure. An error we raised ourselves (`diagnosis`, from
+ * a DiagnosedError) is made in a shared helper, so its stack is the same wherever it happens; it is grouped
+ * by name, step and tool instead, one issue per thing that went wrong where, and carries its facts.
+ * A library's error keeps PostHog's own grouping, by its stack.
+ */
 export function toExceptionEvent(
   report: ErrorReport,
   origin: string,
   chunkIds: Map<string, string>,
+  diagnosis?: { what: string; facts: Facts },
 ): { name: '$exception'; properties: Record<string, unknown> } {
   // PostHog reads oldest call first, the throwing frame last.
   const frames = [...report.stack].reverse().map((frame) => toFrame(frame, origin, chunkIds));
@@ -67,6 +77,17 @@ export function toExceptionEvent(
       ...(open ? { open } : {}),
       ...(diary ? { diary } : {}),
       ...(chain ? { chain } : {}),
+      ...(diagnosis ? grouping(report, diagnosis) : {}),
     },
+  };
+}
+
+function grouping(report: ErrorReport, { what, facts }: { what: string; facts: Facts }): Record<string, unknown> {
+  const tool = toolSlug(report.tool);
+  return {
+    $exception_fingerprint: `${report.name}|${report.step}|${tool}`,
+    $issue_name: `${report.name} at ${report.step} on ${tool}`,
+    $issue_description: what,
+    ...(Object.keys(facts).length ? { facts } : {}),
   };
 }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportError } from './errorReport.ts';
 import { withDeadline, watchStep } from './watchdog.ts';
+import { DiagnosedError } from './diagnosedError.ts';
 
 vi.mock('./errorReport.ts', { spy: true });
 
@@ -21,7 +22,8 @@ describe('watchStep', () => {
     expect(area).toBe('sign_form_detection');
     expect(step).toBe('stall_fields');
     expect((error as Error).name).toBe('StepStalled');
-    expect((error as Error).message).toBe('step did not finish in time');
+    expect((error as Error).message).toBe('stall_fields did not finish: limit_ms=1000 elapsed_ms=1000');
+    expect(error).toBeInstanceOf(DiagnosedError);
   });
 
   it('reports nothing when done() comes first, and done() twice or after firing is fine', () => {
@@ -150,5 +152,52 @@ describe('withDeadline with a ceiling (PDK-147)', () => {
     await expect(out).resolves.toBe(3);
     vi.advanceTimersByTime(10_000);
     expect(reportError).not.toHaveBeenCalled();
+  });
+});
+
+describe('the facts a time limit reports (launch)', () => {
+  const clock = () => {
+    let t = 0;
+    return { now: () => t, set: (v: number) => { t = v; } };
+  };
+
+  it('watchStep adds the caller\'s facts, read when the time is up', () => {
+    const c = clock();
+    let pages = 1;
+    watchStep('pdf_tool_run', 'stall_run', 1000, c.now, () => ({ pages }));
+    pages = 7;
+    c.set(1200);
+    vi.advanceTimersByTime(1000);
+    const error = vi.mocked(reportError).mock.calls[0][1] as DiagnosedError;
+    expect(error.facts).toEqual({ limit_ms: 1000, elapsed_ms: 1200, pages: 7 });
+  });
+
+  it('withDeadline on silence: elapsed, silent time, restarts, the last progress and the caller\'s facts', async () => {
+    const c = clock();
+    let restart: (facts?: Record<string, number>) => void = () => {};
+    const p = withDeadline(new Promise(() => {}), 1000, 'pdf_render', 'deadline_x', {
+      now: c.now,
+      progress: (r) => { restart = r; },
+      facts: () => ({ bytes: 5000 }),
+    });
+    p.catch(() => {});
+    c.set(500); vi.advanceTimersByTime(500); restart({ loaded: 100, total: 5000 });
+    c.set(900); vi.advanceTimersByTime(400); restart({ loaded: 200, total: 5000 });
+    c.set(1900); vi.advanceTimersByTime(1000);
+    const error = await p.catch((e: unknown) => e) as DiagnosedError;
+    expect(error).toBeInstanceOf(DiagnosedError);
+    expect(error.facts).toEqual({ limit_ms: 1000, by: 'silence', elapsed_ms: 1900, silent_ms: 1000, restarts: 2, loaded: 200, total: 5000, bytes: 5000 });
+    expect(error.message).toBe('deadline_x hit its time limit: limit_ms=1000 by=silence elapsed_ms=1900 silent_ms=1000 restarts=2 loaded=200 total=5000 bytes=5000');
+  });
+
+  it('withDeadline at the ceiling says so', async () => {
+    const c = clock();
+    let restart: () => void = () => {};
+    const p = withDeadline(new Promise(() => {}), 1000, 'pdf_render', 'deadline_x', { now: c.now, progress: (r) => { restart = r; }, max: 2500 });
+    p.catch(() => {});
+    for (let t = 800; t <= 2400; t += 800) { c.set(t); vi.advanceTimersByTime(800); restart(); }
+    c.set(2500); vi.advanceTimersByTime(100);
+    const error = await p.catch((e: unknown) => e) as DiagnosedError;
+    expect(error.facts).toMatchObject({ limit_ms: 1000, ceiling_ms: 2500, by: 'ceiling', elapsed_ms: 2500, restarts: 3 });
   });
 });
