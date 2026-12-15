@@ -12,16 +12,16 @@ paths:
 # Dependency pinning
 
 Loaded when touching `package.json`, the lockfile, `patches/` or the dependency governance scripts.
-The headline is in CLAUDE.md: Astro stays on `^7.0.3`, and anything needing `legacy-peer-deps` is
+The headline is in CLAUDE.md: Astro stays on major 7 (no lower than `7.0.3`), and anything needing `legacy-peer-deps` is
 re-audited first. A dependency that ships or changes a script or style is a CSP change too: see
 `csp-scripts-pwa.md`.
 
 ## Astro/Vercel version pinning - don't casually upgrade
 
-Astro is pinned to `^7.0.3`, not the `@vite-pwa/astro`-certified `^5.x` line, **on purpose**: `npm audit` showed Astro's own published security advisories (XSS via `define:vars`, slot names, spread props; SSRF) cover every version through `7.0.0-beta`, including all of 5.x. Downgrading to satisfy some other package's peer range would mean shipping a known-vulnerable Astro. If a future dependency wants an older Astro, re-verify with `npm audit` before downgrading — don't assume an older major is safer just because more tooling has caught up to it.
+Astro stays on major 7 (no lower than `7.0.3`), not the `@vite-pwa/astro`-certified `^5.x` line, **on purpose**: `npm audit` showed Astro's own published security advisories (XSS via `define:vars`, slot names, spread props; SSRF) cover every version through `7.0.0-beta`, including all of 5.x. Downgrading to satisfy some other package's peer range would mean shipping a known-vulnerable Astro. If a future dependency wants an older Astro, re-verify with `npm audit` before downgrading — don't assume an older major is safer just because more tooling has caught up to it.
 
 
-- **`legacy-peer-deps` is a smell, not a fix.** Astro is pinned to `^7.0.3` on purpose (security
+- **`legacy-peer-deps` is a smell, not a fix.** Astro stays on major 7 on purpose (security
   advisories cover every version through 7.0-beta). Any tool that forces `legacy-peer-deps` to install
   must be re-audited against that pin before adoption.
 

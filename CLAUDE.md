@@ -145,7 +145,7 @@ brackets carries the evidence; do not relearn it.
 - **Never reveal with an IntersectionObserver what JS first hid**; derive reveal state from scroll
   position (`animation-timeline: view()`). [home-page]
 - **Service worker: `skipWaiting()` only when every tab is idle (MEM-10), best-effort precache except `/`, self-uninstall on a 404 manifest.** [service-worker]
-- **Astro stays on `^7.0.3`**: older majors carry published advisories; anything needing
+- **Astro stays on major 7, no lower than `7.0.3`**: older majors carry published advisories; anything needing
   `legacy-peer-deps` is re-audited first. [dependency-pinning]
 
 ## Voice (for any user-facing text)

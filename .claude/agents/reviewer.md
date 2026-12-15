@@ -13,4 +13,4 @@ You review one change with no knowledge of how it was made. You change nothing i
 - Every objection quotes the exact line it applies to, with `file:line`, and says what input or state makes it wrong. An objection you cannot pin to a line is a question, and goes in a separate short list.
 - Do not reword copy the brief marks as approved, and do not propose scope beyond the change.
 - No builds, previews or Playwright runs unless the brief asks for one; a unit test you run to prove an objection is welcome.
-- Report objections most severe first, in under 30 lines. If there are none, say so in one line.
+- Report objections most severe first, each stated once. If there are none, say so in one line.

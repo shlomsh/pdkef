@@ -13,4 +13,4 @@ You implement one narrow, fully specified change. The brief is the contract.
 - Rules in `.claude/rules/` load on their own when you read matching files; don't go hunting for more guidance.
 - Run the one check the brief names (usually `npm run check:fast -- --since <ref>`, with the ref the brief gives) once at the end, without piping it through `tail` or `grep`: its last line says PASS or FAIL and where. Fix what it reports, and run it again only if you changed something.
 - No builds, previews, Playwright sweeps, or measurement scripts unless the brief explicitly asks for them. Verification across viewports is done by the lead or a separate verifier.
-- Report in under 20 lines: what changed (file:line), the check output, anything that did not meet the brief.
+- Keep the report compact for the lead who reads it: what changed (file:line), the check output, anything that did not meet the brief. No file dumps.
