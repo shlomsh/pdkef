@@ -46,7 +46,7 @@ export interface RunSignExportDeps {
   /** DEBT-51: the bytes read at load time, so a file moved on disk after picking cannot fail the export. */
   fileBytes: ArrayBuffer | null;
   /** A picture-only rebuild of the file, when pdf-lib cannot read it: what is signed instead of `fileBytes`. A rejection is an export failure. */
-  exportBytes?: () => Promise<ArrayBuffer | null>;
+  exportBytes?: (bytes: ArrayBuffer) => Promise<ArrayBuffer | null>;
   elements: EditorElement[];
   /** Extra clockwise quarter turns per page index (SIGN-43); defaults to none. */
   pageTurns?: PageTurns;
@@ -89,7 +89,7 @@ export async function runSignExport(
 
   try {
     const { signPdf } = await import('./sign.js');
-    const signedBlob = await signPdf((await deps.exportBytes?.()) ?? sourceBytes, elements, (p: number) => {
+    const signedBlob = await signPdf((deps.fileBytes ? await deps.exportBytes?.(deps.fileBytes) : null) ?? sourceBytes, elements, (p: number) => {
       if (!speculative && ticket.isCurrent()) lifecycleDispatch({ type: 'EXPORT_PROGRESSED', progress: p });
     }, { pageTurns });
     if (!ticket.isCurrent()) return;

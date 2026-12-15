@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import PdfSignTool from './PdfSignTool.tsx';
@@ -10,6 +10,9 @@ import { waitUntil } from '../../test/support/waitUntil.ts';
 import { drainPromises } from '../../test/support/drainPromises.ts';
 import { sourceIdForBytes } from '#lib/drafts/draftSourceId.ts';
 import { serveFonts } from '#editor/adapters/pdf/fontServer.test-helper.ts';
+import { loadDraft } from '#lib/drafts/draftStore.ts';
+import * as rebuildModule from './lib/rebuildAsPicturePdf.ts';
+import * as textItemsModule from '#lib/pdf/pdfTextItems.ts';
 import '../../test/support/realPdfjs.ts';
 
 // A file pdf.js opens and pdf-lib cannot parse (its header has no version). Sign says so at open, rebuilds it as
@@ -31,6 +34,7 @@ async function brokenPdf(): Promise<Uint8Array<ArrayBuffer>> {
 }
 
 serveFonts();
+vi.mock('#lib/drafts/draftStore.ts', { spy: true });
 
 describe('PdfSignTool, a file only pictures can stand in for', () => {
   let harness: ToolHarness;
@@ -43,6 +47,7 @@ describe('PdfSignTool, a file only pictures can stand in for', () => {
     window.history.pushState({}, '', '?next=0');
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     act(() => render(null, container));
     container.remove();
     document.body.innerHTML = '';
@@ -80,6 +85,8 @@ describe('PdfSignTool, a file only pictures can stand in for', () => {
   });
 
   it('Escape continues, and field detection never starts or reports', async () => {
+    const readItems = vi.spyOn(textItemsModule, 'readTextItems');
+    const rebuild = vi.spyOn(rebuildModule, 'rebuildAsPicturePdf');
     await open(await brokenPdf(), 'no-version.pdf');
     await waitUntil(noticeOpen);
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
@@ -89,6 +96,12 @@ describe('PdfSignTool, a file only pictures can stand in for', () => {
     // Held for good: neither a result nor a failure, and nothing sent about it.
     expect(harness.beacons().map((b) => (b.payload as { name?: string } | undefined)?.name)).not.toContain('sign_form_detection');
     expect(container.textContent).not.toMatch(/couldn't check|could not check/i);
+    // The detector itself never read a page (a spy that observes, not a wording match that could pass vacuously).
+    expect(readItems).not.toHaveBeenCalled();
+    // Escape counts as accepting: the rebuild starts and the export signs from the picture copy.
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    await placeText('Escaped In');
+    expect(await saveAndRead()).toContain('Escaped In');
   });
 
   it('Choose another file runs the shell Replace', async () => {
@@ -99,12 +112,7 @@ describe('PdfSignTool, a file only pictures can stand in for', () => {
     await waitUntil(() => document.querySelector('dialog[aria-labelledby="confirm-replace-title"]')?.hasAttribute('open') === true);
   });
 
-  it('after Continue the export is signed from the picture copy, real text on page 1, and the id stays the original file', async () => {
-    const bytes = await brokenPdf();
-    await open(bytes, 'no-version.pdf');
-    await waitUntil(noticeOpen);
-    await press('Continue');
-
+  async function placeText(value: string) {
     const text = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes('Text'))!;
     await act(async () => { text.click(); });
     const overlay = query<HTMLElement>(container, '[data-page-overlay]');
@@ -112,11 +120,14 @@ describe('PdfSignTool, a file only pictures can stand in for', () => {
     await act(async () => { overlay.dispatchEvent(new MouseEvent('click', { clientX: 100, clientY: 100, bubbles: true })); });
     const field = query<HTMLTextAreaElement>(container, '[data-editor-text-input]');
     await act(async () => {
-      field.value = 'Signed Here';
+      field.value = value;
       field.dispatchEvent(new Event('input', { bubbles: true }));
       field.dispatchEvent(new Event('blur', { bubbles: true }));
     });
+  }
 
+  /** Presses Save and returns the page-1 text of what was saved (page count checked), read by the real pdf.js. */
+  async function saveAndRead(): Promise<string> {
     const served = Promise.withResolvers<string>();
     const onClick = (event: Event) => {
       const link = event.target as HTMLAnchorElement;
@@ -130,22 +141,87 @@ describe('PdfSignTool, a file only pictures can stand in for', () => {
       const blob = harness.blobForUrl(await served.promise)!;
       const out = new Uint8Array(await blob.arrayBuffer());
       await PDFDocument.load(out.slice()); // pdf-lib reads the export
-      const options = { data: out.slice(), useWorkerFetch: false, isEvalSupported: false };
-      const task = getDocument(options);
+      const task = getDocument({ data: out.slice(), useWorkerFetch: false });
       const pdf = await task.promise;
       expect(pdf.numPages).toBe(2);
       const content = await (await pdf.getPage(1)).getTextContent();
-      const found = content.items.map((i) => ('str' in i ? i.str : '')).join('').replace(/\s+/g, ' ');
-      expect(found).toContain('Signed Here');
-      expect(found).not.toContain('Printed line'); // the page itself became a picture
       await task.destroy();
+      return content.items.map((i) => ('str' in i ? i.str : '')).join('').replace(/\s+/g, ' ');
     } finally {
       document.removeEventListener('click', onClick, true);
     }
+  }
+
+  it('after Continue the export is signed from the picture copy, real text on page 1, and the id stays the original file', async () => {
+    const rebuild = vi.spyOn(rebuildModule, 'rebuildAsPicturePdf');
+    const bytes = await brokenPdf();
+    await open(bytes, 'no-version.pdf');
+    await waitUntil(noticeOpen);
+    await press('Continue');
+    await waitUntil(() => expect(rebuild).toHaveBeenCalledTimes(1));
+    await placeText('Signed Here');
+    const found = await saveAndRead();
+    expect(found).toContain('Signed Here');
+    expect(found).not.toContain('Printed line'); // the page itself became a picture
+    expect(rebuild).toHaveBeenCalledTimes(1);
 
     // Identity: recents and the draft stay keyed to the original file's bytes, never the rebuilt copy.
     const originalId = await sourceIdForBytes(bytes.buffer.slice(0));
     await waitUntil(() => harness.recents().length > 0);
     expect(harness.recents().map((entry) => entry.id)).toEqual([originalId]);
+  });
+
+  it('a normal file is exported without a rebuild, and detection does run on it', async () => {
+    const rebuild = vi.spyOn(rebuildModule, 'rebuildAsPicturePdf');
+    const readItems = vi.spyOn(textItemsModule, 'readTextItems');
+    const doc = await PDFDocument.create();
+    doc.addPage([300, 400]);
+    doc.addPage([300, 400]);
+    await open(new Uint8Array(await doc.save()) as Uint8Array<ArrayBuffer>, 'normal.pdf');
+    await waitUntil(() => expect(readItems).toHaveBeenCalled());
+    await placeText('Plain Signed');
+    expect(await saveAndRead()).toContain('Plain Signed');
+    expect(rebuild).not.toHaveBeenCalled();
+    expect(noticeOpen()).toBe(false);
+  });
+
+  it('restoring saved work on such a file shows the notice, rebuilds nothing until Continue, then exports', async () => {
+    const bytes = await brokenPdf();
+    await open(bytes, 'no-version.pdf');
+    await waitUntil(noticeOpen);
+    await press('Continue');
+    await placeText('Kept Text');
+    let stored = '';
+    await waitUntil(() => {
+      void harness.storedDraft('sign').then((draft) => { stored = JSON.stringify(draft); });
+      return stored.includes('Kept Text');
+    });
+
+    act(() => render(null, container));
+    container.remove();
+    const rebuild = vi.spyOn(rebuildModule, 'rebuildAsPicturePdf');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: fake-indexeddb clones with Node's structuredClone, so a restored draft's bytes are a Node-realm ArrayBuffer that fails the shipped pdf.js's `instanceof ArrayBuffer` in jsdom ('Invalid PDF binary data'); the real read runs and its bytes are copied into jsdom's realm, then pdf.js parses them for real.
+    vi.mocked(loadDraft).mockImplementation(async (...args) => {
+      const real = await vi.importActual<typeof import('#lib/drafts/draftStore.ts')>('#lib/drafts/draftStore.ts');
+      const record = await real.loadDraft(...args);
+      return record && { ...record, fileBytes: new Uint8Array(record.fileBytes as ArrayBuffer).slice().buffer };
+    });
+    // The draft restores itself on mount: no file is picked.
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    // Fake timers from before the mount, so the speculative export's 1.5 s wait is one we advance past.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    act(() => { render(<PdfSignTool />, container); });
+    await waitUntil(noticeOpen, { dueFakeTimers: true });
+    await waitUntil(() => query(container, '[data-page-overlay]'), { dueFakeTimers: true });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    vi.useRealTimers();
+    await drainPromises();
+    expect(noticeOpen()).toBe(true);
+    expect(rebuild).not.toHaveBeenCalled();
+
+    await press('Continue');
+    expect(await saveAndRead()).toContain('Kept Text');
+    expect(rebuild).toHaveBeenCalledTimes(1);
   });
 });

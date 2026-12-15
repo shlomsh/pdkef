@@ -17,7 +17,7 @@ interface SignExportOptions {
   file: File | null;
   fileBytesRef: { current: ArrayBuffer | null };
   /** The picture-only copy a file pdf-lib cannot read is signed from; null means sign the file itself. */
-  exportBytes?: () => Promise<ArrayBuffer | null>;
+  exportBytes?: (bytes: ArrayBuffer) => Promise<ArrayBuffer | null>;
   elements: EditorElement[];
   /** SIGN-43: extra clockwise quarter turns per page index; omitted means none. */
   pageTurns?: PageTurns;
