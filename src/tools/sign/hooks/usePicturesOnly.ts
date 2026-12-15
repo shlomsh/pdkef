@@ -39,8 +39,10 @@ export function usePicturesOnly(sourceBytes: ArrayBuffer | null, pdfDocument: PD
       .then((rebuilt: Uint8Array) => (rebuilt.byteOffset === 0 && rebuilt.byteLength === rebuilt.buffer.byteLength ? rebuilt.buffer : rebuilt.slice().buffer) as ArrayBuffer);
     const rebuild = { promise, controller };
     rebuildRef.current = { bytes, rebuild };
-    // A failure is the export's to show; one that nobody awaited (or an abort) is not an unhandled rejection.
-    promise.catch(() => { if (rebuildRef.current?.rebuild === rebuild) rebuildRef.current = null; });
+    promise.catch(() => {
+      // expected: the export that awaits this rebuild reports and shows its failure; this only clears it so the next export retries (an abort is not a failure)
+      if (rebuildRef.current?.rebuild === rebuild) rebuildRef.current = null;
+    });
     return rebuild;
   };
 
