@@ -10,8 +10,8 @@
 // names, MEM-25). Only hashed frames can pick a build out of history, so a report whose frames are all
 // stable-named needs --build; with --build every frame is decoded.
 //   npm run errors:resolve -- <frames> --build <sha>
-// Reports carry the 7-hex-char commit of the build the page came from (`build`); errors:read prints
-// the exact command. With --build ONE commit (any commit, not only first-parent) is checked out and
+// Reports carry the 7-hex-char commit of the build the page came from (`build`), shown on each error
+// tracking event. With --build ONE commit (any commit, not only first-parent) is checked out and
 // built, and a miss is an error, never a search. Without it the first-parent window of --from is walked.
 // A build is the one only if it emitted EVERY frame's chunk. A shared vendor chunk (Sortable, Preact)
 // keeps its hash across builds, so matching on one frame names a newer build than the report's own.

@@ -47,7 +47,7 @@ const toolSlug = (path: string): string => path.split('/').filter(Boolean).pop()
  * The `$exception` event for an accepted error report. Pure. An error we raised ourselves (`diagnosis`, from
  * a DiagnosedError) is made in a shared helper, so its stack is the same wherever it happens; it is grouped
  * by name, step and tool instead, one issue per thing that went wrong where, and carries its facts.
- * A library's error keeps PostHog's own grouping, by its stack.
+ * A library's error keeps error tracking's own grouping, by its stack.
  */
 export function toExceptionEvent(
   report: ErrorReport,

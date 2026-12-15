@@ -58,10 +58,10 @@ export const BUDGETS = {
   // PDK-146: owner-approved rise (2026-12-13): the step diary (last 20 page steps, sent only with an error
   // report) lives in /shared/site.js with the error reporter, +449 B; measured 46,691 for /open/ locally
   // against 46,242 on main, CI's build runs about 55 B larger (46,800 approved).
-  // PDK-147: owner-approved rise (2026-12-14): every mapped JS file carries PostHog's chunk id (a one-line prefix
+  // PDK-147: owner-approved rise (2026-12-14): every mapped JS file carries the error tracker's chunk id (a one-line prefix
   // and a trailing comment, ~130-145 B brotli each), so error stacks resolve to source; measured 47,248 for /open/
   // locally, CI runs about 55 B larger (47,400 approved).
-  // PDK-147: owner-approved rise (2026-12-14): every error report also goes to PostHog error tracking as a
+  // PDK-147: owner-approved rise (2026-12-14): every error report also goes to the analytics host's error tracking as a
   // `$exception` with chunk ids and our context; /shared/site.js +419 B; measured 47,667 for /open/ locally,
   // CI runs about 55 B larger (47,800 approved).
   // PDK-147: owner-approved rise (2026-12-14): error reports carry the scrubbed message (Sign's FORM-11 scrubber,
