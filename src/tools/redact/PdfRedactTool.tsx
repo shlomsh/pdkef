@@ -20,6 +20,7 @@ import useRedactPages from './hooks/useRedactPages.ts';
 import useRedactExport from './hooks/useRedactExport.ts';
 import useRedactFileSession from './hooks/useRedactFileSession.ts';
 import useRedactEditor from './hooks/useRedactEditor.ts';
+import RedactPicturesOnlyNotice from './components/RedactPicturesOnlyNotice.tsx';
 import useRedactDetails from './hooks/useRedactDetails.ts';
 import useRedactFinish from './hooks/useRedactFinish.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
@@ -138,6 +139,12 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
         onEdit={(id, edit) => dispatch({ type: 'DETAIL_EDITED', id, edit })}
         onRestore={(id) => dispatch({ type: 'DETAIL_RESTORED', id })}
         onClose={details.closeDetails}
+        unavailable={state.document.picturesOnly}
+      />
+
+      <RedactPicturesOnlyNotice
+        open={state.document.picturesOnly && !state.document.picturesOnlyAccepted && !needsUnlock}
+        onContinue={() => dispatch({ type: 'PICTURES_ONLY_ACCEPTED' })}
       />
 
       {/* Error */}

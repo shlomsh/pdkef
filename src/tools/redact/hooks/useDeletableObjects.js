@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 
 /**
@@ -18,10 +19,14 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
  *
  * @param {File|null} file identity that triggers a re-scan
  * @param {ArrayBuffer|Uint8Array|null} fileBytes the loaded file's bytes
+ * @param {() => void} [onPicturesOnly] called when pdf-lib cannot parse the file; that failure is
+ *   reported once, by the details read, so it is neither reported nor logged here
  * @returns {Array} objects as reported by `listDeletableObjects`
  */
-export default function useDeletableObjects(file, fileBytes) {
+export default function useDeletableObjects(file, fileBytes, onPicturesOnly) {
   const [objects, setObjects] = useState([]);
+  const onPicturesOnlyRef = useRef(onPicturesOnly);
+  onPicturesOnlyRef.current = onPicturesOnly;
 
   useEffect(() => {
     let cancelled = false;
@@ -37,6 +42,13 @@ export default function useDeletableObjects(file, fileBytes) {
         if (!cancelled) setObjects(found);
       })
       .catch((err) => {
+        if (err instanceof PdfParseFailed) {
+          if (!cancelled) {
+            setObjects((prev) => (prev.length ? [] : prev));
+            onPicturesOnlyRef.current?.();
+          }
+          return;
+        }
         reportError('redact', err, 'list_objects');
         console.error('Could not read deletable objects from this PDF', err);
         if (!cancelled) setObjects((prev) => (prev.length ? [] : prev));

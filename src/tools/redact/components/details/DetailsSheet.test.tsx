@@ -44,6 +44,14 @@ function type(input: HTMLInputElement, value: string) {
   });
 }
 
+describe('DetailsSheet for a file whose details cannot be read', () => {
+  it('shows the one line instead of rows', () => {
+    const { el } = mount({}, { rows: [], unavailable: true });
+    expect(el.querySelector('[data-details-unavailable]')!.textContent).toBe('Not available for this file.');
+    expect(el.querySelectorAll('[data-detail-row]')).toHaveLength(0);
+  });
+});
+
 describe('DetailsSheet rows', () => {
   it('kept editable shows Edit and Delete; kept non-editable shows Delete only', () => {
     const { el } = mount();

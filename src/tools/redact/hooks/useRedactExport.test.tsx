@@ -356,4 +356,26 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     expect(currentState.finish.picturesOffer).toBeNull();
     expect(currentState.document.errorDetail).toBe(t.exportFailed);
   });
+
+  it('a file already known to be pictures-only builds with pictures: true on the first try, with no offer', async () => {
+    openPdf();
+    act(() => dispatchAction({ type: 'PICTURES_ONLY_DETECTED' }));
+    vi.mocked(buildRedactedFile).mockResolvedValueOnce(new Blob(['%PDF-pictures'], { type: 'application/pdf' }));
+    await act(async () => { api.handleDownloadPdf(); });
+    expect(buildRedactedFile).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(buildRedactedFile).mock.calls[0]![0]).toMatchObject({ pictures: true });
+    expect(clicks).toEqual(['redacted_secret.pdf']);
+    expect(currentState.finish.picturesOffer).toBeNull();
+    expect(currentState.document.errorDetail).toBeNull();
+  });
+
+  it('a hand-off of a pictures-only file also builds pictures', async () => {
+    openPdf();
+    act(() => dispatchAction({ type: 'PICTURES_ONLY_DETECTED' }));
+    vi.mocked(buildRedactedFile).mockResolvedValueOnce(new Blob(['%PDF-pictures'], { type: 'application/pdf' }));
+    vi.mocked(sendHandoff).mockResolvedValue(undefined as never);
+    await act(async () => { await api.requestHandoff('compress'); });
+    expect(vi.mocked(buildRedactedFile).mock.calls[0]![0]).toMatchObject({ pictures: true });
+    expect(currentState.document.errorDetail).toBeNull();
+  });
 });

@@ -78,6 +78,10 @@ export interface RedactState {
     showWelcomeTip: boolean;
     /** RED-45: reopened with its work, said quietly until the first edit. */
     restoredWithWork: boolean;
+    /** pdf-lib cannot parse this file (found when a read of it fails): it can only be saved as pictures. */
+    picturesOnly: boolean;
+    /** The person agreed to that, at open. */
+    picturesOnlyAccepted: boolean;
   };
   edits: {
     elements: RedactElement[];
@@ -143,6 +147,8 @@ export function initialRedactState(init: RedactInitialValues): RedactState {
       exportCancelled: false,
       showWelcomeTip: true,
       restoredWithWork: false,
+      picturesOnly: false,
+      picturesOnlyAccepted: false,
     },
     edits: {
       elements: [],
@@ -198,6 +204,8 @@ export type RedactAction =
       activeBlurStrength: BlurStrength;
     }
   | { type: 'FILE_LOAD_STARTED' }
+  | { type: 'PICTURES_ONLY_DETECTED' }
+  | { type: 'PICTURES_ONLY_ACCEPTED' }
   | { type: 'DOCUMENT_READY'; pdfDocument: PDFDocumentProxy; numPages: number }
   | { type: 'FILE_LOADED' }
   | { type: 'FILE_LOAD_FAILED' }
@@ -409,6 +417,8 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
           exportCancelled: false,
           showWelcomeTip: !action.restored,
           restoredWithWork: action.restored && action.elements.length > 0,
+          picturesOnly: false,
+          picturesOnlyAccepted: false,
         },
         edits: editsForNewFile(afterTool.edits, action),
         tool: {
@@ -425,6 +435,10 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
     }
     case 'FILE_LOAD_STARTED':
       return withDocument(state, { status: 'loading' });
+    case 'PICTURES_ONLY_DETECTED':
+      return state.document.picturesOnly ? state : withDocument(state, { picturesOnly: true });
+    case 'PICTURES_ONLY_ACCEPTED':
+      return state.document.picturesOnlyAccepted ? state : withDocument(state, { picturesOnlyAccepted: true });
     case 'DOCUMENT_READY':
       return withDocument(state, { pdfDocument: action.pdfDocument, numPages: action.numPages });
     case 'FILE_LOADED':

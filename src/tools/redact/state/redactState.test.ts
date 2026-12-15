@@ -726,3 +726,20 @@ describe('RED-60: Remove it is an undoable edit', () => {
     expect(s.edits.details).toEqual({});
   });
 });
+
+describe('a PDF pdf-lib cannot parse (pictures only)', () => {
+  it('starts false, is detected idempotently, and accepted separately', () => {
+    expect(fresh().document).toMatchObject({ picturesOnly: false, picturesOnlyAccepted: false });
+    const detected = redactReducer(fresh(), { type: 'PICTURES_ONLY_DETECTED' });
+    expect(detected.document).toMatchObject({ picturesOnly: true, picturesOnlyAccepted: false });
+    expect(redactReducer(detected, { type: 'PICTURES_ONLY_DETECTED' })).toBe(detected);
+    const accepted = redactReducer(detected, { type: 'PICTURES_ONLY_ACCEPTED' });
+    expect(accepted.document).toMatchObject({ picturesOnly: true, picturesOnlyAccepted: true });
+    expect(redactReducer(accepted, { type: 'PICTURES_ONLY_ACCEPTED' })).toBe(accepted);
+  });
+
+  it('resets when a new file is opened', () => {
+    const s = run(load(), { type: 'PICTURES_ONLY_DETECTED' }, { type: 'PICTURES_ONLY_ACCEPTED' });
+    expect(load(s).document).toMatchObject({ picturesOnly: false, picturesOnlyAccepted: false });
+  });
+});

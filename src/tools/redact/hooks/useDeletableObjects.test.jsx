@@ -4,12 +4,15 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
+import { listDeletableObjects } from '../lib/deleteObjects.js';
 import useDeletableObjects from './useDeletableObjects.js';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
+import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 
-function Harness({ apiRef, file, bytes }) {
-  apiRef.current = useDeletableObjects(file, bytes);
+function Harness({ apiRef, file, bytes, onPicturesOnly }) {
+  apiRef.current = useDeletableObjects(file, bytes, onPicturesOnly);
   return null;
 }
 
@@ -20,6 +23,9 @@ async function buildSample() {
   page.drawText('HELLO', { x: 20, y: 160, size: 12, font });
   return new Uint8Array(await doc.save());
 }
+
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+vi.mock('../lib/deleteObjects.js', { spy: true });
 
 describe('useDeletableObjects', () => {
   let container;
@@ -130,5 +136,39 @@ describe('useDeletableObjects', () => {
       render(<Harness apiRef={apiRef} file={fileB} bytes={bytesB} />, container);
     });
     await waitUntil(() => expect(apiRef.current[0].bbox.width).toBeCloseTo(4.278 * 12, 5));
+  });
+
+  it('says so, without a report or a log, when pdf-lib cannot parse the file', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(reportError).mockClear();
+    vi.mocked(listDeletableObjects).mockRejectedValueOnce(new PdfParseFailed({ bytes: new Uint8Array([1]), cause: new Error('bad xref') }));
+    const onPicturesOnly = vi.fn();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    apiRef = { current: undefined };
+    act(() => {
+      render(<Harness apiRef={apiRef} file={{ name: 'a.pdf' }} bytes={new Uint8Array([1])} onPicturesOnly={onPicturesOnly} />, container);
+    });
+    await waitUntil(() => onPicturesOnly.mock.calls.length > 0);
+    expect(onPicturesOnly).toHaveBeenCalledTimes(1);
+    expect(apiRef.current).toEqual([]);
+    expect(reportError).not.toHaveBeenCalled();
+    expect(consoleSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not say so for another failure, which is still reported and logged', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(reportError).mockClear();
+    vi.mocked(listDeletableObjects).mockRejectedValueOnce(new Error('boom'));
+    const onPicturesOnly = vi.fn();
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    apiRef = { current: undefined };
+    act(() => {
+      render(<Harness apiRef={apiRef} file={{ name: 'a.pdf' }} bytes={new Uint8Array([1])} onPicturesOnly={onPicturesOnly} />, container);
+    });
+    await waitUntil(() => vi.mocked(reportError).mock.calls.length > 0);
+    expect(onPicturesOnly).not.toHaveBeenCalled();
+    expect(consoleSpy).toHaveBeenCalledTimes(1);
   });
 });

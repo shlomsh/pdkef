@@ -13,6 +13,13 @@ interface ConfirmDialogProps {
   children?: ComponentChildren;
   cancelLabel?: string;
   closeLabel?: string;
+  /**
+   * Escape, the close button and a click outside. Defaults to `onCancel`. Give it when the second button is a
+   * real choice of its own (Redact's "Choose another file"), so leaving the dialog never makes that choice.
+   */
+  onDismiss?: () => void;
+  /** 'danger' (default) for a question about losing something; 'neutral' when the main button only goes on. */
+  tone?: 'danger' | 'neutral';
 }
 
 /**
@@ -44,22 +51,24 @@ export default function ConfirmDialog({
   children,
   cancelLabel = 'Cancel',
   closeLabel = 'Close dialog',
+  onDismiss = onCancel,
+  tone = 'danger',
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
 
-  useModalDialog(dialogRef, open, onCancel);
+  useModalDialog(dialogRef, open, onDismiss);
 
   return (
     <dialog
       ref={dialogRef}
       class={`${styles.dialog} ${styles.narrow}`}
-      onClose={(event) => { if (open && !event.currentTarget.open) onCancel(); }}
-      onClick={(event) => { if (event.target === event.currentTarget) onCancel(); }}
+      onClose={(event) => { if (open && !event.currentTarget.open) onDismiss(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) onDismiss(); }}
       aria-labelledby={titleId}
     >
       <div class={styles.header}>
         <h3 id={titleId}>{title}</h3>
-        <button type="button" class={styles.close} onClick={onCancel} aria-label={closeLabel}>
+        <button type="button" class={styles.close} onClick={onDismiss} aria-label={closeLabel}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <path d="M4 4l8 8M12 4l-8 8" />
           </svg>
@@ -74,7 +83,7 @@ export default function ConfirmDialog({
         </button>
         <button
           type="button"
-          class={`${styles.button} ${styles.primary} ${styles.danger}`}
+          class={`${styles.button} ${styles.primary}${tone === 'danger' ? ` ${styles.danger}` : ''}`}
           onClick={onConfirm}
         >
           {confirmLabel}

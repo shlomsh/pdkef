@@ -13,6 +13,8 @@ interface Props {
   onEdit: (id: string, edit: DetailEdit) => void;
   onRestore: (id: string) => void;
   onClose: () => void;
+  /** pdf-lib cannot read this file: the one line takes the place of the rows. */
+  unavailable?: boolean;
 }
 
 type RowState = 'kept' | 'deleted' | 'altered' | 'implied' | 'editing';
@@ -23,7 +25,7 @@ type RowState = 'kept' | 'deleted' | 'altered' | 'implied' | 'editing';
  * layer, so it shows in real full screen); Escape is captured so it closes
  * the sheet, or cancels an edit in progress, and nothing else.
  */
-export function DetailsSheet({ open, rows, edits, onEdit, onRestore, onClose }: Props) {
+export function DetailsSheet({ open, rows, edits, onEdit, onRestore, onClose, unavailable = false }: Props) {
   const t = useRedactMessages();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -122,6 +124,7 @@ export function DetailsSheet({ open, rows, edits, onEdit, onRestore, onClose }: 
         <h3 id="details-sheet-title">{t.details.title}</h3>
         <button type="button" class={styles.done} onClick={closeSheet}>{t.details.close}</button>
       </div>
+      {unavailable && rows.length === 0 && <p data-details-unavailable class={styles.footer}>{t.picturesOnlyUnavailable}</p>}
       <ul class={styles.rows}>
         {rows.map((row) => {
           const state = stateOf(row);

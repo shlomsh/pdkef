@@ -24,7 +24,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, rating
   const { errorDetail } = state.document;
   return (
     <>
-      <DetailsFooter summary={detailsSummary(rows, state.edits.details, t)} onReview={details.openDetails} reading={details.traces === null} />
+      <DetailsFooter summary={detailsSummary(rows, state.edits.details, t)} onReview={details.openDetails} reading={details.traces === null} unavailable={state.document.picturesOnly} />
 
       {/* RED-36: the one finish row - what will be saved, Download (with
           its progress while saving), what was saved, then Compress it and

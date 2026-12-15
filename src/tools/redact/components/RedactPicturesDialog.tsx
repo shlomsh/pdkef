@@ -12,6 +12,7 @@ export default function RedactPicturesDialog({ open, onConfirm, onCancel }: { op
       confirmLabel={t.picturesConfirm}
       cancelLabel={t.picturesCancel}
       onCancel={onCancel}
+      tone="neutral"
       onConfirm={onConfirm}
     >
       {t.picturesBody}

@@ -29,6 +29,12 @@ describe('DetailsFooter', () => {
     expect(onReview).toHaveBeenCalledTimes(1);
   });
 
+  it('says it is not available for a file whose details cannot be read', () => {
+    const el = mount(<DetailsFooter summary={[]} onReview={() => {}} unavailable />);
+    expect(el.querySelector('[data-details-unavailable]')!.textContent).toBe('Not available for this file.');
+    expect(el.querySelector('button')).toBeNull();
+  });
+
   it('renders nothing for an empty summary', () => {
     const el = mount(<DetailsFooter summary={[]} onReview={() => {}} />);
     expect(el.innerHTML).toBe('');

@@ -62,6 +62,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
       }}
       elementsCount={state.edits.elements.length}
       picture={exp.picture !== null}
+      picturesOnly={state.document.picturesOnly}
       status={{
         message: showStrip ? null : finishStatusText(finish.finishFacts, t),
         welcomeTip: state.document.showWelcomeTip,

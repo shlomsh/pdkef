@@ -121,6 +121,13 @@ export interface RedactMessages {
   picturesBody: string;
   picturesConfirm: string;
   picturesCancel: string;
+  /** A PDF pdf-lib cannot parse, found when it opens: said once, before any work. */
+  picturesOnlyTitle: string;
+  picturesOnlyBody: string;
+  picturesOnlyContinue: string;
+  picturesOnlyChoose: string;
+  /** Where Details and Delete would show something, for such a file. */
+  picturesOnlyUnavailable: string;
   didntOpen: string;
   loadErrorLead: string;
   loadErrorUnlock: string;
@@ -414,6 +421,11 @@ export const englishRedactMessages: RedactMessages = {
   picturesBody: "We can save your redacted pages as pictures instead. What you covered is gone for good, but the text can't be selected or searched.",
   picturesConfirm: 'Save as pictures',
   picturesCancel: 'Cancel',
+  picturesOnlyTitle: 'This PDF can only be saved as pictures',
+  picturesOnlyBody: "You can still cover what you need. What you cover is gone for good, but the text in the saved file can't be selected or searched.",
+  picturesOnlyContinue: 'Continue',
+  picturesOnlyChoose: 'Choose another file',
+  picturesOnlyUnavailable: 'Not available for this file.',
   didntOpen: "This PDF didn't open.",
   loadErrorLead: 'It may be damaged, or locked with a password. A locked PDF opens in',
   loadErrorUnlock: 'Unlock',

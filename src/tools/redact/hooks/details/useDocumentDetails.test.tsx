@@ -11,6 +11,7 @@ import { useDocumentDetails } from './useDocumentDetails.ts';
 import { readDetails } from '../../lib/details/readDetails.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { PDFDocument } from '@cantoo/pdf-lib';
+import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { waitUntil } from '../../../../test/support/waitUntil.ts';
 
 async function pdfTitled(title: string): Promise<ArrayBuffer> {
@@ -31,8 +32,8 @@ afterEach(() => {
   vi.mocked(readDetails).mockClear();
   vi.mocked(reportError).mockClear(); if (host) { render(null, host); host.remove(); host = null; } });
 
-function Probe({ file, opened = true, seen }: { file: ArrayBuffer | null; opened?: boolean; seen: unknown[] }) {
-  seen.push(useDocumentDetails(file, opened));
+function Probe({ file, opened = true, seen, onPicturesOnly }: { file: ArrayBuffer | null; opened?: boolean; seen: unknown[]; onPicturesOnly?: () => void }) {
+  seen.push(useDocumentDetails(file, opened, onPicturesOnly));
   return null;
 }
 
@@ -69,5 +70,27 @@ describe('useDocumentDetails', () => {
     await waitUntil(() => seen[seen.length - 1] !== null);
     expect(seen[seen.length - 1]).toEqual({ ...DETAILS_OF_T, title: 'Later' });
     expect(readDetails).toHaveBeenCalledWith(file);
+  });
+
+  it('says so once when pdf-lib cannot parse the file, and still reports it', async () => {
+    const onPicturesOnly = vi.fn();
+    host = document.createElement('div');
+    const file = await pdfTitled('X');
+    vi.mocked(readDetails).mockRejectedValueOnce(new PdfParseFailed({ bytes: new Uint8Array([1]), cause: new Error('bad xref') }));
+    await act(async () => { render(<Probe file={file} seen={[]} onPicturesOnly={onPicturesOnly} />, host!); });
+    await waitUntil(() => onPicturesOnly.mock.calls.length > 0);
+    expect(onPicturesOnly).toHaveBeenCalledTimes(1);
+    expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not say so for any other failure', async () => {
+    const onPicturesOnly = vi.fn();
+    host = document.createElement('div');
+    const file = await pdfTitled('X');
+    vi.mocked(readDetails).mockRejectedValueOnce(new Error('boom'));
+    await act(async () => { render(<Probe file={file} seen={[]} onPicturesOnly={onPicturesOnly} />, host!); });
+    await waitUntil(() => vi.mocked(reportError).mock.calls.length > 0);
+    await act(async () => { await drainPromises(); });
+    expect(onPicturesOnly).not.toHaveBeenCalled();
   });
 });

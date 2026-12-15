@@ -25,6 +25,8 @@ export interface UseDeleteToolDeps {
   add: RedactCommands<RedactElementLike>['add'];
   announce: (message: string) => void;
   disarmTool: () => void;
+  /** pdf-lib cannot parse the file, so there is nothing to list. */
+  onPicturesOnly?: () => void;
   /** False until Delete is in use, to skip reading the pages' text (default true). */
   readPreviews?: boolean;
 }
@@ -48,7 +50,7 @@ export interface UseDeleteToolResult {
  * reading everything else from here.
  */
 export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolResult {
-  const { elements, file, fileBytes, pdfDocument, pageWrapperRefs, add, announce, disarmTool, readPreviews = true } = deps;
+  const { elements, file, fileBytes, pdfDocument, pageWrapperRefs, add, announce, disarmTool, onPicturesOnly, readPreviews = true } = deps;
   const t = useRedactMessages();
 
   // ENC-02: both pdf-lib readers wait for pdf.js to have opened the document, so a protected file
@@ -60,7 +62,7 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
   // RED-16: each text object carries the words pdf.js reads in its box, so the
   // hover label, the mark's preview and the saved-file check's deleted term all
   // say what the page shows, Hebrew in reading order.
-  const deletableObjects: DeletablePdfObject[] = useObjectPreviews(pdfDocument, useDeletableObjects(file, pdfDocument ? fileBytes : null), readPreviews);
+  const deletableObjects: DeletablePdfObject[] = useObjectPreviews(pdfDocument, useDeletableObjects(file, pdfDocument ? fileBytes : null, onPicturesOnly), readPreviews);
   // RED-13: a page with Delete marks renders from the same rewritten content
   // the download writes, so the deleted text/image disappears on screen
   // rather than only being outlined.

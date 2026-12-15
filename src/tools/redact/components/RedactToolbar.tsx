@@ -98,6 +98,8 @@ interface RedactToolbarProps {
   elementsCount: number;
   /** RED-77: a picture is open. It has no text layer, so Delete and Find are not offered, and the copy says picture. */
   picture?: boolean;
+  /** pdf-lib cannot parse this file: Delete has nothing to offer, and says so where it would say what to click. */
+  picturesOnly?: boolean;
   status?: {
     /** A message from the island (export progress, done, an export cancelled by
      * an edit) for the status slot. The undo chip wins the slot when both exist. */
@@ -139,6 +141,7 @@ export default function RedactToolbar({
   undoChip = {},
   elementsCount,
   picture = false,
+  picturesOnly = false,
   status = {},
   find = {},
   slots = {},
@@ -200,9 +203,12 @@ export default function RedactToolbar({
   // TOOL_COPY looks like: the status line falls back to the idle tip rather
   // than rendering a half-built sentence.
   const brushArmed = brushMode && (activeStyle === 'blur' || activeStyle === 'whiteout');
-  const activeToolCopy = activeStyle
+  const armedCopy = activeStyle
     ? (brushArmed ? BRUSH_COPY[activeStyle] : TOOL_COPY[activeStyle])
     : null;
+  const activeToolCopy = armedCopy && picturesOnly && activeStyle === 'delete'
+    ? { ...armedCopy, action: t.picturesOnlyUnavailable, actionTouch: t.picturesOnlyUnavailable }
+    : armedCopy;
 
   // RED-70: touch has no hover, so there the row stays while the tool is armed,
   // and the done strip, which hangs in the same place, steps aside for it.

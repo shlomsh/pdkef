@@ -47,7 +47,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   setNeedsUnlock: (kind: NeedsUnlockKind | null) => void;
   getFileBytes: () => ArrayBuffer | null;
 }) {
-  const { file, status } = state.document;
+  const { file, status, picturesOnly } = state.document;
   // RED-77: a picture opened is a picture saved, by every exit.
   const picture = pictureTypeOf(file);
   const { parts: { fileName: outputFileName }, identityRename } = useOutputNameOverride(file, { prefix: 'redacted_', dedupePrefix: true, extension: savedExtension(picture) });
@@ -132,12 +132,14 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     // DEBT-51: the bytes read at load time, so a file moved on disk after picking cannot fail the export.
     const sourceBytes = getFileBytes() ?? sourceFile;
 
+    // A file found unparseable at open is saved as pictures from the first try; one found only now gets the offer below.
+    const pictures = overrides.pictures || picturesOnly;
     try {
       const redactedBlob = await buildRedactedFile({
         picture, source: sourceBytes, elements,
         removedPlaces: overrides.removedPlaces ?? selectRemovedPlaces(state),
         details: overrides.details ?? selectDetailEdits(state),
-        pictures: overrides.pictures,
+        pictures,
         onProgress: (progress) => { if (run.isCurrent()) dispatch({ type: 'EXPORT_PROGRESS', progress }); },
       });
       if (!run.isCurrent()) return null;
@@ -178,7 +180,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       run.settle();
       // A PDF pdf-lib cannot parse fails the same way on every retry: say so once and let the person
       // choose pictures. A deletion cannot be applied to a picture, and a hand-off has no dialog to answer.
-      if (err instanceof PdfParseFailed && (exportAction === 'download' || exportAction === 'share') && !overrides.pictures && !elements.some((el) => el.type === 'delete')) {
+      if (err instanceof PdfParseFailed && (exportAction === 'download' || exportAction === 'share') && !pictures && !elements.some((el) => el.type === 'delete')) {
         dispatch({ type: 'EXPORT_PICTURES_OFFERED', action: exportAction, announcement: t.picturesTitle });
         return null;
       }

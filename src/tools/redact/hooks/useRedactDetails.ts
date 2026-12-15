@@ -39,7 +39,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   // pages text search can't see.
   const checkBoxes = checkBoxesFromElements(elements);
   // RED-59: what the file says about itself, as it was opened.
-  const traces = useDocumentDetails(fileBytes, pdfDocument !== null);
+  const traces = useDocumentDetails(fileBytes, pdfDocument !== null, () => dispatch({ type: 'PICTURES_ONLY_DETECTED' }));
   const rows = useMemo(() => (traces ? describeDetails(traces, { locale: traceLocale(), now: new Date() }, t) : []), [traces, t]);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const detailsAtOpenRef = useRef<DetailEdits>({});

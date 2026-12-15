@@ -22,7 +22,8 @@ describe('RedactToolbar returning-work status', () => {
     container = document.createElement('div');
   });
 
-  function mount({ activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false }: {
+  function mount({ activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
+    picturesOnly?: boolean;
     picture?: boolean;
     elementsCount?: number;
     shareReady?: boolean;
@@ -47,6 +48,7 @@ describe('RedactToolbar returning-work status', () => {
           undoChip={{ action: undoAction }}
           elementsCount={elementsCount}
           picture={picture}
+          picturesOnly={picturesOnly}
           status={{ message: statusMessage, welcomeTip: showWelcomeTip, restoredNote }}
           find={{ open: findOpen, toggle: vi.fn() }}
           peek={{ active: peeking, onChange: vi.fn() }}
@@ -89,6 +91,17 @@ describe('RedactToolbar returning-work status', () => {
     expect(container.querySelector('[title="Download the redacted picture"]')).not.toBeNull();
     expect(container.querySelector('[title="Apply the boxes and prepare the picture for sharing"]')).not.toBeNull();
     expect(container.querySelector('[role="toolbar"]')!.innerHTML).not.toContain('PDF');
+  });
+
+  it('a pictures-only file says Delete is not available where the armed Delete would say what to click', () => {
+    mount({ activeStyle: 'delete', picturesOnly: true });
+    expect(container.textContent).toContain('Not available for this file.');
+  });
+
+  it('a file pdf-lib can read keeps the Delete instruction', () => {
+    mount({ activeStyle: 'delete' });
+    expect(container.textContent).toContain('Click text or an image to delete it');
+    expect(container.textContent).not.toContain('Not available for this file.');
   });
 
   it('keeps the neutral starter tip for a manually opened file', () => {
