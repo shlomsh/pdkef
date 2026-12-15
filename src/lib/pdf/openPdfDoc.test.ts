@@ -13,6 +13,12 @@ const encryptedNoPages = () => {
   return Uint8Array.from(withEncrypt, (c) => c.charCodeAt(0));
 };
 
+// The header repair rewrites the version in place; the bytes are handled one per char, since TextDecoder('latin1') is windows-1252.
+const withoutVersion = (bytes: Uint8Array) => {
+  const text = Array.from(bytes, (b) => String.fromCharCode(b)).join('').replace(/^%PDF-\d\.\d/, '%PDF-');
+  return Uint8Array.from(text, (c) => c.charCodeAt(0));
+};
+
 describe('openPdfDoc', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -40,6 +46,13 @@ describe('openPdfDoc', () => {
     expect(error.name).toBe('PdfParseFailed');
     expect((error.cause as Error).name).toBe('NumberParsingError');
     expect(error.facts).toMatchObject({ library_error: 'NumberParsingError', version: 'none', eof: true });
+  });
+
+  // A header that lost its version AND an encrypted file: after the header repair, the encryption error is the
+  // real outcome, so the person still reaches Unlock rather than a parse failure.
+  it('after a repair, an encrypted file gives the encryption error, not PdfParseFailed', async () => {
+    const error = await openPdfDoc(withoutVersion(fixture('owner-only'))).catch((e: unknown) => e) as Error;
+    expect(error.name).toBe('EncryptedPDFError');
   });
 
   it('throws on an encrypted file by default, opens it with "ignore"', async () => {

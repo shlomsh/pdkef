@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { openPdfDoc } from './openPdfDoc';
 import { getPdfLib } from './pdfLib.js';
-import { readFileSync } from 'node:fs';
 import { reportError } from '../telemetry/errorReport';
 import { reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
 import { PDF_REPAIRS } from './pdfRepairs';
@@ -113,13 +112,6 @@ describe('openPdfDoc repairs a file pdf-lib cannot parse', () => {
     vi.restoreAllMocks();
   });
 
-  it('after a repair, an encrypted file gives the encryption error, not PdfParseFailed (the needs-unlock path)', async () => {
-    // A header that lost its version AND a file that is encrypted: pdf-lib cannot parse the header first.
-    const broken = latin1(noVersion(asText(encryptedFixture())));
-    const error = await openPdfDoc(broken).catch((e: unknown) => e) as Error;
-    expect(error.name).toBe('EncryptedPDFError');
-  });
-
   it('keeps the page-tree-recovered bytes after a header repair plus a page-tree recovery', async () => {
     const opened = await openPdfDoc(latin1(noVersion(asText(noPagesKey()))), { repair: true });
     expect(opened.repaired).toBe(true);
@@ -141,7 +133,6 @@ describe('openPdfDoc repairs a file pdf-lib cannot parse', () => {
   });
 });
 
-const encryptedFixture = () => new Uint8Array(readFileSync(new URL('../__fixtures__/encrypted/owner-only.pdf', import.meta.url)));
 
 describe('the header repair looks only at the first %PDF-', () => {
   it('leaves a good header alone when a later %PDF- sits in a comment, even though the file fails to parse', async () => {
