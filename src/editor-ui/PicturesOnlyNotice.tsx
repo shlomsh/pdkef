@@ -1,7 +1,7 @@
 import ConfirmDialog from '#shell/ConfirmDialog.tsx';
 import { useToolShell } from '#shell/ToolShell.tsx';
 
-export interface PicturesOnlyNoticeProps {
+interface PicturesOnlyNoticeProps {
   open: boolean;
   /** The dialog's label id; one notice shows at a time, but each tool keeps its own. */
   titleId: string;

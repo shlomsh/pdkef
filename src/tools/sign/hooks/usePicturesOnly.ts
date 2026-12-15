@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
-export type PdfLibReading = 'checking' | 'readable' | 'unreadable';
+type PdfLibReading = 'checking' | 'readable' | 'unreadable';
 
 interface Rebuild { promise: Promise<ArrayBuffer>; controller: AbortController }
 
