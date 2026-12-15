@@ -10,15 +10,16 @@ import { withDeadline } from '../telemetry/watchdog.ts';
 import { pdfjsProgress } from './pdfjsProgress.ts';
 import { CodeError } from '../telemetry/diagnosedError.ts';
 
+import { PDFJS_WASM_URL } from './pdfjsWasm.js';
+import { getPdfjs } from './loadPdfjs.js';
+import { deriveFileKind } from '../handoff/fileKind.js';
+
 /** A thumbnail render() was called after its source's destroy(). */
 class ThumbnailRenderAfterDestroy extends CodeError {
   constructor({ pageIndex, source }) {
     super('ThumbnailRenderAfterDestroy', 'thumbnail render() called after destroy()', { page_index: pageIndex, source });
   }
 }
-import { PDFJS_WASM_URL } from './pdfjsWasm.js';
-import { getPdfjs } from './loadPdfjs.js';
-import { deriveFileKind } from '../handoff/fileKind.js';
 
 /* Thumbnail throughput (P1, UX review): one pdf.js worker for every document
  * this module ever opens, not one per document. Profiled against the Merge

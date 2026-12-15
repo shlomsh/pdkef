@@ -9,6 +9,9 @@ import { recordStep } from '#lib/telemetry/stepDiary.ts';
 import { watchOpen } from './openFacts.ts';
 import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 
+/** How long an editor open may take before it is called hung (PDK-140). */
+const OPEN_LIMIT_MS = 20_000;
+
 type LoadStatus = 'loading' | 'editing' | 'error';
 
 /**
@@ -169,14 +172,14 @@ export async function loadPdf({
     setStatus('error');
     setAnnouncement(restored ? t.timeoutRestored : t.timeout);
     // A hung open used to be invisible to us; the stage tells a stuck engine import from a stuck parse.
-    const timeoutError = new PdfOpenTimedOut({ purpose: 'editor', limitMs: 20_000, bytes: bytes.byteLength, stage, restored, taskStarted: loadingTask !== null });
+    const timeoutError = new PdfOpenTimedOut({ purpose: 'editor', limitMs: OPEN_LIMIT_MS, bytes: bytes.byteLength, stage, restored, taskStarted: loadingTask !== null });
     recordStep('open_stall'); // before the report, so it carries this
     reportError('pdf_render', timeoutError, `load_timeout_${stage}`, { open: watch.facts(loadingTask !== null, isOnline()) });
     watch.stop(); // a hung import never reaches the `finally`, so stop listening here too
     // Last, so the error state is already written; cancel only releases the task and document, and
     // the rejection it causes is dropped by the `isCurrent()` guard in the catch below.
     controller.cancel();
-  }, 20_000);
+  }, OPEN_LIMIT_MS);
 
   try {
     const lib = await getPdfjs();

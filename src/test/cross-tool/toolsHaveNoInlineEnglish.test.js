@@ -101,6 +101,8 @@ const SENTENCE = /[A-Za-z]{2,} (?:\{\} )*[A-Za-z]{2,}/;
 const CAPITAL_WORD = /^[A-Z][a-z]{2,}/;
 const LOGGERS = new Set(['reportError']);
 
+const PILLAR_BASES = new Set(['DocumentError', 'CodeError', 'WorkError']);
+
 function isCodeLiteral(node) {
   const parent = node.parent;
   if (ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent) || ts.isLiteralTypeNode(parent) || ts.isCaseClause(parent)) return true;
@@ -114,13 +116,13 @@ function isCodeLiteral(node) {
     if (ts.isIdentifier(callee) && LOGGERS.has(callee.text)) return true;
   }
   for (let up = parent; up; up = up.parent) if (ts.isNewExpression(up) && ts.isIdentifier(up.expression) && up.expression.text.endsWith('Error')) return true;
-  // An error class's own sentence, passed to its base (`class X extends CodeError { ... super('X', 'what happened') }`).
+  // A reported error's own sentence, passed to its pillar base (`class X extends CodeError { ... super('X', 'what happened') }`).
   for (let up = parent; up; up = up.parent) {
     if (!ts.isCallExpression(up) || up.expression.kind !== ts.SyntaxKind.SuperKeyword) continue;
     let owner = up.parent;
     while (owner && !ts.isClassLike(owner)) owner = owner.parent;
     const base = owner?.heritageClauses?.find((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression;
-    if (base && ts.isIdentifier(base) && base.text.endsWith('Error')) return true;
+    if (base && ts.isIdentifier(base) && PILLAR_BASES.has(base.text)) return true;
   }
   return false;
 }
@@ -156,8 +158,9 @@ describe('findInlineEnglishInTs', () => {
       reportError('redact', 'load the file');
       class Gone extends CodeError { constructor() { super('Gone', 'the page worker was retired'); } }
       class Plain extends Base { constructor() { super('Still a sentence here'); } }
+      class Lost extends Error { constructor() { super('Shown to people maybe'); } }
       const cls = 'row';`);
-    expect(found).toEqual(['Saved again', 'Page {} done', 'Still a sentence here']);
+    expect(found).toEqual(['Saved again', 'Page {} done', 'Still a sentence here', 'Shown to people maybe']);
   });
 
   it('counts a single word in a copy module', () => {

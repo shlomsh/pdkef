@@ -68,7 +68,7 @@ export async function probeEncryption(
   try {
     const doc = await withDeadline(task.promise, new PdfOpenTimedOut({ purpose: 'encryption_check', limitMs: 60_000, bytes: data.byteLength }), 'pdf_render', 'deadline_encryption_check', {
       progress: pdfjsProgress(task),
-      });
+    });
     outcome = { opened: true, permissions: await doc.getPermissions() };
   } catch (error) {
     // expected: the failure is the answer, classifyPdfOpen names it or rethrows what it does not know

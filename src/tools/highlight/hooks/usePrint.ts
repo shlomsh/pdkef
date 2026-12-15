@@ -6,16 +6,17 @@ import type { PageTurns } from '#editor/geometry/pageTurn.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 
+import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
+import { hatchIfLoaded, loadHatch } from '../lib/outline/hatchLoader.ts';
+import type { PrintNotes } from '../lib/print/printMenu.ts';
+import PrintSheets from '../components/PrintSheets.tsx';
+
 /** The print sheets were not ready within their time limit. */
 class HighlightPrintSheetsNotReady extends DocumentError {
   constructor({ limitMs, elements, pages, pageTurns, hasPencil }: { limitMs: number; elements: number; pages: number; pageTurns: number; hasPencil: boolean }) {
     super('HighlightPrintSheetsNotReady', 'The print sheets were not ready in time', { elements, pages, page_turns: pageTurns, has_pencil: hasPencil }, { limitMs });
   }
 }
-import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
-import { hatchIfLoaded, loadHatch } from '../lib/outline/hatchLoader.ts';
-import type { PrintNotes } from '../lib/print/printMenu.ts';
-import PrintSheets from '../components/PrintSheets.tsx';
 
 /** The sheets get this long to render their pages before the print is given up. @testSeam */
 export const PRINT_TIMEOUT_MS = 15_000;
