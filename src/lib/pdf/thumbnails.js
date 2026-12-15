@@ -6,6 +6,8 @@
 import { renderPageToCanvas } from './renderPage.js';
 import { throwIfAborted } from '../output/abort.js';
 import { withDeadline } from '../telemetry/watchdog.ts';
+import { pdfjsProgress } from './pdfjsProgress.ts';
+import { DiagnosedError } from '../telemetry/diagnosedError.ts';
 import { PDFJS_WASM_URL } from './pdfjsWasm.js';
 import { getPdfjs } from './loadPdfjs.js';
 import { deriveFileKind } from '../handoff/fileKind.js';
@@ -157,7 +159,7 @@ function openPhotoSource(file) {
       }
     },
     async render(pageIndex, opts = {}) {
-      if (destroyed) throw new Error('openThumbnailSource: render() called after destroy()');
+      if (destroyed) throw new DiagnosedError('ThumbnailAfterDestroy', 'thumbnail render() called after destroy()', { page_index: pageIndex, source: 'photo' });
       if (pageIndex !== 0) throw new RangeError(`A photo has one page, asked for index ${pageIndex}`);
       return (await renderPhoto(file, opts)).dataUrl;
     },
@@ -198,13 +200,8 @@ export async function renderThumbnailWithMeta(file, opts = {}) {
   const bytes = await file.arrayBuffer();
   const loadingTask = openDocument(lib, bytes);
   const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_thumbnails_open', {
-    progress: (restart) => {
-      const prev = loadingTask.onProgress;
-      loadingTask.onProgress = (p) => {
-        prev?.(p);
-        restart();
-      };
-    },
+    progress: pdfjsProgress(loadingTask),
+    facts: () => ({ bytes: bytes.byteLength }),
   });
   try {
     const page = await pdf.getPage(1);
@@ -290,14 +287,9 @@ export async function openThumbnailSource(file) {
   const lib = await getPdfjs();
   const bytes = await file.arrayBuffer();
   const loadingTask = openDocument(lib, bytes);
-  const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_thumbnails_open', {
-    progress: (restart) => {
-      const prev = loadingTask.onProgress;
-      loadingTask.onProgress = (p) => {
-        prev?.(p);
-        restart();
-      };
-    },
+  const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_thumbnails_source', {
+    progress: pdfjsProgress(loadingTask),
+    facts: () => ({ bytes: bytes.byteLength }),
   });
   let destroyed = false;
 
@@ -318,7 +310,7 @@ export async function openThumbnailSource(file) {
       // A destroyed source's loading task is gone; rendering against it would
       // hand pdf.js a torn-down document instead of failing loudly here.
       if (destroyed) {
-        throw new Error('openThumbnailSource: render() called after destroy()');
+        throw new DiagnosedError('ThumbnailAfterDestroy', 'thumbnail render() called after destroy()', { page_index: pageIndex, source: 'pdf' });
       }
       const page = await pdf.getPage(pageIndex + 1);
       const { dataUrl } = await renderPageToDataUrl(page, opts);

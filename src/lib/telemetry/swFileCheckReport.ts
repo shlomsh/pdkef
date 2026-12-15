@@ -1,10 +1,42 @@
 import { reportError } from './errorReport.ts';
+import { DiagnosedError } from './diagnosedError.ts';
 
 // Tool pages only: the service worker records which saved code files differed from the build, and a tool
 // page sends them. Kept out of the site-wide script on purpose (its size budget has no room).
 const MAINT_CACHE = 'maint-sw-v1';
 const KEY_PREFIX = '/__maint/sw-file-check/';
-const HIT = /^(pdfjs_worker|pdfjs|wasm|css|other):(copy|serve):(shorter|same|longer)$/;
+const KIND = /^(?:pdfjs_worker|pdfjs|wasm|css|other)$/;
+const CHECK = /^([0-9a-f]{16}):(\d+)$/;
+
+// A served stale file ran; a kept one will run (its fresh download failed). Anything else is not reported.
+const NAMES: Record<string, { name: string; what: string }> = {
+  served: { name: 'StaleCodeServed', what: 'ran from a saved copy that differs from this build' },
+  kept: { name: 'StaleCodeKept', what: 'kept a saved copy that differs from this build, its fresh download failed' },
+};
+
+type Hit = { file: string; kind: string; outcome: string; have: string; want: string; from?: unknown; from_commit?: unknown; to?: unknown };
+
+const asHit = (value: unknown): Hit | null => {
+  const hit = value as Partial<Hit> | null;
+  if (!hit || typeof hit !== 'object' || typeof hit.file !== 'string' || typeof hit.outcome !== 'string' || !NAMES[hit.outcome]) return null;
+  if (typeof hit.kind !== 'string' || !KIND.test(hit.kind) || typeof hit.have !== 'string' || typeof hit.want !== 'string') return null;
+  return hit as Hit;
+};
+
+/** The error for one note: the file by name, what its copy holds against what the build expects, and both builds. */
+function staleCodeError(hit: Hit): DiagnosedError {
+  const have = CHECK.exec(hit.have);
+  const want = CHECK.exec(hit.want);
+  const { name, what } = NAMES[hit.outcome]!;
+  return new DiagnosedError(name, `${hit.file} ${what}`, {
+    file: hit.file,
+    ...(have ? { have_hash: have[1]!, have_bytes: Number(have[2]) } : {}),
+    ...(want ? { want_hash: want[1]!, want_bytes: Number(want[2]) } : {}),
+    ...(typeof hit.from === 'string' ? { from_build: hit.from } : {}),
+    ...(typeof hit.from_commit === 'string' ? { from_commit: hit.from_commit } : {}),
+    ...(typeof hit.to === 'string' ? { to_build: hit.to } : {}),
+  });
+}
 
 let done = false;
 
@@ -39,17 +71,16 @@ export async function reportSavedFileChecks(): Promise<void> {
       }
       const sent = strings(record?.sent);
       const sentNow: string[] = [];
-      for (const hit of strings(record?.hits)) {
-        const match = HIT.exec(hit);
-        if (!match || sent.includes(hit) || budget === 0) continue;
-        const error = new Error('saved code file differs from the build');
-        error.name = 'SavedFileMismatch';
-        reportError('chunk_load', error, `sw_${match[1]}_${match[2]}_${match[3]}`);
-        sentNow.push(hit);
+      const hits = Array.isArray(record?.hits) ? record.hits : [];
+      for (const hit of hits.map(asHit)) {
+        const key = hit ? `${hit.file}|${hit.outcome}` : '';
+        if (!hit || sent.includes(key) || budget === 0) continue;
+        reportError('chunk_load', staleCodeError(hit), `sw_${hit.kind}_${hit.outcome}`);
+        sentNow.push(key);
         budget -= 1;
       }
       if (sentNow.length > 0) {
-        await cache.put(request, new Response(JSON.stringify({ ...record, v: 1, hits: strings(record?.hits), sent: [...sent, ...sentNow] })));
+        await cache.put(request, new Response(JSON.stringify({ ...record, sent: [...sent, ...sentNow] })));
       }
     }
   } catch {

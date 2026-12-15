@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { cameraPacer, openCamera, stopCamera, stopCameraAfter } from './cameraStream.ts';
 
 describe('openCamera', () => {
-  it('throws a TypeError when navigator.mediaDevices is missing', () => {
+  it('throws a CameraUnavailable error with its facts when navigator.mediaDevices is missing', () => {
     // Node's navigator is the real thing here and has no mediaDevices, as on an insecure page.
     expect(navigator.mediaDevices).toBeUndefined();
-    expect(() => openCamera()).toThrow(new TypeError('navigator.mediaDevices is not available'));
+    expect(() => openCamera()).toThrow(expect.objectContaining({ name: 'CameraUnavailable', facts: expect.objectContaining({ has_media_devices: false }) }));
   });
 });
 

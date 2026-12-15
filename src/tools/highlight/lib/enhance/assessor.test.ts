@@ -55,6 +55,8 @@ describe('openAssessor', () => {
     const steps = report.mock.calls.map((c) => c[2]);
     expect(steps.filter((s) => s === 'assessor_worker_retired')).toHaveLength(1);
     expect(steps).toContain('deadline_assessor_job');
+    const retiredReport = report.mock.calls.find((c) => c[2] === 'assessor_worker_retired')?.[1] as { facts?: Record<string, unknown> };
+    expect(retiredReport.facts).toMatchObject({ cause: 'deadline', width: SHEET.width, height: SHEET.height });
     const read = assessor.assess(SHEET);
     await vi.advanceTimersByTimeAsync(10);
     expect((await read).crooked).toBe(false);

@@ -2,6 +2,7 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { getElementDefinition } from '#editor/registry/index.ts';
 import { blurRadiusPx } from '#editor/model/blurStrength.ts';
@@ -220,13 +221,8 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   const pdfjs = await getPdfjs();
   const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
   const pdfjsDoc = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_redact_export_open', {
-    progress: (restart) => {
-      const prev = loadingTask.onProgress;
-      loadingTask.onProgress = (p) => {
-        prev?.(p);
-        restart();
-      };
-    },
+    progress: pdfjsProgress(loadingTask),
+    facts: () => ({ bytes: bytes.byteLength, elements: elements.length }),
   });
 
   const covered = new Map();

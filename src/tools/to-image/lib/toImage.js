@@ -3,6 +3,8 @@
 // The worker is a same-origin bundled asset, never fetched from a CDN (see loadPdfjs.js).
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
+import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 import { parsePageSelector } from '#lib/pages/pageSelector.js';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { renderPageToCanvas } from '#lib/pdf/renderPage.js';
@@ -26,7 +28,7 @@ export const imageFileName = (baseName, extension, page = null) =>
 function canvasToBlob(canvas, type, quality) {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('Canvas export failed'))),
+      (blob) => (blob ? resolve(blob) : reject(new DiagnosedError('CanvasExportFailed', 'canvas export failed', { width: canvas.width, height: canvas.height, type, quality }))),
       type,
       quality,
     );
@@ -119,13 +121,8 @@ export async function convertPdfToImages(
   const bytes = await toBytes(file);
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
   const pdf = await withDeadline(loadingTask.promise, 60_000, 'pdf_render', 'deadline_to_image_open', {
-    progress: (restart) => {
-      const prev = loadingTask.onProgress;
-      loadingTask.onProgress = (p) => {
-        prev?.(p);
-        restart();
-      };
-    },
+    progress: pdfjsProgress(loadingTask),
+    facts: () => ({ bytes: bytes.byteLength }),
   });
   const baseName = imageBaseName(file.name);
   const extension = imageExtension(format);

@@ -1,4 +1,5 @@
 import { reportError } from '../telemetry/errorReport.ts';
+import { DiagnosedError } from '../telemetry/diagnosedError.ts';
 import { watchStep, withDeadline } from '../telemetry/watchdog.ts';
 
 // The catches below also cover opening the database, which fails in private or
@@ -37,6 +38,7 @@ export function hasIndexedDB() {
 const IDB_DEADLINE_MS = 10_000;
 
 function openDb(): Promise<IDBDatabase> {
+  const began = performance.now();
   const opening = new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
@@ -50,15 +52,20 @@ function openDb(): Promise<IDBDatabase> {
     // Another tab holds the database: report once and keep waiting, the open can still succeed.
     request.onblocked = () => {
       try {
-        const blocked = new Error('indexedDB open is blocked by another connection');
-        blocked.name = 'IdbOpenBlocked';
+        const blocked = new DiagnosedError('IdbOpenBlocked', 'indexedDB open is blocked by another connection', {
+          db_version: DB_VERSION,
+          waited_ms: Math.round(performance.now() - began),
+          limit_ms: IDB_DEADLINE_MS,
+        });
         reportError('drafts', blocked, 'idb_open_blocked');
       } catch {
         // expected: reporting is evidence only
       }
     };
   });
-  return withDeadline(opening, IDB_DEADLINE_MS, 'drafts', 'deadline_idb_open').catch((error: unknown) => {
+  return withDeadline(opening, IDB_DEADLINE_MS, 'drafts', 'deadline_idb_open', {
+    facts: () => ({ db_version: DB_VERSION }),
+  }).catch((error: unknown) => {
     // A connection that opens after the caller gave up would stay open and block other tabs: close it.
     if ((error as { name?: string } | null)?.name === 'DeadlineExceeded') {
       opening.then(
@@ -75,7 +82,7 @@ function openDb(): Promise<IDBDatabase> {
 export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => T | Promise<T>): Promise<T> {
   const db = await openDb();
   // A save can be slow on a phone and still commit, so a slow transaction is reported, never failed.
-  const stall = watchStep('drafts', 'stall_idb_tx', IDB_DEADLINE_MS);
+  const stall = watchStep('drafts', 'stall_idb_tx', IDB_DEADLINE_MS, undefined, () => ({ store: STORE_NAME, mode }));
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, mode);

@@ -16,6 +16,7 @@
 import { getPdfjs } from './loadPdfjs.js';
 import { PDFJS_WASM_URL } from './pdfjsWasm.js';
 import { withDeadline } from '../telemetry/watchdog.ts';
+import { pdfjsProgress } from './pdfjsProgress.ts';
 
 type PdfProtection = 'open' | 'needs-password' | 'owner-restricted' | 'unreadable';
 
@@ -65,13 +66,8 @@ export async function probeEncryption(
   let outcome: PdfOpenOutcome;
   try {
     const doc = await withDeadline(task.promise, 60_000, 'pdf_render', 'deadline_encryption_check', {
-      progress: (restart) => {
-        const prev = task.onProgress;
-        task.onProgress = (p: { loaded: number; total: number }) => {
-          prev?.(p);
-          restart();
-        };
-      },
+      progress: pdfjsProgress(task),
+      facts: () => ({ bytes: data.byteLength }),
     });
     outcome = { opened: true, permissions: await doc.getPermissions() };
   } catch (error) {

@@ -34,6 +34,6 @@ describe('canvasToBlob', () => {
 
     // Rejects when the canvas cannot be exported, as a zero-size canvas cannot. (Merged from its own test: the browser
     // layer stays small, docs/landmines/no-test-doubles.md.)
-    await expect(canvasToBlob(painted(0, 0, '#000000'), 'image/png'), 'zero-size canvas').rejects.toThrow('Canvas export failed');
+    await expect(canvasToBlob(painted(0, 0, '#000000'), 'image/png'), 'zero-size canvas').rejects.toThrow('Canvas export failed: width=0 height=0 type=image_png quality=-1');
   });
 });

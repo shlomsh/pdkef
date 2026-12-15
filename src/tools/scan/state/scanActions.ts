@@ -1,5 +1,6 @@
 import type { MutableRef } from 'preact/hooks';
 import { moveEntry } from '#lib/pages/pageOrder.js';
+import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { reportEdit } from '#lib/telemetry/productAnalytics.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
@@ -300,7 +301,14 @@ export function createEditActions(input: EditActionsInput) {
     dispatch({ type: 'splitStarted', id: page.id });
     work.enqueue(async () => (await loadPipeline()).splitQuads(work.previewBlobs.get(page.id) ?? page.file, spine))
       .then((quads) => {
-        if (quads.length < 2) throw new Error('the split gave fewer than two pages');
+        if (quads.length < 2) {
+          throw new DiagnosedError('SplitTooFewPages', 'the split gave fewer than two pages', {
+            quads: quads.length,
+            sheet_bytes: (work.previewBlobs.get(page.id) ?? page.file).size,
+            spine_top: Math.round(spine.top * 1000) / 1000,
+            spine_bottom: Math.round(spine.bottom * 1000) / 1000,
+          });
+        }
         return quads;
       })
       .then((quads) => quads, (err) => {

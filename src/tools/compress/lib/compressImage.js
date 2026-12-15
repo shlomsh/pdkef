@@ -1,6 +1,7 @@
 import { MIN_QUALITY, MAX_QUALITY, QUALITY_SEARCH_STEPS, MAX_SEARCH_MS, searchTargetSize } from '#lib/images/targetSizeSearch.js';
 import { canvasToBlob } from '#lib/images/canvasBlob.js';
 import { kbToBytes } from '#lib/text/format.js';
+import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 
 // Scale ladder tried in order, highest fidelity first. The floor, 0.15, is
 // deliberately conservative rather than matching the PDF ladder's lowest
@@ -32,7 +33,7 @@ async function decodeViaImageElement(file) {
     const img = await new Promise((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Image decode failed'));
+      el.onerror = () => reject(new DiagnosedError('ImageDecodeFailed', 'Image decode failed', { bytes: file.size, type: (file.type || 'unknown').replace('/', '_') }));
       el.src = url;
     });
     return {

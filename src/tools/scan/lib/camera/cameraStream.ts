@@ -1,11 +1,17 @@
 // The camera stream and the photo (SCAN-08). DOM.
+import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 import { CAMERA_SIZES, INITIAL_PACE, restartWindow, stepPace, stopJudging } from './cameraPace.ts';
 
 interface ImageCaptureLike { takePhoto(): Promise<Blob> }
 declare const ImageCapture: { new (track: MediaStreamTrack): ImageCaptureLike };
 
 export function openCamera(): Promise<MediaStream> {
-  if (!navigator.mediaDevices?.getUserMedia) throw new TypeError('navigator.mediaDevices is not available');
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new DiagnosedError('CameraUnavailable', 'navigator.mediaDevices is not available', {
+      secure_context: typeof isSecureContext === 'boolean' ? isSecureContext : false,
+      has_media_devices: Boolean(navigator.mediaDevices),
+    });
+  }
   return navigator.mediaDevices.getUserMedia({
     audio: false,
     video: { facingMode: { ideal: 'environment' }, ...CAMERA_SIZES[0] },

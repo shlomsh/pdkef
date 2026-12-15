@@ -61,6 +61,8 @@ describe('offThread', () => {
     const steps = report.mock.calls.map((c) => c[2]);
     expect(steps.filter((s) => s === 'scan_worker_retired')).toHaveLength(1);
     expect(steps).toContain('deadline_scan_page_job');
+    const retiredReport = report.mock.calls.find((c) => c[2] === 'scan_worker_retired')?.[1] as { facts?: Record<string, unknown> };
+    expect(retiredReport.facts).toMatchObject({ cause: 'deadline', phase: 'working', job_kind: 'inspect' });
     expect(await offThread({ kind: 'inspect', photo })).toBe(NO_WORKER);
     report.mockRestore();
   });

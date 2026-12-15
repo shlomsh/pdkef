@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 
 const REBUILD_DEBOUNCE_MS = 120;
@@ -184,13 +185,8 @@ export default function useDeletePreviews(
             const bytes = await buildDeletePreviewPage(sourceDoc, pageIndex, byPage.get(pageIndex)!);
             const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
             const proxy = await withDeadline(loadingTask.promise, 20_000, 'pdf_render', 'deadline_redact_preview_open', {
-              progress: (restart) => {
-                const prev = loadingTask.onProgress;
-                loadingTask.onProgress = (p: { loaded: number; total: number }) => {
-                  prev?.(p);
-                  restart();
-                };
-              },
+              progress: pdfjsProgress(loadingTask),
+              facts: () => ({ bytes: bytes.byteLength, changed_pages: changedPages.length, page_index: pageIndex }),
             });
             return [pageIndex, proxy] as const;
           }),

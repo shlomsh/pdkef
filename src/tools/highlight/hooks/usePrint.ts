@@ -4,6 +4,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { EditorElement } from '#editor/model/editorModel.ts';
 import type { PageTurns } from '#editor/geometry/pageTurn.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { hatchIfLoaded, loadHatch } from '../lib/outline/hatchLoader.ts';
 import type { PrintNotes } from '../lib/print/printMenu.ts';
@@ -56,11 +57,15 @@ export function usePrint({ pdfDocument, elements, pageTurns }: { pdfDocument: PD
     loadHatch().catch((err) => reportError('pdf_render', err, 'draw_mark_hatch')).finally(() => { loadingHatch.current = false; begin(notes); });
   }, [begin]);
 
+  // What the timeout reports, read when it fires, so a new edit does not restart the timer.
+  const latest = useRef({ elements, pages: pdfDocument.numPages, turns: Object.keys(pageTurns ?? {}).length });
+  latest.current = { elements, pages: pdfDocument.numPages, turns: Object.keys(pageTurns ?? {}).length };
+
   // Not ready in time: take the sheets away and say so.
   useEffect(() => {
     if (!job || ready) return;
     const timer = window.setTimeout(() => {
-      reportError('pdf_render', new Error('The print sheets were not ready in time'), 'print_timeout');
+      reportError('pdf_render', new DiagnosedError('PrintSheetsNotReady', 'The print sheets were not ready in time', { limit_ms: PRINT_TIMEOUT_MS, elements: latest.current.elements.length, pages: latest.current.pages, page_turns: latest.current.turns, has_pencil: hasPencil.current }), 'print_timeout');
       reportToolLifecycleEvent('tool_operation_failed', 'highlight-pdf');
       open.current = false;
       setJob(null);

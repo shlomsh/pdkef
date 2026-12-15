@@ -1,4 +1,5 @@
 import { FONT_BY_FAMILY, isPrecachedFontFile } from '#lib/fonts/fontManifest.ts';
+import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 
 export const FONT_PACK_MESSAGE = Object.freeze({
   status: 'pdkef:font-pack-status',
@@ -30,14 +31,15 @@ async function serviceWorkerTarget() {
 async function requestWorker(type, packs) {
   const worker = await serviceWorkerTarget();
   if (!worker || typeof MessageChannel === 'undefined') {
-    throw new Error('Offline font setup is unavailable in this browser.');
+    throw new DiagnosedError('OfflineFontsUnavailable', 'Offline font setup is unavailable in this browser.', { has_controller: !!worker, has_message_channel: typeof MessageChannel !== 'undefined' });
   }
   return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
     channel.port1.onmessage = ({ data }) => {
       channel.port1.close();
       if (data?.ok) resolve(data);
-      else reject(new Error(data?.error || 'Could not update offline fonts.'));
+      // The worker's own error text stays as the cause, so a report keeps what the worker said.
+      else reject(new DiagnosedError('OfflineFontsUpdateFailed', 'Could not update offline fonts.', { packs: packs.length, type }, data?.error ? { cause: new Error(String(data.error)) } : undefined));
     };
     worker.postMessage({ type, packs }, [channel.port2]);
   });

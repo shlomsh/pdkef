@@ -12,6 +12,7 @@
  * off the two production already has; `placeTextOnField`'s own docstring
  * makes the same point about its first two callers.
  */
+import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 import { getElementDefinition } from '#editor/registry/index.ts';
 import { fieldFontSize, placeTextOnField } from '../combPlacement.ts';
 import { resolveFontFamily } from '#editor/text/fonts.js';
@@ -51,7 +52,7 @@ export interface SlotElementBase {
  */
 export function elementForSlot(slot: FillSlot, text: string, base: SlotElementBase): TextElement {
   const create = getElementDefinition('text').creation.create;
-  if (!create) throw new Error('the text element definition has no create()');
+  if (!create) throw new DiagnosedError('SlotElementMissingCreate', 'the text element definition has no create()', { slot: slot.field ? 'field' : 'free' });
 
   const { carried } = base;
   const fontFamily = carried.font ?? DEFAULT_FONT_FAMILY;

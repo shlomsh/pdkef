@@ -4,6 +4,8 @@ import { renderPageToCanvas } from '#lib/pdf/renderPage.js';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
+import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 import { toGray } from '#lib/pageEnhance/dewarp/index.ts';
 import { readsRightToLeft, type SheetBorder, type SheetReader } from './pdfSheets.ts';
 
@@ -45,21 +47,17 @@ function withBorder(sheet: HTMLCanvasElement, { left, top, right, bottom }: Shee
 }
 
 const toJpeg = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) => {
-  canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The sheet could not be encoded'))), 'image/jpeg', JPEG_QUALITY);
+  canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new DiagnosedError('SheetEncodeFailed', 'the sheet could not be encoded', { width: canvas.width, height: canvas.height, quality: JPEG_QUALITY }))), 'image/jpeg', JPEG_QUALITY);
 });
 
 /** Opens `pdf` with pdf.js. A protected file rejects here, with pdf.js's PasswordException. */
 export async function openPdfSheetReader(pdf: File, signal?: AbortSignal): Promise<SheetReader> {
   const { getDocument } = await getPdfjs();
-  const task = getDocument({ data: new Uint8Array(await pdf.arrayBuffer()), wasmUrl: PDFJS_WASM_URL });
+  const data = new Uint8Array(await pdf.arrayBuffer());
+  const task = getDocument({ data, wasmUrl: PDFJS_WASM_URL });
   const doc: PDFDocumentProxy = await withDeadline(task.promise, 60_000, 'pdf_render', 'deadline_scan_pdf_open', {
-    progress: (restart) => {
-      const prev = task.onProgress;
-      task.onProgress = (p: { loaded: number; total: number }) => {
-        prev?.(p);
-        restart();
-      };
-    },
+    progress: pdfjsProgress(task),
+    facts: () => ({ bytes: data.byteLength }),
   });
   return {
     pageCount: doc.numPages,

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportError } from './errorReport.ts';
 import { reportSavedFileChecks, resetSavedFileChecksForTest } from './swFileCheckReport.ts';
+import { DiagnosedError } from './diagnosedError.ts';
 
 vi.mock('./errorReport.ts', { spy: true });
 
@@ -31,28 +32,43 @@ afterEach(() => {
   Reflect.deleteProperty(globalThis, 'caches');
 });
 
+const hit = (file: string, outcome = 'served', extra: Record<string, unknown> = {}) => ({
+  file, kind: 'pdfjs_worker', have: '0f3a9c1e22b4d5e6:1000', want: '9e8d7c6b5a493827:1200', outcome, from: 'c16-oldbuild', to: 'c16-newbuild', ...extra,
+});
+const keyOf = (h: { file: string; outcome: string }) => `${h.file}|${h.outcome}`;
+
 describe('reportSavedFileChecks', () => {
-  it('reports each valid hit as a chunk_load error and keeps the record, marking them sent', async () => {
-    const store = stubCaches({ b1: { v: 1, build: 'b1', hits: ['pdfjs_worker:serve:shorter', 'css:copy:same'] } });
+  it('reports a served stale file by name, with what it holds, what the build expects and both builds', async () => {
+    const h = hit('pdfjsWorker.A1.js', 'served', { from_commit: 'abc1234' });
+    const store = stubCaches({ b1: { v: 2, build: 'b1', hits: [h], sent: [] } });
     await reportSavedFileChecks();
-    expect(reportError).toHaveBeenCalledTimes(2);
     const [area, error, step] = vi.mocked(reportError).mock.calls[0]!;
     expect(area).toBe('chunk_load');
-    expect((error as Error).name).toBe('SavedFileMismatch');
-    expect((error as Error).message).toBe('saved code file differs from the build');
-    expect(step).toBe('sw_pdfjs_worker_serve_shorter');
-    expect(vi.mocked(reportError).mock.calls[1]![2]).toBe('sw_css_copy_same');
-    expect(store.get(`${PREFIX}b1`)).toEqual({ v: 1, build: 'b1', hits: ['pdfjs_worker:serve:shorter', 'css:copy:same'], sent: ['pdfjs_worker:serve:shorter', 'css:copy:same'] });
-    expect(store.has('https://pdkef.test/__maint/other/x')).toBe(true);
+    expect(step).toBe('sw_pdfjs_worker_served');
+    expect(error).toBeInstanceOf(DiagnosedError);
+    expect((error as DiagnosedError).name).toBe('StaleCodeServed');
+    expect((error as DiagnosedError).facts).toEqual({
+      file: 'pdfjsWorker.A1.js', have_hash: '0f3a9c1e22b4d5e6', have_bytes: 1000, want_hash: '9e8d7c6b5a493827', want_bytes: 1200,
+      from_build: 'c16-oldbuild', from_commit: 'abc1234', to_build: 'c16-newbuild',
+    });
+    expect((error as Error).message).toMatch(/^pdfjsWorker\.A1\.js ran from a saved copy that differs from this build: file=/);
+    expect(store.get(`${PREFIX}b1`)).toMatchObject({ sent: [keyOf(h)] });
   });
-  it('skips invalid hits silently', async () => {
-    stubCaches({ b1: { v: 1, hits: ['nope', 42, 'css:copy:bigger', 'wasm:serve:longer'] } });
+  it('names a copy kept after a failed download StaleCodeKept', async () => {
+    stubCaches({ b1: { v: 2, hits: [hit('app.A1.css', 'kept', { kind: 'css' })] } });
+    await reportSavedFileChecks();
+    const [, error, step] = vi.mocked(reportError).mock.calls[0]!;
+    expect((error as Error).name).toBe('StaleCodeKept');
+    expect(step).toBe('sw_css_kept');
+  });
+  it('skips invalid and old-format hits silently', async () => {
+    stubCaches({ b1: { v: 1, hits: ['pdfjs_worker:serve:shorter', 42, { file: 'x.js' }, hit('ok.A1.js', 'healed'), hit('ok.A1.js')] } });
     await reportSavedFileChecks();
     expect(reportError).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(reportError).mock.calls[0]![2]).toBe('sw_wasm_serve_longer');
+    expect(vi.mocked(reportError).mock.calls[0]![2]).toBe('sw_pdfjs_worker_served');
   });
   it('does nothing on a second call', async () => {
-    stubCaches({ b1: { hits: ['css:copy:same'] } });
+    stubCaches({ b1: { hits: [hit('a.js')] } });
     await reportSavedFileChecks();
     await reportSavedFileChecks();
     expect(reportError).toHaveBeenCalledTimes(1);
@@ -62,7 +78,7 @@ describe('reportSavedFileChecks', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
   it('does nothing offline and leaves the record untouched', async () => {
-    const record = { v: 1, build: 'b1', hits: ['css:copy:same'], sent: [] };
+    const record = { v: 2, build: 'b1', hits: [hit('a.js')], sent: [] };
     const store = stubCaches({ b1: record });
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom cannot go offline
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
@@ -73,24 +89,22 @@ describe('reportSavedFileChecks', () => {
     expect(store.get(`${PREFIX}b1`)).toEqual(record);
   });
   it('sends at most 3 per page, then the rest on the next page, never resending', async () => {
-    const hits = ['css:copy:same', 'css:copy:longer', 'css:copy:shorter', 'wasm:copy:same', 'wasm:copy:longer'];
-    const store = stubCaches({ b1: { v: 1, build: 'b1', hits, sent: [] } });
+    const hits = ['a.js', 'b.js', 'c.js', 'd.js', 'e.js'].map((file) => hit(file));
+    const store = stubCaches({ b1: { v: 2, build: 'b1', hits, sent: [] } });
     await reportSavedFileChecks();
     expect(reportError).toHaveBeenCalledTimes(3);
     resetSavedFileChecksForTest();
     await reportSavedFileChecks();
     expect(reportError).toHaveBeenCalledTimes(5);
-    const steps = vi.mocked(reportError).mock.calls.map((call) => call[2]);
-    expect(new Set(steps).size).toBe(5);
     resetSavedFileChecksForTest();
     await reportSavedFileChecks();
     expect(reportError).toHaveBeenCalledTimes(5);
-    expect((store.get(`${PREFIX}b1`) as { sent: string[] }).sent).toEqual(hits);
+    expect((store.get(`${PREFIX}b1`) as { sent: string[] }).sent).toEqual(hits.map(keyOf));
   });
   it('never resends a hit already in sent', async () => {
-    stubCaches({ b1: { v: 1, build: 'b1', hits: ['css:copy:same', 'wasm:copy:same'], sent: ['css:copy:same'] } });
+    stubCaches({ b1: { v: 2, build: 'b1', hits: [hit('a.js'), hit('b.js', 'kept')], sent: ['a.js|served'] } });
     await reportSavedFileChecks();
     expect(reportError).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(reportError).mock.calls[0]![2]).toBe('sw_wasm_copy_same');
+    expect(vi.mocked(reportError).mock.calls[0]![2]).toBe('sw_pdfjs_worker_kept');
   });
 });

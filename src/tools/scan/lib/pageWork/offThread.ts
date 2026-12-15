@@ -2,6 +2,7 @@
 // the visit, and given up on, for good, where it cannot do the work as the main thread would. A job the
 // worker cannot take comes back as NO_WORKER, and the caller runs it on the main thread instead.
 import type { PageHeartbeat, PageJob, PageJobResult, PageReply } from './protocol.ts';
+import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { PROBE_MS, canStartWorker, supervise, type Phase, type Signal } from './workerSupervisor.ts';
@@ -22,6 +23,7 @@ const retired = new WeakSet<Worker>();
 
 /** A job whose worker is silent for 60 s (a busy one speaks every 5 s between steps; one long synchronous step can be silent for a while) retires the worker, so this and every later job run on the main thread. */
 function send(worker: Worker, job: PageJob): Promise<unknown> {
+  const jobKind = job.kind;
   const id = (nextId += 1);
   const reply = new Promise<unknown>((resolve, reject) => {
     waiting.set(id, { resolve, reject });
@@ -31,19 +33,28 @@ function send(worker: Worker, job: PageJob): Promise<unknown> {
     progress: (restart) => { restarts.set(id, restart); },
     // A heartbeat proves the worker is alive, not that this job moves: five minutes is the most any page takes.
     max: JOB_CEILING_MS,
+    facts: () => ({ job_kind: jobKind, jobs_waiting: waiting.size }),
   }).finally(() => restarts.delete(id));
   return guarded.catch((error: unknown) => {
-    if (error instanceof Error && error.name === 'DeadlineExceeded') retire(worker);
+    if (error instanceof Error && error.name === 'DeadlineExceeded') retire(worker, 'deadline', 'working', jobKind);
     throw error;
   });
 }
 
+const causeOf = (signal: Signal): string => (
+  signal.kind === 'probe-answered' ? 'probe_false' : signal.kind === 'probe-timeout' ? 'probe_timeout' : signal.kind === 'probe-failed' ? 'probe_failed' : 'crashed'
+);
+
 /** No more worker: every job still waiting on it is handed back, to run on the main thread. */
-function retire(worker: Worker): null {
+function retire(worker: Worker, cause: string, phase: Phase | 'working', jobKind = 'none'): null {
   if (!retired.has(worker)) {
     retired.add(worker);
-    const stopped = new Error('The page worker was retired');
-    stopped.name = 'WorkerRetired';
+    const stopped = new DiagnosedError('WorkerRetired', 'the page worker was retired', {
+      cause,
+      phase,
+      jobs_dropped: waiting.size,
+      job_kind: jobKind,
+    });
     reportError('pdf_tool_run', stopped, 'scan_worker_retired');
   }
   worker.terminate();
@@ -66,9 +77,10 @@ function start(): Promise<Worker | null> {
   let phase: Phase = 'probing';
   /** What a signal means for the worker (workerSupervisor.ts), acted on: the worker, while it stands. */
   const settle = (signal: Signal): Worker | null => {
+    const before = phase;
     const next = supervise(phase, signal);
     phase = next.phase;
-    if (next.retire) retire(worker);
+    if (next.retire) retire(worker, causeOf(signal), phase === 'retired' ? before : phase);
     return phase === 'ready' ? worker : null;
   };
   worker.onmessage = (e: MessageEvent<PageReply | PageHeartbeat>) => {

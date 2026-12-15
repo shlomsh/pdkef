@@ -1,6 +1,7 @@
 // The main thread's side of enhance.worker.ts: one worker for one read, or `assess` itself between pages
 // where a module worker cannot start (the same fallback as Scan's page worker, SCAN-21).
 import { assess, type Assessment } from '#lib/pageEnhance/plan.ts';
+import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import type { GrayImage } from '#lib/pageEnhance/quad.ts';
@@ -37,10 +38,13 @@ export function openAssessor(): Assessor {
   let waiting: { id: number; resolve(a: Assessment): void; reject(e: unknown): void } | null = null;
   let nextId = 0;
 
-  const retire = () => {
+  const retire = (cause: string, size?: { width: number; height: number }) => {
     if (worker) {
-      const stopped = new Error('The scan check worker was retired');
-      stopped.name = 'WorkerRetired';
+      const stopped = new DiagnosedError('WorkerRetired', 'the scan check worker was retired', {
+        cause,
+        waiting: waiting ? 1 : 0,
+        ...(size ?? {}),
+      });
       reportError('pdf_tool_run', stopped, 'assessor_worker_retired');
     }
     worker?.terminate();
@@ -59,7 +63,7 @@ export function openAssessor(): Assessor {
     };
     worker.onerror = (event) => {
       event.preventDefault?.();
-      retire();
+      retire('crashed');
     };
   }
 
@@ -73,9 +77,11 @@ export function openAssessor(): Assessor {
       const answer = new Promise<Assessment>((resolve, reject) => { waiting = { id, resolve, reject }; });
       worker.postMessage({ id, gray } satisfies AssessRequest, [gray.data.buffer]);
       // A minute with no reply retires the worker; the page is then read again, on the main thread (WorkerLostError).
-      return withDeadline(answer, JOB_DEADLINE_MS, 'pdf_tool_run', 'deadline_assessor_job').catch((error: unknown) => {
+      return withDeadline(answer, JOB_DEADLINE_MS, 'pdf_tool_run', 'deadline_assessor_job', {
+        facts: () => ({ waiting: waiting ? 1 : 0, width: gray.width, height: gray.height }),
+      }).catch((error: unknown) => {
         if (error instanceof Error && error.name === 'DeadlineExceeded') {
-          retire();
+          retire('deadline', { width: gray.width, height: gray.height });
           throw new WorkerLostError('The scan check worker stopped answering');
         }
         throw error;

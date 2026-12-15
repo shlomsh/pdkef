@@ -2842,7 +2842,8 @@ describe('an empty hashed script is never kept', () => {
 });
 
 // PDK-146: a saved /_astro/ code file that does not match the manifest's `codeChecks` entry is noted in the maint
-// cache. Serving never changes; since PDK-147 a mismatched copy is downloaded fresh instead of carried forward.
+// cache with the file, what the copy holds, what the build expects and which build it came from, only when a person
+// may run it (served, or kept after a failed download). Since PDK-147 a mismatched copy is downloaded fresh instead.
 describe.each([['source', workerSource], ['minified source', minifiedWorkerSource]])('saved code file check (%s)', (_label, source) => {
   const MAINT = 'maint-sw-v1';
   const RECORD = 'https://pdkef.test/__maint/sw-file-check/__BUILD_ID__';
@@ -2854,6 +2855,9 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
   };
   const GOOD = 'export const good = 1;';
   const WORKER_FILE = '/_astro/pdfjsWorker.A1.js';
+  const served = (body, file = WORKER_FILE, kind = 'pdfjs_worker') => ({
+    file: file.split('/').pop(), kind, have: expectOf(body), want: expectOf(GOOD), outcome: 'served', from: 'c1-__BUILD_ID__', to: '__BUILD_ID__',
+  });
   const installed = async (codeChecks, cacheKeys = ['pdkef-previous'], urls = ['/', WORKER_FILE], counting = {}) => {
     const worker = createWorker(manifestResponder(urls, () => new Response(GOOD), {}, {}, codeChecks ? { codeChecks } : {}), cacheKeys, source, SHIPPED_CRITICAL, counting);
     await dispatchInstall(worker);
@@ -2872,15 +2876,16 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
   });
 
   it.each([
-    ['shorter', 'export const good = 1', 'pdfjs_worker:serve:shorter'],
-    ['longer', 'export const good = 1;;;', 'pdfjs_worker:serve:longer'],
-    ['same', 'export const goof = 1;', 'pdfjs_worker:serve:same'],
-  ])('records a %s copy once and still serves it unchanged', async (_name, body, hit) => {
-    // The stored copy is `body`; the manifest expects GOOD's hash, sized so the relation is the one named.
+    ['shorter', 'export const good = 1'],
+    ['longer', 'export const good = 1;;;'],
+    ['same length', 'export const goof = 1;'],
+  ])('records a served %s copy once, with what it holds and what the build expects, and still serves it unchanged', async (_name, body) => {
     const worker = await installed({ [WORKER_FILE]: expectOf(GOOD) });
     await worker.store(WORKER_FILE, new Response(body));
     expect(await (await serve(worker, WORKER_FILE)).text()).toBe(body);
-    expect(await hitsOf()).toEqual([hit]);
+    const hits = await hitsOf();
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({ ...served(body), from: expect.any(String) });
     expect(await (await worker.stored(WORKER_FILE)).text()).toBe(body);
   });
 
@@ -2892,7 +2897,8 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
       await worker.store(file, new Response('different'));
       await serve(worker, file);
     }
-    expect((await hitsOf()).sort()).toEqual(Object.values(files).map((kind) => `${kind}:serve:shorter`).sort());
+    expect((await hitsOf()).map((hit) => `${hit.file}:${hit.kind}`).sort())
+      .toEqual(Object.entries(files).map(([file, kind]) => `${file.split('/').pop()}:${kind}`).sort());
   });
 
   it('hashes a URL once per worker start, however often it is served', async () => {
@@ -2919,7 +2925,7 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
 
   // PDK-147: a saved copy that differs from this build is not carried forward; it is downloaded again, so a stale or
   // damaged copy heals on the next update (seen 2026-12-14: copies saved before the build added chunk ids).
-  it('records a mismatch found while copying from the previous build, and downloads the file fresh instead', async () => {
+  it('downloads a copy that differs fresh instead of carrying it forward, and notes nothing: nobody ran it', async () => {
     const worker = createWorker(manifestResponder(['/', WORKER_FILE], () => new Response(GOOD), {}, {}, { codeChecks: { [WORKER_FILE]: expectOf(GOOD) } }), ['pdkef-old'], source);
     await worker.store(WORKER_FILE, new Response('old'), 'pdkef-old');
     await dispatchInstall(worker);
@@ -2927,15 +2933,19 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     // past the browser's HTTP cache, which may hold the same stale bytes under the same immutable URL
     expect(worker.requests.filter((r) => new URL(r.url).pathname === WORKER_FILE).map((r) => r.cache)).toEqual(['no-cache']);
     expect(await (await worker.stored(WORKER_FILE)).text()).toBe(GOOD);
-    expect(await hitsOf()).toEqual(['pdfjs_worker:copy:shorter']);
+    expect(await hitsOf()).toEqual([]);
   });
 
-  it('keeps the old copy when the fresh download fails, so the file still works offline', async () => {
-    const worker = createWorker(manifestResponder(['/', WORKER_FILE], (path) => (path === WORKER_FILE ? new Response('gone', { status: 503 }) : new Response(GOOD)), {}, {}, { codeChecks: { [WORKER_FILE]: expectOf(GOOD) } }), ['pdkef-old'], source);
-    await worker.store(WORKER_FILE, new Response('old'), 'pdkef-old');
+  it('keeps the old copy when the fresh download fails, and notes it with the build and commit it came from', async () => {
+    const worker = createWorker(manifestResponder(['/', WORKER_FILE], (path) => (path === WORKER_FILE ? new Response('gone', { status: 503 }) : new Response(GOOD)), {}, {}, { codeChecks: { [WORKER_FILE]: expectOf(GOOD) } }), ['pdkef-c16-oldbuild'], source);
+    await worker.store(WORKER_FILE, new Response('old'), 'pdkef-c16-oldbuild');
+    await worker.store('/', new Response('<html>', { headers: { 'server-timing': 'build;desc="abc1234"' } }), 'pdkef-c16-oldbuild');
     await dispatchInstall(worker);
     expect(worker.fetchedPaths()).toContain(WORKER_FILE);
     expect(await (await worker.stored(WORKER_FILE)).text()).toBe('old');
+    expect(await hitsOf()).toEqual([{
+      file: 'pdfjsWorker.A1.js', kind: 'pdfjs_worker', have: expectOf('old'), want: expectOf(GOOD), outcome: 'kept', from: 'c16-oldbuild', from_commit: 'abc1234', to: '__BUILD_ID__',
+    }]);
   });
 
   it('still copies a matching file without downloading it', async () => {
@@ -2943,13 +2953,6 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     await worker.store(WORKER_FILE, new Response(GOOD), 'pdkef-old');
     await dispatchInstall(worker);
     expect(worker.fetchedPaths()).not.toContain(WORKER_FILE);
-    expect(await (await worker.stored(WORKER_FILE)).text()).toBe(GOOD);
-  });
-
-  it('records nothing for a matching copy', async () => {
-    const worker = createWorker(manifestResponder(['/', WORKER_FILE], () => new Response('new'), {}, {}, { codeChecks: { [WORKER_FILE]: expectOf(GOOD) } }), ['pdkef-old'], source);
-    await worker.store(WORKER_FILE, new Response(GOOD), 'pdkef-old');
-    await dispatchInstall(worker);
     expect(await (await worker.stored(WORKER_FILE)).text()).toBe(GOOD);
     expect(await hitsOf()).toEqual([]);
   });
@@ -2959,23 +2962,23 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     await worker.store(WORKER_FILE, new Response('x'));
     await serve(worker, WORKER_FILE);
     const maint = await cacheStorage.open(MAINT);
-    await maint.put(RECORD, new Response(JSON.stringify({ v: 1, build: '__BUILD_ID__', hits: ['pdfjs_worker:serve:shorter'], sent: ['pdfjs_worker:serve:shorter'] })));
+    const first = (await hitsOf())[0];
+    await maint.put(RECORD, new Response(JSON.stringify({ v: 2, build: '__BUILD_ID__', hits: [first], sent: ['pdfjsWorker.A1.js|served'] })));
     await worker.store('/_astro/c.A1.css', new Response('y'));
     await serve(worker, '/_astro/c.A1.css');
     const record = await (await maint.match(RECORD)).json();
-    expect(record.sent).toEqual(['pdfjs_worker:serve:shorter']);
-    expect(record.hits).toEqual(['pdfjs_worker:serve:shorter', 'css:serve:shorter']);
+    expect(record.sent).toEqual(['pdfjsWorker.A1.js|served']);
+    expect(record.hits.map((hit) => hit.file)).toEqual(['pdfjsWorker.A1.js', 'c.A1.css']);
   });
 
-  it('does not add a hit that is already in the record', async () => {
+  it('does not add a hit for a file and outcome already in the record, and drops old string hits', async () => {
     const worker = await installed({ [WORKER_FILE]: expectOf(GOOD) });
     const maint = await cacheStorage.open(MAINT);
-    await maint.put(RECORD, new Response(JSON.stringify({ v: 1, build: '__BUILD_ID__', hits: ['pdfjs_worker:serve:shorter'], sent: ['pdfjs_worker:serve:shorter'] })));
+    await maint.put(RECORD, new Response(JSON.stringify({ v: 1, build: '__BUILD_ID__', hits: ['pdfjs_worker:serve:shorter', { ...served('x') }], sent: [] })));
     await worker.store(WORKER_FILE, new Response('x'));
     await serve(worker, WORKER_FILE);
     const record = await (await maint.match(RECORD)).json();
-    expect(record.hits).toEqual(['pdfjs_worker:serve:shorter']);
-    expect(record.sent).toEqual(['pdfjs_worker:serve:shorter']);
+    expect(record.hits).toEqual(['pdfjs_worker:serve:shorter', { ...served('x') }]);
   });
 
   it('removes a record for an older build when the current build records', async () => {
@@ -2986,24 +2989,19 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     await worker.store(WORKER_FILE, new Response('x'));
     await serve(worker, WORKER_FILE);
     expect(await maint.match(OLD)).toBeUndefined();
-    expect(await hitsOf()).toEqual(['pdfjs_worker:serve:shorter']);
+    expect(await hitsOf()).toHaveLength(1);
   });
 
   it('keeps at most 8 distinct hits', async () => {
-    const names = ['/_astro/pdfjsWorker.A1.js', '/_astro/pdf.A1.js', '/_astro/c.A1.wasm', '/_astro/c.A1.css', '/_astro/c.A1.png'];
+    const names = Array.from({ length: 10 }, (_, i) => `/_astro/c${i}.A1.js`);
     const checks = Object.fromEntries(names.map((name) => [name, expectOf(GOOD)]));
-    const first = await installed(checks, ['pdkef-previous'], ['/', ...names]);
-    // Each worker start checks a URL once, so three starts with three kinds of difference give 15 distinct hits to keep 8 of.
-    let worker = first;
-    for (const body of ['x', `${GOOD};`, 'export const goof = 1;']) {
-      for (const name of names) {
-        await worker.store(name, new Response(body));
-        await serve(worker, name);
-      }
-      worker = createWorker(first.site, ['pdkef-previous'], source);
+    const worker = await installed(checks, ['pdkef-previous'], ['/', ...names]);
+    for (const name of names) {
+      await worker.store(name, new Response('x'));
+      await serve(worker, name);
     }
     const hits = await hitsOf();
     expect(hits).toHaveLength(8);
-    expect(new Set(hits).size).toBe(8);
+    expect(new Set(hits.map((hit) => hit.file)).size).toBe(8);
   });
 });

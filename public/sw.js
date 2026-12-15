@@ -183,10 +183,12 @@ async function recordInstallFailure(reason, bucket) {
   }
 }
 
-// PDK-146 (report only): a saved /_astro/ code file whose bytes do not match the manifest's
-// `codeChecks` entry ("<hash16>:<bytes>") is noted in the maint cache, once per kind, place and
-// size relation. Nothing stored, copied or served changes. Writes are queued one at a time
-// because each is a read-modify-write of one record.
+// PDK-146 (report only): a saved /_astro/ code file whose bytes do not match the manifest's `codeChecks` entry
+// ("<hash16>:<bytes>") is noted in the maint cache with what tells the cause: the file, what the saved copy holds and
+// what this build expects (hash and bytes), and which build it came from (the cache's build id and the commit its `/`
+// was served with). Noted only when a person may run it: served from the cache (`served`), or kept because the fresh
+// download failed (`kept`). A copy that was simply downloaded again is not noted: nothing ran it. Writes are queued
+// one at a time because each is a read-modify-write of one record.
 const FILE_CHECK_MAX_HITS = 8;
 const checkedOnServe = new Set();
 let fileCheckQueue = Promise.resolve();
@@ -199,6 +201,8 @@ function codeFileKind(pathname) {
   return 'other';
 }
 
+const isHit = (entry) => entry !== null && typeof entry === 'object' && typeof entry.file === 'string' && typeof entry.outcome === 'string';
+
 function recordFileCheck(hit) {
   fileCheckQueue = fileCheckQueue.then(async () => {
     try {
@@ -209,14 +213,14 @@ function recordFileCheck(hit) {
       let sent = [];
       try {
         const record = found ? await found.json() : null;
-        if (Array.isArray(record?.hits)) hits = record.hits.filter((entry) => typeof entry === 'string');
+        if (Array.isArray(record?.hits)) hits = record.hits.filter(isHit);
         if (Array.isArray(record?.sent)) sent = record.sent.filter((entry) => typeof entry === 'string');
       } catch {
         // An unreadable record starts over.
       }
-      if (hits.includes(hit) || hits.length >= FILE_CHECK_MAX_HITS) return;
+      if (hits.some((entry) => entry.file === hit.file && entry.outcome === hit.outcome) || hits.length >= FILE_CHECK_MAX_HITS) return;
       hits.push(hit);
-      await cache.put(key, new Response(JSON.stringify({ v: 1, build: BUILD_ID, hits, sent })));
+      await cache.put(key, new Response(JSON.stringify({ v: 2, build: BUILD_ID, hits, sent })));
       // Bound growth: records of other builds are no longer needed once this build has one.
       for (const request of await cache.keys()) {
         if (request.url !== key && new URL(request.url).pathname.startsWith('/__maint/sw-file-check/')) await cache.delete(request);
@@ -228,20 +232,41 @@ function recordFileCheck(hit) {
   return fileCheckQueue;
 }
 
-// Never throws. A missing or malformed expectation checks nothing. Resolves false only for a copy that is known to
-// differ from this build (PDK-147: the copy step then downloads the file fresh); true otherwise.
-async function checkCodeFile(pathname, bytes, expected, where) {
+// The commit a cache's `/` was served with (middleware's `Server-Timing: build;desc="<sha7>"`), or undefined.
+async function commitOf(cache) {
+  try {
+    const timing = (await cache.match(resolve('/')))?.headers.get('server-timing') ?? '';
+    return /(?:^|,)\s*build;desc="?([0-9a-f]{7,40})"?/.exec(timing)?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
+// Never throws. What a saved copy holds against what this build expects, or null when it matches or there is nothing
+// to check it against (PDK-147: a copy that differs is downloaded fresh instead of carried forward).
+async function codeFileDifference(pathname, bytes, expected) {
   try {
     const parsed = typeof expected === 'string' ? /^([0-9a-f]{16}):(\d+)$/.exec(expected) : null;
-    if (!parsed || await hashBytes(bytes) === parsed[1]) return true;
-    const length = bytes.byteLength;
-    const relation = length < Number(parsed[2]) ? 'shorter' : length > Number(parsed[2]) ? 'longer' : 'same';
-    await recordFileCheck(`${codeFileKind(pathname)}:${where}:${relation}`);
-    return false;
+    if (!parsed) return null;
+    const hash = await hashBytes(bytes);
+    if (hash === parsed[1]) return null;
+    return { file: pathname.split('/').pop(), kind: codeFileKind(pathname), have: `${hash.slice(0, 16)}:${bytes.byteLength}`, want: expected };
   } catch {
-    // Reporting is best effort; on any doubt the copy is kept, as before.
-    return true;
+    // On any doubt the copy is kept, as before.
+    return null;
   }
+}
+
+// The note for a difference a person may run: `outcome` is served or kept; `from` is the cache it came from.
+async function recordDifference(difference, outcome, fromCache, fromName) {
+  const commit = fromCache ? await commitOf(fromCache) : undefined;
+  return recordFileCheck({
+    ...difference,
+    outcome,
+    from: typeof fromName === 'string' ? fromName.replace(CACHE_PREFIX, '') : undefined,
+    ...(commit ? { from_commit: commit } : {}),
+    to: BUILD_ID,
+  });
 }
 
 // A cache hit's check runs behind the response, on a fresh read of the stored copy, once per URL
@@ -253,7 +278,8 @@ async function checkServedCodeFile(cache, pathname) {
     if (typeof expected !== 'string' || checkedOnServe.has(pathname)) return;
     checkedOnServe.add(pathname);
     const stored = await cache.match(resolve(pathname));
-    if (stored) await checkCodeFile(pathname, await stored.arrayBuffer(), expected, 'serve');
+    const difference = stored ? await codeFileDifference(pathname, await stored.arrayBuffer(), expected) : null;
+    if (difference) await recordDifference(difference, 'served', cache, CACHE_VERSION);
   } catch {
     // Reporting is best effort.
   }
@@ -508,9 +534,16 @@ function planPrecache(urls, previouslyCached, hashes = {}) {
   return { copy, verify, fetch: toFetch };
 }
 
+// Each previous cache handle's name, so a file-check note can say which build a copy came from.
+const cacheNames = new WeakMap();
+
 async function previousCacheHandles() {
   const keys = await caches.keys();
-  return Promise.all(keys.filter((key) => isOwnCache(key) && key !== CACHE_VERSION).map((key) => caches.open(key)));
+  return Promise.all(keys.filter((key) => isOwnCache(key) && key !== CACHE_VERSION).map(async (key) => {
+    const handle = await caches.open(key);
+    cacheNames.set(handle, key);
+    return handle;
+  }));
 }
 
 async function pathnamesIn(previousCaches) {
@@ -554,11 +587,11 @@ async function heldPathnames(caches) {
   return heldPagePaths(paths, rootWhole);
 }
 
-// The hashed file from the first previous cache that holds it, or null.
+// The hashed file from the first previous cache that holds it, with that cache, or null.
 async function findInPrevious(previousCaches, url) {
   for (const oldCache of previousCaches) {
     const response = await oldCache.match(resolve(url));
-    if (response) return response;
+    if (response) return { response, from: oldCache };
   }
   return null;
 }
@@ -692,16 +725,18 @@ async function precacheUrls(cache, urls, previousCaches, { skipCached = false, h
     if (skipCached && await cache.match(url)) return;
     try {
       if (toCopy.has(url)) {
-        const kept = await findInPrevious(previousCaches, url).catch(() => null);
+        const found = await findInPrevious(previousCaches, url).catch(() => null);
+        const kept = found?.response;
         // PDK-147: a copy that differs from this build is not carried forward (it would be carried again on every
         // update); it falls through to a fresh download below, so a stale or damaged copy heals.
-        const matches = !kept || typeof codeChecks[url] !== 'string'
-          || await checkCodeFile(url, await kept.clone().arrayBuffer().catch(() => null), codeChecks[url], 'copy');
-        if (kept && matches) {
+        const difference = kept && typeof codeChecks[url] === 'string'
+          ? await codeFileDifference(url, await kept.clone().arrayBuffer().catch(() => null), codeChecks[url])
+          : null;
+        if (kept && !difference) {
           await asStorage(() => cache.put(url, kept));
           return;
         }
-        if (kept) stale.set(url, kept);
+        if (kept) stale.set(url, { kept, difference, from: found.from });
       }
       if (toVerify.has(url)) {
         const unchanged = await findUnchangedInPrevious(sameHeaders, url, hashes[url]).catch(() => null);
@@ -767,7 +802,10 @@ async function precacheUrls(cache, urls, previousCaches, { skipCached = false, h
       if (url === REQUIRED_URL) throw tagFailure(error, 'root_unreachable');
       // A stale copy whose fresh download failed is kept: it runs, and the next update checks it again.
       const fallback = stale.get(url);
-      if (fallback && await asStorage(() => cache.put(url, fallback)).then(() => true, () => false)) return;
+      if (fallback && await asStorage(() => cache.put(url, fallback.kept)).then(() => true, () => false)) {
+        await recordDifference(fallback.difference, 'kept', fallback.from, cacheNames.get(fallback.from));
+        return;
+      }
       missed.push(url);
     }
   });

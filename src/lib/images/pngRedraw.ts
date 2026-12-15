@@ -1,5 +1,6 @@
 import { canvasToBlob } from './canvasBlob.js';
 import { clampScaleToCanvas } from './canvasLimits.js';
+import { DiagnosedError } from '../telemetry/diagnosedError.ts';
 
 // An <img> decodes what it has of a file cut short; createImageBitmap rejects the same file
 // (measured in Chromium, DEBT-75), so the image element is the decoder here.
@@ -18,7 +19,7 @@ export async function redrawPng(bytes: Uint8Array | ArrayBuffer): Promise<Uint8A
   const { image, release } = await decodeImage(bytes);
   try {
     const { naturalWidth: width, naturalHeight: height } = image;
-    if (!width || !height) throw new Error('The image has no pixels.');
+    if (!width || !height) throw new DiagnosedError('ImageHasNoPixels', 'The image has no pixels.', { bytes: bytes.byteLength, width, height });
     // Past the canvas limits a canvas comes back blank, so a huge picture is redrawn smaller.
     const scale = Math.min(1, clampScaleToCanvas(width, height, 1));
     const canvas = document.createElement('canvas');

@@ -35,7 +35,7 @@ describe('useFormFieldRegions not-started report', () => {
     expect(area).toBe('sign_form_detection');
     expect(step).toBe('not_started_document');
     expect((error as Error).name).toBe('FieldCheckNotStarted');
-    expect((error as Error).message).toBe('form field check did not start');
+    expect((error as Error).message).toBe('form field check did not start: bytes=4096 pages=3 has_document=false missing=document');
   });
 
   it('reports nothing when the inputs arrive before 1.5 s', async () => {

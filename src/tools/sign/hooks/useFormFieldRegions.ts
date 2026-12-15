@@ -7,6 +7,7 @@ import { pageTextDirection } from '#editor/text/textDirection.js';
 import { readTextItems } from '#lib/pdf/pdfTextItems.ts';
 import { describeFormDetectionFailure } from '../lib/formDetectionDetail.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { DiagnosedError } from '#lib/telemetry/diagnosedError.ts';
 import type { PageKind, FormDetectionMissing } from '#lib/telemetry/maintenanceEventSchema.ts';
 
 /** A page-percent `{left, top, width, height}` box - what `toPagePercentBox`
@@ -189,10 +190,9 @@ function whichPreconditionMissing(
 }
 
 /** The reason text stays on the device (console); only the closed value of what was missing is sent. */
-function warnNotStarted(reason: string, missing: FormDetectionMissing): void {
+function warnNotStarted(reason: string, missing: FormDetectionMissing, facts: { bytes: number; pages: number; has_document: boolean }): void {
   console.warn(reason);
-  const notStarted = new Error('form field check did not start');
-  notStarted.name = 'FieldCheckNotStarted';
+  const notStarted = new DiagnosedError('FieldCheckNotStarted', 'form field check did not start', { ...facts, missing });
   reportError('sign_form_detection', notStarted, `not_started_${missing}`);
 }
 
@@ -250,7 +250,7 @@ export default function useFormFieldRegions(
       const timer = setTimeout(() => {
         if (!current) return;
         issueRef.current.issue = reason;
-        warnNotStarted(reason, missing);
+        warnNotStarted(reason, missing, { bytes: bytes ? bytes.byteLength : 0, pages: numPages, has_document: !!pdfDocument });
         setRegions({ ...NOT_STARTED, detectionIssue: reason, detectionMissing: missing });
       }, PRECONDITION_GRACE_MS);
       return () => { current = false; clearTimeout(timer); };

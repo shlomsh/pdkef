@@ -78,7 +78,9 @@ export async function signPdf(file, sourceElements, onProgress, { pageTurns = {}
 
   const fetchFont = async (fileName) => {
     if (loadedFonts[fileName]) return loadedFonts[fileName];
-    const res = await withDeadline(fetch(`/fonts/${fileName}`), 20_000, 'sign_export', 'deadline_font_fetch');
+    const res = await withDeadline(fetch(`/fonts/${fileName}`), 20_000, 'sign_export', 'deadline_font_fetch', {
+      facts: () => ({ fonts_loaded: Object.keys(loadedFonts).length, online: navigator.onLine }),
+    });
     if (!res.ok) throw new Error(`${fileName}: ${res.status}`);
     const customFont = await pdfDoc.embedFont(await res.arrayBuffer(), { subset: true });
     loadedFonts[fileName] = customFont;
