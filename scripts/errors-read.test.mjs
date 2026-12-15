@@ -6,28 +6,21 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { main } from './errors-read.mjs';
 
 // Runs the real scripts/errors-read.mjs against a local stand-in for the Upstash REST pipeline, so the
-// wiring (window vs history, what prints before the verdict) is proved end to end, not by its parts.
-// ERRORS_READ_OFFLINE keeps it from fetching origin; git lookups then simply say they could not tell.
+// wiring (window vs history, the opening line, the warnings) is proved end to end, not by its parts.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const flat = (obj) => Object.entries(obj ?? {}).flatMap(([k, v]) => [k, String(v)]);
 
-const X = 'redact|TypeError|redact.Zn9K1YuS.js:44:99875|apply_boxes|chromium-143';
-const Y = 'drafts|QuotaExceededError|useDraftPersistence.AbCdEfGh.js:1:2|save|chromium-150';
-const SAMPLE_X = JSON.stringify({ stack: ['redact.Zn9K1YuS.js:44:99875'], step: 'apply_boxes', tool: '/redact/', installed: false, sw: true, age: 'under_1m', actions: [], engine: 'chromium-143' });
-
-// The pipeline body is 9n commands in a fixed order: [errors, sample] per day, then events, usage, errorTotal,
-// usageTotal, drops, rejects, rejectsTotal per day.
+// The pipeline body is 6n commands in a fixed order, one per day in each block: events, usage,
+// maintenance total, usageTotal, rejects, rejectsTotal.
 function repliesFor(commandCount, days) {
-  const n = commandCount / 9;
+  const n = commandCount / 6;
   const at = (i) => days[i] ?? {};
   const out = [];
-  for (let i = 0; i < n; i++) out.push({ result: flat(at(i).counts) }, { result: flat(at(i).samples) });
-  for (let i = 0; i < n; i++) out.push({ result: [] });
+  for (let i = 0; i < n; i++) out.push({ result: flat(at(i).events) });
   for (let i = 0; i < n; i++) out.push({ result: flat(at(i).usage) });
-  for (let i = 0; i < n; i++) out.push({ result: at(i).errorTotal == null ? null : String(at(i).errorTotal) });
+  for (let i = 0; i < n; i++) out.push({ result: at(i).maintenanceTotal == null ? null : String(at(i).maintenanceTotal) });
   for (let i = 0; i < n; i++) out.push({ result: at(i).usageTotal == null ? null : String(at(i).usageTotal) });
-  for (let i = 0; i < n; i++) out.push({ result: flat(at(i).drops) });
   for (let i = 0; i < n; i++) out.push({ result: flat(at(i).rejects) });
   for (let i = 0; i < n; i++) out.push({ result: at(i).rejectsTotal == null ? null : String(at(i).rejectsTotal) });
   return out;
@@ -50,7 +43,7 @@ async function listen(respond) {
   return server.address().port;
 }
 
-const envFor = (port) => ({ PATH: process.env.PATH, KV_REST_API_URL: `http://127.0.0.1:${port}`, KV_REST_API_TOKEN: 'test', ERRORS_READ_OFFLINE: '1' });
+const envFor = (port) => ({ PATH: process.env.PATH, KV_REST_API_URL: `http://127.0.0.1:${port}`, KV_REST_API_TOKEN: 'test', });
 
 async function readWith(args, respond) {
   const port = await listen(respond);
@@ -76,77 +69,54 @@ beforeAll(async () => {
   server = undefined;
 });
 
+const NOTE = 'Errors are read in error tracking on the analytics host (since PDK-147); this report covers usage, maintenance and rejects.';
+
 describe('errors-read wiring', () => {
-  it('runs as a CLI: exits 0 and leads with the verdict line', () => {
+  it('runs as a CLI: exits 0 and leads with the error tracking note', () => {
     expect(cli.code).toBe(0);
-    expect(cli.stdout).toContain('Needs attention: nothing');
+    expect(cli.stdout.split('\n')[0]).toBe(NOTE);
   });
 
   const days = [
-    { counts: { [X]: 2 }, samples: { [X]: SAMPLE_X }, usage: { 'tool_operation_started|redact': 21, 'tool_operation_failed|redact': 11 }, errorTotal: 2, usageTotal: 32 },
-    { counts: { [Y]: 7 }, usage: { 'tool_operation_started|redact': 40 }, errorTotal: 7, usageTotal: 40 },
+    { usage: { 'tool_operation_started|redact': 21, 'tool_operation_failed|redact': 11 }, usageTotal: 32 },
+    { usage: { 'tool_operation_started|redact': 40, 'tool_operation_started|merge': 5 }, usageTotal: 45 },
     {},
   ];
 
-  it('leads with the verdict and counts the window only, while history informs first-seen and the baseline', async () => {
+  it('counts the window only, while history informs the baseline, and prints no error sections', async () => {
     const { code, stdout } = await readWith(['--days', '1', '--history', '3'], (n) => repliesFor(n, days));
     expect(code).toBe(0);
-    // Known-item reachability warnings (DEBT-83) depend on the clone's origin/main, not on this fixture.
-    const lines = stdout.split('\n').filter((l) => !l.startsWith('WARNING known item'));
-    expect(lines[0]).toMatch(/^Needs attention \(\d+\)$/);
-    expect(stdout).toContain('UNKNOWN  2x redact TypeError apply_boxes on redact (chromium-143)');
+    expect(stdout.split('\n')[0]).toBe(NOTE);
     expect(stdout).toContain('RISING  redact: failed 11 of 21 started (52%), none failed earlier');
-    // The window is one day: yesterday's fingerprint and starts are history, not counts.
-    expect(stdout).toContain('2 | redact | TypeError | redact.Zn9K1YuS.js:44:99875 | apply_boxes | chromium-143');
-    expect(stdout).not.toContain('7 | drafts');
+    // The window is one day: yesterday's merge start is history, not a row.
+    expect(stdout).not.toContain('merge |');
     expect(stdout).toMatch(/redact \| 0 \| 0 \| 0 \| 21 \| 0 \| 11 \|/);
-    expect(stdout).toContain('window 1 day, history 3');
+    for (const gone of ['Needs attention', 'Where things stopped', 'Reports not sent', 'count | area | name | frame']) expect(stdout).not.toContain(gone);
   });
 
-  it('groups reports by where things stopped, after the fingerprint table', async () => {
-    const sample = JSON.stringify({ stack: ['redact.Zn9K1YuS.js:44:99875'], step: 'open', tool: '/redact/', diary: 'open_new.0 pdfjs_req.0 open_stall.4 net_off.5' });
-    const one = [{ counts: { [X]: 2 }, samples: { [X]: sample }, errorTotal: 2 }];
-    const { stdout } = await readWith(['--days', '1', '--history', '2'], (n) => repliesFor(n, one));
-    expect(stdout).toContain('Where things stopped');
-    expect(stdout).toContain('2 | redact | redact | apply_boxes: open stalled after pdfjs_req, never doc_req | offline');
-    expect(stdout.indexOf('Where things stopped')).toBeGreaterThan(stdout.indexOf('count | area | name | frame'));
-  });
-
-  it('warns before the verdict when the store answered with errors, instead of an all-clear', async () => {
+  it('warns when the store answered with errors, instead of reading as an all-clear', async () => {
     const { stdout } = await readWith(['--days', '1', '--history', '2'], (n) => Array.from({ length: n }, () => ({ error: 'ERR boom' })));
-    const lines = stdout.split('\n');
-    expect(lines[0]).toMatch(/^WARNING: the store returned errors/);
-    expect(lines.findIndex((l) => l.startsWith('Needs attention'))).toBeGreaterThan(0);
+    expect(stdout.split('\n')[1]).toMatch(/^WARNING: the store returned errors/);
   });
 
-  it('warns before the verdict when a window day reached its cap', async () => {
-    const capped = [{ counts: { [X]: 2 }, samples: { [X]: SAMPLE_X }, errorTotal: 1500 }, {}];
-    const { stdout } = await readWith(['--days', '1', '--history', '2'], (n) => repliesFor(n, capped));
-    const lines = stdout.split('\n');
-    expect(lines[0]).toMatch(/^WARNING: .* reached the daily cap/);
-    expect(lines.findIndex((l) => l.startsWith('Needs attention'))).toBeGreaterThan(0);
+  it('warns when a window day reached its maintenance cap', async () => {
+    const { stdout } = await readWith(['--days', '1', '--history', '2'], (n) => repliesFor(n, [{ maintenanceTotal: 1500 }, {}]));
+    expect(stdout).toMatch(/^WARNING: .* reached the daily cap of 1000 maintenance events/m);
   });
 
-  it('prints drop records, endpoint rejects, build-stamped failures and untraced tools', async () => {
-    const D = 'sign_export|export|non_error|TypeError|-|-|chromium-143';
+  it('prints endpoint rejects, maintenance events and build-stamped failures', async () => {
     const one = [{
-      drops: { [D]: 3 },
+      events: { 'sign_form_detection|failure|not_started|chromium-143': 3 },
       rejects: { 'oversize|chromium-143': 2 },
       rejectsTotal: 250,
       usage: { 'tool_operation_started|redact|08e10cf': 4, 'tool_operation_failed|redact|08e10cf': 3, 'tool_operation_failed|redact': 2 },
     }];
     const { stdout } = await readWith(['--days', '1', '--history', '2'], (n) => repliesFor(n, one));
-    const at = (s) => stdout.indexOf(s);
     expect(stdout).toMatch(/^WARNING: .*endpoint rejects/m);
-    expect(stdout).toContain('Reports not sent (drop records)');
-    expect(stdout).toContain('count | area | step | reason | type | name | build | engine');
-    expect(stdout).toContain('3 | sign_export | export | non_error | TypeError | - | - | chromium-143');
     expect(stdout).toContain('Rejected by the endpoint');
     expect(stdout).toContain('2 | oversize | chromium-143');
-    expect(at('Reports not sent')).toBeGreaterThan(at('count | area | name | frame'));
-    expect(at('Reports not sent')).toBeLessThan(at('Maintenance events'));
+    expect(stdout).toContain('3 | sign_form_detection | failure | not_started | chromium-143');
     expect(stdout).toContain('redact: failed 5 (08e10cf 3, unstamped 2)');
-    expect(stdout).toContain('UNTRACED  redact: 5 failures left no report and no drop record');
     expect(stdout).toMatch(/redact \| 0 \| 0 \| 0 \| 4 \| 0 \| 5 \|/);
   });
 
@@ -169,7 +139,7 @@ describe('errors-read wiring', () => {
     expect(stdout).toContain('redact accepted by source: pick 3, restore 1, unknown 1');
   });
 
-  it('says none when nothing was dropped or rejected', async () => {
+  it('says none when nothing was rejected', async () => {
     const { stdout } = await readWith(['--days', '2', '--history', '3'], (n) => repliesFor(n, []));
     expect(stdout).toContain('(none in the last 2 days)');
   });
@@ -177,6 +147,6 @@ describe('errors-read wiring', () => {
   it('a short reply array does not crash the reader', async () => {
     const { code, stdout } = await readWith(['--days', '1', '--history', '3'], () => []);
     expect(code).toBe(0);
-    expect(stdout).toContain('Needs attention: nothing');
+    expect(stdout).toContain('Rejected by the endpoint');
   });
 });

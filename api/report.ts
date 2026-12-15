@@ -1,7 +1,4 @@
-// Vercel Function: receives the anonymous error reports of src/lib/telemetry/errorReport.ts
-// and counts them in Upstash Redis (DEBT-17), keeping the latest example of
-// each (DEBT-27), and also counts Sign's maintenance events and the reports a
-// tool chose not to send (drop records, DEBT-44; counts only, no sample),
+// Vercel Function: counts Sign's maintenance events in Upstash Redis (DEBT-17),
 // per-tool usage (counts only, no engine, no sample), anonymous star ratings
 // (SEO-46: a permanent count per tool and star under rating:<tool>, no expiry,
 // no engine, no time, under their own daily cap; SEO-48: each also kept as a
@@ -9,15 +6,16 @@
 // refuses (oversize, bad JSON, a shape no parser accepts), by reason and
 // engine under its own small daily cap. The second request-time component after middleware.ts; Astro
 // itself stays output 'static' with no adapter, so this is a plain function
-// under api/. It never sees a PDF byte: a report is positions in our own code,
-// identifiers, flags and a bucket, validated by parseErrorReport.
+// under api/. It never sees a PDF byte: an event is identifiers, flags and a bucket.
+// Error reports and drop records now go to the analytics host's error tracking (PDK-147); a body of
+// either kind from an old tab is recognised (parseErrorReport, parseDropRecord), answered 204 and
+// ignored: nothing stored, not counted as a reject.
 //
 // Shape: Vercel's documented Web-standard form for non-Next projects, one
 // exported function per HTTP method (`export function POST(request: Request)`).
 //
 // Always 204, whatever happens, so the endpoint can never block or break a
-// tool. Stored: counts per day, plus the latest validated example of each,
-// with an engine bucket - no IP (only the country and region Vercel names for
+// tool. Stored: counts per day with an engine bucket - no IP (only the country and region Vercel names for
 // a rating), no full user agent, no time finer than the day. Nothing from the request is logged.
 import { MAX_REPORT_BYTES, parseDropRecord, parseErrorReport } from '../src/lib/telemetry/errorReportSchema.js';
 import { parseMaintenanceEvent } from '../src/lib/telemetry/maintenanceEventSchema.js';
@@ -28,8 +26,6 @@ import {
   REJECT_DAILY_CAP,
   USAGE_DAILY_CAP,
   capCommands,
-  countCommands,
-  dropCommands,
   dayKey,
   engineBucket,
   errorTotalKey,
@@ -119,15 +115,15 @@ export async function POST(request: Request): Promise<Response> {
         // expected: bad JSON is a reject, counted below
       }
     }
-    const report = parseErrorReport(json);
-    const event = report ? null : parseMaintenanceEvent(json);
-    const drop = report || event ? null : parseDropRecord(json);
-    const usage = report || event || drop ? null : parseUsageEvent(json);
-    const rating = report || event || drop || usage ? null : parseRatingEvent(json);
-    const comment = report || event || drop || usage || rating ? null : parseRatingCommentEvent(json);
-    const change = report || event || drop || usage || rating || comment ? null : parseRatingChangeEvent(json);
+    // Old tabs still send these; they are answered and dropped, never stored or counted.
+    if (parseErrorReport(json) || parseDropRecord(json)) return NO_CONTENT();
+    const event = parseMaintenanceEvent(json);
+    const usage = event ? null : parseUsageEvent(json);
+    const rating = event || usage ? null : parseRatingEvent(json);
+    const comment = event || usage || rating ? null : parseRatingCommentEvent(json);
+    const change = event || usage || rating || comment ? null : parseRatingChangeEvent(json);
     if (!store) return NO_CONTENT();
-    if (!report && !event && !drop && !usage && !rating && !comment && !change) {
+    if (!event && !usage && !rating && !comment && !change) {
       await countReject(store, request, declared, body);
       return NO_CONTENT();
     }
@@ -172,12 +168,7 @@ export async function POST(request: Request): Promise<Response> {
     if (typeof total?.result === 'number' && total.result > DAILY_CAP) cappedDay = day;
     else if (typeof total?.result === 'number') {
       const engine = engineBucket(request.headers.get('user-agent') ?? '');
-      const counting = report
-        ? countCommands(report, engine, day)
-        : drop
-          ? dropCommands(drop, engine, day)
-          : eventCommands(event!, engine, day);
-      await pipeline(store, withDayExpiry(errorTotalKey(day), total.result, counting));
+      await pipeline(store, withDayExpiry(errorTotalKey(day), total.result, eventCommands(event!, engine, day)));
     }
   } catch {
     // expected: this endpoint is the error sink, so it cannot report to itself; the log line is the record and the client always gets 204

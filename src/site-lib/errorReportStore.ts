@@ -1,15 +1,15 @@
-// Pure pieces of the error-report endpoint (api/report.ts, DEBT-17): what is
-// counted (error reports and Sign's maintenance events), under which keys, and
+// Pure pieces of the report endpoint (api/report.ts): what is
+// counted (maintenance events, usage, rejects), under which keys, and
 // how much of a user agent survives. Nothing here does I/O.
-import { MAX_REPORT_BYTES, dropRecordField, type DropRecord, type ErrorReport } from '../lib/telemetry/errorReportSchema.js';
+import { MAX_REPORT_BYTES } from '../lib/telemetry/errorReportSchema.js';
 import { maintenanceEventField, type MaintenanceEvent } from '../lib/telemetry/maintenanceEventSchema.js';
 import { usageEventField, usageMeasureField, usagePageField, type UsageEvent } from '../lib/telemetry/usageEventSchema.js';
 
 /**
- * Reports, drop records and Sign events counted per UTC day; past it the day is full. Budget: the
- * cap step is one INCR, and the day's first count adds one EXPIRE on the total. A report then costs
- * 5 commands, a Sign event or drop record 3, a usage event 3 (+1 when it is a page's first of its kind: its pg field, DEBT-58, which also does what the once and nav fields of DEBT-48/57 did; +1 when it carries measures: its one perf or ms field, MEM-45, so at most 5 and a page view with measures 5), a reject 3, and anything past a cap 1.
- * Drops share the 1000 cap, so the worst case of the error path is still 1000 x 5. Counted traffic
+ * Maintenance events counted per UTC day (under the key errors:total:<day>, kept from when error reports shared it, so the totals do not reset); past it the day is full. Budget: the
+ * cap step is one INCR, and the day's first count adds one EXPIRE on the total. A maintenance event then costs
+ * 3 commands, a usage event 3 (+1 when it is a page's first of its kind: its pg field, DEBT-58, which also does what the once and nav fields of DEBT-48/57 did; +1 when it carries measures: its one perf or ms field, MEM-45, so at most 5 and a page view with measures 5), a reject 3, and anything past a cap 1.
+ * Counted traffic
  * tops out near 1000 x 5 + 2400 x 5 + 200 x 3 = 17.6K commands a day (about 528K a month if every cap filled every day, which real traffic does not come near; MEM-45 spent
  * the headroom the old sum had under Upstash Free's 500K, so read the month's real use before raising a cap). Raise any cap only with that sum in view. Past the cap each request still costs 1 command until an instance caches the cap; the
  * firewall's per-IP limit of 10 per minute is what bounds that, so a flood from many IPs can still
@@ -68,7 +68,7 @@ export const errorTotalKey = (day: string) => `errors:total:${day}`;
 export const rejectTotalKey = (day: string) => `rejects:total:${day}`;
 export const usageTotalKey = (day: string) => `usage:total:${day}`;
 
-/** First step: count the report against the day's cap. The INCR result is the count. */
+/** First step: count the maintenance event against the day's cap. The INCR result is the count. */
 export function capCommands(day: string): Command[] {
   return [['INCR', errorTotalKey(day)]];
 }
@@ -76,29 +76,6 @@ export function capCommands(day: string): Command[] {
 /** The day's first count (INCR returned 1) also sets the total's expiry, once; later counts add nothing. */
 export function withDayExpiry(totalKey: string, total: number, commands: Command[]): Command[] {
   return total === 1 ? [['EXPIRE', totalKey, TTL_SECONDS], ...commands] : commands;
-}
-
-/**
- * The count field and the sample field are one string: the fingerprint, `stack[0]` last of the report's own parts.
- * @testSeam
- */
-export function fingerprintField(report: ErrorReport, engine: string): string {
-  return `${report.area}|${report.name}|${report.stack[0]}|${report.step}|${engine}`;
-}
-
-/** Second step, only when the day is under its cap. The latest sample per fingerprint wins. */
-export function countCommands(report: ErrorReport, engine: string, day: string): Command[] {
-  const field = fingerprintField(report, engine);
-  const { stack, step, tool, installed, sw, age, actions, build, translated, open, diary, message, chain } = report;
-  const sample = JSON.stringify({
-    stack, step, tool, installed, sw, age, actions, ...(build ? { build } : {}), ...(translated ? { translated } : {}), ...(open ? { open } : {}), ...(diary ? { diary } : {}), ...(message ? { message } : {}), ...(chain ? { chain } : {}), engine,
-  });
-  return [
-    ['HINCRBY', `errors:${day}`, field, 1],
-    ['EXPIRE', `errors:${day}`, TTL_SECONDS],
-    ['HSET', `errors:sample:${day}`, field, sample],
-    ['EXPIRE', `errors:sample:${day}`, TTL_SECONDS],
-  ];
 }
 
 /** Second step for a maintenance event: a count per day and field, no sample. */
@@ -109,7 +86,7 @@ export function eventCommands(event: MaintenanceEvent, engine: string, day: stri
   ];
 }
 
-/** First step for a usage event: its own day total, apart from errors. */
+/** First step for a usage event: its own day total, apart from maintenance events. */
 export function usageCapCommands(day: string): Command[] {
   return [['INCR', usageTotalKey(day)]];
 }
@@ -123,14 +100,6 @@ export function usageCommands(event: UsageEvent, day: string): Command[] {
     ...(page ? [['HINCRBY', `usage:${day}`, page, 1] as const] : []),
     ...(measure ? [['HINCRBY', `usage:${day}`, measure, 1] as const] : []),
     ['EXPIRE', `usage:${day}`, TTL_SECONDS],
-  ];
-}
-
-/** Second step for a drop record: a count per day and field, no sample. */
-export function dropCommands(record: DropRecord, engine: string, day: string): Command[] {
-  return [
-    ['HINCRBY', `drops:${day}`, dropRecordField(record, engine), 1],
-    ['EXPIRE', `drops:${day}`, TTL_SECONDS],
   ];
 }
 

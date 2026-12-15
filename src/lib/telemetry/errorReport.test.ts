@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { recordStep, resetStepsForTest } from './stepDiary.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
-import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import {
   ACTIONS,
   MAX_ACTIONS,
@@ -12,9 +11,6 @@ import {
   parseErrorReport,
   readBuildCommit,
   readPageContext,
-  reportError,
-  resetErrorReportingForTests,
-  setReportingEnabledForTests,
   toDropRecord,
   dropCause,
   toErrorReport,
@@ -466,23 +462,6 @@ describe('toDropRecord (DEBT-44)', () => {
   });
 });
 
-describe('reportError drop records, with the engine\'s own DOMException (DEBT-44)', () => {
-  let beacons: BeaconRecorder;
-  afterEach(() => {
-    beacons.restore();
-    setReportingEnabledForTests(false);
-    resetErrorReportingForTests();
-  });
-  it('sends a drop record for an Error with no built frame', async () => {
-    beacons = installBeaconRecorder();
-    setReportingEnabledForTests(true);
-    const e = new DOMException('x', 'NotReadableError');
-    e.stack = 'NotReadableError: x\n    at f (chrome-extension://abc/i.js:1:2)';
-    reportError('redact', e, 'export');
-    expect(await beacons.bodies()).toMatchObject([{ kind: 'dropped', reason: 'no_frame', type: 'DOMException', name: 'NotReadableError' }]);
-  });
-});
-
 describe('dropCause (DEBT-57)', () => {
   it.each([
     ['Safari, a chunk that did not load', new TypeError('Importing a module script failed.'), 'module_load'],
@@ -537,12 +516,12 @@ describe('toErrorCount and toDropCount (MEM-45)', () => {
     const ok = { ...toErrorReport('drafts', errorAt('A.js:1:2'), 'save_draft', CTX)!, name: 'A'.repeat(40) };
     expect(toErrorCount(ok).properties.error).toBe('A'.repeat(40));
   });
-  it('toDropCount carries area, step, reason, the sanitised error name and build', () => {
+  it('toDropCount carries area, step, reason, the kind of throw, the sanitised error name and build', () => {
     const record = toDropRecord('redact', new RangeError('x'), 'export', 'abc1234')!;
     const count = sent(toDropCount({ ...record, name: 'Bad Name' }));
     expect(count.name).toBe('error_dropped');
-    expect(count.properties).toEqual({ area: 'redact', step: 'export', reason: record.reason, error: 'other', build: 'abc1234' });
+    expect(count.properties).toEqual({ area: 'redact', step: 'export', reason: record.reason, type: 'RangeError', error: 'other', build: 'abc1234' });
     const plain = sent(toDropCount(toDropRecord('redact', 'boom', 'export')!));
-    expect(Object.keys(plain.properties).sort()).toEqual(['area', 'reason', 'step']);
+    expect(Object.keys(plain.properties).sort()).toEqual(['area', 'reason', 'step', 'type']);
   });
 });

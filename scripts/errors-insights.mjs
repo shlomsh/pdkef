@@ -1,5 +1,5 @@
-// Pure helpers for the daily error read: turn the Upstash pipeline replies into per-day data, then
-// answer "is this fingerprint new?", "how often has it recurred?" and "is a tool failing more than usual?".
+// Pure helpers for the daily usage read: turn the Upstash pipeline replies into per-day data, then
+// answer "is a tool failing more than usual?" (errors themselves are read in the analytics host's error tracking, PDK-147).
 
 // factor: how many times its earlier failure rate; minFailed: fewer failures than this never flag;
 // minBaselineStarts: an earlier history with fewer starts is too thin to compare against;
@@ -20,66 +20,31 @@ const pairs = (reply) => {
 };
 
 const countMap = (reply) => new Map(pairs(reply).map(([k, v]) => [k, toNum(v)]));
-const sampleMap = (reply) => new Map(pairs(reply).map(([k, v]) => [k, String(v)]));
 const getNum = (reply) => toNum(reply && reply.result);
 
-// Reply order: [errors, sample] per day, then events, usage, errorTotal, usageTotal, drops, rejects,
-// rejectsTotal, one per day each.
+// Reply order, one reply per day in each block: events, usage, maintenance total, usageTotal, rejects, rejectsTotal.
+export const BLOCKS = 6;
 export function parseDayReplies(replies, keys) {
   const r = Array.isArray(replies) ? replies : [];
   const n = keys.length;
   return keys.map((day, i) => ({
     day,
-    counts: countMap(r[2 * i]),
-    samples: sampleMap(r[2 * i + 1]),
-    usage: countMap(r[3 * n + i]),
-    errorTotal: getNum(r[4 * n + i]),
-    usageTotal: getNum(r[5 * n + i]),
-    drops: countMap(r[6 * n + i]),
-    rejects: countMap(r[7 * n + i]),
-    rejectsTotal: getNum(r[8 * n + i]),
+    usage: countMap(r[n + i]),
+    usageTotal: getNum(r[3 * n + i]),
+    rejects: countMap(r[4 * n + i]),
+    rejectsTotal: getNum(r[5 * n + i]),
   }));
 }
 
 // The fetch covers `total` days; the printed window is the first `n`. Returns the replies a fetch of
-// just `n` days would have returned, so the existing per-window parsing keeps working unchanged:
-// [errors, sample] for each of n days, then events, usage, errorTotal, usageTotal, drops, rejects, rejectsTotal for each of n days.
+// just `n` days would have returned, so the existing per-window parsing keeps working unchanged.
 export function sliceWindow(replies, total, n) {
   const r = Array.isArray(replies) ? replies : [];
   const out = [];
   // A missing reply comes back as an empty one: consumers destructure `{ result }`.
   const at = (i) => r[i] ?? { result: null };
-  for (let i = 0; i < 2 * n; i++) out.push(at(i));
-  for (const block of [2, 3, 4, 5, 6, 7, 8]) for (let i = 0; i < n; i++) out.push(at(block * total + i));
+  for (let block = 0; block < BLOCKS; block++) for (let i = 0; i < n; i++) out.push(at(block * total + i));
   return out;
-}
-
-export function fingerprintHistory(perDay, windowDays) {
-  const win = perDay.slice(0, windowDays);
-  const history = perDay.slice(windowDays);
-  const noHistory = history.length === 0;
-  const out = new Map();
-  for (const d of win) {
-    for (const [f, c] of d.counts) {
-      if (c > 0) out.set(f, (out.get(f) || 0) + c);
-    }
-  }
-  const result = new Map();
-  for (const [field, windowCount] of out) {
-    let firstSeen = null;
-    let daysSeen = 0;
-    for (const d of perDay) {
-      if ((d.counts.get(field) || 0) > 0) {
-        daysSeen++;
-        if (firstSeen === null || d.day < firstSeen) firstSeen = d.day;
-      }
-    }
-    const isNew = !history.some((d) => (d.counts.get(field) || 0) > 0);
-    const entry = { windowCount, firstSeen, daysSeen, historyDays: perDay.length, isNew, recurring: !isNew };
-    if (noHistory) entry.noHistory = true;
-    result.set(field, entry);
-  }
-  return result;
 }
 
 const EVENT_KEY = {
@@ -196,39 +161,4 @@ export function failuresByBuild(perDay, windowDays) {
       const parts = [...builds].sort((a, b) => (a[0] === 'unstamped') - (b[0] === 'unstamped') || b[1] - a[1] || a[0].localeCompare(b[0]));
       return `${tool}: failed ${total} (${parts.map(([b, c]) => `${b} ${c}`).join(', ')})`;
     });
-}
-
-
-// The areas a tool reports under: Redact and Sign have their own, every other tool uses pdf_tool_run.
-// Names off ERROR_AREAS in src/lib/telemetry/errorReportSchema.ts (a script cannot import TS; a test pins them).
-export const TOOL_AREAS = { redact: ['redact'], sign: ['sign_export', 'sign_form_detection'] };
-
-// Tools that failed in the window while none of their areas has an error report or a drop record in
-// the window. Coarse on purpose: any step in the area counts as a trace, since usage has no step.
-export function untracedTools(perDay, windowDays) {
-  const win = perDay.slice(0, windowDays);
-  const traced = new Set();
-  for (const d of win) {
-    for (const [field, c] of d.counts) if (c > 0) traced.add(field.split('|')[0]);
-    for (const [field, c] of d.drops ?? []) if (c > 0) traced.add(field.split('|')[0]);
-  }
-  const out = [];
-  for (const [tool, w] of sumByTool(win)) {
-    const areas = TOOL_AREAS[tool] ?? ['pdf_tool_run'];
-    if (w.failed > 0 && !areas.some((area) => traced.has(area))) out.push({ tool, failed: w.failed });
-  }
-  return out.sort((a, b) => b.failed - a.failed || a.tool.localeCompare(b.tool));
-}
-
-// Adds UNTRACED lines under "Needs attention" in the rendered verdict lines and keeps its count right.
-export function addUntraced(lines, untraced) {
-  if (!untraced.length) return lines;
-  const mine = untraced.map((u) => `  UNTRACED  ${u.tool}: ${u.failed} failure${u.failed === 1 ? '' : 's'} left no report and no drop record`);
-  const head = lines.findIndex((l) => l.startsWith('Needs attention'));
-  if (head < 0) return [...lines, ...mine];
-  const end = lines.findIndex((l, i) => i > head && !l.startsWith(' '));
-  const at = end < 0 ? lines.length : end;
-  const count = /^Needs attention \((\d+)\)/.exec(lines[head]);
-  const header = `Needs attention (${(count ? Number(count[1]) : 0) + mine.length})`;
-  return [...lines.slice(0, head), header, ...lines.slice(head + 1, at), ...mine, ...lines.slice(at)];
 }

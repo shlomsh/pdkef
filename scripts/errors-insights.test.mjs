@@ -1,33 +1,25 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   RISING,
-  TOOL_AREAS,
-  addUntraced,
   failuresByBuild,
-  fingerprintHistory,
   pageStartsByTool,
   parseDayReplies,
   sliceWindow,
   toolRates,
-  untracedTools,
 } from './errors-insights.mjs';
 
 const flat = (obj) => Object.entries(obj).flatMap(([k, v]) => [k, String(v)]);
 const ok = (result) => ({ result });
 
-// Builds replies in errors-read.mjs order for the given days (newest first).
+// Builds replies in errors-read.mjs order for the given days (newest first): events, usage, maintenance total,
+// usageTotal, rejects, rejectsTotal.
 function build(days) {
   const n = days.length;
   const replies = [];
-  for (const d of days) {
-    replies.push(ok(flat(d.counts || {})), ok(flat(d.samples || {})));
-  }
   for (let i = 0; i < n; i++) replies.push(ok(null)); // events
   for (const d of days) replies.push(ok(flat(d.usage || {})));
-  for (const d of days) replies.push(ok(d.errorTotal == null ? null : String(d.errorTotal)));
+  for (let i = 0; i < n; i++) replies.push(ok(null)); // maintenance total
   for (const d of days) replies.push(ok(d.usageTotal == null ? null : String(d.usageTotal)));
-  for (const d of days) replies.push(ok(flat(d.drops || {})));
   for (const d of days) replies.push(ok(flat(d.rejects || {})));
   for (const d of days) replies.push(ok(d.rejectsTotal == null ? null : String(d.rejectsTotal)));
   return replies;
@@ -35,77 +27,42 @@ function build(days) {
 
 const day = (d, o = {}) => ({
   day: d,
-  counts: new Map(Object.entries(o.counts || {})),
-  samples: new Map(Object.entries(o.samples || {})),
   usage: new Map(Object.entries(o.usage || {})),
-  drops: new Map(Object.entries(o.drops || {})),
-  errorTotal: 0,
   usageTotal: 0,
 });
 
 describe('parseDayReplies', () => {
   it('reads the layout, newest first', () => {
     const replies = build([
-      { counts: { 'a|E|c.js:1:1|s|e': 3 }, samples: { 'a|E|c.js:1:1|s|e': '{"x":1}' }, usage: { 'tool_operation_failed|redact': 2 }, errorTotal: 3, usageTotal: 9 },
-      { counts: { 'b|E|c.js:2:2|s|e': 1 }, errorTotal: 1, usageTotal: 4 },
+      { usage: { 'tool_operation_failed|redact': 2 }, usageTotal: 9, rejects: { 'oversize|e': 1 }, rejectsTotal: 4 },
+      { usage: { 'tool_operation_failed|sign': 1 }, usageTotal: 4 },
     ]);
     const out = parseDayReplies(replies, ['2026-10-02', '2026-10-01']);
     expect(out.map((d) => d.day)).toEqual(['2026-10-02', '2026-10-01']);
-    expect(out[0].counts.get('a|E|c.js:1:1|s|e')).toBe(3);
-    expect(out[0].samples.get('a|E|c.js:1:1|s|e')).toBe('{"x":1}');
     expect(out[0].usage.get('tool_operation_failed|redact')).toBe(2);
-    expect(out[0].errorTotal).toBe(3);
     expect(out[0].usageTotal).toBe(9);
-    expect(out[1].counts.get('b|E|c.js:2:2|s|e')).toBe(1);
-    expect(out[1].errorTotal).toBe(1);
+    expect(out[0].rejects.get('oversize|e')).toBe(1);
+    expect(out[0].rejectsTotal).toBe(4);
+    expect(out[1].usage.get('tool_operation_failed|sign')).toBe(1);
+    expect(out[1].usageTotal).toBe(4);
   });
 
   it('tolerates null, empty, odd and short replies', () => {
     const out = parseDayReplies([null, { result: null }, undefined], ['d1', 'd2']);
     expect(out).toHaveLength(2);
-    expect(out[0].counts.size).toBe(0);
-    expect(out[0].errorTotal).toBe(0);
+    expect(out[0].usage.size).toBe(0);
     expect(out[1].usageTotal).toBe(0);
+    expect(parseDayReplies([], ['d1'])[0].rejectsTotal).toBe(0);
     expect(() => parseDayReplies(undefined, ['d1'])).not.toThrow();
   });
 
   it('drops a dangling field of an odd-length array and zeroes a bad count', () => {
-    const replies = [ok(['a', '2', 'dangling']), ok(null), ok(null), ok(['t|x', 'nope']), ok('zz'), ok('7')];
+    const replies = [ok(null), ok(['t|x', 'nope', 'dangling']), ok(null), ok('7'), ok(['a', '2']), ok('zz')];
     const [d] = parseDayReplies(replies, ['d1']);
-    expect([...d.counts]).toEqual([['a', 2]]);
-    expect(d.usage.get('t|x')).toBe(0);
-    expect(d.errorTotal).toBe(0);
+    expect([...d.usage]).toEqual([['t|x', 0]]);
     expect(d.usageTotal).toBe(7);
-  });
-});
-
-describe('fingerprintHistory', () => {
-  const perDay = [
-    day('d4', { counts: { onlyWin: 2, both: 1 } }),
-    day('d3', { counts: { both: 3 } }),
-    day('d2', { counts: { both: 1, oldOnly: 5 } }),
-    day('d1', { counts: { both: 1 } }),
-  ];
-
-  it('marks a window-only field new', () => {
-    const h = fingerprintHistory(perDay, 2);
-    expect(h.get('onlyWin')).toMatchObject({ windowCount: 2, firstSeen: 'd4', daysSeen: 1, historyDays: 4, isNew: true, recurring: false });
-    expect(h.get('onlyWin').noHistory).toBeUndefined();
-  });
-
-  it('marks a field in older days recurring with firstSeen and daysSeen', () => {
-    const h = fingerprintHistory(perDay, 2);
-    expect(h.get('both')).toMatchObject({ windowCount: 4, firstSeen: 'd1', daysSeen: 4, historyDays: 4, isNew: false, recurring: true });
-  });
-
-  it('does not return a field only in history', () => {
-    expect(fingerprintHistory(perDay, 2).has('oldOnly')).toBe(false);
-  });
-
-  it('flags noHistory when there is no history', () => {
-    const h = fingerprintHistory(perDay, 4);
-    expect(h.get('both')).toMatchObject({ isNew: true, recurring: false, noHistory: true });
-    expect(h.get('onlyWin').noHistory).toBe(true);
+    expect(d.rejects.get('a')).toBe(2);
+    expect(d.rejectsTotal).toBe(0);
   });
 });
 
@@ -200,17 +157,10 @@ describe('toolRates', () => {
 });
 
 describe('sliceWindow', () => {
-  // A reply is { result }; tag each so the layout can be read back: e/s per day, then events, usage, totals.
+  // A reply is { result }; tag each so the layout can be read back: six blocks of one reply per day.
   const layout = (n) => {
     const r = [];
-    for (let i = 0; i < n; i++) r.push({ result: `errors${i}` }, { result: `sample${i}` });
-    for (let i = 0; i < n; i++) r.push({ result: `events${i}` });
-    for (let i = 0; i < n; i++) r.push({ result: `usage${i}` });
-    for (let i = 0; i < n; i++) r.push({ result: `etotal${i}` });
-    for (let i = 0; i < n; i++) r.push({ result: `utotal${i}` });
-    for (let i = 0; i < n; i++) r.push({ result: `drops${i}` });
-    for (let i = 0; i < n; i++) r.push({ result: `rejects${i}` });
-    for (let i = 0; i < n; i++) r.push({ result: `rtotal${i}` });
+    for (const block of ['events', 'usage', 'mtotal', 'utotal', 'rejects', 'rtotal']) for (let i = 0; i < n; i++) r.push({ result: `${block}${i}` });
     return r;
   };
   it('keeps the first n days of every block, in the layout a window of n days would have fetched', () => {
@@ -220,7 +170,7 @@ describe('sliceWindow', () => {
     expect(sliceWindow(layout(3), 3, 3)).toEqual(layout(3));
   });
   it('tolerates short or non-array replies', () => {
-    expect(sliceWindow(undefined, 3, 2)).toHaveLength(2 * 2 + 7 * 2);
+    expect(sliceWindow(undefined, 3, 2)).toHaveLength(6 * 2);
     // A consumer destructures `{ result }`, so a missing reply must come back as an empty one, not undefined.
     expect(sliceWindow([], 3, 2).every((x) => x && x.result === null)).toBe(true);
   });
@@ -257,18 +207,7 @@ describe('toolRates, baselines that cannot be trusted', () => {
   });
 });
 
-describe('DEBT-44: drops, rejects and build-stamped usage', () => {
-  it('parseDayReplies reads drops, rejects and the rejects total', () => {
-    const [d] = parseDayReplies(
-      build([{ drops: { 'redact|apply|ignored|TypeError|-|-|chromium-143': 2 }, rejects: { 'oversize|chromium-143': 1 }, rejectsTotal: 4 }]),
-      ['d1'],
-    );
-    expect(d.drops.get('redact|apply|ignored|TypeError|-|-|chromium-143')).toBe(2);
-    expect(d.rejects.get('oversize|chromium-143')).toBe(1);
-    expect(d.rejectsTotal).toBe(4);
-    expect(parseDayReplies([], ['d1'])[0].rejectsTotal).toBe(0);
-  });
-
+describe('DEBT-44: rejects and build-stamped usage', () => {
   it('failuresByBuild reads a dash as unstamped and a fourth part as a source, not a build', () => {
     const lines = failuresByBuild([day('d1', { usage: { 'tool_operation_failed|redact|08e10cf|restore': 3, 'tool_operation_failed|redact|-|restore': 2, 'pg:tool_operation_failed|redact|restore|-|-|-': 5 } })], 1);
     expect(lines).toEqual(['redact: failed 5 (08e10cf 3, unstamped 2)']);
@@ -298,48 +237,5 @@ describe('DEBT-44: drops, rejects and build-stamped usage', () => {
   it('pageStartsByTool also reads the nav slot of the pg field newer builds send (DEBT-58)', () => {
     const days = [day('d1', { usage: { 'pg:tool_file_accepted|redact|restore|-|reload|-': 4, 'pg:tool_file_accepted|redact|pick|-|-|-': 2, 'pg:tool_page_viewed|redact|-|-|reload|week': 9, 'nav:tool_file_accepted|redact|reload': 1 } })];
     expect(pageStartsByTool(days, 1)).toEqual(['redact: reload 5']);
-  });
-
-  const failing = [day('d1', { usage: { 'tool_operation_failed|redact': 4, 'tool_operation_failed|merge': 3 }, counts: { 'pdf_tool_run|E|c.js:1:1|s|e': 1 } })];
-  it('untracedTools flags a failing tool with no report and no drop record in its area', () => {
-    expect(untracedTools(failing, 1)).toEqual([{ tool: 'redact', failed: 4 }]);
-    // merge is not an area, so pdf_tool_run is its area, which has a report
-  });
-  it('a drop record in the area counts as a trace', () => {
-    const traced = [{ ...failing[0], drops: new Map([['redact|apply|ignored|TypeError|-|-|e', 1]]) }];
-    expect(untracedTools(traced, 1)).toEqual([]);
-  });
-  it('Sign is traced by its own areas, not pdf_tool_run', () => {
-    const sign = [day('d1', { usage: { 'tool_operation_failed|sign': 2 }, counts: { 'pdf_tool_run|E|c.js:1:1|s|e': 1 } })];
-    expect(untracedTools(sign, 1)).toEqual([{ tool: 'sign', failed: 2 }]);
-    sign[0].counts = new Map([['sign_export|E|c.js:1:1|s|e', 1]]);
-    expect(untracedTools(sign, 1)).toEqual([]);
-  });
-  it('only the window counts', () => {
-    const history = [day('d1'), day('d2', { counts: { 'redact|E|c.js:1:1|s|e': 1 } })];
-    history[0].usage = new Map([['tool_operation_failed|redact', 3]]);
-    expect(untracedTools(history, 1)).toEqual([{ tool: 'redact', failed: 3 }]);
-  });
-
-  it('addUntraced puts lines under Needs attention and fixes the count', () => {
-    const u = [{ tool: 'redact', failed: 4 }];
-    expect(addUntraced(['Needs attention: nothing'], u)).toEqual([
-      'Needs attention (1)',
-      '  UNTRACED  redact: 4 failures left no report and no drop record',
-    ]);
-    expect(addUntraced(['Needs attention (2)', '  A', '  RISING  x', 'Known, not actionable (1)', '  k'], u)).toEqual([
-      'Needs attention (3)', '  A', '  RISING  x', '  UNTRACED  redact: 4 failures left no report and no drop record', 'Known, not actionable (1)', '  k',
-    ]);
-    expect(addUntraced(['x'], [])).toEqual(['x']);
-  });
-});
-
-describe('TOOL_AREAS names real areas (DEBT-44)', () => {
-  it('every area is on ERROR_AREAS in src/lib/telemetry/errorReportSchema.ts', async () => {
-    const source = readFileSync(new URL('../src/lib/telemetry/errorReportSchema.ts', import.meta.url), 'utf8');
-    const block = /export const ERROR_AREAS = \[([\s\S]*?)\] as const;/.exec(source)[1];
-    const areas = [...block.matchAll(/^\s*'([a-z_]+)'/gm)].map((m) => m[1]);
-    expect(areas).toContain('pdf_tool_run');
-    for (const area of Object.values(TOOL_AREAS).flat()) expect(areas).toContain(area);
   });
 });

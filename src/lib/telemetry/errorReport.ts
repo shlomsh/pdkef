@@ -106,9 +106,9 @@ function fitReport(candidate: Record<string, unknown> & { stack: string[] }): Er
 
 const safeName = (name?: string) => name && (/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(name) ? name : 'other');
 // An absent value is left out when the count is serialised, so one shape serves both counts.
-const toCount = (name: string, r: { area: string; step: string; reason?: string; name?: string; build?: string }) => ({
+const toCount = (name: string, r: { area: string; step: string; reason?: string; type?: string; name?: string; build?: string }) => ({
   name,
-  properties: { area: r.area, step: r.step, reason: r.reason, error: safeName(r.name), build: r.build },
+  properties: { area: r.area, step: r.step, reason: r.reason, type: r.type, error: safeName(r.name), build: r.build },
 });
 
 /**
@@ -119,7 +119,7 @@ const toCount = (name: string, r: { area: string; step: string; reason?: string;
 export const toErrorCount = (report: ErrorReport) => toCount('error_reported', report);
 
 /**
- * The count for an accepted drop record: area, step, reason, a safe type name when it has one, and build. Pure.
+ * The count for an accepted drop record: area, step, reason, what was thrown (its closed `type`), a safe type name when it has one, and build. Pure.
  * @testSeam
  */
 export const toDropCount = (record: DropRecord) => toCount('error_dropped', record);
@@ -239,8 +239,8 @@ function safely<T>(read: () => T, fallback: T): T {
 /**
  * Best-effort, fire-and-forget. Production builds only; nothing when offline;
  * each distinct report at most once per page load and at most
- * `MAX_REPORTS_PER_PAGE` in total; sent with `navigator.sendBeacon` to
- * `ERROR_REPORT_PATH`. Never throws, never awaits, never changes what the
+ * `MAX_REPORTS_PER_PAGE` in total; sent to the analytics sink only (a count and
+ * a `$exception`), never to `/api/report` (PDK-147). Never throws, never awaits, never changes what the
  * caller does next. `step` names what the call site was doing; every call site
  * passes one (DEBT-27).
  */
@@ -265,16 +265,14 @@ export function reportError(area: ErrorArea, error: unknown, step: string, extra
     if (sent.has(key) || (report.area === 'uncaught' && sentSites.has(site))) return;
     sent.add(key);
     sentSites.add(site);
-    if (sendBeacon(report)) {
-      sendToSink(toErrorCount(report));
-      sendException(report, error);
-    }
+    sendToSink(toErrorCount(report));
+    sendException(report, error);
   } catch {
     // expected: Reporting must never change what the caller does next.
   }
 }
 
-/** The same report as a PostHog `$exception`, so error tracking groups it and resolves its frames. Never throws. */
+/** The same report as a `$exception` for the analytics host's error tracking, so it groups it and resolves its frames. Never throws. */
 function sendException(report: ErrorReport, error: unknown): void {
   try {
     sendToSink(toExceptionEvent(report, location.origin, chunkIdsByFile(globalThis._posthogChunkIds), diagnosisOf(error)));
@@ -283,13 +281,13 @@ function sendException(report: ErrorReport, error: unknown): void {
   }
 }
 
-/** A drop record, at most once per distinct record and `MAX_DROPS_PER_PAGE` per page; its own budget. */
+/** A drop's `error_dropped` count, at most once per distinct record and `MAX_DROPS_PER_PAGE` per page; its own budget. */
 function sendDrop(record: DropRecord | null): void {
   if (!record || drops.size >= MAX_DROPS_PER_PAGE) return;
   const key = dropRecordField(record, '');
   if (drops.has(key)) return;
   drops.add(key);
-  if (sendBeacon(record)) sendToSink(toDropCount(record));
+  sendToSink(toDropCount(record));
 }
 
 /** Whether a beacon may go out now: production build, online, and the browser has `sendBeacon`. */
@@ -301,7 +299,8 @@ export function canSend(): boolean {
  * Hands one JSON payload to `ERROR_REPORT_PATH` with `navigator.sendBeacon`:
  * production builds only, nothing when offline. Never throws. Returns whether
  * the browser accepted it; callers must not change their flow on the answer.
- * Shared by error reports and maintenance events (DEBT-27).
+ * Error reports and drops do not use it (they go to the analytics sink); it
+ * carries maintenance and rating events.
  */
 export function sendBeacon(payload: object): boolean {
   try {

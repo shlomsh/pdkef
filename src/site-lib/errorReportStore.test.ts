@@ -4,32 +4,17 @@ import {
   REJECT_DAILY_CAP,
   USAGE_DAILY_CAP,
   capCommands,
-  dropCommands,
   rejectCapCommands,
   rejectCommands,
   rejectReason,
-  countCommands,
   dayKey,
   engineBucket,
   eventCommands,
-  fingerprintField,
   readEnv,
   usageCapCommands,
   withDayExpiry,
   usageCommands,
 } from './errorReportStore.js';
-
-const report = {
-  area: 'drafts',
-  name: 'TypeError',
-  stack: ['Tool.abc123.js:10:5', 'Base.def456.js:3:9'],
-  step: 'export',
-  tool: '/sign/',
-  installed: false,
-  sw: true,
-  age: 'under_1m',
-  actions: [],
-} as const;
 
 describe('engineBucket', () => {
   it.each([
@@ -60,106 +45,9 @@ describe('dayKey', () => {
 });
 
 describe('commands', () => {
-  it('splits the cap step from the count step and joins them', () => {
+  it('keeps the cap step on the errors:total key, so the maintenance totals do not reset', () => {
     expect(capCommands('2026-10-01')).toEqual([['INCR', 'errors:total:2026-10-01']]);
-    expect(countCommands(report, 'ios-26', '2026-10-01')).toEqual([
-      ['HINCRBY', 'errors:2026-10-01', 'drafts|TypeError|Tool.abc123.js:10:5|export|ios-26', 1],
-      ['EXPIRE', 'errors:2026-10-01', 7776000],
-      [
-        'HSET',
-        'errors:sample:2026-10-01',
-        'drafts|TypeError|Tool.abc123.js:10:5|export|ios-26',
-        JSON.stringify({ stack: report.stack, step: 'export', tool: '/sign/', installed: false, sw: true, age: 'under_1m', actions: [], engine: 'ios-26' }),
-      ],
-      ['EXPIRE', 'errors:sample:2026-10-01', 7776000],
-    ]);
     expect(DAILY_CAP).toBe(1000);
-  });
-});
-
-describe('message and chain in the sample (PDK-147)', () => {
-  const sampleOf = (r: object) =>
-    JSON.parse(countCommands(r as typeof report, 'ios-26', '2026-10-01').find((c) => c[0] === 'HSET')![3] as string);
-  it('keeps both when present, and leaves them out of the fingerprint', () => {
-    const rich = { ...report, message: 'undefined is not a function', chain: ['Error: inner'] };
-    expect(sampleOf(rich)).toMatchObject({ message: 'undefined is not a function', chain: ['Error: inner'] });
-    expect(fingerprintField(rich, 'ios-26')).toBe(fingerprintField(report, 'ios-26'));
-    expect(countCommands(rich, 'ios-26', '2026-10-01')[0]).toEqual(countCommands(report, 'ios-26', '2026-10-01')[0]);
-  });
-  it('writes neither key when absent', () => {
-    expect(sampleOf(report)).not.toHaveProperty('message');
-    expect(sampleOf(report)).not.toHaveProperty('chain');
-  });
-});
-
-describe('actions in the sample', () => {
-  const actions = ['add_files', 'clear_all', 'add_files'] as const;
-  const fieldOf = (cmds: readonly (readonly unknown[])[], name: string) => cmds.filter((c) => c[0] === name);
-
-  it('stores the actions exactly, oldest first', () => {
-    const [hset] = fieldOf(countCommands({ ...report, actions }, 'ios-26', '2026-10-01'), 'HSET');
-    expect(JSON.parse(hset[3] as string).actions).toEqual(['add_files', 'clear_all', 'add_files']);
-  });
-
-  it('shares one count field and one sample field across different actions', () => {
-    const a = countCommands({ ...report, actions: ['add_files'] }, 'ios-26', '2026-10-01');
-    const b = countCommands({ ...report, actions }, 'ios-26', '2026-10-01');
-    expect(fieldOf(a, 'HINCRBY')[0][2]).toBe(fieldOf(b, 'HINCRBY')[0][2]);
-    expect(fieldOf(a, 'HSET')[0][2]).toBe(fieldOf(b, 'HSET')[0][2]);
-    expect(fieldOf(a, 'HSET')[0][3]).not.toBe(fieldOf(b, 'HSET')[0][3]);
-  });
-});
-
-describe('translated in the sample', () => {
-  const sampleOf = (r: object) =>
-    JSON.parse(countCommands(r as typeof report, 'ios-26', '2026-10-01').find((c) => c[0] === 'HSET')![3] as string);
-  it('keeps translated: true so the daily read can show it (SIGN-40)', () => {
-    expect(sampleOf({ ...report, translated: true }).translated).toBe(true);
-  });
-  it('leaves it out when the report has none', () => {
-    expect('translated' in sampleOf(report)).toBe(false);
-  });
-});
-
-describe('open facts in the sample (PDK-144)', () => {
-  const open = { size: 'over_50mb', bytes: 'not_sent', hidden: 'no', online: 'yes' };
-  const cmds = (r: object) => countCommands(r as typeof report, 'ios-26', '2026-10-01');
-  const fieldOf = (c: readonly (readonly unknown[])[], name: string) => c.filter((x) => x[0] === name);
-  it('keeps open in the sample and leaves the count field unchanged', () => {
-    const withOpen = cmds({ ...report, open });
-    const sample = JSON.parse(withOpen.find((c) => c[0] === 'HSET')![3] as string);
-    expect(sample.open).toEqual(open);
-    expect(fieldOf(withOpen, 'HINCRBY')[0][2]).toBe(fieldOf(cmds(report), 'HINCRBY')[0][2]);
-    expect(fieldOf(withOpen, 'HSET')[0][2]).toBe(fieldOf(cmds(report), 'HSET')[0][2]);
-  });
-  it('leaves it out when the report has none', () => {
-    expect('open' in JSON.parse(cmds(report).find((c) => c[0] === 'HSET')![3] as string)).toBe(false);
-  });
-});
-
-describe('diary in the sample (PDK-146)', () => {
-  const cmds = (r: object) => countCommands(r as typeof report, 'ios-26', '2026-10-01');
-  it('keeps the diary in the sample and out of the fingerprint', () => {
-    const withDiary = cmds({ ...report, diary: 'open_new.0 open_stall.4' });
-    const sample = JSON.parse(withDiary.find((c) => c[0] === 'HSET')![3] as string);
-    expect(sample.diary).toBe('open_new.0 open_stall.4');
-    expect(withDiary.find((c) => c[0] === 'HINCRBY')![2]).toBe(cmds(report).find((c) => c[0] === 'HINCRBY')![2]);
-    expect(fingerprintField({ ...report, diary: 'open_new.0' } as typeof report, 'e')).toBe(fingerprintField(report, 'e'));
-  });
-  it('leaves it out when the report has none', () => {
-    expect('diary' in JSON.parse(cmds(report).find((c) => c[0] === 'HSET')![3] as string)).toBe(false);
-  });
-});
-
-describe('build in the sample', () => {
-  const sampleOf = (r: object) =>
-    JSON.parse(countCommands(r as typeof report, 'ios-26', '2026-10-01').find((c) => c[0] === 'HSET')![3] as string);
-  it('is stored when the report has one, and omitted otherwise', () => {
-    expect(sampleOf({ ...report, build: 'abc1234' }).build).toBe('abc1234');
-    expect('build' in sampleOf(report)).toBe(false);
-  });
-  it('does not change the fingerprint field', () => {
-    expect(fingerprintField({ ...report, build: 'abc1234' } as never, 'ios-26')).toBe(fingerprintField(report as never, 'ios-26'));
   });
 });
 
@@ -249,16 +137,6 @@ describe('withDayExpiry', () => {
   it('puts the total expiry first on the first count of the day only', () => {
     expect(withDayExpiry('errors:total:d', 1, [...counting])).toEqual([['EXPIRE', 'errors:total:d', 7776000], ...counting]);
     expect(withDayExpiry('errors:total:d', 7, [...counting])).toEqual(counting);
-  });
-});
-
-describe('dropCommands', () => {
-  const record = { kind: 'dropped', area: 'drafts', step: 'export', reason: 'ignored', type: 'DOMException', name: 'AbortError', build: '08e10cf' } as const;
-  it('counts one field under drops:<day>, with an expiry and no sample', () => {
-    expect(dropCommands(record, 'ios-17', '2026-10-01')).toEqual([
-      ['HINCRBY', 'drops:2026-10-01', 'drafts|export|ignored|DOMException|AbortError|08e10cf|ios-17|-', 1],
-      ['EXPIRE', 'drops:2026-10-01', 90 * 24 * 60 * 60],
-    ]);
   });
 });
 

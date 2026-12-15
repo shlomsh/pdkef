@@ -22,7 +22,9 @@ const report = {
   age: 'under_10s',
   actions: [],
 };
-const body = JSON.stringify(report);
+const dropRecord = { kind: 'dropped', area: 'drafts', step: 'export', reason: 'ignored', type: 'DOMException', name: 'AbortError' };
+// A maintenance event: the plainest body the endpoint still stores.
+const body = JSON.stringify({ name: 'sign_form_detection', properties: { outcome: 'failure', error_code: 'not_started' } });
 const post = () => POST(new Request('https://pdkef.com/api/report', { method: 'POST', body }));
 const PIPELINE = 'https://store.invalid/pipeline';
 const answerTotal = (total) => () => HttpResponse.json([{ result: total }, { result: 1 }]);
@@ -108,7 +110,7 @@ describe('/api/report stays silent', () => {
       const res = await post();
       expect(res.status).toBe(204);
       expect(await res.text()).toBe('');
-      for (const call of errorSpy.mock.calls) expect(JSON.stringify(call)).not.toContain('A.1b.js');
+      for (const call of errorSpy.mock.calls) expect(JSON.stringify(call)).not.toContain('sign_form_detection');
     });
   }
 
@@ -128,25 +130,15 @@ describe('/api/report stays silent', () => {
     expect(await rejectCounts(seen)).toEqual(['oversize|other']);
   });
 
-  it('stores exactly one sample, with only the sample keys', async () => {
+  it.each([
+    ['an error report', report],
+    ['a drop record', dropRecord],
+  ])('answers 204 to %s from an old tab and stores nothing, not even a reject (PDK-147)', async (_, value) => {
     const seen = storeAnswers(answerTotal(1), answerTotal(1));
-    expect((await post()).status).toBe(204);
-    const commands = (await sentPipelines(seen)).flat();
-    const hsets = commands.filter(([name]) => name === 'HSET');
-    expect(hsets).toHaveLength(1);
-    expect(Object.keys(JSON.parse(hsets[0][3])).sort()).toEqual(
-      ['actions', 'age', 'engine', 'installed', 'stack', 'step', 'sw', 'tool'],
-    );
-  });
-
-  it('counts an older build\'s eight-key report, storing an empty actions list', async () => {
-    const seen = storeAnswers(answerTotal(1), answerTotal(1));
-    const { actions: _drop, ...old } = report;
-    expect((await POST(new Request('https://pdkef.com/api/report', { method: 'POST', body: JSON.stringify(old) }))).status).toBe(204);
-    const commands = (await sentPipelines(seen)).flat();
-    const hsets = commands.filter(([name]) => name === 'HSET');
-    expect(hsets).toHaveLength(1);
-    expect(JSON.parse(hsets[0][3]).actions).toEqual([]);
+    const res = await POST(new Request('https://pdkef.com/api/report', { method: 'POST', body: JSON.stringify(value) }));
+    expect(res.status).toBe(204);
+    expect(await res.text()).toBe('');
+    expect(seen).toHaveLength(0);
   });
 
   it.each([
@@ -225,47 +217,12 @@ describe('/api/report stays silent', () => {
       expect(seen).toHaveLength(0);
     });
 
-    it('keeps the reject cap apart from the error cap', async () => {
+    it('keeps the reject cap apart from the maintenance cap', async () => {
       const poster = await freshPoster((t) => t);
       const seen = storeAnswers(answerTotal(1), answerTotal(1));
       await send(poster, '{');
       expect(await rejectCounts(seen)).toEqual(['bad_json|ios-17']);
       expect(JSON.stringify(await sentPipelines(seen))).not.toContain('errors:');
-    });
-  });
-
-  describe('drop records', () => {
-    const drop = { kind: 'dropped', area: 'drafts', step: 'export', reason: 'ignored', type: 'DOMException', name: 'AbortError' };
-    const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) Version/17.5 Safari/604.1';
-    const postDrop = (poster) =>
-      poster(new Request('https://pdkef.com/api/report', { method: 'POST', headers: { 'user-agent': ua }, body: JSON.stringify(drop) }));
-
-    it('runs the error cap, then exactly one HINCRBY on drops:<day> and an EXPIRE, no HSET', async () => {
-      const poster = await freshPoster((t) => t);
-      const seen = storeAnswers(answerTotal(1), answerTotal(1));
-      expect((await postDrop(poster)).status).toBe(204);
-      const calls = await sentPipelines(seen);
-      expect(calls).toHaveLength(2);
-      expect(calls[0]).toEqual([['INCR', expect.stringMatching(/^errors:total:/)]]);
-      expect(calls[1].map((c) => c[0])).toEqual(['EXPIRE', 'HINCRBY', 'EXPIRE']);
-      expect(calls[1][1][1]).toMatch(/^drops:\d{4}-\d{2}-\d{2}$/);
-      expect(calls[1][1][2]).toBe('drafts|export|ignored|DOMException|AbortError|-|ios-17|-');
-      expect(JSON.stringify(calls)).not.toContain('rejects:');
-    });
-
-    it('past the error cap is not counted', async () => {
-      const poster = await freshPoster((t) => t);
-      const seen = storeAnswers(answerTotal(1001));
-      await postDrop(poster);
-      expect(await sentPipelines(seen)).toEqual([[['INCR', expect.stringMatching(/^errors:total:/)]]]);
-    });
-
-    it('past the error cap, the rest of the day reaches the store no more', async () => {
-      const poster = await freshPoster((t) => t);
-      const seen = storeAnswers(answerTotal(1001));
-      await postDrop(poster);
-      await postDrop(poster);
-      expect(await sentPipelines(seen)).toEqual([[['INCR', expect.stringMatching(/^errors:total:/)]]]);
     });
   });
 
@@ -382,13 +339,13 @@ describe('/api/report stays silent', () => {
       expect(seen).toHaveLength(1);
     });
 
-    it('keeps the two caps apart: a capped error day still counts usage, and the reverse', async () => {
+    it('keeps the two caps apart: a capped maintenance day still counts usage, and the reverse', async () => {
       const hincrbyKeys = async (seen) =>
         (await sentPipelines(seen)).flat().filter(([name]) => name === 'HINCRBY').map(([, key]) => key.split(':')[0]);
 
       let send = await freshPost();
       let seen = storeAnswers(answerTotal(9999), answerTotal(1), answerTotal(1));
-      await send(report);
+      await send(JSON.parse(body));
       expect(await hincrbyKeys(seen)).toEqual([]);
       await send(usage);
       expect(await hincrbyKeys(seen)).toEqual(['usage']);
@@ -397,8 +354,8 @@ describe('/api/report stays silent', () => {
       seen = storeAnswers(answerTotal(9999), answerTotal(1), answerTotal(1));
       await send(usage);
       expect(await hincrbyKeys(seen)).toEqual([]);
-      await send(report);
-      expect(await hincrbyKeys(seen)).toEqual(['errors']);
+      await send(JSON.parse(body));
+      expect(await hincrbyKeys(seen)).toEqual(['events']);
     });
 
     it('stores a build-stamped event under a three-part field', async () => {
@@ -523,6 +480,5 @@ describe('/api/report stays silent', () => {
   });
 });
 
-expiryContract('error report', 'errors', report, 'HINCRBY');
 expiryContract('Sign event', 'errors', { name: 'sign_form_detection', properties: { outcome: 'failure', error_code: 'not_started' } }, 'HINCRBY');
 expiryContract('usage event', 'usage', { name: 'tool_result_ready', properties: { tool: 'merge' } }, 'HINCRBY');
