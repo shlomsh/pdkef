@@ -87,7 +87,7 @@ describe('ConfirmDialog', () => {
     const dialog = host.querySelector<HTMLDialogElement>('dialog')!;
     const button = (label: string) => [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label)!;
     await act(() => button('Close dialog').click());
-    await act(() => dialog.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await act(() => { dialog.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     await act(() => button('Choose another file').click());
     expect(calls).toEqual(['dismiss', 'dismiss', 'cancel']);
     expect(button('Continue').classList.contains(styles.danger)).toBe(false);
@@ -97,7 +97,7 @@ describe('ConfirmDialog', () => {
     const { dialog } = await showAsking();
     const replace = [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Replace file')!;
     expect(replace.classList.contains(styles.danger)).toBe(true);
-    await act(() => dialog.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await act(() => { dialog.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     expect(cancels).toBe(1);
   });
 });
