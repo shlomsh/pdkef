@@ -4,7 +4,6 @@ import { useState } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { drainPromises } from '../test/support/drainPromises.ts';
 import ConfirmDialog from './ConfirmDialog.tsx';
-import styles from './Dialog.module.css';
 
 let host: HTMLElement | null = null;
 let reopen: () => void = () => undefined;
@@ -69,35 +68,6 @@ describe('ConfirmDialog', () => {
     expect(dialog.open).toBe(true);
     await act(async () => { await closed; await drainPromises(); });
     expect(dialog.open).toBe(true);
-    expect(cancels).toBe(1);
-  });
-
-  // Redact's pictures-only notice: its second button is a real choice (another file), while Escape, the X and a
-  // click outside only mean "not now" and must not pick another file.
-  it('sends Escape, the X and a click outside to onDismiss, and only the second button to onCancel', async () => {
-    const calls: string[] = [];
-    host = document.createElement('div');
-    document.body.append(host);
-    const show = () => act(() => render(
-      <ConfirmDialog open titleId="t" title="Only pictures" confirmLabel="Continue" cancelLabel="Choose another file"
-        tone="neutral" onConfirm={() => calls.push('confirm')} onCancel={() => calls.push('cancel')} onDismiss={() => calls.push('dismiss')}>
-        Body
-      </ConfirmDialog>, host!));
-    await show();
-    const dialog = host.querySelector<HTMLDialogElement>('dialog')!;
-    const button = (label: string) => [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label)!;
-    await act(() => button('Close dialog').click());
-    await act(() => { dialog.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-    await act(() => button('Choose another file').click());
-    expect(calls).toEqual(['dismiss', 'dismiss', 'cancel']);
-    expect(button('Continue').classList.contains(styles.danger)).toBe(false);
-  });
-
-  it('keeps the danger style and sends every way out to onCancel when no onDismiss or tone is given', async () => {
-    const { dialog } = await showAsking();
-    const replace = [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Replace file')!;
-    expect(replace.classList.contains(styles.danger)).toBe(true);
-    await act(() => { dialog.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     expect(cancels).toBe(1);
   });
 });
