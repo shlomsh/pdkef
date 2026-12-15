@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openPdfDoc } from './openPdfDoc';
-import { healthy, noPagesKey } from '../../test/support/pdfPageTreeFixtures';
+import { catalogWithoutType, healthy, noPagesKey } from '../../test/support/pdfPageTreeFixtures';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`../__fixtures__/encrypted/${name}.pdf`, import.meta.url)));
 
@@ -21,6 +21,15 @@ describe('openPdfDoc', () => {
     expect(opened.doc.getPageCount()).toBe(3);
     expect(opened.repaired).toBe(false);
     expect(opened.pageCount).toBeNull();
+  });
+
+  // Production, Compress, 2026-12-15: `this.catalog.Pages is not a function` from getPageCount and from save.
+  it('opens a file whose catalog has no /Type, and saves it with one', async () => {
+    const { doc } = await openPdfDoc(catalogWithoutType());
+    expect(doc.getPageCount()).toBe(3);
+    const saved = new TextDecoder('latin1').decode(await doc.save({ useObjectStreams: false }));
+    expect(saved).toMatch(/\/Type \/Catalog/);
+    expect((await openPdfDoc(new TextEncoder().encode(saved))).doc.getPageCount()).toBe(3);
   });
 
   it('throws on an encrypted file by default, opens it with "ignore"', async () => {

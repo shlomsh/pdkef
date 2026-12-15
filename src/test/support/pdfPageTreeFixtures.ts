@@ -42,6 +42,9 @@ export const ORIGINAL_WIDTHS = [200, 300, 400];
 export const healthy = () => buildPdf(base());
 /** Catalog without /Pages. */
 export const noPagesKey = () => buildPdf(base({ 1: '<< /Type /Catalog >>' }));
+
+/** A catalog that forgot its /Type: pdf.js opens it, pdf-lib reads it as a plain dict (Compress, 2026-12-15). */
+export const catalogWithoutType = () => buildPdf(base({ 1: '<< /Pages 2 0 R >>' }));
 /** /Pages points at an object that does not exist. */
 export const pagesRefMissing = () => buildPdf(base({ 1: '<< /Type /Catalog /Pages 99 0 R >>' }));
 /** /Pages points at a number. */

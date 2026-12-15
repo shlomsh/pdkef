@@ -7,11 +7,11 @@
  * the catalog at it, save, and hand back the repaired bytes so pdf.js (thumbnails) and export
  * read the same file. Anything we cannot repair rethrows the ORIGINAL error, so error reports
  * keep pdf-lib's frames. Every open also repoints broken /Parent links (DEBT-82), which would
- * otherwise make `page.getSize()` throw.
+ * otherwise make `page.getSize()` throw, and gives a catalog that lost its /Type its type back.
  */
 import { getPdfLib } from './pdfLib.js';
 import { toBytes } from '../output/toBytes.js';
-import { diagnosePageTree, repairPageParents, repairPageTree } from './pdfPageTree';
+import { diagnosePageTree, repairCatalogType, repairPageParents, repairPageTree } from './pdfPageTree';
 import { reportError } from '../telemetry/errorReport';
 import { beaconMaintenanceTransport, pdfPageTreeFailed, pdfPageTreeRepaired, reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
 
@@ -87,7 +87,7 @@ export async function openPdfDoc(input: Input, options: OpenPdfDocOptions = {}):
     }
   }
 
-  repairParentsQuietly(doc, lib);
+  repairQuietly(doc, lib);
   if (!repair) return { doc, bytes, repaired: false, pageCount: null, encrypted, unlocked };
   try {
     return { doc, bytes, repaired: false, pageCount: doc.getPageCount(), encrypted, unlocked };
@@ -98,8 +98,16 @@ export async function openPdfDoc(input: Input, options: OpenPdfDocOptions = {}):
   }
 }
 
-/** The walk tolerates any damaged tree, so a throw here is our bug: report it, and the document stays as loaded. */
-function repairParentsQuietly(doc: Doc, lib: PdfLib) {
+/**
+ * Repairs every open gets: a catalog without its /Type (pdf.js opens such a file, pdf-lib cannot use it), then broken
+ * /Parent links. Both tolerate any damaged file, so a throw here is our bug: report it, the document stays as loaded.
+ */
+function repairQuietly(doc: Doc, lib: PdfLib) {
+  try {
+    repairCatalogType(doc, lib);
+  } catch (error) {
+    reportError('pdf_tool_run', error, 'repair_catalog_type');
+  }
   try {
     repairPageParents(doc, lib);
   } catch (error) {

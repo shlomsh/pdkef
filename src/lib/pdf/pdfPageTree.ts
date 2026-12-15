@@ -14,6 +14,25 @@ import type { PageTreeRoots, PageTreeShape } from '../telemetry/maintenanceEvent
 type PdfLib = typeof import('@cantoo/pdf-lib');
 type Doc = import('@cantoo/pdf-lib').PDFDocument;
 
+/**
+ * A catalog that lacks `/Type /Catalog` loads as a plain dictionary, so pdf-lib's catalog methods are missing and
+ * `getPageCount()` and `save()` throw `this.catalog.Pages is not a function` (Compress, 2026-12-15); pdf.js opens
+ * such a file. When its /Pages is a dictionary, it is the catalog: give it its /Type and register it as one.
+ * True when repaired.
+ */
+export function repairCatalogType(doc: Doc, lib: PdfLib): boolean {
+  const { PDFCatalog, PDFDict, PDFName, PDFRef } = lib;
+  const found: unknown = doc.catalog;
+  const root = doc.context.trailerInfo.Root;
+  if (found instanceof PDFCatalog || !(found instanceof PDFDict) || !(root instanceof PDFRef)) return false;
+  if (!(found.lookup(PDFName.of('Pages')) instanceof PDFDict)) return false;
+  found.set(PDFName.of('Type'), PDFName.of('Catalog'));
+  const catalog = PDFCatalog.fromMapWithContext(new Map(found.entries()), doc.context);
+  doc.context.assign(root, catalog);
+  (doc as { catalog: unknown }).catalog = catalog;
+  return true;
+}
+
 /** Every indirect object that is a /Type /Pages dictionary nobody points to as a child. */
 function findParentlessRoots(doc: Doc, lib: PdfLib) {
   const { PDFDict, PDFName } = lib;
