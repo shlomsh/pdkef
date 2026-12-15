@@ -4,10 +4,8 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
-import { listDeletableObjects } from '../lib/deleteObjects.js';
 import useDeletableObjects from './useDeletableObjects.js';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
-import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 
@@ -22,6 +20,14 @@ async function buildSample() {
   const font = await doc.embedFont(StandardFonts.Helvetica);
   page.drawText('HELLO', { x: 20, y: 160, size: 12, font });
   return new Uint8Array(await doc.save());
+}
+
+// pdf.js opens it, pdf-lib cannot parse it: the version cut from its header.
+async function buildVersionless() {
+  const doc = await PDFDocument.create();
+  doc.addPage([400, 200]);
+  const text = new TextDecoder('latin1').decode(await doc.save({ useObjectStreams: false })).replace(/^%PDF-\d\.\d/, '%PDF-');
+  return Uint8Array.from(text, (c) => c.charCodeAt(0));
 }
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
@@ -139,15 +145,15 @@ describe('useDeletableObjects', () => {
   });
 
   it('says so, without a report or a log, when pdf-lib cannot parse the file', async () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error');
     vi.mocked(reportError).mockClear();
-    vi.mocked(listDeletableObjects).mockRejectedValueOnce(new PdfParseFailed({ bytes: new Uint8Array([1]), cause: new Error('bad xref') }));
+    const bytes = await buildVersionless();
     const onPicturesOnly = vi.fn();
     container = document.createElement('div');
     document.body.appendChild(container);
     apiRef = { current: undefined };
     act(() => {
-      render(<Harness apiRef={apiRef} file={{ name: 'a.pdf' }} bytes={new Uint8Array([1])} onPicturesOnly={onPicturesOnly} />, container);
+      render(<Harness apiRef={apiRef} file={{ name: 'a.pdf' }} bytes={bytes} onPicturesOnly={onPicturesOnly} />, container);
     });
     await waitUntil(() => onPicturesOnly.mock.calls.length > 0);
     expect(onPicturesOnly).toHaveBeenCalledTimes(1);
@@ -157,9 +163,9 @@ describe('useDeletableObjects', () => {
   });
 
   it('does not say so for another failure, which is still reported and logged', async () => {
-    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const consoleSpy = vi.spyOn(console, 'error');
     vi.mocked(reportError).mockClear();
-    vi.mocked(listDeletableObjects).mockRejectedValueOnce(new Error('boom'));
+    // Not a PDF at all: pdf-lib's MissingPDFHeaderError, a failure of another kind.
     const onPicturesOnly = vi.fn();
     container = document.createElement('div');
     document.body.appendChild(container);

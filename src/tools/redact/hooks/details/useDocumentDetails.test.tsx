@@ -11,8 +11,14 @@ import { useDocumentDetails } from './useDocumentDetails.ts';
 import { readDetails } from '../../lib/details/readDetails.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { PDFDocument } from '@cantoo/pdf-lib';
-import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { waitUntil } from '../../../../test/support/waitUntil.ts';
+
+// pdf.js opens it, pdf-lib cannot parse it: the version cut from its header.
+async function versionless(title: string): Promise<ArrayBuffer> {
+  const bytes = new Uint8Array(await pdfTitled(title));
+  const text = new TextDecoder('latin1').decode(bytes).replace(/^%PDF-\d\.\d/, '%PDF-');
+  return Uint8Array.from(text, (c) => c.charCodeAt(0)).buffer;
+}
 
 async function pdfTitled(title: string): Promise<ArrayBuffer> {
   const doc = await PDFDocument.create();
@@ -75,8 +81,7 @@ describe('useDocumentDetails', () => {
   it('says so once when pdf-lib cannot parse the file, and still reports it', async () => {
     const onPicturesOnly = vi.fn();
     host = document.createElement('div');
-    const file = await pdfTitled('X');
-    vi.mocked(readDetails).mockRejectedValueOnce(new PdfParseFailed({ bytes: new Uint8Array([1]), cause: new Error('bad xref') }));
+    const file = await versionless('X');
     await act(async () => { render(<Probe file={file} seen={[]} onPicturesOnly={onPicturesOnly} />, host!); });
     await waitUntil(() => onPicturesOnly.mock.calls.length > 0);
     expect(onPicturesOnly).toHaveBeenCalledTimes(1);
@@ -86,8 +91,8 @@ describe('useDocumentDetails', () => {
   it('does not say so for any other failure', async () => {
     const onPicturesOnly = vi.fn();
     host = document.createElement('div');
-    const file = await pdfTitled('X');
-    vi.mocked(readDetails).mockRejectedValueOnce(new Error('boom'));
+    // Not a PDF at all: pdf-lib's MissingPDFHeaderError, a failure of another kind.
+    const file = new ArrayBuffer(0);
     await act(async () => { render(<Probe file={file} seen={[]} onPicturesOnly={onPicturesOnly} />, host!); });
     await waitUntil(() => vi.mocked(reportError).mock.calls.length > 0);
     await act(async () => { await drainPromises(); });

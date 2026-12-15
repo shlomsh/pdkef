@@ -1,14 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { PDFDocument, PDFDict, PDFName } from '@cantoo/pdf-lib';
 import { buildPdf } from '../../../test/support/redactCheckPdfs.test-helper.ts';
+import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
-import { redactPdfAsPictures } from './redact.js';
 import { buildRedactedFile } from './buildRedactedFile.ts';
 
-const PICTURES_BLOB = new Blob(['pictures only']);
-vi.mock('./redact.js', async (original) => ({
-  ...(await original<typeof import('./redact.js')>()),
-  redactPdfAsPictures: vi.fn(async () => ({ blob: PICTURES_BLOB })),
-}));
+beforeAll(() => { pointAtLegacyWorker(pdfjs); });
 
 const none = { elements: [], removedPlaces: [], details: {} };
 
@@ -28,12 +29,18 @@ describe('buildRedactedFile', () => {
     expect(onProgress).not.toHaveBeenCalled();
   });
   it('with pictures: true, takes the picture-only export, which a file pdf-lib cannot parse still gets', async () => {
-    const good = await buildPdf([{ lines: ['hello'] }]);
-    const source = new Uint8Array([...new TextEncoder().encode('%PDF-'), ...good.slice(8)]).buffer as ArrayBuffer;
+    // pdf.js recovers from a header with no version; pdf-lib does not parse it.
+    const bytes = new Uint8Array(fs.readFileSync(path.resolve(__dirname, '../../../lib/__fixtures__/num-5.pdf')));
+    const source = new Uint8Array([...new TextEncoder().encode('%PDF-'), ...bytes.slice(8)]).buffer as ArrayBuffer;
     const rest = { picture: null, source, elements: [], removedPlaces: [], details: {}, onProgress: vi.fn() };
     await expect(buildRedactedFile(rest)).rejects.toBeInstanceOf(PdfParseFailed);
     const blob = await buildRedactedFile({ ...rest, pictures: true });
-    expect(blob.size).toBe(PICTURES_BLOB.size);
-    expect(redactPdfAsPictures).toHaveBeenCalledWith(source, [], rest.onProgress);
+    expect(blob.type).toBe('application/pdf');
+    const out = await PDFDocument.load(await blob.arrayBuffer());
+    expect(out.getPageCount()).toBe(5);
+    for (const page of out.getPages()) {
+      expect(page.node.Resources()!.lookup(PDFName.of('XObject'), PDFDict).keys(), 'one picture per page').toHaveLength(1);
+    }
+    expect(rest.onProgress).toHaveBeenLastCalledWith(1);
   });
 });
