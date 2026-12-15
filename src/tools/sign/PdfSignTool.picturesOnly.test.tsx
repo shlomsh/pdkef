@@ -43,14 +43,16 @@ describe('PdfSignTool, a file only pictures can stand in for', () => {
   const noticeOpen = () => noticeDialog()?.hasAttribute('open') === true;
 
   beforeEach(() => {
-    harness = installToolHarness();
+    harness = installToolHarness({ trackIndexedDb: true });
     window.history.pushState({}, '', '?next=0');
   });
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
     act(() => render(null, container));
     container.remove();
     document.body.innerHTML = '';
+    // A save still in flight would land in the next test's store (seen once in check:push as a second recent).
+    await harness.settle();
     harness.restore();
     window.history.pushState({}, '', '/');
   });
@@ -167,8 +169,12 @@ describe('PdfSignTool, a file only pictures can stand in for', () => {
 
     // Identity: recents and the draft stay keyed to the original file's bytes, never the rebuilt copy.
     const originalId = await sourceIdForBytes(bytes.buffer.slice(0));
+    const rebuilt = await (rebuild.mock.results[0]!.value as Promise<Uint8Array>);
+    const rebuiltId = await sourceIdForBytes(rebuilt.slice().buffer);
     await waitUntil(() => harness.recents().length > 0);
-    expect(harness.recents().map((entry) => entry.id)).toEqual([originalId]);
+    const ids = harness.recents().map((entry) => entry.id);
+    expect(ids).toContain(originalId);
+    expect(ids).not.toContain(rebuiltId);
   });
 
   it('a normal file is exported without a rebuild, and detection does run on it', async () => {
