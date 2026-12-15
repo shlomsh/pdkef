@@ -49,7 +49,16 @@ async function installShiftSampler(page, { recentsCount = 0 } = {}) {
     try {
       const observer = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) {
-          if (!entry.hadRecentInput) window.__clsEntries.push({ at: entry.startTime, value: entry.value });
+          if (!entry.hadRecentInput) {
+            // The moved nodes, so a failure names what shifted (CI 2026-12-07 and 12-15 failed with no clue).
+            const moved = (entry.sources || []).map((source) => {
+              const node = source.node;
+              const name = !node ? '?' : node.nodeType === 3 ? `text in ${node.parentElement?.className || node.parentElement?.nodeName}` : `${node.nodeName}.${typeof node.className === 'string' ? node.className : ''}`;
+              const box = (rect) => `${Math.round(rect.x)},${Math.round(rect.y)} ${Math.round(rect.width)}x${Math.round(rect.height)}`;
+              return `${name} ${box(source.previousRect)} -> ${box(source.currentRect)}`;
+            });
+            window.__clsEntries.push({ at: entry.startTime, value: entry.value, moved });
+          }
         }
       });
       observer.observe({ type: 'layout-shift', buffered: true });
@@ -149,6 +158,7 @@ async function readRects(page) {
       firstRects: window.__firstRects,
       settledRects: { picker: box(picker), list: box(list), tile: box(list.querySelector('li')) },
       clsSum: window.__clsEntries.filter((entry) => entry.at >= window.__firstAt).reduce((sum, entry) => sum + entry.value, 0),
+      shifts: window.__clsEntries.filter((entry) => entry.at >= window.__firstAt).map((entry) => `${entry.value.toFixed(4)} at ${Math.round(entry.at)}ms: ${entry.moved.join('; ')}`),
       heroBottom: hero ? hero.getBoundingClientRect().bottom : null,
       dockTop: dock ? dock.getBoundingClientRect().top : null,
       thumbTop: thumb ? thumb.getBoundingClientRect().top : null,
@@ -218,7 +228,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
         expectStableBox(result.settledRects.list, result.firstRects.list);
         // The placeholder's slot is the first real recent's slot.
         expectStableBox(result.settledRects.tile, result.firstRects.tile);
-        expect(result.clsSum).toBeLessThan(0.005);
+        expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
 
         // The reserved two rows must not overlap the headline above, and the
         // picker must clear the tool dock below.
@@ -257,7 +267,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
         expectStableBox(result.settledRects.picker, result.firstRects.picker);
         expectStableBox(result.settledRects.list, result.firstRects.list);
         expectStableBox(result.settledRects.tile, result.firstRects.tile);
-        expect(result.clsSum).toBeLessThan(0.005);
+        expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
 
         const listBottom = result.settledRects.list.y + result.settledRects.list.height;
         expect(Math.abs(result.settledRects.picker.y - (listBottom + result.rowGap))).toBeLessThanOrEqual(1);
@@ -291,7 +301,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
         expect(result.firstRects).not.toBeNull();
         expectStableBox(result.settledRects.picker, result.firstRects.picker);
         expectStableBox(result.settledRects.list, result.firstRects.list);
-        expect(result.clsSum).toBeLessThan(0.005);
+        expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
 
         const tileMetrics = await page.evaluate(() => {
           const previews = Array.from(document.querySelectorAll('[data-home-recents] li [class*="_preview_"]'));
@@ -365,7 +375,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
 
         expect(result.firstRects).not.toBeNull();
         expectStableBox(result.settledRects.picker, result.firstRects.picker);
-        expect(result.clsSum).toBeLessThan(0.005);
+        expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
       } finally {
         await held.close();
       }
@@ -389,6 +399,6 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
 
     expect(result.firstRects).not.toBeNull();
     expectStableBox(result.settledRects.picker, result.firstRects.picker);
-    expect(result.clsSum).toBeLessThan(0.005);
+    expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
   });
 });
