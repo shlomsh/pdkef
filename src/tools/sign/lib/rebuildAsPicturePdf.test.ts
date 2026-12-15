@@ -5,7 +5,7 @@ import { PDFDocument, PDFDict, PDFName, degrees } from '@cantoo/pdf-lib';
 import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
 import { pageGeometryFromPdfJsPage } from '#editor/geometry/coords.ts';
 import { isPdfLibUnreadable } from './pdfLibReadable.ts';
-import { rebuildAsPicturePdf } from './rebuildAsPicturePdf.js';
+import { rebuildAsPicturePdf } from './rebuildAsPicturePdf.ts';
 
 beforeAll(() => { pointAtLegacyWorker(pdfjs); });
 

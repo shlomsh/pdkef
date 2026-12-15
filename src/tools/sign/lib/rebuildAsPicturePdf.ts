@@ -1,4 +1,3 @@
-// @ts-check
 import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { getPdfLib } from '#lib/pdf/pdfLib.js';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
@@ -11,12 +10,11 @@ import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/ra
  * Rebuilds a PDF pdf.js can open but pdf-lib cannot parse as an image-only PDF: every page is
  * rendered untouched and embedded edge to edge. Each page's size is the displayed (rotated,
  * cropped) size pdf.js reports, so page-relative percentages map one to one.
- *
- * @param {Uint8Array} bytes
- * @param {{ onProgress?: (fraction: number) => void, signal?: AbortSignal }} [options]
- * @returns {Promise<Uint8Array>}
  */
-export async function rebuildAsPicturePdf(bytes, { onProgress, signal } = {}) {
+export async function rebuildAsPicturePdf(
+  bytes: Uint8Array,
+  { onProgress, signal }: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {},
+): Promise<Uint8Array> {
   const [pdfjs, { PDFDocument }] = await Promise.all([getPdfjs(), getPdfLib()]);
   const task = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
   try {

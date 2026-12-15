@@ -30,7 +30,7 @@ export function usePicturesOnly(sourceBytes: ArrayBuffer | null, pdfDocument: PD
     held?.rebuild.controller.abort();
     const controller = new AbortController();
     // Loaded on demand: only a file pdf-lib cannot read ever needs the rebuild's code.
-    const promise = import('../lib/rebuildAsPicturePdf.js')
+    const promise = import('../lib/rebuildAsPicturePdf.ts')
       .then(({ rebuildAsPicturePdf }) => rebuildAsPicturePdf(new Uint8Array(bytes.slice(0)), { signal: controller.signal }))
       .then((rebuilt: Uint8Array) => rebuilt.slice().buffer as ArrayBuffer);
     const rebuild = { promise, controller };
