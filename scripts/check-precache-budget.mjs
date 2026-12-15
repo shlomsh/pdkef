@@ -73,7 +73,10 @@ export const BUDGETS = {
   // PDK-147: owner-approved rise (2026-12-14): time limits measure silence when the work reports progress, with a
   // ceiling (withDeadline's progress and max); measured 48,659 for /open/ locally, CI runs about 55 B larger
   // (48,750 approved).
-  other: 48_750, // was 48,650, 48,350, 47,800, 47,400, 46,800, 46,600, 46,500, 46,400, 46,300, 46,200, 45,600, 45,200, 44,200, 42,000 before MEM-48 (measured 35,329 for /open/, +19%)
+  // Launch: owner-approved rise (2026-12-15): errors we raise carry their facts and group by name, step and tool
+  // (diagnosedError.ts, exceptionEvent.ts, the watchdog's facts); measured 49,301 for /open/ locally, CI runs about
+  // 55 B larger (49,400 approved).
+  other: 49_400, // was 48,750, 48,650, 48,350, 47,800, 47,400, 46,800, 46,600, 46,500, 46,400, 46,300, 46,200, 45,600, 45,200, 44,200, 42,000 before MEM-48 (measured 35,329 for /open/, +19%)
   // Not headroom: a decision (MEM-15, MEM-35). The worker installs only the tools a person uses, so a first
   // visit costs the `/` document plus one page's closure: the heaviest of those (see installPaths) stays under this.
   // MEM-35 lowered it from the whole-app 5,000,000 (3,203,299 measured, 183 urls) to the single-page line.
