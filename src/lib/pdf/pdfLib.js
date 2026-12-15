@@ -35,10 +35,24 @@
  */
 let pending;
 
+/**
+ * pdf-lib's error classes never set `name`, so an error report fell back to the constructor's name, which the
+ * production build shortens (`zo`, `fm`). Its exports keep their real names, so each class gets its own once.
+ * @param {typeof import('@cantoo/pdf-lib')} lib
+ */
+function nameErrorClasses(lib) {
+  for (const [exported, value] of Object.entries(lib)) {
+    if (typeof value === 'function' && value.prototype instanceof Error && !Object.hasOwn(value.prototype, 'name')) {
+      Object.defineProperty(value.prototype, 'name', { value: exported, configurable: true, writable: true });
+    }
+  }
+  return lib;
+}
+
 /** @returns {Promise<typeof import('@cantoo/pdf-lib')>} */
 export function getPdfLib() {
   if (!pending) {
-    pending = import('@cantoo/pdf-lib').catch((error) => {
+    pending = import('@cantoo/pdf-lib').then(nameErrorClasses).catch((error) => {
       pending = undefined;
       throw error;
     });

@@ -32,6 +32,14 @@ describe('openPdfDoc', () => {
     expect((await openPdfDoc(new TextEncoder().encode(saved))).doc.getPageCount()).toBe(3);
   });
 
+  it('turns a file pdf-lib cannot parse into a PdfParseFailed that keeps pdf-lib\'s error and says the file\'s shape', async () => {
+    const bytes = new TextEncoder().encode('%PDF-\n1 0 obj\n<<>>\nendobj\n%%EOF');
+    const error = await openPdfDoc(bytes).catch((e: unknown) => e) as Error & { facts: Record<string, unknown> };
+    expect(error.name).toBe('PdfParseFailed');
+    expect((error.cause as Error).name).toBe('NumberParsingError');
+    expect(error.facts).toMatchObject({ library_error: 'NumberParsingError', version: 'none', eof: true });
+  });
+
   it('throws on an encrypted file by default, opens it with "ignore"', async () => {
     await expect(openPdfDoc(fixture('owner-only'))).rejects.toThrow();
     expect((await openPdfDoc(fixture('owner-only'), { encryption: 'ignore' })).doc.isEncrypted).toBe(true);

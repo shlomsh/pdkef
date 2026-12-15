@@ -10,6 +10,7 @@
  * otherwise make `page.getSize()` throw, and gives a catalog that lost its /Type its type back.
  */
 import { getPdfLib } from './pdfLib.js';
+import { PdfParseFailed, isPdfLibParseError } from './pdfErrors.ts';
 import { toBytes } from '../output/toBytes.js';
 import { diagnosePageTree, repairCatalogType, repairPageParents, repairPageTree } from './pdfPageTree';
 import { reportError } from '../telemetry/errorReport';
@@ -56,8 +57,17 @@ export type OpenedPdfDoc = {
 const isPasswordFailure = (error: unknown) => /password/i.test((error as Error)?.message ?? '');
 
 export async function openPdfDoc(input: Input, options: OpenPdfDocOptions = {}): Promise<OpenedPdfDoc> {
-  const { encryption = 'throw', shouldUnlock, password, repair = false, updateMetadata, fast = false } = options;
   const bytes = await toBytes(input);
+  try {
+    return await open(bytes, options);
+  } catch (error) {
+    // A file pdf-lib cannot parse says what it looks like, so the next report shows its shape (Redact, 2026-12-15).
+    throw isPdfLibParseError(error) ? new PdfParseFailed({ bytes, cause: error }) : error;
+  }
+}
+
+async function open(bytes: Uint8Array, options: OpenPdfDocOptions): Promise<OpenedPdfDoc> {
+  const { encryption = 'throw', shouldUnlock, password, repair = false, updateMetadata, fast = false } = options;
   const lib = await getPdfLib();
   const base = {
     ...(updateMetadata === undefined ? {} : { updateMetadata }),

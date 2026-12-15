@@ -60,13 +60,13 @@
     "title": "A page whose /Parent is broken or loops fails Redact's object list and export",
     "match": {
       "area": "redact",
-      "name": ["Co", "RangeError"],
+      "name": ["Co", "UnexpectedObjectTypeError", "RangeError"],
       "step": ["list_objects", "export"],
       "slug": "redact",
       "module": "pdf-lib"
     },
     "fixedIn": "99c4fcd6",
-    "note": "listed before ENC-02, which matches any pdf-lib error at these steps; Co is pdf-lib's minified UnexpectedObjectTypeError on build f9c788c, so a rebuilt chunk may rename it"
+    "note": "listed before ENC-02, which matches any pdf-lib error at these steps; Co is pdf-lib's minified UnexpectedObjectTypeError on build f9c788c; since the launch fixes pdf-lib's errors keep their real names"
   },
   {
     "id": "ENC-02",
@@ -168,13 +168,13 @@
     "title": "Merge reported a file with no %PDF- marker (not a PDF) at inspect_pdf",
     "match": {
       "area": "pdf_tool_run",
-      "name": "qo",
+      "name": ["qo", "MissingPDFHeaderError"],
       "step": "inspect_pdf",
       "slug": "merge",
       "module": "pdf-lib"
     },
     "fixedIn": "306e4c7b",
-    "note": "listed before MERGE-23, which matches any pdf-lib error at Merge's inspect_pdf; qo is pdf-lib's minified MissingPDFHeaderError on build f9c788c, so a rebuilt chunk may rename it"
+    "note": "listed before MERGE-23, which matches any pdf-lib error at Merge's inspect_pdf; qo is pdf-lib's minified MissingPDFHeaderError on build f9c788c; since the launch fixes pdf-lib's errors keep their real names"
   },
   {
     "id": "MERGE-23",
