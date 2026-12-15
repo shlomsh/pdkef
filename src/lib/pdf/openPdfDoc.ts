@@ -83,9 +83,12 @@ async function openRepairedCopy(bytes: Uint8Array, options: OpenPdfDocOptions, f
     try {
       const opened = await open(current, options);
       reportError('pdf_tool_run', failure.add({ repaired_by: applied.join('+') }), 'pdf_repaired');
-      return { ...opened, bytes: current, repaired: true };
-    } catch {
-      // expected: the damage is not all mended yet; the next repair may finish it, and none means the original error
+      // Page-tree recovery returns its own saved bytes; keep them, they carry the page tree the header-fixed copy lacks.
+      return opened.repaired ? opened : { ...opened, bytes: current, repaired: true };
+    } catch (error) {
+      // expected only for a parse failure: the damage is not all mended yet, the next repair may finish it.
+      // Anything else (encryption, password, page tree) is the real outcome, as on the normal path.
+      if (!isPdfLibParseError(error)) throw error;
     }
   }
   return null;
