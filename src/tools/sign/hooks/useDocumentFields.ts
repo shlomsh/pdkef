@@ -5,6 +5,7 @@ import type { SignMessages } from '#editor/registry/messages.ts';
 import type { SignToolAction } from '../components/SignToolContext.tsx';
 import useFormFieldRegions from './useFormFieldRegions.ts';
 import { useFormDetectionTelemetry } from './useFormDetectionTelemetry.ts';
+import { usePicturesOnly } from './usePicturesOnly.ts';
 import { useTurnedPages } from './useTurnedPages.ts';
 
 /**
@@ -22,7 +23,11 @@ export function useDocumentFields({ sourceBytes, numPages, pdfDocument, filePage
   announce: (message: string) => void;
   t: SignMessages;
 }) {
-  const fileFormRegions = useFormFieldRegions(sourceBytes, numPages, pdfDocument);
+  // A file pdf-lib cannot read is rebuilt as pictures for the export only. Until pdf-lib is known to read it,
+  // nothing is offered to detection, so it stays pending and says nothing (a started walk would only fail).
+  const picturesOnly = usePicturesOnly(sourceBytes, pdfDocument);
+  const held = picturesOnly.reading !== 'readable';
+  const fileFormRegions = useFormFieldRegions(held ? null : sourceBytes, held ? 0 : numPages, held ? null : pdfDocument);
   useFormDetectionTelemetry(fileFormRegions);
-  return useTurnedPages({ filePageSizes, fileFormRegions, pageTurns, dispatch, announce, t });
+  return { ...useTurnedPages({ filePageSizes, fileFormRegions, pageTurns, dispatch, announce, t }), picturesOnly };
 }

@@ -384,6 +384,11 @@ export interface SignMessages {
   pdfOfflineNotReady: string;
   pdfRestoredTemplate: string;
   pdfLoadedTemplate: string;
+  /** A PDF only pdf.js can read: said once at open, before it is rebuilt as pictures. */
+  picturesOnlyTitle: string;
+  picturesOnlyBody: string;
+  picturesOnlyContinue: string;
+  picturesOnlyChoose: string;
   lang: string;
   dir: 'ltr' | 'rtl';
 }

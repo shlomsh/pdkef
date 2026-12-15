@@ -38,6 +38,7 @@ import { getSignExportReadiness } from './lib/signExportReadiness.ts';
 import ConfirmDialog from '#shell/ConfirmDialog.tsx';
 import { describeFile } from '#lib/text/format.js';
 import { initialSignLifecycleState, signLifecycleReducer } from './state/signState.ts';
+import SignPicturesOnlyNotice from './components/SignPicturesOnlyNotice.tsx';
 import { useDocumentFields } from './hooks/useDocumentFields.ts';
 import { signExportReady, type SignedExport } from './lib/exportHandoff.ts';
 
@@ -226,7 +227,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
   useElementClipboard({ dispatch, elements, activeElementId, logAction, setAnnouncement, messages: t });
 
   const { runExport, handleSavePdf, handleDownloadPdf, handleSharePdf, requestHandoff, handoffBusy, outputName, identityRename } = useSignExport({
-    file, fileBytesRef, elements, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
+    file, fileBytesRef, exportBytes: turned.picturesOnly.exportBytes, elements, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
     signedExport, share, lifecycleDispatch, setAnnouncement, messages: t,
   });
 
@@ -321,7 +322,6 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
           Workspace.module.css's fade-in on .workspace, which softens the real
           jump from nothing to a loaded document instead). */}
 
-      {/* Signature Creation Modal Component */}
       <SignatureDialog
         isOpen={dialogOpen}
         onClose={closeDialog}
@@ -329,6 +329,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
         messages={messages}
       />
 
+      <SignPicturesOnlyNotice open={turned.picturesOnly.reading === 'unreadable' && !turned.picturesOnly.accepted && !needsUnlock} onContinue={turned.picturesOnly.accept} t={t} />
       <ConfirmDialog
         open={!!signatureToDelete}
         titleId="confirm-delete-title"

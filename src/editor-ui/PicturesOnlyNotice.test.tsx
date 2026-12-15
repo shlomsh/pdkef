@@ -1,12 +1,8 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import RedactPicturesOnlyNotice from './RedactPicturesOnlyNotice.tsx';
+import PicturesOnlyNotice from './PicturesOnlyNotice.tsx';
 import { ToolShellContext } from '#shell/ToolShell.tsx';
-import { RedactMessagesProvider } from '../state/redactMessagesContext.tsx';
-import { englishSignMessages } from '#editor/registry/signMessages.ts';
-import { englishRedactMessages, type RedactMessages } from '../messages.ts';
-import { indonesianRedactMessages } from '../lib/indonesian/messages.ts';
 
 let container = document.createElement('div');
 afterEach(() => {
@@ -15,16 +11,16 @@ afterEach(() => {
   container = document.createElement('div');
 });
 
-function mount(messages: RedactMessages = englishRedactMessages) {
+const words = { titleId: 'notice-title', title: 'Only pictures', body: 'The pages become pictures.', continueLabel: 'Continue', chooseLabel: 'Choose another file' };
+
+function mount(label = words) {
   const onContinue = vi.fn();
   const requestReplace = vi.fn();
   document.body.appendChild(container);
   act(() => {
     render(
       <ToolShellContext.Provider value={{ requestReplace, requestClear: vi.fn() }}>
-        <RedactMessagesProvider messages={messages} editorMessages={englishSignMessages}>
-          <RedactPicturesOnlyNotice open onContinue={onContinue} />
-        </RedactMessagesProvider>
+        <PicturesOnlyNotice open {...label} onContinue={onContinue} />
       </ToolShellContext.Provider>,
       container,
     );
@@ -33,21 +29,19 @@ function mount(messages: RedactMessages = englishRedactMessages) {
 }
 const press = (label: string) => act(() => { (Array.from(container.querySelectorAll('dialog button')).find((b) => b.textContent?.trim() === label) as HTMLElement).click(); });
 
-describe('RedactPicturesOnlyNotice', () => {
-  it('shows the approved words', () => {
+describe('PicturesOnlyNotice', () => {
+  it('shows the words it is given', () => {
     mount();
     const dialog = container.querySelector('dialog')!;
-    expect(dialog.textContent).toContain('This PDF can only be saved as pictures');
-    expect(dialog.textContent).toContain("You can still cover what you need. What you cover is gone for good, but the text in the saved file can't be selected or searched.");
+    expect(dialog.getAttribute('aria-labelledby')).toBe('notice-title');
+    expect(dialog.textContent).toContain('Only pictures');
+    expect(dialog.textContent).toContain('The pages become pictures.');
     expect(Array.from(dialog.querySelectorAll('button')).map((b) => b.textContent?.trim())).toEqual(expect.arrayContaining(['Continue', 'Choose another file']));
   });
 
-  it('shows the approved Indonesian words', () => {
-    mount(indonesianRedactMessages);
-    const dialog = container.querySelector('dialog')!;
-    expect(dialog.textContent).toContain('PDF ini hanya bisa disimpan sebagai gambar');
-    expect(dialog.textContent).toContain('Anda tetap bisa menutupi yang perlu. Yang Anda tutupi hilang untuk selamanya, tetapi teks di file yang disimpan tidak bisa dipilih atau dicari.');
-    expect(Array.from(dialog.querySelectorAll('button')).map((b) => b.textContent?.trim())).toEqual(expect.arrayContaining(['Lanjutkan', 'Pilih file lain']));
+  it('shows another tool\'s words', () => {
+    mount({ ...words, title: 'Lain', continueLabel: 'Lanjutkan', chooseLabel: 'Pilih file lain' });
+    expect(Array.from(container.querySelectorAll('dialog button')).map((b) => b.textContent?.trim())).toEqual(expect.arrayContaining(['Lanjutkan', 'Pilih file lain']));
   });
 
   it('Continue continues and does not replace the file', () => {

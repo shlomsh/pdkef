@@ -282,6 +282,10 @@ export const indonesianSignMessages: SignMessages = {
   pdfOfflineNotReady: 'Anda sedang offline, dan alat ini belum selesai bersiap untuk bekerja offline. Sambungkan sekali lagi, lalu buka file itu kembali.',
   pdfRestoredTemplate: 'Draf terakhir "{name}" Anda dipulihkan.',
   pdfLoadedTemplate: 'PDF "{name}" dimuat dengan {pages} halaman.',
+  picturesOnlyTitle: 'PDF ini hanya bisa dipakai sebagai gambar',
+  picturesOnlyBody: 'Anda tetap bisa mengisi dan menandatanganinya, dan yang Anda tambahkan tetap berupa teks. Halamannya sendiri menjadi gambar, jadi teksnya tidak bisa dipilih atau dicari.',
+  picturesOnlyContinue: 'Lanjutkan',
+  picturesOnlyChoose: 'Pilih file lain',
   lang: 'id',
   dir: 'ltr',
 };

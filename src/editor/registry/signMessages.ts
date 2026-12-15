@@ -310,6 +310,10 @@ export const englishSignMessages: SignMessages = {
   pdfOfflineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
   pdfRestoredTemplate: 'Restored your last draft of "{name}".',
   pdfLoadedTemplate: 'Loaded PDF "{name}" with {pages} pages.',
+  picturesOnlyTitle: 'This PDF can only be used as pictures',
+  picturesOnlyBody: "You can still fill and sign it, and what you add stays real text. The pages themselves become pictures, so their text can't be selected or searched.",
+  picturesOnlyContinue: 'Continue',
+  picturesOnlyChoose: 'Choose another file',
   lang: 'en',
   dir: 'ltr',
 };
@@ -597,6 +601,10 @@ export const hebrewSignMessages: SignMessages = {
   pdfOfflineNotReady: 'אין חיבור לאינטרנט, והכלי עוד לא סיים להתכונן לעבודה בלי רשת. התחברו פעם נוספת ופתחו את הקובץ שוב.',
   pdfRestoredTemplate: 'שחזרנו את הטיוטה האחרונה שלכם של "{name}".',
   pdfLoadedTemplate: 'קובץ ה-PDF "{name}" נטען עם {pages} עמודים.',
+  picturesOnlyTitle: 'את קובץ ה-PDF הזה אפשר להשתמש בו רק כתמונות',
+  picturesOnlyBody: 'אפשר עדיין למלא ולחתום עליו, ומה שתוסיפו יישאר טקסט אמיתי. העמודים עצמם הופכים לתמונות, ולכן אי אפשר לבחור או לחפש בהם טקסט.',
+  picturesOnlyContinue: 'המשך',
+  picturesOnlyChoose: 'בחירת קובץ אחר',
   lang: 'he',
   dir: 'rtl',
 };

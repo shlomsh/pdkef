@@ -1,0 +1,39 @@
+// @ts-check
+import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
+import { getPdfLib } from '#lib/pdf/pdfLib.js';
+import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
+import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
+import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
+
+/**
+ * Rebuilds a PDF pdf.js can open but pdf-lib cannot parse as an image-only PDF: every page is
+ * rendered untouched and embedded edge to edge. Each page's size is the displayed (rotated,
+ * cropped) size pdf.js reports, so page-relative percentages map one to one.
+ *
+ * @param {Uint8Array} bytes
+ * @param {{ onProgress?: (fraction: number) => void, signal?: AbortSignal }} [options]
+ * @returns {Promise<Uint8Array>}
+ */
+export async function rebuildAsPicturePdf(bytes, { onProgress, signal } = {}) {
+  const [pdfjs, { PDFDocument }] = await Promise.all([getPdfjs(), getPdfLib()]);
+  const task = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
+  try {
+    const pdfjsDoc = await withDeadline(task.promise, new PdfOpenTimedOut({ purpose: 'picture_rebuild', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_picture_rebuild_open', {
+      progress: pdfjsProgress(task),
+    });
+    const newDoc = await PDFDocument.create({ updateMetadata: false });
+    const pageCount = pdfjsDoc.numPages;
+    for (let i = 0; i < pageCount; i++) {
+      signal?.throwIfAborted();
+      const { jpeg, width, height } = await rasterizePageToJpeg(await pdfjsDoc.getPage(i + 1));
+      await buildImageOnlyPage(newDoc, jpeg, width, height);
+      onProgress?.((i + 1) / pageCount);
+    }
+    signal?.throwIfAborted();
+    return await newDoc.save();
+  } finally {
+    await task.destroy();
+  }
+}

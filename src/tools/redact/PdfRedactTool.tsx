@@ -20,7 +20,7 @@ import useRedactPages from './hooks/useRedactPages.ts';
 import useRedactExport from './hooks/useRedactExport.ts';
 import useRedactFileSession from './hooks/useRedactFileSession.ts';
 import useRedactEditor from './hooks/useRedactEditor.ts';
-import RedactPicturesOnlyNotice from './components/RedactPicturesOnlyNotice.tsx';
+import PicturesOnlyNotice from '#editor-ui/PicturesOnlyNotice.tsx';
 import useRedactDetails from './hooks/useRedactDetails.ts';
 import useRedactFinish from './hooks/useRedactFinish.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
@@ -142,7 +142,12 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
         unavailable={state.document.picturesOnly}
       />
 
-      <RedactPicturesOnlyNotice
+      <PicturesOnlyNotice
+        titleId="redact-pictures-only-title"
+        title={t.picturesOnlyTitle}
+        body={t.picturesOnlyBody}
+        continueLabel={t.picturesOnlyContinue}
+        chooseLabel={t.picturesOnlyChoose}
         open={state.document.picturesOnly && !state.document.picturesOnlyAccepted && !needsUnlock}
         onContinue={() => dispatch({ type: 'PICTURES_ONLY_ACCEPTED' })}
       />
