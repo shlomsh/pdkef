@@ -12,21 +12,20 @@ import { readDetails } from '../../lib/details/readDetails.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { waitUntil } from '../../../../test/support/waitUntil.ts';
+import { pdfLibCannotParse } from '../../../../test/support/pdfLibCannotParse.ts';
 
-// pdf.js opens it, pdf-lib cannot parse it: the version cut from its header.
+// pdf.js opens it, pdf-lib cannot parse it.
 async function versionless(title: string): Promise<ArrayBuffer> {
-  const bytes = new Uint8Array(await pdfTitled(title));
-  const text = new TextDecoder('latin1').decode(bytes).replace(/^%PDF-\d\.\d/, '%PDF-');
-  return Uint8Array.from(text, (c) => c.charCodeAt(0)).buffer;
+  return pdfLibCannotParse(new Uint8Array(await pdfTitled(title, false))).buffer as ArrayBuffer;
 }
 
-async function pdfTitled(title: string): Promise<ArrayBuffer> {
+async function pdfTitled(title: string, useObjectStreams = true): Promise<ArrayBuffer> {
   const doc = await PDFDocument.create();
   doc.addPage([100, 100]);
   doc.setTitle(title);
   doc.setCreationDate(new Date('2020-01-02T03:04:05Z'));
   doc.setModificationDate(new Date('2020-01-02T03:04:05Z'));
-  const saved = await doc.save();
+  const saved = await doc.save({ useObjectStreams });
   return saved.buffer.slice(saved.byteOffset, saved.byteOffset + saved.byteLength) as ArrayBuffer;
 }
 

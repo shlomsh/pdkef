@@ -14,6 +14,7 @@ import type { CheckBox, CheckTerm } from './types.ts';
 vi.mock('pdfjs-dist', { spy: true });
 
 import { runSavedFileCheck } from './runCheck.ts';
+import { pdfLibCannotParse } from '../../../../test/support/pdfLibCannotParse.ts';
 
 const blackout = (pageIndex: number, row: number, width?: number): CheckBox => ({ pageIndex, type: 'blackout', ...boxAroundLine(row, width) });
 
@@ -168,8 +169,7 @@ describe('runSavedFileCheck', () => {
   });
 
   it('checks the saved file alone when the original cannot be parsed by pdf-lib', async () => {
-    const good = await buildPdf([SECRET]);
-    const originalBytes = new Uint8Array([...new TextEncoder().encode('%PDF-'), ...good.slice(8)]);
+    const originalBytes = pdfLibCannotParse(await buildPdf([SECRET], { useObjectStreams: false }));
     await expect(openPdfDoc(originalBytes, { updateMetadata: false })).rejects.toBeInstanceOf(PdfParseFailed);
     const savedBytes = await buildPdf([{}], { title: 'Saved title' });
     const { doc, close } = await openOriginal(originalBytes, PDFJS_WASM_URL);

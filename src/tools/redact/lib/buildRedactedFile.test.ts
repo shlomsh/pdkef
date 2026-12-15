@@ -6,6 +6,7 @@ import { buildPdf } from '../../../test/support/redactCheckPdfs.test-helper.ts';
 import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { buildRedactedFile } from './buildRedactedFile.ts';
+import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
 beforeAll(() => { pointAtLegacyWorker(pdfjs); });
 
@@ -27,10 +28,9 @@ describe('buildRedactedFile', () => {
     expect(onProgress).not.toHaveBeenCalled();
   });
   it('with pictures: true, takes the picture-only export, which a file pdf-lib cannot parse still gets', async () => {
-    // pdf.js recovers from a header with no version; pdf-lib does not parse it.
-    const bytes = await buildPdf([1, 2, 3, 4, 5].map((n) => ({ lines: [`page ${n}`] })));
-    const text = new TextDecoder('latin1').decode(bytes).replace(/^%PDF-\d\.\d/, '%PDF-');
-    const source = Uint8Array.from(text, (c) => c.charCodeAt(0)).buffer as ArrayBuffer;
+    // pdf.js opens it; pdf-lib does not parse it.
+    const bytes = await buildPdf([1, 2, 3, 4, 5].map((n) => ({ lines: [`page ${n}`] })), { useObjectStreams: false });
+    const source = pdfLibCannotParse(bytes).buffer as ArrayBuffer;
     const rest = { picture: null, source, elements: [], removedPlaces: [], details: {}, onProgress: vi.fn() };
     await expect(buildRedactedFile(rest)).rejects.toBeInstanceOf(PdfParseFailed);
     const blob = await buildRedactedFile({ ...rest, pictures: true });

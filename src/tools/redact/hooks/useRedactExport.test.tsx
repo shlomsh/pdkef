@@ -14,6 +14,7 @@ import RedactPicturesDialog from '../components/RedactPicturesDialog.tsx';
 import { redactReducer, type RedactAction } from '../state/redactState.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import { englishRedactMessages as t } from '../messages.ts';
+import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
 vi.mock('../lib/redactImage.ts', { spy: true });
 vi.mock('../lib/applyPageEdits.js', { spy: true });
@@ -242,15 +243,15 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
   let api: ReturnType<typeof useRedactExport>;
   let dispatchAction: (action: RedactAction) => void = () => {};
   let currentState: ReturnType<typeof initialRedactStateFromPreferences>;
-  // pdf.js recovers from a header with no version, pdf-lib does not parse it: the real PdfParseFailed.
+  // pdf.js opens it, pdf-lib does not parse it: the real PdfParseFailed.
   let sourceBytes: ArrayBuffer;
   let getBytes: () => ArrayBuffer;
   // Neither pdf-lib nor pdf.js can read it: the picture export fails on it too.
   const garbageBytes = new TextEncoder().encode('%PDF-garbage').buffer as ArrayBuffer;
   beforeAll(async () => {
     pointAtLegacyWorker(pdfjs);
-    const good = await buildPdf([{ lines: ['hello'] }]);
-    sourceBytes = new Uint8Array([...new TextEncoder().encode('%PDF-'), ...good.slice(8)]).buffer as ArrayBuffer;
+    const good = await buildPdf([{ lines: ['hello'] }], { useObjectStreams: false });
+    sourceBytes = pdfLibCannotParse(good).buffer as ArrayBuffer;
   });
   const deleteElement = { id: 'd1', type: 'delete' as const, pageIndex: 0, left: 10, top: 10, width: 20, height: 20 };
 

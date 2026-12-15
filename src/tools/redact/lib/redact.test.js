@@ -8,6 +8,7 @@ import { redactPdf, redactPdfAsPictures } from './redact.js';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { MAX_CANVAS_AREA, RASTER_SCALE } from '#editor/adapters/pdf/rasterPage.js';
+import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
 beforeAll(() => {
   pointAtLegacyWorker(pdfjs);
@@ -459,13 +460,12 @@ describe('redactPdf: brush strokes', () => {
     // 8pt brush: medium radius = 0.4 x 24pt = 9.6pt = 24px.
     expect(appliedFilters[0]).toMatch(/^blur\(24(\.\d+)?px\)$/);
   });
-  // pdf.js recovers from a missing version in the header; pdf-lib does not parse it.
+  // pdf.js opens it; pdf-lib does not parse it.
   describe('a file pdf.js opens but pdf-lib cannot parse', () => {
     async function headerless() {
-      const bytes = new Uint8Array(await getFixtureFile('num-5.pdf').arrayBuffer());
-      const header = new TextDecoder('latin1').decode(bytes.slice(0, 8));
-      expect(header).toMatch(/^%PDF-1\.\d$/);
-      return new Uint8Array([...new TextEncoder().encode('%PDF-'), ...bytes.slice(8)]);
+      const doc = await PDFDocument.create();
+      for (let i = 0; i < 5; i++) doc.addPage([200, 300]);
+      return pdfLibCannotParse(await doc.save({ useObjectStreams: false }));
     }
 
     it('is the fixture shape: openPdfDoc rejects it, pdf.js opens it', async () => {

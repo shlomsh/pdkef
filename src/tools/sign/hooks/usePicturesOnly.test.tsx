@@ -10,16 +10,15 @@ import * as rebuildModule from '../lib/rebuildAsPicturePdf.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import '../../../test/support/realPdfjs.ts';
+import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
-// The real hook over real files: a file pdf.js opens and pdf-lib cannot parse (header without a version), and a normal one.
+// The real hook over real files: a file pdf.js opens and pdf-lib cannot parse (a stray startxref), and a normal one.
 
 async function build(cut: boolean): Promise<ArrayBuffer> {
   const doc = await PDFDocument.create();
   doc.addPage([200, 300]);
   const saved = await doc.save({ useObjectStreams: false });
-  const text = new TextDecoder('latin1').decode(saved);
-  const out = Uint8Array.from(cut ? text.replace(/^%PDF-\d\.\d/, '%PDF-') : text, (c) => c.charCodeAt(0));
-  return out.buffer as ArrayBuffer;
+  return (cut ? pdfLibCannotParse(saved) : saved).buffer as ArrayBuffer;
 }
 const open = async (bytes: ArrayBuffer) => getDocument({ data: new Uint8Array(bytes.slice(0)), useWorkerFetch: false }).promise;
 

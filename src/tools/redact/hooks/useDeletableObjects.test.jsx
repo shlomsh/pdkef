@@ -8,6 +8,7 @@ import useDeletableObjects from './useDeletableObjects.js';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
+import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
 function Harness({ apiRef, file, bytes, onPicturesOnly }) {
   apiRef.current = useDeletableObjects(file, bytes, onPicturesOnly);
@@ -22,12 +23,11 @@ async function buildSample() {
   return new Uint8Array(await doc.save());
 }
 
-// pdf.js opens it, pdf-lib cannot parse it: the version cut from its header.
+// pdf.js opens it, pdf-lib cannot parse it.
 async function buildVersionless() {
   const doc = await PDFDocument.create();
   doc.addPage([400, 200]);
-  const text = new TextDecoder('latin1').decode(await doc.save({ useObjectStreams: false })).replace(/^%PDF-\d\.\d/, '%PDF-');
-  return Uint8Array.from(text, (c) => c.charCodeAt(0));
+  return pdfLibCannotParse(await doc.save({ useObjectStreams: false }));
 }
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });

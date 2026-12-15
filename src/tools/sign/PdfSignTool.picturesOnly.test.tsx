@@ -14,6 +14,7 @@ import { loadDraft } from '#lib/drafts/draftStore.ts';
 import * as rebuildModule from './lib/rebuildAsPicturePdf.ts';
 import * as textItemsModule from '#lib/pdf/pdfTextItems.ts';
 import '../../test/support/realPdfjs.ts';
+import { pdfLibCannotParse } from '../../test/support/pdfLibCannotParse.ts';
 
 // A file pdf.js opens and pdf-lib cannot parse (its header has no version). Sign says so at open, rebuilds it as
 // pictures once the person continues, and signs from that copy. The real pdf.js, pdf-lib and export run.
@@ -29,8 +30,7 @@ async function brokenPdf(): Promise<Uint8Array<ArrayBuffer>> {
   const page = doc.addPage([300, 400]);
   page.drawText('Printed line', { x: 40, y: 300, size: 14, font: await doc.embedFont(StandardFonts.Helvetica) });
   doc.addPage([300, 400]);
-  const text = new TextDecoder('latin1').decode(await doc.save({ useObjectStreams: false })).replace(/^%PDF-\d\.\d/, '%PDF-');
-  return Uint8Array.from(text, (c) => c.charCodeAt(0));
+  return pdfLibCannotParse(await doc.save({ useObjectStreams: false })) as Uint8Array<ArrayBuffer>;
 }
 
 serveFonts();

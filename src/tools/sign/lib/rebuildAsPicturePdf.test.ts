@@ -6,6 +6,7 @@ import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
 import { pageGeometryFromPdfJsPage } from '#editor/geometry/coords.ts';
 import { isPdfLibUnreadable } from './pdfLibReadable.ts';
 import { rebuildAsPicturePdf } from './rebuildAsPicturePdf.ts';
+import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
 beforeAll(() => { pointAtLegacyWorker(pdfjs); });
 
@@ -17,8 +18,6 @@ async function source(): Promise<Uint8Array> {
   cropped.setCropBox(50, 60, 220, 130);
   return doc.save({ useObjectStreams: false });
 }
-const cutHeader = (bytes: Uint8Array) =>
-  Uint8Array.from(new TextDecoder('latin1').decode(bytes).replace(/^%PDF-\d\.\d/, '%PDF-'), (c) => c.charCodeAt(0));
 
 async function displayedSizes(bytes: Uint8Array) {
   const task = pdfjs.getDocument({ data: bytes.slice(0) });
@@ -35,7 +34,7 @@ async function displayedSizes(bytes: Uint8Array) {
 describe('rebuildAsPicturePdf', () => {
   it('turns a file pdf-lib cannot read into one picture per page at the displayed size', async () => {
     const original = await source();
-    const cut = cutHeader(original);
+    const cut = pdfLibCannotParse(original);
     expect(await isPdfLibUnreadable(cut)).toBe(true);
     const onProgress = vi.fn();
     const out = await rebuildAsPicturePdf(cut, { onProgress });
@@ -55,6 +54,6 @@ describe('rebuildAsPicturePdf', () => {
   it('rejects when the signal is already aborted', async () => {
     const controller = new AbortController();
     controller.abort();
-    await expect(rebuildAsPicturePdf(cutHeader(await source()), { signal: controller.signal })).rejects.toBeDefined();
+    await expect(rebuildAsPicturePdf(pdfLibCannotParse(await source()), { signal: controller.signal })).rejects.toBeDefined();
   });
 });

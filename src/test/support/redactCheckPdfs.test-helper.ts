@@ -28,7 +28,7 @@ export function boxAroundLine(row: number, width = 50): PercentBox {
   return { left: 3, top: ((PAGE_HEIGHT - baseline - 22) / PAGE_HEIGHT) * 100, width, height: (32 / PAGE_HEIGHT) * 100 };
 }
 
-export async function buildPdf(pages: PageSpec[], options: { title?: string } = {}): Promise<Uint8Array> {
+export async function buildPdf(pages: PageSpec[], options: { title?: string; useObjectStreams?: boolean } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create({ updateMetadata: false });
   if (options.title) doc.setTitle(options.title);
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -47,7 +47,7 @@ export async function buildPdf(pages: PageSpec[], options: { title?: string } = 
       });
     }
   }
-  return new Uint8Array(await doc.save());
+  return new Uint8Array(await doc.save({ useObjectStreams: options.useObjectStreams ?? true }));
 }
 
 pointAtLegacyWorker(pdfjs);

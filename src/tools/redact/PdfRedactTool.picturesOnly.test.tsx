@@ -8,6 +8,7 @@ import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
 import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 import '../../test/support/realPdfjs.ts';
+import { pdfLibCannotParse } from '../../test/support/pdfLibCannotParse.ts';
 
 // A file pdf.js opens and pdf-lib cannot parse is saved as pictures. This is the whole flow, with the real
 // export and the real pdf.js; the same flow ran in Chromium (d30462d7d), moved here to stay under the browser-test record.
@@ -41,10 +42,8 @@ describe('PdfRedactTool, a file that can only be saved as pictures', () => {
   });
 
   it('says so at open, keeps the file on Escape, and Download saves it as pictures first time', async () => {
-    // The header with no version: pdf.js recovers it, pdf-lib throws.
-    const text = new TextDecoder('latin1').decode(await buildPdf([1, 2, 3, 4, 5].map((n) => ({ lines: [`page ${n}`] })))).replace(/^%PDF-\d\.\d/, '%PDF-');
-    const broken = Uint8Array.from(text, (c) => c.charCodeAt(0));
-    expect(new TextDecoder().decode(broken.subarray(0, 6))).toBe('%PDF-\n');
+    // pdf.js opens it, pdf-lib throws.
+    const broken = pdfLibCannotParse(await buildPdf([1, 2, 3, 4, 5].map((n) => ({ lines: [`page ${n}`] })), { useObjectStreams: false })) as Uint8Array<ArrayBuffer>;
     await expect(PDFDocument.load(broken.slice())).rejects.toThrow();
 
     const noticeDialog = () => document.querySelector<HTMLDialogElement>('dialog[aria-labelledby="redact-pictures-only-title"]');
