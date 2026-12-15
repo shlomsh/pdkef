@@ -1,6 +1,4 @@
 // @vitest-environment jsdom
-import fs from 'node:fs';
-import path from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PDFDocument, PDFDict, PDFName } from '@cantoo/pdf-lib';
@@ -30,8 +28,9 @@ describe('buildRedactedFile', () => {
   });
   it('with pictures: true, takes the picture-only export, which a file pdf-lib cannot parse still gets', async () => {
     // pdf.js recovers from a header with no version; pdf-lib does not parse it.
-    const bytes = new Uint8Array(fs.readFileSync(path.resolve(__dirname, '../../../lib/__fixtures__/num-5.pdf')));
-    const source = new Uint8Array([...new TextEncoder().encode('%PDF-'), ...bytes.slice(8)]).buffer as ArrayBuffer;
+    const bytes = await buildPdf([1, 2, 3, 4, 5].map((n) => ({ lines: [`page ${n}`] })));
+    const text = new TextDecoder('latin1').decode(bytes).replace(/^%PDF-\d\.\d/, '%PDF-');
+    const source = Uint8Array.from(text, (c) => c.charCodeAt(0)).buffer as ArrayBuffer;
     const rest = { picture: null, source, elements: [], removedPlaces: [], details: {}, onProgress: vi.fn() };
     await expect(buildRedactedFile(rest)).rejects.toBeInstanceOf(PdfParseFailed);
     const blob = await buildRedactedFile({ ...rest, pictures: true });
