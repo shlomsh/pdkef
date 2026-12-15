@@ -29,6 +29,7 @@ import { resetActionTrailForTests } from '#lib/telemetry/actionTrail.ts';
 import { loadDraft, readRecentFiles, takeHandoff } from '#lib/drafts/draftStore.ts';
 import { forgetTabEntry } from '#lib/drafts/draftRemovalWatch.ts';
 import { installBeaconRecorder, type RecordedBeacon } from '../support/beaconRecorder.ts';
+import { reportsFrom, SINK_HOST, SINK_URL } from '../support/sinkEvents.ts';
 import type { UsageEvent } from '#lib/telemetry/usageEventSchema.ts';
 import type { DropRecord, ErrorReport } from '#lib/telemetry/errorReportSchema.ts';
 
@@ -39,11 +40,11 @@ export interface BeaconRecord {
 }
 
 export interface ToolHarness {
-  /** Every beacon handed to `navigator.sendBeacon` so far, in order (completed reads only, see `flush`). */
+  /** Every beacon sent to our own endpoint so far, in order (completed reads only, see `flush`); the analytics sink's are in `reports()`. */
   beacons(): BeaconRecord[];
   /**
-   * The beacons that are error reports (`reportError`), as sent. A test run has no app stack frames,
-   * so a thrown Error arrives as a `kind: 'dropped'` record that still carries `area` and `step`.
+   * The error reports (`reportError`) the analytics sink received, as its `$exception` events carry them. A test run
+   * has no app stack frames, so a thrown Error arrives as a `kind: 'dropped'` record that still carries `area` and `step`.
    */
   reports(): (ErrorReport | DropRecord)[];
   /** The beacons that are usage events (`tool_operation_failed`, ...), optionally only one `name`. */
@@ -146,12 +147,15 @@ export function installToolHarness({ trackIndexedDb = false }: { trackIndexedDb?
   };
   resetUsage();
   setReportingEnabledForTests(true);
+  // Error reports and drops go to the analytics sink only (PDK-147): configure one, so its beacons are recorded.
+  vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
+  vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'test');
 
-  const payloads = () => records().map((r) => r.payload).filter((p): p is Record<string, unknown> => typeof p === 'object' && p !== null);
+  const payloads = () => records().filter((r) => r.url !== SINK_URL).map((r) => r.payload).filter((p): p is Record<string, unknown> => typeof p === 'object' && p !== null);
 
   return {
-    beacons: () => records(),
-    reports: () => payloads().filter((p) => 'area' in p && 'step' in p) as unknown as (ErrorReport | DropRecord)[],
+    beacons: () => records().filter((r) => r.url !== SINK_URL),
+    reports: () => reportsFrom(records().filter((r) => r.url === SINK_URL).map((r) => r.payload)) as unknown as (ErrorReport | DropRecord)[],
     usageEvents: (name) => (payloads().filter((p) => typeof p.name === 'string' && 'properties' in p) as unknown as UsageEvent[])
       .filter((e) => name === undefined || e.name === name),
     clearBeacons: () => { recorder.calls.length = 0; },
@@ -191,6 +195,7 @@ export function installToolHarness({ trackIndexedDb = false }: { trackIndexedDb?
     },
     restore: () => {
       setReportingEnabledForTests(false);
+      vi.unstubAllEnvs();
       delete (document as { readyState?: unknown }).readyState;
       recorder.restore();
       created.mockRestore();

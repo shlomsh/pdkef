@@ -6,6 +6,7 @@ import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { resetActionTrailForTests } from '#lib/telemetry/actionTrail.ts';
 import { ERROR_REPORT_PATH } from '#lib/telemetry/errorReportSchema.ts';
 import { loadDraft, readRecentFiles, takeHandoff } from '#lib/drafts/draftStore.ts';
+import { reportsFrom, SINK_HOST, SINK_URL } from '../support/sinkEvents.ts';
 import type { BeaconRecord, ToolHarness } from './toolHarness.ts';
 
 export type BrowserToolHarness = Omit<ToolHarness, 'settle' | 'blobForUrl' | 'restore' | 'beaconNamed'> & {
@@ -39,8 +40,11 @@ export async function installBrowserToolHarness() {
   const bodies: Promise<void>[] = [];
   const controls = new Map<number, () => void>();
   const landed = ({ request }: { request: Request }) => {
-    if (request.method !== 'POST' || new URL(request.url).pathname !== ERROR_REPORT_PATH) return;
-    const record: BeaconRecord = { url: ERROR_REPORT_PATH, payload: undefined };
+    if (request.method !== 'POST') return;
+    const { href, pathname } = new URL(request.url);
+    const url = href === SINK_URL ? SINK_URL : pathname === ERROR_REPORT_PATH ? ERROR_REPORT_PATH : undefined;
+    if (!url) return;
+    const record: BeaconRecord = { url, payload: undefined };
     records.push(record);
     bodies.push(request.clone().text().then((text) => {
       const payload = JSON.parse(text);
@@ -53,7 +57,10 @@ export async function installBrowserToolHarness() {
     }));
   };
   worker.events.on('request:start', landed);
-  worker.use(http.post(ERROR_REPORT_PATH, () => new HttpResponse(null, { status: 204 })));
+  worker.use(
+    http.post(ERROR_REPORT_PATH, () => new HttpResponse(null, { status: 204 })),
+    http.post(SINK_URL, () => new HttpResponse(null, { status: 204 })),
+  );
 
   const objectUrls = vi.spyOn(URL, 'createObjectURL');
 
@@ -74,13 +81,17 @@ export async function installBrowserToolHarness() {
   };
   resetUsage();
   setReportingEnabledForTests(true);
+  // Error reports and drops go to the analytics sink only (PDK-147): configure one, so its beacons are recorded.
+  vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
+  vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'test');
 
-  const payloads = () => records.map((r) => r.payload).filter((p): p is Record<string, unknown> => typeof p === 'object' && p !== null);
+  const ours = () => records.filter((r) => r.url !== SINK_URL);
+  const payloads = () => ours().map((r) => r.payload).filter((p): p is Record<string, unknown> => typeof p === 'object' && p !== null);
   const blobs = () => objectUrls.mock.calls.map(([blob]) => blob as Blob);
 
   return {
-    beacons: () => [...records],
-    reports: () => payloads().filter((p) => 'area' in p && 'step' in p) as unknown as ReturnType<ToolHarness['reports']>,
+    beacons: () => ours(),
+    reports: () => reportsFrom(records.filter((r) => r.url === SINK_URL).map((r) => r.payload)) as unknown as ReturnType<ToolHarness['reports']>,
     usageEvents: (name) => (payloads().filter((p) => typeof p.name === 'string' && 'properties' in p) as unknown as ReturnType<ToolHarness['usageEvents']>)
       .filter((e) => name === undefined || e.name === name),
     clearBeacons: () => { records.length = 0; },
@@ -94,6 +105,7 @@ export async function installBrowserToolHarness() {
     restore: async () => {
       setReportingEnabledForTests(false);
       await flush();
+      vi.unstubAllEnvs();
       worker.events.removeListener('request:start', landed);
       objectUrls.mockRestore();
     },

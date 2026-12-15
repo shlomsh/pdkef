@@ -13,6 +13,7 @@ import { recordAction, resetActionTrailForTests } from '#lib/telemetry/actionTra
 import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { resetErrorReportingForTests, setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { HttpResponse } from 'msw';
+import { reportsFrom, SINK_HOST, SINK_URL } from '../../../test/support/sinkEvents.ts';
 
 vi.mock('#lib/telemetry/actionTrail.ts', { spy: true });
 vi.mock('../lib/scanPipeline.ts', { spy: true });
@@ -53,9 +54,9 @@ const finished = async (step: (...args: never[]) => unknown) => {
 const read = (step: (...args: never[]) => unknown, call = 0) => vi.mocked(step).mock.results[call].value;
 let seen: ReturnType<typeof answerInTurn>;
 const reports = async () => {
-  const bodies = vi.mocked(navigator.sendBeacon).mock.calls.filter(([url]) => url === '/api/report').map(([, body]) => body as Blob);
+  const bodies = vi.mocked(navigator.sendBeacon).mock.calls.filter(([url]) => url === SINK_URL).map(([, body]) => body as Blob);
   await seen.arrived(bodies.length);
-  return Promise.all(bodies.map(async (body) => JSON.parse(await body.text())));
+  return reportsFrom(await Promise.all(bodies.map(async (body) => JSON.parse(await body.text()))));
 };
 const meanX = (quad: Quad) => quad.reduce((sum, p) => sum + p.x, 0) / 4;
 
@@ -84,7 +85,10 @@ beforeEach(() => {
   vi.spyOn(navigator, 'sendBeacon');
   setReportingEnabledForTests(true);
   resetErrorReportingForTests();
-  seen = answerInTurn('post', '/api/report', () => new HttpResponse(null, { status: 204 }), () => new HttpResponse(null, { status: 204 }));
+  // Reports go to the analytics sink only (PDK-147).
+  vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
+  vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'test');
+  seen = answerInTurn('post', SINK_URL, () => new HttpResponse(null, { status: 204 }), () => new HttpResponse(null, { status: 204 }));
   vi.mocked(guessPage).mockClear();
   vi.mocked(splitQuads).mockClear();
   vi.mocked(tracePage).mockClear();
@@ -94,6 +98,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   setReportingEnabledForTests(false);
 });
 

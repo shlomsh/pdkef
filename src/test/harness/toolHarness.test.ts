@@ -51,7 +51,7 @@ describe('installToolHarness', () => {
   it('records an error report instead of sending it', async () => {
     reportError('pdf_tool_run', new Error('boom'), 'a_step');
     await harness.flush();
-    expect(harness.beacons()).toHaveLength(1);
+    expect(harness.beacons()).toEqual([]);
     expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'a_step' }]);
     expect(harness.usageEvents()).toEqual([]);
   });

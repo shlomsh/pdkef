@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { HttpResponse } from 'msw';
@@ -8,6 +8,7 @@ import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { answerInTurn, answerNetwork } from '../../../test/support/network.browser.ts';
 import { reportError, resetErrorReportingForTests, setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
+import { SINK_HOST, SINK_URL } from '../../../test/support/sinkEvents.ts';
 import usePageSizesPt from './usePageSizesPt.ts';
 
 answerNetwork();
@@ -31,9 +32,13 @@ let host: HTMLElement | null = null;
 beforeEach(() => {
   resetErrorReportingForTests();
   setReportingEnabledForTests(true);
+  // Reports go to the analytics sink only (PDK-147).
+  vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
+  vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'test');
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   setReportingEnabledForTests(false);
   if (host) render(null, host);
   host?.remove();
@@ -41,7 +46,7 @@ afterEach(() => {
 });
 
 const accepted = () => new HttpResponse(null, { status: 204 });
-const stepOf = async (request: Request) => ((await request.json()) as { step?: string }).step;
+const stepOf = async (request: Request) => ((await request.json()) as { properties?: { step?: string } }).properties?.step;
 
 async function readWhileClosing({ unmount }: { unmount: boolean }) {
   const { task, document } = await openDocument();
@@ -55,14 +60,14 @@ async function readWhileClosing({ unmount }: { unmount: boolean }) {
 
 describe('usePageSizesPt', () => {
   it('reports a size read that fails while the document is still shown', async () => {
-    const reports = answerInTurn('post', '/api/report', accepted);
+    const reports = answerInTurn('post', SINK_URL, accepted);
     await readWhileClosing({ unmount: false });
     await reports.arrived(1);
     expect(await stepOf(reports[0]!)).toBe('read_page_sizes');
   });
 
   it('reports nothing when the island closes the document while its sizes are read', async () => {
-    const reports = answerInTurn('post', '/api/report', accepted);
+    const reports = answerInTurn('post', SINK_URL, accepted);
     await readWhileClosing({ unmount: true });
     reportError('redact', new Error('sent after the read settled'), 'after_the_read');
     await reports.arrived(1);

@@ -9,7 +9,9 @@ import { resetPageWorker } from './pageWork/offThread.ts';
 import { withOrientation6 } from './pageWork/exifProbe.ts';
 import type { Pins } from './edges/follow.ts';
 import { HttpResponse } from 'msw';
-import { resetErrorReportingForTests, sendBeacon, setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
+import { resetErrorReportingForTests, setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
+import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
+import { SINK_HOST, SINK_URL } from '../../../test/support/sinkEvents.ts';
 import { answerInTurn, answerNetwork } from '../../../test/support/network.browser.ts';
 
 // The pure collaborators (warp, filters, quad maths, the budget search, imagesToPdf) are the real ones;
@@ -72,6 +74,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   resetPageWorker();
   setReportingEnabledForTests(false);
 });
@@ -164,7 +167,10 @@ describe('a page worker that dies mid-job', () => {
     resetPageWorker();
     setReportingEnabledForTests(true);
     resetErrorReportingForTests();
-    const reports = answerInTurn('post', '/api/report', ...Array.from({ length: 4 }, () => () => new HttpResponse(null, { status: 204 })));
+    // Reports go to the analytics sink only (PDK-147).
+    vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
+    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'test');
+    const reports = answerInTurn('post', SINK_URL, ...Array.from({ length: 4 }, () => () => new HttpResponse(null, { status: 204 })));
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a worker that answers its probe, then crashes on the first job
     vi.stubGlobal('Worker', DyingWorker);
     const made = createObjectURL();
@@ -174,13 +180,13 @@ describe('a page worker that dies mid-job', () => {
     expect([preview.width, preview.height]).toEqual([300, 400]);
     expect(made).toHaveBeenCalled();
     await expect(inspectPhoto(await photo(200, 100))).resolves.toMatchObject({ width: 200, height: 100 });
-    sendBeacon({ control: 'control_step' });
+    sendToSink({ name: 'control_step', properties: {} });
     let landed = 0;
     do await reports.arrived(++landed);
     while (!(await reports[landed - 1].clone().text()).includes('control_step'));
     // the worker's failure, then its retirement (PDK-147), then the control
     expect(landed).toBe(3);
-    const steps = [await reports[0].json(), await reports[1].json()].map((r) => r.step).sort();
+    const steps = [await reports[0].json(), await reports[1].json()].map((r) => r.properties.step).sort();
     expect(steps).toEqual(['scan_page_worker', 'scan_worker_retired']);
   });
 });

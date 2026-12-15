@@ -1,0 +1,37 @@
+/**
+ * PDK-147: error reports and drops go to the analytics sink only, so a harness reads them from the sink's
+ * captures: an `error_dropped` count for a drop, a `$exception` for a report. Frames travel reversed and
+ * as URLs; this turns them back into the strings a report carries, so a test asserts on the same fields as before.
+ */
+
+export const SINK_HOST = 'https://sink.test';
+export const SINK_URL = `${SINK_HOST}/i/v0/e/`;
+
+export interface SinkCapture {
+  event: string;
+  properties: Record<string, unknown>;
+}
+
+interface Frame { filename: string; lineno: number; colno: number }
+
+const isCapture = (payload: unknown): payload is SinkCapture =>
+  typeof payload === 'object' && payload !== null && typeof (payload as { event?: unknown }).event === 'string';
+
+export const sinkCaptures = (payloads: unknown[], event?: string): SinkCapture[] =>
+  payloads.filter(isCapture).filter((capture) => event === undefined || capture.event === event);
+
+const frameText = ({ filename, lineno, colno }: Frame) => `${filename.replace(/^https?:\/\/[^/]+\/(?:_astro\/)?/, '')}:${lineno}:${colno}`;
+
+/** The reports and drop records the captures carry: `$exception` events as reports, `error_dropped` counts as drops. */
+export function reportsFrom(payloads: unknown[]): Record<string, unknown>[] {
+  return sinkCaptures(payloads).flatMap(({ event, properties }): Record<string, unknown>[] => {
+    if (event === 'error_dropped') {
+      const { error, ...rest } = properties;
+      return [{ kind: 'dropped', ...rest, ...(error ? { name: error } : {}) }];
+    }
+    if (event !== '$exception') return [];
+    const [first] = properties.$exception_list as { type: string; value: string; stacktrace: { frames: Frame[] } }[];
+    const { $exception_list: _list, $exception_level: _level, $exception_release: _release, ...rest } = properties;
+    return [{ ...rest, name: first.type, message: first.value, stack: [...first.stacktrace.frames].reverse().map(frameText) }];
+  });
+}
