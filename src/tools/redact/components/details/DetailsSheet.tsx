@@ -19,6 +19,10 @@ interface Props {
 
 type RowState = 'kept' | 'deleted' | 'altered' | 'implied' | 'editing';
 
+const detailValue = (row: DetailRow, text: string) => (
+  row.iso ? <time dateTime={row.iso}>{text}</time> : <bdi>{text}</bdi>
+);
+
 /**
  * RED-59: every detail the file carries, each one the person's to keep, alter
  * or delete. A `<dialog>` opened with showModal() like ConfirmDialog (top
@@ -108,10 +112,6 @@ export function DetailsSheet({ open, rows, edits, onEdit, onRestore, onClose, un
     onRestore(row.id);
   };
 
-  const value = (row: DetailRow, text: string) => (
-    row.iso ? <time dateTime={row.iso}>{text}</time> : <bdi>{text}</bdi>
-  );
-
   return (
     <dialog
       ref={dialogRef}
@@ -152,7 +152,7 @@ export function DetailsSheet({ open, rows, edits, onEdit, onRestore, onClose, un
                   <span class={styles.value}>
                     {state === 'deleted' && <span class="sr-only">{t.details.deletedPrefix}</span>}
                     {state === 'altered' && <span class="sr-only">{t.details.alteredPrefix}</span>}
-                    {struck ? <s>{value(row, row.text)}</s> : value(row, currentText(row))}
+                    {struck ? <s>{detailValue(row, row.text)}</s> : detailValue(row, currentText(row))}
                     {state === 'implied' && <span class={styles.implied}>{t.details.implied}</span>}
                   </span>
                   <span class={styles.actions}>

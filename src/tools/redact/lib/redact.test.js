@@ -494,6 +494,19 @@ describe('redactPdf: brush strokes', () => {
         expect(xobjects.keys()).toHaveLength(1);
       }
       expect((await getPdfDocDetails(blob)).pageTexts).toEqual(['', '', '', '', '']);
+      // The marks are painted, onto their own page only.
+      const pages = calls.filter((c) => c.op === 'encode').map((c) => c.canvas);
+      expect(pages).toHaveLength(5);
+      const blackouts = (canvas) => calls.filter((c) => c.canvas === canvas && c.op === 'fillRect' && c.fillStyle === '#000000');
+      const marked = blackouts(pages[1]);
+      expect(marked).toHaveLength(1);
+      const [x, y, w, h] = marked[0].args;
+      // 10% / 10% of the page, 30% x 20% in size.
+      expect(x / pages[1].width).toBeCloseTo(0.1, 5);
+      expect(y / pages[1].height).toBeCloseTo(0.1, 5);
+      expect(w / pages[1].width).toBeCloseTo(0.3, 5);
+      expect(h / pages[1].height).toBeCloseTo(0.2, 5);
+      for (const i of [0, 2, 3, 4]) expect(blackouts(pages[i])).toHaveLength(0);
     });
   });
 });

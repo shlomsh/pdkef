@@ -132,6 +132,11 @@ interface RedactToolbarProps {
   };
 }
 
+/** On a file saved only as pictures Delete has nothing to offer: the status line says so where it would say what to click. */
+function saysUnavailable<C extends { action: string; actionTouch: string }>(copy: C | null, message: string): C | null {
+  return copy && { ...copy, action: message, actionTouch: message };
+}
+
 export default function RedactToolbar({
   tool,
   announce: setAnnouncement,
@@ -203,12 +208,8 @@ export default function RedactToolbar({
   // TOOL_COPY looks like: the status line falls back to the idle tip rather
   // than rendering a half-built sentence.
   const brushArmed = brushMode && (activeStyle === 'blur' || activeStyle === 'whiteout');
-  const armedCopy = activeStyle
-    ? (brushArmed ? BRUSH_COPY[activeStyle] : TOOL_COPY[activeStyle])
-    : null;
-  const activeToolCopy = armedCopy && picturesOnly && activeStyle === 'delete'
-    ? { ...armedCopy, action: t.picturesOnlyUnavailable, actionTouch: t.picturesOnlyUnavailable }
-    : armedCopy;
+  const armedCopy = activeStyle ? (brushArmed ? BRUSH_COPY[activeStyle] : TOOL_COPY[activeStyle]) : null;
+  const activeToolCopy = picturesOnly && activeStyle === 'delete' ? saysUnavailable(armedCopy, t.picturesOnlyUnavailable) : armedCopy;
 
   // RED-70: touch has no hover, so there the row stays while the tool is armed,
   // and the done strip, which hangs in the same place, steps aside for it.

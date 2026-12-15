@@ -369,6 +369,18 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     expect(currentState.document.errorDetail).toBeNull();
   });
 
+  it('a pictures-only file with a delete element never builds pictures, which cannot apply a deletion', async () => {
+    openPdf([box, deleteElement]);
+    act(() => dispatchAction({ type: 'PICTURES_ONLY_DETECTED' }));
+    vi.mocked(buildRedactedFile).mockRejectedValueOnce(parseFailed());
+    await act(async () => { api.handleDownloadPdf(); });
+    expect(buildRedactedFile).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(buildRedactedFile).mock.calls[0]![0].pictures).toBeFalsy();
+    expect(currentState.finish.picturesOffer).toBeNull();
+    expect(currentState.document.errorDetail).toBe(t.exportFailed);
+    expect(clicks).toEqual([]);
+  });
+
   it('a hand-off of a pictures-only file also builds pictures', async () => {
     openPdf();
     act(() => dispatchAction({ type: 'PICTURES_ONLY_DETECTED' }));

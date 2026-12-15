@@ -395,6 +395,43 @@ function editsForNewFile(
   };
 }
 
+/** The document slice a new file starts with: nothing exported, nothing known to be pictures-only, nothing agreed to. */
+function documentForNewFile(document: RedactState['document'], action: Extract<RedactAction, { type: 'FILE_INITIALIZED' }>): RedactState['document'] {
+  return {
+    ...document,
+    file: action.file,
+    pdfDocument: null,
+    numPages: 0,
+    sizedPageCount: 0,
+    errorDetail: null,
+    progress: 0,
+    exportCancelled: false,
+    showWelcomeTip: !action.restored,
+    restoredWithWork: action.restored && action.elements.length > 0,
+    picturesOnly: false,
+    picturesOnlyAccepted: false,
+  };
+}
+
+/** The pictures-only path: a file pdf-lib cannot parse is saved as pictures, found at open or when an export fails. */
+function picturesReducer(state: RedactState, action: Extract<RedactAction, { type: 'PICTURES_ONLY_DETECTED' | 'PICTURES_ONLY_ACCEPTED' | 'EXPORT_PICTURES_OFFERED' | 'EXPORT_PICTURES_DECLINED' }>): RedactState {
+  switch (action.type) {
+    case 'PICTURES_ONLY_DETECTED':
+      return state.document.picturesOnly ? state : withDocument(state, { picturesOnly: true });
+    case 'PICTURES_ONLY_ACCEPTED':
+      return state.document.picturesOnlyAccepted ? state : withDocument(state, { picturesOnlyAccepted: true });
+    case 'EXPORT_PICTURES_OFFERED':
+      return {
+        ...state,
+        finish: { ...state.finish, exportedForHandoff: null, picturesOffer: action.action },
+        document: { ...state.document, status: 'editing', errorDetail: null },
+        view: { ...state.view, announcement: action.announcement },
+      };
+    case 'EXPORT_PICTURES_DECLINED':
+      return state.finish.picturesOffer === null ? state : withFinish(state, { picturesOffer: null });
+  }
+}
+
 export function redactReducer(state: RedactState, action: RedactAction): RedactState {
   switch (action.type) {
     case 'FILE_INITIALIZED': {
@@ -406,20 +443,7 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
       // tool, so a tool locked on the last file stayed armed on the next.
       const afterTool = disarmed(state);
       return {
-        document: {
-          ...afterTool.document,
-          file: action.file,
-          pdfDocument: null,
-          numPages: 0,
-          sizedPageCount: 0,
-          errorDetail: null,
-          progress: 0,
-          exportCancelled: false,
-          showWelcomeTip: !action.restored,
-          restoredWithWork: action.restored && action.elements.length > 0,
-          picturesOnly: false,
-          picturesOnlyAccepted: false,
-        },
+        document: documentForNewFile(afterTool.document, action),
         edits: editsForNewFile(afterTool.edits, action),
         tool: {
           ...afterTool.tool,
@@ -435,10 +459,6 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
     }
     case 'FILE_LOAD_STARTED':
       return withDocument(state, { status: 'loading' });
-    case 'PICTURES_ONLY_DETECTED':
-      return state.document.picturesOnly ? state : withDocument(state, { picturesOnly: true });
-    case 'PICTURES_ONLY_ACCEPTED':
-      return state.document.picturesOnlyAccepted ? state : withDocument(state, { picturesOnlyAccepted: true });
     case 'DOCUMENT_READY':
       return withDocument(state, { pdfDocument: action.pdfDocument, numPages: action.numPages });
     case 'FILE_LOADED':
@@ -602,15 +622,8 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
         document: { ...state.document, status: 'editing', errorDetail: action.detail },
         view: { ...state.view, announcement: action.announcement },
       };
-    case 'EXPORT_PICTURES_OFFERED':
-      return {
-        ...state,
-        finish: { ...state.finish, exportedForHandoff: null, picturesOffer: action.action },
-        document: { ...state.document, status: 'editing', errorDetail: null },
-        view: { ...state.view, announcement: action.announcement },
-      };
-    case 'EXPORT_PICTURES_DECLINED':
-      return state.finish.picturesOffer === null ? state : withFinish(state, { picturesOffer: null });
+    case 'PICTURES_ONLY_DETECTED': case 'PICTURES_ONLY_ACCEPTED': case 'EXPORT_PICTURES_OFFERED': case 'EXPORT_PICTURES_DECLINED':
+      return picturesReducer(state, action);
     case 'EXPORT_CANCELLED':
       return {
         ...state,
