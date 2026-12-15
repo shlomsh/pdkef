@@ -27,6 +27,7 @@ import { resetErrorReportingForTests, setReportingEnabledForTests } from '#lib/t
 import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { resetActionTrailForTests } from '#lib/telemetry/actionTrail.ts';
 import { loadDraft, readRecentFiles, takeHandoff } from '#lib/drafts/draftStore.ts';
+import { forgetTabEntry } from '#lib/drafts/draftRemovalWatch.ts';
 import { installBeaconRecorder, type RecordedBeacon } from '../support/beaconRecorder.ts';
 import type { UsageEvent } from '#lib/telemetry/usageEventSchema.ts';
 import type { DropRecord, ErrorReport } from '#lib/telemetry/errorReportSchema.ts';
@@ -98,7 +99,7 @@ class CountingIDBFactory extends IDBFactory {
 }
 
 /**
- * Call from `beforeEach`. Gives the test a fresh IndexedDB and empty web storage, turns error/usage
+ * Call from `beforeEach`. Gives the test a fresh IndexedDB, empty web storage, a tab told of no removed entries, turns error/usage
  * reporting on and records its beacons instead of sending them, and records object URLs.
  */
 export function installToolHarness({ trackIndexedDb = false }: { trackIndexedDb?: boolean } = {}): ToolHarness {
@@ -107,6 +108,9 @@ export function installToolHarness({ trackIndexedDb = false }: { trackIndexedDb?
   globalThis.indexedDB = idb ?? new IDBFactory();
   localStorage.clear();
   sessionStorage.clear();
+  // The tab's memory of removed entries goes with the store: ids are content hashes, so an earlier test's
+  // removal would refuse a later test's save of identical fixture bytes (CI, 2026-12-14 and 12-15).
+  forgetTabEntry();
 
   // MEM-45: a page view waits for the window load event; a test's page has already loaded.
   Object.defineProperty(document, 'readyState', { configurable: true, value: 'complete' });

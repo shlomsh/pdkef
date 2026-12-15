@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { cacheRecentFile, saveDraft, saveHandoff } from '#lib/drafts/draftStore.ts';
+import { ENTRIES_REMOVED_KEY, noteTabEntry, wasRemoved } from '#lib/drafts/draftRemovalWatch.ts';
 import { installToolHarness, type ToolHarness } from './toolHarness.ts';
 
 const bytes = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
@@ -19,6 +20,17 @@ describe('installToolHarness', () => {
     harness = installToolHarness();
     expect(await harness.takeHandoff('compress')).toBeNull();
     expect(localStorage.getItem('left-behind')).toBeNull();
+  });
+
+  // Seen in CI 2026-12-14 and 12-15: entry ids are content hashes, so an earlier test's removed entry refused a
+  // later test's save of the same bytes (saveDraft resolved false) when both fixtures were made in one second.
+  it('hands every test a tab that has been told of no removed entries', () => {
+    noteTabEntry('entry-x');
+    window.dispatchEvent(new StorageEvent('storage', { key: ENTRIES_REMOVED_KEY, newValue: JSON.stringify({ removed: ['entry-x'] }) }));
+    expect(wasRemoved('entry-x')).toBe(true);
+    harness.restore();
+    harness = installToolHarness();
+    expect(wasRemoved('entry-x')).toBe(false);
   });
 
   it('reads a hand-off back through the real store, and takes it only once', async () => {
