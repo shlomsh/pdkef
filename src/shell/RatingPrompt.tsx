@@ -3,7 +3,7 @@ import styles from './RatingPrompt.module.css';
 import { onAction } from '#lib/telemetry/actionTrail.ts';
 import { hasRated, markAsked, markRated, reportRating, reportRatingComment, shouldAsk, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
 import type { RatingTool, Stars } from '#lib/telemetry/ratingSchema.ts';
-import { STARS } from '#lib/telemetry/ratingSchema.ts';
+import { isMeaningfulComment, STARS } from '#lib/telemetry/ratingSchema.ts';
 import { englishShellMessages, type ShellMessages } from './shellMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import RatingModal, { type RatingChange, type RatingModalMessages } from './RatingModal.tsx';
@@ -65,6 +65,31 @@ export function resetRatingPromptForTests(): void {
 }
 
 const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
+
+/** The quiet inline row after a rating: a few words, sent once. Words that are not words stay in the box with a hint. */
+function CommentForm({ tool, stars, messages, settling, onSent }: {
+  tool: RatingTool; stars: Stars | null; messages: RatingMessages; settling: (event: Event) => boolean; onSent: () => void;
+}) {
+  const [unclear, setUnclear] = useState(false);
+  const onSubmit = (event: Event) => {
+    event.preventDefault();
+    const input = (event.currentTarget as HTMLFormElement).elements.namedItem('comment') as HTMLInputElement;
+    if (stars === null || input.value.trim() === '') return;
+    if (!isMeaningfulComment(input.value)) {
+      setUnclear(true);
+      return;
+    }
+    // Not sent (too long once encoded, or no beacon): the form stays, so the words are not silently lost.
+    if (reportRatingComment(tool, stars, input.value, false, voteKey(localStore()))) onSent();
+  };
+  return (
+    <form class={styles.comment} onSubmit={onSubmit}>
+      <input class={styles.commentInput} name="comment" type="text" maxLength={500} aria-label={messages.ratingCommentLabel} placeholder={messages.ratingCommentLabel} onInput={() => setUnclear(false)} />
+      <button type="submit" class={`${styles.link} ${styles.action}`} onClick={settling}>{messages.ratingCommentSend}</button>
+      {unclear && <p class={styles.error} role="alert">{messages.ratingWordsUnclear}</p>}
+    </form>
+  );
+}
 
 /**
  * SEO-46: a quiet support ask under a finished download. Appears ~1.5s after the first download
@@ -152,23 +177,10 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
 
   if (MODAL_TOOLS.has(tool)) return modal(() => setPhase('closed'));
 
-  const onComment = (event: Event) => {
-    event.preventDefault();
-    const input = (event.currentTarget as HTMLFormElement).elements.namedItem('comment') as HTMLInputElement;
-    if (stars === null || input.value.trim() === '') return;
-    // Not sent (too long once encoded, or no beacon): the form stays, so the words are not silently lost.
-    if (!reportRatingComment(tool, stars, input.value, false, voteKey(localStore()))) return;
-    liveCommented.add(tool);
-    setCommented(true);
-  };
-
   const commentForm = commented ? (
     <p class={styles.text} role="status">{messages.ratingCommentThanks}</p>
   ) : (
-    <form class={styles.comment} onSubmit={onComment}>
-      <input class={styles.commentInput} name="comment" type="text" maxLength={500} aria-label={messages.ratingCommentLabel} placeholder={messages.ratingCommentLabel} />
-      <button type="submit" class={`${styles.link} ${styles.action}`} onClick={settling}>{messages.ratingCommentSend}</button>
-    </form>
+    <CommentForm tool={tool} stars={stars} messages={messages} settling={settling} onSent={() => { liveCommented.add(tool); setCommented(true); }} />
   );
 
   return (

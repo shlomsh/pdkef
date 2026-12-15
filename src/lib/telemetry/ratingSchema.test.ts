@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_REPORT_BYTES } from './errorReportSchema.js';
-import { MAX_COMMENT_LENGTH, RATING_TOOLS, REPORT_BYTE_LIMIT, parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent } from './ratingSchema.js';
+import { MAX_COMMENT_LENGTH, RATING_TOOLS, REPORT_BYTE_LIMIT, isMeaningfulComment, parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent } from './ratingSchema.js';
 import { ANALYTICS_TOOLS } from './usageEventSchema.js';
 
 const ok = { name: 'tool_rating', properties: { tool: 'merge', stars: 4 } };
@@ -37,20 +37,23 @@ describe('parseRatingCommentEvent', () => {
     expect(parseRatingCommentEvent(note)).toEqual({ ...note, properties: { ...note.properties, comment: 'Worked great' } });
   });
   it('keeps a comment of exactly 500 characters, counted as characters not bytes', () => {
-    const comment = 'ש'.repeat(MAX_COMMENT_LENGTH);
+    const comment = `${'שלום '.repeat(99)}שלומי`; // 500 characters, 1,000 bytes: counted as characters, not bytes
     expect(MAX_COMMENT_LENGTH).toBe(500);
     expect(parseRatingCommentEvent({ ...note, properties: { ...note.properties, comment } })?.properties.comment).toBe(comment);
   });
   it.each(['', '   ', 'x'.repeat(501), 7, null])('rejects comment %s', (comment) => {
     expect(parseRatingCommentEvent({ ...note, properties: { ...note.properties, comment } })).toBeNull();
   });
+  it.each(['d', 'Hhhhhhh', 'asdfgh', '👌 😁', '1234', 'ok', '  ....  '])('rejects the meaningless comment %s', (comment) => {
+    expect(parseRatingCommentEvent({ ...note, properties: { ...note.properties, comment } })).toBeNull();
+  });
   it('mirrors the endpoint body limit', () => {
     expect(REPORT_BYTE_LIMIT).toBe(MAX_REPORT_BYTES);
   });
   it('fits the 4,096-byte report limit even for the worst-encoding comment', () => {
-    const control = '\u0001'.repeat(MAX_COMMENT_LENGTH); // 6 bytes each once JSON-encoded: 3,000
+    const control = `good job${'\u0001'.repeat(MAX_COMMENT_LENGTH - 8)}`; // 6 bytes each once JSON-encoded: about 2,950
     expect(parseRatingCommentEvent({ ...note, properties: { ...note.properties, comment: control } })).not.toBeNull();
-    const cjk = '字'.repeat(MAX_COMMENT_LENGTH); // 1,500 bytes
+    const cjk = `${'很好用'.repeat(166)}很好`; // 500 characters, 1,500 bytes
     expect(parseRatingCommentEvent({ ...note, properties: { ...note.properties, comment: cjk } })).not.toBeNull();
   });
   it('rejects extra keys, bad stars and unknown tools', () => {
@@ -99,5 +102,37 @@ describe('parseRatingChangeEvent (PDK-143)', () => {
   it('is not a rating and a rating is not a change', () => {
     expect(parseRatingEvent(change({ tool: 'merge', key: KEY, stars: 5 }))).toBeNull();
     expect(parseRatingChangeEvent({ ...ok })).toBeNull();
+  });
+});
+
+describe('isMeaningfulComment', () => {
+  it.each([
+    'first time and i lve it',
+    'Worked great',
+    'soooo good',
+    'nice',
+    'מעולה',
+    'बहुत अच्छा',
+    'ممتاز جدا',
+    '很好用',
+    '很好',
+    'strengths: fast, free',
+  ])('accepts %s', (comment) => {
+    expect(isMeaningfulComment(comment)).toBe(true);
+  });
+  it.each([
+    '', '   ', 'd', 'ok', 'abc', '1234', '!!!!!!', '👌 😁',
+    'Hhhhhhh', 'aaaaaaaa', 'abab', 'ababab',
+    '好', '好好好好好', 'asdfgh', 'qwerty', 'zxcvbn', 'hjkl', 'xxbcdfghjklm',
+  ])('rejects %s', (comment) => {
+    expect(isMeaningfulComment(comment)).toBe(false);
+  });
+  it('counts letters after normalising, so full-width and decorated junk gets no credit', () => {
+    expect(isMeaningfulComment('ｄｄｄｄｄ')).toBe(false);
+    expect(isMeaningfulComment('ｇｏｏｄ ａｐｐ')).toBe(true);
+  });
+  it('a run of one letter counts as two, so a stretched word still passes', () => {
+    expect(isMeaningfulComment('goooooood')).toBe(true);
+    expect(isMeaningfulComment('hhhhhhhhhh')).toBe(false);
   });
 });

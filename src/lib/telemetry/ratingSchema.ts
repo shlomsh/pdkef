@@ -3,7 +3,7 @@
  * (`ratingReport.ts`) and `api/report.ts`, which files it under the tool, permanently.
  *
  * What travels is `{name: 'tool_rating', properties: {tool, stars}}`: a tool off the list below and
- * a whole number from 1 to 5. A person may then add a few words of their own (SEO-48), sent once as
+ * a whole number from 1 to 5. A person may then add a few words of their own (SEO-48), which must read as words (`isMeaningfulComment`), sent once as
  * `{name: 'tool_rating_comment', properties: {tool, stars, comment}}`. Nothing else: no file, no build,
  * no time. The server adds the request's country and region; the browser never sends a location.
  * Since PDK-143 both may carry the browser's random vote `key`, and `tool_rating_change` changes that vote later.
@@ -56,6 +56,28 @@ export function parseRatingEvent(value: unknown): RatingEvent | null {
   });
 }
 
+const DENSE_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+const KEYBOARD_ROW = /asdf|sdfg|dfgh|qwer|wert|erty|zxcv|xcvb|hjkl/i;
+/** Six consonants in a row: "hjkhjkhk" fails, "strengths" (five) passes. */
+const NO_VOWELS = /[bcdfghjklmnpqrstvwxz]{6,}/i;
+/**
+ * A comment has to look like words (on top of its 500 character limit): a regex cannot judge
+ * meaning, so this only turns away what is plainly not text, such as "d", "Hhhhhhh", "asdfgh" or a lone emoji. Anything
+ * that reads as words passes, in any script ("nice", "מעולה", "很好用"), and approving a note stays a person's call.
+ * Keyboard rows and the no-vowel rule are Latin-only on purpose; the letter counts work for every script.
+ * @testSeam
+ */
+export function isMeaningfulComment(raw: string): boolean {
+  // "soooooo" counts as "soo" and "Hhhhhhh" as "Hh": a long run of one letter is one stretched letter, not many.
+  const text = raw.normalize('NFKC').trim().replace(/(\p{L})\1{2,}/giu, '$1$1');
+  const letters = text.match(/\p{L}/gu) ?? [];
+  // One Han, kana or Hangul character carries a word's worth, so "很好" (very good) is enough where Latin needs four letters.
+  const dense = letters.filter((c) => DENSE_SCRIPT.test(c)).length;
+  if (letters.length + dense < 4) return false;
+  if (new Set(letters.map((c) => c.toLowerCase())).size < (dense > 0 ? 2 : 3)) return false;
+  return !KEYBOARD_ROW.test(text) && !NO_VOWELS.test(text);
+}
+
 /**
  * A comment is trimmed and kept at 1 to 500 characters (SEO-48).
  * @testSeam
@@ -84,7 +106,7 @@ export function parseRatingCommentEvent(value: unknown): RatingCommentEvent | nu
   if (!sameKeys(p, expected) || (shared && p.share !== true)) return null;
   const rating = parseRatingEvent({ name: 'tool_rating', properties: { tool: p.tool, stars: p.stars, ...(keyed ? { key: p.key } : {}) } });
   const comment = p.comment.trim();
-  if (!rating || comment.length === 0 || [...comment].length > MAX_COMMENT_LENGTH) return null;
+  if (!rating || [...comment].length > MAX_COMMENT_LENGTH || !isMeaningfulComment(comment)) return null;
   const { key, ...rated } = rating.properties;
   const event = Object.freeze({
     name: 'tool_rating_comment' as const,

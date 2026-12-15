@@ -79,6 +79,15 @@
   margin: 0;
 }
 
+/* The comment form's hint when the words are not words: a full line under the input and Send. */
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  color: var(--color-danger);
+  font-size: 0.9rem;
+}
+
 .link {
   display: inline;
   padding: 0;

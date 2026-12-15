@@ -327,6 +327,34 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     expect(dialog()).toBeNull();
   });
 
+  it.each([1, 4])('%i stars: a long reason that is not words sends nothing and says so, then a real one goes', async (n) => {
+    show();
+    act(() => star(n).click());
+    type('asdfasdfasdfasdfasdfasdf');
+    act(() => button(/^send$/i)!.click());
+    expect(rec.calls).toHaveLength(0);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('meaningful feedback');
+    expect(localStorage.getItem('pdkef:rated:merge')).toBeNull();
+    type('The page order came out wrong');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    act(() => button(/^send$/i)!.click());
+    expect((await events()).map((e) => e.name).sort()).toEqual(['tool_rating', 'tool_rating_comment']);
+  });
+
+  it('five stars: words that are not words get the hint, no question about showing them, and nothing sent', async () => {
+    show();
+    act(() => star(5).click());
+    type('Hhhhhhh');
+    act(() => button(/^send$/i)!.click());
+    expect(await comments()).toEqual([]);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('meaningful feedback');
+    expect(container.textContent).not.toContain('May PDkef show these words');
+    type('Saved my afternoon');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    act(() => button(/^send$/i)!.click());
+    expect(container.textContent).toContain('May PDkef show these words on the site');
+  });
+
   it('the reason step keeps the five stars in view with the picked ones filled and pressed', () => {
     show();
     act(() => star(2).click());

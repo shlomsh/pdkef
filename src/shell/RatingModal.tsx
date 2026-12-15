@@ -1,6 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import type { RatingTool, Stars, VoteKey } from '#lib/telemetry/ratingSchema.ts';
-import { STARS } from '#lib/telemetry/ratingSchema.ts';
+import { isMeaningfulComment, STARS } from '#lib/telemetry/ratingSchema.ts';
 import { markRated, reportRating, reportRatingChange, reportRatingComment, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { ShellMessages } from './shellMessages';
@@ -12,7 +12,7 @@ import styles from './RatingModal.module.css';
 export type RatingModalMessages = Pick<
   ShellMessages,
   | 'ratingModalTitle' | 'ratingModalIntro' | 'ratingNotNow' | 'ratingExplainTitle' | 'ratingExplainBody' | 'ratingExplainLabel' | 'ratingExplainHint'
-  | 'ratingBack' | 'ratingSendFailed' | 'ratingChangeFailed' | 'ratingThanksTitle' | 'ratingThanksHighModal' | 'ratingShareLead' | 'ratingThanksLowModal' | 'ratingDone'
+  | 'ratingBack' | 'ratingSendFailed' | 'ratingWordsUnclear' | 'ratingChangeFailed' | 'ratingThanksTitle' | 'ratingThanksHighModal' | 'ratingShareLead' | 'ratingThanksLowModal' | 'ratingDone'
   | 'ratingShare' | 'ratingShareCopied' | 'ratingStarGithub' | 'ratingCommentSend' | 'ratingStarOne' | 'ratingStarOther'
   | 'ratingHelpPrompt' | 'ratingReportBug' | 'ratingSuggestIdea'
 > & RatingWordsMessages;
@@ -68,6 +68,31 @@ function PickStep({ messages, stars, failed, starLabel, onPick }: {
   );
 }
 
+/** One to four stars: what happened. The notice under the box is why the last Send did not go (not words, or not delivered). */
+function ExplainStep({ messages, stars, starLabel, onPick, words, longEnough, problem, onWords, onSubmit }: {
+  messages: RatingModalMessages; stars: Stars | null; starLabel: (n: number) => string; onPick: (n: Stars) => void;
+  words: string; longEnough: boolean; problem: 'unclear' | 'failed' | null; onWords: (value: string) => void; onSubmit: (event: Event) => void;
+}) {
+  return (
+    <form id="rating-explain" onSubmit={onSubmit}>
+      <StarRow size={28} stars={stars} starLabel={starLabel} onPick={onPick} />
+      <p class={styles.text}>{messages.ratingExplainBody}</p>
+      <textarea
+        class={styles.words}
+        name="words"
+        rows={4}
+        maxLength={500}
+        value={words}
+        aria-label={messages.ratingExplainLabel}
+        placeholder={messages.ratingExplainLabel}
+        onInput={(event) => onWords((event.currentTarget as HTMLTextAreaElement).value)}
+      />
+      {!longEnough && <p class={styles.hint}>{messages.ratingExplainHint}</p>}
+      {problem && <p class={styles.error} role="alert">{problem === 'unclear' ? messages.ratingWordsUnclear : messages.ratingSendFailed}</p>}
+    </form>
+  );
+}
+
 /** Beside the reason: a bug or an idea has a place where a person can be answered, which this anonymous box is not. */
 function ReasonHelp({ githubUrl, messages }: { githubUrl: string; messages: RatingModalMessages }) {
   return (
@@ -114,6 +139,7 @@ export default function RatingModal({
   const [stars, setStars] = useState<Stars | null>(change?.stars ?? null);
   const [words, setWords] = useState('');
   const [failed, setFailed] = useState(false);
+  const [unclear, setUnclear] = useState(false);
   useModalDialog(dialogRef, true, onClose, { escape: 'cancel' });
 
   const pickChange = (c: RatingChange, n: Stars) => {
@@ -146,6 +172,11 @@ export default function RatingModal({
     event.preventDefault();
     const text = words.trim();
     if (stars === null || text.length < MIN_REASON_LENGTH) return;
+    // Long enough but not words: ask for a few real ones, and send neither the words nor the vote.
+    if (!isMeaningfulComment(text)) {
+      setUnclear(true);
+      return;
+    }
     // The words go first: if they cannot be sent the rating stays unsent too, so a low vote never lands without its reason.
     const key = voteKey(storage);
     if (!reportRatingComment(tool, stars, text, false, key)) {
@@ -176,22 +207,12 @@ export default function RatingModal({
       <div class={`${dialogStyles.body} ${styles.body}`}>
         {step === 'pick' && <PickStep messages={messages} stars={change?.stars ?? null} failed={failed && !!change} starLabel={starLabel} onPick={pick} />}
         {step === 'explain' && (
-          <form id="rating-explain" onSubmit={send}>
-            <StarRow size={28} stars={stars} starLabel={starLabel} onPick={pick} />
-            <p class={styles.text}>{messages.ratingExplainBody}</p>
-            <textarea
-              class={styles.words}
-              name="words"
-              rows={4}
-              maxLength={500}
-              value={words}
-              aria-label={messages.ratingExplainLabel}
-              placeholder={messages.ratingExplainLabel}
-              onInput={(event) => { setWords((event.currentTarget as HTMLTextAreaElement).value); setFailed(false); }}
-            />
-            {!longEnough && <p class={styles.hint}>{messages.ratingExplainHint}</p>}
-            {failed && <p class={styles.error} role="alert">{messages.ratingSendFailed}</p>}
-          </form>
+          <ExplainStep
+            messages={messages} stars={stars} starLabel={starLabel} onPick={pick} words={words} longEnough={longEnough}
+            problem={unclear ? 'unclear' : failed ? 'failed' : null}
+            onWords={(value) => { setWords(value); setFailed(false); setUnclear(false); }}
+            onSubmit={send}
+          />
         )}
         {step === 'explain' && <ReasonHelp githubUrl={githubUrl} messages={messages} />}
         {step === 'thanks' && stars !== 5 && <p class={styles.text} role="status">{messages.ratingThanksLowModal}</p>}

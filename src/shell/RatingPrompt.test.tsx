@@ -210,6 +210,20 @@ describe('RatingPrompt', () => {
       expect(form()).not.toBeNull();
     });
 
+    it('words that are not words send nothing, say so, and the form keeps them until they are real', async () => {
+      showAfterDelay();
+      act(() => stars()[3].click());
+      submit('asdfgh');
+      expect(await comments()).toHaveLength(0);
+      expect(form()).not.toBeNull();
+      expect(input().value).toBe('asdfgh');
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('meaningful feedback');
+      act(() => { input().value = 'nice and fast'; input().dispatchEvent(new Event('input', { bubbles: true })); });
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      act(() => { form()!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+      expect(await comments()).toHaveLength(1);
+    });
+
     it('keeps the tapped stars when the prompt moves before the comment', async () => {
       showAfterDelay();
       act(() => stars()[4].click());

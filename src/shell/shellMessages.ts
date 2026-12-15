@@ -164,6 +164,8 @@ export interface ShellMessages {
   ratingExplainHint: string;
   ratingBack: string;
   ratingSendFailed: string;
+  /** The words typed are not meaningful (isMeaningfulComment): asks for meaningful feedback instead of sending them. */
+  ratingWordsUnclear: string;
   /** PDK-143: a change to your own vote, or Show my words, could not be sent (offline). */
   ratingChangeFailed: string;
   ratingThanksTitle: string;
@@ -276,6 +278,7 @@ export const englishShellMessages: ShellMessages = {
   ratingExplainHint: 'A sentence or two is plenty. It helps me see what to fix.',
   ratingBack: 'Back',
   ratingSendFailed: "That didn't go through just now. Your words are still here, so you can try again.",
+  ratingWordsUnclear: 'We would appreciate meaningful feedback.',
   ratingChangeFailed: "That didn't go through just now. You can try again.",
   ratingThanksTitle: 'Thank you',
   ratingThanksLowModal: "Thank you for telling me. I'll use it to make PDkef better.",
@@ -388,6 +391,7 @@ export const hebrewShellMessages: ShellMessages = {
   ratingExplainHint: 'משפט או שניים מספיקים. זה עוזר לי להבין מה לתקן.',
   ratingBack: 'חזרה',
   ratingSendFailed: 'זה לא יצא הפעם. המילים שלכם עדיין כאן, אפשר לנסות שוב.',
+  ratingWordsUnclear: 'נשמח למשוב משמעותי.',
   ratingChangeFailed: 'זה לא יצא הפעם. אפשר לנסות שוב.',
   ratingThanksTitle: 'תודה',
   ratingThanksLowModal: 'תודה ששיתפתם אותי. אשתמש בזה כדי לשפר את PDkef.',
@@ -496,6 +500,7 @@ const indonesianShellMessages: ShellMessages = {
   ratingExplainHint: 'Satu atau dua kalimat sudah cukup. Ini membantu saya melihat apa yang perlu diperbaiki.',
   ratingBack: 'Kembali',
   ratingSendFailed: 'Tadi tidak terkirim. Tulisan Anda masih ada di sini, jadi Anda bisa mencoba lagi.',
+  ratingWordsUnclear: 'Kami akan menghargai masukan yang bermakna.',
   ratingChangeFailed: 'Tadi tidak terkirim. Anda bisa mencoba lagi.',
   ratingThanksTitle: 'Terima kasih',
   ratingThanksLowModal: 'Terima kasih sudah memberi tahu saya. Saya akan memakainya untuk membuat PDkef lebih baik.',

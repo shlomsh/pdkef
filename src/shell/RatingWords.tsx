@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { RatingTool, Stars } from '#lib/telemetry/ratingSchema.ts';
+import { isMeaningfulComment, type RatingTool, type Stars } from '#lib/telemetry/ratingSchema.ts';
 import { markWordsKept, reportRatingComment, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
 import type { ShellMessages } from './shellMessages';
 import dialogStyles from './Dialog.module.css';
@@ -8,7 +8,7 @@ import styles from './RatingModal.module.css';
 export type RatingWordsMessages = Pick<
   ShellMessages,
   | 'ratingWordsLabel' | 'ratingWordsHint' | 'ratingWordsSignature' | 'ratingWordsSigner' | 'ratingWordsPlaceholder' | 'ratingWordsShare'
-  | 'ratingWordsAsk' | 'ratingWordsAskYes' | 'ratingWordsAskNo' | 'ratingCommentSend' | 'ratingCommentThanks' | 'ratingSendFailed'
+  | 'ratingWordsAsk' | 'ratingWordsAskYes' | 'ratingWordsAskNo' | 'ratingCommentSend' | 'ratingCommentThanks' | 'ratingSendFailed' | 'ratingWordsUnclear'
 >;
 
 /** `idle`: not asked yet. `open`: Send was pressed with the box unticked and the question is showing. `answered`: asked once, never again. */
@@ -26,6 +26,7 @@ export default function RatingWords({ tool, stars, messages, storage }: { tool: 
   const [ask, setAsk] = useState<Ask>('idle');
   const [sent, setSent] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [unclear, setUnclear] = useState(false);
   // The words waiting on the answer, so an unmount (Done, Escape, the backdrop) can still send them, private.
   const pending = useRef<string | null>(null);
 
@@ -54,6 +55,11 @@ export default function RatingWords({ tool, stars, messages, storage }: { tool: 
 
   const send = (event: Event) => {
     event.preventDefault();
+    // Not words: say so and keep the box as it is, before asking anything about showing them.
+    if (!isMeaningfulComment(words)) {
+      setUnclear(true);
+      return;
+    }
     if (!share && ask === 'idle') {
       pending.current = words;
       setAsk('open');
@@ -87,6 +93,7 @@ export default function RatingWords({ tool, stars, messages, storage }: { tool: 
             const value = (event.currentTarget as HTMLTextAreaElement).value;
             setWords(value);
             setFailed(false);
+            setUnclear(false);
           }}
         />
       </label>
@@ -105,6 +112,7 @@ export default function RatingWords({ tool, stars, messages, storage }: { tool: 
             <input type="checkbox" name="share" checked={share} onChange={(event) => setShare((event.currentTarget as HTMLInputElement).checked)} />
             <span>{messages.ratingWordsShare}</span>
           </label>
+          {unclear && <p class={styles.error} role="alert">{messages.ratingWordsUnclear}</p>}
           {failed && <p class={styles.error} role="alert">{messages.ratingSendFailed}</p>}
           <button type="submit" class={`${dialogStyles.button} ${dialogStyles.secondary} ${styles.send}`} disabled={words.trim() === ''}>{messages.ratingCommentSend}</button>
         </>
