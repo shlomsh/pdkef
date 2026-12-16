@@ -2,8 +2,7 @@ import { test, expect } from '@playwright/test';
 import { makePdfBuffer } from '../support/pdf.js';
 
 // PDK-152: the share sheet sends the file as a POST that only a service worker keeps on the device. With the
-// main worker gone, a second worker scoped to the share path must catch it. Only a real browser routes a
-// navigation to the worker with the narrower scope.
+// main worker gone, the share-only worker must catch it, which only a real browser's navigation can show.
 test('a shared PDF still opens in Sign when the installed app lost its main worker', async ({ page, baseURL }) => {
   await page.goto('/sign/');
   await page.waitForFunction(() => navigator.serviceWorker.controller !== null);

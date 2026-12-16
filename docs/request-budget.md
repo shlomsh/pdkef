@@ -125,6 +125,8 @@ survived in the HTTP cache.
 
 ### 3. Telemetry and page trims
 
+- PDK-152 (2026-12-16): an installed app also registers the share-only worker, `/share-sw.js`: one request when
+  it is first registered, and the browser's own re-check after a share. Ordinary visitors request nothing new.
 - `/api/notes` (done, MEM-36): approved notes are baked in at build time, as the star rating already is (SEO-58); deploys
   are frequent enough to keep them fresh. One request and one function call less per visit.
 - Vercel Web Analytics: our own funnel already counts page views per tool. Dropping it saves two or

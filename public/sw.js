@@ -1218,6 +1218,8 @@ const SHARE_TARGET_FIELD = 'pdf';
 
 // PDK-152: this block, down to its end line, is also the whole share-only
 // worker (scripts/shareWorker.mjs), so it uses nothing declared outside it.
+// An installed app runs the previous version of this block for one share after
+// a change, so a change must work against what the app now stores.
 function isSharePost(request) {
   return request.method === 'POST' && new URL(request.url).pathname === SHARE_TARGET_PATH;
 }
