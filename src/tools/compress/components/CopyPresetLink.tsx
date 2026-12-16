@@ -55,7 +55,7 @@ export default function CopyPresetLink({ t, kb }: CopyPresetLinkProps) {
   // the live region beside it is always there, so a screen reader hears the confirmation.
   return (
     <>
-      <button type="button" class={`${pdfToolStyles['quiet-link']} ${styles['preset-link']}`} onClick={() => { void copy(); }}>
+      <button type="button" class={`${pdfToolStyles['quiet-link']} ${styles['preset-link']}`} onClick={() => { void copy(); /* reason: copy catches its own refusal and shows the link instead */ }}>
         {done || formatMessage(t.copyPresetLink, { kb: size })}
       </button>
       <span class="sr-only" role="status">{done}</span>
