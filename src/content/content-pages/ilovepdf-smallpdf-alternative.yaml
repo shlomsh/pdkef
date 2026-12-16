@@ -13,8 +13,9 @@
 #                                            documents kept, ads; desktop local; phone apps local or server by tool
 #   https://www.ilovepdf.com/help/terms      some desktop and phone tools need internet and use its servers;
 #                                            renews automatically unless cancelled 7 days ahead
-#   https://www.ilovepdf.com/pricing         free limits per tool: files per task and file size;
-#                                            "Limited document processing"; Premium $48 billed yearly,
+#   https://www.ilovepdf.com/pricing         free plan says "Limited document processing"; per task: merge
+#                                            25 files and 100 MB, compress 2 files and 200 MB, PDF to Word
+#                                            and OCR 1 file of 15 MB; Premium $48 billed yearly,
 #                                            ad-free, unlimited processing, desktop and mobile
 #   https://www.ilovepdf.com/                OCR, Office conversion, signatures from others
 # Smallpdf
@@ -24,29 +25,33 @@
 #                                            text editing, strong compression are Pro
 #   https://smallpdf.com/terms               renews automatically; trial needs payment details and is
 #                                            charged when it ends; an early termination fee may apply
-#   https://smallpdf.com/download            desktop software handles files offline
+#   https://smallpdf.com/download            desktop software handles files offline; Windows app (the macOS
+#                                            app is not supported since 2021)
 #   https://apps.apple.com/us/app/smallpdf/id1485259500          uploaded files deleted 1 hour after processing
 #   https://play.google.com/store/apps/datasafety?id=com.smallpdf.app.android   files and docs collected
 # Adobe
 #   https://www.adobe.com/acrobat/online/merge-pdf.html          Adobe servers, deleted unless signed in to save
 #   https://www.adobe.com/acrobat/online/compress-pdf.html       desktop app compresses on the device
-#   https://helpx.adobe.com/document-cloud/faq/try-acrobat-online-services.html   one free go without an account,
-#                                            premium tools once every 30 days with a free one
+#   https://helpx.adobe.com/document-cloud/faq/try-acrobat-online-services.html   without an account most tools give one free
+#                                            transaction; with a free account, one premium transaction
+#                                            every 30 days, across all premium tools
 #   https://www.adobe.com/acrobat/online/request-signature.html  2 requests every 30 days free
 #   https://www.adobe.com/acrobat/plans.html                     Standard US$14.99 a month on a yearly plan;
 #                                            fee up to half the remaining commitment after 14 days
 #   https://www.adobe.com/acrobat/online.html                    OCR, Office conversion, e-signatures
 #   https://play.google.com/store/apps/datasafety?id=com.adobe.reader            may collect files and docs
 # PDF24
-#   https://tools.pdf24.org/en/              free, no restrictions, ads, web tools use its servers
+#   https://tools.pdf24.org/en/              free of charge, no restrictions, paid for by ads, online tools process on its servers, files removed
+#                                            no later than one hour after last use
 #   https://tools.pdf24.org/en/merge-pdf     merged on its servers, deleted after one hour
 #   https://tools.pdf24.org/en/all-tools     OCR, Office conversion both ways
 #   https://tools.pdf24.org/en/creator       Windows program, files stay on the PC, free
 #   https://help.pdf24.org/en/compress-pdf-guide/                web files up to 1,000 MB each
 #   https://help.pdf24.org/en/pdf24-for-mac-linux-portable/      no app in the App Store or Google Play
 # Sejda
-#   https://www.sejda.com/pricing            no signup, paid limits; $5 week pass, $63 a year, recurring
-#   https://www.sejda.com/merge-pdf          deleted after 2 hours, 50 pages or 50 MB, 3 tasks an hour
+#   https://www.sejda.com/pricing            no signup, paid limits, web runs on its servers; $5 week pass paid once,
+#                                            $63 a year recurring
+#   https://www.sejda.com/merge-pdf          files uploaded, deleted after 2 hours, 50 pages or 50 MB, 3 tasks an hour
 #   https://www.sejda.com/desktop            local processing, Mac, Windows, Linux; free: 3 tasks a day,
 #                                            50 MB and 200 pages
 #   https://www.sejda.com/                   edit existing PDF text, OCR, Office conversion
@@ -78,10 +83,10 @@ sections:
         headers: ['Tool', 'On the web, your file stays with you', 'Free, as often as you like', 'No ads and no paid plan']
         rows:
           - ['PDkef', 'Yes', 'Yes', 'Yes']
-          - ['iLovePDF', 'No, it is uploaded', 'No, free processing is limited', 'No, ads and a Premium plan']
+          - ['iLovePDF', 'No, it is uploaded', 'No, its free plan says limited processing', 'No, ads and a Premium plan']
           - ['Smallpdf', 'No, it is uploaded', 'No, 2 conversions a day', 'No, a Pro plan']
-          - ['Adobe Acrobat', 'No, it is uploaded', 'No, premium tools once in 30 days', 'No, paid plans']
-          - ['PDF24', 'No for most tools', 'Yes', 'No, ads pay for it']
+          - ['Adobe Acrobat', 'No, it is uploaded', 'No, one premium task in 30 days with a free account', 'No, paid plans']
+          - ['PDF24', 'No, it is uploaded', 'Yes', 'No, ads pay for it']
           - ['Sejda', 'No, it is uploaded', 'No, 3 tasks an hour', 'No, passes and plans']
   - sketch: 'waves'
     icon: 'ListChecks'
@@ -98,20 +103,20 @@ sections:
             - 'It does not stop. No count, no account, no watermark, and no tool is locked.'
             - 'Nothing to buy.'
           - - 'iLovePDF'
-            - 'Ads. On the web, Word conversion and OCR take one file of up to 15 MB, compress takes 2 files, and merge takes 25 files and 100 MB.'
+            - 'Ads. On the web, PDF to Word and OCR take one file of up to 15 MB, compress takes 2 files, and merge takes 25 files and 100 MB.'
             - 'Premium, $48 billed yearly: no ads, unlimited processing, desktop and phone apps. It renews itself unless you cancel 7 days ahead.'
           - - 'Smallpdf'
             - '2 conversions a day and limited downloads. OCR, text editing and strong compression are paid.'
-            - 'Pro, $108 billed yearly. The free trial takes your payment details and charges when it ends. It renews itself.'
+            - 'Pro, $108 billed yearly. The free trial takes your payment details and charges when it ends. It renews itself, and ending early may cost a fee.'
           - - 'Adobe Acrobat'
-            - 'Without an account, most web tools give one go. With a free account, premium tools give one every 30 days.'
+            - 'Without an account, most web tools give one go. With a free account, all premium tools together give one every 30 days.'
             - 'Acrobat Standard, $14.99 a month on a yearly plan. Cancel after 14 days and a fee of up to half of what is left can apply.'
           - - 'PDF24'
             - 'No daily count. Ads on the web tools, and compressing takes files up to 1,000 MB.'
-            - 'No paid plan for the PDF tools. The ads pay for them.'
+            - 'Nothing to pay. PDF24 says ads pay for it.'
           - - 'Sejda'
-            - 'Web: 3 tasks an hour, merge up to 50 pages or 50 MB. Desktop: 3 tasks a day, up to 200 pages.'
-            - 'Passes and plans: $5 for a week, or $63 a year, which renews itself.'
+            - 'Web: 3 tasks an hour, merge up to 50 pages or 50 MB. Desktop: 3 tasks a day, up to 50 MB and 200 pages.'
+            - 'Passes and plans: $5 for one week, or $63 a year, which renews itself.'
   - sketch: 'grid'
     icon: 'ShieldCheck'
     iconPos: 'tl'
@@ -125,9 +130,9 @@ sections:
         rows:
           - ['PDkef', 'Stays in your browser', 'The same browser, or installed as an app', 'Stays on the phone, in its browser']
           - ['iLovePDF', 'Uploaded, deleted within 2 hours, signed documents kept longer', 'Your computer, it says, except some online tools', 'On the phone or its servers, depending on the tool']
-          - ['Smallpdf', 'Uploaded, removed after one hour for most tools', 'Windows: your PC, it says', 'Store listings: files are uploaded and may be collected']
+          - ['Smallpdf', 'Uploaded, removed after one hour', 'Windows: your PC, it says', 'Store listings: files are uploaded and may be collected']
           - ['Adobe Acrobat', 'Uploaded, deleted unless you sign in to save it', 'Compresses on your computer, it says', 'Play listing: may collect files and documents']
-          - ['PDF24', 'Mostly uploaded, removed within an hour', 'Windows: your PC, it says', 'No app of its own']
+          - ['PDF24', 'Uploaded, removed within an hour', 'Windows: your PC, it says', 'No app of its own']
           - ['Sejda', 'Uploaded, deleted after 2 hours', 'Your computer, it says', 'Not checked']
   - variant: 'highlight'
     sketch: 'rings'
@@ -142,13 +147,13 @@ sections:
         headers: ['If you need to', 'Use']
         rows:
           - - 'Keep a contract, payslip or ID on your own device'
-            - 'PDkef, on a computer or a phone. On a computer, also PDF24''s Windows program or the desktop apps from iLovePDF, Smallpdf or Sejda, each of which its maker says works locally'
+            - 'PDkef, on a computer or a phone. On a computer, also PDF24''s Windows program or the desktop apps from Smallpdf, Sejda or iLovePDF, which their makers say work locally (some iLovePDF tools go online)'
           - - 'Merge, split or compress with no daily count'
             - 'PDkef or PDF24'
           - - 'Turn a scan into searchable text, or a PDF into Word'
             - 'iLovePDF, Smallpdf, Adobe, PDF24 or Sejda. PDkef does neither'
           - - 'Change words that are already in the PDF'
-            - 'Sejda. PDkef can delete text and images, and add new text'
+            - 'Sejda, or Smallpdf on its paid plan. PDkef can delete text and images, and add new text'
           - - 'Ask someone else to sign a document'
             - 'iLovePDF or Adobe. PDkef is for filling and signing your own copy'
           - - 'Work on a train or a plane'
@@ -216,7 +221,7 @@ faq:
   - question: 'Where do the free versions of these tools stop?'
     answer: >-
       As of 16 December 2026: Smallpdf allows 2 conversions a day, Sejda 3 tasks an hour on the web,
-      Adobe one premium task every 30 days with a free account, and iLovePDF shows ads and limits
+      a free Adobe account one premium task every 30 days with a free account, and iLovePDF shows ads and limits
       files and sizes per tool. PDF24 has no daily count and runs on ads. PDkef has no count, no
       paid plan and no ads.
   - question: 'Is there a free Smallpdf alternative without a daily limit?'
@@ -225,8 +230,8 @@ faq:
       very large files depend on its memory and speed.
   - question: 'Do the other tools keep my files?'
     answer: >-
-      For the web versions, as of 16 December 2026, their own pages said files are removed after one hour for most Smallpdf
-      tools, within an hour at PDF24, within 2 hours at iLovePDF, after 2 hours at Sejda, and at
+      For the web versions, as of 16 December 2026, their own pages said files are removed after one hour at
+      Smallpdf, within an hour at PDF24, within 2 hours at iLovePDF, after 2 hours at Sejda, and at
       Adobe unless you sign in to save them. iLovePDF keeps signed documents longer.
   - question: 'Do their desktop and phone apps upload your files?'
     answer: >-
