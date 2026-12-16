@@ -35,6 +35,17 @@ describe('PdfParseFailed', () => {
     });
   });
 
+  it('gives the position as a percentage once it is past the header region, so it never reveals the file size', () => {
+    const cause = Object.assign(new Error('Failed to parse number (line:900 col:3 offset=5000): "x"'), { name: 'NumberParsingError' });
+    const error = new PdfParseFailed({ bytes: new Uint8Array(20_000).fill(32), cause });
+    expect(error.facts).toMatchObject({ at_pct: 25 });
+    expect(error.facts).not.toHaveProperty('at_offset');
+    expect(error.facts).not.toHaveProperty('at_line');
+    const edge = new PdfParseFailed({ bytes: new Uint8Array(20_000).fill(32), cause: Object.assign(new Error('x (line:2 col:3 offset=4095)'), { name: 'NumberParsingError' }) });
+    expect(edge.facts).toMatchObject({ at_line: 2, at_offset: 4095 });
+    expect(edge.facts).not.toHaveProperty('at_pct');
+  });
+
   it('says what is missing: no version, no xref, no startxref number, no end marker', () => {
     const error = new PdfParseFailed({ bytes: latin1('%PDF-\n1 0 obj\n<<>>\nendobj\nstartxref\n'), cause: new Error('Failed to parse PDF document') });
     expect(error.facts).toMatchObject({ version: 'none', binary_marker: false, xref: 'none', startxref: false, eof: false });

@@ -108,6 +108,15 @@ function shapeOf(bytes: Uint8Array) {
   };
 }
 
+/** The header region, where the repairs live: an exact position there says nothing about the file's size. */
+const HEADER_REGION = 4096;
+
+/** Past the header region an exact offset near the end reveals the file's size, so say how far along it is instead. */
+function positionFacts(line: number, offset: number, byteLength: number): Facts {
+  if (offset < HEADER_REGION) return { at_line: line, at_offset: offset };
+  return { at_pct: Math.min(100, Math.round((offset / Math.max(1, byteLength)) * 100)) };
+}
+
 /** pdf-lib could not parse a PDF (pdf.js may still open it). Keeps pdf-lib's error as its cause. */
 export class PdfParseFailed extends DocumentError {
   constructor({ bytes, cause }: { bytes: Uint8Array; cause: unknown }) {
@@ -119,7 +128,7 @@ export class PdfParseFailed extends DocumentError {
       'pdf-lib could not parse the PDF',
       {
         ...(cause instanceof Error ? { library_error: cause.name } : {}),
-        ...(at ? { at_line: Number(at[1]), at_offset: Number(at[3]) } : {}),
+        ...(at ? positionFacts(Number(at[1]), Number(at[3]), bytes.byteLength) : {}),
         ...shapeOf(bytes),
         ...(producerFamily ? { producer_family: producerFamily } : {}),
         ...(creatorFamily ? { creator_family: creatorFamily } : {}),
