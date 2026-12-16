@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
 
-vi.mock('#lib/telemetry/maintenanceTelemetry', { spy: true });
+vi.mock('#lib/telemetry/maintenanceTelemetry.ts', { spy: true });
 
 import { MergeFileError, inspectPdf, mergePdfs } from './merge.js';
 import { noPagesKey, noRoot } from '../../../test/support/pdfPageTreeFixtures';
