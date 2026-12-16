@@ -4,6 +4,7 @@ import DownloadElement from '#shell/DownloadElement.tsx';
 import FinishRow from '#shell/pageWorkspace/FinishRow.tsx';
 import type { PreparedOutput } from '#lib/output/usePreparedOutput.ts';
 import type { useDownloadFlow, HandoffTool } from '#shell/pageWorkspace/useDownloadFlow.ts';
+import CopyPresetLink from './CopyPresetLink.tsx';
 import type { CompressMessages } from '../messages';
 
 interface ResultSheetProps {
@@ -17,12 +18,14 @@ interface ResultSheetProps {
   handoffTools: HandoffTool[];
   /** Whether there is a result to deliver (hidden while idle and for a passthrough). */
   shown: boolean;
+  /** The exact size this result was made at, or null when it was made by level. */
+  presetKB: number | null;
   warmBuild: () => void;
   retry: () => void;
 }
 
 /** The rail's finish block: Download (which is Try again after a failure), Share and the hand-offs, in flow. */
-export default function ResultSheet({ t, flow, prepared, fileName, detail, handoffTools, shown, warmBuild, retry }: ResultSheetProps) {
+export default function ResultSheet({ t, flow, prepared, fileName, detail, handoffTools, shown, presetKB, warmBuild, retry }: ResultSheetProps) {
   return (
     <div class={styles['result-action']} data-result-action data-result-sheet={shown || undefined} hidden={!shown}>
       {shown && (
@@ -52,6 +55,7 @@ export default function ResultSheet({ t, flow, prepared, fileName, detail, hando
           labels={{ share: t.shareLabel, sign: t.handoffSign, merge: t.handoffMerge }}
           tools={handoffTools}
         />
+        {presetKB !== null && prepared.status === 'ready' && <CopyPresetLink t={t} kb={presetKB} />}
         {flow.handoffFailed && (
           <p class={`${pdfToolStyles['hint-message']} ${pdfToolStyles.danger}`} role="status">{t.handoffFailed}</p>
         )}

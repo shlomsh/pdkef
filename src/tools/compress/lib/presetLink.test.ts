@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PRESET_KB, MIN_PRESET_KB, presetLinkFor, readPresetKB } from './presetLink';
+import { presetLinkFor, readPresetKB } from './presetLink';
+
+// The bounds in presetLink.ts: the image picker's minimum, and about 100 MB.
+const MIN_PRESET_KB = 5;
+const MAX_PRESET_KB = 100_000;
 
 describe('readPresetKB', () => {
   it('reads a whole number of KB from ?kb=', () => {

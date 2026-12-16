@@ -24,6 +24,7 @@ interface Case {
   announce?: (message: string) => void;
   warmBuild?: () => void;
   retry?: () => void;
+  presetKB?: number | null;
 }
 
 function Sheet({ c }: { c: Case }) {
@@ -45,6 +46,7 @@ function Sheet({ c }: { c: Case }) {
       detail={formatBytes(OUT_BYTES)}
       handoffTools={compressHandoffTools(c.kind ?? 'pdf')}
       shown={c.shown ?? true}
+      presetKB={c.presetKB ?? null}
       warmBuild={c.warmBuild ?? (() => {})}
       retry={c.retry ?? (() => {})}
     />
@@ -70,6 +72,18 @@ const buttons = () => Array.from(host!.querySelectorAll('[data-result-action] bu
 const settled = () => waitUntil(() => download()?.getAttribute('data-state') === 'ready' && download()!.hasAttribute('href'));
 
 describe('ResultSheet', () => {
+  it('offers the preset link after an exact-size result is ready', async () => {
+    mountSheet({ presetKB: 200 });
+    await settled();
+    expect(buttons()).toContain('Copy a link set to 200 KB');
+  });
+
+  it('offers no preset link for a result made by level', async () => {
+    mountSheet({ presetKB: null });
+    await settled();
+    expect(buttons().some((label) => label.startsWith('Copy a link'))).toBe(false);
+  });
+
   it('a smaller result still has Download, with its size on a second line and no percent', async () => {
     mountSheet({});
     await settled();

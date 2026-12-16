@@ -106,6 +106,7 @@ export default function BatchWorkspace({ t, batch, compare, flow, notes, name, t
           detail={detail}
           handoffTools={[]}
           shown
+          presetKB={targetKB}
           warmBuild={prepared.prepareNow}
           retry={batch.retry}
         />

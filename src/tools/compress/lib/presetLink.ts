@@ -6,9 +6,9 @@
  */
 
 /** The image picker's own minimum; the PDF picker's is 10, but a lower size only lands on the closest achievable result. */
-export const MIN_PRESET_KB = 5;
+const MIN_PRESET_KB = 5;
 /** About 100 MB: past any upload limit a form states, and well short of a number that is a typo. */
-export const MAX_PRESET_KB = 100_000;
+const MAX_PRESET_KB = 100_000;
 
 /** The size in `?kb=`, as plain digits within the bounds, or null; anything else is ignored quietly. */
 export function readPresetKB(search: string): number | null {

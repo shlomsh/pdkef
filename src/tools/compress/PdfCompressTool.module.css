@@ -598,3 +598,13 @@
     -6px -6px 0 -2px var(--color-surface),
     -6px -6px 0 -1px var(--color-border);
 }
+
+/* SEO-68: the quiet "copy a link set to this size" control under the finish row. */
+.preset-link {
+  align-self: center;
+  margin: 0;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}

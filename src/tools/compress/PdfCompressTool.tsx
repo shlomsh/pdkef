@@ -141,6 +141,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
             detail={detail}
             handoffTools={compressHandoffTools(kind)}
             shown={finishShown}
+            presetKB={isImageMode || level === 'target' ? targetKB : null}
             warmBuild={warmBuild}
             retry={retry}
           />
