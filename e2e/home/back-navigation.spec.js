@@ -42,16 +42,21 @@ test.use({
 });
 
 const RECENTS_KEY = 'pdf-toolkit:workspace:recent-files';
+const SIGN_POINTER_KEY = 'pdf-toolkit:workspace:current:sign';
 
 test('a Back to the launcher can still open the next document', async ({ page }) => {
   // Index rows alone: these tiles only have to render and navigate, so no
-  // entry bytes are seeded and no tool has to restore anything.
-  await page.addInitScript(([key, rows]) => {
-    localStorage.setItem(key, JSON.stringify(rows));
+  // entry bytes are seeded. Sign still follows its pointer on arrival, finds
+  // nothing stored and drops it, so the pointer is read as the Sign document
+  // starts, before any of its code runs. Read after the load instead, it lost
+  // that race now and then and came back null.
+  await page.addInitScript(([recentsKey, rows, pointerKey]) => {
+    localStorage.setItem(recentsKey, JSON.stringify(rows));
+    window.__arrivedWith = localStorage.getItem(pointerKey);
   }, [RECENTS_KEY, [
     { id: 'sha256:entry-a', tool: 'sign', fileName: 'entry-a.pdf', savedAt: Date.now() - 60_000 },
     { id: 'sha256:entry-b', tool: 'sign', fileName: 'entry-b.pdf', savedAt: Date.now() },
-  ]]);
+  ], SIGN_POINTER_KEY]);
   await page.goto('/');
 
   // Survives a restore and nothing else, so it separates "the fix works" from
@@ -69,8 +74,7 @@ test('a Back to the launcher can still open the next document', async ({ page })
   await expect(picker).not.toContainText('Opening');
   await page.getByRole('button', { name: /Open recent file, entry-b\.pdf/ }).click();
   await page.waitForURL('**/sign/');
-  expect(await page.evaluate(() => localStorage.getItem('pdf-toolkit:workspace:current:sign')))
-    .toBe('sha256:entry-b');
+  expect(await page.evaluate(() => window.__arrivedWith)).toBe('sha256:entry-b');
 });
 
 // SITE-42: the waiting state is attributes on the page and a state
