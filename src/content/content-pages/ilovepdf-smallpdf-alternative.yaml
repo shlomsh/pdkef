@@ -30,11 +30,15 @@
 #                           task, Basic/Premium: merge 25/500, compress 2/10, conversions and OCR 1/10.
 #                           MB per task: merge 100/4GB, compress 200/4GB, conversions and OCR 15/4GB.
 #                           Not in Basic: PDF to Word, PowerPoint or Excel with OCR, advanced OCR, smart
-#                           split, smart redact, advanced AI summary and translation. Applications rows:
+#                           split, smart redact, advanced AI summary and translation. Premium is 4GB on
+#                           most tools (not edit 100MB, sign 50MB, redact 400MB, forms 100MB). Applications rows:
 #                           Basic has Web only; Desktop and Mobile are Premium and Business
-#   sejda.com/pricing       free: page and hourly limits, limited uploads, tool limits; paid: up to 500MB,
-#                           OCR up to 100 pages, several files at once; week pass does not renew
-# Licences, same day: ilovepdf.com/help/terms (limited, revocable licence), smallpdf.com/terms (sole owner),
+#   sejda.com/pricing       free: page and hourly limits, limited uploads, tool limits; paid: no page or
+#                           hourly limits, files up to 500MB, OCR up to 100 pages, several files at once;
+#                           week pass does not renew
+#   smallpdf.com/pricing    paid: unlimited document downloads, unlimited mobile app access, strong
+#                           compression, text editing, OCR
+# Licences, same day: ilovepdf.com/help/terms (limited, revocable licence), smallpdf.com/terms (you may access and use; sole owner),
 #   adobe.com/legal/terms.html ("licensed, not sold"), pdf24.org/en/terms-of-use, sejda.com/terms,
 #   github.com/torakiki/sejda (Sejda SDK, AGPL-3.0). PDkef: LICENSE (MIT).
 #
@@ -157,7 +161,7 @@ sections:
           - - 'PDF24'
             - 'geek software GmbH, a company'
             - 'Google ads, which its privacy policy says can be targeted to your interests'
-            - 'Commercial, free to use'
+            - 'A company''s product, free to use'
           - - 'Sejda'
             - 'Sejda BV, a company'
             - 'Passes and subscriptions'
@@ -166,7 +170,7 @@ sections:
     icon: 'ListChecks'
     iconPos: 'br'
     kicker: 'Where free stops'
-    heading: 'The fine print behind free, from their own pricing tables'
+    heading: 'The fine print behind free, from their own pages'
     blocks:
       - kind: 'table'
         caption: 'From each company''s own pricing and terms pages on 16 December 2026. Prices and offers change, so follow the link for today''s.'
@@ -190,12 +194,12 @@ sections:
             - 'A paid Acrobat plan. <a href="https://www.adobe.com/acrobat/plans.html" target="_blank" rel="noopener noreferrer">Current prices</a>'
             - 'On a yearly plan paid monthly, cancelling after 14 days can cost a fee.'
           - - 'PDF24'
-            - 'No daily count, with ads. Compressing takes up to 1,000 MB. For work files with other people''s personal data, it requires a data processing agreement.'
+            - 'No daily count, with ads. Compressing takes up to 1,000 MB. Beyond personal use, the web tools require a data processing agreement before you upload other people''s personal data.'
             - 'No paid plan for the PDF tools.'
             - 'Nothing to cancel.'
           - - 'Sejda'
             - 'Page and hourly limits, limited uploads and limits per tool: on the web 3 tasks an hour and 50-page merges, in the desktop app 3 tasks a day.'
-            - 'No page or hourly limits, many files at once, files up to 500 MB, OCR up to 100 pages. <a href="https://www.sejda.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
+            - 'No hourly limits, several files at once, files up to 500 MB, OCR up to 100 pages. <a href="https://www.sejda.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
             - 'Monthly and yearly plans renew themselves. The week pass does not.'
   - sketch: 'grid'
     icon: 'ShieldCheck'
@@ -321,7 +325,7 @@ faq:
     answer: >-
       As of 16 December 2026: Smallpdf allows 2 conversions a day, Sejda 3 tasks an hour on the web,
       Adobe one premium task every 30 days with a free account, and iLovePDF shows ads and limits
-      files and sizes per tool. PDF24 has no daily count and runs on ads, and its terms ask for a data processing agreement for work files holding other people's personal data. PDkef has no count, no
+      files and sizes per tool. PDF24 has no daily count and runs on ads, and beyond personal use its terms ask for a data processing agreement before uploading other people's personal data. PDkef has no count, no
       paid plan and no ads.
   - question: 'Is there a free Smallpdf alternative without a daily limit?'
     answer: >-
