@@ -42,7 +42,7 @@ test('the camera takes a page by itself and Done lands on the table', async ({ p
   await page.goto('/scan-to-pdf/');
   await waitForIsland(page);
 
-  await page.getByText('Start scanning').click();
+  await page.getByText('Start scanning', { exact: true }).click();
   const viewfinder = page.getByRole('dialog');
   await expect(viewfinder).toBeVisible();
 
@@ -59,7 +59,7 @@ test('the camera takes a page by itself and Done lands on the table', async ({ p
 test('a sideways stream with the page filling a third of the view gets its outline on the page, and is taken', async ({ page }) => {
   await page.goto('/scan-to-pdf/');
   await waitForIsland(page);
-  await page.getByText('Start scanning').click();
+  await page.getByText('Start scanning', { exact: true }).click();
   const viewfinder = page.getByRole('dialog');
   const box = await viewfinder.boundingBox();
   const want = rectOf(toScreen(pageCorners(), box));
@@ -95,7 +95,7 @@ test('the corners a shot keeps are the page across the whole frame', async ({ pa
   });
   await page.goto('/scan-to-pdf/');
   await waitForIsland(page);
-  await page.getByText('Start scanning').click();
+  await page.getByText('Start scanning', { exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.__flights.length), { timeout: 15_000 }).toBeGreaterThan(0);
 
   const flight = await page.evaluate(() => window.__flights[0]);
@@ -115,7 +115,7 @@ test('a page wider than the screen is not taken, and the hint says so', async ({
     const page = await (await browser.newContext({ ...contextOptions, baseURL })).newPage();
     await page.goto('/scan-to-pdf/');
     await waitForIsland(page);
-    await page.getByText('Start scanning').click();
+    await page.getByText('Start scanning', { exact: true }).click();
     const viewfinder = page.getByRole('dialog');
     const hint = viewfinder.locator('[data-camera-hint]');
     // A shot that never comes has nothing to wait on. The camera is live once the hint carries a phase; a page
@@ -136,7 +136,7 @@ test('a page wider than the screen is not taken, and the hint says so', async ({
 test('a page removed from the stack is taken again by itself', async ({ page }) => {
   await page.goto('/scan-to-pdf/');
   await waitForIsland(page);
-  await page.getByText('Start scanning').click();
+  await page.getByText('Start scanning', { exact: true }).click();
   const stack = page.getByRole('button', { name: /The last page taken, 1 so far/ });
   await expect(stack).toBeVisible({ timeout: 15_000 });
 
@@ -155,7 +155,7 @@ test('a page whose photo was swapped in the viewer is taken when the viewer clos
   });
   await page.goto('/scan-to-pdf/');
   await waitForIsland(page);
-  await page.getByText('Start scanning').click();
+  await page.getByText('Start scanning', { exact: true }).click();
   const stack = page.getByRole('button', { name: /The last page taken, 1 so far/ });
   await expect(stack).toBeVisible({ timeout: 15_000 });
   await stack.click();
@@ -186,7 +186,7 @@ test('a pinch on the viewfinder zooms the camera and leaves the page alone', asy
   });
   await page.goto('/scan-to-pdf/');
   await waitForIsland(page);
-  await page.getByText('Start scanning').click();
+  await page.getByText('Start scanning', { exact: true }).click();
   const viewfinder = page.getByRole('dialog');
   await expect(viewfinder.getByRole('switch')).toBeVisible();
 
@@ -233,7 +233,7 @@ test('a phone that cannot keep up steps down, then hands over to the native came
   });
   await page.goto('/scan-to-pdf/');
   await waitForIsland(page);
-  await page.getByText('Start scanning').click();
+  await page.getByText('Start scanning', { exact: true }).click();
   const viewfinder = page.getByRole('dialog');
 
   await expect(viewfinder.getByText('Each page goes in as a photo on this phone')).toBeVisible({ timeout: 15_000 });
