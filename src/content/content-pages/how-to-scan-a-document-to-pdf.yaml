@@ -119,15 +119,27 @@ sections:
       - kind: 'prose'
         text: >-
           I made <a href="/scan-to-pdf/">Scan to PDF</a> for the cases the built-in routes leave open.
-          It runs in your browser, so the photos stay on your device. You can take a photo with your
-          phone's camera or choose photos you already have, and each one becomes a page.
+          It runs in your browser, so the pages stay on your device. On a phone it goes from the paper
+          to a PDF you can send in three steps.
+      - kind: 'steps'
+        items:
+          - >-
+            <strong>Tap Start scanning and hold your phone over the page.</strong> It is taken by
+            itself once it is steady and sharp. Turn the page and the next one follows.
+          - >-
+            <strong>Tap Done and check the pages.</strong> Each one is found, turned upright and
+            flattened. Tap a page to fix its edges, turn it or retake it.
+          - >-
+            <strong>Tap Share and pick WhatsApp</strong>, an email or a chat. The size shows before
+            you send it, and you can set a limit if a form asks for one.
       - kind: 'columns'
         items:
           - icon: 'ScanText'
             title: 'A photo you already took'
             body: >-
-              Drag four corners onto the page to straighten it, then choose Original, Grayscale or
-              Document, which evens out the lighting and gives a clean black on white.
+              Choose it and the page's edges are found and straightened. If an edge is off, drag a
+              corner onto the page. Then choose Original, Grayscale or Document, which evens out the
+              lighting and gives a clean black on white.
           - icon: 'HardDriveDownload'
             title: 'A file that is too big'
             body: >-
@@ -137,7 +149,7 @@ sections:
             title: 'A scan to sign next'
             body: >-
               When the PDF is ready, send it on to <a href="/sign/">Sign</a> to add your name and
-              answers, or to Merge or Compress, without saving it in between.
+              answers, or to Highlight or Redact, without saving it in between.
       - kind: 'prose'
         text: >-
           Pages can be Fit (the size of the scan), A4 or Letter, and there is no account to make
@@ -160,9 +172,9 @@ faq:
       file. Preview offers Import from Scanner under the File menu too.
   - question: 'Can I turn a photo of a page into a scan?'
     answer: >-
-      Yes. Open Scan to PDF in your browser, choose the photo, and drag the four corners onto the
-      page. Pick Document for a clean black on white look, then download the PDF. The photo stays
-      on your device.
+      Yes. Open Scan to PDF in your browser and choose the photo. The page's edges are found and
+      the page is straightened; drag a corner if one is off. Pick Document for a clean black on
+      white look, then download the PDF. The photo stays on your device.
   - question: 'How do I make a scanned PDF smaller for an upload form?'
     answer: >-
       In Scan to PDF, choose a size limit of 2 MB, 1 MB or 500 KB before you download, and the quality

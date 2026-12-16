@@ -16,11 +16,11 @@ export const scanToPdfEntry = {
   h1: 'Scan to PDF Online Free: Scan Documents with Your Phone',
   h1Name: 'Scan to PDF',
   subhead:
-    'Take a photo of a page, or pick photos you already have, and get a clean PDF. Drag the corners to straighten each page, choose a crisp black-and-white look, and keep the file under the size a form asks for. Free, open source, and your photos stay on your device.',
+    'Point your phone at a page and it is taken by itself, straightened and cleaned up. Turn the page for the next one, then share the PDF or download it. Photos you already have and scanned PDFs work too, and they all stay on your device.',
   ariaLabel: 'Scan to PDF tool',
   aboutHeading: 'How to scan a document to PDF with your phone',
   aboutLead:
-    'Photograph each page, check the corners, and download one PDF. The straightening and cleanup run in your browser, so a passport page or a signed form never leaves your phone.',
+    'Hold your phone over each page, check the pages, and share or download one PDF. The straightening and cleanup run in your browser, so a passport page or a signed form never leaves your phone.',
   freeNoteLead:
     'Scan as many pages as you like, with no account and no watermark. When an upload form caps files at 1 MB, set a size limit and the quality steps down until the PDF fits. For the scanners built into iPhone and Android, see <a class="font-medium text-[var(--color-primary-text)]" href="/how-to-scan-a-document-to-pdf/">how to scan a document to PDF</a>.',
   aboutSketch: 'grid',
@@ -28,19 +28,21 @@ export const scanToPdfEntry = {
   faqSketch: 'rings',
   faqIconPos: 'br',
   steps: [
-    { title: 'Add your pages', text: 'Take a photo of each page, or pick photos you already have. Each photo becomes one page.' },
-    { title: 'Straighten and clean up', text: 'Drag the four corners to the edges of each page, which are placed for you when they can be found. Choose Document for crisp black text on white.' },
-    { title: 'Download', text: "Pick A4, Letter or each scan's own size and an optional size limit, then download, or take the PDF straight to Sign, Highlight, Redact or Compress." },
+    { title: 'Scan your pages', text: 'On a phone, tap Start scanning and hold it over a page. The page is taken once it is steady and sharp, then turn to the next one. You can also choose photos you already have, or a PDF.' },
+    { title: 'Check each page', text: 'Every page is found, turned upright and flattened, and Document gives crisp black text on white. Tap a page to fix its edges, turn it, change its look or retake it.' },
+    { title: 'Share or download', text: "Pick A4, Letter or each scan's own size and an optional size limit. The final size shows before you share or download, and Sign, Highlight or Redact can take the PDF from there." },
   ],
   faq: [
     { question: 'Is Scan to PDF free?', answer: 'Yes. Like every tool on PDkef, it is free with no signup, no watermark and no page limit.' },
-    { question: 'Are my photos uploaded?', answer: 'No. The corners, the straightening, the cleanup and the PDF itself are all made in your browser. Your photos never leave your device, and there is no processing server.' },
-    { question: 'Can I scan with my phone camera?', answer: 'Yes. On a phone, Take a photo opens the camera, one page per shot. You can also pick photos you already took, JPG and PNG files on a computer, or a PDF whose pages need the same clean-up.' },
-    { question: 'How do I straighten a crooked page?', answer: "Each page has four corners. They are placed on the page edges when those can be found; drag any corner onto the page's real corner and the page is flattened into a rectangle, as if it had been scanned flat." },
+    { question: 'Are my photos uploaded?', answer: 'No. The corners, the straightening, the cleanup and the PDF itself are all made in your browser. Your photos and PDFs never leave your device, and there is no processing server.' },
+    { question: 'Can I scan with my phone camera?', answer: "Yes. On a phone, Start scanning opens the camera right in the page and takes each page by itself once it is steady and sharp. Turn Auto off and the shutter takes a page when you tap it. If the camera cannot run in the page, your phone's own camera takes each page as a photo instead. You can also pick photos you already took, JPG and PNG files on a computer, or a PDF." },
+    { question: 'How do I straighten a crooked page?', answer: "Scan finds the page's edges, flattens the page and turns it upright for you. If an edge is off, open the page, tap Edges and drag a corner onto the page's real corner. Left and Right turn a page that came out the wrong way round." },
+    { question: 'Can I clean up a scanned PDF?', answer: 'Yes. Drop it in and each sheet becomes pages, turned upright. A two-page book spread is split at the spine, and when Scan is not sure, it asks on that page.' },
     { question: 'What does the Document look do?', answer: 'It evens out shadows and uneven light, then turns the page into dark text on a white background, which reads well and keeps the file small. Original keeps the colours and Grayscale drops them.' },
     { question: 'Can I keep the PDF under 1 MB?', answer: 'Yes. Choose a size limit and the image quality, and then the resolution, steps down until the whole PDF is under it. The final size is shown before you download, and if a long scan cannot get that small, it tells you so.' },
     { question: 'What page size will the PDF be?', answer: 'Fit keeps each page the size of its scan. A4 and Letter put every page on that paper size, turned to match the scan, so it prints at the size people expect.' },
-    { question: 'Can I sign or black out the scan afterwards?', answer: 'Yes. Once the PDF is ready, Sign, Highlight, Redact and Compress each take it with one tap, with no need to download it and open it again.' },
+    { question: 'Can I send the scan to WhatsApp?', answer: "Yes. On a phone, Share opens your phone's share sheet with the PDF itself, so it goes straight to WhatsApp, an email or a chat." },
+    { question: 'Can I sign or black out the scan afterwards?', answer: 'Yes. Once the PDF is ready, Sign, Highlight and Redact each take it with one tap, with no need to download it and open it again.' },
   ],
   examples: {
     heading: 'What you get',

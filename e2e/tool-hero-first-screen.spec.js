@@ -543,7 +543,7 @@ test.describe('phone first screen', () => {
       await page.setViewportSize({ width, height });
       await open(page, '/scan-to-pdf/');
       const probe = await page.evaluate(phoneProbe);
-      expect(probe.labels).toEqual(['Start scanning', 'Choose photos']);
+      expect(probe.labels).toEqual(['Start scanning', 'Choose photos or a PDF']);
       expect(probe.lowestControl, 'both ways in are on screen').toBeLessThanOrEqual(height);
       expect(Math.abs(probe.card.bottom - (height - GUTTER)), 'the card ends one gutter above the fold').toBeLessThanOrEqual(1);
       expect(probe.lineRows, 'the hero line is one line').toBe(1);

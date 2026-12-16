@@ -195,13 +195,13 @@
   display: inline;
 }
 
-/* Two equal ways in (Scan's Choose files and Take a photo): equal columns, one height, and a
+/* Two equal ways in (Scan's Choose photos or a PDF and Start scanning): equal columns, one height, and a
    larger target than a lone picker, since this pair is the whole first decision. A column whose
    item is hidden (the camera on a mouse) drops out, leaving the picker alone and centred. */
 .pick-row {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 13.5rem);
+  grid-auto-columns: minmax(0, 15.5rem);
   justify-content: center;
   align-items: stretch;
   gap: 12px;

@@ -82,7 +82,7 @@ describe('PdfScanTool island', () => {
   it('offers Start scanning on the empty state as an equal of Choose photos, wired to the rear camera', () => {
     mount();
     const take = startScanning();
-    const choose = withText('label', 'Choose photos');
+    const choose = withText('label', 'Choose photos or a PDF');
     expect(take.className.split(' ')).toContain(choose.className);
     const input = one('input[capture]');
     expect(input.getAttribute('capture')).toBe('environment');

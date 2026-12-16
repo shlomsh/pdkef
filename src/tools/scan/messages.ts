@@ -159,10 +159,10 @@ export interface ScanMessages extends DownloadMessages {
 
 export const englishScanMessages: ScanMessages = {
   dir: 'ltr',
-  dropHere: 'Drop photos of your pages here',
+  dropHere: 'Drop photos or a PDF of your pages here',
   takePhoto: 'Take a photo',
   startScanning: 'Start scanning',
-  choosePhotos: 'Choose photos',
+  choosePhotos: 'Choose photos or a PDF',
   cameraStarting: 'Opening the camera…',
   cameraOff: "The camera didn't open here, so each page goes in as a photo instead.",
   cameraSlow: 'Each page goes in as a photo on this phone, which keeps it sharp.',
@@ -182,8 +182,8 @@ export const englishScanMessages: ScanMessages = {
   cameraDone: 'Done',
   closeCamera: 'Close the camera',
   stackLabel: 'The last page taken, {count} so far',
-  skippedOne: '{name} was skipped: only JPG and PNG photos can be scanned.',
-  skippedMany: '{count} files were skipped: only JPG and PNG photos can be scanned.',
+  skippedOne: '{name} was skipped: only JPG and PNG photos and PDFs can be scanned.',
+  skippedMany: '{count} files were skipped: only JPG and PNG photos and PDFs can be scanned.',
   skippedPdfOne: '{name} could not be opened, so it was skipped.',
   skippedPdfMany: '{names} could not be opened, so they were skipped.',
   documentHeading: 'Your scan',
