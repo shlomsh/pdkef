@@ -20,7 +20,7 @@ import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import DownloadDone from './DownloadDone.tsx';
 import type { useSaveToDrive } from '#shell/pageWorkspace/useSaveToDrive.ts';
 import DriveSaveMenu from '#shell/DriveSaveMenu.tsx';
-import LampCord from './LampCord.tsx';
+import FullscreenChip from './FullscreenChip.tsx';
 import LampStage from './LampStage.tsx';
 import ToolShell, { FILE_ACTIONS, useToolShell } from '#shell/ToolShell.tsx';
 import { englishShellMessages } from '#shell/shellMessages.ts';
@@ -243,6 +243,7 @@ function TileRow({ marks, undo, redo, touch, mark, printMenu, withComments, onPr
   return (
     <ToolShell
       editor statusBeside status={touch.armed && !mark && coarsePointer() ? <PenHint marker={marks.marker} text={t.armedAction} /> : null}
+      aside={<FullscreenChip onToggle={onToggleView} labels={t.fullscreen} />}
     >
       <div className={`${toolbarStyles.toolbar} ${styles.toolRow}`} role="toolbar" aria-label={t.toolbarLabel} data-editor-toolbar data-finish="tile">
         <MarkerButton marker={marks.marker} armed={touch.armed} onTap={touch.arm} onDisarm={touch.disarm} mark={mark} buttonClass={toolbarStyles.button} />
@@ -266,7 +267,6 @@ function TileRow({ marks, undo, redo, touch, mark, printMenu, withComments, onPr
         />
       </div>
       {doneName && <DownloadDone name={doneName} onClose={() => onCloseDone?.()} />}
-      <LampCord onPull={onToggleView} />
     </ToolShell>
   );
 }

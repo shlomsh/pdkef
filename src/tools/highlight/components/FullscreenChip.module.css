@@ -1,0 +1,31 @@
+/* READ-29: Paper, the page's own warm surface, so it reads as "the page, bigger" and stays apart from the row's teal
+   (armed) and outlined (Download) meanings. Clay corners: a graphic at 3.5:1 on paper, never text. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0 var(--space-3) 0 0.6rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: var(--color-paper);
+  border: 1px solid var(--color-paper-edge);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: border-color .15s var(--ease-out);
+}
+.chip:hover { border-color: var(--color-clay); }
+.chip:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.corners { flex: none; color: var(--color-clay); transition: transform .2s var(--ease-out); }
+.chip:hover .corners, .chip:active .corners { transform: scale(1.15); }
+@media (prefers-reduced-motion: reduce) { .corners { transition: none; } }
+.short { display: none; }
+/* A phone's file line also carries the name and the pen hint: the chip keeps its two words, and a 44 px tap height. */
+@media (max-width: 480px) {
+  .chip { min-height: 2.75rem; padding-inline: 0.55rem 0.7rem; gap: 0.35rem; font-size: 0.8rem; }
+  .long { display: none; }
+  .short { display: inline; }
+}

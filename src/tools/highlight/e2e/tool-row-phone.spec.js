@@ -3,7 +3,7 @@ import { openTool } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { expectControlsSized } from '../../../../e2e/support/layout.js';
 
-/* READ-04: Highlight's six controls sit in one row (Full screen is the cord under the card), but Sign's phone rule
+/* READ-04: Highlight's six controls sit in one row (Full screen is the chip in the file line, not a tile), but Sign's phone rule
    sizes the label font from --controls-per-row, which defaulted to 4 here: labels wrapped badly and "Download"
    clipped on a 402px phone. The row declares its own count so the label stays readable and inside its button.
    READ-27: Feedback is a tile above the phone and stands down at 480px and below, where the row has no room for it. */

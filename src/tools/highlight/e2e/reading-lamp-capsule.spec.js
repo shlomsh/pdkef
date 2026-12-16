@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openTool } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { expectControlsSized } from '../../../../e2e/support/layout.js';
-import { pullCord } from './lamp.js';
+import { enterLamp } from './lamp.js';
 
 /* READ-05: the Reading lamp's capsule is fixed at --capsule-center, which the mount sets to the page column's middle
    (falling back to the screen's). The page column is the first [data-page-overlay], the box the reader looks at. The
@@ -15,7 +15,7 @@ const lines = [{ text: 'A line of text a student would highlight', y: 700 }];
 const open = async (page) => {
   const buffer = await makePdfBuffer(null, { pages: 3, title: false, lines });
   await openTool(page, '/highlight-pdf/', { file: { name: 'lamp.pdf', buffer }, overlaySelector: '[data-page-overlay]' });
-  await pullCord(page);
+  await enterLamp(page);
   const capsule = page.getByRole('toolbar', { name: 'Reading lamp' });
   await expect(capsule).toBeVisible();
   return capsule;

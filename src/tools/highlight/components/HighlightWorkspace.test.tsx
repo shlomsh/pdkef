@@ -34,7 +34,7 @@ afterEach(() => {
 
 let redraw: (level: number) => void = () => {};
 
-function mount(lamp: { fullscreen: boolean; pseudoFullscreen: boolean }, elements: EditorElement[] = []) {
+function mount(lamp: { fullscreen: boolean; pseudoFullscreen: boolean }, elements: EditorElement[] = [], onToggleFullscreen = vi.fn()) {
   const zoomAt = (level: number) => ({
     zoom: level, setting: 'width', pages: [], board: { boardWidth: 0, slack: 0 },
     apply: vi.fn(), step: vi.fn(), actual: vi.fn(),
@@ -49,7 +49,7 @@ function mount(lamp: { fullscreen: boolean; pseudoFullscreen: boolean }, element
     <Harness
       pdfDocument={{} as PDFDocumentProxy} numPages={0} fileName="a.pdf" zoom={zoomAt(level)} marks={marks} undo={vi.fn()} redo={vi.fn()}
       setAnnouncement={vi.fn()} onDownload={vi.fn()} workspaceRef={{ current: null }} columnRef={{ current: null }}
-      onToggleFullscreen={vi.fn()} {...lamp}
+      onToggleFullscreen={onToggleFullscreen} {...lamp}
     />,
     container!,
   ));
@@ -83,16 +83,29 @@ describe('HighlightWorkspace', () => {
     expect(bar.closest('[data-shell-controls]')).not.toBeNull();
     const names = [...bar.querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent);
     expect(names).toEqual(['Marker', 'Undo', 'Redo', 'Replace file', 'Print', 'Download']);
-    // Full screen is the cord under the card, not a tile.
-    const cord = container!.querySelector<HTMLButtonElement>('[data-tool-shell] [data-lamp-part="cord"] button')!;
-    expect(cord.getAttribute('aria-label')).toBe('Full screen');
-    expect(bar.contains(cord)).toBe(false);
+    // READ-29: Full screen is the Paper chip at the end of the file line, not a tile, and the pull cord is gone.
+    const chip = container!.querySelector<HTMLButtonElement>('[data-tool-shell] [data-shell-aside] button[data-fullscreen-toggle]')!;
+    expect(chip.getAttribute('aria-label')).toBe('Read full screen');
+    expect(bar.contains(chip)).toBe(false);
+    expect(container!.querySelector('[data-lamp-part="cord"]')).toBeNull();
     expect(container!.querySelector('[role="toolbar"][aria-label="Reading lamp"]')).toBeNull();
     act(() => render(null, container!));
     const lamp = mount({ fullscreen: true, pseudoFullscreen: false });
     expect(lamp.querySelector('[role="toolbar"][aria-label="Reading lamp"]')).not.toBeNull();
     const hiddenBar = container!.querySelector('[data-editor-toolbar]')!;
     expect(hiddenBar.closest('[hidden]')).not.toBeNull();
+  });
+
+  it('the Full screen chip turns the lamp on, and in the lamp it stays mounted but hidden (READ-29)', () => {
+    const toggle = vi.fn();
+    mount({ fullscreen: false, pseudoFullscreen: false }, [], toggle);
+    const chip = container!.querySelector<HTMLButtonElement>('[data-fullscreen-toggle]')!;
+    expect(chip.textContent).toContain('Read full screen');
+    act(() => chip.click());
+    expect(toggle).toHaveBeenCalledTimes(1);
+    act(() => render(null, container!));
+    mount({ fullscreen: true, pseudoFullscreen: false });
+    expect(container!.querySelector('[data-fullscreen-toggle]')!.closest('[hidden]')).not.toBeNull();
   });
 
   it('outside the lamp the toolbar wears the tile finish (READ-28)', () => {

@@ -74,8 +74,8 @@ export interface HighlightMessages {
   shareError: string;
   shareReady: string;
   capsule: CapsuleLabels;
-  /** The pull cord that opens the Reading lamp: the button's name, and the hint beside its label on a desktop. */
-  cord: { label: string; hint: string };
+  /** The chip at the end of the file line that opens the Reading lamp (READ-29): its name, and the phone's shorter word. */
+  fullscreen: { label: string; short: string };
 }
 
 export const englishHighlightMessages: HighlightMessages = {
@@ -163,7 +163,7 @@ Please leave out private documents and personal information. GitHub issues are p
     jump: 'Go to page',
     go: 'Go',
   },
-  cord: { label: 'Full screen', hint: 'pull or click' },
+  fullscreen: { label: 'Read full screen', short: 'Full screen' },
   scanOffer: {
     sideways: { title: 'This scan is lying on its side.', detail: 'Scan can turn it upright before you start.' },
     spread: { title: 'Two pages on each sheet.', detail: 'Scan can split them into single pages before you start.' },

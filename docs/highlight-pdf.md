@@ -134,6 +134,11 @@ Marker puts it down and another picks it up again; it stays in the hand between 
 
 The mode is called **Reading lamp** (Shlomi, 2026-11-01; the shortlist is in READ-05).
 
+Entry is the **Full screen** chip at the end of the file-name row at the top of the editor card: a warm
+paper-coloured chip labelled "Read full screen" (on phones, "Full screen"). Entering crossfades into the
+lamp. Leave with Esc or the capsule's Exit. READ-29 (2026-12-16) replaced the old pull cord with a bead
+under the card, because it was a gimmick rather than useful.
+
 A floating capsule instead of a bar: file name, page jump, zoom, the armed marker, Undo, Redo, Print,
 Download, More and Exit. It never vanishes (controls that vanish get lost), it goes quiet: grey and faded
 while the reader reads, awake when reached for, dozing slowly when the reader scrolls or presses the page

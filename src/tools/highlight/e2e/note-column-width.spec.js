@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openTool } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
-import { pullCord } from './lamp.js';
+import { enterLamp } from './lamp.js';
 
 /* READ-23: a document can mix portrait pages and landscape spreads. Every page is as wide as the document's widest, so
    the page and its notes fill the width on each one, and the notes keep one width and one place all the way down. */
@@ -57,9 +57,9 @@ test('portrait pages and spreads share one width, and their notes one column', a
 
   // Headless Chromium has no real fullscreen; the lamp falls back to its pseudo fullscreen, as on an iPhone.
   await page.evaluate(() => { delete Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = undefined; });
-  // Scrolled down, the cord is tucked away and a press only brings it back.
+  // Scrolled down, scroll back to the top so the Full screen button is in view.
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await pullCord(page);
+  await enterLamp(page);
   await expect(page.locator('[data-pseudo-fullscreen]')).toHaveCount(1);
   expectOneWidth(await measure(page));
 });

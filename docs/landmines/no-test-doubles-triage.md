@@ -277,7 +277,7 @@ Open before the next wave:
 | `src/tools/sign/PdfSignTool.test.tsx:28` | unsure | Export takes a source a held read can stall; failures from real input (emoji, offline font) cover some, a plain Error has no real cause. |
 | `src/tools/split/PdfSplitTool.load.test.tsx:55` | yes | Page loader takes a Blob so a held file can stall it. |
 
-## Stays: needs a browser test, not core to a tool (98)
+## Stays: needs a browser test, not core to a tool (96)
 
 | Site | Reason true | How |
 | --- | --- | --- |
@@ -346,14 +346,12 @@ Open before the next wave:
 | `src/tools/highlight/components/HighlightWorkspace.test.tsx:210` | yes | Workspace width needs real layout; note placement detail, not core. |
 | `src/tools/highlight/components/HighlightWorkspace.test.tsx:214` | yes | Reporting ResizeObserver needs real layout; side-note room placement is not core. |
 | `src/tools/highlight/components/HighlightWorkspace.test.tsx:356` | yes | Print menu anchored to a button rect needs real layout; chrome. |
-| `src/tools/highlight/components/LampCord.test.tsx:57` | yes | getClientRects needs real layout; lamp cord is chrome. Double stays. |
 | `src/tools/highlight/components/NotePane.test.tsx:109` | yes | scrollIntoView and offsetHeight need real layout; keeping a mark visible above the pane is chrome. |
 | `src/tools/highlight/components/NotePane.test.tsx:112` | yes | offsetHeight needs real layout; chrome. |
 | `src/tools/highlight/components/RestToolbar.test.tsx:104` | yes | Row position for Undo needs real layout; toolbar placement is chrome. |
 | `src/tools/highlight/components/RestToolbar.test.tsx:233` | yes | Hint clamp to page card needs real layout; chrome. |
 | `src/tools/highlight/components/RestToolbar.test.tsx:237` | yes | documentElement.clientWidth needs a real page width; chrome. |
 | `src/tools/highlight/hooks/useBoardPan.test.tsx:68` | yes | Hidden page needs a real browser (CDP emulation); Space-pan reset on hide is chrome. |
-| `src/tools/highlight/hooks/useCordTuck.test.tsx:29` | yes | getClientRects needs real layout; cord tuck is chrome. Double stays. |
 | `src/tools/highlight/hooks/useHighlightComments.test.tsx:25` | yes | Comment rail width needs real layout and a reporting ResizeObserver; side-rail layout is not core. |
 | `src/tools/highlight/hooks/useLampEntrance.test.tsx:41` | yes | Boxes and offsets need real layout; lamp entrance is decoration. |
 | `src/tools/highlight/hooks/useLampEntrance.test.tsx:43` | yes | Boxes and offsets need real layout; lamp entrance is decoration. |

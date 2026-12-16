@@ -121,7 +121,7 @@ sections:
           everything else.
       - kind: 'prose'
         text: >-
-          Pull or click the cord under the page for the Reading lamp. The paper fills the screen and a floating
+          Press <strong>Read full screen</strong> at the top of the page for the Reading lamp. The paper fills the screen and a floating
           capsule holds the page jump, zoom, the marker, Undo, Print and Download. It goes quiet while
           you read and wakes when you reach for it. <strong>Fit text</strong> trims the paper's empty
           margins away, so the words fill the screen.
