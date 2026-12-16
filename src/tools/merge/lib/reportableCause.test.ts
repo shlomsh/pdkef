@@ -19,6 +19,9 @@ describe('reportableCause', () => {
   it('reports nothing for a file with no %PDF- marker, it is the person\'s file (COMP-05)', () => {
     expect(reportableCause(mergeFileError('not_pdf'))).toBeNull();
   });
+  it('reports nothing for a moved file, it has its own one report (MergeSourceFileGone)', () => {
+    expect(reportableCause(mergeFileError('moved', new DOMException('x', 'NotFoundError')))).toBeNull();
+  });
   it('passes any other error through', () => {
     const err = new TypeError('x');
     expect(reportableCause(err)).toBe(err);

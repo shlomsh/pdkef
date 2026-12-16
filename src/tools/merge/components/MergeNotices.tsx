@@ -14,7 +14,7 @@ interface MergeNoticesProps {
   needsUnlock: NeedsUnlockView | null;
   probeSettled: boolean;
   failedEntry: FileEntry | null;
-  failedReason: 'encrypted' | 'unreadable' | 'offline' | null;
+  failedReason: 'encrypted' | 'unreadable' | 'moved' | 'offline' | null;
   otherError: boolean;
   unlockHref: string;
   onRemove: (id: number) => void;

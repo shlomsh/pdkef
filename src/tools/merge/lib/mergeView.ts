@@ -9,7 +9,7 @@ import type { MergeDraftSaveState } from '../hooks/useMergeDraft.ts';
 
 export interface FailedFile {
   failedEntry: FileEntry | null;
-  failedReason: 'encrypted' | 'unreadable' | 'offline' | null;
+  failedReason: 'encrypted' | 'unreadable' | 'moved' | 'offline' | null;
 }
 
 // MERGE-04: which file failed, and why. Inspection catches most cases

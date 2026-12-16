@@ -20,7 +20,7 @@ export interface GridSource {
   id: number;
   file: File;
   pageCount: number | null;
-  error: 'encrypted' | 'unreadable' | null;
+  error: 'encrypted' | 'unreadable' | 'moved' | null;
 }
 
 /** A fourth control in a cell's cluster: a link that saves something for that one page. */

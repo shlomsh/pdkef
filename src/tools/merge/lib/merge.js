@@ -7,6 +7,7 @@ import { throwIfAborted } from '#lib/output/abort.js';
 import { addImagePage, hasImageSignature } from '#lib/images/imagePage.js';
 import { hasPdfHeader } from '#lib/pdf/pdfHeader.ts';
 import { deriveFileKind, mimeTypeOf } from '#lib/handoff/fileKind.js';
+import { goneCauseOf } from './sourceFileGone.ts';
 
 export { mergedFileName };
 
@@ -26,6 +27,10 @@ async function loadSourceDoc(PDFDocument, file, bytes) {
   await addImagePage(doc, bytes, mimeTypeOf(file));
   return doc;
 }
+
+// A read the browser refuses because the file moved or changed on disk since it was added is the
+// person's to fix ('moved'); any other failure to read or parse is 'unreadable'.
+const readFailureReason = (cause) => (goneCauseOf(cause) ? 'moved' : 'unreadable');
 
 // Thrown by inspectPdf()/mergePdfs() for a source file that can't take part
 // in the merge, instead of a bare Error - the island needs fileIndex to
@@ -69,7 +74,7 @@ export async function inspectPdf(file, fileIndex = 0) {
   } catch (cause) {
     throw new MergeFileError(`Could not read file at index ${fileIndex}`, {
       fileIndex,
-      reason: 'unreadable',
+      reason: readFailureReason(cause),
       cause,
     });
   }
@@ -234,7 +239,7 @@ export async function mergePdfs(files, options = {}, onProgress, signal) {
     } catch (cause) {
       throw new MergeFileError(`Could not read file at index ${fileIndex}`, {
         fileIndex,
-        reason: 'unreadable',
+        reason: readFailureReason(cause),
         cause,
       });
     }

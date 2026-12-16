@@ -19,7 +19,7 @@ export interface MergeDraftEntry {
   /** From inspectPdf; null until read, same as PdfMergeTool's FileEntry. */
   pageCount: number | null;
   thumbnail: string | null;
-  error: 'encrypted' | 'unreadable' | null;
+  error: 'encrypted' | 'unreadable' | 'moved' | null;
 }
 
 export interface MergeDraftRestore {

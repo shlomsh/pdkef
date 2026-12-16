@@ -17,7 +17,7 @@ export interface FileEntry {
   thumbnail: string | null;
   /** MERGE-04: a file that cannot take part is kept in the list, marked, so
    * the error block and the row agree on which one it is. */
-  error: 'encrypted' | 'unreadable' | null;
+  error: 'encrypted' | 'unreadable' | 'moved' | null;
   /** MEM-44: an `unreadable` entry whose PDF engine could not be fetched offline, not a bad file. */
   offline?: boolean;
 }
