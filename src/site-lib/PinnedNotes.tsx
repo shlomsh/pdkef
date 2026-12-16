@@ -1,7 +1,7 @@
 // SEO-57: approved notes pinned beside the rating (RatingBoard.astro). The notes are read once at build and
 // arrive as props, so they are in the page's HTML and nothing is fetched. With none the board is the stars
 // alone. Most notes are a vote with no words.
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { TOOL_PAGES } from '#lib/app/toolIds.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
@@ -43,7 +43,7 @@ interface Props {
   /** Already the notes for this page's tool, newest first. */
   notes: readonly PinnedNote[];
   byLine: string;
-  /** The fold's button, closed and open. */
+  /** A note's button, closed and open. */
   more: string;
   less: string;
   locale?: string;
@@ -65,24 +65,15 @@ interface NoteProps {
   onToggle: () => void;
 }
 
-/** One paper. Words that do not fit are folded; then the whole paper is a button that lifts it over the board, larger. */
+/** One paper. The whole paper is a button that lifts it over the board, larger: the handwriting is small, so every
+ *  note opens, not only one whose words are cut. */
 function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, onToggle }: NoteProps) {
-  const words = useRef<HTMLParagraphElement>(null);
-  const [folds, setFolds] = useState(false);
-  useLayoutEffect(() => {
-    const el = words.current;
-    if (!el || open) return;
-    const measure = () => setFolds(el.scrollHeight > el.clientHeight + 1);
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [open]);
   const [before, after = ''] = byLine.split('{place}');
-  const classes = [styles.note, n.comment ? styles.worded : '', folds ? styles.folds : '', open ? styles.open : ''].filter(Boolean).join(' ');
+  const classes = [styles.note, n.comment ? styles.worded : '', open ? styles.open : ''].filter(Boolean).join(' ');
   return (
     <li class={classes}>
       {n.comment && (
-        <p ref={words} class={open ? styles.comment : `${styles.comment} ${styles.folded}`}>
+        <p class={open ? styles.comment : `${styles.comment} ${styles.folded}`}>
           {n.comment}
         </p>
       )}
@@ -126,7 +117,7 @@ function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, onT
           {formatMessage(after, { tool: toolLabel(n.tool) })}
         </p>
       </div>
-      {folds && <button type="button" class={styles.cover} aria-expanded={open} aria-label={open ? less : more} onClick={onToggle} />}
+      <button type="button" class={styles.cover} aria-expanded={open} aria-label={open ? less : more} onClick={onToggle} />
     </li>
   );
 }

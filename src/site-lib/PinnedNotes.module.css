@@ -16,6 +16,9 @@
   margin: 0;
   padding: 0.5rem 0 0;
 }
+/* An opened note grows inward from the board's edges; a transform origin takes only physical sides. */
+.list { --row-start: left; --row-end: right; }
+:global(html[dir="rtl"]) .list { --row-start: right; --row-end: left; }
 /* A board of nine: three across on a wide screen. On a narrow one it is two across by four down, so the ninth
    paper, which would sit alone in a fifth row, stays off (it is still in the page's HTML). */
 @media (min-width: 20rem) and (max-width: 47.99rem) { .list > .note:nth-child(n + 9) { display: none; } }
@@ -56,17 +59,16 @@
   .note.open:nth-child(n + 7) { align-self: end; }
 }
 
-/* A folded note is one big button: press anywhere and it lifts over the board, larger, while the others step back. */
-.folds { cursor: pointer; }
+/* A note is one big button: press anywhere and it lifts over the board, larger, while the others step back. */
 .cover { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; background: none; border: 0; cursor: pointer; }
 .cover:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 .note.open { z-index: 3; rotate: 0deg; scale: 1.25; box-shadow: var(--shadow-lg); }
-.note.open:nth-child(odd) { transform-origin: left center; }
-.note.open:nth-child(even) { transform-origin: right center; }
+.note.open:nth-child(odd) { transform-origin: var(--row-start) center; }
+.note.open:nth-child(even) { transform-origin: var(--row-end) center; }
 @media (min-width: 48rem) {
-  .note.open:nth-child(3n + 1) { transform-origin: left center; }
+  .note.open:nth-child(3n + 1) { transform-origin: var(--row-start) center; }
   .note.open:nth-child(3n + 2) { transform-origin: center; }
-  .note.open:nth-child(3n) { transform-origin: right center; }
+  .note.open:nth-child(3n) { transform-origin: var(--row-end) center; }
   .note.open { scale: 1.35; }
 }
 .lifted .note:not(.open) { filter: opacity(0.45); }

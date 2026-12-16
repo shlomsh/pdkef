@@ -95,29 +95,19 @@ describe('PinnedNotes', () => {
     expect(container!.querySelector('time')).toBeNull();
   });
 
-  it('folds a comment that does not fit and opens the whole note on click, and leaves a short one alone', () => {
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no layout, so scrollHeight and clientHeight are always 0
-    const tall = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(200);
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no layout, so scrollHeight and clientHeight are always 0
-    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(60);
-    mount([note('redact', 'a long story '.repeat(30)), note('merge', 'also long '.repeat(30))]);
-    const [first, second] = [...container!.querySelectorAll('li')];
-    const open = first!.querySelector('button')!;
-    expect(open.getAttribute('aria-label')).toBe('Read more');
-    expect(open.getAttribute('aria-expanded')).toBe('false');
-    act(() => open.click());
-    expect(open.getAttribute('aria-expanded')).toBe('true');
-    expect(open.getAttribute('aria-label')).toBe('Show less');
-    act(() => second!.querySelector('button')!.click());
-    expect(open.getAttribute('aria-expanded')).toBe('false');
+  it('opens any note on a click, long, short or wordless, one at a time', () => {
+    mount([note('redact', 'a long story '.repeat(30)), note('merge', 'Short'), { tool: 'split', stars: 5, country: 'KE' }]);
+    const buttons = [...container!.querySelectorAll('li')].map((li) => li.querySelector('button')!);
+    expect(buttons.filter(Boolean)).toHaveLength(3);
+    const open = () => buttons.map((b) => b.getAttribute('aria-expanded'));
+    expect(buttons[1]!.getAttribute('aria-label')).toBe('Read more');
+    act(() => buttons[1]!.click());
+    expect(open()).toEqual(['false', 'true', 'false']);
+    expect(buttons[1]!.getAttribute('aria-label')).toBe('Show less');
+    act(() => buttons[2]!.click());
+    expect(open()).toEqual(['false', 'false', 'true']);
     act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
-    expect(second!.querySelector('button')!.getAttribute('aria-expanded')).toBe('false');
-    act(() => render(null, container!));
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the same missing layout, a note that fits
-    tall.mockReturnValue(60);
-    mount([note('redact', 'Short')]);
-    expect(container!.querySelector('button')).toBeNull();
-    vi.restoreAllMocks();
+    expect(open()).toEqual(['false', 'false', 'false']);
   });
 
   it('shows markup in a comment as text', () => {
