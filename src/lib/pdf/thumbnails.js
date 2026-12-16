@@ -77,7 +77,8 @@ async function openPdfWithRepair(lib, file, purpose, deadlineEvent) {
       });
       return { loadingTask, pdf };
     } catch (error) {
-      await loadingTask.destroy().catch(() => {}); // expected: the open already failed, teardown is best effort
+      // expected: the open already failed, so a failing teardown adds nothing to report
+      await loadingTask.destroy().catch(() => {});
       throw error;
     }
   };
