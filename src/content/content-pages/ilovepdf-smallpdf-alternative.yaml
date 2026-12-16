@@ -21,6 +21,7 @@
 # Smallpdf
 #   https://smallpdf.com/support             2 conversions a day without a paid account
 #   https://smallpdf.com/merge-pdf           cloud processing, deleted after one hour, OCR and Office tools
+#   https://smallpdf.com/privacy             user files deleted within one hour unless saved to file storage
 #   https://smallpdf.com/pricing             "Limited document downloads"; Pro $108 billed yearly; OCR,
 #                                            text editing, strong compression are Pro
 #   https://smallpdf.com/terms               renews automatically; trial needs payment details and is
@@ -130,7 +131,7 @@ sections:
         rows:
           - ['PDkef', 'Stays in your browser', 'The same browser, or installed as an app', 'Stays on the phone, in its browser']
           - ['iLovePDF', 'Uploaded, deleted within 2 hours, signed documents kept longer', 'Your computer, it says, except some online tools', 'On the phone or its servers, depending on the tool']
-          - ['Smallpdf', 'Uploaded, removed after one hour', 'Windows: your PC, it says', 'Store listings: files are uploaded and may be collected']
+          - ['Smallpdf', 'Uploaded, removed after one hour unless you save it', 'Windows: your PC, it says', 'Store listings: files are uploaded and may be collected']
           - ['Adobe Acrobat', 'Uploaded, deleted unless you sign in to save it', 'Compresses on your computer, it says', 'Play listing: may collect files and documents']
           - ['PDF24', 'Uploaded, removed within an hour', 'Windows: your PC, it says', 'No app of its own']
           - ['Sejda', 'Uploaded, deleted after 2 hours', 'Your computer, it says', 'Not checked']
@@ -231,7 +232,7 @@ faq:
   - question: 'Do the other tools keep my files?'
     answer: >-
       For the web versions, as of 16 December 2026, their own pages said files are removed after one hour at
-      Smallpdf, within an hour at PDF24, within 2 hours at iLovePDF, after 2 hours at Sejda, and at
+      Smallpdf unless you save them, within an hour at PDF24, within 2 hours at iLovePDF, after 2 hours at Sejda, and at
       Adobe unless you sign in to save them. iLovePDF keeps signed documents longer.
   - question: 'Do their desktop and phone apps upload your files?'
     answer: >-
