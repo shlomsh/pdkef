@@ -64,6 +64,49 @@ describe('watchStep', () => {
     expect(reportError).toHaveBeenCalledTimes(1);
   });
 
+  it('counts only visible time: nothing while hidden, a report once the limit of visible time has passed', () => {
+    let t = 0;
+    setVisibility('hidden');
+    watchStep('sign_form_detection', 'stall_fields', new TestStalled(1000), () => t);
+    t = 10_000;
+    vi.advanceTimersByTime(10_000);
+    expect(reportError).not.toHaveBeenCalled();
+    setVisibility('visible');
+    t = 10_999;
+    vi.advanceTimersByTime(999);
+    expect(reportError).not.toHaveBeenCalled();
+    t = 11_000;
+    vi.advanceTimersByTime(1);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const error = vi.mocked(reportError).mock.calls[0][1] as CodeError;
+    expect(error.facts).toMatchObject({ limit_ms: 1000, elapsed_ms: 11_000, away_ms: 10_000 });
+  });
+
+  it('treats a timer that fires 10 minutes late (a sleeping laptop) as time away, and waits another full span', () => {
+    let t = 0;
+    watchStep('sign_form_detection', 'stall_fields', new TestStalled(1000), () => t);
+    t = 600_000;
+    vi.advanceTimersByTime(1000);
+    expect(reportError).not.toHaveBeenCalled();
+    t = 601_000;
+    vi.advanceTimersByTime(1000);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const error = vi.mocked(reportError).mock.calls[0][1] as CodeError;
+    expect(error.facts).toMatchObject({ limit_ms: 1000, away_ms: 599_000 });
+  });
+
+  it('done() while hidden: no report when the page shows again, and no listener left', () => {
+    const removed = vi.spyOn(document, 'removeEventListener');
+    setVisibility('hidden');
+    const w = watchStep('sign_form_detection', 'stall_fields', new TestStalled(1000));
+    w.done();
+    expect(removed.mock.calls.filter(([type]) => type === 'visibilitychange')).toHaveLength(1);
+    setVisibility('visible');
+    vi.advanceTimersByTime(5000);
+    expect(reportError).not.toHaveBeenCalled();
+    removed.mockRestore();
+  });
+
 
   it('still reports when the timer is only slightly late', () => {
     let clock = 0;
