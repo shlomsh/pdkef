@@ -1649,6 +1649,32 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     expect(await response.text()).toBe('cached sign page');
   });
 
+  // MEM-41: the browser may stop and restart the active worker between the takeover page's reloads.
+  // Were the cooldown only in memory, every reload would get the takeover page again, for good.
+  it('keeps the cooldown across a worker restart, so the takeover page cannot reload a tab forever', async () => {
+    const first = await build();
+    await dispatchFetch(first.worker, nav);
+    const restarted = await build();
+    const { response } = await dispatchFetch(restarted.worker, nav);
+    expect(restarted.sent.length).toBe(0);
+    expect(await response.text()).toBe('cached sign page');
+  });
+
+  it('asks again once the remembered takeover is older than the cooldown', async () => {
+    const { worker, sent } = await build();
+    await worker.store('https://pdkef.test/__pdkef/last-takeover/', new Response(String(Date.now() - 11_000)));
+    const { response } = await dispatchFetch(worker, nav);
+    expect(sent).toHaveLength(1);
+    expect(await response.text()).toContain('http-equiv="refresh"');
+  });
+
+  it('ignores a remembered takeover from the future (a clock set back), rather than never asking', async () => {
+    const { worker, sent } = await build();
+    await worker.store('https://pdkef.test/__pdkef/last-takeover/', new Response(String(Date.now() + 3_600_000)));
+    await dispatchFetch(worker, nav);
+    expect(sent).toHaveLength(1);
+  });
+
   it('posts nothing to the waiting worker while offline, and serves the cached page', async () => {
     const { worker, sent } = await build();
     worker.self.navigator.onLine = false;

@@ -123,6 +123,10 @@ const TAKEOVER_TIMEOUT_MS = 3000;
 // Activation waits for the old worker to go idle; were every navigation in
 // that window answered with another takeover page, it would never go idle.
 const TAKEOVER_COOLDOWN_MS = 10_000;
+// MEM-41: when the last takeover page was handed out, kept in this build's cache so the cooldown
+// survives the browser stopping and restarting this worker between the page's reloads. Without it
+// a restarted worker hands out the takeover page again on every reload, and the tab never settles.
+const LAST_TAKEOVER_PATH = '/__pdkef/last-takeover/';
 // After a refusal because a tab did not answer (frozen, or on a build from
 // before MEM-10), navigations skip the question for this long rather than
 // each waiting out BUSY_TIMEOUT_MS again.
@@ -1471,6 +1475,30 @@ async function handleUpdateStatus(event) {
 // fall through to the normal navigation handling.
 let lastTakeoverAt = -Infinity;
 let lastUnansweredAt = -Infinity;
+
+// The later of the in-memory and the remembered takeover time. A remembered time in the future
+// (the clock was set back) is ignored, so it can never hold an update back for good.
+async function lastTakeover(now) {
+  try {
+    const cache = await caches.open(CACHE_VERSION);
+    const stored = await cache.match(resolve(LAST_TAKEOVER_PATH));
+    const at = stored ? Number(await stored.text()) : NaN;
+    return Number.isFinite(at) && at <= now ? Math.max(at, lastTakeoverAt) : lastTakeoverAt;
+  } catch {
+    return lastTakeoverAt;
+  }
+}
+
+async function rememberTakeover(at) {
+  lastTakeoverAt = at;
+  try {
+    const cache = await caches.open(CACHE_VERSION);
+    await cache.put(resolve(LAST_TAKEOVER_PATH), new Response(String(at)));
+  } catch {
+    // Best effort: the in-memory cooldown still holds while this worker runs.
+  }
+}
+
 async function trySilentTakeover() {
   try {
     const waiting = self.registration?.waiting;
@@ -1478,8 +1506,8 @@ async function trySilentTakeover() {
     // Offline the answer is no, so the waiting worker is not even woken.
     if (self.navigator?.onLine === false) return null;
     const now = Date.now();
-    if (now - lastTakeoverAt < TAKEOVER_COOLDOWN_MS) return null;
     if (now - lastUnansweredAt < UNANSWERED_COOLDOWN_MS) return null;
+    if (now - await lastTakeover(now) < TAKEOVER_COOLDOWN_MS) return null;
     const channel = new MessageChannel();
     const reply = new Promise((resolvePromise) => {
       channel.port1.onmessage = (message) => resolvePromise(message.data);
@@ -1490,7 +1518,7 @@ async function trySilentTakeover() {
     channel.port1.close();
     if (answer?.silent > 0) lastUnansweredAt = Date.now();
     if (!answer?.ok) return null;
-    lastTakeoverAt = Date.now();
+    await rememberTakeover(Date.now());
     return takeoverResponse();
   } catch {
     return null;
