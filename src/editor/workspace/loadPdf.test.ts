@@ -388,7 +388,13 @@ describe('loadPdf lifecycle', () => {
 
       it('a tab hidden when the open starts is hidden', async () => {
         stubVisibility('hidden');
-        expect(await timedOut()).toMatchObject({ hidden: 'yes' });
+        // The open limit waits while hidden, so the tab must show again for the limit to run out.
+        const open = await timedOut({}, () => {
+          vi.advanceTimersByTime(30_000);
+          stubVisibility('visible');
+          globalThis.document.dispatchEvent(new Event('visibilitychange'));
+        });
+        expect(open).toMatchObject({ hidden: 'yes' });
       });
 
       it('a tab hidden mid-open is hidden, even if it came back', async () => {
@@ -415,8 +421,9 @@ describe('loadPdf lifecycle', () => {
         try {
           await loadPdf(options());
           const added = add.mock.calls.filter(([type]) => type === 'visibilitychange');
-          expect(added).toHaveLength(1);
-          expect(remove).toHaveBeenCalledWith('visibilitychange', added[0][1]);
+          // The open's own facts and the open limit's clock each listen, and each stops.
+          expect(added).toHaveLength(2);
+          for (const [, listener] of added) expect(remove).toHaveBeenCalledWith('visibilitychange', listener);
         } finally {
           add.mockRestore();
           remove.mockRestore();
@@ -433,8 +440,9 @@ describe('loadPdf lifecycle', () => {
           void loadPdf(options());
           vi.advanceTimersByTime(20_001);
           const added = add.mock.calls.filter(([type]) => type === 'visibilitychange');
-          expect(added).toHaveLength(1);
-          expect(remove).toHaveBeenCalledWith('visibilitychange', added[0][1]);
+          // The open's own facts and the open limit's clock each listen, and each stops.
+          expect(added).toHaveLength(2);
+          for (const [, listener] of added) expect(remove).toHaveBeenCalledWith('visibilitychange', listener);
         } finally {
           add.mockRestore();
           remove.mockRestore();
