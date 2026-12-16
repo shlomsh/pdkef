@@ -22,7 +22,7 @@ describe('reportSourceFileGone', () => {
     expect(reportError).toHaveBeenCalledTimes(1);
     const [, err, step] = vi.mocked(reportError).mock.calls[0];
     expect(step).toBe('merge_source_gone');
-    expect(diagnosisOf(err)?.facts).toMatchObject({ cause: 'not_found', file_index: 2, files: 5, bytes: 4 });
+    expect(diagnosisOf(err)?.facts).toMatchObject({ cause: 'not_found', file_index: 2, files: 5, bytes: 'under_1mb' });
     expect(JSON.stringify(diagnosisOf(err))).not.toContain('secret-name');
   });
 
