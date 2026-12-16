@@ -15,7 +15,7 @@ export default function PenHint({ marker, text }: { marker: Marker; text: string
       ) : (
         <i class={styles.glyph} data-marker-underline aria-hidden="true" style={{ background: badge.ink }} />
       )}
-      <span>{text}</span>
+      <span class={styles.words}>{text}</span>
     </span>
   );
 }

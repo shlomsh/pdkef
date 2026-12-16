@@ -44,6 +44,30 @@ for (const size of [{ width: 402, height: 874 }, { width: 375, height: 812 }]) {
     const bar = page.locator('[data-editor-toolbar]');
     await expectControlsSized(bar, { selector: ':scope > *', minWidth: 44, minHeight: 44 });
     await expectControlsSized(bar, { selector: 'svg', minWidth: 8, minHeight: 8 });
+
+    // READ-29: the Full screen chip shares the file line with the name and the pen hint. It makes the card no taller,
+    // the name keeps its floor, and the finger still gets 44 px.
+    const line = await page.evaluate(() => {
+      const row = document.querySelector('[data-file-identity]');
+      const aside = row.querySelector('[data-shell-aside]');
+      const chip = aside.querySelector('[data-fullscreen-toggle]');
+      const withChip = row.getBoundingClientRect().height;
+      aside.style.display = 'none';
+      const without = row.getBoundingClientRect().height;
+      aside.style.display = '';
+      return {
+        withChip, without,
+        name: row.firstElementChild.getBoundingClientRect().width,
+        floor: Math.min(8.5 * parseFloat(getComputedStyle(document.documentElement).fontSize), 0.4 * row.clientWidth),
+        hit: parseFloat(getComputedStyle(chip, '::before').height),
+        chipRight: chip.getBoundingClientRect().right,
+        rowRight: row.getBoundingClientRect().right,
+      };
+    });
+    expect(line.withChip, 'the chip adds no height to the file line').toBeLessThanOrEqual(line.without + 1);
+    expect(line.name, 'the file name keeps its floor').toBeGreaterThanOrEqual(line.floor - 1);
+    expect(line.hit).toBeGreaterThanOrEqual(44);
+    expect(line.chipRight).toBeLessThanOrEqual(line.rowRight + 0.5);
   });
 }
 

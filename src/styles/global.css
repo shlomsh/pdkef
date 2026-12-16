@@ -101,8 +101,9 @@
      header's link chips and Highlight's Full screen chip (READ-29) wear it. */
   --color-paper: #fff0e4;
   --color-paper-edge: #f0d8c4;
-  /* Clay, from the paper family: the third file-tag colour. 3.5:1 on white, so
-     it holds as a 4px band and a 10px square, never as text. */
+  /* Clay, from the paper family: the third file-tag colour and the corners of
+     Highlight's Full screen chip. 3.5:1 on white, so it holds as a 4px band, a
+     10px square or an icon's stroke, never as text. */
   --color-clay: #b97a50;
   /* Keep the surface accent and readable foreground separate. The original
      primary is already AA against white button labels, but misses AA when it

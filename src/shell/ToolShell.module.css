@@ -355,9 +355,11 @@
   gap: var(--space-2);
 }
 
+/* READ-29: Highlight's Full screen chip shares the row, so the name keeps a floor and the hint gives way first
+   (at 390px it reads "Swipe"); the name still cuts in the middle inside its floor. */
 .editor.status-beside .text {
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: min(8.5rem, 40%);
 }
 
 .editor.status-beside .identity:has([data-status-active]) .text {
@@ -365,7 +367,7 @@
 }
 
 .editor.status-beside .status {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   max-width: 60%;
   min-width: 0;
   white-space: nowrap;

@@ -1,5 +1,7 @@
 /* The dot and glyph are the marker button's badge (MarkerButton.module.css), inline on the hint's text. */
-.hint { display: inline-flex; align-items: baseline; gap: 0.4em; }
+.hint { display: inline-flex; align-items: baseline; gap: 0.4em; max-width: 100%; }
+/* READ-29: beside the Full screen chip on a phone the hint gives way first, so the words end in an ellipsis. */
+.words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dot,
 .glyph { flex: none; display: inline-block; align-self: center; }
 .dot {
