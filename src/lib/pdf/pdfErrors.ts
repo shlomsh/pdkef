@@ -1,4 +1,5 @@
 import { DocumentError } from '../telemetry/diagnosedError.ts';
+import type { Facts } from '../telemetry/diagnosedError.ts';
 
 /** Opening a PDF (pdf.js import, parse or permissions) hit its time limit. `purpose` is a code-shaped name for the caller. */
 export class PdfOpenTimedOut extends DocumentError {
