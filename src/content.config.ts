@@ -45,7 +45,6 @@ const plain = (min: number, max: number) =>
       }
     });
 
-/** Body copy: `<strong>` and `<a href="...">`, nothing else. */
 // A table cell may carry a link, so its limit counts what is read, not the markup.
 const cell = z
   .string()
@@ -59,6 +58,7 @@ const cell = z
     }
   });
 
+/** Body copy: `<strong>` and `<a href="...">`, nothing else. */
 const inline = (min: number, max: number) =>
   z
     .string()

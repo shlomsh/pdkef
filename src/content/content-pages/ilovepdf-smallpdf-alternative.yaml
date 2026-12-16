@@ -16,7 +16,7 @@
 #   watermarks free files, so the page claims nothing about that.
 #
 # CamScanner (in the scanning section; Shlomi, 2026-12-16)
-#   https://www.camscanner.com/faq           removing the "Created by CamScanner" mark means buying the
+#   https://www.camscanner.com/faq           lists OCR (image to text) among its tools; removing the "Created by CamScanner" mark means buying the
 #                                            paid version or Premium
 #   https://play.google.com/store/apps/details?id=com.intsig.camscanner        contains ads, in-app purchases
 #   https://play.google.com/store/apps/datasafety?id=com.intsig.camscanner     may collect files and docs
@@ -64,6 +64,7 @@
 #   https://help.pdf24.org/en/pdf24-for-mac-linux-portable/      no app in the App Store or Google Play
 # Sejda
 #   https://www.sejda.com/pricing            no signup, paid limits, web runs on its servers; $5 week pass paid once,
+#                                            monthly and yearly plans recurring,
 #                                            $63 a year recurring
 #   https://www.sejda.com/merge-pdf          files uploaded, deleted after 2 hours, 50 pages or 50 MB, 3 tasks an hour
 #   https://www.sejda.com/desktop            local processing, Mac, Windows, Linux; free: 3 tasks a day,
@@ -159,7 +160,7 @@ sections:
         stack: true
         headers: ['Tool', 'Web', 'Desktop app', 'Phone']
         rows:
-          - ['PDkef', 'Never leaves your computer, the work runs in your browser', 'The same browser, or installed as an app', 'Stays on the phone, in its browser']
+          - ['PDkef', 'Stays on your computer unless you save it to your own Drive', 'The same browser, or installed as an app', 'Stays on the phone, in its browser']
           - ['iLovePDF', 'Uploaded, deleted within 2 hours, signed documents kept longer', 'Your computer, it says, except some online tools', 'On the phone or its servers, depending on the tool']
           - ['Smallpdf', 'Uploaded, removed after one hour unless you save it', 'Windows: your PC, it says', 'Store listings: files are uploaded and may be collected']
           - ['Adobe Acrobat', 'Uploaded, deleted unless you sign in to save it', 'Compresses on your computer, it says', 'Play listing: may collect files and documents']
@@ -269,7 +270,7 @@ faq:
   - question: 'Where do the free versions of these tools stop?'
     answer: >-
       As of 16 December 2026: Smallpdf allows 2 conversions a day, Sejda 3 tasks an hour on the web,
-      a free Adobe account one premium task every 30 days with a free account, and iLovePDF shows ads and limits
+      Adobe one premium task every 30 days with a free account, and iLovePDF shows ads and limits
       files and sizes per tool. PDF24 has no daily count and runs on ads. PDkef has no count, no
       paid plan and no ads.
   - question: 'Is there a free Smallpdf alternative without a daily limit?'
