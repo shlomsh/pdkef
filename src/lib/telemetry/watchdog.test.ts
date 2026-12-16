@@ -225,6 +225,21 @@ describe('withDeadline with a ceiling (PDK-147)', () => {
     expect(reportError).toHaveBeenCalledTimes(1);
   });
 
+  it('counts one hour of sleep once when the silence and the ceiling both fire an hour late in the same batch', async () => {
+    let t = 0;
+    const out = withDeadline(new Promise(() => {}), new TestTimedOut(30_000), 'pdf_tool_run', 'deadline_x', { now: () => t, max: 40_000 });
+    const caught = out.catch((e: unknown) => e);
+    t = 3_600_000;
+    vi.advanceTimersByTime(40_000);
+    expect(reportError).not.toHaveBeenCalled();
+    t = 3_630_000; // 30 s of visible time after waking
+    vi.advanceTimersByTime(30_000);
+    expect(((await caught) as Error).name).toBe('TestTimedOut');
+    const error = vi.mocked(reportError).mock.calls[0][1] as CodeError;
+    expect(error.facts).toMatchObject({ by: 'silence' });
+    expect(Math.abs((error.facts.away_ms as number) - 3_600_000)).toBeLessThan(60_000);
+  });
+
   it('leaves work that finishes before the ceiling alone', async () => {
     let finish: (v: number) => void = () => {};
     const out = withDeadline(new Promise<number>((r) => { finish = r; }), new TestTimedOut(1000), 'pdf_tool_run', 'deadline_x', { max: 5000 });

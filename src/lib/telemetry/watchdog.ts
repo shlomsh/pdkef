@@ -23,6 +23,9 @@ function awayClock(now: () => number) {
   let hiddenMs = 0;
   let hiddenSince: number | null = pageHidden() ? start : null;
   let sleepMs = 0;
+  // Where sleep was last booked (the time and the hidden total then), so a second span that fires in the same
+  // late batch books only the part of its own lateness not yet booked.
+  let booked: { until: number; hidden: number } | null = null;
   const waiting = new Set<() => void>();
   const onVisibility = () => {
     const t = now();
@@ -51,7 +54,9 @@ function awayClock(now: () => number) {
     /**
      * Calls `up` once `limit` of visible-awake time has passed since the span began (or was restarted), and only
      * while the page is visible: a hidden page arms nothing and waits for it to show again. A late fire is a sleep,
-     * counted as away, and the span then starts again.
+     * counted as away, and the span then starts again. Tradeoff: a sleep cannot be told from a main thread blocked
+     * for more than LATE_FIRE_MS without a heartbeat, so a visible tab that blocks that long over and over keeps
+     * restarting the span; we prefer retrying after a sleep to failing a person's work for one.
      */
     span(limit: number, up: () => void) {
       let from = visible();
@@ -71,9 +76,11 @@ function awayClock(now: () => number) {
         const due = now() + remaining;
         const hiddenAtArm = hiddenTotal();
         timer = setTimeout(() => {
-          const late = now() - due;
-          if (late > LATE_FIRE_MS) {
-            sleepMs += Math.max(0, late - (hiddenTotal() - hiddenAtArm));
+          const at = now();
+          if (at - due > LATE_FIRE_MS) {
+            const [since, hiddenAtSince] = booked && booked.until > due ? [booked.until, booked.hidden] : [due, hiddenAtArm];
+            sleepMs += Math.max(0, at - since - (hiddenTotal() - hiddenAtSince));
+            booked = { until: at, hidden: hiddenTotal() };
             from = visible();
           }
           arm();
@@ -87,6 +94,24 @@ function awayClock(now: () => number) {
         },
         stop: unwait,
       };
+    },
+  };
+}
+
+/**
+ * Calls `up` once `limitMs` of visible, awake time has passed (see `awayClock`); `stop()` cancels it. For callers
+ * that run their own limit, such as the editor's open, and must not fail a person who looked away.
+ */
+export function visibleTimeout(limitMs: number, up: () => void, now: () => number = () => performance.now()): { stop(): void } {
+  const clock = awayClock(now);
+  const span = clock.span(limitMs, () => {
+    clock.stop();
+    up();
+  });
+  return {
+    stop() {
+      span.stop();
+      clock.stop();
     },
   };
 }
@@ -140,7 +165,8 @@ export function watchStep(
  * its normal error instead of waiting forever and we learn where it stopped. The error is made when the limit
  * is set, by the caller, so its stack names the caller. Every limit counts only time the page is visible and the device awake: a hidden
  * page never rejects or reports (the limit resumes for the remainder when it shows again), and a timer that fires long after
- * its deadline (a sleeping laptop) starts the span again rather than failing work that was simply paused. With `progress`,
+ * its deadline (a sleeping laptop) starts the span again rather than failing work that was simply paused (a main thread
+ * blocked that long looks the same, so a visible tab that keeps blocking for 5 s or more keeps restarting it: a deliberate tradeoff). With `progress`,
  * the limit is on silence, not on total time: the caller hooks the given `restart` to whatever says the work
  * is still moving (pdf.js loading progress, a worker's heartbeat), so slow work that keeps moving never fails
  * and only a real hang does. A signal proves only that something is alive, not that this work moves (a worker's
