@@ -82,7 +82,7 @@ Open before the next wave:
 | `src/tools/sign/e2e/field-move-scroll.spec.js:371` | unsure | Playwright spec: record 'scroll' events and scrollY change instead of wrapping window.scrollTo; weaker for a no-op scroll. |
 | `src/tools/sign/hooks/useAutoFontProvisioning.test.jsx:58` | no | Drop mockResolvedValueOnce: second render runs before the real call rejects, so spy-through passes (run, 6 of 6 green). |
 
-## Would go with a real matchMedia in the test setup (42)
+## Would go with a real matchMedia in the test setup (40)
 
 | Site | Reason true | How |
 | --- | --- | --- |
@@ -105,9 +105,7 @@ Open before the next wave:
 | `src/tools/highlight/components/PrintMenu.test.tsx:92` | yes | matchMedia answering (pointer: fine) from window state a test sets. |
 | `src/tools/highlight/components/PrintMenu.test.tsx:119` | yes | matchMedia answering (pointer: fine) from window state a test sets. |
 | `src/tools/highlight/components/capsule/ReadingCapsule.test.tsx:14` | yes | Window-size model: innerWidth plus resize event set by the test, same env as matchMedia. |
-| `src/tools/highlight/hooks/useLampEntrance.test.tsx:66` | yes | matchMedia evaluating prefers-reduced-motion from window state. |
 | `src/tools/highlight/hooks/useMarkerArming.test.tsx:26` | yes | matchMedia that answers (pointer: coarse) false from window state a test sets. |
-| `src/tools/highlight/lib/lampEntrance/lampDom.test.tsx:14` | yes | matchMedia that evaluates prefers-reduced-motion against window state the test sets. |
 | `src/tools/merge/hooks/useLinkedHighlight.test.tsx:43` | yes | matchMedia evaluating per-test queries from window state. |
 | `src/tools/merge/hooks/useLinkedHighlight.test.tsx:43` | yes | matchMedia evaluating per-test queries from window state. |
 | `src/tools/redact/components/RedactBox.floating.test.tsx:19` | yes | fine pointer through a matchMedia that evaluates queries against a window state |
@@ -277,7 +275,7 @@ Open before the next wave:
 | `src/tools/sign/PdfSignTool.test.tsx:28` | unsure | Export takes a source a held read can stall; failures from real input (emoji, offline font) cover some, a plain Error has no real cause. |
 | `src/tools/split/PdfSplitTool.load.test.tsx:55` | yes | Page loader takes a Blob so a held file can stall it. |
 
-## Stays: needs a browser test, not core to a tool (96)
+## Stays: needs a browser test, not core to a tool (90)
 
 | Site | Reason true | How |
 | --- | --- | --- |
@@ -353,18 +351,12 @@ Open before the next wave:
 | `src/tools/highlight/components/RestToolbar.test.tsx:237` | yes | documentElement.clientWidth needs a real page width; chrome. |
 | `src/tools/highlight/hooks/useBoardPan.test.tsx:68` | yes | Hidden page needs a real browser (CDP emulation); Space-pan reset on hide is chrome. |
 | `src/tools/highlight/hooks/useHighlightComments.test.tsx:25` | yes | Comment rail width needs real layout and a reporting ResizeObserver; side-rail layout is not core. |
-| `src/tools/highlight/hooks/useLampEntrance.test.tsx:41` | yes | Boxes and offsets need real layout; lamp entrance is decoration. |
-| `src/tools/highlight/hooks/useLampEntrance.test.tsx:43` | yes | Boxes and offsets need real layout; lamp entrance is decoration. |
-| `src/tools/highlight/hooks/useLampEntrance.test.tsx:59` | yes | Chromium has real animate, but lamp entrance is decoration. |
 | `src/tools/highlight/hooks/useMarkSwipe.test.tsx:264` | yes | visualViewport scale needs a real pinch (CDP page scale); sideways pan on a zoomed phone is an edge. |
 | `src/tools/highlight/hooks/useNoteFocusOut.test.tsx:99` | yes | Real window focus loss needs Chromium; closing a note on focus-out is chrome. |
 | `src/tools/highlight/lib/enhance/assessor.test.ts:27` | yes | Real worker death: dispatch a real ErrorEvent on a spy-through Worker in Chromium; fallback robustness, not core. |
 | `src/tools/highlight/lib/enhance/assessor.test.ts:37` | yes | Real worker death: dispatch a real ErrorEvent on a spy-through Worker in Chromium; fallback robustness, not core. |
 | `src/tools/highlight/lib/enhance/readScan.test.ts:128` | yes | Real worker path needs Chromium (assessor.browser.test covers the worker); crooked-scan hint is not core. |
 | `src/tools/highlight/lib/enhance/readScan.test.ts:136` | yes | A module worker that cannot start cannot be made in Chromium either; fallback robustness, not core. |
-| `src/tools/highlight/lib/lampEntrance/lampDom.test.tsx:9` | yes | Real layout needs Chromium; lamp/hint/position detail is chrome, not core. Double stays. |
-| `src/tools/highlight/lib/lampEntrance/lampPlayer.test.ts:10` | yes | Chromium has real Element.animate, but lamp entrance animation is decoration, not core. Double stays. |
-| `src/tools/highlight/lib/lampEntrance/lampPlayer.test.ts:17` | yes | Chromium has real Element.animate, but lamp entrance animation is decoration, not core. Double stays. |
 | `src/tools/redact/hooks/useRedactFinish.test.tsx:152` | yes | real window.open needs Chromium; Drive tab chrome, not core |
 | `src/tools/redact/hooks/useSavedFileCheck.test.tsx:103` | yes | needs a real failed dynamic import in Chromium; deploy-staleness recovery, not core |
 | `src/tools/scan/hooks/usePinchZoom.test.tsx:22` | unsure | Needs a real track with zoom capability (Chromium fake device PTZ, unverified) in a new browser test; pinch zoom is an extra, not core. |

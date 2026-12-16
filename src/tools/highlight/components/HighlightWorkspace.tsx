@@ -21,7 +21,6 @@ import DownloadDone from './DownloadDone.tsx';
 import type { useSaveToDrive } from '#shell/pageWorkspace/useSaveToDrive.ts';
 import DriveSaveMenu from '#shell/DriveSaveMenu.tsx';
 import FullscreenChip from './FullscreenChip.tsx';
-import LampStage from './LampStage.tsx';
 import ToolShell, { FILE_ACTIONS, useToolShell } from '#shell/ToolShell.tsx';
 import { englishShellMessages } from '#shell/shellMessages.ts';
 import PrintMenu, { PrintDropdown } from './PrintMenu.tsx';
@@ -83,11 +82,13 @@ interface HighlightWorkspaceProps {
   fullscreen: boolean;
   /** The lamp stands in for fullscreen: iPhone Safari has none, and a wheel or a refused request gets none. */
   pseudoFullscreen: boolean;
+  /** The lamp has been on since the tool opened: the tile row then fades back in as the lamp goes (READ-29). */
+  lampSeen?: boolean;
   onToggleFullscreen(): void;
 }
 
 /** The page column: the card at its own width, or in the reading lamp a board the reader pans and zooms. */
-export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
+export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, lampSeen = false, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const { scrollEvents, pagePressEvents } = useMemo(() => ({ scrollEvents: emitter<[number]>(), pagePressEvents: emitter<[]>() }), []);
   const currentPage = useCurrentPage({ active: fullscreen, rootRef: workspaceRef, pageRefs, numPages });
@@ -158,8 +159,9 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
 
   return (
     <>
-    {/* Stays mounted in the lamp, hidden: the page's restore veil lifts only while a [data-tool-shell] exists. The lamp's exit slides it back in. */}
-    <div hidden={fullscreen} style={fullscreen ? undefined : { display: 'contents' }} data-lamp-part="site">
+    {/* Stays mounted in the lamp, hidden: the page's restore veil lifts only while a [data-tool-shell] exists. Once the lamp has
+        been on, the row fades back in as it shows again (READ-29); on the tool's first showing it does not. */}
+    <div hidden={fullscreen} style={fullscreen ? undefined : { display: 'contents' }} class={styles.site} data-lamp-site data-lamp-returned={lampSeen || undefined}>
       <TileRow
         marks={marks} undo={undo} redo={redo} touch={touch} mark={fullscreen ? undefined : mark} printMenu={{ ...printMenu, open: printMenu.open && !fullscreen }} withComments={withComments}
         onPrintOpenChange={setPrintOpen} onToggleView={toggleView} onDownload={onDownload} doneName={doneName} onCloseDone={onCloseDone} drive={drive} shareProps={shareProps}
@@ -170,7 +172,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
       ref={setWorkspace} role="region" aria-label={fileName} data-workspace data-mark-open={openMarks.openId ? '' : undefined} data-lamp={fullscreen || undefined} data-pseudo-fullscreen={pseudoFullscreen || undefined}
     >
       {fullscreen && (
-        <div class={styles.floating} data-lamp-part="capsule">
+        <div class={styles.floating}>
           <ReadingCapsule
             fileName={fileName} page={currentPage} pageCount={numPages}
             onJumpToPage={(n) => pageRefs.current[n - 1]?.scrollIntoView()}
@@ -185,7 +187,6 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
       )}
       {fullscreen && <PrintMenu {...printMenu} />}
       {print.sheets}
-      <LampStage />
       <div className={fullscreen ? `${styles.board} ${styles.lampBoard}` : styles.board} data-lamp-part="board" style={{ width: `${fullscreen ? zoom.board.boardWidth : columnW}px` }}>
       <div
         className={styles.column} ref={columnRef}

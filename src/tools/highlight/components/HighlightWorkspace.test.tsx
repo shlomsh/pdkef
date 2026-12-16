@@ -33,8 +33,9 @@ afterEach(() => {
 });
 
 let redraw: (level: number) => void = () => {};
+let redrawLamp: (on: boolean) => void = () => {};
 
-function mount(lamp: { fullscreen: boolean; pseudoFullscreen: boolean }, elements: EditorElement[] = [], onToggleFullscreen = vi.fn()) {
+function mount(lampAt: { fullscreen: boolean; pseudoFullscreen: boolean; lampSeen?: boolean }, elements: EditorElement[] = [], onToggleFullscreen = vi.fn()) {
   const zoomAt = (level: number) => ({
     zoom: level, setting: 'width', pages: [], board: { boardWidth: 0, slack: 0 },
     apply: vi.fn(), step: vi.fn(), actual: vi.fn(),
@@ -43,6 +44,7 @@ function mount(lamp: { fullscreen: boolean; pseudoFullscreen: boolean }, element
     state: { elements }, marker: DEFAULT_MARKER, rearm: vi.fn(), logAction: vi.fn(),
     dispatch: vi.fn(), undo: vi.fn(), redo: vi.fn(), canUndo: false, canRedo: false,
   } as unknown as Parameters<typeof HighlightWorkspace>[0]['marks'];
+  let lamp = lampAt;
   container = document.createElement('div');
   document.body.appendChild(container);
   const draw = (level: number) => act(() => render(
@@ -54,6 +56,7 @@ function mount(lamp: { fullscreen: boolean; pseudoFullscreen: boolean }, element
     container!,
   ));
   redraw = draw;
+  redrawLamp = (on) => { lamp = { ...lamp, fullscreen: on, pseudoFullscreen: false, ...(on ? { lampSeen: true } : {}) }; draw(1); };
   draw(1);
   return container.querySelector<HTMLElement>('[data-workspace]')!;
 }
@@ -106,6 +109,16 @@ describe('HighlightWorkspace', () => {
     act(() => render(null, container!));
     mount({ fullscreen: true, pseudoFullscreen: false });
     expect(container!.querySelector('[data-fullscreen-toggle]')!.closest('[hidden]')).not.toBeNull();
+  });
+
+  it('the lamp has no cord stage left, and the tile row fades back only after the lamp has been on (READ-29)', () => {
+    mount({ fullscreen: false, pseudoFullscreen: false });
+    const site = () => container!.querySelector('[data-editor-toolbar]')!.closest('[data-lamp-site]')!;
+    expect(site().hasAttribute('data-lamp-returned')).toBe(false);
+    redrawLamp(true);
+    expect(container!.querySelector('[data-lamp-part="veil"], [data-lamp-part="morph"]')).toBeNull();
+    redrawLamp(false);
+    expect(site().hasAttribute('data-lamp-returned')).toBe(true);
   });
 
   it('outside the lamp the toolbar wears the tile finish (READ-28)', () => {

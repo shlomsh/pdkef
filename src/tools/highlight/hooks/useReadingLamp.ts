@@ -1,24 +1,50 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { toggleWorkspaceFullscreen, useFullscreenChange } from '#editor-ui/hooks/workspaceFullscreen.ts';
-import { useLampEntrance } from './useLampEntrance.ts';
 
 /**
  * The reading lamp's state: real fullscreen on the workspace when the browser allows it, else the pseudo lamp the
- * tool draws itself. `fullscreen` is either one; `toggleLamp` enters or leaves whichever applies, with the cord's entrance
- * or the capsule's exit playing around the change (useLampEntrance).
+ * tool draws itself. `fullscreen` is either one; `toggleLamp` enters or leaves whichever applies. The way in and out is
+ * a plain CSS fade (READ-29 retired the cord's choreography).
  */
 export function useReadingLamp(workspaceRef: { current: HTMLElement | null }) {
   const [lamp, setLamp] = useState({ real: false, pseudo: false });
   useFullscreenChange(workspaceRef, (real) => setLamp((s) => ({ ...s, real })));
   const setPseudo = (pseudo: boolean) => setLamp((s) => ({ ...s, pseudo }));
   const fullscreen = lamp.real || lamp.pseudo;
-  const toggleLamp = useLampEntrance({
-    workspaceRef, fullscreen,
-    toggleLamp: () => toggleWorkspaceFullscreen(workspaceRef.current, lamp.pseudo, setPseudo),
-  });
+  useFocusBack(workspaceRef, fullscreen);
+  // Read in render: once the lamp has been on, the tile row's return fades in; the tool's first showing does not.
+  const seen = useRef(false);
+  if (fullscreen) seen.current = true;
   return {
     fullscreen,
     pseudoFullscreen: lamp.pseudo,
-    toggleLamp,
+    lampSeen: seen.current,
+    toggleLamp: () => toggleWorkspaceFullscreen(workspaceRef.current, lamp.pseudo, setPseudo),
   };
+}
+
+/**
+ * Leaving the lamp unmounts the capsule, so focus falls to the page; a keyboard reader gets the Full screen chip back.
+ * Only a keyboard reader: moved by script after a click or tap, it would light the chip's focus ring for someone who
+ * never pressed Tab. A layout effect, so the tile row's wrapper has un-hidden by then.
+ */
+function useFocusBack(workspaceRef: { current: HTMLElement | null }, fullscreen: boolean) {
+  const byKeyboard = useRef(true);
+  const was = useRef(fullscreen);
+  useEffect(() => {
+    const pointer = () => { byKeyboard.current = false; };
+    const key = () => { byKeyboard.current = true; };
+    window.addEventListener('pointerdown', pointer, true);
+    window.addEventListener('keydown', key, true);
+    return () => { window.removeEventListener('pointerdown', pointer, true); window.removeEventListener('keydown', key, true); };
+  }, []);
+  useLayoutEffect(() => {
+    const left = was.current && !fullscreen;
+    was.current = fullscreen;
+    if (!left || !byKeyboard.current) return;
+    const active = document.activeElement;
+    if (active && active !== document.body) return;
+    const root = workspaceRef.current?.parentElement;
+    root?.querySelector<HTMLElement>('[data-fullscreen-toggle]')?.focus({ preventScroll: true });
+  }, [workspaceRef, fullscreen]);
 }

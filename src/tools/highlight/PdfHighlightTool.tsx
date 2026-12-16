@@ -38,7 +38,7 @@ export default withIslandBoundary(function PdfHighlightTool() {
 
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const columnRef = useRef<HTMLDivElement | null>(null);
-  const { fullscreen, pseudoFullscreen, toggleLamp } = useReadingLamp(workspaceRef);
+  const { fullscreen, pseudoFullscreen, lampSeen, toggleLamp } = useReadingLamp(workspaceRef);
   const marks = useHighlightMarks();
   // R28: the first note makes room for the notes column in the event that opens its card, so the dispatches that
   // open and close cards go through here. Zoom and the comments view are created below and read when it runs.
@@ -121,7 +121,7 @@ export default withIslandBoundary(function PdfHighlightTool() {
         <HighlightWorkspace
           pdfDocument={pdfDocument} numPages={numPages} fileName={file ? parts.fileName : ''} zoom={zoom}
           marks={marks} undo={undo} redo={redo} comments={comments} dispatch={room.dispatch} setAnnouncement={setAnnouncement} onDownload={handleDownload} doneName={done.name} onCloseDone={done.close} drive={drive} shareProps={shareProps}
-          workspaceRef={workspaceRef} columnRef={columnRef} fullscreen={fullscreen} pseudoFullscreen={pseudoFullscreen}
+          workspaceRef={workspaceRef} columnRef={columnRef} fullscreen={fullscreen} pseudoFullscreen={pseudoFullscreen} lampSeen={lampSeen}
           onToggleFullscreen={toggleLamp}
           offer={scanOffer.verdict && <ScanOffer verdict={scanOffer.verdict} busy={scanOffer.busy} failed={scanOffer.failed} onStraighten={scanOffer.straighten} onKeepAsIs={scanOffer.keepAsIs} />}
         />
