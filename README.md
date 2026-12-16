@@ -17,7 +17,7 @@ Each one opens straight in your browser at pdkef.com, on a phone or a computer.
 - **[Split PDF](https://pdkef.com/split/)** - split a PDF into separate files, or [extract just the pages you need](https://pdkef.com/extract-pdf-pages/).
 - **[Compress PDF](https://pdkef.com/compress/)** - shrink a PDF to a size like 100KB. If it can't reach the target, it says so.
 - **[Organize PDF](https://pdkef.com/organize-pdf/)** - drag pages into order, [remove pages](https://pdkef.com/remove-pages/), [rotate sideways pages](https://pdkef.com/rotate-pdf/) and [add page numbers](https://pdkef.com/add-page-numbers-to-pdf/).
-- **[Unlock or protect a PDF](https://pdkef.com/unlock/)** - remove a password you already know, or add one to protect a PDF. The file and its password stay on your device.
+- **[Unlock or protect a PDF](https://pdkef.com/unlock/)** - remove a PDF password, or add one. The file and its password stay on your device.
 - **[PDF to Image](https://pdkef.com/pdf-to-image/)** - turn PDF pages into JPG or PNG images.
 - **[Image to PDF](https://pdkef.com/image-to-pdf/)** - combine JPG or PNG images into one PDF.
 - **[Scan to PDF](https://pdkef.com/scan-to-pdf/)** - scan documents with your phone camera or photos you already have, then straighten and clean up the pages.
