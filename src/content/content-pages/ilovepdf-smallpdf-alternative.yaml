@@ -30,7 +30,8 @@
 #                           task, Basic/Premium: merge 25/500, compress 2/10, conversions and OCR 1/10.
 #                           MB per task: merge 100/4GB, compress 200/4GB, conversions and OCR 15/4GB.
 #                           Not in Basic: PDF to Word, PowerPoint or Excel with OCR, advanced OCR, smart
-#                           split, smart redact, advanced AI summary and translation
+#                           split, smart redact, advanced AI summary and translation. Applications rows:
+#                           Basic has Web only; Desktop and Mobile are Premium and Business
 #   sejda.com/pricing       free: page and hourly limits, limited uploads, tool limits; paid: up to 500MB,
 #                           OCR up to 100 pages, several files at once; week pass does not renew
 # Licences, same day: ilovepdf.com/help/terms (limited, revocable licence), smallpdf.com/terms (sole owner),
@@ -144,28 +145,28 @@ sections:
           - - 'iLovePDF'
             - 'ILOVEPDF S.L., a company'
             - 'A Premium subscription, and ads'
-            - 'Use only, and revocable. No changing its code'
+            - 'Closed source. Use only, and revocable'
           - - 'Smallpdf'
             - 'Smallpdf AG, a company'
             - 'A Pro subscription'
-            - 'Use only. Smallpdf keeps all ownership'
+            - 'Closed source. Use only'
           - - 'Adobe Acrobat'
             - 'Adobe, a company'
             - 'Acrobat subscriptions'
-            - 'Licensed, not sold'
+            - 'Closed source. Licensed, not sold'
           - - 'PDF24'
             - 'geek software GmbH, a company'
             - 'Google ads, which its privacy policy says can be targeted to your interests'
-            - 'Free to use. I found no open source licence'
+            - 'Commercial, free to use'
           - - 'Sejda'
             - 'Sejda BV, a company'
             - 'Passes and subscriptions'
-            - 'Use under its terms. Its <a href="https://github.com/torakiki/sejda" target="_blank" rel="noopener noreferrer">PDF engine</a> is open source (AGPL)'
+            - 'Commercial. Its <a href="https://github.com/torakiki/sejda" target="_blank" rel="noopener noreferrer">PDF engine</a> is open source (AGPL)'
   - sketch: 'waves'
     icon: 'ListChecks'
     iconPos: 'br'
     kicker: 'Where free stops'
-    heading: 'What free leaves out, in their own pricing tables'
+    heading: 'The fine print behind free, from their own pricing tables'
     blocks:
       - kind: 'table'
         caption: 'From each companys own pricing and terms pages on 16 December 2026. Prices and offers change, so follow the link for todays.'
@@ -177,8 +178,8 @@ sections:
             - 'Nothing to pay for.'
             - 'Nothing to cancel.'
           - - 'iLovePDF'
-            - 'Per task: merge 25 files and 100 MB, compress 2 files, PDF to Word or OCR 1 file of 15 MB. No Word or Excel from scans, no advanced OCR or smart redaction. Ads.'
-            - 'All tools, merge up to 500 files, up to 4 GB on most tools, no ads, desktop and phone apps. <a href="https://www.ilovepdf.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
+            - 'Web only: no desktop or phone app. Per task: merge 25 files, compress 2, Word or OCR 1 file of 15 MB. No Word or Excel from scans, no advanced OCR or smart redaction. Ads.'
+            - 'The desktop and phone apps, all tools, merges of up to 500 files, up to 4 GB on most tools, no ads. <a href="https://www.ilovepdf.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
             - 'Renews itself unless you cancel 7 days ahead.'
           - - 'Smallpdf'
             - 'A daily download limit on compressing, converting, merging, splitting, signing, redacting, protecting, even the PDF reader. Limited file size and app use.'
@@ -193,7 +194,7 @@ sections:
             - 'No paid plan for the PDF tools.'
             - 'Nothing to cancel.'
           - - 'Sejda'
-            - 'Page and hourly limits, limited uploads and limits per tool: on the web, 3 tasks an hour and merges up to 50 pages or 50 MB.'
+            - 'Page and hourly limits, limited uploads and limits per tool: on the web 3 tasks an hour and 50-page merges, in the desktop app 3 tasks a day.'
             - 'No page or hourly limits, many files at once, files up to 500 MB, OCR up to 100 pages. <a href="https://www.sejda.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
             - 'Monthly and yearly plans renew themselves. The week pass does not.'
   - sketch: 'grid'
@@ -208,7 +209,7 @@ sections:
         headers: ['Tool', 'Web', 'Desktop app', 'Phone']
         rows:
           - ['PDkef', 'Stays on your computer unless you save it to your own Drive', 'The same browser, or installed as an app', 'Stays on the phone, in its browser']
-          - ['iLovePDF', 'Uploaded, deleted within 2 hours, signed documents kept longer', 'Your computer, it says, except some online tools', 'On the phone or its servers, depending on the tool']
+          - ['iLovePDF', 'Uploaded, deleted within 2 hours, signed documents kept longer', 'Paid plan. Your computer, it says, except some online tools', 'Paid plan. On the phone or its servers, depending on the tool']
           - ['Smallpdf', 'Uploaded, removed after one hour unless you save it', 'Windows: your PC, it says', 'Store listings: files are uploaded and may be collected']
           - ['Adobe Acrobat', 'Uploaded, deleted unless you sign in to save it', 'Compresses on your computer, it says', 'Play listing: may collect files and documents']
           - ['PDF24', 'Uploaded to servers in the EU, usually deleted after an hour', 'Windows: your PC, it says', 'No app of its own']
@@ -243,7 +244,7 @@ sections:
         headers: ['If you need to', 'Use']
         rows:
           - - 'Keep a contract, payslip or ID on your own device'
-            - 'PDkef, on a computer or a phone. On a computer, also PDF24''s Windows program or the desktop apps from Smallpdf, Sejda or iLovePDF, which their makers say work locally (some iLovePDF tools go online)'
+            - 'PDkef, on a computer or a phone. On a computer, also PDF24''s Windows program or the desktop apps from Smallpdf, Sejda or iLovePDF (on its paid plan), which their makers say work locally (some iLovePDF tools go online)'
           - - 'Merge, split or compress with no daily count'
             - 'PDkef or PDF24'
           - - 'Turn a scan into searchable text, or a PDF into Word'
@@ -331,6 +332,16 @@ faq:
       Yes. PDkef's Scan to PDF turns phone photos into a PDF inside your browser, with no watermark,
       no account and no upload. CamScanner's own FAQ says removing its mark means buying the paid
       version, as of 16 December 2026.
+  - question: 'Are the iLovePDF desktop and mobile apps free?'
+    answer: >-
+      Not according to iLovePDF's own pricing table, read on 16 December 2026. The free Basic plan
+      includes the web tools only, and the desktop and mobile apps are marked for Premium and
+      Business.
+  - question: 'What do you not get on the Smallpdf free plan?'
+    answer: >-
+      As of 16 December 2026, Smallpdf's pricing table puts a daily download limit on compressing,
+      converting, merging, splitting, signing and redacting, and keeps strong and batch compression,
+      batch converting and text editing for paid plans.
   - question: 'Do the other tools keep my files?'
     answer: >-
       For the web versions, as of 16 December 2026, their own pages said files are removed after one hour at
