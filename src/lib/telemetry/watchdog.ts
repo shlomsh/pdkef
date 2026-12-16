@@ -30,7 +30,12 @@ export function watchStep(
     timer = setTimeout(() => {
       try {
         if (now() - deadline > LATE_FIRE_MS) return;
-        stalled.add({ elapsed_ms: Math.round(now() - start), ...facts?.() });
+        stalled.add({ elapsed_ms: Math.round(now() - start) });
+        try {
+          stalled.add({ ...facts?.() });
+        } catch {
+          // expected: a caller's facts are evidence only and must never stop the report
+        }
         reportError(area, stalled, step);
       } catch {
         // expected: the watchdog is evidence only
@@ -59,7 +64,7 @@ export function watchStep(
  * heartbeat keeps beating while one of its awaits hangs), so `max` caps the total time whatever the signals say.
  * `step` matches the report STEP pattern; callers use `deadline_<what>`. The work itself is not cancelled.
  * The error says which limit ran out (`by`: silence or ceiling), the time spent, how long the work was silent,
- * how many signals came, the facts the last signal carried (`restart({ loaded, total })`), and the caller's
+ * how many signals came, the facts the last signal carried (`restart({ loaded_pct })`), and the caller's
  * own `facts`, read at the failure.
  */
 export function withDeadline<T>(

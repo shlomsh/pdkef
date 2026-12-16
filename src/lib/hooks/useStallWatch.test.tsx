@@ -18,8 +18,9 @@ vi.mock('../telemetry/errorReport.ts', { spy: true });
 describe('useStallWatch (PDK-146)', () => {
   let container: HTMLElement;
   let watch: ReturnType<typeof useStallWatch>;
+  let pages = 0;
   function Probe() {
-    watch = useStallWatch('redact', 'stall_test', () => new TestStalled());
+    watch = useStallWatch('redact', 'stall_test', () => new TestStalled(), () => ({ pages }));
     return null;
   }
   beforeEach(() => {
@@ -46,5 +47,12 @@ describe('useStallWatch (PDK-146)', () => {
     watch.arm()();
     vi.advanceTimersByTime(2000);
     expect(stalls()).toHaveLength(0);
+  });
+
+  it('reports the facts the getter returns at the deadline', () => {
+    watch.arm();
+    pages = 7;
+    vi.advanceTimersByTime(2000);
+    expect((stalls()[0][1] as CodeError).facts).toMatchObject({ pages: '2_10' });
   });
 });

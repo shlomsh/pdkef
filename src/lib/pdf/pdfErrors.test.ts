@@ -8,7 +8,7 @@ describe('PdfOpenTimedOut', () => {
     expect(error.pillar).toBe('document');
     expect(error.limitMs).toBe(60_000);
     expect(error.what).toBe('PDF open for compress hit its time limit');
-    expect(error.message).toBe('PDF open for compress hit its time limit: limit_ms=60000 purpose=compress bytes=1234');
+    expect(error.message).toBe('PDF open for compress hit its time limit: limit_ms=60000 purpose=compress bytes=under_1mb');
   });
 
   it('carries the editor stage facts when given', () => {
@@ -31,7 +31,7 @@ describe('PdfParseFailed', () => {
     expect(error.cause).toBe(cause);
     expect(error.facts).toEqual({
       library_error: 'NumberParsingError', at_line: 2, at_offset: 25,
-      bytes: bytes.byteLength, version: '1.7', binary_marker: true, xref: 'table', startxref: true, eof: true,
+      bytes: 'under_1mb', version: '1.7', binary_marker: true, xref: 'table', startxref: true, eof: true,
     });
   });
 

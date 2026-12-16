@@ -14,6 +14,6 @@ describe('image errors', () => {
     const error = new PngRedrawHasNoPixels({ bytes: 9, width: 0, height: 0 });
     expect(error.name).toBe('PngRedrawHasNoPixels');
     expect(error.pillar).toBe('document');
-    expect(error.facts).toEqual({ bytes: 9, width: 0, height: 0 });
+    expect(error.facts).toEqual({ bytes: 'under_1mb', width: 0, height: 0 });
   });
 });

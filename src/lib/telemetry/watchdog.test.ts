@@ -184,7 +184,7 @@ describe('the facts a time limit reports (launch)', () => {
     c.set(1200);
     vi.advanceTimersByTime(1000);
     const error = vi.mocked(reportError).mock.calls[0][1] as CodeError;
-    expect(error.facts).toEqual({ limit_ms: 1000, elapsed_ms: 1200, pages: 7 });
+    expect(error.facts).toEqual({ limit_ms: 1000, elapsed_ms: 1200, pages: '2_10' });
   });
 
   it('withDeadline on silence: elapsed, silent time, restarts, the last progress and the caller\'s facts', async () => {
@@ -196,13 +196,22 @@ describe('the facts a time limit reports (launch)', () => {
       facts: () => ({ bytes: 5000 }),
     });
     p.catch(() => {});
-    c.set(500); vi.advanceTimersByTime(500); restart({ loaded: 100, total: 5000 });
-    c.set(900); vi.advanceTimersByTime(400); restart({ loaded: 200, total: 5000 });
+    c.set(500); vi.advanceTimersByTime(500); restart({ loaded_pct: 2 });
+    c.set(900); vi.advanceTimersByTime(400); restart({ loaded_pct: 4 });
     c.set(1900); vi.advanceTimersByTime(1000);
     const error = await p.catch((e: unknown) => e) as CodeError;
     expect(error).toBeInstanceOf(CodeError);
-    expect(error.facts).toEqual({ limit_ms: 1000, by: 'silence', elapsed_ms: 1900, silent_ms: 1000, restarts: 2, loaded: 200, total: 5000, bytes: 5000 });
-    expect(error.message).toBe('test work hit its time limit: limit_ms=1000 by=silence elapsed_ms=1900 silent_ms=1000 restarts=2 loaded=200 total=5000 bytes=5000');
+    expect(error.facts).toEqual({ limit_ms: 1000, by: 'silence', elapsed_ms: 1900, silent_ms: 1000, restarts: 2, loaded_pct: 4, bytes: 'under_1mb' });
+    expect(error.message).toBe('test work hit its time limit: limit_ms=1000 by=silence elapsed_ms=1900 silent_ms=1000 restarts=2 loaded_pct=4 bytes=under_1mb');
+  });
+
+  it('watchStep still reports, with elapsed_ms, when the caller\'s facts throw', () => {
+    const c = clock();
+    watchStep('pdf_tool_run', 'stall_run', new TestStalled(1000), c.now, () => { throw new Error('boom'); });
+    c.set(1200);
+    vi.advanceTimersByTime(1000);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect((vi.mocked(reportError).mock.calls[0][1] as CodeError).facts).toEqual({ limit_ms: 1000, elapsed_ms: 1200 });
   });
 
   it('withDeadline at the ceiling says so', async () => {

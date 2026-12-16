@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { bandFact, pageBand, sizeBand } from './factBands.ts';
+
+const MiB = 1024 * 1024;
+
+describe('sizeBand', () => {
+  it.each([
+    [0, 'under_1mb'],
+    [MiB - 1, 'under_1mb'],
+    [MiB, 'under_10mb'],
+    [10 * MiB - 1, 'under_10mb'],
+    [10 * MiB, 'under_50mb'],
+    [50 * MiB - 1, 'under_50mb'],
+    [50 * MiB, 'over_50mb'],
+    [500 * MiB, 'over_50mb'],
+  ])('%i bytes is %s', (bytes, band) => {
+    expect(sizeBand(bytes)).toBe(band);
+  });
+});
+
+describe('pageBand', () => {
+  it.each([
+    [0, '0'],
+    [1, '1'],
+    [2, '2_10'],
+    [10, '2_10'],
+    [11, '11_50'],
+    [50, '11_50'],
+    [51, '51_200'],
+    [200, '51_200'],
+    [201, 'over_200'],
+  ])('%i pages is %s', (count, band) => {
+    expect(pageBand(count)).toBe(band);
+  });
+});
+
+describe('bandFact', () => {
+  it('bands byte and page keys and leaves the rest', () => {
+    expect(bandFact('bytes', 5 * MiB)).toBe('under_10mb');
+    expect(bandFact('sheet_bytes', 10)).toBe('under_1mb');
+    expect(bandFact('pages', 3)).toBe('2_10');
+    expect(bandFact('picture_pages', 300)).toBe('over_200');
+    expect(bandFact('elements', 4)).toBe(4);
+    expect(bandFact('subpages', 4)).toBe(4);
+  });
+});

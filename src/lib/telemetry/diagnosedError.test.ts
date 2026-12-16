@@ -22,7 +22,7 @@ describe('DiagnosedError', () => {
   it('names the error and puts the facts in its message, in the order given', () => {
     const error = new Sample('StepStalled', 'stall_run did not finish', { limit_ms: 60000, elapsed_ms: 63210, pages: 12 });
     expect(error.name).toBe('StepStalled');
-    expect(error.message).toBe('stall_run did not finish: limit_ms=60000 elapsed_ms=63210 pages=12');
+    expect(error.message).toBe('stall_run did not finish: limit_ms=60000 elapsed_ms=63210 pages=11_50');
     expect(error).toBeInstanceOf(Error);
   });
 
@@ -51,7 +51,7 @@ describe('the pillar bases', () => {
     expect(timedOut.pillar).toBe('document');
     expect(timedOut.name).toBe('SampleOpenTimedOut');
     expect(timedOut.limitMs).toBe(60000);
-    expect(timedOut.message).toBe('sample open hit its time limit: limit_ms=60000 bytes=512');
+    expect(timedOut.message).toBe('sample open hit its time limit: limit_ms=60000 bytes=under_1mb');
     const stalled = new SampleStoreStalled();
     expect(stalled.pillar).toBe('work');
     expect(stalled.limitMs).toBeUndefined();
@@ -98,5 +98,12 @@ describe('diagnosisOf', () => {
     expect(diagnosisOf(new TypeError('x'))).toBeUndefined();
     expect(diagnosisOf('x')).toBeUndefined();
     expect(diagnosisOf(undefined)).toBeUndefined();
+  });
+
+  it('bands sizes and page counts, never exact ones', () => {
+    const error = new Sample('X', 'x', { bytes: 5_000_000, sheet_bytes: 10, pages: 3, picture_pages: 300, elements: 4 });
+    const banded = { bytes: 'under_10mb', sheet_bytes: 'under_1mb', pages: '2_10', picture_pages: 'over_200', elements: 4 };
+    expect(diagnosisOf(error)?.facts).toEqual(banded);
+    expect(error.message).toBe('x: bytes=under_10mb sheet_bytes=under_1mb pages=2_10 picture_pages=over_200 elements=4');
   });
 });
