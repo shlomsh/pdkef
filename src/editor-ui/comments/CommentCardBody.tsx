@@ -210,6 +210,9 @@ function MoreMenu({ messages, onEdit, onDelete }: { messages: SignMessages; onEd
     moreRef.current?.focus();
   };
   // Focus leaving for somewhere outside the menu and its button closes the menu; focus stays where it went.
+  // A press inside the menu never moves focus: Safari never focuses a tapped button, it focuses the card around it on
+  // mousedown, which would close the menu before the click on Edit lands (READ-15, iOS 27 Simulator).
+  const keepFocus = (event: MouseEvent) => event.preventDefault();
   const onFocusOut = (event: FocusEvent) => {
     const next = event.relatedTarget as Node | null;
     if (!next || (!menuRef.current?.contains(next) && !moreRef.current?.contains(next))) setMenuOpen(false);
@@ -222,7 +225,7 @@ function MoreMenu({ messages, onEdit, onDelete }: { messages: SignMessages; onEd
       </button>
       {menuOpen && (
         // dir takes the menu out of the note's dir="auto": its words would otherwise decide the note's direction.
-        <div ref={menuRef} role="menu" data-comment-menu dir={messages.dir} popover={TOP_LAYER ? 'manual' : undefined} class={styles.menu} onKeyDown={onMenuKeyDown} onFocusOut={onFocusOut}>
+        <div ref={menuRef} role="menu" data-comment-menu dir={messages.dir} popover={TOP_LAYER ? 'manual' : undefined} class={styles.menu} onKeyDown={onMenuKeyDown} onMouseDown={keepFocus} onFocusOut={onFocusOut}>
           <button type="button" role="menuitem" data-comment-menu-edit class={styles.menuItem} onClick={onEdit}><PencilIcon />{messages.commentEdit}</button>
           <button type="button" role="menuitem" data-comment-menu-delete class={`${styles.menuItem} ${styles.danger}`} onClick={onDelete}><TrashIcon />{messages.commentDelete}</button>
         </div>

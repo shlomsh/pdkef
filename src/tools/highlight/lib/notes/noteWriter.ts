@@ -18,3 +18,12 @@ export function writerSave(target: NoteTarget, draft: string, now: number):
 export function writerCancel(target: NoteTarget): 'discard' | 'none' {
   return target.isNew ? 'discard' : 'none';
 }
+
+/**
+ * READ-15: where the writing page sits so it fills exactly the visible slice. iOS scrolls the page under a fixed element
+ * when the keyboard rises, carrying the header off the top; the page moves by however far its measured top is from the
+ * slice's top, and takes the slice's height so its bottom meets the keyboard. Stable once pinned.
+ */
+export function writerFrame(v: { rectTop: number; styleTop: number; originTop: number; height: number }): { top: number; height: number } {
+  return { top: v.styleTop + v.originTop - v.rectTop, height: v.height };
+}

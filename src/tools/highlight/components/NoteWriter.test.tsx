@@ -53,6 +53,33 @@ describe('NoteWriter', () => {
     expect(field.selectionStart).toBe(5);
   });
 
+  it('focuses without scrolling, so iOS keeps the header on screen with the keyboard up', () => {
+    const { field, open } = mount({ id: 'a', comment: '', isNew: true });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom never scrolls, so the focus options are the only thing to observe
+    const focus = vi.spyOn(field, 'focus');
+    open.click();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it('keeps the page on the visible slice while open, as the iOS keyboard scrolls under it, and lets go on close', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 699, pageTop: 0 });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no visualViewport and never lays out
+    vi.stubGlobal('visualViewport', viewport);
+    const { dialog, open } = mount({ id: 'a', comment: '', isNew: true });
+    let rectTop = 0;
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no visualViewport and never lays out
+    vi.spyOn(dialog, 'getBoundingClientRect').mockImplementation(() => ({ top: rectTop }) as DOMRect);
+    act(() => open.click());
+    // The keyboard rises: the slice shrinks and iOS scrolls the fixed page 41px up out of it.
+    viewport.height = 369;
+    rectTop = -41;
+    viewport.dispatchEvent(new Event('resize'));
+    expect([dialog.style.top, dialog.style.height]).toEqual(['41px', '369px']);
+    act(() => byText('Cancel').click());
+    expect([dialog.style.top, dialog.style.height]).toEqual(['', '']);
+    vi.unstubAllGlobals();
+  });
+
   it('saves an edited old note and closes', () => {
     const { dialog, field, open } = mount({ id: 'a', comment: 'hello', isNew: false });
     act(() => open.click());

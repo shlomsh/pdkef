@@ -170,6 +170,18 @@ describe('CommentCardBody', () => {
       outside.remove();
     });
 
+    it('a press inside the menu keeps focus where it is, so iOS cannot hand it to the card before the click on Edit', () => {
+      const onEdit = vi.fn();
+      mount({ card: card(), active: true, onEdit });
+      openMenu();
+      const edit = q<HTMLElement>('[data-comment-menu-edit]');
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      act(() => { edit.dispatchEvent(press); });
+      expect(press.defaultPrevented).toBe(true);
+      act(() => edit.click());
+      expect(onEdit).toHaveBeenCalledOnce();
+    });
+
     it('ArrowDown and ArrowUp move focus between Edit and Delete, wrapping', () => {
       mount({ card: card(), active: true });
       openMenu();
