@@ -90,7 +90,7 @@ function blockToMarkdown(block) {
     case 'table': {
       const header = `| ${block.headers.join(' | ')} |`;
       const divider = `| ${block.headers.map(() => '---').join(' | ')} |`;
-      const rows = block.rows.map((row) => `| ${row.join(' | ')} |`);
+      const rows = block.rows.map((row) => `| ${row.map(inlineToMarkdown).join(' | ')} |`);
       return [block.caption, '', header, divider, ...rows].join('\n');
     }
     case 'steps':

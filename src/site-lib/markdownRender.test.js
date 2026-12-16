@@ -136,6 +136,17 @@ describe('contentPageToMarkdown', () => {
     faq: [{ question: 'Q?', answer: 'A.' }],
   };
 
+  it('keeps a link inside a table cell', () => {
+    const table = {
+      kind: 'table',
+      caption: 'A table',
+      headers: ['Tool', 'Cost'],
+      rows: [['A', 'Paid. <a href="https://example.com/pricing" target="_blank" rel="noopener noreferrer">Prices</a>']],
+    };
+    const md = contentPageToMarkdown('a-guide', { ...page, sections: [{ ...page.sections[0], blocks: [table] }] });
+    expect(md).toContain('| A | Paid. [Prices](https://example.com/pricing) |');
+  });
+
   it('renders headings, blocks by kind, the CTA link, and FAQ', () => {
     const md = contentPageToMarkdown('a-guide', page);
     expect(md).toContain('# A guide');

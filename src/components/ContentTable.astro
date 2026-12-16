@@ -1,4 +1,6 @@
 ---
+import { renderInline } from '../site-lib/contentMarkup';
+
 interface Props {
   caption: string;
   headers: string[];
@@ -13,7 +15,7 @@ const { caption, headers, rows, stack = false } = Astro.props;
     <caption>{caption}</caption>
     <thead><tr>{headers.map((header) => <th scope="col">{header}</th>)}</tr></thead>
     <tbody>
-      {rows.map((row) => <tr>{row.map((cell, index) => index === 0 ? <th scope="row">{cell}</th> : <td data-label={stack ? headers[index] : undefined}>{cell}</td>)}</tr>)}
+      {rows.map((row) => <tr>{row.map((cell, index) => index === 0 ? <th scope="row" set:html={renderInline(cell, 'inherit')} /> : <td data-label={stack ? headers[index] : undefined} set:html={renderInline(cell, 'muted')} />)}</tr>)}
     </tbody>
   </table>
 </div>

@@ -46,6 +46,19 @@ const plain = (min: number, max: number) =>
     });
 
 /** Body copy: `<strong>` and `<a href="...">`, nothing else. */
+// A table cell may carry a link, so its limit counts what is read, not the markup.
+const cell = z
+  .string()
+  .min(1)
+  .superRefine((value, ctx) => {
+    for (const message of inlineHtmlProblems(value)) {
+      ctx.addIssue({ code: 'custom', message });
+    }
+    if (value.replace(/<[^>]*>/g, '').length > 220) {
+      ctx.addIssue({ code: 'custom', message: 'a table cell reads at most 220 characters' });
+    }
+  });
+
 const inline = (min: number, max: number) =>
   z
     .string()
@@ -98,7 +111,7 @@ const blocks = z.discriminatedUnion('kind', [
     kind: z.literal('table'),
     caption: plain(20, 200),
     headers: z.array(plain(2, 60)).min(2).max(4),
-    rows: z.array(z.array(plain(1, 220)).min(2).max(4)).min(2).max(8),
+    rows: z.array(z.array(cell).min(2).max(4)).min(2).max(8),
     // On a phone, show each row as its own block with the headers as labels,
     // for a table whose later columns matter too much to sit off screen.
     stack: z.boolean().optional(),

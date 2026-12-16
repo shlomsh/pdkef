@@ -5,8 +5,9 @@
 # listings, read on 2026-12-16. Before changing a row, read the page again and move the
 # date, here and in the page text. "It says" marks what a company states about its app:
 # nobody here installed one or watched its traffic. What could not be read is left out.
-# Prices are in USD from the US pages; yearly figures are used where the monthly one did
-# not read cleanly. Where a company states a limit without a number, its own word is used.
+# No price is printed on the page: companies change them and run offers, so each row links
+# to the pricing page instead (Shlomi, 2026-12-16). Any figure below is what was read that
+# day. Where a company states a limit without a number, its own word is used.
 #
 # iLovePDF
 #   https://www.ilovepdf.com/help/security   web on its servers, EEA by default, deleted within 2 hours, signed
@@ -96,7 +97,7 @@ sections:
     heading: 'Where each free version stops, and what it costs to go on'
     blocks:
       - kind: 'table'
-        caption: 'Prices in US dollars, from each company''s own pages on 16 December 2026'
+        caption: 'From each company''s own pages on 16 December 2026. Prices and offers change, so follow the link for today''s.'
         stack: true
         headers: ['Tool', 'Free stops at', 'To go past it']
         rows:
@@ -105,19 +106,19 @@ sections:
             - 'Nothing to buy.'
           - - 'iLovePDF'
             - 'Ads. On the web, PDF to Word and OCR take one file of up to 15 MB, compress takes 2 files, and merge takes 25 files and 100 MB.'
-            - 'Premium, $48 billed yearly: no ads, unlimited processing, desktop and phone apps. It renews itself unless you cancel 7 days ahead.'
+            - 'A paid Premium plan: no ads, unlimited processing, desktop and phone apps. It renews itself unless you cancel 7 days ahead. <a href="https://www.ilovepdf.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
           - - 'Smallpdf'
             - '2 conversions a day and limited downloads. OCR, text editing and strong compression are paid.'
-            - 'Pro, $108 billed yearly. The free trial takes your payment details and charges when it ends. It renews itself, and ending early may cost a fee.'
+            - 'A paid Pro plan. The free trial takes your payment details and charges when it ends. It renews itself, and ending early may cost a fee. <a href="https://smallpdf.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
           - - 'Adobe Acrobat'
             - 'Without an account, most web tools give one go. With a free account, all premium tools together give one every 30 days.'
-            - 'Acrobat Standard, $14.99 a month on a yearly plan. Cancel after 14 days and a fee of up to half of what is left can apply.'
+            - 'A paid Acrobat plan. On a yearly plan paid monthly, cancelling after 14 days can cost a fee of up to half of what is left. <a href="https://www.adobe.com/acrobat/plans.html" target="_blank" rel="noopener noreferrer">Current prices</a>'
           - - 'PDF24'
             - 'No daily count. Ads on the web tools, and compressing takes files up to 1,000 MB.'
             - 'Nothing to pay. PDF24 says ads pay for it.'
           - - 'Sejda'
             - 'Web: 3 tasks an hour, merge up to 50 pages or 50 MB. Desktop: 3 tasks a day, up to 50 MB and 200 pages.'
-            - 'Passes and plans: $5 for one week, or $63 a year, which renews itself.'
+            - 'A paid week pass, or a monthly or yearly plan that renews itself. <a href="https://www.sejda.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
   - sketch: 'grid'
     icon: 'ShieldCheck'
     iconPos: 'tl'
