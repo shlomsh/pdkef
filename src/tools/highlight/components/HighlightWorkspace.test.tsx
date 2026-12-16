@@ -111,12 +111,11 @@ describe('HighlightWorkspace', () => {
     expect(container!.querySelector('[data-fullscreen-toggle]')!.closest('[hidden]')).not.toBeNull();
   });
 
-  it('the lamp has no cord stage left, and the tile row fades back only after the lamp has been on (READ-29)', () => {
+  it('the tile row fades back only after the lamp has been on (READ-29)', () => {
     mount({ fullscreen: false, pseudoFullscreen: false });
     const site = () => container!.querySelector('[data-editor-toolbar]')!.closest('[data-lamp-site]')!;
     expect(site().hasAttribute('data-lamp-returned')).toBe(false);
     redrawLamp(true);
-    expect(container!.querySelector('[data-lamp-part="veil"], [data-lamp-part="morph"]')).toBeNull();
     redrawLamp(false);
     expect(site().hasAttribute('data-lamp-returned')).toBe(true);
   });

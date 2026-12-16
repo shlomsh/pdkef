@@ -92,4 +92,22 @@ describe('useReadingLamp', () => {
     expect(document.activeElement).toBe(document.body);
     root.remove();
   });
+  it('Esc out of real fullscreen returns focus to the chip even after a click: the browser keeps that Esc to itself', () => {
+    const root = document.createElement('div');
+    const chip = document.createElement('button');
+    chip.setAttribute('data-fullscreen-toggle', '');
+    const ws = document.createElement('div');
+    root.append(chip, ws);
+    document.body.appendChild(root);
+    workspaceRef.current = ws;
+    mount();
+    window.dispatchEvent(new PointerEvent('pointerdown'));
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => ws });
+    act(() => { document.dispatchEvent(new Event('fullscreenchange')); });
+    (document.activeElement as HTMLElement | null)?.blur();
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => null });
+    act(() => { document.dispatchEvent(new Event('fullscreenchange')); });
+    expect(document.activeElement).toBe(chip);
+    root.remove();
+  });
 });

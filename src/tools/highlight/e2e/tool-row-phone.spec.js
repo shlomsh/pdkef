@@ -59,14 +59,16 @@ for (const size of [{ width: 402, height: 874 }, { width: 375, height: 812 }]) {
         withChip, without,
         name: row.firstElementChild.getBoundingClientRect().width,
         floor: Math.min(8.5 * parseFloat(getComputedStyle(document.documentElement).fontSize), 0.4 * row.clientWidth),
-        hit: parseFloat(getComputedStyle(chip, '::before').height),
+        // A press 21 px above and below the chip's middle still lands on it: the 44 px area is really there to the finger.
+        hit: (() => { const r = chip.getBoundingClientRect(); const x = r.left + r.width / 2; const y = r.top + r.height / 2;
+          return [-21, 21].every((d) => document.elementFromPoint(x, y + d)?.closest('[data-fullscreen-toggle]') === chip); })(),
         chipRight: chip.getBoundingClientRect().right,
         rowRight: row.getBoundingClientRect().right,
       };
     });
     expect(line.withChip, 'the chip adds no height to the file line').toBeLessThanOrEqual(line.without + 1);
     expect(line.name, 'the file name keeps its floor').toBeGreaterThanOrEqual(line.floor - 1);
-    expect(line.hit).toBeGreaterThanOrEqual(44);
+    expect(line.hit, 'the chip answers a press across 44 px').toBe(true);
     expect(line.chipRight).toBeLessThanOrEqual(line.rowRight + 0.5);
   });
 }

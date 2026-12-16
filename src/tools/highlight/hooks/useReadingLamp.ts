@@ -11,7 +11,7 @@ export function useReadingLamp(workspaceRef: { current: HTMLElement | null }) {
   useFullscreenChange(workspaceRef, (real) => setLamp((s) => ({ ...s, real })));
   const setPseudo = (pseudo: boolean) => setLamp((s) => ({ ...s, pseudo }));
   const fullscreen = lamp.real || lamp.pseudo;
-  useFocusBack(workspaceRef, fullscreen);
+  const pressed = useFocusBack(workspaceRef, fullscreen);
   // Read in render: once the lamp has been on, the tile row's return fades in; the tool's first showing does not.
   const seen = useRef(false);
   if (fullscreen) seen.current = true;
@@ -19,17 +19,20 @@ export function useReadingLamp(workspaceRef: { current: HTMLElement | null }) {
     fullscreen,
     pseudoFullscreen: lamp.pseudo,
     lampSeen: seen.current,
-    toggleLamp: () => toggleWorkspaceFullscreen(workspaceRef.current, lamp.pseudo, setPseudo),
+    toggleLamp: () => { pressed.current = true; toggleWorkspaceFullscreen(workspaceRef.current, lamp.pseudo, setPseudo); },
   };
 }
 
 /**
  * Leaving the lamp unmounts the capsule, so focus falls to the page; a keyboard reader gets the Full screen chip back.
  * Only a keyboard reader: moved by script after a click or tap, it would light the chip's focus ring for someone who
- * never pressed Tab. A layout effect, so the tile row's wrapper has un-hidden by then.
+ * never pressed Tab. A way out nobody pressed in the page (Esc out of real fullscreen, which the browser keeps to
+ * itself, so no keydown arrives) counts as the keyboard's. A layout effect, so the tile row's wrapper has un-hidden by
+ * then. Returns the flag the lamp's own toggle sets.
  */
 function useFocusBack(workspaceRef: { current: HTMLElement | null }, fullscreen: boolean) {
   const byKeyboard = useRef(true);
+  const pressed = useRef(false);
   const was = useRef(fullscreen);
   useEffect(() => {
     const pointer = () => { byKeyboard.current = false; };
@@ -41,10 +44,13 @@ function useFocusBack(workspaceRef: { current: HTMLElement | null }, fullscreen:
   useLayoutEffect(() => {
     const left = was.current && !fullscreen;
     was.current = fullscreen;
-    if (!left || !byKeyboard.current) return;
+    const viaToggle = pressed.current;
+    pressed.current = false;
+    if (!left || (viaToggle && !byKeyboard.current)) return;
     const active = document.activeElement;
     if (active && active !== document.body) return;
     const root = workspaceRef.current?.parentElement;
     root?.querySelector<HTMLElement>('[data-fullscreen-toggle]')?.focus({ preventScroll: true });
   }, [workspaceRef, fullscreen]);
+  return pressed;
 }
