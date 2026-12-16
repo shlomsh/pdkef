@@ -61,6 +61,9 @@
 #                                            (Fax is paid); commercial use allowed unless processing documents is
 #                                            the core of the business; outside personal or household use, third
 #                                            parties' personal data needs a data processing agreement first
+#   https://www.pdf24.org/en/privacy-policy  (as of 08.05.2024) Google AdSense on the site, with a cookie and
+#                                            interest-based targeting; online tool uploads processed on servers
+#                                            in the EU, usually deleted one hour after upload or creation
 #   https://tools.pdf24.org/en/merge-pdf     merged on its servers, deleted after one hour
 #   https://tools.pdf24.org/en/all-tools     OCR, Office conversion both ways
 #   https://tools.pdf24.org/en/creator       Windows program, files stay on the PC, free
@@ -122,7 +125,7 @@ sections:
           - ['iLovePDF', 'ILOVEPDF S.L., a company', 'A Premium subscription, and ads']
           - ['Smallpdf', 'Smallpdf AG, a company', 'A Pro subscription']
           - ['Adobe Acrobat', 'Adobe, a company', 'Acrobat subscriptions']
-          - ['PDF24', 'geek software GmbH, a company', 'Ads']
+          - ['PDF24', 'geek software GmbH, a company', 'Google ads, which its privacy policy says can be targeted to your interests']
           - ['Sejda', 'Sejda BV, a company', 'Passes and subscriptions']
   - sketch: 'waves'
     icon: 'ListChecks'
@@ -168,7 +171,7 @@ sections:
           - ['iLovePDF', 'Uploaded, deleted within 2 hours, signed documents kept longer', 'Your computer, it says, except some online tools', 'On the phone or its servers, depending on the tool']
           - ['Smallpdf', 'Uploaded, removed after one hour unless you save it', 'Windows: your PC, it says', 'Store listings: files are uploaded and may be collected']
           - ['Adobe Acrobat', 'Uploaded, deleted unless you sign in to save it', 'Compresses on your computer, it says', 'Play listing: may collect files and documents']
-          - ['PDF24', 'Uploaded, removed within an hour', 'Windows: your PC, it says', 'No app of its own']
+          - ['PDF24', 'Uploaded to servers in the EU, usually deleted after an hour', 'Windows: your PC, it says', 'No app of its own']
           - ['Sejda', 'Uploaded, deleted after 2 hours', 'Your computer, it says', 'Not checked']
   - sketch: 'arcs'
     icon: 'ScanText'
@@ -254,6 +257,7 @@ sections:
           PDF24:
           <a href="https://tools.pdf24.org/en/" target="_blank" rel="noopener noreferrer">web tools</a>,
           <a href="https://www.pdf24.org/en/terms-of-use" target="_blank" rel="noopener noreferrer">terms</a>,
+          <a href="https://www.pdf24.org/en/privacy-policy" target="_blank" rel="noopener noreferrer">privacy</a>,
           <a href="https://help.pdf24.org/en/compress-pdf-guide/" target="_blank" rel="noopener noreferrer">file size</a>,
           <a href="https://help.pdf24.org/en/pdf24-for-mac-linux-portable/" target="_blank" rel="noopener noreferrer">phones</a>.
           Sejda:
@@ -290,7 +294,7 @@ faq:
   - question: 'Do the other tools keep my files?'
     answer: >-
       For the web versions, as of 16 December 2026, their own pages said files are removed after one hour at
-      Smallpdf unless you save them, within an hour at PDF24, within 2 hours at iLovePDF, after 2 hours at Sejda, and at
+      Smallpdf unless you save them, usually after an hour at PDF24, within 2 hours at iLovePDF, after 2 hours at Sejda, and at
       Adobe unless you sign in to save them. iLovePDF keeps signed documents longer.
   - question: 'Do their desktop and phone apps upload your files?'
     answer: >-
