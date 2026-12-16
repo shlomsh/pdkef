@@ -90,25 +90,8 @@ function lazyReport(area: 'chunk_load', error: unknown, step: string): Promise<v
   return import('#lib/telemetry/errorReport.ts').then((m) => m.reportError(area, error, step));
 }
 
-export function installChunkReload(deps: ChunkReloadDeps = {}): void {
-  const win = deps.win ?? window;
-  const storage = deps.storage ?? safeSessionStorage;
-  const now = deps.now ?? Date.now;
-  const report = deps.report ?? lazyReport;
-  const flush = deps.flush ?? flushBeforeUpdateReload;
-  const isHeld = deps.isHeld ?? isUpdateHeld;
-  const isExportHeld = deps.isExportHeld ?? isExportInFlight;
-  const isOnline = deps.isOnline ?? (() => navigator.onLine !== false);
-  const settle = deps.settle ?? (() => new Promise<void>((resolve) => { setTimeout(resolve, SETTLE_MS); }));
-  // Set once a reload is under way; the page is going away.
-  let reloading = false;
-  // Set on the first non-reload outcome: later events on this page do nothing.
-  let reported = false;
-  // A failure is waiting for settle(); holds what its decision said, so a second failure gets the same answer.
-  let pendingWillReload: boolean | null = null;
-  let pendingOnlyThisFile = false; // the waiting failure was handed over with only the failed file open
-  let leaving = false;
-
+/** The reload record: session storage first, the tab's window.name when storage cannot keep it. */
+function reloadRecord(win: Pick<Window, 'name'>, storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null) {
   /** The name is free for our record: empty, or already holding one of ours. Never a foreign name. */
   const nameFree = () => win.name === '' || win.name.startsWith(NAME_PREFIX);
 
@@ -156,6 +139,28 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
     }
     return nameFree();
   }
+  return { readLastReload, recordReload, canRecord };
+}
+
+export function installChunkReload(deps: ChunkReloadDeps = {}): void {
+  const win = deps.win ?? window;
+  const storage = deps.storage ?? safeSessionStorage;
+  const now = deps.now ?? Date.now;
+  const report = deps.report ?? lazyReport;
+  const flush = deps.flush ?? flushBeforeUpdateReload;
+  const isHeld = deps.isHeld ?? isUpdateHeld;
+  const isExportHeld = deps.isExportHeld ?? isExportInFlight;
+  const isOnline = deps.isOnline ?? (() => navigator.onLine !== false);
+  const settle = deps.settle ?? (() => new Promise<void>((resolve) => { setTimeout(resolve, SETTLE_MS); }));
+  const { readLastReload, recordReload, canRecord } = reloadRecord(win, storage);
+  // Set once a reload is under way; the page is going away.
+  let reloading = false;
+  // Set on the first non-reload outcome: later events on this page do nothing.
+  let reported = false;
+  // A failure is waiting for settle(); holds what its decision said, so a second failure gets the same answer.
+  let pendingWillReload: boolean | null = null;
+  let pendingOnlyThisFile = false; // the waiting failure was handed over with only the failed file open
+  let leaving = false;
 
   function send(error: unknown, step: string): Promise<void> {
     return Promise.resolve(report('chunk_load', error, step)).then(() => undefined).catch(() => {
