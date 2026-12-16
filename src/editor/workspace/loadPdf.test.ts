@@ -67,7 +67,7 @@ describe('loadPdf writes its steps to the diary (PDK-146)', () => {
   });
 
   const stalled = async (importHangs: boolean) => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
     try {
       let seen = '';
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: reads the diary at the moment of the report, which the spy alone cannot show.
@@ -199,7 +199,7 @@ describe('loadPdf lifecycle', () => {
   });
 
   it('a 20s timeout fails the load and destroys the loading task', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); // pdf.js hangs under full fake timers
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] }); // pdf.js hangs under full fake timers
     try {
       vi.mocked(reportError).mockClear();
       const config = options();
@@ -221,9 +221,46 @@ describe('loadPdf lifecycle', () => {
     }
   });
 
+  // A person on another tab or with a closed laptop is never failed or reported for it.
+  describe('the open limit counts only visible, awake time', () => {
+    const showAs = (state: 'visible' | 'hidden') => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no way to hide a tab.
+      Object.defineProperty(globalThis.document, 'visibilityState', { configurable: true, get: () => state });
+      globalThis.document.dispatchEvent(new Event('visibilitychange'));
+    };
+    afterEach(() => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: undoes the visibility stub above.
+      Reflect.deleteProperty(globalThis.document, 'visibilityState');
+    });
+
+    it('a page hidden for longer than the limit does not time out, and times out after the limit of visible time', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+      try {
+        vi.mocked(reportError).mockClear();
+        const config = options();
+        const loading = loadPdf(config);
+        await vi.mocked(getPdfjs).mock.results[0].value;
+        vi.advanceTimersByTime(5_000);
+        showAs('hidden');
+        vi.advanceTimersByTime(60_000);
+        expect(config.setStatus).not.toHaveBeenCalledWith('error');
+        expect(reportError).not.toHaveBeenCalled();
+        showAs('visible');
+        vi.advanceTimersByTime(14_000);
+        expect(config.setStatus).not.toHaveBeenCalledWith('error');
+        vi.advanceTimersByTime(1_001);
+        await loading;
+        expect(config.setStatus).toHaveBeenLastCalledWith('error');
+        expect(vi.mocked(reportError).mock.calls[0][2]).toBe('load_timeout_parse');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   // A hang is most likely the browser's copy of pdf.js, not the person's file: their saved work stays.
   it('a restored open that times out shows the error and keeps the saved work', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
     try {
       const config = options({ restored: true });
       const loading = loadPdf(config);
@@ -240,7 +277,7 @@ describe('loadPdf lifecycle', () => {
   });
 
   it('a fresh open that times out keeps the plain timeout message, since nothing is saved yet', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
     try {
       const config = options({ messages: { timeout: 'plain', timeoutRestored: 'saved' } });
       const loading = loadPdf(config);
@@ -256,7 +293,7 @@ describe('loadPdf lifecycle', () => {
   // A hung open used to be invisible to us: the timeout told the person but reported nothing.
   describe('a timed-out open is reported with the stage it stuck at', () => {
     it('stuck parsing: one report, step load_timeout_parse, named PdfOpenTimedOut', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
       try {
         vi.mocked(reportError).mockClear();
         const loading = loadPdf(options());
@@ -275,7 +312,7 @@ describe('loadPdf lifecycle', () => {
     });
 
     it('stuck importing pdf.js: step load_timeout_pdfjs_import', async () => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
       try {
         vi.mocked(reportError).mockClear();
         // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine import never settling is a network hang jsdom cannot show.
@@ -307,7 +344,7 @@ describe('loadPdf lifecycle', () => {
 
       /** Opens, lets `during` run once pdf.js's task exists, passes 20s, and returns the reported facts. */
       async function timedOut(overrides: Record<string, unknown> = {}, during: () => void = () => {}) {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
         try {
           vi.mocked(reportError).mockClear();
           const loading = loadPdf(options(overrides));
@@ -322,7 +359,7 @@ describe('loadPdf lifecycle', () => {
       }
 
       it('stuck importing pdf.js: bytes were not sent to the worker', async () => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
         try {
           vi.mocked(reportError).mockClear();
           // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine import never settling is a network hang jsdom cannot show.
@@ -387,7 +424,7 @@ describe('loadPdf lifecycle', () => {
       });
 
       it('stops listening for visibility when the engine import never settles', async () => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
         const add = vi.spyOn(globalThis.document, 'addEventListener');
         const remove = vi.spyOn(globalThis.document, 'removeEventListener');
         try {

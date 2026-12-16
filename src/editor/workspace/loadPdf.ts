@@ -7,6 +7,7 @@ import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { recordStep } from '#lib/telemetry/stepDiary.ts';
 import { watchOpen } from './openFacts.ts';
+import { visibleTimeout } from '#lib/telemetry/watchdog.ts';
 import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 
 /** How long an editor open may take before it is called hung (PDK-140). */
@@ -165,7 +166,8 @@ export async function loadPdf({
 
   const watch = watchOpen(bytes.byteLength, restored); // facts for a timeout report (PDK-144)
 
-  const timeoutId = window.setTimeout(() => {
+  // Counts only visible, awake time: a person on another tab or with a closed laptop is never failed or reported.
+  const timeout = visibleTimeout(OPEN_LIMIT_MS, () => {
     if (!isCurrent()) return;
     loadIdRef.current++;
     // The saved work stays: a hang is most likely this browser's copy of pdf.js, not the file (PDK-140).
@@ -179,7 +181,7 @@ export async function loadPdf({
     // Last, so the error state is already written; cancel only releases the task and document, and
     // the rejection it causes is dropped by the `isCurrent()` guard in the catch below.
     controller.cancel();
-  }, OPEN_LIMIT_MS);
+  });
 
   try {
     const lib = await getPdfjs();
@@ -238,7 +240,7 @@ export async function loadPdf({
     console.error(error);
     fail(t.loadFailed);
   } finally {
-    window.clearTimeout(timeoutId);
+    timeout.stop();
     watch.stop();
     // The completed, current controller retains its document for the canvas.
     // Every other path (error, timeout, replacement, unmount) releases it.
