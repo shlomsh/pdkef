@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { makePdfBuffer } from './support/pdf.js';
 import { waitForIsland } from './support/tool.js';
@@ -19,7 +20,20 @@ const LOADED = [
   { route: '/merge/', ready: 'ul[data-page-grid]' },
   { route: '/compress/', ready: '[data-compress-status="done"]' },
   { route: '/split/', ready: 'ul[data-page-grid][data-fit-settled]' },
+  { route: '/organize-pdf/', ready: 'ul[data-page-grid][data-fit-settled]' },
+  { route: '/scan-to-pdf/', ready: '[data-paper-image]' },
+  { route: '/unlock/', ready: 'input[type="password"]' },
+  { route: '/pdf-to-image/', ready: '[data-rail] [data-rail-pinned] a[data-state]' },
+  // Not /image-to-pdf/: its `.loaded-layout` only composes the shell's, so CSS Modules emits no rule for that
+  // class and the check would flag a class that has nothing to style (a false positive, not a missing sheet).
+  { route: '/compress-image/', ready: '[data-compress-status="done"]', file: 'png' },
 ];
+
+// A real PNG (the app's own icon), for the two tools that take pictures; everything else takes a PDF.
+const PNG = fs.readFileSync(new URL('../public/icons/icon-192.png', import.meta.url));
+const fileFor = async (kind) => (kind === 'png'
+  ? { name: 'class-rules.png', mimeType: 'image/png', buffer: PNG }
+  : { name: 'class-rules.pdf', mimeType: 'application/pdf', buffer: await makePdfBuffer('class rules', { pages: 2 }) });
 
 // The CSS Module classes on screen, and those with no rule in any stylesheet the page carries.
 const moduleClasses = (page) => page.evaluate(() => {
@@ -56,16 +70,12 @@ for (const route of FIRST_RENDER) {
 }
 
 test.describe('after a file is opened', () => {
-  for (const { route, ready } of LOADED) {
+  for (const { route, ready, file } of LOADED) {
     test(`${route}: every CSS Module class on screen has a rule`, async ({ page }) => {
       await hydrated(page, route);
       const before = (await moduleClasses(page)).used;
       await waitForIsland(page);
-      await page.locator('input[type="file"]').first().setInputFiles({
-        name: 'class-rules.pdf',
-        mimeType: 'application/pdf',
-        buffer: await makePdfBuffer('class rules', { pages: 2 }),
-      });
+      await page.locator('input[type="file"]').first().setInputFiles(await fileFor(file));
       await page.locator(ready).first().waitFor({ timeout: 30_000 });
       const { used, missing } = await moduleClasses(page);
       expect(used.length, `the loaded state draws more module classes than the first render (${before.length})`).toBeGreaterThan(before.length);

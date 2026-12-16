@@ -10,7 +10,8 @@ test.use({ serviceWorkers: 'block' });
 // /about/ is a static page with page scripts and no islands.
 const ROUTES = ['/', '/sign/', '/redact/', '/merge/', '/compress/', '/drive/', '/about/', '/he/sign/'];
 const NO_ISLANDS = new Set(['/about/']);
-const PAGE_SCRIPT_STUB = /\/site\/[^/?]*_astro_type_script_[^/?]*\.js/;
+// Stubs live in /site/; a page with no islands (/about/) asks only for /shared/ files, so both are read.
+const SITE_SCRIPT = /^\/(?:site|shared)\/[^/?]+\.js$/;
 
 /** Collects what the page asked for and complained about, from the first navigation on. */
 function watch(page) {
@@ -33,6 +34,33 @@ function watch(page) {
   return seen;
 }
 
+// The shapes scripts/dropStubRequests.mjs treats as a stub (its isImportStub / isReexportStub). e2e/ may not import
+// scripts/ (module-boundaries rule 8), so they are restated here; the red run in MEM-41 shows these still catch a real one.
+const QUOTED = '(?:"[^"]*"|\'[^\']*\')';
+const IMPORT_STUB = new RegExp(`^import\\s*${QUOTED};?$`);
+const REEXPORT_STUB = new RegExp(`^export\\s*\\{[^}]*\\}\\s*from\\s*${QUOTED};?$`);
+const isStub = (code) => {
+  const body = code.replace(/\n?\/\/[#@]\s*sourceMappingURL=\S*\s*$/, '').trim();
+  return IMPORT_STUB.test(body) || REEXPORT_STUB.test(body);
+};
+
+/**
+ * Every /site/ and /shared/ script the page asked for must be seen (so a rename of the folders cannot make this pass on
+ * nothing) and none may be a stub: each body is fetched here and read with the build step's own stub shapes.
+ */
+async function expectNoStubRequests(page, seen) {
+  const files = [...new Set(seen.requests.filter((path) => SITE_SCRIPT.test(path)))];
+  expect(files.length, 'the page requested scripts at all').toBeGreaterThan(0);
+  const stubs = [];
+  for (const file of files) {
+    const response = await page.request.get(new URL(file, page.url()).href);
+    expect(response.ok(), `${file} can be fetched`).toBe(true);
+    const code = await response.text();
+    if (isStub(code)) stubs.push(file);
+  }
+  expect(stubs, 'stub files the page asked for').toEqual([]);
+}
+
 const hydrated = (page) => page.waitForFunction(() => !document.querySelector('astro-island[ssr]'));
 
 for (const route of ROUTES) {
@@ -41,7 +69,7 @@ for (const route of ROUTES) {
     await page.goto(route);
     await hydrated(page);
     expect((await page.locator('astro-island').count()) > 0, 'the page has islands to hydrate').toBe(!NO_ISLANDS.has(route));
-    expect(seen.requests.filter((path) => PAGE_SCRIPT_STUB.test(path))).toEqual([]);
+    await expectNoStubRequests(page, seen);
     expect(seen.failed).toEqual([]);
     expect(seen.bad).toEqual([]);
     expect(seen.errors).toEqual([]);
@@ -65,7 +93,7 @@ test.describe('a file opened', () => {
         buffer: await makePdfBuffer('stub requests', { pages: 2 }),
       });
       await page.locator(ready).first().waitFor({ timeout: 30_000 });
-      expect(seen.requests.filter((path) => PAGE_SCRIPT_STUB.test(path))).toEqual([]);
+      await expectNoStubRequests(page, seen);
       expect(seen.failed).toEqual([]);
       expect(seen.bad).toEqual([]);
       expect(seen.errors).toEqual([]);
