@@ -32,7 +32,7 @@ describe('decideChunkReload', () => {
   });
 });
 
-function setup(opts: { exportHeld?: boolean; held?: boolean; online?: boolean; heldAfterFlush?: boolean; storage?: Storage | null; flush?: () => Promise<void>; store?: Map<string, string>; settle?: () => Promise<void>; name?: string } = {}) {
+function setup(opts: { exportHeld?: boolean; held?: boolean; online?: boolean; heldAfterFlush?: boolean; storage?: Storage | null; flush?: () => Promise<void>; store?: Map<string, string>; settle?: () => Promise<void>; name?: string; ignoreNameWrites?: boolean } = {}) {
   const listeners = new Map<string, (event: any) => void>();
   const calls: string[] = [];
   const store = opts.store ?? new Map<string, string>();
@@ -43,8 +43,11 @@ function setup(opts: { exportHeld?: boolean; held?: boolean; online?: boolean; h
         removeItem: (k: string) => { store.delete(k); },
       } as unknown as Storage)
     : opts.storage;
+  let nameValue = opts.name ?? '';
   const win = {
-    name: opts.name ?? '',
+    // A browser that ignores window.name writes keeps the first value forever.
+    get name() { return nameValue; },
+    set name(v: string) { if (!opts.ignoreNameWrites) nameValue = v; },
     addEventListener: (type: string, fn: (event: any) => void) => { listeners.set(type, fn); },
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: location.reload cannot run in a test, the mock records the order
     location: { reload: vi.fn(() => { calls.push('reload'); }) },
@@ -272,6 +275,39 @@ describe('installChunkReload', () => {
     await flushMicrotasks();
     expect(second.win.location.reload).not.toHaveBeenCalled();
     expect(second.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_repeat']);
+  });
+
+  it('a window.name that ignores writes, with unusable storage, reports unrecorded and does not reload', async () => {
+    const s = setup({ storage: throwingStorage(), ignoreNameWrites: true });
+    s.listeners.get('vite:preloadError')!(preloadEvent());
+    await flushMicrotasks();
+    expect(s.win.location.reload).not.toHaveBeenCalled();
+    expect(s.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_unrecorded']);
+  });
+
+  it('the name probe restores a previous record of ours exactly', async () => {
+    const s = setup({ storage: throwingStorage(), name: 'pdkef:chunk-reload-at=4990000' });
+    s.advance(100_000);
+    s.listeners.get('vite:preloadError')!(preloadEvent());
+    await flushMicrotasks();
+    expect(s.win.location.reload).toHaveBeenCalledTimes(1);
+    expect(s.win.name).toBe('pdkef:chunk-reload-at=5100000');
+  });
+
+  it('installing clears our own stale window.name record and never a foreign name', () => {
+    const stale = setup({ name: 'pdkef:chunk-reload-at=4900000' });
+    expect(stale.win.name).toBe('');
+    const fresh = setup({ name: 'pdkef:chunk-reload-at=4990000' });
+    expect(fresh.win.name).toBe('pdkef:chunk-reload-at=4990000');
+    const foreign = setup({ name: 'someone-elses-window' });
+    expect(foreign.win.name).toBe('someone-elses-window');
+  });
+
+  it('a window.name record far in the future is no record and does not suppress the reload', async () => {
+    const s = setup({ storage: throwingStorage(), name: 'pdkef:chunk-reload-at=9000000' });
+    s.listeners.get('vite:preloadError')!(preloadEvent());
+    await flushMicrotasks();
+    expect(s.win.location.reload).toHaveBeenCalledTimes(1);
   });
 
   it('a foreign window.name with unusable storage reports unrecorded and is left alone', async () => {

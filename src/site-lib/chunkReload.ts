@@ -34,6 +34,8 @@ const STORAGE_KEY = 'pdkef:chunk-reload-at';
 const NAME_PREFIX = `${STORAGE_KEY}=`;
 // Long enough for a navigation that cancelled module loads to unload this page first.
 const SETTLE_MS = 1500;
+// A recorded time this far ahead of the clock is ignored.
+const MAX_SKEW_MS = 60_000;
 
 type ChunkReloadDecision = 'reload' | 'report-held' | 'report-repeat' | 'report-unrecorded' | 'report-offline';
 
@@ -91,7 +93,7 @@ function lazyReport(area: 'chunk_load', error: unknown, step: string): Promise<v
 }
 
 /** The reload record: session storage first, the tab's window.name when storage cannot keep it. */
-function reloadRecord(win: Pick<Window, 'name'>, storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null) {
+function reloadRecord(win: Pick<Window, 'name'>, storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null, now: () => number) {
   /** The name is free for our record: empty, or already holding one of ours. Never a foreign name. */
   const nameFree = () => win.name === '' || win.name.startsWith(NAME_PREFIX);
 
@@ -103,7 +105,8 @@ function reloadRecord(win: Pick<Window, 'name'>, storage: () => Pick<Storage, 'g
       // expected: no readable record in storage, the name may hold it
     }
     const fromName = win.name.startsWith(NAME_PREFIX) ? win.name.slice(NAME_PREFIX.length) : null;
-    const times = [raw, fromName].filter(Boolean).map(Number).filter(Number.isFinite);
+    // A time far ahead of the clock is no record: a planted value must not suppress reloads for good.
+    const times = [raw, fromName].filter(Boolean).map(Number).filter((t) => Number.isFinite(t) && t <= now() + MAX_SKEW_MS);
     return times.length ? Math.max(...times) : null;
   }
 
@@ -120,7 +123,14 @@ function reloadRecord(win: Pick<Window, 'name'>, storage: () => Pick<Storage, 'g
     }
     if (!nameFree()) return false;
     win.name = NAME_PREFIX + at;
-    return true;
+    return win.name === NAME_PREFIX + at;
+  }
+
+  /** Drops our own name record once it is older than the window; a foreign name is never touched. */
+  function clearStaleName(at: number): void {
+    if (!win.name.startsWith(NAME_PREFIX)) return;
+    const t = Number(win.name.slice(NAME_PREFIX.length));
+    if (!Number.isFinite(t) || at - t >= CHUNK_RELOAD_WINDOW_MS) win.name = '';
   }
 
   /** Whether a record could be kept right now: a probe on a key that never holds a window, else a free name. */
@@ -137,9 +147,15 @@ function reloadRecord(win: Pick<Window, 'name'>, storage: () => Pick<Storage, 'g
     } catch {
       // expected: storage refused the probe, the name is next
     }
-    return nameFree();
+    if (!nameFree()) return false;
+    // The name must keep what is written to it: probe, read back, restore exactly.
+    const previous = win.name;
+    win.name = NAME_PREFIX + at;
+    const kept = win.name === NAME_PREFIX + at;
+    win.name = previous;
+    return kept;
   }
-  return { readLastReload, recordReload, canRecord };
+  return { readLastReload, recordReload, canRecord, clearStaleName };
 }
 
 export function installChunkReload(deps: ChunkReloadDeps = {}): void {
@@ -152,7 +168,8 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   const isExportHeld = deps.isExportHeld ?? isExportInFlight;
   const isOnline = deps.isOnline ?? (() => navigator.onLine !== false);
   const settle = deps.settle ?? (() => new Promise<void>((resolve) => { setTimeout(resolve, SETTLE_MS); }));
-  const { readLastReload, recordReload, canRecord } = reloadRecord(win, storage);
+  const { readLastReload, recordReload, canRecord, clearStaleName } = reloadRecord(win, storage, now);
+  clearStaleName(now());
   // Set once a reload is under way; the page is going away.
   let reloading = false;
   // Set on the first non-reload outcome: later events on this page do nothing.
@@ -240,7 +257,10 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   // A navigation away marks the page as leaving; a return from the back-forward cache clears it.
   win.addEventListener('beforeunload', () => { leaving = true; });
   win.addEventListener('pagehide', () => { leaving = true; });
-  win.addEventListener('pageshow', (event: PageTransitionEvent) => { if (event.persisted) leaving = false; });
+  win.addEventListener('pageshow', (event: PageTransitionEvent) => {
+    clearStaleName(now());
+    if (event.persisted) leaving = false;
+  });
   win.addEventListener('vite:preloadError', (event: Event) => {
     if (handle((event as Event & { payload?: unknown }).payload)) event.preventDefault();
   });
