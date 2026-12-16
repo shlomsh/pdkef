@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useCallback, useEffect, useRef } from 'preact/hooks';
 import { MergeFileError } from '../lib/merge.js';
 import type { FileEntry, Model } from '../lib/mergeModel.ts';
 import { markEntryMoved } from '../lib/mergePlan.ts';
@@ -11,7 +11,7 @@ type AmendModel = (update: (snapshot: Model) => Model) => void;
  * The entry is looked up by id in the latest list, and an id already reported is a no-op, so the paths that
  * reach it (inspection, the build, the autosave) give one report whatever order they land in.
  */
-export function flagMoved(entriesRef: { current: FileEntry[] }, reportedRef: { current: Set<number> }, entryId: number, read: unknown, amendModel: AmendModel) {
+function flagMoved(entriesRef: { current: FileEntry[] }, reportedRef: { current: Set<number> }, entryId: number, read: unknown, amendModel: AmendModel) {
   if (reportedRef.current.has(entryId)) return;
   const entries = entriesRef.current;
   const index = entries.findIndex((e) => e.id === entryId);
@@ -21,6 +21,12 @@ export function flagMoved(entriesRef: { current: FileEntry[] }, reportedRef: { c
     reportSourceFileGone(read, entries[index].file, index, entries.length);
   }
   amendModel((snapshot) => markEntryMoved(snapshot, entryId));
+}
+
+/** The one way to flag a moved file: the ids already reported live here, shared by every path that finds a file gone. */
+export function useMovedReporter(entriesRef: { current: FileEntry[] }, amendModel: AmendModel) {
+  const reportedRef = useRef(new Set<number>());
+  return useCallback((id: number, read: unknown) => flagMoved(entriesRef, reportedRef, id, read, amendModel), [entriesRef, amendModel]);
 }
 
 /** A merge build that found a file gone flags that entry through the same path inspection and autosave use. */

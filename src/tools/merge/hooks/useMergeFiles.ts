@@ -10,18 +10,19 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { inspectPdf, MergeFileError } from '../lib/merge.js';
-import { flagMoved } from './useMovedFiles.ts';
+import { useMovedReporter } from './useMovedFiles.ts';
 import { reportableCause } from '../lib/reportableCause.ts';
 import { toEntry, type FileEntry, type Model, type SortMode } from '../lib/mergeModel.ts';
 import {
   applyInspection,
   dropEntry,
   fileIndexForPlanDrop,
-  insertEntriesAt,
+  insertReplacing,
+  movedEntriesReadded,
   moveEntryTo,
   recordPendingPlanIndexes,
-  removeFile,
   regroupPlan,
+  removeFile,
   settlePendingPlanIndexes,
   sortFiles,
   withFileOrder,
@@ -99,13 +100,8 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   const pendingPlanIndexRef = useRef(new Map<number, number>());
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
-  /* One report per moved file: the ids already reported, shared by every path that finds a file gone
-     (inspection, the merge build, the autosave), so none depends on which render it lands in. */
-  const reportedMovedRef = useRef(new Set<number>());
-  const flagEntryMoved = useCallback(
-    (id: number, read: unknown) => flagMoved(entriesRef, reportedMovedRef, id, read, amendModel),
-    [amendModel],
-  );
+  // One report per moved file, whichever path finds it gone first (inspection, the build, the autosave).
+  const flagEntryMoved = useMovedReporter(entriesRef, amendModel);
 
   // Everything inspectEntry writes is a late arrival, not a user edit: it is
   // amended into the present and every undo/redo snapshot, so a count or a
@@ -140,14 +136,9 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   // file the person just brought in.
   const insertEntries = useCallback((newEntries: FileEntry[], atIndex: number, replacedIds: number[] = []) => {
     // A moved file the person adds again leaves with its pages, as "Remove it and merge the rest" removes it.
-    const without = (list: FileEntry[]) => list.filter((e) => !replacedIds.includes(e.id));
-    amendModel((snapshot) => ({
-      ...snapshot,
-      entries: without(insertEntriesAt(snapshot.entries, newEntries, atIndex)),
-      plan: replacedIds.reduce(removeFile, snapshot.plan),
-    }));
+    amendModel((snapshot) => ({ ...snapshot, ...insertReplacing(snapshot, newEntries, atIndex, replacedIds) }));
     // Inspection can fail before the next render: the ref already lists the new files, so a report says which one.
-    entriesRef.current = without(insertEntriesAt(entriesRef.current, newEntries, atIndex));
+    entriesRef.current = insertReplacing({ entries: entriesRef.current, plan: [] }, newEntries, atIndex, replacedIds).entries;
     for (const entry of newEntries) inspectEntry(entry);
   }, [amendModel, inspectEntry]);
 
@@ -172,9 +163,7 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
     if (accepted.length === 0) return;
 
     const newEntries = accepted.map(toEntry);
-    const replacedIds = entries
-      .filter((e) => e.error === 'moved' && accepted.some((f) => f.name === e.file.name && f.size === e.file.size))
-      .map((e) => e.id);
+    const replacedIds = movedEntriesReadded(entries, accepted);
     // MERGE-07: dropped onto the list, files go where they were dropped;
     // every other route appends.
     const drop = takeDropPosition();

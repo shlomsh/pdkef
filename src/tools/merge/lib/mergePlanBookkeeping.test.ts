@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyInspection,
   fileIndexForPlanDrop,
-  insertEntriesAt,
+  insertReplacing,
   moveEntryTo,
   planInsertionIndex,
   recordPendingPlanIndexes,
@@ -106,9 +106,16 @@ describe('entry list edits', () => {
   const list = [entry(1), entry(2), entry(3)];
 
   it('inserts at an index and appends when it is out of range', () => {
-    expect(insertEntriesAt(list, [entry(9)], 1).map((e) => e.id)).toEqual([1, 9, 2, 3]);
-    expect(insertEntriesAt(list, [entry(9)], -1).map((e) => e.id)).toEqual([1, 2, 3, 9]);
-    expect(insertEntriesAt(list, [entry(9)], 4).map((e) => e.id)).toEqual([1, 2, 3, 9]);
+    expect(insertReplacing({ entries: list, plan: [] }, [entry(9)], 1, []).entries.map((e) => e.id)).toEqual([1, 9, 2, 3]);
+    expect(insertReplacing({ entries: list, plan: [] }, [entry(9)], -1, []).entries.map((e) => e.id)).toEqual([1, 2, 3, 9]);
+    expect(insertReplacing({ entries: list, plan: [] }, [entry(9)], 4, []).entries.map((e) => e.id)).toEqual([1, 2, 3, 9]);
+  });
+
+  it('drops the replaced entries and their pages in the same change', () => {
+    const plan = [{ fileId: 2 }, { fileId: 3 }] as never;
+    const next = insertReplacing({ entries: list, plan }, [entry(9)], 1, [2]);
+    expect(next.entries.map((e) => e.id)).toEqual([1, 9, 3]);
+    expect(next.plan).toEqual([{ fileId: 3 }]);
   });
 
   it('moves one entry without mutating the input', () => {

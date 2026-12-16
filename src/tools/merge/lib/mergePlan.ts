@@ -289,11 +289,24 @@ export function fileIndexForPlanDrop(plan: PlanEntry[], entries: FileEntry[], pl
 }
 
 /* New entries go at atIndex; an index outside the list appends. */
-export function insertEntriesAt(entries: FileEntry[], added: FileEntry[], atIndex: number): FileEntry[] {
+function insertEntriesAt(entries: FileEntry[], added: FileEntry[], atIndex: number): FileEntry[] {
   const next = [...entries];
   const index = atIndex < 0 || atIndex > next.length ? next.length : atIndex;
   next.splice(index, 0, ...added);
   return next;
+}
+
+/* The entries (and their pages) of moved files that these files are, by name and size: adding such a file again replaces it. */
+export function movedEntriesReadded(entries: FileEntry[], files: File[]): number[] {
+  return entries.filter((e) => e.error === 'moved' && files.some((f) => f.name === e.file.name && f.size === e.file.size)).map((e) => e.id);
+}
+
+/* New entries in, and the moved files they replace out with their pages, in one change. */
+export function insertReplacing(model: Pick<Model, 'entries' | 'plan'>, added: FileEntry[], atIndex: number, replacedIds: number[]) {
+  return {
+    entries: insertEntriesAt(model.entries, added, atIndex).filter((e) => !replacedIds.includes(e.id)),
+    plan: replacedIds.reduce(removeFile, model.plan),
+  };
 }
 
 /* One entry moved from oldIndex to newIndex. */
