@@ -184,7 +184,7 @@ export function paintBoxes(ctx, viewport, canvas, pageElements) {
  *
  * @param {PDFDocument} sourceDoc
  * @param {Map<number, {jpeg: Uint8Array, width: number, height: number}>} covered
- * @param {{ finish?: (doc: PDFDocument) => void, details?: DetailEdits }} [options]
+ * @param {{ finish?: (doc: PDFDocument) => void, details?: DetailEdits, trace?: import('./exportTrace.ts').ExportTrace }} [options]
  */
 export async function assemble(sourceDoc, covered, options = {}) {
   const newDoc = await PDFDocument.create({ updateMetadata: false });
@@ -201,6 +201,7 @@ export async function assemble(sourceDoc, covered, options = {}) {
   options.finish?.(newDoc);
   applyDetailEdits(newDoc, options.details ?? {});
   dropUnreachable(newDoc);
+  options.trace?.phase('save');
   return newDoc.save();
 }
 
@@ -213,14 +214,16 @@ export async function assemble(sourceDoc, covered, options = {}) {
  * @param {File|Blob|ArrayBuffer} file - The original PDF file, or the bytes the tool read when it was picked (never re-read a File: DEBT-51)
  * @param {Array} elements - Array of redaction box objects { pageIndex, left, top, width, height } in percentages
  * @param {Function} onProgress - Progress callback
- * @param {{ finish?: (doc: PDFDocument) => void, details?: DetailEdits }} [options] see `assemble`
+ * @param {{ finish?: (doc: PDFDocument) => void, details?: DetailEdits, trace?: import('./exportTrace.ts').ExportTrace }} [options] see `assemble`
  * @returns {Promise<{ blob: Blob }>} The processed PDF.
  */
 export async function redactPdf(file, elements, onProgress, options = {}) {
+  options.trace?.phase('parse');
   const { doc: sourceDoc, bytes } = await openPdfDoc(file, { updateMetadata: false });
 
   // We need pdf.js to render pages to an image canvas for flattening
   const pdfjs = await getPdfjs();
+  options.trace?.phase('pdfjs_open');
   const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
   const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_export', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_export_open', {
     progress: pdfjsProgress(loadingTask),
@@ -229,6 +232,9 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
 
   const covered = new Map();
   const pageCount = sourceDoc.getPageCount();
+  const coveredCount = new Set(elements.map((el) => el.pageIndex).filter((i) => i >= 0 && i < pageCount)).size;
+  options.trace?.pages(pageCount, coveredCount);
+  options.trace?.phase('pages');
   for (let i = 0; i < pageCount; i++) {
     const pageElements = elements.filter((el) => el.pageIndex === i);
     if (pageElements.length > 0) {
@@ -236,9 +242,11 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
       covered.set(i, await flattenPage(pdfjsPage, pageElements));
     }
     onProgress?.((i + 1) / pageCount);
+    options.trace?.page(i + 1);
   }
   await loadingTask.destroy();
 
+  options.trace?.phase('assemble');
   const redactedBytes = await assemble(sourceDoc, covered, options);
 
   return { blob: new Blob([redactedBytes], { type: 'application/pdf' }) };
@@ -254,11 +262,13 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
  * @param {File|Blob|ArrayBuffer} file
  * @param {Array} elements
  * @param {Function} [onProgress]
+ * @param {{ trace?: import('./exportTrace.ts').ExportTrace }} [options]
  * @returns {Promise<{ blob: Blob }>}
  */
-export async function redactPdfAsPictures(file, elements, onProgress) {
+export async function redactPdfAsPictures(file, elements, onProgress, { trace } = {}) {
   const bytes = await toBytes(file);
   const pdfjs = await getPdfjs();
+  trace?.phase('pdfjs_open');
   const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
   try {
     const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_pictures', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_pictures_open', {
@@ -267,12 +277,16 @@ export async function redactPdfAsPictures(file, elements, onProgress) {
     });
     const newDoc = await PDFDocument.create({ updateMetadata: false });
     const pageCount = pdfjsDoc.numPages;
+    trace?.pages(pageCount, pageCount);
+    trace?.phase('pages');
     for (let i = 0; i < pageCount; i++) {
       const pageElements = elements.filter((el) => el.pageIndex === i);
       const page = await flattenPage(await pdfjsDoc.getPage(i + 1), pageElements);
       await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
       onProgress?.((i + 1) / pageCount);
+      trace?.page(i + 1);
     }
+    trace?.phase('save');
     const saved = await newDoc.save();
     return { blob: new Blob([saved], { type: 'application/pdf' }) };
   } finally {

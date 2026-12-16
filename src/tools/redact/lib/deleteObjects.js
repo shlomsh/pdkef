@@ -24,12 +24,13 @@ import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
  * @param {Array<{pageIndex: number, start: number, end: number}>} deletions
  *   byte spans as reported by `extractPageObjects` for that same page
  * @param {(progress: number) => void} [onProgress]
- * @param {{ finish?: (doc: PDFDocument) => void, details?: import('./documentTraces.js').DetailEdits }} [options]
+ * @param {{ finish?: (doc: PDFDocument) => void, details?: import('./documentTraces.js').DetailEdits, trace?: import('./exportTrace.ts').ExportTrace }} [options]
  *   `finish` edits the output document just before the person's `details`
  *   edits are applied (RED-59); with none, every detail stays but `/Thumb`.
  * @returns {Promise<Blob>}
  */
 export async function deleteObjectsFromPdf(file, deletions, onProgress, options = {}) {
+  options.trace?.phase('delete');
   // updateMetadata: false so pdf-lib does not itself stamp a new
   // Producer/ModDate into the Info dict on save - an untouched
   // export keeps the source's Info as it came, not pdf-lib's own something.

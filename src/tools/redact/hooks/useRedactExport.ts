@@ -16,6 +16,7 @@ import type { NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import type { DetailEdits } from '../lib/detailEdits.js';
 import { exportsAsPictures, picturesOfferFor } from '../lib/picturesOffer.ts';
 import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
+import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { pictureTypeOf, savedExtension } from '../lib/pictureType.ts';
@@ -30,6 +31,20 @@ class RedactExportStalled extends DocumentError {
   constructor({ limitMs }: { limitMs: number }) {
     super('RedactExportStalled', 'a redact export is taking longer than expected', {}, { limitMs });
   }
+}
+
+/**
+ * The export's stall watch (PDK-146) and the trace its report reads when the time is up. `arm` starts both for one run:
+ * the trace's size is what the bytes read at load, or the file itself, say.
+ */
+function useExportStall() {
+  const traceRef = useRef<ExportTrace | null>(null);
+  const stall = useStallWatch('redact', 'stall_export', () => new RedactExportStalled({ limitMs: 60_000 }), () => traceRef.current?.facts() ?? {});
+  const arm = (source: ArrayBuffer | File, elements: number, pictures: boolean) => {
+    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, elements, pictures });
+    return { trace, releaseStall: stall.arm() };
+  };
+  return { stall, arm };
 }
 
 /** A call right after a dispatch passes the fresh values the closure has not seen yet (removedPlaces newest first). */
@@ -89,7 +104,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   const statusRef = useRef(status);
   statusRef.current = status;
   const { canSharePdf, shareReady, prepare, clearPrepared, download, downloadPrepared, sharePrepared } = usePdfShare();
-  const stall = useStallWatch('redact', 'stall_export', () => new RedactExportStalled({ limitMs: 60_000 })); // PDK-146
+  const { stall, arm: armStall } = useExportStall();
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
   useEffect(() => () => {
     // An export resolving after the editor has left the tree must not fire a
@@ -141,7 +156,6 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     });
     recordAction('export');
     reportToolLifecycleEvent('tool_operation_started', 'redact');
-    const releaseStall = stall.arm();
     // DEBT-18: everything this run is an export *of*, captured before the first await;
     // `sourceFile` keeps a newer file's name off the result.
     const run = exportRun.begin();
@@ -150,12 +164,13 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     const sourceBytes = getFileBytes() ?? sourceFile;
 
     const pictures = exportsAsPictures({ asked: overrides.pictures, picturesOnly, elements });
+    const { trace, releaseStall } = armStall(sourceBytes, elements.length, pictures);
     try {
       const redactedBlob = await buildRedactedFile({
         picture, source: sourceBytes, elements,
         removedPlaces: overrides.removedPlaces ?? selectRemovedPlaces(state),
         details: overrides.details ?? selectDetailEdits(state),
-        pictures,
+        pictures, trace,
         onProgress: (progress) => { if (run.isCurrent()) dispatch({ type: 'EXPORT_PROGRESS', progress }); },
       });
       if (!run.isCurrent()) return null;
@@ -207,7 +222,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       dispatch({ type: 'EXPORT_FAILED', detail, announcement: formatMessage(t.downloadStoppedDetail, { detail }) });
       return null;
     } finally {
-      releaseStall();
+      releaseStall(); trace.end();
     }
   };
 

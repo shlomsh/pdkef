@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useRedactExport from './useRedactExport.ts';
 import { redactImage } from '../lib/redactImage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { redactReducer, type RedactAction } from '../state/redactState.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 
@@ -71,6 +72,15 @@ describe('useRedactExport stall watchdog (PDK-146)', () => {
     expect(stalls()).toHaveLength(1);
     expect(stalls()[0]![0]).toBe('redact');
     expect((stalls()[0]![1] as Error).name).toBe('RedactExportStalled');
+  });
+
+  it('says in the report where the run was, how far, and what it was working on', async () => {
+    hang();
+    act(() => { void api.handleSavePdf('handoff' as 'download'); });
+    await pastDeadline();
+    const facts = diagnosisOf(stalls()[0]![1] as Error)?.facts;
+    expect(Object.keys(facts ?? {})).toEqual(['limit_ms', 'elapsed_ms', 'phase', 'progress_pct', 'silent_ms', 'pages', 'covered_pages', 'bytes', 'elements', 'hidden', 'hidden_ms', 'pictures']);
+    expect(facts).toMatchObject({ phase: 'pages', progress_pct: 0, pages: '1', covered_pages: '1', bytes: 'under_1mb', elements: 1, hidden: false, pictures: false });
   });
 
   it('reports nothing for a run that finishes', async () => {

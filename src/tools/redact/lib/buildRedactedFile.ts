@@ -4,6 +4,7 @@ import type { DetailEdits } from './detailEdits.js';
 import type { SavedPlace } from './check/types.ts';
 import type { PictureType } from './pictureType.ts';
 import type { RedactElement } from './redactElements.ts';
+import type { ExportTrace } from './exportTrace.ts';
 
 
 /**
@@ -19,13 +20,19 @@ export async function buildRedactedFile(opts: {
   onProgress: (progress: number) => void;
   /** The source cannot be parsed by pdf-lib: every page becomes a picture and nothing else is kept. */
   pictures?: boolean;
+  /** Where the export is, for a report of one that stalls. */
+  trace?: ExportTrace;
 }): Promise<Blob> {
-  const { picture, source, elements, removedPlaces, details, onProgress, pictures } = opts;
+  const { picture, source, elements, removedPlaces, details, onProgress, pictures, trace } = opts;
+  trace?.phase('import');
   if (picture) {
     // One step, no page loop. Delete elements mean nothing on a picture; redactImage ignores them.
     const { redactImage } = await import('./redactImage.ts');
     // The source is what the session read at load, or the file itself read once more when it kept none.
+    trace?.pages(1, 1);
+    trace?.phase('pages');
     const blob = await redactImage({ bytes: await toBytes(source), type: picture }, elements);
+    trace?.page(1);
     onProgress(1);
     return blob;
   }
@@ -33,7 +40,7 @@ export async function buildRedactedFile(opts: {
     // Picture-only export of a file pdf-lib cannot parse: removePlaces and details need a parsed document, so they are skipped.
     // DEBT-20: lazy for the same reason as below, so pdf-lib stays out of the first download.
     const { redactPdfAsPictures } = await import('./redact.js');
-    const { blob } = await redactPdfAsPictures(source, elements, onProgress);
+    const { blob } = await redactPdfAsPictures(source, elements, onProgress, { trace });
     return blob;
   }
   // DEBT-20: applyPageEdits pulls in @cantoo/pdf-lib, which is only needed
@@ -51,6 +58,7 @@ export async function buildRedactedFile(opts: {
   const { blob } = await applyPageEdits(source, elements, onProgress, {
     finish: (doc) => removePlaces(doc, places as SavedPlace[]),
     details,
+    trace,
   });
   return blob;
 }

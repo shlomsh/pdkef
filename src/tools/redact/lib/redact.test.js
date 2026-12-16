@@ -5,6 +5,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
 import { PDFDocument, PDFName, PDFDict } from '@cantoo/pdf-lib';
 import { redactPdf, redactPdfAsPictures } from './redact.js';
+import { exportTrace } from './exportTrace.ts';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { MAX_CANVAS_AREA, RASTER_SCALE } from '#editor/adapters/pdf/rasterPage.js';
@@ -289,6 +290,15 @@ describe('redactPdf library integration with real fixtures', () => {
     await redactPdf(file, [], (fraction) => progressValues.push(fraction));
 
     expect(progressValues).toEqual([0.2, 0.4, 0.6, 0.8, 1]);
+  });
+
+  it('leaves a trace that ends at save, all pages done, with the covered count', async () => {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < 3; i++) doc.addPage([200, 200]);
+    const trace = exportTrace({ bytes: 1, elements: 1, pictures: false });
+    await redactPdf(await doc.save(), [{ id: 'r1', type: 'blackout', pageIndex: 1, left: 10, top: 10, width: 30, height: 20, color: '#000000' }], undefined, { trace });
+    trace.end();
+    expect(trace.facts()).toMatchObject({ phase: 'save', progress_pct: 100, pages: 3, covered_pages: 1 });
   });
 });
 
