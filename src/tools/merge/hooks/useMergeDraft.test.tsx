@@ -31,6 +31,9 @@ import {
 import { takeArrival, noteRecentOpen, resetFileArrivalForTests } from '#lib/handoff/fileArrival.ts';
 import { planForFile } from '#lib/pages/pagePlan.ts';
 import { flushBeforeUpdateReload, isUpdateHeld } from '#lib/appUpdate/updateHolds.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 type MergeDraftEntry = UseMergeDraftOptions['entries'][number];
 
@@ -471,6 +474,78 @@ describe('useMergeDraft', () => {
 
     expect(api(apiRef).draftSaveState).toBe('error');
     expect(await loadDraft('merge')).toBeNull();
+  });
+
+  describe('a source file that moved on disk', () => {
+    const goneError = () => new DOMException('x', 'NotFoundError');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file that moved on disk after it was added
+    const gone = (entry: MergeDraftEntry) => vi.spyOn(entry.file, 'arrayBuffer').mockRejectedValue(goneError());
+
+    it('flags the entry once, skips the save quietly, and reports no autosave error', async () => {
+      const entry = baseEntry(1, 'moved.pdf', 1);
+      const read = gone(entry);
+      const onSourceMoved = vi.fn();
+      const apiRef: Ref<UseMergeDraftResult> = { current: null };
+      await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40, onSourceMoved }));
+      await flushDebounce(40);
+      expect(onSourceMoved).toHaveBeenCalledTimes(1);
+      expect(onSourceMoved).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'NotFoundError' }));
+      expect(api(apiRef).draftSaveState).not.toBe('error');
+      expect(vi.mocked(reportError)).not.toHaveBeenCalled();
+      expect(await loadDraft('merge')).toBeNull();
+      expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the last saved draft and attempts no save while an entry is flagged moved', async () => {
+      const kept = baseEntry(1, 'kept.pdf', 1);
+      const apiRef: Ref<UseMergeDraftResult> = { current: null };
+      await mount(apiRef, baseOptions({ entries: [kept], plan: planForFile(1, 1), autosaveDebounceMs: 40 }));
+      await flushDebounce(40);
+      const saved = await storedDraft();
+      const lost = baseEntry(2, 'lost.pdf', 1, { error: 'moved' });
+      const read = gone(lost);
+      act(() => {
+        render(<Harness apiRef={apiRef} options={baseOptions({ entries: [kept, lost], plan: [...planForFile(1, 1), ...planForFile(2, 1)], autosaveDebounceMs: 40 })} />, container);
+      });
+      await flushDebounce(40);
+      act(() => {
+        render(<Harness apiRef={apiRef} options={baseOptions({ entries: [kept, lost], plan: [...planForFile(1, 1), ...planForFile(2, 1)], title: 'edited', autosaveDebounceMs: 40 })} />, container);
+      });
+      await flushDebounce(40);
+      expect(read).not.toHaveBeenCalled();
+      expect(revisionOf(await storedDraft())).toBe(revisionOf(saved));
+      expect(vi.mocked(reportError)).not.toHaveBeenCalled();
+    });
+
+    it('does not keep a rejected read: the file read again is saved', async () => {
+      const entry = baseEntry(1, 'moved.pdf', 1);
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file that moved on disk after it was added
+      vi.spyOn(entry.file, 'arrayBuffer').mockRejectedValueOnce(goneError());
+      const onSourceMoved = vi.fn();
+      const apiRef: Ref<UseMergeDraftResult> = { current: null };
+      await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40, onSourceMoved }));
+      await flushDebounce(40);
+      expect(await loadDraft('merge')).toBeNull();
+      act(() => {
+        render(<Harness apiRef={apiRef} options={baseOptions({ entries: [entry], plan: planForFile(1, 1), title: 'back', autosaveDebounceMs: 40, onSourceMoved })} />, container);
+      });
+      await flushDebounce(40);
+      expect(api(apiRef).draftSaveState).toBe('saved');
+      expect((await storedDraft()).fileName).toBe('back');
+    });
+
+    it('still reports any other read failure as an autosave error', async () => {
+      const entry = baseEntry(1, 'odd.pdf', 1);
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a read failing for another reason
+      vi.spyOn(entry.file, 'arrayBuffer').mockRejectedValue(new Error('boom'));
+      const onSourceMoved = vi.fn();
+      const apiRef: Ref<UseMergeDraftResult> = { current: null };
+      await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40, onSourceMoved }));
+      await flushDebounce(40);
+      expect(onSourceMoved).not.toHaveBeenCalled();
+      expect(api(apiRef).draftSaveState).toBe('error');
+      expect(vi.mocked(reportError)).toHaveBeenCalledWith('drafts', expect.any(Error), 'autosave_merge_draft');
+    });
   });
 
   it('holds an update only while a save has failed, and releases once a later save succeeds (MEM-10)', async () => {

@@ -20,7 +20,7 @@ import { initialMergeState, mergeReducer } from '../state/mergeState.ts';
 import { readRememberedOptions } from '../components/rememberedOptions.ts';
 import { useRailSortables } from './useRailSortables.ts';
 import { useFileDropTargets } from './useFileDropTargets.ts';
-import { useMovedFiles } from './useMovedFiles.ts';
+import { flagMoved, useMovedFiles } from './useMovedFiles.ts';
 import { useMergeFiles } from './useMergeFiles.ts';
 import { useTransientHints } from './useTransientHints.ts';
 import { useInstallPrompt } from './useInstallPrompt.ts';
@@ -216,7 +216,7 @@ export function useMergeTool({
       Component: DraftPersistence,
       props: {
         entries, plan, options: draftOptions, title, outputName: customOutputName, restoreHydrationComplete: state.restoreHydrationComplete,
-        onRestore: onDraftRestore, onStateChange: onDraftStateChange, registerClear: (clear) => { clearDraftRef.current = clear; },
+        onRestore: onDraftRestore, onSourceMoved: (id, read) => flagMoved(entries, id, read, amendModel), onStateChange: onDraftStateChange, registerClear: (clear) => { clearDraftRef.current = clear; },
       },
     },
     hints: { rejectedFiles: state.rejectedFiles, duplicates: state.duplicates, onAddAnyway: (files) => addFiles(files, { force: true }), t },

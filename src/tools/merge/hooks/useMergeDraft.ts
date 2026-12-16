@@ -3,6 +3,7 @@ import { deleteDraft, loadDraft, saveDraft } from '#lib/drafts/draftStore.ts';
 import { useDraftRestore, useDraftSave } from '#lib/drafts/useDraftLifecycle.ts';
 import { mimeTypeOf } from '#lib/handoff/fileKind.js';
 import { outputPageCount, type PlanEntry } from '#lib/pages/pagePlan.ts';
+import { goneCauseOf } from '../lib/sourceFileGone.ts';
 
 // MERGE-13: draft persistence for the Merge tool, on the shared store (draftStore.ts's 'merge'
 // record shape, a list of files). The lifecycle is the shared core (ARCH-134, useDraftLifecycle.ts);
@@ -60,6 +61,8 @@ export interface UseMergeDraftOptions {
   onRestore: (restored: MergeDraftRestore, source: 'restore' | 'recent') => void;
   /** Tests shorten the wait; the tool never passes it. */
   autosaveDebounceMs?: number;
+  /** A save found this entry's file gone from disk (moved, deleted or changed): the island flags it, once, through its one moved path. */
+  onSourceMoved?: (entryId: number, read: unknown) => void;
 }
 
 export type MergeDraftSaveState = 'idle' | 'pending' | 'saved' | 'error' | 'conflict';
@@ -128,6 +131,45 @@ function snapshotKey(
   return `${entriesPart}|${planPart}|${options.addPageNumbers ? 1 : 0}|${title}|${outputName ?? ''}`;
 }
 
+// Reads (and caches) one source file's bytes exactly once. Called from buildRecord just before a
+// write, not eagerly on every entries change: most snapshot changes only touch the plan or options.
+async function cachedBytes(cache: WeakMap<File, Promise<ArrayBuffer>>, file: File): Promise<ArrayBuffer> {
+  let cached = cache.get(file);
+  if (!cached) {
+    cached = file.arrayBuffer();
+    cache.set(file, cached);
+  }
+  try {
+    return await cached;
+  } catch (err) {
+    // A failed read is not a result: a file that comes back must be read again.
+    if (cache.get(file) === cached) cache.delete(file);
+    throw err;
+  }
+}
+
+/** Every entry's bytes, or null when any file is gone from disk (each such entry is handed to onMoved) or one is flagged moved already. */
+async function readSourceFiles(
+  cache: WeakMap<File, Promise<ArrayBuffer>>,
+  entries: MergeDraftEntry[],
+  onMoved: (entryId: number, read: unknown) => void,
+) {
+  if (entries.some((entry) => entry.error === 'moved')) return null;
+  let moved = false;
+  const files = await Promise.all(entries.map(async (entry) => {
+    try {
+      return { fileName: entry.file.name, fileType: mimeTypeOf(entry.file) ?? 'application/pdf', fileBytes: await cachedBytes(cache, entry.file) };
+    // expected: a file gone from disk is handed to onMoved (the island reports it once); any other failure rethrows
+    } catch (err) {
+      if (!goneCauseOf(err)) throw err;
+      moved = true;
+      onMoved(entry.id, err);
+      return null;
+    }
+  }));
+  return moved ? null : files.filter((file): file is NonNullable<typeof file> => file !== null);
+}
+
 export function useMergeDraft({
   enabled = true,
   entries,
@@ -138,12 +180,13 @@ export function useMergeDraft({
   restoreHydrationComplete = true,
   onRestore,
   autosaveDebounceMs = AUTOSAVE_DEBOUNCE_MS,
+  onSourceMoved,
 }: UseMergeDraftOptions): UseMergeDraftResult {
   // Keep the latest values addressable from event listeners and the async
   // restore effect without re-binding them - same pattern as
   // useDraftPersistence.js's `latest` ref.
-  const latest = useRef({ enabled, entries, plan, options, title, outputName, onRestore });
-  latest.current = { enabled, entries, plan, options, title, outputName, onRestore };
+  const latest = useRef({ enabled, entries, plan, options, title, outputName, onRestore, onSourceMoved });
+  latest.current = { enabled, entries, plan, options, title, outputName, onRestore, onSourceMoved };
 
   // file.arrayBuffer() is only ever called once per File object, for the life
   // of that object: an autosave firing every 700ms while typing must not
@@ -166,20 +209,6 @@ export function useMergeDraft({
     && list.every((entry) => restoredFilesRef.current!.includes(entry.file))
   );
 
-  // Reads (and caches) one entry's source bytes exactly once. Called from
-  // buildRecord just before a write, not eagerly on every entries change -
-  // most snapshot changes only touch the plan or options, so there is no
-  // reason to read bytes again for files nothing happened to.
-  const getFileBytes = (entry: MergeDraftEntry): Promise<ArrayBuffer> => {
-    const cache = bufferCacheRef.current;
-    let cached = cache.get(entry.file);
-    if (!cached) {
-      cached = entry.file.arrayBuffer();
-      cache.set(entry.file, cached);
-    }
-    return cached;
-  };
-
   // Builds the multi-file record draftStore.ts's saveDraft expects (see its
   // header comment): the plan's stable per-entry fileId is translated into a
   // plain index into the `files` array being saved, since that is all a
@@ -192,11 +221,9 @@ export function useMergeDraft({
     title: string,
     outputName: string | null,
   ) => {
-    const files = await Promise.all(entries.map(async (entry) => ({
-      fileName: entry.file.name,
-      fileType: mimeTypeOf(entry.file) ?? 'application/pdf',
-      fileBytes: await getFileBytes(entry),
-    })));
+    // A moved file cannot be saved: the last saved draft stays.
+    const files = await readSourceFiles(bufferCacheRef.current, entries, (id, err) => latest.current.onSourceMoved?.(id, err));
+    if (!files) return null;
     const indexOfEntryId = new Map(entries.map((entry, index) => [entry.id, index]));
     const outPlan = plan
       .map((entry) => ({ ...entry, fileId: indexOfEntryId.get(entry.fileId) }))
@@ -241,7 +268,7 @@ export function useMergeDraft({
     tool: TOOL,
     enabled,
     snapshot: [key],
-    canSave: enabled && entries.length > 0 && settled && !restoredClean,
+    canSave: enabled && entries.length > 0 && settled && !restoredClean && !entries.some((e) => e.error === 'moved'),
     build: () => {
       const { entries: e, plan: p, options: o, title: t, outputName: n } = latest.current;
       return e.length === 0 ? null : buildRecord(e, p, o, t, n);
