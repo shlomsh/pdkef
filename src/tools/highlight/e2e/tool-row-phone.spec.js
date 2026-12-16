@@ -58,17 +58,24 @@ for (const size of [{ width: 402, height: 874 }, { width: 375, height: 812 }]) {
       return {
         withChip, without,
         name: row.firstElementChild.getBoundingClientRect().width,
-        floor: Math.min(8.5 * parseFloat(getComputedStyle(document.documentElement).fontSize), 0.4 * row.clientWidth),
-        // A press 21 px above and below the chip's middle still lands on it: the 44 px area is really there to the finger.
+        // The floor is min(8.5rem, 40%) of the row's content box (its padding is not part of the 40%).
+        floor: Math.min(8.5 * parseFloat(getComputedStyle(document.documentElement).fontSize),
+          0.4 * (row.clientWidth - parseFloat(getComputedStyle(row).paddingLeft) - parseFloat(getComputedStyle(row).paddingRight))),
+        // The chip's 44 px area is really there to the finger: a press up to 21 px above its middle lands on it, and below
+        // it every press lands on it or on the tool row's own tile (at 375 px the two 44 px areas share about 3 px, and
+        // the tile keeps them). Never on nothing.
         hit: (() => { const r = chip.getBoundingClientRect(); const x = r.left + r.width / 2; const y = r.top + r.height / 2;
-          return [-21, 21].every((d) => document.elementFromPoint(x, y + d)?.closest('[data-fullscreen-toggle]') === chip); })(),
+          const at = (d) => document.elementFromPoint(x, y + d);
+          const up = [-21, -14, -7, 0].every((d) => at(d)?.closest('[data-fullscreen-toggle]') === chip);
+          const down = [7, 14, 21].every((d) => at(d)?.closest('[data-fullscreen-toggle]') === chip || !!at(d)?.closest('[data-editor-toolbar] > *'));
+          return up && down; })(),
         chipRight: chip.getBoundingClientRect().right,
         rowRight: row.getBoundingClientRect().right,
       };
     });
     expect(line.withChip, 'the chip adds no height to the file line').toBeLessThanOrEqual(line.without + 1);
     expect(line.name, 'the file name keeps its floor').toBeGreaterThanOrEqual(line.floor - 1);
-    expect(line.hit, 'the chip answers a press across 44 px').toBe(true);
+    expect(line.hit, 'the chip answers a press across 44 px, sharing only with the tile below').toBe(true);
     expect(line.chipRight).toBeLessThanOrEqual(line.rowRight + 0.5);
   });
 }
