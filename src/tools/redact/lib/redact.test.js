@@ -297,7 +297,6 @@ describe('redactPdf library integration with real fixtures', () => {
     for (let i = 0; i < 3; i++) doc.addPage([200, 200]);
     const trace = exportTrace({ bytes: 1, elements: 1, pictures: false });
     await redactPdf(await doc.save(), [{ id: 'r1', type: 'blackout', pageIndex: 1, left: 10, top: 10, width: 30, height: 20, color: '#000000' }], undefined, { trace });
-    trace.end();
     expect(trace.facts()).toMatchObject({ phase: 'save', progress_pct: 100, pages: 3, covered_pages: 1 });
   });
 });

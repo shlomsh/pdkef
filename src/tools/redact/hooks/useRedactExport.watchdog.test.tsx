@@ -16,6 +16,12 @@ vi.mock('#lib/telemetry/productAnalytics.ts', { spy: true });
 const box = { id: 'b1', type: 'blackout' as const, pageIndex: 0, left: 10, top: 10, width: 20, height: 20 };
 const bytes = new Uint8Array([137, 80, 78, 71]).buffer;
 
+function setVisibility(state: 'hidden' | 'visible') {
+  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom cannot hide a page
+  Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+
 describe('useRedactExport stall watchdog (PDK-146)', () => {
   let container: HTMLElement;
   let api: ReturnType<typeof useRedactExport>;
@@ -50,6 +56,8 @@ describe('useRedactExport stall watchdog (PDK-146)', () => {
     act(() => render(null, container));
     container.remove();
     vi.useRealTimers();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: restore jsdom's own value
+    delete (document as { visibilityState?: unknown }).visibilityState;
   });
 
   const stalls = () => vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'stall_export');
@@ -79,8 +87,25 @@ describe('useRedactExport stall watchdog (PDK-146)', () => {
     act(() => { void api.handleSavePdf('handoff' as 'download'); });
     await pastDeadline();
     const facts = diagnosisOf(stalls()[0]![1] as Error)?.facts;
-    expect(Object.keys(facts ?? {})).toEqual(['limit_ms', 'elapsed_ms', 'phase', 'progress_pct', 'silent_ms', 'pages', 'covered_pages', 'bytes', 'elements', 'hidden', 'hidden_ms', 'pictures']);
-    expect(facts).toMatchObject({ phase: 'pages', progress_pct: 0, pages: '1', covered_pages: '1', bytes: 'under_1mb', elements: 1, hidden: false, pictures: false });
+    expect(Object.keys(facts ?? {})).toEqual(['limit_ms', 'elapsed_ms', 'away_ms', 'phase', 'progress_pct', 'silent_ms', 'pages', 'covered_pages', 'bytes', 'elements', 'pictures']);
+    expect(facts).toMatchObject({ phase: 'pages', progress_pct: 0, pages: '1', covered_pages: '1', bytes: 'under_1mb', elements: 1, away_ms: 0, pictures: false });
+  });
+
+  it('reports nothing while the tab is hidden, and only after 60 s of visible time', async () => {
+    hang();
+    act(() => { void api.handleSavePdf('handoff' as 'download'); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    setVisibility('hidden');
+    await act(async () => { await vi.advanceTimersByTimeAsync(190_000); });
+    expect(stalls()).toHaveLength(0);
+    setVisibility('visible');
+    await act(async () => { await vi.advanceTimersByTimeAsync(49_999); });
+    expect(stalls()).toHaveLength(0);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(stalls()).toHaveLength(1);
+    const facts = diagnosisOf(stalls()[0]![1] as Error)?.facts;
+    expect(Number(facts?.away_ms)).toBeGreaterThan(189_000);
+    expect(Number(facts?.away_ms)).toBeLessThan(191_000);
   });
 
   it('reports nothing for a run that finishes', async () => {

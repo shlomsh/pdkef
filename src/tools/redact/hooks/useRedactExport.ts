@@ -222,7 +222,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       dispatch({ type: 'EXPORT_FAILED', detail, announcement: formatMessage(t.downloadStoppedDetail, { detail }) });
       return null;
     } finally {
-      releaseStall(); trace.end();
+      releaseStall();
     }
   };
 

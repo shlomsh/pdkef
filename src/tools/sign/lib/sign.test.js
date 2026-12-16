@@ -303,7 +303,7 @@ describe('sign.js signPdf', () => {
       text: 'Signed hung', fontFamily: 'Pacifico', fontSize: 20, color: '#000000',
     };
     const file = getFixtureFile();
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     try {
       const done = expect(signPdf(file, [element])).rejects.toMatchObject({ name: 'FontUnavailableError', family: 'Pacifico' });
       // Real time passes to open the file and start the request; the fake clock then jumps the deadline.

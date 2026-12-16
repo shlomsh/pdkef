@@ -1,7 +1,8 @@
 /**
  * A deadline for one step (PDK-146): if `done()` has not been called within `ms`, the step is reported as
- * `StepStalled` under the caller's area. Evidence only, never throws, and a fire that arrives long after its
- * deadline (a throttled timer, a sleeping laptop) says nothing about the step, so it sends nothing. Imported
+ * `StepStalled` under the caller's area. Evidence only, never throws. Every limit counts only time the page is
+ * visible and the device awake (a hidden tab pauses pdf.js's requestAnimationFrame, a closed laptop pauses
+ * everything), so a person who looks away is never reported and their work is never failed for it. Imported
  * only by the code that arms one; never by errorReport.ts or stepDiary.ts.
  */
 import { reportError } from './errorReport.ts';
@@ -9,6 +10,86 @@ import type { ErrorArea } from './errorReportSchema.ts';
 import type { Facts, TimedError } from './diagnosedError.ts';
 
 const LATE_FIRE_MS = 5_000;
+
+const pageHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+
+/**
+ * The time a person was away since `now()` was first read: the page hidden, plus sleep (a timer that fires more than
+ * LATE_FIRE_MS after it was due was late because the device slept, and the lateness is away time unless the page was
+ * hidden for it already). Where there is no `document` (a worker, node) nothing is ever hidden.
+ */
+function awayClock(now: () => number) {
+  const start = now();
+  let hiddenMs = 0;
+  let hiddenSince: number | null = pageHidden() ? start : null;
+  let sleepMs = 0;
+  const waiting = new Set<() => void>();
+  const onVisibility = () => {
+    const t = now();
+    if (pageHidden()) {
+      hiddenSince ??= t;
+      return;
+    }
+    if (hiddenSince !== null) hiddenMs += t - hiddenSince;
+    hiddenSince = null;
+    const wake = [...waiting];
+    waiting.clear();
+    for (const run of wake) run();
+  };
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+  const hiddenTotal = () => hiddenMs + (hiddenSince === null ? 0 : now() - hiddenSince);
+  const away = () => hiddenTotal() + sleepMs;
+  const visible = () => now() - start - away();
+  return {
+    away,
+    visible,
+    elapsed: () => now() - start,
+    stop() {
+      waiting.clear();
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
+    },
+    /**
+     * Calls `up` once `limit` of visible-awake time has passed since the span began (or was restarted), and only
+     * while the page is visible: a hidden page arms nothing and waits for it to show again. A late fire is a sleep,
+     * counted as away, and the span then starts again.
+     */
+    span(limit: number, up: () => void) {
+      let from = visible();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const unwait = () => {
+        waiting.delete(arm);
+        clearTimeout(timer);
+      };
+      function arm() {
+        unwait();
+        if (hiddenSince !== null) {
+          waiting.add(arm);
+          return;
+        }
+        const remaining = limit - (visible() - from);
+        if (remaining <= 0) return up();
+        const due = now() + remaining;
+        const hiddenAtArm = hiddenTotal();
+        timer = setTimeout(() => {
+          const late = now() - due;
+          if (late > LATE_FIRE_MS) {
+            sleepMs += Math.max(0, late - (hiddenTotal() - hiddenAtArm));
+            from = visible();
+          }
+          arm();
+        }, remaining);
+      }
+      arm();
+      return {
+        restart() {
+          from = visible();
+          arm();
+        },
+        stop: unwait,
+      };
+    },
+  };
+}
 
 /**
  * `step` must match the report STEP pattern; callers use `stall_<what>`. `stalled` is the case's own error (a
@@ -22,15 +103,13 @@ export function watchStep(
   now: () => number = () => performance.now(),
   facts?: () => Facts,
 ): { done(): void } {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let clock: ReturnType<typeof awayClock> | undefined;
+  let span: { stop(): void } | undefined;
   try {
-    const ms = stalled.limitMs;
-    const start = now();
-    const deadline = start + ms;
-    timer = setTimeout(() => {
+    const c = clock = awayClock(now);
+    span = c.span(stalled.limitMs, () => {
       try {
-        if (now() - deadline > LATE_FIRE_MS) return;
-        stalled.add({ elapsed_ms: Math.round(now() - start) });
+        stalled.add({ elapsed_ms: Math.round(c.elapsed()), away_ms: Math.round(c.away()) });
         try {
           stalled.add({ ...facts?.() });
         } catch {
@@ -39,14 +118,17 @@ export function watchStep(
         reportError(area, stalled, step);
       } catch {
         // expected: the watchdog is evidence only
+      } finally {
+        c.stop();
       }
-    }, ms);
+    });
   } catch {
     // expected: the watchdog is evidence only
   }
   return {
     done() {
-      if (timer !== undefined) clearTimeout(timer);
+      span?.stop();
+      clock?.stop();
     },
   };
 }
@@ -56,14 +138,15 @@ export function watchStep(
  * otherwise `exceeded`, the case's own error (a PdfOpenTimedOut, a ScanPageJobTimedOut...) with the time allowed as its
  * `limitMs`, reported once under the caller's area and step, so the tool shows
  * its normal error instead of waiting forever and we learn where it stopped. The error is made when the limit
- * is set, by the caller, so its stack names the caller. A timer that fires long after its deadline (a sleeping laptop, a
- * throttled tab) waits another full span rather than failing work that was simply paused. With `progress`,
+ * is set, by the caller, so its stack names the caller. Every limit counts only time the page is visible and the device awake: a hidden
+ * page never rejects or reports (the limit resumes for the remainder when it shows again), and a timer that fires long after
+ * its deadline (a sleeping laptop) starts the span again rather than failing work that was simply paused. With `progress`,
  * the limit is on silence, not on total time: the caller hooks the given `restart` to whatever says the work
  * is still moving (pdf.js loading progress, a worker's heartbeat), so slow work that keeps moving never fails
  * and only a real hang does. A signal proves only that something is alive, not that this work moves (a worker's
  * heartbeat keeps beating while one of its awaits hangs), so `max` caps the total time whatever the signals say.
  * `step` matches the report STEP pattern; callers use `deadline_<what>`. The work itself is not cancelled.
- * The error says which limit ran out (`by`: silence or ceiling), the time spent, how long the work was silent,
+ * The error says which limit ran out (`by`: silence or ceiling), the time spent, the time spent away (`away_ms`), how long the work was silent,
  * how many signals came, the facts the last signal carried (`restart({ loaded_pct })`), and the caller's
  * own `facts`, read at the failure.
  */
@@ -86,22 +169,28 @@ export function withDeadline<T>(
 ): Promise<T> {
   const ms = exceeded.limitMs;
   if (max !== undefined) exceeded.add({ ceiling_ms: max });
+  const clock = awayClock(now);
   const start = now();
   let lastSignal = start;
   let restarts = 0;
   let signalFacts: Facts = {};
   return new Promise<T>((resolve, reject) => {
-    let timer: ReturnType<typeof setTimeout>;
-    let ceiling: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
-    const fail = (by: 'silence' | 'ceiling') => {
+    let silence: { restart(): void; stop(): void } | undefined;
+    let ceiling: { stop(): void } | undefined;
+    const finish = () => {
       settled = true;
-      clearTimeout(timer);
-      clearTimeout(ceiling);
+      silence?.stop();
+      ceiling?.stop();
+      clock.stop();
+    };
+    const fail = (by: 'silence' | 'ceiling') => {
+      finish();
       const at = now();
       exceeded.add({
         by,
         elapsed_ms: Math.round(at - start),
+        away_ms: Math.round(clock.away()),
         silent_ms: Math.round(at - lastSignal),
         ...(progress ? { restarts } : {}),
         ...signalFacts,
@@ -114,35 +203,23 @@ export function withDeadline<T>(
       reject(exceeded);
       reportError(area, exceeded, step);
     };
-    const arm = () => {
-      clearTimeout(timer);
-      const deadline = now() + ms;
-      timer = setTimeout(() => {
-        if (now() - deadline > LATE_FIRE_MS) return arm();
-        fail('silence');
-      }, ms);
-    };
-    arm();
-    if (max !== undefined) ceiling = setTimeout(() => fail('ceiling'), max);
+    silence = clock.span(ms, () => fail('silence'));
+    if (max !== undefined) ceiling = clock.span(max, () => fail('ceiling'));
     progress?.((more) => {
       if (settled) return;
       restarts += 1;
       lastSignal = now();
       if (more) signalFacts = more;
-      arm();
+      silence?.restart();
     });
     work.then(
       (value) => {
-        settled = true;
-        clearTimeout(timer);
-        clearTimeout(ceiling);
+        finish();
         resolve(value);
       },
       (error: unknown) => {
         // expected: not swallowed, the work's own rejection goes to the caller unchanged
-        settled = true;
-        clearTimeout(timer);
-        clearTimeout(ceiling);
+        finish();
         reject(error);
       },
     );
