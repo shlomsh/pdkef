@@ -6,8 +6,9 @@
  * import fails and the feature just stops. One reload picks up the current
  * build. It waits for the same draft flush an update reload uses, never
  * happens while an update hold says a reload would lose work, and happens at
- * most once per window so a chunk that is really missing cannot loop. With no
- * way to record the reload there is no window, so it does not reload at all;
+ * most once per window so a chunk that is really missing cannot loop. The record
+ * lives in session storage, or in the tab's window.name when storage is unusable and the name is empty
+ * or already ours. With no way to record the reload there is no window, so it does not reload at all;
  * offline is not a deploy, so it does not reload either. A page reports one
  * non-reload outcome and then stays quiet.
  *
@@ -29,6 +30,8 @@ import { flushBeforeUpdateReload, isExportInFlight, isUpdateHeld } from '#lib/ap
 /** @testSeam */
 export const CHUNK_RELOAD_WINDOW_MS = 60_000;
 const STORAGE_KEY = 'pdkef:chunk-reload-at';
+// Where the record goes when session storage is unusable (a restored page on Android): the tab's window.name survives a reload.
+const NAME_PREFIX = `${STORAGE_KEY}=`;
 // Long enough for a navigation that cancelled module loads to unload this page first.
 const SETTLE_MS = 1500;
 
@@ -60,7 +63,7 @@ export function decideChunkReload(input: {
 type Report = (area: 'chunk_load', error: unknown, step: string) => unknown;
 
 interface ChunkReloadDeps {
-  win?: Pick<Window, 'addEventListener'> & { location: Pick<Location, 'reload'> };
+  win?: Pick<Window, 'addEventListener' | 'name'> & { location: Pick<Location, 'reload'> };
   /** The tab's session storage, or null when the browser refuses it. */
   storage?: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
   now?: () => number;
@@ -106,44 +109,52 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   let pendingOnlyThisFile = false; // the waiting failure was handed over with only the failed file open
   let leaving = false;
 
+  /** The name is free for our record: empty, or already holding one of ours. Never a foreign name. */
+  const nameFree = () => win.name === '' || win.name.startsWith(NAME_PREFIX);
+
   function readLastReload(): number | null {
+    let raw: string | null | undefined;
     try {
-      const raw = storage()?.getItem(STORAGE_KEY);
-      const at = raw ? Number(raw) : NaN;
-      return Number.isFinite(at) ? at : null;
+      raw = storage()?.getItem(STORAGE_KEY);
     } catch {
-      // expected: no readable record, so canRecord decides
-      return null;
+      // expected: no readable record in storage, the name may hold it
     }
+    const fromName = win.name.startsWith(NAME_PREFIX) ? win.name.slice(NAME_PREFIX.length) : null;
+    const times = [raw, fromName].filter(Boolean).map(Number).filter(Number.isFinite);
+    return times.length ? Math.max(...times) : null;
   }
 
   /** Writes the record and reads it back; true only when it was kept. */
   function recordReload(at: number): boolean {
     try {
       const s = storage();
-      if (!s) return false;
-      s.setItem(STORAGE_KEY, String(at));
-      return s.getItem(STORAGE_KEY) === String(at);
+      if (s) {
+        s.setItem(STORAGE_KEY, String(at));
+        if (s.getItem(STORAGE_KEY) === String(at)) return true;
+      }
     } catch {
-      // expected: storage refused the write
-      return false;
+      // expected: storage refused the write, the name is next
     }
+    if (!nameFree()) return false;
+    win.name = NAME_PREFIX + at;
+    return true;
   }
 
-  /** Whether a record could be kept right now, probed on a key that never holds a window. */
+  /** Whether a record could be kept right now: a probe on a key that never holds a window, else a free name. */
   function canRecord(at: number): boolean {
     const probe = `${STORAGE_KEY}:probe`;
     try {
       const s = storage();
-      if (!s) return false;
-      s.setItem(probe, String(at));
-      const ok = s.getItem(probe) === String(at);
-      s.removeItem(probe);
-      return ok;
+      if (s) {
+        s.setItem(probe, String(at));
+        const ok = s.getItem(probe) === String(at);
+        s.removeItem(probe);
+        if (ok) return true;
+      }
     } catch {
-      // expected: storage refused the probe
-      return false;
+      // expected: storage refused the probe, the name is next
     }
+    return nameFree();
   }
 
   function send(error: unknown, step: string): Promise<void> {

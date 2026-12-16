@@ -32,7 +32,7 @@ describe('decideChunkReload', () => {
   });
 });
 
-function setup(opts: { exportHeld?: boolean; held?: boolean; online?: boolean; heldAfterFlush?: boolean; storage?: Storage | null; flush?: () => Promise<void>; store?: Map<string, string>; settle?: () => Promise<void> } = {}) {
+function setup(opts: { exportHeld?: boolean; held?: boolean; online?: boolean; heldAfterFlush?: boolean; storage?: Storage | null; flush?: () => Promise<void>; store?: Map<string, string>; settle?: () => Promise<void>; name?: string } = {}) {
   const listeners = new Map<string, (event: any) => void>();
   const calls: string[] = [];
   const store = opts.store ?? new Map<string, string>();
@@ -44,6 +44,7 @@ function setup(opts: { exportHeld?: boolean; held?: boolean; online?: boolean; h
       } as unknown as Storage)
     : opts.storage;
   const win = {
+    name: opts.name ?? '',
     addEventListener: (type: string, fn: (event: any) => void) => { listeners.set(type, fn); },
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: location.reload cannot run in a test, the mock records the order
     location: { reload: vi.fn(() => { calls.push('reload'); }) },
@@ -232,7 +233,7 @@ describe('installChunkReload', () => {
   } as unknown as Storage);
 
   it('storage that throws reports and does not reload or prevent default', async () => {
-    const s = setup({ storage: throwingStorage() });
+    const s = setup({ storage: throwingStorage(), name: 'other' });
     const event = preloadEvent();
     s.listeners.get('vite:preloadError')!(event);
     await flushMicrotasks();
@@ -242,7 +243,7 @@ describe('installChunkReload', () => {
   });
 
   it('no storage at all reports and does not reload', async () => {
-    const s = setup({ storage: null });
+    const s = setup({ storage: null, name: 'other' });
     s.listeners.get('vite:preloadError')!(preloadEvent());
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
@@ -251,21 +252,35 @@ describe('installChunkReload', () => {
 
   it('a write that does not read back reports and does not reload', async () => {
     const storage = { getItem: () => null, setItem: () => {}, removeItem: () => {} } as unknown as Storage;
-    const s = setup({ storage });
+    const s = setup({ storage, name: 'other' });
     s.listeners.get('vite:preloadError')!(preloadEvent());
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
     expect(s.report.mock.calls[0][2]).toBe('chunk_failure_unrecorded');
   });
 
-  it('the reloaded page with throwing storage does not loop', async () => {
+  it('throwing storage and an empty window.name reloads once and records in window.name', async () => {
     const first = setup({ storage: throwingStorage() });
     first.listeners.get('vite:preloadError')!(preloadEvent());
-    const second = setup({ storage: throwingStorage() });
+    await flushMicrotasks();
+    expect(first.win.location.reload).toHaveBeenCalledTimes(1);
+    expect(first.win.name).toBe('pdkef:chunk-reload-at=5000000');
+    // The reload gave a new page: the tab's name stays, storage is still unusable.
+    const second = setup({ storage: throwingStorage(), name: first.win.name });
+    second.advance(10_000);
     second.listeners.get('vite:preloadError')!(preloadEvent());
     await flushMicrotasks();
-    expect(first.win.location.reload).not.toHaveBeenCalled();
     expect(second.win.location.reload).not.toHaveBeenCalled();
+    expect(second.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_repeat']);
+  });
+
+  it('a foreign window.name with unusable storage reports unrecorded and is left alone', async () => {
+    const s = setup({ storage: throwingStorage(), name: 'someone-elses-window' });
+    s.listeners.get('vite:preloadError')!(preloadEvent());
+    await flushMicrotasks();
+    expect(s.win.location.reload).not.toHaveBeenCalled();
+    expect(s.win.name).toBe('someone-elses-window');
+    expect(s.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_unrecorded']);
   });
 
   it('a held tab reports once even when the failure arrives twice', async () => {
