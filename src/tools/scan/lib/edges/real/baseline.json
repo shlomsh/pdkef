@@ -2,39 +2,39 @@
   "real": {
     "n": 4,
     "found": {
-      "0.02": 0.5,
-      "0.035": 0.5,
-      "0.08": 0.5
+      "0.02": 1,
+      "0.035": 1,
+      "0.08": 1
     },
-    "medianError": 0.10669857431799892,
-    "maxError": 0.20757385452813149,
-    "medianIou": 0.8163934663499186,
-    "confidentlyWrong": 2,
+    "medianError": 0.010213472356905978,
+    "maxError": 0.010896519287780945,
+    "medianIou": 0.9762778856450562,
+    "confidentlyWrong": 0,
     "nullOnNoPage": null,
     "byCondition": {
       "lap": 1,
       "low-contrast": 1,
-      "dark-print": 0,
-      "clutter": 0
+      "dark-print": 1,
+      "clutter": 1
     }
   },
   "cameraReal": {
     "n": 4,
     "found": {
-      "0.02": 0.5,
-      "0.035": 0.5,
-      "0.08": 0.5
+      "0.02": 1,
+      "0.035": 1,
+      "0.08": 1
     },
-    "medianError": 0.10669857431799892,
-    "maxError": 0.20757385452813149,
-    "medianIou": 0.8163934663499186,
-    "confidentlyWrong": 2,
+    "medianError": 0.010213472356905978,
+    "maxError": 0.010896519287780945,
+    "medianIou": 0.9762778856450562,
+    "confidentlyWrong": 0,
     "nullOnNoPage": null,
     "byCondition": {
       "lap": 1,
       "low-contrast": 1,
-      "dark-print": 0,
-      "clutter": 0
+      "dark-print": 1,
+      "clutter": 1
     }
   },
   "synthetic": {

@@ -18,6 +18,12 @@ const VOTE_SPREAD = 8; // each edge pixel votes for its gradient direction +- th
 const MAX_LINES = 20;
 const VOTE_WEIGHT = 8;
 const MIN_LINE_VOTES = 0.5; // of the image's short side
+// A side the strength-weighted vote ranks too low: a step of print colour against a dark table is a few
+// gray levels, one vote a pixel where a sharp edge in the print gets eight. Ranked by length instead, it is
+// still the longest straight run there (SCAN-70: a flyer's blue edge, 126 pixels, ranked about 170th by votes).
+const LONG_LINE = 0.4; // of the image's short side, aligned edge pixels along the line
+const LONG_LINES = 2; // added on top of MAX_LINES, the longest first (about 1.4 ms a frame on a Mac, against 16)
+const LONG_TRIES = 12; // cells refitted looking for them
 const DEDUP_DEG = 5;
 const DEDUP_RHO = 6;
 const FIT_RADIUS = 2.5;
@@ -71,6 +77,7 @@ function findLines(map: EdgeMap): Line[] {
   const diag = Math.hypot(w, h);
   const rhoBins = Math.ceil((2 * diag) / RHO_STEP) + 1;
   const acc = new Uint16Array(THETA_BINS * rhoBins);
+  const count = new Uint16Array(THETA_BINS * rhoBins); // one vote a pixel, whatever its strength
   const cos = new Float32Array(THETA_BINS);
   const sin = new Float32Array(THETA_BINS);
   for (let t = 0; t < THETA_BINS; t += 1) { cos[t] = Math.cos(t * RAD); sin[t] = Math.sin(t * RAD); }
@@ -86,10 +93,33 @@ function findLines(map: EdgeMap): Line[] {
         const t = (centre + k + THETA_BINS) % THETA_BINS;
         const r = Math.round((x * cos[t] + y * sin[t] + diag) / RHO_STEP);
         acc[t * rhoBins + r] += weight;
+        count[t * rhoBins + r] += 1;
       }
     }
   }
-  // A line's pixels straddle neighbouring rho bins, so rank each cell by itself plus its two rho neighbours.
+  smoothRho(acc, rhoBins);
+  smoothRho(count, rhoBins);
+  const lines: Line[] = [];
+  const take = (cells: Cell[], until: number, keep: (fit: Line) => boolean, tries = Infinity) => {
+    for (const c of cells) {
+      if (lines.length >= until || tries <= 0) break;
+      tries -= 1;
+      const fit = refit(map, { nx: cos[c.t], ny: sin[c.t], rho: c.r * RHO_STEP - diag, votes: c.v });
+      if (fit && keep(fit) && !lines.some((l) => sameLine(l, fit))) lines.push(fit);
+    }
+  };
+  const short = Math.min(w, h);
+  take(peaks(acc, rhoBins, Math.max(10, MIN_LINE_VOTES * short * 2)), MAX_LINES, () => true);
+  const long = LONG_LINE * short;
+  const known = (c: Cell) => lines.some((l) => sameLine(l, { nx: cos[c.t], ny: sin[c.t], rho: c.r * RHO_STEP - diag, votes: 0 }));
+  take(peaks(count, rhoBins, long).filter((c) => !known(c)), lines.length + LONG_LINES, (fit) => fit.votes >= long, LONG_TRIES);
+  return lines;
+}
+
+interface Cell { t: number; r: number; v: number }
+
+/** A line's pixels straddle neighbouring rho bins, so each cell counts itself plus its two rho neighbours. */
+function smoothRho(acc: Uint16Array, rhoBins: number): void {
   for (let t = 0; t < THETA_BINS; t += 1) {
     const row = t * rhoBins;
     let before = acc[row];
@@ -99,25 +129,21 @@ function findLines(map: EdgeMap): Line[] {
       before = here;
     }
   }
-  const minVotes = Math.max(10, MIN_LINE_VOTES * Math.min(w, h) * 2);
-  const cells: { t: number; r: number; v: number }[] = [];
+}
+
+/** The accumulator's local maxima at or above `min`, strongest first. */
+function peaks(acc: Uint16Array, rhoBins: number, min: number): Cell[] {
+  const cells: Cell[] = [];
   for (let t = 0; t < THETA_BINS; t += 1) {
     const prev = ((t + THETA_BINS - 1) % THETA_BINS) * rhoBins;
     const next = ((t + 1) % THETA_BINS) * rhoBins;
     for (let r = 1; r < rhoBins - 1; r += 1) {
       const v = acc[t * rhoBins + r];
-      if (v < minVotes) continue;
+      if (v < min) continue;
       if (v >= acc[prev + r] && v > acc[next + r] && v >= acc[t * rhoBins + r - 1] && v > acc[t * rhoBins + r + 1]) cells.push({ t, r, v });
     }
   }
-  cells.sort((a, b) => b.v - a.v);
-  const lines: Line[] = [];
-  for (const c of cells) {
-    if (lines.length >= MAX_LINES) break;
-    const fit = refit(map, { nx: cos[c.t], ny: sin[c.t], rho: c.r * RHO_STEP - diag, votes: c.v });
-    if (fit && !lines.some((l) => sameLine(l, fit))) lines.push(fit);
-  }
-  return lines;
+  return cells.sort((a, b) => b.v - a.v);
 }
 
 /** Re-fit a Hough line to the aligned edge pixels near it (total least squares), twice. */
