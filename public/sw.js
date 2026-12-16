@@ -108,6 +108,10 @@ const CRITICAL_TAKEOVER_CAP_MS = 75_000;
 const PRECACHE_COMPLETE_PATH = '/__pdkef/precache-complete/';
 // This build's own manifest, kept so a refreshed page can be checked against it.
 const MANIFEST_PATH = '/__pdkef/manifest/';
+// MEM-40: the pages this build's install passes set out to cache, read by a completion pass. The
+// cache itself cannot say: every install stores the `/` document for the build check, so a bare
+// `/` in it does not mean the home page was asked for.
+const PLANNED_PAGES_PATH = '/__pdkef/planned-pages/';
 // MEM-28: the clients whose page came from another build on the network (see
 // rememberNetworkClient), kept in this build's cache so a restarted worker still
 // knows them; activation deletes the list with the cache. The newest few only.
@@ -664,9 +668,14 @@ async function loadManifest() {
 // A path that is no page of this build (a sitemap, a removed route) adds nothing.
 // Pure: openPaths and heldPaths are pathnames (any iterable), not URLs with queries.
 function installPaths({ pages }, openPaths, heldPaths) {
-  const wanted = new Set([...openPaths, ...heldPaths]);
-  const closures = Object.keys(pages).filter((page) => wanted.has(page)).map((page) => pages[page]);
+  const closures = plannedPages({ pages }, openPaths, heldPaths).map((page) => pages[page]);
   return [...new Set([REQUIRED_URL, ...closures.flat()])];
+}
+
+// The pages of this build whose closures installPaths takes. Pure, as installPaths.
+function plannedPages({ pages }, openPaths, heldPaths) {
+  const wanted = new Set([...openPaths, ...heldPaths]);
+  return Object.keys(pages).filter((page) => wanted.has(page));
 }
 
 // MEM-35: the pages of this build that a previous cache holds and the current one
@@ -827,10 +836,26 @@ async function openPagePaths() {
   }
 }
 
+// MEM-40: the pages a completion pass finishes in this build's own cache: those an earlier pass
+// planned, and any other page document stored here. `/` counts only when planned, since every
+// install stores its document for the build check. With no readable record, `/` does not count.
+async function ownPlannedPages(cache) {
+  const paths = await pathnamesIn([cache]);
+  paths.delete(REQUIRED_URL);
+  try {
+    const record = await cache.match(resolve(PLANNED_PAGES_PATH));
+    const planned = record ? await record.json() : [];
+    if (Array.isArray(planned)) for (const page of planned) paths.add(page);
+  } catch {
+    // An unreadable record vouches for nothing.
+  }
+  return paths;
+}
+
 // MEM-35: this build's install set (see installPaths). The pages the previous
 // builds' caches held carry over; a completion pass (skipCached) also counts the
-// pages already in this build's cache, so a waiting build finishes exactly what
-// it started. Resolves to the number of URLs missed.
+// pages this build's earlier passes planned (ownPlannedPages), so a waiting build
+// finishes exactly what it started. Resolves to the number of URLs missed.
 async function precacheAppShell({ skipCached = false } = {}) {
   const manifest = await loadManifest();
   const cache = await asStorage(() => caches.open(CACHE_VERSION));
@@ -845,12 +870,20 @@ async function precacheAppShell({ skipCached = false } = {}) {
   let held = new Set();
   try {
     held = await heldPathnames(previousCaches);
-    // A completion pass also finishes what this build's own install started, `/` included.
-    if (skipCached) for (const path of await pathnamesIn([cache])) held.add(path);
   } catch {
-    // No readable cache: only the open pages and `/`.
+    // No readable previous cache: only the open pages and `/`.
   }
-  const urls = installPaths(manifest, await openPagePaths(), held);
+  // A completion pass also finishes what this build's own passes started (MEM-40). One that cannot
+  // read its own cache throws here, to be retried: going on would mark the build complete and
+  // overwrite its plan with a smaller one.
+  if (skipCached) for (const path of await ownPlannedPages(cache)) held.add(path);
+  const openPaths = await openPagePaths();
+  try {
+    await cache.put(resolve(PLANNED_PAGES_PATH), new Response(JSON.stringify(plannedPages(manifest, openPaths, held))));
+  } catch {
+    // Best effort: without the record a completion pass leaves out only a `/` no tab still shows.
+  }
+  const urls = installPaths(manifest, openPaths, held);
   const missed = await precacheUrls(cache, urls, previousCaches, { skipCached, hashes: manifest.hashes, codeChecks: manifest.codeChecks, sameHeaders, reason: skipCached || previousCaches.length > 0 ? 'update' : 'install' });
   if (missed.length > 0) {
     console.warn(`[pdkef] ${missed.length}/${urls.length} assets are not cached for offline use; they will load from the network.`);

@@ -257,7 +257,8 @@ Each of these cost hours on 2026-11-11 and 12.
   going offline in the seconds before the install finishes shows an error that blames the file; the offline
   test opens a file but does not export.
 - MEM-41: guards that could pass on a half-working build.
-- MEM-40: a completion pass can still bring the home page in.
+- MEM-40: installing the app and an installed launch caching the home page are tested only with a simulated
+  `appinstalled`, not yet seen on a real device.
 - QUAL-55: a tab that finishes loading just after the worker takes control stays outside it until its next
   navigation.
 - Re-read this file and the decision table in [request-budget.md](./request-budget.md) on 2026-12-11.

@@ -262,6 +262,7 @@ describe('offline-first service worker', () => {
     expect((await worker.storedUrls()).sort()).toEqual([
       'https://pdkef.test/',
       'https://pdkef.test/__pdkef/manifest/',
+      'https://pdkef.test/__pdkef/planned-pages/',
       'https://pdkef.test/__pdkef/precache-complete/',
       'https://pdkef.test/_astro/app.js',
       'https://pdkef.test/sign/',
@@ -377,6 +378,7 @@ describe('offline-first service worker', () => {
     expect((await worker.storedUrls()).sort()).toEqual([
       'https://pdkef.test/',
       'https://pdkef.test/__pdkef/manifest/',
+      'https://pdkef.test/__pdkef/planned-pages/',
       'https://pdkef.test/sign/',
     ]);
     expect(worker.self.registration.unregister).not.toHaveBeenCalled();
@@ -971,6 +973,68 @@ describe('offline-first service worker', () => {
         expect(await worker.holds('https://pdkef.test/__pdkef/precache-complete/')).toBe(true);
         expect(await withoutInternal(worker)).toEqual(abs([...new Set(['/', ...REDACT])]).sort());
       });
+
+      // MEM-40: every install stores the `/` document for the build check, so this build's own cache
+      // always lists `/`. The pass must not read that document as "the home page was asked for".
+      const HOME = ['/', '/_astro/Home.H1.js'];
+      const homeSite = (failing) => (async (request) => {
+        const url = request.url;
+        if (url.endsWith('/precache-manifest.json')) return new Response(JSON.stringify({ version: 2, build: '__BUILD_ID__', shell: ['/'], pages: { ...PAGES, '/': HOME }, hashes: {} }));
+        const { pathname } = new URL(url);
+        return failing.includes(pathname) ? new Response('no', { status: 503 }) : new Response('asset');
+      });
+
+      it('does not bring in the home page for a person who only opened a tool', async () => {
+        const failing = ['/_astro/Redact.D1.js'];
+        const worker = createWorker(homeSite(failing), ['pdkef-previous']);
+        open(worker, '/redact/');
+        await dispatchInstall(worker);
+        open(worker);
+        failing.length = 0;
+        worker.requests.length = 0;
+        await dispatchMessage(worker, { type: 'pdkef:update-status' });
+        await untilHeld(worker, '/__pdkef/precache-complete/');
+        expect(fetchedPaths(worker)).toEqual(['/precache-manifest.json', '/_astro/Redact.D1.js']);
+        expect(await worker.holds('https://pdkef.test/_astro/Home.H1.js')).toBe(false);
+      });
+
+      it('still finishes the home page when it was open at install and its tab has since closed', async () => {
+        const failing = ['/_astro/Home.H1.js'];
+        const worker = createWorker(homeSite(failing), ['pdkef-previous']);
+        open(worker, '/');
+        await dispatchInstall(worker);
+        open(worker);
+        failing.length = 0;
+        worker.requests.length = 0;
+        await dispatchMessage(worker, { type: 'pdkef:update-status' });
+        await untilHeld(worker, '/__pdkef/precache-complete/');
+        expect(fetchedPaths(worker)).toEqual(['/precache-manifest.json', '/_astro/Home.H1.js']);
+        expect(await worker.holds('https://pdkef.test/_astro/Home.H1.js')).toBe(true);
+      });
+
+      it('stops without marking complete or rewriting its plan when it cannot read its own cache, and finishes on the next pass', async () => {
+        const failing = ['/_astro/Home.H1.js'];
+        const worker = createWorker(homeSite(failing), ['pdkef-previous']);
+        open(worker, '/');
+        await dispatchInstall(worker);
+        open(worker);
+        failing.length = 0;
+        const realKeys = CachePrototype.keys;
+        const holdsPlan = async (cache) => (await realKeys.call(cache)).some((request) => request.url.endsWith('/__pdkef/planned-pages/'));
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a cache whose keys cannot be read is a storage fault Node does not produce on demand.
+        const keys = vi.spyOn(CachePrototype, 'keys').mockImplementation(async function keysOf(...args) {
+          if (await holdsPlan(this)) throw new Error('storage is gone');
+          return realKeys.apply(this, args);
+        });
+        await dispatchMessage(worker, { type: 'pdkef:update-status' });
+        keys.mockRestore();
+        expect(await worker.holds('https://pdkef.test/__pdkef/precache-complete/')).toBe(false);
+        const plan = await (await cacheStorage.open(`pdkef-c${SHIPPED_CRITICAL}-__BUILD_ID__`)).match('https://pdkef.test/__pdkef/planned-pages/');
+        expect(await plan.json()).toEqual(['/']);
+        await dispatchMessage(worker, { type: 'pdkef:update-status' });
+        await untilHeld(worker, '/__pdkef/precache-complete/');
+        expect(await worker.holds('https://pdkef.test/_astro/Home.H1.js')).toBe(true);
+      });
     });
 
     it('treats a manifest without version 2 as having no URLs', async () => {
@@ -1295,6 +1359,8 @@ async function buildIncompleteWorker(source, windows, failing = []) {
   worker.windows = windows;
   await worker.store('https://pdkef.test/', new Response('home'));
   await worker.store('https://pdkef.test/sign/', new Response('sign'));
+  // The install that stored these planned the home page (MEM-40: a bare `/` alone would not say so).
+  await worker.store('https://pdkef.test/__pdkef/planned-pages/', new Response(JSON.stringify(['/'])));
   return { worker, fetched };
 }
 const PRECACHE_MARKER = 'https://pdkef.test/__pdkef/precache-complete/';
@@ -2387,6 +2453,7 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
       });
       const worker = build(site);
       await worker.store('https://pdkef.test/', new Response('home'));
+      await worker.store('https://pdkef.test/__pdkef/planned-pages/', new Response(JSON.stringify(['/'])));
       worker.windows = [];
       await dispatchMessage(worker, { type: 'pdkef:skip-waiting' });
       await flush();
