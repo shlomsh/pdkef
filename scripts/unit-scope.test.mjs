@@ -223,6 +223,7 @@ describe('selectUnitTests: each blind-spot widen rule fires', () => {
     // this rule matches" without re-deriving one from a regex/prefix check.
     const candidates = [
       'src/lib/__fixtures__/sample.pdf',
+      'src/site-lib/PinnedNotes.module.css',
       'scripts/verify-csp.js',
       'scripts/vitest-worker-watchdog.mjs',
       'src/tools/sign/lib/fields/__fixtures__/sample.pdf',

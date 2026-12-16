@@ -51,7 +51,9 @@ export const DISPLAY_ONLY_FONTS = [
       "src/components/HeroDemo/HeroDemo.module.css and used only by the " +
       "Hebrew edition of the homepage hero demo's handwritten caption " +
       "(LOC-09), the Hebrew counterpart to 'Caveat Demo' above, and by the " +
-      "handwritten name under the Hebrew home page's founder story. Never " +
+      "handwritten name under the Hebrew home page's founder story. Also " +
+      "the Hebrew face of the rating notes ('Caveat Note' with a Hebrew " +
+      "unicode-range, src/site-lib/PinnedNotes.module.css, SEO-57). Never " +
       "registered in src/lib/fonts/fontManifest.ts and never handed to " +
       "signPdf, so it carries no export/shaping obligations of its own.",
   },

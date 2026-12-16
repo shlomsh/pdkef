@@ -64,6 +64,12 @@ export const ORACLE_FILES = new Set(['scripts/unit-scope.mjs', 'scripts/change-s
 // that's enough - no second merge step is needed here).
 export const WIDEN_RULES = [
   {
+    id: 'pinned-notes-hebrew-font',
+    reason: 'pinnedNotesFont.test.js reads the notes stylesheet and the Gveret Levin file it serves Hebrew from',
+    match: (f) => f === 'src/site-lib/PinnedNotes.module.css' || f === 'public/fonts/GveretLevinDemo-Regular.ttf',
+    tests: ['src/site-lib/pinnedNotesFont.test.js'],
+  },
+  {
     id: 'ci-workflows',
     reason: 'a workflow change alters the environment every CI test runs in (checkout depth, Node, env); run 34890208527 broke gitLastModified.test.js this way',
     match: (f) => f.startsWith('.github/workflows/'),
