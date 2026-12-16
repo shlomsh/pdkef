@@ -1,14 +1,14 @@
 import { useEffect } from 'preact/hooks';
 import { isTypingTarget } from '#lib/history/isTypingTarget.ts';
 import { keyAction } from '../lib/marker/keys.ts';
-import { isZoomInput } from '../lib/zoom/lamp.ts';
+import { isZoomInput } from '../lib/zoom/fullscreen.ts';
 
 /** Keys: mod+= / + / - / 0 zoom, handed to `step` and `actual` in the lamp; the normal view leaves them to the browser. */
-export function useZoomKeys({ enabled, inLamp, step, actual }: {
-  enabled: boolean; inLamp: boolean; step(dir: 1 | -1): void; actual(): void;
+export function useZoomKeys({ enabled, inFullscreen, step, actual }: {
+  enabled: boolean; inFullscreen: boolean; step(dir: 1 | -1): void; actual(): void;
 }) {
   useEffect(() => {
-    if (!enabled || !inLamp) return;
+    if (!enabled || !inFullscreen) return;
     const onKey = (e: KeyboardEvent) => {
       const action = keyAction(e, { typing: isTypingTarget(e.target), layers: [] });
       if (!isZoomInput({ type: 'key', action })) return;
@@ -18,5 +18,5 @@ export function useZoomKeys({ enabled, inLamp, step, actual }: {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [enabled, inLamp, step, actual]);
+  }, [enabled, inFullscreen, step, actual]);
 }

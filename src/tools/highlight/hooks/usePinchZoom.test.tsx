@@ -20,7 +20,7 @@ describe('usePinchZoom', () => {
     document.body.append(ws, col);
     const commit = vi.fn();
     const root = document.createElement('div');
-    act(() => render(<Harness workspaceRef={{ current: ws }} columnRef={{ current: col }} enabled inLamp zoomRef={{ current: ZOOM_MAX }} floorRef={{ current: 0.5 }} commit={commit} />, root));
+    act(() => render(<Harness workspaceRef={{ current: ws }} columnRef={{ current: col }} enabled inFullscreen zoomRef={{ current: ZOOM_MAX }} floorRef={{ current: 0.5 }} commit={commit} />, root));
     ws.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: -50, clientX: 10, clientY: 10, cancelable: true }));
     expect(col.style.transform).toBe('translate(0px) scale(1)');
     vi.advanceTimersByTime(200);
@@ -35,7 +35,7 @@ describe('usePinchZoom', () => {
     document.body.append(ws, col);
     const commit = vi.fn();
     const root = document.createElement('div');
-    act(() => render(<Harness workspaceRef={{ current: ws }} columnRef={{ current: col }} enabled inLamp zoomRef={{ current: 1 }} floorRef={{ current: 0.8 }} commit={commit} />, root));
+    act(() => render(<Harness workspaceRef={{ current: ws }} columnRef={{ current: col }} enabled inFullscreen zoomRef={{ current: 1 }} floorRef={{ current: 0.8 }} commit={commit} />, root));
     ws.dispatchEvent(new WheelEvent('wheel', { ctrlKey: true, deltaY: 500, clientX: 10, clientY: 10, cancelable: true }));
     expect(col.style.transform).toMatch(/scale\(0\.8\)$/);
     vi.advanceTimersByTime(200);
@@ -54,7 +54,7 @@ describe('usePinchZoom', () => {
     Object.defineProperty(ws, 'scrollHeight', { value: 3000 });
     Object.defineProperty(ws, 'clientHeight', { value: 800 });
     const commit = vi.fn();
-    act(() => render(<Harness workspaceRef={{ current: ws }} columnRef={{ current: col }} enabled inLamp zoomRef={{ current: zoom }} floorRef={{ current: 0.5 }} commit={commit} />, document.createElement('div')));
+    act(() => render(<Harness workspaceRef={{ current: ws }} columnRef={{ current: col }} enabled inFullscreen zoomRef={{ current: zoom }} floorRef={{ current: 0.5 }} commit={commit} />, document.createElement('div')));
     return { ws, col, commit };
   }
   const f = (x: number, y: number) => ({ clientX: x, clientY: y });

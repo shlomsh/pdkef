@@ -33,9 +33,9 @@ afterEach(() => {
 });
 
 let redraw: (level: number) => void = () => {};
-let redrawLamp: (on: boolean) => void = () => {};
+let redrawFullscreen: (on: boolean) => void = () => {};
 
-function mount(lampAt: { fullscreen: boolean; pseudoFullscreen: boolean; lampSeen?: boolean }, elements: EditorElement[] = [], onToggleFullscreen = vi.fn()) {
+function mount(fullscreenAt: { fullscreen: boolean; pseudoFullscreen: boolean; fullscreenSeen?: boolean }, elements: EditorElement[] = [], onToggleFullscreen = vi.fn()) {
   const zoomAt = (level: number) => ({
     zoom: level, setting: 'width', pages: [], board: { boardWidth: 0, slack: 0 },
     apply: vi.fn(), step: vi.fn(), actual: vi.fn(),
@@ -44,7 +44,7 @@ function mount(lampAt: { fullscreen: boolean; pseudoFullscreen: boolean; lampSee
     state: { elements }, marker: DEFAULT_MARKER, rearm: vi.fn(), logAction: vi.fn(),
     dispatch: vi.fn(), undo: vi.fn(), redo: vi.fn(), canUndo: false, canRedo: false,
   } as unknown as Parameters<typeof HighlightWorkspace>[0]['marks'];
-  let lamp = lampAt;
+  let lamp = fullscreenAt;
   container = document.createElement('div');
   document.body.appendChild(container);
   const draw = (level: number) => act(() => render(
@@ -56,7 +56,7 @@ function mount(lampAt: { fullscreen: boolean; pseudoFullscreen: boolean; lampSee
     container!,
   ));
   redraw = draw;
-  redrawLamp = (on) => { lamp = { ...lamp, fullscreen: on, pseudoFullscreen: false, ...(on ? { lampSeen: true } : {}) }; draw(1); };
+  redrawFullscreen = (on) => { lamp = { ...lamp, fullscreen: on, pseudoFullscreen: false, ...(on ? { fullscreenSeen: true } : {}) }; draw(1); };
   draw(1);
   return container.querySelector<HTMLElement>('[data-workspace]')!;
 }
@@ -90,7 +90,7 @@ describe('HighlightWorkspace', () => {
     const chip = container!.querySelector<HTMLButtonElement>('[data-tool-shell] [data-shell-aside] button[data-fullscreen-toggle]')!;
     expect(chip.getAttribute('aria-label')).toBe('Read full screen');
     expect(bar.contains(chip)).toBe(false);
-    expect(container!.querySelector('[data-lamp-part="cord"]')).toBeNull();
+    expect(container!.querySelector('[data-fullscreen-part="cord"]')).toBeNull();
     expect(container!.querySelector('[role="toolbar"][aria-label="Reading lamp"]')).toBeNull();
     act(() => render(null, container!));
     const lamp = mount({ fullscreen: true, pseudoFullscreen: false });
@@ -113,11 +113,11 @@ describe('HighlightWorkspace', () => {
 
   it('the tile row fades back only after the lamp has been on (READ-29)', () => {
     mount({ fullscreen: false, pseudoFullscreen: false });
-    const site = () => container!.querySelector('[data-editor-toolbar]')!.closest('[data-lamp-site]')!;
-    expect(site().hasAttribute('data-lamp-returned')).toBe(false);
-    redrawLamp(true);
-    redrawLamp(false);
-    expect(site().hasAttribute('data-lamp-returned')).toBe(true);
+    const site = () => container!.querySelector('[data-editor-toolbar]')!.closest('[data-fullscreen-site]')!;
+    expect(site().hasAttribute('data-fullscreen-returned')).toBe(false);
+    redrawFullscreen(true);
+    redrawFullscreen(false);
+    expect(site().hasAttribute('data-fullscreen-returned')).toBe(true);
   });
 
   it('outside the lamp the toolbar wears the tile finish (READ-28)', () => {
@@ -166,8 +166,8 @@ describe('HighlightWorkspace', () => {
     act(() => render(null, container!));
     mount({ fullscreen: true, pseudoFullscreen: false });
     // In the lamp the whole tile row sits in a hidden wrapper, and nothing of it is in the capsule.
-    const lampLinks = [...container!.querySelectorAll<HTMLAnchorElement>('a[href*="issues/new"]')].filter((a) => !a.closest('[hidden]'));
-    expect(lampLinks).toEqual([]);
+    const fullscreenLinks = [...container!.querySelectorAll<HTMLAnchorElement>('a[href*="issues/new"]')].filter((a) => !a.closest('[hidden]'));
+    expect(fullscreenLinks).toEqual([]);
     expect(container!.querySelector('[role="toolbar"][aria-label="Reading lamp"] a[href*="issues/new"]')).toBeNull();
   });
 
@@ -300,14 +300,14 @@ describe('HighlightWorkspace notes (R28, R29)', () => {
     const { column, restore } = mountNoted([], 800, {}, undefined, 1.5, 1.5, true);
     const board = column.parentElement!;
     expect(board.style.paddingBlock).toBe('');
-    expect(board.className).toContain(styles.lampBoard);
+    expect(board.className).toContain(styles.fullscreenBoard);
     restore();
   });
   it('in the normal view the column has no --chrome and the board no vertical slack', () => {
     const { column, restore } = mountNoted([], 800);
     expect(column.style.getPropertyValue('--chrome')).toBe('');
     expect(column.parentElement!.style.paddingBlock).toBe('');
-    expect(column.parentElement!.className).not.toContain(styles.lampBoard);
+    expect(column.parentElement!.className).not.toContain(styles.fullscreenBoard);
     restore();
   });
   it('at zoom 1.5 in the lamp the notes column, the rail and the header scale with the page', () => {

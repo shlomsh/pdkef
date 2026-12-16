@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { clampZoom, NOTES_W, ZOOM_MIN, resolveZoom, stepZoom, type ZoomSetting } from '../lib/zoom/fit.ts';
 import { pageAnchorAt } from '../lib/zoom/pageAnchor.ts';
-import { chromeScale, displayZoom, evenPageWidths, lampFloor, widestPage } from '../lib/zoom/lamp.ts';
+import { chromeScale, displayZoom, evenPageWidths, fullscreenFloor, widestPage } from '../lib/zoom/fullscreen.ts';
 import { panScroll } from '../lib/zoom/pan.ts';
 import { commitChanges, zoomCommit } from '../lib/zoom/commit.ts';
 import { useBoardScroll } from './useBoardScroll.ts';
@@ -11,7 +11,7 @@ import { usePageSizes } from './usePageSizes.ts';
 import { ACTUAL_SIZE } from '../lib/zoom/percent.ts';
 import { usePinchZoom } from './usePinchZoom.ts';
 import { useZoomKeys } from './useZoomKeys.ts';
-import { useLampAnchor } from './useLampAnchor.ts';
+import { useFullscreenAnchor } from './useFullscreenAnchor.ts';
 import { useBoardPan } from './useBoardPan.ts';
 import type { Point } from '../lib/zoom/anchor.ts';
 
@@ -81,7 +81,7 @@ export function useWorkspaceZoom({ pdfDocument, workspaceRef, columnRef, fullscr
   zoomRef.current = zoom;
   // The lamp zooms out no further than the whole page (with its notes column) fits.
   const floorRef = useRef(ZOOM_MIN);
-  floorRef.current = fullscreen ? lampFloor(widestPage(pages), view, roomy) : ZOOM_MIN;
+  floorRef.current = fullscreen ? fullscreenFloor(widestPage(pages), view, roomy) : ZOOM_MIN;
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
   const viewRef = useRef(view);
@@ -166,10 +166,10 @@ export function useWorkspaceZoom({ pdfDocument, workspaceRef, columnRef, fullscr
     setMade(nextNoted);
   }, [workspaceRef, pendingScroll, pendingAnchor]);
 
-  useZoomKeys({ enabled: ready, inLamp: fullscreen, step, actual });
+  useZoomKeys({ enabled: ready, inFullscreen: fullscreen, step, actual });
   useBoardPan({ workspaceRef, fullscreen, enabled: ready && fullscreen });
-  usePinchZoom({ workspaceRef, columnRef, enabled: ready, inLamp: fullscreen, zoomRef, floorRef, commit });
-  useLampAnchor({ workspaceRef, fullscreen, ready });
+  usePinchZoom({ workspaceRef, columnRef, enabled: ready, inFullscreen: fullscreen, zoomRef, floorRef, commit });
+  useFullscreenAnchor({ workspaceRef, fullscreen, ready });
 
   /** A document just opened: Fit width, centred. */
   const reset = useCallback(() => {

@@ -13,4 +13,4 @@
    In the lamp the page moves sideways through its own pan. Outside it the browser zooms and pans (R62): a line's sideways move
    is claimed from its first pixel, so a sideways start off the text pans the zoomed page natively. */
 .touchArmed { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-[data-workspace]:not([data-lamp]) .touchArmed { touch-action: pan-x pan-y pinch-zoom; }
+[data-workspace]:not([data-fullscreen]) .touchArmed { touch-action: pan-x pan-y pinch-zoom; }

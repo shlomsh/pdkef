@@ -1,14 +1,14 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import { useReadingLamp } from './useReadingLamp.ts';
+import { useFullscreenMode } from './useFullscreenMode.ts';
 
 let container: HTMLElement | null = null;
-let api: ReturnType<typeof useReadingLamp>;
+let api: ReturnType<typeof useFullscreenMode>;
 const workspaceRef: { current: HTMLElement | null } = { current: null };
 
 function Probe() {
-  api = useReadingLamp(workspaceRef);
+  api = useFullscreenMode(workspaceRef);
   return null;
 }
 
@@ -21,30 +21,30 @@ afterEach(() => {
   if (container) { act(() => render(null, container!)); container.remove(); container = null; }
 });
 
-describe('useReadingLamp', () => {
+describe('useFullscreenMode', () => {
   it('starts outside the lamp', () => {
     mount();
     expect(api.fullscreen).toBe(false);
     expect(api.pseudoFullscreen).toBe(false);
-    expect(api.lampSeen).toBe(false);
+    expect(api.fullscreenSeen).toBe(false);
   });
 
   it('remembers the lamp has been on after it goes, so the tile row can fade back (READ-29)', () => {
     workspaceRef.current = document.createElement('div');
     mount();
-    act(() => api.toggleLamp());
-    act(() => api.toggleLamp());
+    act(() => api.toggleFullscreen());
+    act(() => api.toggleFullscreen());
     expect(api.fullscreen).toBe(false);
-    expect(api.lampSeen).toBe(true);
+    expect(api.fullscreenSeen).toBe(true);
   });
 
   it('falls back to the pseudo lamp where real fullscreen is missing, and the toggle leaves it', () => {
     workspaceRef.current = document.createElement('div');
     mount();
-    act(() => api.toggleLamp());
+    act(() => api.toggleFullscreen());
     expect(api.pseudoFullscreen).toBe(true);
     expect(api.fullscreen).toBe(true);
-    act(() => api.toggleLamp());
+    act(() => api.toggleFullscreen());
     expect(api.fullscreen).toBe(false);
   });
 
@@ -69,10 +69,10 @@ describe('useReadingLamp', () => {
     document.body.appendChild(root);
     workspaceRef.current = ws;
     mount();
-    act(() => api.toggleLamp());
+    act(() => api.toggleFullscreen());
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     (document.activeElement as HTMLElement | null)?.blur();
-    act(() => api.toggleLamp());
+    act(() => api.toggleFullscreen());
     expect(document.activeElement).toBe(chip);
     root.remove();
   });
@@ -86,9 +86,9 @@ describe('useReadingLamp', () => {
     document.body.appendChild(root);
     workspaceRef.current = ws;
     mount();
-    act(() => api.toggleLamp());
+    act(() => api.toggleFullscreen());
     window.dispatchEvent(new PointerEvent('pointerdown'));
-    act(() => api.toggleLamp());
+    act(() => api.toggleFullscreen());
     expect(document.activeElement).toBe(document.body);
     root.remove();
   });

@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { pageAnchorAt, scrollDelta, type PageAnchor } from '../lib/zoom/pageAnchor.ts';
 
 /** The middle of what the reader sees: the workspace in the lamp, the window in the normal view. */
-function viewCentre(ws: HTMLElement, inLamp: boolean) {
+function viewCentre(ws: HTMLElement, inFullscreen: boolean) {
   const r = ws.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: inLamp ? r.top + r.height / 2 : window.innerHeight / 2 };
+  return { x: r.left + r.width / 2, y: inFullscreen ? r.top + r.height / 2 : window.innerHeight / 2 };
 }
 
 /**
@@ -12,7 +12,7 @@ function viewCentre(ws: HTMLElement, inLamp: boolean) {
  * is remembered (on scroll, never per frame) and put back at the middle once the other view has laid out.
  * `ready` is when the document's pages are known: the workspace only renders from then on, so the listener waits for it.
  */
-export function useLampAnchor({ workspaceRef, fullscreen, ready }: { workspaceRef: { current: HTMLElement | null }; fullscreen: boolean; ready: boolean }) {
+export function useFullscreenAnchor({ workspaceRef, fullscreen, ready }: { workspaceRef: { current: HTMLElement | null }; fullscreen: boolean; ready: boolean }) {
   const latest = useRef<PageAnchor | null>(null);
   const was = useRef(fullscreen);
 

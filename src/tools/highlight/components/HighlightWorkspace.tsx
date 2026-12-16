@@ -83,12 +83,12 @@ interface HighlightWorkspaceProps {
   /** The lamp stands in for fullscreen: iPhone Safari has none, and a wheel or a refused request gets none. */
   pseudoFullscreen: boolean;
   /** The lamp has been on since the tool opened: the tile row then fades back in as the lamp goes (READ-29). */
-  lampSeen?: boolean;
+  fullscreenSeen?: boolean;
   onToggleFullscreen(): void;
 }
 
 /** The page column: the card at its own width, or in the reading lamp a board the reader pans and zooms. */
-export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, lampSeen = false, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
+export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, fullscreenSeen = false, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const { scrollEvents, pagePressEvents } = useMemo(() => ({ scrollEvents: emitter<[number]>(), pagePressEvents: emitter<[]>() }), []);
   const currentPage = useCurrentPage({ active: fullscreen, rootRef: workspaceRef, pageRefs, numPages });
@@ -161,7 +161,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
     <>
     {/* Stays mounted in the lamp, hidden: the page's restore veil lifts only while a [data-tool-shell] exists. Once the lamp has
         been on, the row fades back in as it shows again (READ-29); on the tool's first showing it does not. */}
-    <div hidden={fullscreen} style={fullscreen ? undefined : { display: 'contents' }} class={styles.site} data-lamp-site data-lamp-returned={lampSeen || undefined}>
+    <div hidden={fullscreen} style={fullscreen ? undefined : { display: 'contents' }} class={styles.site} data-fullscreen-site data-fullscreen-returned={fullscreenSeen || undefined}>
       <TileRow
         marks={marks} undo={undo} redo={redo} touch={touch} mark={fullscreen ? undefined : mark} printMenu={{ ...printMenu, open: printMenu.open && !fullscreen }} withComments={withComments}
         onPrintOpenChange={setPrintOpen} onToggleView={toggleView} onDownload={onDownload} doneName={doneName} onCloseDone={onCloseDone} drive={drive} shareProps={shareProps}
@@ -169,7 +169,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
     </div>
     <div
       className={`${workspaceStyles.workspace} ${styles.workspace}${pseudoFullscreen ? ` ${workspaceStyles['pseudo-fullscreen']}` : ''}`}
-      ref={setWorkspace} role="region" aria-label={fileName} data-workspace data-mark-open={openMarks.openId ? '' : undefined} data-lamp={fullscreen || undefined} data-pseudo-fullscreen={pseudoFullscreen || undefined}
+      ref={setWorkspace} role="region" aria-label={fileName} data-workspace data-mark-open={openMarks.openId ? '' : undefined} data-fullscreen={fullscreen || undefined} data-pseudo-fullscreen={pseudoFullscreen || undefined}
     >
       {fullscreen && (
         <div class={styles.floating}>
@@ -187,7 +187,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
       )}
       {fullscreen && <PrintMenu {...printMenu} />}
       {print.sheets}
-      <div className={fullscreen ? `${styles.board} ${styles.lampBoard}` : styles.board} data-lamp-part="board" style={{ width: `${fullscreen ? zoom.board.boardWidth : columnW}px` }}>
+      <div className={fullscreen ? `${styles.board} ${styles.fullscreenBoard}` : styles.board} data-fullscreen-part="board" style={{ width: `${fullscreen ? zoom.board.boardWidth : columnW}px` }}>
       <div
         className={styles.column} ref={columnRef}
         style={{ width: `${columnW}px`, marginLeft: `${zoom.board.slack}px`, ...(zoom.chrome !== 1 ? { '--chrome': zoom.chrome } : {}) }}

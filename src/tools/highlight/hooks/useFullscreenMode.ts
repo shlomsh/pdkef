@@ -3,13 +3,13 @@ import { toggleWorkspaceFullscreen, useFullscreenChange } from '#editor-ui/hooks
 
 /**
  * The reading lamp's state: real fullscreen on the workspace when the browser allows it, else the pseudo lamp the
- * tool draws itself. `fullscreen` is either one; `toggleLamp` enters or leaves whichever applies. The way in and out is
+ * tool draws itself. `fullscreen` is either one; `toggleFullscreen` enters or leaves whichever applies. The way in and out is
  * a plain CSS fade (READ-29 retired the cord's choreography).
  */
-export function useReadingLamp(workspaceRef: { current: HTMLElement | null }) {
-  const [lamp, setLamp] = useState({ real: false, pseudo: false });
-  useFullscreenChange(workspaceRef, (real) => setLamp((s) => ({ ...s, real })));
-  const setPseudo = (pseudo: boolean) => setLamp((s) => ({ ...s, pseudo }));
+export function useFullscreenMode(workspaceRef: { current: HTMLElement | null }) {
+  const [lamp, setMode] = useState({ real: false, pseudo: false });
+  useFullscreenChange(workspaceRef, (real) => setMode((s) => ({ ...s, real })));
+  const setPseudo = (pseudo: boolean) => setMode((s) => ({ ...s, pseudo }));
   const fullscreen = lamp.real || lamp.pseudo;
   const pressed = useFocusBack(workspaceRef, fullscreen);
   // Read in render: once the lamp has been on, the tile row's return fades in; the tool's first showing does not.
@@ -18,8 +18,8 @@ export function useReadingLamp(workspaceRef: { current: HTMLElement | null }) {
   return {
     fullscreen,
     pseudoFullscreen: lamp.pseudo,
-    lampSeen: seen.current,
-    toggleLamp: () => { pressed.current = true; toggleWorkspaceFullscreen(workspaceRef.current, lamp.pseudo, setPseudo); },
+    fullscreenSeen: seen.current,
+    toggleFullscreen: () => { pressed.current = true; toggleWorkspaceFullscreen(workspaceRef.current, lamp.pseudo, setPseudo); },
   };
 }
 

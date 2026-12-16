@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { useRef } from 'preact/hooks';
-import { useLampAnchor } from './useLampAnchor.ts';
+import { useFullscreenAnchor } from './useFullscreenAnchor.ts';
 
 const box = (top: number, height: number) => ({ left: 0, top, width: 300, height, right: 300, bottom: top + height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
 
 /** Like the tool: the workspace only renders once the document's pages are known, after the hook first ran. */
 function Tool({ ready, fullscreen }: { ready: boolean; fullscreen: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  useLampAnchor({ workspaceRef: ref, fullscreen, ready });
+  useFullscreenAnchor({ workspaceRef: ref, fullscreen, ready });
   return ready ? <div ref={ref} data-ws><div data-page-wrapper /></div> : null;
 }
 
@@ -22,7 +22,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('useLampAnchor', () => {
+describe('useFullscreenAnchor', () => {
   it('keeps the reader\'s place on the first entry, when the workspace appeared after the hook first ran', () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the hook records on the next frame; this runs it at once
     vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => { run(0); return 1; });

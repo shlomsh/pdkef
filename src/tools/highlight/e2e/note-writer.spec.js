@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openTool } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
-import { enterLamp } from './lamp.js';
+import { enterFullscreen } from './fullscreen.js';
 import { tapUntil } from '../../../../e2e/support/touch.js';
 
 /* READ-19: on a phone a note is read in the bottom pane and typed only on the full-screen writing page. Focus after a
@@ -145,9 +145,9 @@ test.describe('the phone writing page', () => {
     // The chip is pressed where it is, as a finger does: Playwright's click would scroll it into view first, and full
     // screen keeps the place it is entered from.
     await page.locator('[data-fullscreen-toggle]').first().evaluate((button) => button.click());
-    await expect(page.locator('[data-lamp]')).toBeAttached();
+    await expect(page.locator('[data-fullscreen]')).toBeAttached();
     // The page crossfades into its place for a second (QUAL-59): measured before that, it is somewhere it is leaving.
-    await page.locator('[data-lamp-part="board"]').evaluate((board) => Promise.allSettled(board.getAnimations().map((a) => a.finished)));
+    await page.locator('[data-fullscreen-part="board"]').evaluate((board) => Promise.allSettled(board.getAnimations().map((a) => a.finished)));
     const m = await mark.boundingBox();
     const p = await pane.boundingBox();
     expect(m.y).toBeGreaterThanOrEqual(0);
@@ -157,7 +157,7 @@ test.describe('the phone writing page', () => {
   test('in the lamp the writer covers the screen and takes focus', async ({ page }) => {
     await open(page);
     await page.evaluate(() => { delete Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = undefined; });
-    await enterLamp(page);
+    await enterFullscreen(page);
     await expect(page.locator('[data-pseudo-fullscreen]')).toHaveCount(1);
     await commentOn(page, await highlight(page, 700));
     await expect(page.locator('[data-note-writer-input]')).toBeFocused();

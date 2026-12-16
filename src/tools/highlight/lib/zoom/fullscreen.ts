@@ -17,7 +17,7 @@ export function evenPageWidths(pages: readonly PageBox[]): PageBox[] {
 }
 
 /** The lamp's lowest zoom: the whole-page fit (the widest page with its notes column), whatever ZOOM_MIN says. */
-export function lampFloor(page: PageBox | undefined, view: Viewport, noted: boolean): number {
+export function fullscreenFloor(page: PageBox | undefined, view: Viewport, noted: boolean): number {
   return page && view.width > 0 ? fitScale('page', page, view, { noted, notesIn: 'px' }) : ZOOM_MIN;
 }
 
@@ -26,11 +26,11 @@ export function lampFloor(page: PageBox | undefined, view: Viewport, noted: bool
  * With notes, Fit width and Fit text leave room for the notes column (R28): NOTES_W px beside the page in
  * both views, so the lamp's Fit width has the normal view's proportions. A numeric zoom is unchanged.
  */
-export function displayZoom(setting: ZoomSetting, inLamp: boolean, page: PageBox | undefined, view: Viewport, noted: boolean): number {
-  if (!page || view.width === 0) return typeof setting === 'number' && inLamp ? clampZoom(setting) : ACTUAL_SIZE;
+export function displayZoom(setting: ZoomSetting, inFullscreen: boolean, page: PageBox | undefined, view: Viewport, noted: boolean): number {
+  if (!page || view.width === 0) return typeof setting === 'number' && inFullscreen ? clampZoom(setting) : ACTUAL_SIZE;
   // Only the lamp floors a numeric zoom at the page fit; the normal view is always Fit width.
   // The normal view's workspace already sits inside the card gutters; only the lamp, edge to edge, adds its own.
-  return inLamp ? resolveZoom(setting, page, view, { noted, notesIn: 'px' }, lampFloor(page, view, noted)) : fitScale('width', page, view, { noted, notesIn: 'px', pad: 0 });
+  return inFullscreen ? resolveZoom(setting, page, view, { noted, notesIn: 'px' }, fullscreenFloor(page, view, noted)) : fitScale('width', page, view, { noted, notesIn: 'px', pad: 0 });
 }
 
 /**
@@ -38,8 +38,8 @@ export function displayZoom(setting: ZoomSetting, inLamp: boolean, page: PageBox
  * own Fit width (with or without the notes column), so the lamp opens with the normal view's proportions and
  * a zoom scales everything from there. 1 when there is no base to measure against.
  */
-export function chromeScale(zoom: number, inLamp: boolean, page: PageBox | undefined, view: Viewport, noted: boolean): number {
-  if (!inLamp || !page || view.width === 0) return 1;
+export function chromeScale(zoom: number, inFullscreen: boolean, page: PageBox | undefined, view: Viewport, noted: boolean): number {
+  if (!inFullscreen || !page || view.width === 0) return 1;
   const base = fitScale('width', page, view, { noted, notesIn: 'px' });
   return base > 0 ? zoom / base : 1;
 }

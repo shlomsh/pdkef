@@ -1,7 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import { clampZoom, type ZoomSetting } from '../lib/zoom/fit.ts';
 import type { Point } from '../lib/zoom/anchor.ts';
-import { isZoomInput } from '../lib/zoom/lamp.ts';
+import { isZoomInput } from '../lib/zoom/fullscreen.ts';
 import { panScroll } from '../lib/zoom/pan.ts';
 import { previewShiftX, previewShiftY } from '../lib/zoom/previewShift.ts';
 
@@ -13,11 +13,11 @@ const WHEEL_PINCH_RATE = 0.01;
  * Pinch. Everything before the commit touches the DOM through refs only: the column is scaled by a CSS
  * transform while the fingers are down, and `commit` runs once when they rest (the gesture golden rule).
  */
-export function usePinchZoom({ workspaceRef, columnRef, enabled, inLamp, zoomRef, floorRef, commit }: {
+export function usePinchZoom({ workspaceRef, columnRef, enabled, inFullscreen, zoomRef, floorRef, commit }: {
   workspaceRef: { current: HTMLElement | null };
   columnRef: { current: HTMLElement | null };
   enabled: boolean;
-  inLamp: boolean;
+  inFullscreen: boolean;
   zoomRef: { current: number };
   /** The lowest zoom a pinch may reach: the lamp's whole-page fit. */
   floorRef: { current: number };
@@ -27,7 +27,7 @@ export function usePinchZoom({ workspaceRef, columnRef, enabled, inLamp, zoomRef
     const ws = workspaceRef.current;
     const col = columnRef.current;
     // Only the lamp zooms: the normal view leaves a pinch to the browser.
-    if (!ws || !col || !enabled || !inLamp) return;
+    if (!ws || !col || !enabled || !inFullscreen) return;
     let factor = 1;
     let anchor: Point = { x: 0, y: 0 };
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -135,5 +135,5 @@ export function usePinchZoom({ workspaceRef, columnRef, enabled, inLamp, zoomRef
       col.style.transform = '';
       col.style.transformOrigin = '';
     };
-  }, [workspaceRef, columnRef, enabled, inLamp, zoomRef, floorRef, commit]);
+  }, [workspaceRef, columnRef, enabled, inFullscreen, zoomRef, floorRef, commit]);
 }

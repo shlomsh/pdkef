@@ -1,20 +1,20 @@
 /* Outside the lamp the page fits the width (R20) and the browser zooms and pans it (R62); the lamp's board scrolls both ways
    and zooms with its own pinch. */
 .workspace { overflow-x: clip; touch-action: pan-x pan-y pinch-zoom; scrollbar-width: none; }
-.workspace[data-lamp] { overflow-x: auto; touch-action: pan-x pan-y; }
+.workspace[data-fullscreen] { overflow-x: auto; touch-action: pan-x pan-y; }
 .workspace::-webkit-scrollbar:horizontal { display: none; }
 /* READ-24: useMarkGlide moves the board down so a picked mark clears the panel and its menu. */
 .board { align-self: flex-start; flex: none; transition: translate 220ms var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .board { transition: none; } }
 /* The column is as wide as the widest page and sits on the board at a fixed left margin: no auto margins. */
 .column { position: relative; display: flex; flex-direction: column; gap: calc(2rem * var(--chrome, 1)); flex: none; touch-action: pan-x pan-y pinch-zoom; }
-.floating { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 30; animation: lamp-fade 240ms var(--ease-out); }
+.floating { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 30; animation: fullscreen-fade 240ms var(--ease-out); }
 /* READ-29: the lamp's way in and out is a soft fade, the capsule in on the way in and the tile row on the way out. The
-   row's fade waits for data-lamp-returned, so the tool's first showing does not fade; a display:none ancestor turning
+   row's fade waits for data-fullscreen-returned, so the tool's first showing does not fade; a display:none ancestor turning
    back on restarts the animation, which is what plays it on every return. */
-.site[data-lamp-returned] > * { animation: lamp-fade 240ms var(--ease-out); }
-@keyframes lamp-fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .floating, .site[data-lamp-returned] > * { animation: none; } }
+.site[data-fullscreen-returned] > * { animation: fullscreen-fade 240ms var(--ease-out); }
+@keyframes fullscreen-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .floating, .site[data-fullscreen-returned] > * { animation: none; } }
 
 /* READ-04: the tool row is six controls in one row (Full screen is the chip at the end of the file line, READ-29). Sign's phone label size reads --controls-per-row, which falls back to 4 below nine children. The doubled class with the attribute outranks the :has() count rules. */
 .toolRow.toolRow[data-editor-toolbar] { --controls-per-row: 6; }
@@ -40,13 +40,13 @@
 }
 /* The lamp's board is at least the workspace's content box: a column taller than it starts at the top and scrolls to
    its bottom, a shorter one is centred, with no room to scroll into. */
-.lampBoard { min-height: 100%; display: flex; flex-direction: column; }
-.lampBoard > .column { margin-block: auto; }
+.fullscreenBoard { min-height: 100%; display: flex; flex-direction: column; }
+.fullscreenBoard > .column { margin-block: auto; }
 /* The phone's note pane covers the foot of full screen, so while it is open the board leaves room for it under the last
    page and a note on the last lines can still scroll above it: the pane's 1px top border, 48px header, its card (at most 40vh) and 12px under the track. */
-.workspace[data-lamp]:has([data-note-pane]) .lampBoard { padding-bottom: calc(40vh + 61px + env(safe-area-inset-bottom)); }
+.workspace[data-fullscreen]:has([data-note-pane]) .fullscreenBoard { padding-bottom: calc(40vh + 61px + env(safe-area-inset-bottom)); }
 /* On a phone the capsule spans the page header row, so at the top of the document the board starts below it:
    the capsule ends 80 px down (two 12 px offsets and its 56 px height), plus an 8 px gap. */
 @media (max-width: 640px) {
-  .workspace.workspace[data-lamp] { padding-top: 88px; }
+  .workspace.workspace[data-fullscreen] { padding-top: 88px; }
 }

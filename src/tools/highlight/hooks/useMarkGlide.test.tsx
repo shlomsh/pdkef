@@ -28,7 +28,7 @@ const mount = (markId: string | null, menu: Menu = null) => {
 beforeEach(() => {
   vi.useFakeTimers();
   board = document.createElement('div');
-  board.setAttribute('data-lamp-part', 'board');
+  board.setAttribute('data-fullscreen-part', 'board');
   mark = document.createElement('div');
   mark.setAttribute('data-editor-element-id', 'm1');
   board.appendChild(mark);

@@ -1,7 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import { glideFor } from '../lib/marker/glide.ts';
 
-const findBoard = () => document.querySelector<HTMLElement>('[data-lamp-part="board"]');
+const findBoard = () => document.querySelector<HTMLElement>('[data-fullscreen-part="board"]');
 
 /** Glides the page down just enough that the picked mark stays in view under the panel and its open menu. */
 export function useMarkGlide(markId: string | null, menu: 'more' | 'look' | null, panelRef: { current: HTMLElement | null }): void {
