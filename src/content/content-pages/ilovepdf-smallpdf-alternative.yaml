@@ -114,7 +114,7 @@ sections:
         stack: true
         headers: ['Tool', 'Who makes it', 'How it is paid for']
         rows:
-          - ['PDkef', 'Me, as an open source project under the MIT licence', 'It is not: no plan, no ads, nothing to buy']
+          - ['PDkef', 'Me, as an open source project under the MIT licence', 'It earns nothing. I cover the hosting: no plan, no ads']
           - ['iLovePDF', 'ILOVEPDF S.L., a company', 'A Premium subscription, and ads']
           - ['Smallpdf', 'Smallpdf AG, a company', 'A Pro subscription']
           - ['Adobe Acrobat', 'Adobe, a company', 'Acrobat subscriptions']
@@ -142,7 +142,7 @@ sections:
             - 'A paid Pro plan. The free trial takes your payment details and charges when it ends. It renews itself, and ending early may cost a fee. <a href="https://smallpdf.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
           - - 'Adobe Acrobat'
             - 'Without an account, most web tools give one go. With a free account, all premium tools together give one every 30 days.'
-            - 'A paid Acrobat plan. On a yearly plan paid monthly, cancelling after 14 days can cost a fee of up to half of what is left. <a href="https://www.adobe.com/acrobat/plans.html" target="_blank" rel="noopener noreferrer">Current prices</a>'
+            - 'A paid Acrobat plan. On a yearly plan paid monthly, cancelling after 14 days can cost a fee. <a href="https://www.adobe.com/acrobat/plans.html" target="_blank" rel="noopener noreferrer">Current prices</a>'
           - - 'PDF24'
             - 'No daily count. Ads on the web tools, and compressing takes files up to 1,000 MB.'
             - 'Nothing to pay. PDF24 says ads pay for it.'
