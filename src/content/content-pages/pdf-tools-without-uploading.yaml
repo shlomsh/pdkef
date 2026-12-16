@@ -97,7 +97,7 @@ faq:
   - question: 'Does PDkef send anything at all?'
     answer: >-
       Yes: anonymous page counts and notes about how the tools are doing, such as whether one worked.
-      Your file is never sent. If something breaks, an error report with technical details goes too,
+      None of these is your file. If something breaks, an error report with technical details goes too,
       scrubbed on your device first. If you rate a tool, your stars and any note you choose to write
       are sent too.
   - question: 'Is opening from Google Drive an upload?'

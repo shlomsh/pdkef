@@ -16,7 +16,8 @@
 # Smallpdf
 #   https://smallpdf.com/support             2 conversions a day without a paid account
 #   https://smallpdf.com/merge-pdf           cloud processing, deleted after one hour, OCR and Office tools
-#   https://smallpdf.com/pricing             Pro-only features
+#   https://smallpdf.com/pricing             Pro-only features, OCR among them
+#                                            (iLovePDF's pricing page also lists its apps under Premium)
 #   https://smallpdf.com/download            desktop software handles files offline
 #   https://apps.apple.com/us/app/smallpdf/id1485259500          uploaded files deleted 1 hour after processing
 #   https://play.google.com/store/apps/datasafety?id=com.smallpdf.app.android   files and docs collected
@@ -74,19 +75,19 @@ sections:
             - 'The file should stay with you and the job is merging, splitting, compressing, signing, redacting or highlighting.'
           - - 'iLovePDF'
             - 'Web: its servers, deleted within 2 hours (signed documents are kept longer). Desktop app: your computer, it says, except some online tools. Phone apps: your phone or its servers, depending on the tool.'
-            - 'Ads and per-tool caps. On the web, merge takes up to 25 files and 100 MB; OCR and PDF to Word take one file up to 15 MB.'
+            - 'Ads and per-tool caps. On the web, merge takes up to 25 files and 100 MB; OCR and PDF to Word take one file up to 15 MB. It lists its apps under Premium.'
             - 'You need OCR, Word or Excel conversion, or signatures from other people.'
           - - 'Smallpdf'
-            - 'Web: its servers, removed after one hour for most tools. Windows app: your PC, it says. Phone apps: its store listings say files are uploaded or collected.'
-            - '2 conversions a day without a paid account. Some features need a paid plan.'
+            - 'Web: its servers, removed after one hour for most tools. Windows app: your PC, it says. Phone apps: its store listings say files are uploaded, and may be collected.'
+            - '2 conversions a day without a paid account. Some features, OCR among them, need a paid plan.'
             - 'You need Office conversion or OCR, or want its Windows app.'
           - - 'Adobe Acrobat'
             - 'Web: Adobe servers, deleted unless you sign in to save. Desktop app: compresses on your computer, it says. Phone app: its Play listing says it may collect files and documents.'
             - 'Without an account, most web tools give one free go. With a free account, premium tools allow one every 30 days.'
             - 'You want to ask others to sign (2 requests every 30 days free), need OCR, or already work in Acrobat.'
           - - 'PDF24'
-            - 'Web: mostly its servers, removed within an hour. Windows program: your PC. It has no phone app of its own.'
-            - 'No daily count, paid for by ads. Web files up to 1,000 MB each.'
+            - 'Web: mostly its servers, removed within an hour. Windows program: your PC, it says. It has no phone app of its own.'
+            - 'No daily count, paid for by ads. Compressing on the web takes files up to 1,000 MB each.'
             - 'You want a very long list of tools, including OCR, or a free Windows program.'
           - - 'Sejda'
             - 'Web: its servers, deleted after 2 hours. Desktop app: your computer, it says.'
@@ -105,7 +106,7 @@ sections:
         headers: ['If you need to', 'Use']
         rows:
           - - 'Keep a contract, payslip or ID on your own device'
-            - 'PDkef, on a computer or a phone. On a computer, also PDF24''s Windows program, or the desktop apps from iLovePDF, Smallpdf or Sejda, which say they work locally'
+            - 'PDkef, on a computer or a phone. On a computer, also PDF24''s Windows program or the desktop apps from iLovePDF, Smallpdf or Sejda, each of which its maker says works locally'
           - - 'Merge, split or compress with no daily count'
             - 'PDkef or PDF24'
           - - 'Turn a scan into searchable text, or a PDF into Word'
@@ -182,8 +183,8 @@ faq:
     answer: >-
       It depends on the app. As of 16 December 2026, iLovePDF, Smallpdf and Sejda say their desktop
       apps work on your computer (iLovePDF notes that some tools go online), and so does PDF24's
-      Windows program. On phones, Smallpdf's store listings say files are uploaded or collected,
-      iLovePDF says it depends on the tool, and Google Play says Adobe's app may collect files. This
+      Windows program. On phones, Smallpdf's store listings say files are uploaded and may be collected,
+      iLovePDF says it depends on the tool, and Adobe's Play listing says its app may collect files. This
       comes from reading their pages, not from testing their apps.
   - question: 'What do these tools do that PDkef does not?'
     answer: >-
