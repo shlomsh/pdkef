@@ -2,7 +2,7 @@ import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 
 /** Why the browser could no longer read a File the person added: it moved or was deleted, or it changed on disk. */
-export type GoneCause = 'not_found' | 'not_readable';
+type GoneCause = 'not_found' | 'not_readable';
 
 /** Which of the two a read failure is, or null when it is anything else. Pure. */
 export function goneCauseOf(error: unknown): GoneCause | null {
