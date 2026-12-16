@@ -1,42 +1,42 @@
 /* CompareMatrix.astro and CompareCards.astro, imported with ?inline and
    emitted as a <style is:inline> only on a page that renders them (the reason
    is in compareFigure.css). Unscoped, so every selector starts with `.cmx`. */
-.cmx-scroll { overflow-x: auto; }
+.cmx-scroll { overflow-x: auto; padding: 1rem 0.75rem 0.75rem; border: 1.5px solid var(--color-border-strong); border-radius: 1.1rem 1.4rem 1.1rem 1.3rem; background: var(--color-surface); }
 .cmx-scroll:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 4px; }
 .cmx { --cmx-label: 13rem; width: 100%; min-width: 58rem; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .cmx caption { margin-bottom: 1rem; text-align: start; font-size: 0.85rem; line-height: 1.6; color: var(--color-muted); }
-.cmx th, .cmx td { padding: 0.8rem 0.5rem; border-bottom: 1px solid var(--color-border); text-align: center; vertical-align: middle; font-size: 0.82rem; line-height: 1.45; color: var(--color-muted); }
-.cmx tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; width: var(--cmx-label); text-align: start; background: var(--color-bg); font-weight: 600; font-size: 0.88rem; color: var(--color-text); }
+.cmx th, .cmx td { position: relative; padding: 0.8rem 0.5rem; border-bottom: 1px solid var(--color-border); text-align: center; vertical-align: middle; font-size: 0.82rem; line-height: 1.45; color: var(--color-muted); }
+.cmx tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; width: var(--cmx-label); text-align: start; background: var(--color-surface); font-weight: 600; font-size: 0.88rem; color: var(--color-text); }
 .cmx thead th { padding-block: 1rem; font-size: 0.98rem; font-weight: 700; color: var(--color-text); }
-.cmx tr > :nth-child(2) { background: var(--color-primary-soft); color: var(--color-text); font-weight: 600; }
-.cmx thead tr > :nth-child(2) { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-.cmx tbody:last-child tr:last-child > :nth-child(2) { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.cmx tbody:last-child tr:last-child > * { border-bottom: 0; }
+/* PDkef's column is the citron sticker, stretched down the page. */
+.cmx tr > :nth-child(2) { border-inline: 1.5px solid var(--color-citron-ink); background: var(--color-citron); color: var(--color-text); font-weight: 600; }
+.cmx thead tr > :nth-child(2) { border-top: 1.5px solid var(--color-citron-ink); border-radius: 1.1rem 1.4rem 0 0; }
+.cmx tbody:last-child tr:last-child > :nth-child(2) { border-bottom: 1.5px solid var(--color-citron-ink); border-radius: 0 0 1.3rem 1.1rem; }
 .cmx .cmx-group > * { padding-top: 1.75rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--color-primary-text); }
-.cmx-mark { display: inline-flex; width: 1.5rem; height: 1.5rem; align-items: center; justify-content: center; border-radius: 50%; }
-.cmx-yes { background: var(--color-primary-tint); color: var(--color-text); }
-.cmx tr > :nth-child(2) .cmx-yes { background: var(--color-primary); color: var(--color-surface); }
-.cmx-no { color: var(--color-muted); }
+.cmx .cmx-group > th::before { content: '+ ' / ''; color: var(--color-clay); }
+.cmx-mark { display: inline-flex; }
+.cmx-mark svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.cmx-yes { color: var(--color-primary); }
+.cmx tr > :nth-child(2) .cmx-yes { color: var(--color-citron-ink); }
+.cmx-no { color: var(--color-clay); }
 .cmx-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cmx-note { display: block; margin-top: 0.2rem; }
-.cmx td { position: relative; }
 
-.cmx-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-.cmx-card { padding: 0.75rem 0.75rem 1.25rem; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
-.cmx-card h3 { margin: 1rem 0.6rem 0.35rem; font-size: 1.05rem; color: var(--color-text); }
-.cmx-card p { margin: 0 0.6rem; font-size: 0.92rem; line-height: 1.6; color: var(--color-muted); }
-.cmx-art { display: flex; height: 9.5rem; align-items: center; justify-content: center; gap: 0.75rem; border-radius: var(--radius-md); background: var(--color-primary-soft); color: var(--color-primary-text); }
-.cmx-chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.6rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); font-size: 0.78rem; font-weight: 600; color: var(--color-text); box-shadow: var(--shadow-sm); }
-.cmx-device { display: flex; width: 11rem; height: 6.5rem; align-items: center; justify-content: center; border: 3px solid var(--color-text); border-radius: var(--radius-md); background: var(--color-surface); }
-.cmx-cloud { color: var(--color-muted); }
-.cmx-endless { display: inline-flex; }
-.cmx-page { display: flex; width: 9rem; flex-direction: column; gap: 0.55rem; padding: 1rem; border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-sm); }
-.cmx-page i { height: 0.3rem; border-radius: var(--radius-md); background: var(--color-border); }
-.cmx-page b { height: 0.75rem; background: var(--color-night); }
-.cmx-page .cmx-short { width: 60%; }
-.cmx-frame { padding: 0.6rem; border: 2px dashed var(--color-primary); border-radius: var(--radius-md); }
+.cmx-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin: 0; padding: 0; list-style: none; }
+.cmx-card { display: flex; height: 100%; box-sizing: border-box; flex-direction: column; gap: 0.35rem; padding: 1.25rem; border: 1.5px solid var(--color-border-strong); border-radius: 1.1rem 1.4rem 1.1rem 1.3rem; background: var(--color-paper); color: inherit; text-decoration: none; transform: rotate(-0.6deg); transition: transform 150ms ease-out, border-color 150ms ease-out; }
+.cmx-cards li:nth-child(2) .cmx-card { border-color: var(--color-citron-ink); background: var(--color-citron); transform: rotate(0.6deg); }
+.cmx-cards li:nth-child(3) .cmx-card { background: var(--color-primary-soft); transform: rotate(0.4deg); }
+.cmx-cards li:nth-child(4) .cmx-card { background: var(--color-surface); transform: rotate(-0.4deg); }
+.cmx-cards li .cmx-card:hover, .cmx-cards li .cmx-card:focus-visible { transform: rotate(0); }
+.cmx-art { display: block; width: 6.5rem; height: 5.2rem; overflow: hidden; color: var(--color-text); }
+.cmx-card .cmx-art svg { display: block; width: 100%; height: 100%; }
+.cmx-card-title { font-size: 1.05rem; font-weight: 700; color: var(--color-text); }
+.cmx-card-body { font-size: 0.92rem; line-height: 1.6; color: var(--color-muted); }
 
 @media (max-width: 640px) {
   .cmx { --cmx-label: 6.5rem; min-width: 41rem; }
+  .cmx-scroll { padding-inline: 0.25rem; }
   .cmx th, .cmx td { padding: 0.65rem 0.3rem; font-size: 0.75rem; }
   /* PDkef stays beside the question while the others scroll past it. */
   .cmx tr > :nth-child(2) { position: sticky; inset-inline-start: var(--cmx-label); z-index: 1; width: 5.5rem; }

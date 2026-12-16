@@ -183,23 +183,23 @@ sections:
     sketch: 'grid'
     icon: 'ShieldCheck'
     iconPos: 'cl'
-    kicker: 'Beyond the limits'
-    heading: 'Where PDkef goes further'
+    kicker: 'Everyday jobs'
+    heading: 'The same jobs, with no fine print'
     blocks:
       - kind: 'cards'
         items:
-          - art: 'device'
-            title: 'Your file never leaves'
-            body: 'No upload, so there is no copy to delete later. Saving to your own Drive is your choice.'
-          - art: 'nocap'
-            title: 'No count, no cap'
-            body: 'Merge 5 files or 500. Your device''s memory is the only limit.'
-          - art: 'redact'
-            title: 'Redaction that removes, free'
-            body: 'Blacked-out text is gone from the file. At Adobe, redaction needs a paid plan.'
-          - art: 'scan'
-            title: 'Scans without a watermark'
-            body: 'CamScanner''s <a href="https://www.camscanner.com/faq" target="_blank" rel="noopener noreferrer">FAQ</a> says removing its mark means paying. <a href="/scan-to-pdf/">Scan to PDF</a> adds none.'
+          - tool: 'sign'
+            title: 'A permission slip from the class chat'
+            body: 'Fill it in, sign it and send it back from your phone. The slip never goes to a server, and there is no daily count.'
+          - tool: 'redact'
+            title: 'A utility bill someone asked for'
+            body: 'Black out the account number before you send it. The number is gone from the file, not hidden under a box. At Adobe, redaction needs a paid plan.'
+          - tool: 'merge'
+            title: 'A semester of slides in one PDF'
+            body: 'Merge 5 files or 500, as often as you like. Your device''s memory is the only limit.'
+          - tool: 'scan-to-pdf'
+            title: 'A page you photographed'
+            body: 'Scan to PDF turns it into a clean PDF with no watermark. CamScanner''s own FAQ says removing its mark means paying.'
   - variant: 'highlight'
     sketch: 'rings'
     icon: 'ListChecks'
@@ -263,6 +263,11 @@ sections:
           <a href="https://www.sejda.com/merge-pdf" target="_blank" rel="noopener noreferrer">web limits</a>,
           <a href="https://www.sejda.com/pricing" target="_blank" rel="noopener noreferrer">prices</a>,
           <a href="https://www.sejda.com/desktop" target="_blank" rel="noopener noreferrer">desktop app</a>.
+      - kind: 'prose'
+        text: >-
+          CamScanner:
+          <a href="https://www.camscanner.com/faq" target="_blank" rel="noopener noreferrer">removing its mark</a>,
+          <a href="https://play.google.com/store/apps/datasafety?id=com.intsig.camscanner" target="_blank" rel="noopener noreferrer">phone app</a>.
       - kind: 'prose'
         text: >-
           Do not take my own row on trust either. The

@@ -3,8 +3,6 @@
 // product with PDkef's highlighted, one row per question, grouped. Every mark
 // carries its word ("Yes", "No") as text a screen reader, a crawler or an
 // assistant reads; an icon alone would say nothing to them.
-import { Check, Minus } from 'lucide-preact';
-
 type Cell = string | { yes: string } | { no: string };
 interface Props {
   caption: string;
@@ -12,6 +10,9 @@ interface Props {
   groups: { title: string; rows: { label: string; cells: Cell[] }[] }[];
 }
 const { caption, columns, groups } = Astro.props;
+// Pencil marks, a little uneven, like the app's drawings.
+const TICK = 'M4.500 13.200c2 1.100 3.600 2.900 4.700 5.100 2.700-5.600 5.900-9.600 10.600-12.800';
+const DASH = 'M6 12.600c3.800-.9 8.200.5 12-.5';
 const read = (cell: Cell) => {
   if (typeof cell !== 'string') return 'yes' in cell ? { mark: 'yes', note: cell.yes } : { mark: 'no', note: cell.no };
   return cell === 'yes' || cell === 'no' ? { mark: cell, note: '' } : { mark: '', note: cell };
@@ -35,7 +36,7 @@ const read = (cell: Cell) => {
             <th scope="row">{row.label}</th>
             {row.cells.map(read).map(({ mark, note }) => (
               <td>
-                {mark && <span class={`cmx-mark cmx-${mark}`}>{mark === 'yes' ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Minus size={16} aria-hidden="true" />}<span class="cmx-word">{mark === 'yes' ? 'Yes' : 'No'}{note ? ': ' : ''}</span></span>}
+                {mark && <span class={`cmx-mark cmx-${mark}`}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d={mark === 'yes' ? TICK : DASH} /></svg><span class="cmx-word">{mark === 'yes' ? 'Yes' : 'No'}{note ? ': ' : ''}</span></span>}
                 {note && <span class="cmx-note">{note}</span>}
               </td>
             ))}

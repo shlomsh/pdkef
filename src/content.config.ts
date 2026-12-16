@@ -145,9 +145,9 @@ const blocks = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('cards'),
     items: z.array(z.strictObject({
-      art: z.enum(['device', 'nocap', 'redact', 'scan']),
+      tool: z.enum(['sign', 'redact', 'merge', 'scan-to-pdf']),
       title: plain(5, 40),
-      body: inline(20, 220),
+      body: plain(20, 220),
     })).min(2).max(4),
   }),
   listBlock('steps'),

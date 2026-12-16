@@ -1,40 +1,23 @@
 ---
-// Short cards under the comparison grid (SEO-67): a small drawing, a title and
-// one or two sentences. The drawings are decoration, built from text and icons.
-import { CloudOff, FileText, Infinity as Endless } from 'lucide-preact';
-import { renderInline } from '../site-lib/contentMarkup';
+// Short cards under the comparison grid (SEO-67), drawn like the related-tool
+// stickers: the tool's own hand-drawn picture, an everyday job (the home page
+// demo's stories), one or two sentences, and the whole card opens that tool.
+import ToolDoodle from './ToolDoodle.astro';
 
 interface Props {
-  items: { art: 'device' | 'nocap' | 'redact' | 'scan'; title: string; body: string }[];
+  items: { tool: 'sign' | 'redact' | 'merge' | 'scan-to-pdf'; title: string; body: string }[];
 }
 const { items } = Astro.props;
 ---
 
-<div class="cmx-cards">
+<ul class="cmx-cards">
   {items.map((item) => (
-    <article class="cmx-card">
-      <div class="cmx-art" aria-hidden="true">
-        {item.art === 'device' && (
-          <Fragment>
-            <div class="cmx-device"><span class="cmx-chip"><FileText size={14} />contract.pdf</span></div>
-            <span class="cmx-cloud"><CloudOff size={30} /></span>
-          </Fragment>
-        )}
-        {item.art === 'nocap' && (
-          <Fragment>
-            {['1', '2', '3'].map((n) => <span class="cmx-chip"><FileText size={14} />{n}</span>)}
-            <span class="cmx-endless"><Endless size={34} /></span>
-          </Fragment>
-        )}
-        {item.art === 'redact' && (
-          <div class="cmx-page"><i></i><i class="cmx-short"></i><b></b><i></i><i class="cmx-short"></i></div>
-        )}
-        {item.art === 'scan' && (
-          <div class="cmx-frame"><div class="cmx-page"><i></i><i></i><i class="cmx-short"></i><i></i></div></div>
-        )}
-      </div>
-      <h3>{item.title}</h3>
-      <p set:html={renderInline(item.body, 'muted')} />
-    </article>
+    <li>
+      <a class="cmx-card" href={`/${item.tool}/`}>
+        <span class="cmx-art"><ToolDoodle tool={item.tool} /></span>
+        <span class="cmx-card-title">{item.title}</span>
+        <span class="cmx-card-body">{item.body}</span>
+      </a>
+    </li>
   ))}
-</div>
+</ul>
