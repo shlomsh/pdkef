@@ -22,10 +22,10 @@ describe('pdf-lib pace', () => {
     expect(parsePace()).toEqual({ parseSpeed: ParseSpeeds.Fastest });
   });
 
-  it('a visible page keeps pdf-lib own pace', () => {
+  it('a visible page yields only every 1500 objects, so a page hidden mid-job waits for few timer ticks', () => {
     setVisibility('visible');
-    expect(savePace()).toEqual({});
-    expect(parsePace()).toEqual({});
+    expect(savePace()).toEqual({ objectsPerTick: 1500 });
+    expect(parsePace()).toEqual({ parseSpeed: ParseSpeeds.Fast });
   });
 
   it('a hidden page opens and saves a large document with timers that never fire', async () => {
