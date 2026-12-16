@@ -3,25 +3,57 @@ import { clampScaleToCanvas } from '../images/canvasLimits.js';
 import { throwIfAborted } from '../output/abort.js';
 
 /**
- * pdf.js steps every display-intent render on `requestAnimationFrame`, and a browser pauses that in
- * a hidden tab, so an export would wait for the person to come back. Print intent has no such
- * stepping but draws a different set of annotations, so instead this reaches into the render task
- * (no public option exists) and, while the tab is hidden, turns the stepping off so pdf.js steps
- * on promises. It never turns it on, and a visible tab keeps rAF (that keeps the page responsive).
- * `renderPage.test.js` guards the two field names, so a pdf.js upgrade that renames them fails
- * there; here a missing field just means the render runs as before.
+ * pdf.js steps every display-intent render on `requestAnimationFrame`, and a browser never runs that in
+ * a hidden tab, so an export would wait for the person to come back (and one already mid-way when
+ * they switch tab hangs on a frame it queued before). Print intent has no such stepping but draws a
+ * different set of annotations, so instead this uses the public `RenderTask.onContinue` hook: pdf.js
+ * hands us its "take the next step" function and we decide when to call it. While the tab is hidden we
+ * call it at once; while visible we call it from our own frame (keeping the page responsive), and if
+ * the tab hides with a frame pending we cancel that frame and call it right away, exactly once.
+ * The one private thing touched is `_internalRenderTask._useRequestAnimationFrame`, switched off once so
+ * the function we are handed steps on promises instead of queuing a second frame of its own;
+ * `renderPage.test.js` guards that field name, so a pdf.js upgrade that renames it fails there. Where
+ * there is no window or document, or the field is missing, pdf.js is left alone and the render runs as before.
  *
- * @returns {() => void} stops following the tab (call when the render settles)
+ * @returns {() => void} stops following the tab and drops any pending frame (call when the render settles)
  */
 function stepOffAnimationFramesWhileHidden(renderTask) {
   const internal = renderTask?._internalRenderTask;
-  if (typeof document === 'undefined' || !internal || !('_useRequestAnimationFrame' in internal)) return () => {};
-  const apply = () => {
-    if (document.visibilityState === 'hidden') internal._useRequestAnimationFrame = false;
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !internal || !('_useRequestAnimationFrame' in internal)) {
+    return () => {};
+  }
+  internal._useRequestAnimationFrame = false;
+  /** @type {{ id: number, cont: () => void } | null} */
+  let pending = null;
+  const release = () => {
+    const held = pending;
+    pending = null;
+    if (!held) return;
+    window.cancelAnimationFrame(held.id);
+    held.cont();
   };
-  apply();
-  document.addEventListener('visibilitychange', apply);
-  return () => document.removeEventListener('visibilitychange', apply);
+  renderTask.onContinue = (cont) => {
+    if (document.visibilityState === 'hidden') {
+      cont();
+      return;
+    }
+    const held = { id: 0, cont };
+    pending = held;
+    held.id = window.requestAnimationFrame(() => {
+      if (pending !== held) return;
+      pending = null;
+      cont();
+    });
+  };
+  const onVisibility = () => {
+    if (document.visibilityState === 'hidden') release();
+  };
+  document.addEventListener('visibilitychange', onVisibility);
+  return () => {
+    document.removeEventListener('visibilitychange', onVisibility);
+    if (pending) window.cancelAnimationFrame(pending.id);
+    pending = null;
+  };
 }
 
 /**

@@ -38,48 +38,81 @@ function setVisibility(state) {
 }
 
 const realRaf = window.requestAnimationFrame;
+const realCaf = window.cancelAnimationFrame;
 afterEach(async () => {
   HTMLCanvasElement.prototype.getContext = originalGetContext;
   // oxlint-disable-next-line landmines/no-test-doubles -- Forced: restore the real rAF
   window.requestAnimationFrame = realRaf;
+  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: restore the real cancelAnimationFrame
+  window.cancelAnimationFrame = realCaf;
   // oxlint-disable-next-line landmines/no-test-doubles -- Forced: restore jsdom's own value
   delete document.visibilityState;
   await loadingTask?.destroy();
 });
 
+const frames = { requested: 0, cancelled: 0 };
 const neverFires = () => {
+  frames.requested = 0;
+  frames.cancelled = 0;
   // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a hidden tab's rAF never fires
-  window.requestAnimationFrame = () => 1;
+  window.requestAnimationFrame = () => ++frames.requested;
+  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: pairs with the rAF that never fires
+  window.cancelAnimationFrame = () => void frames.cancelled++;
+};
+const firesOnTimeout = () => {
+  frames.requested = 0;
+  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no frames to wait for, a timer stands in
+  window.requestAnimationFrame = (cb) => (frames.requested++, setTimeout(() => cb(performance.now()), 0));
 };
 const settlesWithin = (promise, ms) => Promise.race([promise.then(() => true), new Promise((r) => setTimeout(() => r(false), ms))]);
+const until = async (test) => {
+  for (let i = 0; i < 200 && !test(); i++) await new Promise((r) => setTimeout(r, 5));
+};
 
-describe('renderPageToCanvas in a hidden tab', () => {
-  it('finishes although requestAnimationFrame never calls back', async () => {
+describe('renderPageToCanvas when the tab is hidden', () => {
+  it('finishes although requestAnimationFrame never calls back (hidden from the start)', async () => {
     const page = await openPage();
     setVisibility('hidden');
     neverFires();
     expect(await settlesWithin(renderPageToCanvas(page, { scale: 1 }), 2500)).toBe(true);
   });
 
-  it('keeps stepping on requestAnimationFrame while the tab is visible', async () => {
+  it('finishes when the tab is hidden after a frame was already requested', async () => {
     const page = await openPage();
     setVisibility('visible');
     neverFires();
-    expect(await settlesWithin(renderPageToCanvas(page, { scale: 1 }), 700)).toBe(false);
+    const render = renderPageToCanvas(page, { scale: 1 });
+    await until(() => frames.requested > 0);
+    expect(frames.requested).toBeGreaterThan(0);
+    setVisibility('hidden');
+    expect(await settlesWithin(render, 2500)).toBe(true);
+    expect(frames.cancelled).toBeGreaterThan(0);
   });
 
-  it('leaves no visibilitychange listener behind, on success or cancel', async () => {
+  it('keeps stepping on requestAnimationFrame while the tab is visible', async () => {
     const page = await openPage();
-    const spy = vi.spyOn(document, 'removeEventListener');
+    setVisibility('visible');
+    firesOnTimeout();
+    expect(await settlesWithin(renderPageToCanvas(page, { scale: 1 }), 2500)).toBe(true);
+    expect(frames.requested).toBeGreaterThan(0);
+  });
+
+  it('leaves no listener and no pending frame behind, on success or cancel', async () => {
+    const page = await openPage();
     const added = vi.spyOn(document, 'addEventListener');
+    const removed = vi.spyOn(document, 'removeEventListener');
+    firesOnTimeout();
     await renderPageToCanvas(page, { scale: 1 });
+    neverFires();
     const ac = new AbortController();
     const cancelled = renderPageToCanvas(page, { scale: 1, signal: ac.signal });
+    await until(() => frames.requested > 0);
     ac.abort();
     await cancelled.catch(() => {});
     const count = (s) => s.mock.calls.filter(([type]) => type === 'visibilitychange').length;
     expect(count(added)).toBeGreaterThan(0);
-    expect(count(spy)).toBe(count(added));
+    expect(count(removed)).toBe(count(added));
+    expect(frames.cancelled).toBeGreaterThan(0);
   });
 
   it('pdf.js still names the fields the hidden-tab fix reaches into (upgrade guard)', async () => {
