@@ -163,10 +163,10 @@ describe('selectUnitTests: a core-folder change narrows, it does not force the w
     expect(scope.seeds).toContain('src/lib/drafts/draftStore.ts');
     expect(scope.seeds).toContain('src/lib/drafts/draftStoreServiceWorkerSync.test.js');
     expect(scope.seeds).toContain('scripts/sw.test.mjs');
-    // the whole-src render-call-scan rule also fires (draftStore.js is a
-    // non-test .js file under src/) - still nowhere near the ~193-file suite.
+    // the src/ tree-guard rows also fire (any file under src/) - still nowhere
+    // near the ~193-file suite.
     expect(scope.seeds).toContain('src/lib/pdf/pdfRender.test.js');
-    expect(scope.seeds.length).toBeLessThan(10);
+    expect(scope.seeds.length).toBeLessThan(20);
   });
 
   it('an editor core file (src/editor/model/editorModel.ts) is a plain seed with no matching widen rule', () => {
@@ -251,6 +251,7 @@ describe('selectUnitTests: each blind-spot widen rule fires', () => {
       'src/components/HeroDemo/HeroDemo.tsx',
       'docs/x.md',
       'scripts/errors-read.mjs',
+      'scripts/check-css-duplication.mjs',
       'e2e/home/project.json',
       '.git-blame-ignore-revs',
       'src/tools/sign/lib/fields/corpus/scoring/forms/income-tax-101-2024.pdf',
@@ -280,6 +281,17 @@ describe('selectUnitTests: each blind-spot widen rule fires', () => {
     for (const t of rule.tests) {
       expect(scope.seeds).toContain(t);
     }
+  });
+});
+
+// 2026-12-16: c5504503a put `instanceof ArrayBuffer` in src/lib/drafts/draftIdb.ts. The ARCH-39
+// guard in pdfPrimitives.test.js walks every src file and forbids it, but nothing seeded the guard
+// for a drafts change, so CI and check:push stayed green while `npm test` failed.
+describe('selectUnitTests: a guard that walks src/ runs for a change anywhere under it', () => {
+  it('a src/lib/drafts change selects pdfPrimitives.test.js', () => {
+    const scope = selectUnitTests({ files: [file('src/lib/drafts/draftIdb.ts')] });
+    expect(scope.all).toBe(false);
+    expect(scope.seeds).toContain('src/lib/pdf/pdfPrimitives.test.js');
   });
 });
 

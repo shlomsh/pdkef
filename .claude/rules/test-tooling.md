@@ -34,7 +34,11 @@ for what that import graph cannot see - a file a test reads with `node:fs`/`read
 `import` (PDF fixtures, font binaries, a handful of one-off text reads), a test that walks the whole
 repository at run time (`pdfRender.test.js`, `noCamelCaseSvgAttrs.test.js`, the import-scan guard), or global config that changes what "related" even means
 (`vitest.config.js`, `astro.config.mjs`, `tsconfig*.json`, `package*.json`) - each row backed by the
-ARCH-28 blind-spot inventory. A matching row either adds specific test files to the seed list (passing
+ARCH-28 blind-spot inventory. A test that enumerates files at run time (a walk helper, `git ls-files`, a
+glob, `import.meta.glob`, `collectSourceFiles`/`repoFiles`/`buildReachGraph`) must be named in a row whose
+`match` covers every file under what it walks, tests and non-source files included (`src-tree-guards` for
+src/); `test:spec-file-reads` fails one that no row names unless `WALK_EXEMPT` gives a reason. On
+2026-12-16 `pdfPrimitives.test.js` had no row, so a `src/lib/drafts` change broke `npm test` with CI green. A matching row either adds specific test files to the seed list (passing
 a test file's own path as a `related` seed selects exactly that file - Vitest seeds its "affected" set
 with the `related` list itself before walking import edges) or widens the whole push to the full suite.
 Locally this never widens (QUAL-24): where CI's rules would run everything - an oracle file, a `WIDEN_RULES`

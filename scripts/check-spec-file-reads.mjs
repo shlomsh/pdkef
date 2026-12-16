@@ -12,7 +12,7 @@ import { mkdtempSync, readFileSync, readdirSync, existsSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { posix, join, dirname, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { selectUnitTests } from './unit-scope.mjs';
+import { selectUnitTests, WIDEN_RULES } from './unit-scope.mjs';
 import { isDocsOnly } from './change-scope.mjs';
 import { deriveScope, ownerOf, siteE2eProjectList, makeToolOf, toolNameOf } from './affected-scope.mjs';
 import { repoFiles } from './repo-files.mjs';
@@ -200,6 +200,7 @@ export function readTargetsOf({ spec, text, resolveExisting }) {
   const raw = new Set();
   const urlOnly = new Set(); // new URL(..) seen outside a read call: a file reference, or a folder used as a path base
   let unresolved = 0;
+  let unresolvedListings = 0; // a readdir whose folder is only known at run time: a walk, judged by treeWalkSignals
 
   // new URL('<rel>', import.meta.url) anywhere (fetch-free asset references, readFileSync args).
   for (const m of text.matchAll(/new URL\s*\(/g)) {
@@ -233,7 +234,11 @@ export function readTargetsOf({ spec, text, resolveExisting }) {
       if (!r) ok = false;
       else values.push(r.v);
     }
-    if (!ok) { unresolved++; continue; }
+    if (!ok) {
+      unresolved++;
+      if (m[1].startsWith('readdir')) unresolvedListings++;
+      continue;
+    }
     for (const v of values) raw.add(v);
   }
 
@@ -248,7 +253,41 @@ export function readTargetsOf({ spec, text, resolveExisting }) {
     if (found.endsWith('/') && !raw.has(v)) continue;
     targets.add(found);
   }
-  return { targets: [...targets].sort(), unresolved };
+  return { targets: [...targets].sort(), unresolved, unresolvedListings };
+}
+
+// ---------------------------------------------------------------------------
+// Tree walks: a test that enumerates files at run time (a recursive readdir helper, git ls-files, a glob,
+// one of the repo's own file-listing helpers) reads a set of files no static path names, so the pair
+// check above cannot judge it. Each such test must be named in a WIDEN_RULES row whose match covers what
+// it walks, or be exempted here with a reason. 2026-12-16: pdfPrimitives.test.js walked src/ through
+// `walk(dir)`, had no row, and a src/lib/drafts change broke it while CI and check:push stayed green.
+
+const WALK_SIGNALS = [
+  ['git ls-files', /['"]ls-files['"]/],
+  ['glob', /(?<!\.)\b(?:globSync|glob)\s*\(/],
+  ['import.meta.glob', /import\.meta\.glob\s*\(/],
+  ['file-enumerating helper', /\b(?:collectSourceFiles|repoFiles|buildReachGraph)\s*\(/],
+];
+
+export function treeWalkSignals({ spec, text }) {
+  const signals = [];
+  if (readTargetsOf({ spec, text, resolveExisting: () => null }).unresolvedListings > 0) signals.push('directory walk');
+  for (const [name, pattern] of WALK_SIGNALS) if (pattern.test(text)) signals.push(name);
+  return signals;
+}
+
+// Specs that match a signal but enumerate only trees they build themselves.
+export const WALK_EXEMPT = {
+  'scripts/change-scope.test.mjs': 'git ls-files is a stubbed command returning canned output, not a read of the tree',
+  'scripts/import-graph.test.mjs': 'builds the graph and its globs over temp fixture trees it writes itself',
+};
+
+export function uncoveredWalkers({ specs, named, exempt = WALK_EXEMPT }) {
+  return specs
+    .filter(({ spec }) => !named.has(spec) && !(spec in exempt))
+    .map(({ spec, text }) => ({ spec, signals: treeWalkSignals({ spec, text }) }))
+    .filter(({ signals }) => signals.length > 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -376,9 +415,12 @@ async function main(argv) {
   const pairs = [];
   let unresolved = 0;
   const specs = new Set();
+  const unitTexts = [];
   for (const [kind, list] of [['unit', unit], ['e2e', e2e]]) {
     for (const spec of list) {
-      const r = readTargetsOf({ spec, text: readFileSync(join(ROOT, spec), 'utf8'), resolveExisting });
+      const text = readFileSync(join(ROOT, spec), 'utf8');
+      if (kind === 'unit') unitTexts.push({ spec, text });
+      const r = readTargetsOf({ spec, text, resolveExisting });
       unresolved += r.unresolved;
       if (r.targets.length) specs.add(spec);
       for (const target of r.targets) pairs.push({ spec, target, kind });
@@ -393,8 +435,12 @@ async function main(argv) {
     filesUnder: (dir) => [...files].filter((f) => f.startsWith(dir)),
   });
 
+  const named = new Set(WIDEN_RULES.flatMap((rule) => (Array.isArray(rule.tests) ? rule.tests : [])));
+  const walkers = uncoveredWalkers({ specs: unitTexts, named });
+
   const report = argv.includes('--report');
   const bad = results.filter((r) => !r.covered);
+  for (const w of walkers) console.log(`UNCOVERED  ${w.spec}  enumerates files at run time (${w.signals.join(', ')}): name it in a WIDEN_RULES row of scripts/unit-scope.mjs whose match covers what it walks`);
   if (report) {
     for (const r of results) console.log(`${r.covered ? 'covered  ' : 'UNCOVERED'}  ${r.spec}  reads  ${r.target}  (${r.kind})  ${r.reason}`);
   } else {
@@ -404,7 +450,7 @@ async function main(argv) {
   if (docsOnly.length > 0) console.log(`docs-only reads (CI runs no test on a docs-only push): ${[...new Set(docsOnly.map((r) => r.target))].join(', ')}`);
   console.log(`spec file reads: ${pairs.length} pairs over ${specs.size} specs, ${unresolved} unresolved reads`);
   console.log(`(${((Date.now() - started) / 1000).toFixed(1)}s)`);
-  return report || bad.length === 0 ? 0 : 1;
+  return report || (bad.length === 0 && walkers.length === 0) ? 0 : 1;
 }
 
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {

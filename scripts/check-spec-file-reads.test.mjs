@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readTargetsOf, coverageOf, e2eCovers, affectedFrom, classifySpecs } from './check-spec-file-reads.mjs';
+import { readTargetsOf, coverageOf, e2eCovers, affectedFrom, classifySpecs, treeWalkSignals, uncoveredWalkers, WALK_EXEMPT } from './check-spec-file-reads.mjs';
 
 /* QUAL-41: pins the scanner (readTargetsOf) and the verdict (coverageOf) with synthetic spec text and
    injected oracles, so no nx or git call runs here. */
@@ -157,5 +157,52 @@ describe('classifySpecs', () => {
   it("leaves out this guard's own test, whose fixture text names files it never reads", () => {
     const { unit } = classifySpecs(['scripts/check-spec-file-reads.test.mjs', 'scripts/other.test.mjs']);
     expect(unit).toEqual(['scripts/other.test.mjs']);
+  });
+});
+
+// 2026-12-16: pdfPrimitives.test.js walks src/ through a `walk(dir)` helper, so its readdirSync(dir) never
+// resolved and no pair was checked; a drafts change broke it with nothing selecting it. A test that
+// enumerates files at run time must be named in a WIDEN_RULES row (or exempted with a reason).
+const WALK_HELPER = `const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+function walk(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) walk(path.join(dir, entry.name), out);
+  }
+  return out;
+}
+walk(srcRoot);`;
+
+describe('treeWalkSignals', () => {
+  it('flags a directory listing whose path is only known at run time (a recursive walk helper)', () => {
+    expect(treeWalkSignals({ spec: 'src/lib/pdf/a.test.js', text: WALK_HELPER })).toEqual(['directory walk']);
+  });
+
+  it('flags git ls-files, glob calls, import.meta.glob and the repo file-enumerating helpers', () => {
+    expect(treeWalkSignals({ spec: 'src/a.test.js', text: "execFileSync('git', ['ls-files', 'src'])" })).toEqual(['git ls-files']);
+    expect(treeWalkSignals({ spec: 'src/a.test.js', text: "globSync(['src/**/*.ts'])" })).toEqual(['glob']);
+    expect(treeWalkSignals({ spec: 'src/a.test.ts', text: "import.meta.glob('/src/tools/*/**/*.ts', { query: '?raw' })" })).toEqual(['import.meta.glob']);
+    expect(treeWalkSignals({ spec: 'scripts/a.test.mjs', text: 'collectSourceFiles(SRC)' })).toEqual(['file-enumerating helper']);
+  });
+
+  it('leaves a listing of one fixed folder to the pair check, and plain file reads alone', () => {
+    expect(treeWalkSignals({ spec: 'src/a.test.js', text: "readdirSync(join(ROOT, 'patches'))" })).toEqual([]);
+    expect(treeWalkSignals({ spec: 'src/a.test.js', text: "readFileSync(join(ROOT, 'public/sw.js'), 'utf8')" })).toEqual([]);
+  });
+});
+
+describe('uncoveredWalkers', () => {
+  const specs = [{ spec: 'src/lib/pdf/a.test.js', text: WALK_HELPER }];
+
+  it('fails a walking spec that no WIDEN_RULES row names, with what gave it away', () => {
+    expect(uncoveredWalkers({ specs, named: new Set(), exempt: {} })).toEqual([{ spec: 'src/lib/pdf/a.test.js', signals: ['directory walk'] }]);
+  });
+
+  it('passes it once a row names it, or an exemption gives a reason', () => {
+    expect(uncoveredWalkers({ specs, named: new Set(['src/lib/pdf/a.test.js']), exempt: {} })).toEqual([]);
+    expect(uncoveredWalkers({ specs, named: new Set(), exempt: { 'src/lib/pdf/a.test.js': 'walks a temp tree' } })).toEqual([]);
+  });
+
+  it('every exemption carries a reason', () => {
+    for (const [spec, reason] of Object.entries(WALK_EXEMPT)) expect(reason.length, spec).toBeGreaterThan(20);
   });
 });

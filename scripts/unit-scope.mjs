@@ -48,10 +48,6 @@ import { resolveBase, changedFilesWithStatus } from './change-scope.mjs';
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
 
-function isTestFile(f) {
-  return /\.(test|spec)\.[^/]+$/.test(f);
-}
-
 // This file is the oracle deciding what narrows for units - never trust a
 // narrowed run to validate the code that decided to narrow it, the same
 // reasoning scripts/affected-scope.mjs's ORACLE_FILES gives for itself. The
@@ -220,12 +216,12 @@ export const WIDEN_RULES = [
   },
   {
     id: 'e2e-projects-guard',
-    reason: 'scripts/e2e-projects.test.mjs reads project.json files, spec text and nx.json/playwright.config.js with fs/git; no import edge reaches it',
+    reason: 'scripts/e2e-projects.test.mjs lists every project.json with git, reads spec text, the tool routes under src/pages/ and nx.json/playwright.config.js; no import edge reaches it',
     match: (f) =>
-      /^e2e\/.+\/project\.json$/.test(f) ||
+      /(^|\/)project\.json$/.test(f) ||
       /^e2e\/.+\.spec\.js$/.test(f) ||
       /^src\/tools\/[^/]+\/e2e\/.+\.spec\.js$/.test(f) ||
-      /^src\/tools\/[^/]+\/project\.json$/.test(f) ||
+      f.startsWith('src/pages/') ||
       f === 'nx.json' ||
       f === 'playwright.config.js',
     tests: ['scripts/e2e-projects.test.mjs'],
@@ -348,8 +344,8 @@ export const WIDEN_RULES = [
   },
   {
     id: 'tools-folder-listing',
-    reason: 'toolFolders.test.js lists src/tools/ and checks each tool has a project.json and a page',
-    match: (f) => f.startsWith('src/tools/'),
+    reason: 'toolFolders.test.js lists src/tools/ and checks each tool has a project.json and a page under src/pages/',
+    match: (f) => f.startsWith('src/tools/') || f.startsWith('src/pages/'),
     tests: ['src/test/cross-tool/toolFolders.test.js'],
   },
   {
@@ -424,29 +420,61 @@ export const WIDEN_RULES = [
     match: (f) => f.startsWith('scripts/fixtures/editor-dependency-directions/'),
     tests: ['scripts/check-editor-dependency-directions.fixtures.test.mjs'],
   },
+  // Tests that enumerate files at run time and read them as data (a walk helper, git ls-files, a glob,
+  // the import graph). Each row matches every file under what the test enumerates, tests and non-source
+  // files included: mirroring each test's own extension filter drifted before (the .mjs/.astro and
+  // .spec gaps), and these guards are cheap (the whole set runs in about 2s). scripts/check-spec-file-reads.mjs
+  // fails a walking test no row names. 2026-12-16: pdfPrimitives.test.js had none, so a src/lib/drafts
+  // change broke it while CI and check:push stayed green.
   {
-    id: 'whole-src-render-call-scan',
-    reason: 'pdfRender.test.js/pdfjsWasm.test.js/the import-scan guard walk every non-test src file at run time looking for call-site patterns',
-    match: (f) => !isTestFile(f) && f.startsWith('src/') && /\.(js|jsx|ts|tsx)$/.test(f),
-    tests: ['src/lib/pdf/pdfRender.test.js', 'src/lib/pdf/pdfjsWasm.test.js', 'scripts/check-module-boundaries.import-scan.test.mjs'],
+    id: 'src-tree-guards',
+    reason: 'these guards walk every file under src/ (or follow api/ imports into it) at run time, so no import edge reaches them',
+    match: (f) => f.startsWith('src/'),
+    tests: [
+      'src/lib/pdf/pdfPrimitives.test.js',
+      'src/lib/pdf/pdfRender.test.js',
+      'src/lib/pdf/pdfjsWasm.test.js',
+      'src/test/noCamelCaseSvgAttrs.test.js',
+      'scripts/check-module-boundaries.import-scan.test.mjs',
+      'scripts/dev-scan-entries.test.mjs',
+      'src/site-lib/functionImports.test.js',
+    ],
   },
   {
-    id: 'whole-src-import-scan',
-    reason: "the import-scan guard walks collectSourceFiles(SRC), which also takes .mjs and .astro (scripts/check-module-boundaries.mjs), so those need it too",
-    match: (f) => !isTestFile(f) && f.startsWith('src/') && /\.(mjs|astro)$/.test(f),
-    tests: ['scripts/check-module-boundaries.import-scan.test.mjs'],
+    id: 'handoff-single-door',
+    reason: 'handoffSingleDoor.test.js lists src/ and api/ with git ls-files and reads each source file',
+    match: (f) => f.startsWith('src/') || f.startsWith('api/'),
+    tests: ['src/test/cross-tool/handoffSingleDoor.test.js'],
+  },
+  {
+    id: 'real-reach-graph',
+    reason: 'affected-scope.test.mjs builds the import graph over src/, api/, e2e/ and middleware.ts and asserts on files it names',
+    match: (f) => f.startsWith('src/') || f.startsWith('api/') || f.startsWith('e2e/') || f === 'middleware.ts',
+    tests: ['scripts/affected-scope.test.mjs'],
+  },
+  {
+    id: 'tools-tree-guards',
+    reason: 'pdfIntake.test.js walks src/tools/ and draftRestoreFlag.test.ts reads it through import.meta.glob ?raw',
+    match: (f) => f.startsWith('src/tools/'),
+    tests: ['src/lib/handoff/pdfIntake.test.js', 'src/test/cross-tool/draftRestoreFlag.test.ts'],
+  },
+  {
+    id: 'compat-inputs-scan',
+    reason: 'compatInputs.test.tsx walks src/tools/redact, src/tools/sign and src/editor-ui for range/color inputs',
+    match: (f) => ['src/tools/redact/', 'src/tools/sign/', 'src/editor-ui/'].some((dir) => f.startsWith(dir)),
+    tests: ['src/tools/redact/components/compatInputs.test.tsx'],
+  },
+  {
+    id: 'check-guards-ls-files',
+    reason: 'repo-files.test.mjs lists scripts/check-*.{js,mjs} and reads each for a tracked-only ls-files call',
+    match: (f) => /^scripts\/check-[^/]*\.m?js$/.test(f),
+    tests: ['scripts/repo-files.test.mjs'],
   },
   {
     id: 'licenses-text-read',
     reason: 'fontAttribution.test.js reads THIRD_PARTY_LICENSES.md and src/pages/licenses.astro with readFileSync',
     match: (f) => f === 'THIRD_PARTY_LICENSES.md' || f === 'src/pages/licenses.astro',
     tests: ['src/editor/text/fontAttribution.test.js'],
-  },
-  {
-    id: 'whole-src-tsx-camelcase-scan',
-    reason: 'one it() per .tsx file under src/, generated by walking the directory, not by importing each file',
-    match: (f) => !isTestFile(f) && f.startsWith('src/') && f.endsWith('.tsx'),
-    tests: ['src/test/noCamelCaseSvgAttrs.test.js'],
   },
   {
     id: 'errors-read-child-process',
