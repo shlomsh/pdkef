@@ -108,8 +108,8 @@ sections:
   - sketch: 'grid'
     icon: 'Monitor'
     iconPos: 'bl'
-    kicker: 'Reading lamp'
-    heading: 'Full screen, with only the paper in front of you'
+    kicker: 'Full screen'
+    heading: 'Only the paper in front of you'
     blocks:
       - kind: 'image'
         src: '/images/paper-reader-guide/reading-lamp.webp'
@@ -117,11 +117,11 @@ sections:
         width: 2000
         height: 1344
         caption: >-
-          <strong>The Reading lamp:</strong> the paper fills the screen, and a small capsule holds
+          <strong>Full screen:</strong> the paper fills the screen, and a small capsule holds
           everything else.
       - kind: 'prose'
         text: >-
-          Press <strong>Read full screen</strong> at the top of the page for the Reading lamp. The paper fills the screen and a floating
+          Press <strong>Read full screen</strong> at the top of the page. The paper fills the screen and a floating
           capsule holds the page jump, zoom, the marker, Undo, Print and Download. It goes quiet while
           you read and wakes when you reach for it. <strong>Fit text</strong> trims the paper's empty
           margins away, so the words fill the screen.
