@@ -112,7 +112,7 @@ sections:
     heading: 'Only the paper in front of you'
     blocks:
       - kind: 'image'
-        src: '/images/paper-reader-guide/reading-lamp.webp'
+        src: '/images/paper-reader-guide/full-screen.webp'
         alt: 'Highlight PDF in full screen: the marked paper fills the view, a small capsule of controls floats at the top, and the comments sit beside the page'
         width: 2000
         height: 1344
