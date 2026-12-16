@@ -12,7 +12,7 @@ import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 /** A detail marked for removal was still in the saved file. */
 class RedactTraceSurvivedExport extends DocumentError {
   constructor({ labels, traces, picturePages, heldBytes, savedBytes, boxes }: { labels: number; traces: number; picturePages: number; heldBytes: number; savedBytes: number; boxes: number }) {
-    super('RedactTraceSurvivedExport', 'trace survived export', { labels, traces, picture_pages: picturePages, held_bytes: heldBytes, saved_bytes: savedBytes, boxes });
+    super('RedactTraceSurvivedExport', 'trace survived export', { labels, traces, picture_pages: picturePages, held_bytes: heldBytes, saved_bytes: savedBytes, same_size: heldBytes === savedBytes, boxes });
   }
 }
 import { changesSummary, survivedAlways, survivedDetails, survivorLabel } from '../lib/details/describeDetails.ts';

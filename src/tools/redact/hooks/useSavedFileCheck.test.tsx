@@ -202,6 +202,13 @@ describe('useSavedFileCheck results', () => {
     expect(reportError).toHaveBeenCalledWith('redact', expect.any(Error), 'export_trace_survived');
   });
 
+  it('tells in the report whether the saved file has the held file\'s size, since both sizes are banded', async () => {
+    const { seen } = mount(blobWithThumbnail(), vi.fn());
+    await waitUntil(() => seen.detailsSurvived.length > 0);
+    const reported = vi.mocked(reportError).mock.calls[0][1] as { facts: Record<string, unknown> };
+    expect(reported.facts.same_size).toBe(false);
+  });
+
   it('stays quiet when no trace survives', async () => {
     const announce = vi.fn();
     const { seen } = mount(blob(), announce);
