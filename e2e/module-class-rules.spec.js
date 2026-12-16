@@ -24,8 +24,7 @@ const LOADED = [
   { route: '/scan-to-pdf/', ready: '[data-paper-image]' },
   { route: '/unlock/', ready: 'input[type="password"]' },
   { route: '/pdf-to-image/', ready: '[data-rail] [data-rail-pinned] a[data-state]' },
-  // Not /image-to-pdf/: its `.loaded-layout` only composes the shell's, so CSS Modules emits no rule for that
-  // class and the check would flag a class that has nothing to style (a false positive, not a missing sheet).
+  { route: '/image-to-pdf/', ready: '[data-fills-stage] [data-id]', file: 'png' },
   { route: '/compress-image/', ready: '[data-compress-status="done"]', file: 'png' },
 ];
 

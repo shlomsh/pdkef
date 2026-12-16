@@ -1,10 +1,8 @@
 /* The loaded state: the pages of the PDF are the centre (ux guideline 18),
    the strip, the order menu and the primary controls are a rail beside them.
    DOM order is strip, controls, result, finish block, which is also the
-   phone's reading order. Same shape as Compress's loaded layout. */
-.loaded-layout {
-  composes: loaded-layout from '../../shell/loadedLayout.module.css';
-}
+   phone's reading order. Same shape as Compress's loaded layout: the grid
+   is the shell's `.loaded-layout` (loadedLayout.module.css), used directly. */
 
 .strip {
   grid-area: strip;

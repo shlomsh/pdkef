@@ -296,7 +296,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
       {hasFiles && (
         <div class={layoutStyles['finish-frame']}>
           <ImageToPdfPhoneBar t={t} flow={downloadFlow} prepared={prepared} fileName={fileName} detail={detail} />
-          <div class={styles['loaded-layout']} data-fills-stage>
+          <div class={layoutStyles['loaded-layout']} data-fills-stage>
             <div class={styles.strip}>
               <ToolShell flush>
                 <FileActions />
