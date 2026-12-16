@@ -147,13 +147,17 @@ const CAUSE_PATTERNS: [DropCause, RegExp][] = [
   ['network', /^load failed$|failed to fetch|networkerror when attempting to fetch|network connection was lost/i],
   ['file_read', /could not be read|i\/o read operation failed/i],
   ['memory', /allocation failed|out of memory/i],
+  // A script that arrived but would not parse (SyntaxError only): markup served as code, or a cut-off file.
+  ['parse_html', /^(?:unexpected token '<'|expected expression, got '<')/i],
+  ['parse_truncated', /unexpected end of input|unexpected end of script|unexpected eof/i],
 ];
 
 /** What an Error's message says happened, as one of `DROP_CAUSES`; undefined for a thrown non-Error. Pure. */
 export function dropCause(error: unknown): DropCause | undefined {
   if (!(error instanceof Error)) return undefined;
   const message = String(error.message);
-  for (const [cause, pattern] of CAUSE_PATTERNS) if (pattern.test(message)) return cause;
+  for (const [cause, pattern] of CAUSE_PATTERNS) if (pattern.test(message) && (!cause.startsWith('parse_') || error.name === 'SyntaxError')) return cause;
+  if (error.name === 'SyntaxError') return 'parse_other';
   return error.name === 'NotReadableError' ? 'file_read' : 'other';
 }
 

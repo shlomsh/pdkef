@@ -476,6 +476,14 @@ describe('dropCause (DEBT-57)', () => {
     ['an allocation that failed', new RangeError('Array buffer allocation failed'), 'memory'],
     ['Safari out of memory', new RangeError('Out of memory'), 'memory'],
     ['anything else', new TypeError("undefined is not an object (evaluating 'a.b')"), 'other'],
+    ['Chromium, a page served as code', new SyntaxError("Unexpected token '<'"), 'parse_html'],
+    ['Firefox, a page served as code', new SyntaxError("expected expression, got '<'"), 'parse_html'],
+    ['Safari, a page served as code', new SyntaxError("Unexpected token '<'"), 'parse_html'],
+    ['Chromium, a cut-off script', new SyntaxError('Unexpected end of input'), 'parse_truncated'],
+    ['Firefox, a cut-off script', new SyntaxError('unexpected end of script'), 'parse_truncated'],
+    ['Safari, a cut-off script', new SyntaxError('Unexpected EOF'), 'parse_truncated'],
+    ['the same wording on a non-SyntaxError keeps today\'s result', new TypeError("Unexpected token '<'"), 'other'],
+    ['any other syntax error', new SyntaxError("Unexpected identifier 'x'"), 'parse_other'],
   ])('%s', (_what, error, cause) => expect(dropCause(error)).toBe(cause));
 
   it('has no cause for a value that is not an Error', () => {

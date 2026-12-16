@@ -282,10 +282,10 @@ export const DROP_REASONS = ['non_error', 'no_frame', 'ignored', 'encrypted', 'i
 export type DropReason = (typeof DROP_REASONS)[number];
 
 /**
- * What an `Error`'s message says happened: a script chunk or a request that did not load, a file the browser could not read, memory, or none of these.
+ * What an `Error`'s message says happened: a script chunk or a request that did not load, a file the browser could not read, memory, a script that would not parse (markup served as code, cut off, or another syntax error), or none of these.
  * @testSeam
  */
-export const DROP_CAUSES = ['module_load', 'network', 'file_read', 'memory', 'other'] as const;
+export const DROP_CAUSES = ['module_load', 'network', 'file_read', 'memory', 'parse_html', 'parse_truncated', 'parse_other', 'other'] as const;
 export type DropCause = (typeof DROP_CAUSES)[number];
 
 /** @testSeam */
