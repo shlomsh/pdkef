@@ -48,7 +48,7 @@ describe('reportSavedFileChecks', () => {
     expect(error).toBeInstanceOf(CodeError);
     expect((error as CodeError).name).toBe('StaleCodeFileServed');
     expect((error as CodeError).facts).toEqual({
-      file: 'pdfjsWorker.A1.js', have_hash: '0f3a9c1e22b4d5e6', have_bytes: 'under_1mb', want_hash: '9e8d7c6b5a493827', want_bytes: 'under_1mb',
+      file: 'pdfjsWorker.A1.js', have_hash: '0f3a9c1e22b4d5e6', have_len: 1000, want_hash: '9e8d7c6b5a493827', want_len: 1200,
       from_build: 'c16-oldbuild', from_commit: 'abc1234', to_build: 'c16-newbuild',
     });
     expect((error as Error).message).toMatch(/^pdfjsWorker\.A1\.js ran from a saved copy that differs from this build: from_commit=abc1234 /);
@@ -58,7 +58,7 @@ describe('reportSavedFileChecks', () => {
     stubCaches({ b1: { v: 2, hits: [hit('pdfjsWorker.Bx7Qa1Zk.mjs', 'kept', { from: 'c16-2fbc50a0ed20', to: 'c16-9a8b7c6d5e4f', from_commit: 'abc1234' })] } });
     await reportSavedFileChecks();
     const message = (vi.mocked(reportError).mock.calls[0]![1] as Error).message.slice(0, 200);
-    for (const part of ['from_commit=abc1234', 'from_build=c16-2fbc50a0ed20', 'to_build=c16-9a8b7c6d5e4f', 'have_bytes=under_1mb', 'want_bytes=under_1mb']) expect(message).toContain(part);
+    for (const part of ['from_commit=abc1234', 'from_build=c16-2fbc50a0ed20', 'to_build=c16-9a8b7c6d5e4f', 'have_len=1000', 'want_len=1200']) expect(message).toContain(part);
   });
   it('names a copy kept after a failed download StaleCodeFileKept', async () => {
     stubCaches({ b1: { v: 2, hits: [hit('app.A1.css', 'kept', { kind: 'css' })] } });
