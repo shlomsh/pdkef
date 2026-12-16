@@ -112,7 +112,8 @@ const SIZE_DEPTH = 4;
 export function storedSize(value: unknown, depth = 0): number {
   if (typeof value === 'string') return value.length;
   if (value === null || typeof value !== 'object') return 0;
-  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return value.byteLength;
+  // Buffers, typed arrays and DataViews all carry byteLength (ARCH-39: no `instanceof` test on bytes).
+  if (typeof (value as { byteLength?: unknown }).byteLength === 'number') return (value as { byteLength: number }).byteLength;
   if (typeof Blob !== 'undefined' && value instanceof Blob) return value.size;
   if (depth >= SIZE_DEPTH) return 0;
   let total = 0;
