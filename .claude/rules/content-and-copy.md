@@ -124,6 +124,8 @@ something and wants to share it.
    on that page only (its address aside: no names on cards, tool pages or link text elsewhere); every statement about another product
    comes from that company's own page, dated, with the source listed in the YAML; it says what they do
    better; a claim that cannot be read on their site is left out. A second such page needs a new yes.
+   To update it, follow "Refreshing the comparison page" in
+   [docs/seo-competitive-findings.md](../../docs/seo-competitive-findings.md), section 6.
 2. **Lead with discovery, not fear.** The strongest hook is telling people something genuinely useful
    they may not know, for example "you can fill and sign a PDF without printing and scanning." That is a
    gift, not a pitch. Privacy is a reason to trust the tool, not the headline.

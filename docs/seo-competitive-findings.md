@@ -65,7 +65,7 @@ move today.
 | SEO-46 Real star ratings | open, later | 2026-10-21 | PDF24 shows `4.9 ★ (15,074) · Free` on its SERP from a per-tool opt-in vote form and a baked-in JSON-LD `aggregateRating`. Honest route: ask once in the done state, keep a durable per-tool aggregate, bake it in at build time, emit only past a minimum of real votes | markup emitted only from real votes, never fabricated (now one app-wide rating, SEO-58); design in the ticket |
 | SEO-58 One rating for the app | in progress | 2026-11-06 | Shlomi's call: results rate PDkef as a whole, so every tool's votes pool into one rating, the rated item is named PDkef, and it sat on the home page and Redact only at first (his call, same day); SEO-63 (2026-11-24) puts it on every tool page. Sites with stars rate per tool (live check 2026-11-06), so this is our own reading of Google's specific-item rule, which does not address it | stars and Free on the results of every page that carries it; bar is 10 votes across all tools, our own number, Google states none |
 | SEO-64 tool-page round, Unlock first | in progress | 2026-12-01 | `/unlock/` is indexed and current but was only ever sampled on protect queries; its FAQ told restriction-only searchers they need the password, which the tool does not. Copy corrected on Unlock and on four more pages that contradicted their code; six tool pages were still never crawled on 12-01; **URL Inspection 2026-12-07: Unlock, Organize, Rotate, Extract and Scan are all indexed (last crawled 12-01, 12-03, 12-06, 12-03, 12-03), so no indexing requests are needed for them** (the Pages report still listed `/rotate-pdf/` as crawled, not indexed: it lags); the doc never named the sixth page, so its two unlisted siblings were inspected too: `/remove-pages/` indexed (crawled 11-29) and `/add-page-numbers-to-pdf/` indexed (crawled 10-26, the oldest, so indexing requested 2026-12-07); titles and H1s unchanged | a query read after the recrawl and with SEO-63's 2026-12-22 read |
-| SEO-67 pages an AI assistant can cite (PDK-148) | built, not landed | 2026-12-14 | A dated comparison with five services and a guide to checking for uploads; `llms.txt` lists every guide. Whether assistants cite PDkef is unmeasured. | After landing: request indexing for both pages, re-read the competitor facts before quoting them again |
+| SEO-67 pages an AI assistant can cite (PDK-148) | live | 2026-12-16 | A dated comparison with five services and a guide to checking for uploads; `llms.txt` lists every guide. Whether assistants cite PDkef is unmeasured. | Request indexing for both pages when asked; re-read the competitor facts with "Refreshing the comparison page" (section 6) before quoting them |
 | SEO-51 blur vs redact demand | blocked on read | 2026-10-29 | **Keyword Planner: `redact pdf` 10K-100K a month, `blur pdf` 1K-10K**, redact bid about six times higher. **`/redact/`'s title, H1, description and intro are frozen** (Shlomi, 2026-10-29): it carries 81% of clicks, and `redact pdf` is the incumbents' head term | Search Console, `/redact/` queries containing "redact" vs "blur": positions 8 to 15 means test a title with both phrases |
 | SEO-18 sign-in-your-language page | open, shipped | 2026-09-12 | `/sign-pdf-in-your-language/` live, hub `sign`; one page, eight-row table guarded by a test against `LANGUAGE_COVERAGE`; divergences named; indexing requested 2026-09-12 | 2026-10-08 crawl state, then the eight-week read 2026-11-07 |
 | SEO-16, 20 to 24, 26, 30 | open | | not started; 20 to 24 wait on the Week 4 gate | per section 4 |
@@ -643,6 +643,47 @@ Monthly, plus after any ticket that claims a ranking or CTR change. Last: 2026-1
 Known gap: `Queries.csv` omits low-volume queries (privacy filter), so cluster totals are a lower
 bound and `Pages.csv` is the exact site-wide number. This hits section 3.7 hardest of all - see the
 caveat there.
+
+### Refreshing the comparison page (SEO-67)
+
+For `/ilovepdf-smallpdf-alternative/`. Run it when asked, or before quoting its facts anywhere else.
+The sources and every figure read from them live in the header comment of
+`src/content/content-pages/ilovepdf-smallpdf-alternative.yaml`; this is how to read them again.
+
+**What Shlomi decided (2026-12-16).** The point of the page is what each "free" leaves out, taken from
+the company's own comparison table and terms. No prices: link the pricing page instead, since prices
+and offers change. iLovePDF, Smallpdf and Adobe may be called closed source (their terms; neither
+iLovePDF's nor Smallpdf's GitHub organisation publishes the product). Not every competitor is closed:
+Sejda's PDF engine is AGPL. Say what they do better, and leave out what could not be read.
+
+**Read every source page again.** Comparing the copy with the YAML header cannot catch a wrong or
+outdated reading. The pages need a real browser.
+
+| Where | How to read it |
+| --- | --- |
+| ilovepdf.com/pricing | Rows are Basic, Premium, Business. Ticks and dashes are icons: confirm with a screenshot. Per-tool file and size limits sit in collapsed rows, present in `textContent` only. The Applications rows cover desktop and mobile |
+| ilovepdf.com/desktop, store listings | What the app gives free. Store reviews are users talking, not the company |
+| smallpdf.com/pricing | Scroll to the end first. Rows are `[role=row]`; included and not included differ only by icon colour (grey is not) |
+| sejda.com/pricing | Redirects to `/upgrade` |
+| Adobe, PDF24, Sejda limits, terms, privacy | The URLs in the header |
+| github.com/orgs/ilovepdf, /orgs/smallpdf | Whether a product's source is published |
+
+Claude in Chrome may block a script result that looks like a query string; strip `= & ? % @` from the
+returned text.
+
+**Traps already hit.** A dash under "Desktop" in a plan table does not mean the app is paid outright:
+iLovePDF's desktop page offers a free PDF reader, and its phone app is free to download. A per-task
+file limit does not answer "free as often as you like". Neither Smallpdf's pricing table nor its Windows
+page says whether the desktop app is paid, so the page claims nothing about it.
+
+**Editing.** The checked date appears in the header comment, the kicker, table captions and FAQ
+answers: move them together. The tables, the verdict and the FAQ repeat facts, so change every copy.
+In single-quoted YAML an apostrophe is written twice (a script edit once dropped them all). Cells hold
+at most 220 readable characters, tables eight rows. The "Last updated" line comes from git.
+
+**Before publishing.** Build, `check:guidance`, `test:seo`, `check:push`; look at the page at phone and
+desktop width; have a fresh reviewer check each claim against its source. Shlomi approves the push,
+and asks for any indexing request.
 
 ---
 
