@@ -2,7 +2,7 @@ import { applyRotation, embedPageNumberFont, stampPageNumber } from '#lib/pages/
 import { mergedFileName } from './mergePlan.ts';
 import { addFileOutline } from './outline.js';
 import { getPdfLib } from '#lib/pdf/pdfLib.js';
-import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
+import { loadPdfWithPages } from '#lib/pdf/loadPdfPages.ts';
 import { throwIfAborted } from '#lib/output/abort.js';
 import { addImagePage, hasImageSignature } from '#lib/images/imagePage.js';
 import { hasPdfHeader } from '#lib/pdf/pdfHeader.ts';
@@ -20,9 +20,9 @@ function fileOutlineTitle(fileName) {
 }
 
 // A photo takes part in a merge as a one-page source document, sized by the
-// shared Image to PDF rule; a PDF is loaded as itself.
+// shared Image to PDF rule; a PDF is loaded as itself, with a lost page tree repaired (DEBT-55).
 async function loadSourceDoc(PDFDocument, file, bytes) {
-  if (deriveFileKind(file) !== 'image') return (await openPdfDoc(bytes, { encryption: 'ignore' })).doc;
+  if (deriveFileKind(file) !== 'image') return (await loadPdfWithPages(bytes)).doc;
   const doc = await PDFDocument.create();
   await addImagePage(doc, bytes, mimeTypeOf(file));
   return doc;
@@ -97,8 +97,10 @@ export async function inspectPdf(file, fileIndex = 0) {
   const { PDFDocument } = await getPdfLib();
 
   let doc;
+  let pageCount;
   try {
     doc = await loadSourceDoc(PDFDocument, file, bytes);
+    pageCount = doc.getPageCount();
   } catch (cause) {
     throw new MergeFileError(`Could not parse PDF at index ${fileIndex}`, {
       fileIndex,
@@ -119,7 +121,7 @@ export async function inspectPdf(file, fileIndex = 0) {
   const creationDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date.getTime() : null;
 
   return {
-    pageCount: doc.getPageCount(),
+    pageCount,
     encrypted: doc.isEncrypted,
     creationDate,
   };
