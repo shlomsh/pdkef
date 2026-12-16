@@ -32,7 +32,7 @@ describe('homeBundleErrors', () => {
   });
 
   it('fails when the site root does not load the home chunk on first paint', () => {
-    expect(errorsOf(dist({ 'index.html': page('/site/site.js', MARK) }))).toMatch(/\/\/ is a home page .* does not load the home bundle/);
+    expect(errorsOf(dist({ 'index.html': page('/site/site.js', MARK) }))).toMatch(/^\/ is a home page .* does not load the home bundle/m);
   });
 
   it('fails when no page carries the home marker, instead of treating nothing as the home pages', () => {

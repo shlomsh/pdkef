@@ -123,6 +123,7 @@ const PAGES = [
 const HOME_CHUNK = /^home\./;
 const HOME_MARKER = 'id="home-content"';
 
+const pagePath = (page) => (page ? `/${page}/` : '/');
 const pageOf = (relative) => (relative === 'index.html' ? '' : relative.replace(/\/?index\.html$/, '').replace(/\.html$/, ''));
 
 /** The built pages rendered by the home layout, as page names ('' is the site root). */
@@ -139,7 +140,7 @@ export function homeBundleErrors(view, homeChunk = HOME_CHUNK) {
   }
   const homePages = homePagesOf(view.files);
   if (homePages.size === 0 || !homePages.has('')) {
-    errors.push(`No built page carries ${HOME_MARKER} (found: ${[...homePages].map((page) => `/${page}`).join(', ') || 'none'}), or not the site root. HomePageLayout.astro lost its marker, so the home pages cannot be told from the rest.`);
+    errors.push(`No built page carries ${HOME_MARKER} (found: ${[...homePages].map(pagePath).join(', ') || 'none'}), or not the site root. HomePageLayout.astro lost its marker, so the home pages cannot be told from the rest.`);
   }
   for (const [relative, html] of view.files) {
     if (!relative.endsWith('.html')) continue;
@@ -147,10 +148,10 @@ export function homeBundleErrors(view, homeChunk = HOME_CHUNK) {
     const eager = names(staticClosure(view, pageEntries(html)));
     const homeFiles = [...eager].filter((file) => homeChunk.test(file));
     if (homePages.has(page)) {
-      if (homeFiles.length === 0) errors.push(`/${page}/ is a home page (${HOME_MARKER}) but does not load the home bundle ${homeChunk} on first paint.`);
+      if (homeFiles.length === 0) errors.push(`${pagePath(page)} is a home page (${HOME_MARKER}) but does not load the home bundle ${homeChunk} on first paint.`);
     } else if (homeFiles.length > 0) {
       errors.push(
-        `/${page}/ loads ${homeFiles.join(', ')} (the home pages' bundle) on first paint.\n`
+        `${pagePath(page)} loads ${homeFiles.join(', ')} (the home pages' bundle) on first paint.\n`
         + '    A client script that runs on this page is classified as home in astro.config.mjs\n'
         + '    entryKind(). Only entries listed in HOME_ENTRY may be home; the rest are site-wide.',
       );
