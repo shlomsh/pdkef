@@ -449,14 +449,15 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
 
   describe('a file that moved on disk after it was added', () => {
     const addMoved = async () => {
-      const moving = new MovedLater([await (await pdf('moving.pdf')).arrayBuffer()], 'moving.pdf', { type: 'application/pdf' });
+      const bytes = await (await pdf('moving.pdf')).arrayBuffer();
+      const moving = new MovedLater([bytes], 'moving.pdf', { type: 'application/pdf' });
       await addAndRead([await pdf('a.pdf'), moving]);
       await edit((plan) => rotateEntry(plan, plan[3].key, 90));
       const planBefore = planOf();
       moving.gone = 'NotFoundError';
       await advance(1500);
       await clockUntil(() => v().workspace.failedReason === 'moved' && v().workspace.entries[1].error === 'moved');
-      return { planBefore, id: idOf('moving.pdf') };
+      return { planBefore, id: idOf('moving.pdf'), bytes };
     };
 
     it('is flagged moved when the merge cannot read it, its pages kept, and reported once with facts only', async () => {
@@ -479,6 +480,27 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
       expect(v().workspace.failedReason).toBe('moved');
       expect(reportError).toHaveBeenCalledTimes(1);
       expect(diagnosisOf(vi.mocked(reportError).mock.calls[0][1])?.facts).toMatchObject({ cause: 'not_readable', file_index: 1, files: 2 });
+    });
+
+    it('is replaced by adding the file again: no duplicate hint, its entry and pages leave, the new one is read and the merge is ready', async () => {
+      const { bytes } = await addMoved();
+      const again = new File([bytes], 'moving.pdf', { type: 'application/pdf' });
+      await add([again]);
+      await read();
+      expect(v().hints.duplicates).toEqual([]);
+      expect(v().workspace.entries.filter((e) => e.file.name === 'moving.pdf')).toHaveLength(1);
+      expect(v().workspace.entries.every((e) => e.error === null)).toBe(true);
+      expect(v().workspace.entries.find((e) => e.file === again)?.pageCount).toBe(2);
+      expect(planOf().filter((p) => p.startsWith('moving:'))).toHaveLength(2);
+      expect(v().workspace.failedEntry).toBeNull();
+      await built();
+    });
+
+    it('stays when a file of the same name but another size is added', async () => {
+      await addMoved();
+      await addAndRead([await pdf('moving.pdf', 5)]);
+      expect(v().workspace.entries.filter((e) => e.file.name === 'moving.pdf')).toHaveLength(2);
+      expect(v().workspace.entries.some((e) => e.error === 'moved')).toBe(true);
     });
 
     it('can be removed to merge the rest', async () => {

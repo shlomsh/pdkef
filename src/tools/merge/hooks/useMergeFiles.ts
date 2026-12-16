@@ -57,11 +57,13 @@ function handleInspectFailure(
   pendingPlanIndexRef: { current: Map<number, number> },
   isOnline: () => boolean,
   chunkFailureTarget: EventTarget | undefined,
-  entries: FileEntry[],
+  flagEntryMoved: (id: number, read: unknown) => void,
 ) {
   // A file the browser can no longer read is the person's to add again, not a damaged one: it keeps its place and says so.
   if (err instanceof MergeFileError && err.reason === 'moved') {
-    flagMoved(entries, id, err.cause, amendModel);
+    flagEntryMoved(id, err.cause);
+    // Its pages never arrive, so a file dropped on the grid behind it must not wait for them.
+    pendingPlanIndexRef.current = settlePendingPlanIndexes(pendingPlanIndexRef.current, id, { pageCount: 0, encrypted: false });
     return;
   }
   // Reported unless protected or with no `%PDF-` at all (reportableCause): a valid PDF the
@@ -97,6 +99,13 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   const pendingPlanIndexRef = useRef(new Map<number, number>());
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
+  /* One report per moved file: the ids already reported, shared by every path that finds a file gone
+     (inspection, the merge build, the autosave), so none depends on which render it lands in. */
+  const reportedMovedRef = useRef(new Set<number>());
+  const flagEntryMoved = useCallback(
+    (id: number, read: unknown) => flagMoved(entriesRef, reportedMovedRef, id, read, amendModel),
+    [amendModel],
+  );
 
   // Everything inspectEntry writes is a late arrival, not a user edit: it is
   // amended into the present and every undo/redo snapshot, so a count or a
@@ -112,7 +121,7 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
         pendingPlanIndexRef.current = settlePendingPlanIndexes(pendingPlanIndexRef.current, entry.id, result);
       })
       // expected: handleInspectFailure reports it, or hands a stale build's chunk failure to the reload
-      .catch((err) => handleInspectFailure(err, entry.id, amendModel, pendingPlanIndexRef, isOnline, chunkFailureTarget, entriesRef.current));
+      .catch((err) => handleInspectFailure(err, entry.id, amendModel, pendingPlanIndexRef, isOnline, chunkFailureTarget, flagEntryMoved));
     // Thumbnails are nice-to-have, not blocking: render as they resolve
     // instead of waiting before the file appears.
     const thumbnail = renderThumbnail(entry.file)
@@ -125,14 +134,20 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
       // expected: the thumbnail is decoration, encrypted or malformed user PDFs fail pdf.js by design
       .catch(() => {});
     return Promise.all([inspection, thumbnail]).then(() => undefined);
-  }, [amendModel, isOnline, chunkFailureTarget]);
+  }, [amendModel, isOnline, chunkFailureTarget, flagEntryMoved]);
 
   // Adding files is not an undo step (amend): Undo takes back edits, never a
   // file the person just brought in.
-  const insertEntries = useCallback((newEntries: FileEntry[], atIndex: number) => {
-    amendModel((snapshot) => ({ ...snapshot, entries: insertEntriesAt(snapshot.entries, newEntries, atIndex) }));
+  const insertEntries = useCallback((newEntries: FileEntry[], atIndex: number, replacedIds: number[] = []) => {
+    // A moved file the person adds again leaves with its pages, as "Remove it and merge the rest" removes it.
+    const without = (list: FileEntry[]) => list.filter((e) => !replacedIds.includes(e.id));
+    amendModel((snapshot) => ({
+      ...snapshot,
+      entries: without(insertEntriesAt(snapshot.entries, newEntries, atIndex)),
+      plan: replacedIds.reduce(removeFile, snapshot.plan),
+    }));
     // Inspection can fail before the next render: the ref already lists the new files, so a report says which one.
-    entriesRef.current = insertEntriesAt(entriesRef.current, newEntries, atIndex);
+    entriesRef.current = without(insertEntriesAt(entriesRef.current, newEntries, atIndex));
     for (const entry of newEntries) inspectEntry(entry);
   }, [amendModel, inspectEntry]);
 
@@ -149,13 +164,17 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
     let accepted = known;
     let duplicates: File[] = [];
     if (!options.force) {
-      duplicates = known.filter((f) => entries.some((e) => e.file.name === f.name && e.file.size === f.size));
+      // A moved file is not a copy: adding it again is what the notice asks for.
+      duplicates = known.filter((f) => entries.some((e) => e.error !== 'moved' && e.file.name === f.name && e.file.size === f.size));
       accepted = known.filter((f) => !duplicates.includes(f));
     }
     dispatch({ type: 'FILES_OFFERED', rejected: rejected.map((f) => f.name), duplicates });
     if (accepted.length === 0) return;
 
     const newEntries = accepted.map(toEntry);
+    const replacedIds = entries
+      .filter((e) => e.error === 'moved' && accepted.some((f) => f.name === e.file.name && f.size === e.file.size))
+      .map((e) => e.id);
     // MERGE-07: dropped onto the list, files go where they were dropped;
     // every other route appends.
     const drop = takeDropPosition();
@@ -168,7 +187,7 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
       atIndex = fileIndexForPlanDrop(plan, entries, planIndex);
       pendingPlanIndexRef.current = recordPendingPlanIndexes(pendingPlanIndexRef.current, newEntries.map((e) => e.id), planIndex);
     }
-    insertEntries(newEntries, atIndex);
+    insertEntries(newEntries, atIndex, replacedIds);
     // DEBT-58: the first files into an empty list are the file arriving, not an edit.
     if (entries.length > 0 && !options.fresh) reportEdit('merge');
     recordAction('add_files');
@@ -230,6 +249,6 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   }, []);
 
   return {
-    inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onSortChange, resetPageOrder, forgetPendingPlanIndexes,
+    flagEntryMoved, inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onSortChange, resetPageOrder, forgetPendingPlanIndexes,
   };
 }

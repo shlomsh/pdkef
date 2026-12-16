@@ -6,16 +6,25 @@ import { reportSourceFileGone } from '../lib/sourceFileGone.ts';
 
 type AmendModel = (update: (snapshot: Model) => Model) => void;
 
-/** A file a read found moved or changed: flagged on its entry (its pages stay) and reported once, facts only. */
-export function flagMoved(entries: FileEntry[], entryId: number, read: unknown, amendModel: AmendModel) {
+/**
+ * A file a read found moved or changed: flagged on its entry (its pages stay) and reported once, facts only.
+ * The entry is looked up by id in the latest list, and an id already reported is a no-op, so the paths that
+ * reach it (inspection, the build, the autosave) give one report whatever order they land in.
+ */
+export function flagMoved(entriesRef: { current: FileEntry[] }, reportedRef: { current: Set<number> }, entryId: number, read: unknown, amendModel: AmendModel) {
+  if (reportedRef.current.has(entryId)) return;
+  const entries = entriesRef.current;
   const index = entries.findIndex((e) => e.id === entryId);
-  // An entry added this very tick may not be in `entries` yet: it is still flagged, just not reported.
-  if (index !== -1) reportSourceFileGone(read, entries[index].file, index, entries.length);
+  // An entry that is not listed (yet) is still flagged, just not reported, and may be flagged again.
+  if (index !== -1) {
+    reportedRef.current.add(entryId);
+    reportSourceFileGone(read, entries[index].file, index, entries.length);
+  }
   amendModel((snapshot) => markEntryMoved(snapshot, entryId));
 }
 
 /** A merge build that found a file gone flags that entry through the same path inspection and autosave use. */
-export function useMovedFiles(entries: FileEntry[], preparedError: Error | null, amendModel: AmendModel) {
+export function useMovedFiles(entries: FileEntry[], preparedError: Error | null, flagEntryMoved: (id: number, read: unknown) => void) {
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
   /** Each build error is acted on once. */
@@ -24,6 +33,6 @@ export function useMovedFiles(entries: FileEntry[], preparedError: Error | null,
     if (!(preparedError instanceof MergeFileError) || preparedError.reason !== 'moved' || handledRef.current === preparedError) return;
     handledRef.current = preparedError;
     const entry = entriesRef.current[preparedError.fileIndex];
-    if (entry && entry.error !== 'moved') flagMoved(entriesRef.current, entry.id, preparedError.cause, amendModel);
-  }, [preparedError, amendModel]);
+    if (entry && entry.error !== 'moved') flagEntryMoved(entry.id, preparedError.cause);
+  }, [preparedError, flagEntryMoved]);
 }

@@ -20,7 +20,7 @@ import { initialMergeState, mergeReducer } from '../state/mergeState.ts';
 import { readRememberedOptions } from '../components/rememberedOptions.ts';
 import { useRailSortables } from './useRailSortables.ts';
 import { useFileDropTargets } from './useFileDropTargets.ts';
-import { flagMoved, useMovedFiles } from './useMovedFiles.ts';
+import { useMovedFiles } from './useMovedFiles.ts';
 import { useMergeFiles } from './useMergeFiles.ts';
 import { useTransientHints } from './useTransientHints.ts';
 import { useInstallPrompt } from './useInstallPrompt.ts';
@@ -166,9 +166,9 @@ export function useMergeTool({
   const { tap, showStrip, reset: resetDownloadFlow } = downloadFlow;
 
   const {
-    inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onSortChange, resetPageOrder, forgetPendingPlanIndexes,
+    flagEntryMoved, inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onSortChange, resetPageOrder, forgetPendingPlanIndexes,
   } = useMergeFiles({ model: present, commitModel, amendModel, dispatch, announce: setAnnouncement, takeDropPosition, t, isOnline, chunkFailureTarget });
-  useMovedFiles(entries, prepared.error, amendModel);
+  useMovedFiles(entries, prepared.error, flagEntryMoved);
   useRailSortables({ listRef, chipListRef, hasFiles, canReorderFiles, onReorder: applyFileReorder });
   const { requestInstall } = useInstallPrompt(state, dispatch, prepared.status);
 
@@ -216,7 +216,7 @@ export function useMergeTool({
       Component: DraftPersistence,
       props: {
         entries, plan, options: draftOptions, title, outputName: customOutputName, restoreHydrationComplete: state.restoreHydrationComplete,
-        onRestore: onDraftRestore, onSourceMoved: (id, read) => flagMoved(entries, id, read, amendModel), onStateChange: onDraftStateChange, registerClear: (clear) => { clearDraftRef.current = clear; },
+        onRestore: onDraftRestore, onSourceMoved: flagEntryMoved, onStateChange: onDraftStateChange, registerClear: (clear) => { clearDraftRef.current = clear; },
       },
     },
     hints: { rejectedFiles: state.rejectedFiles, duplicates: state.duplicates, onAddAnyway: (files) => addFiles(files, { force: true }), t },
