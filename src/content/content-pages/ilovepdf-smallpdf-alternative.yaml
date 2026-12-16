@@ -33,6 +33,11 @@
 #                           split, smart redact, advanced AI summary and translation. Premium is 4GB on
 #                           most tools (not edit 100MB, sign 50MB, redact 400MB, forms 100MB). Applications rows:
 #                           Basic has Web only; Desktop and Mobile are Premium and Business
+#   ilovepdf.com/desktop    "Stay with our Free PDF Reader or subscribe to iLovePDF Desktop"
+#   play.google.com/store/apps/details?id=com.ilovepdf.www   in-app purchases; "Upgrade to Premium ... unlimited"
+# Source code, 2026-12-16: github.com/orgs/ilovepdf/repositories (API libraries and WordPress plugins) and
+#   github.com/orgs/smallpdf/repositories, first page (utilities, forks, an embed plugin): neither
+#   publishes the product itself
 #   sejda.com/pricing       free: page and hourly limits, limited uploads, tool limits; paid: no page or
 #                           hourly limits, files up to 500MB, OCR up to 100 pages, several files at once;
 #                           week pass does not renew
@@ -126,7 +131,7 @@ sections:
         headers: ['Tool', 'On the web, your file stays with you', 'Free, as often as you like', 'No ads and no paid plan']
         rows:
           - ['PDkef', 'Yes', 'Yes', 'Yes']
-          - ['iLovePDF', 'No, it is uploaded', 'No, limited tools, batches and file size', 'No, ads and a Premium plan']
+          - ['iLovePDF', 'No, it is uploaded', 'No, its free plan says limited processing', 'No, ads and a Premium plan']
           - ['Smallpdf', 'No, it is uploaded', 'No, 2 conversions a day', 'No, a Pro plan']
           - ['Adobe Acrobat', 'No, it is uploaded', 'No, one premium task in 30 days with a free account', 'No, paid plans']
           - ['PDF24', 'No, it is uploaded', 'Yes', 'No, ads pay for it']
@@ -182,8 +187,8 @@ sections:
             - 'Nothing to pay for.'
             - 'Nothing to cancel.'
           - - 'iLovePDF'
-            - 'Web only: no desktop or phone app. Per task: merge 25 files, compress 2, Word or OCR 1 file of 15 MB. No Word or Excel from scans, no advanced OCR or smart redaction. Ads.'
-            - 'The desktop and phone apps, all tools, merges of up to 500 files, up to 4 GB on most tools, no ads. <a href="https://www.ilovepdf.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
+            - 'Per task: merge 25 files, compress 2, Word or OCR 1 file of 15 MB. No OCR when converting to Word or Excel, no advanced OCR or smart redaction. On a computer, only a PDF reader is free. Ads.'
+            - 'The desktop tools, all tools, merges of up to 500 files, up to 4 GB on most tools, no ads. <a href="https://www.ilovepdf.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
             - 'Renews itself unless you cancel 7 days ahead.'
           - - 'Smallpdf'
             - 'A daily download limit on compressing, converting, merging, splitting, signing, redacting, protecting, even the PDF reader. Limited file size and app use.'
@@ -213,7 +218,7 @@ sections:
         headers: ['Tool', 'Web', 'Desktop app', 'Phone']
         rows:
           - ['PDkef', 'Stays on your computer unless you save it to your own Drive', 'The same browser, or installed as an app', 'Stays on the phone, in its browser']
-          - ['iLovePDF', 'Uploaded, deleted within 2 hours, signed documents kept longer', 'Paid plan. Your computer, it says, except some online tools', 'Paid plan. On the phone or its servers, depending on the tool']
+          - ['iLovePDF', 'Uploaded, deleted within 2 hours, signed documents kept longer', 'Tools need Premium. Your computer, it says, except some online tools', 'On the phone or its servers, depending on the tool']
           - ['Smallpdf', 'Uploaded, removed after one hour unless you save it', 'Windows: your PC, it says', 'Store listings: files are uploaded and may be collected']
           - ['Adobe Acrobat', 'Uploaded, deleted unless you sign in to save it', 'Compresses on your computer, it says', 'Play listing: may collect files and documents']
           - ['PDF24', 'Uploaded to servers in the EU, usually deleted after an hour', 'Windows: your PC, it says', 'No app of its own']
@@ -338,9 +343,10 @@ faq:
       version, as of 16 December 2026.
   - question: 'Are the iLovePDF desktop and mobile apps free?'
     answer: >-
-      Not according to iLovePDF's own pricing table, read on 16 December 2026. The free Basic plan
-      includes the web tools only, and the desktop and mobile apps are marked for Premium and
-      Business.
+      Only in part, going by iLovePDF's own pages on 16 December 2026. On a computer it offers a
+      free PDF reader, and its desktop tools take a subscription. The phone app is free to download,
+      with Premium sold inside it. Its pricing table lists both apps under Premium and Business, not
+      the free Basic plan.
   - question: 'What do you not get on the Smallpdf free plan?'
     answer: >-
       As of 16 December 2026, Smallpdf's pricing table puts a daily download limit on compressing,
