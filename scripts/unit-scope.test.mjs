@@ -260,6 +260,7 @@ describe('selectUnitTests: each blind-spot widen rule fires', () => {
       'spikes/red-18/corpus/shared-header-image-full.pdf',
       'src/components/ToolHero.astro',
       'src/components/compareFigure.css',
+      'src/components/CompareMatrix.astro',
       'src/editor-ui/SignToolbar.module.css',
       'src/shell/PdfTool.module.css',
       'src/site-lib/FileDropzone.module.css',

@@ -285,6 +285,12 @@ export const WIDEN_RULES = [
     tests: ['src/components/compareFigure.test.js'],
   },
   {
+    id: 'compare-matrix',
+    reason: 'contentTables.test.js reads CompareMatrix.astro as text',
+    match: (f) => f === 'src/components/CompareMatrix.astro',
+    tests: ['src/components/contentTables.test.js'],
+  },
+  {
     id: 'sign-toolbar-css',
     reason: 'SignToolbar.test.tsx reads SignToolbar.module.css as text',
     match: (f) => f === 'src/editor-ui/SignToolbar.module.css',
