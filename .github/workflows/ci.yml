@@ -1083,6 +1083,31 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: node scripts/narrowing-share.mjs --limit 50
 
+  # QUAL-57: says when the nightly run has become slower, per job and for the whole run, against the
+  # earlier full nightlies. Nightly only, since a push run narrows. Reporting only: it warns and never
+  # fails the run, and nothing needs it.
+  timing-report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [scope, checks, units, units-browser, browser-test-count, plan, site-build, typecheck, build, e2e, e2e-webkit, e2e-perf, scope-summary, font-guards, export-guards]
+    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) }}
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    steps:
+    - uses: actions/checkout@v5
+
+    - name: Use Node.js
+      uses: actions/setup-node@v5
+      with:
+        node-version: '22.x'
+
+    - name: Compare this run's timings with the earlier nightlies
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: node scripts/ci-timings.mjs
+
   # The Playwright version the `e2e`, `e2e-webkit` and `e2e-perf` containers are tagged with: Playwright's image
   # carries the browsers of one release, so the tag comes from the lockfile, never a copy kept by hand.
   # Its own job, not a step of `scope`, because `scope` is skipped on workflow_dispatch and both e2e

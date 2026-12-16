@@ -49,6 +49,24 @@ describe('ci.yml nightly dispatch', () => {
   });
 });
 
+// QUAL-57: the nightly says when CI got slower; it can neither fail nor delay a run.
+describe('ci.yml timing-report (QUAL-57)', () => {
+  it('is nightly-only and report-only, after every job it measures', () => {
+    const report = jobs['timing-report'];
+    // A night skipped as unchanged measures nothing, so it would only repeat last night's warnings.
+    expect(report.if).toBe(jobs['narrowing-share'].if.replace('!cancelled() && ', "!cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && "));
+    expect(report.needs).toContain('scope');
+    expect(report['continue-on-error']).toBe(true);
+    expect(report['timeout-minutes']).toBe(5);
+    expect(report.permissions).toEqual({ actions: 'read', contents: 'read' });
+    expect(Object.values(jobs).filter((j) => [].concat(j.needs ?? []).includes('timing-report'))).toEqual([]);
+    expect(runs('timing-report')).not.toContain('npm ci');
+    expect(runs('timing-report')).toContain('node scripts/ci-timings.mjs');
+    const unmeasured = ['playwright-version','flake-report', 'narrowing-share', 'timing-report'];
+    expect([...report.needs].sort()).toEqual(Object.keys(jobs).filter((j) => !unmeasured.includes(j)).sort());
+  });
+});
+
 // QUAL-39: the unit suite runs as parallel shards; QUAL-41: the spec-read guard runs in `checks`.
 describe('ci.yml units (QUAL-39)', () => {
   // ARCH-136: scope sizes the matrix (all shards, one when narrowed, none when nothing is selected).
