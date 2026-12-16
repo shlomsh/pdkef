@@ -6,6 +6,7 @@ import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { toBytes } from '#lib/output/toBytes.js';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
+import { savePace } from '#lib/pdf/pdfLibPace.ts';
 import { getElementDefinition } from '#editor/registry/index.ts';
 import { blurRadiusPx } from '#editor/model/blurStrength.ts';
 import { dropUnreachable } from './reachability.js';
@@ -202,7 +203,7 @@ export async function assemble(sourceDoc, covered, options = {}) {
   applyDetailEdits(newDoc, options.details ?? {});
   dropUnreachable(newDoc);
   options.trace?.phase('save');
-  return newDoc.save();
+  return newDoc.save(savePace());
 }
 
 /**
@@ -287,7 +288,7 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace } 
       trace?.page(i + 1);
     }
     trace?.phase('save');
-    const saved = await newDoc.save();
+    const saved = await newDoc.save(savePace());
     return { blob: new Blob([saved], { type: 'application/pdf' }) };
   } finally {
     await loadingTask.destroy();

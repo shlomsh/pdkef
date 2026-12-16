@@ -14,6 +14,7 @@ import { PdfParseFailed, isPdfLibParseError } from './pdfErrors.ts';
 import { PDF_REPAIRS } from './pdfRepairs.ts';
 import { toBytes } from '../output/toBytes.js';
 import { diagnosePageTree, repairCatalogType, repairPageParents, repairPageTree } from './pdfPageTree';
+import { parsePace } from './pdfLibPace.ts';
 import { reportError } from '../telemetry/errorReport';
 import { beaconMaintenanceTransport, pdfPageTreeFailed, pdfPageTreeRepaired, reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
 
@@ -98,6 +99,7 @@ async function open(bytes: Uint8Array, options: OpenPdfDocOptions): Promise<Open
   const { encryption = 'throw', shouldUnlock, password, repair = false, updateMetadata, fast = false } = options;
   const lib = await getPdfLib();
   const base = {
+    ...parsePace(),
     ...(updateMetadata === undefined ? {} : { updateMetadata }),
     ...(fast ? { parseSpeed: lib.ParseSpeeds.Fastest } : {}),
   };

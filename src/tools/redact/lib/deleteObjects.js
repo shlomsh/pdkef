@@ -6,6 +6,7 @@ import { applyDetailEdits } from './documentTraces.js';
 import { linksOverDeleted } from './linksOverDeleted.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
+import { savePace } from '#lib/pdf/pdfLibPace.ts';
 
 /**
  * Removes chosen drawing operations from a PDF by rewriting the affected page
@@ -81,7 +82,7 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
   applyDetailEdits(doc, options.details ?? {});
   dropUnreachable(doc);
 
-  const saved = await doc.save();
+  const saved = await doc.save(savePace());
   return new Blob([saved], { type: 'application/pdf' });
 }
 
