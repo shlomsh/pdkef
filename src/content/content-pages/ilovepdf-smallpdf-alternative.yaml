@@ -35,6 +35,19 @@
 #                           Basic has Web only; Desktop and Mobile are Premium and Business
 #   ilovepdf.com/desktop    "Stay with our Free PDF Reader or subscribe to iLovePDF Desktop"
 #   play.google.com/store/apps/details?id=com.ilovepdf.www   in-app purchases; "Upgrade to Premium ... unlimited"
+# Merge, compress, sign and redact (the first table), 2026-12-16:
+#   ilovepdf.com/pricing    the per-tool rows of "Compare the plans", Basic/Premium, are in the page's
+#                           textContent: files merge 25/500, compress 2/10, sign 3/5, redact 1/1; size
+#                           merge 100MB/4GB, compress 200MB/4GB, sign 50MB both, redact 400MB both
+#   smallpdf.com/pricing    merge, basic compression, sign, redact: "Daily download limit"
+#   sejda.com/merge-pdf     free: 50 pages or 50 MB, 3 tasks an hour
+#   sejda.com/compress-pdf  free: 200 pages or 100 MB, 3 tasks an hour
+#   sejda.com/redact-pdf    free: 200 pages or 50 MB, 3 tasks an hour
+#   sejda.com/sign-pdf      "Free service for all documents", no number stated
+#   helpx.adobe.com (free limits)  with an account, fill and sign are free; other premium tools share
+#                           one free go every 30 days
+#   adobe.com/acrobat/plans.html   "Redact sensitive information": not in Standard, in Pro and Studio
+#   tools.pdf24.org/en/sign-pdf and /redact-pdf   "No limits"; files removed within an hour
 # Source code, 2026-12-16: github.com/orgs/ilovepdf/repositories (API libraries and WordPress plugins) and
 #   github.com/orgs/smallpdf/repositories, first page (utilities, forks, an embed plugin): neither
 #   publishes the product itself
@@ -123,8 +136,43 @@ sections:
     icon: 'Compass'
     iconPos: 'tr'
     kicker: 'At a glance'
-    heading: 'Three questions, six PDF tools'
+    heading: 'Merge, compress, sign and redact: where free stops'
     blocks:
+      - kind: 'table'
+        caption: 'Free web versions, 16 December 2026, from each company''s pages. iLovePDF also calls free processing limited. Smallpdf''s help page says 2 conversions a day.'
+        stack: true
+        headers: ['Tool', 'Merge', 'Compress', 'Sign', 'Redact']
+        rows:
+          - - 'PDkef'
+            - 'No count or file limit'
+            - 'No limit, every setting free'
+            - 'No limit'
+            - 'No limit. Blacked-out text is gone from the file'
+          - - 'iLovePDF'
+            - '25 files, 100 MB a task. Paid: 500 files, 4 GB'
+            - '2 files, 200 MB a task. Paid: 10 files, 4 GB'
+            - '3 files, 50 MB a task. Paid: 5 files'
+            - '1 file, 400 MB, as on paid. Smart redaction is paid'
+          - - 'Smallpdf'
+            - 'Daily download limit'
+            - 'Daily download limit. Strong and batch compression are paid'
+            - 'Daily download limit'
+            - 'Daily download limit'
+          - - 'Adobe Acrobat'
+            - 'One go in 30 days, shared with other premium tools'
+            - 'One go in 30 days, shared with other premium tools'
+            - 'Fill and sign is free with an account'
+            - 'Paid only: Acrobat Pro or Studio'
+          - - 'PDF24'
+            - 'No limit, with ads'
+            - 'No limit on tasks, 1,000 MB a file, with ads'
+            - 'No limit, with ads'
+            - 'No limit, with ads'
+          - - 'Sejda'
+            - '50 pages or 50 MB, 3 tasks an hour'
+            - '200 pages or 100 MB, 3 tasks an hour'
+            - 'Its sign page says free for all documents'
+            - '200 pages or 50 MB, 3 tasks an hour'
       - kind: 'table'
         caption: 'The web versions, on 16 December 2026. I make PDkef.'
         stack: true
@@ -135,7 +183,7 @@ sections:
           - ['Smallpdf', 'No, it is uploaded', 'No, 2 conversions a day', 'No, a Pro plan']
           - ['Adobe Acrobat', 'No, it is uploaded', 'No, one premium task in 30 days with a free account', 'No, paid plans']
           - ['PDF24', 'No, it is uploaded', 'Yes', 'No, ads pay for it']
-          - ['Sejda', 'No, it is uploaded', 'No, 3 tasks an hour', 'No, passes and plans']
+          - ['Sejda', 'No, it is uploaded', 'No, 3 tasks an hour on most tools', 'No, passes and plans']
   - sketch: 'grid'
     icon: 'Code2'
     iconPos: 'cl'
@@ -195,7 +243,7 @@ sections:
             - 'Strong and batch compression, batch converting, text editing, unlimited downloads and app use. <a href="https://smallpdf.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
             - 'The trial takes your payment details and charges when it ends. It renews itself, and ending early may cost a fee.'
           - - 'Adobe Acrobat'
-            - 'Without an account, most web tools give one go. With a free account, all premium tools together give one every 30 days.'
+            - 'Without an account, most web tools give one go. With a free account, filling and signing is free, and all premium tools together give one go every 30 days. Redaction needs Acrobat Pro.'
             - 'A paid Acrobat plan. <a href="https://www.adobe.com/acrobat/plans.html" target="_blank" rel="noopener noreferrer">Current prices</a>'
             - 'On a yearly plan paid monthly, cancelling after 14 days can cost a fee.'
           - - 'PDF24'
@@ -203,7 +251,7 @@ sections:
             - 'No paid plan for the PDF tools.'
             - 'Nothing to cancel.'
           - - 'Sejda'
-            - 'Page and hourly limits, limited uploads and limits per tool: on the web 3 tasks an hour and 50-page merges, in the desktop app 3 tasks a day.'
+            - 'Page and hourly limits, limited uploads and limits per tool: on most web tools 3 tasks an hour, and 50-page merges, in the desktop app 3 tasks a day.'
             - 'No hourly limits, several files at once, files up to 500 MB, OCR up to 100 pages. <a href="https://www.sejda.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
             - 'Monthly and yearly plans renew themselves. The week pass does not.'
   - sketch: 'grid'
@@ -257,7 +305,7 @@ sections:
           - - 'Merge, split or compress with no daily count'
             - 'PDkef or PDF24'
           - - 'Turn a scan into searchable text, or a PDF into Word'
-            - 'iLovePDF, Smallpdf, Adobe, PDF24 or Sejda. PDkef does neither'
+            - 'iLovePDF, Smallpdf, Adobe, PDF24 or Sejda. PDkef does neither: high accuracy takes large machine learning models, and I keep PDkef light, with no server, only your browser, phones included. Not my focus for now'
           - - 'Change words that are already in the PDF'
             - 'Sejda, or Smallpdf on its paid plan. PDkef can delete text and images, and add new text'
           - - 'Ask someone else to sign a document'
@@ -328,7 +376,7 @@ faq:
       sent to a server. It is free and open source, and needs no account.
   - question: 'Where do the free versions of these tools stop?'
     answer: >-
-      As of 16 December 2026: Smallpdf allows 2 conversions a day, Sejda 3 tasks an hour on the web,
+      As of 16 December 2026: Smallpdf allows 2 conversions a day, Sejda 3 tasks an hour on most web tools,
       Adobe one premium task every 30 days with a free account, and iLovePDF shows ads and limits
       files and sizes per tool. PDF24 has no daily count and runs on ads, and beyond personal use its terms ask for a data processing agreement before uploading other people's personal data. PDkef has no count, no
       paid plan and no ads.
@@ -366,5 +414,7 @@ faq:
       comes from reading their pages, not from testing their apps.
   - question: 'What do these tools do that PDkef does not?'
     answer: >-
-      OCR and conversion to Word or Excel, for a start, and some of them can edit existing text or
-      collect signatures from other people. If you need one of those, they are the better choice.
+      OCR and conversion to Word or Excel, for a start. Doing those accurately takes large machine
+      learning models, and PDkef stays light, with no server, only your browser, so they are not my
+      focus for now. Some can also edit existing text or collect signatures from other people. If you
+      need one of those, they are the better choice.

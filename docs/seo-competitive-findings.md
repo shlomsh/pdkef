@@ -687,6 +687,12 @@ and asks for any indexing request.
 
 ---
 
+The first table is merge, compress, sign and redact, the four most used (Shlomi, 2026-12-16): keep
+their limits per tool, and say so where paid is no different. iLovePDF's per-tool numbers are under
+"Compare the plans" (read the page's `textContent`), Sejda states a different limit on each tool page,
+and Adobe's redaction row is in the comparison table on its plans page.
+
+
 ## 7. Reference: the positioning review protocol (SEO-11)
 
 SEO-12 through SEO-16 are per-tool deep reviews, each run by its own agent with a real token budget.
