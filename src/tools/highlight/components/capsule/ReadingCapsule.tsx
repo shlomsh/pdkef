@@ -41,7 +41,7 @@ const SwapIcon = () => <svg width="18" height="18" viewBox="0 0 16 16" fill="non
 const ExitIcon = () => <svg {...svg}><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d="M21 8h-3a2 2 0 0 1-2-2V3" /><path d="M3 16h3a2 2 0 0 1 2 2v3" /><path d="M16 21v-3a2 2 0 0 1 2-2h3" /></svg>;
 
 /**
- * The Reading lamp (READ-05): a quiet floating capsule over the page. Whether it is awake is the pure
+ * Full screen (READ-05): a quiet floating capsule over the page. Whether it is awake is the pure
  * reducer's call (capsuleState.ts); this component only reports what happened to it and shows the result
  * through `data-mode`, which the CSS keys off.
  */

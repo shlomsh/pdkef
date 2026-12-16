@@ -12,12 +12,13 @@ const FIT_MIN = 0.1;
 const STEPS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 const TEXT_GUTTER = 16;
 const SIDE_PAD = 16;
-/** The notes column: px beside the page in the normal view, page units (it scales with the zoom) in the lamp. */
+/** The notes column: px beside the page in the normal view, page units (it scales with the zoom) in full screen. */
 export const NOTES_W = 240;
 
 const EPS = 1e-6;
 
-/** `floor` is the lowest zoom allowed: ZOOM_MIN, or in the lamp the whole-page fit, which may be above or below it. */
+/** `floor` is the lowest zoom allowed: ZOOM_MIN, or in full screen the whole-page fit, which may be above or below
+ * it. */
 export function clampZoom(z: number, floor = ZOOM_MIN): number {
   return Math.min(ZOOM_MAX, Math.max(floor, z));
 }
@@ -36,7 +37,7 @@ export function fitScale(
   const width = avail / (page.width + notes);
   if (mode === 'width') return clampFit(width);
   if (mode === 'text') {
-    // The lamp's px notes grow with the zoom over its Fit width (chrome = z / width): solve them in page units.
+    // The full-screen px notes grow with the zoom over its Fit width (chrome = z / width): solve them in page units.
     const textW = page.textRight - page.textLeft + 2 * TEXT_GUTTER;
     const text = px
       ? (view.width - 2 * (opts.pad ?? SIDE_PAD)) / (textW + NOTES_W / width)

@@ -10,10 +10,10 @@ import { tapUntil } from '../../../../e2e/support/touch.js';
 
 test.use({ serviceWorkers: 'block', isMobile: false, hasTouch: true, viewport: { width: 402, height: 874 } });
 
-async function panelGutters(page, { lamp }) {
+async function panelGutters(page, { fullscreen }) {
   const source = await makePdfBuffer(null, { title: false, lines: [{ text: 'A line of text a student would highlight', y: 700 }] });
   await openTool(page, '/highlight-pdf/', { file: { name: 'gutters.pdf', buffer: source }, overlaySelector: '[data-page-overlay]' });
-  if (lamp) {
+  if (fullscreen) {
     await enterFullscreen(page, 'tap');
     await expect(page.locator('[role="toolbar"][data-mode]')).toBeVisible();
   }
@@ -38,14 +38,14 @@ async function panelGutters(page, { lamp }) {
 }
 
 test('on a phone the mark panel keeps its 16 px gutters inside the glass editor card', async ({ page }) => {
-  const { left, right } = await panelGutters(page, { lamp: false });
+  const { left, right } = await panelGutters(page, { fullscreen: false });
   expect(left).toBeCloseTo(16, 0);
   expect(right).toBeCloseTo(16, 0);
 });
 
 /* The capsule fades its buttons with a filter while it dozes, and a filter is a containing block in WebKit too. */
-test('in the Reading lamp the mark panel keeps the same gutters under the capsule', async ({ page }) => {
-  const { left, right } = await panelGutters(page, { lamp: true });
+test('in full screen the mark panel keeps the same gutters under the capsule', async ({ page }) => {
+  const { left, right } = await panelGutters(page, { fullscreen: true });
   expect(left).toBeCloseTo(16, 0);
   expect(right).toBeCloseTo(16, 0);
 });

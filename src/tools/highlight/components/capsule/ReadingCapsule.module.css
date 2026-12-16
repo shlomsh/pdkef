@@ -1,4 +1,4 @@
-/* The Reading lamp (READ-05). Quiet at rest, awake when reached for. `data-mode` is the only switch.
+/* Full screen (READ-05). Quiet at rest, awake when reached for. `data-mode` is the only switch.
    The glass is its own layer: an opacity or filter on the element that carries backdrop-filter drops the
    blur, so only the content (.inner) fades and greys. */
 .capsule {

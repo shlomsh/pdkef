@@ -1,4 +1,4 @@
-/* The lamp's menu: fixed under the capsule's Print button; `top` and `left` are set inline from the button's box. */
+/* The full-screen menu: fixed under the capsule's Print button; `top` and `left` are set inline from the button's box. */
 .wrap { display: flex; min-width: 0; }
 .floating { position: fixed; z-index: 40; }
 .menu { min-width: 12rem; }

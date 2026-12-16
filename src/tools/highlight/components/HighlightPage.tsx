@@ -44,7 +44,7 @@ export default function HighlightPage({ pdfDocument, pageIndex, widthPx, chrome 
   pageIndex: number;
   /** The page's width in CSS px at the current zoom. */
   widthPx: number;
-  /** How much the header and the rail scale (CSS zoom): 1 in the normal view, the page's zoom in the lamp. The notes column is NOTES_W of it. */
+  /** How much the header and the rail scale (CSS zoom): 1 in the normal view, the page's zoom in full screen. The notes column is NOTES_W of it. */
   chrome?: number;
   /** Every element of the document: the page draws its own, and the new one's place in the history comes from the count. */
   elements: EditorElement[];

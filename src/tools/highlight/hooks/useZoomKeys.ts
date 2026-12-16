@@ -3,7 +3,8 @@ import { isTypingTarget } from '#lib/history/isTypingTarget.ts';
 import { keyAction } from '../lib/marker/keys.ts';
 import { isZoomInput } from '../lib/zoom/fullscreen.ts';
 
-/** Keys: mod+= / + / - / 0 zoom, handed to `step` and `actual` in the lamp; the normal view leaves them to the browser. */
+/** Keys: mod+= / + / - / 0 zoom, handed to `step` and `actual` in full screen; the normal view leaves them to the
+ * browser. */
 export function useZoomKeys({ enabled, inFullscreen, step, actual }: {
   enabled: boolean; inFullscreen: boolean; step(dir: 1 | -1): void; actual(): void;
 }) {

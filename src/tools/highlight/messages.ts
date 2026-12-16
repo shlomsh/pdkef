@@ -20,7 +20,7 @@ export interface HighlightMessages {
   zoomOut: string;
   /** "{mode} · {percent}%" */
   /** The toolbar that opens on a highlight at rest (R2 to R4). */
-  /** The tile row's label outside the Reading lamp. */
+  /** The tile row's label outside full screen. */
   toolbarLabel: string;
   markToolbar: string;
   /** The mark panel's color choice, as a radio group. */
@@ -74,7 +74,7 @@ export interface HighlightMessages {
   shareError: string;
   shareReady: string;
   capsule: CapsuleLabels;
-  /** The chip at the end of the file line that opens the Reading lamp (READ-29): its name, and the phone's shorter word. */
+  /** The chip at the end of the file line that opens full screen (READ-29): its name, and the phone's shorter word. */
   fullscreen: { label: string; short: string };
 }
 

@@ -77,7 +77,7 @@ describe('fitScale with the notes column in px (the normal view)', () => {
     expect(fitScale('width', page, view, { noted: false, notesIn: 'px', pad: 0 })).toBeCloseTo(1440 / 612);
     expect(fitScale('width', page, view, { noted: true, pad: 0 })).toBeCloseTo(1440 / (612 + NOTES_W));
   });
-  it('Fit text leaves room for the notes as they scale with the chrome in the lamp', () => {
+  it('Fit text leaves room for the notes as they scale with the chrome in full screen', () => {
     // TEXT_GUTTER and SIDE_PAD are 16 (private in fit.ts).
     const narrow = { width: 612, height: 792, textLeft: 150, textRight: 460 };
     const opts = { noted: true, notesIn: 'px' as const };

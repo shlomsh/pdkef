@@ -1,5 +1,5 @@
 /* The mark panel's row (READ-24): Comment, a divider, the track of the top colors and More, a divider, Look, and Delete at the end. No
-   frames inside the card. The cell is 36 px on a fine pointer and 44 on a coarse one; the Reading lamp's --target wins over both. */
+   frames inside the card. The cell is 36 px on a fine pointer and 44 on a coarse one; full screen's --target wins over both. */
 .bar {
   --cell: var(--target, 2.25rem);
   display: flex;

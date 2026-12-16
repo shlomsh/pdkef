@@ -75,19 +75,19 @@ interface HighlightWorkspaceProps {
   onCloseDone?(): void;
   drive?: ReturnType<typeof useSaveToDrive>;
   shareProps?: ShareProps;
-  /** The card that floats over page 1 (PE-07); nothing moves when it appears. The lamp has no room for it. */
+  /** The card that floats over page 1 (PE-07); nothing moves when it appears. Full screen has no room for it. */
   offer?: ComponentChildren;
   workspaceRef: { current: HTMLDivElement | null };
   columnRef: { current: HTMLDivElement | null };
   fullscreen: boolean;
-  /** The lamp stands in for fullscreen: iPhone Safari has none, and a wheel or a refused request gets none. */
+  /** The pseudo full screen stands in for fullscreen: iPhone Safari has none, and a wheel or a refused request gets none. */
   pseudoFullscreen: boolean;
-  /** The lamp has been on since the tool opened: the tile row then fades back in as the lamp goes (READ-29). */
+  /** Full screen has been on since the tool opened: the tile row then fades back in as full screen goes (READ-29). */
   fullscreenSeen?: boolean;
   onToggleFullscreen(): void;
 }
 
-/** The page column: the card at its own width, or in the reading lamp a board the reader pans and zooms. */
+/** The page column: the card at its own width, or in full screen a board the reader pans and zooms. */
 export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, fullscreenSeen = false, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const { scrollEvents, pagePressEvents } = useMemo(() => ({ scrollEvents: emitter<[number]>(), pagePressEvents: emitter<[]>() }), []);
@@ -108,7 +108,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
     workspaceRef.current = node;
     commentsContainer(node);
   }, [workspaceRef, commentsContainer]);
-  // R29: the column grows by the notes column while the rail shows; it scales with the page only in the lamp (chrome).
+  // R29: the column grows by the notes column while the rail shows; it scales with the page only in full screen (chrome).
   const notesW = comments.showRail ? NOTES_W * zoom.chrome : 0;
 
   const widest = zoom.pages.reduce((w, p) => Math.max(w, p.width), 0);
@@ -119,7 +119,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
       onSetting={(mode) => zoom.apply(mode)} onStep={(dir) => zoom.step(dir)} onActual={() => zoom.actual()}
     />
   );
-  // R15: in the lamp, More holds Replace, the shell's own action (it asks before it costs anything, then opens the picker).
+  // R15: in full screen, More holds Replace, the shell's own action (it asks before it costs anything, then opens the picker).
   const { requestReplace, messages: shellMessages = englishShellMessages } = useToolShell();
   const moreItems = [{ label: shellMessages.replaceLabel, onSelect: requestReplace }];
   const print = usePrint({ pdfDocument, elements: marks.state.elements, pageTurns: marks.pageTurns });
@@ -159,7 +159,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
 
   return (
     <>
-    {/* Stays mounted in the lamp, hidden: the page's restore veil lifts only while a [data-tool-shell] exists. Once the lamp has
+    {/* Stays mounted in full screen, hidden: the page's restore veil lifts only while a [data-tool-shell] exists. Once full screen has
         been on, the row fades back in as it shows again (READ-29); on the tool's first showing it does not. */}
     <div hidden={fullscreen} style={fullscreen ? undefined : { display: 'contents' }} class={styles.site} data-fullscreen-site data-fullscreen-returned={fullscreenSeen || undefined}>
       <TileRow
@@ -213,7 +213,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
   );
 }
 
-/** Outside the lamp: the editor card Sign and Redact show, with Highlight's tiles in Sign's grammar. */
+/** Outside full screen: the editor card Sign and Redact show, with Highlight's tiles in Sign's grammar. */
 /** What the panel shows and does for the picked mark. */
 const pickedMark = (picked: HighlightElement, commands: ReturnType<typeof markCommands>, onRemoved: () => void, onRelease: () => void) => ({
   id: picked.id, look: markOf(picked), onChange: (change: Partial<Marker>) => commands.change(picked, change),

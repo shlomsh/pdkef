@@ -10,7 +10,7 @@
 .mark > :global([data-highlight-root]) { transition: opacity 150ms var(--ease-out, ease-out); }
 @media (prefers-reduced-motion: reduce) { .mark > :global([data-highlight-root]) { transition: none; } }
 /* Armed for a finger: a vertical start scrolls natively, a sideways one from a line is ours to mark (useMarkSwipe claims it).
-   In the lamp the page moves sideways through its own pan. Outside it the browser zooms and pans (R62): a line's sideways move
+   In full screen the page moves sideways through its own pan. Outside it the browser zooms and pans (R62): a line's sideways move
    is claimed from its first pixel, so a sideways start off the text pans the zoomed page natively. */
 .touchArmed { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 [data-workspace]:not([data-fullscreen]) .touchArmed { touch-action: pan-x pan-y pinch-zoom; }

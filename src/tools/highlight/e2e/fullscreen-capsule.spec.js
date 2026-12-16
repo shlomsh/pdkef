@@ -4,7 +4,7 @@ import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { expectControlsSized } from '../../../../e2e/support/layout.js';
 import { enterFullscreen } from './fullscreen.js';
 
-/* READ-05: the Reading lamp's capsule is fixed at --capsule-center, which the mount sets to the page column's middle
+/* READ-05: full screen's capsule is fixed at --capsule-center, which the mount sets to the page column's middle
    (falling back to the screen's). The page column is the first [data-page-overlay], the box the reader looks at. The
    capsule must sit on it, and waking, dozing or opening a menu must not move the page. jsdom lays nothing out, so
    only a browser can say. */
@@ -14,7 +14,7 @@ test.use({ serviceWorkers: 'block' });
 const lines = [{ text: 'A line of text a student would highlight', y: 700 }];
 const open = async (page) => {
   const buffer = await makePdfBuffer(null, { pages: 3, title: false, lines });
-  await openTool(page, '/highlight-pdf/', { file: { name: 'lamp.pdf', buffer }, overlaySelector: '[data-page-overlay]' });
+  await openTool(page, '/highlight-pdf/', { file: { name: 'fullscreen.pdf', buffer }, overlaySelector: '[data-page-overlay]' });
   await enterFullscreen(page);
   const capsule = page.getByRole('toolbar', { name: 'Reading lamp' });
   await expect(capsule).toBeVisible();
@@ -64,7 +64,7 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }])
   });
 }
 
-test('arming a tool in the lamp does not move the capsule', async ({ page }) => {
+test('arming a tool in full screen does not move the capsule', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const capsule = await open(page);
   await capsule.hover();

@@ -73,7 +73,7 @@ describe('useWorkspaceZoom with page turns', () => {
 });
 
 describe('useWorkspaceZoom in the normal view', () => {
-  it('leaves a ctrl+wheel pinch to the browser: not prevented, no lamp, zoom unchanged', async () => {
+  it('leaves a ctrl+wheel pinch to the browser: not prevented, no full screen, zoom unchanged', async () => {
     await mount({});
     const before = latest!.zoom;
     const e = new WheelEvent('wheel', { ctrlKey: true, deltaY: -50, cancelable: true, bubbles: true });
@@ -82,7 +82,7 @@ describe('useWorkspaceZoom in the normal view', () => {
     expect(latest!.zoom).toBe(before);
   });
 
-  it('leaves mod+= to the browser: not prevented, no lamp, zoom unchanged', async () => {
+  it('leaves mod+= to the browser: not prevented, no full screen, zoom unchanged', async () => {
     await mount({});
     const before = latest!.zoom;
     const e = new KeyboardEvent('keydown', { key: '=', ctrlKey: true, metaKey: true, cancelable: true, bubbles: true });
@@ -92,9 +92,9 @@ describe('useWorkspaceZoom in the normal view', () => {
   });
 });
 
-describe('useWorkspaceZoom chrome and entering the lamp', () => {
+describe('useWorkspaceZoom chrome and entering full screen', () => {
   afterEach(() => { localStorage.clear(); Object.defineProperty(workspace, 'clientWidth', { value: 0, configurable: true }); });
-  it('chrome is 1 in the normal view and, at the lamp Fit width, still 1 with a 240px notes column', async () => {
+  it('chrome is 1 in the normal view and, at the full-screen Fit width, still 1 with a 240px notes column', async () => {
     Object.defineProperty(workspace, 'clientWidth', { value: 1000, configurable: true });
     await mount({}, false, true);
     expect(latest!.chrome).toBe(1);
@@ -103,7 +103,7 @@ describe('useWorkspaceZoom chrome and entering the lamp', () => {
     expect(latest!.notesPx).toBeCloseTo(240);
     expect(latest!.zoom).toBeCloseTo((1000 - 32 - 240) / 600);
   });
-  it('enters the lamp at Fit width and remembers nothing when it is zoomed there', async () => {
+  it('enters full screen at Fit width and remembers nothing when it is zoomed there', async () => {
     Object.defineProperty(workspace, 'clientWidth', { value: 1000, configurable: true });
     await mount({}, true);
     expect(latest!.setting).toBe('width');

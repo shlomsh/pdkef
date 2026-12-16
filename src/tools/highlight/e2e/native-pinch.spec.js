@@ -3,7 +3,7 @@ import { openTool } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { enterFullscreen } from './fullscreen.js';
 
-/* R52, R62 outside the lamp: two fingers use the browser's own zoom, and zoomed in, one finger sideways still marks from a
+/* R52, R62 outside full screen: two fingers use the browser's own zoom, and zoomed in, one finger sideways still marks from a
    line of text and pans the page from anywhere else. Only a real browser decides touch-action and claims a pan, so this
    is an e2e. CDP touch points are in the visual viewport's CSS px, unscaled: a page point maps by its viewport offset. */
 
@@ -19,7 +19,7 @@ async function swipe(page, cdp, x, y, dx) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-test('outside the lamp two fingers zoom the page, and one finger marks from a line and pans from a gap', async ({ page }) => {
+test('outside full screen two fingers zoom the page, and one finger marks from a line and pans from a gap', async ({ page }) => {
   const source = await makePdfBuffer(null, { title: false, lines: [{ text: 'A line of text a student would highlight', y: 700 }] });
   await openTool(page, '/highlight-pdf/', { file: { name: 'pinch.pdf', buffer: source }, overlaySelector: '[data-page-overlay]' });
   const box = await page.locator('[data-page-overlay]').first().boundingBox();
@@ -50,7 +50,7 @@ test('outside the lamp two fingers zoom the page, and one finger marks from a li
   await expect(marks).toHaveCount(1);
 });
 
-test('in the lamp a pinch is the lamp\'s own zoom: the browser stays at 1x', async ({ page }) => {
+test('in full screen a pinch is the page\'s own zoom: the browser stays at 1x', async ({ page }) => {
   const source = await makePdfBuffer(null, { title: false, lines: [{ text: 'A line of text a student would highlight', y: 700 }] });
   await openTool(page, '/highlight-pdf/', { file: { name: 'pinch.pdf', buffer: source }, overlaySelector: '[data-page-overlay]' });
   await enterFullscreen(page, 'tap');

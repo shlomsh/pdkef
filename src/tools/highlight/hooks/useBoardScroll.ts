@@ -14,9 +14,9 @@ export function useBoardScroll({ workspaceRef, fullscreen, pages, zoom, setting,
   pages: PageBox[];
   zoom: number;
   setting: ZoomSetting;
-  /** `inset` is the workspace's own side padding, measured with its size (the lamp's only). */
+  /** `inset` is the workspace's own side padding, measured with its size (full screen only). */
   view: { width: number; height: number; inset?: number };
-  /** The notes column's width in screen px while the rail shows in the lamp: the column is page + notes wide. */
+  /** The notes column's width in screen px while the rail shows in full screen: the column is page + notes wide. */
   notesPx?: number;
 }) {
   // What happens to the scroll once the layout of a committed zoom is in place. Nothing re-centres on its
@@ -28,7 +28,7 @@ export function useBoardScroll({ workspaceRef, fullscreen, pages, zoom, setting,
   const lastViewWidth = useRef(0);
   const ready = pages.length > 0;
   const widest = pages.reduce((w, p) => Math.max(w, p.width), 0);
-  // Only the lamp has a board to move on; the normal view is the card at its own width.
+  // Only full screen has a board to move on; the normal view is the card at its own width.
   const columnWidth = widest * zoom + notesPx;
   // The workspace's own padding: the board has to leave it out of the room it centres in, or a narrow column could still scroll.
   const inset = fullscreen ? view.inset ?? 0 : 0;
@@ -40,7 +40,7 @@ export function useBoardScroll({ workspaceRef, fullscreen, pages, zoom, setting,
     if (!ws) return;
     if (fullscreen !== lastFullscreen.current) {
       lastFullscreen.current = fullscreen;
-      // The lamp opens centred on the remembered setting, once its own width is known.
+      // Full screen opens centred on the remembered setting, once its own width is known.
       if (fullscreen) { pendingCentre.current = true; settleView.current = true; }
     }
     if (view.width !== lastViewWidth.current) {

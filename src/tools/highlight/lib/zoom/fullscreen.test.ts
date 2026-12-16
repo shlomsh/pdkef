@@ -7,13 +7,13 @@ const page = { width: 600, height: 800, textLeft: 100, textRight: 500 };
 const view = { width: 1000, height: 700 };
 
 describe('displayZoom', () => {
-  it('is always Fit width outside the lamp, whatever was remembered, filling the workspace (it sits inside the card gutters already)', () => {
+  it('is always Fit width outside full screen, whatever was remembered, filling the workspace (it sits inside the card gutters already)', () => {
     const fit = 1000 / 600;
     expect(displayZoom('text', false, page, view, false)).toBeCloseTo(fit);
     expect(displayZoom(2, false, page, view, false)).toBeCloseTo(fit);
     expect(displayZoom('page', false, page, view, false)).toBeCloseTo(fit);
   });
-  it('applies the remembered setting inside the lamp', () => {
+  it('applies the remembered setting inside full screen', () => {
     expect(displayZoom(2, true, page, view, false)).toBe(2);
     expect(displayZoom('text', true, page, view, false)).toBeGreaterThan(displayZoom('width', true, page, view, false) - 1e-9);
   });
@@ -28,7 +28,7 @@ describe('displayZoom with notes', () => {
     expect(displayZoom('width', false, page, view, true)).toBeCloseTo((1000 - NOTES_W) / 600);
     expect(displayZoom('width', false, page, view, true)).toBeLessThan(displayZoom('width', false, page, view, false));
   });
-  it('fits the page beside NOTES_W px in the lamp at Fit width, and Fit text leaves room for the notes as they scale', () => {
+  it('fits the page beside NOTES_W px in full screen at Fit width, and Fit text leaves room for the notes as they scale', () => {
     const base = (1000 - 32 - NOTES_W) / 600;
     expect(displayZoom('width', true, page, view, true)).toBeCloseTo(base);
     expect(displayZoom('text', true, page, view, true)).toBeCloseTo((1000 - 32) / (400 + 32 + NOTES_W / base));
@@ -45,7 +45,7 @@ describe('chromeScale', () => {
   it('is 1 in the normal view', () => {
     expect(chromeScale(1.7, false, big, wide, true)).toBe(1);
   });
-  it('is 1 at the lamp Fit width with notes, which leaves the page 1440 - 2*pad - 240', () => {
+  it('is 1 at the full-screen Fit width with notes, which leaves the page 1440 - 2*pad - 240', () => {
     const z = displayZoom('width', true, big, wide, true);
     expect(big.width * z).toBeCloseTo(1440 - 32 - NOTES_W);
     expect(chromeScale(z, true, big, wide, true)).toBeCloseTo(1);
@@ -54,7 +54,7 @@ describe('chromeScale', () => {
     const z = displayZoom('width', true, big, wide, true);
     expect(chromeScale(2 * z, true, big, wide, true)).toBeCloseTo(2);
   });
-  it('is 1 at the lamp Fit width without notes', () => {
+  it('is 1 at the full-screen Fit width without notes', () => {
     expect(chromeScale(displayZoom('width', true, big, wide, false), true, big, wide, false)).toBeCloseTo(1);
   });
   it('is 1 with no page or no width', () => {
@@ -115,7 +115,7 @@ describe('widestPage', () => {
 
 describe('displayZoom with a turned page', () => {
   const phone = { width: 402, height: 874 };
-  it('sizes a 595x842 page turned a quarter in a 402px column no wider than the column, in the normal view and the lamp', () => {
+  it('sizes a 595x842 page turned a quarter in a 402px column no wider than the column, in the normal view and full screen', () => {
     const turned = turnedPageBox({ width: 595, height: 842 }, 1, null);
     const widest = widestPage([turned])!;
     expect(widest.width * displayZoom('width', false, widest, phone, false)).toBeLessThanOrEqual(402 + 1e-9);
@@ -141,7 +141,7 @@ describe('fullscreenFloor', () => {
     expect(fullscreenFloor(undefined, v, false)).toBe(ZOOM_MIN);
     expect(fullscreenFloor(pg, { width: 0, height: 0 }, false)).toBe(ZOOM_MIN);
   });
-  it('floors a saved numeric zoom in the lamp', () => {
+  it('floors a saved numeric zoom in full screen', () => {
     expect(displayZoom(0.5, true, pg, { width: 800, height: 1000 }, false)).toBeCloseTo(fullscreenFloor(pg, { width: 800, height: 1000 }, false));
   });
 });

@@ -19,14 +19,14 @@ export function usePinchZoom({ workspaceRef, columnRef, enabled, inFullscreen, z
   enabled: boolean;
   inFullscreen: boolean;
   zoomRef: { current: number };
-  /** The lowest zoom a pinch may reach: the lamp's whole-page fit. */
+  /** The lowest zoom a pinch may reach: the full-screen whole-page fit. */
   floorRef: { current: number };
   commit(next: ZoomSetting, nextZoom: number, anchor?: Point, centreAfter?: boolean, pan?: Point): void;
 }) {
   useEffect(() => {
     const ws = workspaceRef.current;
     const col = columnRef.current;
-    // Only the lamp zooms: the normal view leaves a pinch to the browser.
+    // Only full screen zooms: the normal view leaves a pinch to the browser.
     if (!ws || !col || !enabled || !inFullscreen) return;
     let factor = 1;
     let anchor: Point = { x: 0, y: 0 };

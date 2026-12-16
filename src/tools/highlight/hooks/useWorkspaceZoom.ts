@@ -49,7 +49,7 @@ export function useWorkspaceZoom({ pdfDocument, workspaceRef, columnRef, fullscr
   useEffect(() => {
     const ws = workspaceRef.current;
     if (!ws) return;
-    // The lamp's side padding is read here, with the size, never while rendering.
+    // The full-screen side padding is read here, with the size, never while rendering.
     const measure = () => setView({
       width: ws.clientWidth,
       height: fullscreen ? ws.clientHeight : window.innerHeight,
@@ -69,7 +69,8 @@ export function useWorkspaceZoom({ pdfDocument, workspaceRef, columnRef, fullscr
 
   const zoom = useMemo(() => displayZoom(setting, fullscreen, widestPage(pages), view, roomy), [setting, fullscreen, pages, view, roomy]);
 
-  // Entering the lamp always starts at Fit width, whatever was set before; it is not a choice, so nothing is remembered.
+  // Entering full screen always starts at Fit width, whatever was set before; it is not a choice, so nothing is
+  // remembered.
   const wasFullscreen = useRef(fullscreen);
   useLayoutEffect(() => {
     if (fullscreen && !wasFullscreen.current) setSetting('width');
@@ -79,7 +80,7 @@ export function useWorkspaceZoom({ pdfDocument, workspaceRef, columnRef, fullscr
   const chromeRef = useRef(1);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
-  // The lamp zooms out no further than the whole page (with its notes column) fits.
+  // Full screen zooms out no further than the whole page (with its notes column) fits.
   const floorRef = useRef(ZOOM_MIN);
   floorRef.current = fullscreen ? fullscreenFloor(widestPage(pages), view, roomy) : ZOOM_MIN;
   const pagesRef = useRef(pages);
@@ -108,7 +109,8 @@ export function useWorkspaceZoom({ pdfDocument, workspaceRef, columnRef, fullscr
     return r ? { x: r.left + r.width / 2, y: fullscreen ? r.top + r.height / 2 : window.innerHeight / 2 } : { x: 0, y: 0 };
   }, [workspaceRef, fullscreen]);
 
-  // Header, rail and comments keep the normal view's size at the lamp's Fit width and scale with the zoom from there.
+  // Header, rail and comments keep the normal view's size at the full-screen Fit width and scale with the zoom from
+  // there.
   const chrome = chromeScale(zoom, fullscreen, widestPage(pages), view, roomy);
   chromeRef.current = chrome;
   const notesPx = fullscreen && roomy ? NOTES_W * chrome : 0;

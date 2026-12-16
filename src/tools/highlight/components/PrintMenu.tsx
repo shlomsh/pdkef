@@ -16,7 +16,7 @@ const ITEM_ICONS: Record<PrintNotes, preact.JSX.Element> = {
   end: <svg {...icon}><rect x="5" y="2" width="14" height="11" rx="1.5" /><path d="M5 17h14M5 21h14" /></svg>,
 };
 
-/** The three ways to print, as Sign's Shapes menu draws its items: a 14 px icon, then the word. One list for the row and the lamp. */
+/** The three ways to print, as Sign's Shapes menu draws its items: a 14 px icon, then the word. One list for the row and full screen. */
 function PrintMenuList({ withComments, onChoose }: { withComments: boolean; onChoose(notes: PrintNotes): void }) {
   return (
     <div className={`${controls['dropdown-list']} ${controls.clean}`}>
@@ -98,7 +98,7 @@ interface PrintMenuProps {
 }
 
 /**
- * READ-06 in the Reading lamp: the same list hung under the capsule's own Print button. It stays in the tree rather than
+ * READ-06 in full screen: the same list hung under the capsule's own Print button. It stays in the tree rather than
  * portalling to the body, or it would be invisible in real fullscreen. Closes on Esc, on a press outside and on a choice.
  */
 export default function PrintMenu({ open, onChoose, onClose, anchor }: PrintMenuProps) {

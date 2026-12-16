@@ -1,4 +1,4 @@
-/* Outside the lamp the page fits the width (R20) and the browser zooms and pans it (R62); the lamp's board scrolls both ways
+/* Outside full screen the page fits the width (R20) and the browser zooms and pans it (R62); the full-screen board scrolls both ways
    and zooms with its own pinch. */
 .workspace { overflow-x: clip; touch-action: pan-x pan-y pinch-zoom; scrollbar-width: none; }
 .workspace[data-fullscreen] { overflow-x: auto; touch-action: pan-x pan-y; }
@@ -9,7 +9,7 @@
 /* The column is as wide as the widest page and sits on the board at a fixed left margin: no auto margins. */
 .column { position: relative; display: flex; flex-direction: column; gap: calc(2rem * var(--chrome, 1)); flex: none; touch-action: pan-x pan-y pinch-zoom; }
 .floating { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 30; animation: fullscreen-fade 240ms var(--ease-out); }
-/* READ-29: the lamp's way in and out is a soft fade, the capsule in on the way in and the tile row on the way out. The
+/* READ-29: the full-screen way in and out is a soft fade, the capsule in on the way in and the tile row on the way out. The
    row's fade waits for data-fullscreen-returned, so the tool's first showing does not fade; a display:none ancestor turning
    back on restarts the animation, which is what plays it on every return. */
 .site[data-fullscreen-returned] > * { animation: fullscreen-fade 240ms var(--ease-out); }
@@ -38,7 +38,7 @@
 @media (max-width: 374px) {
   .toolRow.toolRow[data-editor-toolbar] { column-gap: 2px; padding-inline: 2px; }
 }
-/* The lamp's board is at least the workspace's content box: a column taller than it starts at the top and scrolls to
+/* The full-screen board is at least the workspace's content box: a column taller than it starts at the top and scrolls to
    its bottom, a shorter one is centred, with no room to scroll into. */
 .fullscreenBoard { min-height: 100%; display: flex; flex-direction: column; }
 .fullscreenBoard > .column { margin-block: auto; }

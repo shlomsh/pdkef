@@ -1,5 +1,5 @@
 /**
- * The vertical shift that makes a pinch preview obey the rule the lamp's board obeys at rest. A column at least as
+ * The vertical shift that makes a pinch preview obey the rule the full-screen board obeys at rest. A column at least as
  * tall as the content box covers it (top at or above the content top, bottom at or below the content bottom: the
  * range the scroll can reach); a shorter one is centred in it. Screen px; `viewTop` is the workspace's top edge.
  */

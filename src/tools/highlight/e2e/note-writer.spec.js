@@ -5,7 +5,7 @@ import { enterFullscreen } from './fullscreen.js';
 import { tapUntil } from '../../../../e2e/support/touch.js';
 
 /* READ-19: on a phone a note is read in the bottom pane and typed only on the full-screen writing page. Focus after a
-   real tap, rendered rects and the top layer inside the lamp need a real browser. */
+   real tap, rendered rects and the top layer inside full screen need a real browser. */
 
 test.use({ viewport: { width: 402, height: 874 }, hasTouch: true, serviceWorkers: 'block' });
 
@@ -154,7 +154,7 @@ test.describe('the phone writing page', () => {
     expect(m.y + m.height).toBeLessThanOrEqual(p.y - 4);
   });
 
-  test('in the lamp the writer covers the screen and takes focus', async ({ page }) => {
+  test('in full screen the writer covers the screen and takes focus', async ({ page }) => {
     await open(page);
     await page.evaluate(() => { delete Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = undefined; });
     await enterFullscreen(page);

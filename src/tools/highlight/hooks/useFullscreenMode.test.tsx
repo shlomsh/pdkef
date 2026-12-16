@@ -22,14 +22,14 @@ afterEach(() => {
 });
 
 describe('useFullscreenMode', () => {
-  it('starts outside the lamp', () => {
+  it('starts outside full screen', () => {
     mount();
     expect(api.fullscreen).toBe(false);
     expect(api.pseudoFullscreen).toBe(false);
     expect(api.fullscreenSeen).toBe(false);
   });
 
-  it('remembers the lamp has been on after it goes, so the tile row can fade back (READ-29)', () => {
+  it('remembers full screen has been on after it goes, so the tile row can fade back (READ-29)', () => {
     workspaceRef.current = document.createElement('div');
     mount();
     act(() => api.toggleFullscreen());
@@ -38,7 +38,7 @@ describe('useFullscreenMode', () => {
     expect(api.fullscreenSeen).toBe(true);
   });
 
-  it('falls back to the pseudo lamp where real fullscreen is missing, and the toggle leaves it', () => {
+  it('falls back to the pseudo full screen where real fullscreen is missing, and the toggle leaves it', () => {
     workspaceRef.current = document.createElement('div');
     mount();
     act(() => api.toggleFullscreen());

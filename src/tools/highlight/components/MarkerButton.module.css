@@ -1,4 +1,4 @@
-/* The marker button (READ-03, R19). In the Reading lamp it inherits the capsule's --target; in the normal view
+/* The marker button (READ-03, R19). In full screen it inherits the capsule's --target; in the normal view
    it falls back to 36 px on a fine pointer and 44 px on a coarse one. */
 .wrap {
   --cell: var(--target, 2.25rem);

@@ -2,10 +2,10 @@ import { englishHighlightMessages } from '../messages.ts';
 import styles from './FullscreenChip.module.css';
 
 /**
- * READ-29: the way into the Reading lamp, a Paper chip at the end of the editor card's file line (ToolShell's `aside`).
+ * READ-29: the way into full screen, a Paper chip at the end of the editor card's file line (ToolShell's `aside`).
  * It replaced the pull cord, which read as a gimmick. Paper, not teal: a teal fill in the tool row means an armed tool,
  * and the row's one outlined control is Download. The four corners spread a little on hover and press.
- * `data-fullscreen-toggle` is the hook the lamp returns keyboard focus to after a way out, and the e2e helper presses.
+ * `data-fullscreen-toggle` is the hook full screen returns keyboard focus to after a way out, and the e2e helper presses.
  */
 export default function FullscreenChip({ onToggle, labels = englishHighlightMessages.fullscreen }: { onToggle(): void; labels?: typeof englishHighlightMessages.fullscreen }) {
   return (

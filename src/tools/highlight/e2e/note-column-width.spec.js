@@ -55,7 +55,7 @@ test('portrait pages and spreads share one width, and their notes one column', a
 
   expectOneWidth(await measure(page));
 
-  // Headless Chromium has no real fullscreen; the lamp falls back to its pseudo fullscreen, as on an iPhone.
+  // Headless Chromium has no real fullscreen; full screen falls back to its pseudo fullscreen, as on an iPhone.
   await page.evaluate(() => { delete Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = undefined; });
   // Scrolled down, scroll back to the top so the Full screen button is in view.
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));

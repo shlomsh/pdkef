@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { pageAnchorAt, scrollDelta, type PageAnchor } from '../lib/zoom/pageAnchor.ts';
 
-/** The middle of what the reader sees: the workspace in the lamp, the window in the normal view. */
+/** The middle of what the reader sees: the workspace in full screen, the window in the normal view. */
 function viewCentre(ws: HTMLElement, inFullscreen: boolean) {
   const r = ws.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: inFullscreen ? r.top + r.height / 2 : window.innerHeight / 2 };
 }
 
 /**
- * Entering or leaving the lamp changes the zoom and the scroller, so the page point at the middle of the view
+ * Entering or leaving full screen changes the zoom and the scroller, so the page point at the middle of the view
  * is remembered (on scroll, never per frame) and put back at the middle once the other view has laid out.
  * `ready` is when the document's pages are known: the workspace only renders from then on, so the listener waits for it.
  */
