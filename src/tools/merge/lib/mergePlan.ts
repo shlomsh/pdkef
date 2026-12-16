@@ -226,6 +226,12 @@ export interface Inspection {
   creationDate?: number | null;
 }
 
+/* A file Merge could no longer read: the entry stays in the list, flagged, and keeps its plan. Runs on
+   every undo/redo snapshot, so it stays pure. */
+export function markEntryMoved(snapshot: Model, entryId: number): Model {
+  return { ...snapshot, entries: snapshot.entries.map((e) => (e.id === entryId ? { ...e, error: 'moved' as const } : e)) };
+}
+
 /* What a finished inspection does to one snapshot of the document: the entry
    gets its count, date and lock state, and (unless it is locked or already
    has pages) its pages enter the plan at the recorded drop position, else

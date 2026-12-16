@@ -9,7 +9,8 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
-import { inspectPdf } from '../lib/merge.js';
+import { inspectPdf, MergeFileError } from '../lib/merge.js';
+import { flagMoved } from './useMovedFiles.ts';
 import { reportableCause } from '../lib/reportableCause.ts';
 import { toEntry, type FileEntry, type Model, type SortMode } from '../lib/mergeModel.ts';
 import {
@@ -56,7 +57,13 @@ function handleInspectFailure(
   pendingPlanIndexRef: { current: Map<number, number> },
   isOnline: () => boolean,
   chunkFailureTarget: EventTarget | undefined,
+  entries: FileEntry[],
 ) {
+  // A file the browser can no longer read is the person's to add again, not a damaged one: it keeps its place and says so.
+  if (err instanceof MergeFileError && err.reason === 'moved') {
+    flagMoved(entries, id, err.cause, amendModel);
+    return;
+  }
   // Reported unless protected or with no `%PDF-` at all (reportableCause): a valid PDF the
   // library cannot parse is ours, and only the report can tell it from a broken one.
   const cause = reportableCause(err);
@@ -88,6 +95,8 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
      cannot be placed before the count is known. The ref only holds the Map;
      every change replaces it with the next one (mergePlan). */
   const pendingPlanIndexRef = useRef(new Map<number, number>());
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
 
   // Everything inspectEntry writes is a late arrival, not a user edit: it is
   // amended into the present and every undo/redo snapshot, so a count or a
@@ -103,7 +112,7 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
         pendingPlanIndexRef.current = settlePendingPlanIndexes(pendingPlanIndexRef.current, entry.id, result);
       })
       // expected: handleInspectFailure reports it, or hands a stale build's chunk failure to the reload
-      .catch((err) => handleInspectFailure(err, entry.id, amendModel, pendingPlanIndexRef, isOnline, chunkFailureTarget));
+      .catch((err) => handleInspectFailure(err, entry.id, amendModel, pendingPlanIndexRef, isOnline, chunkFailureTarget, entriesRef.current));
     // Thumbnails are nice-to-have, not blocking: render as they resolve
     // instead of waiting before the file appears.
     const thumbnail = renderThumbnail(entry.file)
@@ -122,6 +131,8 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   // file the person just brought in.
   const insertEntries = useCallback((newEntries: FileEntry[], atIndex: number) => {
     amendModel((snapshot) => ({ ...snapshot, entries: insertEntriesAt(snapshot.entries, newEntries, atIndex) }));
+    // Inspection can fail before the next render: the ref already lists the new files, so a report says which one.
+    entriesRef.current = insertEntriesAt(entriesRef.current, newEntries, atIndex);
     for (const entry of newEntries) inspectEntry(entry);
   }, [amendModel, inspectEntry]);
 

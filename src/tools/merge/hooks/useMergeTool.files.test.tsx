@@ -10,11 +10,14 @@ import { useMergeTool, type PdfMergeToolProps } from './useMergeTool.ts';
 import { mergePdfs } from '../lib/merge.js';
 import { HeldFile } from '../../../test/support/heldFile.ts';
 import { pagesPdf } from '../../../test/support/mergeFixtures.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
 
 vi.mock('../lib/merge.js', { spy: true });
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 type View = ReturnType<typeof useMergeTool>;
 
@@ -49,6 +52,16 @@ class UnreadableLater extends File {
 
   override async arrayBuffer(): Promise<ArrayBuffer> {
     if (this.broken) throw new Error('could not read');
+    return super.arrayBuffer();
+  }
+}
+
+// oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file moved on disk after it was added
+class MovedLater extends File {
+  gone: 'NotFoundError' | 'NotReadableError' | null = null;
+
+  override async arrayBuffer(): Promise<ArrayBuffer> {
+    if (this.gone) throw new DOMException('x', this.gone);
     return super.arrayBuffer();
   }
 }
@@ -133,6 +146,7 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
     harness = installToolHarness({ trackIndexedDb: true });
     widthOf.clear();
     vi.mocked(mergePdfs).mockClear();
+    vi.mocked(reportError).mockClear();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     host = document.createElement('div');
     view = { current: null };
@@ -431,6 +445,48 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
     expect(v().workspace.failedReason).toBe('unreadable');
     expect(v().workspace.otherError).toBe(false);
     expect(v().workspace.downloadFlow.downloadState).toBe('error');
+  });
+
+  describe('a file that moved on disk after it was added', () => {
+    const addMoved = async () => {
+      const moving = new MovedLater([await (await pdf('moving.pdf')).arrayBuffer()], 'moving.pdf', { type: 'application/pdf' });
+      await addAndRead([await pdf('a.pdf'), moving]);
+      await edit((plan) => rotateEntry(plan, plan[3].key, 90));
+      const planBefore = planOf();
+      moving.gone = 'NotFoundError';
+      await advance(1500);
+      await clockUntil(() => v().workspace.failedReason === 'moved' && v().workspace.entries[1].error === 'moved');
+      return { planBefore, id: idOf('moving.pdf') };
+    };
+
+    it('is flagged moved when the merge cannot read it, its pages kept, and reported once with facts only', async () => {
+      const { planBefore } = await addMoved();
+      expect(v().workspace.failedEntry?.file.name).toBe('moving.pdf');
+      expect(planOf()).toEqual(planBefore);
+      expect(v().workspace.otherError).toBe(false);
+      expect(reportError).toHaveBeenCalledTimes(1);
+      const [, err, step] = vi.mocked(reportError).mock.calls[0];
+      expect(step).toBe('merge_source_gone');
+      expect(diagnosisOf(err)?.facts).toMatchObject({ cause: 'not_found', file_index: 1, files: 2 });
+      expect(String((err as Error).message)).not.toContain('moving');
+    });
+
+    it('is flagged moved when it is already gone at inspection, reported once', async () => {
+      const gone = new MovedLater([await (await pdf('found.pdf', 3)).arrayBuffer()], 'gone.pdf', { type: 'application/pdf' });
+      gone.gone = 'NotReadableError';
+      await addAndRead([await pdf('a.pdf'), gone]);
+      expect(v().workspace.entries[1].error).toBe('moved');
+      expect(v().workspace.failedReason).toBe('moved');
+      expect(reportError).toHaveBeenCalledTimes(1);
+      expect(diagnosisOf(vi.mocked(reportError).mock.calls[0][1])?.facts).toMatchObject({ cause: 'not_readable', file_index: 1, files: 2 });
+    });
+
+    it('can be removed to merge the rest', async () => {
+      const { id } = await addMoved();
+      act(() => v().workspace.onRemove(id));
+      expect(names()).toEqual(['a.pdf']);
+      expect(v().workspace.failedEntry).toBeNull();
+    });
   });
 
   it('keeps whole-file reorder available after pages are rearranged, and regroups the pages on it', async () => {

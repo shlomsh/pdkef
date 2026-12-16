@@ -20,6 +20,7 @@ import { initialMergeState, mergeReducer } from '../state/mergeState.ts';
 import { readRememberedOptions } from '../components/rememberedOptions.ts';
 import { useRailSortables } from './useRailSortables.ts';
 import { useFileDropTargets } from './useFileDropTargets.ts';
+import { useMovedFiles } from './useMovedFiles.ts';
 import { useMergeFiles } from './useMergeFiles.ts';
 import { useTransientHints } from './useTransientHints.ts';
 import { useInstallPrompt } from './useInstallPrompt.ts';
@@ -167,6 +168,7 @@ export function useMergeTool({
   const {
     inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onSortChange, resetPageOrder, forgetPendingPlanIndexes,
   } = useMergeFiles({ model: present, commitModel, amendModel, dispatch, announce: setAnnouncement, takeDropPosition, t, isOnline, chunkFailureTarget });
+  useMovedFiles(entries, prepared.error, amendModel);
   useRailSortables({ listRef, chipListRef, hasFiles, canReorderFiles, onReorder: applyFileReorder });
   const { requestInstall } = useInstallPrompt(state, dispatch, prepared.status);
 
