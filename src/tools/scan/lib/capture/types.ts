@@ -16,6 +16,9 @@ export interface FrameObservation {
   area: number;
   /** 16 hex chars, 64-bit average hash of the page flattened through its quad (the whole frame without one). */
   hash: string;
+  /** How much the page's hash cells spread (hash.ts pageLook): under `plainDetail` the page is too plain to be told by
+   * its hash and is told by where it lies (SCAN-23). Absent counts as a page with detail. */
+  detail?: number;
   /** focusMeasure of the centre crop; 0 when there is no crop. */
   focus: number;
   // The guidance's signals (SCAN-24, lib/capture/pageSignals.ts). Optional: a recorded sequence without them gets the
@@ -46,6 +49,9 @@ export interface CaptureState {
   /** Hashes of every page taken in this camera session, oldest first, bounded (SCAN-23): a frame matching
    * any of them never fires. Optional so a state written before SCAN-23 still reads; absent = none taken. */
   takenHashes?: readonly string[];
+  /** Where each plain page taken lay (SCAN-23), by its hash, oldest first, bounded: a plain page found again near one of
+   * these, its hash still among `takenHashes`, is taken already whatever its hash reads now. Absent = none. */
+  plainPlaces?: readonly PlainPlace[];
   /** t of the previous frame, to spot dropped frames. */
   lastT: number | null;
   /** The previous frame's raw quad, to measure jitter. */
@@ -56,6 +62,12 @@ export interface CaptureState {
   focusAnchor: number | null;
   /** Since when focus has been settled in this hold; null when not holding. */
   settledSince: number | null;
+}
+
+/** A plain page taken, and the corners it was taken at. */
+export interface PlainPlace {
+  hash: string;
+  quad: Quad;
 }
 
 /** First guesses, to be tuned on recorded sequences (SCAN-05). */
@@ -88,6 +100,13 @@ export interface CaptureParams {
   minKeystone: number;
   /** A hash more than this many bits away from every page taken is a different page. */
   changeDistance: number;
+  /** A page whose `detail` is under this is plain: its hash follows the light, so it is told by where it lies. */
+  plainDetail: number;
+  /** A page found where a plain page was taken stays plain up to this detail, so a light that lifts a plain page's
+   * detail a little does not flip it back to the hash rule. */
+  plainDetailHeld: number;
+  /** A plain page whose every corner is within this (normalized) of a plain page taken lies in the same place. */
+  samePlace: number;
 }
 
 export const DEFAULT_CAPTURE_PARAMS: CaptureParams = {
@@ -103,6 +122,13 @@ export const DEFAULT_CAPTURE_PARAMS: CaptureParams = {
   maxGapMs: 250,
   leaveMs: 800,
   changeDistance: 12,
+  // Measured (hash.test.ts): a real blank form 0.02, drawn grid forms 0.04, dense text 0.10, text with a figure 0.18+.
+  plainDetail: 0.06,
+  // Halfway to dense text's 0.10.
+  plainDetailHeld: 0.08,
+  // A tenth of the frame: the page lifted and put back, or the phone drifting in the hand, stays the same place; a
+  // first guess for the phone check.
+  samePlace: 0.1,
   // 2% is 6 px of the 320 px analysis frame. A found page fully inside at 3% reads 0.028 at the nearest; a cut-off
   // page is usually not found at all (guidance's edgeMemoryMs covers that).
   edgeMargin: 0.02,

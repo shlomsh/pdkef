@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyHomography, homography } from '#lib/pageEnhance/homography.ts';
 import { type GrayImage, type Quad } from '#lib/pageEnhance/quad.ts';
 import { FULL_QUAD } from '../quad.ts';
 import { DEFAULT_CAPTURE_PARAMS } from './types.ts';
-import { averageHash, hashDistance } from './hash.ts';
+import { parsePgm } from '../edges/real/pgm.ts';
+import { hashDistance, pageLook } from './hash.ts';
+
+const averageHash = (image: GrayImage, quad?: Quad | null) => pageLook(image, quad).hash;
 
 const image = (w: number, h: number, f: (x: number, y: number) => number): GrayImage => {
   const data = new Uint8ClampedArray(w * h);
@@ -83,7 +87,7 @@ const hashOf = (page: GrayImage, view: string, light = 1) => {
 };
 const { changeDistance } = DEFAULT_CAPTURE_PARAMS;
 
-describe('averageHash', () => {
+describe('pageLook hash', () => {
   it('is 16 hex chars and stable for the same image', () => {
     const h = averageHash(halves);
     expect(h).toMatch(/^[0-9a-f]{16}$/);
@@ -134,5 +138,47 @@ describe('hashDistance', () => {
     expect(hashDistance('0000000000000000', '0000000000000000')).toBe(0);
     expect(hashDistance('0000000000000000', 'ffffffffffffffff')).toBe(64);
     expect(hashDistance('0000000000000001', '0000000000000003')).toBe(1);
+  });
+});
+
+describe('pageLook detail: a page too plain to be told by its look (SCAN-23)', () => {
+  const { plainDetail } = DEFAULT_CAPTURE_PARAMS;
+  const dir = new URL('../edges/real/', import.meta.url);
+  const labels = JSON.parse(readFileSync(new URL('labels.json', dir), 'utf8')) as Record<string, { corners: number[][] }>;
+  const real = (name: string) => {
+    const quad = labels[name].corners.map(([x, y]) => ({ x, y })) as Quad;
+    return pageLook(parsePgm(new Uint8Array(readFileSync(new URL(`${name}.pgm`, dir)))), quad);
+  };
+  /** A blank form: a title, three labels and a table of thin lines, as printed forms are. */
+  const gridForm = (cols: number[], rows: number): GrayImage => {
+    const W = 360;
+    const H = 480;
+    const px = new Uint8ClampedArray(W * H).fill(235);
+    const fill = (x0: number, y0: number, w: number, h: number, v: number) => {
+      for (let y = y0; y < Math.min(H, y0 + h); y += 1) for (let x = x0; x < Math.min(W, x0 + w); x += 1) px[y * W + x] = v;
+    };
+    fill(100, 30, 160, 10, 50);
+    for (let i = 0; i < 3; i += 1) fill(30, 60 + i * 14, 60 + i * 30, 5, 70);
+    const top = 120;
+    const rowH = 320 / rows;
+    for (let r = 0; r <= rows; r += 1) fill(30, Math.round(top + r * rowH), 300, 1, 80);
+    for (const c of [0, ...cols]) fill(Math.round(30 + c * 300), top, 1, 320, 80);
+    return { width: W, height: H, data: px };
+  };
+  const full: Quad = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+
+  it('a blank form, photographed and drawn, is plain', () => {
+    expect(real('blank-form-on-white-table').detail).toBeLessThan(plainDetail);
+    expect(pageLook(gridForm([0.3, 0.7, 1], 12), full).detail).toBeLessThan(plainDetail);
+    expect(pageLook(gridForm([0.5, 1], 8), full).detail).toBeLessThan(plainDetail);
+  });
+  it('printed pages and the envelope are not', () => {
+    expect(real('envelope-on-lap').detail).toBeGreaterThan(plainDetail);
+    for (const page of [PAGE_A, PAGE_B, PAGE_C]) expect(pageLook(page, full).detail).toBeGreaterThan(plainDetail);
+    expect(pageLook(textPage(4, { x: 0, y: 0, w: 0, h: 0 }), full).detail, 'dense text, no figure').toBeGreaterThan(plainDetail);
+  });
+  it('a uniform light change leaves it alone', () => {
+    const dim = pageLook(photograph(PAGE_A, VIEWS.frontal, 0.7), VIEWS.frontal).detail;
+    expect(dim).toBeCloseTo(pageLook(photograph(PAGE_A, VIEWS.frontal), VIEWS.frontal).detail, 2);
   });
 });

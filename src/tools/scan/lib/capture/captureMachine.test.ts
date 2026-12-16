@@ -391,3 +391,74 @@ describe('only the pages still in the scan count as taken (SCAN-65)', () => {
     expect(keepTaken(INITIAL_CAPTURE_STATE, kept).takenHashes).toEqual(kept.slice(5));
   });
 });
+
+describe('a plain page is known by where it lies, not by its look (SCAN-23)', () => {
+  // A near-blank form's hash is set by the light, not the print: the same form under a light ramp lands 21-26 bits
+  // from itself (hash.test.ts measures the detail that tells such a page apart).
+  const PLAIN = 0.02;
+  const DETAILED = 0.2;
+  const here = pageQuad(0, 0, 0.5);
+  const elsewhere = pageQuad(0.2, 0, 0.5);
+  const plain = (t: number, over: Partial<FrameObservation> = {}) => page(t, { quad: here, area: 0.25, detail: PLAIN, ...over });
+  const away = (from: number) => seq(from, 1200, none);
+  const takenPlain = () => run(seq(0, 1500, (t) => plain(t)));
+
+  it('takes it once while its look drifts and it stays in place, still waiting for the page to be turned', () => {
+    const { fired, state } = run([...seq(0, 1500, (t) => plain(t)), ...seq(1533, 5000, (t) => plain(t, { hash: HASH_B }))]);
+    expect(fired).toHaveLength(1);
+    expect(state.phase).toBe('waitingForChange');
+  });
+  it('does not take it again when the lock is lost for over leaveMs and it is found in the same place', () => {
+    const { fired, state } = run([...away(2000), ...seq(3300, 5000, (t) => plain(t, { hash: HASH_C }))], takenPlain().state);
+    expect(fired).toEqual([]);
+    expect(state.phase).toBe('duplicate');
+  });
+  it('takes a plain page found somewhere else', () => {
+    const { fired } = run([...away(2000), ...seq(3300, 3000, (t) => plain(t, { hash: HASH_B, quad: elsewhere }))], takenPlain().state);
+    expect(fired).toHaveLength(1);
+  });
+  it('takes a page with detail put in the same place, a new look being a new page', () => {
+    const { fired } = run([...away(2000), ...seq(3300, 3000, (t) => plain(t, { hash: HASH_B, detail: DETAILED }))], takenPlain().state);
+    expect(fired).toHaveLength(1);
+  });
+  it('a page with detail is still known by its look, not its place', () => {
+    const detailed = run(seq(0, 1500, (t) => plain(t, { detail: DETAILED }))).state;
+    const { fired } = run([...away(2000), ...seq(3300, 3000, (t) => plain(t, { hash: HASH_B }))], detailed);
+    expect(fired).toHaveLength(1);
+  });
+  it('a plain page removed from the scan is taken again in the same place, and one brought back by Undo is not', () => {
+    const removed = keepTaken(searchAgain(takenPlain().state), []);
+    expect(run(seq(0, 1500, (t) => plain(t, { hash: HASH_B })), removed).fired).toHaveLength(1);
+    const undone = keepTaken(removed, [HASH_A]);
+    expect(run(seq(0, 1500, (t) => plain(t, { hash: HASH_B })), undone).fired).toEqual([]);
+  });
+  it('the shutter on a plain page remembers where it lies', () => {
+    const shot = markTaken(INITIAL_CAPTURE_STATE, HASH_A, plain(0));
+    const { fired } = run([...away(0), ...seq(1300, 3000, (t) => plain(t, { hash: HASH_B }))], shot);
+    expect(fired).toEqual([]);
+  });
+  it('a fire while paused remembers no place', () => {
+    let state = INITIAL_CAPTURE_STATE;
+    for (const f of seq(0, 1500, (t) => plain(t))) state = stepCapture(state, f, undefined, false).state;
+    expect(state.plainPlaces).toEqual([]);
+  });
+  it('a page taken plain stays plain while the light lifts its detail a little', () => {
+    const taken = run(seq(0, 1500, (t) => plain(t, { detail: 0.055 }))).state;
+    const { fired, state } = run(seq(1533, 3000, (t) => plain(t, { hash: HASH_B, detail: 0.07 })), taken);
+    expect(fired).toEqual([]);
+    expect(state.phase).toBe('waitingForChange');
+    expect(run([...away(5000), ...seq(6300, 3000, (t) => plain(t, { hash: HASH_C, detail: 0.07 }))], state).fired).toEqual([]);
+  });
+  it('the same place whichever corner the page is found from, and a little off', () => {
+    const turned = [...here.slice(1), here[0]] as Quad;
+    const nudged = pageQuad(0.05, 0.05, 0.5);
+    for (const quad of [turned, nudged]) {
+      expect(run([...away(2000), ...seq(3300, 3000, (t) => plain(t, { hash: HASH_B, quad }))], takenPlain().state).fired).toEqual([]);
+    }
+  });
+  it('a state from before places, and frames without detail, keep the hash rule', () => {
+    const { plainPlaces: _, ...legacy } = searchAgain(run(seq(0, 1500, (t) => page(t))).state);
+    expect(run(seq(0, 3000, (t) => page(t, { hash: HASH_B })), legacy).fired).toHaveLength(1);
+    expect(run(seq(0, 3000, (t) => page(t, { hash: HASH_A_NOISY })), legacy).fired).toEqual([]);
+  });
+});

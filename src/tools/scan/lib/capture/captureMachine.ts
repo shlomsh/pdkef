@@ -18,6 +18,7 @@ import {
   type CaptureState,
   type CaptureStep,
   type FrameObservation,
+  type PlainPlace,
 } from './types.ts';
 
 export const INITIAL_CAPTURE_STATE: CaptureState = {
@@ -26,6 +27,7 @@ export const INITIAL_CAPTURE_STATE: CaptureState = {
   holdSince: null,
   lastCaptureHash: null,
   takenHashes: [],
+  plainPlaces: [],
   lastT: null,
   prevQuad: null,
   lostSince: null,
@@ -43,12 +45,35 @@ const blend = (old: Quad, next: Quad, alpha: number): Quad =>
 export const TAKEN_MEMORY = 50;
 const remember = (taken: readonly string[] | undefined, hash: string) =>
   [...(taken ?? []).filter((h) => h !== hash), hash].slice(-TAKEN_MEMORY);
-const alreadyTaken = (state: CaptureState, hash: string, params: CaptureParams) =>
-  (state.takenHashes ?? []).some((taken) => hashDistance(hash, taken) <= params.changeDistance);
+/** Each corner of `a` lies within `within` of some corner of `b`, whichever corner the detector started from. */
+const samePlace = (a: Quad, b: Quad, within: number) => a.every((p) => b.some((q) => dist(p, q) <= within));
+const isPlain = (seen: Pick<FrameObservation, 'detail'>, params: CaptureParams) =>
+  seen.detail !== undefined && seen.detail < params.plainDetail;
+/** Plain enough to be the plain page taken there: a looser bar than taking one as plain, so it does not flicker. */
+const stillPlain = (seen: Pick<FrameObservation, 'detail'>, params: CaptureParams) =>
+  seen.detail !== undefined && seen.detail < params.plainDetailHeld;
+/** A plain page taken is remembered by where it lay, beside its hash (SCAN-23). */
+const rememberPlace = (places: readonly PlainPlace[] | undefined, hash: string, quad: Quad) =>
+  [...(places ?? []).filter((p) => p.hash !== hash), { hash, quad }].slice(-TAKEN_MEMORY);
+/** Taken already: its hash is near a page taken, or it is plain and lies where a plain page taken (still in the scan)
+ * lay, since a plain page's hash follows the light. */
+const alreadyTaken = (state: CaptureState, obs: FrameObservation, params: CaptureParams) => {
+  const taken = state.takenHashes ?? [];
+  if (taken.some((hash) => hashDistance(obs.hash, hash) <= params.changeDistance)) return true;
+  const quad = obs.quad;
+  return quad !== null && stillPlain(obs, params)
+    && (state.plainPlaces ?? []).some((p) => taken.includes(p.hash) && samePlace(quad, p.quad, params.samePlace));
+};
+
+/** The plain page just taken still lies where it was taken: a new hash is the light, not a turned page. */
+const stillLies = (state: CaptureState, obs: FrameObservation, params: CaptureParams) => {
+  const last = (state.plainPlaces ?? []).find((p) => p.hash === state.lastCaptureHash);
+  return last !== undefined && obs.quad !== null && stillPlain(obs, params) && samePlace(obs.quad, last.quad, params.samePlace);
+};
 
 /** A fresh search that keeps the pages taken: after the page has been gone leaveMs, or when the camera restarts. */
 export function searchAgain(state: CaptureState): CaptureState {
-  return { ...INITIAL_CAPTURE_STATE, lastCaptureHash: state.lastCaptureHash, takenHashes: state.takenHashes ?? [] };
+  return { ...INITIAL_CAPTURE_STATE, lastCaptureHash: state.lastCaptureHash, takenHashes: state.takenHashes ?? [], plainPlaces: state.plainPlaces ?? [] };
 }
 
 /** Only the pages still in the scan count as taken: one removed or being retaken can be taken again, and one brought
@@ -78,7 +103,8 @@ export function stepCapture(
       if (obs.t - lostSince >= params.leaveMs) return { state: { ...searchAgain(state), lastT: obs.t }, capture: null };
       return { state: { ...base, lostSince }, capture: null };
     }
-    const differs = state.lastCaptureHash !== null && hashDistance(obs.hash, state.lastCaptureHash) > params.changeDistance;
+    const differs = state.lastCaptureHash !== null && hashDistance(obs.hash, state.lastCaptureHash) > params.changeDistance
+      && !stillLies(state, obs, params);
     if (state.phase === 'waitingForChange' && !differs) return { state: { ...base, lostSince: null }, capture: null };
     // Carry on as if searching, with this frame; a page taken earlier is caught below and stays duplicate.
     // A duplicate keeps following its corners, so the outline does not snap back when it stays one.
@@ -97,7 +123,7 @@ export function stepCapture(
   const sharp = obs.sharpness >= params.minSharpness;
   const next = { ...current, smoothed, lastT: obs.t, prevQuad: obs.quad, lostSince: null };
 
-  if (alreadyTaken(current, obs.hash, params)) {
+  if (alreadyTaken(current, obs, params)) {
     return { state: { ...next, phase: 'duplicate', holdSince: null, focusAnchor: null, settledSince: null }, capture: null };
   }
   if (!sharp) return { state: { ...next, phase: 'searching', holdSince: null, focusAnchor: null, settledSince: null }, capture: null };
@@ -113,16 +139,23 @@ export function stepCapture(
   const focusAnchor = moved ? obs.focus : anchor;
   const settledSince = moved ? obs.t : (current.settledSince as number);
   if (obs.t - holdSince >= params.holdMs && obs.t - settledSince >= params.settleMs) {
-    return { state: { ...next, phase: 'waitingForChange', holdSince: null, focusAnchor: null, settledSince: null, lastCaptureHash: obs.hash, takenHashes: shoots ? remember(current.takenHashes, obs.hash) : current.takenHashes }, capture: smoothed };
+    const remembered = shoots ? { takenHashes: remember(current.takenHashes, obs.hash), plainPlaces: isPlain(obs, params) ? rememberPlace(current.plainPlaces, obs.hash, obs.quad) : current.plainPlaces } : {};
+    return { state: { ...next, phase: 'waitingForChange', holdSince: null, focusAnchor: null, settledSince: null, lastCaptureHash: obs.hash, ...remembered }, capture: smoothed };
   }
   return { state: { ...next, phase: 'holding', holdSince, focusAnchor, settledSince }, capture: null };
 }
 
 /** A shot the shutter took by hand, whatever the phase (a duplicate too): remember the page and wait for it to
- * change, so auto does not take it again. */
-export function markTaken(state: CaptureState, hash: string): CaptureState {
+ * change, so auto does not take it again. `seen`, the frame it was taken on, places a plain page. */
+export function markTaken(
+  state: CaptureState,
+  hash: string,
+  seen?: Pick<FrameObservation, 'quad' | 'detail'>,
+  params: CaptureParams = DEFAULT_CAPTURE_PARAMS,
+): CaptureState {
+  const plainPlaces = seen?.quad && isPlain(seen, params) ? rememberPlace(state.plainPlaces, hash, seen.quad) : state.plainPlaces;
   return {
-    ...state, phase: 'waitingForChange', lastCaptureHash: hash, takenHashes: remember(state.takenHashes, hash),
+    ...state, phase: 'waitingForChange', lastCaptureHash: hash, takenHashes: remember(state.takenHashes, hash), plainPlaces,
     holdSince: null, focusAnchor: null, settledSince: null, lostSince: null,
   };
 }

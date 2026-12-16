@@ -131,7 +131,7 @@ export async function attemptShot({ stateRef, keptRef, pending, lastObs, lastVie
     // a quad handed in is across the whole frame already; the machine's own is across what was on screen
     const { smoothed } = stateRef.current;
     const taken = quad === undefined ? smoothed && toFrame(smoothed, lastView.current) : quad;
-    if (byShutter && lastObs.current) stateRef.current = markTaken(stateRef.current, lastObs.current.hash);
+    if (byShutter && lastObs.current) stateRef.current = markTaken(stateRef.current, lastObs.current.hash, lastObs.current);
     const hash = stateRef.current.lastCaptureHash;
     pending.current = hash;
     const shot = await capture();
