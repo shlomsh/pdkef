@@ -25,7 +25,7 @@ Not a fit: batch or headless PDF processing with no browser involved, or server-
 ## Key Features
 - **Open Source**: The entire codebase is public under the MIT license - anyone can inspect exactly what runs on their device.
 - **Zero Uploads**: All processing is performed client-side using `@cantoo/pdf-lib`. Files are never sent to a server.
-- **Completely Free**: No signup, no paywall, no watermark and no limit of its own on file size or page count. Very large files depend on the device's memory.
+- **Completely Free**: No signup, no paywall, no watermark, no daily count and no quota on file size or page count. Very large files depend on the device's memory and speed.
 - **Optional Google Drive**: Files can be opened from or saved to the person's own Drive. They travel directly between their device and Google.
 - **Offline Capable**: Serves as a Progressive Web App (PWA) with a custom service worker (`public/sw.js`) that caches all code for offline use.
 - **Markdown available**: Every tool page, guide, and trust-anchor page also serves a plain-Markdown copy - append `.md` to the path (e.g. https://pdkef.com/sign.md), or request the page with `Accept: text/markdown`.

@@ -73,9 +73,10 @@ sections:
             job again. If it still finishes, your device did the work.
       - kind: 'prose'
         text: >-
-          On PDkef you may see a few small requests to its own addresses: anonymous page counts and
-          notes about how the tools are doing, and your rating if you give one. They never carry your
-          file or anything from inside it, and the <a href="/privacy/">privacy page</a> says more. A quiet list is a
+          On PDkef you will see small requests to its own addresses as you go, about half a kilobyte
+          each: anonymous page counts and notes about how the tools are doing. If something breaks, an
+          error report of a few kilobytes goes too, and if you rate a tool, your rating. None of them
+          is your file, and the <a href="/privacy/">privacy page</a> says more. A quiet list is a
           good sign rather than proof: for a full review, the
           <a href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">source
           is on GitHub</a>. If you are choosing between services, see
@@ -85,6 +86,10 @@ faq:
     answer: >-
       Yes. Open Merge on PDkef, choose your files, put them in order and download the result. The
       files are read and combined by your own browser.
+  - question: 'Is it really free?'
+    answer: >-
+      Yes. There is no pricing page, no paid plan, no account and no daily count. PDkef is open
+      source, and your own device does the work, so there are no processing servers to pay for.
   - question: 'Do these PDF tools work offline?'
     answer: >-
       Once a tool page and the fonts it needs have loaded, it keeps working with no connection. You
@@ -92,13 +97,14 @@ faq:
   - question: 'Does PDkef send anything at all?'
     answer: >-
       Yes: anonymous page counts and notes about how the tools are doing, such as whether one worked.
-      These never carry your file or anything from inside it, and error messages are scrubbed on your
-      device first. If you rate a tool, your stars and any note you choose to write are sent too.
+      Your file is never sent. If something breaks, an error report with technical details goes too,
+      scrubbed on your device first. If you rate a tool, your stars and any note you choose to write
+      are sent too.
   - question: 'Is opening from Google Drive an upload?'
     answer: >-
       Drive is optional. If you use it, the files you pick travel directly between your device and
       Google, and a finished file goes to your Drive only when you choose to save it there.
   - question: 'Is there a file size limit?'
     answer: >-
-      PDkef sets none for working on your files. Your device does the work, so the practical limit is
-      how much memory it has.
+      PDkef has no quota and no paid size tier. Your device does the work, so how large a file you can
+      handle depends on its memory and speed.
