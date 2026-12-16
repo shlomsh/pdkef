@@ -39,6 +39,15 @@ const dateOf = (day: string, locale: string) => {
 // note's hand-written place is English, so a localized country made the cards read in two formats.
 const placeOf = (n: PinnedNote) => [n.region, countryName(n.country ?? '', 'en')].filter(Boolean).join(', ');
 
+// The direction most of a comment's letters are written in, so "PDF" opening a Hebrew note does not turn it
+// left to right. With no letters (emoji, "10/10") it follows the page.
+const directionOf = (text: string) => {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  if (!letters) return undefined;
+  const rtl = text.match(/[\p{Script=Hebrew}\p{Script=Arabic}]/gu)?.length ?? 0;
+  return rtl * 2 > letters ? 'rtl' : 'ltr';
+};
+
 interface Props {
   /** Already the notes for this page's tool, newest first. */
   notes: readonly PinnedNote[];
@@ -73,7 +82,7 @@ function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, onT
   return (
     <li class={classes}>
       {n.comment && (
-        <p class={open ? styles.comment : `${styles.comment} ${styles.folded}`}>
+        <p dir={directionOf(n.comment)} class={open ? styles.comment : `${styles.comment} ${styles.folded}`}>
           {n.comment}
         </p>
       )}

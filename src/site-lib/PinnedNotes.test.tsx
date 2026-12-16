@@ -110,6 +110,12 @@ describe('PinnedNotes', () => {
     expect(open()).toEqual(['false', 'false', 'false']);
   });
 
+  it('reads a comment in the direction of most of its letters, and leaves one with no letters to the page', () => {
+    const dirs = ['Works great.', 'PDF מעולה, תודה!', 'I typed שלום and it worked.', '👌 10/10'];
+    mount(dirs.map((comment) => note('redact', comment)));
+    expect([...container!.querySelectorAll('li p:first-child')].map((p) => p.getAttribute('dir'))).toEqual(['ltr', 'rtl', 'ltr', null]);
+  });
+
   it('shows markup in a comment as text', () => {
     mount([note('redact', 'so <b>good</b>')]);
     expect(container!.querySelector('li b')).toBeNull();
