@@ -62,6 +62,41 @@ function openDocument(lib, bytes) {
   );
 }
 
+/**
+ * Opens a person's PDF with pdf.js, retrying once on a repaired copy when pdf.js rejects the document
+ * itself (a catalog that lost /Pages, which Merge repairs with pdf-lib before merging). pdf-lib is
+ * imported only on that path. A time limit, an abort, a password prompt, a file the repair cannot fix
+ * or a repair that throws all rethrow pdf.js's own error.
+ */
+async function openPdfWithRepair(lib, file, purpose, deadlineEvent) {
+  const attempt = async (bytes) => {
+    const loadingTask = openDocument(lib, bytes);
+    try {
+      const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose, limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', deadlineEvent, {
+        progress: pdfjsProgress(loadingTask),
+      });
+      return { loadingTask, pdf };
+    } catch (error) {
+      await loadingTask.destroy().catch(() => {}); // expected: the open already failed, teardown is best effort
+      throw error;
+    }
+  };
+  try {
+    return await attempt(await file.arrayBuffer());
+  } catch (error) {
+    if (error instanceof PdfOpenTimedOut || ['AbortException', 'PasswordException'].includes(error?.name)) throw error;
+    let repaired;
+    try {
+      const { loadPdfWithPages } = await import('./loadPdfPages.ts');
+      repaired = await loadPdfWithPages(await file.arrayBuffer());
+    } catch { // expected: nothing to repair, so the person gets pdf.js's own error below
+      throw error;
+    }
+    if (!repaired.repaired) throw error;
+    return attempt(repaired.bytes);
+  }
+}
+
 const TARGET_WIDTH = 150;
 
 /**
@@ -206,11 +241,7 @@ export async function renderThumbnailWithMeta(file, opts = {}) {
     return { ...(await renderPhoto(file, opts)), pageCount: 1 };
   }
   const lib = await getPdfjs();
-  const bytes = await file.arrayBuffer();
-  const loadingTask = openDocument(lib, bytes);
-  const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'thumbnails', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_thumbnails_open', {
-    progress: pdfjsProgress(loadingTask),
-  });
+  const { loadingTask, pdf } = await openPdfWithRepair(lib, file, 'thumbnails', 'deadline_thumbnails_open');
   try {
     const page = await pdf.getPage(1);
     const { dataUrl, width, height } = await renderPageToDataUrl(page, opts);
@@ -293,11 +324,7 @@ export function renderComparePreview(fileOrBlob, width = COMPARE_PREVIEW_WIDTH) 
 export async function openThumbnailSource(file) {
   if (isPhoto(file)) return openPhotoSource(file);
   const lib = await getPdfjs();
-  const bytes = await file.arrayBuffer();
-  const loadingTask = openDocument(lib, bytes);
-  const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'thumbnail_source', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_thumbnails_source', {
-    progress: pdfjsProgress(loadingTask),
-  });
+  const { loadingTask, pdf } = await openPdfWithRepair(lib, file, 'thumbnail_source', 'deadline_thumbnails_source');
   let destroyed = false;
 
   return {

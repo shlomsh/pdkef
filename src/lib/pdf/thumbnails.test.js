@@ -7,9 +7,12 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist';
 import '../../test/support/realPdfjs.ts';
 import { getPdfjs } from './loadPdfjs.js';
+import * as loadPdfPages from './loadPdfPages.ts';
+import { noPagesKey, noRoot } from '../../test/support/pdfPageTreeFixtures.ts';
 import { openThumbnailSource, renderPdfThumbnails, renderThumbnail, renderThumbnailWithMeta } from './thumbnails.js';
 
 vi.mock('pdfjs-dist', { spy: true });
+vi.mock('./loadPdfPages.ts', { spy: true });
 
 const PAGE_WIDTH = 612;
 const PAGE_HEIGHT = 792;
@@ -394,5 +397,37 @@ describe('thumbnails.js', () => {
       });
       expect(decodeSpy).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('a PDF whose catalog lost its page list', () => {
+  const asFile = (bytes) => new File([bytes], 'broken.pdf', { type: 'application/pdf' });
+
+  it('opens a source on the repaired copy: 3 pages, page 1 renders', async () => {
+    const source = await openThumbnailSource(asFile(noPagesKey()));
+    try {
+      expect(source.pageCount).toBe(3);
+      expect((await source.render(0)).startsWith(PNG)).toBe(true);
+    } finally {
+      await source.destroy();
+    }
+  });
+
+  it('renders the card thumbnail from the repaired copy', async () => {
+    const result = await renderThumbnailWithMeta(asFile(noPagesKey()));
+    expect(result.pageCount).toBe(3);
+    expect(result.dataUrl.startsWith(PNG)).toBe(true);
+    expect(result.width).toBe(150);
+  });
+
+  it('rejects with the pdf.js error when nothing can be repaired', async () => {
+    await expect(openThumbnailSource(asFile(noRoot()))).rejects.toMatchObject({ name: 'InvalidPDFException' });
+    await expect(renderThumbnailWithMeta(asFile(noRoot()))).rejects.toMatchObject({ name: 'InvalidPDFException' });
+  });
+
+  it('never loads the repair for a healthy PDF', async () => {
+    vi.mocked(loadPdfPages.loadPdfWithPages).mockClear();
+    await renderThumbnailWithMeta(pdfFile);
+    expect(loadPdfPages.loadPdfWithPages).not.toHaveBeenCalled();
   });
 });
