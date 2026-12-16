@@ -3,7 +3,9 @@ import {
   evaluatedModules,
   findBadIslandExports,
   findDanglingRefs,
+  findLiveStubRefs,
   findStubScripts,
+  keptStubList,
   isImportStub,
   isReexportStub,
   rewritePage,
@@ -120,6 +122,12 @@ describe('rewritePage: islands', () => {
     const sideEffect = '<astro-island component-url="/site/a.js" component-export="default"></astro-island>';
     expect(rewritePage(sideEffect, stubs).html).toBe(sideEffect);
   });
+  it('reports script stubs and island stubs apart', () => {
+    const html = `${script('/site/a.js')}<astro-island component-url="/site/Tool.js" component-export="default"></astro-island>`;
+    const out = rewritePage(html, stubs);
+    expect(out.removedScripts).toEqual(['/site/a.js']);
+    expect(out.removedIslands).toEqual(['/site/Tool.js']);
+  });
   it('counts a stub once per page even when several islands use it', () => {
     const island = '<astro-island component-url="/site/Tool.js" component-export="default"></astro-island>';
     expect(rewritePage(island + island, stubs).removed).toEqual(['/site/Tool.js']);
@@ -187,18 +195,53 @@ describe('findBadIslandExports', () => {
   });
 });
 
+describe('findLiveStubRefs', () => {
+  const code = { '/site/a.js': 'import"../shared/site.js";', '/site/Tool.js': 'export{t as default}from"../shared/sign-tool.js";', [SITE]: 'export{};' };
+  it('names an island whose component-url is still a re-export stub, and a script still on an import stub', () => {
+    const v = view({ pages: { '/': `${script('/site/a.js')}<astro-island component-url="/site/Tool.js" component-export="default"></astro-island>` }, code });
+    const problems = findLiveStubRefs(v);
+    expect(problems).toHaveLength(2);
+    expect(problems.join()).toContain('component-url /site/Tool.js');
+    expect(problems.join()).toContain('src /site/a.js');
+  });
+  it('passes when every reference lands on real code', () => {
+    const v = view({ pages: { '/': `${script(SITE)}<astro-island component-url="/shared/t.js" component-export="t"></astro-island>` }, code: { [SITE]: 'export{};', '/shared/t.js': 'export{a as t};' } });
+    expect(findLiveStubRefs(v)).toEqual([]);
+  });
+});
+
+describe('keptStubList', () => {
+  it('is the removed stub URLs as sorted, deduplicated, dist-relative paths', () => {
+    expect(keptStubList(['/site/b.js', '/site/a.js', '/site/b.js'])).toEqual(['site/a.js', 'site/b.js']);
+  });
+});
+
 describe('verifyDist', () => {
   const ok = view({ pages: { '/': script(SITE) }, code: { [SITE]: 'export{};' } });
-  it('passes a clean dist that dropped a stub', () => {
-    expect(verifyDist(ok, { removedCount: 3 })).toEqual([]);
+  it('passes a clean dist that dropped both kinds of stub', () => {
+    expect(verifyDist(ok, { removedScripts: 3, removedIslands: 2 })).toEqual([]);
   });
   it('fails a build where no stub was removed, saying the output shape changed', () => {
-    const problems = verifyDist(ok, { removedCount: 0 });
-    expect(problems).toHaveLength(1);
+    const problems = verifyDist(ok, { removedScripts: 0, removedIslands: 0 });
+    expect(problems).toHaveLength(2);
     expect(problems[0]).toMatch(/shape/i);
+  });
+  it('fails when only the island stubs stopped matching', () => {
+    const problems = verifyDist(ok, { removedScripts: 3, removedIslands: 0 });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/island/i);
+  });
+  it('fails when only the script stubs stopped matching', () => {
+    const problems = verifyDist(ok, { removedScripts: 0, removedIslands: 2 });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatch(/script/i);
+  });
+  it('fails when a page still names an island stub after the rewrite', () => {
+    const left = view({ pages: { '/': '<astro-island component-url="/site/Tool.js" component-export="default"></astro-island>' }, code: { '/site/Tool.js': 'export{t as default}from"../shared/x.js";', '/shared/x.js': 'export{};' } });
+    expect(verifyDist(left, { removedScripts: 1, removedIslands: 1 }).join()).toContain('/site/Tool.js');
   });
   it('gathers every kind of problem', () => {
     const bad = view({ pages: { '/': script('/site/a.js') + script('/site/gone.js') }, code: { '/site/a.js': 'import"./x.js";' } });
-    expect(verifyDist(bad, { removedCount: 1 }).length).toBeGreaterThanOrEqual(2);
+    expect(verifyDist(bad, { removedScripts: 1, removedIslands: 1 }).length).toBeGreaterThanOrEqual(2);
   });
 });

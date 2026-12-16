@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pageHash } from './pageHash.mjs';
 import { describe, expect, it } from 'vitest';
-import { brotliSizes, KNOWN_ORPHANS, closureBytes, findBudgetFailures, findForeignIslands, checkPrecache, findMissingFiles, findMissingIslands, findOrphanedAssets, findUnhandledAssets, installPaths, installUrls, largestPageInstall, manifestIdentityProblems, distFontUrls, repoOnlyProblems, TOOL_ISLAND } from './check-precache-budget.mjs';
+import { brotliSizes, KNOWN_ORPHANS, closureBytes, findBudgetFailures, findForeignIslands, checkPrecache, findMissingFiles, findMissingIslands, findOrphanedAssets, findUnhandledAssets, installPaths, installUrls, largestPageInstall, manifestIdentityProblems, distFontUrls, repoOnlyProblems, TOOL_ISLAND, readKeptStubs } from './check-precache-budget.mjs';
 
 const sizes = { '/a.js': 600, '/b.js': 500, '/PdfAlpha.1.js': 300, '/PdfBeta.2.js': 400, '/shell.js': 100 };
 const budgets = { shell: 1000, tool: 1000, home: 1000, other: 1000, install: 5000 };
@@ -385,5 +385,41 @@ describe('MEM-25: stable-name folders', () => {
     expect(f).toHaveLength(2);
     expect(f[0]).toContain('site/lost.js');
     expect(f[1]).toContain('shared/lost.js');
+  });
+});
+
+describe('MEM-41: kept stubs are named by dist/kept-stubs.json', () => {
+  const withDist = (files) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kept-stubs-'));
+    for (const [name, text] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+      fs.writeFileSync(path.join(dir, name), text);
+    }
+    return dir;
+  };
+  it('reads the list as a set of dist-relative paths', () => {
+    const r = readKeptStubs(withDist({ 'kept-stubs.json': '["site/a.js","site/b.js"]', 'site/a.js': 'import"../shared/x.js";', 'site/b.js': 'export{t as default}from"../shared/x.js";' }));
+    expect(r.problems).toEqual([]);
+    expect([...r.kept]).toEqual(['site/a.js', 'site/b.js']);
+  });
+  it('fails, rather than reading an empty list, when the file is missing, unparseable or not a list of strings', () => {
+    for (const text of [undefined, '{oops', '{"a":1}', '[1,2]']) {
+      const r = readKeptStubs(withDist(text === undefined ? {} : { 'kept-stubs.json': text }));
+      expect(r.problems).toHaveLength(1);
+      expect(r.problems[0]).toContain('kept-stubs.json');
+      expect(r.kept.size).toBe(0);
+    }
+  });
+  it('names a listed file that is gone, or that is real code now', () => {
+    const r = readKeptStubs(withDist({ 'kept-stubs.json': '["site/gone.js","site/real.js"]', 'site/real.js': 'console.log(1);' }));
+    expect(r.problems).toHaveLength(2);
+    expect(r.problems.join()).toContain('site/gone.js');
+    expect(r.problems.join()).toContain('site/real.js');
+  });
+  it('a stub that is not on the list is an orphan, even if it is a one-line import', () => {
+    const kept = new Set(['site/named.js']);
+    const f = findOrphanedAssets({ astroFiles: ['site/named.js', 'site/dead.js'], shell: [], pages: {}, isKeptStub: (file) => kept.has(file) });
+    expect(f).toHaveLength(1);
+    expect(f[0]).toContain('site/dead.js');
   });
 });

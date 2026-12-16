@@ -173,6 +173,29 @@ export function findOrphanedAssets({ astroFiles, shell, pages, isKeptStub = () =
     .map((f) => `${f}: in dist/ (_astro, site or shared) but in no list of the install, so it is never cached for offline use (a closure walker gap; list it in KNOWN_ORPHANS with a reason only if nothing needs it)`);
 }
 
+// MEM-41: dropStubRequests.mjs names the stubs it kept in dist/kept-stubs.json. A missing or unreadable list is a
+// failure, never an empty list, and a listed file that is gone or no longer a stub is one too.
+export function readKeptStubs(dist) {
+  const none = (why) => ({ kept: new Set(), problems: [`kept-stubs.json: ${why} (written by scripts/dropStubRequests.mjs; run npm run build)`] });
+  let list;
+  try {
+    list = JSON.parse(fs.readFileSync(path.join(dist, 'kept-stubs.json'), 'utf8'));
+  } catch (error) {
+    return none(`cannot be read (${error.code ?? error.message})`);
+  }
+  if (!Array.isArray(list) || !list.every((f) => typeof f === 'string')) return none('is not a JSON array of dist-relative paths');
+  const problems = [];
+  for (const f of list) {
+    const file = path.join(dist, f);
+    if (!fs.existsSync(file)) problems.push(`kept-stubs.json: ${f} is listed but is not in dist/`);
+    else {
+      const code = fs.readFileSync(file, 'utf8');
+      if (isImportStub(code) === null && isReexportStub(code) === null) problems.push(`kept-stubs.json: ${f} is listed but is no longer a stub that only imports or re-exports`);
+    }
+  }
+  return { kept: new Set(list), problems };
+}
+
 // A tool page's own island entry chunk must be in its closure, or the tool cannot start offline.
 export function findMissingIslands({ pages, islands }) {
   const failures = [];
@@ -372,12 +395,15 @@ function main() {
   // MEM-47: linkClientSheets.mjs drops a page sheet the browser build's sheet holds whole, and the file stays
   // for a tab still holding the previous build's page. Kept like a stub: every rule is in an installed sheet.
   const installedRules = new Set(installUrls(manifest).filter((u) => u.endsWith('.css')).flatMap((u) => [...ruleKeys(fs.readFileSync(path.join(dist, u), 'utf8'))]));
+  // MEM-41: JS stubs are the ones named in dist/kept-stubs.json, not any one-line file. The CSS branch stays: a
+  // dropped page sheet is not a stub, so its rule coverage is the only thing that names it.
+  const keptStubs = readKeptStubs(dist);
   const isKeptStub = (file) => {
-    const code = fs.readFileSync(path.join(dist, file), 'utf8');
-    if (file.endsWith('.css')) return [...ruleKeys(code)].every((rule) => installedRules.has(rule));
-    return isImportStub(code) !== null || isReexportStub(code) !== null;
+    if (file.endsWith('.css')) return [...ruleKeys(fs.readFileSync(path.join(dist, file), 'utf8'))].every((rule) => installedRules.has(rule));
+    return keptStubs.kept.has(file);
   };
   const failures = checkPrecache({ shell: manifest.shell, pages: manifest.pages, islands, sizes, budgets: BUDGETS, astroFiles, isKeptStub });
+  failures.push(...keptStubs.problems);
   failures.push(...manifestIdentityProblems(manifest, {
     readPage: (url) => fs.readFileSync(path.join(dist, decodeURIComponent(fileOf(url)))),
     workerSource: fs.readFileSync(path.join(dist, 'sw.js'), 'utf8'),

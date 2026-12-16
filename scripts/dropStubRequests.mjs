@@ -14,7 +14,8 @@
  * (a failed <script type=module> load fires no handler of ours; a failed island import only logs).
  *
  * Pure decisions first (no file I/O), one thin function that reads dist and writes the pages, then the
- * checks over the final dist. A violation or a build that matched nothing exits non-zero.
+ * checks over the final dist. A violation, or a build in which either kind of stub matched nothing, exits
+ * non-zero. The stubs it kept are written to dist/kept-stubs.json (sorted, dist-relative) for check-precache-budget.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -100,10 +101,12 @@ export function evaluatedModules(html, stubs) {
 
 /**
  * `stubs` maps a file URL to `{ target }` (an import stub) or `{ target, exportName }` (a re-export stub).
- * Returns the page with its stub references replaced and the stub URLs it no longer asks for.
+ * Returns the page with its stub references replaced and the stub URLs it no longer asks for
+ * (`removed`, split into `removedScripts` and `removedIslands`).
  */
 export function rewritePage(html, stubs) {
-  const removed = new Set();
+  const removedScripts = new Set();
+  const removedIslands = new Set();
   const loaded = new Map(); // target -> whether the tag that loaded it was a stub
   let out = html.replace(SCRIPT_TAG, (tag, attrs) => {
     if (!isModuleSrc(attrs)) return tag;
@@ -111,12 +114,12 @@ export function rewritePage(html, stubs) {
     const stub = stubs.get(src);
     const target = resolved(stubs, src);
     if (loaded.has(target) && (stub || loaded.get(target))) {
-      if (stub) removed.add(src);
+      if (stub) removedScripts.add(src);
       return '';
     }
     loaded.set(target, Boolean(stub));
     if (!stub) return tag;
-    removed.add(src);
+    removedScripts.add(src);
     return tag.replace(attrs, setAttr(attrs, 'src', target));
   });
   out = out.replace(ISLAND_TAG, (tag) => {
@@ -124,12 +127,12 @@ export function rewritePage(html, stubs) {
     const stub = url === undefined ? undefined : stubs.get(url);
     const named = getAttr(tag, 'component-export');
     if (!stub?.exportName || (named !== undefined && named !== 'default')) return tag;
-    removed.add(url);
+    removedIslands.add(url);
     let next = setAttr(tag, 'component-url', stub.target);
     next = named === undefined ? next.replace(/>$/, ` component-export="${stub.exportName}">`) : setAttr(next, 'component-export', stub.exportName);
     return next;
   });
-  return { html: out, removed: [...removed] };
+  return { html: out, removed: [...removedScripts, ...removedIslands], removedScripts: [...removedScripts], removedIslands: [...removedIslands] };
 }
 
 // ---- checks over the final dist: `view` is { pages: Map<url, html>, code: Map<url, text>, urls: Set<url> } ----
@@ -195,12 +198,32 @@ export function findBadIslandExports(view) {
   return problems;
 }
 
-/** All problems the final dist has; an empty list is a pass. `removedCount` is how many stub references were dropped. */
-export function verifyDist(view, { removedCount }) {
-  const problems = [...findDanglingRefs(view), ...findStubScripts(view), ...findBadIslandExports(view)];
-  if (removedCount < 1) {
-    problems.push('no stub request was removed: either the build output shape changed (the stub file or tag patterns in scripts/dropStubRequests.mjs no longer match what astro build emits) or this step already ran on this dist');
+/** MEM-41: after the rewrite, no module script src or island component-url may still name a file that only imports or re-exports. */
+export function findLiveStubRefs(view) {
+  const problems = [];
+  const isStub = (code) => isImportStub(code) !== null || isReexportStub(code) !== null;
+  for (const [page, html] of view.pages) {
+    for (const tag of html.match(/<(?:script|astro-island)\b[^>]*>/g) ?? []) {
+      const [name, url] = tag.startsWith('<script') ? (isModuleSrc(tag) ? ['src', getAttr(tag, 'src')] : []) : ['component-url', getAttr(tag, 'component-url')];
+      const code = url === undefined ? undefined : view.code.get(url.split(/[?#]/)[0]);
+      if (code !== undefined && isStub(code)) problems.push(`${page}: ${name} ${url} still points at a stub that only imports or re-exports another file`);
+    }
   }
+  return problems;
+}
+
+/** The stub files pages no longer name, as the sorted dist-relative paths written to dist/kept-stubs.json (MEM-41). */
+export const keptStubList = (removedUrls) => [...new Set([...removedUrls].map((u) => u.replace(/^\//, '')))].sort();
+
+/**
+ * All problems the final dist has; an empty list is a pass. `removedScripts` and `removedIslands` are how many
+ * script and island stub references were dropped: each kind must have matched, or a half-working build stays green.
+ */
+export function verifyDist(view, { removedScripts, removedIslands }) {
+  const problems = [...findDanglingRefs(view), ...findStubScripts(view), ...findBadIslandExports(view), ...findLiveStubRefs(view)];
+  const shape = 'either the build output shape changed (the stub file or tag patterns in scripts/dropStubRequests.mjs no longer match what astro build emits) or this step already ran on this dist';
+  if (removedScripts < 1) problems.push(`no page script stub was removed: ${shape}`);
+  if (removedIslands < 1) problems.push(`no island stub was removed: ${shape}`);
   return problems;
 }
 
@@ -252,16 +275,22 @@ export function dropStubRequests(distDir) {
   const view = readView(distDir);
   const stubs = readStubs(view);
   const rewritten = new Map();
-  let removedCount = 0;
+  let removedScripts = 0;
+  let removedIslands = 0;
+  const removedUrls = new Set();
   for (const [page, html] of view.pages) {
     const out = rewritePage(html, stubs);
-    removedCount += out.removed.length;
+    removedScripts += out.removedScripts.length;
+    removedIslands += out.removedIslands.length;
+    for (const url of out.removed) removedUrls.add(url);
     rewritten.set(page, out.html);
     if (out.html !== html) fs.writeFileSync(path.join(distDir, page.slice(1), page.endsWith('/') ? 'index.html' : ''), out.html);
   }
-  const problems = [...findExecutionChanges(view.pages, rewritten, stubs), ...verifyDist(readView(distDir), { removedCount })];
+  const problems = [...findExecutionChanges(view.pages, rewritten, stubs), ...verifyDist(readView(distDir), { removedScripts, removedIslands })];
   if (problems.length > 0) throw new Error(`Stub requests: ${problems.length} problem(s)\n  ${problems.join('\n  ')}`);
-  console.log(`Stub requests: ${removedCount} stub requests dropped across ${[...rewritten].filter(([p, h]) => h !== view.pages.get(p)).length} pages, ${stubs.size} stub files kept for pages cached from the previous build.`);
+  // MEM-41: the kept stubs are named, not inferred; check-precache-budget excuses exactly these from its orphan check.
+  fs.writeFileSync(path.join(distDir, 'kept-stubs.json'), `${JSON.stringify(keptStubList(removedUrls))}\n`);
+  console.log(`Stub requests: ${removedScripts + removedIslands} stub requests (${removedScripts} script, ${removedIslands} island) dropped across ${[...rewritten].filter(([p, h]) => h !== view.pages.get(p)).length} pages, ${stubs.size} stub files kept for pages cached from the previous build.`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
