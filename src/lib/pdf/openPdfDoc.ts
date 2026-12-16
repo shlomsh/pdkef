@@ -40,6 +40,8 @@ export type OpenPdfDocOptions = {
   updateMetadata?: boolean;
   /** Skip pdf-lib's per-object yielding: for read-only inspection, never for a document we will edit. */
   fast?: boolean;
+  /** Default true. False keeps this open from reporting a page-tree or parse repair, for a second read of a file the tool's own open already reported. */
+  report?: boolean;
 };
 
 export type OpenedPdfDoc = {
@@ -83,7 +85,7 @@ async function openRepairedCopy(bytes: Uint8Array, options: OpenPdfDocOptions, f
     applied.push(name);
     try {
       const opened = await open(current, options);
-      reportError('pdf_tool_run', failure.add({ repaired_by: applied.join('+') }), 'pdf_repaired');
+      if (options.report !== false) reportError('pdf_tool_run', failure.add({ repaired_by: applied.join('+') }), 'pdf_repaired');
       // Page-tree recovery returns its own saved bytes; keep them, they carry the page tree the header-fixed copy lacks.
       return opened.repaired ? opened : { ...opened, bytes: current, repaired: true };
     } catch (error) {
@@ -96,7 +98,7 @@ async function openRepairedCopy(bytes: Uint8Array, options: OpenPdfDocOptions, f
 }
 
 async function open(bytes: Uint8Array, options: OpenPdfDocOptions): Promise<OpenedPdfDoc> {
-  const { encryption = 'throw', shouldUnlock, password, repair = false, updateMetadata, fast = false } = options;
+  const { encryption = 'throw', shouldUnlock, password, repair = false, updateMetadata, fast = false, report = true } = options;
   const lib = await getPdfLib();
   const base = {
     ...parsePace(),
@@ -132,7 +134,7 @@ async function open(bytes: Uint8Array, options: OpenPdfDocOptions): Promise<Open
   try {
     return { doc, bytes, repaired: false, pageCount: doc.getPageCount(), encrypted, unlocked };
   } catch (error) {
-    const recovered = await recoverPageTree(doc, lib);
+    const recovered = await recoverPageTree(doc, lib, report);
     if (recovered) return { ...recovered, encrypted, unlocked };
     throw error;
   }
@@ -156,17 +158,17 @@ function repairQuietly(doc: Doc, lib: PdfLib) {
 }
 
 /** The repaired document and its bytes, or null when the page list cannot be rebuilt. */
-async function recoverPageTree(doc: Doc, lib: PdfLib) {
+async function recoverPageTree(doc: Doc, lib: PdfLib, report: boolean) {
   // An encrypted file fails for its own reason; the encryption gate handles it.
   if (doc.isEncrypted) return null;
   const found = diagnosePageTree(doc, lib);
   if (!found) return null;
   if (!repairPageTree(doc, lib)) {
-    reportMaintenanceEvent(pdfPageTreeFailed(found.shape, found.roots), beaconMaintenanceTransport);
+    if (report) reportMaintenanceEvent(pdfPageTreeFailed(found.shape, found.roots), beaconMaintenanceTransport);
     return null;
   }
   const saved = await doc.save();
   // Counted only once the repaired bytes exist: a save that throws is a failure, reported by the caller.
-  reportMaintenanceEvent(pdfPageTreeRepaired(found.shape), beaconMaintenanceTransport);
+  if (report) reportMaintenanceEvent(pdfPageTreeRepaired(found.shape), beaconMaintenanceTransport);
   return { doc, bytes: saved, repaired: true, pageCount: doc.getPageCount() };
 }

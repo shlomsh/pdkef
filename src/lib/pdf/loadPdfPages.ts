@@ -8,8 +8,8 @@ import { openPdfDoc } from './openPdfDoc';
 
 type Bytes = ArrayBuffer | Uint8Array;
 
-export async function loadPdfWithPages(bytes: Bytes) {
-  const opened = await openPdfDoc(bytes, { encryption: 'ignore', repair: true });
+export async function loadPdfWithPages(bytes: Bytes, { report = true }: { report?: boolean } = {}) {
+  const opened = await openPdfDoc(bytes, { encryption: 'ignore', repair: true, report });
   return {
     doc: opened.doc,
     pageCount: opened.pageCount as number,

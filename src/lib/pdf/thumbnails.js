@@ -65,8 +65,8 @@ function openDocument(lib, bytes) {
 /**
  * Opens a person's PDF with pdf.js, retrying once on a repaired copy when pdf.js rejects the document
  * itself (a catalog that lost /Pages, which Merge repairs with pdf-lib before merging). pdf-lib is
- * imported only on that path. A time limit, an abort, a password prompt, a file the repair cannot fix
- * or a repair that throws all rethrow pdf.js's own error.
+ * imported only on that path. Any other failure (a time limit, an abort, a password prompt), a file the
+ * repair cannot fix or a repair that throws rethrows pdf.js's own error.
  */
 async function openPdfWithRepair(lib, file, purpose, deadlineEvent) {
   const attempt = async (bytes) => {
@@ -77,19 +77,22 @@ async function openPdfWithRepair(lib, file, purpose, deadlineEvent) {
       });
       return { loadingTask, pdf };
     } catch (error) {
+      // Not awaited: a hung pdf.js worker would otherwise hold back the rethrow, and the timeout report with it.
       // expected: the open already failed, so a failing teardown adds nothing to report
-      await loadingTask.destroy().catch(() => {});
+      void loadingTask.destroy().catch(() => {});
       throw error;
     }
   };
   try {
     return await attempt(await file.arrayBuffer());
   } catch (error) {
-    if (error instanceof PdfOpenTimedOut || ['AbortException', 'PasswordException'].includes(error?.name)) throw error;
+    // Only the structural rejections a lost page list produces; anything else is not worth a second read.
+    if (!['InvalidPDFException', 'FormatError'].includes(error?.name)) throw error;
     let repaired;
     try {
       const { loadPdfWithPages } = await import('./loadPdfPages.ts');
-      repaired = await loadPdfWithPages(await file.arrayBuffer());
+      // The tool's own open already reported this repair; this second read must not count it again.
+      repaired = await loadPdfWithPages(await file.arrayBuffer(), { report: false });
     } catch { // expected: nothing to repair, so the person gets pdf.js's own error below
       throw error;
     }

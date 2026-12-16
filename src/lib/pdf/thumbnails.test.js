@@ -8,11 +8,13 @@ import * as pdfjs from 'pdfjs-dist';
 import '../../test/support/realPdfjs.ts';
 import { getPdfjs } from './loadPdfjs.js';
 import * as loadPdfPages from './loadPdfPages.ts';
+import { reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry.ts';
 import { noPagesKey, noRoot } from '../../test/support/pdfPageTreeFixtures.ts';
 import { openThumbnailSource, renderPdfThumbnails, renderThumbnail, renderThumbnailWithMeta } from './thumbnails.js';
 
 vi.mock('pdfjs-dist', { spy: true });
 vi.mock('./loadPdfPages.ts', { spy: true });
+vi.mock('../telemetry/maintenanceTelemetry.ts', { spy: true });
 
 const PAGE_WIDTH = 612;
 const PAGE_HEIGHT = 792;
@@ -429,5 +431,32 @@ describe('a PDF whose catalog lost its page list', () => {
     vi.mocked(loadPdfPages.loadPdfWithPages).mockClear();
     await renderThumbnailWithMeta(pdfFile);
     expect(loadPdfPages.loadPdfWithPages).not.toHaveBeenCalled();
+  });
+
+  it('does not count the repair again: the tool\'s own open already reported it', async () => {
+    vi.mocked(reportMaintenanceEvent).mockClear();
+    const source = await openThumbnailSource(asFile(noPagesKey()));
+    await source.destroy();
+    expect(vi.mocked(reportMaintenanceEvent).mock.calls.map(([event]) => event)).toEqual([]);
+  });
+
+  it('does not try the repair for a failure that is not a lost page list', async () => {
+    vi.mocked(loadPdfPages.loadPdfWithPages).mockClear();
+    const failure = Object.assign(new Error('worker said no'), { name: 'UnknownErrorException' });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: pdf.js only rejects this way on its own bugs, which a fixture cannot produce
+    vi.mocked(pdfjs.getDocument).mockImplementationOnce(() => ({ promise: Promise.reject(failure), destroy: async () => {}, onProgress: null }));
+    await expect(openThumbnailSource(pdfFile)).rejects.toBe(failure);
+    expect(loadPdfPages.loadPdfWithPages).not.toHaveBeenCalled();
+  });
+
+  it('rejects with the original error even when pdf.js never finishes tearing the task down', async () => {
+    const failure = Object.assign(new Error('worker said no'), { name: 'UnknownErrorException' });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a hung pdf.js worker cannot be produced in jsdom
+    vi.mocked(pdfjs.getDocument).mockImplementationOnce(() => ({ promise: Promise.reject(failure), destroy: () => new Promise(() => {}), onProgress: null }));
+    const outcome = await Promise.race([
+      openThumbnailSource(pdfFile).then(() => 'opened', (error) => error),
+      new Promise((resolve) => setTimeout(resolve, 500, 'stalled')),
+    ]);
+    expect(outcome).toBe(failure);
   });
 });
