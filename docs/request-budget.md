@@ -109,7 +109,9 @@ survived in the HTTP cache.
 ### 2. Precache the tools a person uses, not the whole app
 
 - **Install** caches `/` as one document (`REQUIRED_URL`, which `root_unreachable` and
-  `root_mismatch` rely on; MEM-40: kept for the build check, no longer an offline fallback), the shell, and the closure of each tool page open at install time. The worker
+  `root_mismatch` rely on; MEM-40: kept for the build check, no longer an offline fallback) and the
+  closure of each tool page open at install time. The manifest's `shell` list is build-time data for the
+  budget guard only; the worker does not install it. The worker
   finds those pages itself with `clients.matchAll({ includeUncontrolled: true })`, which `sw.js` already
   uses, so the install needs no new message or per-page script URL.
 - **A tool opened later** is cached as it is used: its page and code go into the current cache on first
