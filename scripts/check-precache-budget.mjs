@@ -78,7 +78,10 @@ export const BUDGETS = {
   // 55 B larger (49,400 approved).
   // Launch: owner-approved rise (2026-12-15): one error class per case on three pillar bases (document, code,
   // work); /open/ carries the bases and the on-device store's three cases; measured 49,499 locally (49,600 approved).
-  other: 49_600, // was 49,400, 48,750, 48,650, 48,350, 47,800, 47,400, 46,800, 46,600, 46,500, 46,400, 46,300, 46,200, 45,600, 45,200, 44,200, 42,000 before MEM-48 (measured 35,329 for /open/, +19%)
+  // Owner-approved rise (2026-12-16): every time limit counts only visible, awake time (watchdog.ts's clock, also
+  // the editor's open limit), and error facts carry size and page-count bands; measured 49,843 for /open/ locally
+  // (50,000 approved, room for CI's larger build).
+  other: 50_000, // was 49,600, 49,400, 48,750, 48,650, 48,350, 47,800, 47,400, 46,800, 46,600, 46,500, 46,400, 46,300, 46,200, 45,600, 45,200, 44,200, 42,000 before MEM-48 (measured 35,329 for /open/, +19%)
   // Not headroom: a decision (MEM-15, MEM-35). The worker installs only the tools a person uses, so a first
   // visit costs the `/` document plus one page's closure: the heaviest of those (see installPaths) stays under this.
   // MEM-35 lowered it from the whole-app 5,000,000 (3,203,299 measured, 183 urls) to the single-page line.
