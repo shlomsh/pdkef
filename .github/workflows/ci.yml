@@ -1088,7 +1088,7 @@ jobs:
   # fails the run, and nothing needs it.
   timing-report:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     needs: [scope, checks, units, units-browser, browser-test-count, plan, site-build, typecheck, build, e2e, e2e-webkit, e2e-perf, scope-summary, font-guards, export-guards]
     if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) }}
     continue-on-error: true

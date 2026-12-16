@@ -24,7 +24,8 @@ function measure(run, jobs) {
   const passed = measured.filter((j) => j.conclusion === 'success');
   const seconds = (from, to) => (Date.parse(to) - Date.parse(from)) / 1000;
   const times = new Map(passed.map((j) => [j.name, seconds(j.started_at, j.completed_at)]));
-  if (passed.length && !measured.some((j) => FAILED.has(j.conclusion))) {
+  // A re-run moves run_started_at past the jobs it kept, so its wall time would read short.
+  if (passed.length && !(run.run_attempt > 1) && !measured.some((j) => FAILED.has(j.conclusion))) {
     times.set(WALL, Math.max(...passed.map((j) => seconds(run.run_started_at, j.completed_at))));
   }
   return times;
@@ -38,7 +39,12 @@ async function collect(getJson, repo, currentId) {
     const { jobs } = await getJson(`${base}/runs/${run.id}/jobs?per_page=100`);
     if (isFull(jobs)) runs.push(measure(run, jobs));
   };
-  if (currentId) await add(await getJson(`${base}/runs/${currentId}`));
+  if (currentId) {
+    const current = await getJson(`${base}/runs/${currentId}`);
+    if (current.head_branch === 'main') await add(current);
+    // Without tonight's own numbers, the table and warnings would only repeat last night's.
+    if (!runs.length) return null;
+  }
   const list = await getJson(`${base}/workflows/ci.yml/runs?branch=main&event=schedule&status=completed&per_page=100`);
   for (const run of list.workflow_runs) {
     if (runs.length === MAX_RUNS) break;
@@ -108,6 +114,10 @@ export async function main(argv = [], io = {}) {
     return 1;
   }
   const runs = await collect(getJson, env.GITHUB_REPOSITORY, env.GITHUB_RUN_ID);
+  if (!runs) {
+    log('ci-timings: this run is not a full run on main, so nothing compared');
+    return 0;
+  }
   const rows = compare(runs);
   const table = render(rows, runs.length);
   if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, table);

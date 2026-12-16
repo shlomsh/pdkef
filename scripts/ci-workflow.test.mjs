@@ -57,7 +57,7 @@ describe('ci.yml timing-report (QUAL-57)', () => {
     expect(report.if).toBe(jobs['narrowing-share'].if.replace('!cancelled() && ', "!cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && "));
     expect(report.needs).toContain('scope');
     expect(report['continue-on-error']).toBe(true);
-    expect(report['timeout-minutes']).toBe(5);
+    expect(report['timeout-minutes']).toBe(10);
     expect(report.permissions).toEqual({ actions: 'read', contents: 'read' });
     expect(Object.values(jobs).filter((j) => [].concat(j.needs ?? []).includes('timing-report'))).toEqual([]);
     expect(runs('timing-report')).not.toContain('npm ci');

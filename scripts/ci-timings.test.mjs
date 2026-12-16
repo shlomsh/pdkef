@@ -19,8 +19,8 @@ const job = (name, secs, conclusion = 'success') => ({
 });
 
 // A full nightly: `checks` and one e2e shard. Every run starts at START.
-const night = (id, { checks = 100, e2e = 100, extra = [], conclusion = 'success' } = {}) => ({
-  run: { id, conclusion, run_started_at: at(0) },
+const night = (id, { checks = 100, e2e = 100, extra = [], conclusion = 'success', branch = 'main', attempt = 1 } = {}) => ({
+  run: { id, conclusion, run_started_at: at(0), head_branch: branch, run_attempt: attempt },
   jobs: [job('checks', checks), job('e2e (1)', e2e), ...extra],
 });
 
@@ -41,7 +41,7 @@ async function report(past, current) {
   const text = out.join('\n');
   const row = (name) => text.split('\n').find((l) => l.startsWith(`| ${name} |`));
   const warnings = text.split('\n').filter((l) => l.startsWith('::warning title=CI is slower::'));
-  return { code, text, row, warnings, summary: fs.readFileSync(summary, 'utf8') };
+  return { code, text, row, warnings, summary: fs.existsSync(summary) ? fs.readFileSync(summary, 'utf8') : '' };
 }
 
 // Three recent nights at `recent` seconds of `checks`, then `count` at 100 s.
@@ -121,6 +121,25 @@ describe('ci-timings', () => {
     current.run.conclusion = null;
     const r = await report(nightsAt([150, 100, 100, 100, 100, 100]), current);
     expect(r.row('run wall time')).toBe(unchangedWall);
+  });
+
+  it('takes no wall time from a re-run, whose start moved past the jobs it kept', async () => {
+    const [first, ...rest] = [150, 150, 100, 100, 100, 100, 100].map((checks, i) => night(100 - i, { checks }));
+    first.run.run_attempt = 2;
+    const r = await report([first, ...rest]);
+    expect(r.row('checks')).toContain('slower');
+    expect(r.row('run wall time')).toBe('| run wall time | 100 s | 100 s | 0 s (0%) |');
+  });
+
+  it.each([
+    ['not full', night(200, { extra: [] })],
+    ['on a trial branch', night(200, { checks: 150, branch: 'trial' })],
+  ])('compares nothing when the run in progress is %s', async (kind, current) => {
+    if (kind === 'not full') current.jobs = [job('plan', 10, 'failure'), job('e2e', 0, 'skipped')];
+    const r = await report(history(150), current);
+    expect(r.code).toBe(0);
+    expect(r.text).toContain('nothing compared');
+    expect(r.warnings).toEqual([]);
   });
 
   it('lists no job the newest run no longer has', async () => {
