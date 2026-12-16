@@ -1,0 +1,47 @@
+---
+// The side-by-side grid of the one comparison page (SEO-67): one column per
+// product with PDkef's highlighted, one row per question, grouped. Every mark
+// carries its word ("Yes", "No") as text a screen reader, a crawler or an
+// assistant reads; an icon alone would say nothing to them.
+import { Check, Minus } from 'lucide-preact';
+
+type Cell = string | { yes: string } | { no: string };
+interface Props {
+  caption: string;
+  columns: string[];
+  groups: { title: string; rows: { label: string; cells: Cell[] }[] }[];
+}
+const { caption, columns, groups } = Astro.props;
+const read = (cell: Cell) => {
+  if (typeof cell !== 'string') return 'yes' in cell ? { mark: 'yes', note: cell.yes } : { mark: 'no', note: cell.no };
+  return cell === 'yes' || cell === 'no' ? { mark: cell, note: '' } : { mark: '', note: cell };
+};
+---
+
+<div class="cmx-scroll" role="region" aria-label={caption} tabindex="0">
+  <table class="cmx">
+    <caption>{caption}</caption>
+    <thead>
+      <tr>
+        <td></td>
+        {columns.map((column) => <th scope="col">{column}</th>)}
+      </tr>
+    </thead>
+    {groups.map((group) => (
+      <tbody>
+        <tr class="cmx-group"><th scope="rowgroup">{group.title}</th>{columns.map(() => <td></td>)}</tr>
+        {group.rows.map((row) => (
+          <tr>
+            <th scope="row">{row.label}</th>
+            {row.cells.map(read).map(({ mark, note }) => (
+              <td>
+                {mark && <span class={`cmx-mark cmx-${mark}`}>{mark === 'yes' ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Minus size={16} aria-hidden="true" />}<span class="cmx-word">{mark === 'yes' ? 'Yes' : 'No'}</span></span>}
+                {note && <span class="cmx-note">{note}</span>}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    ))}
+  </table>
+</div>

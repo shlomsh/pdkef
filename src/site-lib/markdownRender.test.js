@@ -147,6 +147,24 @@ describe('contentPageToMarkdown', () => {
     expect(md).toContain('| A | Paid. [Prices](https://example.com/pricing) |');
   });
 
+  it('says every mark of a comparison grid in words, and lists its cards', () => {
+    const blocks = [
+      {
+        kind: 'matrix',
+        caption: 'A grid',
+        columns: ['Ours', 'Theirs'],
+        groups: [{ title: 'Free', rows: [{ label: 'Merge', cells: [{ yes: 'No limit' }, 'Daily limit'] }, { label: 'OCR', cells: ['no', 'yes'] }, { label: 'Redact', cells: ['yes', { no: 'Paid only' }] }] }],
+      },
+      { kind: 'cards', items: [{ art: 'device', title: 'A card', body: 'What it says.' }] },
+    ];
+    const md = contentPageToMarkdown('a-guide', { ...page, sections: [{ ...page.sections[0], blocks }] });
+    expect(md).toContain('| Free | Ours | Theirs |');
+    expect(md).toContain('| Merge | Yes: No limit | Daily limit |');
+    expect(md).toContain('| OCR | No | Yes |');
+    expect(md).toContain('| Redact | Yes | No: Paid only |');
+    expect(md).toContain('- **A card**: What it says.');
+  });
+
   it('renders headings, blocks by kind, the CTA link, and FAQ', () => {
     const md = contentPageToMarkdown('a-guide', page);
     expect(md).toContain('# A guide');

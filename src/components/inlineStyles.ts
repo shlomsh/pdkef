@@ -12,11 +12,15 @@
 import compareFigureCss from './compareFigure.css?inline';
 import toolExamplesCss from './toolExamples.css?inline';
 import theOCss from './theO.css?inline';
+import comparisonCss from './comparison.css?inline';
 import { cspSha256 } from '../site-lib/cspHash.js';
 import { theOTimelineCss } from '../site-lib/theOTimeline';
 
 /** What CompareFigure.astro emits: ?inline, so the build minifies it and the hash covers the shipped text. */
 export const compareFigureStyle = compareFigureCss;
+
+/** What ContentPage.astro emits for a comparison grid or its cards. */
+export const comparisonStyle = comparisonCss;
 
 /** What ToolExamplesCard.astro emits. */
 export const toolExamplesStyle = toolExamplesCss;
@@ -38,6 +42,8 @@ export function registerContentPageStyles(
 ): void {
   const hasFigure = entry.data.sections.some((section) => section.blocks.some((block) => block.kind === 'compareFigure'));
   if (hasFigure) registerInlineStyle(csp, compareFigureStyle);
+  const hasComparison = entry.data.sections.some((section) => section.blocks.some((block) => block.kind === 'matrix' || block.kind === 'cards'));
+  if (hasComparison) registerInlineStyle(csp, comparisonStyle);
 }
 
 /** A tool page with `examples` carries toolExamplesStyle, plus compareFigureStyle for a compare figure. */

@@ -676,22 +676,24 @@ iLovePDF's desktop page offers a free PDF reader, and its phone app is free to d
 file limit does not answer "free as often as you like". Neither Smallpdf's pricing table nor its Windows
 page says whether the desktop app is paid, so the page claims nothing about it.
 
-**Editing.** The checked date appears in the header comment, the kicker, table captions and FAQ
-answers: move them together. The tables, the verdict and the FAQ repeat facts, so change every copy.
-In single-quoted YAML an apostrophe is written twice (a script edit once dropped them all). Cells hold
-at most 220 readable characters, tables eight rows. The "Last updated" line comes from git.
+**The grid.** The page leads with one `matrix` block (rows are questions, columns are products,
+PDkef first), made for assistants and crawlers: keep cells short, and let "yes" and "no" carry their
+word. Its first group is merge, compress, sign and redact, the four most used (Shlomi, 2026-12-16):
+keep their limits per tool, and say so where paid is no different. iLovePDF's per-tool numbers are
+under "Compare the plans" (read the page's `textContent`), Sejda states a different limit on each tool
+page, and Adobe's redaction row is in the comparison table on its plans page.
+
+**Editing.** The checked date appears in the header comment, the kicker, the grid's caption and FAQ
+answers: move them together. The grid, the cards, the verdict and the FAQ repeat facts, so change
+every copy.
+In single-quoted YAML an apostrophe is written twice (a script edit once dropped them all). A grid cell holds
+at most 30 characters, a table cell 220. The "Last updated" line comes from git.
 
 **Before publishing.** Build, `check:guidance`, `test:seo`, `check:push`; look at the page at phone and
 desktop width; have a fresh reviewer check each claim against its source. Shlomi approves the push,
 and asks for any indexing request.
 
 ---
-
-The first table is merge, compress, sign and redact, the four most used (Shlomi, 2026-12-16): keep
-their limits per tool, and say so where paid is no different. iLovePDF's per-tool numbers are under
-"Compare the plans" (read the page's `textContent`), Sejda states a different limit on each tool page,
-and Adobe's redaction row is in the comparison table on its plans page.
-
 
 ## 7. Reference: the positioning review protocol (SEO-11)
 

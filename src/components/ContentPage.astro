@@ -2,13 +2,16 @@
 // The static renderer shared by English and localized documentation routes.
 import FeatureCard from './FeatureCard.astro';
 import CardDecor from './CardDecor.astro';
+import CompareCards from './CompareCards.astro';
 import CompareFigure from './CompareFigure.astro';
+import CompareMatrix from './CompareMatrix.astro';
 import CompareTable from './CompareTable.astro';
 import ContentImage from './ContentImage.astro';
 import ContentTable from './ContentTable.astro';
 import OtherGuides from './OtherGuides.astro';
 import { CONTENT_ICONS } from '../data/contentIcons';
 import { guides } from '../data/contentPages.js';
+import { comparisonStyle } from './inlineStyles';
 import { CONTENT_FLOW_CLASS, CONTENT_PARAGRAPH_CLASS, STEP_ITEM_CLASS, STEP_LIST_CLASS, STEP_NUMBER_CLASS, STEP_TEXT_CLASS, renderInline } from '../site-lib/contentMarkup';
 import type { DocumentationShellMessages } from '../i18n/documentationMessages';
 
@@ -23,9 +26,17 @@ const isDeviceGuide = guides.some((guide) => guide.href === englishHref);
 const COLUMNS = 'space-layout-gap grid grid-cols-3 max-[768px]:grid-cols-1';
 ---
 
-{page.sections.map((section: any) => (
-  <FeatureCard density="flow" variant={section.variant} class="relative isolate overflow-hidden">
-    <CardDecor sketch={section.sketch} icon={CONTENT_ICONS[section.icon as keyof typeof CONTENT_ICONS]} iconPos={section.iconPos} iconSize={280} />
+{page.sections.some((section: any) => section.blocks.some((block: any) => block.kind === 'matrix' || block.kind === 'cards')) && <style is:inline set:html={comparisonStyle}></style>}
+
+{page.sections.map((section: any) => {
+  const wide = section.variant === 'wide';
+  const Frame: any = wide ? 'section' : FeatureCard;
+  const frame = wide
+    ? { class: 'mx-auto mt-6 box-border w-full max-w-[1080px] px-6' }
+    : { density: 'flow', variant: section.variant, class: 'relative isolate overflow-hidden' };
+  return (
+  <Frame {...frame}>
+    {!wide && <CardDecor sketch={section.sketch} icon={CONTENT_ICONS[section.icon as keyof typeof CONTENT_ICONS]} iconPos={section.iconPos} iconSize={280} />}
     <span class="mb-2 inline-block text-[0.72rem] font-bold uppercase text-[var(--color-primary-text)]" set:html={renderInline(section.kicker)} />
     <h2 class="type-section space-heading-content mt-0 text-[var(--color-text)]" set:html={renderInline(section.heading)} />
     <div class={CONTENT_FLOW_CLASS}>
@@ -37,11 +48,14 @@ const COLUMNS = 'space-layout-gap grid grid-cols-3 max-[768px]:grid-cols-1';
         {block.kind === 'image' && <ContentImage {...block} />}
         {block.kind === 'compareFigure' && <CompareFigure {...block} />}
         {block.kind === 'table' && <ContentTable {...block} />}
+        {block.kind === 'matrix' && <CompareMatrix {...block} />}
+        {block.kind === 'cards' && <CompareCards items={block.items} />}
         {block.kind === 'columns' && <div class={COLUMNS}>{block.items.map((column: any) => { const ColumnIcon = CONTENT_ICONS[column.icon as keyof typeof CONTENT_ICONS]; return <div class="flex flex-col gap-2"><div class="type-card mb-1 flex items-center gap-2 text-[var(--color-text)]"><ColumnIcon size={17} class="text-[var(--color-primary-text)]" /><Fragment set:html={renderInline(column.title)} /></div><p class="type-body m-0 text-[var(--color-muted)]" set:html={renderInline(column.body, 'muted')} /></div>; })}</div>}
       </Fragment>
     ))}
     </div>
-  </FeatureCard>
-))}
+  </Frame>
+  );
+})}
 
 {isDeviceGuide && <OtherGuides currentHref={englishHref} locale={locale} labels={labels} resolveLink={resolveLink} />}

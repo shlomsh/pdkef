@@ -9,13 +9,13 @@
 # to the pricing page instead (Shlomi, 2026-12-16). Any figure below is what was read that
 # day. Where a company states a limit without a number, its own word is used.
 #
-# Who makes what, for the "Who is behind each tool" table:
+# Who makes what, for the "Paid for by" and "Open source" rows:
 #   ILOVEPDF, S.L. (ilovepdf.com/help/terms), Smallpdf AG (smallpdf.com/privacy), Adobe,
 #   geek software GmbH (pdf24.org footer), Sejda BV (sejda.com/terms), INTSIG (app listing).
 #   PDkef: MIT, the LICENSE file. None of the five PDF companies was found saying it
 #   watermarks free files, so the page claims nothing about that.
 #
-# CamScanner (in the scanning section; Shlomi, 2026-12-16)
+# CamScanner (in the scanning card; Shlomi, 2026-12-16)
 #   https://www.camscanner.com/faq           lists OCR (image to text) among its tools; removing the "Created by CamScanner" mark means buying the
 #                                            paid version or Premium
 #   https://play.google.com/store/apps/details?id=com.intsig.camscanner        contains ads, in-app purchases
@@ -35,17 +35,19 @@
 #                           Basic has Web only; Desktop and Mobile are Premium and Business
 #   ilovepdf.com/desktop    "Stay with our Free PDF Reader or subscribe to iLovePDF Desktop"
 #   play.google.com/store/apps/details?id=com.ilovepdf.www   in-app purchases; "Upgrade to Premium ... unlimited"
-# Merge, compress, sign and redact (the first table), 2026-12-16:
+# Merge, compress, sign and redact (the grid's first group), 2026-12-16:
 #   ilovepdf.com/pricing    the per-tool rows of "Compare the plans", Basic/Premium, are in the page's
 #                           textContent: files merge 25/500, compress 2/10, sign 3/5, redact 1/1; size
 #                           merge 100MB/4GB, compress 200MB/4GB, sign 50MB both, redact 400MB both
 #   smallpdf.com/pricing    merge, basic compression, sign, redact: "Daily download limit"
+#   smallpdf.com/download/windows  offline Windows tools; no price or free plan stated on the page
+#   adobe.com/acrobat/pdf-reader.html  free Reader for desktop: view, fill, sign, comment
 #   sejda.com/merge-pdf     free: 50 pages or 50 MB, 3 tasks an hour
 #   sejda.com/compress-pdf  free: 200 pages or 100 MB, 3 tasks an hour
 #   sejda.com/redact-pdf    free: 200 pages or 50 MB, 3 tasks an hour
 #   sejda.com/sign-pdf      "Free service for all documents", no number stated
 #   helpx.adobe.com (free limits)  with an account, fill and sign are free; other premium tools share
-#                           one free go every 30 days
+#                           one free go every 30 days; merge and compress are not on the free list
 #   adobe.com/acrobat/plans.html   "Redact sensitive information": not in Standard, in Pro and Studio
 #   tools.pdf24.org/en/sign-pdf and /redact-pdf   "No limits"; files removed within an hour
 # Source code, 2026-12-16: github.com/orgs/ilovepdf/repositories (API libraries and WordPress plugins) and
@@ -125,169 +127,78 @@ icon: 'Compass'
 kicker: 'Checked on 16 December 2026'
 h1: 'An iLovePDF or Smallpdf Alternative That Keeps Files on Your Device'
 subhead: >-
-  The companies here earn money from PDF tools, through paid plans, ads or both. PDkef is a free,
-  open source project with nothing to sell. It works on your file inside your browser, with no
-  upload, no account and no daily count.
+  Free, open source, no account, and your file never leaves your device. Here is what the others
+  limit on merge, compress, sign and redact, from their own pages.
 primaryCta:
   href: '/merge/'
   label: 'Try it with a merge'
 sections:
-  - sketch: 'arcs'
+  - variant: 'wide'
+    sketch: 'arcs'
     icon: 'Compass'
     iconPos: 'tr'
-    kicker: 'At a glance'
-    heading: 'Merge, compress, sign and redact: where free stops'
+    kicker: 'Side by side'
+    heading: 'PDkef next to iLovePDF, Smallpdf and the rest'
     blocks:
-      - kind: 'table'
-        caption: 'Free web versions, 16 December 2026, from each company''s pages. iLovePDF also calls free processing limited. Smallpdf''s help page says 2 conversions a day.'
-        stack: true
-        headers: ['Tool', 'Merge', 'Compress', 'Sign', 'Redact']
-        rows:
-          - - 'PDkef'
-            - 'No count or file limit'
-            - 'No limit, every setting free'
-            - 'No limit'
-            - 'No limit. Blacked-out text is gone from the file'
-          - - 'iLovePDF'
-            - '25 files, 100 MB a task. Paid: 500 files, 4 GB'
-            - '2 files, 200 MB a task. Paid: 10 files, 4 GB'
-            - '3 files, 50 MB a task. Paid: 5 files'
-            - '1 file, 400 MB, as on paid. Smart redaction is paid'
-          - - 'Smallpdf'
-            - 'Daily download limit'
-            - 'Daily download limit. Strong and batch compression are paid'
-            - 'Daily download limit'
-            - 'Daily download limit'
-          - - 'Adobe Acrobat'
-            - 'One go in 30 days, shared with other premium tools'
-            - 'One go in 30 days, shared with other premium tools'
-            - 'Fill and sign is free with an account'
-            - 'Paid only: Acrobat Pro or Studio'
-          - - 'PDF24'
-            - 'No limit, with ads'
-            - 'No limit on tasks, 1,000 MB a file, with ads'
-            - 'No limit, with ads'
-            - 'No limit, with ads'
-          - - 'Sejda'
-            - '50 pages or 50 MB, 3 tasks an hour'
-            - '200 pages or 100 MB, 3 tasks an hour'
-            - 'Its sign page says free for all documents'
-            - '200 pages or 50 MB, 3 tasks an hour'
-      - kind: 'table'
-        caption: 'The web versions, on 16 December 2026. I make PDkef.'
-        stack: true
-        headers: ['Tool', 'On the web, your file stays with you', 'Free, as often as you like', 'No ads and no paid plan']
-        rows:
-          - ['PDkef', 'Yes', 'Yes', 'Yes']
-          - ['iLovePDF', 'No, it is uploaded', 'No, its free plan says limited processing', 'No, ads and a Premium plan']
-          - ['Smallpdf', 'No, it is uploaded', 'No, 2 conversions a day', 'No, a Pro plan']
-          - ['Adobe Acrobat', 'No, it is uploaded', 'No, one premium task in 30 days with a free account', 'No, paid plans']
-          - ['PDF24', 'No, it is uploaded', 'Yes', 'No, ads pay for it']
-          - ['Sejda', 'No, it is uploaded', 'No, 3 tasks an hour on most tools', 'No, passes and plans']
-  - sketch: 'grid'
-    icon: 'Code2'
-    iconPos: 'cl'
-    kicker: 'Who is behind it'
-    heading: 'Commercial services, and one project open from end to end'
-    blocks:
-      - kind: 'table'
-        caption: 'Who makes each tool, how it is paid for, and what its licence lets you do'
-        stack: true
-        headers: ['Tool', 'Who makes it', 'How it is paid for', 'Licence to you']
-        rows:
-          - - 'PDkef'
-            - 'Me, as an open source project'
-            - 'It earns nothing. I cover the hosting: no plan, no ads'
-            - 'MIT: read, copy and change the code'
-          - - 'iLovePDF'
-            - 'ILOVEPDF S.L., a company'
-            - 'A Premium subscription, and ads'
-            - 'Closed source. Use only, and revocable'
-          - - 'Smallpdf'
-            - 'Smallpdf AG, a company'
-            - 'A Pro subscription'
-            - 'Closed source. Use only'
-          - - 'Adobe Acrobat'
-            - 'Adobe, a company'
-            - 'Acrobat subscriptions'
-            - 'Closed source. Licensed, not sold'
-          - - 'PDF24'
-            - 'geek software GmbH, a company'
-            - 'Google ads, which its privacy policy says can be targeted to your interests'
-            - 'A company''s product, free to use'
-          - - 'Sejda'
-            - 'Sejda BV, a company'
-            - 'Passes and subscriptions'
-            - 'Commercial. Its <a href="https://github.com/torakiki/sejda" target="_blank" rel="noopener noreferrer">PDF engine</a> is open source (AGPL)'
-  - sketch: 'waves'
-    icon: 'ListChecks'
-    iconPos: 'br'
-    kicker: 'Where free stops'
-    heading: 'The fine print behind free, from their own pages'
-    blocks:
-      - kind: 'table'
-        caption: 'From each company''s own pricing and terms pages on 16 December 2026. Prices and offers change, so follow the link for today''s.'
-        stack: true
-        headers: ['Tool', 'On the free plan', 'Paying adds', 'Renewing and cancelling']
-        rows:
-          - - 'PDkef'
-            - 'Every tool, as often as you like. No account, no watermark, nothing locked.'
-            - 'Nothing to pay for.'
-            - 'Nothing to cancel.'
-          - - 'iLovePDF'
-            - 'Per task: merge 25 files, compress 2, Word or OCR 1 file of 15 MB. No OCR when converting to Word or Excel, no advanced OCR or smart redaction. On a computer, only a PDF reader is free. Ads.'
-            - 'The desktop tools, all tools, merges of up to 500 files, up to 4 GB on most tools, no ads. <a href="https://www.ilovepdf.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
-            - 'Renews itself unless you cancel 7 days ahead.'
-          - - 'Smallpdf'
-            - 'A daily download limit on compressing, converting, merging, splitting, signing, redacting, protecting, even the PDF reader. Limited file size and app use.'
-            - 'Strong and batch compression, batch converting, text editing, unlimited downloads and app use. <a href="https://smallpdf.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
-            - 'The trial takes your payment details and charges when it ends. It renews itself, and ending early may cost a fee.'
-          - - 'Adobe Acrobat'
-            - 'Without an account, most web tools give one go. With a free account, filling and signing is free, and all premium tools together give one go every 30 days. Redaction needs Acrobat Pro.'
-            - 'A paid Acrobat plan. <a href="https://www.adobe.com/acrobat/plans.html" target="_blank" rel="noopener noreferrer">Current prices</a>'
-            - 'On a yearly plan paid monthly, cancelling after 14 days can cost a fee.'
-          - - 'PDF24'
-            - 'No daily count, with ads. Compressing takes up to 1,000 MB. Beyond personal use, the web tools require a data processing agreement before you upload other people''s personal data.'
-            - 'No paid plan for the PDF tools.'
-            - 'Nothing to cancel.'
-          - - 'Sejda'
-            - 'Page and hourly limits, limited uploads and limits per tool: on most web tools 3 tasks an hour, and 50-page merges, in the desktop app 3 tasks a day.'
-            - 'No hourly limits, several files at once, files up to 500 MB, OCR up to 100 pages. <a href="https://www.sejda.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
-            - 'Monthly and yearly plans renew themselves. The week pass does not.'
-  - sketch: 'grid'
+      - kind: 'matrix'
+        caption: 'Web versions, 16 December 2026, from each company''s pages. iLovePDF also calls free processing limited. Adobe''s use every 30 days needs a free account and covers all premium tools.'
+        columns: ['PDkef', 'iLovePDF', 'Smallpdf', 'Adobe', 'PDF24', 'Sejda']
+        groups:
+          - title: 'Free limits'
+            rows:
+              - label: 'Merge'
+                cells: [{ 'yes': 'No limit' }, '25 files, 100 MB', 'Daily limit', '1 use in 30 days', { 'yes': 'No limit' }, '3 an hour, 50 pages']
+              - label: 'Compress'
+                cells: [{ 'yes': 'No limit' }, '2 files, 200 MB', 'Daily limit, basic only', '1 use in 30 days', { 'yes': '1,000 MB a file' }, '3 an hour, 200 pages']
+              - label: 'Sign'
+                cells: [{ 'yes': 'No limit' }, '3 files (paid: 5)', 'Daily limit', { 'yes': 'With an account' }, { 'yes': 'No limit' }, { 'yes': 'No limit stated' }]
+              - label: 'Redact'
+                cells: [{ 'yes': 'No limit' }, '1 file, same as paid', 'Daily limit', { 'no': 'Paid only' }, { 'yes': 'No limit' }, '3 an hour, 200 pages']
+          - title: 'Your file'
+            rows:
+              - label: 'Stays on your device'
+                cells: ['yes', 'no', 'no', 'no', 'no', 'no']
+              - label: 'Removed from their servers'
+                cells: [{ 'yes': 'Never sent' }, 'In 2 hours', 'In 1 hour', 'Unless saved', 'In 1 hour', 'In 2 hours']
+              - label: 'Free desktop tools'
+                cells: [{ 'yes': 'Installable' }, { 'no': 'Reader only' }, 'Windows, price not stated', { 'yes': 'Reader, with signing' }, { 'yes': 'Windows' }, { 'yes': '3 tasks a day' }]
+          - title: 'Price and fine print'
+            rows:
+              - label: 'No paid plan'
+                cells: ['yes', 'no', 'no', 'no', 'yes', 'no']
+              - label: 'Paid for by'
+                cells: ['No one', 'Plans and ads', 'Pro plan', 'Subscriptions', 'Ads', 'Plans and passes']
+              - label: 'Stopping a plan'
+                cells: [{ 'yes': 'None to stop' }, '7 days ahead', 'Fee may apply', 'Fee after 14 days', { 'yes': 'None to stop' }, 'Auto-renews']
+              - label: 'Open source'
+                cells: [{ 'yes': 'MIT' }, 'no', 'no', 'no', 'Free to use', { 'no': 'Engine only' }]
+          - title: 'Where they do more'
+            rows:
+              - label: 'OCR to searchable text'
+                cells: ['no', 'yes', 'yes', 'yes', 'yes', 'yes']
+              - label: 'PDF to Word or Excel'
+                cells: ['no', 'yes', 'yes', 'yes', 'yes', 'yes']
+  - variant: 'wide'
+    sketch: 'grid'
     icon: 'ShieldCheck'
-    iconPos: 'tl'
-    kicker: 'Your file'
-    heading: 'Where your file goes, on the web, desktop and phone'
+    iconPos: 'cl'
+    kicker: 'Beyond the limits'
+    heading: 'Where PDkef goes further'
     blocks:
-      - kind: 'table'
-        caption: 'As each company said on its own pages and store listings. No app was installed to test it.'
-        stack: true
-        headers: ['Tool', 'Web', 'Desktop app', 'Phone']
-        rows:
-          - ['PDkef', 'Stays on your computer unless you save it to your own Drive', 'The same browser, or installed as an app', 'Stays on the phone, in its browser']
-          - ['iLovePDF', 'Uploaded, deleted within 2 hours, signed documents kept longer', 'Tools need Premium. Your computer, it says, except some online tools', 'On the phone or its servers, depending on the tool']
-          - ['Smallpdf', 'Uploaded, removed after one hour unless you save it', 'Windows: your PC, it says', 'Store listings: files are uploaded and may be collected']
-          - ['Adobe Acrobat', 'Uploaded, deleted unless you sign in to save it', 'Compresses on your computer, it says', 'Play listing: may collect files and documents']
-          - ['PDF24', 'Uploaded to servers in the EU, usually deleted after an hour', 'Windows: your PC, it says', 'No app of its own']
-          - ['Sejda', 'Uploaded, deleted after 2 hours', 'Your computer, it says', 'Not checked']
-  - sketch: 'arcs'
-    icon: 'ScanText'
-    iconPos: 'bl'
-    kicker: 'Scanning'
-    heading: 'A scanner without a watermark'
-    blocks:
-      - kind: 'prose'
-        text: >-
-          CamScanner, from INTSIG, is a well known scanner app with ads and a Premium upgrade, and it does more
-          than mine, reading text from a scan for one. Its own <a href="https://www.camscanner.com/faq" target="_blank" rel="noopener noreferrer">FAQ</a> says
-          that removing the "Created by CamScanner" mark from a PDF means paying. Its
-          <a href="https://play.google.com/store/apps/datasafety?id=com.intsig.camscanner" target="_blank" rel="noopener noreferrer">Google Play listing</a>
-          says the app may collect files and documents.
-      - kind: 'prose'
-        text: >-
-          <a href="/scan-to-pdf/">Scan to PDF</a> on PDkef runs in your phone's browser, puts no mark on your
-          pages and does not upload your photos.
+      - kind: 'cards'
+        items:
+          - art: 'device'
+            title: 'Your file never leaves'
+            body: 'No upload, so there is no copy on a server to delete later.'
+          - art: 'nocap'
+            title: 'No count, no cap'
+            body: 'Merge 5 files or 500. Your device''s memory is the only limit.'
+          - art: 'redact'
+            title: 'Redaction that removes, free'
+            body: 'Blacked-out text is gone from the file. At Adobe, redaction needs a paid plan.'
+          - art: 'scan'
+            title: 'Scans without a watermark'
+            body: 'CamScanner''s <a href="https://www.camscanner.com/faq" target="_blank" rel="noopener noreferrer">FAQ</a> says removing its mark means paying. <a href="/scan-to-pdf/">Scan to PDF</a> adds none.'
   - variant: 'highlight'
     sketch: 'rings'
     icon: 'ListChecks'
@@ -312,17 +223,6 @@ sections:
             - 'iLovePDF or Adobe. PDkef is for filling and signing your own copy'
           - - 'Work on a train or a plane'
             - 'PDkef once its tool page has loaded, or a desktop app'
-  - sketch: 'rings'
-    icon: 'ShieldCheck'
-    iconPos: 'tl'
-    kicker: 'What it costs'
-    heading: 'Free means free here'
-    blocks:
-      - kind: 'prose'
-        text: >-
-          There is no pricing page, no paid plan, no account and no daily count. PDkef is open
-          source, and your own device does the work, so there are no processing servers to pay for.
-          No fine print and no strings attached.
   - sketch: 'arcs'
     icon: 'ShieldCheck'
     iconPos: 'tr'
@@ -376,7 +276,7 @@ faq:
       sent to a server. It is free and open source, and needs no account.
   - question: 'Where do the free versions of these tools stop?'
     answer: >-
-      As of 16 December 2026: Smallpdf allows 2 conversions a day, Sejda 3 tasks an hour on most web tools,
+      As of 16 December 2026: Smallpdf allows 2 conversions a day, Sejda 3 web tasks an hour for merging, compressing and redacting,
       Adobe one premium task every 30 days with a free account, and iLovePDF shows ads and limits
       files and sizes per tool. PDF24 has no daily count and runs on ads, and beyond personal use its terms ask for a data processing agreement before uploading other people's personal data. PDkef has no count, no
       paid plan and no ads.

@@ -93,6 +93,21 @@ function blockToMarkdown(block) {
       const rows = block.rows.map((row) => `| ${row.map(inlineToMarkdown).join(' | ')} |`);
       return [block.caption, '', header, divider, ...rows].join('\n');
     }
+    case 'matrix': {
+      const word = (cell) => {
+        if (cell === 'yes' || cell === 'no') return cell === 'yes' ? 'Yes' : 'No';
+        if (typeof cell === 'string') return cell;
+        return 'yes' in cell ? `Yes: ${cell.yes}` : `No: ${cell.no}`;
+      };
+      const tables = block.groups.map((group) => [
+        `| ${group.title} | ${block.columns.join(' | ')} |`,
+        `| ${['', ...block.columns].map(() => '---').join(' | ')} |`,
+        ...group.rows.map((row) => `| ${row.label} | ${row.cells.map(word).join(' | ')} |`),
+      ].join('\n'));
+      return [block.caption, ...tables].join('\n\n');
+    }
+    case 'cards':
+      return block.items.map((item) => `- **${item.title}**: ${inlineToMarkdown(item.body)}`).join('\n');
     case 'steps':
       return block.items.map((item, i) => `${i + 1}. ${inlineToMarkdown(item)}`).join('\n');
     case 'checklist':

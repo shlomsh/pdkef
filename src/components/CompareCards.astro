@@ -1,0 +1,40 @@
+---
+// Short cards under the comparison grid (SEO-67): a small drawing, a title and
+// one or two sentences. The drawings are decoration, built from text and icons.
+import { CloudOff, FileText, Infinity as Endless } from 'lucide-preact';
+import { renderInline } from '../site-lib/contentMarkup';
+
+interface Props {
+  items: { art: 'device' | 'nocap' | 'redact' | 'scan'; title: string; body: string }[];
+}
+const { items } = Astro.props;
+---
+
+<div class="cmx-cards">
+  {items.map((item) => (
+    <article class="cmx-card">
+      <div class="cmx-art" aria-hidden="true">
+        {item.art === 'device' && (
+          <Fragment>
+            <div class="cmx-device"><span class="cmx-chip"><FileText size={14} />contract.pdf</span></div>
+            <span class="cmx-cloud"><CloudOff size={30} /></span>
+          </Fragment>
+        )}
+        {item.art === 'nocap' && (
+          <Fragment>
+            {['1', '2', '3'].map((n) => <span class="cmx-chip"><FileText size={14} />{n}</span>)}
+            <span class="cmx-endless"><Endless size={34} /></span>
+          </Fragment>
+        )}
+        {item.art === 'redact' && (
+          <div class="cmx-page"><i></i><i class="cmx-short"></i><b></b><i></i><i class="cmx-short"></i></div>
+        )}
+        {item.art === 'scan' && (
+          <div class="cmx-frame"><div class="cmx-page"><i></i><i></i><i class="cmx-short"></i><i></i></div></div>
+        )}
+      </div>
+      <h3>{item.title}</h3>
+      <p set:html={renderInline(item.body, 'muted')} />
+    </article>
+  ))}
+</div>

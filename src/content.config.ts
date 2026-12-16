@@ -110,8 +110,8 @@ const blocks = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('table'),
     caption: plain(20, 200),
-    headers: z.array(plain(2, 60)).min(2).max(5),
-    rows: z.array(z.array(cell).min(2).max(5)).min(2).max(8),
+    headers: z.array(plain(2, 60)).min(2).max(4),
+    rows: z.array(z.array(cell).min(2).max(4)).min(2).max(8),
     // On a phone, show each row as its own block with the headers as labels,
     // for a table whose later columns matter too much to sit off screen.
     stack: z.boolean().optional(),
@@ -121,6 +121,34 @@ const blocks = z.discriminatedUnion('kind', [
         ctx.addIssue({ code: 'custom', path: ['rows', index], message: 'must have one cell per column header' });
       }
     });
+  }),
+  // The comparison grid: 'yes' and 'no' draw a mark, { yes } and { no } a mark
+  // with words under it, any other text stands alone.
+  z.strictObject({
+    kind: z.literal('matrix'),
+    caption: plain(20, 200),
+    columns: z.array(plain(2, 20)).min(2).max(6),
+    groups: z.array(z.strictObject({
+      title: plain(3, 40),
+      rows: z.array(z.strictObject({
+        label: plain(3, 40),
+        cells: z.array(z.union([z.strictObject({ yes: plain(2, 30) }), z.strictObject({ no: plain(2, 30) }), plain(2, 30)])),
+      })).min(1).max(8),
+    })).min(1).max(5),
+  }).superRefine((matrix, ctx) => {
+    matrix.groups.forEach((group, g) => group.rows.forEach((row, r) => {
+      if (row.cells.length !== matrix.columns.length) {
+        ctx.addIssue({ code: 'custom', path: ['groups', g, 'rows', r, 'cells'], message: 'must have one cell per column' });
+      }
+    }));
+  }),
+  z.strictObject({
+    kind: z.literal('cards'),
+    items: z.array(z.strictObject({
+      art: z.enum(['device', 'nocap', 'redact', 'scan']),
+      title: plain(5, 40),
+      body: inline(20, 220),
+    })).min(2).max(4),
   }),
   listBlock('steps'),
   listBlock('checklist'),
@@ -175,7 +203,8 @@ const blocks = z.discriminatedUnion('kind', [
 ]);
 
 const section = z.strictObject({
-  variant: z.enum(['default', 'highlight']).default('default'),
+  /** 'wide' drops the card and takes the page's full width, for a grid. */
+  variant: z.enum(['default', 'highlight', 'wide']).default('default'),
   sketch,
   icon,
   iconPos,
