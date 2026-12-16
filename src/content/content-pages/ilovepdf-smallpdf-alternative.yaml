@@ -5,8 +5,8 @@
 # listings, read on 2026-12-16. Before changing a row, read the page again and move the
 # date, here and in the page text. "It says" marks what a company states about its app:
 # nobody here installed one or watched its traffic. What could not be read is left out.
-# No price is printed on the page: companies change them and run offers, so each row links
-# to the pricing page instead (Shlomi, 2026-12-16). Any figure below is what was read that
+# No price is printed on the page: companies change them and run offers, so the Sources section
+# links each pricing page instead (Shlomi, 2026-12-16). Any figure below is what was read that
 # day. Where a company states a limit without a number, its own word is used.
 #
 # Who makes what, for the "Paid for by" and "Open source" rows:
@@ -49,6 +49,7 @@
 #   helpx.adobe.com (free limits)  with an account, fill and sign are free; other premium tools share
 #                           one free go every 30 days; merge and compress are not on the free list
 #   adobe.com/acrobat/plans.html   "Redact sensitive information": not in Standard, in Pro and Studio
+#   adobe.com/acrobat/online.html  lists no free online redaction tool
 #   tools.pdf24.org/en/sign-pdf and /redact-pdf   "No limits"; files removed within an hour
 # Source code, 2026-12-16: github.com/orgs/ilovepdf/repositories (API libraries and WordPress plugins) and
 #   github.com/orgs/smallpdf/repositories, first page (utilities, forks, an embed plugin): neither
@@ -141,7 +142,7 @@ sections:
     heading: 'PDkef next to iLovePDF, Smallpdf and the rest'
     blocks:
       - kind: 'matrix'
-        caption: 'Web versions, 16 December 2026, from each company''s pages. iLovePDF also calls free processing limited. Adobe''s use every 30 days needs a free account and covers all premium tools.'
+        caption: 'Web unless noted, 16 December 2026, from each company''s pages. iLovePDF also calls free processing limited. Adobe''s use every 30 days needs a free account and covers all premium tools.'
         columns: ['PDkef', 'iLovePDF', 'Smallpdf', 'Adobe', 'PDF24', 'Sejda']
         groups:
           - title: 'Free limits'
@@ -151,7 +152,7 @@ sections:
               - label: 'Compress'
                 cells: [{ 'yes': 'No limit' }, '2 files, 200 MB', 'Daily limit, basic only', '1 use in 30 days', { 'yes': '1,000 MB a file' }, '3 an hour, 200 pages']
               - label: 'Sign'
-                cells: [{ 'yes': 'No limit' }, '3 files (paid: 5)', 'Daily limit', { 'yes': 'With an account' }, { 'yes': 'No limit' }, { 'yes': 'No limit stated' }]
+                cells: [{ 'yes': 'No limit' }, '3 files (paid: 5)', 'Daily limit', { 'yes': 'With an account' }, { 'yes': 'No limit' }, 'No limit stated']
               - label: 'Redact'
                 cells: [{ 'yes': 'No limit' }, '1 file, same as paid', 'Daily limit', { 'no': 'Paid only' }, { 'yes': 'No limit' }, '3 an hour, 200 pages']
           - title: 'Your file'
@@ -159,17 +160,17 @@ sections:
               - label: 'Stays on your device'
                 cells: ['yes', 'no', 'no', 'no', 'no', 'no']
               - label: 'Removed from their servers'
-                cells: [{ 'yes': 'Never sent' }, 'In 2 hours', 'In 1 hour', 'Unless saved', 'In 1 hour', 'In 2 hours']
+                cells: [{ 'yes': 'Never sent' }, '2 hours, signed docs longer', 'In 1 hour', 'Unless saved', 'In 1 hour', 'In 2 hours']
               - label: 'Free desktop tools'
                 cells: [{ 'yes': 'Installable' }, { 'no': 'Reader only' }, 'Windows, price not stated', { 'yes': 'Reader, with signing' }, { 'yes': 'Windows' }, { 'yes': '3 tasks a day' }]
           - title: 'Price and fine print'
             rows:
-              - label: 'No paid plan'
+              - label: 'No paid plan for PDF tools'
                 cells: ['yes', 'no', 'no', 'no', 'yes', 'no']
               - label: 'Paid for by'
-                cells: ['No one', 'Plans and ads', 'Pro plan', 'Subscriptions', 'Ads', 'Plans and passes']
+                cells: ['I cover hosting', 'Plans and ads', 'Pro plan', 'Subscriptions', 'Ads', 'Plans and passes']
               - label: 'Stopping a plan'
-                cells: [{ 'yes': 'None to stop' }, '7 days ahead', 'Fee may apply', 'Fee after 14 days', { 'yes': 'None to stop' }, 'Auto-renews']
+                cells: [{ 'yes': 'None to stop' }, '7 days ahead', 'Fee may apply', 'Yearly plan: fee after 14 days', { 'yes': 'None to stop' }, 'Plans renew, week pass not']
               - label: 'Open source'
                 cells: [{ 'yes': 'MIT' }, 'no', 'no', 'no', 'Free to use', { 'no': 'Engine only' }]
           - title: 'Where they do more'
@@ -189,7 +190,7 @@ sections:
         items:
           - art: 'device'
             title: 'Your file never leaves'
-            body: 'No upload, so there is no copy on a server to delete later.'
+            body: 'No upload, so there is no copy to delete later. Saving to your own Drive is your choice.'
           - art: 'nocap'
             title: 'No count, no cap'
             body: 'Merge 5 files or 500. Your device''s memory is the only limit.'

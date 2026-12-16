@@ -35,7 +35,7 @@ const read = (cell: Cell) => {
             <th scope="row">{row.label}</th>
             {row.cells.map(read).map(({ mark, note }) => (
               <td>
-                {mark && <span class={`cmx-mark cmx-${mark}`}>{mark === 'yes' ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Minus size={16} aria-hidden="true" />}<span class="cmx-word">{mark === 'yes' ? 'Yes' : 'No'}</span></span>}
+                {mark && <span class={`cmx-mark cmx-${mark}`}>{mark === 'yes' ? <Check size={14} strokeWidth={3} aria-hidden="true" /> : <Minus size={16} aria-hidden="true" />}<span class="cmx-word">{mark === 'yes' ? 'Yes' : 'No'}{note ? ': ' : ''}</span></span>}
                 {note && <span class="cmx-note">{note}</span>}
               </td>
             ))}

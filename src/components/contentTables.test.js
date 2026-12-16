@@ -15,3 +15,11 @@ describe.each(['src/components/ContentTable.astro', 'src/components/CompareTable
     expect(readFileSync(file, 'utf8')).toMatch(/(^|[\s,])th[^{]*\{[^}]*text-align:\s*start/m);
   });
 });
+
+// The comparison grid draws a mark and then words under it. Pulled out as plain
+// text (a crawler, an assistant) the two ran together: "YesNo limit".
+describe('CompareMatrix.astro', () => {
+  it('separates a mark\'s word from the note after it', () => {
+    expect(readFileSync('src/components/CompareMatrix.astro', 'utf8')).toContain("{note ? ': ' : ''}");
+  });
+});

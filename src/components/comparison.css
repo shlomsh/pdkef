@@ -6,7 +6,7 @@
 .cmx { --cmx-label: 13rem; width: 100%; min-width: 58rem; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .cmx caption { margin-bottom: 1rem; text-align: start; font-size: 0.85rem; line-height: 1.6; color: var(--color-muted); }
 .cmx th, .cmx td { padding: 0.8rem 0.5rem; border-bottom: 1px solid var(--color-border); text-align: center; vertical-align: middle; font-size: 0.82rem; line-height: 1.45; color: var(--color-muted); }
-.cmx tr > :first-child { position: sticky; left: 0; z-index: 1; width: var(--cmx-label); text-align: start; background: var(--color-bg); font-weight: 600; font-size: 0.88rem; color: var(--color-text); }
+.cmx tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; width: var(--cmx-label); text-align: start; background: var(--color-bg); font-weight: 600; font-size: 0.88rem; color: var(--color-text); }
 .cmx thead th { padding-block: 1rem; font-size: 0.98rem; font-weight: 700; color: var(--color-text); }
 .cmx tr > :nth-child(2) { background: var(--color-primary-soft); color: var(--color-text); font-weight: 600; }
 .cmx thead tr > :nth-child(2) { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
@@ -39,8 +39,8 @@
   .cmx { --cmx-label: 6.5rem; min-width: 41rem; }
   .cmx th, .cmx td { padding: 0.65rem 0.3rem; font-size: 0.75rem; }
   /* PDkef stays beside the question while the others scroll past it. */
-  .cmx tr > :nth-child(2) { position: sticky; left: var(--cmx-label); z-index: 1; width: 5.5rem; }
+  .cmx tr > :nth-child(2) { position: sticky; inset-inline-start: var(--cmx-label); z-index: 1; width: 5.5rem; }
   .cmx tr > :first-child { font-size: 0.78rem; }
-  .cmx caption { position: sticky; left: 0; max-width: 20rem; }
+  .cmx caption { position: sticky; inset-inline-start: 0; max-width: 20rem; }
   .cmx-cards { grid-template-columns: minmax(0, 1fr); }
 }
