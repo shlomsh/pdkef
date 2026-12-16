@@ -9,6 +9,18 @@
 # to the pricing page instead (Shlomi, 2026-12-16). Any figure below is what was read that
 # day. Where a company states a limit without a number, its own word is used.
 #
+# Who makes what, for the "Who is behind each tool" table:
+#   ILOVEPDF, S.L. (ilovepdf.com/help/terms), Smallpdf AG (smallpdf.com/privacy), Adobe,
+#   geek software GmbH (pdf24.org footer), Sejda BV (sejda.com/terms), INTSIG (app listing).
+#   PDkef: MIT, the LICENSE file. None of the five PDF companies was found saying it
+#   watermarks free files, so the page claims nothing about that.
+#
+# CamScanner (in the scanning section; Shlomi, 2026-12-16)
+#   https://www.camscanner.com/faq           removing the "Created by CamScanner" mark means buying the
+#                                            paid version or Premium
+#   https://play.google.com/store/apps/details?id=com.intsig.camscanner        contains ads, in-app purchases
+#   https://play.google.com/store/apps/datasafety?id=com.intsig.camscanner     may collect files and docs
+#
 # iLovePDF
 #   https://www.ilovepdf.com/help/security   web on its servers, EEA by default, deleted within 2 hours, signed
 #                                            documents kept, ads; desktop local; phone apps local or server by tool
@@ -90,6 +102,23 @@ sections:
           - ['Adobe Acrobat', 'No, it is uploaded', 'No, one premium task in 30 days with a free account', 'No, paid plans']
           - ['PDF24', 'No, it is uploaded', 'Yes', 'No, ads pay for it']
           - ['Sejda', 'No, it is uploaded', 'No, 3 tasks an hour', 'No, passes and plans']
+  - sketch: 'grid'
+    icon: 'Code2'
+    iconPos: 'cl'
+    kicker: 'Who is behind it'
+    heading: 'Commercial services, and one open source project'
+    blocks:
+      - kind: 'table'
+        caption: 'Who makes each tool and how it is paid for'
+        stack: true
+        headers: ['Tool', 'Who makes it', 'How it is paid for']
+        rows:
+          - ['PDkef', 'Me, as an open source project under the MIT licence', 'It is not: no plan, no ads, nothing to buy']
+          - ['iLovePDF', 'ILOVEPDF S.L., a company', 'A Premium subscription, and ads']
+          - ['Smallpdf', 'Smallpdf AG, a company', 'A Pro subscription']
+          - ['Adobe Acrobat', 'Adobe, a company', 'Acrobat subscriptions']
+          - ['PDF24', 'geek software GmbH, a company', 'Ads']
+          - ['Sejda', 'Sejda BV, a company', 'Passes and subscriptions']
   - sketch: 'waves'
     icon: 'ListChecks'
     iconPos: 'br'
@@ -130,12 +159,29 @@ sections:
         stack: true
         headers: ['Tool', 'Web', 'Desktop app', 'Phone']
         rows:
-          - ['PDkef', 'Stays in your browser', 'The same browser, or installed as an app', 'Stays on the phone, in its browser']
+          - ['PDkef', 'Never leaves your computer, the work runs in your browser', 'The same browser, or installed as an app', 'Stays on the phone, in its browser']
           - ['iLovePDF', 'Uploaded, deleted within 2 hours, signed documents kept longer', 'Your computer, it says, except some online tools', 'On the phone or its servers, depending on the tool']
           - ['Smallpdf', 'Uploaded, removed after one hour unless you save it', 'Windows: your PC, it says', 'Store listings: files are uploaded and may be collected']
           - ['Adobe Acrobat', 'Uploaded, deleted unless you sign in to save it', 'Compresses on your computer, it says', 'Play listing: may collect files and documents']
           - ['PDF24', 'Uploaded, removed within an hour', 'Windows: your PC, it says', 'No app of its own']
           - ['Sejda', 'Uploaded, deleted after 2 hours', 'Your computer, it says', 'Not checked']
+  - sketch: 'arcs'
+    icon: 'ScanText'
+    iconPos: 'bl'
+    kicker: 'Scanning'
+    heading: 'A scanner without a watermark'
+    blocks:
+      - kind: 'prose'
+        text: >-
+          CamScanner, from INTSIG, is a well known scanner app with ads and a Premium upgrade, and it does more
+          than mine, reading text from a scan for one. Its own <a href="https://www.camscanner.com/faq" target="_blank" rel="noopener noreferrer">FAQ</a> says
+          that removing the "Created by CamScanner" mark from a PDF means paying. Its
+          <a href="https://play.google.com/store/apps/datasafety?id=com.intsig.camscanner" target="_blank" rel="noopener noreferrer">Google Play listing</a>
+          says the app may collect files and documents.
+      - kind: 'prose'
+        text: >-
+          <a href="/scan-to-pdf/">Scan to PDF</a> on PDkef runs in your phone's browser, puts no mark on your
+          pages and does not upload your photos.
   - variant: 'highlight'
     sketch: 'rings'
     icon: 'ListChecks'
@@ -230,6 +276,11 @@ faq:
     answer: >-
       PDkef has no daily count, no account and no paid plan. Because your own device does the work,
       very large files depend on its memory and speed.
+  - question: 'Is there a CamScanner alternative without a watermark?'
+    answer: >-
+      Yes. PDkef's Scan to PDF turns phone photos into a PDF inside your browser, with no watermark,
+      no account and no upload. CamScanner's own FAQ says removing its mark means buying the paid
+      version, as of 16 December 2026.
   - question: 'Do the other tools keep my files?'
     answer: >-
       For the web versions, as of 16 December 2026, their own pages said files are removed after one hour at
