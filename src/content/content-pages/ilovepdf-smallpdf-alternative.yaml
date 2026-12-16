@@ -57,6 +57,10 @@
 # PDF24
 #   https://tools.pdf24.org/en/              free of charge, no restrictions, paid for by ads, online tools process on its servers, files removed
 #                                            no later than one hour after last use
+#   https://www.pdf24.org/en/terms-of-use    (as of 08.10.2026, German version binding) web tools currently free
+#                                            (Fax is paid); commercial use allowed unless processing documents is
+#                                            the core of the business; outside personal or household use, third
+#                                            parties' personal data needs a data processing agreement first
 #   https://tools.pdf24.org/en/merge-pdf     merged on its servers, deleted after one hour
 #   https://tools.pdf24.org/en/all-tools     OCR, Office conversion both ways
 #   https://tools.pdf24.org/en/creator       Windows program, files stay on the PC, free
@@ -144,8 +148,8 @@ sections:
             - 'Without an account, most web tools give one go. With a free account, all premium tools together give one every 30 days.'
             - 'A paid Acrobat plan. On a yearly plan paid monthly, cancelling after 14 days can cost a fee. <a href="https://www.adobe.com/acrobat/plans.html" target="_blank" rel="noopener noreferrer">Current prices</a>'
           - - 'PDF24'
-            - 'No daily count. Ads on the web tools, and compressing takes files up to 1,000 MB.'
-            - 'Nothing to pay. PDF24 says ads pay for it.'
+            - 'No daily count. Ads, and compressing takes up to 1,000 MB. Beyond personal use, its terms require a data processing agreement before you upload other people''s personal data.'
+            - 'Nothing to pay for the PDF tools. PDF24 says ads pay for them.'
           - - 'Sejda'
             - 'Web: 3 tasks an hour, merge up to 50 pages or 50 MB. Desktop: 3 tasks a day, up to 50 MB and 200 pages.'
             - 'A paid week pass, or a monthly or yearly plan that renews itself. <a href="https://www.sejda.com/pricing" target="_blank" rel="noopener noreferrer">Current prices</a>'
@@ -249,6 +253,7 @@ sections:
         text: >-
           PDF24:
           <a href="https://tools.pdf24.org/en/" target="_blank" rel="noopener noreferrer">web tools</a>,
+          <a href="https://www.pdf24.org/en/terms-of-use" target="_blank" rel="noopener noreferrer">terms</a>,
           <a href="https://help.pdf24.org/en/compress-pdf-guide/" target="_blank" rel="noopener noreferrer">file size</a>,
           <a href="https://help.pdf24.org/en/pdf24-for-mac-linux-portable/" target="_blank" rel="noopener noreferrer">phones</a>.
           Sejda:
@@ -271,7 +276,7 @@ faq:
     answer: >-
       As of 16 December 2026: Smallpdf allows 2 conversions a day, Sejda 3 tasks an hour on the web,
       Adobe one premium task every 30 days with a free account, and iLovePDF shows ads and limits
-      files and sizes per tool. PDF24 has no daily count and runs on ads. PDkef has no count, no
+      files and sizes per tool. PDF24 has no daily count and runs on ads, and its terms ask for a data processing agreement for work files holding other people's personal data. PDkef has no count, no
       paid plan and no ads.
   - question: 'Is there a free Smallpdf alternative without a daily limit?'
     answer: >-
