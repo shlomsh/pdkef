@@ -79,6 +79,7 @@ async function openPdfWithRepair(lib, file, purpose, deadlineEvent) {
     } catch (error) {
       // Not awaited: a hung pdf.js worker would otherwise hold back the rethrow, and the timeout report with it.
       // expected: the open already failed, so a failing teardown adds nothing to report
+      // oxlint-disable-next-line landmines/no-silent-catch -- best-effort teardown after a failed open; the open's own error is the one thrown
       void loadingTask.destroy().catch(() => {});
       throw error;
     }
