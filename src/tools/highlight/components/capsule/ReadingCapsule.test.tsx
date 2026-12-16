@@ -25,7 +25,7 @@ function setup(over: Partial<ReadingCapsuleProps> = {}, width = 1024) {
   host = document.createElement('div');
   document.body.appendChild(host);
   act(() => render(<ReadingCapsule {...props} />, host!));
-  return { props, scroll, press, bar: q('[role="toolbar"][aria-label="Reading lamp"]')! };
+  return { props, scroll, press, bar: q('[role="toolbar"][aria-label="Full screen"]')! };
 }
 
 let host: HTMLElement | null = null;

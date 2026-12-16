@@ -151,7 +151,7 @@ Please leave out private documents and personal information. GitHub issues are p
   shareError: 'Could not open the share sheet. Try again.',
   shareReady: 'Your highlighted PDF is ready. Tap Share to send it.',
   capsule: {
-    toolbar: 'Reading lamp',
+    toolbar: 'Full screen',
     exit: 'Exit full screen',
     undo: 'Undo',
     redo: 'Redo',

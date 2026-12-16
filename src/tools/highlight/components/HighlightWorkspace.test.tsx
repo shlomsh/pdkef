@@ -67,7 +67,7 @@ describe('HighlightWorkspace', () => {
     redraw(2.25);
     const showing = [...container!.querySelectorAll('*')].filter((el) => el.children.length === 0 && /\d+%/.test(el.textContent ?? ''));
     expect(showing).toHaveLength(1);
-    expect(showing[0].closest('[role="toolbar"][aria-label="Reading lamp"]')).not.toBeNull();
+    expect(showing[0].closest('[role="toolbar"][aria-label="Full screen"]')).not.toBeNull();
   });
 
   it('is a landmark region named by the file, in the normal view and in full screen (R43)', () => {
@@ -91,10 +91,10 @@ describe('HighlightWorkspace', () => {
     expect(chip.getAttribute('aria-label')).toBe('Read full screen');
     expect(bar.contains(chip)).toBe(false);
     expect(container!.querySelector('[data-fullscreen-part="cord"]')).toBeNull();
-    expect(container!.querySelector('[role="toolbar"][aria-label="Reading lamp"]')).toBeNull();
+    expect(container!.querySelector('[role="toolbar"][aria-label="Full screen"]')).toBeNull();
     act(() => render(null, container!));
     const full = mount({ fullscreen: true, pseudoFullscreen: false });
-    expect(full.querySelector('[role="toolbar"][aria-label="Reading lamp"]')).not.toBeNull();
+    expect(full.querySelector('[role="toolbar"][aria-label="Full screen"]')).not.toBeNull();
     const hiddenBar = container!.querySelector('[data-editor-toolbar]')!;
     expect(hiddenBar.closest('[hidden]')).not.toBeNull();
   });
@@ -140,7 +140,7 @@ describe('HighlightWorkspace', () => {
     expect(hint()).toBeDefined();
     act(() => render(null, container!));
     const full = mount({ fullscreen: true, pseudoFullscreen: false });
-    expect(full.querySelector('[role="toolbar"][aria-label="Reading lamp"] button[aria-label="Marker"][data-armed]')).not.toBeNull();
+    expect(full.querySelector('[role="toolbar"][aria-label="Full screen"] button[aria-label="Marker"][data-armed]')).not.toBeNull();
     expect(full.textContent).not.toContain('Swipe to highlight');
   });
 
@@ -168,7 +168,7 @@ describe('HighlightWorkspace', () => {
     // In full screen the whole tile row sits in a hidden wrapper, and nothing of it is in the capsule.
     const fullscreenLinks = [...container!.querySelectorAll<HTMLAnchorElement>('a[href*="issues/new"]')].filter((a) => !a.closest('[hidden]'));
     expect(fullscreenLinks).toEqual([]);
-    expect(container!.querySelector('[role="toolbar"][aria-label="Reading lamp"] a[href*="issues/new"]')).toBeNull();
+    expect(container!.querySelector('[role="toolbar"][aria-label="Full screen"] a[href*="issues/new"]')).toBeNull();
   });
 
   it('every control in the row carries its word: six controls leave the room Sign\'s thirteen do not (READ-04)', () => {

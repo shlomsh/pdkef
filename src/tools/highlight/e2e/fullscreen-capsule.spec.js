@@ -16,7 +16,7 @@ const open = async (page) => {
   const buffer = await makePdfBuffer(null, { pages: 3, title: false, lines });
   await openTool(page, '/highlight-pdf/', { file: { name: 'fullscreen.pdf', buffer }, overlaySelector: '[data-page-overlay]' });
   await enterFullscreen(page);
-  const capsule = page.getByRole('toolbar', { name: 'Reading lamp' });
+  const capsule = page.getByRole('toolbar', { name: 'Full screen' });
   await expect(capsule).toBeVisible();
   return capsule;
 };

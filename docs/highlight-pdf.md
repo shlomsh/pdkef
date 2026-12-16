@@ -134,8 +134,8 @@ Marker puts it down and another picks it up again; it stays in the hand between 
 
 The mode is called **Reading lamp** (Shlomi, 2026-11-01; the shortlist is in READ-05).
 
-In the code the mode is called fullscreen (`useFullscreenMode`, `data-fullscreen`);
-Reading lamp is the capsule's accessible name.
+On 2026-12-16 the name went the way of the cord: the code calls the mode fullscreen (`useFullscreenMode`,
+`data-fullscreen`) and the capsule's accessible name is "Full screen".
 
 Entry is the **Full screen** chip at the end of the file-name row at the top of the editor card: a warm
 paper-coloured chip labelled "Read full screen" (on phones, "Full screen"). Entering crossfades into full
