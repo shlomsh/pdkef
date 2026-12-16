@@ -152,9 +152,9 @@ step 0 guard and the lazy-modules guard:
    without crossing lazy boundaries. Most of the 60 JS requests on `/redact/` are these.
 3. **Split out `editor-core`** (about 110 KB, shared by Sign, Redact and Highlight) as its own group, so
    no editor tool carries another tool's code.
-4. **Tool groups**, only where the guard shows a gain:
+4. **Tool groups**, only where the guard shows a gain. The table is the plan; what shipped follows it.
 
-| Bundle | Contents |
+| Bundle (planned) | Contents |
 | --- | --- |
 | `common` | Preact, hooks, signals, shell, the non-PDF part of `src/lib` |
 | `site` | home and guide islands |
@@ -166,6 +166,20 @@ step 0 guard and the lazy-modules guard:
 Names stay stable (`/shared/<group>.js`, MEM-25/31). A change in `common` can still change the bytes of
 its importers when export names move; that is the accepted cost of goal 3's exception.
 
+**As built (MEM-37, then MEM-44, MEM-46, MEM-48).** Step 2's `advancedChunks` with a `minSize` was not
+used. Rolldown's `output.codeSplitting.groups` (header comment in `astro.config.mjs`) groups each
+first-paint module by the set of entries that reach it, and only modules tagged `$initial`, so lazy code
+never joins an eager group. That gives `ui`, `site`, `open-tools`, `widgets-tools`, `client-tools`,
+`tools-common`, `editor-core`, `islands`, `home`, `open` and one `<tool>-tool` per tool, in place of
+`common` and `light-tools`. Late code follows the same rule (MEM-44): `<tool>-late`, `editor-late`,
+`enhance-late` and `sign-vendor`. pdf-lib is its own lazy group, and pdf.js is left out of every group,
+because naming it once folded Vite's preload helper into it and made it eager. A post-build step
+(`scripts/dropStubRequests.mjs`) makes pages name the file a stub only re-exports, which saves about 12
+requests a page. The first attempt lost CSS Module rules on several pages; `e2e/module-class-rules.spec.js`
+now checks every rendered class has a rule. A site-wide bundle count was not kept as a target: the
+per-page request budgets in `scripts/check-request-count.mjs` are the guard. The bundling rule and its
+measured trade-offs are in [offline-and-requests.md](./offline-and-requests.md).
+
 ## Expected result
 
 | Visitor | Today | After 0-4 |
@@ -173,6 +187,11 @@ its importers when export names move; that is the accepted cost of goal 3's exce
 | New, opens a file in Redact | ~325 | ~20-25 |
 | New, leaves without opening a file | ~300 | ~15-20 (~12-15 without Vercel Analytics) |
 | Returning, worker installed | MEM-32: changed files only | changed files of the tools they use |
+
+Budgeted on 2026-12-16 (`scripts/check-request-count.mjs`): a first visit costs 31 requests on `/redact/`,
+33 on `/sign/` and 15 on `/`, with nothing more on a tool page once a file is opened. Tool pages are above
+the estimate on purpose: since MEM-43 they install the worker on the first visit, so a tool works offline
+before any file is opened.
 
 ## Risks and trade-offs
 
