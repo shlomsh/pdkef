@@ -18,7 +18,8 @@ interface CopyPresetLinkProps {
 export default function CopyPresetLink({ t, kb }: CopyPresetLinkProps) {
   const [phase, setPhase] = useState<'idle' | 'done' | 'manual'>('idle');
   const link = presetLinkFor(location.origin, location.pathname, kb);
-  const size = isolateLtr(String(kb), t.dir);
+  // The number and its unit are one left-to-right run, so a right-to-left sentence keeps "200 KB" in that order.
+  const size = isolateLtr(`${kb} KB`, t.dir);
   const field = useRef<HTMLInputElement>(null);
 
   // The button that was pressed is gone once the field replaces it, so focus moves to the field with the link selected.
@@ -50,13 +51,13 @@ export default function CopyPresetLink({ t, kb }: CopyPresetLinkProps) {
       </label>
     );
   }
-  const done = phase === 'done' ? formatMessage(t.copyPresetLinkDone, { kb: size }) : '';
+  const done = phase === 'done' ? formatMessage(t.copyPresetLinkDone, { size }) : '';
   // The button stays in place while it says the link was copied, so keyboard focus is not dropped to the page;
   // the live region beside it is always there, so a screen reader hears the confirmation.
   return (
     <>
       <button type="button" class={`${pdfToolStyles['quiet-link']} ${styles['preset-link']}`} onClick={() => { void copy(); /* reason: copy catches its own refusal and shows the link instead */ }}>
-        {done || formatMessage(t.copyPresetLink, { kb: size })}
+        {done || formatMessage(t.copyPresetLink, { size })}
       </button>
       <span class="sr-only" role="status">{done}</span>
     </>

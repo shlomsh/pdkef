@@ -128,6 +128,19 @@ describe('BatchWorkspace', () => {
     expect(field.style.width).toBe('5.5ch');
   });
 
+  it('the copy-link names the size the set was made at, not a size still being typed (SEO-68)', async () => {
+    await finished();
+    const link = () => Array.from(host!.querySelectorAll('button')).find((b) => b.textContent!.startsWith('Copy a link'));
+    await waitUntil(() => link() !== undefined);
+    const field = host!.querySelector<HTMLInputElement>('#image-target-size-input')!;
+    act(() => {
+      field.value = '200';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(api.current!.state.targetKB).toBe(100);
+    expect(link()?.textContent).toBe('Copy a link set to 100 KB');
+  });
+
   it('back from a photo whose new run has not reached it yet still lands focus in the set', async () => {
     await finished();
     click(opens()[1]);

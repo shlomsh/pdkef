@@ -118,9 +118,9 @@ export interface CompressMessages {
   readyAnnouncement: string;
   closeStrip: string;
   handoffFailed: string;
-  /** SEO-68: the quiet control after an exact-size result. {kb} is the size in KB. */
+  /** SEO-68: the quiet control after an exact-size result. {size} is the size with its unit, e.g. "200 KB". */
   copyPresetLink: string;
-  /** SEO-68: shown for a moment after the link is copied. {kb} is the size in KB. */
+  /** SEO-68: shown for a moment after the link is copied. {size} as in copyPresetLink. */
   copyPresetLinkDone: string;
   /** SEO-68: the label of the read-only field shown when the browser refuses to copy. */
   copyPresetLinkManual: string;
@@ -256,8 +256,8 @@ export const englishCompressMessages: CompressMessages = {
   readyAnnouncement: 'Your compressed file is ready.',
   closeStrip: 'Close',
   handoffFailed: 'Could not hand the file over. Download it instead.',
-  copyPresetLink: 'Copy a link set to {kb} KB',
-  copyPresetLinkDone: 'Link copied. Whoever opens it gets {kb} KB already set.',
+  copyPresetLink: 'Copy a link set to {size}',
+  copyPresetLinkDone: 'Link copied. Whoever opens it gets {size} already set.',
   copyPresetLinkManual: 'Copy this link:',
   handoffSign: 'Sign',
   handoffMerge: 'Merge',
@@ -397,8 +397,8 @@ export const hebrewCompressMessages: CompressMessages = {
   readyAnnouncement: 'הקובץ המכווץ מוכן.',
   closeStrip: 'סגירה',
   handoffFailed: 'לא הצלחנו להעביר את הקובץ. הורידו אותו במקום.',
-  copyPresetLink: 'העתקת קישור שמוגדר ל-{kb} KB',
-  copyPresetLinkDone: 'הקישור הועתק. מי שיפתח אותו יקבל {kb} KB מוגדר מראש.',
+  copyPresetLink: 'העתקת קישור שמוגדר ל-{size}',
+  copyPresetLinkDone: 'הקישור הועתק. מי שיפתח אותו יקבל {size} מוגדר מראש.',
   copyPresetLinkManual: 'אפשר להעתיק את הקישור:',
   handoffSign: 'חתימה',
   handoffMerge: 'איחוד',
@@ -534,8 +534,8 @@ const indonesianCompressMessages: CompressMessages = {
   readyAnnouncement: 'File hasil kompresi Anda sudah siap.',
   closeStrip: 'Tutup',
   handoffFailed: 'Tidak dapat mengalihkan file. Unduh saja.',
-  copyPresetLink: 'Salin tautan dengan ukuran {kb} KB',
-  copyPresetLinkDone: 'Tautan disalin. Siapa pun yang membukanya langsung mendapat {kb} KB.',
+  copyPresetLink: 'Salin tautan dengan ukuran {size}',
+  copyPresetLinkDone: 'Tautan disalin. Siapa pun yang membukanya langsung mendapat {size}.',
   copyPresetLinkManual: 'Salin tautan ini:',
   handoffSign: 'Tanda tangan',
   handoffMerge: 'Gabungkan',

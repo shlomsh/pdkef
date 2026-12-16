@@ -3,7 +3,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CopyPresetLink from './CopyPresetLink.tsx';
-import { englishCompressMessages } from '../messages';
+import { englishCompressMessages, hebrewCompressMessages } from '../messages';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 
 const t = englishCompressMessages;
@@ -19,17 +19,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mount(clipboard: unknown) {
+function mount(clipboard: unknown, messages = t) {
   history.replaceState(null, '', '/compress/');
   // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no clipboard, and what the browser does with a copy is the one thing this control reacts to.
   Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
   host = document.createElement('div');
   document.body.appendChild(host);
-  act(() => render(<CopyPresetLink t={t} kb={200} />, host!));
+  act(() => render(<CopyPresetLink t={messages} kb={200} />, host!));
 }
 const button = () => host!.querySelector('button') as HTMLButtonElement;
 
 describe('CopyPresetLink', () => {
+  it('keeps the number and its unit together, in that order, inside right-to-left text', () => {
+    mount({ writeText: vi.fn() }, { ...t, ...hebrewCompressMessages });
+    expect(button().textContent).toContain('\u2066200 KB\u2069');
+  });
+
   it('names the size in its label', () => {
     mount({ writeText: vi.fn() });
     expect(button().textContent).toBe('Copy a link set to 200 KB');

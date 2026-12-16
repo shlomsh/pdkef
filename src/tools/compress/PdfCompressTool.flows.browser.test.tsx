@@ -585,7 +585,7 @@ describe('PdfCompressTool flows in a real browser', () => {
     expect(flattenHint()).not.toContain(englishCompressMessages.flattenHintNoText);
   });
 
-  it('one photo shows its skeleton until it has decoded, then lands a real JPEG at the target with Share only', async () => {
+  it('one photo shows its skeleton until it has decoded, then lands a real JPEG at the target with Share and its copy-link only', async () => {
     nativeShare = mockNativeFileShare();
     const decode = Promise.withResolvers<void>();
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the browser's image decode is held open until the test lets it finish
@@ -611,7 +611,8 @@ describe('PdfCompressTool flows in a real browser', () => {
     expect(compressImageLib.compressImageToTarget).toHaveBeenCalledTimes(1);
     expect(compressImageLib.compressImageToTarget).toHaveBeenLastCalledWith(photo, expect.objectContaining({ targetKB: 100 }));
     expect($$('[data-controls] button[aria-pressed]').map((b) => b.textContent)).toEqual(['50 KB', '100 KB', '200 KB', '500 KB']);
-    expect(handoffLabels()).toEqual(['Share']);
+    // No hand-off for a photo; the copy-link (SEO-68) names the size this result was made at.
+    expect(handoffLabels()).toEqual(['Share', 'Copy a link set to 100 KB']);
 
     await clickPreset('50 KB');
     await settled();
@@ -628,7 +629,7 @@ describe('PdfCompressTool flows in a real browser', () => {
     expect(resultText()).toContain('1600 × 1200');
     expect(resultText()).toContain(`${width} × ${height}`);
     expect(width).toBeLessThan(1600);
-    expect(handoffLabels()).toEqual(['Share']);
+    expect(handoffLabels()).toEqual(['Share', 'Copy a link set to 50 KB']);
     // The comparison is the two files themselves, with no rasterization, and the result's note sits with Download.
     expect(thumbnails.renderComparePreview).not.toHaveBeenCalled();
     expect(compareImages()).toHaveLength(2);
