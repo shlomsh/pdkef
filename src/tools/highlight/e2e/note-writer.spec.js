@@ -20,12 +20,19 @@ async function open(page) {
   await openTool(page, '/highlight-pdf/', { file: { name: 'notes.pdf', buffer: source }, overlaySelector: '[data-page-overlay]' });
 }
 
-// Draws a highlight over the line at `y` and returns the locator of its mark.
-async function highlight(page, y) {
+// Draws a highlight over the line at `y` (on page `pageIndex`, brought to the middle of the window first) and returns the locator of its mark.
+async function highlight(page, y, pageIndex = null) {
   const marks = page.locator('[data-page-overlay] [data-element-id]');
   const before = await marks.count();
-  const box = await page.locator('[data-page-overlay]').first().boundingBox();
-  const py = box.y + box.height * ((792 - (y - 6)) / 792);
+  const at = (792 - (y - 6)) / 792;
+  if (pageIndex !== null) {
+    await page.evaluate(([i, f]) => {
+      const r = document.querySelectorAll('[data-page-overlay]')[i].getBoundingClientRect();
+      window.scrollBy(0, r.top + r.height * f - innerHeight / 2);
+    }, [pageIndex, at]);
+  }
+  const box = await page.locator('[data-page-overlay]').nth(pageIndex ?? 0).boundingBox();
+  const py = box.y + box.height * at;
   await page.mouse.move(box.x + box.width * (72 / 612), py);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * (330 / 612), py, { steps: 8 });
@@ -124,6 +131,27 @@ test.describe('the phone writing page', () => {
       const p = await pane.boundingBox();
       return !!m && !!p && m.y + m.height <= p.y - 4 && m.y >= 0;
     }).toBe(true);
+  });
+
+  test('full screen keeps a note on the last lines of the last page above the pane', async ({ page }) => {
+    const source = await makePdfBuffer(null, { title: false, pages: 2, lines: (i) => (i === 1 ? [{ text: 'The last line of the last page', y: 60 }] : []) });
+    await openTool(page, '/highlight-pdf/', { file: { name: 'notes.pdf', buffer: source }, overlaySelector: '[data-page-overlay]' });
+    const mark = await highlight(page, 60, 1);
+    await commentOn(page, mark);
+    await page.keyboard.type('last note');
+    await page.locator('[data-note-writer]').getByRole('button', { name: 'Comment' }).click();
+    const pane = page.locator('[data-note-pane]');
+    await expect(pane).toBeVisible();
+    // The chip is pressed where it is, as a finger does: Playwright's click would scroll it into view first, and full
+    // screen keeps the place it is entered from.
+    await page.locator('[data-fullscreen-toggle]').first().evaluate((button) => button.click());
+    await expect(page.locator('[data-lamp]')).toBeAttached();
+    // The page crossfades into its place for a second (QUAL-59): measured before that, it is somewhere it is leaving.
+    await page.locator('[data-lamp-part="board"]').evaluate((board) => Promise.allSettled(board.getAnimations().map((a) => a.finished)));
+    const m = await mark.boundingBox();
+    const p = await pane.boundingBox();
+    expect(m.y).toBeGreaterThanOrEqual(0);
+    expect(m.y + m.height).toBeLessThanOrEqual(p.y - 4);
   });
 
   test('in the lamp the writer covers the screen and takes focus', async ({ page }) => {

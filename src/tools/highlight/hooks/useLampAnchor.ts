@@ -10,8 +10,9 @@ function viewCentre(ws: HTMLElement, inLamp: boolean) {
 /**
  * Entering or leaving the lamp changes the zoom and the scroller, so the page point at the middle of the view
  * is remembered (on scroll, never per frame) and put back at the middle once the other view has laid out.
+ * `ready` is when the document's pages are known: the workspace only renders from then on, so the listener waits for it.
  */
-export function useLampAnchor({ workspaceRef, fullscreen }: { workspaceRef: { current: HTMLElement | null }; fullscreen: boolean }) {
+export function useLampAnchor({ workspaceRef, fullscreen, ready }: { workspaceRef: { current: HTMLElement | null }; fullscreen: boolean; ready: boolean }) {
   const latest = useRef<PageAnchor | null>(null);
   const was = useRef(fullscreen);
 
@@ -30,7 +31,7 @@ export function useLampAnchor({ workspaceRef, fullscreen }: { workspaceRef: { cu
     record();
     target.addEventListener('scroll', record, { passive: true });
     return () => { cancelAnimationFrame(frame); target.removeEventListener('scroll', record); };
-  }, [workspaceRef, fullscreen]);
+  }, [workspaceRef, fullscreen, ready]);
 
   // After the board's own layout effect (declared earlier in the zoom hook), so a centred entry keeps its x.
   useLayoutEffect(() => {

@@ -169,7 +169,7 @@ export function useWorkspaceZoom({ pdfDocument, workspaceRef, columnRef, fullscr
   useZoomKeys({ enabled: ready, inLamp: fullscreen, step, actual });
   useBoardPan({ workspaceRef, fullscreen, enabled: ready && fullscreen });
   usePinchZoom({ workspaceRef, columnRef, enabled: ready, inLamp: fullscreen, zoomRef, floorRef, commit });
-  useLampAnchor({ workspaceRef, fullscreen });
+  useLampAnchor({ workspaceRef, fullscreen, ready });
 
   /** A document just opened: Fit width, centred. */
   const reset = useCallback(() => {
