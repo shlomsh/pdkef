@@ -41,7 +41,7 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.appendChild(container);
 });
-afterEach(() => { act(() => render(null, container)); container.remove(); });
+afterEach(() => { act(() => render(null, container)); container.remove(); vi.unstubAllGlobals(); });
 
 describe('NoteWriter', () => {
   it('focuses the field and opens the dialog synchronously inside the tap', () => {
@@ -77,7 +77,16 @@ describe('NoteWriter', () => {
     expect([dialog.style.top, dialog.style.height]).toEqual(['41px', '369px']);
     act(() => byText('Cancel').click());
     expect([dialog.style.top, dialog.style.height]).toEqual(['', '']);
-    vi.unstubAllGlobals();
+  });
+
+  it('places the page on open, before any viewport event, when the slice is already offset', () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no visualViewport and never lays out
+    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 369, pageTop: 0 }));
+    const { dialog, open } = mount({ id: 'a', comment: '', isNew: true });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no visualViewport and never lays out
+    vi.spyOn(dialog, 'getBoundingClientRect').mockImplementation(() => ({ top: -41 }) as DOMRect);
+    act(() => open.click());
+    expect([dialog.style.top, dialog.style.height]).toEqual(['41px', '369px']);
   });
 
   it('saves an edited old note and closes', () => {

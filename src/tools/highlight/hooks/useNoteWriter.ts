@@ -42,6 +42,7 @@ export function useNoteWriter(): NoteWriterController {
       box.style.height = '';
       unpin.current = () => {};
     };
+    place();
   };
   const open = (next: NoteTarget) => {
     const box = dialog.current;
