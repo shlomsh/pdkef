@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import styles from '../PdfCompressTool.module.css';
 import pdfToolStyles from '#shell/PdfTool.module.css';
 import { formatMessage } from '#lib/text/formatMessage.ts';
@@ -19,6 +19,12 @@ export default function CopyPresetLink({ t, kb }: CopyPresetLinkProps) {
   const [phase, setPhase] = useState<'idle' | 'done' | 'manual'>('idle');
   const link = presetLinkFor(location.origin, location.pathname, kb);
   const size = isolateLtr(String(kb), t.dir);
+  const field = useRef<HTMLInputElement>(null);
+
+  // The button that was pressed is gone once the field replaces it, so focus moves to the field with the link selected.
+  useEffect(() => {
+    if (phase === 'manual') field.current?.focus();
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== 'done') return;
@@ -40,7 +46,7 @@ export default function CopyPresetLink({ t, kb }: CopyPresetLinkProps) {
     return (
       <label class={styles['preset-link']}>
         {t.copyPresetLinkManual}
-        <input type="text" readOnly value={link} dir="ltr" onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
+        <input ref={field} type="text" readOnly value={link} dir="ltr" onFocus={(e) => (e.currentTarget as HTMLInputElement).select()} />
       </label>
     );
   }

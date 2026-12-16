@@ -74,6 +74,7 @@ describe('CopyPresetLink', () => {
     expect(input.readOnly).toBe(true);
     expect(input.value).toBe(`${location.origin}/compress/?kb=200`);
     expect(host!.textContent).toContain('Copy this link:');
+    expect(document.activeElement).toBe(input);
   });
 
   it('shows the field when there is no clipboard', async () => {
