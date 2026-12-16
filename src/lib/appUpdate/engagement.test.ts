@@ -266,3 +266,53 @@ describe('cacheHomeForInstalledApp', () => {
     await expect(settled()).resolves.toBeUndefined();
   });
 });
+
+// PDK-152: only an installed app has a share entry, so only it keeps the share-only worker.
+describe('the share-only worker', () => {
+  function setup(over: Record<string, unknown> = {}) {
+    const win = fakeWindow();
+    const registered: unknown[][] = [];
+    const persisted: true[] = [];
+    const deps = {
+      storage: { getItem: (_k: string) => null as string | null, setItem: () => {} },
+      matchMedia: () => ({ matches: false }),
+      standalone: undefined as boolean | undefined,
+      // The main worker never gets there: the share-only one must not wait for it.
+      ready: new Promise<never>(() => {}),
+      register: (url: string, options: { scope: string }) => { registered.push([url, options]); return Promise.resolve(); },
+      persist: () => { persisted.push(true); return Promise.resolve(true); },
+      window: win,
+      ...over,
+    };
+    return { deps, win, registered, persisted };
+  }
+  const SHARE_WORKER = ['/share-sw.js', { scope: '/share-target/' }];
+
+  it('is registered on install, with a request to keep the site data', () => {
+    const { deps, win, registered, persisted } = setup();
+    cacheHomeForInstalledApp(deps);
+    win.fire('appinstalled');
+    expect(registered).toEqual([SHARE_WORKER]);
+    expect(persisted).toHaveLength(1);
+  });
+
+  it('is registered at every launch of the installed app, so cleared data is repaired', () => {
+    const { deps, registered, persisted } = setup({ standalone: true });
+    cacheHomeForInstalledApp(deps);
+    expect(registered).toEqual([SHARE_WORKER]);
+    expect(persisted).toHaveLength(0);
+  });
+
+  it('is not registered for an ordinary visitor', () => {
+    const { deps, registered } = setup();
+    cacheHomeForInstalledApp(deps);
+    expect(registered).toEqual([]);
+  });
+
+  it('does not stop the page when the browser refuses it', async () => {
+    const { deps, win } = setup({ register: () => Promise.reject(new Error('refused')), persist: () => { throw new Error('refused'); } });
+    cacheHomeForInstalledApp(deps);
+    expect(() => win.fire('appinstalled')).not.toThrow();
+    await settled();
+  });
+});

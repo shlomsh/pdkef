@@ -40,7 +40,10 @@
 //     manifest.webmanifest's share_target). There is no server to answer that
 //     POST - this worker is the only thing that ever sees it, so it lifts the
 //     file out of the multipart body and parks it in IndexedDB rather than
-//     touching the network with it. See handleShareTarget below.
+//     touching the network with it. See handleShareTarget below. PDK-152: an
+//     installed app also runs a second worker scoped to that path, built from
+//     the same block (scripts/shareWorker.mjs), so the file stays on the device
+//     when this worker is missing.
 const CACHE_PREFIX = 'pdkef-';
 // MEM-13: bumped by hand, by one, only for a build that fixes a major bug (data
 // loss, a broken export) and so must reach every open tab now rather than on
@@ -1213,6 +1216,12 @@ const SHARE_TARGET_PATH = '/share-target/';
 const SHARE_TARGET_TOOL = 'sign';
 const SHARE_TARGET_FIELD = 'pdf';
 
+// PDK-152: this block, down to its end line, is also the whole share-only
+// worker (scripts/shareWorker.mjs), so it uses nothing declared outside it.
+function isSharePost(request) {
+  return request.method === 'POST' && new URL(request.url).pathname === SHARE_TARGET_PATH;
+}
+
 // Mirrors the drafts handoff schema exactly (the DB name, store name and
 // version in src/lib/drafts/draftIdb.ts, and the `handoff:<tool>` key prefix
 // in src/lib/drafts/draftStore.ts) so the Sign tool's existing
@@ -1286,8 +1295,9 @@ async function handleShareTarget(request) {
   } catch (error) {
     console.error('[pdkef] Failed to read a shared PDF:', error);
   }
-  return Response.redirect(resolve(`/${SHARE_TARGET_TOOL}/`), 303);
+  return Response.redirect(new URL(`/${SHARE_TARGET_TOOL}/`, self.location.origin).href, 303);
 }
+// --- End of Web Share Target -------------------------------------------
 
 self.addEventListener('install', (event) => {
   // Deliberately no skipWaiting() here: a new build must not take control of a
@@ -1606,7 +1616,7 @@ self.addEventListener('fetch', (event) => {
   // 0. Web Share Target: see the SHARE_TARGET_PATH block above. Scoped to
   // this exact path so it can never shadow a real POST this app might add
   // later, and checked before the GET-only bail below since this is a POST.
-  if (request.method === 'POST' && url.pathname === SHARE_TARGET_PATH) {
+  if (isSharePost(request)) {
     event.respondWith(handleShareTarget(request));
     return;
   }

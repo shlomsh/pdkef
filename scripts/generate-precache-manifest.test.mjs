@@ -27,7 +27,7 @@ const DIST = {
   'favicon.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
   'manifest.webmanifest': '{"name":"pdkef"}',
   'fonts/Unused-Regular.ttf': 'font bytes',
-  'sw.js': 'const BUILD = "__BUILD_ID__";',
+  'sw.js': 'const BUILD = "__BUILD_ID__";\n// --- Web Share Target\nconst handleShareTarget = () => "kept-on-device";\n// --- End of Web Share Target\n',
 };
 
 let work;
@@ -77,6 +77,14 @@ it('the CLI run prints its summary line and exits 0', () => {
 });
 
 describe('generate-precache-manifest', () => {
+  it('writes the share-only worker from the share block of sw.js, outside the precache', () => {
+    const shareOnly = fs.readFileSync(path.join(distDir, 'share-sw.js'), 'utf8');
+
+    expect(shareOnly).toContain('kept-on-device');
+    expect(shareOnly).not.toContain('__BUILD_ID__');
+    expect(Object.keys(manifest.hashes)).not.toContain('/share-sw.js');
+  });
+
   it('lists the home page, its assets and its icon links in the shell the worker installs', () => {
     expect(manifest.version).toBe(2);
     expect(manifest.shell).toEqual(

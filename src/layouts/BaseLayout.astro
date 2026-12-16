@@ -177,6 +177,7 @@ const ogImageURL = new URL(ogImage.src, Astro.site);
             now: () => Date.now(),
           });
           // MEM-40: the installed app starts at `/`, so installing caches the home page.
+          // PDK-152: and registers the share-only worker.
           cacheHomeInBrowser();
         } else {
           navigator.serviceWorker.getRegistrations()

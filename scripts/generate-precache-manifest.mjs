@@ -5,6 +5,7 @@ import { computeBuildId } from './buildId.mjs';
 import { pruneCspHashes, sortCspHashes } from './cspHashOrder.mjs';
 import { pageHash } from './pageHash.mjs';
 import { minifyServiceWorker } from './minifyServiceWorker.mjs';
+import { shareWorkerSource } from './shareWorker.mjs';
 import { NEVER_PRECACHED_PAGES, shouldPrecache } from '../src/site-lib/precachePolicy.js';
 import { pageClosure, shellClosure, toPublicUrl as relativeToUrl } from './precacheClosure.mjs';
 import { isEntry } from './is-entry.mjs';
@@ -79,6 +80,8 @@ if (!worker.includes('__BUILD_ID__')) {
 }
 // Minified on the way into dist/, source stays readable in public/.
 fs.writeFileSync(workerPath, minifyServiceWorker(worker.replaceAll('__BUILD_ID__', buildId)));
+// PDK-152: no build id in it, so a browser reinstalls it only when the share block changes.
+fs.writeFileSync(path.join(distDir, 'share-sw.js'), minifyServiceWorker(shareWorkerSource(worker)));
 
 // The same id, rendered where a person can read it (FORM-11). `sw.js` calls
 // `skipWaiting()` only on the MEM-10 message, never on install, so a browser

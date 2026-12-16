@@ -11,6 +11,7 @@ import { drainPromises } from '../src/test/support/drainPromises.ts';
 import { answerNetwork, server } from '../src/test/support/network.ts';
 import { minifyServiceWorker } from './minifyServiceWorker.mjs';
 import { pageHash } from './pageHash.mjs';
+import { shareWorkerSource } from './shareWorker.mjs';
 import { installPaths as budgetedInstallPaths } from './check-precache-budget.mjs';
 
 const workerSource = fs.readFileSync(path.join(process.cwd(), 'public/sw.js'), 'utf8');
@@ -1144,6 +1145,47 @@ describe('Web Share Target (DEMO-03)', () => {
     // (POST falls straight through the GET-only branch below it too), so the
     // browser's own default handling applies untouched.
     expect(response).toBeUndefined();
+  });
+});
+
+describe('the share-only worker (PDK-152)', () => {
+  const shareOnly = () => minifyServiceWorker(shareWorkerSource(workerSource));
+  const share = () => {
+    const formData = new FormData();
+    formData.set('pdf', new File([new Uint8Array([1, 2, 3])], 'contract.pdf', { type: 'application/pdf' }));
+    return navigation('https://pdkef.test/share-target/', { method: 'POST', body: formData });
+  };
+
+  it('keeps a shared PDF on the device by itself, with no cache and no request', async () => {
+    const worker = createWorker(offline, [], shareOnly());
+
+    const { response } = await dispatchFetch(worker, share());
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('Location')).toBe('https://pdkef.test/sign/');
+    expect((await handoffs(worker)).map((record) => [record.tool, record.fileName])).toEqual([['handoff:sign', 'contract.pdf']]);
+    expect(worker.requests).toEqual([]);
+  });
+
+  it('takes over as soon as it installs, so a first registration and an update both apply at once', () => {
+    const worker = createWorker(offline, [], shareOnly());
+
+    worker.listeners.get('install')({ waitUntil: () => {} });
+
+    expect(worker.self.skipWaiting).toHaveBeenCalled();
+  });
+
+  it('leaves every other request to the browser', async () => {
+    const worker = createWorker(offline, [], shareOnly());
+
+    for (const request of [navigation('https://pdkef.test/share-target/'), navigation('https://pdkef.test/sign/', { method: 'POST' })]) {
+      expect((await dispatchFetch(worker, request)).response).toBeUndefined();
+    }
+  });
+
+  it('is the same bytes in every build, so it is not reinstalled after each deploy', () => {
+    expect(shareOnly()).not.toContain('__BUILD_ID__');
+    expect(shareOnly()).toContain('share-target');
   });
 });
 

@@ -135,6 +135,9 @@ export function whenEngaged(deps: EngagedDeps = browserEngagedDeps()): Promise<v
 export const APP_INSTALLED_KEY = 'pdkef:app-installed';
 /** MEM-40: asks the active worker to cache the home page; the worker's own constant is the same string. @testSeam */
 export const CACHE_HOME_MESSAGE = 'pdkef:cache-home';
+/** PDK-152: the share-only worker (scripts/shareWorker.mjs) and the one path it covers. */
+const SHARE_WORKER_URL = '/share-sw.js';
+const SHARE_WORKER_SCOPE = '/share-target/';
 
 /**
  * MEM-40: the installed app starts at `/`, so it must open offline even for a person who only
@@ -151,6 +154,9 @@ interface CacheHomeDeps {
   standalone?: boolean;
   /** Resolves to the registration once a worker is active (`navigator.serviceWorker.ready`). */
   ready: Promise<{ active: { postMessage(message: unknown): void } | null }>;
+  register?: (url: string, options: { scope: string }) => Promise<unknown>;
+  /** Asks the browser not to clear this site's data by itself. */
+  persist?: () => Promise<unknown>;
   window: { addEventListener(type: string, listener: () => void): void };
 }
 
@@ -158,6 +164,9 @@ interface CacheHomeDeps {
  * Asks the active worker to cache the home page, once per page load: at load when this is the
  * installed app (or the device remembers an install), and on `appinstalled`, which also stores
  * the install. The worker skips what it already holds. Never rejects, never blocks the page.
+ *
+ * PDK-152: at the same moments it registers the share-only worker, without waiting for the main one,
+ * which is what that worker is there to cover. Only an installed app has a share entry.
  * @testSeam
  */
 export function cacheHomeForInstalledApp(deps: CacheHomeDeps): void {
@@ -165,6 +174,12 @@ export function cacheHomeForInstalledApp(deps: CacheHomeDeps): void {
   const ask = () => {
     if (asked) return;
     asked = true;
+    safely(() => {
+      // oxlint-disable-next-line landmines/no-silent-catch -- a browser that refuses workers has nothing to add
+      deps.register?.(SHARE_WORKER_URL, { scope: SHARE_WORKER_SCOPE }).catch(() => {
+        // expected: a browser that refuses workers; the next launch asks again
+      });
+    }, undefined);
     // oxlint-disable-next-line landmines/no-silent-catch -- no worker here, the home page just stays uncached
     Promise.resolve(deps.ready)
       .then((registration) => registration.active?.postMessage({ type: CACHE_HOME_MESSAGE }))
@@ -174,6 +189,12 @@ export function cacheHomeForInstalledApp(deps: CacheHomeDeps): void {
   };
   deps.window.addEventListener(APP_INSTALLED_EVENT, () => {
     safely(() => deps.storage?.setItem(APP_INSTALLED_KEY, '1'), undefined);
+    safely(() => {
+      // oxlint-disable-next-line landmines/no-silent-catch -- the browser may still clear the data, a launch repairs it
+      deps.persist?.().catch(() => {
+        // expected: refused; the next launch registers the share worker again
+      });
+    }, undefined);
     ask();
   });
   const now = shouldCacheHome({
@@ -190,6 +211,8 @@ export function cacheHomeInBrowser(): void {
     matchMedia: safely(() => globalThis.matchMedia?.bind(globalThis), undefined),
     standalone: safely(() => (navigator as { standalone?: boolean }).standalone, undefined),
     ready: navigator.serviceWorker.ready as CacheHomeDeps['ready'],
+    register: (url, options) => navigator.serviceWorker.register(url, options),
+    persist: async () => navigator.storage?.persist?.(),
     window,
   });
 }
