@@ -169,7 +169,7 @@ sections:
     heading: 'The fine print behind free, from their own pricing tables'
     blocks:
       - kind: 'table'
-        caption: 'From each companys own pricing and terms pages on 16 December 2026. Prices and offers change, so follow the link for todays.'
+        caption: 'From each company''s own pricing and terms pages on 16 December 2026. Prices and offers change, so follow the link for today''s.'
         stack: true
         headers: ['Tool', 'On the free plan', 'Paying adds', 'Renewing and cancelling']
         rows:
@@ -190,7 +190,7 @@ sections:
             - 'A paid Acrobat plan. <a href="https://www.adobe.com/acrobat/plans.html" target="_blank" rel="noopener noreferrer">Current prices</a>'
             - 'On a yearly plan paid monthly, cancelling after 14 days can cost a fee.'
           - - 'PDF24'
-            - 'No daily count, with ads. Compressing takes up to 1,000 MB. For work files with other peoples personal data, it requires a data processing agreement.'
+            - 'No daily count, with ads. Compressing takes up to 1,000 MB. For work files with other people''s personal data, it requires a data processing agreement.'
             - 'No paid plan for the PDF tools.'
             - 'Nothing to cancel.'
           - - 'Sejda'
