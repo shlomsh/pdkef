@@ -19,7 +19,9 @@ reason to broaden this contract.
 Never send any of the following to an analytics provider:
 
 - PDF or image bytes, document text, thumbnails, pages, metadata, file names,
-  file sizes, passwords, signatures, annotations, or local-storage keys.
+  file sizes or page counts (an error report alone may carry a size band and a
+  page-count band, see below), passwords, signatures, annotations, or
+  local-storage keys.
 - Email addresses, accounts, persistent IDs, IP addresses, raw referrers,
   query strings, fragments, or raw browser error messages/stacks.
 - Session replay, heatmaps, recordings, or user-level profiles.
@@ -56,6 +58,13 @@ Only the bucket is sent, never the user agent string or the referrer address. It
 for each error report and each dropped report, carrying only area, step, the error's type name, the drop reason, what
 kind of thing was thrown and the build. Each error report also arrives as its full exception event (frames in our own
 built files, a scrubbed message); a dropped report is a count only. Error reports no longer go to the site's own endpoint.
+
+An error our own code raises (a time limit, a stall, a file a library cannot parse) also carries a few
+technical facts that say why: limits and elapsed times, counts, phases, whether the tab was hidden, and
+code-shaped labels. A file's size and its page count go only as bands, never exact: size under 1 MB,
+under 10 MB, under 50 MB or over 50 MB, and pages 0, 1, 2-10, 11-50, 51-200 or over 200. They go on
+error reports only, never on the lifecycle events. Facts never carry document content, a file name or
+anything a person typed.
 
 The first event of each kind a tool sends on a page also carries `first: true`, which counts
 page loads next to runs. It marks nothing about the person or the file.
@@ -214,3 +223,4 @@ additions if their question remains unanswered:
 | 2026-11-05 | `camera` joins the `source` list (SCAN-66): the first page of a scan taken with the camera, live or the phone's own. | Scan's main way in had no mark, so those page loads read as unknown. Only a first page marks; a photo added to a loaded scan is work on it. |
 | 2026-11-12 | MEM-45: `since` says how long since the first view; `visit` said only how recent the last one was. Browsers seen before this date are seeded from their last visit, so they read younger than they are, never new. | The owner asked for time since the first view; a person back after three months and again yesterday read like two days ago. |
 | 2026-11-23 | Image to PDF counts `tool_operation_failed` on each entry into its error state, like Merge and Split. A picture nothing can decode is still the person's file and is not counted. | The same rule as Merge and Split. |
+| 2026-12-16 | Error reports may carry a file's size and page count as bands (the size bands the open-timeout facts already used, and pages 0, 1, 2-10, 11-50, 51-200, over 200), never exact, on error reports only. Exact byte counts that had shipped on some errors since 2026-12-15 move to the same bands, and pdf.js loading progress goes as a percentage. | A Redact export reported as stalled could not say whether a large file, a slow device or a hidden tab was the cause. A band is enough to tell those apart; an exact size or page count comes closer to describing one person's document. |
