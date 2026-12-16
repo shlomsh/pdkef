@@ -8,5 +8,15 @@
     "corners": [[0.155, 0.182], [0.834, 0.178], [0.956, 0.744], [0.087, 0.758]],
     "conditions": ["low-contrast"],
     "source": "Shlomi's iPhone photo (2026-11-04, SCAN-33) of a blank form on a white table, added with his consent; corners read by eye off the full photo (1125x2000)"
+  },
+  "flyer-print-up-on-dark-table": {
+    "corners": [[0.3337, 0.2414], [0.7476, 0.2293], [0.7748, 0.6743], [0.3757, 0.6971]],
+    "conditions": ["dark-print", "clutter"],
+    "source": "Shlomi's iPhone photo (2026-11-14 phone check, SCAN-70) of a glossy A5 flyer, printed photo up, on a dark table; corners placed by eye on a 4x view, then fitted to the paper's edges"
+  },
+  "flyer-print-up-turned": {
+    "corners": [[0.3349, 0.2481], [0.7169, 0.263], [0.7233, 0.6767], [0.3424, 0.6919]],
+    "conditions": ["dark-print", "clutter"],
+    "source": "Shlomi's iPhone photo (2026-11-14 phone check, SCAN-70) of a glossy A5 flyer, printed photo up, on a dark table; corners placed by eye on a 4x view, then fitted to the paper's edges"
   }
 }
