@@ -745,7 +745,8 @@ export default function PageGrid({
                 }
               }}
             />
-          ) : file.error ? (
+          ) : file.error && file.error !== 'moved' ? (
+            // A moved file is not password protected: it keeps the plain empty box a page without a thumbnail has.
             <span class={styles['lock-glyph']} aria-hidden="true">L</span>
           ) : null}
         </span>

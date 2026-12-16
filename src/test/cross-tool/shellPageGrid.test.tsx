@@ -182,6 +182,19 @@ describe('PageGrid', () => {
     expect(container.querySelector('[data-page-grid]').children).toHaveLength(cards().length);
   });
 
+  it('a moved file keeps a neutral placeholder, and only an encrypted or unreadable one shows the lock glyph', () => {
+    const entries = [
+      { id: 1, file: makeFile('a.pdf'), pageCount: 1, error: 'moved' },
+      { id: 2, file: makeFile('b.pdf'), pageCount: 1, error: 'encrypted' },
+      { id: 3, file: makeFile('c.pdf'), pageCount: 1, error: 'unreadable' },
+    ];
+    mount({ entries, plan: [...planForFile(1, 1), ...planForFile(2, 1), ...planForFile(3, 1)] });
+    const glyphIn = (key) => container.querySelector(`[data-key="${key}"] .${styles['lock-glyph']}`);
+    expect(glyphIn('1:0')).toBeNull();
+    expect(glyphIn('2:0')).not.toBeNull();
+    expect(glyphIn('3:0')).not.toBeNull();
+  });
+
   // Item 1 (Shlomi's follow-up, 2026-09-13): a run of 1 to 3 pages gets only
   // a small tag in its first cell's reserved strip; a run of 4 or more gets
   // a full-width caption row before it instead, and that cell's own strip

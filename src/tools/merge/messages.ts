@@ -55,6 +55,9 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
   errorEncrypted: string;
   unlockLink: string;
   removeAndMergeRest: string;
+  /* A file moved or changed on disk after it was added: add it again, or remove it. */
+  errorMoved: string;
+  rowMoved: string;
   /* A lone protected file shows the shared locked state (src/shell/NeedsUnlock.tsx) in place of the result. */
   protectedNeedsPasswordTitle: string;
   protectedNeedsPasswordBody: string;
@@ -162,6 +165,8 @@ export const englishMergeMessages: MergeMessages = {
   errorEncrypted: '"{name}" is password-protected. Remove the password first, on your device, then add it again.',
   unlockLink: 'Open Unlock',
   removeAndMergeRest: 'Remove it and merge the rest',
+  errorMoved: '"{name}" is no longer where it was when you added it, or it changed since. PDkef reads your files from your device again when it merges them. Add it again to merge it.',
+  rowMoved: 'Moved or changed',
   protectedNeedsPasswordTitle: 'This PDF has a password',
   protectedNeedsPasswordBody: 'Unlock opens it on your device, then you can merge it.',
   protectedOwnerOnlyTitle: 'This PDF is protected',
@@ -287,6 +292,8 @@ export const hebrewMergeMessages: MergeMessages = {
   errorEncrypted: '"{name}" מוגן בסיסמה. הסירו קודם את הסיסמה, על המכשיר שלכם, ואז הוסיפו אותו שוב.',
   unlockLink: 'לפתיחת כלי ההסרה',
   removeAndMergeRest: 'להסיר אותו ולאחד את השאר',
+  errorMoved: '"{name}" כבר לא נמצא במקום שבו היה כשהוספתם אותו, או שהשתנה מאז. PDkef קורא שוב את הקבצים מהמכשיר שלכם בזמן האיחוד. הוסיפו אותו שוב כדי לאחד אותו.',
+  rowMoved: 'הועבר או השתנה',
   protectedNeedsPasswordTitle: 'לקובץ ה-PDF הזה יש סיסמה',
   protectedNeedsPasswordBody: 'הסרת הנעילה פותחת אותו במכשיר שלכם, ואז אפשר לאחד אותו.',
   protectedOwnerOnlyTitle: 'קובץ ה-PDF הזה נעול',

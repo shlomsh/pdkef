@@ -73,6 +73,16 @@ export default function MergeNotices({ needsUnlock, probeSettled, failedEntry, f
         </ErrorMessage>
       )}
 
+      {!needsUnlock && probeSettled && failedEntry && failedReason === 'moved' && (
+        <ErrorMessage>
+          {formatMessage(t.errorMoved, { name: isolateName(failedEntry.file.name, t.dir) })}
+          {' '}
+          <button type="button" class={pdfToolStyles['quiet-link']} onClick={() => onRemove(failedEntry.id)}>
+            {t.removeAndMergeRest}
+          </button>
+        </ErrorMessage>
+      )}
+
       {!needsUnlock && probeSettled && failedEntry && failedReason === 'offline' && (
         <ErrorMessage title="">{offlineNotReady}</ErrorMessage>
       )}

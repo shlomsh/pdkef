@@ -50,7 +50,7 @@ export default function MergeRailContent({
             data-id={entry.id}
             data-file-id={entry.id}
             data-link-row
-            data-error={entry.error === 'unreadable' ? 'unreadable' : undefined}
+            data-error={entry.error === 'unreadable' || entry.error === 'moved' ? entry.error : undefined}
             data-locked={entry.error === 'encrypted' ? '' : undefined}
             onClick={() => onRowClick(entry.id)}
           >
@@ -87,6 +87,8 @@ export default function MergeRailContent({
                 <LockKeyhole size={12} aria-hidden="true" />
                 <span class="sr-only">{t.protectedOwnerOnlyTitle}</span>
               </span>
+            ) : entry.error === 'moved' ? (
+              <span data-testid="file-pages" class={railStyles['file-pages']}>{t.rowMoved}</span>
             ) : (
               <span
                 data-testid="file-pages"

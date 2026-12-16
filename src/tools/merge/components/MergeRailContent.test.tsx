@@ -80,6 +80,12 @@ describe('MergeRailContent', () => {
     expect(rows()[1].hasAttribute('data-locked')).toBe(false);
   });
 
+  it('marks a moved file as an error row that says it moved or changed', () => {
+    mount({ entries: [entry('a.pdf'), entry('gone.pdf', { error: 'moved', pageCount: null })] });
+    expect(rows()[1].getAttribute('data-error')).toBe('moved');
+    expect(rows()[1].querySelector('[data-testid="file-pages"]')?.textContent).toBe('Moved or changed');
+  });
+
   it('calls remove with that file id, and a click on the row selects it without removing', () => {
     const onRemove = vi.fn();
     const onRowClick = vi.fn();

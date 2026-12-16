@@ -3,6 +3,8 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MergeNotices from './MergeNotices.tsx';
 import { toEntry, type FileEntry } from '../lib/mergeModel.ts';
+import { formatMessage } from '#lib/text/formatMessage.ts';
+import { isolateName } from '#lib/text/format.js';
 import { englishMergeMessages, hebrewMergeMessages, type MergeMessages } from '../messages.ts';
 
 type NoticesProps = Parameters<typeof MergeNotices>[0];
@@ -68,6 +70,20 @@ describe('MergeNotices', () => {
     expect(alert.querySelector('a')).toBeNull();
     act(() => (alert.querySelector('button') as HTMLButtonElement).click());
     expect(onRemove).toHaveBeenCalledWith(failed.failedEntry.id);
+  });
+
+  it('says a moved file is no longer where it was, in the unreadable notice\'s pattern, and removes it on the one offered action', () => {
+    const onRemove = vi.fn();
+    const failedEntry = entryNamed('moved.pdf', 'moved');
+    mount({ failedEntry, failedReason: 'moved', onRemove });
+    const alert = container.querySelector('[role="alert"]') as HTMLElement;
+    expect(alert.textContent).toContain(formatMessage(englishMergeMessages.errorMoved, { name: isolateName('moved.pdf', 'ltr') }));
+    expect(alert.textContent).not.toContain('damaged');
+    expect(alert.querySelectorAll('button')).toHaveLength(1);
+    expect(alert.querySelector('button')?.textContent).toBe(englishMergeMessages.removeAndMergeRest);
+    expect(alert.querySelector('a, input')).toBeNull();
+    act(() => (alert.querySelector('button') as HTMLButtonElement).click());
+    expect(onRemove).toHaveBeenCalledWith(failedEntry.id);
   });
 
   it('shows no error while the lock probe has not settled', () => {
