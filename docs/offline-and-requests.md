@@ -253,10 +253,6 @@ Each of these cost hours on 2026-11-11 and 12.
 
 - The four merges above.
 - MEM-45: see real-visitor performance without spending requests on it; one usage ping, not two.
-- MEM-44's "Still open" list: no allowance for slow or metered connections on the first-visit install; the
-  going offline in the seconds before the install finishes shows an error that blames the file; the offline
-  test opens a file but does not export.
-- MEM-41: guards that could pass on a half-working build.
 - MEM-40: installing the app and an installed launch caching the home page are tested only with a simulated
   `appinstalled`, not yet seen on a real device.
 - QUAL-55: a tab that finishes loading just after the worker takes control stays outside it until its next
