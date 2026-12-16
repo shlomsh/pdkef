@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../telemetry/errorReport.ts', { spy: true });
 
 import { reportError } from '../telemetry/errorReport.ts';
-import { DraftStoreOpenTimedOut, hasIndexedDB, reportStoreError, withStore } from './draftIdb.ts';
+import { DraftStoreOpenTimedOut, hasIndexedDB, reportStoreError, storedSize, withStore } from './draftIdb.ts';
 
 describe('draftIdb', () => {
   afterEach(() => { vi.mocked(reportError).mockClear(); });
@@ -73,6 +73,28 @@ describe('draftIdb', () => {
       (tx.oncomplete as () => void)(); // the slow save commits after all
       await expect(saving).resolves.toBe('saved');
       expect(close).toHaveBeenCalled();
+    });
+
+    it('says in the stall report how much the work wrote and that the work itself had finished', async () => {
+      vi.useFakeTimers();
+      const puts: unknown[] = [];
+      const tx: Record<string, unknown> = { objectStore: () => ({ put: (v: unknown) => { puts.push(v); } }) };
+      const db = { transaction: () => tx, close: () => {} };
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real IndexedDB transaction is slow on demand, and a slow commit is the case under test.
+      vi.stubGlobal('indexedDB', { open: () => { const r: Record<string, unknown> = {}; queueMicrotask(() => { r.result = db; (r.onsuccess as () => void)(); }); return r; } });
+      const saving = withStore('readwrite', (store) => { store.put({ tool: 'redact', bytes: new Uint8Array(2 * 1024 * 1024) }); });
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(puts).toHaveLength(1);
+      const stalled = vi.mocked(reportError).mock.calls.find(([, , step]) => step === 'stall_idb_tx')?.[1] as { facts: Record<string, unknown> };
+      expect(stalled.facts).toMatchObject({ writes: 1, deletes: 0, put_bytes: 'under_10mb', work_done: true });
+      (tx.oncomplete as () => void)();
+      await saving;
+    });
+
+    it('sizes what is stored without reading it', () => {
+      const record = { tool: 'abc', source: new Uint8Array(10), work: { a: new Blob(['12345']), deep: [new ArrayBuffer(7)] } };
+      expect(storedSize(record)).toBe(3 + 10 + 5 + 7);
+      expect(storedSize(42)).toBe(0);
     });
 
     it('closes a connection whose open succeeds only after the time limit', async () => {

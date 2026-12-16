@@ -102,23 +102,74 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
+const SIZE_DEPTH = 4;
+
+/**
+ * How many bytes a value written to the store weighs, never its content: buffers and typed arrays by byteLength,
+ * Blob and File by size, strings by length, objects and arrays by their own values to SIZE_DEPTH levels. Pure.
+ * @testSeam exported so a test can check the sizing.
+ */
+export function storedSize(value: unknown, depth = 0): number {
+  if (typeof value === 'string') return value.length;
+  if (value === null || typeof value !== 'object') return 0;
+  if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return value.byteLength;
+  if (typeof Blob !== 'undefined' && value instanceof Blob) return value.size;
+  if (depth >= SIZE_DEPTH) return 0;
+  let total = 0;
+  for (const inner of Object.values(value)) total += storedSize(inner, depth + 1);
+  return total;
+}
+
+/** The store handed to `work`: counts and sizes put/add/delete/clear, forwards every call to the real store. */
+function countingStore(store: IDBObjectStore) {
+  const seen = { writes: 0, deletes: 0, putBytes: 0 };
+  const proxy = new Proxy(store, {
+    get(target, prop) {
+      const member = Reflect.get(target, prop, target);
+      if (typeof member !== 'function') return member;
+      return (...args: unknown[]) => {
+        if (prop === 'put' || prop === 'add') {
+          seen.writes += 1;
+          seen.putBytes += storedSize(args[0]);
+        } else if (prop === 'delete' || prop === 'clear') {
+          seen.deletes += 1;
+        }
+        return member.apply(target, args);
+      };
+    },
+  });
+  return { proxy, seen };
+}
+
 // Run a single transaction against the workspace store and resolve with `resultFn`'s
 // value once the transaction commits. Closes the connection afterwards.
 export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => T | Promise<T>): Promise<T> {
   const db = await openDb();
   // A save can be slow on a phone and still commit, so a slow transaction is reported, never failed.
-  const stall = watchStep('drafts', 'stall_idb_tx', new DraftStoreTransactionStalled({ limitMs: IDB_DEADLINE_MS, store: STORE_NAME, mode }));
+  // At the deadline the report also says how much was written and whether our work had finished (so the commit is slow).
+  let workDone = false;
+  let seen = { writes: 0, deletes: 0, putBytes: 0 };
+  const stall = watchStep(
+    'drafts',
+    'stall_idb_tx',
+    new DraftStoreTransactionStalled({ limitMs: IDB_DEADLINE_MS, store: STORE_NAME, mode }),
+    undefined,
+    () => ({ writes: seen.writes, deletes: seen.deletes, put_bytes: seen.putBytes, work_done: workDone }),
+  );
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, mode);
       const store = tx.objectStore(STORE_NAME);
       let result: T;
-      Promise.resolve(work(store))
+      const counting = countingStore(store);
+      seen = counting.seen;
+      Promise.resolve(work(counting.proxy))
         .then((value) => {
           result = value;
         })
         // expected: forwards the error to the transaction promise rejection
-        .catch(reject);
+        .catch(reject)
+        .finally(() => { workDone = true; });
       tx.oncomplete = () => resolve(result);
       tx.onabort = () => reject(tx.error);
       tx.onerror = () => reject(tx.error);
