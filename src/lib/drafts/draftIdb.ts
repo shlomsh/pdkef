@@ -120,7 +120,10 @@ export function storedSize(value: unknown, depth = 0): number {
   return total;
 }
 
-/** The store handed to `work`: counts and sizes put/add/delete/clear, forwards every call to the real store. */
+/**
+ * The store handed to `work`: counts and sizes put/add/delete/clear, forwards every call to the real store. Calls on
+ * a cursor are not seen (pruneOrphans deletes through one), and `work_done` then means its callback returned.
+ */
 function countingStore(store: IDBObjectStore) {
   const seen = { writes: 0, deletes: 0, putBytes: 0 };
   const proxy = new Proxy(store, {
