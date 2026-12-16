@@ -18,6 +18,7 @@ import { useRunActions } from './useRunActions.ts';
 import { buildKey } from '../lib/buildKey.ts';
 import { arrowFor, finishDetail, hasFinish, resultViewFor, runStatus, stripNote, stripSizes } from '../lib/islandView.ts';
 import { useCompressFinish } from './useCompressFinish.ts';
+import { readPresetKB } from '../lib/presetLink.ts';
 
 const TARGET_SIZE_PRESETS_KB = [100, 200, 500, 1000];
 // Starts lower than the PDF presets above: the image half of this tool's demand
@@ -59,8 +60,11 @@ export function useCompressTool({
 
   const [offlineError, setOfflineError] = useState<unknown>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [level, setLevel] = useState<Level>('medium');
-  const [targetKB, setTargetKB] = useState(100);
+  // SEO-68: a link such as /compress/?kb=200 opens on Exact size at that size. Read once, lazily: the island is
+  // prerendered, so `window` may not exist yet, and the setting must not jump once a person changes it.
+  const [presetKB] = useState(() => (typeof window === 'undefined' ? null : readPresetKB(window.location.search)));
+  const [level, setLevel] = useState<Level>(presetKB === null ? 'medium' : 'target');
+  const [targetKB, setTargetKB] = useState(presetKB ?? 100);
   const [rejectedFiles, setRejectedFiles] = useState<string[]>([]);
   const [announcement, setAnnouncement] = useState('');
   // ENC-08: the bytes of a PDF that needs a password. Set means the level picker and the result give

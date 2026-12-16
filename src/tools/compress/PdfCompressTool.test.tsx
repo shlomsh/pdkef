@@ -92,3 +92,22 @@ describe('PdfCompressTool build', () => {
     await waitUntil(() => container!.querySelector('[data-stats-title]') !== null);
   });
 });
+
+describe('PdfCompressTool preset link (SEO-68)', () => {
+  afterEach(() => { history.replaceState(null, '', '/'); });
+  const sizeInput = () => container!.querySelector<HTMLInputElement>('#target-size-input');
+
+  it('opens on Exact size at the size in ?kb=', async () => {
+    history.replaceState(null, '', '/compress/?kb=200');
+    await pickPdf('textOnly', { quietPolicy: NEVER_QUIET });
+    await waitUntil(() => sizeInput() !== null);
+    expect(sizeInput()!.value).toBe('200');
+  });
+
+  it('opens on the usual level when ?kb= is not a size', async () => {
+    history.replaceState(null, '', '/compress/?kb=lots');
+    await pickPdf('textOnly', { quietPolicy: NEVER_QUIET });
+    await waitUntil(() => container!.querySelector('[data-controls] [role="radiogroup"]') !== null);
+    expect(sizeInput()).toBeNull();
+  });
+});
