@@ -74,7 +74,8 @@ describe('NoteWriter', () => {
     viewport.height = 369;
     rectTop = -41;
     viewport.dispatchEvent(new Event('resize'));
-    expect([dialog.style.top, dialog.style.height]).toEqual(['41px', '369px']);
+    // Only the top moves: the page keeps its full height, so nothing shows through the keyboard's glass below it.
+    expect([dialog.style.top, dialog.style.height]).toEqual(['41px', '']);
     act(() => byText('Cancel').click());
     expect([dialog.style.top, dialog.style.height]).toEqual(['', '']);
   });
@@ -86,7 +87,7 @@ describe('NoteWriter', () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no visualViewport and never lays out
     vi.spyOn(dialog, 'getBoundingClientRect').mockImplementation(() => ({ top: -41 }) as DOMRect);
     act(() => open.click());
-    expect([dialog.style.top, dialog.style.height]).toEqual(['41px', '369px']);
+    expect([dialog.style.top, dialog.style.height]).toEqual(['41px', '']);
   });
 
   it('saves an edited old note and closes', () => {

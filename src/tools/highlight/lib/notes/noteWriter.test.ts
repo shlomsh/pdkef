@@ -27,15 +27,15 @@ describe('writerCancel', () => {
 describe('writerFrame', () => {
   it('pins the page to the visible slice when iOS scrolls it up behind the keyboard', () => {
     // Measured in the iOS 27 Simulator: the keyboard scrolled the page 41px and the fixed page rode up with it.
-    expect(writerFrame({ rectTop: -41, styleTop: 0, originTop: 0, height: 369 })).toEqual({ top: 41, height: 369 });
+    expect(writerFrame({ rectTop: -41, styleTop: 0, originTop: 0 })).toBe(41);
   });
   it('stays put once pinned', () => {
-    expect(writerFrame({ rectTop: 0, styleTop: 41, originTop: 0, height: 369 })).toEqual({ top: 41, height: 369 });
+    expect(writerFrame({ rectTop: 0, styleTop: 41, originTop: 0 })).toBe(41);
   });
   it('returns to the top when the keyboard goes and the page scrolls back', () => {
-    expect(writerFrame({ rectTop: 41, styleTop: 41, originTop: 0, height: 699 })).toEqual({ top: 0, height: 699 });
+    expect(writerFrame({ rectTop: 41, styleTop: 41, originTop: 0 })).toBe(0);
   });
   it('follows a visible slice that starts lower in the frame', () => {
-    expect(writerFrame({ rectTop: 0, styleTop: 0, originTop: 120, height: 400 })).toEqual({ top: 120, height: 400 });
+    expect(writerFrame({ rectTop: 0, styleTop: 0, originTop: 120 })).toBe(120);
   });
 });

@@ -26,10 +26,9 @@ export function useNoteWriter(): NoteWriterController {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const place = () => {
-      const frame = writerFrame({ rectTop: box.getBoundingClientRect().top, styleTop: parseFloat(box.style.top) || 0,
-        originTop: visibleViewportOrigin(viewport).top, height: viewport.height });
-      box.style.top = `${frame.top}px`;
-      box.style.height = `${frame.height}px`;
+      const top = writerFrame({ rectTop: box.getBoundingClientRect().top, styleTop: parseFloat(box.style.top) || 0,
+        originTop: visibleViewportOrigin(viewport).top });
+      box.style.top = `${top}px`;
     };
     viewport.addEventListener('resize', place);
     viewport.addEventListener('scroll', place);
@@ -39,7 +38,6 @@ export function useNoteWriter(): NoteWriterController {
       viewport.removeEventListener('scroll', place);
       window.removeEventListener('scroll', place);
       box.style.top = '';
-      box.style.height = '';
       unpin.current = () => {};
     };
     place();
