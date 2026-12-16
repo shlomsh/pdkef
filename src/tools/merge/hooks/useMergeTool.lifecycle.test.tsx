@@ -9,7 +9,7 @@ import { DEFAULT_QUIET } from '#lib/output/quietPrepare.ts';
 import { recentActions } from '#lib/telemetry/actionTrail.ts';
 import { saveDraft, saveHandoff, takeHandoff } from '#lib/drafts/draftStore.ts';
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
-import { noPagesKey } from '../../../test/support/pdfPageTreeFixtures.ts';
+import { noRoot } from '../../../test/support/pdfPageTreeFixtures.ts';
 import { pagesPdf } from '../../../test/support/mergeFixtures.ts';
 import { HeldFile } from '../../../test/support/heldFile.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
@@ -290,9 +290,9 @@ describe('what the island reports (DEBT-44)', () => {
     expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'inspect_pdf', type: 'TypeError' }]);
   });
 
-  it('reports an unexpected inspection failure and still shows the file unreadable', async () => {
+  it('reports a page tree nothing survives of and still shows the file unreadable', async () => {
     act(() => render(<PdfMergeTool />, host));
-    await addToIsland([await pagesPdf([100, 100], 'a.pdf'), new File([noPagesKey().slice()], 'odd.pdf', { type: 'application/pdf' })]);
+    await addToIsland([await pagesPdf([100, 100], 'a.pdf'), new File([noRoot().slice()], 'odd.pdf', { type: 'application/pdf' })]);
     await waitUntil(() => alertText() !== undefined);
     await harness.flush();
     expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'inspect_pdf' }]);
