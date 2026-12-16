@@ -184,6 +184,14 @@ describe('treeWalkSignals', () => {
     expect(treeWalkSignals({ spec: 'scripts/a.test.mjs', text: 'collectSourceFiles(SRC)' })).toEqual(['file-enumerating helper']);
   });
 
+  it('catches the other spellings: a shell-string ls-files, glob.sync, fast-glob, opendir', () => {
+    expect(treeWalkSignals({ spec: 'src/a.test.js', text: "execSync('git ls-files src')" })).toEqual(['git ls-files']);
+    expect(treeWalkSignals({ spec: 'src/a.test.js', text: "glob.sync('src/**/*.ts')" })).toEqual(['glob']);
+    expect(treeWalkSignals({ spec: 'src/a.test.js', text: "fg.sync(['src/**'])" })).toEqual(['glob']);
+    expect(treeWalkSignals({ spec: 'src/a.test.js', text: "await fastGlob('src/**')" })).toEqual(['glob']);
+    expect(treeWalkSignals({ spec: 'src/a.test.js', text: 'const walk = (dir) => fs.opendirSync(dir);' })).toEqual(['directory walk']);
+  });
+
   it('leaves a listing of one fixed folder to the pair check, and plain file reads alone', () => {
     expect(treeWalkSignals({ spec: 'src/a.test.js', text: "readdirSync(join(ROOT, 'patches'))" })).toEqual([]);
     expect(treeWalkSignals({ spec: 'src/a.test.js', text: "readFileSync(join(ROOT, 'public/sw.js'), 'utf8')" })).toEqual([]);

@@ -23,7 +23,7 @@ const R = '/R'; // virtual repo root while evaluating path expressions
 // ---------------------------------------------------------------------------
 // Scanner: a small expression evaluator for path arguments.
 
-const READERS = ['readFileSync', 'readFile', 'readdirSync', 'readdir', 'existsSync', 'statSync', 'createReadStream', 'setInputFiles'];
+const READERS = ['readFileSync', 'readFile', 'readdirSync', 'readdir', 'opendirSync', 'opendir', 'existsSync', 'statSync', 'createReadStream', 'setInputFiles'];
 const READ_CALL = new RegExp(`\\b(${READERS.join('|')})\\s*\\(`, 'g');
 const ROOT_NAMES = new Set(['ROOT', 'REPO', 'REPO_ROOT', 'repoRoot', 'root', 'repo']);
 const SOURCE_EXTS = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs', '.astro', '.json'];
@@ -236,7 +236,7 @@ export function readTargetsOf({ spec, text, resolveExisting }) {
     }
     if (!ok) {
       unresolved++;
-      if (m[1].startsWith('readdir')) unresolvedListings++;
+      if (/^(readdir|opendir)/.test(m[1])) unresolvedListings++;
       continue;
     }
     for (const v of values) raw.add(v);
@@ -264,8 +264,8 @@ export function readTargetsOf({ spec, text, resolveExisting }) {
 // `walk(dir)`, had no row, and a src/lib/drafts change broke it while CI and check:push stayed green.
 
 const WALK_SIGNALS = [
-  ['git ls-files', /['"]ls-files['"]/],
-  ['glob', /(?<!\.)\b(?:globSync|glob)\s*\(/],
+  ['git ls-files', /\bls-files\b/],
+  ['glob', /(?<!meta\.)\b(?:globSync|glob|fastGlob|fg)(?:\.sync)?\s*\(/],
   ['import.meta.glob', /import\.meta\.glob\s*\(/],
   ['file-enumerating helper', /\b(?:collectSourceFiles|repoFiles|buildReachGraph)\s*\(/],
 ];
