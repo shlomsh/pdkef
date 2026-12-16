@@ -75,9 +75,9 @@ npm run test:e2e:fonts    # the 25 font screening guards, unconditionally; CI na
 - **Engineering is a core principle.** Isolation, DRY, and tests aren't optional extras. If a change is
   quietly causing tech debt (a slowing build, duplicated logic, missing isolation or coverage), open a
   Linear issue for it and spend the time on better engineering rather than pushing through.
-- **The board reflects reality.** An issue goes In Progress when work starts; one lane project, one
-  `Prefix` label. Agents add progress as comments, never rewrite a description. Split a half-blocked
-  issue. Closed pre-Linear tickets (`RED-29`) are in git: `git log -- backlog/tasks/<ID>.md`.
+- **The board reflects reality.** In Progress only while an agent works on it; else Blocked (time, data,
+  others) or Needs Shlomi, saying what for. One lane project, one `Prefix` label. Comment, never rewrite
+  a description. Split half-blocked issues. Pre-Linear tickets: `git log -- backlog/tasks/<ID>.md`.
 - **Worktrees are the default, and they get cleaned up.** Do non-trivial work in its own `git worktree`
   on its own branch. Land it on `main` with a direct push, no PR — confirm with the user first, and
   check `origin/main`'s tip right before pushing since it moves between sessions. After it's pushed,
