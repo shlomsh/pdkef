@@ -107,15 +107,21 @@ async function pictureAsPdf(
 
 /**
  * PDK-158: a fresh pick a reload would carry until it is stored on the device (a chunk that failed to load reloads
- * the page before pdf.js accepts the file). Returns the release for this pick; a newer pick replaces it, unmount
- * releases it, and so does a load that ends without opening the file (a reload under way holds the file still).
+ * the page before pdf.js accepts the file). `load` hands `stored` the recents write once pdf.js accepts the file;
+ * the pick is let go when that write settles, when the load ends without opening it (a reload under way holds it
+ * still), on a newer pick and on unmount.
  */
 function useCarriedPick(tool: EditorToolId) {
   const releaseRef = useRef<(() => void) | null>(null);
   useEffect(() => () => releaseRef.current?.(), []);
-  return (selected: File, fresh: boolean) => {
-    if (!fresh) return () => {};
-    return (releaseRef.current = carryOnReload(tool, selected));
+  return async (selected: File, fresh: boolean, load: (stored: (write: Promise<unknown>) => void) => Promise<void>) => {
+    const release = fresh ? (releaseRef.current = carryOnReload(tool, selected)) : () => {};
+    let opened = false;
+    try {
+      await load((write) => { opened = true; void write.finally(release); }); // reason: the write reports its own failure
+    } finally {
+      if (!opened) release();
+    }
   };
 }
 
@@ -154,23 +160,14 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   ) => {
     const ticket = ++prepareTicketRef.current;
     const fresh = preset.elements.length === 0 && preset.actionHistory.length === 0;
-    const release = carry(selected, fresh);
-    let opened = false;
-    try {
-      await prepareAndLoad();
-    } finally {
-      if (!opened) release();
-    }
-
-    async function prepareAndLoad() {
-      const prepareFile = optionsRef.current.prepareFile;
+    await carry(selected, fresh, async (stored) => {
       // The bytes pdf.js reads: the source bytes unless a picture was turned into a page.
       let pdfBytes: ArrayBuffer | null = null;
       if (optionsRef.current.opensImages && deriveFileKind(selected) === 'image') {
         pdfBytes = await pictureAsPdf(selected, bytes, ticket, prepareTicketRef, optionsRef);
         if (!pdfBytes) return;
-      } else if (fresh && prepareFile) {
-        const prepared = await prepareFile(bytes);
+      } else if (fresh && optionsRef.current.prepareFile) {
+        const prepared = await optionsRef.current.prepareFile(bytes);
         if (ticket !== prepareTicketRef.current) return;
         bytes = prepared.bytes;
         preset = { ...preset, elements: prepared.elements };
@@ -194,17 +191,16 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
         onDocument: async (doc, isCurrent) => {
           await live.onDocument(doc, isCurrent);
           if (!isCurrent()) return;
-          opened = true;
           // The cache holds source bytes only, never the editable state. Saving after pdf.js accepts
           // the file avoids advertising a corrupt PDF on the home page.
-          void cacheRecentFile(tool, { // reason: cacheRecentFile reports its own store failure
+          stored(cacheRecentFile(tool, {
             fileName: selected.name,
             fileType: mimeTypeOf(selected) ?? 'application/pdf', // a picture dropped with no type is still a picture
             fileBytes: bytes,
-          }).finally(release);
+          }));
         },
       });
-    }
+    });
   };
 
   // A manual pick and a File Handling API launch both already hold a real File. Claims the load
