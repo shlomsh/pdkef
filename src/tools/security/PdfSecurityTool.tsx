@@ -1,4 +1,4 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { protectPdf, unlockPdf, UnreadablePdfError, WrongPasswordError } from './lib/security.js';
 import { isPdfFile } from '#lib/handoff/fileKind.js';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
@@ -23,6 +23,7 @@ import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { describeFile } from '#lib/text/format.js';
 import { useHandoffIntake } from '#lib/handoff/useHandoffIntake.ts';
+import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { outputFileName } from './lib/outputName.ts';
 import { englishSecurityMessages, type SecurityMessages } from './messages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
@@ -39,7 +40,16 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
   const t: SecurityMessages = { ...englishSecurityMessages, ...messages };
   const WRONG_PASSWORD = t.wrongPassword;
   const OFFLINE_NOT_READY = shellMessages?.offlineNotReady ?? englishShellMessages.offlineNotReady;
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setOpenFile] = useState<File | null>(null);
+  // PDK-158: the open file rides a reload (a chunk that failed) as a hand-off; carried from the pick, as the
+  // failure can land before any render.
+  const carried = useRef<(() => void) | null>(null);
+  useEffect(() => () => carried.current?.(), []);
+  const setFile = (next: File | null) => {
+    carried.current?.();
+    carried.current = next ? carryOnReload('unlock', next) : null;
+    setOpenFile(next);
+  };
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState('idle'); // idle | processing | done | error
   useHoldUpdate(status === 'processing');

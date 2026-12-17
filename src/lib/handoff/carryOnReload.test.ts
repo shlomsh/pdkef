@@ -89,4 +89,11 @@ describe('carryOnReload (PDK-158)', () => {
     expect(await peekHandoff('compress')).toMatchObject({ fileName: 'next.pdf' });
     releaseNext();
   });
+
+  it('a first carry while a reload is pending applies at once (an effect that ran late still carries its file)', async () => {
+    setReloadPending(true);
+    carryOnReload('split', pdf('late.pdf'))();
+    await flushBeforeUpdateReload();
+    expect(await peekHandoff('split')).toMatchObject({ fileName: 'late.pdf', unopened: true });
+  });
 });

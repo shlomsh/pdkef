@@ -1,5 +1,8 @@
 import { act } from 'preact/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { render } from 'preact';
+import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
+import { peekHandoff, readRecentFiles } from '#lib/drafts/draftStore.ts';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { recentActions } from '#lib/telemetry/actionTrail.ts';
@@ -258,6 +261,47 @@ describe('PdfSecurityTool', () => {
       expect(emptyState()).toBe(true);
       expect(s.text()).not.toContain('Could not read');
       expect(s.harness.reports()).toEqual([]);
+    });
+
+    // PDK-158: the reload the hand-off starts must not lose the file that was just picked.
+    describe('the picked file and the reload', () => {
+      afterEach(() => { setReloadPending(false); });
+      const failOnceThenRead = (name: string) => {
+        const file = realFile('needs-password', name);
+        const original = file.arrayBuffer.bind(file);
+        let failed = false;
+        // At once: the file must be carried from the pick, before any render could carry it.
+        file.arrayBuffer = async () => { if (failed) return original(); failed = true; return chunkFailure(); };
+        return file;
+      };
+      const reloadingListener = () => {
+        const target = new EventTarget();
+        target.addEventListener(CHUNK_FAILURE_EVENT, (event) => { event.preventDefault(); setReloadPending(true); });
+        return target;
+      };
+
+      it('a chunk failure on a fresh pick carries the file through the reload (PDK-158)', async () => {
+        s.mount({ isOnline: () => true, chunkFailureTarget: reloadingListener() });
+        await s.pick(failOnceThenRead('deed.pdf'));
+        await waitUntil(() => expect(emptyState()).toBe(true));
+        await s.drain();
+        await flushBeforeUpdateReload();
+        expect(await peekHandoff('unlock')).toMatchObject({ fileName: 'deed.pdf', unopened: true });
+        expect(readRecentFiles()).toEqual([]);
+
+        act(() => { render(null, s.container); });
+        setReloadPending(false);
+        s.mount({ isOnline: () => true });
+        await waitUntil(() => expect(s.text()).toContain('deed.pdf'));
+      });
+
+      it('a file closed with no reload pending is not carried', async () => {
+        s.mount({ isOnline: () => true });
+        await s.load(realFile('needs-password', 'deed.pdf'));
+        act(() => { render(null, s.container); });
+        await flushBeforeUpdateReload();
+        expect(await peekHandoff('unlock')).toBeNull();
+      });
     });
 
     it('while checking the file: the listener declines, so the read error shows as before', async () => {

@@ -16,7 +16,8 @@ import { parkHandoff } from './sendHandoff.ts';
  *
  * A chunk-failure reload is decided at once but flushes only after its settle, and by then the tool has
  * gone back to its empty state. So while a reload is pending (`isReloadPending`) what is carried holds
- * still; what the tool asked for meanwhile applies only if the reload is called off.
+ * still; what the tool asked for meanwhile applies only if the reload is called off. A tool that carried
+ * nothing yet starts at once (an effect that ran after the failure still carries its file).
  */
 type Carried = File | readonly File[];
 type Carry = { files: Carried };
@@ -54,7 +55,7 @@ onReloadPendingChange((pending) => {
 export function carryOnReload(tool: string, files: Carried): () => void {
   const mine: Carry = { files };
   wanted.set(tool, mine);
-  if (!isReloadPending()) apply(tool);
+  if (!isReloadPending() || !carried.has(tool)) apply(tool);
   return () => {
     if (wanted.get(tool) !== mine) return;
     wanted.set(tool, null);
