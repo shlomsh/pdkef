@@ -72,23 +72,17 @@ export function MergeRestoreNote({ onStartFresh, t }: { onStartFresh: () => void
 }
 
 /* Phone and tablet chip rows: replace the rail's file list below 1024px.
-   Shlomi (2026-12-17): two rows, never more, pinned under the name line;
-   when the files outgrow the card the two rows slide sideways. Add is the
-   last chip. Sort, Undo, Redo and Clear all are in the tool row below. */
+   Shlomi (2026-12-17): the chips wrap like a page, pinned under the name
+   line with two rows in view; more files scroll up into those two rows.
+   Add is the last chip. Sort, Undo, Redo and Clear all are in the tool row below. */
 export default function MergeChipBar({ entries, chipListRef, onRemove, onAdd, addLabel, addAriaLabel, t }: MergeChipBarProps) {
-  const rows = useChipRows();
-  const slides = rows.width !== undefined;
+  const scrollRef = useChipRows();
   return (
     <>
       <p class="sr-only" id="reorder-hint">{t.reorderHint}</p>
       <div class={docStyles['chip-block']} data-chip-bar>
-        <div class={docStyles['chip-scroll']} ref={rows.scrollRef} data-chip-scroll data-slides={slides ? '' : undefined}>
-          <div
-            class={docStyles['chip-flow']}
-            ref={rows.flowRef}
-            data-chip-flow
-            style={slides ? { width: `${rows.width}px` } : undefined}
-          >
+        <div class={docStyles['chip-scroll']} ref={scrollRef} data-chip-scroll>
+          <div class={docStyles['chip-flow']} data-chip-flow>
             <ul
               data-testid="chip-row"
               role="list"

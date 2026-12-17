@@ -112,8 +112,8 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     const chip = work.locator('ul[class*="chip-row"] > li').first();
     await expect(chip).toHaveCSS('user-select', 'none');
     await expect(chip).toHaveCSS('cursor', 'grab');
-    // A swipe on a chip slides the two rows sideways or pans the page; only a held press picks it up.
-    await expect(chip).toHaveCSS('touch-action', 'pan-x pan-y');
+    // A swipe on a chip scrolls the rows or the page; only a held press picks it up.
+    await expect(chip).toHaveCSS('touch-action', 'pan-y');
 
     // A chip is a drag target first. Its click once scrolled to the file
     // caption on every tap, so a short/aborted drag jumped the document to an
@@ -578,6 +578,49 @@ test.describe('Merge on a phone (MERGE-06)', () => {
   /* MERGE-24 (2026-10-24): every chip carries its own remove button. */
   // The locked phone header (2026-12-17): a 34px pill, its remove button
   // shown once the chip is lit (a hover here, a tap on a phone).
+  // Shlomi, 2026-12-17, on his iPhone: the chips wrap like a page, two rows
+  // in view, and a swipe up scrolls the next rows in, the top ones leaving.
+  test('many files show two rows of chips that scroll up and down, never sideways', async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== 'chromium', 'drives touch through CDP');
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+    const work = await context.newPage();
+    await work.goto('/merge/');
+    await waitForIsland(work);
+    const files = await Promise.all(Array.from({ length: 12 }, async (_, i) => ({
+      name: `${String(i + 1).padStart(2, '0')} Lecture notes.pdf`,
+      mimeType: 'application/pdf',
+      buffer: await makePdfBuffer(`lecture ${i + 1}`),
+    })));
+    await work.locator('input[type="file"]').setInputFiles(files);
+    const chips = work.locator('ul[class*="chip-row"] > li');
+    await expect(chips).toHaveCount(12);
+
+    const scroller = work.locator('[data-chip-scroll]');
+    const box = await scroller.evaluate((el) => {
+      const tops = [...new Set(Array.from(el.querySelectorAll('[data-chip]'), (chip) => Math.round(chip.getBoundingClientRect().top)))];
+      const rect = el.getBoundingClientRect();
+      const inView = tops.filter((top) => top >= rect.top - 1 && top + 40 <= rect.bottom + 1);
+      return { rows: tops.length, inView: inView.length, sideways: el.scrollWidth - el.clientWidth, down: el.scrollHeight - el.clientHeight };
+    });
+    expect(box.rows).toBeGreaterThan(2);
+    expect(box.inView).toBe(2);
+    expect(box.sideways).toBeLessThanOrEqual(0);
+    expect(box.down).toBeGreaterThan(0);
+
+    const first = await chips.first().boundingBox();
+    if (!first) throw new Error('chip has no bounding box');
+    const cdp = await context.newCDPSession(work);
+    await cdp.send('Input.synthesizeScrollGesture', {
+      x: Math.round(first.x + first.width / 2),
+      y: Math.round(first.y + first.height + 10),
+      yDistance: -60,
+      gestureSourceType: 'touch',
+      speed: 800,
+    });
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(20);
+    await context.close();
+  });
+
   test('a lit chip shows a 44px remove button over its 34px pill, and it removes that file', async ({ page }, testInfo) => {
     await useMobileViewport(page, testInfo);
     await page.goto('/merge/');

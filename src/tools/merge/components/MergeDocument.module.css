@@ -172,17 +172,20 @@
   }
 }
 
-/* Two rows, never more (Shlomi, 2026-12-17). The list itself takes no box
-   (`display: contents`) so its chips and Add share the wrapping rows;
-   SortableJS still owns only the chips. When the files outgrow the card
-   the rows grow wider than it (useChipRows sets the width) and slide
-   sideways here. The padding keeps a lit chip's outline and its remove
-   button, which reach past the chip, out of the scroller's clip. */
+/* Two rows in view (Shlomi, 2026-12-17, on his iPhone): the chips wrap like
+   a page, and a swipe up brings the next rows into the window, the top ones
+   leaving. The list itself takes no box (`display: contents`) so its chips
+   and Add share the wrapping rows; SortableJS still owns only the chips. The
+   padding keeps a lit chip's outline and its remove button, which reach past
+   the chip, out of the window's clip. */
 .chip-scroll {
+  box-sizing: content-box;
+  /* Two 40px rows. */
+  max-height: 80px;
   margin: -4px -6px;
   padding: 4px 6px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
   scrollbar-width: none;
 }
 
@@ -190,16 +193,11 @@
   display: none;
 }
 
-/* A row cut at the card's edge with nothing to say it goes on reads as the
-   end of the list (review P2, item 2): the end fades while there is more. */
-.chip-scroll[data-slides]:not([data-at-end]) {
-  mask-image: linear-gradient(to right, black calc(100% - 24px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, black calc(100% - 24px), transparent 100%);
-}
-
-.chip-scroll[data-slides]:not([data-at-end]):dir(rtl) {
-  mask-image: linear-gradient(to left, black calc(100% - 24px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to left, black calc(100% - 24px), transparent 100%);
+/* A row cut at the window's foot with nothing to say it goes on reads as the
+   end of the list (review P2, item 2): the foot fades while rows wait below. */
+.chip-scroll[data-more] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 16px), transparent 100%);
 }
 
 .chip-flow {
@@ -254,9 +252,9 @@
      apart in both directions. */
   min-height: 40px;
   cursor: grab;
-  /* A swipe that starts on a chip pans the page or slides the rows; only a
+  /* A swipe that starts on a chip scrolls the rows or the page; only a
      held-still press picks the chip up (Sortable's touch delay). */
-  touch-action: pan-x pan-y;
+  touch-action: pan-y;
   /* A long press belongs to SortableJS. On iOS, allowing the chip's file
      name to remain selectable makes the same gesture select text instead
      of picking the file up. */

@@ -10,7 +10,7 @@ From the top of the card (375px phone, 12px card padding):
 | Row | What | Sizes |
 | --- | --- | --- |
 | 1, pinned | The output name (tap to rename), then Download at the end | 44px line; name 17px, weight 600, one line with an ellipsis; no page count, no pencil; Download 44px tall (the touch target), 14px side padding, 1.5px primary border, radius 10, 14px label |
-| 2, pinned | File chips, two rows, never more, Add the last chip; past the card's width the two rows slide sideways | pills 34px tall, 10px side padding, 6px gap in both directions, 13px text, 8px colour tag; the name ends in an ellipsis; no page count; the remove button (a 44px target) shows only on a lit chip (tap it), over the name's end; Add dashed; the row's end fades while there is more to slide to |
+| 2, pinned | File chips wrapping like a page, two rows in view, Add the last chip; more files scroll up into the two rows | pills 34px tall, 10px side padding, 6px gap in both directions, 13px text, 8px colour tag; the name ends in an ellipsis; no page count; the remove button (a 44px target) shows only on a lit chip (tap it), over the name's end; Add dashed; the window's foot fades while rows wait below |
 | 3 | The touch hint, or the restore sentence for its 5 seconds | one line, 12px, muted; 28px tall after a restore |
 | 4 | Tool row, under a 1px divider | 10px above it; Sort 40px tall; Undo and Redo as 40px arrow squares on the quiet border; Clear all, 14px muted text with a trash icon, at the end; Reset order on its own line when pages were moved |
 
@@ -23,7 +23,7 @@ Then the page grid.
   in view. A page already in full view stays put.
 - After a restore, "Picked up where you left off · Start fresh" takes the hint's line for its 5 seconds;
   the line keeps its height after, so nothing below moves (QUAL-10). It never pins.
-- When the rows slide, they still read left to right, row by row: the first row holds the first half.
-- The width is `src/tools/merge/lib/chipRows.ts` (pure); `src/tools/merge/hooks/useChipRows.ts` measures.
-  The scroll is `src/tools/merge/lib/revealPage.ts`.
+- The chip rows scroll up and down, never sideways (Shlomi, on his iPhone: sideways in two rows felt
+  strange). `src/tools/merge/hooks/useChipRows.ts` keeps the fade; the tap's scroll is
+  `src/tools/merge/lib/revealPage.ts`.
 - The layout is `headingFirst` on `PageWorkspace`. Only Merge opts in. Split, Edit pages and PDF to Image keep their phone bar.
