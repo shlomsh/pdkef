@@ -192,12 +192,12 @@
 
 /* A row cut at the card's edge with nothing to say it goes on reads as the
    end of the list (review P2, item 2): the end fades while there is more. */
-.chip-scroll[data-slides] {
+.chip-scroll[data-slides]:not([data-at-end]) {
   mask-image: linear-gradient(to right, black calc(100% - 24px), transparent 100%);
   -webkit-mask-image: linear-gradient(to right, black calc(100% - 24px), transparent 100%);
 }
 
-.chip-scroll[data-slides]:dir(rtl) {
+.chip-scroll[data-slides]:not([data-at-end]):dir(rtl) {
   mask-image: linear-gradient(to left, black calc(100% - 24px), transparent 100%);
   -webkit-mask-image: linear-gradient(to left, black calc(100% - 24px), transparent 100%);
 }

@@ -257,8 +257,10 @@
 }
 
 /* Solid, not Redact's glass: over the page grid and the completion row the
-   blurred cards and text behind it read as stray shapes. */
-.chip-bar .done-strip {
+   blurred cards and text behind it read as stray shapes. Under Merge's
+   pinned rows (`heading-first`) it hangs from the pinned block's foot. */
+.chip-bar .done-strip,
+.heading-first .done-strip {
   background: var(--color-surface);
 }
 

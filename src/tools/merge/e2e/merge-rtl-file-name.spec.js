@@ -128,7 +128,7 @@ test('/merge/: a Hebrew file in the rail shows ".pdf" on its right', async ({ pa
   expect(text).toBe('ץרמ תינובשח.pdf');
 });
 
-// The locked phone header (2026-12-17): one line with an ellipsis now, still one run.
+// The locked phone header (2026-12-17): one line, cut in the middle now, still one run.
 test('a long Hebrew name on a phone takes one line and reads as one run', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loadFiles(page, '/merge/', ['three-page-header.pdf', 'second.pdf']);
@@ -138,13 +138,19 @@ test('a long Hebrew name on a phone takes one line and reads as one run', async 
     const name = document.querySelector('#page-grid-heading span[contenteditable]');
     const walker = document.createTreeWalker(name, NodeFilter.SHOW_TEXT);
     const chars = [];
+    let index = 0;
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       for (let i = 0; i < node.length; i += 1) {
         const range = document.createRange();
         range.setStart(node, i);
         range.setEnd(node, i + 1);
         const rect = range.getBoundingClientRect();
-        if (rect.width > 0) chars.push({ at: chars.length, left: rect.left, top: Math.round(rect.top) });
+        // The name cuts in the middle (head, ellipsis, tail): a letter the
+        // head's ellipsis hides lies outside the head's box.
+        const shown = node.parentElement.getBoundingClientRect();
+        const visible = rect.left >= shown.left - 0.5 && rect.right <= shown.right + 0.5;
+        if (rect.width > 0 && visible) chars.push({ at: index, left: rect.left, top: Math.round(rect.top) });
+        index += 1;
       }
     }
     const tops = [...new Set(chars.map((c) => c.top))];

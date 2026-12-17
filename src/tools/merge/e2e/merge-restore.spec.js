@@ -87,7 +87,10 @@ test('a long output name takes one line at 375px, beside Download', async ({ pag
   const lineCount = await name.evaluate((el) => {
     const range = document.createRange();
     range.selectNodeContents(el);
-    return range.getClientRects().length;
+    // One rect per span (the name cuts into a head and a tail), a pixel or
+    // two apart; a second line would start a line-height lower.
+    const tops = Array.from(range.getClientRects(), (rect) => rect.top);
+    return Math.max(...tops) - Math.min(...tops) < 8 ? 1 : 2;
   });
   expect(lineCount).toBe(1);
   const nameBox = await name.boundingBox();

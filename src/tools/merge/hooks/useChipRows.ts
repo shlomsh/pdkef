@@ -4,6 +4,12 @@ import { twoRowWidth } from '../lib/chipRows.ts';
 
 const ROWS = 2;
 
+/** Marks the scroller once it is slid to its end, so the end stops fading. */
+function markEnd(scroll: HTMLElement): void {
+  const atEnd = Math.abs(scroll.scrollLeft) + scroll.clientWidth >= scroll.scrollWidth - 2;
+  scroll.toggleAttribute('data-at-end', atEnd);
+}
+
 /**
  * The phone's two rows of file chips (Shlomi, 2026-12-17): never more than
  * two, sliding sideways when the files outgrow the card. Measures after every
@@ -37,14 +43,21 @@ export function useChipRows(): {
     });
     const wanted = next > card ? Math.ceil(next) : undefined;
     if (wanted !== width) setWidth(wanted);
+    markEnd(scroll);
   });
 
   useEffect(() => {
     const scroll = scrollRef.current;
-    if (!scroll || typeof ResizeObserver === 'undefined') return undefined;
+    if (!scroll) return undefined;
+    const onScroll = () => markEnd(scroll);
+    scroll.addEventListener('scroll', onScroll, { passive: true });
+    if (typeof ResizeObserver === 'undefined') return () => scroll.removeEventListener('scroll', onScroll);
     const observer = new ResizeObserver(() => relayout(undefined));
     observer.observe(scroll);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      scroll.removeEventListener('scroll', onScroll);
+    };
   }, []);
 
   return { scrollRef, flowRef, width };

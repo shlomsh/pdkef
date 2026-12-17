@@ -112,11 +112,14 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     const chip = work.locator('ul[class*="chip-row"] > li').first();
     await expect(chip).toHaveCSS('user-select', 'none');
     await expect(chip).toHaveCSS('cursor', 'grab');
-    await expect(chip).toHaveCSS('touch-action', 'pan-y');
+    // A swipe on a chip slides the two rows sideways or pans the page; only a held press picks it up.
+    await expect(chip).toHaveCSS('touch-action', 'pan-x pan-y');
 
-    // A chip is a drag target, not a navigation shortcut. Previously its
-    // click handler scrolled to the file caption, so a short/aborted drag
-    // jumped the document to an apparently random location.
+    // A chip is a drag target first. Its click once scrolled to the file
+    // caption on every tap, so a short/aborted drag jumped the document to an
+    // apparently random location. Since 2026-12-17 a tap brings the file's
+    // first page into view only when it is out of view (revealPage.ts); the
+    // first file's first page is in view here, so nothing moves.
     const scrollBeforeTap = await work.evaluate(() => window.scrollY);
     await chip.click();
     // Time on purpose: a negative check, the tap must not scroll.
@@ -525,8 +528,8 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     await rating.getByRole('button', { name: 'Not now' }).click();
     await expect(rating).toHaveCount(0);
 
-    // The done strip hangs under the sticky header that holds the quiet Download.
-    const barBox = await page.locator('[class*="heading-first"] [class*="doc-header"]').first().boundingBox();
+    // The done strip hangs under the pinned name line and chips.
+    const barBox = await page.locator('[class*="pinned-head"]').first().boundingBox();
     const stripBox = await strip.boundingBox();
     if (!barBox || !stripBox) throw new Error('Bar or strip has no bounding box');
     const gap = stripBox.y - (barBox.y + barBox.height);
@@ -590,7 +593,8 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     await expect(chips).toHaveCount(3);
     const remove = chips.nth(1).getByRole('button', { name: /two\.pdf/ });
     await expect(remove).toHaveCSS('opacity', '0');
-    await chips.nth(1).locator('[class*="chip-name"]').hover();
+    // The tag, at the pill's start: once lit, the remove button covers the name's end.
+    await chips.nth(1).locator('[class*="chip-tag"]').hover();
     await expect(remove).toHaveCSS('opacity', '1');
     const box = await remove.boundingBox();
     const pillBox = await chips.nth(1).locator('[class*="chip-pill"]').boundingBox();
