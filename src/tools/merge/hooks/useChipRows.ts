@@ -1,0 +1,51 @@
+import type { RefObject } from 'preact';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'preact/hooks';
+import { twoRowWidth } from '../lib/chipRows.ts';
+
+const ROWS = 2;
+
+/**
+ * The phone's two rows of file chips (Shlomi, 2026-12-17): never more than
+ * two, sliding sideways when the files outgrow the card. Measures after every
+ * render and lets `twoRowWidth` decide how wide the rows are; `width` is
+ * `undefined` while they fit the card, so they take its width as before.
+ */
+export function useChipRows(): {
+  /** The sideways scroller around the rows. */
+  scrollRef: RefObject<HTMLDivElement>;
+  /** The wrapping rows themselves. */
+  flowRef: RefObject<HTMLDivElement>;
+  width: number | undefined;
+} {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const flowRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | undefined>(undefined);
+  const [, relayout] = useReducer((n: number) => n + 1, 0);
+
+  useLayoutEffect(() => {
+    const scroll = scrollRef.current;
+    const flow = flowRef.current;
+    if (!scroll || !flow) return;
+    const style = getComputedStyle(scroll);
+    const card = scroll.clientWidth - (parseFloat(style.paddingInlineStart) || 0) - (parseFloat(style.paddingInlineEnd) || 0);
+    const next = twoRowWidth({
+      chips: Array.from(flow.querySelectorAll<HTMLElement>('[data-chip]'), (chip) => chip.offsetWidth),
+      after: Array.from(flow.querySelectorAll<HTMLElement>('[data-chip-add]'), (add) => add.offsetWidth),
+      width: card,
+      gap: parseFloat(getComputedStyle(flow).columnGap) || 0,
+      rows: ROWS,
+    });
+    const wanted = next > card ? Math.ceil(next) : undefined;
+    if (wanted !== width) setWidth(wanted);
+  });
+
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => relayout(undefined));
+    observer.observe(scroll);
+    return () => observer.disconnect();
+  }, []);
+
+  return { scrollRef, flowRef, width };
+}

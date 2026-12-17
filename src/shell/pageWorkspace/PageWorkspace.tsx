@@ -12,6 +12,12 @@ interface PageWorkspaceProps {
   phoneControls?: ComponentChildren;
   /** Coarse-pointer drag hint, already localized; nothing renders when empty. */
   touchHint?: string | false;
+  /** With `headingFirst`, below 768px: a passing note that takes the hint's
+   * line while it is set (Merge's "Picked up where you left off"). */
+  hintNote?: ComponentChildren;
+  /** With `headingFirst`, below 768px: the hint's line keeps its height with
+   * nothing to show, so nothing under it moves when a note leaves (QUAL-10). */
+  keepHintLine?: boolean;
   /** The document heading's content. */
   heading: ComponentChildren;
   /** The header's right-hand slot: Undo and Redo, a one-off sentence. */
@@ -28,9 +34,10 @@ interface PageWorkspaceProps {
    * that has to see all three at once (Merge's linked highlight). */
   rootRef?: Ref<HTMLDivElement>;
   documentRef?: Ref<HTMLDivElement>;
-  /** Below 1024px, the header comes first (sticky: the name and the quiet
-   * Download), then the phone bar, the hint and the phone controls, inside the
-   * document column. Merge's phone header (Shlomi, 2026-12-17). */
+  /** Below 1024px, the header comes first, then the phone bar, the two pinned
+   * together under the app bar; the hint and the phone controls follow and
+   * scroll with the pages, inside the document column. Merge's phone header
+   * (Shlomi, 2026-12-17, docs/merge-phone-header.md). */
   headingFirst?: boolean;
 }
 
@@ -44,6 +51,8 @@ export default function PageWorkspace({
   phoneBar,
   phoneControls,
   touchHint,
+  hintNote,
+  keepHintLine = false,
   heading,
   headerStatus,
   children,
@@ -54,28 +63,46 @@ export default function PageWorkspace({
   documentRef,
   headingFirst = false,
 }: PageWorkspaceProps) {
-  const phone = (
-    <>
-      {phoneBar}
-      {headingFirst && touchHint && <p class={styles['touch-drag-hint']}>{touchHint}</p>}
-      {phoneControls}
-      {!headingFirst && touchHint && <p class={styles['touch-drag-hint']}>{touchHint}</p>}
-    </>
+  // A state that stands in for the document (a locked file) has no heading: no empty row above it.
+  const docHeader = (heading != null || headerStatus != null) && (
+    <div class={styles['doc-header']} data-sticky-top>
+      <div class={styles['heading-row']}>{heading}</div>
+      <div class={styles['doc-header-right']}>{headerStatus}</div>
+    </div>
   );
+  const note = headingFirst ? hintNote : undefined;
+  const keep = headingFirst && keepHintLine;
+  const hint = (note || touchHint || keep) ? (
+    <p
+      class={styles['touch-drag-hint']}
+      data-note={note ? '' : undefined}
+      data-keep={keep ? '' : undefined}
+    >
+      {note || touchHint || null}
+    </p>
+  ) : null;
   return (
     <div class={`${styles.layout}${headingFirst ? ` ${styles['heading-first']}` : ''}`} ref={rootRef} {...rootAttrs}>
-      {!headingFirst && phone}
+      {!headingFirst && (
+        <>
+          {phoneBar}
+          {phoneControls}
+          {hint}
+        </>
+      )}
 
       <div class={styles.main} ref={layoutRef}>
         <div class={styles.document} ref={documentRef}>
-          {/* A state that stands in for the document (a locked file) has no heading: no empty row above it. */}
-          {(heading != null || headerStatus != null) && (
-            <div class={styles['doc-header']}>
-              <div class={styles['heading-row']}>{heading}</div>
-              <div class={styles['doc-header-right']}>{headerStatus}</div>
-            </div>
-          )}
-          {headingFirst && phone}
+          {headingFirst ? (
+            <>
+              <div class={styles['pinned-head']} data-sticky-top>
+                {docHeader}
+                {phoneBar}
+              </div>
+              {hint}
+              {phoneControls}
+            </>
+          ) : docHeader}
           {children}
         </div>
 

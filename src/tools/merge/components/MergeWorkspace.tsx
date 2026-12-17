@@ -10,7 +10,7 @@ import type { PreparedMerge } from '../hooks/usePreparedMerge.ts';
 import type { MergeMessages } from '../messages';
 import type { MergeAction, MergeState } from '../state/mergeState.ts';
 import type { FailedFile } from '../lib/mergeView.ts';
-import MergeChipBar, { MergePhoneDownload } from './MergeChipBar.tsx';
+import MergeChipBar, { MergePhoneDownload, MergeRestoreNote } from './MergeChipBar.tsx';
 import MergePhoneControls, { type SortOption } from './MergePhoneControls.tsx';
 import { MergeHeading, MergeHeaderStatus } from './MergeHeading.tsx';
 import { MergeRailContentSlot, MergeRailPinnedSlot } from './MergeRailSlots.tsx';
@@ -94,9 +94,6 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
               onAdd={requestReplace}
               addLabel={t.addShort}
               addAriaLabel={sm.addLabel}
-              showPickedUp={state.showPickedUpSentence}
-              isRestoredWorkspace={state.isRestoredWorkspace}
-              onStartFresh={requestClear}
               t={t}
             />
           )}
@@ -126,6 +123,8 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
              having something worth reordering, same threshold as the
              desktop rail's own Sort control. */
           touchHint={(entries.length > 1 || p.outputCount > 1) && t.touchDragHint}
+          hintNote={state.showPickedUpSentence && <MergeRestoreNote onStartFresh={requestClear} t={t} />}
+          keepHintLine={state.isRestoredWorkspace}
           heading={p.lockedView ? null : (
             <MergeHeading
               title={p.title}

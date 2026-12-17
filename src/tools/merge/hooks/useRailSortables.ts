@@ -67,10 +67,7 @@ export function useRailSortables({ listRef, chipListRef, hasFiles, canReorderFil
     chipSortableRef.current = Sortable.create(chipListRef.current, {
       animation: RAIL_ANIMATION_MS,
       easing: EASING,
-      // A folded chip (past "+N more") is out of the flow and out of reach;
-      // folded chips are always the last ones, so the indexes of the shown
-      // chips are their indexes among all files.
-      draggable: '[data-chip]:not([data-folded])',
+      draggable: '[data-chip]',
       // The list takes no box of its own (`display: contents`, so its chips
       // wrap beside Add files), which leaves Sortable nothing to read the
       // direction from: the chips run along the line.

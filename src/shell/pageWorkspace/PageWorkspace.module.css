@@ -642,6 +642,11 @@
    quiet Download at its end. The header's right slot gives its children to
    the header's own row, so the tool decides what shows on a phone. The
    phone bar, the hint and the phone controls follow inside the column. */
+/* The pinned block gives its children to the column until a phone pins it. */
+.pinned-head {
+  display: contents;
+}
+
 @media (max-width: 1023px) {
   .heading-first .doc-header {
     position: sticky;
@@ -651,6 +656,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0 var(--space-3);
+    min-height: 44px;
     margin-inline: -12px;
     padding: 0.25rem 12px;
     background: var(--color-surface);
@@ -673,10 +679,6 @@
     font-weight: 600;
   }
 
-  .heading-first .doc-header {
-    min-height: 44px;
-  }
-
   /* Shlomi, 2026-12-17: the line is the name's. The grid numbers every page
      and shows a hidden one, and a tap on the name renames it, so the page
      count and the pencil give it their room. */
@@ -686,9 +688,56 @@
   }
 }
 
+/* Shlomi, 2026-12-17: the name line and the two rows of file chips stay
+   pinned together under the app bar while the pages scroll, so a tapped file
+   and its pages are on screen at once. On a screen too short for that (a
+   phone on its side) only the name line pins, as above. */
+@media (max-width: 1023px) and (min-height: 560px) {
+  .heading-first .pinned-head {
+    display: block;
+    position: sticky;
+    top: calc(3.5rem + 0.5px);
+    z-index: 10;
+    margin-inline: -12px;
+    padding: 0 12px 6px;
+    background: var(--color-surface);
+  }
+
+  .heading-first .pinned-head .doc-header {
+    position: static;
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+
+/* A passing note (the restore sentence) takes the hint's line on a phone,
+   and a kept line holds its height once the note is gone (QUAL-10), on any
+   pointer: the line shows the touch hint only on a touch screen. */
+@media (max-width: 767px) {
+  .heading-first .touch-drag-hint[data-note],
+  .heading-first .touch-drag-hint[data-keep] {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 28px;
+  }
+}
+
+@media (max-width: 767px) and (hover: hover) {
+  .heading-first .touch-drag-hint[data-keep]:not([data-note]) {
+    visibility: hidden;
+  }
+}
+
 @media (min-width: 768px) and (max-width: 1023px) {
-  .heading-first .doc-header {
+  .heading-first .doc-header,
+  .heading-first .pinned-head {
     margin-inline: -1.5rem;
     padding-inline: 1.5rem;
+  }
+
+  .heading-first .pinned-head .doc-header {
+    margin-inline: 0;
+    padding-inline: 0;
   }
 }

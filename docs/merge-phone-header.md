@@ -9,15 +9,21 @@ From the top of the card (375px phone, 12px card padding):
 
 | Row | What | Sizes |
 | --- | --- | --- |
-| 1, sticky | The output name (tap to rename), then Download at the end | 44px line; name 17px, weight 600, one line with an ellipsis; no page count, no pencil; Download 44px tall (the touch target), 14px side padding, 1.5px primary border, radius 10, 14px label |
-| 2 | File chips, two rows at most, then "+N more" and Add | pills 34px tall, 10px side padding, 6px gap in both directions, 13px text, 8px colour tag; the name ends in an ellipsis; no page count; the remove button (a 44px target) shows only on a lit chip (tap it), over the name's end; "+N more" on primary-soft, Add dashed |
-| 3 | The touch hint | one line, 12px, muted |
+| 1, pinned | The output name (tap to rename), then Download at the end | 44px line; name 17px, weight 600, one line with an ellipsis; no page count, no pencil; Download 44px tall (the touch target), 14px side padding, 1.5px primary border, radius 10, 14px label |
+| 2, pinned | File chips, two rows, never more, Add the last chip; past the card's width the two rows slide sideways | pills 34px tall, 10px side padding, 6px gap in both directions, 13px text, 8px colour tag; the name ends in an ellipsis; no page count; the remove button (a 44px target) shows only on a lit chip (tap it), over the name's end; Add dashed; the row's end fades while there is more to slide to |
+| 3 | The touch hint, or the restore sentence for its 5 seconds | one line, 12px, muted; 28px tall after a restore |
 | 4 | Tool row, under a 1px divider | 10px above it; Sort 40px tall; Undo and Redo as 40px arrow squares on the quiet border; Clear all, 14px muted text with a trash icon, at the end; Reset order on its own line when pages were moved |
 
 Then the page grid.
 
-- After a restore, "Picked up where you left off · Start fresh" sits above the chips for its 5 seconds, then
-  leaves a silent line of the same height so nothing below moves (QUAL-10). It is never in the sticky header.
-- "+N more" opens the rest in place, and the row folds again after a chip is dragged.
-- The fold is `src/tools/merge/lib/chipFold.ts` (pure). `src/tools/merge/hooks/useChipFold.ts` measures.
+- Scrolling the pages: rows 1 and 2 stay pinned under the app bar (about 140px with two chip rows); the
+  hint and the tool row scroll away with the pages. On a screen under 560px tall (a phone on its side)
+  only row 1 pins.
+- A tap on a chip lights the file and scrolls its first page up under the pinned rows, its file caption
+  in view. A page already in full view stays put.
+- After a restore, "Picked up where you left off · Start fresh" takes the hint's line for its 5 seconds;
+  the line keeps its height after, so nothing below moves (QUAL-10). It never pins.
+- When the rows slide, they still read left to right, row by row: the first row holds the first half.
+- The width is `src/tools/merge/lib/chipRows.ts` (pure); `src/tools/merge/hooks/useChipRows.ts` measures.
+  The scroll is `src/tools/merge/lib/revealPage.ts`.
 - The layout is `headingFirst` on `PageWorkspace`. Only Merge opts in. Split, Edit pages and PDF to Image keep their phone bar.

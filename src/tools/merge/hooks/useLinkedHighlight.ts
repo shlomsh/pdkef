@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'preact/hooks';
+import { revealScroll } from '../lib/revealPage.ts';
 
 /* MERGE-24: a rail row and the pages of the same file light up together.
    Pure attribute toggling on the layout root, driven by delegated hover and
@@ -9,7 +10,8 @@ import { useCallback, useEffect, useRef } from 'preact/hooks';
    On a touch screen (Shlomi, 2026-12-17) the same link comes by touch: a tap
    on a file chip lights that file (`row`) until a second tap or a touch
    anywhere else, and a held page (the grid's long press sets `data-selected`)
-   lights its chip and sibling pages (`hold`) while it stays held. */
+   lights its chip and sibling pages (`hold`) while it stays held. The tap
+   also brings the file's first page into view under the pinned rows. */
 
 export type LinkKind = 'row' | 'page' | 'hold';
 
@@ -27,6 +29,20 @@ function sourceOf(root: HTMLElement, target: EventTarget | null): HTMLElement | 
   if (!(target instanceof Element)) return null;
   const source = target.closest<HTMLElement>('[data-file-id]');
   return source && root.contains(source) ? source : null;
+}
+
+const CAPTION_PX = 32;
+
+/** Scrolls the file's first page in the grid up under whatever is pinned
+ *  (`data-sticky-top`), the caption above it in view too. */
+function revealFirstPage(root: HTMLElement, id: string): void {
+  const page = root.querySelector<HTMLElement>(`[data-page-grid] [data-file-id="${CSS.escape(id)}"]`);
+  if (!page || typeof window.scrollBy !== 'function') return;
+  const pinnedBottom = Math.max(0, ...Array.from(root.querySelectorAll('[data-sticky-top]'), (el) => el.getBoundingClientRect().bottom));
+  const box = page.getBoundingClientRect();
+  const by = revealScroll(box, { pinnedBottom, viewportHeight: window.innerHeight, caption: CAPTION_PX });
+  if (by === 0) return;
+  window.scrollBy({ top: by, behavior: matches('(prefers-reduced-motion: reduce)') ? 'auto' : 'smooth' });
 }
 
 function clearLinks(root: HTMLElement): void {
@@ -102,6 +118,7 @@ export function useLinkedHighlight(root: HTMLElement | null): void {
       }
       applyLinks(root, chip);
       pinned = chip; current = chip;
+      revealFirstPage(root, chip.getAttribute('data-file-id') ?? '');
     };
     const onDown = (event: Event) => {
       if (!pinned || !(event.target instanceof Element) || event.target.closest('[data-chip]')) return;

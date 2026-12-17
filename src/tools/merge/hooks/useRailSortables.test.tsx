@@ -51,7 +51,7 @@ describe('useRailSortables', () => {
     expect(create.mock.calls.filter(([element]) => element === rail())).toHaveLength(1);
     expect(create.mock.calls.filter(([element]) => element === chips())).toHaveLength(1);
     expect(create).toHaveBeenCalledWith(chips(), expect.objectContaining({
-      draggable: '[data-chip]:not([data-folded])',
+      draggable: '[data-chip]',
       direction: 'horizontal',
       delay: TOUCH_HOLD_DELAY_MS,
       delayOnTouchOnly: true,

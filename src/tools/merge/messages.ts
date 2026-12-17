@@ -83,10 +83,6 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
    * dragged as whole files; this note and its one action replace the sort row. */
   pagesRearranged: string;
   resetOrder: string;
-  /** The phone chip that opens the folded file chips; {count} is how many are folded. */
-  moreFiles: string;
-  /** The same chip once they are open. */
-  fewerFiles: string;
   /** The phone's Add files chip, short; its accessible name stays "Add files". */
   addShort: string;
   /** The phone tool row's Clear all, short; its accessible name stays "Clear all files". */
@@ -195,8 +191,6 @@ export const englishMergeMessages: MergeMessages = {
   pageCountUnknown: 'Reading…',
   pagesRearranged: 'Pages moved across files',
   resetOrder: 'Reset order',
-  moreFiles: '+{count} more',
-  fewerFiles: 'Show fewer',
   addShort: 'Add',
   clearShort: 'Clear all',
   pagesHeading: 'Pages',
@@ -323,8 +317,6 @@ export const hebrewMergeMessages: MergeMessages = {
   pageCountUnknown: 'קוראים…',
   pagesRearranged: 'העמודים סודרו מחדש בין הקבצים, אז הקבצים כבר לא זזים כיחידה אחת.',
   resetOrder: 'איפוס הסדר',
-  moreFiles: 'עוד {count}',
-  fewerFiles: 'הצגת פחות',
   addShort: 'הוספה',
   clearShort: 'ניקוי',
   pagesHeading: 'עמודים',
