@@ -37,8 +37,8 @@ test('a PDF whose open hits a broken code file is open again after the reload, w
   await waitForIsland(page);
   await expect(page.locator('.redact-draw-area').first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('carried-contract.pdf').first()).toBeVisible();
-  // Opened, so now (and only now) it is on the device as a recent file; the hand-off is used up.
-  const stored = await page.evaluate(() => Object.keys(localStorage).filter((k) => (localStorage.getItem(k) ?? '').includes('carried-contract.pdf')).length);
-  expect(stored).toBeGreaterThan(0);
+  // Opened, so now (and only now) it goes on the device as a recent file; the write lands just after the open.
+  const stored = () => page.evaluate(() => Object.keys(localStorage).filter((k) => (localStorage.getItem(k) ?? '').includes('carried-contract.pdf')).length);
+  await expect.poll(stored, { timeout: 10_000 }).toBeGreaterThan(0);
   expect(navigations).toHaveLength(2);
 });
