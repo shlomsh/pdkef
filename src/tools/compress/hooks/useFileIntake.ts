@@ -112,7 +112,8 @@ export function useFileIntake(input: FileIntakeInput) {
     let totalBytes = 0;
     try {
       // A restricted PDF opens with an empty password so text detection sees plaintext, not ciphertext.
-      const opened = await openPdfDoc(pdf, { encryption: 'empty-password', updateMetadata: false });
+      // repair: a page list the latest revision lost is rebuilt (DEBT-55). This read runs on every pick, so it is the one that reports it.
+      const opened = await openPdfDoc(pdf, { encryption: 'empty-password', updateMetadata: false, repair: true });
       doc = opened.doc;
       totalBytes = opened.bytes.byteLength;
     } catch {

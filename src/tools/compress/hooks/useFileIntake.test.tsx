@@ -17,6 +17,7 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
+import { laterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
 
 vi.mock('../lib/compressImages.js', { spy: true });
 vi.mock('../lib/compressImage.js', { spy: true });
@@ -253,6 +254,13 @@ describe('useFileIntake', () => {
       await add(pdf('locked.pdf', fixture('needs-password')));
       await waitUntil(() => api.current!.analysis !== null);
       expect(api.current!.analysis).toEqual(expect.objectContaining({ hasText: false, images: [] }));
+    });
+
+    it('analyzes a PDF whose latest revision lost its page list (DEBT-55)', async () => {
+      await add(pdf('lost.pdf', laterRevisionLostPages()));
+      await waitUntil(() => api.current!.analysis !== null);
+      expect(api.current!.analysis?.pageCount).toBe(3);
+      expect(reportError).not.toHaveBeenCalledWith('pdf_tool_run', expect.anything(), 'analyze_pdf');
     });
 
     it('drops an analysis that lands after a newer file was added', async () => {

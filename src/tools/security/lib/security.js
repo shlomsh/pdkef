@@ -38,7 +38,8 @@ export async function unlockPdf(file, password) {
 
   let pdfDoc;
   try {
-    ({ doc: pdfDoc } = await openPdfDoc(bytes, { password }));
+    // repair: save() counts the pages, so a page list the latest revision lost is rebuilt first (DEBT-55).
+    ({ doc: pdfDoc } = await openPdfDoc(bytes, { password, repair: true }));
   } catch (err) {
     throw isPasswordFailure(err) ? new WrongPasswordError() : new UnreadablePdfError(err);
   }
@@ -56,7 +57,7 @@ export async function protectPdf(file, password) {
 
   let pdfDoc;
   try {
-    ({ doc: pdfDoc } = await openPdfDoc(bytes));
+    ({ doc: pdfDoc } = await openPdfDoc(bytes, { repair: true })); // as in unlockPdf (DEBT-55)
   } catch (err) {
     throw new SecurityError('Failed to protect PDF. It might already be encrypted.');
   }

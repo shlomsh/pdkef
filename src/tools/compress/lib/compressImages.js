@@ -123,9 +123,12 @@ export async function compressPdfImages(
     const p = encrypt instanceof PDFDict ? encrypted.context.lookup(encrypt.get(PDFName.of('P'))) : null;
     return handler === PDFName.of('Standard') && p instanceof PDFNumber ? permissionsFromP(p.asNumber()) : null;
   };
+  // repair: a page list the latest revision lost is rebuilt (DEBT-55); the intake's analysis of this pick already reported it.
   const opened = await openPdfDoc(file, {
     encryption: 'empty-password',
     updateMetadata: false,
+    repair: true,
+    report: false,
     shouldUnlock: (encrypted) => carriedPermissions(encrypted) !== null,
   });
   const { doc } = opened;

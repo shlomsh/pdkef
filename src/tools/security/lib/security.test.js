@@ -5,6 +5,7 @@ import { PDFDocument, PDFName, PDFString, PDFHexString, PDFInvalidObject } from 
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { unlockPdf, protectPdf, WrongPasswordError, SecurityError, UnreadablePdfError } from './security.js';
+import { laterRevisionLostPages, withLaterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
 
 describe('security.js', () => {
   function getFixtureFile(name = 'num-1.pdf') {
@@ -13,12 +14,12 @@ describe('security.js', () => {
     return new File([buffer], name, { type: 'application/pdf' });
   }
 
-  async function createEncryptedPdfBlob(password) {
+  async function createEncryptedPdfBlob(password, saveOptions = {}) {
     const file = getFixtureFile();
     const bytes = new Uint8Array(await file.arrayBuffer());
     const doc = await PDFDocument.load(bytes);
     doc.encrypt({ userPassword: password, ownerPassword: password });
-    const encryptedBytes = await doc.save();
+    const encryptedBytes = await doc.save(saveOptions);
     return new Blob([encryptedBytes], { type: 'application/pdf' });
   }
 
@@ -224,5 +225,25 @@ describe('security.js', () => {
     const protectedBlob = await withoutBuffer(() => protectPdf(file, 'pw'));
 
     expect(await probe(new File([protectedBlob], 'p.pdf'))).toBe('needs-password');
+  });
+  // DEBT-55: production sends PDFs whose latest revision lost the catalog's /Pages. pdf.js shows them (or asks for the
+  // password), so Unlock and Protect open one; pdf-lib's save counts the pages and threw.
+  describe('a PDF whose latest revision lost its page list', () => {
+    it('unlocks one: pdf.js asks for the password, and the unlocked copy has every page', async () => {
+      const encrypted = new Uint8Array(await (await createEncryptedPdfBlob('pw', { useObjectStreams: false })).arrayBuffer());
+      const file = new File([withLaterRevisionLostPages(encrypted)], 'lost.pdf', { type: 'application/pdf' });
+      expect(await probe(file)).toBe('needs-password');
+      const unlocked = await unlockPdf(file, 'pw');
+      const { pages } = await readWithPdfjs(await unlocked.arrayBuffer());
+      expect(pages).toHaveLength(1);
+      expect(await probe(new File([unlocked], 'u.pdf'))).toBe('open');
+    });
+
+    it('protects one, with every page', async () => {
+      const file = new File([laterRevisionLostPages()], 'lost.pdf', { type: 'application/pdf' });
+      const protectedBlob = await protectPdf(file, 'pw');
+      expect(await probe(new File([protectedBlob], 'p.pdf'))).toBe('needs-password');
+      expect((await readWithPdfjs(await protectedBlob.arrayBuffer(), 'pw')).pages).toEqual(['Page 1', 'Page 2', 'Page 3']);
+    });
   });
 });

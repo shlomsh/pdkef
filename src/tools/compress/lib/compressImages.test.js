@@ -15,6 +15,10 @@ import {
   TARGET_IMAGE_LADDER,
   targetDimensions,
 } from './compressImages.js';
+import { withLaterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
+import { reportMaintenanceEvent } from '#lib/telemetry/maintenanceTelemetry.ts';
+
+vi.mock('#lib/telemetry/maintenanceTelemetry.ts', { spy: true });
 
 const JPEG_1X1_BASE64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
 const jpeg1x1 = () => Uint8Array.from(atob(JPEG_1X1_BASE64), (c) => c.charCodeAt(0));
@@ -132,8 +136,9 @@ describe('compressPdfImages', () => {
     try {
       await compressPdfImages(fixture('mixed.pdf'), { maxLongSidePx: 1000, quality: 0.7, encodeImage: async () => null });
       expect(save).not.toHaveBeenCalled();
-      // detectText walks the pages' content streams; image collection never does.
-      expect(getPages).not.toHaveBeenCalled();
+      // detectText walks the pages' content streams; image collection never does. The one call is the open's
+      // page count (the lost-page-list check, DEBT-55), which reads no content stream.
+      expect(getPages).toHaveBeenCalledTimes(1);
     } finally {
       save.mockRestore();
       getPages.mockRestore();
@@ -270,6 +275,18 @@ describe('compressPdfImages', () => {
     expect(result.reason).toBe('smaller');
     expect(result.rewritten).toBe(2);
     expect((await analyze(result.blob)).report.pageCount).toBe(2);
+  });
+
+  // DEBT-55: production sends PDFs whose latest revision lost the catalog's /Pages; pdf.js shows them, so Compress opens one.
+  it('rewrites the photos of a PDF whose latest revision lost its page list, and does not count the repair again', async () => {
+    const lost = withLaterRevisionLostPages(new Uint8Array(await fixture('mixed.pdf').arrayBuffer()));
+    const file = new File([lost], 'lost.pdf', { type: 'application/pdf' });
+    const result = await compressPdfImages(file, { maxLongSidePx: 1000, quality: 0.7, encodeImage: tinyEncoder });
+    expect(result.reason).toBe('smaller');
+    expect(result.rewritten).toBe(3);
+    expect((await analyze(result.blob)).report.pageCount).toBe(1);
+    // The intake's analysis of the same pick already reported it.
+    expect(vi.mocked(reportMaintenanceEvent)).not.toHaveBeenCalled();
   });
 
   it('hands back a text-only file untouched', async () => {
