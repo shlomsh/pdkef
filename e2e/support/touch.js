@@ -24,8 +24,14 @@ export async function tapOnce(page, { x, y }) {
 export async function holdUntil(page, locator, shown) {
   // Sticky bars cover the top of a phone screen: centre the target first, as a thumb would by scrolling.
   await locator.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  const box = await locator.boundingBox();
+  // Press only once the target holds still: a dialog that just closed can scroll the page again as it returns focus.
+  let box = await locator.boundingBox();
+  await expect.poll(async () => {
+    const next = await locator.boundingBox();
+    const still = Boolean(box && next && next.x === box.x && next.y === box.y);
+    box = next;
+    return still;
+  }).toBe(true);
   if (!box) throw new Error('holdUntil: the target has no bounding box');
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
