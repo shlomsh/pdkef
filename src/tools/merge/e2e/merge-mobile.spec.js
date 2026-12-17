@@ -169,10 +169,17 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     for (let step = 1; step <= 12; step += 1) {
       await touch('touchMove', x0 + ((xEnd - x0) * step) / 12, y);
     }
+    // Mid-drag: the chip floats on the page, outside the row's scroller and
+    // fade mask, and its slot has already moved after beta. Waiting for that
+    // slot also lets Sortable's own drag-over tick see the final position
+    // before the finger lifts.
+    await expect(work.locator('body > [data-chip]')).toHaveCount(1);
+    await expect(chips.nth(1)).toHaveClass(/chip-is-ghost/);
     await touch('touchEnd', xEnd, y);
 
     await expect(chips.first()).toContainText('beta');
     await expect(chips.nth(1)).toContainText('alpha');
+    await expect(work.locator('body > [data-chip]')).toHaveCount(0);
     await context.close();
   });
 
