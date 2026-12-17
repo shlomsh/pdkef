@@ -68,7 +68,9 @@ test('a file set and a page rotation survive closing and reopening the tab', asy
 /* MERGE-11: below 768px the name wraps onto a second line rather than
    truncating with an ellipsis - a real layout fact, jsdom cannot lay out
    text at all. */
-test('a long output name wraps at 375px instead of truncating', async ({ page }) => {
+// The locked phone header (docs/merge-phone-header.md, 2026-12-17) replaced
+// MERGE-11's wrap: the name takes one line beside Download, with an ellipsis.
+test('a long output name takes one line at 375px, beside Download', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/merge/');
   await waitForIsland(page);
@@ -87,6 +89,10 @@ test('a long output name wraps at 375px instead of truncating', async ({ page })
     range.selectNodeContents(el);
     return range.getClientRects().length;
   });
-  expect(lineCount).toBeGreaterThan(1);
-  await expect(name).toHaveCSS('white-space', 'normal');
+  expect(lineCount).toBe(1);
+  const nameBox = await name.boundingBox();
+  const download = await page.locator('[data-chip-download] [data-quiet-download]').boundingBox();
+  if (!nameBox || !download) throw new Error('Name or Download has no box');
+  expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(download.x);
+  expect(Math.abs((nameBox.y + nameBox.height / 2) - (download.y + download.height / 2))).toBeLessThan(12);
 });

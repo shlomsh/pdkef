@@ -19,6 +19,9 @@ const lockedFile = () => new File(
 );
 
 describe('MergeChipBar', () => {
+  let pickedUp = false;
+  let restored = false;
+  let startedFresh = 0;
   let container: HTMLElement;
   let harness: ToolHarness;
   let view: View;
@@ -43,6 +46,9 @@ describe('MergeChipBar', () => {
               onAdd={() => {}}
               addLabel="Add"
               addAriaLabel="Add files"
+              showPickedUp={pickedUp}
+              isRestoredWorkspace={restored}
+              onStartFresh={() => { startedFresh += 1; }}
               t={t}
             />
             <MergePhoneDownload
@@ -123,6 +129,9 @@ describe('MergeChipBar', () => {
             onAdd={() => { added += 1; }}
             addLabel="Add"
             addAriaLabel="Add files"
+            showPickedUp={false}
+            isRestoredWorkspace={false}
+            onStartFresh={() => {}}
             t={t}
           />
         )}
@@ -143,6 +152,41 @@ describe('MergeChipBar', () => {
     expect(flow.querySelector('[data-chip-more]')).toBeNull();
     act(() => add.click());
     expect(added).toBe(1);
+  });
+
+  it('shows the restore sentence with Start fresh over the chips, then keeps its line silent', async () => {
+    pickedUp = true;
+    restored = true;
+    act(() => render(null, container));
+    act(() => render(
+      <Probe>
+        {({ workspace }) => (
+          <MergeChipBar
+            entries={workspace.entries}
+            chipListRef={createRef<HTMLUListElement>()}
+            onRemove={workspace.onRemove}
+            onAdd={() => {}}
+            addLabel="Add"
+            addAriaLabel="Add files"
+            showPickedUp={pickedUp}
+            isRestoredWorkspace={restored}
+            onStartFresh={() => { startedFresh += 1; }}
+            t={t}
+          />
+        )}
+      </Probe>,
+      container,
+    ));
+    const bar = container.querySelector('[data-chip-bar]') as HTMLElement;
+    const sentence = bar.querySelector('[role="status"]') as HTMLElement;
+    expect(sentence.textContent).toContain('Picked up where you left off');
+    act(() => (sentence.querySelector('button') as HTMLButtonElement).click());
+    expect(startedFresh).toBe(1);
+    pickedUp = false;
+    act(() => view.base.onFilesAdded([]));
+    await waitUntil(() => bar.querySelector('[role="status"]') === null);
+    expect(bar.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    restored = false;
   });
 
   it('keeps controls out of the sortable chip row', async () => {

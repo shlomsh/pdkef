@@ -77,8 +77,6 @@ describe('MergeHeaderStatus', () => {
         onRedo={() => {}}
         showPickedUp={false}
         showShortcuts={false}
-        isRestoredWorkspace={false}
-        onStartFresh={() => {}}
         t={englishMergeMessages}
         {...props}
       />,
@@ -98,14 +96,11 @@ describe('MergeHeaderStatus', () => {
     expect(onRedo).not.toHaveBeenCalled();
   });
 
-  it('shows the restored-draft sentence with Start fresh, in the header for phones', () => {
-    const onStartFresh = vi.fn();
-    mount({ showPickedUp: true, onStartFresh });
-    const chip = container.querySelector('[role="status"]:has(button)') as HTMLElement;
-    expect(chip.textContent).toContain('Picked up where you left off');
-    const startFresh = Array.from(chip.querySelectorAll('button')).find((b) => b.textContent === 'Start fresh') as HTMLButtonElement;
-    act(() => startFresh.click());
-    expect(onStartFresh).toHaveBeenCalledTimes(1);
+  // 2026-12-17: the phone header is sticky, so the restore sentence moved to
+  // the chip rows (MergeChipBar) and never pins over the grid.
+  it('carries no restore sentence, so the sticky phone header never pins it', () => {
+    mount({ showPickedUp: true });
+    expect(container.textContent).not.toContain('Picked up where you left off');
   });
 
   it('lets the restore sentence win over the shortcuts hint, and shows the hint alone otherwise', () => {
@@ -113,11 +108,5 @@ describe('MergeHeaderStatus', () => {
     expect(container.textContent).not.toContain('← → move');
     mount({ showPickedUp: false, showShortcuts: true });
     expect(container.querySelector('[role="status"]')?.textContent).toBe('← → move · R rotate · Del skip');
-  });
-
-  it('keeps one silent child in the slot after the sentence timed out in a restored workspace', () => {
-    mount({ isRestoredWorkspace: true });
-    expect(container.querySelector('[role="status"]')).toBeNull();
-    expect(container.querySelector('span[aria-hidden="true"]')).not.toBeNull();
   });
 });

@@ -296,7 +296,8 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
 
-    await expect(body.getByRole('button', { name: 'Add files', exact: true })).toBeVisible();
+    // The locked phone header (docs/merge-phone-header.md): Add is the chip rows' last chip.
+    await expect(page.locator('[data-chip-bar]').getByRole('button', { name: 'Add files', exact: true })).toBeVisible();
     await expect(body.getByRole('button', { name: 'Clear all files', exact: true })).toBeVisible();
     await expect(body.locator('button[aria-haspopup="listbox"]')).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Add page numbers' })).toBeVisible();
@@ -404,7 +405,9 @@ test.describe('Merge on a phone (MERGE-06)', () => {
      heading drew on one line past the white document's right edge and the
      page scrolled sideways. The name's text is measured with a Range: the
      span's own box is clamped to the card, only its ink overflows. */
-  test('a long name with no break points wraps inside the card', async ({ page }) => {
+  // The locked phone header (2026-12-17): the name takes one line beside
+  // Download and ends in an ellipsis, so its box stays inside the card.
+  test('a long name with no break points stays inside the card', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/merge/');
     await waitForIsland(page);
@@ -422,9 +425,7 @@ test.describe('Merge on a phone (MERGE-06)', () => {
 
     const layout = await name.evaluate((el) => {
       const card = el.closest('[class*="_document_"]');
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const text = range.getBoundingClientRect();
+      const text = el.getBoundingClientRect();
       const box = card.getBoundingClientRect();
       return {
         overflowLeft: box.left - text.left,
@@ -524,7 +525,8 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     await rating.getByRole('button', { name: 'Not now' }).click();
     await expect(rating).toHaveCount(0);
 
-    const barBox = await page.locator('[class*="chip-bar"]').boundingBox();
+    // The done strip hangs under the sticky header that holds the quiet Download.
+    const barBox = await page.locator('[class*="heading-first"] [class*="doc-header"]').first().boundingBox();
     const stripBox = await strip.boundingBox();
     if (!barBox || !stripBox) throw new Error('Bar or strip has no bounding box');
     const gap = stripBox.y - (barBox.y + barBox.height);
@@ -571,7 +573,9 @@ test.describe('Merge on a phone (MERGE-06)', () => {
   });
 
   /* MERGE-24 (2026-10-24): every chip carries its own remove button. */
-  test('a chip remove button is a 44px target on a 36px pill and removes that file', async ({ page }, testInfo) => {
+  // The locked phone header (2026-12-17): a 34px pill, its remove button
+  // shown once the chip is lit (a hover here, a tap on a phone).
+  test('a lit chip shows a 44px remove button over its 34px pill, and it removes that file', async ({ page }, testInfo) => {
     await useMobileViewport(page, testInfo);
     await page.goto('/merge/');
     await waitForIsland(page);
@@ -585,12 +589,15 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     const chips = page.locator('ul[class*="chip-row"] > li');
     await expect(chips).toHaveCount(3);
     const remove = chips.nth(1).getByRole('button', { name: /two\.pdf/ });
+    await expect(remove).toHaveCSS('opacity', '0');
+    await chips.nth(1).locator('[class*="chip-name"]').hover();
+    await expect(remove).toHaveCSS('opacity', '1');
     const box = await remove.boundingBox();
     const pillBox = await chips.nth(1).locator('[class*="chip-pill"]').boundingBox();
     if (!box || !pillBox) throw new Error('Remove button or pill has no bounding box');
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
-    expect(Math.round(pillBox.height)).toBe(36);
+    expect(Math.round(pillBox.height)).toBe(34);
 
     await remove.click();
     await expect(chips).toHaveCount(2);

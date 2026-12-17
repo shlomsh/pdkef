@@ -59,18 +59,13 @@ interface MergeHeaderStatusProps {
   onRedo: () => void;
   showPickedUp: boolean;
   showShortcuts: boolean;
-  isRestoredWorkspace: boolean;
-  onStartFresh: () => void;
   t: MergeMessages;
 }
 
 export function MergeHeaderStatus({
-  phoneDownload, canUndo, canRedo, onUndo, onRedo, showPickedUp, showShortcuts, isRestoredWorkspace, onStartFresh, t,
+  phoneDownload, canUndo, canRedo, onUndo, onRedo, showPickedUp, showShortcuts, t,
 }: MergeHeaderStatusProps) {
-  // Beside the history buttons, only one line lives in the header slot at a time: the
-  // restore sentence (its phone placement - review P2, item 3) wins over the
-  // once-only shortcuts hint.
-  const shortcutsVisible = !showPickedUp && showShortcuts;
+  // The restore sentence wins over the once-only shortcuts hint.
   return (
     <>
       {phoneDownload}
@@ -78,27 +73,11 @@ export function MergeHeaderStatus({
       <div class={docStyles['header-history']}>
         <HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} labels={t} />
       </div>
-      {showPickedUp ? (
-        /* Review P2, item 3: the rail's own "Picked up..." sentence
-           lives in `.rail-scroll`, which is CSS-hidden on phones,
-           so it never showed there. This is the phone placement -
-           same sentence, its own 5-second window, then nothing
-           (never the persistent "Draft saved" chip, which stays a
-           desktop-rail-only affordance) - CSS-hidden at 768px and
-           up so the two placements never show at once. */
-        <span class={docStyles['header-draft-chip']} role="status">
-          {t.pickedUp}
-          {' '}
-          <button type="button" class={docStyles['start-fresh']} onClick={onStartFresh}>{t.startFresh}</button>
-        </span>
-      ) : shortcutsVisible ? (
+      {/* The phone's restore sentence is MergeChipBar's (2026-12-17): the
+          header is sticky now and must not pin it over the grid. */}
+      {!showPickedUp && showShortcuts && (
         <span class={docStyles['shortcuts-hint']} role="status">{t.shortcutsLine}</span>
-      ) : isRestoredWorkspace ? (
-        /* QUAL-10: below 768px this slot is its own row and
-           `:empty` folds it away, so the sentence timing out
-           would lift the grid. Keep one silent child in the slot. */
-        <span class={docStyles['header-draft-chip']} aria-hidden="true" />
-      ) : null}
+      )}
     </>
   );
 }

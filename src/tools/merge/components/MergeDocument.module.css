@@ -55,14 +55,6 @@
        the grid by a row when the sentence times out. */
     flex-basis: 100%;
   }
-
-  /* 2026-12-17: the header is sticky now (docs/merge-phone-header.md), so the
-     silent placeholder would pin an empty band over the grid for good. Once
-     the sentence times out its line goes, and the chips rise by that line
-     once. */
-  .header-draft-chip:empty {
-    display: none;
-  }
 }
 
 /* The "Start fresh" action of the phone header's restore sentence
@@ -156,10 +148,9 @@
   cursor: pointer;
 }
 
-/* Download beside the name: 40px, 14px in, a 1.5px primary border, radius 10. */
+/* Download beside the name: 44px (the touch target), 14px in, a 1.5px primary border, radius 10. */
 .phone-download a[data-quiet-download],
 .phone-download button[data-quiet-download] {
-  min-height: 40px;
   padding: 0 14px;
   font-size: 14px;
   color: var(--color-primary-text);
@@ -348,8 +339,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 40px;
-  block-size: 40px;
+  inline-size: 44px;
+  block-size: 44px;
+  margin-block-start: -2px;
   padding: 0;
   color: var(--color-muted);
   background: transparent;

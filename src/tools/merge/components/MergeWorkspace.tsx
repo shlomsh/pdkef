@@ -94,6 +94,9 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
               onAdd={requestReplace}
               addLabel={t.addShort}
               addAriaLabel={sm.addLabel}
+              showPickedUp={state.showPickedUpSentence}
+              isRestoredWorkspace={state.isRestoredWorkspace}
+              onStartFresh={requestClear}
               t={t}
             />
           )}
@@ -154,8 +157,6 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
               onRedo={p.onRedo}
               showPickedUp={state.showPickedUpSentence}
               showShortcuts={state.showShortcutsHint}
-              isRestoredWorkspace={state.isRestoredWorkspace}
-              onStartFresh={requestClear}
               t={t}
             />
           )}

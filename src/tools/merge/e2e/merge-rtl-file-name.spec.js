@@ -128,7 +128,8 @@ test('/merge/: a Hebrew file in the rail shows ".pdf" on its right', async ({ pa
   expect(text).toBe('ץרמ תינובשח.pdf');
 });
 
-test('a long Hebrew name wrapped on a phone reads as one run, with no jump at the cut', async ({ page }) => {
+// The locked phone header (2026-12-17): one line with an ellipsis now, still one run.
+test('a long Hebrew name on a phone takes one line and reads as one run', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loadFiles(page, '/merge/', ['three-page-header.pdf', 'second.pdf']);
   await rename(page, 'דוח שנתי מלא לשנת המס האחרונה של העסק הקטן ביותר');
@@ -149,7 +150,7 @@ test('a long Hebrew name wrapped on a phone reads as one run, with no jump at th
     const tops = [...new Set(chars.map((c) => c.top))];
     return tops.map((top) => chars.filter((c) => c.top === top).sort((a, b) => b.left - a.left).map((c) => c.at));
   });
-  expect(lines.length).toBeGreaterThan(1);
+  expect(lines.length).toBe(1);
   // From the right edge of each line, the letters come in the order they were typed.
   for (const line of lines) expect(line).toEqual([...line].sort((a, b) => a - b));
 });

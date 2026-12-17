@@ -20,6 +20,10 @@ interface MergeChipBarProps {
   onAdd: () => void;
   addLabel: string;
   addAriaLabel: string;
+  /** The restore sentence's phone placement (review P2, item 3). */
+  showPickedUp: boolean;
+  isRestoredWorkspace: boolean;
+  onStartFresh: () => void;
   t: MergeMessages;
 }
 
@@ -62,12 +66,28 @@ export function MergePhoneDownload({ downloadFlow, prepared, fileName, detail, t
    Shlomi (2026-12-17): the chips wrap, two rows at most, then "+N more"
    opens the rest in place, and Add is the last chip. Sort, Undo, Redo and
    Clear all are in the tool row below. */
-export default function MergeChipBar({ entries, chipListRef, onRemove, onAdd, addLabel, addAriaLabel, t }: MergeChipBarProps) {
+export default function MergeChipBar({
+  entries, chipListRef, onRemove, onAdd, addLabel, addAriaLabel, showPickedUp, isRestoredWorkspace, onStartFresh, t,
+}: MergeChipBarProps) {
   const fold = useChipFold(entries.map((entry) => entry.id));
   return (
     <>
       <p class="sr-only" id="reorder-hint">{t.reorderHint}</p>
       <div class={docStyles['chip-block']} data-chip-bar>
+        {showPickedUp ? (
+          /* The rail's own "Picked up..." sentence is CSS-hidden on phones;
+             this is the phone placement, same 5-second window, then nothing.
+             Over the chips, which scroll, never in the sticky header. */
+          <span class={docStyles['header-draft-chip']} role="status">
+            {t.pickedUp}
+            {' '}
+            <button type="button" class={docStyles['start-fresh']} onClick={onStartFresh}>{t.startFresh}</button>
+          </span>
+        ) : isRestoredWorkspace ? (
+          /* QUAL-10: keep the line's height once the sentence times out, so
+             nothing below it moves. */
+          <span class={docStyles['header-draft-chip']} aria-hidden="true" />
+        ) : null}
         <div class={docStyles['chip-flow']} ref={fold.flowRef} data-chip-flow>
         <ul
           data-testid="chip-row"
