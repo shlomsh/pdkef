@@ -24,6 +24,9 @@ interface PageWorkspaceProps {
   railPinned?: ComponentChildren;
   /** The stage fit measures the layout and the document column. */
   layoutRef?: Ref<HTMLDivElement>;
+  /** The whole frame: the phone bar, the document and the rail, for anything
+   * that has to see all three at once (Merge's linked highlight). */
+  rootRef?: Ref<HTMLDivElement>;
   documentRef?: Ref<HTMLDivElement>;
 }
 
@@ -43,10 +46,11 @@ export default function PageWorkspace({
   railContent,
   railPinned,
   layoutRef,
+  rootRef,
   documentRef,
 }: PageWorkspaceProps) {
   return (
-    <div class={styles.layout} {...rootAttrs}>
+    <div class={styles.layout} ref={rootRef} {...rootAttrs}>
       {phoneBar}
       {phoneControls}
       {touchHint && <p class={styles['touch-drag-hint']}>{touchHint}</p>}

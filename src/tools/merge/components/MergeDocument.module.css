@@ -173,6 +173,18 @@
   box-shadow: var(--shadow-lg);
 }
 
+/* A lit chip (a tap on it, or a held page of its file, on a touch screen;
+   a hover with a mouse): outlined in its file's colour, its tag swollen,
+   the same signal the rail row gives on desktop. */
+.chip[data-linked] .chip-pill {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 2px var(--tag-color);
+}
+
+.chip[data-linked] .chip-tag {
+  transform: scale(1.4);
+}
+
 .chip-pill {
   display: flex;
   align-items: center;
@@ -287,11 +299,14 @@
    `data-linked` on every page and rail row of the hovered or focused file;
    the rest recede. Off while a page is being dragged. */
 :global([data-linking='row']) [data-page-grid] li[data-key]:not([data-linked]) [data-thumb-box],
-:global([data-linking='row']) [data-page-grid] li[data-key]:not([data-linked]) [data-page-number] {
+:global([data-linking='row']) [data-page-grid] li[data-key]:not([data-linked]) [data-page-number],
+:global([data-linking='hold']) [data-page-grid] li[data-key]:not([data-linked]) [data-thumb-box],
+:global([data-linking='hold']) [data-page-grid] li[data-key]:not([data-linked]) [data-page-number] {
   opacity: 0.4;
 }
 
-:global([data-linking='row']) [data-page-grid] li[data-key][data-linked] [data-thumb-box] {
+:global([data-linking='row']) [data-page-grid] li[data-key][data-linked] [data-thumb-box],
+:global([data-linking='hold']) [data-page-grid] li[data-key][data-linked]:not([data-selected]) [data-thumb-box] {
   transform: translateY(-4px);
   box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--tag-color), var(--shadow-md);
 }

@@ -32,6 +32,8 @@ export interface MergeWorkspaceProps extends FailedFile {
   PageGrid: ComponentType<PageGridProps> | null;
   workspaceReady: boolean;
   layoutRef: (el: HTMLDivElement | null) => void;
+  /** The frame the linked highlight listens on: chips, pages and rail rows. */
+  linkRootRef: (el: HTMLDivElement | null) => void;
   documentRef: RefObject<HTMLDivElement>;
   chipListRef: RefObject<HTMLUListElement>;
   listRef: RefObject<HTMLUListElement>;
@@ -81,6 +83,7 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
             'data-merge-restored-workspace': state.isRestoredWorkspace || undefined,
           }}
           layoutRef={p.layoutRef}
+          rootRef={p.linkRootRef}
           documentRef={p.documentRef}
           phoneBar={(
             <MergeChipBar

@@ -120,7 +120,9 @@ export function useMergeTool({
   const { addPageNumbers, customOutputName } = state;
   const downloaded = useDownloaded();
   const [layoutEl, setLayoutEl] = useState<HTMLDivElement | null>(null);
-  useLinkedHighlight(layoutEl);
+  // The whole workspace frame, not the main column: the phone chips sit above it.
+  const [linkRootEl, setLinkRootEl] = useState<HTMLDivElement | null>(null);
+  useLinkedHighlight(linkRootEl);
   const startMergeMoment = useMergeMoment(layoutEl);
   const chipListRef = useRef<HTMLUListElement | null>(null);
   const documentRef = useRef<HTMLDivElement | null>(null);
@@ -223,7 +225,7 @@ export function useMergeTool({
     hasFiles,
     workspace: {
       entries, plan, sortMode, sortOptions: sortOptionsOf(t), state, dispatch, canUndo, canRedo, onUndo: handleUndo, onRedo: handleRedo,
-      onPlanChange, announce: setAnnouncement, PageGrid, workspaceReady, layoutRef: setLayoutEl, documentRef, chipListRef, listRef, stripRef,
+      onPlanChange, announce: setAnnouncement, PageGrid, workspaceReady, layoutRef: setLayoutEl, linkRootRef: setLinkRootEl, documentRef, chipListRef, listRef, stripRef,
       grouped, rearranged, showSortControls: entries.length >= 2 && !rearranged, canReorderFiles, title, fileName,
       detail: downloadDetail(prepared, outputCount, sm, t.dir), outputCount, downloadFlow, prepared,
       lockedView, needsUnlock, probeSettled, failedEntry, failedReason, otherError, unlockHref, draftStatusLabel: draftStatusLabelOf(state.draftSaveState, sm),

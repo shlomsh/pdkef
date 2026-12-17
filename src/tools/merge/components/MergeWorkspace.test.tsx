@@ -11,6 +11,7 @@ import { hebrewShellMessages } from '#shell/shellMessages.ts';
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
 import { pagesPdf } from '../../../test/support/mergeFixtures.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
+import { setScreen } from '../../../test/support/screen.ts';
 import '../../../test/support/realPdfjs.ts';
 
 type View = ReturnType<typeof useMergeTool>;
@@ -81,6 +82,19 @@ describe('MergeWorkspace', () => {
     const choose = Array.from(box().querySelectorAll('button')).find((b) => b.textContent === 'Choose files') as HTMLButtonElement;
     act(() => choose.click());
     expect(requestReplace).toHaveBeenCalledTimes(1);
+  });
+
+  // The chips sit above the document column, outside its main area: a tap on
+  // one must still light that file's pages (Shlomi, 2026-12-17).
+  it('on a touch screen, a tap on a chip lights that file\'s pages in the grid', async () => {
+    setScreen({ hover: 'none', pointer: 'coarse', width: 390, height: 844 });
+    await mount([await twoPages('a.pdf'), await twoPages('b.pdf')]);
+    await waitUntil(() => container.querySelectorAll('[data-page-grid] li[data-key]').length === 4);
+    const chipB = container.querySelectorAll<HTMLElement>('[data-chip]')[1];
+    act(() => { (chipB.querySelector('[data-file-name]') ?? chipB).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    const pages = Array.from(container.querySelectorAll<HTMLElement>('[data-page-grid] li[data-key]'));
+    expect(pages.map((page) => page.hasAttribute('data-linked'))).toEqual([false, false, true, true]);
+    expect(chipB.hasAttribute('data-linked')).toBe(true);
   });
 
   it('removes the file whose chip remove button is pressed', async () => {

@@ -213,3 +213,81 @@ describe('useLinkedHighlight when the root appears later', () => {
     lateHost.remove();
   });
 });
+
+// Shlomi, 2026-12-17: phones get desktop's linking by touch. A tap on a file
+// chip lights that file's pages wherever they sit, and a held page (the grid's
+// long press, `data-selected`) lights its chip and its sibling pages.
+describe('useLinkedHighlight on a touch screen', () => {
+  function Phone() {
+    const [rootEl, setRootEl] = useState<HTMLElement | null>(null);
+    useLinkedHighlight(rootEl);
+    return (
+      <div ref={setRootEl}>
+        <ul>
+          <li id="chip-a" data-chip data-file-id="a" data-link-row><span id="chip-a-name">a</span><button id="chip-a-x">x</button></li>
+          <li id="chip-b" data-chip data-file-id="b" data-link-row />
+        </ul>
+        <ul data-page-grid>
+          <li id="pg-a1" data-key="a:0" data-file-id="a" />
+          <li id="pg-b1" data-key="b:0" data-file-id="b" />
+          <li id="pg-a2" data-key="a:1" data-file-id="a" />
+        </ul>
+        <p id="elsewhere" />
+      </div>
+    );
+  }
+  const phoneRoot = () => host.firstElementChild as HTMLElement;
+  const tap = (id: string) => {
+    fire(id, 'pointerdown', { pointerType: 'touch' });
+    fire(id, 'pointerup', { pointerType: 'touch' });
+    fire(id, 'pointerout', { pointerType: 'touch', relatedTarget: q('elsewhere') });
+    fire(id, 'click', { pointerType: 'touch' });
+  };
+
+  beforeEach(() => {
+    act(() => render(null, host));
+    setScreen({ hover: 'none', pointer: 'coarse', width: 390, height: 844 });
+    act(() => render(<Phone />, host));
+  });
+
+  it('a tap on a chip lights that file and its pages, and stays after the finger lifts', () => {
+    tap('chip-a-name');
+    expect(phoneRoot().dataset.linking).toBe('row');
+    expect(linked()).toEqual(['chip-a', 'pg-a1', 'pg-a2']);
+  });
+
+  it('a second tap on the same chip lets go, a tap on another chip moves the light', () => {
+    tap('chip-a');
+    tap('chip-b');
+    expect(linked()).toEqual(['chip-b', 'pg-b1']);
+    tap('chip-b');
+    expect(linked()).toEqual([]);
+    expect(phoneRoot().dataset.linking).toBeUndefined();
+  });
+
+  it("a tap on a chip's remove button lights nothing", () => {
+    tap('chip-a-x');
+    expect(linked()).toEqual([]);
+  });
+
+  it('a touch that starts anywhere but a chip lets the light go', () => {
+    tap('chip-a');
+    fire('elsewhere', 'pointerdown', { pointerType: 'touch' });
+    expect(linked()).toEqual([]);
+  });
+
+  it('a held page lights its chip and its sibling pages until it is let go', async () => {
+    await act(async () => { q('pg-a2').setAttribute('data-selected', ''); });
+    expect(phoneRoot().dataset.linking).toBe('hold');
+    expect(linked()).toEqual(['chip-a', 'pg-a1', 'pg-a2']);
+    await act(async () => { q('pg-a2').removeAttribute('data-selected'); });
+    expect(linked()).toEqual([]);
+    expect(phoneRoot().dataset.linking).toBeUndefined();
+  });
+
+  it('a mouse click on a chip where hover works leaves linking to the hover', () => {
+    setScreen({ hover: 'hover', pointer: 'fine' });
+    fire('chip-a', 'click');
+    expect(linked()).toEqual([]);
+  });
+});

@@ -168,7 +168,7 @@ describe('files offered right after hydration', () => {
     const files = await Promise.all(['one.pdf', 'two.pdf', 'three.pdf'].map((name) => pagesPdf([100, 100], name)));
     const input = container.querySelector('input[type="file"]');
     await act(async () => { setInputFiles(input, files); });
-    await waitUntil(() => expect(container?.querySelectorAll('[data-link-row]').length).toBe(3));
+    await waitUntil(() => expect(container?.querySelectorAll('[data-link-row]:not([data-chip])').length).toBe(3));
   });
 });
 

@@ -44,10 +44,13 @@ export default function MergeChipBar({ entries, chipListRef, onRemove, downloadF
               class={docStyles.chip}
               data-chip
               data-id={entry.id}
+              data-file-id={entry.id}
+              data-link-row
+              style={tagStyle(index)}
               data-locked={entry.error === 'encrypted' ? '' : undefined}
             >
               <span class={docStyles['chip-pill']}>
-                <span class={docStyles['chip-tag']} style={tagStyle(index)} aria-hidden="true" />
+                <span class={docStyles['chip-tag']} aria-hidden="true" />
                 <FileName name={entry.file.name} className={docStyles['chip-name']} extension={false} />
                 {entry.error === 'encrypted' ? (
                   <span

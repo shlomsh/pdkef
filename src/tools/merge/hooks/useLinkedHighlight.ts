@@ -4,9 +4,14 @@ import { useCallback, useEffect, useRef } from 'preact/hooks';
    Pure attribute toggling on the layout root, driven by delegated hover and
    focus events - no pointermove, no Preact state. The page CSS reads
    `data-linking="row" | "page"` on the root and `data-linked` on every
-   element that carries the hovered file's `data-file-id`. */
+   element that carries the hovered file's `data-file-id`.
 
-export type LinkKind = 'row' | 'page';
+   On a touch screen (Shlomi, 2026-12-17) the same link comes by touch: a tap
+   on a file chip lights that file (`row`) until a second tap or a touch
+   anywhere else, and a held page (the grid's long press sets `data-selected`)
+   lights its chip and sibling pages (`hold`) while it stays held. */
+
+export type LinkKind = 'row' | 'page' | 'hold';
 
 /** A rail row carries `data-link-row`; anything else with a file id is a page. */
 export function linkKind(source: Element): LinkKind {
@@ -29,9 +34,9 @@ function clearLinks(root: HTMLElement): void {
   root.querySelectorAll('[data-linked]').forEach((el) => el.removeAttribute('data-linked'));
 }
 
-function applyLinks(root: HTMLElement, source: HTMLElement): void {
+function applyLinks(root: HTMLElement, source: HTMLElement, kind: LinkKind = linkKind(source)): void {
   clearLinks(root);
-  root.dataset.linking = linkKind(source);
+  root.dataset.linking = kind;
   const id = source.getAttribute('data-file-id') ?? '';
   root.querySelectorAll(`[data-file-id="${CSS.escape(id)}"]`).forEach((el) => el.setAttribute('data-linked', ''));
 }
@@ -45,6 +50,9 @@ export function useLinkedHighlight(root: HTMLElement | null): void {
     const blocked = () => document.documentElement.hasAttribute('data-page-dragging');
 
     let current: HTMLElement | null = null;
+    // A chip a tap lit on a touch screen: it outlives the finger lifting.
+    let pinned: HTMLElement | null = null;
+    const touchScreen = () => matches('(hover: none)');
 
     // Keyboard focus only: a tap focuses too, and must not link on a phone.
     const keyboardFocus = (target: EventTarget | null) => {
@@ -59,7 +67,7 @@ export function useLinkedHighlight(root: HTMLElement | null): void {
       // A removed source sends no pointerout/focusout, so its link would stick.
       if (current && !current.isConnected) { clearLinks(root); current = null; }
       const source = sourceOf(root, event.target);
-      if (!source) { clearLinks(root); current = null; return; }
+      if (!source) { clearLinks(root); current = null; pinned = null; return; }
       if (blocked()) return;
       if (isPointer) {
         const type = (event as PointerEvent).pointerType;
@@ -69,6 +77,8 @@ export function useLinkedHighlight(root: HTMLElement | null): void {
       current = source;
     };
     const leave = (event: Event) => {
+      // A finger lifting off a tapped chip leaves it; the light stays.
+      if (pinned && event.type === 'pointerout') return;
       const source = sourceOf(root, event.target);
       if (!source) return;
       const next = (event as MouseEvent | FocusEvent).relatedTarget;
@@ -81,13 +91,47 @@ export function useLinkedHighlight(root: HTMLElement | null): void {
       current = null;
     };
 
+    const onClick = (event: Event) => {
+      if (!touchScreen() || blocked() || !(event.target instanceof Element)) return;
+      if (event.target.closest('button, a')) return;
+      const chip = event.target.closest<HTMLElement>('[data-chip][data-file-id]');
+      if (!chip || !root.contains(chip)) return;
+      if (pinned === chip && root.dataset.linking) {
+        clearLinks(root); pinned = null; current = null;
+        return;
+      }
+      applyLinks(root, chip);
+      pinned = chip; current = chip;
+    };
+    const onDown = (event: Event) => {
+      if (!pinned || !(event.target instanceof Element) || event.target.closest('[data-chip]')) return;
+      clearLinks(root); pinned = null; current = null;
+    };
+    // The grid's long press marks the held page with `data-selected`; that
+    // attribute is the grid's public state, so the link follows it.
+    const held = new MutationObserver(() => {
+      const page = root.querySelector<HTMLElement>('[data-selected][data-file-id]');
+      if (page) {
+        applyLinks(root, page, 'hold');
+        pinned = null; current = page;
+      } else if (root.dataset.linking === 'hold') {
+        clearLinks(root); current = null;
+      }
+    });
+    held.observe(root, { subtree: true, attributes: true, attributeFilter: ['data-selected'] });
+
     const onOver = (e: Event) => enter(e, true);
     const onIn = (e: Event) => enter(e, false);
     root.addEventListener('pointerover', onOver);
     root.addEventListener('focusin', onIn);
     root.addEventListener('pointerout', leave);
     root.addEventListener('focusout', leave);
+    root.addEventListener('click', onClick);
+    root.addEventListener('pointerdown', onDown);
     return () => {
+      held.disconnect();
+      root.removeEventListener('click', onClick);
+      root.removeEventListener('pointerdown', onDown);
       root.removeEventListener('pointerover', onOver);
       root.removeEventListener('focusin', onIn);
       root.removeEventListener('pointerout', leave);
