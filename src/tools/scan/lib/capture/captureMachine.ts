@@ -5,7 +5,7 @@
 //   holding/locked --jitter, jump, blur, dropped frame--> locked / searching (hold and settle restart)
 //   locked --a corner on the frame's edge, paper running off a side, or the page seen steeply--> locked (unframed: followed, hold restarts)
 //   holding stays holding while focus is still rising or has dropped: the settle restarts, the hold does not
-//   FIRE --> waitingForChange --page gone leaveMs, or hash differs--> searching
+//   FIRE --> waitingForChange --page gone leaveMs, or hash differs--> searching (the outline follows the page while it waits)
 //   any phase --a page matching one taken this session (SCAN-23)--> duplicate: never fires, hold restarts
 //   duplicate --page gone leaveMs, or hash matches no page taken--> searching
 // The pages taken are remembered through every reset: one page, one shot, as long as the page stays in the scan.
@@ -39,6 +39,13 @@ const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const maxCornerDistance = (a: Quad, b: Quad) => Math.max(...a.map((p, i) => dist(p, b[i])));
 const blend = (old: Quad, next: Quad, alpha: number): Quad =>
   old.map((p, i) => ({ x: p.x + (next[i].x - p.x) * alpha, y: p.y + (next[i].y - p.y) * alpha })) as Quad;
+/** The outline on this frame: it follows the page, and starts over on it after a gap or a jump (`restart`). */
+const follow = (state: CaptureState, quad: Quad, t: number, params: CaptureParams) => {
+  const dropped = state.lastT !== null && t - state.lastT > params.maxGapMs;
+  const jumped = state.smoothed !== null && maxCornerDistance(state.smoothed, quad) > params.jumpThreshold;
+  const restart = state.smoothed === null || dropped || jumped;
+  return { restart, smoothed: restart ? quad : blend(state.smoothed as Quad, quad, params.smoothingAlpha) };
+};
 
 /** How many pages taken in one camera session are remembered; the oldest go first.
  * @testSeam */
@@ -105,7 +112,10 @@ export function stepCapture(
     }
     const differs = state.lastCaptureHash !== null && hashDistance(obs.hash, state.lastCaptureHash) > params.changeDistance
       && !stillLies(state, obs, params);
-    if (state.phase === 'waitingForChange' && !differs) return { state: { ...base, lostSince: null }, capture: null };
+    // Still the page just taken: no shot, but the outline keeps following it as the phone moves.
+    if (state.phase === 'waitingForChange' && !differs) {
+      return { state: { ...base, smoothed: follow(state, obs.quad as Quad, obs.t, params).smoothed, lostSince: null }, capture: null };
+    }
     // Carry on as if searching, with this frame; a page taken earlier is caught below and stays duplicate.
     // A duplicate keeps following its corners, so the outline does not snap back when it stays one.
     current = state.phase === 'duplicate' ? { ...state, phase: 'searching', lostSince: null } : searchAgain(state);
@@ -115,10 +125,7 @@ export function stepCapture(
     return { state: { ...current, phase: 'searching', smoothed: null, holdSince: null, focusAnchor: null, settledSince: null, lastT: obs.t, prevQuad: null }, capture: null };
   }
 
-  const dropped = current.lastT !== null && obs.t - current.lastT > params.maxGapMs;
-  const jumped = current.smoothed !== null && maxCornerDistance(current.smoothed, obs.quad) > params.jumpThreshold;
-  const restart = current.smoothed === null || dropped || jumped;
-  const smoothed = restart ? obs.quad : blend(current.smoothed as Quad, obs.quad, params.smoothingAlpha);
+  const { restart, smoothed } = follow(current, obs.quad, obs.t, params);
   const jittery = current.prevQuad !== null && maxCornerDistance(current.prevQuad, obs.quad) > params.jitterThreshold;
   const sharp = obs.sharpness >= params.minSharpness;
   const next = { ...current, smoothed, lastT: obs.t, prevQuad: obs.quad, lostSince: null };

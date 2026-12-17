@@ -229,6 +229,24 @@ describe('one page, one shot (SCAN-23)', () => {
     expect(state.phase).toBe('duplicate');
     expect(state.holdSince).toBeNull();
   });
+  it('the outline follows the page just taken while it waits, and the page is not taken again', () => {
+    const taken = run(seq(0, 1500, (t) => page(t)));
+    expect(taken.state.phase).toBe('waitingForChange');
+    // the phone moves back: the same page, smaller on screen
+    const { fired, state } = run(seq(1533, 500, (t) => page(t, { quad: pageQuad(0, 0, 0.6), area: 0.36 })), taken.state);
+    expect(fired).toEqual([]);
+    expect(state.phase).toBe('waitingForChange');
+    expect(state.smoothed![0].x).toBeCloseTo(pageQuad(0, 0, 0.6)[0].x, 3);
+    expect(state.smoothed![2].y).toBeCloseTo(pageQuad(0, 0, 0.6)[2].y, 3);
+  });
+  it('while it waits, a small move blends the outline toward the page, as in every other phase', () => {
+    const taken = run(seq(0, 1500, (t) => page(t))).state;
+    const step = stepCapture(taken, page(1533, { quad: pageQuad(0.04) }));
+    expect(step.capture).toBeNull();
+    expect(step.state.phase).toBe('waitingForChange');
+    const x = step.state.smoothed![0].x;
+    expect(x).toBeCloseTo(pageQuad()[0].x + 0.04 * DEFAULT_CAPTURE_PARAMS.smoothingAlpha, 6);
+  });
   it('is reported from the first frame the page is in view, and follows its corners', () => {
     const start = searchAgain(markTaken(INITIAL_CAPTURE_STATE, HASH_A));
     const step = stepCapture(start, page(0));
