@@ -13,6 +13,15 @@ describe('parseDropRecord (DEBT-44)', () => {
     expect(Object.isFrozen(parseDropRecord(base))).toBe(true);
   });
 
+  it('accepts a chunk that is a bare script file name, and rejects anything else (PDK-158)', () => {
+    for (const chunk of ['RedactWorkspace.Bx12ab_C.js', 'pdf-lib.mjs']) expect(parseDropRecord({ ...base, chunk })).toEqual({ ...base, chunk });
+    for (const chunk of ['/_astro/A.js', 'https://pdkef.com/A.js', 'A.js?v=1', 'a:b.js', 'A.css', '.js', `${'a'.repeat(121)}.js`, 5, null])
+      expect(parseDropRecord({ ...base, chunk })).toBeNull();
+  });
+  it('stores the chunk after the cause, - when absent', () => {
+    expect(dropRecordField(parseDropRecord({ ...base, cause: 'module_load', chunk: 'A.js' })!, 'chromium')).toBe('redact|export|non_error|string|-|-|chromium|module_load|A.js');
+    expect(dropRecordField(parseDropRecord(base)!, 'chromium')).toBe('redact|export|non_error|string|-|-|chromium|-|-');
+  });
   it('accepts a cause off the closed list (DEBT-57)', () => {
     for (const cause of DROP_CAUSES) expect(parseDropRecord({ ...base, cause })).toEqual({ ...base, cause });
   });
@@ -45,9 +54,9 @@ describe('parseDropRecord (DEBT-44)', () => {
     for (const name of IGNORED_NAMES) expect(DROP_NAMES).toContain(name);
   });
 
-  it('stores under one field, with - for an absent name, build or cause, the cause last', () => {
-    expect(dropRecordField(parseDropRecord(base)!, 'ios-26')).toBe('redact|export|non_error|string|-|-|ios-26|-');
+  it('stores under one field, with - for an absent name, build or cause, the cause then the chunk last', () => {
+    expect(dropRecordField(parseDropRecord(base)!, 'ios-26')).toBe('redact|export|non_error|string|-|-|ios-26|-|-');
     const full = parseDropRecord({ ...base, reason: 'encrypted', type: 'custom', name: 'EncryptedPDFError', build: '08e10cf', cause: 'other' })!;
-    expect(dropRecordField(full, 'chromium-154')).toBe('redact|export|encrypted|custom|EncryptedPDFError|08e10cf|chromium-154|other');
+    expect(dropRecordField(full, 'chromium-154')).toBe('redact|export|encrypted|custom|EncryptedPDFError|08e10cf|chromium-154|other|-');
   });
 });

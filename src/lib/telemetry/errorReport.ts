@@ -30,6 +30,7 @@ import { recentActions } from './actionTrail.ts';
 import { recentSteps } from './stepDiary.ts';
 import { sendToSink } from './analyticsSink.ts';
 import { chunkIdsByFile, toExceptionEvent } from './exceptionEvent.ts';
+import { chunkFileName } from './chunkFileName.ts';
 import { diagnosisOf } from './diagnosedError.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
 
@@ -106,9 +107,9 @@ function fitReport(candidate: Record<string, unknown> & { stack: string[] }): Er
 
 const safeName = (name?: string) => name && (/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(name) ? name : 'other');
 // An absent value is left out when the count is serialised, so one shape serves both counts.
-const toCount = (name: string, r: { area: string; step: string; reason?: string; type?: string; name?: string; build?: string }) => ({
+const toCount = (name: string, r: { area: string; step: string; reason?: string; type?: string; name?: string; build?: string; cause?: string; chunk?: string }) => ({
   name,
-  properties: { area: r.area, step: r.step, reason: r.reason, type: r.type, error: safeName(r.name), build: r.build },
+  properties: { area: r.area, step: r.step, reason: r.reason, type: r.type, error: safeName(r.name), build: r.build, cause: r.cause, chunk: r.chunk },
 });
 
 /**
@@ -171,6 +172,7 @@ export function toDropRecord(area: ErrorArea, error: unknown, step: string, buil
   let reason: DropRecord['reason'] = 'invalid';
   let name: string | undefined;
   const cause = dropCause(error);
+  const chunk = area === 'chunk_load' ? chunkFileName(error) : undefined;
   if (!(error instanceof Error)) reason = 'non_error';
   else {
     name = errorName(error);
@@ -189,6 +191,7 @@ export function toDropRecord(area: ErrorArea, error: unknown, step: string, buil
     ...(name !== undefined && DROP_NAME_SET.has(name) ? { name } : {}),
     ...(build ? { build } : {}),
     ...(cause ? { cause } : {}),
+    ...(chunk ? { chunk } : {}),
   });
 }
 

@@ -273,6 +273,7 @@ export function pageAge(ms: number): PageAge {
  * - `cause` (DEBT-57): what the message says happened, matched on the device into `DROP_CAUSES`, so the
  *   message itself never travels. A TypeError with no frame of ours on an iPhone could have been a chunk
  *   that did not load or a file that could not be read, and nothing in the record told them apart;
+ * - `chunk` (PDK-158): on a `chunk_load` drop, the bare file name of our script that failed to load, read off the error's own URL on the device; never a URL or path;
  * - `area`, `step`, `build`: as in a report.
  * A deduplicated or capped report is not a drop: its cause already travelled.
  * @testSeam
@@ -335,22 +336,25 @@ export type DropRecord = Readonly<{
   name?: string;
   build?: string;
   cause?: DropCause;
+  chunk?: string;
 }>;
 
-const DROP_KEYS: ReadonlySet<string> = new Set(['kind', 'area', 'step', 'reason', 'type', 'name', 'build', 'cause']);
+const DROP_KEYS: ReadonlySet<string> = new Set(['kind', 'area', 'step', 'reason', 'type', 'name', 'build', 'cause', 'chunk']);
+/** Our own script file's bare name (PDK-158): never a path or URL, so nothing personal can ride along. */
+const CHUNK_FILE = /^[A-Za-z0-9_.-]{1,120}\.m?js$/;
 const DROP_CAUSE_SET: ReadonlySet<string> = new Set(DROP_CAUSES);
 const DROP_REASON_SET: ReadonlySet<string> = new Set(DROP_REASONS);
 const DROP_TYPE_SET: ReadonlySet<string> = new Set(DROP_TYPES);
 const DROP_NAME_SET: ReadonlySet<string> = new Set(DROP_NAMES);
 
 /**
- * Accepts exactly a drop record: the five required keys, optional `name`, `build` and `cause`, nothing else.
+ * Accepts exactly a drop record: the five required keys, optional `name`, `build`, `cause` and `chunk`, nothing else.
  * Run on both sides, like `parseErrorReport`.
  */
 export function parseDropRecord(value: unknown): DropRecord | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   if (!Object.keys(value).every((key) => DROP_KEYS.has(key))) return null;
-  const { kind, area, step, reason, type, name, build, cause } = value as Record<string, unknown>;
+  const { kind, area, step, reason, type, name, build, cause, chunk } = value as Record<string, unknown>;
   if (kind !== 'dropped') return null;
   if (typeof area !== 'string' || !AREAS.has(area)) return null;
   if (typeof step !== 'string' || !STEP.test(step)) return null;
@@ -359,6 +363,7 @@ export function parseDropRecord(value: unknown): DropRecord | null {
   if ('name' in value && (typeof name !== 'string' || !DROP_NAME_SET.has(name))) return null;
   if ('build' in value && (typeof build !== 'string' || !BUILD.test(build))) return null;
   if ('cause' in value && (typeof cause !== 'string' || !DROP_CAUSE_SET.has(cause))) return null;
+  if ('chunk' in value && (typeof chunk !== 'string' || !CHUNK_FILE.test(chunk))) return null;
   return Object.freeze({
     kind: 'dropped' as const,
     area: area as ErrorArea,
@@ -368,14 +373,15 @@ export function parseDropRecord(value: unknown): DropRecord | null {
     ...('name' in value ? { name: name as string } : {}),
     ...('build' in value ? { build: build as string } : {}),
     ...('cause' in value ? { cause: cause as DropCause } : {}),
+    ...('chunk' in value ? { chunk: chunk as string } : {}),
   });
 }
 
 /**
- * The counter field a drop record is stored under; an absent `name`, `build` or `cause` reads `-`.
+ * The counter field a drop record is stored under; an absent `name`, `build`, `cause` or `chunk` reads `-`.
  * `cause` comes after the engine (DEBT-57), so fields stored before it keep their first seven parts.
  */
 export function dropRecordField(record: DropRecord, engine: string): string {
-  const { area, step, reason, type, name, build, cause } = record;
-  return `${area}|${step}|${reason}|${type}|${name ?? '-'}|${build ?? '-'}|${engine}|${cause ?? '-'}`;
+  const { area, step, reason, type, name, build, cause, chunk } = record;
+  return `${area}|${step}|${reason}|${type}|${name ?? '-'}|${build ?? '-'}|${engine}|${cause ?? '-'}|${chunk ?? '-'}`;
 }

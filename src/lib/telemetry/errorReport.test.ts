@@ -528,8 +528,27 @@ describe('toErrorCount and toDropCount (MEM-45)', () => {
     const record = toDropRecord('redact', new RangeError('x'), 'export', 'abc1234')!;
     const count = sent(toDropCount({ ...record, name: 'Bad Name' }));
     expect(count.name).toBe('error_dropped');
-    expect(count.properties).toEqual({ area: 'redact', step: 'export', reason: record.reason, type: 'RangeError', error: 'other', build: 'abc1234' });
+    expect(count.properties).toEqual({ area: 'redact', step: 'export', reason: record.reason, type: 'RangeError', error: 'other', build: 'abc1234', cause: 'other' });
     const plain = sent(toDropCount(toDropRecord('redact', 'boom', 'export')!));
     expect(Object.keys(plain.properties).sort()).toEqual(['area', 'reason', 'step', 'type']);
+  });
+  it('toErrorCount never carries a cause or chunk (a report has neither)', () => {
+    const count = sent(toErrorCount(toErrorReport('drafts', errorAt('A.js:1:2'), 'save_draft', CTX)!));
+    expect(Object.keys(count.properties)).not.toContain('cause');
+    expect(Object.keys(count.properties)).not.toContain('chunk');
+  });
+  it('a chunk_load drop carries the cause and our chunk file name to the count, never the URL', () => {
+    const e = new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/RedactWorkspace.Bx12ab_C.js');
+    e.stack = '';
+    const record = toDropRecord('chunk_load', e, 'import_redact', 'abc1234')!;
+    expect(record).toMatchObject({ cause: 'module_load', chunk: 'RedactWorkspace.Bx12ab_C.js' });
+    const count = sent(toDropCount(record));
+    expect(count.properties).toMatchObject({ cause: 'module_load', chunk: 'RedactWorkspace.Bx12ab_C.js' });
+    expect(JSON.stringify(count)).not.toContain('pdkef.com');
+  });
+  it('a drop outside chunk_load never carries a chunk', () => {
+    const e = new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/RedactWorkspace.Bx12ab_C.js');
+    e.stack = '';
+    expect('chunk' in toDropRecord('redact', e, 'export')!).toBe(false);
   });
 });
