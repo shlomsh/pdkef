@@ -25,6 +25,8 @@ describe('draft check', () => {
   it('releases the hold when the draft module fails to load', () => {
     const checking = initialMergeState({ draftHint: true, addPageNumbers: false });
     expect(run(checking, { type: 'DRAFT_MODULE_FAILED' }).status).toBe('ready');
+    expect(run(checking, { type: 'DRAFT_MODULE_FAILED' }).draftModuleFailed).toBe(true);
+    expect(run(checking, { type: 'DRAFT_MODULE_FAILED' }, { type: 'DRAFT_MODULE_LOADED' }).draftModuleFailed).toBe(false);
   });
 });
 

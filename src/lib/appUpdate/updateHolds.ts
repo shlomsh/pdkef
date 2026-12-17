@@ -114,7 +114,24 @@ export function isReloadPending(): boolean {
 /** Called with the new value whenever a reload becomes pending or is called off. */
 export function onReloadPendingChange(listener: Listener): () => void {
   reloadPendingListeners.add(listener);
-  return () => reloadPendingListeners.delete(listener);
+  return () => { reloadPendingListeners.delete(listener); };
+}
+
+/**
+ * Runs `calledOff` once no reload is pending: at once, or when the pending one is called off. A tool that left
+ * a failure to the reload uses it to fall back to its own handling. Returns a cancel.
+ */
+export function whenReloadCalledOff(calledOff: () => void): () => void {
+  if (!reloadPending) {
+    calledOff();
+    return () => {};
+  }
+  const stop = onReloadPendingChange((pending) => {
+    if (pending) return;
+    stop();
+    calledOff();
+  });
+  return stop;
 }
 
 /** Registers work to finish (and await) before an update reloads the tab. */

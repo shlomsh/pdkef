@@ -42,6 +42,8 @@ export interface LockedProbe {
 export interface MergeState {
   status: MergeStatus;
   draftSaveState: MergeDraftSaveState;
+  /** PDK-158: the draft saver's code file failed to load, so nothing is saved until a retry loads it. */
+  draftModuleFailed: boolean;
   /** Names of files the picker handed over that are not PDFs or images. */
   rejectedFiles: string[];
   /** Files that look like ones already in the list (MERGE-07). */
@@ -70,6 +72,7 @@ export interface MergeState {
 export type MergeAction =
   | { type: 'DRAFT_CHECK_SETTLED'; draftSaveState: MergeDraftSaveState; isRestoring: boolean }
   | { type: 'DRAFT_MODULE_FAILED' }
+  | { type: 'DRAFT_MODULE_LOADED' }
   | { type: 'FILES_OFFERED'; rejected: string[]; duplicates: File[] }
   | { type: 'PAGE_NUMBERS_CHANGED'; value: boolean }
   | { type: 'OUTPUT_RENAMED'; name: string | null }
@@ -94,6 +97,7 @@ export function initialMergeState(options: { draftHint: boolean; addPageNumbers:
   return {
     status: options.draftHint ? 'checking-draft' : 'ready',
     draftSaveState: 'idle',
+    draftModuleFailed: false,
     rejectedFiles: [],
     duplicates: [],
     addPageNumbers: options.addPageNumbers,
@@ -139,7 +143,9 @@ function nextMergeState(state: MergeState, action: MergeAction): MergeState {
         draftSaveState: action.draftSaveState,
       };
     case 'DRAFT_MODULE_FAILED':
-      return { ...state, status: 'ready' };
+      return { ...state, status: 'ready', draftModuleFailed: true };
+    case 'DRAFT_MODULE_LOADED':
+      return { ...state, draftModuleFailed: false };
     case 'FILES_OFFERED':
       return { ...state, rejectedFiles: action.rejected, duplicates: action.duplicates };
     case 'PAGE_NUMBERS_CHANGED':

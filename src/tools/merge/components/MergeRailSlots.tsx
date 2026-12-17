@@ -20,7 +20,7 @@ export function MergeRailContentSlot({ p, requestReplace, requestClear }: SlotPr
       sortMode={p.sortMode}
       sortOptions={p.sortOptions}
       draftStatusLabel={p.draftStatusLabel}
-      showDraftRetentionHint={state.draftSaveState !== 'error' && state.draftSaveState !== 'conflict'}
+      showDraftRetentionHint={!state.draftModuleFailed && state.draftSaveState !== 'error' && state.draftSaveState !== 'conflict'}
       showPickedUpSentence={state.showPickedUpSentence}
       isRestoredWorkspace={state.isRestoredWorkspace}
       onRemove={p.onRemove}

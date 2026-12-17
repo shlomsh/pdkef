@@ -1,6 +1,7 @@
-import { useMemo, useReducer, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks';
 import type { ComponentProps, ComponentType } from 'preact';
 import { hasDraftHint } from '#lib/drafts/draftStore.ts';
+import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { isGrouped, isInListOrder } from '../lib/mergePlan.ts';
 import { outputPageCount } from '#lib/pages/pagePlan.ts';
 import { useDocumentHistory } from '#lib/history/useDocumentHistory.ts';
@@ -25,7 +26,7 @@ import { useMergeFiles } from './useMergeFiles.ts';
 import { useTransientHints } from './useTransientHints.ts';
 import { useInstallPrompt } from './useInstallPrompt.ts';
 import { useLockedProbe } from './useLockedProbe.ts';
-import { useLazySurfaces, useRestoreSettling } from './useDraftSurface.ts';
+import { useLazySurfaces, useRestoreSettling, type LazySurfaceOptions } from './useDraftSurface.ts';
 import { useMergeLifecycle } from './useMergeLifecycle.ts';
 import { useMergeHandlers } from './useMergeHandlers.ts';
 import { draftStatusLabelOf, failedFileOf, mergeSignatureOf, outputTitleOf, readyFilesOf, sortOptionsOf } from '../lib/mergeView.ts';
@@ -65,6 +66,8 @@ export interface PdfMergeToolProps {
   quietPolicy?: QuietPolicy;
   /** Tests only: whether the browser is online when a file's inspection fails. */
   isOnline?: () => boolean;
+  /** Tests only: the draft saver's loader (a failed import is retried, PDK-158). */
+  importDraftPersistence?: LazySurfaceOptions['importDraftPersistence'];
   /** Tests only: where a stale-build chunk failure is announced (window by default). */
   chunkFailureTarget?: EventTarget;
   /** Tests only: jsdom cannot navigate. */
@@ -94,6 +97,7 @@ export function useMergeTool({
   handoffHrefs,
   quietPolicy,
   isOnline,
+  importDraftPersistence,
   chunkFailureTarget,
   navigate = (href) => { window.location.href = href; },
 }: PdfMergeToolProps = {}) {
@@ -139,10 +143,14 @@ export function useMergeTool({
   // The one readiness condition: the restore marker is released and the
   // layout wrapper below carries `data-merge-workspace-ready` on the same
   // commit, so the page is never revealed before the grid is in the DOM.
-  const { PageGrid, DraftPersistence } = useLazySurfaces(hasFiles, dispatch);
+  const mergeSignature = mergeSignatureOf(entries);
+  // The saver's retry follows the list itself (who is in it, in what order), not a page count arriving.
+  const listKey = entries.map((e) => e.id).join(',');
+  const { PageGrid, DraftPersistence } = useLazySurfaces(hasFiles, dispatch, { isOnline, chunkFailureTarget, listKey, importDraftPersistence });
   const workspaceReady = Boolean(PageGrid) && plan.length > 0;
   useRestoreSettling({ hasFiles, status: state.status, workspaceReady, restoreScrollPendingRef });
-  const mergeSignature = mergeSignatureOf(entries);
+  // PDK-158: while the saver is not mounted nothing else keeps the open files across a reload, so carry them.
+  useEffect(() => (entries.length > 0 && !DraftPersistence ? carryOnReload('merge', entries.map((e) => e.file)) : undefined), [mergeSignature, DraftPersistence]);
   const fileIds = useMemo(() => entries.map((e) => e.id), [mergeSignature]);
   const listOrdered = useMemo(() => isInListOrder(plan, fileIds), [plan, fileIds]);
   const readyFiles = useMemo(() => readyFilesOf(entries), [mergeSignature]);
@@ -228,7 +236,7 @@ export function useMergeTool({
       onPlanChange, announce: setAnnouncement, PageGrid, workspaceReady, layoutRef: setLayoutEl, linkRootRef: setLinkRootEl, documentRef, chipListRef, listRef, stripRef,
       grouped, rearranged, showSortControls: entries.length >= 2 && !rearranged, canReorderFiles, title, fileName,
       detail: downloadDetail(prepared, outputCount, sm, t.dir), outputCount, downloadFlow, prepared,
-      lockedView, needsUnlock, probeSettled, failedEntry, failedReason, otherError, unlockHref, draftStatusLabel: draftStatusLabelOf(state.draftSaveState, sm),
+      lockedView, needsUnlock, probeSettled, failedEntry, failedReason, otherError, unlockHref, draftStatusLabel: state.draftModuleFailed ? t.draftSaverOff : draftStatusLabelOf(state.draftSaveState, sm),
       onRemove: removeEntry, onRowKeyDown, onRowClick: scrollToCaption, onSortChange, onResetOrder: resetPageOrder, onStartAgain: reset,
       onRename: renameOutput, onPageNumbersChange, onRenderedCountChange, onFirstKeyboardFocus, onInstall: requestInstall, t, sm,
     },

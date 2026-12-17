@@ -9,6 +9,7 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
+import { whenReloadCalledOff } from '#lib/appUpdate/updateHolds.ts';
 import { inspectPdf, MergeFileError } from '../lib/merge.js';
 import { useMovedReporter } from './useMovedFiles.ts';
 import { reportableCause } from '../lib/reportableCause.ts';
@@ -70,10 +71,12 @@ function handleInspectFailure(
   // Reported unless protected or with no `%PDF-` at all (reportableCause): a valid PDF the
   // library cannot parse is ours, and only the report can tell it from a broken one.
   const cause = reportableCause(err);
-  // PDK-134: online, a stale-build chunk failure reloads the page onto the current build: the file just goes.
+  // PDK-134: online, a stale-build chunk failure reloads the page onto the current build.
+  // PDK-158: the file stays in the list until then, so the flush before the reload still sees it; if the
+  // reload is called off after all, it goes, as before.
   if (handOffChunkFailure(cause, { online: isOnline(), target: chunkFailureTarget })) {
-    amendModel((snapshot) => dropEntry(snapshot, id));
     pendingPlanIndexRef.current = settlePendingPlanIndexes(pendingPlanIndexRef.current, id, { pageCount: 0, encrypted: false });
+    whenReloadCalledOff(() => amendModel((snapshot) => dropEntry(snapshot, id)));
     return;
   }
   const offline = isOfflineEngineFailure(cause, isOnline());

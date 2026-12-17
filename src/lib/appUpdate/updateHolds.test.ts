@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  setReloadPending,
+  whenReloadCalledOff,
   flushBeforeUpdateReload,
   holdUpdate,
   isExportInFlight,
@@ -164,5 +166,35 @@ describe('flushBeforeUpdateReload', () => {
     off();
     await flushBeforeUpdateReload();
     expect(flush).not.toHaveBeenCalled();
+  });
+});
+
+// PDK-158: a tool that let a pending reload handle a failure falls back to its own handling if the reload is called off.
+describe('whenReloadCalledOff', () => {
+  afterEach(() => { setReloadPending(false); });
+
+  it('runs once the pending reload is called off, and only once', () => {
+    setReloadPending(true);
+    const calledOff = vi.fn();
+    whenReloadCalledOff(calledOff);
+    expect(calledOff).not.toHaveBeenCalled();
+    setReloadPending(false);
+    setReloadPending(true);
+    setReloadPending(false);
+    expect(calledOff).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs at once when no reload is pending', () => {
+    const calledOff = vi.fn();
+    whenReloadCalledOff(calledOff);
+    expect(calledOff).toHaveBeenCalledTimes(1);
+  });
+
+  it('never runs once cancelled', () => {
+    setReloadPending(true);
+    const calledOff = vi.fn();
+    whenReloadCalledOff(calledOff)();
+    setReloadPending(false);
+    expect(calledOff).not.toHaveBeenCalled();
   });
 });

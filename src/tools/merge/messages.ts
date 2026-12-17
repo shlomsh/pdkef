@@ -115,6 +115,8 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
   /* Direction A (2026-09-13): the document-centred layout. Document header,
    * rail, per-file captions and the Download element's own states. */
   pickedUp: string;
+  /** PDK-158: the draft saver's code file failed to load; one quiet status line where the draft status shows. */
+  draftSaverOff: string;
   startFresh: string;
   documentHeading: string;
   renderedCount: string;
@@ -230,6 +232,7 @@ export const englishMergeMessages: MergeMessages = {
   installIos: 'To keep it on your home screen, tap Share, then Add to Home Screen.',
   installOther: 'To keep it on your home screen, look for Install or Add to Home Screen in your browser menu.',
   pickedUp: 'Picked up where you left off',
+  draftSaverOff: 'Not saving on this device right now. Reloading the page turns it back on.',
   startFresh: 'Start fresh',
   documentHeading: 'Your merged PDF',
   renderedCount: '{count} rendered',
@@ -355,6 +358,7 @@ export const hebrewMergeMessages: MergeMessages = {
   // Direction A (2026-09-13): AI draft, not reviewed copy, same caveat as the
   // rest of this catalogue.
   pickedUp: 'המשכנו מהמקום שבו הפסקתם',
+  draftSaverOff: 'לא שומרים במכשיר הזה כרגע. טעינה מחדש של הדף תחזיר את השמירה.',
   startFresh: 'להתחיל מחדש',
   documentHeading: 'ה-PDF המאוחד שלכם',
   renderedCount: '{count} עומדים לרינדור',

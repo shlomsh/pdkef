@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Dispatch } from 'preact/hooks';
 import type { ComponentType } from 'preact';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { isReloadPending, whenReloadCalledOff } from '#lib/appUpdate/updateHolds.ts';
+import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import type { PageGridProps } from '#shell/pageGrid/PageGrid.tsx';
 import type { MergeDraftPersistenceProps } from '../components/MergeDraftPersistence.tsx';
 import type { MergeAction, MergeStatus } from '../state/mergeState.ts';
@@ -14,22 +16,70 @@ interface SettleOptions {
   restoreScrollPendingRef: { current: boolean };
 }
 
+const MAX_SAVER_RETRIES = 3;
+const importDraftPersistenceModule = () => import('../components/MergeDraftPersistence.tsx');
+
+export interface LazySurfaceOptions {
+  isOnline?: () => boolean;
+  chunkFailureTarget?: EventTarget;
+  /** Changes whenever the file list does; a failed draft-saver import is tried again on each change. */
+  listKey?: string;
+  /** Tests only: the draft saver's loader. */
+  importDraftPersistence?: () => Promise<{ default: ComponentType<MergeDraftPersistenceProps> }>;
+}
+
 /**
  * MERGE-08 / MERGE-13: the grid and the draft hook arrive through dynamic
  * import(), so the eager graph check-page-weight.js measures for /merge/ does
  * not grow with them.
+ *
+ * PDK-158: a failed draft-saver import is a chunk failure like any other. A reload already pending
+ * needs nothing from us; otherwise the page's reload path is asked first; only when it declines is
+ * saving off (the view says so) and the import tried again on each change of the file list, three times.
  */
-export function useLazySurfaces(hasFiles: boolean, dispatch: Dispatch<MergeAction>) {
+export function useLazySurfaces(hasFiles: boolean, dispatch: Dispatch<MergeAction>, options: LazySurfaceOptions = {}) {
+  const { isOnline = () => navigator.onLine !== false, chunkFailureTarget, listKey = '', importDraftPersistence = importDraftPersistenceModule } = options;
   const [PageGrid, setPageGrid] = useState<ComponentType<PageGridProps> | null>(null);
   const [DraftPersistence, setDraftPersistence] = useState<ComponentType<MergeDraftPersistenceProps> | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const retries = useRef(0);
+  const failedAt = useRef<string | null>(null);
+  const latest = useRef({ hasFiles, isOnline, chunkFailureTarget, importDraftPersistence, listKey });
+  latest.current = { hasFiles, isOnline, chunkFailureTarget, importDraftPersistence, listKey };
 
   useEffect(() => {
     let cancelled = false;
-    import('../components/MergeDraftPersistence.tsx')
-      .then((module) => { if (!cancelled) setDraftPersistence(() => module.default); })
-      .catch((err) => { reportError('chunk_load', err, 'import_draft_persistence'); if (!cancelled) dispatch({ type: 'DRAFT_MODULE_FAILED' }); });
-    return () => { cancelled = true; };
-  }, [dispatch]);
+    let stopWaiting = () => {};
+    latest.current.importDraftPersistence()
+      .then((module) => {
+        if (cancelled) return;
+        failedAt.current = null;
+        setDraftPersistence(() => module.default);
+        dispatch({ type: 'DRAFT_MODULE_LOADED' });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        const fail = () => {
+          if (cancelled) return;
+          reportError('chunk_load', err, 'import_draft_persistence');
+          failedAt.current = latest.current.listKey;
+          dispatch({ type: 'DRAFT_MODULE_FAILED' });
+        };
+        const { hasFiles: open, isOnline: online, chunkFailureTarget: target } = latest.current;
+        // The page is reloading onto a build that has the chunk; if that is called off, saving is off as below.
+        if (isReloadPending() || handOffChunkFailure(err, { online: online(), target, onlyThisFileOpen: !open })) stopWaiting = whenReloadCalledOff(fail);
+        else fail();
+      });
+    return () => { cancelled = true; stopWaiting(); };
+  }, [dispatch, attempt]);
+
+  // A failed saver gets another go when the person next changes the list.
+  useEffect(() => {
+    if (failedAt.current === null || failedAt.current === listKey || retries.current >= MAX_SAVER_RETRIES) return;
+    retries.current += 1;
+    failedAt.current = null;
+    setAttempt((n) => n + 1);
+  }, [listKey]);
 
   useEffect(() => {
     if (!hasFiles || PageGrid) return;

@@ -7,7 +7,8 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_QUIET } from '#lib/output/quietPrepare.ts';
 import { recentActions } from '#lib/telemetry/actionTrail.ts';
-import { saveDraft, saveHandoff, takeHandoff } from '#lib/drafts/draftStore.ts';
+import { saveDraft, saveHandoff, takeHandoff, peekHandoff } from '#lib/drafts/draftStore.ts';
+import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
 import { noRoot } from '../../../test/support/pdfPageTreeFixtures.ts';
 import { pagesPdf } from '../../../test/support/mergeFixtures.ts';
@@ -37,6 +38,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  setReloadPending(false);
   await releaseStore?.();
   act(() => render(null, host));
   vi.useRealTimers();
@@ -337,17 +339,28 @@ describe('what the island reports (DEBT-44)', () => {
     const pick = async (file: File, target: EventTarget, isOnline = () => true) => {
       act(() => render(<PdfMergeTool isOnline={isOnline} chunkFailureTarget={target} />, host));
       await addToIsland([await pagesPdf([100, 100], 'a.pdf'), file]);
-      await waitUntil(() => rowsRead());
+      await waitUntil(() => rowNames().length === 2);
       await harness.flush();
     };
     const rowNames = () => Array.from(host.querySelectorAll('ul[aria-describedby="reorder-hint"] > li')).map((r) => r.textContent ?? '');
 
-    it('listener takes it: the file is dropped, nothing is shown as failed, nothing is reported', async () => {
+    it('a reload called off after the engine chunk failed drops the file, as before PDK-158', async () => {
       const target = new EventTarget();
-      target.addEventListener('pdkef:chunk-failure', (e) => e.preventDefault());
+      target.addEventListener('pdkef:chunk-failure', (e) => { e.preventDefault(); setReloadPending(true); });
       await pick(new EngineMissingFile(['x'], 'b.pdf', { type: 'application/pdf' }), target);
+      expect(rowNames().join('')).toContain('b.pdf');
+      act(() => setReloadPending(false));
       await waitUntil(() => rowNames().length === 1);
       expect(rowNames().join('')).not.toContain('b.pdf');
+    });
+
+    it('listener takes it: the file is kept for the reload, nothing is shown as failed, nothing is reported', async () => {
+      const target = new EventTarget();
+      // As chunkReload does: it takes the failure and marks the reload pending.
+      target.addEventListener('pdkef:chunk-failure', (e) => { e.preventDefault(); setReloadPending(true); });
+      await pick(new EngineMissingFile(['x'], 'b.pdf', { type: 'application/pdf' }), target);
+      // PDK-158: the page is reloading, so the file stays in the list for the flush before it.
+      expect(rowNames().join('')).toContain('b.pdf');
       expect(alertText()).toBeUndefined();
       expect(harness.reports()).toEqual([]);
     });
@@ -379,6 +392,91 @@ describe('what the island reports (DEBT-44)', () => {
       expect(alertText()).toContain("You're offline");
       expect(calls).toBe(0);
       expect(harness.reports()).toEqual([]);
+    });
+  });
+
+  // PDK-158: the draft saver is a lazily imported chunk; when it fails, saving is not silently off for the session.
+  describe('the draft saver chunk fails to load', () => {
+    const SAVER_OFF = 'Not saving on this device right now. Reloading the page turns it back on.';
+    const chunkError = () => new TypeError('Failed to fetch dynamically imported module: x');
+    const real = () => import('../components/MergeDraftPersistence.tsx');
+    const declining = () => new EventTarget();
+    const statusText = () => host.querySelector('[data-testid="draft-status-row"]')?.textContent ?? '';
+    // The chunk fails while the file is inspected; its bytes read fine afterwards, as a real pick's do.
+    const EngineMissing = class extends File {
+      private failed = false;
+      override async arrayBuffer(): Promise<ArrayBuffer> {
+        if (this.failed) return super.arrayBuffer();
+        this.failed = true;
+        throw new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
+      }
+    };
+
+    afterEach(() => setReloadPending(false));
+
+    it('a failed draft-saver import is retried when the file list changes, and saving resumes (PDK-158)', async () => {
+      const loader = vi.fn()
+        .mockRejectedValueOnce(chunkError())
+        .mockRejectedValueOnce(chunkError())
+        .mockImplementation(real);
+      act(() => render(<PdfMergeTool isOnline={() => true} chunkFailureTarget={declining()} importDraftPersistence={loader} />, host));
+      await addToIsland([await pagesPdf([100, 100], 'a.pdf')]);
+      await waitUntil(() => statusText().includes(SAVER_OFF));
+      expect(loader).toHaveBeenCalledTimes(2); // on mount, and again for the first pick
+      await addToIsland([await pagesPdf([110, 110], 'b.pdf')]);
+      await waitUntil(() => loader.mock.calls.length === 3);
+      await waitUntil(() => !statusText().includes(SAVER_OFF));
+      await waitUntil(() => rowsRead());
+      // the autosave's own debounce: saving is on again, not just the line gone
+      await waitUntil(() => statusText().includes('Draft saved'));
+      expect((await storedMerge())?.files.map((f) => f.fileName)).toEqual(['a.pdf', 'b.pdf']);
+    });
+
+    it('a failed draft-saver import with a reload pending does nothing', async () => {
+      setReloadPending(true);
+      const loader = vi.fn().mockRejectedValue(chunkError());
+      act(() => render(<PdfMergeTool isOnline={() => true} chunkFailureTarget={declining()} importDraftPersistence={loader} />, host));
+      await addToIsland([await pagesPdf([100, 100], 'a.pdf')]);
+      await harness.flush();
+      expect(loader).toHaveBeenCalled();
+      expect(harness.reports()).toEqual([]);
+      expect(host.textContent).not.toContain(SAVER_OFF);
+    });
+
+    it('a reload called off after the saver failed: saving is off and says so, as with no reload', async () => {
+      setReloadPending(true);
+      const loader = vi.fn().mockRejectedValue(chunkError());
+      act(() => render(<PdfMergeTool isOnline={() => true} chunkFailureTarget={declining()} importDraftPersistence={loader} />, host));
+      await addToIsland([await pagesPdf([100, 100], 'a.pdf')]);
+      await harness.flush();
+      expect(host.textContent).not.toContain(SAVER_OFF);
+      act(() => setReloadPending(false));
+      await waitUntil(() => statusText().includes(SAVER_OFF));
+      await harness.flush();
+      expect(harness.reports()).toEqual([expect.objectContaining({ area: 'chunk_load', step: 'import_draft_persistence' })]);
+    });
+
+    it('a chunk failure on a fresh pick keeps the file for the reload', async () => {
+      const target = new EventTarget();
+      target.addEventListener('pdkef:chunk-failure', (e) => { e.preventDefault(); setReloadPending(true); });
+      act(() => render(<PdfMergeTool isOnline={() => true} chunkFailureTarget={target} />, host));
+      await addToIsland([await pagesPdf([100, 100], 'a.pdf'), new EngineMissing(['x'], 'b.pdf', { type: 'application/pdf' })]);
+      await harness.flush();
+      await flushBeforeUpdateReload();
+      const saved = (await storedMerge())?.files.map((f) => f.fileName);
+      const parked = (await peekHandoff('merge')) as { files?: { fileName: string }[] } | null;
+      expect(saved ?? parked?.files?.map((f) => f.fileName)).toEqual(['a.pdf', 'b.pdf']);
+    });
+
+    it('with no saver, the open files are carried', async () => {
+      const loader = vi.fn().mockRejectedValue(chunkError());
+      act(() => render(<PdfMergeTool isOnline={() => true} chunkFailureTarget={declining()} importDraftPersistence={loader} />, host));
+      await addToIsland([await pagesPdf([100, 100], 'a.pdf'), await pagesPdf([110, 110], 'b.pdf')]);
+      await waitUntil(() => rowsRead());
+      await flushBeforeUpdateReload();
+      const parked = (await peekHandoff('merge')) as { unopened?: boolean; files?: { fileName: string }[] } | null;
+      expect(parked?.unopened).toBe(true);
+      expect(parked?.files?.map((f) => f.fileName)).toEqual(['a.pdf', 'b.pdf']);
     });
   });
 
