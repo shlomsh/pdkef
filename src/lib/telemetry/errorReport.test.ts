@@ -546,6 +546,28 @@ describe('toErrorCount and toDropCount (MEM-45)', () => {
     expect(count.properties).toMatchObject({ cause: 'module_load', chunk: 'RedactWorkspace.Bx12ab_C.js' });
     expect(JSON.stringify(count)).not.toContain('pdkef.com');
   });
+  it('a chunk_load SyntaxError with no URL is named from the timing list, served empty (PDK-158)', () => {
+    const e = new SyntaxError('Unexpected end of script');
+    e.stack = '';
+    const timing = [{ name: 'https://pdkef.com/_astro/Big.Ab1.js', transferSize: 0, decodedBodySize: 0 }];
+    const record = toDropRecord('chunk_load', e, 'import_redact', 'abc1234', timing)!;
+    expect(record).toMatchObject({ cause: 'parse_truncated', chunk: 'Big.Ab1.js', served: 'empty', via: 'network' });
+    expect(sent(toDropCount(record)).properties).toMatchObject({ chunk: 'Big.Ab1.js', served: 'empty', via: 'network' });
+  });
+  it('a Chromium fetch failure plus an HTML timing entry says html (PDK-158)', () => {
+    const e = new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/A.1.js');
+    e.stack = '';
+    const timing = [{ name: 'https://pdkef.com/_astro/A.1.js', responseStatus: 200, contentType: 'text/html', decodedBodySize: 42 }];
+    expect(toDropRecord('chunk_load', e, 'import_redact', undefined, timing)).toMatchObject({ chunk: 'A.1.js', served: 'html' });
+  });
+  it('a drop outside chunk_load never reads the timings', () => {
+    const e = new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/A.1.js');
+    e.stack = '';
+    const timing = new Proxy([], { get() { throw new Error('read'); } });
+    const record = toDropRecord('redact', e, 'export', undefined, timing as never)!;
+    expect(record).not.toHaveProperty('served');
+    expect(record).not.toHaveProperty('via');
+  });
   it('a drop outside chunk_load never carries a chunk', () => {
     const e = new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/RedactWorkspace.Bx12ab_C.js');
     e.stack = '';

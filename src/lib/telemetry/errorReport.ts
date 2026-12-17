@@ -31,6 +31,7 @@ import { recentSteps } from './stepDiary.ts';
 import { sendToSink } from './analyticsSink.ts';
 import { chunkIdsByFile, toExceptionEvent } from './exceptionEvent.ts';
 import { chunkFileName } from './chunkFileName.ts';
+import { readChunkTimings, servedChunk, type ChunkTiming } from './chunkTiming.ts';
 import { diagnosisOf } from './diagnosedError.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
 
@@ -107,9 +108,9 @@ function fitReport(candidate: Record<string, unknown> & { stack: string[] }): Er
 
 const safeName = (name?: string) => name && (/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(name) ? name : 'other');
 // An absent value is left out when the count is serialised, so one shape serves both counts.
-const toCount = (name: string, r: { area: string; step: string; reason?: string; type?: string; name?: string; build?: string; cause?: string; chunk?: string }) => ({
+const toCount = (name: string, r: { area: string; step: string; reason?: string; type?: string; name?: string; build?: string; cause?: string; chunk?: string; served?: string; via?: string }) => ({
   name,
-  properties: { area: r.area, step: r.step, reason: r.reason, type: r.type, error: safeName(r.name), build: r.build, cause: r.cause, chunk: r.chunk },
+  properties: { area: r.area, step: r.step, reason: r.reason, type: r.type, error: safeName(r.name), build: r.build, cause: r.cause, chunk: r.chunk, served: r.served, via: r.via },
 });
 
 /**
@@ -168,11 +169,13 @@ export function dropCause(error: unknown): DropCause | undefined {
  * schema refuses it, so the browser never sends what the endpoint would refuse.
  * @testSeam
  */
-export function toDropRecord(area: ErrorArea, error: unknown, step: string, build?: string): DropRecord | null {
+export function toDropRecord(area: ErrorArea, error: unknown, step: string, build?: string, timing?: readonly ChunkTiming[]): DropRecord | null {
   let reason: DropRecord['reason'] = 'invalid';
   let name: string | undefined;
   const cause = dropCause(error);
-  const chunk = area === 'chunk_load' ? chunkFileName(error) : undefined;
+  const named = area === 'chunk_load' ? chunkFileName(error) : undefined;
+  const seen = area === 'chunk_load' && timing ? servedChunk(timing, named) : undefined;
+  const chunk = seen?.chunk ?? named;
   if (!(error instanceof Error)) reason = 'non_error';
   else {
     name = errorName(error);
@@ -192,6 +195,8 @@ export function toDropRecord(area: ErrorArea, error: unknown, step: string, buil
     ...(build ? { build } : {}),
     ...(cause ? { cause } : {}),
     ...(chunk ? { chunk } : {}),
+    ...(seen?.served ? { served: seen.served } : {}),
+    ...(seen?.via ? { via: seen.via } : {}),
   });
 }
 
@@ -260,7 +265,7 @@ export function reportError(area: ErrorArea, error: unknown, step: string, extra
     });
     if (!report) {
       // A window error outside our code is extension noise, with no counted failure to explain.
-      if (area !== 'uncaught') sendDrop(toDropRecord(area, error, step, readBuildCommit()));
+      if (area !== 'uncaught') sendDrop(toDropRecord(area, error, step, readBuildCommit(), area === 'chunk_load' ? readChunkTimings() : undefined));
       return;
     }
     if (sent.size >= MAX_REPORTS_PER_PAGE) return;
