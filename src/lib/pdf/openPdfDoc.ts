@@ -16,7 +16,8 @@ import { toBytes } from '../output/toBytes.js';
 import { diagnosePageTree, repairCatalogType, repairPageParents, repairPageTree } from './pdfPageTree';
 import { parsePace } from './pdfLibPace.ts';
 import { reportError } from '../telemetry/errorReport';
-import { beaconMaintenanceTransport, pdfPageTreeFailed, pdfPageTreeRepaired, reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
+import { beaconMaintenanceTransport, reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
+import { pdfPageTreeFailed, pdfPageTreeRepaired } from '../telemetry/pageTreeEvents';
 import { TOOL_PAGES, type ToolId } from '../app/toolIds';
 
 type PdfLib = typeof import('@cantoo/pdf-lib');
