@@ -1,5 +1,6 @@
 import { getPdfLib } from '#lib/pdf/pdfLib.js';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
+import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 
 export class SecurityError extends Error {
@@ -59,7 +60,9 @@ export async function protectPdf(file, password) {
   try {
     ({ doc: pdfDoc } = await openPdfDoc(bytes, { repair: true })); // as in unlockPdf (DEBT-55)
   } catch (err) {
-    throw new SecurityError('Failed to protect PDF. It might already be encrypted.');
+    if (isEncryptedPdfError(err)) throw new SecurityError('Failed to protect PDF. It might already be encrypted.');
+    // Not encrypted: the file would not open (a page list that cannot be rebuilt, say), so say only that Protect failed.
+    throw new SecurityError('Failed to protect the PDF.', { cause: err });
   }
 
   try {

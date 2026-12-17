@@ -289,6 +289,16 @@ describe('compressPdfImages', () => {
     expect(vi.mocked(reportMaintenanceEvent)).not.toHaveBeenCalled();
   });
 
+  it('hands back a file that needs a real password untouched, even when its page list is lost', async () => {
+    const doc = await PDFDocument.load(new Uint8Array(await fixture('mixed.pdf').arrayBuffer()));
+    doc.encrypt({ userPassword: 'pw', ownerPassword: 'pw' });
+    const locked = await doc.save({ useObjectStreams: false });
+    const file = new File([withLaterRevisionLostPages(locked)], 'locked.pdf', { type: 'application/pdf' });
+    const result = await compressPdfImages(file, { maxLongSidePx: 1000, quality: 0.7, encodeImage: tinyEncoder });
+    expect(result.reason).toBe('encrypted');
+    expect(result.blob).toBe(file);
+  });
+
   it('hands back a text-only file untouched', async () => {
     const file = fixture('text-only.pdf');
     const result = await compressPdfImages(file, { maxLongSidePx: 1000, quality: 0.7 });

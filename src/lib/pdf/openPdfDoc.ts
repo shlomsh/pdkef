@@ -34,7 +34,10 @@ export type OpenPdfDocOptions = {
   shouldUnlock?: (encrypted: Doc) => boolean;
   /** Open with this password (an unlock). Overrides `encryption`. */
   password?: string;
-  /** Repair a lost /Pages, see the file comment. Reads the page count, so a file with no page list throws here. */
+  /**
+   * Repair a lost /Pages, see the file comment. Reads the page count, so a file with no page list throws here; except
+   * a file 'empty-password' could not unlock, which comes back as it is.
+   */
   repair?: boolean;
   /** pdf-lib stamps a new Producer/ModDate on save unless this is false. Default: pdf-lib's (true). */
   updateMetadata?: boolean;
@@ -49,7 +52,7 @@ export type OpenedPdfDoc = {
   /** The bytes `doc` was read from: the repaired copy after a repair, else the input as a Uint8Array. */
   bytes: Uint8Array;
   repaired: boolean;
-  /** Set with `repair`. */
+  /** Set with `repair`, unless 'empty-password' could not unlock the file. */
   pageCount: number | null;
   /** The first, still-encrypted read when 'empty-password' found an encrypted file, else null. */
   encrypted: Doc | null;
@@ -131,6 +134,9 @@ async function open(bytes: Uint8Array, options: OpenPdfDocOptions): Promise<Open
 
   repairQuietly(doc, lib);
   if (!repair) return { doc, bytes, repaired: false, pageCount: null, encrypted, unlocked };
+  // 'empty-password' kept a read that still needs a real password: its pages are behind that password, so it is
+  // handed back as it is, for the caller's `unlocked` check, rather than failing on a page list it cannot rebuild.
+  if (encrypted && !unlocked) return { doc, bytes, repaired: false, pageCount: null, encrypted, unlocked };
   try {
     return { doc, bytes, repaired: false, pageCount: doc.getPageCount(), encrypted, unlocked };
   } catch (error) {

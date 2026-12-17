@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openPdfDoc } from './openPdfDoc';
-import { catalogWithoutType, healthy, noPagesKey } from '../../test/support/pdfPageTreeFixtures';
+import { catalogWithoutType, healthy, noPagesKey, withLaterRevisionLostPages } from '../../test/support/pdfPageTreeFixtures';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`../__fixtures__/encrypted/${name}.pdf`, import.meta.url)));
 
@@ -99,6 +99,14 @@ describe('openPdfDoc', () => {
     // A real user password: the retry fails with pdf-lib's own password error, which is swallowed.
     await expect(openPdfDoc(fixture('needs-password'), { password: '' })).rejects.toThrow(/password/i);
     expect((await openPdfDoc(fixture('needs-password'), { encryption: 'empty-password' })).unlocked).toBe(false);
+  });
+
+  it('"empty-password" with `repair` hands back a file that needs a real password as it is, even when its page list is lost', async () => {
+    const locked = withLaterRevisionLostPages(fixture('needs-password'));
+    expect((await openPdfDoc(locked, { encryption: 'ignore' })).doc.isEncrypted).toBe(true);
+    const opened = await openPdfDoc(locked, { encryption: 'empty-password', repair: true });
+    expect(opened).toMatchObject({ unlocked: false, repaired: false, pageCount: null });
+    expect(opened.encrypted).toBe(opened.doc);
   });
 
   it('leaves an encrypted file with a lost page tree to the encryption gate: it throws, it is not repaired', async () => {

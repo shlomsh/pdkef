@@ -5,7 +5,7 @@ import { PDFDocument, PDFName, PDFString, PDFHexString, PDFInvalidObject } from 
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { unlockPdf, protectPdf, WrongPasswordError, SecurityError, UnreadablePdfError } from './security.js';
-import { laterRevisionLostPages, withLaterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
+import { laterRevisionLostPages, noRoot, withLaterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
 
 describe('security.js', () => {
   function getFixtureFile(name = 'num-1.pdf') {
@@ -237,6 +237,14 @@ describe('security.js', () => {
       const { pages } = await readWithPdfjs(await unlocked.arrayBuffer());
       expect(pages).toHaveLength(1);
       expect(await probe(new File([unlocked], 'u.pdf'))).toBe('open');
+    });
+
+    it('says Protect failed, not that the file may be encrypted, when the page list cannot be rebuilt', async () => {
+      const file = new File([noRoot()], 'lost.pdf', { type: 'application/pdf' });
+      const error = await protectPdf(file, 'pw').catch((err) => err);
+      expect(error).toBeInstanceOf(SecurityError);
+      expect(error.message).toBe('Failed to protect the PDF.');
+      expect(error.cause).toBeInstanceOf(Error);
     });
 
     it('protects one, with every page', async () => {
