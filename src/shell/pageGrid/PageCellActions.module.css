@@ -110,9 +110,9 @@
 
 /* Touch (a tapped page, coarse pointer): the button's own border box is
    now the 44x44 hit area a real rect measurement reads, and the visual
-   chrome (border, background, shadow) moves to the inner 32px glyph so the
-   button itself stays invisible padding around it - the spec's "32px visual
-   glyph, 44px hit area" is real geometry here, not just an overlaid pseudo. */
+   chrome (border, background, shadow) moves to the inner glyph so the
+   button itself stays invisible padding around it: the visual glyph inside
+   a 44px hit area is real geometry here, not just an overlaid pseudo. */
 @media (pointer: coarse) {
   .action {
     width: 44px;
@@ -131,9 +131,12 @@
     box-shadow: none;
   }
 
+  /* Drawn at 40px inside the 44px button (Shlomi, 2026-12-17): a 32px glyph
+     looked smaller than the area a finger could hit, so fingers aimed short
+     and landed on the page. */
   .glyph {
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
     background: var(--color-surface);

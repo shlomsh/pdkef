@@ -443,6 +443,10 @@ describe('PageGrid', () => {
     expect(cards().every((item) => item.querySelector('[data-page-number] + span'))).toBe(true);
     expect(cards()[0].querySelector('[data-page-number] + span').hasAttribute('data-visible')).toBe(false);
     expect(card.querySelector('[data-page-number] + span').hasAttribute('data-visible')).toBe(true);
+    // Shlomi, 2026-12-17: the crossed-out eye the large view shows sits over a
+    // hidden page's thumbnail here too, and only there.
+    expect(card.querySelector('[data-thumb-box] [data-hidden-mark]')).not.toBeNull();
+    expect(cards()[0].querySelector('[data-hidden-mark]')).toBeNull();
     // Numbers are output positions: the skipped page shows the number it
     // would take, and the page after it takes that number for real.
     expect(cards().map((c) => c.querySelector('[data-page-number]').textContent)).toEqual(['1', '2', '3', '3']);
@@ -551,7 +555,8 @@ describe('PageGrid', () => {
     await waitFor(() => container.querySelector('dialog') !== null);
     let dialog = container.querySelector('dialog');
     expect(dialog.textContent).toContain('Page 3 of 3');
-    expect(dialog.textContent.toLowerCase()).toContain('excluded from the merged file');
+    expect(Array.from(dialog.querySelectorAll('button')).some((b) => b.textContent === 'Show')).toBe(true);
+    expect(dialog.textContent.toLowerCase()).not.toContain('excluded from the merged file');
     const prevButton = () => Array.from(dialog.querySelectorAll('button')).find((b) => b.getAttribute('aria-label') === 'Previous page');
     const nextButton = () => Array.from(dialog.querySelectorAll('button')).find((b) => b.getAttribute('aria-label') === 'Next page');
     // Not the first or last entry in the raw plan, so neither nav button
@@ -564,7 +569,7 @@ describe('PageGrid', () => {
     await act(async () => { nextButton().click(); });
     dialog = container.querySelector('dialog');
     expect(dialog.textContent).toContain('Page 3 of 3');
-    expect(dialog.textContent.toLowerCase()).not.toContain('excluded from the merged file');
+    expect(Array.from(dialog.querySelectorAll('button')).some((b) => b.textContent === 'Hide')).toBe(true);
     expect(nextButton().disabled).toBe(true);
     expect(prevButton().disabled).toBe(false);
 
@@ -577,7 +582,7 @@ describe('PageGrid', () => {
     expect(prevButton().disabled).toBe(true);
   });
 
-  it('the preview dialog\'s restore link brings a skipped page back, same as the strip button', async () => {
+  it('the preview dialog\'s eye button brings a skipped page back in one click, same as the strip button', async () => {
     const plan = [...planForFile(1, 2), ...planForFile(2, 2)];
     plan[2] = { ...plan[2], skipped: true };
     const { plans, announce } = mount({ plan });
@@ -585,13 +590,26 @@ describe('PageGrid', () => {
     await act(async () => { cards()[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
     await waitFor(() => container.querySelector('dialog') !== null);
     const dialog = container.querySelector('dialog');
-    const restoreButton = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Include it again');
+    const restoreButton = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === 'Show');
     expect(restoreButton).toBeTruthy();
 
     await act(async () => restoreButton.click());
     expect(plans).toHaveLength(1);
     expect(plans[0][2]).toMatchObject({ key: '2:0', skipped: false });
     expect(announce).toHaveBeenLastCalledWith(expect.stringContaining('Page 3 included again'));
+  });
+
+  it('the preview dialog rotates the previewed page left and right', async () => {
+    const plan = planForFile(1, 2);
+    const { plans } = mount({ plan });
+    await act(async () => { cards()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    await waitFor(() => container.querySelector('dialog') !== null);
+    const dialog = container.querySelector('dialog');
+    const byText = (text: string) => Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent === text);
+    await act(async () => byText('Rotate left').click());
+    expect(plans[0][0]).toMatchObject({ key: '1:0', rotation: 270 });
+    await act(async () => byText('Rotate right').click());
+    expect(plans[1][0]).toMatchObject({ key: '1:0', rotation: 90 });
   });
 
   it('commits the drop once through SortableJS onEnd', () => {
@@ -716,6 +734,39 @@ describe('PageGrid', () => {
       await act(async () => { await drainPromises(); });
       expect(container.querySelector('dialog')).toBeNull();
       expect(first.hasAttribute('data-selected')).toBe(true);
+    });
+
+    // Shlomi, 2026-12-17: a finger that misses Rotate or Hide lands on the page,
+    // and opening it large there was a surprise. While buttons are showing, the
+    // next tap on any page only puts them away; the tap after that opens.
+    it('while buttons are showing, a tap that misses them puts them away and opens nothing', async () => {
+      mount();
+      const [first, second] = cards();
+      await hold(first);
+      pointer('pointerup', first);
+      await act(async () => first.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      expect(first.hasAttribute('data-selected')).toBe(true);
+
+      pointer('pointerdown', first);
+      pointer('pointerup', first);
+      await act(async () => first.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      await act(async () => { await drainPromises(); });
+      expect(first.hasAttribute('data-selected')).toBe(false);
+      expect(container.querySelector('dialog')).toBeNull();
+
+      await hold(first);
+      pointer('pointerup', first);
+      await act(async () => first.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      pointer('pointerdown', second);
+      pointer('pointerup', second);
+      await act(async () => second.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      await act(async () => { await drainPromises(); });
+      expect(first.hasAttribute('data-selected')).toBe(false);
+      expect(container.querySelector('dialog')).toBeNull();
+
+      await act(async () => second.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      await act(async () => { await drainPromises(); });
+      expect(container.querySelector('dialog')).not.toBeNull();
     });
 
     it('a long press on another page moves the buttons to it', async () => {

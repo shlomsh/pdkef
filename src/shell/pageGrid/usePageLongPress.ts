@@ -16,7 +16,8 @@ const PHONE_WIDTH = '(max-width: 767px)';
  * large; a touch held still for LONG_PRESS_MS reveals that page's own
  * Rotate / Hide cluster, and only that page's (two 44px buttons cannot sit on
  * every 72px cell at once); a hold that moves is Sortable's drag. Another
- * page's long press, a tap, a drag, or a press outside the grid lets go.
+ * page's long press, a tap, a drag, or a press outside the grid lets go; a
+ * tap that lets go opens nothing, so a finger that misses a button is safe.
  * Desktop CSS ignores `selectedKey` (hover and :focus-visible reveal there).
  * A mouse held still counts only in a phone-width window, which has no hover
  * reveal; at desktop width a slow click must still open the page.
@@ -95,7 +96,12 @@ export function usePageLongPress(gridRef: RefObject<HTMLElement>) {
       // A click on one of the cluster's own buttons is that button's, not a
       // tap on the page.
       if ((event.target as HTMLElement).closest('button, a')) return;
-      setSelectedKey(null);
+      // A finger that meant Rotate or Hide and missed lands here (Shlomi,
+      // 2026-12-17): while buttons are showing, a tap only puts them away.
+      if (selectedKey) {
+        setSelectedKey(null);
+        return;
+      }
       onTap();
     },
   });

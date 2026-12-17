@@ -261,6 +261,27 @@
   text-decoration: line-through;
 }
 
+/* The large view's crossed-out eye, over a hidden page's thumbnail too
+   (Shlomi, 2026-12-17). It never takes a tap: the page underneath does. */
+.hidden-mark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text);
+  pointer-events: none;
+}
+
+/* On a white disc, so the eye stays legible over whatever the page holds. */
+.hidden-mark svg {
+  box-sizing: content-box;
+  padding: 6px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
 .thumb-box {
   position: relative;
   width: var(--cell-w, 104px);

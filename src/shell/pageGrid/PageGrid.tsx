@@ -9,7 +9,9 @@ import FileName from '../FileName.tsx';
 import { movePlanEntry, outputPageCount, rotateEntry, updateEntry, type PlanEntry } from '#lib/pages/pagePlan.ts';
 import { type PageGridMessages } from '../shellMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
-import type { PreviewTarget, PreviewToggle, PreviewMessages } from '../PagePreviewDialog.tsx';
+import { previewActionsFor } from './previewActions.ts';
+import { EyeIcon, HiddenMark } from '../HiddenEye.tsx';
+import type { PreviewTarget, PreviewActions, PreviewMessages } from '../PagePreviewDialog.tsx';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { CELL_RATIO, MIN_CELL, useStageFit } from './useStageFit.ts';
@@ -270,7 +272,7 @@ export default function PageGrid({
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [PreviewDialog, setPreviewDialog] = useState<ComponentType<{
     target: PreviewTarget | null; onClose: () => void; onStep: (delta: 1 | -1) => void;
-    toggle?: PreviewToggle; messages: PreviewMessages;
+    actions?: PreviewActions; messages: PreviewMessages;
   }> | null>(null);
 
   const fileById = (id: number) => entriesRef.current.find((e) => e.id === id);
@@ -459,11 +461,11 @@ export default function PageGrid({
     if (card && document.activeElement !== card) card.focus({ preventScroll: false });
   }, [plan, gridRef]);
 
-  const rotate = useCallback((key: string, position: number) => {
-    onPlanChange((current) => rotateEntry(current, key, 90));
+  const rotate = useCallback((key: string, position: number, delta: 90 | -90 = 90) => {
+    onPlanChange((current) => rotateEntry(current, key, delta));
     recordAction('rotate');
     const before = planRef.current.find((p) => p.key === key)?.rotation ?? 0;
-    announce(formatMessage(t.pageRotated, { number: position, degrees: (before + 90) % 360 }));
+    announce(formatMessage(t.pageRotated, { number: position, degrees: (before + delta + 360) % 360 }));
   }, [onPlanChange, announce, t.pageRotated]);
 
   const toggleSkip = useCallback((key: string, position: number) => {
@@ -572,7 +574,6 @@ export default function PageGrid({
       pageIndex: entry.pageIndex,
       rotation: entry.rotation,
       title: formatMessage(t.previewTitle, { number: outputPositionAt(previewIndex), total: outputTotal }),
-      badge: entry.skipped ? t.previewSkippedBanner : undefined,
       atStart: previewIndex <= 0,
       atEnd: previewIndex >= plan.length - 1,
     };
@@ -729,6 +730,7 @@ export default function PageGrid({
           ) : file.error && file.error !== 'moved' ? (
             <span class={styles['lock-glyph']} aria-hidden="true">L</span>
           ) : null}
+          {entry.skipped && <HiddenMark className={styles['hidden-mark']} size={28} />}
         </span>
         <span class={styles.number} data-page-number>{position}</span>
         {/* Every card reserves the same state line. Previously only a skipped
@@ -758,21 +760,7 @@ export default function PageGrid({
             pressed={entry.skipped}
             onClick={() => toggleSkip(entry.key, position)}
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              {entry.skipped ? (
-                <>
-                  <path d="M2.1 12a10.8 10.8 0 0 1 19.8 0 10.8 10.8 0 0 1-19.8 0Z" />
-                  <circle cx="12" cy="12" r="3" />
-                </>
-              ) : (
-                <>
-                  <path d="m3 3 18 18" />
-                  <path d="M10.7 5.1A10.7 10.7 0 0 1 12 5c4.2 0 7.8 2.6 9.5 7a11.6 11.6 0 0 1-1.2 2.2" />
-                  <path d="M6.7 6.7A11.4 11.4 0 0 0 2.5 12c1.7 4.4 5.3 7 9.5 7 1.5 0 3-.4 4.3-1" />
-                  <path d="M14.1 14.1a3 3 0 0 1-4.2-4.2" />
-                </>
-              )}
-            </svg>
+            <EyeIcon open={entry.skipped} size={16} />
           </PageCellButton>
           {action && (
             <a
@@ -811,17 +799,10 @@ export default function PageGrid({
           target={previewTarget}
           onClose={() => setPreviewIndex(null)}
           onStep={(delta) => setPreviewIndex((current) => (current == null ? null : Math.max(0, Math.min(plan.length - 1, current + delta))))}
-          toggle={previewTarget && plan[previewIndex as number]?.skipped ? {
-            label: t.previewIncludeAgain,
-            pressed: true,
-            note: t.previewSkippedNote,
-            ariaLabel: formatMessage(t.includePage, { number: outputPositionAt(previewIndex as number) }),
-            onToggle: () => {
-              if (previewIndex == null) return;
-              const entry = plan[previewIndex];
-              if (entry) toggleSkip(entry.key, outputPositionAt(previewIndex));
-            },
-          } : undefined}
+          actions={previewTarget && plan[previewIndex as number] ? previewActionsFor(t, plan[previewIndex as number].skipped, outputPositionAt(previewIndex as number), {
+            onRotate: (delta) => rotate(plan[previewIndex as number].key, outputPositionAt(previewIndex as number), delta),
+            onToggleHidden: () => toggleSkip(plan[previewIndex as number].key, outputPositionAt(previewIndex as number)),
+          }) : undefined}
           messages={{ close: t.previewClose, previous: t.previewPrev, next: t.previewNext, loading: t.previewLoading }}
         />
       )}

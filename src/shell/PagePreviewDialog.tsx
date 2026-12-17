@@ -4,6 +4,7 @@ import dialogStyles from './Dialog.module.css';
 import styles from './PagePreviewDialog.module.css';
 import { renderPdfThumbnails } from '#lib/pdf/thumbnails.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { EyeIcon, HiddenMark } from './HiddenEye.tsx';
 
 export interface PreviewTarget {
   file: File;
@@ -11,24 +12,25 @@ export interface PreviewTarget {
   rotation: number;
   /** The finished heading, e.g. "Page 2 of 5". Each tool builds its own. */
   title: string;
-  /** When set, a banner states it above the page and the page is dimmed
-   * (Merge: "Excluded from the merged file"). */
-  badge?: string;
   /** Previous/Next disable at the ends of the raw page list. */
   atStart: boolean;
   atEnd: boolean;
 }
 
-export interface PreviewToggle {
-  label: string;
-  pressed: boolean;
-  onToggle: () => void;
-  /** Accessible name when the visible label alone is not enough. */
-  ariaLabel?: string;
-  /** Plain sentence shown before the button, e.g. "Left out of the download." */
-  note?: string;
-  /** Show the toggle for every page; by default only while `pressed`. */
-  always?: boolean;
+export interface PreviewActions {
+  hidden: boolean;
+  onRotate: (delta: 90 | -90) => void;
+  onToggleHidden: () => void;
+  labels: {
+    rotateLeft: string;
+    rotateRight: string;
+    hide: string;
+    show: string;
+    hideAria: string;
+    showAria: string;
+    /** Read by screen readers in the title while the page is hidden. */
+    hiddenState: string;
+  };
 }
 
 export interface PreviewMessages {
@@ -42,7 +44,7 @@ interface PagePreviewDialogProps {
   target: PreviewTarget | null;
   onClose: () => void;
   onStep: (delta: 1 | -1) => void;
-  toggle?: PreviewToggle;
+  actions?: PreviewActions;
   messages: PreviewMessages;
 }
 
@@ -59,7 +61,40 @@ interface PagePreviewDialogProps {
 // oversized render never balloons decode time or memory.
 export const PREVIEW_WIDTH = 2400;
 
-export default function PagePreviewDialog({ target, onClose, onStep, toggle, messages: t }: PagePreviewDialogProps) {
+function ActionsRow({ actions }: { actions: PreviewActions }) {
+  return (
+    <div class={styles['preview-actions']}>
+      <div class={styles['preview-actions-group']} dir="ltr">
+        <button type="button" class={styles['preview-action']} onClick={() => actions.onRotate(-90)}>
+          <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 8a5 5 0 1 0 1.5-3.6" />
+            <path d="M3 2v3h3" />
+          </svg>
+          {actions.labels.rotateLeft}
+        </button>
+        <button type="button" class={styles['preview-action']} onClick={() => actions.onRotate(90)}>
+          <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M13 8a5 5 0 1 1-1.5-3.6" />
+            <path d="M13 2v3h-3" />
+          </svg>
+          {actions.labels.rotateRight}
+        </button>
+      </div>
+      <button
+        type="button"
+        class={styles['preview-action']}
+        aria-pressed={actions.hidden}
+        aria-label={actions.hidden ? actions.labels.showAria : actions.labels.hideAria}
+        onClick={actions.onToggleHidden}
+      >
+        <EyeIcon open={actions.hidden} size={22} />
+        {actions.hidden ? actions.labels.show : actions.labels.hide}
+      </button>
+    </div>
+  );
+}
+
+export default function PagePreviewDialog({ target, onClose, onStep, actions, messages: t }: PagePreviewDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [dataUrl, setDataUrl] = useState<string | null>(null);
@@ -119,6 +154,7 @@ export default function PagePreviewDialog({ target, onClose, onStep, toggle, mes
       <div class={dialogStyles.header}>
         <h3 id="page-preview-title">
           {target ? target.title : ''}
+          {target && actions?.hidden && <span class="sr-only">{actions.labels.hiddenState}</span>}
         </h3>
         <button type="button" class={dialogStyles.close} onClick={onClose} aria-label={t.close}>
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -126,20 +162,6 @@ export default function PagePreviewDialog({ target, onClose, onStep, toggle, mes
           </svg>
         </button>
       </div>
-      {/* MERGE preview follow-up: a skipped page used to differ only by five
-          quiet words in the title. The banner states the fact where the eye
-          already is, the dimmed page shows it, and the footline lets someone
-          undo it without leaving the dialog - the same toggle the page strip
-          exposes as a button. */}
-      {target?.badge && (
-        <div class={styles['preview-skip-banner']}>
-          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M2 4h12M2 8h12M2 12h8" />
-            <path d="M11 11l3 3M14 11l-3 3" stroke-width="2" />
-          </svg>
-          {target.badge}
-        </div>
-      )}
       {/* Shlomi (2026-09-13): a gallery, not a form. Previous and Next are
           chevrons on the stage's two sides, and the stage itself is split
           into thirds: the left third steps back, the right third steps
@@ -147,12 +169,13 @@ export default function PagePreviewDialog({ target, onClose, onStep, toggle, mes
           "previous" (the way ArrowLeft already behaves), in Hebrew too. The
           zones are pointer-only affordances; keyboard users have the arrow
           keys and the two labelled buttons. */}
-      <div ref={stageRef} class={styles['preview-stage']} data-rotation={target?.rotation || undefined} data-stale={stale || undefined} data-skipped={target?.badge ? true : undefined}>
+      <div ref={stageRef} class={styles['preview-stage']} data-rotation={target?.rotation || undefined} data-stale={stale || undefined} data-skipped={actions?.hidden ? true : undefined}>
         {dataUrl ? (
           <img class={styles['preview-image']} src={dataUrl} alt="" />
         ) : (
           <p class={styles['preview-loading']}>{(t.loading ?? '')}</p>
         )}
+        {actions?.hidden && <HiddenMark className={styles['preview-hidden-mark']} size={64} />}
         <div
           class={`${styles['preview-zone']} ${styles['preview-zone-prev']}`}
           aria-hidden="true"
@@ -188,19 +211,7 @@ export default function PagePreviewDialog({ target, onClose, onStep, toggle, mes
           </svg>
         </button>
       </div>
-      {target && toggle && (toggle.pressed || toggle.always) && (
-        <div class={styles['preview-skip-footline']}>
-          {toggle.note ? `${toggle.note} ` : ''}
-          <button
-            type="button"
-            class={styles['preview-skip-restore']}
-            onClick={toggle.onToggle}
-            aria-label={toggle.ariaLabel}
-          >
-            {toggle.label}
-          </button>
-        </div>
-      )}
+      {target && actions && <ActionsRow actions={actions} />}
     </dialog>
   );
 }

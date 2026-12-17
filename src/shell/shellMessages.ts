@@ -11,12 +11,11 @@ export interface PageGridMessages {
   pageRotated: string;
   pageSkipped: string;
   previewClose: string;
-  previewIncludeAgain: string;
   previewLoading: string;
   previewNext: string;
   previewPrev: string;
-  previewSkippedBanner: string;
-  previewSkippedNote: string;
+  previewRotateLeft: string;
+  previewRotateRight: string;
   previewTitle: string;
   rotatePage: string;
   skipPage: string;
