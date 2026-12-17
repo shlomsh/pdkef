@@ -2,6 +2,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'preact';
 import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
+import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { peekHandoff, readRecentFiles } from '#lib/drafts/draftStore.ts';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
@@ -265,7 +266,8 @@ describe('PdfSecurityTool', () => {
 
     // PDK-158: the reload the hand-off starts must not lose the file that was just picked.
     describe('the picked file and the reload', () => {
-      afterEach(() => { setReloadPending(false); });
+      // The carry is per page (module state), and a test page never leaves: let go between tests.
+      afterEach(() => { setReloadPending(false); carryOnReload('unlock', null); });
       const failOnceThenRead = (name: string) => {
         const file = realFile('needs-password', name);
         const original = file.arrayBuffer.bind(file);
@@ -295,12 +297,14 @@ describe('PdfSecurityTool', () => {
         await waitUntil(() => expect(s.text()).toContain('deed.pdf'));
       });
 
-      it('a file closed with no reload pending is not carried', async () => {
+      it('a newer pick is carried instead of the older one', async () => {
         s.mount({ isOnline: () => true });
-        await s.load(realFile('needs-password', 'deed.pdf'));
-        act(() => { render(null, s.container); });
+        await s.load(realFile('needs-password', 'first.pdf'));
+        await s.load(realFile('needs-password', 'lease.pdf'));
+        await s.confirmReplace();
+        await waitUntil(() => expect(s.text()).toContain('lease.pdf'));
         await flushBeforeUpdateReload();
-        expect(await peekHandoff('unlock')).toBeNull();
+        expect(await peekHandoff('unlock')).toMatchObject({ fileName: 'lease.pdf', unopened: true });
       });
     });
 

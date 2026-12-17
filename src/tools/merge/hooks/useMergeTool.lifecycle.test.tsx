@@ -415,6 +415,7 @@ describe('what the island reports (DEBT-44)', () => {
     afterEach(() => setReloadPending(false));
 
     it('a failed draft-saver import is retried when the file list changes, and saving resumes (PDK-158)', async () => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a code file that fails to load cannot happen in jsdom; the loader is the one seam
       const loader = vi.fn()
         .mockRejectedValueOnce(chunkError())
         .mockRejectedValueOnce(chunkError())
@@ -434,6 +435,7 @@ describe('what the island reports (DEBT-44)', () => {
 
     it('a failed draft-saver import with a reload pending does nothing', async () => {
       setReloadPending(true);
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a code file that fails to load cannot happen in jsdom; the loader is the one seam
       const loader = vi.fn().mockRejectedValue(chunkError());
       act(() => render(<PdfMergeTool isOnline={() => true} chunkFailureTarget={declining()} importDraftPersistence={loader} />, host));
       await addToIsland([await pagesPdf([100, 100], 'a.pdf')]);
@@ -445,6 +447,7 @@ describe('what the island reports (DEBT-44)', () => {
 
     it('a reload called off after the saver failed: saving is off and says so, as with no reload', async () => {
       setReloadPending(true);
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a code file that fails to load cannot happen in jsdom; the loader is the one seam
       const loader = vi.fn().mockRejectedValue(chunkError());
       act(() => render(<PdfMergeTool isOnline={() => true} chunkFailureTarget={declining()} importDraftPersistence={loader} />, host));
       await addToIsland([await pagesPdf([100, 100], 'a.pdf')]);
@@ -469,6 +472,7 @@ describe('what the island reports (DEBT-44)', () => {
     });
 
     it('with no saver, the open files are carried', async () => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a code file that fails to load cannot happen in jsdom; the loader is the one seam
       const loader = vi.fn().mockRejectedValue(chunkError());
       act(() => render(<PdfMergeTool isOnline={() => true} chunkFailureTarget={declining()} importDraftPersistence={loader} />, host));
       await addToIsland([await pagesPdf([100, 100], 'a.pdf'), await pagesPdf([110, 110], 'b.pdf')]);

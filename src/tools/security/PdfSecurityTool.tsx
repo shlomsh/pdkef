@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { protectPdf, unlockPdf, UnreadablePdfError, WrongPasswordError } from './lib/security.js';
 import { isPdfFile } from '#lib/handoff/fileKind.js';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
@@ -40,16 +40,7 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
   const t: SecurityMessages = { ...englishSecurityMessages, ...messages };
   const WRONG_PASSWORD = t.wrongPassword;
   const OFFLINE_NOT_READY = shellMessages?.offlineNotReady ?? englishShellMessages.offlineNotReady;
-  const [file, setOpenFile] = useState<File | null>(null);
-  // PDK-158: the open file rides a reload (a chunk that failed) as a hand-off; carried from the pick, as the
-  // failure can land before any render.
-  const carried = useRef<(() => void) | null>(null);
-  useEffect(() => () => carried.current?.(), []);
-  const setFile = (next: File | null) => {
-    carried.current?.();
-    carried.current = next ? carryOnReload('unlock', next) : null;
-    setOpenFile(next);
-  };
+  const [file, setFile] = useState<File | null>(null);
   const [password, setPassword] = useState('');
   const [status, setStatus] = useState('idle'); // idle | processing | done | error
   useHoldUpdate(status === 'processing');
@@ -144,13 +135,13 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
   };
 
   // PDK-134: a stale-build chunk failure is being handled by a page reload; show nothing, report nothing.
-  const backToEmpty = () => { resetOutput(); setFile(null); setMode(null); setAnnouncement(''); };
+  const backToEmpty = () => { resetOutput(); setFile(null); carryOnReload('unlock', null); setMode(null); setAnnouncement(''); };
 
   const handleFilesAdded = async (files: FileList | File[], from: string | null = null) => {
     const incoming = Array.from(files).filter((f) => isPdfFile(f));
     if (incoming.length === 0) return;
     const selectedFile = incoming[0];
-    setFile(selectedFile);
+    setFile(selectedFile); carryOnReload('unlock', selectedFile); // PDK-158: rides a reload as a hand-off, from the pick (the failure can land before a render)
     setPassword('');
     resetOutput();
     setMode(null);

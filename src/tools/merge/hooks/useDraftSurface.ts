@@ -4,6 +4,7 @@ import type { ComponentType } from 'preact';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { isReloadPending, whenReloadCalledOff } from '#lib/appUpdate/updateHolds.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
+import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import type { PageGridProps } from '#shell/pageGrid/PageGrid.tsx';
 import type { MergeDraftPersistenceProps } from '../components/MergeDraftPersistence.tsx';
 import type { MergeAction, MergeStatus } from '../state/mergeState.ts';
@@ -22,8 +23,8 @@ const importDraftPersistenceModule = () => import('../components/MergeDraftPersi
 export interface LazySurfaceOptions {
   isOnline?: () => boolean;
   chunkFailureTarget?: EventTarget;
-  /** Changes whenever the file list does; a failed draft-saver import is tried again on each change. */
-  listKey?: string;
+  /** The open files; a failed draft-saver import is tried again whenever the list changes, and they are carried while no saver is mounted. */
+  entries?: readonly { id: number | string; file: File }[];
   /** Tests only: the draft saver's loader. */
   importDraftPersistence?: () => Promise<{ default: ComponentType<MergeDraftPersistenceProps> }>;
 }
@@ -38,7 +39,9 @@ export interface LazySurfaceOptions {
  * saving off (the view says so) and the import tried again on each change of the file list, three times.
  */
 export function useLazySurfaces(hasFiles: boolean, dispatch: Dispatch<MergeAction>, options: LazySurfaceOptions = {}) {
-  const { isOnline = () => navigator.onLine !== false, chunkFailureTarget, listKey = '', importDraftPersistence = importDraftPersistenceModule } = options;
+  const { isOnline = () => navigator.onLine !== false, chunkFailureTarget, entries = [], importDraftPersistence = importDraftPersistenceModule } = options;
+  // The list itself (who is in it, in what order), not a page count arriving.
+  const listKey = entries.map((e) => e.id).join(',');
   const [PageGrid, setPageGrid] = useState<ComponentType<PageGridProps> | null>(null);
   const [DraftPersistence, setDraftPersistence] = useState<ComponentType<MergeDraftPersistenceProps> | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -58,6 +61,7 @@ export function useLazySurfaces(hasFiles: boolean, dispatch: Dispatch<MergeActio
         dispatch({ type: 'DRAFT_MODULE_LOADED' });
       })
       .catch((err) => {
+        // expected: reported in fail(), or left to the reload path that took it (and fail() if that is called off)
         if (cancelled) return;
         const fail = () => {
           if (cancelled) return;
@@ -72,6 +76,9 @@ export function useLazySurfaces(hasFiles: boolean, dispatch: Dispatch<MergeActio
       });
     return () => { cancelled = true; stopWaiting(); };
   }, [dispatch, attempt]);
+
+  // While no saver is mounted nothing else keeps the open files across a reload (a failed chunk, an update), so carry them.
+  useEffect(() => (entries.length > 0 && !DraftPersistence ? carryOnReload('merge', entries.map((e) => e.file)) : undefined), [listKey, DraftPersistence]);
 
   // A failed saver gets another go when the person next changes the list.
   useEffect(() => {

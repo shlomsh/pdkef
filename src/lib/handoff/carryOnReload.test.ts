@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flushBeforeUpdateReload, setReloadPending } from '../appUpdate/updateHolds.ts';
-import { peekHandoff, readRecentFiles } from '../drafts/draftStore.ts';
+import { commitHandoff, peekHandoff, readRecentFiles } from '../drafts/draftStore.ts';
 import { carryOnReload } from './carryOnReload.ts';
 
 const pdf = (name: string, text = '%PDF-1.7 x') => new File([text], name, { type: 'application/pdf' });
@@ -95,5 +95,17 @@ describe('carryOnReload (PDK-158)', () => {
     carryOnReload('split', pdf('late.pdf'))();
     await flushBeforeUpdateReload();
     expect(await peekHandoff('split')).toMatchObject({ fileName: 'late.pdf', unopened: true });
+  });
+
+  it('carrying null lets go, and waits like a release while a reload is pending', async () => {
+    carryOnReload('unlock', pdf('deed.pdf'));
+    setReloadPending(true);
+    carryOnReload('unlock', null);
+    await flushBeforeUpdateReload();
+    expect(await peekHandoff('unlock')).toMatchObject({ fileName: 'deed.pdf' });
+    setReloadPending(false);
+    await commitHandoff('unlock');
+    await flushBeforeUpdateReload();
+    expect(await peekHandoff('unlock')).toBeNull();
   });
 });

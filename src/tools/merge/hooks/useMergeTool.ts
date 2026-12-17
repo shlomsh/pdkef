@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'preact/hooks';
+import { useMemo, useReducer, useRef, useState } from 'preact/hooks';
 import type { ComponentProps, ComponentType } from 'preact';
 import { hasDraftHint } from '#lib/drafts/draftStore.ts';
-import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { isGrouped, isInListOrder } from '../lib/mergePlan.ts';
 import { outputPageCount } from '#lib/pages/pagePlan.ts';
 import { useDocumentHistory } from '#lib/history/useDocumentHistory.ts';
@@ -143,14 +142,10 @@ export function useMergeTool({
   // The one readiness condition: the restore marker is released and the
   // layout wrapper below carries `data-merge-workspace-ready` on the same
   // commit, so the page is never revealed before the grid is in the DOM.
-  const mergeSignature = mergeSignatureOf(entries);
-  // The saver's retry follows the list itself (who is in it, in what order), not a page count arriving.
-  const listKey = entries.map((e) => e.id).join(',');
-  const { PageGrid, DraftPersistence } = useLazySurfaces(hasFiles, dispatch, { isOnline, chunkFailureTarget, listKey, importDraftPersistence });
+  const { PageGrid, DraftPersistence } = useLazySurfaces(hasFiles, dispatch, { isOnline, chunkFailureTarget, entries, importDraftPersistence });
   const workspaceReady = Boolean(PageGrid) && plan.length > 0;
   useRestoreSettling({ hasFiles, status: state.status, workspaceReady, restoreScrollPendingRef });
-  // PDK-158: while the saver is not mounted nothing else keeps the open files across a reload, so carry them.
-  useEffect(() => (entries.length > 0 && !DraftPersistence ? carryOnReload('merge', entries.map((e) => e.file)) : undefined), [mergeSignature, DraftPersistence]);
+  const mergeSignature = mergeSignatureOf(entries);
   const fileIds = useMemo(() => entries.map((e) => e.id), [mergeSignature]);
   const listOrdered = useMemo(() => isInListOrder(plan, fileIds), [plan, fileIds]);
   const readyFiles = useMemo(() => readyFilesOf(entries), [mergeSignature]);

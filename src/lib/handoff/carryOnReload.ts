@@ -12,7 +12,8 @@ import { parkHandoff } from './sendHandoff.ts';
  *
  * A tool carries a file from the pick until the file is stored on the device (Sign, Redact and Highlight
  * cache it once pdf.js accepts it) or until the tool lets go of it (another file, reset, unmount). One
- * file, or one list, per tool: a newer call replaces the older, whose release then does nothing.
+ * file, or one list, per tool: a newer call replaces the older, whose release then does nothing, and
+ * `carryOnReload(tool, null)` lets go of whatever the tool carries (a tool that has no ref to keep a release in).
  *
  * A chunk-failure reload is decided at once but flushes only after its settle, and by then the tool has
  * gone back to its empty state. So while a reload is pending (`isReloadPending`) what is carried holds
@@ -52,10 +53,11 @@ onReloadPendingChange((pending) => {
   if (!pending) for (const tool of [...wanted.keys()]) apply(tool);
 });
 
-export function carryOnReload(tool: string, files: Carried): () => void {
-  const mine: Carry = { files };
+export function carryOnReload(tool: string, files: Carried | null): () => void {
+  const mine: Carry | null = files ? { files } : null;
   wanted.set(tool, mine);
   if (!isReloadPending() || !carried.has(tool)) apply(tool);
+  if (!mine) return () => {};
   return () => {
     if (wanted.get(tool) !== mine) return;
     wanted.set(tool, null);
