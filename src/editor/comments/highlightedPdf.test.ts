@@ -44,15 +44,10 @@ describe('importStandardAnnotations: a PDF whose latest revision lost its page l
     await buildHighlightedPdf({ lines: [{ text: LINE, y: 700 }], highlights: [{ line: LINE, contents: 'Check this' }] }),
   ));
 
-  it('reads its highlights back and hands back a file whose pages pdf-lib can count, reporting nothing by default', async () => {
+  it('reads its highlights back, hands back a file whose pages pdf-lib can count, and counts the repair once', async () => {
     const { elements, bytes } = await importStandardAnnotations(await lostPages());
     expect(elements.map((e) => e.type)).toEqual(['highlight', 'comment']);
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
-    expect(pageTreeEvents()).toHaveLength(0);
-  });
-
-  it('reports the repair once when asked to', async () => {
-    await importStandardAnnotations(await lostPages(), { report: true });
     expect(pageTreeEvents()).toHaveLength(1);
   });
 });

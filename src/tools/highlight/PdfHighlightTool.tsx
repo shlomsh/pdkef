@@ -61,8 +61,7 @@ export default withIslandBoundary(function PdfHighlightTool() {
     setAnnouncement,
     messages: { invalidPdf: t.invalidPdf, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted, load: { offlineNotReady: englishShellMessages.offlineNotReady } },
     onNeedsUnlock: setNeedsUnlock,
-    // The read-back is Highlight's one pdf-lib read on open, so it counts a lost page list (DEBT-55).
-    prepareFile: (bytes) => readBackAnnotations(bytes, { report: true }),
+    prepareFile: readBackAnnotations,
     initialize: ({ file: selected, preset }) => {
       setNeedsUnlock(null);
       marks.dispatch({ type: 'LOAD_DOCUMENT', payload: { elements: preset.elements, actionHistory: preset.actionHistory, pageTurns: preset.pageTurns } });

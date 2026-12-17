@@ -22,17 +22,11 @@ describe('readBackAnnotations', () => {
     expect(await annotCount(bytes)).toBe(1);
 
     const found = await readBackAnnotations(bytes);
-    expect(importStandardAnnotations).toHaveBeenCalledWith(bytes, {});
+    expect(importStandardAnnotations).toHaveBeenCalledWith(bytes);
     expect(found.elements).toHaveLength(1);
     expect(found.elements[0]).toMatchObject({ id: 'h', type: 'highlight', color: '#FFF34D' });
     expect(found.bytes).not.toBe(bytes);
     expect(await annotCount(found.bytes)).toBe(0);
-  });
-
-  it('passes its options on to the reader', async () => {
-    const bytes = new ArrayBuffer(1);
-    await readBackAnnotations(bytes, { report: true });
-    expect(importStandardAnnotations).toHaveBeenCalledWith(bytes, { report: true });
   });
 
   it('opens the file untouched when reading fails', async () => {

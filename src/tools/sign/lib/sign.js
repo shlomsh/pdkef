@@ -79,8 +79,9 @@ export { FormFlattenError } from './flatten.js';
  * @param {{ pageTurns?: Readonly<Record<number, 1 | 2 | 3>> }} [options]
  */
 export async function signPdf(file, sourceElements, onProgress, { pageTurns = {} } = {}) {
-  // `repair`: a catalog that lost its /Pages is repointed at its one surviving page tree (DEBT-55).
-  const { doc: pdfDoc } = await openPdfDoc(file, { repair: true });
+  // `repair`: a catalog that lost its /Pages is repointed at its one surviving page tree (DEBT-55). Not counted
+  // here: the comment read-back counted it when the file opened.
+  const { doc: pdfDoc } = await openPdfDoc(file, { repair: true, report: false });
   pdfDoc.registerFontkit(fontkit);
   const loadedFonts = {};
 

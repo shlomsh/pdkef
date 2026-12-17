@@ -295,7 +295,8 @@ export default function useFormFieldRegions(
         // The shared loader (DEBT-55) repairs a catalog that lost its /Pages
         // when one page tree survives; pdf.js reads such files on its own, so
         // only pdf-lib's view needed the repair. Encryption is ignored as before.
-        const { doc: document } = await loadPdfWithPages(sourceBytes.slice(0));
+        // Not counted here: the comment read-back counted it when the file opened.
+        const { doc: document } = await loadPdfWithPages(sourceBytes.slice(0), { report: false });
         if (!current) return;
 
         // The pdf.js text pass stays here, not in the detector
