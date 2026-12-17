@@ -4,15 +4,17 @@
   composes: hit-target from '../../../shell/hitTarget.module.css';
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  /* Drawn 32 px, its block margin tucks it into the file line's padding so the card is no taller for it; hit-target
-     gives the pointer 44 px. */
-  min-height: 2rem;
-  margin-block: -0.3rem;
-  padding: 0 var(--space-3) 0 0.6rem;
+  gap: 0.35rem;
+  /* Drawn 24 px, a tag beside the file name rather than a button, centred on the name's line: at 32 px it sat 1 px under
+     the card's top edge and outweighed the name. The block margin keeps it within the name's 22 px line box, so the
+     card is no taller for it; hit-target gives the pointer and the finger 44 px. */
+  min-height: 1.5rem;
+  margin-block: -0.1rem;
+  padding-inline: 0.5rem 0.65rem;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   font-weight: 600;
+  line-height: 1;
   white-space: nowrap;
   color: var(--color-text);
   background: var(--color-paper);
@@ -27,12 +29,8 @@
 .chip:hover .corners, .chip:active .corners { transform: scale(1.15); }
 @media (prefers-reduced-motion: reduce) { .corners { transition: none; } }
 .short { display: none; }
-/* A phone's file line also carries the name and the pen hint, and its content is 21 px tall: the chip keeps its two
-   words, drawn 28 px with a negative block margin so it sits in the row's padding and the card grows not at all;
-   hit-target gives the finger 44 px. */
+/* A phone's file line also carries the name and the pen hint: the chip keeps its two words and its size. */
 @media (max-width: 480px) {
-  .chip { min-height: 1.75rem; margin-block: -0.22rem; padding-inline: 0.55rem 0.7rem; gap: 0.35rem; font-size: 0.8rem; }
-  .corners { width: 16px; height: 16px; }
   .long { display: none; }
   .short { display: inline; }
 }
