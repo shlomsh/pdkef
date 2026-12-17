@@ -22,6 +22,8 @@ export async function tapOnce(page, { x, y }) {
 // Why: GRID-11's long press. Chromium gets a real touch through CDP (Playwright's touchscreen only taps); WebKit has no CDP, so its
 // press is a synthetic touch PointerEvent on the element. The finger stays down until `shown` is visible, then lifts.
 export async function holdUntil(page, locator, shown) {
+  // A page grid stays hidden until its fit settles; a press on it before then lands on whatever is beneath.
+  await expect(locator).toBeVisible();
   // Sticky bars cover the top of a phone screen: centre the target first, as a thumb would by scrolling.
   await locator.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   // Press only once the target holds still: a dialog that just closed can scroll the page again as it returns focus.
