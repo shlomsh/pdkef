@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import HistoryButtons from '#shell/HistoryButtons.tsx';
 import OutputName from '#shell/OutputName.tsx';
 import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
@@ -34,7 +35,6 @@ export function MergeHeading({ title, outputCount, skippedCount, stillRendering,
         label={t.fileNameEditableLabel}
         onRename={onRename}
         onEditingChange={onRenamingChange}
-        wrapOnPhone
       >
         <span class={workspaceStyles['doc-heading-count']}>
           {' · '}{pagesLabel(outputCount, sm)}
@@ -51,6 +51,8 @@ export function MergeHeading({ title, outputCount, skippedCount, stillRendering,
 }
 
 interface MergeHeaderStatusProps {
+  /** Below 1024px, the quiet Download beside the name (hidden on desktop, where the rail has it). */
+  phoneDownload?: ComponentChildren;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -63,7 +65,7 @@ interface MergeHeaderStatusProps {
 }
 
 export function MergeHeaderStatus({
-  canUndo, canRedo, onUndo, onRedo, showPickedUp, showShortcuts, isRestoredWorkspace, onStartFresh, t,
+  phoneDownload, canUndo, canRedo, onUndo, onRedo, showPickedUp, showShortcuts, isRestoredWorkspace, onStartFresh, t,
 }: MergeHeaderStatusProps) {
   // Beside the history buttons, only one line lives in the header slot at a time: the
   // restore sentence (its phone placement - review P2, item 3) wins over the
@@ -71,7 +73,11 @@ export function MergeHeaderStatus({
   const shortcutsVisible = !showPickedUp && showShortcuts;
   return (
     <>
-      <HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} labels={t} />
+      {phoneDownload}
+      {/* Below 1024px, Undo and Redo are icons in the tool row under the chips. */}
+      <div class={docStyles['header-history']}>
+        <HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} labels={t} />
+      </div>
       {showPickedUp ? (
         /* Review P2, item 3: the rail's own "Picked up..." sentence
            lives in `.rail-scroll`, which is CSS-hidden on phones,

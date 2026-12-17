@@ -22,6 +22,18 @@
   cursor: pointer;
 }
 
+.icon {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--color-primary-text);
+}
+
+/* A right-to-left page points the arrows the other way: back is to the right. */
+.icon:dir(rtl) svg {
+  transform: scaleX(-1);
+}
+
 .button:hover:not(:disabled) {
   background: var(--color-primary-soft);
   border-color: var(--color-primary);

@@ -635,3 +635,60 @@
   outline-offset: 0;
   border-color: var(--color-primary);
 }
+
+/* Merge's phone header (Shlomi, 2026-12-17), opted into with `headingFirst`:
+   below 1024px the header leads the document column and stays in reach on a
+   long merge, as the chip bar used to (MERGE-24): the name, then the tool's
+   quiet Download at its end. The header's right slot gives its children to
+   the header's own row, so the tool decides what shows on a phone. The
+   phone bar, the hint and the phone controls follow inside the column. */
+@media (max-width: 1023px) {
+  .heading-first .doc-header {
+    position: sticky;
+    /* Under the app bar (AppBar.astro, h-14 plus its 0.5px border). */
+    top: calc(3.5rem + 0.5px);
+    z-index: 10;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
+    margin-inline: -12px;
+    padding: 0.25rem 12px;
+    background: var(--color-surface);
+  }
+
+  .heading-first .heading-row {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .heading-first .doc-header-right {
+    display: contents;
+  }
+
+  /* One line beside Download: the name ellipsises. */
+  .heading-first .doc-heading {
+    display: flex;
+    align-items: baseline;
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  .heading-first .doc-header {
+    min-height: 44px;
+  }
+
+  /* Shlomi, 2026-12-17: the line is the name's. The grid numbers every page
+     and shows a hidden one, and a tap on the name renames it, so the page
+     count and the pencil give it their room. */
+  .heading-first .doc-heading-count,
+  .heading-first .doc-heading > svg {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .heading-first .doc-header {
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
+  }
+}

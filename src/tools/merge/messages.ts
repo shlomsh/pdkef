@@ -87,6 +87,10 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
   moreFiles: string;
   /** The same chip once they are open. */
   fewerFiles: string;
+  /** The phone's Add files chip, short; its accessible name stays "Add files". */
+  addShort: string;
+  /** The phone tool row's Clear all, short; its accessible name stays "Clear all files". */
+  clearShort: string;
   /* MERGE-08 / MERGE-09: the page strip and its per-page controls. */
   pagesHeading: string;
   /** Visible (not sr-only, unlike reorderHint/stripHint above) touch hint:
@@ -193,6 +197,8 @@ export const englishMergeMessages: MergeMessages = {
   resetOrder: 'Reset order',
   moreFiles: '+{count} more',
   fewerFiles: 'Show fewer',
+  addShort: 'Add',
+  clearShort: 'Clear all',
   pagesHeading: 'Pages',
   stripHint: 'Drag a page to reorder, or focus a page and press the left or right arrow keys to move it, R to rotate it, Delete to skip it.',
   touchDragHint: 'Touch and hold a file or page, then drag to reorder.',
@@ -319,6 +325,8 @@ export const hebrewMergeMessages: MergeMessages = {
   resetOrder: 'איפוס הסדר',
   moreFiles: 'עוד {count}',
   fewerFiles: 'הצגת פחות',
+  addShort: 'הוספה',
+  clearShort: 'ניקוי',
   pagesHeading: 'עמודים',
   stripHint: 'גררו עמוד כדי לסדר מחדש, או התמקדו בעמוד ולחצו על חץ שמאלה או ימינה כדי להזיז אותו, R כדי לסובב, Delete כדי לדלג עליו.',
   touchDragHint: 'לחצו והחזיקו קובץ או עמוד, ואז גררו כדי לשנות את הסדר.',

@@ -28,6 +28,10 @@ interface PageWorkspaceProps {
    * that has to see all three at once (Merge's linked highlight). */
   rootRef?: Ref<HTMLDivElement>;
   documentRef?: Ref<HTMLDivElement>;
+  /** Below 1024px, the header comes first (sticky: the name and the quiet
+   * Download), then the phone bar, the hint and the phone controls, inside the
+   * document column. Merge's phone header (Shlomi, 2026-12-17). */
+  headingFirst?: boolean;
 }
 
 /**
@@ -48,12 +52,19 @@ export default function PageWorkspace({
   layoutRef,
   rootRef,
   documentRef,
+  headingFirst = false,
 }: PageWorkspaceProps) {
-  return (
-    <div class={styles.layout} ref={rootRef} {...rootAttrs}>
+  const phone = (
+    <>
       {phoneBar}
+      {headingFirst && touchHint && <p class={styles['touch-drag-hint']}>{touchHint}</p>}
       {phoneControls}
-      {touchHint && <p class={styles['touch-drag-hint']}>{touchHint}</p>}
+      {!headingFirst && touchHint && <p class={styles['touch-drag-hint']}>{touchHint}</p>}
+    </>
+  );
+  return (
+    <div class={`${styles.layout}${headingFirst ? ` ${styles['heading-first']}` : ''}`} ref={rootRef} {...rootAttrs}>
+      {!headingFirst && phone}
 
       <div class={styles.main} ref={layoutRef}>
         <div class={styles.document} ref={documentRef}>
@@ -64,6 +75,7 @@ export default function PageWorkspace({
               <div class={styles['doc-header-right']}>{headerStatus}</div>
             </div>
           )}
+          {headingFirst && phone}
           {children}
         </div>
 

@@ -28,6 +28,10 @@ describe('MergePhoneControls', () => {
         sortOptions={sortOptionsOf(englishMergeMessages)}
         onSortChange={() => {}}
         onResetOrder={() => {}}
+        canUndo={false}
+        canRedo={false}
+        onUndo={() => {}}
+        onRedo={() => {}}
         onClear={() => {}}
         t={englishMergeMessages}
         sm={englishShellMessages}
@@ -41,28 +45,42 @@ describe('MergePhoneControls', () => {
   const order = (controls: HTMLElement) => Array.from(controls.children).flatMap((el) => {
     if (el.querySelector('[aria-haspopup="listbox"]')) return ['sort'];
     if (el.hasAttribute('data-rearranged-note')) return ['reset-order'];
+    if (el.querySelector('[aria-label="Undo last change"]')) return ['undo', 'redo'];
     if (el.getAttribute('aria-hidden') === 'true') return [];
-    return [el.textContent?.trim()];
+    return [el.getAttribute('aria-label') ?? el.textContent?.trim()];
   });
 
   // Shlomi, 2026-12-17: one tool row, Sort at the start and Clear all at
   // the end; Add files moved to the chip row's last chip.
-  it('lists Sort, then Clear all files', () => {
-    expect(order(mount())).toEqual(['sort', 'Clear all files']);
+  it('lists Sort, Undo and Redo, then Clear all files', () => {
+    expect(order(mount())).toEqual(['sort', 'undo', 'redo', 'Clear all files']);
   });
 
   it('keeps Sort and adds Reset order once pages were rearranged', () => {
-    expect(order(mount({ rearranged: true }))).toEqual(['sort', 'Clear all files', 'reset-order']);
+    expect(order(mount({ rearranged: true }))).toEqual(['sort', 'undo', 'redo', 'Clear all files', 'reset-order']);
   });
 
   it('offers no Sort or Reset order for a single file, and keeps Clear all files at the end', () => {
-    expect(order(mount({ fileCount: 1, rearranged: true }))).toEqual(['Clear all files']);
+    expect(order(mount({ fileCount: 1, rearranged: true }))).toEqual(['undo', 'redo', 'Clear all files']);
+  });
+
+  it('draws Undo and Redo as arrows, named in words, and calls them', () => {
+    const onUndo = vi.fn();
+    const controls = mount({ canUndo: true, onUndo });
+    const undo = controls.querySelector('button[aria-label="Undo last change"]') as HTMLButtonElement;
+    const redo = controls.querySelector('button[aria-label="Redo last undone change"]') as HTMLButtonElement;
+    expect(undo.textContent).toBe('');
+    expect(undo.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(redo.disabled).toBe(true);
+    act(() => undo.click());
+    expect(onUndo).toHaveBeenCalledTimes(1);
   });
 
   it('gives Clear all files an icon and calls its handler', () => {
     const onClear = vi.fn();
     const controls = mount({ onClear });
-    const clear = Array.from(controls.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Clear all files') as HTMLButtonElement;
+    const clear = controls.querySelector('button[aria-label="Clear all files"]') as HTMLButtonElement;
+    expect(clear.textContent).toBe('Clear all');
     expect(clear.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     act(() => clear.click());
     expect(onClear).toHaveBeenCalledTimes(1);

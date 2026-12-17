@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { createRef, render, type ComponentChildren } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import MergeChipBar from './MergeChipBar.tsx';
+import MergeChipBar, { MergePhoneDownload } from './MergeChipBar.tsx';
 import { useMergeTool } from '../hooks/useMergeTool.ts';
 import { englishMergeMessages as t } from '../messages.ts';
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
@@ -35,19 +35,25 @@ describe('MergeChipBar', () => {
     act(() => render(
       <Probe>
         {({ workspace }) => (
-          <MergeChipBar
-            entries={workspace.entries}
-            chipListRef={createRef<HTMLUListElement>()}
-            onRemove={workspace.onRemove}
-            onAdd={() => {}}
-            addLabel="Add files"
-            downloadFlow={workspace.downloadFlow}
-            prepared={workspace.prepared}
-            fileName={workspace.fileName}
-            detail={workspace.detail}
-            t={t}
-            rating={null}
-          />
+          <>
+            <MergeChipBar
+              entries={workspace.entries}
+              chipListRef={createRef<HTMLUListElement>()}
+              onRemove={workspace.onRemove}
+              onAdd={() => {}}
+              addLabel="Add"
+              addAriaLabel="Add files"
+              t={t}
+            />
+            <MergePhoneDownload
+              downloadFlow={workspace.downloadFlow}
+              prepared={workspace.prepared}
+              fileName={workspace.fileName}
+              detail={workspace.detail}
+              t={t}
+              rating={null}
+            />
+          </>
         )}
       </Probe>,
       container,
@@ -67,14 +73,14 @@ describe('MergeChipBar', () => {
     await waitUntil(() => view.workspace.entries.length === files.length && view.workspace.entries.every((entry) => entry.pageCount !== null || entry.error));
   };
   const twoPages = (name: string) => pagesPdf([100, 100], name);
-  const quiet = () => container.querySelector('[data-chip-bar] [data-quiet-download]');
+  const quiet = () => container.querySelector('[data-chip-download] [data-quiet-download]');
 
   it('renders no quiet Download for one file', async () => {
     await addAndRead([await twoPages('a.pdf')]);
     expect(quiet()).toBeNull();
   });
 
-  it('puts a quiet Download in the sticky bar that matches the main link once the merge is ready', async () => {
+  it('puts a quiet Download beside the name that matches the main link once the merge is ready', async () => {
     await addAndRead([await twoPages('a.pdf'), await twoPages('b.pdf')]);
     // As a hover on Download asks for the output at once.
     act(() => view.workspace.prepared.prepareNow());
@@ -104,7 +110,7 @@ describe('MergeChipBar', () => {
     expect(chipRow.querySelectorAll('li')).toHaveLength(2);
   });
 
-  it('ends the row with Add files and the quiet Download, outside the sortable list, and folds nothing before layout', async () => {
+  it('ends the chip rows with Add, outside the sortable list, and folds nothing before layout', async () => {
     let added = 0;
     act(() => render(null, container));
     act(() => render(
@@ -115,13 +121,9 @@ describe('MergeChipBar', () => {
             chipListRef={createRef<HTMLUListElement>()}
             onRemove={workspace.onRemove}
             onAdd={() => { added += 1; }}
-            addLabel="Add files"
-            downloadFlow={workspace.downloadFlow}
-            prepared={workspace.prepared}
-            fileName={workspace.fileName}
-            detail={workspace.detail}
+            addLabel="Add"
+            addAriaLabel="Add files"
             t={t}
-            rating={null}
           />
         )}
       </Probe>,
@@ -132,10 +134,11 @@ describe('MergeChipBar', () => {
     const chipRow = flow.querySelector('[data-testid="chip-row"]') as HTMLElement;
     const add = flow.querySelector('[data-chip-add]') as HTMLButtonElement;
     expect(chipRow.contains(add)).toBe(false);
-    expect(add.textContent).toBe('Add files');
-    expect(Array.from(flow.children).map((el) => (el === chipRow ? 'chips' : el.hasAttribute('data-chip-add') ? 'add' : el.hasAttribute('data-chip-download') ? 'download' : 'other')))
-      .toEqual(['chips', 'add', 'download']);
-    expect(flow.querySelector('[data-chip-download] [data-quiet-download]')).not.toBeNull();
+    expect(add.textContent).toBe('Add');
+    expect(add.getAttribute('aria-label')).toBe('Add files');
+    expect(Array.from(flow.children).map((el) => (el === chipRow ? 'chips' : el.hasAttribute('data-chip-add') ? 'add' : 'other')))
+      .toEqual(['chips', 'add']);
+    expect(flow.querySelector('[data-quiet-download]')).toBeNull();
     expect(chipRow.querySelectorAll('li[data-folded]')).toHaveLength(0);
     expect(flow.querySelector('[data-chip-more]')).toBeNull();
     act(() => add.click());

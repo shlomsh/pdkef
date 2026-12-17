@@ -4,7 +4,6 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import { formatFileSize } from '#lib/text/format.js';
 import FileName from '#shell/FileName.tsx';
 import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
-import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
 import docStyles from './MergeDocument.module.css';
 import { tagStyle } from './tagStyle.ts';
 import { useChipFold } from '../hooks/useChipFold.ts';
@@ -20,6 +19,11 @@ interface MergeChipBarProps {
   /** Add files: the last chip in the row. */
   onAdd: () => void;
   addLabel: string;
+  addAriaLabel: string;
+  t: MergeMessages;
+}
+
+interface MergePhoneDownloadProps {
   downloadFlow: ReturnType<typeof useDownloadFlow>;
   prepared: PreparedMerge;
   fileName: string;
@@ -29,16 +33,41 @@ interface MergeChipBarProps {
   rating: ComponentChildren;
 }
 
-/* Phone and tablet chip row: replaces the rail's file list below 1024px.
+/* Below 1024px, the quiet Download beside the file name in the sticky header
+   (Shlomi, 2026-12-17), doing exactly what the completion row's Download
+   does in each state (same link, same handlers); the done strip hangs under
+   the header. */
+export function MergePhoneDownload({ downloadFlow, prepared, fileName, detail, t, rating }: MergePhoneDownloadProps) {
+  return (
+    <div class={docStyles['phone-download']} data-chip-download>
+      <PhoneFinish
+        flow={downloadFlow}
+        prepared={prepared}
+        fileName={fileName}
+        detail={detail}
+        handoffs={[
+          { tool: 'compress', label: t.handoffCompress, Icon: Shrink, ...(prepared.blob ? { detail: formatFileSize(prepared.blob.size) } : {}) },
+          { tool: 'sign', label: t.handoffSign, Icon: FileSignature },
+        ]}
+        labels={{ download: t.downloadShort, ready: t.mergedReady, closeStrip: t.closeStrip, handoffFailed: t.handoffFailed, nothing: t.allSkipped }}
+        stripAttrs={{ 'data-merge-done-strip': true }}
+      >
+        {rating}
+      </PhoneFinish>
+    </div>
+  );
+}
+
+/* Phone and tablet chip rows: replace the rail's file list below 1024px.
    Shlomi (2026-12-17): the chips wrap, two rows at most, then "+N more"
-   opens the rest in place; Add files is the last chip and the quiet
-   Download ends the row. Sort and Clear all are in the tool row below. */
-export default function MergeChipBar({ entries, chipListRef, onRemove, onAdd, addLabel, downloadFlow, prepared, fileName, detail, t, rating }: MergeChipBarProps) {
+   opens the rest in place, and Add is the last chip. Sort, Undo, Redo and
+   Clear all are in the tool row below. */
+export default function MergeChipBar({ entries, chipListRef, onRemove, onAdd, addLabel, addAriaLabel, t }: MergeChipBarProps) {
   const fold = useChipFold(entries.map((entry) => entry.id));
   return (
     <>
       <p class="sr-only" id="reorder-hint">{t.reorderHint}</p>
-      <div class={workspaceStyles['chip-bar']} data-chip-bar>
+      <div class={docStyles['chip-block']} data-chip-bar>
         <div class={docStyles['chip-flow']} ref={fold.flowRef} data-chip-flow>
         <ul
           data-testid="chip-row"
@@ -99,30 +128,11 @@ export default function MergeChipBar({ entries, chipListRef, onRemove, onAdd, ad
             </span>
           </button>
         )}
-        <button type="button" class={docStyles['chip-tap']} data-chip-add onClick={onAdd}>
+        <button type="button" class={docStyles['chip-tap']} data-chip-add aria-label={addAriaLabel} onClick={onAdd}>
           <span class={`${docStyles['chip-pill']} ${docStyles['chip-add']}`}>
             <FilePlus size={14} aria-hidden="true" />{addLabel}
           </span>
         </button>
-        {/* MERGE-24 (2026-10-23): the quiet Download at the row's inline
-            end, doing exactly what the completion row's Download element
-            does in each state (same link, same handlers). */}
-        <div class={docStyles['chip-end']} data-chip-download>
-        <PhoneFinish
-          flow={downloadFlow}
-          prepared={prepared}
-          fileName={fileName}
-          detail={detail}
-          handoffs={[
-            { tool: 'compress', label: t.handoffCompress, Icon: Shrink, ...(prepared.blob ? { detail: formatFileSize(prepared.blob.size) } : {}) },
-            { tool: 'sign', label: t.handoffSign, Icon: FileSignature },
-          ]}
-          labels={{ download: t.downloadShort, ready: t.mergedReady, closeStrip: t.closeStrip, handoffFailed: t.handoffFailed, nothing: t.allSkipped }}
-          stripAttrs={{ 'data-merge-done-strip': true }}
-        >
-          {rating}
-        </PhoneFinish>
-        </div>
         </div>
       </div>
     </>

@@ -10,7 +10,7 @@ import type { PreparedMerge } from '../hooks/usePreparedMerge.ts';
 import type { MergeMessages } from '../messages';
 import type { MergeAction, MergeState } from '../state/mergeState.ts';
 import type { FailedFile } from '../lib/mergeView.ts';
-import MergeChipBar from './MergeChipBar.tsx';
+import MergeChipBar, { MergePhoneDownload } from './MergeChipBar.tsx';
 import MergePhoneControls, { type SortOption } from './MergePhoneControls.tsx';
 import { MergeHeading, MergeHeaderStatus } from './MergeHeading.tsx';
 import { MergeRailContentSlot, MergeRailPinnedSlot } from './MergeRailSlots.tsx';
@@ -85,19 +85,16 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
           layoutRef={p.layoutRef}
           rootRef={p.linkRootRef}
           documentRef={p.documentRef}
+          headingFirst
           phoneBar={(
             <MergeChipBar
               entries={entries}
               chipListRef={p.chipListRef}
               onRemove={p.onRemove}
               onAdd={requestReplace}
-              addLabel={sm.addLabel}
-              downloadFlow={p.downloadFlow}
-              prepared={p.prepared}
-              fileName={p.fileName}
-              detail={p.detail}
+              addLabel={t.addShort}
+              addAriaLabel={sm.addLabel}
               t={t}
-              rating={p.rating}
             />
           )}
           phoneControls={(
@@ -108,6 +105,11 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
               sortOptions={p.sortOptions}
               onSortChange={p.onSortChange}
               onResetOrder={p.onResetOrder}
+              canUndo={p.canUndo}
+              canRedo={p.canRedo}
+              onUndo={p.onUndo}
+              onRedo={p.onRedo}
+              history={!p.lockedView}
               onClear={requestClear}
               t={t}
               sm={sm}
@@ -136,6 +138,16 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
           )}
           headerStatus={p.lockedView ? null : (
             <MergeHeaderStatus
+              phoneDownload={(
+                <MergePhoneDownload
+                  downloadFlow={p.downloadFlow}
+                  prepared={p.prepared}
+                  fileName={p.fileName}
+                  detail={p.detail}
+                  t={t}
+                  rating={p.rating}
+                />
+              )}
               canUndo={p.canUndo}
               canRedo={p.canRedo}
               onUndo={p.onUndo}

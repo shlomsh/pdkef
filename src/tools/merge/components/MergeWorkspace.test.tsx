@@ -137,14 +137,16 @@ describe('MergeWorkspace', () => {
 
   it('gives Add files and Clear all files an icon each in the rail and the phone controls, and Clear all asks the shell', async () => {
     await mount([await twoPages('a.pdf'), await twoPages('b.pdf')]);
-    const fileButtons = Array.from(container.querySelectorAll('button')).filter((b) => ['Add files', 'Clear all files'].includes(b.textContent?.trim() ?? ''));
-    expect(fileButtons.map((b) => b.textContent?.trim())).toEqual(['Add files', 'Clear all files', 'Add files', 'Clear all files']);
+    // The phone's Add chip reads "Add" and is named "Add files".
+    const nameOf = (b: Element) => b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '';
+    const fileButtons = Array.from(container.querySelectorAll('button')).filter((b) => ['Add files', 'Clear all files'].includes(nameOf(b)));
+    expect(fileButtons.map(nameOf)).toEqual(['Add files', 'Clear all files', 'Add files', 'Clear all files']);
     for (const button of fileButtons) expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    act(() => fileButtons[1].click());
-    act(() => fileButtons[3].click());
+    act(() => (fileButtons[1] as HTMLButtonElement).click());
+    act(() => (fileButtons[3] as HTMLButtonElement).click());
     expect(requestClear).toHaveBeenCalledTimes(2);
     expect(fileNames()).toEqual(['a.pdf', 'b.pdf']);
-    act(() => fileButtons[0].click());
+    act(() => (fileButtons[0] as HTMLButtonElement).click());
     expect(requestReplace).toHaveBeenCalledTimes(1);
   });
 
