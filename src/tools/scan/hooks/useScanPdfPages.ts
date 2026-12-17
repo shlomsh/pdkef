@@ -1,8 +1,10 @@
 import { useCallback, useEffect } from 'preact/hooks';
+import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { isAbortError } from '#lib/output/abort.js';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { SCAN_DRAFT_TOOL } from '../lib/scanDraft.ts';
 import type { SkippedFile } from '../components/ScanSkippedNotice.tsx';
 import { newPage } from '../lib/scanPages.ts';
 import type { ScanPage } from '../state/scanWork.ts';
@@ -30,6 +32,16 @@ export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skippe
   useEffect(() => () => work.cancelPdfImport(), []);
 
   return useCallback(async (pdfs: File[]) => {
+    // PDK-158: until its sheets are pages (which the draft then covers) the PDF lives only here, so a chunk-failure reload carries it.
+    const release = carryOnReload(SCAN_DRAFT_TOOL, pdfs);
+    try {
+      await importPdfs(pdfs);
+    } finally {
+      release();
+    }
+  }, []);
+
+  async function importPdfs(pdfs: File[]) {
     const { signal } = work.pdfImport;
     // MEM-44: an engine chunk that could not be fetched offline is not a damaged file, and not reported.
     /** Returns true when the import is over (aborted, unmounted, or the page is reloading onto the current build), so the caller stops. */
@@ -66,5 +78,5 @@ export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skippe
         if (failed(err, pdf.name)) return;
       }
     }
-  }, []);
+  }
 }

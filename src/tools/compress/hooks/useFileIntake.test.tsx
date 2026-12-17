@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { IDBFactory } from 'fake-indexeddb';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +16,8 @@ import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
+import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
+import { peekHandoff, readRecentFiles } from '#lib/drafts/draftStore.ts';
 import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { laterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
@@ -57,6 +60,10 @@ describe('useFileIntake', () => {
   const engineCalls = () => vi.mocked(imagesLib.compressPdfImages).mock.calls.length;
 
   beforeEach(async () => {
+    setReloadPending(false);
+    globalThis.indexedDB = new IDBFactory();
+    localStorage.clear();
+    sessionStorage.clear();
     resetActionTrailForTests();
     vi.clearAllMocks();
     bytes = await pdfBytes();
@@ -65,6 +72,7 @@ describe('useFileIntake', () => {
     mount();
   });
   afterEach(() => {
+    setReloadPending(false);
     act(() => render(null, root));
     vi.useRealTimers();
   });
@@ -232,6 +240,33 @@ describe('useFileIntake', () => {
       expect(heard.calls).toBe(1);
       expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.anything(), 'check_encryption');
       expect(api.current!.file?.name).toBe('doc.pdf');
+    });
+
+    it('a chunk failure on a fresh pick carries the file through the reload (PDK-158)', async () => {
+      const target = new EventTarget();
+      target.addEventListener(CHUNK_FAILURE_EVENT, (e) => { setReloadPending(true); e.preventDefault(); });
+      act(() => render(<Harness apiRef={api} chunkFailureTarget={target} />, root));
+      await add(unreadablePdf(chunkError()));
+      await act(async () => { await drainPromises(); });
+      expect(api.current!.file).toBeNull();
+      await flushBeforeUpdateReload();
+      expect(await peekHandoff('compress')).toMatchObject({ fileName: 'doc.pdf', unopened: true });
+      expect(readRecentFiles()).toEqual([]);
+      // The reloaded page: a fresh mount opens the file through its hand-off intake.
+      act(() => render(null, root));
+      setReloadPending(false);
+      mount();
+      await waitUntil(() => api.current!.file?.name === 'doc.pdf');
+      await ready();
+    });
+
+    it('a file closed with no reload pending is not carried', async () => {
+      await add(pdf('doc.pdf'));
+      await ready();
+      await add(photo('a.jpg'), photo('b.jpg')); // a batch: the single file goes back to empty
+      expect(api.current!.file).toBeNull();
+      await flushBeforeUpdateReload();
+      expect(await peekHandoff('compress')).toBeNull();
     });
 
     it('a damaged file online is reported and the reload is never asked', async () => {

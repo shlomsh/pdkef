@@ -6,7 +6,8 @@
  * What is an island's own (its option state, the download flow reset) goes in through
  * `onPick`, which runs first on a new pick, before the history is reset to empty.
  */
-import { useCallback } from 'preact/hooks';
+import { useCallback, useEffect } from 'preact/hooks';
+import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { isPdfFile } from '#lib/handoff/fileKind.js';
 import { includeAll, invert, planForFile, skipAll, withIncludedPages, type PlanEntry } from '#lib/pages/pagePlan.ts';
 import { useDocumentHistory } from '#lib/history/useDocumentHistory.ts';
@@ -92,6 +93,10 @@ export function usePageToolSession({
     onLoaded: ({ pageCount: count }) => reset({ plan: planForFile(FILE_ID, count) }),
   });
   const { open } = document;
+
+  // PDK-158: the open file is not on the device yet; a reload (a failed chunk, an update) parks it as this
+  // tool's hand-off and the reloaded page opens it through the intake below.
+  useEffect(() => (document.file ? carryOnReload(tool, document.file) : undefined), [tool, document.file]);
 
   const handleFilesAdded = useCallback(async (fileList: FileList | File[]) => {
     const incoming = Array.from(fileList);

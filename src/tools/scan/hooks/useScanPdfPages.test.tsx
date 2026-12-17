@@ -1,6 +1,10 @@
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
+import { peekHandoff } from '#lib/drafts/draftStore.ts';
 import { pdfSheets } from '../lib/pdfSheets.ts';
 import { ScanWork } from '../state/scanWork.ts';
 import { installToolHarness } from '../../../test/harness/toolHarness.ts';
@@ -117,5 +121,52 @@ describe('useScanPdfPages: an abort stops the whole import', () => {
     act(() => render(null, host));
     vi.mocked(pdfSheets).mockReset();
     expect(opened).toEqual(['a.pdf']);
+  });
+});
+
+// PDK-158: a picked PDF lives only in the import's argument until its sheets are pages.
+describe('useScanPdfPages: a PDF carried through a chunk-failure reload (PDK-158)', () => {
+  beforeEach(() => {
+    setReloadPending(false);
+    globalThis.indexedDB = new IDBFactory();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  afterEach(() => {
+    setReloadPending(false);
+    vi.mocked(pdfSheets).mockReset();
+  });
+
+  async function importPdf(fail: boolean) {
+    const target = new EventTarget();
+    // What chunkReload does: take the event and mark the reload pending.
+    target.addEventListener(CHUNK_FAILURE_EVENT, (e) => { e.preventDefault(); setReloadPending(true); });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the sheet reader's chunk fails only on a stale build, which jsdom cannot show.
+    vi.mocked(pdfSheets).mockImplementation(() => (async function* () {
+      if (fail) throw new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
+    })());
+    let add!: (pdfs: File[]) => Promise<void>;
+    const work = new ScanWork();
+    const host = document.createElement('div');
+    function Host() {
+      add = useScanPdfPages({ work, unmountedRef: { current: false }, setPages: vi.fn(), dispatch: vi.fn(), skipped: vi.fn(), inspect: vi.fn(), isOnline: () => true, chunkFailureTarget: target });
+      return null;
+    }
+    act(() => render(<Host />, host));
+    await act(async () => { await add([new File(['%PDF-1.7 x'], 'notes.pdf', { type: 'application/pdf' })]); });
+    await flushBeforeUpdateReload();
+    act(() => render(null, host));
+  }
+
+  it('a chunk failure while a PDF imports carries it through the reload (PDK-158)', async () => {
+    await importPdf(true);
+    const record = await peekHandoff('scan-to-pdf');
+    expect(record).toMatchObject({ unopened: true });
+    expect((record as { files?: { fileName: string }[] }).files?.map((f) => f.fileName)).toEqual(['notes.pdf']);
+  });
+
+  it('a PDF whose import finished is not carried', async () => {
+    await importPdf(false);
+    expect(await peekHandoff('scan-to-pdf')).toBeNull();
   });
 });

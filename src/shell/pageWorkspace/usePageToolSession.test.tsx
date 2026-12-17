@@ -5,7 +5,10 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { recentActions, resetActionTrailForTests } from '#lib/telemetry/actionTrail.ts';
-import { repairedPdfLoader } from './useOpenPageDocument.ts';
+import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
+import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
+import { peekHandoff, readRecentFiles } from '#lib/drafts/draftStore.ts';
+import { repairedPdfLoader, type PageDocumentLoader } from './useOpenPageDocument.ts';
 import { usePageToolSession, type PageToolSession } from './usePageToolSession.ts';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 import { drainPromises } from '../../test/support/drainPromises.ts';
@@ -27,10 +30,11 @@ let announce: Mock<(text: string) => void>;
 let onPick: Mock<() => void>;
 let onRejected: Mock<(names: string[]) => void>;
 
+let loader: PageDocumentLoader = repairedPdfLoader;
 function mount() {
   function Probe() {
     current = usePageToolSession({
-      tool: 'split', loader: repairedPdfLoader, unlockKinds: ['needs-password', 'owner-restricted'],
+      tool: 'split', loader, unlockKinds: ['needs-password', 'owner-restricted'],
       messages, announce, onPick, onRejected,
     });
     return null;
@@ -59,9 +63,11 @@ beforeEach(() => {
   onRejected = vi.fn();
   resetActionTrailForTests();
   document.documentElement.setAttribute('data-handoff-pending', '');
+  loader = repairedPdfLoader;
   mount();
 });
 afterEach(async () => {
+  setReloadPending(false);
   act(() => render(null, host));
   await waitUntil(() => !document.documentElement.hasAttribute('data-handoff-pending'));
 });
@@ -105,5 +111,38 @@ describe('usePageToolSession', () => {
     expect(recentActions().at(-1)).toMatch(/select_pages/);
     act(() => current.handleUndo());
     expect(current.canUndo).toBe(false);
+  });
+
+  describe('PDK-158: the open file rides a reload', () => {
+    // What src/site-lib/chunkReload.ts does with the hand-off: take it and mark the reload pending.
+    const onChunkFailure = (e: Event) => { e.preventDefault(); setReloadPending(true); };
+    beforeEach(() => window.addEventListener(CHUNK_FAILURE_EVENT, onChunkFailure));
+    afterEach(() => window.removeEventListener(CHUNK_FAILURE_EVENT, onChunkFailure));
+
+    it('a chunk failure on a fresh pick carries the file through the reload (PDK-158)', async () => {
+      loader = { area: 'pdf_tool_run', run: async () => { throw new TypeError('Failed to fetch dynamically imported module: /_astro/x.js'); } };
+      act(() => render(null, host));
+      mount();
+      await act(async () => { current.handleFilesAdded([pdf('book.pdf')]); });
+      await waitUntil(() => current.file === null && current.loadStatus === 'idle');
+      await flush();
+      await act(async () => { await flushBeforeUpdateReload(); });
+      expect(await peekHandoff('split')).toMatchObject({ fileName: 'book.pdf', unopened: true });
+      expect(readRecentFiles()).toEqual([]);
+
+      setReloadPending(false);
+      act(() => render(null, host));
+      loader = repairedPdfLoader;
+      mount();
+      await waitUntil(() => current.present.plan.length === 3);
+      expect(current.file?.name).toBe('book.pdf');
+    });
+
+    it('a file closed with no reload pending is not carried', async () => {
+      await openThree();
+      act(() => render(null, host));
+      await act(async () => { await flushBeforeUpdateReload(); });
+      expect(await peekHandoff('split')).toBeNull();
+    });
   });
 });

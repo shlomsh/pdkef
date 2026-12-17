@@ -4,6 +4,7 @@ import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { decideAfterProbe } from '../lib/intakeDecision.ts';
 import { deriveFileKind } from '#lib/handoff/fileKind.js';
+import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { useHandoffIntake } from '#lib/handoff/useHandoffIntake.ts';
 import type { LatestRun } from '#lib/hooks/useLatestRun.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
@@ -50,9 +51,15 @@ export function useFileIntake(input: FileIntakeInput) {
   const { t, machine, compare, flow, encryptionCheck, file, fileSeq, runnable, preparedStatus, prepareNow, forgetLast, currentFileRef,
     setFile, setFileSeq, setRejectedFiles, setAnnouncement, setNeedsUnlockBytes, setAnalysis, batch, targetKB, isOnline = () => navigator.onLine, chunkFailureTarget } = input;
 
+  // PDK-158: the open file rides a reload (a chunk that failed to load) as a hand-off until the tool lets go
+  // of it. Taken here, not in an effect: the failure can land before the render that would carry the file.
+  const releaseCarry = useRef<(() => void) | null>(null);
+  useEffect(() => () => releaseCarry.current?.(), []);
   // Whatever the single-file path holds goes: its runs, result, previews and checks. `next` is the file
   // it opens, or null when the set goes to the batch instead.
   const resetSingle = (next: File | null) => {
+    releaseCarry.current?.();
+    releaseCarry.current = next ? carryOnReload('compress', next) : null;
     // A new file's key differs from the old one's, so the old build is dropped and its cache never hit.
     machine.send({ type: 'fileAccepted' });
     setFileSeq((n) => n + 1);
