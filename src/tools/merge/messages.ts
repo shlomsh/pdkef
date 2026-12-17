@@ -358,7 +358,7 @@ export const hebrewMergeMessages: MergeMessages = {
   // Direction A (2026-09-13): AI draft, not reviewed copy, same caveat as the
   // rest of this catalogue.
   pickedUp: 'המשכנו מהמקום שבו הפסקתם',
-  draftSaverOff: 'לא שומרים במכשיר הזה כרגע. טעינה מחדש של הדף תחזיר את השמירה.',
+  draftSaverOff: 'לא ניתן לשמור את המסמך במכשיר כרגע, נדרשת טעינה מחדש של העמוד.',
   startFresh: 'להתחיל מחדש',
   documentHeading: 'ה-PDF המאוחד שלכם',
   renderedCount: '{count} עומדים לרינדור',
