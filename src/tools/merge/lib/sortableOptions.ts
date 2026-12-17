@@ -8,3 +8,7 @@ export const TOUCH_HOLD_DELAY_MS = 100;
 
 /** How far a finger may drift during that hold before the pickup is cancelled. */
 export const TOUCH_START_THRESHOLD_PX = 10;
+
+/** How fast the phone's two-row chip window scrolls under a held chip, in px a
+ *  frame (Sortable's default is 10; Shlomi found that too fast on his iPhone). */
+export const CHIP_SCROLL_SPEED_PX = 5;

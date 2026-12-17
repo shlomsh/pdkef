@@ -79,6 +79,8 @@
 /* The phone tool row (Shlomi, 2026-12-17): Sort, Undo and Redo as arrows,
    then Clear all, quiet, at the end; Reset order takes the next line. */
 .tool-row {
+  /* Clear all drops its word when the row is too narrow for it (below). */
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -111,6 +113,23 @@
   border-radius: var(--radius-sm);
 }
 
+/* Add files, after Undo and Redo (Shlomi, 2026-12-17): a 40px square like
+   theirs on the same quiet border, named in full for screen readers. */
+.tool-add {
+  composes: hit-target from '../../../shell/hitTarget.module.css';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0;
+  color: var(--color-primary-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
 .tool-clear {
   composes: hit-target from '../../../shell/hitTarget.module.css';
   margin-inline-start: auto;
@@ -126,6 +145,29 @@
   background: transparent;
   border: 0;
   cursor: pointer;
+}
+
+/* Sort, Undo, Redo, Add and Clear all take one line (Shlomi, 2026-12-17):
+   with its word that needs 337px, which a 402px phone gives; on a narrower
+   one Clear all is its trash icon alone, still named in full, and the row
+   closes up a little (Hebrew's longer Sort label needs it at 375px). */
+@container (max-width: 339.98px) {
+  .tool-row > * + *:not(.tool-clear) {
+    margin-inline-start: -2px;
+  }
+
+  .tool-row button[aria-haspopup='listbox'] {
+    padding-inline: 8px;
+  }
+
+  .tool-clear {
+    justify-content: center;
+    min-width: 40px;
+  }
+
+  .tool-clear-word {
+    display: none;
+  }
 }
 
 /* Download beside the name: 44px (the touch target), 14px in, a 1.5px primary border, radius 10. */
@@ -213,31 +255,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-/* Add files: a 44px target around a chip-shaped pill, so
-   it reads as part of the files row, and never as a file. */
-.chip-tap {
-  flex: none;
-  display: flex;
-  align-items: center;
-  min-height: 40px;
-  padding: 0;
-  font: inherit;
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-}
-
-.chip-add {
-  gap: 6px;
-  font-weight: 600;
-  color: var(--color-primary-text);
-}
-
-.chip-add {
-  background: var(--color-surface);
-  border: 1.5px dashed var(--color-border-strong);
 }
 
 /* The 44px hit area lives on the <li> itself (via min-height, centring its

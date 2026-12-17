@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Sortable from 'sortablejs';
 import { useRailSortables } from './useRailSortables.ts';
-import { TOUCH_HOLD_DELAY_MS, TOUCH_START_THRESHOLD_PX } from '../lib/sortableOptions.ts';
+import { TOUCH_HOLD_DELAY_MS, TOUCH_START_THRESHOLD_PX, CHIP_SCROLL_SPEED_PX } from '../lib/sortableOptions.ts';
 
 interface ProbeProps {
   hasFiles: boolean;
@@ -56,7 +56,11 @@ describe('useRailSortables', () => {
       delay: TOUCH_HOLD_DELAY_MS,
       delayOnTouchOnly: true,
       touchStartThreshold: TOUCH_START_THRESHOLD_PX,
+      // Shlomi, 2026-12-17, on his iPhone: the default 10px a frame ran the
+      // two-row window down too fast under a held chip.
+      scrollSpeed: CHIP_SCROLL_SPEED_PX,
     }));
+    expect(CHIP_SCROLL_SPEED_PX).toBeLessThan(10);
   });
 
   it('makes a live Sortable again after the files are cleared and added back, never destroying one twice', () => {

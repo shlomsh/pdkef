@@ -1,5 +1,5 @@
 import type { ComponentChildren, RefObject } from 'preact';
-import { FilePlus, Shrink, FileSignature, LockKeyhole, X as XIcon } from 'lucide-preact';
+import { Shrink, FileSignature, LockKeyhole, X as XIcon } from 'lucide-preact';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { formatFileSize } from '#lib/text/format.js';
 import FileName from '#shell/FileName.tsx';
@@ -16,10 +16,6 @@ interface MergeChipBarProps {
   entries: FileEntry[];
   chipListRef: RefObject<HTMLUListElement>;
   onRemove: (id: number) => void;
-  /** Add files: the last chip in the row. */
-  onAdd: () => void;
-  addLabel: string;
-  addAriaLabel: string;
   t: MergeMessages;
 }
 
@@ -73,9 +69,8 @@ export function MergeRestoreNote({ onStartFresh, t }: { onStartFresh: () => void
 
 /* Phone and tablet chip rows: replace the rail's file list below 1024px.
    Shlomi (2026-12-17): the chips wrap like a page, pinned under the name
-   line with two rows in view; more files scroll up into those two rows.
-   Add is the last chip. Sort, Undo, Redo and Clear all are in the tool row below. */
-export default function MergeChipBar({ entries, chipListRef, onRemove, onAdd, addLabel, addAriaLabel, t }: MergeChipBarProps) {
+   line with two rows in view; more files scroll up into those two rows. Sort, Undo, Redo and Clear all are in the tool row below. */
+export default function MergeChipBar({ entries, chipListRef, onRemove, t }: MergeChipBarProps) {
   const scrollRef = useChipRows();
   return (
     <>
@@ -127,11 +122,6 @@ export default function MergeChipBar({ entries, chipListRef, onRemove, onAdd, ad
                 </li>
               ))}
             </ul>
-            <button type="button" class={docStyles['chip-tap']} data-chip-add aria-label={addAriaLabel} onClick={onAdd}>
-              <span class={`${docStyles['chip-pill']} ${docStyles['chip-add']}`}>
-                <FilePlus size={14} aria-hidden="true" />{addLabel}
-              </span>
-            </button>
           </div>
         </div>
       </div>

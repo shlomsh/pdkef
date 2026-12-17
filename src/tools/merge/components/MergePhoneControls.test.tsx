@@ -33,6 +33,7 @@ describe('MergePhoneControls', () => {
         onUndo={() => {}}
         onRedo={() => {}}
         onClear={() => {}}
+        onAdd={() => {}}
         t={englishMergeMessages}
         sm={englishShellMessages}
         {...props}
@@ -51,17 +52,28 @@ describe('MergePhoneControls', () => {
   });
 
   // Shlomi, 2026-12-17: one tool row, Sort at the start and Clear all at
-  // the end; Add files moved to the chip row's last chip.
-  it('lists Sort, Undo and Redo, then Clear all files', () => {
-    expect(order(mount())).toEqual(['sort', 'undo', 'redo', 'Clear all files']);
+  // the end. Add files sits between Redo and Clear all: as the chips' last
+  // chip it scrolled out of sight with many files.
+  it('lists Sort, Undo and Redo, Add files, then Clear all files', () => {
+    expect(order(mount())).toEqual(['sort', 'undo', 'redo', 'Add files', 'Clear all files']);
   });
 
   it('keeps Sort and adds Reset order once pages were rearranged', () => {
-    expect(order(mount({ rearranged: true }))).toEqual(['sort', 'undo', 'redo', 'Clear all files', 'reset-order']);
+    expect(order(mount({ rearranged: true }))).toEqual(['sort', 'undo', 'redo', 'Add files', 'Clear all files', 'reset-order']);
   });
 
   it('offers no Sort or Reset order for a single file, and keeps Clear all files at the end', () => {
-    expect(order(mount({ fileCount: 1, rearranged: true }))).toEqual(['undo', 'redo', 'Clear all files']);
+    expect(order(mount({ fileCount: 1, rearranged: true }))).toEqual(['undo', 'redo', 'Add files', 'Clear all files']);
+  });
+
+  it('shows Add files as an icon, named in full, and calls its handler', () => {
+    const onAdd = vi.fn();
+    const controls = mount({ onAdd });
+    const add = controls.querySelector('button[aria-label="Add files"]') as HTMLButtonElement;
+    expect(add.textContent).toBe('');
+    expect(add.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    act(() => add.click());
+    expect(onAdd).toHaveBeenCalledTimes(1);
   });
 
   it('draws Undo and Redo as arrows, named in words, and calls them', () => {

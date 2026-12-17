@@ -299,8 +299,8 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
 
-    // The locked phone header (docs/merge-phone-header.md): Add is the chip rows' last chip.
-    await expect(page.locator('[data-chip-bar]').getByRole('button', { name: 'Add files', exact: true })).toBeVisible();
+    // The locked phone header (docs/merge-phone-header.md): Add sits in the tool row, between Redo and Clear all.
+    await expect(body.getByRole('button', { name: 'Add files', exact: true })).toBeVisible();
     await expect(body.getByRole('button', { name: 'Clear all files', exact: true })).toBeVisible();
     await expect(body.locator('button[aria-haspopup="listbox"]')).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Add page numbers' })).toBeVisible();
@@ -323,7 +323,7 @@ test.describe('Merge on a phone (MERGE-06)', () => {
         name, mimeType: 'application/pdf', buffer: await makePdfBuffer(name),
       }))));
       const controls = page.locator('[data-merge-file-controls]');
-      for (const width of [320, 375, 768]) {
+      for (const width of [320, 375, 393, 402, 768]) {
         await page.setViewportSize({ width, height: 812 });
         await expect(controls).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -337,6 +337,15 @@ test.describe('Merge on a phone (MERGE-06)', () => {
         expect(controlsBox.x + controlsBox.width).toBeLessThanOrEqual(width);
         // The row wraps rather than scrolls: nothing is clipped sideways.
         expect(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+        // From 375px Sort, Undo, Redo, Add and Clear all share one line;
+        // Clear all keeps its word where the row has room for it (402px).
+        const centres = await controls.locator(':scope > *:not([data-rearranged-note])').evaluateAll((els) => els
+          .filter((el) => el.getClientRects().length > 0 && el.getAttribute('aria-hidden') !== 'true')
+          .map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; }));
+        const oneLine = Math.max(...centres) - Math.min(...centres) < 4;
+        // Below 375px the row may wrap; the width rides along to name the failing one.
+        expect({ width, fits: oneLine || width < 375 }).toEqual({ width, fits: true });
+        await expect(controls.locator('[class*="tool-clear-word"]')).toBeVisible({ visible: width >= 402 });
         for (const control of await controls.locator('button, select, label').all()) {
           await expect(control).toBeVisible();
           const controlBox = await control.boundingBox();

@@ -137,7 +137,7 @@ describe('MergeWorkspace', () => {
 
   it('gives Add files and Clear all files an icon each in the rail and the phone controls, and Clear all asks the shell', async () => {
     await mount([await twoPages('a.pdf'), await twoPages('b.pdf')]);
-    // The phone's Add chip reads "Add" and is named "Add files".
+    // The phone tool row's Add is an icon named "Add files".
     const nameOf = (b: Element) => b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '';
     const fileButtons = Array.from(container.querySelectorAll('button')).filter((b) => ['Add files', 'Clear all files'].includes(nameOf(b)));
     expect(fileButtons.map(nameOf)).toEqual(['Add files', 'Clear all files', 'Add files', 'Clear all files']);

@@ -40,9 +40,6 @@ describe('MergeChipBar', () => {
               entries={workspace.entries}
               chipListRef={createRef<HTMLUListElement>()}
               onRemove={workspace.onRemove}
-              onAdd={() => {}}
-              addLabel="Add"
-              addAriaLabel="Add files"
               t={t}
             />
             <MergePhoneDownload
@@ -110,37 +107,16 @@ describe('MergeChipBar', () => {
     expect(chipRow.querySelectorAll('li')).toHaveLength(2);
   });
 
-  it('ends the chip rows with Add, outside the sortable list, and folds nothing before layout', async () => {
-    let added = 0;
-    act(() => render(null, container));
-    act(() => render(
-      <Probe>
-        {({ workspace }) => (
-          <MergeChipBar
-            entries={workspace.entries}
-            chipListRef={createRef<HTMLUListElement>()}
-            onRemove={workspace.onRemove}
-            onAdd={() => { added += 1; }}
-            addLabel="Add"
-            addAriaLabel="Add files"
-            t={t}
-          />
-        )}
-      </Probe>,
-      container,
-    ));
+  // Shlomi, 2026-12-17: Add left the chip rows for the tool row; as the last
+  // chip it scrolled out of sight with many files.
+  it('holds only the files in the chip rows: no Add, no Download', async () => {
     await addAndRead([await twoPages('a.pdf'), await twoPages('b.pdf'), await twoPages('c.pdf')]);
     const flow = container.querySelector('[data-chip-flow]') as HTMLElement;
     const chipRow = flow.querySelector('[data-testid="chip-row"]') as HTMLElement;
-    const add = flow.querySelector('[data-chip-add]') as HTMLButtonElement;
-    expect(chipRow.contains(add)).toBe(false);
-    expect(add.textContent).toBe('Add');
-    expect(add.getAttribute('aria-label')).toBe('Add files');
-    expect(Array.from(flow.children).map((el) => (el === chipRow ? 'chips' : el.hasAttribute('data-chip-add') ? 'add' : 'other')))
-      .toEqual(['chips', 'add']);
+    expect(Array.from(flow.children)).toEqual([chipRow]);
+    expect(chipRow.querySelectorAll('li[data-chip]')).toHaveLength(3);
+    expect(container.querySelector('[data-chip-bar] [aria-label="Add files"]')).toBeNull();
     expect(flow.querySelector('[data-quiet-download]')).toBeNull();
-    act(() => add.click());
-    expect(added).toBe(1);
   });
 
   it('keeps controls out of the sortable chip row', async () => {

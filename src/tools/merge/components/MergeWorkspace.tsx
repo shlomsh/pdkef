@@ -91,9 +91,6 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
               entries={entries}
               chipListRef={p.chipListRef}
               onRemove={p.onRemove}
-              onAdd={requestReplace}
-              addLabel={t.addShort}
-              addAriaLabel={sm.addLabel}
               t={t}
             />
           )}
@@ -111,6 +108,7 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
               onRedo={p.onRedo}
               history={!p.lockedView}
               onClear={requestClear}
+              onAdd={requestReplace}
               t={t}
               sm={sm}
             />
