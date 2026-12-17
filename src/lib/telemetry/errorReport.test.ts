@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { recordStep, resetStepsForTest } from './stepDiary.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
+import { chunkDropFields } from './chunkDropFields.ts';
 import {
   ACTIONS,
   MAX_ACTIONS,
@@ -540,7 +541,7 @@ describe('toErrorCount and toDropCount (MEM-45)', () => {
   it('a chunk_load drop carries the cause and our chunk file name to the count, never the URL', () => {
     const e = new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/RedactWorkspace.Bx12ab_C.js');
     e.stack = '';
-    const record = toDropRecord('chunk_load', e, 'import_redact', 'abc1234')!;
+    const record = toDropRecord('chunk_load', e, 'import_redact', 'abc1234', chunkDropFields(e, []))!;
     expect(record).toMatchObject({ cause: 'module_load', chunk: 'RedactWorkspace.Bx12ab_C.js' });
     const count = sent(toDropCount(record));
     expect(count.properties).toMatchObject({ cause: 'module_load', chunk: 'RedactWorkspace.Bx12ab_C.js' });
@@ -550,7 +551,7 @@ describe('toErrorCount and toDropCount (MEM-45)', () => {
     const e = new SyntaxError('Unexpected end of script');
     e.stack = '';
     const timing = [{ name: 'https://pdkef.com/_astro/Big.Ab1.js', transferSize: 0, decodedBodySize: 0 }];
-    const record = toDropRecord('chunk_load', e, 'import_redact', 'abc1234', timing)!;
+    const record = toDropRecord('chunk_load', e, 'import_redact', 'abc1234', chunkDropFields(e, timing))!;
     expect(record).toMatchObject({ cause: 'parse_truncated', chunk: 'Big.Ab1.js', served: 'empty', via: 'network' });
     expect(sent(toDropCount(record)).properties).toMatchObject({ chunk: 'Big.Ab1.js', served: 'empty', via: 'network' });
   });
@@ -558,13 +559,13 @@ describe('toErrorCount and toDropCount (MEM-45)', () => {
     const e = new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/A.1.js');
     e.stack = '';
     const timing = [{ name: 'https://pdkef.com/_astro/A.1.js', responseStatus: 200, contentType: 'text/html', decodedBodySize: 42 }];
-    expect(toDropRecord('chunk_load', e, 'import_redact', undefined, timing)).toMatchObject({ chunk: 'A.1.js', served: 'html' });
+    expect(toDropRecord('chunk_load', e, 'import_redact', undefined, chunkDropFields(e, timing))).toMatchObject({ chunk: 'A.1.js', served: 'html' });
   });
-  it('a drop outside chunk_load never reads the timings', () => {
+  it('a drop outside chunk_load ignores the chunk fields', () => {
     const e = new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/A.1.js');
     e.stack = '';
-    const timing = new Proxy([], { get() { throw new Error('read'); } });
-    const record = toDropRecord('redact', e, 'export', undefined, timing as never)!;
+    const record = toDropRecord('redact', e, 'export', undefined, { chunk: 'A.1.js', served: 'html', via: 'cache' })!;
+    expect(record).not.toHaveProperty('chunk');
     expect(record).not.toHaveProperty('served');
     expect(record).not.toHaveProperty('via');
   });

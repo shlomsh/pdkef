@@ -30,8 +30,7 @@ import { recentActions } from './actionTrail.ts';
 import { recentSteps } from './stepDiary.ts';
 import { sendToSink } from './analyticsSink.ts';
 import { chunkIdsByFile, toExceptionEvent } from './exceptionEvent.ts';
-import { chunkFileName } from './chunkFileName.ts';
-import { readChunkTimings, servedChunk, type ChunkTiming } from './chunkTiming.ts';
+import type { ChunkDropFields } from './chunkDropFields.ts';
 import { diagnosisOf } from './diagnosedError.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
 
@@ -169,13 +168,11 @@ export function dropCause(error: unknown): DropCause | undefined {
  * schema refuses it, so the browser never sends what the endpoint would refuse.
  * @testSeam
  */
-export function toDropRecord(area: ErrorArea, error: unknown, step: string, build?: string, timing?: readonly ChunkTiming[]): DropRecord | null {
+export function toDropRecord(area: ErrorArea, error: unknown, step: string, build?: string, chunkFields?: ChunkDropFields): DropRecord | null {
   let reason: DropRecord['reason'] = 'invalid';
   let name: string | undefined;
   const cause = dropCause(error);
-  const named = area === 'chunk_load' ? chunkFileName(error) : undefined;
-  const seen = area === 'chunk_load' && timing ? servedChunk(timing, named) : undefined;
-  const chunk = seen?.chunk ?? named;
+  const { chunk, served, via } = area === 'chunk_load' && chunkFields ? chunkFields : ({} as ChunkDropFields);
   if (!(error instanceof Error)) reason = 'non_error';
   else {
     name = errorName(error);
@@ -195,8 +192,8 @@ export function toDropRecord(area: ErrorArea, error: unknown, step: string, buil
     ...(build ? { build } : {}),
     ...(cause ? { cause } : {}),
     ...(chunk ? { chunk } : {}),
-    ...(seen?.served ? { served: seen.served } : {}),
-    ...(seen?.via ? { via: seen.via } : {}),
+    ...(served ? { served } : {}),
+    ...(via ? { via } : {}),
   });
 }
 
@@ -265,7 +262,14 @@ export function reportError(area: ErrorArea, error: unknown, step: string, extra
     });
     if (!report) {
       // A window error outside our code is extension noise, with no counted failure to explain.
-      if (area !== 'uncaught') sendDrop(toDropRecord(area, error, step, readBuildCommit(), area === 'chunk_load' ? readChunkTimings() : undefined));
+      if (area === 'chunk_load') {
+        // The file name and timing readers load on this path only, so no other page carries them (precache budget).
+        const build = readBuildCommit();
+        void import('./chunkDropFields.ts').then(
+          (m) => sendDrop(toDropRecord(area, error, step, build, m.chunkDropFields(error, m.readChunkTimings()))),
+          () => sendDrop(toDropRecord(area, error, step, build)),
+        );
+      } else if (area !== 'uncaught') sendDrop(toDropRecord(area, error, step, readBuildCommit()));
       return;
     }
     if (sent.size >= MAX_REPORTS_PER_PAGE) return;

@@ -21,15 +21,21 @@ function viaOf(e: ChunkTiming): DropVia {
 }
 
 /**
- * The chunk that failed and how it was served: the last of our script entries named `fileName`, or, with no name, the last one that looks failed.
+ * The chunk that failed and how it was served: the last of our script entries named `fileName`, or, with no name, the one that looks failed (none when two or more do).
  * Undefined when nothing fits. Entries outside `/_astro/`, `/site/` and `/shared/` are ignored.
  */
 export function servedChunk(entries: readonly ChunkTiming[], fileName?: string): { chunk: string; served?: DropServed; via?: DropVia } | undefined {
   let found: { chunk: string; entry: ChunkTiming } | undefined;
+  let matches = 0;
   for (const entry of entries) {
     const chunk = ourScriptName(entry.name);
-    if (chunk && (fileName ? chunk === fileName : looksFailed(entry))) found = { chunk, entry };
+    if (chunk && (fileName ? chunk === fileName : looksFailed(entry))) {
+      found = { chunk, entry };
+      matches++;
+    }
   }
+  // With no name, two failed-looking entries could be an unrelated earlier failure: name nobody.
+  if (!fileName && matches > 1) return undefined;
   if (!found) return fileName ? { chunk: fileName } : undefined;
   const served = servedOf(found.entry);
   return { chunk: found.chunk, ...(served ? { served } : {}), via: viaOf(found.entry) };
