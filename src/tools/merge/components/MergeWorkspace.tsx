@@ -90,6 +90,8 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
               entries={entries}
               chipListRef={p.chipListRef}
               onRemove={p.onRemove}
+              onAdd={requestReplace}
+              addLabel={sm.addLabel}
               downloadFlow={p.downloadFlow}
               prepared={p.prepared}
               fileName={p.fileName}
@@ -106,7 +108,6 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
               sortOptions={p.sortOptions}
               onSortChange={p.onSortChange}
               onResetOrder={p.onResetOrder}
-              onAdd={requestReplace}
               onClear={requestClear}
               t={t}
               sm={sm}

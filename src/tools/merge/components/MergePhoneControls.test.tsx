@@ -28,7 +28,6 @@ describe('MergePhoneControls', () => {
         sortOptions={sortOptionsOf(englishMergeMessages)}
         onSortChange={() => {}}
         onResetOrder={() => {}}
-        onAdd={() => {}}
         onClear={() => {}}
         t={englishMergeMessages}
         sm={englishShellMessages}
@@ -40,35 +39,32 @@ describe('MergePhoneControls', () => {
   };
   // What each control is, in document order.
   const order = (controls: HTMLElement) => Array.from(controls.children).flatMap((el) => {
-    if (el.hasAttribute('data-quiet-row')) return Array.from(el.children).map((b) => b.textContent?.trim());
     if (el.querySelector('[aria-haspopup="listbox"]')) return ['sort'];
     if (el.hasAttribute('data-rearranged-note')) return ['reset-order'];
+    if (el.getAttribute('aria-hidden') === 'true') return [];
     return [el.textContent?.trim()];
   });
 
-  it('lists Add files, Clear all files, then Sort', () => {
-    expect(order(mount())).toEqual(['Add files', 'Clear all files', 'sort']);
+  // Shlomi, 2026-12-17: one tool row, Sort at the start and Clear all at
+  // the end; Add files moved to the chip row's last chip.
+  it('lists Sort, then Clear all files', () => {
+    expect(order(mount())).toEqual(['sort', 'Clear all files']);
   });
 
   it('keeps Sort and adds Reset order once pages were rearranged', () => {
-    expect(order(mount({ rearranged: true }))).toEqual(['Add files', 'Clear all files', 'sort', 'reset-order']);
+    expect(order(mount({ rearranged: true }))).toEqual(['sort', 'Clear all files', 'reset-order']);
   });
 
-  it('offers no Sort or Reset order for a single file', () => {
-    expect(order(mount({ fileCount: 1, rearranged: true }))).toEqual(['Add files', 'Clear all files']);
+  it('offers no Sort or Reset order for a single file, and keeps Clear all files at the end', () => {
+    expect(order(mount({ fileCount: 1, rearranged: true }))).toEqual(['Clear all files']);
   });
 
-  it('gives Add files and Clear all files an icon each and calls the handlers', () => {
-    const onAdd = vi.fn();
+  it('gives Clear all files an icon and calls its handler', () => {
     const onClear = vi.fn();
-    const controls = mount({ onAdd, onClear });
-    const [add, clear] = Array.from(controls.querySelectorAll('[data-quiet-row] button'));
-    expect(add.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    const controls = mount({ onClear });
+    const clear = Array.from(controls.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Clear all files') as HTMLButtonElement;
     expect(clear.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    act(() => (add as HTMLButtonElement).click());
-    expect(onAdd).toHaveBeenCalledTimes(1);
-    expect(onClear).not.toHaveBeenCalled();
-    act(() => (clear as HTMLButtonElement).click());
+    act(() => clear.click());
     expect(onClear).toHaveBeenCalledTimes(1);
   });
 

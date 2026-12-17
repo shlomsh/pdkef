@@ -39,6 +39,8 @@ describe('MergeChipBar', () => {
             entries={workspace.entries}
             chipListRef={createRef<HTMLUListElement>()}
             onRemove={workspace.onRemove}
+            onAdd={() => {}}
+            addLabel="Add files"
             downloadFlow={workspace.downloadFlow}
             prepared={workspace.prepared}
             fileName={workspace.fileName}
@@ -84,12 +86,14 @@ describe('MergeChipBar', () => {
     expect(harness.blobForUrl(link.getAttribute('href'))?.type).toBe('application/pdf');
   });
 
-  it('lists a chip per file with its page count, a lock for a protected one, and removes a file by its remove button', async () => {
+  // 2026-12-17: no page count on a chip (each file's pages are its band in
+  // the grid), so a protected file's lock is the only mark left there.
+  it('lists a chip per file, a lock only on a protected one, and removes a file by its remove button', async () => {
     await addAndRead([await twoPages('one.pdf'), lockedFile(), await twoPages('three.pdf')]);
     const lockedId = view.workspace.entries[1].id;
     const chipRow = container.querySelector('[data-testid="chip-row"]') as HTMLElement;
     expect(chipRow.querySelectorAll('li')).toHaveLength(3);
-    expect(chipRow.querySelectorAll('[data-testid="chip-pages"]')[0].textContent).toBe('2');
+    expect(chipRow.querySelectorAll('[data-testid="chip-pages"]')).toHaveLength(1);
     const lockedChip = chipRow.querySelector('li[data-locked]') as HTMLElement;
     expect(lockedChip.querySelector('[data-testid="chip-pages"]')?.textContent).toBe('This PDF is protected');
     const remove = chipRow.querySelector('button[aria-label*="locked.pdf"]') as HTMLButtonElement;
@@ -98,6 +102,44 @@ describe('MergeChipBar', () => {
     expect(names()).toEqual(['one.pdf', 'three.pdf']);
     expect(view.workspace.entries.map((entry) => entry.id)).not.toContain(lockedId);
     expect(chipRow.querySelectorAll('li')).toHaveLength(2);
+  });
+
+  it('ends the row with Add files and the quiet Download, outside the sortable list, and folds nothing before layout', async () => {
+    let added = 0;
+    act(() => render(null, container));
+    act(() => render(
+      <Probe>
+        {({ workspace }) => (
+          <MergeChipBar
+            entries={workspace.entries}
+            chipListRef={createRef<HTMLUListElement>()}
+            onRemove={workspace.onRemove}
+            onAdd={() => { added += 1; }}
+            addLabel="Add files"
+            downloadFlow={workspace.downloadFlow}
+            prepared={workspace.prepared}
+            fileName={workspace.fileName}
+            detail={workspace.detail}
+            t={t}
+            rating={null}
+          />
+        )}
+      </Probe>,
+      container,
+    ));
+    await addAndRead([await twoPages('a.pdf'), await twoPages('b.pdf'), await twoPages('c.pdf')]);
+    const flow = container.querySelector('[data-chip-flow]') as HTMLElement;
+    const chipRow = flow.querySelector('[data-testid="chip-row"]') as HTMLElement;
+    const add = flow.querySelector('[data-chip-add]') as HTMLButtonElement;
+    expect(chipRow.contains(add)).toBe(false);
+    expect(add.textContent).toBe('Add files');
+    expect(Array.from(flow.children).map((el) => (el === chipRow ? 'chips' : el.hasAttribute('data-chip-add') ? 'add' : el.hasAttribute('data-chip-download') ? 'download' : 'other')))
+      .toEqual(['chips', 'add', 'download']);
+    expect(flow.querySelector('[data-chip-download] [data-quiet-download]')).not.toBeNull();
+    expect(chipRow.querySelectorAll('li[data-folded]')).toHaveLength(0);
+    expect(flow.querySelector('[data-chip-more]')).toBeNull();
+    act(() => add.click());
+    expect(added).toBe(1);
   });
 
   it('keeps controls out of the sortable chip row', async () => {

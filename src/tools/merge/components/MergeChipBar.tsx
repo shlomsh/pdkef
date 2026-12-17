@@ -1,5 +1,5 @@
 import type { ComponentChildren, RefObject } from 'preact';
-import { Shrink, FileSignature, LockKeyhole, X as XIcon } from 'lucide-preact';
+import { ChevronDown, ChevronUp, FilePlus, Shrink, FileSignature, LockKeyhole, X as XIcon } from 'lucide-preact';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { formatFileSize } from '#lib/text/format.js';
 import FileName from '#shell/FileName.tsx';
@@ -7,6 +7,7 @@ import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
 import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
 import docStyles from './MergeDocument.module.css';
 import { tagStyle } from './tagStyle.ts';
+import { useChipFold } from '../hooks/useChipFold.ts';
 import type { FileEntry } from '../lib/mergeModel.ts';
 import type { MergeMessages } from '../messages';
 import type { PreparedMerge } from '../hooks/usePreparedMerge.ts';
@@ -16,6 +17,9 @@ interface MergeChipBarProps {
   entries: FileEntry[];
   chipListRef: RefObject<HTMLUListElement>;
   onRemove: (id: number) => void;
+  /** Add files: the last chip in the row. */
+  onAdd: () => void;
+  addLabel: string;
   downloadFlow: ReturnType<typeof useDownloadFlow>;
   prepared: PreparedMerge;
   fileName: string;
@@ -25,16 +29,20 @@ interface MergeChipBarProps {
   rating: ComponentChildren;
 }
 
-/* Phone and tablet chip row: replaces the rail's file list below 1024px. The
-   controls that used to sit behind "..." remain visible in the compact
-   toolbar below. */
-export default function MergeChipBar({ entries, chipListRef, onRemove, downloadFlow, prepared, fileName, detail, t, rating }: MergeChipBarProps) {
+/* Phone and tablet chip row: replaces the rail's file list below 1024px.
+   Shlomi (2026-12-17): the chips wrap, two rows at most, then "+N more"
+   opens the rest in place; Add files is the last chip and the quiet
+   Download ends the row. Sort and Clear all are in the tool row below. */
+export default function MergeChipBar({ entries, chipListRef, onRemove, onAdd, addLabel, downloadFlow, prepared, fileName, detail, t, rating }: MergeChipBarProps) {
+  const fold = useChipFold(entries.map((entry) => entry.id));
   return (
     <>
       <p class="sr-only" id="reorder-hint">{t.reorderHint}</p>
       <div class={workspaceStyles['chip-bar']} data-chip-bar>
+        <div class={docStyles['chip-flow']} ref={fold.flowRef} data-chip-flow>
         <ul
           data-testid="chip-row"
+          role="list"
           class={docStyles['chip-row']}
           ref={chipListRef}
         >
@@ -48,11 +56,13 @@ export default function MergeChipBar({ entries, chipListRef, onRemove, downloadF
               data-link-row
               style={tagStyle(index)}
               data-locked={entry.error === 'encrypted' ? '' : undefined}
+              data-folded={index >= fold.shown ? '' : undefined}
             >
               <span class={docStyles['chip-pill']}>
                 <span class={docStyles['chip-tag']} aria-hidden="true" />
                 <FileName name={entry.file.name} className={docStyles['chip-name']} extension={false} />
-                {entry.error === 'encrypted' ? (
+                {/* No page count (2026-12-17): each file's pages are its band in the grid. */}
+                {entry.error === 'encrypted' && (
                   <span
                     data-testid="chip-pages"
                     class={docStyles['chip-pages']}
@@ -61,11 +71,6 @@ export default function MergeChipBar({ entries, chipListRef, onRemove, downloadF
                     <LockKeyhole size={12} aria-hidden="true" />
                     <span class="sr-only">{t.protectedOwnerOnlyTitle}</span>
                   </span>
-                ) : (
-                  <span
-                    data-testid="chip-pages"
-                    class={docStyles['chip-pages']}
-                  >{entry.pageCount ?? '…'}</span>
                 )}
                 <button
                   type="button"
@@ -80,9 +85,29 @@ export default function MergeChipBar({ entries, chipListRef, onRemove, downloadF
             </li>
           ))}
         </ul>
-        {/* MERGE-24 (2026-10-23): the quiet Download at the sticky bar's
-            inline end, doing exactly what the completion row's Download
-            element does in each state (same link, same handlers). */}
+        {fold.folds && (
+          <button
+            type="button"
+            class={docStyles['chip-tap']}
+            data-chip-more
+            aria-expanded={fold.expanded}
+            onClick={fold.toggle}
+          >
+            <span class={`${docStyles['chip-pill']} ${docStyles['chip-more']}`}>
+              {fold.expanded ? t.fewerFiles : formatMessage(t.moreFiles, { count: entries.length - fold.shown })}
+              {fold.expanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+            </span>
+          </button>
+        )}
+        <button type="button" class={docStyles['chip-tap']} data-chip-add onClick={onAdd}>
+          <span class={`${docStyles['chip-pill']} ${docStyles['chip-add']}`}>
+            <FilePlus size={14} aria-hidden="true" />{addLabel}
+          </span>
+        </button>
+        {/* MERGE-24 (2026-10-23): the quiet Download at the row's inline
+            end, doing exactly what the completion row's Download element
+            does in each state (same link, same handlers). */}
+        <div class={docStyles['chip-end']} data-chip-download>
         <PhoneFinish
           flow={downloadFlow}
           prepared={prepared}
@@ -97,6 +122,8 @@ export default function MergeChipBar({ entries, chipListRef, onRemove, downloadF
         >
           {rating}
         </PhoneFinish>
+        </div>
+        </div>
       </div>
     </>
   );

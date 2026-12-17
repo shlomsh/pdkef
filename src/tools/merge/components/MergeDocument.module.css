@@ -91,35 +91,73 @@
   border-color: var(--color-primary);
 }
 
-.chip-row {
+/* Shlomi (2026-12-17): the chips wrap instead of scrolling, two rows at
+   most (useChipFold decides how many fit), then "+N more", Add files and
+   the quiet Download, all in one wrapping row. The list itself takes no box
+   (`display: contents`) so its chips and the three after it share the row;
+   SortableJS still owns only the chips. */
+.chip-flow {
   flex: 1;
   min-width: 0;
   display: flex;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.4rem;
+}
+
+.chip-row {
+  display: contents;
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  /* It scrolls by touch; a visible scrollbar is just noise here. */
-  scrollbar-width: none;
-  /* The last chip cutting off at the card's edge, with nothing to say the
-     row scrolls, read as the end of the list (review P2, item 2). Fading it
-     out over the last 24px says otherwise; a mask needs no color token, so
-     this reads correctly against the document's white and the tinted rail
-     alike. */
-  mask-image: linear-gradient(to right, black calc(100% - 24px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, black calc(100% - 24px), transparent 100%);
 }
 
-/* Hebrew edition: the row's logical end is its LEFT edge under RTL. */
-.chip-row:dir(rtl) {
-  mask-image: linear-gradient(to left, black calc(100% - 24px), transparent 100%);
-  -webkit-mask-image: linear-gradient(to left, black calc(100% - 24px), transparent 100%);
+/* A folded chip stays in the DOM and keeps its width for the measure, out of
+   the flow and out of sight (and out of the accessibility tree). */
+.chip[data-folded] {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
-.chip-row::-webkit-scrollbar {
-  display: none;
+/* "+N more" and Add files: a 44px target around a chip-shaped pill, so
+   they read as part of the files row, and never as a file. */
+.chip-tap {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.chip-more,
+.chip-add {
+  gap: 0.3rem;
+  font-weight: 600;
+  color: var(--color-primary-text);
+}
+
+.chip-more {
+  background: var(--color-primary-soft);
+}
+
+.chip-add {
+  background: var(--color-surface);
+  border: 1.5px dashed var(--color-border-strong);
+}
+
+.chip-end {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-inline-start: auto;
 }
 
 /* The 44px hit area lives on the <li> itself (via min-height, centring its
@@ -237,7 +275,7 @@
    single class, so a long name made a 600px chip and put its remove button
    off a phone's screen (MERGE-24, 2026-10-24). */
 .chip-pill > .chip-name {
-  max-width: 14ch;
+  max-width: 11ch;
 }
 
 .chip-pages {

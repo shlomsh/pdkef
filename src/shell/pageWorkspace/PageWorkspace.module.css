@@ -258,7 +258,7 @@
 
 /* Solid, not Redact's glass: over the page grid and the completion row the
    blurred cards and text behind it read as stray shapes. */
-.chip-bar > .done-strip {
+.chip-bar .done-strip {
   background: var(--color-surface);
 }
 

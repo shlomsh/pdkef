@@ -83,6 +83,10 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
    * dragged as whole files; this note and its one action replace the sort row. */
   pagesRearranged: string;
   resetOrder: string;
+  /** The phone chip that opens the folded file chips; {count} is how many are folded. */
+  moreFiles: string;
+  /** The same chip once they are open. */
+  fewerFiles: string;
   /* MERGE-08 / MERGE-09: the page strip and its per-page controls. */
   pagesHeading: string;
   /** Visible (not sr-only, unlike reorderHint/stripHint above) touch hint:
@@ -187,6 +191,8 @@ export const englishMergeMessages: MergeMessages = {
   pageCountUnknown: 'Reading…',
   pagesRearranged: 'Pages moved across files',
   resetOrder: 'Reset order',
+  moreFiles: '+{count} more',
+  fewerFiles: 'Show fewer',
   pagesHeading: 'Pages',
   stripHint: 'Drag a page to reorder, or focus a page and press the left or right arrow keys to move it, R to rotate it, Delete to skip it.',
   touchDragHint: 'Touch and hold a file or page, then drag to reorder.',
@@ -311,6 +317,8 @@ export const hebrewMergeMessages: MergeMessages = {
   pageCountUnknown: 'קוראים…',
   pagesRearranged: 'העמודים סודרו מחדש בין הקבצים, אז הקבצים כבר לא זזים כיחידה אחת.',
   resetOrder: 'איפוס הסדר',
+  moreFiles: 'עוד {count}',
+  fewerFiles: 'הצגת פחות',
   pagesHeading: 'עמודים',
   stripHint: 'גררו עמוד כדי לסדר מחדש, או התמקדו בעמוד ולחצו על חץ שמאלה או ימינה כדי להזיז אותו, R כדי לסובב, Delete כדי לדלג עליו.',
   touchDragHint: 'לחצו והחזיקו קובץ או עמוד, ואז גררו כדי לשנות את הסדר.',
