@@ -246,6 +246,7 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
       if (onlyThisFileOpen && !pendingOnlyThisFile) {
         pendingOnlyThisFile = true;
         pendingWillReload = decideNow(true).decision === 'reload';
+        if (pendingWillReload) setPending(true);
       }
       return pendingWillReload;
     }

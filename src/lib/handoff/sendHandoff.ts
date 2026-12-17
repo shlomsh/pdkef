@@ -19,6 +19,13 @@ export async function parkHandoff(target: string, payload: HandoffPayload): Prom
   if (!(await saveHandoff(handoffKeyOf(target), payload))) throw new Error('handoff');
 }
 
+/** Take back what `parkHandoff` parked when nothing will open it (carryOnReload.ts: a reload called off after its flush). The store reports its own failure. */
+export async function unparkHandoff(target: string): Promise<void> {
+  const [{ commitHandoff }, { clearHandoffPending }] = await Promise.all([import('../drafts/draftStore.ts'), import('./handoffPending.ts')]);
+  await commitHandoff(handoffKeyOf(target));
+  clearHandoffPending(handoffKeyOf(target));
+}
+
 /**
  * ARCH-38: the one "park the file for the next tool, then go there" every hand-off runs through.
  * `target` is the receiving tool's id (or page slug). Resolves true once navigation is under way,

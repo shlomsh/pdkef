@@ -466,6 +466,18 @@ describe('installChunkReload marks a reload pending', () => {
     expect(s.pending).toEqual([true]);
   });
 
+  it('when a hand-off with only the file open turns a held preload error into a reload, before the settle', async () => {
+    let release!: () => void;
+    const s = setup({ held: true, settle: () => new Promise<void>((r) => { release = r; }) });
+    s.listeners.get('vite:preloadError')!(preloadEvent());
+    expect(s.pending).toEqual([]);
+    s.listeners.get('pdkef:chunk-failure')!({ detail: { error: new TypeError('Failed to fetch dynamically imported module'), onlyThisFileOpen: true }, preventDefault: vi.fn() });
+    expect(s.pending).toEqual([true]);
+    release();
+    await flushMicrotasks();
+    expect(s.win.location.reload).toHaveBeenCalledTimes(1);
+  });
+
   it('never, when the failure is declined at once', async () => {
     const s = setup({ online: false });
     s.listeners.get('vite:preloadError')!(preloadEvent());

@@ -4,7 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { flushBeforeUpdateReload, setReloadPending } from '../appUpdate/updateHolds.ts';
 import { commitHandoff, peekHandoff, readRecentFiles } from '../drafts/draftStore.ts';
-import { carryOnReload } from './carryOnReload.ts';
+import { carryOnReload, unparking } from './carryOnReload.ts';
 
 const pdf = (name: string, text = '%PDF-1.7 x') => new File([text], name, { type: 'application/pdf' });
 
@@ -107,5 +107,17 @@ describe('carryOnReload (PDK-158)', () => {
     await commitHandoff('unlock');
     await flushBeforeUpdateReload();
     expect(await peekHandoff('unlock')).toBeNull();
+  });
+
+  it('a reload called off after the flush takes the parked file back out, marker and all', async () => {
+    const release = carryOnReload('redact', pdf('contract.pdf'));
+    setReloadPending(true);
+    await flushBeforeUpdateReload();
+    expect(await peekHandoff('redact')).not.toBeNull();
+    setReloadPending(false);
+    await unparking();
+    expect(await peekHandoff('redact')).toBeNull();
+    expect(sessionStorage.getItem('pdkef:handoff-pending:redact')).toBeNull();
+    release();
   });
 });

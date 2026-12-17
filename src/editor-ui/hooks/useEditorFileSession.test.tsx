@@ -10,7 +10,7 @@ import { loadPdf as loadEditorPdf } from '#editor/workspace/loadPdf.ts';
 import { useEditorDraftPersistence } from '#editor/workspace/useEditorDraftPersistence.ts';
 import { cacheRecentFile, peekHandoff, readRecentFiles } from '#lib/drafts/draftStore.ts';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
-import { flushBeforeUpdateReload } from '#lib/appUpdate/updateHolds.ts';
+import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
 import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
 import { uniqueId } from '#editor/model/ids.ts';
 import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
@@ -338,7 +338,8 @@ describe('useEditorFileSession', () => {
   describe('PDK-158: a fresh pick survives a chunk-failure reload', () => {
     const chunkFailure = () => new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
     let reloadTaken: () => void;
-    const takeReload = (event: Event) => event.preventDefault();
+    // As chunkReload.ts does: a failure it takes marks the reload pending until the page goes.
+    const takeReload = (event: Event) => { event.preventDefault(); setReloadPending(true); };
     beforeEach(async () => {
       const real = await vi.importActual<typeof import('#lib/drafts/draftStore.ts')>('#lib/drafts/draftStore.ts');
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: fake-indexeddb clones with Node's structuredClone, so a restored hand-off's bytes are a Node-realm ArrayBuffer the shipped pdf.js refuses in jsdom; the real read runs and its bytes are copied into jsdom's realm. A browser has one realm.
@@ -348,7 +349,7 @@ describe('useEditorFileSession', () => {
       });
       window.addEventListener('pdkef:chunk-failure', takeReload);
       reloadTaken = () => window.removeEventListener('pdkef:chunk-failure', takeReload); });
-    afterEach(async () => { reloadTaken(); await flushBeforeUpdateReload(); });
+    afterEach(async () => { reloadTaken(); setReloadPending(false); await flushBeforeUpdateReload(); });
 
     it('a chunk failure on a fresh pick carries the file through the reload (PDK-158)', async () => {
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build moved on, which jsdom cannot show.
@@ -388,11 +389,19 @@ describe('useEditorFileSession', () => {
       vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
       const { session } = mount();
       await act(async () => { await session().handleFilesAdded([pdf('first.pdf')]); });
+      setReloadPending(false); // the first reload was called off
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build moved on, which jsdom cannot show.
       vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
       await act(async () => { await session().handleFilesAdded([pdf('second.pdf')]); });
       await flushBeforeUpdateReload();
       expect(await peekHandoff('redact')).toMatchObject({ fileName: 'second.pdf', unopened: true });
+    });
+
+    it('a pick pdf.js turns away is let go of, so no reload carries it', async () => {
+      const { session } = mount();
+      await act(async () => { await session().handleFilesAdded([pdf('broken.pdf', new TextEncoder().encode('%PDF-1.7\nnot really a pdf'))]); });
+      await flushBeforeUpdateReload();
+      expect(await peekHandoff('redact')).toBeNull();
     });
   });
 

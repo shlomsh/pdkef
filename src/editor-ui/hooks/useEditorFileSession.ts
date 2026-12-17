@@ -108,7 +108,7 @@ async function pictureAsPdf(
 /**
  * PDK-158: a fresh pick a reload would carry until it is stored on the device (a chunk that failed to load reloads
  * the page before pdf.js accepts the file). Returns the release for this pick; a newer pick replaces it, unmount
- * releases it. A load failure never releases: a reload already under way must still find the file.
+ * releases it, and so does a load that ends without opening the file (a reload under way holds the file still).
  */
 function useCarriedPick(tool: EditorToolId) {
   const releaseRef = useRef<(() => void) | null>(null);
@@ -155,46 +155,56 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     const ticket = ++prepareTicketRef.current;
     const fresh = preset.elements.length === 0 && preset.actionHistory.length === 0;
     const release = carry(selected, fresh);
-    const prepareFile = optionsRef.current.prepareFile;
-    // The bytes pdf.js reads: the source bytes unless a picture was turned into a page.
-    let pdfBytes: ArrayBuffer | null = null;
-    if (optionsRef.current.opensImages && deriveFileKind(selected) === 'image') {
-      pdfBytes = await pictureAsPdf(selected, bytes, ticket, prepareTicketRef, optionsRef);
-      if (!pdfBytes) return;
-    } else if (fresh && prepareFile) {
-      const prepared = await prepareFile(bytes);
-      if (ticket !== prepareTicketRef.current) return;
-      bytes = prepared.bytes;
-      preset = { ...preset, elements: prepared.elements };
+    let opened = false;
+    try {
+      await prepareAndLoad();
+    } finally {
+      if (!opened) release();
     }
-    const live = optionsRef.current;
-    const m = live.messages;
-    await loadEditorPdf({
-      file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, clearDraft, setLoadFailure,
-      setStatus: live.setLoadStatus,
-      setAnnouncement: live.setAnnouncement,
-      messages: pdfBytes && m.pictureLoadedTemplate ? { ...m.load, loadedTemplate: m.pictureLoadedTemplate } : m.load,
-      onNeedsUnlock: (kind) => {
-        live.onNeedsUnlock(kind);
-        live.setAnnouncement(kind === 'needs-password' ? m.needsPassword : m.ownerRestricted);
-      },
-      initialize: () => {
-        live.initialize({ file: selected, bytes, preset, restored });
-        seedUniqueId(preset.elements);
-        fileBytesRef.current = bytes;
-      },
-      onDocument: async (doc, isCurrent) => {
-        await live.onDocument(doc, isCurrent);
-        if (!isCurrent()) return;
-        // The cache holds source bytes only, never the editable state. Saving after pdf.js accepts
-        // the file avoids advertising a corrupt PDF on the home page.
-        void cacheRecentFile(tool, { // reason: cacheRecentFile reports its own store failure
-          fileName: selected.name,
-          fileType: mimeTypeOf(selected) ?? 'application/pdf', // a picture dropped with no type is still a picture
-          fileBytes: bytes,
-        }).finally(release);
-      },
-    });
+
+    async function prepareAndLoad() {
+      const prepareFile = optionsRef.current.prepareFile;
+      // The bytes pdf.js reads: the source bytes unless a picture was turned into a page.
+      let pdfBytes: ArrayBuffer | null = null;
+      if (optionsRef.current.opensImages && deriveFileKind(selected) === 'image') {
+        pdfBytes = await pictureAsPdf(selected, bytes, ticket, prepareTicketRef, optionsRef);
+        if (!pdfBytes) return;
+      } else if (fresh && prepareFile) {
+        const prepared = await prepareFile(bytes);
+        if (ticket !== prepareTicketRef.current) return;
+        bytes = prepared.bytes;
+        preset = { ...preset, elements: prepared.elements };
+      }
+      const live = optionsRef.current;
+      const m = live.messages;
+      await loadEditorPdf({
+        file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, clearDraft, setLoadFailure,
+        setStatus: live.setLoadStatus,
+        setAnnouncement: live.setAnnouncement,
+        messages: pdfBytes && m.pictureLoadedTemplate ? { ...m.load, loadedTemplate: m.pictureLoadedTemplate } : m.load,
+        onNeedsUnlock: (kind) => {
+          live.onNeedsUnlock(kind);
+          live.setAnnouncement(kind === 'needs-password' ? m.needsPassword : m.ownerRestricted);
+        },
+        initialize: () => {
+          live.initialize({ file: selected, bytes, preset, restored });
+          seedUniqueId(preset.elements);
+          fileBytesRef.current = bytes;
+        },
+        onDocument: async (doc, isCurrent) => {
+          await live.onDocument(doc, isCurrent);
+          if (!isCurrent()) return;
+          opened = true;
+          // The cache holds source bytes only, never the editable state. Saving after pdf.js accepts
+          // the file avoids advertising a corrupt PDF on the home page.
+          void cacheRecentFile(tool, { // reason: cacheRecentFile reports its own store failure
+            fileName: selected.name,
+            fileType: mimeTypeOf(selected) ?? 'application/pdf', // a picture dropped with no type is still a picture
+            fileBytes: bytes,
+          }).finally(release);
+        },
+      });
+    }
   };
 
   // A manual pick and a File Handling API launch both already hold a real File. Claims the load

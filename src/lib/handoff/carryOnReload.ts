@@ -1,5 +1,4 @@
 import { onReloadPendingChange, isReloadPending, registerBeforeUpdateReload } from '../appUpdate/updateHolds.ts';
-import { parkHandoff } from './sendHandoff.ts';
 
 /**
  * PDK-158: the file a tool has open that is not on the device yet survives a reload.
@@ -27,12 +26,20 @@ type Carry = { files: Carried };
 const wanted = new Map<string, Carry | null>();
 const carried = new Map<string, { carry: Carry; unregister: () => void }>();
 
+// Tools whose file the last flush parked: a reload called off after its flush takes them back out.
+const parked = new Set<string>();
+let unparked: Promise<void> = Promise.resolve();
+
 const entry = async (file: File) => ({ fileName: file.name, fileType: file.type || undefined, fileBytes: await file.arrayBuffer() });
 
 async function park(tool: string, files: Carried): Promise<void> {
   try {
+    // Only a reload needs the store's door: every page carries this module, few ever park (budget: /open/).
+    const { parkHandoff } = await import('./sendHandoff.ts');
     if (!Array.isArray(files)) await parkHandoff(tool, { ...(await entry(files as File)), unopened: true });
     else if (files.length > 0) await parkHandoff(tool, { files: await Promise.all(files.map(entry)), unopened: true });
+    else return;
+    parked.add(tool);
   } catch {
     // expected: the store reports its own failure, and a file that cannot be read now is gone either way;
     // the reload goes ahead and the page opens empty, as before PDK-158.
@@ -49,9 +56,21 @@ function apply(tool: string): void {
   if (!next) wanted.delete(tool);
 }
 
+function unpark(): Promise<void> {
+  const tools = [...parked];
+  parked.clear();
+  // expected: unparkHandoff never throws (the store reports its own failure); a failed import leaves an unopened hand-off that expires.
+  return import('./sendHandoff.ts').then(({ unparkHandoff }) => Promise.all(tools.map(unparkHandoff))).then(() => {}, () => {});
+}
+
 onReloadPendingChange((pending) => {
-  if (!pending) for (const tool of [...wanted.keys()]) apply(tool);
+  if (pending) return;
+  if (parked.size > 0) unparked = unpark();
+  for (const tool of [...wanted.keys()]) apply(tool);
 });
+
+/** @testSeam The last called-off reload's clean-up. */
+export const unparking = (): Promise<void> => unparked;
 
 export function carryOnReload(tool: string, files: Carried | null): () => void {
   const mine: Carry | null = files ? { files } : null;
