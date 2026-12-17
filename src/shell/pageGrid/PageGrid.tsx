@@ -4,6 +4,7 @@ import Sortable from 'sortablejs';
 import { Download } from 'lucide-preact';
 import styles from './PageGrid.module.css';
 import { PageCellActions, PageCellButton, cellActionStyles } from './PageCellActions.tsx';
+import { usePageLongPress } from './usePageLongPress.ts';
 import FileName from '../FileName.tsx';
 import { movePlanEntry, outputPageCount, rotateEntry, updateEntry, type PlanEntry } from '#lib/pages/pagePlan.ts';
 import { type PageGridMessages } from '../shellMessages';
@@ -265,23 +266,7 @@ export default function PageGrid({
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
   const focusKey = useRef<string | null>(null);
-  // Phone (Shlomi, 2026-09-13): a tap on a page reveals that page's own
-  // rotate / skip / open cluster, and only that page's - three 44px buttons
-  // cannot share a row of 72px cells, so "Edit pages" (every cluster at
-  // once) put each cell's Open under its neighbour's Rotate. Tap the same
-  // page again, another page, or anywhere outside the grid to let go.
-  // Desktop CSS ignores the attribute (hover and :focus-visible reveal
-  // there), so the state is harmless on a pointer device.
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  useEffect(() => {
-    if (!selectedKey) return undefined;
-    const grid = gridRef.current;
-    const onPointerDown = (event: PointerEvent) => {
-      if (grid && !grid.contains(event.target as Node)) setSelectedKey(null);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [selectedKey, gridRef]);
+  const { selectedKey, letGo, pressProps } = usePageLongPress(gridRef);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [PreviewDialog, setPreviewDialog] = useState<ComponentType<{
     target: PreviewTarget | null; onClose: () => void; onStep: (delta: 1 | -1) => void;
@@ -445,6 +430,7 @@ export default function PageGrid({
       dragClass: styles['is-dragging'],
       onStart() {
         document.documentElement.setAttribute('data-page-dragging', '');
+        letGo();
       },
       onEnd(evt: Sortable.SortableEvent) {
         clearDraggingCursor();
@@ -459,7 +445,7 @@ export default function PageGrid({
       clearDraggingCursor();
       sortable.destroy();
     };
-  }, [gridRef, onPlanChange, reorderable]);
+  }, [gridRef, onPlanChange, reorderable, letGo]);
 
   // Keep focus on the page that was just moved by keyboard, even though its
   // node changed position in the DOM.
@@ -698,12 +684,7 @@ export default function PageGrid({
         style={{ ...cellStyle, ...pageVars }}
         tabIndex={0}
         aria-label={label}
-        onClick={(event) => {
-          // A click on one of the cluster's own buttons is that button's,
-          // not a tap on the page.
-          if ((event.target as HTMLElement).closest('button, a')) return;
-          setSelectedKey((current) => (current === entry.key ? null : entry.key));
-        }}
+        {...pressProps(entry.key, () => openPreview(index))}
         onKeyDown={(event) => onCardKeyDown(event, index, entry.key)}
         onFocus={() => {
           if (keyboardActiveRef.current) onFirstKeyboardFocus?.();
@@ -791,16 +772,6 @@ export default function PageGrid({
                   <path d="M14.1 14.1a3 3 0 0 1-4.2-4.2" />
                 </>
               )}
-            </svg>
-          </PageCellButton>
-          <PageCellButton
-            label={formatMessage(t.openPreview, { number: position })}
-            tip={t.tipOpen}
-            onClick={() => openPreview(index)}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="7" cy="7" r="4.5" />
-              <path d="M10.3 10.3L14 14" />
             </svg>
           </PageCellButton>
           {action && (

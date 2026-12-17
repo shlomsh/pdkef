@@ -199,7 +199,6 @@ export const englishMergeMessages: MergeMessages = {
   rotatePage: 'Rotate page {number}',
   skipPage: 'Hide page {number} from the merged PDF',
   includePage: 'Show page {number} in the merged PDF',
-  openPreview: 'Open page {number} larger',
   pageSkipped: 'Page {number} skipped. It stays here and is left out of the download.',
   pageIncluded: 'Page {number} included again.',
   pageRotated: 'Page {number} rotated to {degrees} degrees.',
@@ -245,7 +244,6 @@ export const englishMergeMessages: MergeMessages = {
   tipRotate: 'Rotate',
   tipSkip: 'Hide',
   tipBringBack: 'Show',
-  tipOpen: 'Open',
 };
 
 // LOC-02's own throwaway draft fixture (proves the route end to end for
@@ -326,7 +324,6 @@ export const hebrewMergeMessages: MergeMessages = {
   rotatePage: 'סיבוב עמוד {number}',
   skipPage: 'הסתרת עמוד {number} מה-PDF המאוחד',
   includePage: 'הצגת עמוד {number} ב-PDF המאוחד',
-  openPreview: 'הגדלת עמוד {number}',
   pageSkipped: 'דילגנו על עמוד {number}. הוא נשאר כאן ולא ייכלל בהורדה.',
   pageIncluded: 'עמוד {number} הוחזר.',
   pageRotated: 'עמוד {number} סובב ל-{degrees} מעלות.',
@@ -371,7 +368,6 @@ export const hebrewMergeMessages: MergeMessages = {
   tipRotate: 'סיבוב',
   tipSkip: 'הסתרה',
   tipBringBack: 'הצגה',
-  tipOpen: 'פתיחה',
 };
 
 const mergeMessages: Partial<Record<DocumentationLocaleId, MergeMessages>> = {

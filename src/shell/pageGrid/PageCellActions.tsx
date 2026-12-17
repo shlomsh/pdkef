@@ -6,7 +6,7 @@ import styles from './PageCellActions.module.css';
 export const cellActionStyles = styles;
 
 /** The hover cluster above a page cell: revealed on hover or focus (pointer
- * devices), or on the one tapped page (a phone). The cell carries `host`. */
+ * devices), or on the one long-pressed page (a phone). The cell carries `host`. */
 export function PageCellActions({ children }: { children: ComponentChildren }) {
   return <span class={styles.actions}>{children}</span>;
 }

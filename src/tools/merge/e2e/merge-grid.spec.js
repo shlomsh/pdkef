@@ -10,7 +10,7 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
    data-skipped>` cells plus `<li class="caption" data-caption-for>` label
    rows. Its per-page controls (rotate, skip) are CSS `visibility: hidden`
    until the cell is hovered or focused (or, on touch, until that cell is
-   tapped - there is no Edit pages mode) - see PageGrid.module.css's
+   long-pressed, GRID-11; a tap opens it large) - see PageGrid.module.css's
    `.page:hover .actions, .page:focus-visible .actions,
    .page[data-selected] .actions`. On a pointer-driven project we hover the
    cell before clicking a button inside it. */

@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
+import { holdUntil, tapUntil } from '../../../../e2e/support/touch.js';
 
 /* Direction A (2026-09-13): MERGE-06, re-measured at 375 x 812 (the size the
    critique used) against the rebuilt phone layout - a horizontally
    scrolling chip row (`ul[class*="chip-row"]`) replacing the add bar and
-   the rail's file list, sticky per-file captions, a tap on a page cell that
-   reveals that cell's own 44px controls (there is no Edit pages mode any
-   more). MERGE-24 (2026-10-23): below 1024px there is no bottom sheet any
+   the rail's file list, sticky per-file captions, a long press on a page
+   cell that reveals that cell's own 44px controls while a tap opens the
+   page large (GRID-11; there is no Edit pages mode any more). MERGE-24 (2026-10-23): below 1024px there is no bottom sheet any
    more - a quiet Download in the sticky file row, and the completion row
    (page numbers, Download, Share/Compress/Sign) under the last page.
    This spec runs under the `webkit` project (added to its testMatch in
@@ -183,13 +184,12 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     await context.close();
   });
 
-  test("a tap on a page reveals that page's 44px controls, and only that page's", async ({ page, browser }, testInfo) => {
-    // There is no Edit pages mode any more (Shlomi, 2026-09-13): a tap on a
-    // page cell reveals that cell's own rotate/skip/open cluster, and
-    // tapping elsewhere lets go of it. This needs a real touch context on
-    // chromium (a narrowed mouse-driven viewport never reveals a cluster by
-    // tapping); webkit's iPhone 15 project already provides one, so it
-    // keeps using the shared `page` fixture.
+  test("a tap opens a page large, a long press reveals that page's 44px controls, and only that page's (GRID-11)", async ({ page, browser }, testInfo) => {
+    // Like a photo library (Shlomi, 2026-12-17): a tap on a page opens it
+    // large, a long press reveals that cell's own Rotate / Hide cluster, and
+    // a press elsewhere lets go of it. This needs a real touch context on
+    // chromium; webkit's iPhone 15 project already provides one, so it keeps
+    // using the shared `page` fixture.
     let work = page;
     let touchContext;
     if (testInfo.project.name === 'chromium') {
@@ -211,41 +211,44 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     const firstCard = cards.nth(0);
     const secondCard = cards.nth(1);
     await expect(firstCard).toBeVisible({ timeout: 10_000 });
+    await work.locator('ul[data-page-grid][data-fit-settled]').waitFor();
     const rotateButton = firstCard.getByRole('button', { name: /^Rotate page/ });
+    const preview = work.locator('dialog[open]');
 
-    // Before any tap, neither cell's cluster is usable on touch (no hover,
-    // no focus-within from a tap alone).
+    // Before any press, neither cell's cluster is usable on touch.
     await expect(rotateButton).toBeHidden();
+    // There is no Open button any more: the page itself opens.
+    await expect(firstCard.locator('button')).toHaveCount(2);
 
-    await firstCard.tap();
+    // A tap opens the page large, and shows no cluster.
+    const firstBox = await firstCard.boundingBox();
+    if (!firstBox) throw new Error('first card has no bounding box');
+    await tapUntil(work, { x: firstBox.x + firstBox.width / 2, y: firstBox.y + firstBox.height / 2 }, () => preview.isVisible());
+    await expect(rotateButton).toBeHidden();
+    await work.keyboard.press('Escape');
+    await expect(preview).toHaveCount(0);
 
-    await expect(rotateButton).toBeVisible();
-    // Only the tapped cell's cluster is displayed - the untapped neighbour's
-    // stays hidden, even though the selected cluster may visually overhang
-    // it (PageCellActions.module.css, the phone media query).
-    const secondActions = secondCard.locator('[class*="actions"]');
-    await expect(secondActions).toBeHidden();
+    // A long press reveals that cell's cluster, and only that cell's.
+    await holdUntil(work, firstCard, rotateButton);
+    await expect(secondCard.locator('[class*="actions"]')).toBeHidden();
 
-    // Review (2026-09-13): on a coarse pointer the button's own border box
-    // IS the 44x44 hit area, with the 32px visual chrome on an inner glyph
-    // span (PageCellActions.module.css `@media (pointer: coarse)`), so a plain
-    // rect measurement proves it - no pseudo-element to tap around. A tap
-    // 5px inside the button's top edge (outside the 32px glyph) still
-    // rotates the page.
+    // On a coarse pointer the button's own border box IS the 44x44 hit area
+    // (PageCellActions.module.css `@media (pointer: coarse)`). A tap 5px
+    // inside its top edge (outside the 32px glyph) still rotates the page,
+    // and opens nothing.
     const box = await rotateButton.boundingBox();
     if (!box) throw new Error('Rotate button has no bounding box');
     expect(Math.round(box.width)).toBe(44);
     expect(Math.round(box.height)).toBe(44);
     await work.mouse.click(box.x + box.width / 2, box.y + 5);
     await expect(firstCard).toHaveAttribute('data-rotation', '90');
+    await expect(preview).toHaveCount(0);
 
-    // Tapping the second page moves the selection: the first card's cluster
-    // is let go of, and the second's shows.
-    await secondCard.tap();
+    // A long press on the second page moves the cluster to it.
+    await holdUntil(work, secondCard, secondCard.getByRole('button', { name: /^Rotate page/ }));
     await expect(rotateButton).toBeHidden();
-    await expect(secondCard.getByRole('button', { name: /^Rotate page/ })).toBeVisible();
 
-    // Tapping outside the grid entirely lets go of the selection.
+    // A press outside the grid lets go.
     await work.locator('h1').first().tap();
     await expect(secondCard.getByRole('button', { name: /^Rotate page/ })).toBeHidden();
 

@@ -5,7 +5,6 @@ import type { DocumentationLocaleId } from '../i18n/documentationLocales';
 export interface PageGridMessages {
   captionPages: string;
   includePage: string;
-  openPreview: string;
   pageIncluded: string;
   pageItemLabel: string;
   pageMoved: string;
@@ -29,10 +28,9 @@ export interface PageGridMessages {
   /** Visible to assistive tech only (sr-only), like the file list's reorderHint. */
   stripHint: string;
   /** A small always-in-the-DOM tooltip word inside each page action button
-   * (rotate/skip/open), shown on hover/focus - the button's `aria-label`
+   * (rotate/skip), shown on hover/focus - the button's `aria-label`
    * stays the real accessible name. */
   tipBringBack: string;
-  tipOpen: string;
   tipRotate: string;
   tipSkip: string;
 }

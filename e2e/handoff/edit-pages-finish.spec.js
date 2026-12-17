@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { waitForIsland } from '../support/tool.js';
 import { makePdfBuffer } from '../support/pdf.js';
+import { holdUntil } from '../support/touch.js';
 
 /* Edit Pages has no Apply step: the output is prepared in the background after
    an edit, and the Download element is ready on its own. This guards the finish
@@ -19,7 +20,10 @@ async function openAndEdit(page) {
   await page.locator('input[type="file"]').setInputFiles({ name: 'six.pdf', mimeType: 'application/pdf', buffer: await makeFixture() });
   const cells = page.locator('ul[data-page-grid] > li[data-key]');
   await expect(cells).toHaveCount(6);
-  await cells.first().click();
+  // A click would open the page large (GRID-11); R is the focused page's
+  // shortcut, once the grid is shown (it stays hidden until its fit settles).
+  await page.locator('ul[data-page-grid][data-fit-settled]').waitFor();
+  await cells.first().focus();
   await page.keyboard.press('r');
   await expect(cells.first()).toHaveAttribute('data-rotation', '90');
 }
@@ -56,7 +60,8 @@ test.describe('phone', () => {
     await page.locator('input[type="file"]').setInputFiles({ name: 'six.pdf', mimeType: 'application/pdf', buffer: await makeFixture() });
     const cells = page.locator('ul[data-page-grid] > li[data-key]');
     await expect(cells).toHaveCount(6);
-    await cells.first().tap();
+    // A long press shows the page's Rotate; a tap would open it large (GRID-11).
+    await holdUntil(page, cells.first(), page.getByRole('button', { name: 'Rotate page 1', exact: true }));
     await page.getByRole('button', { name: 'Rotate page 1', exact: true }).tap();
     await expect(cells.first()).toHaveAttribute('data-rotation', '90');
 

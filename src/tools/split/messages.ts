@@ -35,7 +35,6 @@ export interface SplitMessages extends PageGridMessages, PageToolMessages, Downl
   modeSeparate: string;
   modeNoteCombined: string;
   modeNoteSeparate: string;
-  openPreview: string;
   previewTitle: string;
   previewClose: string;
   previewPrev: string;
@@ -87,7 +86,6 @@ export const englishSplitMessages: SplitMessages = {
   modeSeparate: 'One PDF per page',
   modeNoteCombined: 'Selected pages become a single PDF.',
   modeNoteSeparate: 'Each selected page becomes its own PDF.',
-  openPreview: 'Open page {number} larger',
   previewTitle: 'Page {number} of {total}',
   previewClose: 'Close',
   previewPrev: 'Previous page',
@@ -122,7 +120,6 @@ export const englishSplitMessages: SplitMessages = {
   skippedState: ', skipped',
   stripHint: 'Focus a page and press R to rotate it, Delete to skip it, or Enter to open it larger.',
   tipBringBack: 'Show',
-  tipOpen: 'Open',
   tipRotate: 'Rotate',
   tipSkip: 'Skip',
   allSkipped: 'Every page is skipped',
@@ -185,7 +182,6 @@ export const hebrewSplitMessages: SplitMessages = {
   modeSeparate: 'PDF לכל עמוד',
   modeNoteCombined: 'העמודים שבחרתם יהפכו לקובץ PDF אחד.',
   modeNoteSeparate: 'כל עמוד שבחרתם יהפוך לקובץ PDF משלו.',
-  openPreview: 'הגדלת עמוד {number}',
   previewTitle: 'עמוד {number} מתוך {total}',
   previewClose: 'סגירה',
   previewPrev: 'העמוד הקודם',
@@ -220,7 +216,6 @@ export const hebrewSplitMessages: SplitMessages = {
   skippedState: ', נסתר',
   stripHint: 'התמקדו בעמוד ולחצו R כדי לסובב אותו, Delete כדי לדלג עליו, או Enter כדי לפתוח אותו בגודל מלא.',
   tipBringBack: 'הצגה',
-  tipOpen: 'פתיחה',
   tipRotate: 'סיבוב',
   tipSkip: 'דילוג',
   allSkipped: 'כל העמודים נסתרים',

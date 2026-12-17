@@ -117,10 +117,14 @@ for (const restoreCase of RESTORE_CASES) {
 
     const firstCard = page.locator('ul[class*="grid"] > li[data-key]').first();
     // Below 768px the page's action cluster is not a hover affordance: it is
-    // `display: none` until the card itself is tapped (`data-selected`), so a
-    // phone seeds the same rotation through the tap the real UI asks for.
+    // `display: none` until the card is long-pressed (`data-selected`,
+    // GRID-11), so a phone-width window seeds the same rotation through a
+    // mouse held still, as the real UI asks.
     if (restoreCase.viewport.width < 768) {
-      await firstCard.click();
+      await firstCard.hover();
+      await page.mouse.down();
+      await firstCard.getByRole('button', { name: /^Rotate page/ }).waitFor();
+      await page.mouse.up();
       await firstCard.getByRole('button', { name: /^Rotate page/ }).click();
     } else {
       await firstCard.hover();

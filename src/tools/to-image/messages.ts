@@ -34,7 +34,6 @@ export interface ToImageMessages extends PageGridMessages, PageToolMessages, Dow
   loadingPages: string;
   downloadPageAria: string;
   /* The shared page-preview dialog, as Split's. */
-  openPreview: string;
   previewTitle: string;
   previewClose: string;
   previewPrev: string;
@@ -94,7 +93,6 @@ export const englishToImageMessages: ToImageMessages = {
   layoutCombinedHint: 'The pages are stacked into one long image.',
   loadingPages: 'Loading document pages...',
   downloadPageAria: 'Download page {number}',
-  openPreview: 'Open page {number} larger',
   previewTitle: 'Page {number} of {total}',
   previewClose: 'Close',
   previewPrev: 'Previous page',
@@ -127,7 +125,6 @@ export const englishToImageMessages: ToImageMessages = {
   skippedState: ', skipped',
   stripHint: 'Focus a page and press R to rotate it, Delete to skip it, or Enter to open it larger.',
   tipBringBack: 'Show',
-  tipOpen: 'Open',
   tipRotate: 'Rotate',
   tipSkip: 'Skip',
   tipSave: 'Save',
@@ -198,7 +195,6 @@ export const hebrewToImageMessages: ToImageMessages = {
   layoutCombinedHint: 'העמודים מונחים זה על זה בתמונה ארוכה אחת.',
   loadingPages: 'טוענים את עמודי המסמך...',
   downloadPageAria: 'הורדת עמוד {number}',
-  openPreview: 'הגדלת עמוד {number}',
   previewTitle: 'עמוד {number} מתוך {total}',
   previewClose: 'סגירה',
   previewPrev: 'העמוד הקודם',
@@ -231,7 +227,6 @@ export const hebrewToImageMessages: ToImageMessages = {
   skippedState: ', נסתר',
   stripHint: 'התמקדו בעמוד ולחצו R כדי לסובב אותו, Delete כדי לדלג עליו, או Enter כדי לפתוח אותו בגודל מלא.',
   tipBringBack: 'הצגה',
-  tipOpen: 'פתיחה',
   tipRotate: 'סיבוב',
   tipSkip: 'דילוג',
   tipSave: 'שמירה',

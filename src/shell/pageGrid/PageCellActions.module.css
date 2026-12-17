@@ -1,5 +1,5 @@
-/* Rotate, skip and open: a three-button cluster revealed above the cell on
-   hover or focus (pointer devices), or on the one tapped page (a phone). */
+/* Rotate and skip: a two-button cluster revealed above the cell on
+   hover or focus (pointer devices), or on the one long-pressed page (a phone). */
 .actions {
   /* Inside the THUMBNAIL's top edge, not the cell's: the cell's own top edge
      is the reserved tag strip (`.cell-tag`, item 1), and sitting there would
@@ -175,10 +175,10 @@
 }
 
 @media (max-width: 767px) {
-  /* Only the tapped page shows its cluster (PageGrid.tsx `selectedKey`):
-     three 44px buttons are 142px wide over a 72px cell, so two neighbours
-     showing theirs at once put one's Open under the other's Rotate
-     (Shlomi's phone screenshot, 2026-09-13). The one cluster may overhang
+  /* Only the long-pressed page shows its cluster (usePageLongPress.ts
+     `selectedKey`): two 44px buttons are wider than a 72px cell, so two
+     neighbours showing theirs at once would overlap (Shlomi's phone
+     screenshot, 2026-09-13, then three buttons). The one cluster may overhang
      its neighbours; the selected cell rises above them so it is the one
      that takes the tap, and a primary ring says which page it belongs to. */
   .host:not([data-selected]) .actions {

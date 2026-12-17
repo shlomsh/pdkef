@@ -14,9 +14,9 @@
   min-height: 0;
 }
 
-/* On a phone a tap on a page reveals that page's own cluster
-   (`[data-selected]`, set by PageGrid.tsx); there is no Edit pages mode
-   any more (Shlomi, 2026-09-13). */
+/* On a phone a long press on a page reveals that page's own cluster
+   (`[data-selected]`, set by usePageLongPress.ts) and a tap opens the page
+   large (GRID-11, Shlomi, 2026-12-17). */
 
 /* The document is white; only the rail is tinted (Shlomi's reduction, wave
    2) - the grid carries no fill of its own, so it reads as part of the

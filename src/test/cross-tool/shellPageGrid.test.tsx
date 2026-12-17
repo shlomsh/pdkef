@@ -10,6 +10,7 @@ import { setScreen } from '../support/screen.ts';
 import styles from '#shell/pageGrid/PageGrid.module.css';
 import { cellActionStyles } from '#shell/pageGrid/PageCellActions.tsx';
 import PageGrid, { cellEdge } from '#shell/pageGrid/PageGrid.tsx';
+import { LONG_PRESS_MS } from '#shell/pageGrid/usePageLongPress.ts';
 import { planForFile } from '#lib/pages/pagePlan.ts';
 import { englishMergeMessages } from '../../tools/merge/messages';
 import * as thumbnailsLib from '#lib/pdf/thumbnails.js';
@@ -400,14 +401,13 @@ describe('PageGrid', () => {
   // not a visible tooltip - each action button carries its own short word in
   // the DOM (CSS shows it on hover/focus; jsdom cannot prove the CSS, only
   // that the text is actually there).
-  it('rotate, hide/show and open each carry a short tooltip word', () => {
+  it('rotate and hide/show each carry a short tooltip word', () => {
     const { rerender } = mount();
     const first = cards()[0];
-    const [rotateButton, skipButton, openButton] = first.querySelectorAll('button[aria-label], a[aria-label]');
+    const [rotateButton, skipButton] = first.querySelectorAll('button[aria-label], a[aria-label]');
     expect(rotateButton.querySelector('[data-tip]').textContent).toBe('Rotate');
     expect(skipButton.querySelector('[data-tip]').textContent).toBe('Hide');
     expect(skipButton.getAttribute('aria-label')).toBe('Hide page 1 from the merged PDF');
-    expect(openButton.querySelector('[data-tip]').textContent).toBe('Open');
 
     const plan = [...planForFile(1, 2), ...planForFile(2, 2)];
     plan[0] = { ...plan[0], skipped: true };
@@ -680,64 +680,146 @@ describe('PageGrid', () => {
     expect(onFirstKeyboardFocus).toHaveBeenCalledTimes(1);
   });
 
-  // Phone (Shlomi, 2026-09-13): there is no Edit pages mode any more - a tap
-  // on a page reveals that page's own cluster, and only that page's.
-  it('a click selects a page (data-selected), a second click on it clears the selection', async () => {
+  // GRID-11 (Shlomi, 2026-12-17), like a photo library: a tap opens the page
+  // large, a touch held still for LONG_PRESS_MS shows that page's Rotate and
+  // Hide, and a hold that moves is Sortable's drag.
+  const pointer = (type, target, { pointerType = 'touch', x = 10, y = 10 } = {}) => {
+    const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+    Object.defineProperty(event, 'pointerType', { value: pointerType });
+    target.dispatchEvent(event);
+  };
+  const hold = async (card) => {
+    pointer('pointerdown', card);
+    await act(async () => { await vi.advanceTimersByTimeAsync(LONG_PRESS_MS); });
+  };
+
+  it('a tap on a page opens it large, and shows no buttons', async () => {
     mount();
-    const [first] = cards();
-    expect(first.hasAttribute('data-selected')).toBe(false);
-
-    await act(async () => first.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    expect(first.hasAttribute('data-selected')).toBe(true);
-
-    await act(async () => first.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    expect(first.hasAttribute('data-selected')).toBe(false);
-  });
-
-  it('clicking another page moves the selection to it', async () => {
-    mount();
-    const [first, second] = cards();
-
-    await act(async () => first.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    expect(first.hasAttribute('data-selected')).toBe(true);
-
+    const [, second] = cards();
     await act(async () => second.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    expect(first.hasAttribute('data-selected')).toBe(false);
-    expect(second.hasAttribute('data-selected')).toBe(true);
+    await waitFor(() => container.querySelector('dialog') !== null);
+    expect(container.querySelector('dialog').textContent).toContain('Page 2 of 4');
+    expect(second.hasAttribute('data-selected')).toBe(false);
   });
 
-  it("a click on one of the cluster's own buttons does not change the selection", async () => {
-    const { plans } = mount();
-    const [first] = cards();
+  describe('long press', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); });
+    afterEach(() => { vi.useRealTimers(); });
 
-    await act(async () => first.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    expect(first.hasAttribute('data-selected')).toBe(true);
+    it("a touch held still shows that page's Rotate and Hide, and lifting the finger does not open it", async () => {
+      mount();
+      const [first] = cards();
+      await hold(first);
+      expect(first.hasAttribute('data-selected')).toBe(true);
+      pointer('pointerup', first);
+      await act(async () => first.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      await act(async () => { await drainPromises(); });
+      expect(container.querySelector('dialog')).toBeNull();
+      expect(first.hasAttribute('data-selected')).toBe(true);
+    });
 
-    // Rotate: bubbles up through the li, whose own click handler must not
-    // treat a click that started on a button as a tap on the page.
-    await act(async () => first.querySelectorAll('button[aria-label], a[aria-label]')[0].click());
-    expect(plans).toHaveLength(1);
-    expect(first.hasAttribute('data-selected')).toBe(true);
+    it('a long press on another page moves the buttons to it', async () => {
+      mount();
+      const [first, second] = cards();
+      await hold(first);
+      pointer('pointerup', first);
+      await hold(second);
+      expect(first.hasAttribute('data-selected')).toBe(false);
+      expect(second.hasAttribute('data-selected')).toBe(true);
+    });
+
+    it('a finger lifted before the hold ends is a tap: no buttons, the page opens', async () => {
+      mount();
+      const [first] = cards();
+      pointer('pointerdown', first);
+      await act(async () => { await vi.advanceTimersByTimeAsync(LONG_PRESS_MS - 100); });
+      pointer('pointerup', first);
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+      expect(first.hasAttribute('data-selected')).toBe(false);
+      await act(async () => first.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      await act(async () => { await drainPromises(); });
+      expect(container.querySelector('dialog')).not.toBeNull();
+    });
+
+    it('a finger that moves during the hold is a drag or a scroll, not a long press', async () => {
+      mount();
+      const [first] = cards();
+      pointer('pointerdown', first);
+      pointer('pointermove', first, { x: 30, y: 10 });
+      await act(async () => { await vi.advanceTimersByTimeAsync(LONG_PRESS_MS); });
+      expect(first.hasAttribute('data-selected')).toBe(false);
+    });
+
+    it('a mouse held still counts too: a phone-width window has no hover to show the buttons', async () => {
+      mount();
+      const [first] = cards();
+      pointer('pointerdown', first, { pointerType: 'mouse' });
+      await act(async () => { await vi.advanceTimersByTimeAsync(LONG_PRESS_MS); });
+      expect(first.hasAttribute('data-selected')).toBe(true);
+    });
+
+    it('at desktop width a mouse held down is a slow click, not a long press: hover shows the buttons there', async () => {
+      setScreen({ width: 1280, height: 800 });
+      mount();
+      const [first] = cards();
+      pointer('pointerdown', first, { pointerType: 'mouse' });
+      await act(async () => { await vi.advanceTimersByTimeAsync(LONG_PRESS_MS); });
+      expect(first.hasAttribute('data-selected')).toBe(false);
+    });
+
+    it("a tap on one of the shown buttons is that button's, and keeps the buttons", async () => {
+      const { plans } = mount();
+      const [first] = cards();
+      await hold(first);
+      pointer('pointerup', first);
+      await act(async () => first.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+      await act(async () => first.querySelectorAll('button[aria-label]')[0].click());
+      expect(plans).toHaveLength(1);
+      expect(first.hasAttribute('data-selected')).toBe(true);
+      await act(async () => { await drainPromises(); });
+      expect(container.querySelector('dialog')).toBeNull();
+    });
+
+    it('the click of the finger lifting never presses a button that appeared under it', async () => {
+      const { plans } = mount();
+      const [first] = cards();
+      await hold(first);
+      pointer('pointerup', first);
+      const rotate = first.querySelectorAll('button[aria-label]')[0];
+      await act(async () => rotate.click());
+      expect(plans).toHaveLength(0);
+      // The next, deliberate tap on it is the button's.
+      pointer('pointerdown', rotate);
+      pointer('pointerup', rotate);
+      await act(async () => rotate.click());
+      expect(plans).toHaveLength(1);
+    });
+
+    it('a pointerdown outside the grid hides the buttons', async () => {
+      mount();
+      const [first] = cards();
+      await hold(first);
+      expect(first.hasAttribute('data-selected')).toBe(true);
+      await act(async () => document.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
+      expect(first.hasAttribute('data-selected')).toBe(false);
+    });
   });
 
-  it('a pointerdown outside the grid clears the selection', async () => {
+  it('a page has Rotate and Hide, and no Open button: the page itself opens', () => {
     mount();
-    const [first] = cards();
-    await act(async () => first.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    expect(first.hasAttribute('data-selected')).toBe(true);
-
-    await act(async () => document.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
-    expect(first.hasAttribute('data-selected')).toBe(false);
+    const labels = [...cards()[0].querySelectorAll('button[aria-label]')].map((b) => b.getAttribute('aria-label'));
+    expect(labels).toHaveLength(2);
+    expect(labels.some((label) => /larger/i.test(label))).toBe(false);
   });
 
   describe('cellAction', () => {
     const action = (entry) => ((entry.fileId === 1 && entry.pageIndex === 0) ? { href: 'blob:one', download: 'a-1.png', label: 'Save page 1 as an image', tip: 'Save' } : null);
     const saveLinks = (card) => card.querySelectorAll('a[download]');
 
-    it('adds a download link as the fourth control for a cell the callback answers, and nothing for null', () => {
+    it('adds a download link as the third control for a cell the callback answers, and nothing for null', () => {
       mount({ props: { cellAction: action } });
       const [first, second] = cards();
-      expect(first.querySelectorAll('button')).toHaveLength(3);
+      expect(first.querySelectorAll('button')).toHaveLength(2);
       const link = saveLinks(first)[0];
       expect(link.getAttribute('href')).toBe('blob:one');
       expect(link.getAttribute('download')).toBe('a-1.png');
@@ -746,13 +828,13 @@ describe('PageGrid', () => {
       expect(link.querySelector('[data-tip]').textContent).toBe('Save');
       expect([...first.querySelectorAll('button[aria-label], a[aria-label]')].at(-1)).toBe(link);
       expect(saveLinks(second)).toHaveLength(0);
-      expect(second.querySelectorAll('button')).toHaveLength(3);
+      expect(second.querySelectorAll('button')).toHaveLength(2);
     });
 
-    it('renders exactly three controls without the prop', () => {
+    it('renders exactly two controls without the prop', () => {
       mount();
       expect(container.querySelectorAll('a[download]')).toHaveLength(0);
-      expect(cards()[0].querySelectorAll('button[aria-label], a[aria-label]')).toHaveLength(3);
+      expect(cards()[0].querySelectorAll('button[aria-label], a[aria-label]')).toHaveLength(2);
     });
 
     it('Enter on the focused link is the link\'s own: no preview, not prevented', async () => {

@@ -100,10 +100,13 @@ test.describe('Edit Pages drag-to-reorder undo/redo', () => {
 
 test('the downloaded file after "skip page 2, rotate page 1" has one page fewer and page 1 rotated 90', async ({ page }) => {
   await openEditPagesTool(page, 4);
-  await cells(page).nth(1).click();
+  // A click would open the page large (GRID-11): focus the page and use its
+  // shortcuts, once the grid is shown (it stays hidden until its fit settles).
+  await page.locator('ul[data-page-grid][data-fit-settled]').waitFor();
+  await cells(page).nth(1).focus();
   await page.keyboard.press('Delete');
   await expect(cells(page).nth(1)).toHaveAttribute('data-skipped', 'true');
-  await cells(page).first().click();
+  await cells(page).first().focus();
   await page.keyboard.press('r');
   await expect(cells(page).first()).toHaveAttribute('data-rotation', '90');
 

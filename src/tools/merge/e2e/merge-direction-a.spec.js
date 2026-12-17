@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { makePdfBuffer as buildPdf } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
+import { holdUntil } from '../../../../e2e/support/touch.js';
 
 /* Direction A (2026-09-13): three guards the critique's writeup called out
    as P0/P1, added alongside the rewritten specs rather than folded into
@@ -36,8 +37,8 @@ test('the Download element keeps the same DOM node across preparing and ready (M
   // the element goes preparing -> ready again. The page cell's actions
   // cluster only reveals on hover on a mouse-driven project; the webkit
   // project is a real touch device (iPhone 15), where hover never fires, so
-  // it taps the cell instead (there is no Edit pages mode any more -
-  // PageCellActions.module.css's `[data-selected]` pattern).
+  // it long-presses the cell instead (GRID-11; PageCellActions.module.css's
+  // `[data-selected]` pattern).
   const grid = page.locator('ul[class*="grid"]');
   const firstCard = grid.locator('> li[data-key]').first();
   // The grid stays hidden and re-sizes its cells until the fit settles
@@ -49,10 +50,8 @@ test('the Download element keeps the same DOM node across preparing and ready (M
     // iPhone viewport; a tap under either lands on them. Centre the cell first, as a thumb would by scrolling.
     await firstCard.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    await firstCard.tap();
-    // The tap must select the cell, or its Rotate button never shows.
-    // oxlint-disable-next-line landmines/no-conditional-expect -- the tap is the webkit (touch) project's way to select; the chromium project hovers instead, and CI runs both projects
-    await expect(firstCard).toHaveAttribute('data-selected');
+    // GRID-11: a long press reveals the cell's cluster; a tap would open the page large.
+    await holdUntil(page, firstCard, firstCard.getByRole('button', { name: /^Rotate page/ }));
   } else {
     await firstCard.hover();
   }
@@ -184,15 +183,11 @@ test('a page cell scrolled to its start clears the sticky app bar', async ({ pag
   }
 });
 
-test('a phone-width window with a mouse: a click on a page reveals its controls', async ({ page }) => {
-  // Shlomi (2026-09-13): there is no Edit pages toggle any more. Below
-  // 768px the cluster is display:none until `[data-selected]`
-  // (PageGrid.module.css), and the selection is set by a plain click
-  // handler with no pointer-type gate, so a mouse at phone width (a
-  // narrowed window, device mode without touch) reveals a page's controls
-  // exactly the same way a tap does. The shared `page` fixture is
-  // mouse-only on chromium; webkit's iPhone project is touch and passes by
-  // the same click path.
+test('a phone-width window with a mouse: a press held still on a page reveals its controls', async ({ page }) => {
+  // GRID-11: below 768px the cluster is display:none until `[data-selected]`
+  // (PageCellActions.module.css), which a long press sets; a click opens the
+  // page large. A narrowed window has no hover reveal, so a mouse held still
+  // there counts as a long press (usePageLongPress.ts).
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/merge/');
   await waitForIsland(page);
@@ -207,8 +202,14 @@ test('a phone-width window with a mouse: a click on a page reveals its controls'
   const first = page.locator('ul[class*="grid"] > li[data-key]').first();
   const rotateButton = first.getByRole('button', { name: /^Rotate page/ });
   await expect(rotateButton).toBeHidden();
-  await first.click({ position: { x: 5, y: 5 } });
+  await first.hover({ position: { x: 5, y: 5 } });
+  await page.mouse.down();
   await expect(rotateButton).toBeVisible();
+  await page.mouse.up();
+  // The release after the hold is not a click that opens the page.
+  await rotateButton.click();
+  await expect(first).toHaveAttribute('data-rotation', '90');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
 });
 
 test('the phone subhead has no clipped last line at 375x812', async ({ page }) => {

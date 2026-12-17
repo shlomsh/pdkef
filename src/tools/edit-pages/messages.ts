@@ -30,7 +30,6 @@ export const englishEditPagesMessages: EditPagesMessages = {
   // The shared grid.
   captionPages: 'pages {from} to {to}',
   includePage: 'Include page {number}',
-  openPreview: 'Open page {number} larger',
   pageIncluded: 'Page {number} included again.',
   pageItemLabel: 'Page {number} of {total}{state}',
   pageMoved: 'Page moved to position {position} of {total}.',
@@ -52,7 +51,6 @@ export const englishEditPagesMessages: EditPagesMessages = {
   skippedState: ', skipped',
   stripHint: 'Drag a page to reorder, or focus a page and press the left or right arrow keys to move it, R to rotate it, Delete to skip it.',
   tipBringBack: 'Show',
-  tipOpen: 'Open',
   tipRotate: 'Rotate',
   tipSkip: 'Skip',
   // The Download element. It is never in its one-file state here, so no addOneMore.

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { openTool } from '../support/tool.js';
 import { makeNumberedGridPdf } from '../support/pdf.js';
+import { holdUntil } from '../support/touch.js';
 
 /* GRID epic (docs/shared-page-grid.md): one page grid, identical in every
    tool. Merge, Edit Pages, Split and PDF to Image all render the shared PageGrid
@@ -54,15 +55,16 @@ const columnCount = (page) => cells(page).evaluateAll((lis) => {
 });
 
 /* Reveal page 2's cluster the way the viewport's input does: hover on
-   desktop, a tap on phone. Returns each button's offset from the thumb box. */
+   desktop, a long press on phone (GRID-11: a tap opens the page large).
+   Returns each button's offset from the thumb box. */
 async function clusterOffsets(page, viewport) {
   const cell = cells(page).nth(1);
   await cell.scrollIntoViewIfNeeded();
-  if (viewport.name === 'desktop') await cell.hover();
-  else await cell.locator('[data-thumb-box]').tap();
   const buttons = cell.locator('button');
-  await expect(buttons).toHaveCount(3);
-  for (let i = 0; i < 3; i += 1) await expect(buttons.nth(i)).toBeVisible();
+  if (viewport.name === 'desktop') await cell.hover();
+  else await holdUntil(page, cell.locator('[data-thumb-box]'), buttons.first());
+  await expect(buttons).toHaveCount(2);
+  for (let i = 0; i < 2; i += 1) await expect(buttons.nth(i)).toBeVisible();
   return cell.evaluate((li) => {
     const box = li.querySelector('[data-thumb-box]').getBoundingClientRect();
     return Array.from(li.querySelectorAll('button')).map((b) => {
@@ -115,7 +117,7 @@ for (const viewport of VIEWPORTS) {
       const [merge, ...others] = await each(browser, options, (page) => clusterOffsets(page, viewport));
       others.forEach((other, t) => {
         const route = ROUTES[t + 1];
-        expect(other, route).toHaveLength(3);
+        expect(other, route).toHaveLength(2);
         other.forEach((offset, i) => {
           expect(Math.abs(offset.x - merge[i].x), `${route} button ${i} x`).toBeLessThanOrEqual(1);
           expect(Math.abs(offset.y - merge[i].y), `${route} button ${i} y`).toBeLessThanOrEqual(1);
@@ -215,10 +217,14 @@ for (const { route, saveLinks } of EDGE_CASES) {
     await openGridTool(page, route);
     const columns = await columnCount(page);
     // PDF to Image adds its Save link once the images are built.
-    // The sticky bars cover the top of a phone screen: centre a page before clicking it.
+    // The sticky bars cover the top of a phone screen: centre a page before
+    // pressing it. A mouse held still is a long press at phone width (GRID-11).
     const reveal = async (cell) => {
       await cell.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-      await cell.locator('[data-thumb-box]').click();
+      await cell.locator('[data-thumb-box]').hover();
+      await page.mouse.down();
+      await cell.locator('button').first().waitFor();
+      await page.mouse.up();
     };
     // The Save link is rendered once the images are built, shown with the rest on reveal.
     await expect(cells(page).first().locator('a[download]')).toHaveCount(saveLinks, { timeout: 15_000 });

@@ -18,3 +18,27 @@ export async function tapUntil(page, { x, y }, done, { intervals = [600], timeou
 export async function tapOnce(page, { x, y }) {
   await page.touchscreen.tap(x, y);
 }
+
+// Why: GRID-11's long press. Chromium gets a real touch through CDP (Playwright's touchscreen only taps); WebKit has no CDP, so its
+// press is a synthetic touch PointerEvent on the element. The finger stays down until `shown` is visible, then lifts.
+export async function holdUntil(page, locator, shown) {
+  // Sticky bars cover the top of a phone screen: centre the target first, as a thumb would by scrolling.
+  await locator.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('holdUntil: the target has no bounding box');
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await expect(shown).toBeVisible();
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    return;
+  }
+  const init = { pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, bubbles: true };
+  await locator.dispatchEvent('pointerdown', init);
+  await expect(shown).toBeVisible();
+  await locator.dispatchEvent('pointerup', init);
+}
