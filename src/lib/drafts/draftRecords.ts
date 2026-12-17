@@ -55,11 +55,16 @@ export type DraftRecord = {
   savedAt: number;
 } & Record<string, unknown>;
 
-/** A hand-off record: one file, or a `files` list in pick order. `from` names the sending tool. */
+/**
+ * A hand-off record: one file, or a `files` list in pick order. `from` names the sending tool.
+ * `unopened` (PDK-158): a file carried through a reload before any tool opened it (`carryOnReload.ts`),
+ * so it stays off recents until the receiving tool opens it.
+ */
 export type HandoffFile = { fileName: string; fileType?: string; fileBytes: ArrayBuffer };
 export type HandoffRecord = Partial<HandoffFile> & {
   files?: Partial<HandoffFile>[];
   from?: string;
+  unopened?: boolean;
   tool?: string;
   savedAt?: number;
 };

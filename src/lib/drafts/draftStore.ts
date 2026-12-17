@@ -144,8 +144,8 @@ const isValidHandoff = (record: HandoffRecord) =>
 export async function saveHandoff(
   tool: string,
   record:
-    | { fileName: string; fileType?: string; fileBytes: ArrayBuffer; from?: string }
-    | { files: HandoffFile[]; from?: string },
+    | { fileName: string; fileType?: string; fileBytes: ArrayBuffer; from?: string; unopened?: boolean }
+    | { files: HandoffFile[]; from?: string; unopened?: boolean },
 ): Promise<boolean> {
   if (!hasIndexedDB()) return false;
   try {

@@ -37,6 +37,13 @@ describe('settleHandoff', () => {
     expect(await peekHandoff('sign')).toBeNull();
   });
 
+  it('keeps a file carried through a reload off recents until a tool opens it (PDK-158), and commits', async () => {
+    await saveHandoff('compress', { fileName: 'a.pdf', fileBytes: bytes(), unopened: true });
+    await settleHandoff('compress', { fileName: 'a.pdf', fileBytes: bytes(), unopened: true });
+    expect(readRecentFiles()).toEqual([]);
+    expect(await peekHandoff('compress')).toBeNull();
+  });
+
   it('skips non-PDF entries but still commits', async () => {
     await saveHandoff('compress', { fileName: 'a.png', fileType: 'image/png', fileBytes: bytes() });
     await settleHandoff('compress', { fileName: 'a.png', fileType: 'image/png', fileBytes: bytes() });
