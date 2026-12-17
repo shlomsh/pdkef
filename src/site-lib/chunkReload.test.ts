@@ -33,6 +33,7 @@ describe('decideChunkReload', () => {
 });
 
 function setup(opts: { exportHeld?: boolean; held?: boolean; online?: boolean; heldAfterFlush?: boolean; storage?: Storage | null; flush?: () => Promise<void>; store?: Map<string, string>; settle?: () => Promise<void>; name?: string; ignoreNameWrites?: boolean } = {}) {
+  const pending: boolean[] = [];
   const listeners = new Map<string, (event: any) => void>();
   const calls: string[] = [];
   const store = opts.store ?? new Map<string, string>();
@@ -67,8 +68,10 @@ function setup(opts: { exportHeld?: boolean; held?: boolean; online?: boolean; h
     isExportHeld: () => !!opts.exportHeld,
     isOnline: () => opts.online !== false,
     settle: opts.settle ?? (async () => {}),
+    // Like the real one, only a change counts.
+    setReloadPending: (value: boolean) => { if ((pending.at(-1) ?? false) !== value) pending.push(value); },
   });
-  return { listeners, calls, store, win, report, advance: (ms: number) => { t += ms; } };
+  return { listeners, calls, store, win, report, pending, advance: (ms: number) => { t += ms; } };
 }
 
 const preloadEvent = () => ({ payload: new TypeError('Failed to fetch dynamically imported module'), preventDefault: vi.fn() });
@@ -449,5 +452,42 @@ describe('installChunkReload', () => {
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
     expect(s.report).not.toHaveBeenCalled();
+  });
+});
+
+// PDK-158: a file a tool carries (carryOnReload.ts) must still be carried when the flush runs, after the settle.
+describe('installChunkReload marks a reload pending', () => {
+  it('from the decision to reload until the page reloads', async () => {
+    const s = setup();
+    s.listeners.get('vite:preloadError')!(preloadEvent());
+    expect(s.pending).toEqual([true]);
+    await flushMicrotasks();
+    expect(s.win.location.reload).toHaveBeenCalledTimes(1);
+    expect(s.pending).toEqual([true]);
+  });
+
+  it('never, when the failure is declined at once', async () => {
+    const s = setup({ online: false });
+    s.listeners.get('vite:preloadError')!(preloadEvent());
+    await flushMicrotasks();
+    expect(s.pending).toEqual([]);
+  });
+
+  it('and calls it off when the reload does not happen after all', async () => {
+    const s = setup({ heldAfterFlush: true });
+    s.listeners.get('vite:preloadError')!(preloadEvent());
+    await flushMicrotasks();
+    expect(s.win.location.reload).not.toHaveBeenCalled();
+    expect(s.pending).toEqual([true, false]);
+  });
+
+  it('and calls it off when the page turns out to be leaving', async () => {
+    let release!: () => void;
+    const s = setup({ settle: () => new Promise<void>((r) => { release = r; }) });
+    s.listeners.get('vite:preloadError')!(preloadEvent());
+    s.listeners.get('pagehide')!({ persisted: true });
+    release();
+    await flushMicrotasks();
+    expect(s.pending).toEqual([true, false]);
   });
 });

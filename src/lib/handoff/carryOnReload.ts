@@ -1,11 +1,11 @@
-import { registerBeforeUpdateReload } from '../appUpdate/updateHolds.ts';
-import { saveHandoff } from '../drafts/draftStore.ts';
+import { onReloadPendingChange, isReloadPending, registerBeforeUpdateReload } from '../appUpdate/updateHolds.ts';
+import { parkHandoff } from './sendHandoff.ts';
 
 /**
  * PDK-158: the file a tool has open that is not on the device yet survives a reload.
  *
  * A reload onto the current build (a chunk that failed to load, `src/site-lib/chunkReload.ts`, or an
- * update, MEM-10) awaits `flushBeforeUpdateReload` first. While a tool carries a file, that flush writes
+ * update, MEM-10) awaits `flushBeforeUpdateReload` first. While a tool carries a file, that flush parks
  * it as the tool's hand-off, marked `unopened`, and the reloaded page opens it the way it opens any
  * hand-off. Nothing is written unless the page reloads: an ordinary open costs nothing, and a file pdf.js
  * rejects is never stored. `unopened` keeps it off recents until the tool opens it (`settleHandoff`).
@@ -13,30 +13,51 @@ import { saveHandoff } from '../drafts/draftStore.ts';
  * A tool carries a file from the pick until the file is stored on the device (Sign, Redact and Highlight
  * cache it once pdf.js accepts it) or until the tool lets go of it (another file, reset, unmount). One
  * file, or one list, per tool: a newer call replaces the older, whose release then does nothing.
+ *
+ * A chunk-failure reload is decided at once but flushes only after its settle, and by then the tool has
+ * gone back to its empty state. So while a reload is pending (`isReloadPending`) what is carried holds
+ * still; what the tool asked for meanwhile applies only if the reload is called off.
  */
 type Carried = File | readonly File[];
+type Carry = { files: Carried };
 
-const carried = new Map<string, { files: Carried; unregister: () => void }>();
+// What each tool asked for last (null: let go), and what the flush carries; they differ only while a reload is pending.
+const wanted = new Map<string, Carry | null>();
+const carried = new Map<string, { carry: Carry; unregister: () => void }>();
 
 const entry = async (file: File) => ({ fileName: file.name, fileType: file.type || undefined, fileBytes: await file.arrayBuffer() });
 
-async function write(tool: string, files: Carried): Promise<void> {
-  if (Array.isArray(files)) {
-    if (files.length === 0) return;
-    await saveHandoff(tool, { files: await Promise.all(files.map(entry)), unopened: true });
-    return;
+async function park(tool: string, files: Carried): Promise<void> {
+  try {
+    if (!Array.isArray(files)) await parkHandoff(tool, { ...(await entry(files as File)), unopened: true });
+    else if (files.length > 0) await parkHandoff(tool, { files: await Promise.all(files.map(entry)), unopened: true });
+  } catch {
+    // expected: the store reports its own failure, and a file that cannot be read now is gone either way;
+    // the reload goes ahead and the page opens empty, as before PDK-158.
   }
-  await saveHandoff(tool, { ...(await entry(files as File)), unopened: true });
 }
 
+function apply(tool: string): void {
+  const next = wanted.get(tool) ?? null;
+  const current = carried.get(tool);
+  if (current?.carry === next) return;
+  current?.unregister();
+  carried.delete(tool);
+  if (next) carried.set(tool, { carry: next, unregister: registerBeforeUpdateReload(() => park(tool, next.files)) });
+  if (!next) wanted.delete(tool);
+}
+
+onReloadPendingChange((pending) => {
+  if (!pending) for (const tool of [...wanted.keys()]) apply(tool);
+});
+
 export function carryOnReload(tool: string, files: Carried): () => void {
-  carried.get(tool)?.unregister();
-  const unregister = registerBeforeUpdateReload(() => write(tool, files));
-  const mine = { files, unregister };
-  carried.set(tool, mine);
+  const mine: Carry = { files };
+  wanted.set(tool, mine);
+  if (!isReloadPending()) apply(tool);
   return () => {
-    if (carried.get(tool) !== mine) return;
-    carried.delete(tool);
-    unregister();
+    if (wanted.get(tool) !== mine) return;
+    wanted.set(tool, null);
+    if (!isReloadPending()) apply(tool);
   };
 }

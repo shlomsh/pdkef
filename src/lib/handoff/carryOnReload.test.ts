@@ -2,13 +2,14 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { flushBeforeUpdateReload } from '../appUpdate/updateHolds.ts';
+import { flushBeforeUpdateReload, setReloadPending } from '../appUpdate/updateHolds.ts';
 import { peekHandoff, readRecentFiles } from '../drafts/draftStore.ts';
 import { carryOnReload } from './carryOnReload.ts';
 
 const pdf = (name: string, text = '%PDF-1.7 x') => new File([text], name, { type: 'application/pdf' });
 
 beforeEach(() => {
+  setReloadPending(false);
   globalThis.indexedDB = new IDBFactory();
   localStorage.clear();
   sessionStorage.clear();
@@ -61,5 +62,31 @@ describe('carryOnReload (PDK-158)', () => {
     await flushBeforeUpdateReload();
     expect(await peekHandoff('merge')).toBeNull();
     release();
+  });
+
+  // The reload's flush runs after the failure settles (chunkReload.ts, SETTLE_MS); by then the tool has gone back
+  // to its empty state and let go of the file, or dropped the failed one from its list.
+  it('while a reload is pending, letting go or carrying another waits, and the flush writes the file of the failure', async () => {
+    const release = carryOnReload('compress', pdf('picked.pdf'));
+    setReloadPending(true);
+    release();
+    carryOnReload('compress', pdf('other.pdf'));
+    await flushBeforeUpdateReload();
+    expect(await peekHandoff('compress')).toMatchObject({ fileName: 'picked.pdf', unopened: true });
+  });
+
+  it('a reload called off applies what the tool asked for while it waited', async () => {
+    const releaseFirst = carryOnReload('compress', pdf('picked.pdf'));
+    setReloadPending(true);
+    releaseFirst();
+    setReloadPending(false);
+    await flushBeforeUpdateReload();
+    expect(await peekHandoff('compress')).toBeNull();
+    setReloadPending(true);
+    const releaseNext = carryOnReload('compress', pdf('next.pdf'));
+    setReloadPending(false);
+    await flushBeforeUpdateReload();
+    expect(await peekHandoff('compress')).toMatchObject({ fileName: 'next.pdf' });
+    releaseNext();
   });
 });

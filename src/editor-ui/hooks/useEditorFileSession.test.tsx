@@ -8,7 +8,9 @@ import '../../test/support/realPdfjs.ts';
 import { useEditorFileSession, type EditorFileSessionOptions } from './useEditorFileSession.ts';
 import { loadPdf as loadEditorPdf } from '#editor/workspace/loadPdf.ts';
 import { useEditorDraftPersistence } from '#editor/workspace/useEditorDraftPersistence.ts';
-import { cacheRecentFile } from '#lib/drafts/draftStore.ts';
+import { cacheRecentFile, peekHandoff, readRecentFiles } from '#lib/drafts/draftStore.ts';
+import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
+import { flushBeforeUpdateReload } from '#lib/appUpdate/updateHolds.ts';
 import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
 import { uniqueId } from '#editor/model/ids.ts';
 import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
@@ -18,6 +20,7 @@ import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
 vi.mock('#editor/workspace/loadPdf.ts', { spy: true });
 vi.mock('#editor/workspace/useEditorDraftPersistence.ts', { spy: true });
 vi.mock('#lib/drafts/draftStore.ts', { spy: true });
+vi.mock('#lib/pdf/loadPdfjs.js', { spy: true });
 vi.mock('#lib/images/imageToPdfBytes.ts', { spy: true });
 
 declare const process: { cwd(): string };
@@ -328,6 +331,68 @@ describe('useEditorFileSession', () => {
       expect(mockedLoad.mock.calls[0][0].restored).toBe(true);
       expect(Array.from(new Uint8Array(session().fileBytesRef.current!))).toEqual(Array.from(pngBytes()));
       expect(spies.initialize).toHaveBeenCalledWith(expect.objectContaining({ restored: true }));
+    });
+  });
+
+  // PDK-158: a code file that fails while a fresh pick opens reloads the page; the pick rides the reload.
+  describe('PDK-158: a fresh pick survives a chunk-failure reload', () => {
+    const chunkFailure = () => new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
+    let reloadTaken: () => void;
+    const takeReload = (event: Event) => event.preventDefault();
+    beforeEach(async () => {
+      const real = await vi.importActual<typeof import('#lib/drafts/draftStore.ts')>('#lib/drafts/draftStore.ts');
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: fake-indexeddb clones with Node's structuredClone, so a restored hand-off's bytes are a Node-realm ArrayBuffer the shipped pdf.js refuses in jsdom; the real read runs and its bytes are copied into jsdom's realm. A browser has one realm.
+      vi.mocked(peekHandoff).mockImplementation(async (...args) => {
+        const record = await real.peekHandoff(...args);
+        return record?.fileBytes ? { ...record, fileBytes: new Uint8Array(record.fileBytes as ArrayBuffer).slice().buffer } : record;
+      });
+      window.addEventListener('pdkef:chunk-failure', takeReload);
+      reloadTaken = () => window.removeEventListener('pdkef:chunk-failure', takeReload); });
+    afterEach(async () => { reloadTaken(); await flushBeforeUpdateReload(); });
+
+    it('a chunk failure on a fresh pick carries the file through the reload (PDK-158)', async () => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build moved on, which jsdom cannot show.
+      vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+      const { session } = mount();
+      await act(async () => { await session().handleFilesAdded([pdf('contract.pdf')]); });
+      await flushBeforeUpdateReload();
+
+      expect(readRecentFiles().filter((e) => e.fileName === 'contract.pdf')).toEqual([]);
+      const carried = await peekHandoff('redact');
+      expect(carried).toMatchObject({ fileName: 'contract.pdf', unopened: true });
+      expect(Array.from(new Uint8Array(carried!.fileBytes as ArrayBuffer))).toEqual(Array.from(plainBytes));
+
+      // The reloaded page: a fresh mount opens the carried file and only then lists it.
+      act(() => render(null, host!));
+      host!.remove();
+      host = null;
+      mockedLoad.mockClear();
+      const reloaded = mount();
+      await vi.waitFor(() => expect(readRecentFiles().filter((e) => e.fileName === 'contract.pdf')).toHaveLength(1));
+      expect(mockedLoad.mock.calls[0][0].file.name).toBe('contract.pdf');
+      expect(mockedLoad.mock.calls[0][0].bytes.byteLength).toBe(plainBytes.byteLength);
+      await vi.waitFor(async () => expect(await peekHandoff('redact')).toBeNull());
+      expect(reloaded.spies.initialize).toHaveBeenCalledTimes(1);
+    });
+
+    it('a normal fresh pick writes no hand-off', async () => {
+      const { session } = mount();
+      await act(async () => { await session().handleFilesAdded([pdf('contract.pdf')]); });
+      await vi.waitFor(() => expect(readRecentFiles().filter((e) => e.fileName === 'contract.pdf')).toHaveLength(1));
+      await flushBeforeUpdateReload();
+      expect(await peekHandoff('redact')).toBeNull();
+    });
+
+    it('a newer pick replaces the carried file', async () => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build moved on, which jsdom cannot show.
+      vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+      const { session } = mount();
+      await act(async () => { await session().handleFilesAdded([pdf('first.pdf')]); });
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build moved on, which jsdom cannot show.
+      vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+      await act(async () => { await session().handleFilesAdded([pdf('second.pdf')]); });
+      await flushBeforeUpdateReload();
+      expect(await peekHandoff('redact')).toMatchObject({ fileName: 'second.pdf', unopened: true });
     });
   });
 

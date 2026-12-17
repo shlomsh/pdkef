@@ -25,7 +25,7 @@
  */
 import { CHUNK_FAILURE_EVENT, type ChunkFailureDetail } from '#lib/app/chunkFailureHandoff.ts';
 import { isChunkLoadFailure } from '#lib/app/chunkLoadFailure.ts';
-import { flushBeforeUpdateReload, isExportInFlight, isUpdateHeld } from '#lib/appUpdate/updateHolds.ts';
+import { flushBeforeUpdateReload, isExportInFlight, isUpdateHeld, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
 
 /** @testSeam */
 export const CHUNK_RELOAD_WINDOW_MS = 60_000;
@@ -77,6 +77,8 @@ interface ChunkReloadDeps {
   isOnline?: () => boolean;
   /** Resolves once a failure has had time to show it was a navigation away (SETTLE_MS by default). */
   settle?: () => Promise<void>;
+  /** PDK-158: told when a reload is decided and when it is called off, so a carried file waits for the flush. */
+  setReloadPending?: (pending: boolean) => void;
 }
 
 function safeSessionStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null {
@@ -168,6 +170,7 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   const isExportHeld = deps.isExportHeld ?? isExportInFlight;
   const isOnline = deps.isOnline ?? (() => navigator.onLine !== false);
   const settle = deps.settle ?? (() => new Promise<void>((resolve) => { setTimeout(resolve, SETTLE_MS); }));
+  const setPending = deps.setReloadPending ?? setReloadPending;
   const { readLastReload, recordReload, canRecord, clearStaleName } = reloadRecord(win, storage, now);
   clearStaleName(now());
   // Set once a reload is under way; the page is going away.
@@ -204,21 +207,25 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   function act(error: unknown, onlyThisFileOpen: boolean): void {
     const { decision, at } = decideNow(onlyThisFileOpen);
     if (decision !== 'reload') {
+      setPending(false);
       reported = true;
       void send(error, REPORT_STEP[decision]); // reason: send() catches its own rejection; the page carries on
       return;
     }
     if (!recordReload(at)) {
+      setPending(false);
       reported = true;
       void send(error, REPORT_STEP['report-unrecorded']); // reason: send() catches its own rejection
       return;
     }
     reloading = true;
+    setPending(true);
     const sent = send(error, 'chunk_failure_reload');
     void Promise.allSettled([sent, flush()]).then(() => { // reason: allSettled never rejects; the page reloads or stays
       // A hold can start while the flush runs (an export began): leave the page be.
       // A second report is sent here, it says why this reload did not happen.
       if (heldFor(onlyThisFileOpen)) {
+        setPending(false);
         void send(error, REPORT_STEP['report-held']); // reason: send() catches its own rejection
         return;
       }
@@ -247,9 +254,11 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
     pendingOnlyThisFile = onlyThisFileOpen;
     const willReload = decideNow(onlyThisFileOpen).decision === 'reload';
     pendingWillReload = willReload;
+    if (willReload) setPending(true);
     void settle().then(() => { // reason: settle() only waits; act() catches its own failures
       pendingWillReload = null;
       if (!leaving) act(error, pendingOnlyThisFile);
+      else setPending(false);
     });
     return willReload;
   }

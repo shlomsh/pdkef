@@ -9,6 +9,7 @@ import {
 import { seedUniqueId } from '#editor/model/ids.ts';
 import type { HistoryElement } from '#editor/model/actionHistory.ts';
 import { cacheRecentFile } from '#lib/drafts/draftStore.ts';
+import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { deriveFileKind, isPdfFile, mimeTypeOf } from '#lib/handoff/fileKind.js';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import type { EditorToolId } from '#lib/app/toolIds.ts';
@@ -104,6 +105,20 @@ async function pictureAsPdf(
   }
 }
 
+/**
+ * PDK-158: a fresh pick a reload would carry until it is stored on the device (a chunk that failed to load reloads
+ * the page before pdf.js accepts the file). Returns the release for this pick; a newer pick replaces it, unmount
+ * releases it. A load failure never releases: a reload already under way must still find the file.
+ */
+function useCarriedPick(tool: EditorToolId) {
+  const releaseRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => releaseRef.current?.(), []);
+  return (selected: File, fresh: boolean) => {
+    if (!fresh) return () => {};
+    return (releaseRef.current = carryOnReload(tool, selected));
+  };
+}
+
 export function useEditorFileSession<TElement extends HistoryElement>(options: EditorFileSessionOptions<TElement>) {
   const { tool, file, pdfDocument, status, draft } = options;
   const optionsRef = useRef(options);
@@ -122,12 +137,11 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   // Every load takes a ticket before preparing its file; one overtaken by a newer load while it prepared stops.
   const prepareTicketRef = useRef(0);
 
+  const carry = useCarriedPick(tool);
   useEffect(() => () => {
     loadIdRef.current++;
     loadControllerRef.current?.cancel();
   }, []);
-
-  const messages = options.messages;
 
   // Core loader shared by fresh picks, launches and draft restore. `bytes` is the source PDF;
   // `preset` seeds restored elements and history. Overlapping calls are ordered by loadPdf.ts: a
@@ -140,6 +154,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   ) => {
     const ticket = ++prepareTicketRef.current;
     const fresh = preset.elements.length === 0 && preset.actionHistory.length === 0;
+    const release = carry(selected, fresh);
     const prepareFile = optionsRef.current.prepareFile;
     // The bytes pdf.js reads: the source bytes unless a picture was turned into a page.
     let pdfBytes: ArrayBuffer | null = null;
@@ -177,7 +192,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
           fileName: selected.name,
           fileType: mimeTypeOf(selected) ?? 'application/pdf', // a picture dropped with no type is still a picture
           fileBytes: bytes,
-        });
+        }).finally(release);
       },
     });
   };
@@ -198,7 +213,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     const acceptsImages = !!optionsRef.current.opensImages;
     const pdfs = Array.from(fileList).filter((f) => isPdfFile(f) || (acceptsImages && deriveFileKind(f) === 'image'));
     if (pdfs.length === 0) {
-      optionsRef.current.setAnnouncement(messages.invalidPdf);
+      optionsRef.current.setAnnouncement(optionsRef.current.messages.invalidPdf);
       return;
     }
     await loadFreshFile(pdfs[0]);

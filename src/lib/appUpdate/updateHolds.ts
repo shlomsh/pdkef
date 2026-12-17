@@ -94,6 +94,29 @@ export function onUpdateHoldChange(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
+let reloadPending = false;
+const reloadPendingListeners = new Set<Listener>();
+
+/**
+ * PDK-158: chunkReload.ts has decided to reload and is waiting out its settle before the flush. Work a
+ * flush would carry (carryOnReload.ts) holds still until then, though the tool has already let go of it.
+ */
+export function setReloadPending(pending: boolean): void {
+  if (pending === reloadPending) return;
+  reloadPending = pending;
+  for (const listener of reloadPendingListeners) listener(pending);
+}
+
+export function isReloadPending(): boolean {
+  return reloadPending;
+}
+
+/** Called with the new value whenever a reload becomes pending or is called off. */
+export function onReloadPendingChange(listener: Listener): () => void {
+  reloadPendingListeners.add(listener);
+  return () => reloadPendingListeners.delete(listener);
+}
+
 /** Registers work to finish (and await) before an update reloads the tab. */
 export function registerBeforeUpdateReload(flush: Flush): () => void {
   flushes.add(flush);

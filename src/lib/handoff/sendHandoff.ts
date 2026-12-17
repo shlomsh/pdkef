@@ -1,8 +1,8 @@
 import { handoffHrefOf, handoffKeyOf } from '../app/toolIds.ts';
 
-/** What travels: one file, or a `files` list in pick order; `from` names the sending tool for a detour. */
+/** What travels: one file, or a `files` list in pick order; `from` names the sending tool for a detour; `unopened`, a pick carried through a reload (carryOnReload.ts). */
 type HandoffFile = { fileName: string; fileType?: string; fileBytes: ArrayBuffer };
-type HandoffPayload = (HandoffFile | { files: HandoffFile[] }) & { from?: string };
+type HandoffPayload = (HandoffFile | { files: HandoffFile[] }) & { from?: string; unopened?: boolean };
 
 interface SendHandoffOptions {
   /** Where to go. Default: the target's page in the registry (src/lib/app/toolIds.ts). A locale edition or a query passes its own. */
