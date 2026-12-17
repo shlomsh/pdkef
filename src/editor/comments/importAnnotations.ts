@@ -200,12 +200,17 @@ const numbersOf = (object: PDFObject | undefined, lookup: (o: PDFObject) => PDFO
 /**
  * Import every `/Highlight`, `/Underline` and non-reply `/Text` of a PDF as elements and strip them (and their popups and
  * legacy PDkef badges) from the file. Encrypted, unreadable or nothing-to-import: the input comes back untouched.
+ * A page list the latest revision lost is repaired (DEBT-55); `report` counts that repair, for a tool whose open has
+ * no other pdf-lib read (Sign's field detection already counts it).
  */
-export async function importStandardAnnotations(bytes: ArrayBuffer): Promise<{ bytes: ArrayBuffer; elements: EditorElement[] }> {
+export async function importStandardAnnotations(
+  bytes: ArrayBuffer,
+  { report = false }: { report?: boolean } = {},
+): Promise<{ bytes: ArrayBuffer; elements: EditorElement[] }> {
   const untouched = { bytes, elements: [] as EditorElement[] };
   try {
     // No metadata update: the same file always strips to the same bytes, so drafts and recents find it again.
-    const { doc } = await openPdfDoc(bytes, { updateMetadata: false });
+    const { doc } = await openPdfDoc(bytes, { updateMetadata: false, repair: true, report });
     const lookup = (o: PDFObject) => doc.context.lookup(o);
     const pdfPages = doc.getPages();
     const rawPages: RawPage[] = [];

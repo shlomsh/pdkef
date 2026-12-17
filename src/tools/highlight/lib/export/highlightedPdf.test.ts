@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, degrees } from '@cantoo/pdf-lib';
 import type { CommentElement, EditorElement, HighlightElement } from '#editor/model/editorModel.ts';
 import { readBackAnnotations } from '#editor/comments/readBack.ts';
+import { reportMaintenanceEvent } from '#lib/telemetry/maintenanceTelemetry.ts';
+import { withLaterRevisionLostPages } from '../../../../test/support/pdfPageTreeFixtures.ts';
 import { exportHighlighted } from './highlightedPdf.ts';
+
+vi.mock('#lib/telemetry/maintenanceTelemetry.ts', { spy: true });
 
 const toBuffer = (bytes: Uint8Array) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
@@ -30,6 +34,16 @@ const absolute = (h: HighlightElement) => h.bands.map((b) => ({
 }));
 
 describe('exportHighlighted', () => {
+  it('exports a PDF whose latest revision lost its page list, and leaves the report to the open (DEBT-55)', async () => {
+    vi.mocked(reportMaintenanceEvent).mockClear();
+    const lost = toBuffer(withLaterRevisionLostPages(new Uint8Array(await twoPagePdf())));
+    const out = await exportHighlighted(lost, [plain, underline] as EditorElement[]);
+    expect((await PDFDocument.load(out)).getPageCount()).toBe(2);
+    const { elements } = await readBackAnnotations(toBuffer(out));
+    expect(elements.filter((e) => e.type === 'highlight').map((e) => e.pageIndex).sort()).toEqual([0, 1]);
+    expect(vi.mocked(reportMaintenanceEvent).mock.calls.filter(([event]) => event.name === 'pdf_page_tree')).toHaveLength(0);
+  });
+
   it('writes highlights that read back with the same color, style, opacity, page and bands', async () => {
     const out = await exportHighlighted(await twoPagePdf(), [plain, underline] as EditorElement[]);
     const { elements } = await readBackAnnotations(toBuffer(out));

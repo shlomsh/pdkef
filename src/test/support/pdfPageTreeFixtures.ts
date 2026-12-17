@@ -74,7 +74,8 @@ export const twoRoots = () =>
  * trailer's /Encrypt and /ID, so an encrypted file stays encrypted.
  */
 export function withLaterRevisionLostPages(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
-  const first = new TextDecoder('latin1').decode(bytes);
+  // One char per byte: TextDecoder('latin1') is windows-1252 and would rewrite 0x80-0x9F inside binary streams.
+  const first = Array.from(bytes, (b) => String.fromCharCode(b)).join('');
   const last = (re: RegExp) => [...first.matchAll(re)].at(-1);
   const prev = Number(last(/startxref\s+(\d+)/g)![1]);
   const num = Number(last(/\/Size\s+(\d+)/g)![1]);

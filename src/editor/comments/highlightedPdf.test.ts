@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PDFDocument } from '@cantoo/pdf-lib';
 import type { CommentElement, HighlightElement } from '../model/editorModel.ts';
 import { buildHighlightedPdf, YELLOW } from '../../test/support/highlightedPdf.js';
+import { withLaterRevisionLostPages } from '../../test/support/pdfPageTreeFixtures.ts';
+import { reportMaintenanceEvent } from '#lib/telemetry/maintenanceTelemetry.ts';
 import { importStandardAnnotations } from './importAnnotations.ts';
+
+vi.mock('#lib/telemetry/maintenanceTelemetry.ts', { spy: true });
+const pageTreeEvents = () => vi.mocked(reportMaintenanceEvent).mock.calls.filter(([event]) => event.name === 'pdf_page_tree');
 
 const toBuffer = (bytes: Uint8Array) => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 const LINE = 'A line of text a student would highlight';
@@ -31,3 +37,23 @@ describe('buildHighlightedPdf: Sign reads the fixture back through importAnnotat
     expect(c).toMatchObject({ comment: 'Check this', commentedAt: Date.UTC(2026, 10, 1, 9, 0, 0), anchor: { kind: 'element', elementId: elements[0].id } });
   });
 });
+
+describe('importStandardAnnotations: a PDF whose latest revision lost its page list (DEBT-55)', () => {
+  beforeEach(() => vi.mocked(reportMaintenanceEvent).mockClear());
+  const lostPages = async () => toBuffer(withLaterRevisionLostPages(
+    await buildHighlightedPdf({ lines: [{ text: LINE, y: 700 }], highlights: [{ line: LINE, contents: 'Check this' }] }),
+  ));
+
+  it('reads its highlights back and hands back a file whose pages pdf-lib can count, reporting nothing by default', async () => {
+    const { elements, bytes } = await importStandardAnnotations(await lostPages());
+    expect(elements.map((e) => e.type)).toEqual(['highlight', 'comment']);
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1);
+    expect(pageTreeEvents()).toHaveLength(0);
+  });
+
+  it('reports the repair once when asked to', async () => {
+    await importStandardAnnotations(await lostPages(), { report: true });
+    expect(pageTreeEvents()).toHaveLength(1);
+  });
+});
+
