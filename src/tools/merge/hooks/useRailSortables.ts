@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { RefObject } from 'preact';
 import Sortable from 'sortablejs';
 import railStyles from '../components/MergeRail.module.css';
+import docStyles from '../components/MergeDocument.module.css';
 import { RAIL_ANIMATION_MS, TOUCH_HOLD_DELAY_MS, TOUCH_START_THRESHOLD_PX } from '../lib/sortableOptions.ts';
 
 interface Options {
@@ -55,6 +56,11 @@ export function useRailSortables({ listRef, chipListRef, hasFiles, canReorderFil
   // own - the whole chip is the handle. Give a finger enough movement before
   // cancelling the delayed pickup; the old 5px threshold made an ordinary
   // thumb drift turn into a click before Sortable could start.
+  // MERGE-28: forceFallback, as in the page grid. In Sortable's native-drag
+  // mode it overrides touchStartThreshold to 1 and floors it by the device
+  // pixel ratio to 0, so any drift during the hold cancelled the pickup and
+  // our threshold never applied. fallbackOnBody keeps the dragged chip out of
+  // the row's horizontal scroller and fade mask, which would clip it.
   useEffect(() => {
     if (!chipListRef.current) return undefined;
     chipSortableRef.current?.destroy();
@@ -65,6 +71,12 @@ export function useRailSortables({ listRef, chipListRef, hasFiles, canReorderFil
       delay: TOUCH_HOLD_DELAY_MS,
       delayOnTouchOnly: true,
       touchStartThreshold: TOUCH_START_THRESHOLD_PX,
+      forceFallback: true,
+      fallbackOnBody: true,
+      fallbackTolerance: 4,
+      ghostClass: docStyles['chip-is-ghost'],
+      chosenClass: docStyles['chip-is-chosen'],
+      dragClass: docStyles['chip-is-dragging'],
       // A press on a chip's remove button never starts a drag, and its click
       // still fires.
       filter: '[data-chip-remove]',

@@ -147,6 +147,32 @@
   cursor: grabbing;
 }
 
+/* MERGE-28: a held chip says so, and the slot it will drop into reads as an
+   empty place, as in the page grid. */
+.chip-is-chosen .chip-pill {
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+}
+
+.chip-is-ghost .chip-pill {
+  background: transparent;
+  /* An outline, not a border, so the slot keeps the chip's exact size. */
+  outline: 2px dashed var(--color-primary);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+.chip-is-ghost .chip-pill > * {
+  visibility: hidden;
+}
+
+.chip-is-dragging {
+  cursor: grabbing;
+}
+
+.chip-is-dragging .chip-pill {
+  box-shadow: var(--shadow-lg);
+}
+
 .chip-pill {
   display: flex;
   align-items: center;

@@ -130,6 +130,52 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     if (touchContext) await touchContext.close();
   });
 
+  test('a press-and-hold with a drifting thumb picks a file chip up and drops it after its neighbour (MERGE-28)', async ({ browser }, testInfo) => {
+    // CDP touch events are Chromium-only; the iPhone itself is checked by hand.
+    test.skip(testInfo.project.name !== 'chromium', 'drives touch through CDP');
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
+    const work = await context.newPage();
+    await work.goto('/merge/');
+    await waitForIsland(work);
+
+    const files = await Promise.all(['alpha.pdf', 'beta.pdf'].map(async (name) => ({
+      name,
+      mimeType: 'application/pdf',
+      buffer: await makePdfBuffer(name),
+    })));
+    await work.locator('input[type="file"]').setInputFiles(files);
+
+    const chips = work.locator('[data-testid="chip-row"] > li[data-chip]');
+    await expect(chips).toHaveCount(2);
+    await expect(chips.first()).toContainText('alpha');
+    const from = await chips.first().boundingBox();
+    const to = await chips.nth(1).boundingBox();
+    if (!from || !to) throw new Error('chip has no bounding box');
+
+    const cdp = await context.newCDPSession(work);
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+    });
+    const x0 = from.x + from.width / 2;
+    const y = from.y + from.height / 2;
+    await touch('touchStart', x0, y);
+    // An ordinary thumb is never perfectly still during the hold: a few
+    // pixels of drift must not cancel the pickup. Once the hold ends, the
+    // chip says it is held.
+    await touch('touchMove', x0 + 2, y + 2);
+    await expect(chips.first()).toHaveClass(/chip-is-chosen/);
+    const xEnd = to.x + to.width - 4;
+    for (let step = 1; step <= 12; step += 1) {
+      await touch('touchMove', x0 + ((xEnd - x0) * step) / 12, y);
+    }
+    await touch('touchEnd', xEnd, y);
+
+    await expect(chips.first()).toContainText('beta');
+    await expect(chips.nth(1)).toContainText('alpha');
+    await context.close();
+  });
+
   test("a tap on a page reveals that page's 44px controls, and only that page's", async ({ page, browser }, testInfo) => {
     // There is no Edit pages mode any more (Shlomi, 2026-09-13): a tap on a
     // page cell reveals that cell's own rotate/skip/open cluster, and
