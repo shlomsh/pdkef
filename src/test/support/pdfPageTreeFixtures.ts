@@ -67,6 +67,37 @@ export const twoRoots = () =>
       6: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     }),
   );
+/**
+ * The shape production sends (Sign 2026-11-17, Merge 2026-12-16): a later revision writes a new catalog object without
+ * /Pages and makes it the Root. pdf.js falls back to the earlier revision's catalog and shows every page; pdf-lib
+ * reads the latest Root and throws at `getPageCount()`. Each page says its own number ("Page 1"...), so a test can
+ * tell which page an export changed.
+ */
+export const laterRevisionLostPages = () => {
+  const text = (n: number) => `BT /F1 24 Tf 40 200 Td (Page ${n}) Tj ET`;
+  const stream = (content: string) => `<< /Length ${content.length} >>\nstream\n${content}\nendstream`;
+  const page = (w: number, contents: number) =>
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} 500] /Resources << /Font << /F1 6 0 R >> >> /Contents ${contents} 0 R >>`;
+  const first = new TextDecoder('latin1').decode(
+    buildPdf({
+      1: '<< /Type /Catalog /Pages 2 0 R >>',
+      2: '<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>',
+      3: page(200, 7),
+      4: page(300, 8),
+      5: page(400, 9),
+      6: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+      7: stream(text(1)),
+      8: stream(text(2)),
+      9: stream(text(3)),
+    }),
+  );
+  const prev = Number(/startxref\n(\d+)/.exec(first)![1]);
+  const offset = first.length;
+  const body = `${first}10 0 obj\n<< /Type /Catalog >>\nendobj\n`;
+  const xref = `xref\n10 1\n${String(offset).padStart(10, '0')} 00000 n \ntrailer\n<< /Size 11 /Root 10 0 R /Prev ${prev} >>\nstartxref\n${body.length}\n%%EOF\n`;
+  return latin1(body + xref);
+};
+
 /** The page tree object is gone (e.g. its object stream was unreadable): only loose /Page objects remain. */
 export const noRoot = () => {
   const o = base({ 1: '<< /Type /Catalog /Pages 2 0 R >>' });

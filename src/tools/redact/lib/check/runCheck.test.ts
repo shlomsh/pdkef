@@ -15,6 +15,7 @@ vi.mock('pdfjs-dist', { spy: true });
 
 import { runSavedFileCheck } from './runCheck.ts';
 import { pdfLibCannotParse } from '../../../../test/support/pdfLibCannotParse.ts';
+import { laterRevisionLostPages } from '../../../../test/support/pdfPageTreeFixtures.ts';
 
 const blackout = (pageIndex: number, row: number, width?: number): CheckBox => ({ pageIndex, type: 'blackout', ...boxAroundLine(row, width) });
 
@@ -177,6 +178,19 @@ describe('runSavedFileCheck', () => {
       const out = await runSavedFileCheck({ originalDoc: doc, originalBytes, savedBytes, boxes: [blackout(0, 0)], extraTerms: [], picturePages: [0] });
       expect(out.traces.original).toMatchObject({ title: null, attachments: [], thumbnails: [], pageDetails: [], pieceInfo: false });
       expect(out.traces.saved.title).toBe('Saved title');
+    } finally {
+      await close();
+    }
+  });
+
+  it('reads the original\'s traces when its latest revision lost the page list (DEBT-55)', async () => {
+    const originalBytes = laterRevisionLostPages();
+    const savedBytes = await buildPdf([{}, {}, {}]);
+    const { doc, close } = await openOriginal(originalBytes, PDFJS_WASM_URL);
+    try {
+      const out = await runSavedFileCheck({ originalDoc: doc, originalBytes, savedBytes, boxes: [], extraTerms: [], picturePages: [] });
+      expect(out.context.original).toHaveLength(3);
+      expect(out.traces.original.pageDetails).toEqual([]);
     } finally {
       await close();
     }

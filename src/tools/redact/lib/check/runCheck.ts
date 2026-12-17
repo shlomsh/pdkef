@@ -120,10 +120,12 @@ export async function runSavedFileCheck({
 
     const context = { original, boxes, saved, measure };
     const terms = uniqueTerms([...coveredTerms(coveredPages), ...extraTerms]);
-    const readTraces = async (bytes: Uint8Array) =>
-      readDocumentTraces((await openPdfDoc(bytes, { updateMetadata: false, fast: true })).doc);
+    // The original may have lost its page list (DEBT-55): repair it, quietly, since its open already reported it.
+    // The saved file is our own output and opens as it is.
+    const readTraces = async (bytes: Uint8Array, repair = false) =>
+      readDocumentTraces((await openPdfDoc(bytes, { updateMetadata: false, fast: true, repair, report: false })).doc);
     // A file pdf-lib cannot parse was saved as pictures only; it has no traces to read, so the check runs against the saved file alone.
-    const originalTraces = await readTraces(originalBytes).catch((error: unknown) => {
+    const originalTraces = await readTraces(originalBytes, true).catch((error: unknown) => {
       if (error instanceof PdfParseFailed) return NO_TRACES;
       throw error;
     });

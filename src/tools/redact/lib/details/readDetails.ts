@@ -11,6 +11,7 @@ export async function readDetails(bytes: ArrayBuffer): Promise<DocumentTraces> {
     import('#lib/pdf/openPdfDoc.ts'),
     import('../documentTraces.js'),
   ]);
-  const { doc } = await openPdfDoc(bytes, { updateMetadata: false, fast: true });
+  // The one Redact read that reports a repaired page list (DEBT-55): it runs once per open, the other reads stay quiet.
+  const { doc } = await openPdfDoc(bytes, { updateMetadata: false, fast: true, repair: true });
   return readDocumentTraces(doc);
 }

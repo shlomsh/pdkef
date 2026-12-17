@@ -10,6 +10,7 @@ import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { MAX_CANVAS_AREA, RASTER_SCALE } from '#editor/adapters/pdf/rasterPage.js';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
+import { laterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
 
 beforeAll(() => {
   pointAtLegacyWorker(pdfjs);
@@ -517,5 +518,18 @@ describe('redactPdf: brush strokes', () => {
       expect(h / pages[1].height).toBeCloseTo(0.2, 5);
       for (const i of [0, 2, 3, 4]) expect(blackouts(pages[i])).toHaveLength(0);
     });
+  });
+});
+
+// DEBT-55: production sends PDFs whose latest revision lost the catalog's /Pages. pdf.js shows them from the earlier
+// revision, so Redact opens one; the export repairs pdf-lib's page list and covers the page the person marked.
+describe('redactPdf: a PDF whose latest revision lost its page list', () => {
+  it('saves every page, the marked one as a picture and the others untouched', async () => {
+    const { blob } = await redactPdf(laterRevisionLostPages(), [
+      { id: 'r1', type: 'blackout', pageIndex: 1, left: 10, top: 10, width: 30, height: 20, color: '#000000' },
+    ]);
+    const details = await getPdfDocDetails(blob);
+    expect(details.pageSizes).toEqual([[200, 500], [300, 500], [400, 500]]);
+    expect(details.pageTexts).toEqual(['Page 1', '', 'Page 3']);
   });
 });

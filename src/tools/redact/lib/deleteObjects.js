@@ -35,7 +35,8 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
   // updateMetadata: false so pdf-lib does not itself stamp a new
   // Producer/ModDate into the Info dict on save - an untouched
   // export keeps the source's Info as it came, not pdf-lib's own something.
-  const { doc } = await openPdfDoc(file, { updateMetadata: false });
+  // repair: a page list the latest revision lost is rebuilt (DEBT-55); the details read already reported it.
+  const { doc } = await openPdfDoc(file, { updateMetadata: false, repair: true, report: false });
 
   const byPage = new Map();
   for (const deletion of deletions) {
@@ -505,6 +506,17 @@ function collectRefs(object, out) {
 }
 
 /**
+ * The source a delete preview is built from: the file the person opened, its lost page list repaired (DEBT-55).
+ * Not reported: the details read already counted that repair for this open.
+ *
+ * @param {ArrayBuffer|Uint8Array} bytes
+ * @returns {Promise<PDFDocument>}
+ */
+export async function openPreviewSource(bytes) {
+  return (await openPdfDoc(bytes, { repair: true, report: false })).doc;
+}
+
+/**
  * Builds a standalone, single-page PDF that previews what one page will look
  * like once the given spans are deleted, for the on-screen canvas to render
  * before the user downloads anything (RED-13: "what you see is what you
@@ -636,7 +648,7 @@ export function spliceOut(bytes, ranges) {
  * @returns {Promise<Array>} objects carrying `rect` in page percentages
  */
 export async function listDeletableObjects(file) {
-  const { doc } = await openPdfDoc(file);
+  const { doc } = await openPdfDoc(file, { repair: true, report: false });
   const all = [];
   for (let i = 0; i < doc.getPageCount(); i += 1) {
     try {

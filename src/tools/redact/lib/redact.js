@@ -220,7 +220,8 @@ export async function assemble(sourceDoc, covered, options = {}) {
  */
 export async function redactPdf(file, elements, onProgress, options = {}) {
   options.trace?.phase('parse');
-  const { doc: sourceDoc, bytes } = await openPdfDoc(file, { updateMetadata: false });
+  // repair: a page list the latest revision lost is rebuilt (DEBT-55); the details read already reported it.
+  const { doc: sourceDoc, bytes } = await openPdfDoc(file, { updateMetadata: false, repair: true, report: false });
 
   // We need pdf.js to render pages to an image canvas for flattening
   const pdfjs = await getPdfjs();
