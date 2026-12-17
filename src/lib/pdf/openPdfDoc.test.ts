@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openPdfDoc } from './openPdfDoc';
+import { openPdfDoc, toolIdForPath } from './openPdfDoc';
 import { catalogWithoutType, healthy, noPagesKey, withLaterRevisionLostPages } from '../../test/support/pdfPageTreeFixtures';
 
 const fixture = (name: string) => new Uint8Array(readFileSync(new URL(`../__fixtures__/encrypted/${name}.pdf`, import.meta.url)));
@@ -113,5 +113,21 @@ describe('openPdfDoc', () => {
     const opened = await openPdfDoc(encryptedNoPages(), { encryption: 'ignore' });
     expect(opened.doc.isEncrypted).toBe(true);
     await expect(openPdfDoc(encryptedNoPages(), { encryption: 'ignore', repair: true })).rejects.toThrow();
+  });
+});
+
+describe('toolIdForPath (DEBT-55)', () => {
+  it('names the island of a tool page in any edition, and nothing off a tool page', () => {
+    expect(toolIdForPath('/sign/')).toBe('sign');
+    expect(toolIdForPath('/he/sign/')).toBe('sign');
+    expect(toolIdForPath('/fil/merge/')).toBe('merge');
+    expect(toolIdForPath('/prs-af/redact/')).toBe('redact');
+    expect(toolIdForPath('/zh-hans/compress/')).toBe('compress');
+    expect(toolIdForPath('/rotate-pdf/')).toBe('edit-pdf');
+    expect(toolIdForPath('/extract-pdf-pages/')).toBe('split');
+    expect(toolIdForPath('/compress-image/')).toBe('compress-image');
+    expect(toolIdForPath('/')).toBeUndefined();
+    expect(toolIdForPath('/drive/')).toBeUndefined();
+    expect(toolIdForPath('/blog/sign/')).toBeUndefined();
   });
 });

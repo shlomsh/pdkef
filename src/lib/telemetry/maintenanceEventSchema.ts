@@ -15,8 +15,9 @@
  * detection, no count, no message, nothing from a document.
  */
 
-// No imports, and none may be added: `api/report.ts` loads this file in the
-// deployed function (see errorReportSchema.ts and functionImports.test.js).
+// The one import is `toolIds.js` (ARCH-38), itself import-free: `api/report.ts` loads this file in the
+// deployed function (see errorReportSchema.ts and functionImports.test.js), where a `.ts` specifier fails.
+import { TOOL_IDS, type ToolId } from '../app/toolIds.js';
 
 /** @testSeam */
 export const EXPORT_DURATION_BUCKETS = ['under_1s', 'under_5s', 'under_30s', '30s_or_more'] as const;
@@ -134,6 +135,8 @@ type PdfPageTreeProperties = Readonly<{
   outcome: 'repaired' | 'failed';
   shape: PageTreeShape;
   roots: PageTreeRoots;
+  /** The tool whose page it ran on (DEBT-55); absent off a tool page and from builds before it. */
+  tool?: ToolId;
 }>;
 
 type SignExportProperties =
@@ -208,12 +211,15 @@ function parseDetection(p: Record<string, unknown>): FormDetectionProperties | n
 }
 
 function parsePageTree(p: Record<string, unknown>): PdfPageTreeProperties | null {
-  if (!exactKeys(p, ['outcome', 'shape', 'roots'])) return null;
+  const keys = ['outcome', 'shape', 'roots'];
+  if (!exactKeys(p, 'tool' in p ? [...keys, 'tool'] : keys)) return null;
   if (!has(PAGE_TREE_OUTCOMES, p.outcome) || !has(PAGE_TREE_SHAPES, p.shape) || !has(PAGE_TREE_ROOTS, p.roots)) return null;
+  if ('tool' in p && !has(TOOL_IDS, p.tool)) return null;
   return Object.freeze({
     outcome: p.outcome as PdfPageTreeProperties['outcome'],
     shape: p.shape as PageTreeShape,
     roots: p.roots as PageTreeRoots,
+    ...('tool' in p ? { tool: p.tool as ToolId } : {}),
   });
 }
 
@@ -283,6 +289,6 @@ export function parseMaintenanceEvent(value: unknown): MaintenanceEvent | null {
  */
 export function maintenanceEventField(event: MaintenanceEvent, engine: string): string {
   const p = event.properties as Record<string, string>;
-  const detail = [p.field_count_bucket, p.page_kind, p.shape, p.roots, p.duration_bucket, p.error_code, p.reason, p.missed, p.long_edge, p.missing].filter(Boolean);
+  const detail = [p.field_count_bucket, p.page_kind, p.shape, p.roots, p.tool, p.duration_bucket, p.error_code, p.reason, p.missed, p.long_edge, p.missing].filter(Boolean);
   return [event.name, p.outcome, ...detail, engine].join('|');
 }

@@ -230,6 +230,14 @@ describe('pdf_page_tree', () => {
     expect(parseMaintenanceEvent({ name: 'pdf_page_tree', properties: { outcome: 'repaired', shape: 'no_pages_key' } })).toBeNull();
     expect(parseMaintenanceEvent({ name: 'pdf_page_tree', properties: { outcome: 'failure', error_code: 'cancelled' } })).toBeNull();
   });
+
+  it('takes the tool off the registry, and still takes an event without one from an older build', () => {
+    const withTool = { name: 'pdf_page_tree', properties: { outcome: 'repaired', shape: 'no_pages_key', roots: 'one', tool: 'redact' } };
+    expect(parseMaintenanceEvent(withTool)).toEqual(withTool);
+    expect(parseMaintenanceEvent(pageTree('repaired', 'no_pages_key', 'one'))).not.toBeNull();
+    expect(parseMaintenanceEvent({ ...withTool, properties: { ...withTool.properties, tool: 'paint' } })).toBeNull();
+    expect(parseMaintenanceEvent({ ...withTool, properties: { ...withTool.properties, tool: 3 } })).toBeNull();
+  });
 });
 
 describe('scan_camera_photo', () => {
@@ -264,6 +272,10 @@ describe('maintenanceEventField', () => {
   it('page tree', () => {
     const e = parseMaintenanceEvent(pageTree('repaired', 'no_pages_key', 'one'))!;
     expect(maintenanceEventField(e, 'chromium-140')).toBe('pdf_page_tree|repaired|no_pages_key|one|chromium-140');
+  });
+  it('page tree, per tool', () => {
+    const e = parseMaintenanceEvent({ name: 'pdf_page_tree', properties: { outcome: 'failed', shape: 'no_pages_key', roots: 'none', tool: 'compress' } })!;
+    expect(maintenanceEventField(e, 'ios-26')).toBe('pdf_page_tree|failed|no_pages_key|none|compress|ios-26');
   });
   it('export failure', () => {
     const e = parseMaintenanceEvent(exportFailure('under_5s', 'processing_failed'))!;

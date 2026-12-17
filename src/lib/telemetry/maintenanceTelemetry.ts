@@ -12,6 +12,7 @@
 import { sendToSink } from './analyticsSink.ts';
 import { sendBeacon } from './errorReport';
 import { isAbortError } from '../output/abort.js';
+import type { ToolId } from '../app/toolIds';
 import {
   parseMaintenanceEvent,
 } from './maintenanceEventSchema';
@@ -145,20 +146,21 @@ export function signFormDetectionUnavailable(): MaintenanceEvent {
 /**
  * A PDF's page list was rebuilt from its surviving page tree (DEBT-54). Only
  * one root can be adopted, so `roots` is always 'one'. The shape and the root
- * count are structure facts decided on the device, never document content.
+ * count are structure facts decided on the device, never document content; the
+ * tool is the page it ran on, when it ran on a tool's page (DEBT-55).
  */
-export function pdfPageTreeRepaired(shape: PageTreeShape): MaintenanceEvent {
+export function pdfPageTreeRepaired(shape: PageTreeShape, tool?: ToolId): MaintenanceEvent {
   return Object.freeze({
     name: 'pdf_page_tree',
-    properties: Object.freeze({ outcome: 'repaired', shape, roots: 'one' }),
+    properties: Object.freeze({ outcome: 'repaired', shape, roots: 'one', ...(tool && { tool }) }),
   });
 }
 
 /** The page list could not be rebuilt: no root to adopt, or several to choose between. */
-export function pdfPageTreeFailed(shape: PageTreeShape, roots: PageTreeRoots): MaintenanceEvent {
+export function pdfPageTreeFailed(shape: PageTreeShape, roots: PageTreeRoots, tool?: ToolId): MaintenanceEvent {
   return Object.freeze({
     name: 'pdf_page_tree',
-    properties: Object.freeze({ outcome: 'failed', shape, roots }),
+    properties: Object.freeze({ outcome: 'failed', shape, roots, ...(tool && { tool }) }),
   });
 }
 

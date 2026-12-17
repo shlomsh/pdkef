@@ -196,6 +196,13 @@ describe('page tree events', () => {
     expect(event.properties).toEqual({ outcome: 'failed', shape: 'no_pages_key', roots: 'several' });
     expect(parseMaintenanceEvent(event)).toEqual(event);
   });
+  it('names the tool it ran in, when it has one (DEBT-55)', () => {
+    const repaired = pdfPageTreeRepaired('no_pages_key', 'redact');
+    expect(repaired.properties).toEqual({ outcome: 'repaired', shape: 'no_pages_key', roots: 'one', tool: 'redact' });
+    expect(parseMaintenanceEvent(repaired)).toEqual(repaired);
+    expect(pdfPageTreeFailed('no_pages_key', 'none', 'compress').properties).toMatchObject({ tool: 'compress' });
+    expect(pdfPageTreeRepaired('no_pages_key', undefined).properties).not.toHaveProperty('tool');
+  });
 });
 
 describe('scanCameraPhoto (SCAN-16)', () => {

@@ -17,6 +17,7 @@ import { diagnosePageTree, repairCatalogType, repairPageParents, repairPageTree 
 import { parsePace } from './pdfLibPace.ts';
 import { reportError } from '../telemetry/errorReport';
 import { beaconMaintenanceTransport, pdfPageTreeFailed, pdfPageTreeRepaired, reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
+import { TOOL_PAGES, type ToolId } from '../app/toolIds';
 
 type PdfLib = typeof import('@cantoo/pdf-lib');
 type Doc = import('@cantoo/pdf-lib').PDFDocument;
@@ -163,6 +164,19 @@ function repairQuietly(doc: Doc, lib: PdfLib) {
   }
 }
 
+/**
+ * The island a page path mounts, in any language edition (`/sign/`, `/he/sign/`, `/prs-af/redact/`); undefined off
+ * a tool page. The page-tree event names it (DEBT-55). It lives here, not in the telemetry every page loads, so
+ * only a page that opens a PDF carries it.
+ * @testSeam
+ */
+export function toolIdForPath(pathname: string): ToolId | undefined {
+  const slug = /^\/(?:[a-z]{2,3}(?:-[a-z]{2,4})?\/)?([^/]+)\/?$/.exec(pathname)?.[1];
+  return TOOL_PAGES.find((p) => p.slug === slug)?.id;
+}
+
+const pageTool = () => (typeof location === 'undefined' ? undefined : toolIdForPath(location.pathname));
+
 /** The repaired document and its bytes, or null when the page list cannot be rebuilt. */
 async function recoverPageTree(doc: Doc, lib: PdfLib, report: boolean) {
   // An encrypted file fails for its own reason; the encryption gate handles it.
@@ -170,11 +184,11 @@ async function recoverPageTree(doc: Doc, lib: PdfLib, report: boolean) {
   const found = diagnosePageTree(doc, lib);
   if (!found) return null;
   if (!repairPageTree(doc, lib)) {
-    if (report) reportMaintenanceEvent(pdfPageTreeFailed(found.shape, found.roots), beaconMaintenanceTransport);
+    if (report) reportMaintenanceEvent(pdfPageTreeFailed(found.shape, found.roots, pageTool()), beaconMaintenanceTransport);
     return null;
   }
   const saved = await doc.save();
   // Counted only once the repaired bytes exist: a save that throws is a failure, reported by the caller.
-  if (report) reportMaintenanceEvent(pdfPageTreeRepaired(found.shape), beaconMaintenanceTransport);
+  if (report) reportMaintenanceEvent(pdfPageTreeRepaired(found.shape, pageTool()), beaconMaintenanceTransport);
   return { doc, bytes: saved, repaired: true, pageCount: doc.getPageCount() };
 }
