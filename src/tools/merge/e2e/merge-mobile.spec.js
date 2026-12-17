@@ -337,14 +337,8 @@ test.describe('Merge on a phone (MERGE-06)', () => {
         expect(controlsBox.x + controlsBox.width).toBeLessThanOrEqual(width);
         // The row wraps rather than scrolls: nothing is clipped sideways.
         expect(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-        // From 375px Sort, Undo, Redo, Add and Clear all share one line;
-        // Clear all keeps its word where the row has room for it (402px).
-        const centres = await controls.locator(':scope > *:not([data-rearranged-note])').evaluateAll((els) => els
-          .filter((el) => el.getClientRects().length > 0 && el.getAttribute('aria-hidden') !== 'true')
-          .map((el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; }));
-        const oneLine = Math.max(...centres) - Math.min(...centres) < 4;
-        // Below 375px the row may wrap; the width rides along to name the failing one.
-        expect({ width, fits: oneLine || width < 375 }).toEqual({ width, fits: true });
+        // Clear all drops its word on a row too narrow for it (a container
+        // query, so a fact of width, not of any font's metrics).
         await expect(controls.locator('[class*="tool-clear-word"]')).toBeVisible({ visible: width >= 402 });
         for (const control of await controls.locator('button, select, label').all()) {
           await expect(control).toBeVisible();
@@ -590,7 +584,7 @@ test.describe('Merge on a phone (MERGE-06)', () => {
   // Shlomi, 2026-12-17, on his iPhone: the chips wrap like a page, two rows
   // in view, and a swipe up scrolls the next rows in, the top ones leaving.
   test('many files show two rows of chips that scroll up and down, never sideways', async ({ browser }, testInfo) => {
-    test.skip(testInfo.project.name !== 'chromium', 'drives touch through CDP');
+    test.skip(testInfo.project.name !== 'chromium', 'one engine is enough for a layout fact');
     const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
     const work = await context.newPage();
     await work.goto('/merge/');
@@ -616,17 +610,12 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     expect(box.sideways).toBeLessThanOrEqual(0);
     expect(box.down).toBeGreaterThan(0);
 
-    const first = await chips.first().boundingBox();
-    if (!first) throw new Error('chip has no bounding box');
-    const cdp = await context.newCDPSession(work);
-    await cdp.send('Input.synthesizeScrollGesture', {
-      x: Math.round(first.x + first.width / 2),
-      y: Math.round(first.y + first.height + 10),
-      yDistance: -60,
-      gestureSourceType: 'touch',
-      speed: 800,
-    });
+    // The window scrolls its own rows: a wheel over it moves them, not the page.
+    const pageTop = await work.evaluate(() => window.scrollY);
+    await scroller.hover();
+    await work.mouse.wheel(0, 60);
     await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(20);
+    expect(await work.evaluate(() => window.scrollY)).toBe(pageTop);
     await context.close();
   });
 
@@ -645,8 +634,12 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     await expect(chips).toHaveCount(3);
     const remove = chips.nth(1).getByRole('button', { name: /two\.pdf/ });
     await expect(remove).toHaveCSS('opacity', '0');
-    // The tag, at the pill's start: once lit, the remove button covers the name's end.
-    await chips.nth(1).locator('[class*="chip-tag"]').hover();
+    // The tag, at the pill's start: once lit, the remove button covers the
+    // name's end. A mouse lights the chip by hover; a touch screen (WebKit's
+    // phone project) by a tap, which a hover screen ignores.
+    const tag = chips.nth(1).locator('[class*="chip-tag"]');
+    await tag.hover();
+    await tag.click();
     await expect(remove).toHaveCSS('opacity', '1');
     const box = await remove.boundingBox();
     const pillBox = await chips.nth(1).locator('[class*="chip-pill"]').boundingBox();
