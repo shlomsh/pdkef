@@ -10,6 +10,7 @@ const MiB = 1024 * 1024;
 export function sizeBand(byteLength: number): OpenSize {
   if (byteLength < MiB) return 'under_1mb';
   if (byteLength < 10 * MiB) return 'under_10mb';
+  if (byteLength < 25 * MiB) return 'under_25mb';
   if (byteLength < 50 * MiB) return 'under_50mb';
   return 'over_50mb';
 }

@@ -61,6 +61,7 @@ export function hasIndexedDB() {
 // A hung open or transaction would leave the tool waiting forever (PDK-147); after this long the call
 // rejects like any other storage failure, which every caller already handles.
 const IDB_DEADLINE_MS = 10_000;
+const MiB = 1024 * 1024;
 
 function openDb(): Promise<IDBDatabase> {
   const began = performance.now();
@@ -153,13 +154,17 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
   // At the deadline the report also says how much was written and whether our work had finished (so the commit is slow).
   let workDone = false;
   let seen = { writes: 0, deletes: 0, putBytes: 0 };
-  const stall = watchStep(
+  const t0 = performance.now();
+  let fired = false;
+  // One watch per allowance. A later one counts from `t0` (its clock's first read), so elapsed and away stay true.
+  const watch = (limitMs: number, now?: () => number) => watchStep(
     'drafts',
     'stall_idb_tx',
-    new DraftStoreTransactionStalled({ limitMs: IDB_DEADLINE_MS, store: STORE_NAME, mode }),
-    undefined,
-    () => ({ writes: seen.writes, deletes: seen.deletes, put_bytes: seen.putBytes, work_done: workDone }),
+    new DraftStoreTransactionStalled({ limitMs, store: STORE_NAME, mode }),
+    now,
+    () => { fired = true; return { writes: seen.writes, deletes: seen.deletes, put_bytes: seen.putBytes, work_done: workDone }; },
   );
+  let stall = watch(IDB_DEADLINE_MS);
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, mode);
@@ -173,7 +178,15 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
         })
         // expected: forwards the error to the transaction promise rejection
         .catch(reject)
-        .finally(() => { workDone = true; });
+        .finally(() => {
+          workDone = true;
+          // A big file takes the browser longer to commit: 1 s more per MiB put, counted from the start. Never after a report.
+          const mib = Math.floor(seen.putBytes / MiB);
+          if (mib < 1 || fired) return;
+          stall.done();
+          let first = true;
+          stall = watch(IDB_DEADLINE_MS + 1000 * mib, () => (first ? ((first = false), t0) : performance.now()));
+        });
       tx.oncomplete = () => resolve(result);
       tx.onabort = () => reject(tx.error);
       tx.onerror = () => reject(tx.error);

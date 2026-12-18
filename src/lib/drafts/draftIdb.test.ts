@@ -83,12 +83,72 @@ describe('draftIdb', () => {
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real IndexedDB transaction is slow on demand, and a slow commit is the case under test.
       vi.stubGlobal('indexedDB', { open: () => { const r: Record<string, unknown> = {}; queueMicrotask(() => { r.result = db; (r.onsuccess as () => void)(); }); return r; } });
       const saving = withStore('readwrite', (store) => { store.put({ tool: 'redact', bytes: new Uint8Array(2 * 1024 * 1024) }); });
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(12_000); // 10 s plus 1 s per MiB put
       expect(puts).toHaveLength(1);
       const stalled = vi.mocked(reportError).mock.calls.find(([, , step]) => step === 'stall_idb_tx')?.[1] as { facts: Record<string, unknown> };
       expect(stalled.facts).toMatchObject({ writes: 1, deletes: 0, put_bytes: 'under_10mb', work_done: true });
       (tx.oncomplete as () => void)();
       await saving;
+    });
+
+    describe('the allowance grows with what a save puts', () => {
+      const MiB = 1024 * 1024;
+      const slowCommit = () => {
+        const tx: Record<string, unknown> = { objectStore: () => ({ put: () => {} }) };
+        const db = { transaction: () => tx, close: () => {} };
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real IndexedDB transaction is slow on demand, and a slow commit is the case under test.
+        vi.stubGlobal('indexedDB', { open: () => { const r: Record<string, unknown> = {}; queueMicrotask(() => { r.result = db; (r.onsuccess as () => void)(); }); return r; } });
+        return tx;
+      };
+      const stalls = () => vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'stall_idb_tx');
+      const put = (mib: number) => (store: IDBObjectStore) => { store.put({ bytes: new Uint8Array(mib * MiB) }); };
+
+      it('reports nothing for a 30 MiB put whose commit takes 15 s', async () => {
+        vi.useFakeTimers();
+        const tx = slowCommit();
+        const saving = withStore('readwrite', put(30));
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(stalls()).toHaveLength(0);
+        (tx.oncomplete as () => void)();
+        await saving;
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(stalls()).toHaveLength(0);
+      });
+
+      it('reports once at 40 s, with the whole allowance as its limit, for a 30 MiB put whose commit never finishes', async () => {
+        vi.useFakeTimers();
+        slowCommit();
+        void withStore('readwrite', put(30));
+        await vi.advanceTimersByTimeAsync(39_999);
+        expect(stalls()).toHaveLength(0);
+        await vi.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(stalls()).toHaveLength(1);
+        const stalled = stalls()[0][1] as { limitMs: number; facts: Record<string, unknown> };
+        expect(stalled.limitMs).toBe(40_000);
+        expect(stalled.facts).toMatchObject({ put_bytes: 'under_50mb', work_done: true, elapsed_ms: 40_000 });
+      });
+
+      it('still reports a work that never settles at 10 s with a 10 s limit', async () => {
+        vi.useFakeTimers();
+        slowCommit();
+        void withStore('readwrite', () => new Promise<void>(() => {}));
+        await vi.advanceTimersByTimeAsync(10_000);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(stalls()).toHaveLength(1);
+        const stalled = stalls()[0][1] as { limitMs: number; facts: Record<string, unknown> };
+        expect(stalled.limitMs).toBe(10_000);
+        expect(stalled.facts).toMatchObject({ work_done: false });
+      });
+
+      it('keeps the 10 s limit for a put under 1 MiB', async () => {
+        vi.useFakeTimers();
+        slowCommit();
+        void withStore('readwrite', (store) => { store.put({ bytes: new Uint8Array(MiB - 100) }); });
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(stalls()).toHaveLength(1);
+        expect((stalls()[0][1] as { limitMs: number }).limitMs).toBe(10_000);
+      });
     });
 
     it('sizes what is stored without reading it', () => {

@@ -100,7 +100,7 @@ export const ACTIONS = [
 export type ActionName = (typeof ACTIONS)[number];
 
 /** @testSeam */
-export const OPEN_SIZES = ['under_1mb', 'under_10mb', 'under_50mb', 'over_50mb'] as const;
+export const OPEN_SIZES = ['under_1mb', 'under_10mb', 'under_25mb', 'under_50mb', 'over_50mb'] as const;
 /** @testSeam */
 export const OPEN_BYTES = ['received', 'not_received', 'not_sent'] as const;
 export type OpenSize = (typeof OPEN_SIZES)[number];

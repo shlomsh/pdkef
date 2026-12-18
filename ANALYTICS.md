@@ -62,7 +62,7 @@ built files, a scrubbed message); a dropped report is a count only. Error report
 An error our own code raises (a time limit, a stall, a file a library cannot parse) also carries a few
 technical facts that say why: limits and elapsed times, counts, phases, whether the tab was hidden, and
 code-shaped labels. A file's size and its page count go only as bands, never exact: size under 1 MB,
-under 10 MB, under 50 MB or over 50 MB, and pages 0, 1, 2-10, 11-50, 51-200 or over 200. They go on
+under 10 MB, under 25 MB, under 50 MB or over 50 MB, and pages 0, 1, 2-10, 11-50, 51-200 or over 200. They go on
 error reports only, never on the lifecycle events. Facts never carry document content, a file name or
 anything a person typed.
 
@@ -224,3 +224,4 @@ additions if their question remains unanswered:
 | 2026-11-12 | MEM-45: `since` says how long since the first view; `visit` said only how recent the last one was. Browsers seen before this date are seeded from their last visit, so they read younger than they are, never new. | The owner asked for time since the first view; a person back after three months and again yesterday read like two days ago. |
 | 2026-11-23 | Image to PDF counts `tool_operation_failed` on each entry into its error state, like Merge and Split. A picture nothing can decode is still the person's file and is not counted. | The same rule as Merge and Split. |
 | 2026-12-16 | Error reports may carry a file's size and page count as bands (the size bands the open-timeout facts already used, and pages 0, 1, 2-10, 11-50, 51-200, over 200), never exact, on error reports only. Exact byte counts that had shipped on some errors since 2026-12-15 move to the same bands, and pdf.js loading progress goes as a percentage. | A Redact export reported as stalled could not say whether a large file, a slow device or a hidden tab was the cause. A band is enough to tell those apart; an exact size or page count comes closer to describing one person's document. |
+| 2026-12-18 | The 10-50 MB size band splits into 10-25 MB and 25-50 MB. | Slow saves of 10-50 MB files on a person's device were reported; one band was too coarse to tell a large file from a very large one. |
