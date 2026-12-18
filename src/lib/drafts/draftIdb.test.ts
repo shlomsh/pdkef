@@ -141,6 +141,48 @@ describe('draftIdb', () => {
         expect(stalled.facts).toMatchObject({ work_done: false });
       });
 
+      describe('a transaction that has already ended arms no new watch', () => {
+        const listeners = new Set<unknown>();
+        const stubDocument = () => {
+          listeners.clear();
+          // oxlint-disable-next-line landmines/no-test-doubles -- Forced: node has no document, and counting the visibility listeners left behind is the case under test.
+          vi.stubGlobal('document', {
+            visibilityState: 'visible',
+            addEventListener: (_type: string, fn: unknown) => { listeners.add(fn); },
+            removeEventListener: (_type: string, fn: unknown) => { listeners.delete(fn); },
+          });
+        };
+
+        it('when the work rejects after putting 5 MiB', async () => {
+          vi.useFakeTimers();
+          stubDocument();
+          slowCommit();
+          const failed = withStore('readwrite', async (store) => { put(5)(store); throw new Error('work failed'); }).catch((e: Error) => e);
+          expect(await failed).toMatchObject({ message: 'work failed' });
+          await vi.advanceTimersByTimeAsync(60_000);
+          expect(stalls()).toHaveLength(0);
+          expect(listeners.size).toBe(0);
+        });
+
+        it('when the transaction completes before the work settles, the work having put 5 MiB', async () => {
+          vi.useFakeTimers();
+          stubDocument();
+          const tx = slowCommit();
+          let release!: () => void;
+          const saving = withStore('readwrite', async (store) => {
+            put(5)(store);
+            await new Promise<void>((resolve) => { release = resolve; });
+          });
+          await vi.advanceTimersByTimeAsync(0);
+          (tx.oncomplete as () => void)();
+          await saving;
+          release();
+          await vi.advanceTimersByTimeAsync(60_000);
+          expect(stalls()).toHaveLength(0);
+          expect(listeners.size).toBe(0);
+        });
+      });
+
       it('keeps the 10 s limit for a put under 1 MiB', async () => {
         vi.useFakeTimers();
         slowCommit();

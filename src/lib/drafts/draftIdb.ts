@@ -165,6 +165,8 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
     () => { fired = true; return { writes: seen.writes, deletes: seen.deletes, put_bytes: seen.putBytes, work_done: workDone }; },
   );
   let stall = watch(IDB_DEADLINE_MS);
+  // Set once the transaction is over: a work settling after that must not arm a watch nobody would stop.
+  let closed = false;
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, mode);
@@ -182,7 +184,7 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
           workDone = true;
           // A big file takes the browser longer to commit: 1 s more per MiB put, counted from the start. Never after a report.
           const mib = Math.floor(seen.putBytes / MiB);
-          if (mib < 1 || fired) return;
+          if (mib < 1 || fired || closed) return;
           stall.done();
           let first = true;
           stall = watch(IDB_DEADLINE_MS + 1000 * mib, () => (first ? ((first = false), t0) : performance.now()));
@@ -192,6 +194,7 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
       tx.onerror = () => reject(tx.error);
     });
   } finally {
+    closed = true;
     stall.done();
     db.close();
   }
