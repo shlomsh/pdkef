@@ -81,16 +81,21 @@ export function useLinkedHighlight(root: HTMLElement | null): void {
 
     const enter = (event: Event, isPointer: boolean) => {
       // A removed source sends no pointerout/focusout, so its link would stick.
-      if (current && !current.isConnected) { clearLinks(root); current = null; }
+      if (current && !current.isConnected) { clearLinks(root); current = null; pinned = null; }
       const source = sourceOf(root, event.target);
-      if (!source) { clearLinks(root); current = null; pinned = null; return; }
+      if (!source) {
+        // Events off every file never end a light a touch lit (a tapped chip, a
+        // held page): the first Download ready takes focus by itself mid-touch.
+        if (!pinned && root.dataset.linking !== 'hold') { clearLinks(root); current = null; }
+        return;
+      }
       if (blocked()) return;
       if (isPointer) {
         const type = (event as PointerEvent).pointerType;
         if ((type !== 'mouse' && type !== 'pen') || matches('(hover: none)')) return;
       } else if (!keyboardFocus(event.target)) return;
       applyLinks(root, source);
-      current = source;
+      current = source; pinned = null;
     };
     const leave = (event: Event) => {
       // A finger lifting off a tapped chip leaves it; the light stays.

@@ -276,6 +276,28 @@ describe('useLinkedHighlight on a touch screen', () => {
     expect(linked()).toEqual([]);
   });
 
+  // The first Download ready takes focus by itself; a tapped chip lost its light, and its remove button, under the finger.
+  it('focus landing elsewhere by itself leaves the tapped chip lit', () => {
+    tap('chip-a-name');
+    focusIn('elsewhere');
+    expect(phoneRoot().dataset.linking).toBe('row');
+    expect(linked()).toEqual(['chip-a', 'pg-a1', 'pg-a2']);
+  });
+
+  it('a mouse pointer passing over no file leaves the tapped chip lit', () => {
+    tap('chip-a-name');
+    fire('elsewhere', 'pointerover');
+    expect(linked()).toEqual(['chip-a', 'pg-a1', 'pg-a2']);
+  });
+
+  it('a lit chip that is removed lets its pages go at the next event', () => {
+    tap('chip-a');
+    act(() => { q('chip-a').remove(); });
+    focusIn('elsewhere');
+    expect(linked()).toEqual([]);
+    expect(phoneRoot().dataset.linking).toBeUndefined();
+  });
+
   it('a held page lights its chip and its sibling pages until it is let go', async () => {
     await act(async () => { q('pg-a2').setAttribute('data-selected', ''); });
     expect(phoneRoot().dataset.linking).toBe('hold');
@@ -283,6 +305,21 @@ describe('useLinkedHighlight on a touch screen', () => {
     await act(async () => { q('pg-a2').removeAttribute('data-selected'); });
     expect(linked()).toEqual([]);
     expect(phoneRoot().dataset.linking).toBeUndefined();
+  });
+
+  it('focus landing elsewhere by itself leaves a held page lit', async () => {
+    await act(async () => { q('pg-a2').setAttribute('data-selected', ''); });
+    focusIn('elsewhere');
+    expect(phoneRoot().dataset.linking).toBe('hold');
+    expect(linked()).toEqual(['chip-a', 'pg-a1', 'pg-a2']);
+  });
+
+  it('a keyboard focus on another chip takes the light over, and lets it go when it leaves', () => {
+    tap('chip-b');
+    focusVisibly('chip-a-x');
+    expect(linked()).toEqual(['chip-a', 'pg-a1', 'pg-a2']);
+    focusIn('elsewhere');
+    expect(linked()).toEqual([]);
   });
 
   it('a mouse click on a chip where hover works leaves linking to the hover', () => {
