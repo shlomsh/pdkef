@@ -126,16 +126,16 @@ export function storedSize(value: unknown, depth = 0): number {
  * The store handed to `work`: counts and sizes put/add/delete/clear, forwards every call to the real store. Calls on
  * a cursor are not seen (pruneOrphans deletes through one), and `work_done` then means its callback returned.
  */
-function countingStore(store: IDBObjectStore) {
-  const seen = { writes: 0, deletes: 0, putBytes: 0 };
-  const proxy = new Proxy(store, {
+function countingStore(store: IDBObjectStore, seen: { writes: number; deletes: number; put_bytes: number }, onPut: () => void) {
+  return new Proxy(store, {
     get(target, prop) {
       const member = Reflect.get(target, prop, target);
       if (typeof member !== 'function') return member;
       return (...args: unknown[]) => {
         if (prop === 'put' || prop === 'add') {
           seen.writes += 1;
-          seen.putBytes += storedSize(args[0]);
+          seen.put_bytes += storedSize(args[0]);
+          onPut();
         } else if (prop === 'delete' || prop === 'clear') {
           seen.deletes += 1;
         }
@@ -143,7 +143,6 @@ function countingStore(store: IDBObjectStore) {
       };
     },
   });
-  return { proxy, seen };
 }
 
 // Run a single transaction against the workspace store and resolve with `resultFn`'s
@@ -153,48 +152,49 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
   // A save can be slow on a phone and still commit, so a slow transaction is reported, never failed.
   // At the deadline the report also says how much was written and whether our work had finished (so the commit is slow).
   let workDone = false;
-  let seen = { writes: 0, deletes: 0, putBytes: 0 };
+  const seen = { writes: 0, deletes: 0, put_bytes: 0 };
   const t0 = performance.now();
-  let fired = false;
-  // One watch per allowance. A later one counts from `t0` (its clock's first read), so elapsed and away stay true.
-  const watch = (limitMs: number, now?: () => number) => watchStep(
-    'drafts',
-    'stall_idb_tx',
-    new DraftStoreTransactionStalled({ limitMs, store: STORE_NAME, mode }),
-    now,
-    () => { fired = true; return { writes: seen.writes, deletes: seen.deletes, put_bytes: seen.putBytes, work_done: workDone }; },
-  );
-  let stall = watch(IDB_DEADLINE_MS);
-  // Set once the transaction is over: a work settling after that must not arm a watch nobody would stop.
-  let closed = false;
+  let stall = { done() {} };
+  // Whole MiB the current watch allows for; Infinity once it has reported or the transaction is over, so no later put arms another.
+  let allowed = -1;
+  // A big file takes the browser longer to commit: 1 s more per MiB put, and the limit runs from that put.
+  // Run at each put, not when the work settles: recents puts its file in a request callback, after its work returned.
+  const allow = () => {
+    const mib = Math.floor(seen.put_bytes / MiB);
+    if (mib <= allowed) return;
+    allowed = mib;
+    stall.done();
+    // The watch's clock reads `t0` first, so its elapsed time counts from the start of the transaction.
+    let first = true;
+    stall = watchStep(
+      'drafts',
+      'stall_idb_tx',
+      new DraftStoreTransactionStalled({ limitMs: IDB_DEADLINE_MS + 1000 * mib, store: STORE_NAME, mode }),
+      () => (first ? ((first = false), t0) : performance.now()),
+      () => {
+        allowed = Infinity;
+        return { ...seen, work_done: workDone };
+      },
+    );
+  };
+  allow();
   try {
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, mode);
-      const store = tx.objectStore(STORE_NAME);
       let result: T;
-      const counting = countingStore(store);
-      seen = counting.seen;
-      Promise.resolve(work(counting.proxy))
+      Promise.resolve(work(countingStore(tx.objectStore(STORE_NAME), seen, allow)))
         .then((value) => {
           result = value;
         })
         // expected: forwards the error to the transaction promise rejection
         .catch(reject)
-        .finally(() => {
-          workDone = true;
-          // A big file takes the browser longer to commit: 1 s more per MiB put, counted from the start. Never after a report.
-          const mib = Math.floor(seen.putBytes / MiB);
-          if (mib < 1 || fired || closed) return;
-          stall.done();
-          let first = true;
-          stall = watch(IDB_DEADLINE_MS + 1000 * mib, () => (first ? ((first = false), t0) : performance.now()));
-        });
+        .finally(() => { workDone = true; });
       tx.oncomplete = () => resolve(result);
       tx.onabort = () => reject(tx.error);
       tx.onerror = () => reject(tx.error);
     });
   } finally {
-    closed = true;
+    allowed = Infinity;
     stall.done();
     db.close();
   }

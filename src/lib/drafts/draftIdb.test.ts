@@ -115,6 +115,18 @@ describe('draftIdb', () => {
         expect(stalls()).toHaveLength(0);
       });
 
+      it('reports nothing for a 30 MiB put made in a request callback, after the work returned, the way recents saves a file', async () => {
+        vi.useFakeTimers();
+        const tx = slowCommit();
+        const saving = withStore('readwrite', (store) => { setTimeout(() => put(30)(store), 5); });
+        await vi.advanceTimersByTimeAsync(15_000);
+        expect(stalls()).toHaveLength(0);
+        (tx.oncomplete as () => void)();
+        await saving;
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(stalls()).toHaveLength(0);
+      });
+
       it('reports once at 40 s, with the whole allowance as its limit, for a 30 MiB put whose commit never finishes', async () => {
         vi.useFakeTimers();
         slowCommit();
