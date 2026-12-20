@@ -83,7 +83,8 @@ export const staticPages = [
         paragraphs: [
           'PDkef uses same-origin Vercel Web Analytics for basic, aggregate page views, the same category of measurement a paper counter at a doorway would give you: how many visits a page got, not who made them.',
           'Separately, PDkef sends anonymous, sanitized maintenance telemetry, things like which tool ran, whether it succeeded, and a coded error category, so bugs can be found and fixed. That allowlist explicitly excludes anything that could identify you or your document: no filenames, no text you typed, no signatures, no document or user IDs, and no raw error payloads. This telemetry exists purely to keep the tools working; it is never used to build a profile of you, and it never blocks a tool from working offline. All of it goes to PDkef\'s own addresses, like the error notes below, and we keep it as anonymous counts, with no way to tie one to a person, for a limited time.',
-          'When something in our own code breaks, your browser may also send PDkef\'s own address one small anonymous note: what failed in our code, and some general context that helps us fix it. It is scrubbed on your device first. It never carries your document\'s name, anything written or shown in it, or anything that could tie the note to you. We keep these notes for a limited time.',
+          'Your files stay on your device, even when something breaks.',
+          'If PDkef hits an error, it may send a small anonymous note about what went wrong, so it can be fixed for everyone. Nothing in it says who you are or what is in your document, and it is only kept for a limited time.',
         ],
       },
       {

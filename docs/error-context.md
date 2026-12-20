@@ -95,8 +95,8 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   (`InvalidStateError`, `UnknownError` and the like) still send nothing.
 - Low memory and low storage appear only as `mem_low` and `disk_low` steps, and only in the editor tools.
 
-The privacy page promises general context only: never the document's name, anything written or shown in it, or
-anything that could tie the note to a person (owner, 2026-12-20). Hold every new fact to that.
+The privacy page promises that nothing in a note says who the person is or what is in their document (owner,
+2026-12-20). Hold every new fact to that: no document name, no contents, nothing that could tie it to a person.
 `docs/maintenance-telemetry.md` lists what a report holds and needs the new facts.
 
 ## Paths that lack context
