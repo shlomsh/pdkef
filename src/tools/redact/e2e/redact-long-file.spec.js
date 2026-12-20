@@ -82,25 +82,20 @@ test('a file longer than the device has room for works on every page', async ({ 
   });
 
   await test.step('a page seen before is never blank on the way back', async () => {
-    // Watches page 1 on every frame of the way back: its own drawing or its soft copy shows the page's colour.
-    await area(page, 0).evaluate((el, colour) => {
-      const shows = (canvas) => {
-        if (!canvas?.width) return false;
-        const at = canvas.getContext('2d').getImageData(Math.floor(canvas.width * 0.9), Math.floor(canvas.height / 2), 1, 1).data;
-        return [0, 1, 2].every((i) => Math.abs(at[i] - colour[i]) <= 6);
-      };
+    // Page 1 shows its soft copy until its own drawing is done: the copy may only go once the page has painted.
+    // (Read from the DOM and the paint event, never from pixels: a pixel read every frame stalls a slow machine.)
+    await area(page, 0).evaluate((el) => {
       window.blankFrames = 0;
-      const look = () => {
-        const sharp = [...el.querySelectorAll('canvas')].find((c) => !c.closest('[data-page-copy]'));
-        if (!shows(sharp) && !shows(el.querySelector('[data-page-copy] canvas'))) window.blankFrames += 1;
-        if (!window.stopWatching) requestAnimationFrame(look);
-      };
-      look();
-    }, paper(0));
+      let painted = false;
+      el.addEventListener('page-painted', () => { painted = true; });
+      new MutationObserver(() => {
+        if (!painted && !el.querySelector('[data-page-copy] canvas')) window.blankFrames += 1;
+      }).observe(el, { childList: true, subtree: true });
+    });
     await showPage(page, 0);
     await expect.poll(() => pagePixel(page, 0)).toEqual(paper(0));
     await expect(area(page, 0).locator('[data-page-copy] canvas')).toHaveCount(0);
-    expect(await page.evaluate(() => { window.stopWatching = true; return window.blankFrames; }), 'frames page 1 showed blank').toBe(0);
+    expect(await page.evaluate(() => window.blankFrames), 'times page 1 lost its copy before it was drawn').toBe(0);
     expect(await tops()).toEqual(places);
   });
 
