@@ -19,7 +19,7 @@ export default function usePageColours({ elements, dispatch, pageWrapperRefs }: 
   elementsRef.current = elements;
 
   const samplePage = (pageIndex: number, box: PercentBox) =>
-    (paintedRef.current.has(pageIndex) ? sampleRingColor(pageWrapperRefs.current[pageIndex]?.querySelector('canvas'), box) : null);
+    (paintedRef.current.has(pageIndex) ? sampleRingColor(pageWrapperRefs.current[pageIndex]?.querySelector('canvas'), box) : undefined);
 
   const readWaiting = () => {
     const colours = readColours(elementsRef.current, (element) => samplePage(element.pageIndex, element));

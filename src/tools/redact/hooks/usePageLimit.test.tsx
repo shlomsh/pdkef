@@ -1,0 +1,121 @@
+import { render } from 'preact';
+import { act } from 'preact/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import usePageLimit from './usePageLimit.ts';
+
+const MB = 1024 ** 2;
+
+describe('usePageLimit', () => {
+  let host: HTMLElement;
+  let limit: number;
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    host = document.createElement('div');
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+  afterEach(() => {
+    act(() => render(null, host));
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function Probe({ working }: { working: boolean }) {
+    limit = usePageLimit({ working, memoryGb: 8 });
+    return null;
+  }
+  const show = (working = true) => act(() => render(<Probe working={working} />, host));
+  const visit = () => { act(() => render(null, host)); show(); };
+  const trouble = () => act(() => reportError('redact', new RangeError('Array buffer allocation failed'), 'export'));
+  const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+  const hide = (state: 'hidden' | 'visible') => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's tab is always visible.
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+
+  it('is lowered at once by any failure that says the device is short of room, and a reload keeps it', () => {
+    show();
+    expect(limit).toBe(1024 * MB);
+    trouble();
+    expect(limit).toBe(512 * MB);
+    visit();
+    expect(limit).toBe(512 * MB);
+  });
+
+  it('stays for a failure that is the file\'s own', () => {
+    show();
+    act(() => reportError('redact', new Error('bad stream'), 'export'));
+    expect(limit).toBe(1024 * MB);
+  });
+
+  it('counts failures that come together as one, and a later one again', () => {
+    show();
+    trouble();
+    trouble();
+    expect(limit).toBe(512 * MB);
+    later(60_000);
+    trouble();
+    expect(limit).toBe(256 * MB);
+  });
+
+  it('is lowered for this visit even when storage is blocked', () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: blocked storage is a browser setting a test cannot turn on.
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('no', 'SecurityError'); });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: blocked storage is a browser setting a test cannot turn on.
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('no', 'SecurityError'); });
+    show();
+    trouble();
+    expect(limit).toBe(512 * MB);
+    later(60_000);
+    trouble();
+    expect(limit).toBe(256 * MB);
+  });
+
+  describe('a tab the browser killed while a file was open', () => {
+    /** The tab goes away with no event at all, as a killed one does: its notes stay as they are. */
+    const killed = () => {
+      const left = { ...sessionStorage };
+      act(() => render(null, host));
+      for (const [key, value] of Object.entries(left)) sessionStorage.setItem(key, value as string);
+    };
+
+    it('counts once, on the next visit', () => {
+      show();
+      killed();
+      show();
+      expect(limit).toBe(512 * MB);
+      visit();
+      expect(limit).toBe(512 * MB);
+    });
+
+    it('does not count a tab that was closed, reloaded, or killed in the background', () => {
+      show();
+      window.dispatchEvent(new Event('pagehide'));
+      killed();
+      show();
+      expect(limit, 'closed or reloaded').toBe(1024 * MB);
+      hide('hidden');
+      killed();
+      show();
+      expect(limit, 'in the background').toBe(1024 * MB);
+    });
+
+    it('counts one killed after it came back to the front', () => {
+      show();
+      hide('hidden');
+      hide('visible');
+      killed();
+      show();
+      expect(limit).toBe(512 * MB);
+    });
+
+    it('does not count a tab with no file open', () => {
+      show(false);
+      killed();
+      show();
+      expect(limit).toBe(1024 * MB);
+    });
+  });
+});

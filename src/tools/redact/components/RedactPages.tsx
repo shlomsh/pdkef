@@ -16,9 +16,9 @@ export default function RedactPages({ state, dispatch, pages, arming, editing, f
   editing: RedactEditing;
   findKit: RedactFind;
 }) {
-  const { tapOutside, pageSizesPt, pageWrapperRefs } = pages;
+  const { tapOutside, pageSizesPt, pageWrapperRefs, pageLimit } = pages;
   const { numPages, pdfDocument } = state.document;
-  const drawing = useDrawnPages({ pdfDocument, numPages, pageSizes: pageSizesPt, pageWrapperRefs });
+  const drawing = useDrawnPages({ pdfDocument, numPages, pageSizes: pageSizesPt, pageWrapperRefs, limit: pageLimit });
   return (
     <div
       className={workspaceStyles['pages-container']}

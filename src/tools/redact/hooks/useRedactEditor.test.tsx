@@ -332,6 +332,20 @@ describe('useRedactEditor over the real reducer', () => {
       }
     });
 
+    it('PDK-165: a whiteout repeated onto pages that are not drawn never keeps another page\'s colour, nor after a move or resize', () => {
+      m = mountRedactEditor({ numPages: 3, elements: [box('src', { colorMode: 'auto' } as Partial<RedactElement>)] });
+      m.dispatch({ type: 'BOX_SELECTED', id: 'src' });
+      act(() => m.editor().editing.repeatOnEveryPage('src'));
+      const others = () => elements().filter((el) => el.pageIndex > 0) as { color?: string }[];
+      expect(others().map((el) => el.color)).toEqual([undefined, undefined]);
+
+      for (const change of [{ left: 50 }, { width: 30 }]) {
+        act(() => m.editor().editing.updateElement('src', change));
+        expect(others(), 'the linked boxes follow').toMatchObject([change, change]);
+        expect(others().map((el) => el.color)).toEqual([undefined, undefined]);
+      }
+    });
+
     it('a brush pick goes to the brush, leaves the box and is offered as a recent colour', () => {
       m = mountRedactEditor({ elements: [box('w', { colorMode: 'auto' } as Partial<RedactElement>)] });
       m.dispatch({ type: 'BOX_SELECTED', id: 'w' });

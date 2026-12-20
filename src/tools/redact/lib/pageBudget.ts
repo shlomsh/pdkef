@@ -2,7 +2,8 @@ import { pageRenderScale, bucketWidth } from '#editor/adapters/pdf/pageRenderSca
 
 /**
  * PDK-165: which pages Redact keeps drawn. A file whose pages all fit the budget keeps every page drawn. A longer one draws
- * the pages in view and their neighbours, keeps those already drawn while they fit, and lets go of the farthest first.
+ * the pages in view and their neighbours, keeps those already drawn while they fit, and lets go of the farthest first. A page let
+ * go leaves a small soft copy, shown until it is drawn again (PagePaper.tsx), and the copies count against the limit too.
  */
 
 /** The most memory drawn pages may take, set by Shlomi on 2026-12-20. The one number to tune. @testSeam */
@@ -19,42 +20,62 @@ const BYTES_PER_PIXEL = 7;
 
 const GB = 1024 ** 3;
 
-/** The budget for a device. `memoryGb` is what the browser says, rounded; Safari and Firefox say nothing. */
+/** The limit a device starts with (pageLimit.ts lowers it where that proves too much). `memoryGb` is what the browser says, rounded; Safari and Firefox say nothing. */
 export function drawnPagesBudget(memoryGb: number | undefined): number {
   if (!memoryGb || !(memoryGb > 0)) return MAX_DRAWN_PAGES_BYTES / 2;
   return Math.min(MAX_DRAWN_PAGES_BYTES, memoryGb * GB * DEVICE_SHARE);
 }
 
-/** What one page costs while drawn at this width. Sizes are the page's at scale 1. */
-export function drawnPageBytes({ unitWidth, unitHeight, cssWidth, dpr }: { unitWidth: number; unitHeight: number; cssWidth: number; dpr: number }): number {
+type PageAt = { unitWidth: number; unitHeight: number; cssWidth: number; dpr: number };
+
+/** The size in pixels of a page's drawing, as PdfPageCanvas makes it (a canvas keeps the whole part of a size). Sizes are the page's at scale 1. */
+export function drawnPagePixels({ unitWidth, unitHeight, cssWidth, dpr }: PageAt): { width: number; height: number } {
   const scale = pageRenderScale({ unitWidth, unitHeight, cssWidth: bucketWidth(cssWidth), dpr });
-  return unitWidth * scale * unitHeight * scale * BYTES_PER_PIXEL;
+  return { width: Math.trunc(unitWidth * scale), height: Math.trunc(unitHeight * scale) };
+}
+
+/** What one page costs while drawn at this width. */
+export function drawnPageBytes(page: PageAt): number {
+  const { width, height } = drawnPagePixels(page);
+  return width * height * BYTES_PER_PIXEL;
+}
+
+/** Soft copies of the pages let go may take this part of the limit, all of them together. */
+const COPIES_SHARE = 1 / 8;
+
+/** The most pixels one soft copy has: an A4 page about 320 wide. */
+const MAX_COPY_PIXELS = 320 * 453;
+
+/** How many pixels a soft copy of a page gets, so that one of every page stays within their share. */
+export function pageCopyPixels(count: number, limit: number): number {
+  return Math.min(MAX_COPY_PIXELS, Math.floor((limit * COPIES_SHARE) / Math.max(1, count) / 4));
 }
 
 /** The pages on screen, first and last, from 0. */
 export interface ShownPages { first: number; last: number }
 
-export function pagesToDraw({ costs, count = costs?.length ?? 0, shown, drawn, budget }: {
+export function pagesToDraw({ costs, count = costs?.length ?? 0, shown, drawn, limit }: {
   /** Each page's cost; null until the page sizes are known. */
   costs: readonly number[] | null;
   count?: number;
   shown: ShownPages;
+  /** The pages already drawn, finished ones only: one still on its way gives way to the pages in view. */
   drawn: ReadonlySet<number>;
-  budget: number;
+  limit: number;
 }): ReadonlySet<number> {
   const keep = new Set<number>();
   const last = Math.min(count - 1, shown.last + NEIGHBOURS);
   for (let page = Math.max(0, shown.first - NEIGHBOURS); page <= last; page += 1) keep.add(page);
   if (!costs) return keep;
-  if (costs.reduce((sum, cost) => sum + cost, 0) <= budget) return new Set(costs.keys());
+  if (costs.reduce((sum, cost) => sum + cost, 0) <= limit) return new Set(costs.keys());
 
-  let spent = 0;
+  let spent = count * pageCopyPixels(count, limit) * 4;
   for (const page of keep) spent += costs[page];
   const distance = (page: number) => (page < shown.first ? shown.first - page : page - shown.last);
   const others = [...drawn].filter((page) => page < count && !keep.has(page)).sort((a, b) => distance(a) - distance(b));
   for (const page of others) {
     spent += costs[page];
-    if (spent > budget) break;
+    if (spent > limit) break;
     keep.add(page);
   }
   return keep;

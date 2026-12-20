@@ -464,6 +464,8 @@ describe('loadPdf lifecycle', () => {
       it('stuck parsing after the worker reported the data loaded: received', async () => {
         const open = await timedOut({}, () => openedTasks()[0].onProgress?.({ loaded: 1, total: 1 }));
         expect(open).toMatchObject({ bytes: 'received' });
+        // On the error too: an open that stalls on the file itself says the device is struggling (PDK-165).
+        expect((vi.mocked(reportError).mock.calls[0][1] as unknown as { facts: object }).facts).toMatchObject({ received: true });
       });
 
       it('size is bucketed from the input bytes', async () => {

@@ -4,12 +4,13 @@ import useCurrentPage from '#editor-ui/hooks/useCurrentPage.js';
 import type { NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import { isFullscreenActive as isFullscreenActiveOf, type RedactAction, type RedactState } from '../state/redactState.ts';
 import usePageColours from './usePageColours.ts';
+import usePageLimit from './usePageLimit.ts';
 import usePageSizesPt from './usePageSizesPt.ts';
 import useSelectionDismiss from './useSelectionDismiss.ts';
 
 /**
  * The page column's own plumbing: the workspace element and its fullscreen,
- * one wrapper ref per page, every page's size, the
+ * one wrapper ref per page, every page's size, the most memory drawn pages may take, the
  * colour sample read from a drawn page, the protected-file state, and the page
  * the reader is on.
  */
@@ -36,6 +37,7 @@ export default function useRedactPages({ state, dispatch }: {
 
   const pageWrapperRefs = useRef<(HTMLDivElement | null)[]>([]);
   const pageSizesPt = usePageSizesPt(pdfDocument, numPages);
+  const pageLimit = usePageLimit({ working: state.document.status === 'loading' || !!pdfDocument });
   const { samplePage, handlePagePainted, handlePageReleased } = usePageColours({ elements: state.edits.elements, dispatch, pageWrapperRefs });
   // ENC-02: a protected PDF is not a failed load. It gets one quiet state in place of the editor
   // (src/shell/NeedsUnlock.tsx), reset whenever a new file is chosen.
@@ -50,7 +52,7 @@ export default function useRedactPages({ state, dispatch }: {
   });
 
   return {
-    workspaceRef, tapOutside, toggleFullscreen, pageWrapperRefs, samplePage, pageSizesPt,
+    workspaceRef, tapOutside, toggleFullscreen, pageWrapperRefs, samplePage, pageSizesPt, pageLimit,
     handlePagePainted, handlePageReleased, needsUnlock, setNeedsUnlock, isFullscreenActive, currentPage,
   };
 }

@@ -27,8 +27,8 @@ export default function PdfPageCanvas({
   pageGeometry?: PageGeometry;
   /** Draws at the lowest scale instead of the one that fits the screen, for a device that could not draw it sharply. */
   softer?: boolean;
-  /** Called when the page could not be drawn, the device refusing a canvas included. Only Redact passes it (PDK-165). */
-  onPaintFailed?: () => void;
+  /** Called with the reason when the page could not be drawn, the device refusing a canvas included. Only Redact passes it (PDK-165). */
+  onPaintFailed?: (error: unknown) => void;
 }) {
   const paintFailedRef = useRef(onPaintFailed);
   paintFailedRef.current = onPaintFailed;
@@ -113,7 +113,7 @@ export default function PdfPageCanvas({
         if (active && !pdfDocument.loadingTask?.destroyed && (!(err instanceof Error) || err.name !== 'RenderingCancelledException')) {
           reportError('pdf_render', err, 'render_page');
           console.error(`Error rendering page ${pageNum}:`, err);
-          paintFailedRef.current?.();
+          paintFailedRef.current?.(err);
         }
       }
     };

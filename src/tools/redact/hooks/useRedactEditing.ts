@@ -37,7 +37,7 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
   setAnnouncement: (message: string) => void;
   fileBytes: ArrayBuffer | null;
   pageWrapperRefs: { current: (HTMLDivElement | null)[] };
-  samplePage: (pageIndex: number, box: PercentBox) => string | null;
+  samplePage: (pageIndex: number, box: PercentBox) => string | null | undefined;
   arming: RedactArming;
 }) {
   const t = useRedactMessages();

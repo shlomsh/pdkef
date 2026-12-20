@@ -16,28 +16,31 @@ export function hasUnreadColour(element: RedactElement): element is UnreadWhiteo
   return element.type === 'whiteout' && element.colorMode === 'auto' && element.color === undefined;
 }
 
-/** The colour an edit brings with it: the page's, or none when the page cannot be read yet. */
+/** Reads a page's colour around a box: undefined while the page is not drawn, null when a drawn page gives none. */
+type SamplePage = (pageIndex: number, box: PercentBox) => string | null | undefined;
+
+/** The colour an edit brings with it: the page's, or none while the page is not drawn. */
 export function pageColourChanges<T extends BoxElement>(
   element: T,
   changes: Partial<T>,
-  sample: (pageIndex: number, box: PercentBox) => string | null,
+  sample: SamplePage,
 ): Partial<T> {
   let unread = false;
   const read = autoColorChanges(element, changes, (pageIndex, box) => {
     const color = sample(pageIndex, box);
-    unread = color === null;
-    return color;
+    unread = color === undefined;
+    return color ?? null;
   });
   return unread && element.type === 'whiteout' ? { color: undefined } as Partial<T> : read;
 }
 
 /** The colours of every unread box `sample` can read, by element id. */
-export function readColours(elements: readonly RedactElement[], sample: (element: UnreadWhiteout) => string | null): Map<string, string> {
+export function readColours(elements: readonly RedactElement[], sample: (element: UnreadWhiteout) => string | null | undefined): Map<string, string> {
   const colours = new Map<string, string>();
   for (const element of elements) {
     if (!hasUnreadColour(element)) continue;
     const color = sample(element);
-    if (color !== null) colours.set(element.id, color);
+    if (color) colours.set(element.id, color);
   }
   return colours;
 }

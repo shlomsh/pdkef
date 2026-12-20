@@ -7,7 +7,8 @@ import { MAX_CANVAS_AREA } from './rasterPage.js';
  */
 export const PAGE_RENDER_MIN_SCALE = 1.5;
 /**
- * Largest on-screen page canvas in pixels (~24 MB). Every page of a document holds one at once, so this sits well under the 16.7M iOS ceiling.
+ * Largest on-screen page canvas in pixels (~24 MB). Sign and Highlight hold one for every page at once (Redact only for the pages near the view, PDK-165), so this sits well
+ * under the 16.7M iOS ceiling.
  * @testSeam
  */
 export const MAX_PAGE_RENDER_AREA = 6_000_000;

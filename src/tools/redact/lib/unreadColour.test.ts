@@ -21,9 +21,13 @@ describe('pageColourChanges', () => {
   });
 
   it('forgets the old colour on a page that is not drawn, so it is read later and never kept from elsewhere', () => {
-    const changes = pageColourChanges(box(), { left: 40 }, () => null);
+    const changes = pageColourChanges(box(), { left: 40 }, () => undefined);
     expect(changes).toHaveProperty('color', undefined);
     expect(hasUnreadColour({ ...box(), ...changes } as RedactElement)).toBe(true);
+  });
+
+  it('keeps the last colour when a drawn page cannot be read', () => {
+    expect(pageColourChanges(box(), { left: 40 }, () => null)).not.toHaveProperty('color');
   });
 
   it('leaves a box that did not move, and a chosen colour, alone', () => {
@@ -32,7 +36,7 @@ describe('pageColourChanges', () => {
   });
 
   it('keeps a brush stroke\'s colour, which a saved stroke cannot be without', () => {
-    expect(pageColourChanges(box({ type: 'whiteoutStroke' }), { left: 40 }, () => null)).toEqual({});
+    expect(pageColourChanges(box({ type: 'whiteoutStroke' }), { left: 40 }, () => undefined)).toEqual({});
   });
 });
 

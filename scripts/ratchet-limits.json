@@ -35,7 +35,7 @@
       "src/tools/redact/components/RedactBox.tsx#RedactBox": 256,
       "src/tools/redact/components/RedactToolbar.tsx#RedactToolbar": 232,
       "src/tools/redact/hooks/useRedactExport.ts#useRedactExport": 210,
-      "src/tools/redact/state/redactState.ts#redactReducer": 227,
+      "src/tools/redact/state/redactState.ts#redactReducer": 225,
       "src/tools/security/PdfSecurityTool.tsx#PdfSecurityTool": 272,
       "src/tools/sign/PdfSignTool.tsx#PdfSignToolInner": 274,
       "src/tools/sign/components/DraggableWrapper.tsx#DraggableWrapper": 412,
@@ -135,7 +135,7 @@
   },
   "unusedExports": {
     "neverUsed": 0,
-    "ownFileOnly": 146,
+    "ownFileOnly": 145,
     "testOnly": 187
   }
 }

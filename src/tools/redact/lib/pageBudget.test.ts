@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_DRAWN_PAGES_BYTES, drawnPageBytes, drawnPagesBudget, pagesToDraw } from './pageBudget.ts';
+import { MAX_DRAWN_PAGES_BYTES, drawnPageBytes, drawnPagesBudget, pageCopyPixels, pagesToDraw } from './pageBudget.ts';
 
 const GB = 1024 ** 3;
 const upTo = (count: number, from = 0) => Array.from({ length: count }, (_, i) => from + i);
@@ -34,9 +34,27 @@ describe('drawnPageBytes', () => {
   });
 });
 
+describe('pageCopyPixels', () => {
+  it('keeps the soft copies of every page within an eighth of the limit, however long the file', () => {
+    for (const count of [30, 300, 3000]) expect(pageCopyPixels(count, GB / 2) * 4 * count).toBeLessThanOrEqual(GB / 16);
+  });
+
+  it('is never larger than a soft copy needs to be', () => {
+    expect(pageCopyPixels(2, GB)).toBe(pageCopyPixels(20, GB));
+  });
+});
+
 describe('pagesToDraw', () => {
   const plan = (over: Partial<Parameters<typeof pagesToDraw>[0]>) =>
-    sorted(pagesToDraw({ costs: upTo(100).map(() => 10), shown: { first: 0, last: 0 }, drawn: new Set(), budget: 100, ...over }));
+    sorted(pagesToDraw({ costs: upTo(100).map(() => 10), shown: { first: 0, last: 0 }, drawn: new Set(), limit: 100, ...over }));
+
+  it('counts the soft copies against the limit', () => {
+    const MB = 1024 ** 2;
+    const limit = 64 * MB;
+    const pages = pagesToDraw({ costs: upTo(100).map(() => MB), shown: { first: 50, last: 50 }, drawn: new Set(upTo(100)), limit });
+    expect(pageCopyPixels(100, limit) * 4 * 100).toBeGreaterThan(7 * MB);
+    expect(pages.size).toBe(56);
+  });
 
   it('draws every page of a file that fits, wherever the person is', () => {
     expect(plan({ costs: upTo(10).map(() => 10), shown: { first: 7, last: 8 } })).toEqual(upTo(10));
@@ -62,7 +80,7 @@ describe('pagesToDraw', () => {
   });
 
   it('always draws the pages on screen and their neighbours, even past the budget', () => {
-    expect(plan({ budget: 1, shown: { first: 20, last: 22 }, drawn: new Set([19, 2]) })).toEqual(upTo(7, 18));
+    expect(plan({ limit: 1, shown: { first: 20, last: 22 }, drawn: new Set([19, 2]) })).toEqual(upTo(7, 18));
   });
 
   it('asks for the same pages again once they are drawn', () => {

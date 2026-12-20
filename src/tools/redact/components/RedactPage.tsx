@@ -67,13 +67,17 @@ export default function RedactPage({ index: i, state, dispatch, pages, drawing, 
           cursor: activeStyle && activeStyle !== 'delete' ? 'crosshair' : 'default',
         }}
       >
-        <PagePaper index={i} size={pageSizesPt[i] ?? pageSizesPt.find(Boolean)} drawn={drawing.drawn.has(i)} onPainted={pages.handlePagePainted} onReleased={pages.handlePageReleased}>
+        <PagePaper
+          index={i} shape={drawing.shapeOf(i)} pdfDocument={pdfDocument} drawn={drawing.drawn.has(i)} copyPixels={drawing.copyPixels}
+          onPainted={(index) => { drawing.handlePainted(index); pages.handlePagePainted(index); }}
+          onReleased={(index) => { drawing.handleReleased(index); pages.handlePageReleased(index); }}
+        >
           {drawing.drawn.has(i) && (
             <PdfPageCanvas
               pdfDocument={(!peekAll && deleteTool.deletePreviews.get(i)) || pdfDocument}
               pageNum={!peekAll && deleteTool.deletePreviews.has(i) ? 1 : i + 1}
               softer={drawing.softer.has(i)}
-              onPaintFailed={() => drawing.handlePaintFailed(i)}
+              onPaintFailed={(error) => drawing.handlePaintFailed(i, error)}
             />
           )}
         </PagePaper>

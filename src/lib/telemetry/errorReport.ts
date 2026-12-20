@@ -247,6 +247,15 @@ function safely<T>(read: () => T, fallback: T): T {
   }
 }
 
+type ErrorListener = (error: unknown) => void;
+const listeners = new Set<ErrorListener>();
+
+/** Tells `listener` of every failure handed to `reportError`, whether or not it is sent, so a tool can act on its own. Returns the way to stop. */
+export function onReportedError(listener: ErrorListener): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
 /**
  * Best-effort, fire-and-forget. Production builds only; nothing when offline;
  * each distinct report at most once per page load and at most
@@ -256,6 +265,7 @@ function safely<T>(read: () => T, fallback: T): T {
  * passes one (DEBT-27).
  */
 export function reportError(area: ErrorArea, error: unknown, step: string, extra?: { open?: OpenFacts }): void {
+  for (const listener of listeners) safely(() => listener(error), undefined);
   try {
     if (!canSend()) return;
     const report = toErrorReport(area, error, step, {

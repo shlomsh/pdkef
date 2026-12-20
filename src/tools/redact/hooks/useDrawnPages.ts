@@ -1,29 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { drawnPageBytes, drawnPagesBudget, pagesToDraw, type ShownPages } from '../lib/pageBudget.ts';
+import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { isDeviceTrouble } from '../lib/pageLimit.ts';
+import { drawnPageBytes, drawnPagePixels, pageCopyPixels, pagesToDraw, type ShownPages } from '../lib/pageBudget.ts';
 import type { PageSizesPt } from './usePageSizesPt.ts';
 
 const NO_PAGES: ReadonlySet<number> = new Set();
 const START: ShownPages = { first: 0, last: 0 };
+/** The shape a page holds until the sizes are read. */
+const A4 = { width: 595, height: 842 };
 
-/** What the pages of one document were given after one of them could not be drawn. */
-interface Squeeze { document: PDFDocumentProxy | null; halvings: number; softer: ReadonlySet<number> }
+/** Pages are waiting to be drawn and none has been for a while. Reported, which also lowers the limit (usePageLimit.ts). */
+class RedactPagesStalled extends DocumentError {
+  declare readonly limitMs: number;
+
+  constructor({ limitMs }: { limitMs: number }) {
+    super('RedactPagesStalled', 'pages are waiting to be drawn and none has been for a while', {}, { limitMs });
+  }
+}
 
 /**
  * PDK-165: decides which pages are drawn, within a fixed amount of memory (pageBudget.ts). It watches which pages are on
  * screen; the viewport is the observer's root, which also holds in full screen, where the workspace scrolls instead.
  */
-export default function useDrawnPages({ pdfDocument, numPages, pageSizes, pageWrapperRefs, memoryGb = (navigator as { deviceMemory?: number }).deviceMemory }: {
+export default function useDrawnPages({ pdfDocument, numPages, pageSizes, pageWrapperRefs, limit }: {
   pdfDocument: PDFDocumentProxy | null;
   numPages: number;
   pageSizes: PageSizesPt;
   pageWrapperRefs: { current: (HTMLElement | null)[] };
-  /** The device's memory as the browser says it. */
-  memoryGb?: number;
+  /** The most memory drawn pages may take, in bytes. */
+  limit: number;
 }) {
   const [view, setView] = useState<{ document: PDFDocumentProxy | null; shown: ShownPages; width: number }>({ document: null, shown: START, width: 0 });
-  const [squeeze, setSqueeze] = useState<Squeeze>({ document: null, halvings: 0, softer: NO_PAGES });
-  const drawnRef = useRef<{ document: PDFDocumentProxy | null; pages: ReadonlySet<number> }>({ document: null, pages: NO_PAGES });
+  const [refused, setRefused] = useState<{ document: PDFDocumentProxy | null; softer: ReadonlySet<number> }>({ document: null, softer: NO_PAGES });
+  const doneRef = useRef(new Set<number>()); // pages drawn, or that could not be
+  const stall = useStallWatch('redact', 'stall_draw_pages', () => new RedactPagesStalled({ limitMs: 30_000 }));
+  const watchedRef = useRef(false);
 
   useEffect(() => {
     const wrappers = pageWrapperRefs.current.slice(0, numPages);
@@ -50,7 +63,8 @@ export default function useDrawnPages({ pdfDocument, numPages, pageSizes, pageWr
     });
     for (const wrapper of wrappers) if (wrapper) seen.observe(wrapper);
 
-    const sized = new ResizeObserver(([entry]) => update({ width: entry.contentRect.width }));
+    // Whole pixels, as the canvas reads its own width (clientWidth), so both pick the same sharpness.
+    const sized = new ResizeObserver(([entry]) => update({ width: Math.round(entry.contentRect.width) }));
     sized.observe(firstWrapper);
     return () => {
       seen.disconnect();
@@ -59,7 +73,7 @@ export default function useDrawnPages({ pdfDocument, numPages, pageSizes, pageWr
   }, [pdfDocument, numPages]);
 
   const current = view.document === pdfDocument;
-  const { halvings, softer } = squeeze.document === pdfDocument ? squeeze : { halvings: 0, softer: NO_PAGES };
+  const softer = refused.document === pdfDocument ? refused.softer : NO_PAGES;
   const width = current ? view.width : 0;
   const place = pageSizes.find(Boolean);
   const costs = place && width > 0
@@ -72,22 +86,46 @@ export default function useDrawnPages({ pdfDocument, numPages, pageSizes, pageWr
     costs,
     count: numPages,
     shown: current ? view.shown : START,
-    drawn: drawnRef.current.document === pdfDocument ? drawnRef.current.pages : NO_PAGES,
-    budget: drawnPagesBudget(memoryGb) / 2 ** halvings,
+    drawn: doneRef.current,
+    limit,
   });
-  // Asking again with the answer gives the same answer, so a render that is repeated changes nothing.
-  drawnRef.current = { document: pdfDocument, pages: drawn };
+  const drawnRef = useRef(drawn);
+  drawnRef.current = drawn;
 
-  /** A page the device would not draw: the others get half the room, and this one is tried once more, less sharply. */
-  const handlePaintFailed = useCallback((index: number) => {
-    setSqueeze((was) => {
-      const from = was.document === pdfDocument ? was : { document: pdfDocument, halvings: 0, softer: NO_PAGES };
-      if (from.softer.has(index)) return was;
-      return { document: pdfDocument, halvings: from.halvings + 1, softer: new Set([...from.softer, index]) };
+  /** Watches for silence: every page that gets done starts the wait again. A re-render does not. */
+  const watch = useCallback((again: boolean) => {
+    const waiting = [...drawnRef.current].some((page) => !doneRef.current.has(page));
+    if (waiting && (again || !watchedRef.current)) stall.arm();
+    if (!waiting) stall.disarm();
+    watchedRef.current = waiting;
+  }, []);
+  useEffect(() => watch(false));
+
+  const handlePainted = useCallback((index: number) => {
+    doneRef.current.add(index);
+    watch(true);
+  }, []);
+  const handleReleased = useCallback((index: number) => { doneRef.current.delete(index); }, []);
+
+  /** A page the device had no room for is tried once more, less sharply. One the file itself spoils would only fail again. */
+  const handlePaintFailed = useCallback((index: number, error: unknown) => {
+    handlePainted(index);
+    if (!isDeviceTrouble(error)) return;
+    setRefused((was) => {
+      const before = was.document === pdfDocument ? was.softer : NO_PAGES;
+      return before.has(index) ? was : { document: pdfDocument, softer: new Set([...before, index]) };
     });
   }, [pdfDocument]);
 
-  return { drawn, softer, handlePaintFailed };
+  /** The shape each page's drawing will have, so a page holds it before it is drawn and after it is let go. */
+  const shapeOf = (index: number) => {
+    const size = pageSizes[index] ?? place ?? A4;
+    if (!(width > 0)) return `${size.width} / ${size.height}`;
+    const pixels = drawnPagePixels({ unitWidth: size.width, unitHeight: size.height, cssWidth: softer.has(index) ? 0 : width, dpr: window.devicePixelRatio });
+    return `${pixels.width} / ${pixels.height}`;
+  };
+
+  return { drawn, softer, shapeOf, copyPixels: pageCopyPixels(numPages, limit), handlePainted, handleReleased, handlePaintFailed };
 }
 
 export type DrawnPages = ReturnType<typeof useDrawnPages>;

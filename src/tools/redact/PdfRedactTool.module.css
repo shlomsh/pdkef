@@ -177,9 +177,23 @@
   flex-shrink: 0;
 }
 
-/* PDK-165: holds a page's place, drawn or not. The canvas may round to a fraction of a pixel taller; the place never moves. */
+/* PDK-165: holds a page's place, drawn or not, in the shape its drawing has (useDrawnPages.ts shapeOf), so nothing moves. */
 .page-paper {
   min-height: 0;
+}
+
+/* The soft copy lies over the page while that is being drawn: placed (on the page wrapper), so above the canvas, and first, so
+   under every mark laid over the page. */
+.page-copy {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.page-copy canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 /* A saved Redact workspace can be dozens of canvas pages long. pdf.js gives
@@ -235,4 +249,9 @@
 .redact-box[data-peeking] {
   outline: 2px dashed var(--color-primary);
   outline-offset: -1px;
+}
+
+/* Nothing at all while there is no copy, so a page that is drawn is painted exactly as before PDK-165. */
+.page-copy:empty {
+  display: none;
 }

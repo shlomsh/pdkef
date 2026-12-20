@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 
-export interface PageSizePt { width: number; height: number }
+interface PageSizePt { width: number; height: number }
 
 /** One entry a page, undefined for a page whose size could not be read; empty until every page has been asked. */
 export type PageSizesPt = readonly (PageSizePt | undefined)[];

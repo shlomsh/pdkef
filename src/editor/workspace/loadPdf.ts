@@ -184,7 +184,7 @@ export async function loadPdf({
   const limit = visibleTimeout(OPEN_LIMIT_MS, (time) => {
     if (!isCurrent()) return;
     showSlow();
-    reportSlowOpen({ bytes: bytes.byteLength, stage, restored, taskStarted: loadingTask !== null }, { ...time, ...reader.facts() },
+    reportSlowOpen({ bytes: bytes.byteLength, stage, restored, taskStarted: loadingTask !== null }, { ...time, received: watch.received(), ...reader.facts() },
       watch.facts(loadingTask !== null, isOnline()));
     watch.stop(); // the facts are sent, and an import that never settles never reaches the `finally`
     reader.stop(); // the probe has answered, and a busy device should not keep two readers
