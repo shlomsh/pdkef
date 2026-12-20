@@ -37,6 +37,7 @@ test('a device that runs short lowers the limit at once and keeps it, and a relo
   await page.goto('/redact/');
   await open(page);
   expect(await stored(page), 'nothing is remembered while all is well').toBeNull();
+  await expect(page.locator('[data-page-copy] canvas'), 'a file that fits keeps every page drawn and makes no soft copies').toHaveCount(0);
   expect(await working(page), 'a file open is noted for this tab').toBe('1');
 
   // Chromium says how much memory it has (an eighth of it, at most 1 GB); this WebKit is an iPhone that does not (512 MB).

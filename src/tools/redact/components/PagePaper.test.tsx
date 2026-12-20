@@ -11,9 +11,9 @@ describe('PagePaper (PDK-165)', () => {
   const host = document.body.appendChild(document.createElement('div'));
   afterEach(() => act(() => render(null, host)));
 
-  function show({ drawn, look = file }: { drawn: boolean; look?: PDFDocumentProxy }) {
+  function show({ drawn, look = file, open = file }: { drawn: boolean; look?: PDFDocumentProxy; open?: PDFDocumentProxy }) {
     act(() => render(
-      <PagePaper index={0} shape="100 / 140" pdfDocument={file} look={look} drawn={drawn} copyPixels={50 * 70} onPainted={() => {}} onReleased={() => {}}>
+      <PagePaper index={0} shape="100 / 140" pdfDocument={open} look={look} drawn={drawn} copyPixels={50 * 70} onPainted={() => {}} onReleased={() => {}}>
         {drawn ? <canvas width={100} height={140} /> : null}
       </PagePaper>,
       host,
@@ -50,6 +50,15 @@ describe('PagePaper (PDK-165)', () => {
     paint();
     show({ drawn: false });
     show({ drawn: false, look: {} as PDFDocumentProxy });
+    expect(copy()).toBeNull();
+  });
+
+  it('never shows a page of the file before, once another file is open in its place', () => {
+    show({ drawn: true });
+    paint();
+    show({ drawn: false });
+    const other = {} as PDFDocumentProxy;
+    show({ drawn: false, open: other, look: other });
     expect(copy()).toBeNull();
   });
 

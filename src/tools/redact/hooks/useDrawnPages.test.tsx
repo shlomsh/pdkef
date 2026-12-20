@@ -59,6 +59,15 @@ describe('drawing that stops', () => {
     expect(heard).toEqual([]);
   });
 
+  it('draws a page the browser refused a canvas once more, less sharply, and only once', () => {
+    show();
+    const refused = () => Object.assign(new Error('no canvas'), { name: 'PageCanvasRefused' });
+    act(() => drawing.handlePaintFailed(1, refused()));
+    expect([...drawing.softer]).toEqual([1]);
+    act(() => drawing.handlePaintFailed(1, refused()));
+    expect([...drawing.softer], 'a second refusal is not tried again').toEqual([1]);
+  });
+
   it('is not slow work that keeps moving, nor work that is done', () => {
     show();
     for (const page of [0, 1]) {
