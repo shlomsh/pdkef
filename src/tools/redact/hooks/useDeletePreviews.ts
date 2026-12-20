@@ -6,6 +6,7 @@ import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { previewWorker, releasePreviewWorker } from '../lib/previewWorker.ts';
 
 const REBUILD_DEBOUNCE_MS = 120;
 
@@ -116,6 +117,7 @@ export default function useDeletePreviews(
       keysFileRef.current = null;
       sourceDocRef.current = { bytes: null, doc: null };
       setPreviews(new Map());
+      releasePreviewWorker();
       return undefined;
     }
 
@@ -125,6 +127,8 @@ export default function useDeletePreviews(
         for (const doc of previewsRef.current.values()) destroyPreview(doc);
         keysRef.current = new Map();
         setPreviews(new Map());
+        // The next file's first preview makes a fresh worker; nothing of this one remains.
+        releasePreviewWorker();
       }
     }
 
@@ -183,7 +187,7 @@ export default function useDeletePreviews(
         const built = await Promise.all(
           changedPages.map(async (pageIndex) => {
             const bytes = await buildDeletePreviewPage(sourceDoc, pageIndex, byPage.get(pageIndex)!);
-            const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
+            const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL, worker: await previewWorker() });
             const proxy = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_preview', limitMs: 20_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_preview_open', {
               progress: pdfjsProgress(loadingTask),
               facts: () => ({ changed_pages: changedPages.length, page_index: pageIndex }),
@@ -228,6 +232,7 @@ export default function useDeletePreviews(
   useEffect(
     () => () => {
       for (const doc of previewsRef.current.values()) destroyPreview(doc);
+      releasePreviewWorker();
     },
     [],
   );
