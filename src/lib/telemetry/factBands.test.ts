@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandFact, pageBand, sizeBand } from './factBands.ts';
+import { bandFact, memoryBand, pageBand, sizeBand } from './factBands.ts';
 
 const MiB = 1024 * 1024;
 
@@ -47,5 +47,20 @@ describe('bandFact', () => {
     expect(bandFact('picture_pages', 300)).toBe('over_200');
     expect(bandFact('elements', 4)).toBe(4);
     expect(bandFact('subpages', 4)).toBe(4);
+  });
+});
+
+describe('memoryBand', () => {
+  it.each([
+    [0.25, 'up_to_2gb'],
+    [2, 'up_to_2gb'],
+    [3, 'up_to_4gb'],
+    [4, 'up_to_4gb'],
+    [6, 'up_to_8gb'],
+    [8, 'up_to_8gb'],
+    [16, 'up_to_16gb'],
+    [32, 'over_16gb'],
+  ])('%s GB is %s', (gb, band) => {
+    expect(memoryBand(gb)).toBe(band);
   });
 });

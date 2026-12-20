@@ -15,6 +15,8 @@ import {
   TIME_BUCKETS,
   usageMeasureField,
   DOWNLOAD_BUCKETS,
+  PAGE_BANDS,
+  MEMORY_BANDS,
 } from './usageEventSchema.ts';
 
 const ev = (name: unknown, tool: unknown) => ({ name, properties: { tool } });
@@ -411,6 +413,57 @@ describe('worker_downloads (MEM-45)', () => {
   it('files under no page or measure counter', () => {
     const e = parseUsageEvent(w({ install: '1' }))!;
     expect(usagePageField(e)).toBeUndefined();
+    expect(usageMeasureField(e)).toBeUndefined();
+  });
+});
+
+describe('tool_file_size (PDK-165)', () => {
+  const f = (p: Record<string, unknown>, tool: unknown = 'redact') => ({ name: 'tool_file_size', properties: { tool, ...p } });
+  const base = { size: 'under_10mb', pages: '2_10' };
+  it.each([
+    ['size and pages', base],
+    ['with memory', { ...base, memory: 'up_to_8gb' }],
+    ['with build, first, nav and source', { ...base, build: 'abcdef1', first: true, nav: 'reload', source: 'pick' }],
+  ])('accepts %s', (_l, p) => {
+    expect(parseUsageEvent(f(p))).toEqual(f(p));
+  });
+  it.each(PAGE_BANDS.map((b) => [b]))('accepts pages %s', (b) => {
+    expect(parseUsageEvent(f({ ...base, pages: b }))).not.toBeNull();
+  });
+  it.each(MEMORY_BANDS.map((b) => [b]))('accepts memory %s', (b) => {
+    expect(parseUsageEvent(f({ ...base, memory: b }))).not.toBeNull();
+  });
+  it.each([
+    ['no size', { pages: '1' }],
+    ['no pages', { size: 'under_1mb' }],
+    ['a size off the list', { ...base, size: '5mb' }],
+    ['a number of pages', { ...base, pages: 12 }],
+    ['pages off the list', { ...base, pages: '3' }],
+    ['memory off the list', { ...base, memory: '8' }],
+    ['a from', { ...base, source: 'handoff', from: 'merge' }],
+    ['a visit', { ...base, visit: 'new' }],
+    ['a since', { ...base, since: 'week' }],
+    ['tools', { ...base, tools: '1', firsttool: 'redact' }],
+    ['net', { ...base, net: '1' }],
+    ['lcp', { ...base, lcp: 'le1s' }],
+    ['ready', { ...base, ready: 'le1s' }],
+    ['ms', { ...base, ms: 'le1s' }],
+    ['unmeasured', { ...base, unmeasured: true }],
+    ['a download count', { ...base, install: '1' }],
+  ])('rejects %s', (_l, p) => {
+    expect(parseUsageEvent(f(p))).toBeNull();
+  });
+  it('rejects the home page and an unknown tool', () => {
+    expect(parseUsageEvent(f(base, 'home'))).toBeNull();
+    expect(parseUsageEvent(f(base, 'nope'))).toBeNull();
+  });
+  it.each(['tool_file_accepted', 'tool_page_viewed', 'worker_downloads'])('keeps size, pages and memory off %s', (name) => {
+    for (const p of [{ size: 'under_1mb' }, { pages: '1' }, { memory: 'up_to_2gb' }]) {
+      expect(parseUsageEvent({ name, properties: { tool: 'redact', ...p } })).toBeNull();
+    }
+  });
+  it('files under no page or measure counter', () => {
+    const e = parseUsageEvent(f({ ...base, first: true, nav: 'reload' }))!;
     expect(usageMeasureField(e)).toBeUndefined();
   });
 });

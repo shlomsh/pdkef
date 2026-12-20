@@ -13,9 +13,10 @@
  * browser, no time finer than the day the endpoint files it under.
  */
 
-// The one import is `toolIds.js` (ARCH-38), itself import-free: `api/report.ts` loads this file in the
+// The imports are `toolIds.js` (ARCH-38) and `errorReportSchema.js`: `api/report.ts` loads this file in the
 // deployed function (see errorReportSchema.ts and functionImports.test.js), where a `.ts` specifier fails.
 import { TOOL_IDS, type ToolId } from '../app/toolIds.js';
+import { OPEN_SIZES, type OpenSize } from './errorReportSchema.js';
 
 /** Every tool that counts as itself: the registry's ids (src/lib/app/toolIds.ts). */
 export const ANALYTICS_TOOLS = TOOL_IDS;
@@ -68,8 +69,21 @@ export type DownloadBucket = (typeof DOWNLOAD_BUCKETS)[number];
 export const DOWNLOAD_KINDS = ['install', 'update', 'addtool', 'refresh', 'forwarded'] as const;
 export type DownloadKind = (typeof DOWNLOAD_KINDS)[number];
 
-export type UsageEventName = ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads';
-const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads'];
+/**
+ * `tool_file_size` (PDK-165): when a PDF opens in Redact, how big the file and the device were, as bands
+ * only: `size` (the bands an error report uses), `pages` and `memory` (the browser's own rounded figure, left
+ * out when it does not tell). Goes to the analytics address only, never to `/api/report`. Tool pages only.
+ * @testSeam
+ */
+export const PAGE_BANDS = ['0', '1', '2_10', '11_50', '51_200', 'over_200'] as const;
+export type PageBand = (typeof PAGE_BANDS)[number];
+/** @testSeam */
+export const MEMORY_BANDS = ['up_to_2gb', 'up_to_4gb', 'up_to_8gb', 'up_to_16gb', 'over_16gb'] as const;
+export type MemoryBand = (typeof MEMORY_BANDS)[number];
+const FILE_SIZE_EVENT = 'tool_file_size';
+
+export type UsageEventName = ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof FILE_SIZE_EVENT;
+const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', FILE_SIZE_EVENT];
 
 /**
  * `build` (DEBT-44): the 7-character commit the page was built from, as in an error report, so a
@@ -163,6 +177,9 @@ export type UsageEvent = Readonly<{
     lcp?: TimeBucket;
     ready?: TimeBucket;
     ms?: TimeBucket;
+    size?: OpenSize;
+    pages?: PageBand;
+    memory?: MemoryBand;
     install?: DownloadBucket;
     update?: DownloadBucket;
     addtool?: DownloadBucket;
@@ -190,7 +207,7 @@ function exactKeys(value: object, keys: readonly string[]): boolean {
   return actual.length === keys.length && [...keys].sort().every((key, i) => key === actual[i]);
 }
 
-const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', ...DOWNLOAD_KINDS, 'unmeasured'] as const;
+const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured'] as const;
 
 /**
  * Accepts exactly `{name, properties: {tool}}` plus any of the optional properties above, each value
@@ -208,6 +225,11 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   const on = (key: (typeof OPTIONAL_KEYS)[number]) => present.includes(key);
   const worker = name === 'worker_downloads';
   if (!has(ANALYTICS_TOOLS, p.tool) && !((name === 'tool_page_viewed' || worker) && has(VIEW_ONLY_PAGES, p.tool))) return null;
+  const fileSize = name === FILE_SIZE_EVENT;
+  if (fileSize ? !on('size') || !on('pages') : on('size') || on('pages') || on('memory')) return null;
+  if (on('size') && !has(OPEN_SIZES, p.size)) return null;
+  if (on('pages') && !has(PAGE_BANDS, p.pages)) return null;
+  if (on('memory') && !has(MEMORY_BANDS, p.memory)) return null;
   const counted = DOWNLOAD_KINDS.filter(on);
   if (worker && present.some((key) => key !== 'unmeasured' && !(DOWNLOAD_KINDS as readonly string[]).includes(key))) return null;
   if (worker ? !counted.length && !on('unmeasured') : counted.length || on('unmeasured')) return null;
@@ -248,6 +270,9 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
       ...(on('lcp') ? { lcp: p.lcp as TimeBucket } : {}),
       ...(on('ready') ? { ready: p.ready as TimeBucket } : {}),
       ...(on('ms') ? { ms: p.ms as TimeBucket } : {}),
+      ...(on('size') ? { size: p.size as OpenSize } : {}),
+      ...(on('pages') ? { pages: p.pages as PageBand } : {}),
+      ...(on('memory') ? { memory: p.memory as MemoryBand } : {}),
       ...Object.fromEntries(counted.map((kind) => [kind, p[kind]])),
       ...(on('unmeasured') ? { unmeasured: true as const } : {}),
     }),

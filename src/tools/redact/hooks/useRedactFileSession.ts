@@ -1,3 +1,5 @@
+import { useRef } from 'preact/hooks';
+import { reportFileSize } from '#lib/telemetry/productAnalytics.ts';
 import { useEditorFileSession } from '#editor-ui/hooks/useEditorFileSession.ts';
 import { getAppStyle, getEditorPreference } from '#editor/workspace/preferenceStore.ts';
 import { isDraftElement } from '#editor/registry/draftValidation.ts';
@@ -37,6 +39,8 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
 }) {
   const t = useRedactMessages();
   const { file, pdfDocument, status } = state.document;
+  // The size of the file being opened, kept for onDocument, which is not handed the file.
+  const openingBytes = useRef(0);
   // loadPdf.ts reports a coarse status; each one is its own transition here.
   const setLoadStatus = (next: 'loading' | 'editing' | 'error') =>
     dispatch({ type: next === 'loading' ? 'FILE_LOAD_STARTED' : next === 'editing' ? 'FILE_LOADED' : 'FILE_LOAD_FAILED' });
@@ -53,6 +57,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
     onNeedsUnlock: setNeedsUnlock,
     initialize: ({ file: selected, preset, restored }) => {
       setNeedsUnlock(null);
+      openingBytes.current = selected.size;
       renderedPageNumbersRef.current = new Set();
       // A lift from the last file must never show over this one, and a new file starts clean:
       // RED-39: no tool armed, nothing selected, Find closed with its term.
@@ -70,6 +75,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
     onDocument: (doc, isCurrent) => {
       if (!isCurrent()) return;
       dispatch({ type: 'DOCUMENT_READY', pdfDocument: doc, numPages: doc.numPages });
+      reportFileSize('redact', { bytes: openingBytes.current, pages: doc.numPages });
     },
     draft: {
       elements: state.edits.elements,

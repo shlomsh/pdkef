@@ -3,6 +3,7 @@
  * pages it had only in coarse bands, never the exact byte length or page count (owner decision 2026-12-16).
  */
 import type { OpenSize } from './errorReportSchema.ts';
+import type { MemoryBand, PageBand } from './usageEventSchema';
 
 const MiB = 1024 * 1024;
 
@@ -18,13 +19,21 @@ export function sizeBand(byteLength: number): OpenSize {
 }
 
 /** @testSeam A closed band for a page count. Pure. */
-export function pageBand(count: number): '0' | '1' | '2_10' | '11_50' | '51_200' | 'over_200' {
+export function pageBand(count: number): PageBand {
   if (count < 1) return '0';
   if (count === 1) return '1';
   if (count <= 10) return '2_10';
   if (count <= 50) return '11_50';
   if (count <= 200) return '51_200';
   return 'over_200';
+}
+
+/** A closed band for the device memory in GB, as the browser rounds it. Pure. */
+export function memoryBand(gb: number): MemoryBand {
+  if (gb <= 2) return 'up_to_2gb';
+  if (gb <= 4) return 'up_to_4gb';
+  if (gb <= 8) return 'up_to_8gb';
+  return gb <= 16 ? 'up_to_16gb' : 'over_16gb';
 }
 
 /** A fact's value as a report may carry it: sizes and page counts banded by their key, anything else unchanged. Pure. */

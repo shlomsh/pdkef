@@ -1,0 +1,56 @@
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
+import { render } from 'preact';
+import { act } from 'preact/test-utils';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import '../../../test/support/realPdfjs.ts';
+import useRedactFileSession from './useRedactFileSession.ts';
+import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
+import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
+import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
+import { buildPdf } from '../../../test/support/redactCheckPdfs.test-helper.ts';
+
+// Spy-through: the real session, loader and report run; the sink shows what was handed to it.
+vi.mock('#lib/telemetry/analyticsSink.ts', { spy: true });
+
+describe('useRedactFileSession file size report (PDK-165)', () => {
+  let root: HTMLElement;
+  let session: ReturnType<typeof useRedactFileSession>;
+  let bytes: Uint8Array;
+  beforeAll(async () => {
+    bytes = await buildPdf([{ lines: ['one'] }, { lines: ['two'] }]);
+  });
+  beforeEach(() => {
+    indexedDB = new IDBFactory();
+    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
+    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
+    resetUsageEventsForTests();
+    vi.mocked(sendToSink).mockClear();
+    root = document.createElement('div');
+    document.body.appendChild(root);
+    function Probe() {
+      session = useRedactFileSession({
+        state: initialRedactStateFromPreferences(), dispatch: vi.fn(), setAnnouncement: vi.fn(), setNeedsUnlock: vi.fn(),
+        renderedPageNumbersRef: { current: new Set() }, resetForNewFile: vi.fn(), offlineNotReady: '',
+      });
+      return null;
+    }
+    act(() => render(<Probe />, root));
+  });
+  afterEach(() => {
+    act(() => render(null, root));
+    root.remove();
+    vi.unstubAllEnvs();
+  });
+
+  it('reports the opened file as size and page bands once, never the exact numbers', async () => {
+    const file = new File([bytes as BlobPart], 'secret-name.pdf', { type: 'application/pdf' });
+    (file as any).arrayBuffer = () => Promise.resolve(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    await act(async () => { await session.handleFilesAdded([file]); });
+    const events = vi.mocked(sendToSink).mock.calls.map(([e]) => e as { name: string; properties: Record<string, unknown> });
+    const sizes = events.filter((e) => e.name === 'tool_file_size');
+    expect(sizes).toHaveLength(1);
+    expect(sizes[0].properties).toMatchObject({ tool: 'redact', size: 'under_1mb', pages: '2_10' });
+    expect(JSON.stringify(sizes)).not.toContain('secret-name');
+  });
+});

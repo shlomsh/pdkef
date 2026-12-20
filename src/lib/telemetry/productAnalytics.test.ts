@@ -10,10 +10,12 @@ import { sendToSink } from './analyticsSink.ts';
 import * as pagePerformance from './pagePerformance.ts';
 const { navigationType, pageViewMeasures, parseBuildCommit } = pagePerformance;
 import { setReportingEnabledForTests } from './errorReport.ts';
+import { recordEnvironment, resetEnvironmentForTest } from './environmentSteps.ts';
 import { watchWorkerDownloads } from './workerDownloads.ts';
 import {
   MAX_USAGE_EVENTS_PER_PAGE,
   reportEdit,
+  reportFileSize,
   reportHandedOn,
   reportHomePageView,
   reportResult,
@@ -648,6 +650,67 @@ describe('worker downloads (MEM-45)', () => {
     await settleTick();
     vi.mocked(sendToSink).mockClear();
     onReport()({} as never);
+    expect(sunk()).toEqual([]);
+  });
+});
+
+describe('file size (PDK-165)', () => {
+  const MiB = 1024 * 1024;
+  const sunk = () => vi.mocked(sendToSink).mock.calls.map(([e]) => e as { name: string; properties: Record<string, unknown> });
+  beforeEach(() => {
+    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
+    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
+    resetEnvironmentForTest();
+  });
+  afterEach(() => resetEnvironmentForTest());
+  /** The browser tells its memory, noted the way a file opening notes it. */
+  const withMemory = (gb: number) => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the browser's deviceMemory is only reachable by replacing navigator; unstubAllGlobals undoes it
+    vi.stubGlobal('navigator', { userAgent: '', deviceMemory: gb });
+    recordEnvironment();
+  };
+
+  it('sends the size and page bands, with the memory band when the browser tells, to the analytics address only', () => {
+    withMemory(8);
+    reportFileSize('redact', { bytes: 12 * MiB + 345, pages: 37 });
+    expect(sunk()).toEqual([{ name: 'tool_file_size', properties: { tool: 'redact', first: true, size: 'under_25mb', pages: '11_50', memory: 'up_to_8gb' } }]);
+    expect(rec.urls().filter((url) => url === '/api/report')).toEqual([]);
+  });
+
+  it('leaves memory out when the browser does not say', () => {
+    reportFileSize('redact', { bytes: 100, pages: 1 });
+    expect(sunk()[0].properties).not.toHaveProperty('memory');
+    expect(sunk()[0].properties).toMatchObject({ size: 'under_1mb', pages: '1' });
+  });
+
+  it('carries the current file\'s source', () => {
+    markArrival('pick');
+    reportToolLifecycleEvent('tool_file_accepted', 'redact');
+    vi.mocked(sendToSink).mockClear();
+    reportFileSize('redact', { bytes: 100, pages: 3 });
+    expect(sunk()[0].properties).toMatchObject({ source: 'pick' });
+  });
+
+  it('sends nothing without an analytics address, and never throws', () => {
+    vi.unstubAllEnvs();
+    expect(() => reportFileSize('redact', { bytes: 100, pages: 1 })).not.toThrow();
+    expect(sunk()).toEqual([]);
+    expect(rec.calls).toHaveLength(0);
+  });
+
+  it('carries no exact byte or page number', () => {
+    withMemory(7.5);
+    reportFileSize('redact', { bytes: 7_654_321, pages: 137 });
+    const text = JSON.stringify(sunk());
+    expect(text).not.toContain('7654321');
+    expect(text).not.toContain('137');
+    expect(text).not.toContain('7.5');
+  });
+
+  it('counts against the per-page cap', () => {
+    for (let i = 0; i < MAX_USAGE_EVENTS_PER_PAGE; i++) reportToolLifecycleEvent('tool_operation_started', 'redact');
+    vi.mocked(sendToSink).mockClear();
+    reportFileSize('redact', { bytes: 100, pages: 1 });
     expect(sunk()).toEqual([]);
   });
 });

@@ -14,6 +14,8 @@ import { sendBeacon } from './errorReport.ts';
 import { resetFileArrivalForTests, takeArrival, takeArrivalTime, type Arrival } from '../handoff/fileArrival.ts';
 import { collectPageMeasures, navigationType, pageSettled, pageViewMeasures, parseBuildCommit, timeBucket } from './pagePerformance.ts';
 import { parseUsageEvent, type AnalyticsTool, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit } from './usageEventSchema';
+import { memoryBand, pageBand, sizeBand } from './factBands.ts';
+import { deviceLimits } from './deviceLimits.ts';
 import { prepareToolHistory } from './toolHistory.ts';
 import { readAndStampVisits } from './visitRecency.ts';
 import { watchWorkerDownloads } from './workerDownloads.ts';
@@ -207,12 +209,48 @@ function watchDownloads(tool: AnalyticsTool | ViewOnlyPage): void {
   if (watching || !readSinkConfig()) return;
   watching = true;
   watchWorkerDownloads((props) => {
-    const parsed = parseUsageEvent({ name: 'worker_downloads', properties: { tool, ...props } });
-    if (parsed && handedOff < MAX_USAGE_EVENTS_PER_PAGE) {
-      handedOff += 1;
-      sendToSink(parsed);
-    }
+    sinkOnly('worker_downloads', { tool, ...props });
   });
+}
+
+/** An event for the analytics address only, never /api/report: schema-checked, counted against the page's cap, never throws. */
+function sinkOnly(name: UsageEventName, properties: Record<string, unknown>): boolean {
+  try {
+    const parsed = parseUsageEvent({ name, properties });
+    if (!parsed || handedOff >= MAX_USAGE_EVENTS_PER_PAGE) return false;
+    handedOff += 1;
+    sendToSink(parsed);
+    return true;
+  } catch {
+    // expected: Analytics must never alter an offline or local document workflow.
+    return false;
+  }
+}
+
+/**
+ * PDK-165: a PDF opened in a tool, as bands only (size, pages, the device's memory when the browser tells), to
+ * the analytics address only. Never the exact figures. Sets how much memory drawn pages may spend.
+ */
+export function reportFileSize(tool: AnalyticsTool, file: { bytes: number; pages: number }): void {
+  try {
+    if (!readSinkConfig()) return;
+    const pair = `tool_file_size|${tool}`;
+    const build = parseBuildCommit(navigationEntries());
+    const memory = deviceLimits.memory_gb;
+    const first = !seen.has(pair);
+    const sent = sinkOnly('tool_file_size', {
+      tool,
+      ...(build ? { build } : {}),
+      ...(first ? { first } : {}),
+      ...arrivalProps('tool_operation_started', current),
+      size: sizeBand(file.bytes),
+      pages: pageBand(file.pages),
+      ...(typeof memory === 'number' && memory > 0 ? { memory: memoryBand(memory) } : {}),
+    });
+    if (sent) seen.add(pair);
+  } catch {
+    // expected: Analytics must never alter an offline or local document workflow.
+  }
 }
 
 /**
