@@ -86,6 +86,10 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   (`DraftStoreFailed` in `src/lib/drafts/draftIdb.ts`), a failed Redact, Sign or Highlight export and a file
   that fails to open (`src/lib/pdf/fileFailed.ts`) are wrapped in one. Any other throw from the browser or a
   library carries no size or page count.
+- An editor open that hangs says who was at fault (PDK-144, `src/editor/workspace/stallFacts.ts`): `worker` is whether
+  pdf.js's worker ever replied, and `probe` is how a tiny built-in PDF did in the same reader. `probe: opened` points at
+  the person's file; `no_answer` or `failed` at our reader, how it reached the device, or the device. `probe_ms` and
+  `elapsed_ms` against `away_ms` say how the device was doing.
 - `reportError` takes no extra facts except `open`, so a call site cannot attach a size to such an error.
 - A full disk is reported like running out of memory. A closing page and a closed, blocked or lost store
   (`InvalidStateError`, `UnknownError` and the like) still send nothing.

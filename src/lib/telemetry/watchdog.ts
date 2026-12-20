@@ -100,13 +100,15 @@ function awayClock(now: () => number) {
 
 /**
  * Calls `up` once `limitMs` of visible, awake time has passed (see `awayClock`); `stop()` cancels it. For callers
- * that run their own limit, such as the editor's open, and must not fail a person who looked away.
+ * that run their own limit, such as the editor's open, and must not fail a person who looked away. `up` is told how
+ * much time passed in all and how much of it the person was away, for the report.
  */
-export function visibleTimeout(limitMs: number, up: () => void, now: () => number = () => performance.now()): { stop(): void } {
+export function visibleTimeout(limitMs: number, up: (time: { elapsed_ms: number; away_ms: number }) => void, now: () => number = () => performance.now()): { stop(): void } {
   const clock = awayClock(now);
   const span = clock.span(limitMs, () => {
+    const time = { elapsed_ms: Math.round(clock.elapsed()), away_ms: Math.round(clock.away()) };
     clock.stop();
-    up();
+    up(time);
   });
   return {
     stop() {

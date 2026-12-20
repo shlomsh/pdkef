@@ -213,8 +213,9 @@ describe('loadPdf lifecycle', () => {
 
       expect(config.setStatus).toHaveBeenLastCalledWith('error');
       expect(config.setAnnouncement).toHaveBeenCalledOnce();
-      expect(openedTasks()).toHaveLength(1);
-      expect(openedTasks()[0].destroyed).toBe(true);
+      // The file's own task, and the tiny known-good PDF tried meanwhile (PDK-144): both are released.
+      expect(openedTasks()).toHaveLength(2);
+      expect(openedTasks().every((task) => task.destroyed)).toBe(true);
     } finally {
       vi.useRealTimers();
     }
@@ -328,6 +329,80 @@ describe('loadPdf lifecycle', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    describe('what the reader and the device were doing (PDK-144)', () => {
+      const stalledFacts = () => (vi.mocked(reportError).mock.calls[0][1] as unknown as { facts: Record<string, unknown> }).facts;
+      /** A worker that never replies: pdf.js's task stays pending however long the open waits. */
+      const stuckTask = () => {
+        const never = new Promise(() => {});
+        return { promise: never, _worker: { promise: never, port: null }, destroy: async () => {} } as unknown as PDFDocumentLoadingTask;
+      };
+
+      it('the file hangs but the tiny known-good PDF opens: the reader works here', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+        try {
+          vi.mocked(reportError).mockClear();
+          // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a worker that never replies cannot be made from a real one.
+          vi.mocked(getDocument).mockImplementationOnce(stuckTask);
+          void loadPdf(options()); // reason: it never settles, that is the case under test
+          await vi.mocked(getPdfjs).mock.results[0].value;
+          await drainPromises();
+          expect(openedTasks()).toHaveLength(1);
+          vi.advanceTimersByTime(10_001);
+          expect(openedTasks()).toHaveLength(2);
+          await openedTasks()[1].promise;
+          await drainPromises();
+          vi.advanceTimersByTime(10_000);
+          expect(stalledFacts()).toMatchObject({
+            stage: 'parse', worker: 'silent', probe: 'opened', probe_ms: expect.any(Number), elapsed_ms: expect.any(Number), away_ms: expect.any(Number),
+          });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('a hung open that was left for another file never tries the tiny PDF', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+        try {
+          // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a worker that never replies cannot be made from a real one.
+          vi.mocked(getDocument).mockImplementationOnce(stuckTask);
+          const config = options();
+          void loadPdf(config); // reason: it never settles, that is the case under test
+          await vi.mocked(getPdfjs).mock.results[0].value;
+          await drainPromises();
+          config.loadControllerRef.current!.cancel();
+          vi.advanceTimersByTime(30_000);
+          expect(openedTasks()).toHaveLength(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('stuck importing pdf.js: there is no reader to try, and the report says so', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+        try {
+          vi.mocked(reportError).mockClear();
+          // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine import never settling is a network hang jsdom cannot show.
+          vi.mocked(getPdfjs).mockImplementationOnce(() => new Promise(() => {}));
+          void loadPdf(options());
+          vi.advanceTimersByTime(20_001);
+          expect(stalledFacts()).toMatchObject({ stage: 'pdfjs_import', worker: 'none', probe: 'not_run' });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('an open that finishes never tries the tiny PDF', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+        try {
+          await loadPdf(options());
+          vi.advanceTimersByTime(30_000);
+          expect(openedTasks()).toHaveLength(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
     });
 
     describe('closed-list facts about the open (PDK-144)', () => {

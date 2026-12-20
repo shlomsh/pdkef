@@ -6,7 +6,9 @@ import { classifyPdfOpen } from '#lib/pdf/pdfEncryption.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { recordStep } from '#lib/telemetry/stepDiary.ts';
+import { disposePdfHandle } from './disposePdfHandle.ts';
 import { watchOpen } from './openFacts.ts';
+import { watchReader } from './stallFacts.ts';
 import { visibleTimeout } from '#lib/telemetry/watchdog.ts';
 import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { openFailed } from '#lib/pdf/fileFailed.ts';
@@ -88,17 +90,6 @@ export interface PdfLoadController {
   cancel: () => void;
 }
 
-function disposePdfHandle(handle: unknown) {
-  if (!handle || typeof handle !== 'object') return;
-  const destroy = Reflect.get(handle, 'destroy');
-  if (typeof destroy !== 'function') return;
-  // pdf.js rejects the loading/render promise when cancelled. That rejection is
-  // expected here, and must not become an unhandled rejection while a newer
-  // document is loading.
-  // oxlint-disable-next-line landmines/no-silent-catch -- a rejection from destroying a handle that was cancelled is expected
-  void Promise.resolve(destroy.call(handle)).catch(() => {});
-}
-
 /**
  * Loads a source PDF for either editor with one race guard and timeout policy.
  * Tool-specific state is deliberately supplied as callbacks: Sign owns page-size
@@ -131,10 +122,12 @@ export async function loadPdf({
   let document: PDFDocumentProxy | null = null;
   let completed = false;
   let published = false;
+  const reader = watchReader(); // whether the PDF reader itself works here, for a timeout report (PDK-144)
   const controller: PdfLoadController = {
     cancel: () => {
       if (cancelled) return;
       cancelled = true;
+      reader.stop(); // here too: a hung open that was replaced never reaches the `finally`
       // Destroying the loading task tears down the document's transport as well.
       const release = () => {
         disposePdfHandle(loadingTask);
@@ -167,14 +160,15 @@ export async function loadPdf({
   const watch = watchOpen(bytes.byteLength, restored); // facts for a timeout report (PDK-144)
 
   // Counts only visible, awake time: a person on another tab or with a closed laptop is never failed or reported.
-  const timeout = visibleTimeout(OPEN_LIMIT_MS, () => {
+  const timeout = visibleTimeout(OPEN_LIMIT_MS, (time) => {
     if (!isCurrent()) return;
     loadIdRef.current++;
     // The saved work stays: a hang is most likely this browser's copy of pdf.js, not the file (PDK-140).
     setStatus('error');
     setAnnouncement(restored ? t.timeoutRestored : t.timeout);
     // A hung open used to be invisible to us; the stage tells a stuck engine import from a stuck parse.
-    const timeoutError = new PdfOpenTimedOut({ purpose: 'editor', limitMs: OPEN_LIMIT_MS, bytes: bytes.byteLength, stage, restored, taskStarted: loadingTask !== null });
+    const timeoutError = new PdfOpenTimedOut({ purpose: 'editor', limitMs: OPEN_LIMIT_MS, bytes: bytes.byteLength, stage, restored, taskStarted: loadingTask !== null })
+      .add({ ...time, ...reader.facts() });
     recordStep('open_stall'); // before the report, so it carries this
     reportError('pdf_render', timeoutError, `load_timeout_${stage}`, { open: watch.facts(loadingTask !== null, isOnline()) });
     watch.stop(); // a hung import never reaches the `finally`, so stop listening here too
@@ -190,6 +184,7 @@ export async function loadPdf({
     // pdf.js calls this once, when the worker has the file's data.
     recordStep('doc_req');
     loadingTask.onProgress = () => { if (isCurrent()) watch.markReceived(); };
+    reader.started(lib.getDocument, loadingTask);
     stage = 'parse';
     document = await loadingTask.promise;
     if (!isCurrent()) {
@@ -242,6 +237,7 @@ export async function loadPdf({
   } finally {
     timeout.stop();
     watch.stop();
+    reader.stop();
     // The completed, current controller retains its document for the canvas.
     // Every other path (error, timeout, replacement, unmount) releases it.
     if (!completed) controller.cancel();
