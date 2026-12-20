@@ -1,8 +1,29 @@
 # Errors carry enough context to act on
 
 A guideline set by the owner on 2026-12-20, after a draft save ran out of memory (PDK-161) and the report
-could not say how big the file was. The first section is the rule. The second is still being discussed:
-nothing in it is built.
+could not say how big the file was. Start with the questions, every time an error is looked at. "The rule"
+is for writing a failure path. "Guiding the person" is still being discussed: nothing in it is built.
+
+## The questions to ask about every error (owner, 2026-12-20)
+
+Answer all of them, in this order, whenever an error is read, discussed, filed or fixed, and write the answers
+in the ticket. "We do not know" is an answer, and it is also the next thing to fix.
+
+1. **What did it do to the person?** What were they doing, what did they see, could they carry on? Look for
+   signs of frustration: the same step tried again, the page reloaded, the file added again, no download after.
+2. **Was anything lost?** Marks, page order, a file they had to find again, time spent. Say whether the
+   work was kept, whether it could be brought back, and how we know.
+3. **Whose fault was it?** Our code, a library, the file, the device, the browser or the network. If the
+   report cannot tell these apart, that is a gap in the report, so see question 6.
+4. **Can we reproduce it?** The exact steps, file kind, browser and device. If not, say what was tried and
+   what is missing.
+5. **What would make it better?** Prevent it, recover without the person noticing, keep their work, or tell
+   them plainly what to do next. Fixing the crash is only one of these.
+6. **What did the report not tell us?** Name each missing fact, and add it in the same piece of work or file
+   a ticket for it. Never close an error as "cannot tell" without doing one of the two.
+
+Reports are anonymous and are not tied to a person, so what happened to someone afterwards is
+usually an estimate from counts around that time. Say so; never present it as known.
 
 ## The rule
 
@@ -81,7 +102,7 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
 
 - Carried: error name, frames, scrubbed message, step, tool, what the person did, phone or computer,
   browser and system family. Since PDK-162, browser version, device memory and free storage too, once a
-  file is open in Sign, Redact or Highlight (`environmentSteps.ts`). Other tools do not note them yet.
+  file is open in Sign, Redact or Highlight, and since PDK-169 in Merge (`environmentSteps.ts`). Other tools do not note them yet.
 - A size reaches a report only through our own diagnosed errors. Since PDK-162 a failed save
   (`DraftStoreFailed` in `src/lib/drafts/draftIdb.ts`), a failed Redact, Sign or Highlight export and a file
   that fails to open (`src/lib/pdf/fileFailed.ts`) are wrapped in one. Any other throw from the browser or a
@@ -93,7 +114,11 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
 - `reportError` takes no extra facts except `open`, so a call site cannot attach a size to such an error.
 - A full disk is reported like running out of memory. A closing page and a closed, blocked or lost store
   (`InvalidStateError`, `UnknownError` and the like) still send nothing.
-- Low memory and low storage appear only as `mem_low` and `disk_low` steps, and only in the editor tools.
+- Low memory and low storage appear only as `mem_low` and `disk_low` steps, and only in the editor tools and Merge.
+- A browser does not say that a picked file came from Drive, iCloud or a network folder. `modified: just_now` and a file
+  that vanished while the others stayed (`others`) are hints, not proof. Checked 2026-12-20 in desktop Chromium and WebKit:
+  a file deleted after it was picked fails as `NotFoundError`, every time it is read; clearing the file input does not cause it.
+  Not checked on an iPhone.
 
 The privacy page promises that nothing in a note says who the person is or what is in their document (owner,
 2026-12-20). Hold every new fact to that: no document name, no contents, nothing that could tie it to a person.
@@ -113,7 +138,8 @@ Each has the size or page count in hand and does not send it. Ranked by judgemen
    `usePageTexts.ts`): size, page count.
 6. Page rendering (`PdfPageCanvas.tsx`, `PageGrid.tsx`): page count, size.
 7. Compress (`compressCallbacks.ts`): size, level.
-8. Merge and Split builds: total size, file count, pages.
+8. Merge and Split builds: total size, file count, pages. A file Merge can no longer read (`MergeSourceFileGone`) says since
+   PDK-169 how and when it arrived, what Merge was doing, whether a second read worked and whether the other files could be read.
 9. Scan export and results: page count, photo dimensions.
 10. Opening a file in the page tools (Split, Edit Pages, PDF to Image: `useOpenPageDocument.ts`): the size is
     sent since PDK-162. Still missing: the device facts the editor tools already note.
