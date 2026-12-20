@@ -124,9 +124,9 @@ calls `getCreationDate()` outside its try and throws on the garbled string, so s
 - `useNavigatingAway` is required for any control disabled by a navigation it starts
   (`src/lib/hooks/useNavigatingAway.ts`, enforced by `npm run test:navigating-away`; e2e guard
   `e2e/home/back-navigation.spec.js`).
-- A hand-off into Sign or Redact loads with `restored = true`, and a failed load then calls `clearDraft()`
-  (`loadPdf.ts:111-120`), which drops the tool's work on whatever entry its pointer names. A protected file
-  must not take that path: the gate has to be an outcome, not a failure.
+- A hand-off into Sign or Redact loads with `restored = true`. Until PDK-144 a failed load then dropped the tool's
+  work on whatever entry its pointer named; it no longer deletes anything. A protected file is still an outcome of
+  the gate, not a failure.
 
 ### The design
 
@@ -285,7 +285,7 @@ Parked follow-ups, all reusing the same pieces, none required to ship the slice:
   plain, truncated, empty) and the pure `classifyPdfOpen` over stubbed outcomes. The repo has no encrypted
   fixture today (a grep of `e2e`, `src/test` and `public` found none), and guidelines section 14 warns that
   a fixture meant to fail must be checked to really fail, so ENC-01 owns that.
-- `loadPdf`: a protected file returns the gate outcome and does not call `cacheRecentFile`, `clearDraft` or
+- `loadPdf`: a protected file returns the gate outcome and does not call `cacheRecentFile` or
   start `useDeletableObjects`.
 - Redact island test (`PdfRedactTool.test.tsx`): the state shows, the editor never mounts, no
   `tool_operation_failed`, "Unlock it" saves the hand-off then navigates, a failed save shows the line.

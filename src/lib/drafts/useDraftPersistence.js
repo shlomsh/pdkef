@@ -1,7 +1,7 @@
 // @ts-check
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { saveDraft, loadDraft, deleteDraft, attachDraftPreview, cacheRecentFile, isStoragePersisted } from './draftStore.ts';
-import { useDraftRestore, useDraftSave, clearDraftHintAttribute } from './useDraftLifecycle.ts';
+import { saveDraft, loadDraft, attachDraftPreview, cacheRecentFile, isStoragePersisted } from './draftStore.ts';
+import { useDraftRestore, useDraftSave } from './useDraftLifecycle.ts';
 import { DRAFT_SCHEMA_VERSION } from './draftPolicy.js';
 
 // The unpersisted-warning line is scoped to an installed/home-screen app, not
@@ -65,7 +65,7 @@ export { clearDraftHintAttribute } from './useDraftLifecycle.ts';
  *   true to claim the load (a pending home-page handoff) and skip the draft restore
  * @param {(record: object, source: 'restore' | 'recent') => void} opts.onRestore - rehydrate the tool from a draft;
  *   `source` says whether a recent tile asked for it (DEBT-58), for the tool to mark if it applies the restore
- * @returns {{ clearDraft: () => Promise<void>, isRestoring: boolean,
+ * @returns {{ isRestoring: boolean,
  *   draftSaveState: 'idle'|'pending'|'saved'|'error'|'conflict'|'unpersisted', draftSaveRevision: number }}
  *   `draftSaveState` describes the current revision only. In particular, a
  *   scheduled or failed write is never reported as saved. `'unpersisted'` is
@@ -78,8 +78,7 @@ export { clearDraftHintAttribute } from './useDraftLifecycle.ts';
  *   RESTORE_TIMEOUT_MS elapses - the caller's cue to hold off on an empty state
  *   that a file is about to replace anyway. A visitor with no hint never enters
  *   this state at all, so a plain first visit is exactly as fast as before. See
- *   BasePdfTool.tsx's `checkingDraft` prop. `clearDraft` also resolves a boolean; the
- *   contract stays Promise<void>, hence the cast at the return.
+ *   BasePdfTool.tsx's `checkingDraft` prop.
  */
 export function useDraftPersistence({
   tool,
@@ -230,31 +229,10 @@ export function useDraftPersistence({
     // costs no extra runs; it is here because cacheRecentFile reads it.
   }, [enabled, file, tool]);
 
-  // MEM-01/02: `deleteDraft` clears only this tool's work on the entry it is
-  // currently pointed at, then drops the pointer - the entry itself, its
-  // bytes, and every *other* tool's work on it stay in recents. An ordinary
-  // file replacement never calls this at all: loadPdf.ts's `loadPdf` moves
-  // straight to the new file and lets `cacheRecentFile`/`saveDraft` point the
-  // tool at the new entry, leaving the outgoing entry exactly as it was. The
-  // one caller of `clearDraft` is loadPdf.ts's `restored && (fail | timeout)`
-  // path: a restored draft that turned out unusable, where dropping this
-  // tool's own broken work (and the pointer to it) is the right outcome.
-  const clearDraft = async () => {
-    // Invalidate any in-flight completion from the outgoing snapshot
-    // immediately, so a save that was already on the wire cannot resurrect
-    // what this call just cleared.
-    save.invalidate();
-    try {
-      return await deleteDraft(tool);
-    } finally {
-      clearDraftHintAttribute();
-    }
-  };
-
   // `notPersisted` only ever swaps in for a 'saved' - never for
   // 'idle'/'pending' (so the warning cannot appear before a save has
   // succeeded) and never over 'error'/'conflict' (which keep outranking it).
   const draftSaveState = save.state === 'saved' && notPersisted ? 'unpersisted' : save.state;
 
-  return { clearDraft: /** @type {() => Promise<void>} */ (/** @type {unknown} */ (clearDraft)), isRestoring, draftSaveState, draftSaveRevision: save.revision };
+  return { isRestoring, draftSaveState, draftSaveRevision: save.revision };
 }

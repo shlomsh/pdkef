@@ -44,7 +44,6 @@ function options(overrides: Record<string, unknown> = {}) {
     loadControllerRef: { current: null as { cancel: () => void } | null },
     initialize: vi.fn(),
     onDocument: vi.fn(),
-    clearDraft: vi.fn(),
     setStatus: vi.fn(),
     setAnnouncement: vi.fn(),
     ...overrides,
@@ -270,7 +269,6 @@ describe('loadPdf lifecycle', () => {
 
       expect(config.setStatus).toHaveBeenLastCalledWith('error');
       expect(config.setAnnouncement).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Your work on it is saved'));
-      expect(config.clearDraft).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
     }
@@ -475,7 +473,6 @@ describe('loadPdf lifecycle', () => {
 
       expect(onNeedsUnlock).toHaveBeenCalledExactlyOnceWith('needs-password');
       expect(config.onDocument).not.toHaveBeenCalled();
-      expect(config.clearDraft).not.toHaveBeenCalled();
       expect(config.setStatus).not.toHaveBeenCalledWith('error');
       expect(config.setStatus).not.toHaveBeenCalledWith('editing');
       expect(openedTasks()[0].destroyed).toBe(true);
@@ -511,7 +508,6 @@ describe('loadPdf lifecycle', () => {
 
       await loadPdf(config);
 
-      expect(config.clearDraft).toHaveBeenCalledOnce();
       expect(config.setStatus).toHaveBeenLastCalledWith('error');
     });
 
@@ -544,15 +540,6 @@ describe('loadPdf lifecycle', () => {
       expect(config.setStatus).toHaveBeenLastCalledWith('error');
       expect(config.setAnnouncement).toHaveBeenLastCalledWith(OFFLINE_LINE);
       expect(reportError).not.toHaveBeenCalled();
-    });
-
-    it('offline: saved work stays, since the file is not what failed (PDK-144)', async () => {
-      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
-      vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
-      const config = options({ restored: true, isOnline: () => false });
-      await loadPdf(config);
-      expect(config.setAnnouncement).toHaveBeenLastCalledWith(OFFLINE_LINE);
-      expect(config.clearDraft).not.toHaveBeenCalled();
     });
 
     it('offline: tells setLoadFailure, after clearing it at the start', async () => {

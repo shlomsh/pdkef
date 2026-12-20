@@ -144,8 +144,7 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
         // work. Merely removing the live first-paint marker would make this
         // visit recover, then let the same current-entry pointer re-arm the
         // marker on every later navigation. Remove only this tool's malformed
-        // work (the source PDF and any other tool's work remain in recents),
-        // exactly as a failed restored PDF load does through clearDraft.
+        // work (the source PDF and any other tool's work remain in recents).
         clearDraftHintAttribute();
         // oxlint-disable-next-line landmines/no-silent-catch -- best-effort cleanup of malformed draft work
         void deleteDraft(tool).catch(() => {});

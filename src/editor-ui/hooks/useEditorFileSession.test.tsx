@@ -8,7 +8,7 @@ import '../../test/support/realPdfjs.ts';
 import { useEditorFileSession, type EditorFileSessionOptions } from './useEditorFileSession.ts';
 import { loadPdf as loadEditorPdf } from '#editor/workspace/loadPdf.ts';
 import { useEditorDraftPersistence } from '#editor/workspace/useEditorDraftPersistence.ts';
-import { cacheRecentFile, peekHandoff, readRecentFiles } from '#lib/drafts/draftStore.ts';
+import { cacheRecentFile, loadDraft, peekHandoff, readRecentFiles, saveDraft } from '#lib/drafts/draftStore.ts';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
 import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
@@ -455,6 +455,34 @@ describe('useEditorFileSession', () => {
       await act(async () => { await session().handleFilesAdded([pdf('damaged.pdf', damaged)]); });
       expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
       expect(hidden()).toEqual([]);
+    });
+  });
+
+  describe('PDK-144: saved marks outlive an open that fails', () => {
+    const marks = [{ id: 'box-1', pageIndex: 0 }];
+    const savedWork = async () => {
+      await saveDraft('redact', { fileName: 'a.pdf', fileType: 'application/pdf', fileBytes: plainBytes.slice().buffer, elements: marks });
+      vi.spyOn(console, 'error');
+      const { spies, session } = mount();
+      return { spies, open: (bytes: Uint8Array, elements: { id: string; pageIndex: number }[]) => act(async () => {
+        await session().loadPdf(pdf('b.pdf', bytes), bytes.slice().buffer, { elements, actionHistory: [] }, true);
+      }) };
+    };
+
+    it('reopening them on a device that is out of memory', async () => {
+      const { spies, open } = await savedWork();
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a device out of memory, which jsdom cannot be.
+      vi.mocked(getPdfjs).mockRejectedValueOnce(new RangeError('Array buffer allocation failed'));
+      await open(plainBytes, marks);
+      expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
+      expect((await loadDraft('redact'))?.elements).toEqual(marks);
+    });
+
+    it('a damaged file arriving from another tool', async () => {
+      const { spies, open } = await savedWork();
+      await open(new Uint8Array(new TextEncoder().encode('%PDF-1.7 broken')), []);
+      expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
+      expect((await loadDraft('redact'))?.elements).toEqual(marks);
     });
   });
 

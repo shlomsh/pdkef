@@ -67,7 +67,7 @@ describe('document retirement (RED-56)', () => {
           file: new File(['%PDF'], 'x.pdf'), bytes: pdfBytes, loadIdRef, loadControllerRef, retireDocument,
           initialize: () => { initialized(); setPdfDocument(null); },
           onDocument: (doc) => { setPdfDocument(watch(doc)); },
-          clearDraft: () => {}, setStatus: () => {}, setAnnouncement: () => {},
+          setStatus: () => {}, setAnnouncement: () => {},
         }),
       };
       return <Child pdfDocument={pdfDocument} />;
@@ -112,7 +112,7 @@ describe('document retirement (RED-56)', () => {
         load: () => loadPdf({
           file: new File(['%PDF'], 'x.pdf'), bytes: pdfBytes, loadIdRef, loadControllerRef, retireDocument,
           initialize: () => {}, onDocument: (doc) => { setPdfDocument(watch(doc)); },
-          clearDraft: () => {}, setStatus: () => {}, setAnnouncement: () => {},
+          setStatus: () => {}, setAnnouncement: () => {},
         }),
       };
       return null;
@@ -140,7 +140,7 @@ describe('document retirement (RED-56)', () => {
         load: () => loadPdf({
           file: new File(['%PDF'], 'x.pdf'), bytes: pdfBytes, loadIdRef, loadControllerRef, retireDocument,
           initialize: () => { setPdfDocument(null); }, onDocument: (doc) => { setPdfDocument(watch(doc)); },
-          clearDraft: () => {}, setStatus: () => {}, setAnnouncement: () => {},
+          setStatus: () => {}, setAnnouncement: () => {},
         }),
       };
       return null;

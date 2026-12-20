@@ -57,7 +57,6 @@ interface PdfLoadOptions {
   loadControllerRef: { current: PdfLoadController | null };
   initialize: () => void;
   onDocument: (document: PDFDocumentProxy, isCurrent: () => boolean) => Promise<void> | void;
-  clearDraft: () => Promise<void> | void;
   /**
    * RED-56: where a document already handed to `onDocument` goes when its load is cancelled. The
    * tool's `pdfDocument` prop may still be rendering it, so a tool that passes this (see
@@ -113,7 +112,6 @@ export async function loadPdf({
   loadControllerRef,
   initialize,
   onDocument,
-  clearDraft,
   setStatus,
   setAnnouncement,
   messages,
@@ -155,9 +153,10 @@ export async function loadPdf({
   setStatus('loading');
 
   const isCurrent = () => !cancelled && loadIdRef.current === loadId && loadControllerRef.current === controller;
-  const fail = (message: string, { keepWork = false } = {}) => {
+  // The saved work stays, whatever failed: the file opened when the marks were made, and one sent over from another
+  // tool says nothing about the marks on the file before it (PDK-144).
+  const fail = (message: string) => {
     if (!isCurrent()) return;
-    if (restored && !keepWork) void clearDraft(); // reason: clearDraft goes through draftStore, which reports its own failure
     setStatus('error');
     setAnnouncement(message);
   };
@@ -233,7 +232,7 @@ export async function loadPdf({
     // MEM-44: not a bug and not a bad file, so nothing is reported.
     if (isOfflineEngineFailure(error, isOnline())) {
       if (isCurrent()) setLoadFailure?.('offline-not-ready');
-      fail(t.offlineNotReady, { keepWork: true }); // the connection failed, not the file (PDK-144)
+      fail(t.offlineNotReady);
       return;
     }
     recordStep('doc_err');

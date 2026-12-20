@@ -194,7 +194,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
       const live = optionsRef.current;
       const m = live.messages;
       await loadEditorPdf({
-        file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, clearDraft, setLoadFailure,
+        file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, setLoadFailure,
         setStatus: live.setLoadStatus,
         setAnnouncement: live.setAnnouncement,
         messages: pdfBytes && m.pictureLoadedTemplate ? { ...m.load, loadedTemplate: m.pictureLoadedTemplate } : m.load,
@@ -244,7 +244,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     await loadFreshFile(pdfs[0]);
   };
 
-  const { clearDraft, isRestoring, draftSaveState } = useEditorDraftPersistence<TElement>({
+  const { isRestoring, draftSaveState } = useEditorDraftPersistence<TElement>({
     tool,
     file,
     fileBytes: fileBytesRef.current,
@@ -288,7 +288,6 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     fileBytesRef,
     loadStartedRef, loadIdRef,
     loadControllerRef,
-    clearDraft,
     isRestoring,
     draftSaveState,
   };
