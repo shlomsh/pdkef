@@ -18,6 +18,8 @@ export type Doing = 'inspect' | 'build' | 'autosave';
 const LATER_MS = 1000;
 const NO_ANSWER_MS = 2000;
 const DAY_MS = 86_400_000;
+/** Up to this size a file is read whole a second time; a starting number, not measured. */
+const REREAD_MAX_BYTES = 50 * 1024 * 1024;
 
 /** A file Merge added could not be read again when it was needed. */
 class MergeSourceFileGone extends DocumentError {
@@ -33,13 +35,16 @@ function after<T>(ms: number, value: T) {
 }
 
 /**
- * Whether a file can still be read: `ok`, why not, or that it never answered. One byte is enough (checked in Chromium
- * and WebKit: a piece of a deleted file fails as the whole does), and a large file is never held in memory twice. Never rejects.
+ * Whether a file can still be read: `ok`, why not, `changed` when its length is not what it was, or that it never
+ * answered. Read whole, because only a whole read tells: in Chromium and WebKit a piece of a deleted file can come back
+ * fine or empty, depending on what was read before it went (checked 2026-12-20). A file over `REREAD_MAX_BYTES` is not
+ * read again (`too_big`), so a device short of memory is never asked for it twice. Never rejects.
  */
 async function readAgain(file: File): Promise<string> {
+  if (file.size > REREAD_MAX_BYTES) return 'too_big';
   const limit = after(NO_ANSWER_MS, 'no_answer');
   try {
-    return await Promise.race([file.slice(0, 1).arrayBuffer().then(() => 'ok'), limit.done]);
+    return await Promise.race([file.arrayBuffer().then((bytes) => (bytes.byteLength === file.size ? 'ok' : 'changed')), limit.done]);
   } catch (err) {
     // expected: the failure is the answer, and it goes out with the report
     return goneCauseOf(err) ?? 'failed';
@@ -54,7 +59,7 @@ async function lookAgain(file: File, others: File[], learn: (facts: Facts) => vo
     readAgain(file).then((answer) => { learn({ again: answer }); return answer; }),
     othersAre(others).then((answer) => learn({ others: answer })),
   ]);
-  if (again === 'ok' || left.aborted) return;
+  if (again === 'ok' || again === 'too_big' || left.aborted) return;
   const later = after(LATER_MS, undefined);
   left.addEventListener('abort', later.stop, { once: true });
   await later.done;
@@ -67,12 +72,15 @@ const leaving = (signal: AbortSignal) => new Promise<void>((resolve) => {
   globalThis.document?.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') resolve(); }, { signal });
 });
 
-/** Whether the rest of the list can be read: all of it gone points at the browser's own copies. */
+/** Whether the rest of the list can be read, one file at a time and none too big: all of it gone points at the browser's own copies. */
 async function othersAre(others: File[]): Promise<string> {
+  const reads: string[] = [];
+  for (const file of others) reads.push(await readAgain(file));
+  const looked = reads.filter((read) => read !== 'too_big');
   if (others.length === 0) return 'none';
-  const reads = await Promise.all(others.map(readAgain));
-  const fine = reads.filter((read) => read === 'ok').length;
-  return fine === others.length ? 'all_ok' : fine === 0 ? 'all_gone' : 'some_gone';
+  if (looked.length === 0) return 'too_big';
+  const fine = looked.filter((read) => read === 'ok').length;
+  return fine === looked.length ? 'all_ok' : fine === 0 ? 'all_gone' : 'some_gone';
 }
 
 /** Roughly when the file was last changed, never the time itself. A copy made just now can mean it came from a cloud folder. Pure. */

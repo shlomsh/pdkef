@@ -17,23 +17,20 @@ describe('goneCauseOf', () => {
   });
 });
 
-// oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file the browser refuses to read. `failures` looks at a piece of it fail, then it reads again. Reading it whole would cost a large file's memory twice, so that is a test failure.
+// oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file the browser refuses to read. `failures` reads fail, then it reads again.
 class GoneFile extends File {
   answers = true;
-  constructor(private failures = Infinity, options: FilePropertyBag = {}) {
-    super(['%PDF-'], 'secret-name.pdf', { type: 'application/pdf', ...options });
+  constructor(private failures = Infinity, options: FilePropertyBag = {}, contents: BlobPart[] = ['%PDF-']) {
+    super(contents, 'secret-name.pdf', { type: 'application/pdf', ...options });
   }
   override arrayBuffer(): Promise<ArrayBuffer> {
-    throw new Error('the whole file was read again');
+    if (!this.answers) return new Promise(() => {});
+    if (this.failures <= 0) return super.arrayBuffer();
+    this.failures -= 1;
+    return Promise.reject(new DOMException('x', 'NotFoundError'));
   }
-  override slice(start?: number, end?: number): Blob {
-    const piece = super.slice(start, end);
-    if (!this.answers) piece.arrayBuffer = () => new Promise(() => {});
-    else if (this.failures > 0) {
-      this.failures -= 1;
-      piece.arrayBuffer = () => Promise.reject(new DOMException('x', 'NotFoundError'));
-    }
-    return piece;
+  override slice(): Blob {
+    throw new Error('a piece of a deleted file can read as fine: only a whole read tells');
   }
 }
 
@@ -76,6 +73,17 @@ describe('reportSourceFileGone', () => {
     expect(facts()).toMatchObject(expected);
   });
 
+  it('does not read a large file again, so its memory is never needed twice', async () => {
+    const big = new GoneFile(Infinity, {}, [new Uint8Array(51 * 1024 * 1024)]);
+    big.arrayBuffer = () => { throw new Error('read again'); };
+    const other = new GoneFile(0, {}, [new Uint8Array(51 * 1024 * 1024)]);
+    other.arrayBuffer = () => { throw new Error('read again'); };
+    void reportSourceFileGone(gone, big, [big, other], 'build'); // reason: the test waits for the report itself
+    await settle();
+    expect(facts()).toMatchObject({ again: 'too_big', others: 'too_big' });
+    expect(facts()).not.toHaveProperty('again_later');
+  });
+
   it('does not look a second time when the first look works', async () => {
     const file = new GoneFile(0);
     void reportSourceFileGone(gone, file, [file], 'inspect'); // reason: the test waits for the report itself
@@ -88,6 +96,7 @@ describe('reportSourceFileGone', () => {
     ['none', () => []],
     ['all_ok', () => [fine(), fine()]],
     ['some_gone', () => [fine(), new GoneFile()]],
+    ['some_gone', () => [fine(), new GoneFile(), new GoneFile(Infinity, {}, [new Uint8Array(51 * 1024 * 1024)])]],
     ['all_gone', () => [new GoneFile(), new GoneFile()]],
   ])('says whether the other files can still be read: %s', async (others, make) => {
     const file = new GoneFile();

@@ -117,7 +117,9 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
 - Low memory and low storage appear only as `mem_low` and `disk_low` steps, and only in the editor tools and Merge.
 - A browser does not say that a picked file came from Drive, iCloud or a network folder. `modified: just_now` and a file
   that vanished while the others stayed (`others`) are hints, not proof. Checked 2026-12-20 in desktop Chromium and WebKit:
-  a file deleted after it was picked fails as `NotFoundError`, every time it is read; clearing the file input does not cause it.
+  a file deleted after it was picked fails as `NotFoundError` every time it is read whole, while a small piece of it can
+  read as fine or empty, so the second look reads the whole file, up to 50 MB (`too_big` above). Clearing the file input
+  does not cause it.
   Not checked on an iPhone. `cause: not_readable` with `again: ok` means the file is there but could not be read whole:
   look at its size and the device's memory first.
 
