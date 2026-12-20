@@ -20,10 +20,18 @@ const BYTES_PER_PIXEL = 7;
 
 const GB = 1024 ** 3;
 
-/** The limit a device starts with (pageLimit.ts lowers it where that proves too much). `memoryGb` is what the browser says, rounded; Safari and Firefox say nothing. */
-export function drawnPagesBudget(memoryGb: number | undefined): number {
-  if (!memoryGb || !(memoryGb > 0)) return MAX_DRAWN_PAGES_BYTES / 2;
-  return Math.min(MAX_DRAWN_PAGES_BYTES, memoryGb * GB * DEVICE_SHARE);
+/** Where the browser does not say how much memory there is, a phone or tablet starts at most here. */
+const HANDHELD_UNKNOWN_BYTES = MAX_DRAWN_PAGES_BYTES / 2;
+
+/**
+ * The limit a device starts with (pageLimit.ts lowers it where that proves too much). `memoryGb` is what the browser says,
+ * rounded; Safari and Firefox say nothing, and then a computer starts at the full limit (Shlomi, 2026-12-20) and a phone
+ * or tablet at half.
+ */
+export function drawnPagesBudget(memoryGb: number | undefined, handheld: boolean): number {
+  const top = handheld ? HANDHELD_UNKNOWN_BYTES : MAX_DRAWN_PAGES_BYTES;
+  if (!memoryGb || !(memoryGb > 0)) return top;
+  return Math.min(top, memoryGb * GB * DEVICE_SHARE);
 }
 
 type PageAt = { unitWidth: number; unitHeight: number; cssWidth: number; dpr: number };

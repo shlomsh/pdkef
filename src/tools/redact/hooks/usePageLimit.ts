@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { isAndroidDevice, isIOSDevice } from '#lib/app/platform.ts';
 import { onReportedError } from '#lib/telemetry/errorReport.ts';
 import { isDeviceTrouble, lowerPageLimit, readPageLimit } from '../lib/pageLimit.ts';
 
@@ -23,25 +24,31 @@ function inStorage<T>(use: () => T): T | undefined {
  * Redact that says the device is short of room, and by finding that the browser killed this tab while a file was open.
  * `working`: a file is opening or open.
  */
-export default function usePageLimit({ working, memoryGb = (globalThis.navigator as { deviceMemory?: number } | undefined)?.deviceMemory }: {
+export default function usePageLimit({
+  working,
+  memoryGb = (globalThis.navigator as { deviceMemory?: number } | undefined)?.deviceMemory,
+  handheld = isIOSDevice(globalThis.navigator) || isAndroidDevice(globalThis.navigator),
+}: {
   working: boolean;
   /** The device's memory as the browser says it. */
   memoryGb?: number;
+  /** A phone or tablet; an iPad that says it is a Mac counts, by its touch screen (platform.ts). */
+  handheld?: boolean;
 }): number {
   const loweredAtRef = useRef(-Infinity);
   const [limit, setLimit] = useState(() => {
     const killed = inStorage(() => sessionStorage.getItem(WORKING_KEY)) === '1';
     inStorage(() => sessionStorage.removeItem(WORKING_KEY));
-    if (!killed) return readPageLimit(memoryGb);
+    if (!killed) return readPageLimit(memoryGb, undefined, undefined, handheld);
     loweredAtRef.current = Date.now(); // the same file failing again on reopening is the same cause
-    return lowerPageLimit(memoryGb);
+    return lowerPageLimit(memoryGb, { handheld });
   });
   const limitRef = useRef(limit);
 
   useEffect(() => onReportedError((error) => {
     if (!isDeviceTrouble(error) || Date.now() - loweredAtRef.current < ONE_CAUSE_MS) return;
     loweredAtRef.current = Date.now();
-    limitRef.current = lowerPageLimit(memoryGb, { current: limitRef.current });
+    limitRef.current = lowerPageLimit(memoryGb, { handheld, current: limitRef.current });
     setLimit(limitRef.current);
   }), []);
 

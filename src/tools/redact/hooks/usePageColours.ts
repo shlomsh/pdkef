@@ -4,6 +4,7 @@ import type { PercentBox } from '#editor-ui/whiteout/pageColor.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { readColours } from '../lib/unreadColour.ts';
 import type { RedactAction } from '../state/redactState.ts';
+import { pageCanvas } from '../lib/pageCanvas.ts';
 
 /**
  * RED-51: the page's colour just outside a box, read from that page's canvas. PDK-165: only a page that has been drawn can
@@ -19,7 +20,7 @@ export default function usePageColours({ elements, dispatch, pageWrapperRefs }: 
   elementsRef.current = elements;
 
   const samplePage = (pageIndex: number, box: PercentBox) =>
-    (paintedRef.current.has(pageIndex) ? sampleRingColor(pageWrapperRefs.current[pageIndex]?.querySelector('canvas'), box) : undefined);
+    (paintedRef.current.has(pageIndex) ? sampleRingColor(pageCanvas(pageWrapperRefs.current[pageIndex]), box) : undefined);
 
   const readWaiting = () => {
     const colours = readColours(elementsRef.current, (element) => samplePage(element.pageIndex, element));

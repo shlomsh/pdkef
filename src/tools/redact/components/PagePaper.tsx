@@ -27,12 +27,15 @@ function emptyCanvas(canvas: HTMLCanvasElement) {
  * page is let go and drawn again (PDK-165), and it shows a soft copy of a page let go until that page is drawn again.
  * `children` is the page's canvas, there only while the page is drawn.
  */
-export default function PagePaper({ index, shape, pdfDocument, drawn, copyPixels, onPainted, onReleased, children }: {
+export default function PagePaper({ index, shape, pdfDocument, look, drawn, copyPixels, onPainted, onReleased, children }: {
   index: number;
   /** The page's shape as its drawing will have it, as a CSS aspect ratio, so drawing it moves nothing. */
   shape: string;
   /** The open file: a copy never outlives it. */
   pdfDocument: PDFDocumentProxy | null;
+  /** What the page is drawn from: the file, or its Delete preview. A copy never outlives it, so a delete or an undo never
+   * shows what the page no longer looks like. */
+  look: PDFDocumentProxy | null;
   drawn: boolean;
   /** How many pixels the soft copy may have. */
   copyPixels: number;
@@ -42,8 +45,8 @@ export default function PagePaper({ index, shape, pdfDocument, drawn, copyPixels
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const copyRef = useRef<HTMLDivElement | null>(null);
-  const now = useRef({ drawn, pdfDocument, copyPixels });
-  now.current = { drawn, pdfDocument, copyPixels };
+  const now = useRef({ drawn, pdfDocument, look, copyPixels });
+  now.current = { drawn, pdfDocument, look, copyPixels };
 
   const showCopy = (copy: HTMLCanvasElement | null) => {
     const holder = copyRef.current;
@@ -52,15 +55,15 @@ export default function PagePaper({ index, shape, pdfDocument, drawn, copyPixels
     holder.replaceChildren(...(copy ? [copy] : []));
   };
 
-  useLayoutEffect(() => () => showCopy(null), [pdfDocument]);
+  useLayoutEffect(() => () => showCopy(null), [pdfDocument, look]);
 
   useEffect(() => {
     const paper = ref.current;
     if (!drawn || !paper) return undefined;
     const canvas = paper.querySelector<HTMLCanvasElement>(':scope > canvas');
-    let painted = false;
-    const handlePainted = () => {
-      painted = true;
+    let paintedFrom: unknown = null;
+    const handlePainted = (event: Event) => {
+      paintedFrom = (event as CustomEvent<{ pdfDocument?: unknown } | null>).detail?.pdfDocument;
       showCopy(null);
       onPainted(index);
     };
@@ -68,9 +71,11 @@ export default function PagePaper({ index, shape, pdfDocument, drawn, copyPixels
     return () => {
       paper.removeEventListener('page-painted', handlePainted);
       onReleased(index);
-      // Let go while its file is still open, not closed with it.
+      // Let go while its file is still open, not closed with it, and showing what the page looks like now, not before a delete.
       if (!canvas) return;
-      if (painted && !now.current.drawn && now.current.pdfDocument === pdfDocument) showCopy(softCopy(canvas, now.current.copyPixels));
+      if (paintedFrom && paintedFrom === now.current.look && !now.current.drawn && now.current.pdfDocument === pdfDocument) {
+        showCopy(softCopy(canvas, now.current.copyPixels));
+      }
       emptyCanvas(canvas);
     };
   }, [drawn, index, pdfDocument]);

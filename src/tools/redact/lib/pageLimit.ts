@@ -22,8 +22,9 @@ const browserStore: Store = {
   setItem: (key, value) => localStorage.setItem(key, value),
 };
 
-export function readPageLimit(memoryGb: number | undefined, store: Store = browserStore, now = Date.now()): number {
-  const start = drawnPagesBudget(memoryGb);
+/** `handheld`: a phone or tablet, which starts lower where the browser does not say its memory. */
+export function readPageLimit(memoryGb: number | undefined, store: Store = browserStore, now = Date.now(), handheld = false): number {
+  const start = drawnPagesBudget(memoryGb, handheld);
   try {
     const { limit, at } = JSON.parse(store.getItem(KEY) ?? '{}') ?? {};
     const learned = typeof limit === 'number' && limit > 0 && typeof at === 'number' && now - at < REMEMBERED_MS;
@@ -35,9 +36,10 @@ export function readPageLimit(memoryGb: number | undefined, store: Store = brows
 }
 
 /** Halves the limit and remembers it. Returns the new one. */
-export function lowerPageLimit(memoryGb: number | undefined, { store = browserStore, now = Date.now(), current = readPageLimit(memoryGb, store, now) }: {
+export function lowerPageLimit(memoryGb: number | undefined, { store = browserStore, now = Date.now(), handheld = false, current = readPageLimit(memoryGb, store, now, handheld) }: {
   store?: Store;
   now?: number;
+  handheld?: boolean;
   /** The limit in use, where storage could not keep it. */
   current?: number;
 } = {}): number {

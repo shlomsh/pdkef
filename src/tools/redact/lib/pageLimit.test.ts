@@ -16,7 +16,8 @@ describe('the limit a device starts with and learns', () => {
   it('starts from the device: less memory, less room, and never above 1 GB', () => {
     expect(readPageLimit(2, memoryStore())).toBe(256 * MB);
     expect(readPageLimit(64, memoryStore())).toBe(GB);
-    expect(readPageLimit(undefined, memoryStore())).toBe(512 * MB);
+    expect(readPageLimit(undefined, memoryStore())).toBe(GB);
+    expect(readPageLimit(undefined, memoryStore(), Date.now(), true), 'a phone or tablet').toBe(512 * MB);
   });
 
   it('halves at a sign of trouble, and a later visit starts from there', () => {

@@ -10,10 +10,16 @@ describe('drawnPagesBudget', () => {
     ['an eighth of the device', 4, GB / 2],
     ['the limit on 8 GB', 8, GB],
     ['never past the limit', 32, GB],
-    ['half the limit when the browser does not say', undefined, GB / 2],
-    ['half the limit for a figure that makes no sense', 0, GB / 2],
+    ['the limit on a computer whose browser does not say', undefined, GB],
+    ['the limit for a figure that makes no sense', 0, GB],
   ])('is %s', (_label, memory, budget) => {
-    expect(drawnPagesBudget(memory)).toBe(budget);
+    expect(drawnPagesBudget(memory, false)).toBe(budget);
+  });
+
+  it('is half the limit on a phone or tablet whose browser does not say, and an eighth when it does', () => {
+    expect(drawnPagesBudget(undefined, true)).toBe(GB / 2);
+    expect(drawnPagesBudget(2, true)).toBe(GB / 4);
+    expect(drawnPagesBudget(16, true)).toBe(GB / 2);
   });
 
   it('holds the 1 GB Shlomi set in one constant', () => {

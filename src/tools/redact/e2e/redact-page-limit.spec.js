@@ -1,0 +1,55 @@
+import { test, expect } from '@playwright/test';
+import { PDFDocument } from '@cantoo/pdf-lib';
+import { waitForIsland } from '../../../../e2e/support/tool.js';
+
+// PDK-165: a device that runs short lowers Redact's limit for drawn pages, and keeps it lower for later visits. Safari
+// and Firefox do not say how much memory a device has, so an old computer can start too high there: this runs in
+// Chromium and in WebKit (playwright.config.js), where storage and the events that mark a killed tab differ.
+
+const LIMIT_KEY = 'pdf-toolkit:redact-page-limit:v1';
+const WORKING_KEY = 'pdf-toolkit:redact-working:v1';
+
+async function makePdf() {
+  const pdf = await PDFDocument.create();
+  pdf.addPage([595, 842]);
+  pdf.addPage([595, 842]);
+  return Buffer.from(await pdf.save());
+}
+
+const stored = (page) => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null')?.limit ?? null, LIMIT_KEY);
+const working = (page) => page.evaluate((key) => sessionStorage.getItem(key), WORKING_KEY);
+
+async function open(page) {
+  await waitForIsland(page);
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'two.pdf', mimeType: 'application/pdf', buffer: await makePdf() });
+  await expect(page.locator('[data-redact-workspace-ready="true"]')).toBeAttached();
+}
+
+test('a device that runs short lowers the limit at once and keeps it, and a reload is not a killed tab', async ({ page }) => {
+  await page.addInitScript(() => {
+    // The browser refuses a page-sized canvas, as it does when the device is out of room.
+    if (sessionStorage.getItem('refuse') !== '1') return;
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function refusing(...args) {
+      return this.width * this.height > 400_000 ? null : getContext.apply(this, args);
+    };
+  });
+  await page.goto('/redact/');
+  await open(page);
+  expect(await stored(page), 'nothing is remembered while all is well').toBeNull();
+  expect(await working(page), 'a file open is noted for this tab').toBe('1');
+
+  await page.evaluate(() => sessionStorage.setItem('refuse', '1'));
+  await page.reload();
+  expect(await stored(page), 'a reload with a file open is not a killed tab').toBeNull();
+  await open(page);
+  await expect.poll(() => stored(page)).not.toBeNull();
+  const lowered = await stored(page);
+  expect(lowered).toBeGreaterThanOrEqual(128 * 1024 ** 2);
+  expect(lowered).toBeLessThanOrEqual(512 * 1024 ** 2);
+
+  await page.evaluate(() => sessionStorage.removeItem('refuse'));
+  await page.reload();
+  await open(page);
+  expect(await stored(page), 'the next visit keeps the lower limit').toBe(lowered);
+});

@@ -49,7 +49,7 @@ function Column({ pdf, limit }: { pdf: PDFDocumentProxy; limit: number }) {
       {Array.from({ length: PAGES }, (_, i) => (
         <div key={i} data-page={i} ref={(el) => { pageWrapperRefs.current[i] = el; }}>
           <PagePaper
-            index={i} shape={drawing.shapeOf(i)} pdfDocument={pdf} drawn={drawing.drawn.has(i)} copyPixels={drawing.copyPixels}
+            index={i} shape={drawing.shapeOf(i)} pdfDocument={pdf} look={pdf} drawn={drawing.drawn.has(i)} copyPixels={drawing.copyPixels}
             onPainted={(index) => { drawing.handlePainted(index); colours.handlePagePainted(index); }}
             onReleased={(index) => { drawing.handleReleased(index); colours.handlePageReleased(index); }}
           >

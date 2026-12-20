@@ -36,6 +36,8 @@ export default function RedactPage({ index: i, state, dispatch, pages, drawing, 
   const { activeStyle, activeColor, activeBlurStrength, brush, drawingState } = state.tool;
   const { peekAll, brushKind } = arming;
   const { deleteTool } = editing;
+  // What the page is drawn from: its Delete preview, unless the person is peeking at the original.
+  const pageLook = (!peekAll && deleteTool.deletePreviews.get(i)) || pdfDocument;
   const { find } = findKit;
   const { pageSizesPt } = pages;
   const t = useRedactMessages();
@@ -68,13 +70,13 @@ export default function RedactPage({ index: i, state, dispatch, pages, drawing, 
         }}
       >
         <PagePaper
-          index={i} shape={drawing.shapeOf(i)} pdfDocument={pdfDocument} drawn={drawing.drawn.has(i)} copyPixels={drawing.copyPixels}
+          index={i} shape={drawing.shapeOf(i)} pdfDocument={pdfDocument} look={pageLook} drawn={drawing.drawn.has(i)} copyPixels={drawing.copyPixels}
           onPainted={(index) => { drawing.handlePainted(index); pages.handlePagePainted(index); }}
           onReleased={(index) => { drawing.handleReleased(index); pages.handlePageReleased(index); }}
         >
           {drawing.drawn.has(i) && (
             <PdfPageCanvas
-              pdfDocument={(!peekAll && deleteTool.deletePreviews.get(i)) || pdfDocument}
+              pdfDocument={pageLook}
               pageNum={!peekAll && deleteTool.deletePreviews.has(i) ? 1 : i + 1}
               softer={drawing.softer.has(i)}
               onPaintFailed={(error) => drawing.handlePaintFailed(i, error)}

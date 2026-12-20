@@ -11,6 +11,7 @@ import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { deletedSummary } from '../lib/deleteMarquee.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { restOfImage, sharedImageMessage } from '../lib/sameImage.ts';
+import { pageCanvas } from '../lib/pageCanvas.ts';
 
 // See redactElements.ts's own comment on RedactElement for why the
 // island's element type, not RedactElement, is what this hook takes.
@@ -88,7 +89,7 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
     const newLifts: Lift[] = [];
     const created: RedactElementLike[] = objects.map((object) => {
       const id = uniqueId();
-      const image = reducedMotion ? null : snapshotRect(pageWrapperRefs.current[object.pageIndex]?.querySelector('canvas'), object.rect);
+      const image = reducedMotion ? null : snapshotRect(pageCanvas(pageWrapperRefs.current[object.pageIndex]), object.rect);
       if (image) {
         newLifts.push({
           id, pageIndex: object.pageIndex, rect: object.rect, image,

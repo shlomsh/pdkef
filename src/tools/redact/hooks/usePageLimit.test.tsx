@@ -19,6 +19,7 @@ describe('usePageLimit', () => {
     act(() => render(null, host));
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   function Probe({ working }: { working: boolean }) {
@@ -34,6 +35,22 @@ describe('usePageLimit', () => {
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
     document.dispatchEvent(new Event('visibilitychange'));
   };
+
+  it('starts a computer whose browser does not say its memory at 1 GB, and an iPad that says it is a Mac at half', () => {
+    function Bare() {
+      limit = usePageLimit({ working: true });
+      return null;
+    }
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the browser and its touch screen are the device's, not the test's.
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    act(() => render(<Bare />, host));
+    expect(limit).toBe(1024 * MB);
+    act(() => render(null, host));
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the browser and its touch screen are the device's, not the test's.
+    vi.stubGlobal('navigator', { userAgent: navigator.userAgent, platform: 'MacIntel', maxTouchPoints: 5 });
+    act(() => render(<Bare />, host));
+    expect(limit).toBe(512 * MB);
+  });
 
   it('is lowered at once by any failure that says the device is short of room, and a reload keeps it', () => {
     show();
