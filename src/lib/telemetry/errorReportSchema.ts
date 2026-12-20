@@ -100,7 +100,7 @@ export const ACTIONS = [
 export type ActionName = (typeof ACTIONS)[number];
 
 /** @testSeam */
-export const OPEN_SIZES = ['under_1mb', 'under_10mb', 'under_25mb', 'under_50mb', 'over_50mb'] as const;
+export const OPEN_SIZES = ['under_1mb', 'under_10mb', 'under_25mb', 'under_50mb', 'under_100mb', 'under_250mb', 'under_1gb', 'over_1gb'] as const;
 /** @testSeam */
 export const OPEN_BYTES = ['received', 'not_received', 'not_sent'] as const;
 export type OpenSize = (typeof OPEN_SIZES)[number];
@@ -299,12 +299,12 @@ export type DropType = (typeof DROP_TYPES)[number];
 
 /**
  * Failures of the environment or of the person's own file, never of our code: a cancelled
- * operation, full or blocked storage, a refused permission, an encrypted PDF.
+ * operation, blocked storage, a refused permission, an encrypted PDF. A limit of the device (full storage, no memory,
+ * a stall) is not here: the person is stuck, so it is reported (owner, 2026-12-20, PDK-162).
  * `errorReport.ts` drops a report for these names (as reason `ignored`).
  */
 export const IGNORED_NAMES = [
   'AbortError',
-  'QuotaExceededError',
   'NotAllowedError',
   'SecurityError',
   'PasswordException',
@@ -320,6 +320,7 @@ export const IGNORED_NAMES = [
 /** Names a drop record may carry: the ignored ones, pdf-lib's encrypted error and the common DOMException names. */
 export const DROP_NAMES = [
   ...IGNORED_NAMES,
+  'QuotaExceededError',
   'InvalidPDFException', 'MissingPDFException', 'FormatError',
   'EncryptedPDFError',
   'NotReadableError', 'NotFoundError', 'NotSupportedError', 'InvalidStateError', 'InvalidAccessError',

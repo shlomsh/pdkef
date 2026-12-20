@@ -13,8 +13,11 @@ describe('sizeBand', () => {
     [25 * MiB - 1, 'under_25mb'],
     [25 * MiB, 'under_50mb'],
     [50 * MiB - 1, 'under_50mb'],
-    [50 * MiB, 'over_50mb'],
-    [500 * MiB, 'over_50mb'],
+    [50 * MiB, 'under_100mb'],
+    [100 * MiB, 'under_250mb'],
+    [250 * MiB, 'under_1gb'],
+    [1024 * MiB - 1, 'under_1gb'],
+    [1024 * MiB, 'over_1gb'],
   ])('%i bytes is %s', (bytes, band) => {
     expect(sizeBand(bytes)).toBe(band);
   });

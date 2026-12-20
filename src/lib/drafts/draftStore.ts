@@ -244,9 +244,8 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
   let committedEntry: StoredEntry | null = null;
   try {
     await withStore('readwrite', (store) => {
-      const oldRequest = store.get(key);
-      oldRequest.onsuccess = () => {
-        const old = parseStoredEntry(oldRequest.result);
+      return reqToPromise(store.get(key)).then((stored) => {
+        const old = parseStoredEntry(stored);
         const entry: StoredEntry = {
           tool: key,
           id,
@@ -258,7 +257,7 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
         };
         store.put(entry);
         committedEntry = entry;
-      };
+      });
     });
   } catch (e) {
     reportStoreError('drafts', e, 'cache_recent_file');
@@ -574,9 +573,8 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
       // under the same revision. It also carries forward every *other*
       // tool's work already on this entry - saveDraft only ever touches its
       // own `tool` key inside `work`.
-      const oldRequest = store.get(key);
-      oldRequest.onsuccess = () => {
-        const old = parseStoredEntry(oldRequest.result);
+      return reqToPromise(store.get(key)).then((stored) => {
+        const old = parseStoredEntry(stored);
         const oldWork = old?.work || {};
         const metadata = nextDraftRevision(oldWork[tool], writerId);
         const toolWork = { ...toolFields, ...metadata };
@@ -591,7 +589,7 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
         };
         store.put(entry);
         committedEntry = entry;
-      };
+      });
     });
   } catch (e) {
     reportStoreError('drafts', e, 'save_draft');
@@ -724,9 +722,8 @@ export async function deleteDraft(tool: string, entryId?: string): Promise<boole
   let remainingWorkKeys: string[] | null = null;
   try {
     await withStore('readwrite', (store) => {
-      const request = store.get(key);
-      request.onsuccess = () => {
-        const entry = parseStoredEntry(request.result);
+      return reqToPromise(store.get(key)).then((stored) => {
+        const entry = parseStoredEntry(stored);
         if (!entry?.work || !(tool in entry.work)) return;
         const oldToolWork = entry.work[tool];
         const { [tool]: _removed, ...restWork } = entry.work;
@@ -738,7 +735,7 @@ export async function deleteDraft(tool: string, entryId?: string): Promise<boole
           updatedAt: Date.now(),
           writerId,
         };
-      };
+      });
     });
   } catch (e) {
     reportStoreError('drafts', e, 'delete_draft');

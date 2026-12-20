@@ -1,0 +1,141 @@
+# Errors carry enough context to act on
+
+A guideline set by the owner on 2026-12-20, after a draft save ran out of memory (PDK-161) and the report
+could not say how big the file was. The first section is the rule. The second is still being discussed:
+nothing in it is built.
+
+## The rule
+
+A failure report should let us do two things: fix the bug, and let the person get on with their work.
+When you add or change a failure path, attach the facts that are in scope there, and if you notice
+another path that lacks them, add it to the list at the end of this file.
+
+The facts worth having:
+
+- The file: rough size, page count, how much was being read or written.
+- The device: phone or computer, operating system, browser and its version, installed app or not.
+- Its limits: device memory and free storage, where the browser tells us.
+- The moment: which step failed and what the person had done before it.
+
+Sizes and page counts travel only as bands, never exact numbers (owner, 2026-12-16;
+`src/lib/telemetry/factBands.ts`). Never a file name, contents or text. The privacy page has to stay
+true: check its wording when a new fact is added.
+
+### Limits are never quiet (owner, 2026-12-20)
+
+When someone hits a limit of what their device has (not enough memory, not enough disk, something that
+stalls), we report it and tell them honestly: they reached a limit, based on what their device has right
+now, with something they can do about it whenever there is something to suggest. Other errors that are
+quiet today stay quiet.
+
+Find out as early as we can, so nobody works for a long time and then loses it. Opening a file already
+tries to store it, so a device that cannot keep the work is known before the first mark (PDK-163).
+
+## How to add it: wrap the error in one of ours
+
+Catch at the step that has the facts, and throw or report one of our own errors with the original as
+its `cause`. The hierarchy already exists in `src/lib/telemetry/diagnosedError.ts`: `DocumentError`
+(the person's file), `CodeError` (our code and the browser) and `WorkError` (their changes and the
+on-device store). Each case is its own class, takes its facts in the constructor, and passes
+`{ cause }` on. A report then carries our name and facts, with the original under it (`chain`, up to
+three levels).
+
+```ts
+class DraftStoreFailed extends WorkError {
+  constructor(cause: Error, facts: Facts) {
+    super('DraftStoreFailed', 'a transaction on the on-device store failed', { failed_with: cause.name, ...facts }, { cause });
+  }
+}
+```
+
+Three things to watch:
+
+- The report keeps the original's frames when it has any of ours, and the wrapper's when it has none.
+- Filters go by name, and a wrapper has a new one, so an error that was quietly ignored
+  (`IGNORED_NAMES`, a cancelled render for one) starts being reported. Decide which to leave unwrapped.
+- Pass the original's name as `failed_with`: errors with different causes then stay separate issues.
+- Facts with `bytes` or `pages` in their names are sent as bands.
+
+## Guiding the person (under discussion)
+
+Out of memory on a large file: urge them to compress it before they go on. On a small file (tens of
+kilobytes) compression cannot help, so the advice has to differ.
+
+Open questions:
+
+- **The threshold.** We have no size data yet. Size alone may not be enough: compression shrinks
+  pages that are mostly pictures, and leaves a text or vector file as it was.
+- **What compression costs today.** Every page becomes a picture, so single pieces of text can no
+  longer be deleted. Compressing needs a lot of memory itself. The "Compress" button first stores the
+  file on the device, which is what just failed. A compressed copy counts as a new file, so marks do
+  not carry over.
+- **Stop them or keep telling them.** A message that blocks, or one that stays until a save succeeds.
+- **Other advice.** On a phone, use a computer for that file. On a computer, close other tabs and
+  programs.
+- **Fewer failures.** Each autosave rewrites the whole file with the edits. Storing the file once and
+  then saving only the edits would avoid much of this.
+
+## What a report carries today
+
+From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
+
+- Carried: error name, frames, scrubbed message, step, tool, what the person did, phone or computer,
+  browser and system family. Since PDK-162, browser version, device memory and free storage too, once a
+  file is open in Sign, Redact or Highlight (`environmentSteps.ts`). Other tools do not note them yet.
+- A size reaches a report only through our own diagnosed errors (timeouts, stalls, a few checks). A
+  throw from the browser or a library, including a failed export, carries no size or page count. A failed
+  save does since PDK-162 (`DraftStoreFailed` in `src/lib/drafts/draftIdb.ts`).
+- `reportError` takes no extra facts except `open`, so a call site cannot attach a size to such an error.
+- A full disk is reported like running out of memory. A closing page and a closed, blocked or lost store
+  (`InvalidStateError`, `UnknownError` and the like) still send nothing.
+- Low memory and low storage appear only as `mem_low` and `disk_low` steps, and only in the editor tools.
+
+The privacy page says reports never carry "anything from your document". Size and page bands already
+travel in some reports; reread that sentence before widening them. `docs/maintenance-telemetry.md` lists
+what a report holds and needs the new facts.
+
+## Paths that lack context
+
+Each has the size or page count in hand and does not send it. Ranked by judgement, not measured.
+
+1. Done in PDK-162: draft save and recent-file cache (`src/lib/drafts/draftStore.ts`).
+2. Export in Redact, Sign and Highlight (`useRedactExport.ts`, `runSignExport.ts`,
+   `highlight/lib/export/download.ts`): size, pages, marks. Redact's export trace already holds them.
+3. Hand-off to another tool: a failed `save_handoff` carries its size since PDK-162. A failure
+   before that write, reading the saved file back, is only logged to the console (`useRedactExport.ts`).
+4. Editor open (`src/editor/workspace/loadPdf.ts`): size, pages and stage, sent today only on a timeout.
+5. Redact's delete preview and text readers (`useDeletePreviews.ts`, `useDeletableObjects.js`,
+   `usePageTexts.ts`): size, page count.
+6. Page rendering (`PdfPageCanvas.tsx`, `PageGrid.tsx`): page count, size.
+7. Compress (`compressCallbacks.ts`): size, level.
+8. Merge and Split builds: total size, file count, pages.
+9. Scan export and results: page count, photo dimensions.
+10. Opening a file in the page tools (Split, Edit Pages, PDF to Image: `useOpenPageDocument.ts`): size, and
+    the device facts the editor tools already note.
+11. Image to PDF builds and Protect / Unlock (`buildImagesPdf.ts`, `security.js`): size, file count.
+
+The shared build seam (`usePreparedOutput.ts`) serves Split, Edit Pages, PDF to Image, Image to PDF and
+Scan, so one wrapper there covers five tools.
+
+## Limits people hit without help
+
+From a reviewer's read of the whole app on 2026-12-20 (PDK-166). Checked against the code:
+
+1. **Highlight: a failed Download shows nothing at all** (`PdfHighlightTool.tsx`, `if (!name) return`). We
+   get a report; the person gets silence.
+2. **Merge and Scan stop saving above 200 MB, and nobody is told why, us included** (`MERGE_DRAFT_MAX_BYTES`
+   in `draftStore.ts`). It is our own limit, set as a starting number and never measured. The person sees
+   "Draft not saved". The total is known as each file is added, so this can be said in advance.
+3. **A large file on a slow device is called "corrupted"** after 20 seconds (`loadPdf.ts`).
+4. **A page whose canvas cannot be made stays blank**, with no report (`PdfPageCanvas.tsx`, `!context`).
+5. **Compress Image draws a photo at full size first**, without the canvas limit other tools apply
+   (`compressImage.js`). Where a browser hands back a blank canvas, the result could be a white photo. Not
+   seen in a browser yet.
+
+Reported by the reviewer, not checked: "Try again" or "the file may be damaged" shown for any failed
+export or build (Redact, Sign, Compress, Protect, Image to PDF); Merge naming a file as unreadable when
+memory ran out while reading it; pictures Compress silently leaves as they were; stalls we report but never
+mention on screen, and no stall watch on Sign and Highlight exports.
+
+Open question: a write that fails as `UnknownError` is quiet, because a lost store has the same name. Some
+browsers may use it for a full disk too. Find out before trusting that silence.

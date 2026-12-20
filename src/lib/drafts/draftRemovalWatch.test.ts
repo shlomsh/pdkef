@@ -79,12 +79,11 @@ describe('an open tab whose file was removed', () => {
   });
 
   it('knows its entry before the first write lands, so a failed write still counts', async () => {
-    // A function in `elements` is refused by structured clone: put() throws a real DataCloneError, which aborts the transaction (AbortError).
+    // A function in `elements` is refused by structured clone: put() throws a real DataCloneError, and the save fails with it.
     const logged = vi.spyOn(console, 'error');
     const unclonable = { ...record('unsaved'), elements: [() => {}] as unknown[] };
     expect(await saveDraft('sign', unclonable)).toBe(false);
-    expect(logged).toHaveBeenCalledWith('draftStore.saveDraft failed:', expect.any(DOMException));
-    expect(logged.mock.calls.find((c) => c[0] === 'draftStore.saveDraft failed:')![1]).toHaveProperty('name', 'AbortError');
+    expect(logged).toHaveBeenCalledWith('draftStore.saveDraft failed:', expect.objectContaining({ cause: expect.objectContaining({ name: 'DataCloneError' }) }));
     logged.mockRestore();
     const id = await sourceIdForBytes(record('unsaved').fileBytes);
     peerRemoved([id!]);

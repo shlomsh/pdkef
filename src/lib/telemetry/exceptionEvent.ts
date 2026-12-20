@@ -6,6 +6,7 @@
 
 import type { ErrorReport } from './errorReportSchema.ts';
 import type { Diagnosis } from './diagnosedError.ts';
+import type { DeviceLimits } from './deviceLimits.ts';
 
 declare global {
   // Set by the chunk-id snippet every built JS file carries: an `Error().stack` string -> chunk id.
@@ -46,7 +47,8 @@ const toolSlug = (path: string): string => path.split('/').filter(Boolean).pop()
 /**
  * The `$exception` event for an accepted error report. Pure. An error we raised ourselves (`diagnosis`, from
  * a DiagnosedError) is made in a shared helper, so its stack is the same wherever it happens; it is grouped
- * by name, step and tool instead, one issue per thing that went wrong where, and carries its facts.
+ * by name, step and tool instead (and by the error it wraps, its `failed_with` fact), one issue per thing that went
+ * wrong where, and carries its facts.
  * A library's error keeps error tracking's own grouping, by its stack.
  */
 export function toExceptionEvent(
@@ -54,6 +56,7 @@ export function toExceptionEvent(
   origin: string,
   chunkIds: Map<string, string>,
   diagnosis?: Diagnosis,
+  limits?: DeviceLimits,
 ): { name: '$exception'; properties: Record<string, unknown> } {
   // Error tracking reads oldest call first, the throwing frame last.
   const frames = [...report.stack].reverse().map((frame) => toFrame(frame, origin, chunkIds));
@@ -77,6 +80,7 @@ export function toExceptionEvent(
       ...(open ? { open } : {}),
       ...(diary ? { diary } : {}),
       ...(chain ? { chain } : {}),
+      ...limits,
       ...(diagnosis ? grouping(report, diagnosis) : {}),
     },
   };
@@ -85,7 +89,7 @@ export function toExceptionEvent(
 function grouping(report: ErrorReport, { pillar, what, facts }: Diagnosis): Record<string, unknown> {
   const tool = toolSlug(report.tool);
   return {
-    $exception_fingerprint: `${report.name}|${report.step}|${tool}`,
+    $exception_fingerprint: [report.name, report.step, tool, facts.failed_with].filter(Boolean).join('|'),
     $issue_name: `${report.name} at ${report.step} on ${tool}`,
     $issue_description: what,
     pillar,

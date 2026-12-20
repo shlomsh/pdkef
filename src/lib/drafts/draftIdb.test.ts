@@ -170,7 +170,7 @@ describe('draftIdb', () => {
           stubDocument();
           slowCommit();
           const failed = withStore('readwrite', async (store) => { put(5)(store); throw new Error('work failed'); }).catch((e: Error) => e);
-          expect(await failed).toMatchObject({ message: 'work failed' });
+          expect(await failed).toMatchObject({ cause: { message: 'work failed' } });
           await vi.advanceTimersByTimeAsync(60_000);
           expect(stalls()).toHaveLength(0);
           expect(listeners.size).toBe(0);
@@ -235,5 +235,37 @@ describe('draftIdb', () => {
     globalThis.indexedDB = new IDBFactory();
     expect(typeof indexedDB).toBe('object');
     expect(hasIndexedDB()).toBe(true);
+  });
+});
+
+// PDK-162: the original error becomes the `cause` of one that says what was being stored.
+describe('a request the store refuses', () => {
+  const fail = (name: string) => () => { throw Object.assign(new Error('said no'), { name }); };
+  const withPut = (name: string) => (store: IDBObjectStore) => {
+    store.put({ tool: 'x', fileBytes: new Uint8Array(3 * 1024 * 1024) });
+    return fail(name)();
+  };
+
+  it('is wrapped with how much was being written, in bands', async () => {
+    await expect(withStore('readwrite', withPut('DataCloneError'))).rejects.toMatchObject({
+      name: 'DraftStoreFailed',
+      cause: { name: 'DataCloneError' },
+      facts: { failed_with: 'DataCloneError', mode: 'readwrite', writes: 1, deletes: 0, put_bytes: 'under_10mb' },
+    });
+  });
+
+  it('is wrapped when the disk is full, a limit the person has to hear about', async () => {
+    await expect(withStore('readwrite', withPut('QuotaExceededError'))).rejects.toMatchObject({ name: 'DraftStoreFailed' });
+  });
+
+  it('keeps its own name when it is the environment: a closing page, a closed, blocked or lost store', async () => {
+    for (const name of ['AbortError', 'InvalidStateError', 'NotAllowedError', 'SecurityError', 'UnknownError']) {
+      await expect(withStore('readwrite', withPut(name))).rejects.toMatchObject({ name });
+    }
+  });
+
+  it('keeps the error of a write that is refused after it was queued, as a full disk is', async () => {
+    const twice = (store: IDBObjectStore) => { store.add({ tool: 'same' }); store.add({ tool: 'same' }); };
+    await expect(withStore('readwrite', twice)).rejects.toMatchObject({ name: 'DraftStoreFailed', cause: { name: 'ConstraintError' } });
   });
 });

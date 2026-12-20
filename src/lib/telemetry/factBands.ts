@@ -12,7 +12,9 @@ export function sizeBand(byteLength: number): OpenSize {
   if (byteLength < 10 * MiB) return 'under_10mb';
   if (byteLength < 25 * MiB) return 'under_25mb';
   if (byteLength < 50 * MiB) return 'under_50mb';
-  return 'over_50mb';
+  if (byteLength < 100 * MiB) return 'under_100mb';
+  if (byteLength < 250 * MiB) return 'under_250mb';
+  return byteLength < 1024 * MiB ? 'under_1gb' : 'over_1gb';
 }
 
 /** @testSeam A closed band for a page count. Pure. */

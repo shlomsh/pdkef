@@ -33,6 +33,7 @@ import { chunkIdsByFile, toExceptionEvent } from './exceptionEvent.ts';
 import { chunkFileName } from './chunkFileName.ts';
 import { failedChunk, readChunkTimings, type ChunkTiming } from './chunkTiming.ts';
 import { diagnosisOf } from './diagnosedError.ts';
+import { deviceLimits } from './deviceLimits.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
 
 /** @testSeam */
@@ -61,7 +62,9 @@ export function toErrorReport(
   if (!(error instanceof Error)) return null;
   const name = errorName(error);
   if (IGNORED_ERROR_NAMES.has(name) || isPdfLibEncryptedError(error)) return null;
-  const stack = stackFrames(error, MAX_FRAMES);
+  // An error of ours around a caught one (PDK-162) is made in the catch: the original's frames say where it broke.
+  const inner = diagnosisOf(error) && error.cause instanceof Error ? stackFrames(error.cause, MAX_FRAMES) : [];
+  const stack = inner.length ? inner : stackFrames(error, MAX_FRAMES);
   if (stack.length === 0) return null;
   return fitReport({ area, name, stack, step, ...context, ...messageAndChain(error) });
 }
@@ -283,7 +286,7 @@ export function reportError(area: ErrorArea, error: unknown, step: string, extra
 /** The same report as a `$exception` for the analytics host's error tracking, so it groups it and resolves its frames. Never throws. */
 function sendException(report: ErrorReport, error: unknown): void {
   try {
-    sendToSink(toExceptionEvent(report, location.origin, chunkIdsByFile(globalThis._posthogChunkIds), diagnosisOf(error)));
+    sendToSink(toExceptionEvent(report, location.origin, chunkIdsByFile(globalThis._posthogChunkIds), diagnosisOf(error), deviceLimits));
   } catch {
     // expected: telemetry never throws, a failed exception event is simply not sent
   }

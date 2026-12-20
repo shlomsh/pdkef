@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { recordStep, resetStepsForTest } from './stepDiary.ts';
+import { WorkError } from './diagnosedError.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
 import {
   ACTIONS,
@@ -27,6 +28,28 @@ function errorAt(frame: string, message = 'boom', name?: string): Error {
 }
 
 const CTX: PageContext = { tool: '/sign/', installed: false, sw: true, age: 'under_1m', actions: [] };
+
+it('a full disk is reported, not ignored: it is a limit the person hit (PDK-162)', () => {
+  expect(toErrorReport('drafts', errorAt('A.js:1:1', 'full', 'QuotaExceededError'), 'save_draft', CTX)?.name).toBe('QuotaExceededError');
+});
+
+// PDK-162: our own error around a caught one is made in the catch, so the original's frames say where it broke.
+describe('an error of ours wrapped around a caught one', () => {
+  class Refused extends WorkError {
+    constructor(cause: unknown) { super('Refused', 'the store said no', { put_bytes: 1 }, { cause }); }
+  }
+  const at = <E extends Error>(e: E, line: string) => Object.assign(e, { stack: `x\n    at f (${line})` });
+  const wrapper = (cause: Error) => at(new Refused(cause), 'https://pdkef.com/_astro/Wrap.js:9:9');
+
+  it("keeps its own name and the original's frames", () => {
+    const report = toErrorReport('drafts', wrapper(errorAt('Inner.js:1:2', 'no room')), 'save_draft', CTX);
+    expect(report).toMatchObject({ name: 'Refused', stack: ['Inner.js:1:2'], chain: ['TypeError: no room'] });
+  });
+  it('uses its own frames when the original has none of ours', () => {
+    const report = toErrorReport('drafts', wrapper(at(new Error('x'), 'https://cdn.x/o.js:1:1')), 'save_draft', CTX);
+    expect(report?.stack).toEqual(['Wrap.js:9:9']);
+  });
+});
 
 describe('toErrorReport', () => {
   it('carries the scrubbed message and never a label, path or filename from it', () => {

@@ -1,5 +1,5 @@
 import { reportError } from '../telemetry/errorReport.ts';
-import { WorkError } from '../telemetry/diagnosedError.ts';
+import { WorkError, type Facts } from '../telemetry/diagnosedError.ts';
 import { watchStep, withDeadline } from '../telemetry/watchdog.ts';
 
 /** Opening the on-device store ran out of time. @testSeam exported so a test can stand in for a hung open. */
@@ -25,6 +25,20 @@ class DraftStoreTransactionStalled extends WorkError {
   constructor({ limitMs, store, mode }: { limitMs: number; store: string; mode: string }) {
     super('DraftStoreTransactionStalled', 'a transaction on the on-device store is slow', { store, mode }, { limitMs });
   }
+}
+
+/** A transaction on the on-device store failed: the original is its `cause`, the facts say what was being stored (PDK-162). */
+class DraftStoreFailed extends WorkError {
+  constructor(cause: Error, facts: Facts) {
+    super('DraftStoreFailed', 'a transaction on the on-device store failed', { failed_with: cause.name, ...facts }, { cause });
+  }
+}
+
+const ENVIRONMENT = new Set(['AbortError', 'InvalidStateError', 'NotAllowedError', 'SecurityError', 'UnknownError']);
+
+/** The error a failed transaction rejects with. A closing page or a closed, blocked or lost store stays quiet under its own name; a limit (memory, disk) never does. */
+function failure(error: unknown, facts: Facts): unknown {
+  return error instanceof Error && !ENVIRONMENT.has(error.name) ? new DraftStoreFailed(error, facts) : error;
 }
 
 // The catches below also cover opening the database, which fails in private or
@@ -182,17 +196,26 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
     return await new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, mode);
       let result: T;
-      Promise.resolve(work(countingStore(tx.objectStore(STORE_NAME), seen, allow)))
+      // `work` runs inside the executor, so a throw before it returns a promise is rolled back below too.
+      new Promise<T>((done) => done(work(countingStore(tx.objectStore(STORE_NAME), seen, allow))))
         .then((value) => {
           result = value;
         })
+        // A write refused inside `work` (PDK-161) rejects with its own error, then takes back the whole transaction,
+        // so a delete queued beside it never commits alone.
         // expected: forwards the error to the transaction promise rejection
-        .catch(reject)
+        .catch((error: unknown) => {
+          reject(error);
+          // expected: a transaction that already ended has nothing left to take back
+          try { tx.abort(); } catch {}
+        })
         .finally(() => { workDone = true; });
       tx.oncomplete = () => resolve(result);
+      // Not `onerror`: it runs before `tx.error` is set, so a write refused after it was queued rejected with null.
       tx.onabort = () => reject(tx.error);
-      tx.onerror = () => reject(tx.error);
     });
+  } catch (error) {
+    throw failure(error, { mode, ...seen });
   } finally {
     allowed = Infinity;
     stall.done();

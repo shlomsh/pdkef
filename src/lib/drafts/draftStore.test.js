@@ -13,6 +13,7 @@ import {
   readCurrentEntryId, readDraftMeta, readRecentFiles, saveDraft, setCurrentEntry,
   sourceIdForBytes, sourceIdForFiles, subscribeToDraftChanges, saveHandoff, takeHandoff, peekHandoff, commitHandoff,
 } from './draftStore.ts';
+import { withStore } from './draftIdb.ts';
 
 // Structured clone (what a real IndexedDB put/get round-trips through, and
 // what fake-indexeddb faithfully emulates) copies an ArrayBuffer rather than
@@ -1136,5 +1137,82 @@ describe('a stored value that is not an object is cleaned up, not left behind', 
     await store.loadDraft('sign');
     expect(await getRawRecord('sign')).toBeUndefined();
     expect(localStorage.getItem('pdf-toolkit:workspace:has-draft:sign')).toBeNull();
+  });
+});
+
+// PDK-161: a put() the browser refuses inside a read's success callback (in production, "out of memory") has to
+// end as that function's own failure, wrapped with what was being stored (PDK-162), with the whole transaction rolled back.
+describe('a write refused inside a read callback (PDK-161)', () => {
+  let report;
+
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    indexedDB = new IDBFactory();
+    report = vi.spyOn(errorReport, 'reportError');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the failure is logged; the log is only noise here.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  const refused = expect.objectContaining({ name: 'DraftStoreFailed', cause: expect.objectContaining({ name: 'DataCloneError' }) });
+  // A function is refused by structured clone, so put() throws a real DataCloneError.
+  const unclonable = () => {};
+
+  function refuseEveryPut() {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real value can make a put of an already stored record throw.
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      // Not a DOMException: jsdom's is no `Error`, unlike any browser's.
+      throw Object.assign(new Error('Data cannot be cloned, out of memory.'), { name: 'DataCloneError' });
+    });
+  }
+
+  it('saveDraft returns false and reports the DataCloneError once, as save_draft', async () => {
+    expect(await saveDraft('sign', { fileBytes: bytesOf('%PDF-1.4 a'), elements: [unclonable] })).toBe(false);
+    expect(report.mock.calls).toEqual([['drafts', refused, 'save_draft']]);
+  });
+
+  it('saveDraft that fails keeps the entry it was about to supersede', async () => {
+    const before = bytesOf('%PDF-1.4 before');
+    await saveDraft('sign', { fileBytes: before, fileName: 'a.pdf' });
+    const supersedes = await sourceIdForBytes(before);
+    const saved = await saveDraft('sign', { fileBytes: bytesOf('%PDF-1.4 after'), elements: [unclonable] }, { supersedes });
+    expect(saved).toBe(false);
+    expect(report.mock.calls).toEqual([['drafts', refused, 'save_draft']]);
+    expect(await getRawRecord(`recent:${supersedes}`)).toBeDefined();
+  });
+
+  it('cacheRecentFile returns false and reports the DataCloneError once, as cache_recent_file', async () => {
+    expect(await cacheRecentFile('sign', { fileBytes: bytesOf('%PDF-1.4 b'), fileName: unclonable })).toBe(false);
+    expect(report.mock.calls).toEqual([['drafts', refused, 'cache_recent_file']]);
+  });
+
+  it('a throw before the work returns a promise also takes back the delete queued first', async () => {
+    await saveDraft('sign', { fileBytes: bytesOf('%PDF-1.4 d') });
+    const key = `recent:${await sourceIdForBytes(bytesOf('%PDF-1.4 d'))}`;
+    await expect(withStore('readwrite', (store) => {
+      store.delete(key);
+      throw new Error('refused');
+    })).rejects.toMatchObject({ cause: { message: 'refused' } });
+    expect(await getRawRecord(key)).toBeDefined();
+  });
+
+  it('deleteDraft returns false and reports the DataCloneError once, as delete_draft', async () => {
+    await saveDraft('sign', { fileBytes: bytesOf('%PDF-1.4 c') });
+    refuseEveryPut();
+    expect(await deleteDraft('sign')).toBe(false);
+    expect(report.mock.calls).toEqual([['drafts', refused, 'delete_draft']]);
+  });
+
+  it('a legacy record that cannot be rewritten is kept, and reported once', async () => {
+    await putRawRecord({ tool: 'sign', fileBytes: bytesOf('%PDF-1.4 legacy'), fileName: 'old.pdf', savedAt: Date.now() });
+    refuseEveryPut();
+    vi.resetModules();
+    const fresh = await import('./draftStore.ts');
+    const freshReport = vi.spyOn(await import('../telemetry/errorReport.ts'), 'reportError');
+    await fresh.loadDraft('sign');
+    expect(freshReport.mock.calls).toEqual([['drafts', refused, 'write_legacy_draft']]);
+    vi.restoreAllMocks();
+    expect(await getRawRecord('sign')).toBeDefined();
   });
 });

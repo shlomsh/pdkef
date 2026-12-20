@@ -112,9 +112,8 @@ async function migrateLegacyDraft(tool: string): Promise<void> {
   try {
     await withStore('readwrite', (store) => {
       store.delete(tool);
-      const request = store.get(key);
-      request.onsuccess = () => {
-        const existing = parseStoredEntry(request.result);
+      return reqToPromise(store.get(key)).then((stored) => {
+        const existing = parseStoredEntry(stored);
         const work = { ...(existing?.work || {}), [tool]: toolWork };
         const entry: StoredEntry = existing
           ? { ...existing, work, savedAt: Math.max(existing.savedAt, savedAt) }
@@ -129,7 +128,7 @@ async function migrateLegacyDraft(tool: string): Promise<void> {
             };
         store.put(entry);
         committedEntry = entry;
-      };
+      });
     });
   } catch (e) {
     reportStoreError('drafts', e, 'write_legacy_draft');
