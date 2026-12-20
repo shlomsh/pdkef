@@ -8,6 +8,7 @@ import { GLYPH_BUDGET } from '../lib/find/itemGlyphs.ts';
 import { buildPageText } from '../lib/find/pageText.ts';
 import type { SearchablePage } from '../lib/find/findMatches.ts';
 import type { TextItemLike } from '../lib/find/types.ts';
+import { withPage } from '../lib/withPage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 
 type PageTextsState =
@@ -45,13 +46,15 @@ export default function usePageTexts(
       try {
         const pdfjs = await getPdfjs();
         for (let pageIndex = 0; pageIndex < numPages; pageIndex += 1) {
-          const page = await pdfDocument.getPage(pageIndex + 1);
-          const items = (await readTextItems(page)).filter(isTextItem);
-          // Null where the page's glyphs can't be read: its boxes are estimated.
-          const glyphs = glyphsKept < GLYPH_BUDGET ? await readGlyphs(pdfjs, page) : null;
+          const read = await withPage(pdfDocument, pageIndex + 1, async (page) => {
+            const items = (await readTextItems(page)).filter(isTextItem);
+            // Null where the page's glyphs can't be read: its boxes are estimated.
+            const glyphs = glyphsKept < GLYPH_BUDGET ? await readGlyphs(pdfjs, page) : null;
+            return { items, glyphs, geometry: pageGeometryFromPdfJsPage(page) };
+          });
           if (!current) return;
-          glyphsKept += glyphs?.length ?? 0;
-          pages.push({ text: buildPageText(pageIndex, items), geometry: pageGeometryFromPdfJsPage(page), glyphs });
+          glyphsKept += read.glyphs?.length ?? 0;
+          pages.push({ text: buildPageText(pageIndex, read.items), geometry: read.geometry, glyphs: read.glyphs });
           setState({ status: 'reading', pages: [...pages] });
         }
         finished = true;

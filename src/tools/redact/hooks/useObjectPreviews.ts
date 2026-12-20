@@ -6,6 +6,7 @@ import { readGlyphs } from '../lib/readGlyphs.js';
 import { pageGeometryFromPdfJsPage } from '#editor/geometry/coords.ts';
 import type { DeletablePdfObject } from '../components/DeletableObjectOverlay.tsx';
 import { GLYPH_BUDGET } from '../lib/find/itemGlyphs.ts';
+import { withPage } from '../lib/withPage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 
 /**
@@ -53,13 +54,16 @@ export default function useObjectPreviews(
         const pdfjs = await getPdfjs();
         for (const pageIndex of pages) {
           if (glyphsKept >= GLYPH_BUDGET) break;
-          const page = await pdfDocument.getPage(pageIndex + 1);
-          const glyphs = await readGlyphs(pdfjs, page, undefined, () => !current);
+          const read = await withPage(pdfDocument, pageIndex + 1, async (page) => ({
+            glyphs: await readGlyphs(pdfjs, page, undefined, () => !current),
+            geometry: pageGeometryFromPdfJsPage(page),
+          }));
+          const { glyphs } = read;
           if (!current) return;
           if (!glyphs) continue;
           glyphsKept += glyphs.length;
           const onPage = objects.filter((o) => o.pageIndex === pageIndex);
-          for (const [id, text] of previewTexts(onPage, glyphs, pageGeometryFromPdfJsPage(page))) previews.set(id, text);
+          for (const [id, text] of previewTexts(onPage, glyphs, read.geometry)) previews.set(id, text);
           setRead({ objects, previews: new Map(previews) });
         }
         if (current) finishedFor.current = objects;

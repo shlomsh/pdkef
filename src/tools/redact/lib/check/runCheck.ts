@@ -27,6 +27,7 @@ import { checkSavedFile } from './checkSavedFile.ts';
 import { coveredTerms } from './coveredTerms.ts';
 import { uniqueTerms } from './deletedTerms.ts';
 import { readSavedFile } from './readSavedFile.ts';
+import { withPage } from '../withPage.ts';
 import { checkBoxesOnPage } from './renderBoxes.ts';
 import type { CheckBox, CheckTerm, SavedFile, TermResult } from './types.ts';
 
@@ -87,12 +88,14 @@ export async function runSavedFileCheck({
   const coveredPages = [];
   let glyphsKept = 0;
   for (let pageIndex = 0; pageIndex < originalDoc.numPages; pageIndex += 1) {
-    const page = await originalDoc.getPage(pageIndex + 1);
-    const geometry = pageGeometryFromPdfJsPage(page);
-    const items = (await readTextItems(page)).filter(isTextItem);
-    // RED-15: every page's glyphs (within the budget), so a repeat the check
-    // offers to cover is boxed on its real letters, as Find boxes it.
-    const glyphs = glyphsKept < GLYPH_BUDGET || boxes.some((box) => box.pageIndex === pageIndex) ? await readGlyphs(pdfjs, page) : null;
+    const { geometry, items, glyphs } = await withPage(originalDoc, pageIndex + 1, async (page) => {
+      const pageGeometry = pageGeometryFromPdfJsPage(page);
+      const pageItems = (await readTextItems(page)).filter(isTextItem);
+      // RED-15: every page's glyphs (within the budget), so a repeat the check
+      // offers to cover is boxed on its real letters, as Find boxes it.
+      const pageGlyphs = glyphsKept < GLYPH_BUDGET || boxes.some((box) => box.pageIndex === pageIndex) ? await readGlyphs(pdfjs, page) : null;
+      return { geometry: pageGeometry, items: pageItems, glyphs: pageGlyphs };
+    });
     glyphsKept += glyphs?.length ?? 0;
     original.push({ text: buildPageText(pageIndex, items), geometry, glyphs });
     const pageBoxes = boxes.filter((box) => box.pageIndex === pageIndex);
@@ -113,8 +116,7 @@ export async function runSavedFileCheck({
     const unsolidPages: number[] = [];
     const solidBoxPages = [...new Set(boxes.filter((box) => box.type !== 'blur').map((box) => box.pageIndex))];
     for (const pageIndex of solidBoxPages) {
-      const page = await savedDoc.getPage(pageIndex + 1);
-      const solidity = await checkBoxesOnPage(page, boxes.filter((box) => box.pageIndex === pageIndex), createCanvas);
+      const solidity = await withPage(savedDoc, pageIndex + 1, (page) => checkBoxesOnPage(page, boxes.filter((box) => box.pageIndex === pageIndex), createCanvas));
       if (solidity.some((entry) => !entry.solid)) unsolidPages.push(pageIndex);
     }
 

@@ -16,6 +16,7 @@ import type { SearchablePage } from '../find/findMatches.ts';
 import type { PlaceKind, SavedFile, SavedPlace } from './types.ts';
 import { pageGeometryFromPdfJsPage } from '#editor/geometry/coords.ts';
 import { fieldValueTexts, isNonBlank } from './placeText.ts';
+import { withPage } from '../withPage.ts';
 import { unusedPartsText } from './unusedParts.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
@@ -53,8 +54,7 @@ function outlineTitles(items: Array<{ title?: string; items?: unknown[] }>): Sav
 }
 
 async function readPlacesForPage(pdfjs: PdfjsModule, pdfDoc: PdfDocument, pageIndex: number): Promise<SavedPlace[]> {
-  const page = await pdfDoc.getPage(pageIndex + 1);
-  const annotations = await page.getAnnotations();
+  const annotations = await withPage(pdfDoc, pageIndex + 1, (page) => page.getAnnotations());
   const places: SavedPlace[] = [];
   for (const annotation of annotations) {
     for (const text of fieldValueTexts(annotation.fieldValue)) {
@@ -156,22 +156,19 @@ export async function readSavedFile(pdfjs: PdfjsModule, doc: PdfDocument, option
   const detectedPicturePages: number[] = [];
 
   for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
-    const page = await doc.getPage(pageIndex + 1);
-    // readTextItems, never getTextContent(): the latter throws on every iOS
-    // browser (pdfTextItems.ts has the story).
-    const items = (await readTextItems(page)).filter((item): item is TextItemLike => typeof (item as { str?: unknown }).str === 'string');
-    const text = buildPageText(pageIndex, items);
-    const geometry = pageGeometryFromPdfJsPage(page);
-    pages.push({ text, geometry });
+    const hasPicture = await withPage(doc, pageIndex + 1, async (page) => {
+      // readTextItems, never getTextContent(): the latter throws on every iOS
+      // browser (pdfTextItems.ts has the story).
+      const items = (await readTextItems(page)).filter((item): item is TextItemLike => typeof (item as { str?: unknown }).str === 'string');
+      const text = buildPageText(pageIndex, items);
+      const geometry = pageGeometryFromPdfJsPage(page);
+      pages.push({ text, geometry });
 
-    places.push(...(await readPlacesForPage(pdfjs, doc, pageIndex)));
+      places.push(...(await readPlacesForPage(pdfjs, doc, pageIndex)));
 
-    if (items.length === 0) {
-      const operatorList = await page.getOperatorList();
-      if (pageHasImagePaint(operatorList, imageOps)) {
-        detectedPicturePages.push(pageIndex);
-      }
-    }
+      return items.length === 0 && pageHasImagePaint(await page.getOperatorList(), imageOps);
+    });
+    if (hasPicture) detectedPicturePages.push(pageIndex);
   }
 
   const outline = await doc.getOutline();
