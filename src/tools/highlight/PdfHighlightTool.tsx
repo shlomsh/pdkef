@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
+import SlowOpenCard from '#shell/SlowOpenCard.tsx';
 import { englishShellMessages } from '#shell/shellMessages.ts';
 import NeedsUnlock, { type NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import { FileActions } from '#shell/ToolShell.tsx';
@@ -126,6 +127,8 @@ export default withIslandBoundary(function PdfHighlightTool() {
           offer={scanOffer.verdict && <ScanOffer verdict={scanOffer.verdict} busy={scanOffer.busy} failed={scanOffer.failed} onStraighten={scanOffer.straighten} onKeepAsIs={scanOffer.keepAsIs} />}
         />
       )}
+
+      <SlowOpenCard why={session.slowOpen} onReload={session.reloadToRetry} />
 
       {status === 'error' && !needsUnlock && (
         session.loadFailure === 'offline-not-ready' ? (

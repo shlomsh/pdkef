@@ -377,8 +377,6 @@ export interface SignMessages {
   /** src/editor/workspace/loadPdf.ts is shared with Redact, so it takes its
    * own small locally-typed message param rather than this whole catalogue -
    * these four keys are only where Sign sources that param's overrides from. */
-  pdfLoadTimeout: string;
-  pdfLoadTimeoutRestored: string;
   pdfLoadFailedGeneric: string;
   /** MEM-44: the PDF engine could not be fetched and there is no connection. */
   pdfOfflineNotReady: string;

@@ -95,6 +95,14 @@ export interface ShellMessages {
   replaceLabel: string;
   replaceShort: string;
   replaceTitle: string;
+  reloadLabel: string;
+  reloadShort: string;
+  reloadTitle: string;
+  /** PDK-144: an open that takes long. The reader is not ready; it is working on the file; on a large one; Reload could not store the pick. */
+  slowOpenReader: string;
+  slowOpenFile: string;
+  slowOpenLargeFile: string;
+  slowOpenNotKept: string;
   clearLabel: string;
   clearShort: string;
   clearTitle: string;
@@ -227,6 +235,13 @@ export const englishShellMessages: ShellMessages = {
   replaceLabel: 'Replace file',
   replaceShort: 'Replace',
   replaceTitle: 'Replace the current file',
+  reloadLabel: 'Reload',
+  reloadShort: 'Reload',
+  reloadTitle: 'Reload the page',
+  slowOpenReader: 'PDkef is still loading the part that reads PDFs. Your file is fine and stays on your device. Reload to try again.',
+  slowOpenFile: 'This is taking longer than usual. Still opening it.',
+  slowOpenLargeFile: "This is a large file, so it's taking longer on this device. Still opening it. Closing other tabs can help.",
+  slowOpenNotKept: "Your file couldn't be saved for the reload. Reload, then pick it again.",
   clearLabel: 'Clear all files',
   clearShort: 'Clear',
   clearTitle: 'Remove every file and start again',
@@ -342,6 +357,13 @@ export const hebrewShellMessages: ShellMessages = {
   replaceLabel: 'החלפת קובץ',
   replaceShort: 'החלפה',
   replaceTitle: 'החלפת הקובץ הנוכחי',
+  reloadLabel: 'רענון',
+  reloadShort: 'רענון',
+  reloadTitle: 'רענון הדף',
+  slowOpenReader: 'PDkef עדיין טוען את החלק שקורא קובצי PDF. הקובץ שלכם תקין ונשאר במכשיר שלכם. אפשר לרענן ולנסות שוב.',
+  slowOpenFile: 'זה לוקח יותר זמן מהרגיל. הקובץ עדיין נפתח.',
+  slowOpenLargeFile: 'זה קובץ גדול, ולכן הפתיחה לוקחת יותר זמן במכשיר הזה. הקובץ עדיין נפתח. סגירת כרטיסיות אחרות יכולה לעזור.',
+  slowOpenNotKept: 'לא הצלחנו לשמור את הקובץ לקראת הרענון. רעננו את הדף ובחרו אותו שוב.',
   clearLabel: 'ניקוי כל הקבצים',
   clearShort: 'ניקוי',
   clearTitle: 'הסרת כל הקבצים והתחלה מחדש',
@@ -454,6 +476,13 @@ const indonesianShellMessages: ShellMessages = {
   replaceLabel: 'Ganti file',
   replaceShort: 'Ganti',
   replaceTitle: 'Ganti file saat ini',
+  reloadLabel: 'Muat ulang',
+  reloadShort: 'Muat ulang',
+  reloadTitle: 'Muat ulang halaman',
+  slowOpenReader: 'PDkef masih memuat bagian yang membaca PDF. File Anda baik-baik saja dan tetap di perangkat Anda. Muat ulang untuk mencoba lagi.',
+  slowOpenFile: 'Ini lebih lama dari biasanya. File masih dibuka.',
+  slowOpenLargeFile: 'File ini besar, jadi butuh waktu lebih lama di perangkat ini. File masih dibuka. Menutup tab lain bisa membantu.',
+  slowOpenNotKept: 'File Anda tidak bisa disimpan untuk dimuat ulang. Muat ulang halaman, lalu pilih lagi.',
   clearLabel: 'Hapus semua file',
   clearShort: 'Hapus',
   clearTitle: 'Singkirkan semua file dan mulai lagi',

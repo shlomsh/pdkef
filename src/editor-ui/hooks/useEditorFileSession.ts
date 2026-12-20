@@ -10,10 +10,11 @@ import { seedUniqueId } from '#editor/model/ids.ts';
 import type { HistoryElement } from '#editor/model/actionHistory.ts';
 import { cacheRecentFile } from '#lib/drafts/draftStore.ts';
 import { clearDraftHintAttribute } from '#lib/drafts/useDraftLifecycle.ts';
-import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
+import { carryOnReload, saveCarried } from '#lib/handoff/carryOnReload.ts';
 import { deriveFileKind, isPdfFile, mimeTypeOf } from '#lib/handoff/fileKind.js';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import type { EditorToolId } from '#lib/app/toolIds.ts';
+import type { SlowOpen } from '#lib/pdf/slowOpen.ts';
 import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
 import { useDocumentRetirement } from './useDocumentRetirement.ts';
 
@@ -39,7 +40,7 @@ export interface EditorSessionMessages {
   invalidImage?: string;
   /** RED-77: the loaded line for a picture ({name}), where the PDF line would say "PDF". */
   pictureLoadedTemplate?: string;
-  /** Timeout, failure, loaded and restored lines (see loadPdf.ts). */
+  /** Failure, loaded and restored lines (see loadPdf.ts). */
   load?: PdfLoadMessages;
 }
 
@@ -78,6 +79,8 @@ export interface EditorFileSessionOptions<TElement extends HistoryElement> {
   onDocument: (document: PDFDocumentProxy, isCurrent: () => boolean) => Promise<void> | void;
   draft: DraftOptions<TElement>;
   messages: EditorSessionMessages;
+  /** Reloads the page (PDK-144); a test supplies it. */
+  reloadPage?: () => void;
 }
 
 /**
@@ -111,12 +114,15 @@ async function pictureAsPdf(
  * the page before pdf.js accepts the file). `load` hands `stored` the recents write once pdf.js accepts the file;
  * the pick is let go when that write settles, when the load ends without opening it (a reload under way holds it
  * still), on a newer pick and on unmount.
+ *
+ * Saved work is on the device already and is not carried. A hand-off is: its stored copy is used up when it is read, so
+ * a reload before it opens would lose it (PDK-144).
  */
 function useCarriedPick(tool: EditorToolId) {
   const releaseRef = useRef<(() => void) | null>(null);
   useEffect(() => () => releaseRef.current?.(), []);
-  return async (selected: File, fresh: boolean, load: (stored: (write: Promise<unknown>) => void) => Promise<void>) => {
-    const release = fresh ? (releaseRef.current = carryOnReload(tool, selected)) : () => {};
+  return async (selected: File, onDevice: boolean, load: (stored: (write: Promise<unknown>) => void) => Promise<void>) => {
+    const release = onDevice ? () => {} : (releaseRef.current = carryOnReload(tool, selected));
     let opened = false;
     try {
       await load((write) => { opened = true; void write.finally(release); }); // reason: the write reports its own failure
@@ -126,9 +132,33 @@ function useCarriedPick(tool: EditorToolId) {
   };
 }
 
+/** PDK-144: why the open under way is slow, for SlowOpenCard, and the card's Reload. */
+function useSlowOpen({ tool, status, reloadPage = () => location.reload() }: Pick<EditorFileSessionOptions<any>, 'tool' | 'status' | 'reloadPage'>) {
+  const [slowOpen, setWhy] = useState<SlowOpen | null>(null);
+  const savingRef = useRef(false);
+  const openRef = useRef(0); // moves on whenever an open starts or ends
+  const setSlowOpen = (why: SlowOpen | null) => {
+    if (why) clearDraftHintAttribute(); // the page stays hidden while saved work reopens: the card must show
+    else openRef.current += 1;
+    setWhy(why);
+  };
+  // The reloaded page opens the same file by itself: a pick is stored for it first, saved work reopens
+  // from the device. If the file opens meanwhile there is nothing left to retry, and the person may be working in it.
+  const reloadToRetry = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    const asked = openRef.current;
+    const saved = slowOpen === 'not-kept' ? 'stored' : await saveCarried(tool, () => openRef.current === asked);
+    if (saved === 'stored') reloadPage();
+    else if (saved === 'not-stored') setSlowOpen('not-kept');
+    savingRef.current = false;
+  };
+  return { slowOpen: status === 'loading' ? slowOpen : null, setSlowOpen, reloadToRetry };
+}
+
 /**
  * PDK-144: the page stays hidden while saved work reopens, until the editor is on screen. An open that ends with no
- * document (a hang, a damaged or locked file) has no editor to show, so the message it ends with lifts the hiding.
+ * document (a damaged or locked file) has no editor to show, so the message it ends with lifts the hiding.
  */
 function revealingEveryEnd<TElement extends HistoryElement>(options: EditorFileSessionOptions<TElement>): EditorFileSessionOptions<TElement> {
   return {
@@ -150,7 +180,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   optionsRef.current = revealingEveryEnd(options);
 
   const fileBytesRef = useRef<ArrayBuffer | null>(null);
-  const [loadFailure, setLoadFailure] = useState<'offline-not-ready' | null>(null); // MEM-44: why the load failed, for the card
+  const [loadFailure, setLoadFailure] = useState<'offline-not-ready' | null>(null); // why the load failed, for the card
   const retireDocument = useDocumentRetirement(pdfDocument);
   const loadIdRef = useRef(0);
   const loadControllerRef = useRef<PdfLoadController | null>(null);
@@ -163,6 +193,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   const prepareTicketRef = useRef(0);
 
   const carry = useCarriedPick(tool);
+  const { slowOpen, setSlowOpen, reloadToRetry } = useSlowOpen(options);
   useEffect(() => () => {
     loadIdRef.current++;
     loadControllerRef.current?.cancel();
@@ -179,7 +210,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   ) => {
     const ticket = ++prepareTicketRef.current;
     const fresh = preset.elements.length === 0 && preset.actionHistory.length === 0;
-    await carry(selected, fresh, async (stored) => {
+    await carry(selected, !!preset.saved, async (stored) => {
       // The bytes pdf.js reads: the source bytes unless a picture was turned into a page.
       let pdfBytes: ArrayBuffer | null = null;
       if (optionsRef.current.opensImages && deriveFileKind(selected) === 'image') {
@@ -194,7 +225,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
       const live = optionsRef.current;
       const m = live.messages;
       await loadEditorPdf({
-        file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, setLoadFailure,
+        file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, setLoadFailure, setSlowOpen,
         setStatus: live.setLoadStatus,
         setAnnouncement: live.setAnnouncement,
         messages: pdfBytes && m.pictureLoadedTemplate ? { ...m.load, loadedTemplate: m.pictureLoadedTemplate } : m.load,
@@ -282,7 +313,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   }, []);
 
   return {
-    handleFilesAdded, loadFailure,
+    handleFilesAdded, loadFailure, slowOpen, reloadToRetry,
     loadPdf,
     /** The source PDF's bytes as last loaded: what draft autosave and export read. */
     fileBytesRef,

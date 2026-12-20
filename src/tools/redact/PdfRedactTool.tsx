@@ -6,6 +6,7 @@ import { initialRedactStateFromPreferences } from './lib/initialRedactState.ts';
 import { redactReducer } from './state/redactState.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
+import SlowOpenCard from '#shell/SlowOpenCard.tsx';
 import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { englishSignMessages } from '#editor/registry/signMessages.ts';
@@ -66,7 +67,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
     state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current
   });
 
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailure } = useRedactFileSession({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailure, slowOpen, reloadToRetry } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock, renderedPageNumbersRef: pages.renderedPageNumbersRef,
     resetForNewFile: () => editor.resetForNewFile(), offlineNotReady: shell.offlineNotReady,
   });
@@ -106,10 +107,9 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
         {announcement}
       </div>
 
-      {/* No loading-state message: pdf.js parses fast enough that a text block
-          here just added its own undersized-then-replaced flicker (see
-          Workspace.module.css's fade-in on .workspace, which softens the real
-          jump from nothing to a loaded document instead). */}
+      {/* No message for an ordinary load: pdf.js parses fast enough that one only flickered. The
+          card speaks when an open takes long (PDK-144). */}
+      <SlowOpenCard why={slowOpen} onReload={reloadToRetry} />
 
       {needsUnlock && <NeedsUnlock kind={needsUnlock} file={file} bytes={fileBytesRef.current} from="redact" toolName="Redact" verb="redact" />}
 

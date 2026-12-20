@@ -37,7 +37,7 @@
       "src/tools/redact/hooks/useRedactExport.ts#useRedactExport": 210,
       "src/tools/redact/state/redactState.ts#redactReducer": 227,
       "src/tools/security/PdfSecurityTool.tsx#PdfSecurityTool": 272,
-      "src/tools/sign/PdfSignTool.tsx#PdfSignToolInner": 275,
+      "src/tools/sign/PdfSignTool.tsx#PdfSignToolInner": 274,
       "src/tools/sign/components/DraggableWrapper.tsx#DraggableWrapper": 412,
       "src/tools/sign/components/ElementToolbar.tsx#ElementToolbar": 360,
       "src/tools/sign/components/PdfWorkspace.tsx#PdfWorkspace": 538,

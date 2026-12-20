@@ -9,11 +9,13 @@ import { recordStep } from '#lib/telemetry/stepDiary.ts';
 import { disposePdfHandle } from './disposePdfHandle.ts';
 import { watchOpen } from './openFacts.ts';
 import { watchReader } from './stallFacts.ts';
+import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import { visibleTimeout } from '#lib/telemetry/watchdog.ts';
 import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { openFailed } from '#lib/pdf/fileFailed.ts';
+import { slowOpenReason, type SlowOpen } from '#lib/pdf/slowOpen.ts';
 
-/** How long an editor open may take before it is called hung (PDK-140). */
+/** How long an editor open may take before the page says why it is slow, and we hear of it (PDK-140, PDK-144). */
 const OPEN_LIMIT_MS = 20_000;
 
 type LoadStatus = 'loading' | 'editing' | 'error';
@@ -27,9 +29,6 @@ type LoadStatus = 'loading' | 'editing' | 'error';
  * RedactMessages's (tools/redact/lib/sessionMessages.ts).
  */
 export interface PdfLoadMessages {
-  timeout?: string;
-  /** A reopened file that timed out: its saved work is kept, so the message says so (PDK-140). */
-  timeoutRestored?: string;
   loadFailed?: string;
   restoredTemplate?: string;
   loadedTemplate?: string;
@@ -38,8 +37,6 @@ export interface PdfLoadMessages {
 }
 
 const englishPdfLoadMessages: Required<PdfLoadMessages> = {
-  timeout: 'This PDF is taking too long to load - it may be corrupted. Please try a different file.',
-  timeoutRestored: 'This PDF is taking too long to open. Your work on it is saved, so you can reload the page to try again.',
   loadFailed: 'Failed to load PDF file.',
   restoredTemplate: 'Restored your last draft of "{name}".',
   loadedTemplate: 'Loaded PDF "{name}" with {pages} pages.',
@@ -80,6 +77,8 @@ interface PdfLoadOptions {
    * 'offline-not-ready' when the engine could not be fetched offline (the file is fine).
    */
   setLoadFailure?: (failure: 'offline-not-ready' | null) => void;
+  /** PDK-144: the open passed the limit and why; it is still going. Null when a load starts and when it ends. */
+  setSlowOpen?: (why: SlowOpen | null) => void;
   /** Read at the catch; a test supplies it. */
   isOnline?: () => boolean;
   /** PDK-134: where a stale-build chunk failure is announced; defaults to `window`. A test supplies it. */
@@ -90,8 +89,17 @@ export interface PdfLoadController {
   cancel: () => void;
 }
 
+type OpenStage = 'pdfjs_import' | 'parse' | 'permissions' | 'on_document';
+
+/** Tells us of an open that passed the limit. The stage tells a stuck engine import from a stuck parse. */
+function reportSlowOpen(open: { bytes: number; stage: OpenStage; restored: boolean; taskStarted: boolean }, facts: Facts, openFacts: ReturnType<ReturnType<typeof watchOpen>['facts']>) {
+  const error = new PdfOpenTimedOut({ purpose: 'editor', limitMs: OPEN_LIMIT_MS, ...open }).add(facts);
+  recordStep('open_stall'); // before the report, so it carries this
+  reportError('pdf_render', error, `load_timeout_${open.stage}`, { open: openFacts });
+}
+
 /**
- * Loads a source PDF for either editor with one race guard and timeout policy.
+ * Loads a source PDF for either editor with one race guard and one slow-open policy.
  * Tool-specific state is deliberately supplied as callbacks: Sign owns page-size
  * loading and its reducer, while Redact owns its simpler page state.
  */
@@ -109,6 +117,7 @@ export async function loadPdf({
   onNeedsUnlock,
   retireDocument,
   setLoadFailure,
+  setSlowOpen,
   isOnline = () => navigator.onLine,
   chunkFailureTarget,
 }: PdfLoadOptions) {
@@ -143,6 +152,7 @@ export async function loadPdf({
   loadControllerRef.current = controller;
   initialize();
   setLoadFailure?.(null);
+  setSlowOpen?.(null);
   setStatus('loading');
 
   const isCurrent = () => !cancelled && loadIdRef.current === loadId && loadControllerRef.current === controller;
@@ -154,27 +164,22 @@ export async function loadPdf({
     setAnnouncement(message);
   };
 
-  // Where the open is waiting, so a timeout can say which stage hung (the person only sees "too long").
-  let stage: 'pdfjs_import' | 'parse' | 'permissions' | 'on_document' = 'pdfjs_import';
+  // Where the open is waiting, so the report of a slow open can say which stage it was at.
+  let stage: OpenStage = 'pdfjs_import';
 
   const watch = watchOpen(bytes.byteLength, restored); // facts for a timeout report (PDK-144)
 
-  // Counts only visible, awake time: a person on another tab or with a closed laptop is never failed or reported.
-  const timeout = visibleTimeout(OPEN_LIMIT_MS, (time) => {
+  // At the limit nothing is cut off: a slow download or a heavy file still opens by itself, and the card says which it
+  // is. Counts only visible, awake time: a person on another tab or with a closed laptop is never told or reported.
+  let slow = false;
+  const showSlow = () => { slow = true; setSlowOpen?.(slowOpenReason(watch.received(), bytes.byteLength)); };
+  const limit = visibleTimeout(OPEN_LIMIT_MS, (time) => {
     if (!isCurrent()) return;
-    loadIdRef.current++;
-    // The saved work stays: a hang is most likely this browser's copy of pdf.js, not the file (PDK-140).
-    setStatus('error');
-    setAnnouncement(restored ? t.timeoutRestored : t.timeout);
-    // A hung open used to be invisible to us; the stage tells a stuck engine import from a stuck parse.
-    const timeoutError = new PdfOpenTimedOut({ purpose: 'editor', limitMs: OPEN_LIMIT_MS, bytes: bytes.byteLength, stage, restored, taskStarted: loadingTask !== null })
-      .add({ ...time, ...reader.facts() });
-    recordStep('open_stall'); // before the report, so it carries this
-    reportError('pdf_render', timeoutError, `load_timeout_${stage}`, { open: watch.facts(loadingTask !== null, isOnline()) });
-    watch.stop(); // a hung import never reaches the `finally`, so stop listening here too
-    // Last, so the error state is already written; cancel only releases the task and document, and
-    // the rejection it causes is dropped by the `isCurrent()` guard in the catch below.
-    controller.cancel();
+    showSlow();
+    reportSlowOpen({ bytes: bytes.byteLength, stage, restored, taskStarted: loadingTask !== null }, { ...time, ...reader.facts() },
+      watch.facts(loadingTask !== null, isOnline()));
+    watch.stop(); // the facts are sent, and an import that never settles never reaches the `finally`
+    reader.stop(); // the probe has answered, and a busy device should not keep two readers
   });
 
   try {
@@ -183,8 +188,12 @@ export async function loadPdf({
     loadingTask = lib.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
     // pdf.js calls this once, when the worker has the file's data.
     recordStep('doc_req');
-    loadingTask.onProgress = () => { if (isCurrent()) watch.markReceived(); };
-    reader.started(lib.getDocument, loadingTask);
+    loadingTask.onProgress = () => {
+      if (!isCurrent()) return;
+      watch.markReceived();
+      if (slow) showSlow(); // the reader came late: now it is the file being worked on
+    };
+    if (!slow) reader.started(lib.getDocument, loadingTask); // after the report its answer has nowhere to go
     stage = 'parse';
     document = await loadingTask.promise;
     if (!isCurrent()) {
@@ -235,11 +244,12 @@ export async function loadPdf({
     console.error(error);
     fail(t.loadFailed);
   } finally {
-    timeout.stop();
+    limit.stop();
     watch.stop();
     reader.stop();
+    if (isCurrent()) setSlowOpen?.(null);
     // The completed, current controller retains its document for the canvas.
-    // Every other path (error, timeout, replacement, unmount) releases it.
+    // Every other path (error, replacement, unmount) releases it.
     if (!completed) controller.cancel();
   }
 }

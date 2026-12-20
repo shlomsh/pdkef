@@ -46,6 +46,7 @@ function options(overrides: Record<string, unknown> = {}) {
     onDocument: vi.fn(),
     setStatus: vi.fn(),
     setAnnouncement: vi.fn(),
+    setSlowOpen: vi.fn(),
     ...overrides,
   };
 }
@@ -197,28 +198,63 @@ describe('loadPdf lifecycle', () => {
     expect(document.loadingTask.destroyed).toBe(true);
   });
 
-  it('a 20s timeout fails the load and destroys the loading task', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] }); // pdf.js hangs under full fake timers
-    try {
-      vi.mocked(reportError).mockClear();
-      const config = options();
-
+  // PDK-144: a slow open is not a failed one. The card says why it is slow, and the file opens when it is ready.
+  describe('an open that passes 20s', () => {
+    const FAKED = { toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] } as const; // pdf.js hangs under full fake timers
+    /** Opens, lets `during` run once pdf.js's task exists, and passes the limit with the load still under way. */
+    const slow = async (overrides: Record<string, unknown> = {}, during: () => void = () => {}) => {
+      vi.useFakeTimers({ toFake: [...FAKED.toFake] });
+      const config = options(overrides);
       const loading = loadPdf(config);
-      // The task exists now but pdf.js's own work (a macrotask) has not had a turn, so the real task is still
-      // loading when the clock passes 20s; the synchronous advance gives it none.
       await vi.mocked(getPdfjs).mock.results[0].value;
-      expect(openedTasks()).toHaveLength(1);
+      during();
       vi.advanceTimersByTime(20_001);
-      await loading;
-
-      expect(config.setStatus).toHaveBeenLastCalledWith('error');
-      expect(config.setAnnouncement).toHaveBeenCalledOnce();
-      // The file's own task, and the tiny known-good PDF tried meanwhile (PDK-144): both are released.
-      expect(openedTasks()).toHaveLength(2);
-      expect(openedTasks().every((task) => task.destroyed)).toBe(true);
-    } finally {
       vi.useRealTimers();
-    }
+      return { config, loading, why: () => config.setSlowOpen.mock.calls.map(([w]: unknown[]) => w) };
+    };
+    const received = () => openedTasks()[0].onProgress?.({ loaded: 1, total: 1 });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it.each([[false], [true]])('says why, keeps going and opens the file by itself (restored: %s)', async (restored) => {
+      const { config, loading, why } = await slow({ restored });
+      expect(why()).toEqual([null, 'reader']);
+      expect(config.setStatus.mock.calls).toEqual([['loading']]);
+      // The tiny known-good PDF tried meanwhile is released once the report has its answer; the file's own task goes on.
+      expect(openedTasks().map((task) => task.destroyed)).toEqual([false, true]);
+      await loading;
+      expect(config.onDocument).toHaveBeenCalledOnce();
+      expect(config.setStatus.mock.calls).toEqual([['loading'], ['editing']]);
+      // The reader took the file late, so the card moved on to the file, then left.
+      expect(why()).toEqual([null, 'reader', 'file', null]);
+    });
+
+    it('names the file, not the reader, once the reader has it', async () => {
+      const { why, loading } = await slow({}, received);
+      expect(why()).toEqual([null, 'file']);
+      await loading;
+    });
+
+    it('a newer pick takes over, and the slow one leaves its card alone', async () => {
+      const { config, loading, why } = await slow();
+      await loadPdf({ ...config, file: new File(['%PDF-1.4'], 'next.pdf', { type: 'application/pdf' }) });
+      await loading;
+      expect(config.onDocument).toHaveBeenCalledOnce();
+      expect(why()).toEqual([null, 'reader', null, null]);
+    });
+
+    it('a slow open that then fails says so, and the slow card leaves', async () => {
+      vi.spyOn(console, 'error');
+      const { config, loading, why } = await slow({ bytes: toBuffer(plainBytes.slice(0, 40)) }, received);
+      await loading;
+      expect(config.setStatus).toHaveBeenLastCalledWith('error');
+      expect(why().at(-1)).toBeNull();
+    });
+
+    it('an open within the limit never shows the card', async () => {
+      const config = options();
+      await loadPdf(config);
+      expect(config.setSlowOpen.mock.calls.filter(([w]: unknown[]) => w !== null)).toEqual([]);
+    });
   });
 
   // A person on another tab or with a closed laptop is never failed or reported for it.
@@ -243,50 +279,20 @@ describe('loadPdf lifecycle', () => {
         vi.advanceTimersByTime(5_000);
         showAs('hidden');
         vi.advanceTimersByTime(60_000);
-        expect(config.setStatus).not.toHaveBeenCalledWith('error');
+        expect(config.setSlowOpen).not.toHaveBeenCalledWith('reader');
         expect(reportError).not.toHaveBeenCalled();
         showAs('visible');
         vi.advanceTimersByTime(14_000);
-        expect(config.setStatus).not.toHaveBeenCalledWith('error');
+        expect(config.setSlowOpen).not.toHaveBeenCalledWith('reader');
         vi.advanceTimersByTime(1_001);
+        expect(config.setSlowOpen).toHaveBeenLastCalledWith('reader');
+        vi.useRealTimers();
         await loading;
-        expect(config.setStatus).toHaveBeenLastCalledWith('error');
         expect(vi.mocked(reportError).mock.calls[0][2]).toBe('load_timeout_parse');
       } finally {
         vi.useRealTimers();
       }
     });
-  });
-
-  // A hang is most likely the browser's copy of pdf.js, not the person's file: their saved work stays.
-  it('a restored open that times out shows the error and keeps the saved work', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
-    try {
-      const config = options({ restored: true });
-      const loading = loadPdf(config);
-      await vi.mocked(getPdfjs).mock.results[0].value;
-      vi.advanceTimersByTime(20_001);
-      await loading;
-
-      expect(config.setStatus).toHaveBeenLastCalledWith('error');
-      expect(config.setAnnouncement).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Your work on it is saved'));
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('a fresh open that times out keeps the plain timeout message, since nothing is saved yet', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
-    try {
-      const config = options({ messages: { timeout: 'plain', timeoutRestored: 'saved' } });
-      const loading = loadPdf(config);
-      await vi.mocked(getPdfjs).mock.results[0].value;
-      vi.advanceTimersByTime(20_001);
-      await loading;
-      expect(config.setAnnouncement).toHaveBeenCalledExactlyOnceWith('plain');
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   // A hung open used to be invisible to us: the timeout told the person but reported nothing.
@@ -320,7 +326,7 @@ describe('loadPdf lifecycle', () => {
         void loadPdf(config);
         vi.advanceTimersByTime(20_001);
 
-        expect(config.setStatus).toHaveBeenLastCalledWith('error');
+        expect(config.setSlowOpen).toHaveBeenLastCalledWith('reader');
         expect(reportError).toHaveBeenCalledOnce();
         const [kind, error, step] = vi.mocked(reportError).mock.calls[0];
         expect(kind).toBe('pdf_render');

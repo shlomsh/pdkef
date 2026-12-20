@@ -11,6 +11,7 @@ import { useEditorDraftPersistence } from '#editor/workspace/useEditorDraftPersi
 import { cacheRecentFile, loadDraft, peekHandoff, readRecentFiles, saveDraft } from '#lib/drafts/draftStore.ts';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
+import { saveCarried, unparking } from '#lib/handoff/carryOnReload.ts';
 import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
 import { uniqueId } from '#editor/model/ids.ts';
 import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
@@ -23,6 +24,7 @@ vi.mock('#editor/workspace/useEditorDraftPersistence.ts', { spy: true });
 vi.mock('#lib/drafts/draftStore.ts', { spy: true });
 vi.mock('#lib/pdf/loadPdfjs.js', { spy: true });
 vi.mock('#lib/images/imageToPdfBytes.ts', { spy: true });
+vi.mock('#lib/handoff/carryOnReload.ts', { spy: true });
 
 declare const process: { cwd(): string };
 
@@ -78,6 +80,7 @@ function mount(overrides: Partial<EditorFileSessionOptions<any>> = {}) {
     onNeedsUnlock: vi.fn(),
     initialize: vi.fn(),
     onDocument: vi.fn(),
+    reloadPage: vi.fn(),
   };
   const ref = { current: null as Session | null };
   function Probe() {
@@ -437,8 +440,102 @@ describe('useEditorFileSession', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(19_000); });
       expect(hidden()).toEqual(MARKERS);
       await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
-      expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
+      expect(spies.setLoadStatus).not.toHaveBeenCalledWith('error');
       expect(hidden()).toEqual([]);
+    });
+
+    const hang = async (open: () => Promise<void>) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+      const hanging = Promise.withResolvers<void>();
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: an engine import that never settles cannot be made from a real one.
+      vi.mocked(getPdfjs).mockImplementationOnce(() => { hanging.resolve(); return new Promise(() => {}); });
+      void open(); // reason: it never settles, that is the case under test
+      await hanging.promise;
+      await act(async () => { vi.advanceTimersByTime(20_001); });
+      vi.useRealTimers();
+    };
+
+    // Saved work comes from the store with `saved`; a hand-off (a file carried over a reload is one) does not.
+    const reopenSaved = () => mockedDraft.mock.calls[0][0].loadPdf(pdf('saved.pdf'), plainBytes.slice().buffer, { elements: [], actionHistory: [], saved: true }, true) as unknown as Promise<void>;
+    const reload = (session: () => ReturnType<typeof useEditorFileSession>) => act(async () => { await session().reloadToRetry(); });
+
+    it('Reload after a hung fresh pick reopens that file by itself', async () => {
+      const { session, spies } = mount({ status: 'loading' });
+      await hang(() => session().handleFilesAdded([pdf('contract.pdf')]));
+      expect(session().slowOpen).toBe('reader');
+      await reload(session);
+      expect(await peekHandoff('redact')).toMatchObject({ fileName: 'contract.pdf', unopened: true });
+      expect(spies.reloadPage).toHaveBeenCalledTimes(1);
+      expect(session().slowOpen).toBe('reader');
+    });
+
+    it('a file carried over a Reload that hangs again is carried again: its stored copy was used up', async () => {
+      const { session } = mount({ status: 'loading' });
+      await hang(() => reopen(pdf('contract.pdf'), plainBytes));
+      await reload(session);
+      expect(await peekHandoff('redact')).toMatchObject({ fileName: 'contract.pdf', unopened: true });
+    });
+
+    it('Reload after hung saved work carries nothing: it is on the device already', async () => {
+      const { session, spies } = mount({ status: 'loading' });
+      await hang(reopenSaved);
+      await reload(session);
+      expect(await peekHandoff('redact')).toBeNull();
+      expect(spies.reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('Reload carries the newest pick', async () => {
+      const { session } = mount({ status: 'loading' });
+      await hang(() => session().handleFilesAdded([pdf('first.pdf')]));
+      await hang(() => session().handleFilesAdded([pdf('second.pdf')]));
+      await reload(session);
+      expect(await peekHandoff('redact')).toMatchObject({ fileName: 'second.pdf' });
+    });
+
+    it('a pick that cannot be stored says so instead of reloading into another file', async () => {
+      const { session, spies } = mount({ status: 'loading' });
+      const gone = pdf('contract.pdf');
+      await hang(() => session().handleFilesAdded([gone]));
+      (gone as any).arrayBuffer = () => Promise.reject(new DOMException('moved since it was picked', 'NotFoundError'));
+      await reload(session);
+      expect(session().slowOpen).toBe('not-kept');
+      expect(spies.reloadPage).toHaveBeenCalledTimes(0);
+      vi.mocked(saveCarried).mockClear();
+      await reload(session); // told, so this one just reloads
+      expect(saveCarried).not.toHaveBeenCalled();
+      expect(spies.reloadPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('a file that opens while Reload is storing it is not reloaded away', async () => {
+      const { session, spies } = mount({ status: 'loading' });
+      const slow = pdf('contract.pdf');
+      await hang(() => session().handleFilesAdded([slow]));
+      const stored = Promise.withResolvers<ArrayBuffer>();
+      (slow as any).arrayBuffer = () => stored.promise;
+      const pressed = session().reloadToRetry();
+      const end = mockedLoad.mock.calls.at(-1)![0].setSlowOpen!;
+      act(() => end(null)); // what loadPdf says when an open ends
+      stored.resolve(plainBytes.slice().buffer);
+      await act(async () => { await pressed; });
+      expect(session().slowOpen).toBeNull();
+      expect(spies.reloadPage).toHaveBeenCalledTimes(0);
+      await unparking();
+      expect(await peekHandoff('redact')).toBeNull();
+    });
+
+    it('Reload pressed twice stores the file once', async () => {
+      const { session, spies } = mount({ status: 'loading' });
+      await hang(() => session().handleFilesAdded([pdf('contract.pdf')]));
+      vi.mocked(saveCarried).mockClear();
+      await act(async () => { await Promise.all([session().reloadToRetry(), session().reloadToRetry()]); });
+      expect(saveCarried).toHaveBeenCalledOnce();
+      expect(spies.reloadPage).toHaveBeenCalledOnce();
+    });
+
+    it('the card shows only while the file is opening', async () => {
+      const { session } = mount({ status: 'editing' });
+      await hang(() => session().handleFilesAdded([pdf('contract.pdf')]));
+      expect(session().slowOpen).toBeNull();
     });
 
     it('a locked PDF that arrived over earlier work', async () => {

@@ -6,6 +6,7 @@ import type {
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import SignVerb from './verb/SignVerb.tsx';
+import SlowOpenCard from '#shell/SlowOpenCard.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import { englishSignMessages } from './messages';
 import type { SignMessages } from '#editor/registry/messages.ts';
@@ -67,8 +68,6 @@ function sessionMessages(t: SignMessages): EditorSessionMessages {
     needsPassword: t.protectedNeedsPasswordTitle,
     ownerRestricted: t.protectedOwnerOnlyTitle,
     load: {
-      timeout: t.pdfLoadTimeout,
-      timeoutRestored: t.pdfLoadTimeoutRestored,
       loadFailed: t.pdfLoadFailedGeneric,
       offlineNotReady: t.pdfOfflineNotReady,
       restoredTemplate: t.pdfRestoredTemplate,
@@ -166,7 +165,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
   });
 
   // The file session (load, add, recents, unique ids, draft, "Open with") is shared with Redact.
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailure } = useEditorFileSession<EditorElement>({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailure, slowOpen, reloadToRetry } = useEditorFileSession<EditorElement>({
     tool: 'sign',
     file,
     pdfDocument,
@@ -317,10 +316,9 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
           </SavedSignaturesContext.Provider>
       )}
 
-      {/* No loading-state message: pdf.js parses fast enough that a text block
-          here just added its own undersized-then-replaced flicker (see
-          Workspace.module.css's fade-in on .workspace, which softens the real
-          jump from nothing to a loaded document instead). */}
+      {/* No message for an ordinary load: pdf.js parses fast enough that one only flickered. The
+          card speaks when an open takes long (PDK-144). */}
+      <SlowOpenCard why={slowOpen} onReload={reloadToRetry} />
 
       <SignatureDialog
         isOpen={dialogOpen}

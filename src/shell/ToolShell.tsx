@@ -81,6 +81,13 @@ export const FILE_ACTIONS = {
        editor toolbar's Undo icon directly beside it. */
     icon: 'M3 6h10M10.5 3.5 13 6l-2.5 2.5M13 10H3M5.5 7.5 3 10l2.5 2.5',
   },
+  reload: {
+    label: 'Reload',
+    shortLabel: 'Reload',
+    title: 'Reload the page',
+    // Shown only on the card for an open that takes long, where no toolbar (and so no Undo) is on screen.
+    icon: 'M13 8a5 5 0 1 1-1.6-3.7M13 2.5v2.7h-2.7',
+  },
   clear: {
     label: 'Clear all files',
     shortLabel: 'Clear',
@@ -243,12 +250,7 @@ export default function ToolShell({ editor = false, inlineStatus = false, status
  */
 export function FileActions() {
   const { multiple, requestReplace, requestClear, messages = englishShellMessages } = useToolShell();
-  const localized = (key: 'add' | 'replace' | 'clear'): FileAction => ({
-    ...FILE_ACTIONS[key],
-    label: messages[`${key}Label`],
-    shortLabel: messages[`${key}Short`],
-    title: messages[`${key}Title`],
-  });
+  const localized = (key: 'add' | 'replace' | 'clear') => localizedAction(messages, key);
 
   /* Single-file tools have one control in this row, so Replace is the standout
      and wears the highlight; multi-file rows keep Add plain and highlight Clear
@@ -258,6 +260,24 @@ export function FileActions() {
       <ActionButton action={localized(multiple ? 'add' : 'replace')} onClick={requestReplace} highlight={!multiple} />
       {multiple && <ActionButton action={localized('clear')} onClick={requestClear} highlight />}
     </>
+  );
+}
+
+const localizedAction = (messages: ShellMessages, key: keyof typeof FILE_ACTIONS): FileAction => ({
+  ...FILE_ACTIONS[key],
+  label: messages[`${key}Label`],
+  shortLabel: messages[`${key}Short`],
+  title: messages[`${key}Title`],
+});
+
+/** The ways out of an open that takes long: Reload where it can help, and another file. */
+export function SlowOpenActions({ onReload }: { onReload: (() => void) | null }) {
+  const { requestReplace, messages = englishShellMessages } = useToolShell();
+  return (
+    <span class={styles['retry-actions']}>
+      {onReload && <ActionButton action={localizedAction(messages, 'reload')} onClick={onReload} highlight />}
+      <ActionButton action={localizedAction(messages, 'replace')} onClick={requestReplace} />
+    </span>
   );
 }
 

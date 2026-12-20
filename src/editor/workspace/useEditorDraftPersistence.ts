@@ -46,6 +46,8 @@ export interface EditorDraftInitialState<TElement extends HistoryElement> {
   details?: DetailEdits;
   /** SIGN-43: Sign only. */
   pageTurns?: PageTurns;
+  /** Reopened from this tool's saved work, so it is on the device already; absent for a pick and for a hand-off (PDK-144). */
+  saved?: boolean;
 }
 
 /**
@@ -162,6 +164,7 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
           carried: validated.extra?.carried,
           details: validated.extra?.details ?? {},
           pageTurns: validated.extra?.pageTurns,
+          saved: true,
         },
         true,
       );

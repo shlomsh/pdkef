@@ -3021,7 +3021,48 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     const hits = await hitsOf();
     expect(hits).toHaveLength(1);
     expect(hits[0]).toMatchObject({ ...served(body), from: expect.any(String) });
-    expect(await (await worker.stored(WORKER_FILE)).text()).toBe(body);
+  });
+
+  // PDK-144: the copy a page just ran may be why the PDF reader hangs, and a reload would run it again.
+  it('replaces a served copy that differs, so the next page load runs the right one', async () => {
+    const worker = await installed({ [WORKER_FILE]: expectOf(GOOD) });
+    await worker.store(WORKER_FILE, new Response('damaged'));
+    worker.requests.length = 0;
+    expect(await (await serve(worker, WORKER_FILE)).text()).toBe('damaged');
+    expect(await (await worker.stored(WORKER_FILE)).text()).toBe(GOOD);
+    expect(worker.fetchedPaths()).toEqual([WORKER_FILE]);
+    expect(worker.requests[0].cache).toBe('reload');
+    expect(await (await serve(worker, WORKER_FILE)).text()).toBe(GOOD);
+  });
+
+  it('asks once per build, not on every worker start, when the server has other bytes than the build expects', async () => {
+    const worker = await installed({ [WORKER_FILE]: expectOf('what the manifest wrongly says') });
+    await worker.store(WORKER_FILE, new Response(GOOD));
+    worker.requests.length = 0;
+    await serve(worker, WORKER_FILE);
+    expect(worker.fetchedPaths()).toEqual([WORKER_FILE]);
+    vm.runInContext('checkedOnServe.clear()', worker.context); // a restarted worker remembers nothing
+    await serve(worker, WORKER_FILE);
+    expect(worker.fetchedPaths()).toEqual([WORKER_FILE]);
+  });
+
+  it('downloads nothing for a copy that matches', async () => {
+    const worker = await installed({ [WORKER_FILE]: expectOf(GOOD) });
+    worker.requests.length = 0;
+    await serve(worker, WORKER_FILE);
+    expect(worker.fetchedPaths()).toEqual([]);
+  });
+
+  it.each([
+    ['the device is offline', () => Promise.reject(new TypeError('offline'))],
+    ['the server answers with an error', async () => new Response('gone', { status: 503 })],
+    ['the download is not this build\'s file either', async () => new Response('something else')],
+  ])('keeps the copy it has when %s', async (_name, site) => {
+    const worker = await installed({ [WORKER_FILE]: expectOf(GOOD) });
+    await worker.store(WORKER_FILE, new Response('damaged'));
+    worker.site = site;
+    expect(await (await serve(worker, WORKER_FILE)).text()).toBe('damaged');
+    expect(await (await worker.stored(WORKER_FILE)).text()).toBe('damaged');
   });
 
   it('names the kind from the file', async () => {
@@ -3044,7 +3085,7 @@ describe.each([['source', workerSource], ['minified source', minifiedWorkerSourc
     const before = digests;
     await serve(worker, WORKER_FILE);
     await serve(worker, WORKER_FILE);
-    expect(digests - before).toBe(1);
+    expect(digests - before).toBe(2); // the served copy once, and the download that replaced it once (PDK-144)
     expect(await hitsOf()).toHaveLength(1);
   });
 

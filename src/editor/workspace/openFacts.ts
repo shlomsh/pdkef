@@ -29,6 +29,7 @@ export function watchOpen(byteLength: number, restored = false) {
       received = true;
       recordStep('doc_data');
     },
+    received: () => received,
     stop: () => doc.removeEventListener('visibilitychange', onChange),
     facts: (bytesSent: boolean, online: boolean): OpenFacts => ({
       size: sizeBand(byteLength),

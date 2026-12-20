@@ -13,8 +13,6 @@ export function redactSessionMessages(t: RedactMessages, offlineNotReady: string
     needsPassword: t.needsPassword,
     ownerRestricted: t.ownerRestricted,
     load: {
-      timeout: t.pdfLoadTimeout,
-      timeoutRestored: t.pdfLoadTimeoutRestored,
       loadFailed: t.pdfLoadFailed,
       restoredTemplate: t.pdfRestoredTemplate,
       loadedTemplate: t.pdfLoadedTemplate,

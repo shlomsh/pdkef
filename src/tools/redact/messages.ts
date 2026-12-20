@@ -156,8 +156,6 @@ export interface RedactMessages {
   needsPassword: string;
   ownerRestricted: string;
   /* Opening a PDF (editor/workspace/loadPdf.ts): too slow, too slow on a reopen, failed, restored, loaded. */
-  pdfLoadTimeout: string;
-  pdfLoadTimeoutRestored: string;
   pdfLoadFailed: string;
   pdfRestoredTemplate: string;
   pdfLoadedTemplate: string;
@@ -461,8 +459,6 @@ export const englishRedactMessages: RedactMessages = {
   pictureLoadedTemplate: 'Opened the picture "{name}".',
   needsPassword: 'This PDF has a password. Unlock opens it.',
   ownerRestricted: 'This PDF is protected. Unlock takes the protection off.',
-  pdfLoadTimeout: 'This PDF is taking too long to load - it may be corrupted. Please try a different file.',
-  pdfLoadTimeoutRestored: 'This PDF is taking too long to open. Your work on it is saved, so you can reload the page to try again.',
   pdfLoadFailed: 'Failed to load PDF file.',
   pdfRestoredTemplate: 'Restored your last draft of "{name}".',
   pdfLoadedTemplate: 'Loaded PDF "{name}" with {pages} pages.',

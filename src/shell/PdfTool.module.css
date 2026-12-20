@@ -178,6 +178,11 @@
   color: var(--color-danger);
 }
 
+/* Alone in the tool card, where the card's own padding is the gap on every side (SlowOpenCard). */
+.hint-message.alone {
+  margin: 0;
+}
+
 /* --- Centered status block --- shared shape for a tool's brief loading/progress
    states. `.status-block` is the pre-render "Loading document..." text (full
    padding); `.status-block--compact` is the in-workspace signing/redacting

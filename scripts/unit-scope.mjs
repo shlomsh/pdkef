@@ -460,9 +460,9 @@ export const WIDEN_RULES = [
   },
   {
     id: 'tools-tree-guards',
-    reason: 'pdfIntake.test.js walks src/tools/ and draftRestoreFlag.test.ts reads it through import.meta.glob ?raw',
+    reason: 'pdfIntake.test.js walks src/tools/ and draftRestoreFlag.test.ts and slowOpenCard.test.ts read it through import.meta.glob ?raw',
     match: (f) => f.startsWith('src/tools/'),
-    tests: ['src/lib/handoff/pdfIntake.test.js', 'src/test/cross-tool/draftRestoreFlag.test.ts'],
+    tests: ['src/lib/handoff/pdfIntake.test.js', 'src/test/cross-tool/draftRestoreFlag.test.ts', 'src/test/cross-tool/slowOpenCard.test.ts'],
   },
   {
     id: 'compat-inputs-scan',

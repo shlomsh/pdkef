@@ -290,10 +290,32 @@ async function checkServedCodeFile(cache, pathname) {
     checkedOnServe.add(pathname);
     const stored = await cache.match(resolve(pathname));
     const difference = stored ? await codeFileDifference(pathname, await stored.arrayBuffer(), expected) : null;
-    if (difference) await recordDifference(difference, 'served', cache, CACHE_VERSION);
+    if (!difference) return;
+    await recordDifference(difference, 'served', cache, CACHE_VERSION);
+    await replaceCodeFile(cache, pathname, expected);
   } catch {
-    // Reporting is best effort.
+    // Best effort: the copy stays as it is.
   }
+}
+
+// PDK-144: a copy that differs is downloaded past the HTTP cache and replaced, so the next page load runs the right
+// file instead of waiting for an update (a damaged PDF reader can hang every open). Only this build's bytes replace
+// it: offline, on an error or on other bytes the old copy stays. Other bytes are remembered for this build, so a
+// manifest that names the wrong hash costs each device one download, not one on every worker start.
+async function replaceCodeFile(cache, pathname, expected) {
+  const unmatched = resolve(`/__pdkef/unmatched${pathname}/`);
+  if (await cache.match(unmatched)) return;
+  addReason(resolve(pathname), 'refresh');
+  await withPrecacheTimeout(async (signal, touch) => {
+    const response = await fetch(new Request(resolve(pathname), { cache: 'reload', signal }));
+    if (!response.ok) return;
+    const bytes = await trackProgress(response, touch).arrayBuffer();
+    if (await codeFileDifference(pathname, bytes, expected)) {
+      await cache.put(unmatched, new Response('1'));
+      return;
+    }
+    await cache.put(resolve(pathname), new Response(bytes, { status: response.status, statusText: response.statusText, headers: response.headers }));
+  });
 }
 
 // The install awaits the record, but never for long.

@@ -86,7 +86,7 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   (`DraftStoreFailed` in `src/lib/drafts/draftIdb.ts`), a failed Redact, Sign or Highlight export and a file
   that fails to open (`src/lib/pdf/fileFailed.ts`) are wrapped in one. Any other throw from the browser or a
   library carries no size or page count.
-- An editor open that hangs says who was at fault (PDK-144, `src/editor/workspace/stallFacts.ts`): `worker` is whether
+- An editor open that passes 20 s is reported once, while it keeps going, and says who was at fault (PDK-144, `src/editor/workspace/stallFacts.ts`): `worker` is whether
   pdf.js's worker ever replied, and `probe` is how a tiny built-in PDF did in the same reader. `probe: opened` points at
   the person's file; `no_answer` or `failed` at our reader, how it reached the device, or the device. `probe_ms` and
   `elapsed_ms` against `away_ms` say how the device was doing.
@@ -131,7 +131,9 @@ From a reviewer's read of the whole app on 2026-12-20 (PDK-166). Checked against
 2. **Merge and Scan stop saving above 200 MB, and nobody is told why, us included** (`MERGE_DRAFT_MAX_BYTES`
    in `draftStore.ts`). It is our own limit, set as a starting number and never measured. The person sees
    "Draft not saved". The total is known as each file is added, so this can be said in advance.
-3. **A large file on a slow device is called "corrupted"** after 20 seconds (`loadPdf.ts`).
+3. **A large file on a slow device was called "corrupted"** after 20 seconds (`loadPdf.ts`). Fixed in PDK-144: the
+   open keeps going and the card says what it waits for; from 50 MB it names the size (`slowOpen.ts`, a starting
+   number, not measured).
 4. **A page whose canvas cannot be made stays blank**, with no report (`PdfPageCanvas.tsx`, `!context`).
 5. **Compress Image draws a photo at full size first**, without the canvas limit other tools apply
    (`compressImage.js`). Where a browser hands back a blank canvas, the result could be a white photo. Not

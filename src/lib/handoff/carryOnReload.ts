@@ -1,4 +1,4 @@
-import { onReloadPendingChange, isReloadPending, registerBeforeUpdateReload } from '../appUpdate/updateHolds.ts';
+import { flushBeforeUpdateReload, onReloadPendingChange, isReloadPending, registerBeforeUpdateReload } from '../appUpdate/updateHolds.ts';
 
 /**
  * PDK-158: the file a tool has open that is not on the device yet survives a reload.
@@ -26,20 +26,21 @@ type Carry = { files: Carried };
 const wanted = new Map<string, Carry | null>();
 const carried = new Map<string, { carry: Carry; unregister: () => void }>();
 
-// Tools whose file the last flush parked: a reload called off after its flush takes them back out.
-const parked = new Set<string>();
+// What the last flush parked, per tool: a reload called off after its flush takes them back out.
+const parked = new Map<string, Carry>();
 let unparked: Promise<void> = Promise.resolve();
 
 const entry = async (file: File) => ({ fileName: file.name, fileType: file.type || undefined, fileBytes: await file.arrayBuffer() });
 
-async function park(tool: string, files: Carried): Promise<void> {
+async function park(tool: string, carry: Carry): Promise<void> {
+  const { files } = carry;
   try {
     // Only a reload needs the store's door: every page carries this module, few ever park (budget: /open/).
     const { parkHandoff } = await import('./sendHandoff.ts');
     if (!Array.isArray(files)) await parkHandoff(tool, { ...(await entry(files as File)), unopened: true });
     else if (files.length > 0) await parkHandoff(tool, { files: await Promise.all(files.map(entry)), unopened: true });
     else return;
-    parked.add(tool);
+    parked.set(tool, carry);
   } catch {
     // expected: the store reports its own failure, and a file that cannot be read now is gone either way;
     // the reload goes ahead and the page opens empty, as before PDK-158.
@@ -52,13 +53,12 @@ function apply(tool: string): void {
   if (current?.carry === next) return;
   current?.unregister();
   carried.delete(tool);
-  if (next) carried.set(tool, { carry: next, unregister: registerBeforeUpdateReload(() => park(tool, next.files)) });
+  if (next) carried.set(tool, { carry: next, unregister: registerBeforeUpdateReload(() => park(tool, next)) });
   if (!next) wanted.delete(tool);
 }
 
-function unpark(): Promise<void> {
-  const tools = [...parked];
-  parked.clear();
+function unpark(tools = [...parked.keys()]): Promise<void> {
+  for (const tool of tools) parked.delete(tool);
   // expected: unparkHandoff never throws (the store reports its own failure); a failed import leaves an unopened hand-off that expires.
   return import('./sendHandoff.ts').then(({ unparkHandoff }) => Promise.all(tools.map(unparkHandoff))).then(() => {}, () => {});
 }
@@ -68,6 +68,24 @@ onReloadPendingChange((pending) => {
   if (parked.size > 0) unparked = unpark();
   for (const tool of [...wanted.keys()]) apply(tool);
 });
+
+/** A person who pressed Reload waits for their file to be stored, within reason; an update reload waits 3 s. */
+const SAVE_LIMIT_MS = 60_000;
+
+/**
+ * PDK-144: stores what `tool` carries, ahead of a reload the person asked for. `not-stored`: a reload now would open
+ * whatever this tool had before, so the caller says so. `moved-on`: while it was being stored the person picked
+ * another file, or `wanted` turned false (the file opened); the reload is off, and the stored copy is taken back out.
+ */
+export async function saveCarried(tool: string, wanted: () => boolean = () => true): Promise<'stored' | 'not-stored' | 'moved-on'> {
+  const mine = carried.get(tool)?.carry;
+  parked.delete(tool); // only this save answers, never what an earlier flush stored
+  await flushBeforeUpdateReload(SAVE_LIMIT_MS);
+  const stored = !mine || parked.get(tool) === mine;
+  if (wanted() && carried.get(tool)?.carry === mine) return stored ? 'stored' : 'not-stored';
+  if (mine && stored) unparked = unpark([tool]);
+  return 'moved-on';
+}
 
 /** @testSeam The last called-off reload's clean-up. */
 export const unparking = (): Promise<void> => unparked;

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushBeforeUpdateReload, setReloadPending } from '../appUpdate/updateHolds.ts';
 import { commitHandoff, peekHandoff, readRecentFiles } from '../drafts/draftStore.ts';
-import { carryOnReload, unparking } from './carryOnReload.ts';
+import { carryOnReload, saveCarried, unparking } from './carryOnReload.ts';
 
 const pdf = (name: string, text = '%PDF-1.7 x') => new File([text], name, { type: 'application/pdf' });
 
@@ -31,6 +31,74 @@ describe('carryOnReload (PDK-158)', () => {
     expect(readRecentFiles()).toEqual([]);
     expect(sessionStorage.getItem('pdkef:handoff-pending:redact')).toBe('1');
     release();
+  });
+
+  describe('saveCarried (PDK-144): a reload the person asked for', () => {
+    it('answers stored once the file is stored, and with nothing to carry', async () => {
+      expect(await saveCarried('redact')).toBe('stored');
+      const release = carryOnReload('redact', pdf('contract.pdf'));
+      expect(await saveCarried('redact')).toBe('stored');
+      expect(await peekHandoff('redact')).toMatchObject({ fileName: 'contract.pdf' });
+      release();
+    });
+
+    it('waits for a large file longer than the 3 s an update reload allows', async () => {
+      const file = pdf('contract.pdf');
+      const read = Promise.withResolvers<ArrayBuffer>();
+      const reading = Promise.withResolvers<void>();
+      file.arrayBuffer = () => { reading.resolve(); return read.promise; };
+      const release = carryOnReload('redact', file);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const saved = saveCarried('redact');
+      let answer: string | undefined;
+      void saved.then((ok) => { answer = ok; });
+      vi.useRealTimers();
+      await reading.promise;
+      expect(answer).toBeUndefined();
+      read.resolve(new ArrayBuffer(4));
+      expect(await saved).toBe('stored');
+      release();
+    });
+
+    it('answers not-stored when the file cannot be stored, also after an earlier one was', async () => {
+      const first = carryOnReload('redact', pdf('first.pdf'));
+      expect(await saveCarried('redact')).toBe('stored');
+      const unreadable = pdf('gone.pdf');
+      unreadable.arrayBuffer = () => Promise.reject(new Error('gone'));
+      const second = carryOnReload('redact', unreadable);
+      expect(await saveCarried('redact')).toBe('not-stored');
+      first();
+      second();
+    });
+  });
+
+  it('answers for this save, not for an earlier one of the same file', async () => {
+    const file = pdf('contract.pdf');
+    const release = carryOnReload('redact', file);
+    expect(await saveCarried('redact')).toBe('stored');
+    file.arrayBuffer = () => Promise.reject(new Error('gone'));
+    expect(await saveCarried('redact')).toBe('not-stored');
+    release();
+  });
+
+  it.each([
+    ['a newer pick arrives', () => { carryOnReload('redact', pdf('newer.pdf')); return true; }],
+    ['the open ends', () => false],
+  ])('while the file is being stored and %s, the reload is off and nothing stays behind', async (_name, meanwhile) => {
+    const file = pdf('older.pdf');
+    const read = Promise.withResolvers<ArrayBuffer>();
+    const reading = Promise.withResolvers<void>();
+    file.arrayBuffer = () => { reading.resolve(); return read.promise; };
+    carryOnReload('redact', file);
+    let wanted = true;
+    const saved = saveCarried('redact', () => wanted);
+    await reading.promise;
+    wanted = meanwhile();
+    read.resolve(new ArrayBuffer(4));
+    expect(await saved).toBe('moved-on');
+    await unparking();
+    expect(await peekHandoff('redact')).toBeNull();
+    carryOnReload('redact', null);
   });
 
   it('a released file is not carried', async () => {
