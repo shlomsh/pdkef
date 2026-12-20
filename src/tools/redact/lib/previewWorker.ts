@@ -1,36 +1,67 @@
-import type { PDFWorker } from 'pdfjs-dist';
+import type { PDFDocumentProxy, PDFWorker } from 'pdfjs-dist';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
+import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
+import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
+import { withDeadline } from '#lib/telemetry/watchdog.ts';
 
 // Every Delete preview is its own small pdf.js document, and pdf.js starts a Web Worker (with its
 // own copy of pdf.js in memory) for each document that is not handed one. Seven pages with marks
-// meant seven workers, so a session's previews share this one (PDK-165). `getPdfjs()` has already
+// meant seven workers, so an editor's previews share one (PDK-165). `getPdfjs()` has already
 // pointed `GlobalWorkerOptions.workerSrc` at the bundled same-origin worker, which the worker uses.
-let shared: Promise<PDFWorker> | null = null;
 
-function create(): Promise<PDFWorker> {
-  const made = getPdfjs().then((lib) => new lib.PDFWorker());
-  shared = made;
-  made.catch(() => {
-    // expected: the caller sees this rejection; it only must not stay cached, so the next call retries
-    if (shared === made) shared = null;
-  });
-  return made;
-}
-
-/** The one pdf.js worker for Redact's Delete previews; a destroyed one is replaced. */
-export function previewWorker(): Promise<PDFWorker> {
-  // Set synchronously by create(), so previews asking at the same moment get the same worker.
-  const current = shared;
-  if (!current) return create();
-  return current.then((worker) => (worker.destroyed ? create() : worker));
-}
-
-/** Destroys the shared worker once no preview remains. Best effort. */
-export function releasePreviewWorker(): void {
-  const current = shared;
-  shared = null;
-  // oxlint-disable-next-line landmines/no-silent-catch -- best-effort cleanup of a preview worker
-  current?.then((worker) => worker.destroy()).catch(() => {
-    // expected: a worker that never started or is already gone has nothing left to free
-  });
+/**
+ * One owner of the shared worker. It is freed only while no build holds it, so a build still opening on it (one a newer
+ * file or edit made stale) never loses it halfway; whoever owns it says when no preview is left.
+ */
+export function previewWorker() {
+  let current: Promise<PDFWorker> | null = null;
+  let builds = 0;
+  /** The one worker, made on first use; callers asking at the same moment get the same one. */
+  const get = (): Promise<PDFWorker> => {
+    if (current) return current;
+    const made = getPdfjs().then((lib) => new lib.PDFWorker());
+    current = made;
+    made.catch(() => {
+      // expected: the caller sees this rejection; it only must not stay cached, so the next call retries
+      if (current === made) current = null;
+    });
+    return made;
+  };
+  /** Destroys the worker, if one was made. The next `get()` makes a new one. Best effort. */
+  const release = () => {
+    const was = current;
+    current = null;
+    // oxlint-disable-next-line landmines/no-silent-catch -- best-effort cleanup of a preview worker
+    was?.then((worker) => {
+      // oxlint-disable-next-line landmines/no-silent-catch -- a worker freed before it was ready has nothing left to report
+      worker.promise.catch(() => {
+        // expected: pdf.js rejects a worker freed before it was ready; nothing waits on it any more
+      });
+      return worker.destroy();
+    }).catch(() => {
+      // expected: a worker that never started or is already gone has nothing left to free
+    });
+  };
+  return {
+    get,
+    release,
+    /** Marks a build that uses the worker; call what it returns once the build is over. */
+    hold() {
+      builds += 1;
+      return () => { builds -= 1; };
+    },
+    releaseIfIdle() {
+      if (builds === 0) release();
+    },
+    /** Opens one page's preview on the worker, within the open deadline. */
+    async open(bytes: Uint8Array, facts: { changed_pages: number; page_index: number }): Promise<PDFDocumentProxy> {
+      const lib = await getPdfjs();
+      const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL, worker: await get() });
+      return withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_preview', limitMs: 20_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_preview_open', {
+        progress: pdfjsProgress(loadingTask),
+        facts: () => facts,
+      });
+    },
+  };
 }

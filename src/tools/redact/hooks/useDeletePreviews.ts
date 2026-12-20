@@ -1,12 +1,7 @@
-import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
-import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
-import { withDeadline } from '#lib/telemetry/watchdog.ts';
-import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { previewWorker, releasePreviewWorker } from '../lib/previewWorker.ts';
+import { previewWorker } from '../lib/previewWorker.ts';
 
 const REBUILD_DEBOUNCE_MS = 120;
 
@@ -106,6 +101,8 @@ export default function useDeletePreviews(
     bytes: null,
     doc: null,
   });
+  const [worker] = useState(previewWorker);
+  const releaseIfIdle = () => keysRef.current.size === 0 && worker.releaseIfIdle();
 
   useEffect(() => {
     let cancelled = false;
@@ -117,7 +114,7 @@ export default function useDeletePreviews(
       keysFileRef.current = null;
       sourceDocRef.current = { bytes: null, doc: null };
       setPreviews(new Map());
-      releasePreviewWorker();
+      releaseIfIdle();
       return undefined;
     }
 
@@ -127,8 +124,7 @@ export default function useDeletePreviews(
         for (const doc of previewsRef.current.values()) destroyPreview(doc);
         keysRef.current = new Map();
         setPreviews(new Map());
-        // The next file's first preview makes a fresh worker; nothing of this one remains.
-        releasePreviewWorker();
+        releaseIfIdle();
       }
     }
 
@@ -158,6 +154,7 @@ export default function useDeletePreviews(
       }
       if (changedPages.length === 0) {
         keysRef.current = nextKeys;
+        releaseIfIdle();
         return;
       }
 
@@ -172,6 +169,7 @@ export default function useDeletePreviews(
       }
 
       const attempted = sourceDocRef.current.doc;
+      const done = worker.hold();
       try {
         const { doc: sourceDoc, buildDeletePreviewPage } = (await sourceDocRef.current.doc) as {
           doc: import('@cantoo/pdf-lib').PDFDocument;
@@ -183,16 +181,10 @@ export default function useDeletePreviews(
         };
         if (cancelled) return;
 
-        const lib = await getPdfjs();
         const built = await Promise.all(
           changedPages.map(async (pageIndex) => {
             const bytes = await buildDeletePreviewPage(sourceDoc, pageIndex, byPage.get(pageIndex)!);
-            const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL, worker: await previewWorker() });
-            const proxy = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_preview', limitMs: 20_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_preview_open', {
-              progress: pdfjsProgress(loadingTask),
-              facts: () => ({ changed_pages: changedPages.length, page_index: pageIndex }),
-            });
-            return [pageIndex, proxy] as const;
+            return [pageIndex, await worker.open(bytes, { changed_pages: changedPages.length, page_index: pageIndex })] as const;
           }),
         );
         if (cancelled) {
@@ -211,6 +203,7 @@ export default function useDeletePreviews(
         });
         keysRef.current = nextKeys;
       } catch (err) {
+        if (cancelled) return; // expected: a build a newer file or edit made stale is nobody's preview
         reportError('redact', err, 'render_delete_preview');
         // Same fallback as the rest of Delete: an unreadable preview just
         // means that page keeps showing the (still correct, if less exact)
@@ -219,6 +212,9 @@ export default function useDeletePreviews(
         // A rejected load must not stay cached for these bytes, or every later
         // rebuild awaits the same failure. Identity check: never wipe a newer file's entry.
         if (sourceDocRef.current.doc === attempted) sourceDocRef.current = { bytes: null, doc: null };
+      } finally {
+        done();
+        releaseIfIdle();
       }
     }, REBUILD_DEBOUNCE_MS);
 
@@ -232,7 +228,7 @@ export default function useDeletePreviews(
   useEffect(
     () => () => {
       for (const doc of previewsRef.current.values()) destroyPreview(doc);
-      releasePreviewWorker();
+      worker.release();
     },
     [],
   );
