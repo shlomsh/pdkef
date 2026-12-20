@@ -82,8 +82,9 @@ export default withIslandBoundary(function PdfHighlightTool() {
     },
   });
 
+  const numPages = pdfDocument?.numPages ?? 0;
   const { parts, identityRename, done, download, shareProps, drive } = useHighlightOutput(file, marks.state.documentRevision, {
-    bytes: () => session.fileBytesRef.current, elements: marks.state.elements, pageTurns: marks.pageTurns,
+    bytes: () => session.fileBytesRef.current, pages: numPages, elements: marks.state.elements, pageTurns: marks.pageTurns,
   }, setAnnouncement);
 
   // The revision is read before the export, so marks made while it runs retire the strip.
@@ -98,7 +99,6 @@ export default withIslandBoundary(function PdfHighlightTool() {
   };
 
   const scanOffer = useOpenScanOffer(pdfDocument, { file, bytes: () => session.fileBytesRef.current, hasMarks: marks.state.elements.length > 0, onOffer: (verdict) => setAnnouncement(t.scanOffer[verdict].title) });
-  const numPages = pdfDocument?.numPages ?? 0;
 
   return (
     <BasePdfTool

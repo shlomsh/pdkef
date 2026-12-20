@@ -19,6 +19,8 @@ interface SignExportOptions {
   /** The picture-only copy a file pdf-lib cannot read is signed from; null means sign the file itself. */
   exportBytes?: (bytes: ArrayBuffer) => Promise<ArrayBuffer | null>;
   elements: EditorElement[];
+  /** The document's page count, for a failure's report. */
+  numPages: number;
   /** SIGN-43: extra clockwise quarter turns per page index; omitted means none. */
   pageTurns?: PageTurns;
   exportRun: LatestRun;
@@ -37,7 +39,7 @@ interface SignExportOptions {
  * file on to another tool. The signing run itself is lib/runSignExport.ts.
  */
 export function useSignExport({
-  file, fileBytesRef, exportBytes, elements, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
+  file, fileBytesRef, exportBytes, elements, numPages, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
   signedExport, share, lifecycleDispatch, setAnnouncement, messages: t,
 }: SignExportOptions) {
   const { prepare, download, downloadPrepared, sharePrepared } = share;
@@ -63,7 +65,7 @@ export function useSignExport({
   ) => {
     if (!file) return;
     await runSignExport(
-      { file, outputName, fileBytes: fileBytesRef.current, exportBytes, elements, pageTurns, exportRun, activeExportSpeculativeRef, lifecycleDispatch, messages: t },
+      { file, outputName, fileBytes: fileBytesRef.current, exportBytes, elements, pages: numPages, pageTurns, exportRun, activeExportSpeculativeRef, lifecycleDispatch, messages: t },
       onSigned,
       options,
     );

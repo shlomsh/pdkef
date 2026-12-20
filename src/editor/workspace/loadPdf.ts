@@ -9,6 +9,7 @@ import { recordStep } from '#lib/telemetry/stepDiary.ts';
 import { watchOpen } from './openFacts.ts';
 import { visibleTimeout } from '#lib/telemetry/watchdog.ts';
 import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
+import { openFailed } from '#lib/pdf/fileFailed.ts';
 
 /** How long an editor open may take before it is called hung (PDK-140). */
 const OPEN_LIMIT_MS = 20_000;
@@ -236,7 +237,7 @@ export async function loadPdf({
       return;
     }
     recordStep('doc_err');
-    reportError('pdf_render', error, 'load_document');
+    reportError('pdf_render', openFailed(error, { bytes: bytes.byteLength, pages: document?.numPages, stage, restored }), 'load_document');
     console.error(error);
     fail(t.loadFailed);
   } finally {

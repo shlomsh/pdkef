@@ -165,7 +165,11 @@ describe('useOpenPageDocument', () => {
     expect(vi.mocked(reportError)).toHaveBeenCalledWith(
       'pdf_tool_run',
       // pdf-lib's errors carry their real names since the launch fixes (2026-12-15); this one arrived as "Error".
-      expect.objectContaining({ name: 'MissingPDFHeaderError', message: 'Failed to parse PDF document (line:0 col:34 offset=17): No PDF header found' }),
+      expect.objectContaining({
+        name: 'PdfOpenFailed',
+        facts: { failed_with: 'MissingPDFHeaderError', bytes: 'under_1mb' },
+        cause: expect.objectContaining({ name: 'MissingPDFHeaderError', message: 'Failed to parse PDF document (line:0 col:34 offset=17): No PDF header found' }),
+      }),
       'load_document',
     );
     expect(current.loadStatus).toBe('error');

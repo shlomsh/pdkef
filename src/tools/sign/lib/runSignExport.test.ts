@@ -4,9 +4,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { englishSignMessages } from '../messages';
+import { reportError } from '#lib/telemetry/errorReport.ts';
 import { useLatestRun, type LatestRun } from '#lib/hooks/useLatestRun.ts';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { describeSignFailure, runSignExport, type RunSignExportDeps } from './runSignExport.ts';
+
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 // The real signer runs on real bytes: a real one-page PDF, garbage that makes it reject, or a real protected file.
 const t = englishSignMessages;
@@ -80,6 +83,15 @@ describe('runSignExport', () => {
     expect(activeExportSpeculativeRef.current).toBe(true);
     expect(lifecycleDispatch).not.toHaveBeenCalled();
     expect(onSigned).not.toHaveBeenCalled();
+  });
+
+  it('a failed download reports the size, page count and marks', async () => {
+    const { deps } = await setup();
+    vi.mocked(reportError).mockClear();
+    await runSignExport({ ...deps, fileBytes: garbageBytes(), pages: 40 }, vi.fn());
+    const [, error, step] = vi.mocked(reportError).mock.calls[0]!;
+    expect(step).toBe('export');
+    expect(error).toMatchObject({ name: 'PdfExportFailed', facts: { bytes: 'under_1mb', pages: '11_50', marks: 0 } });
   });
 
   it('commits nothing once the run has been superseded', async () => {

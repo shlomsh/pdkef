@@ -82,9 +82,10 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
 - Carried: error name, frames, scrubbed message, step, tool, what the person did, phone or computer,
   browser and system family. Since PDK-162, browser version, device memory and free storage too, once a
   file is open in Sign, Redact or Highlight (`environmentSteps.ts`). Other tools do not note them yet.
-- A size reaches a report only through our own diagnosed errors (timeouts, stalls, a few checks). A
-  throw from the browser or a library, including a failed export, carries no size or page count. A failed
-  save does since PDK-162 (`DraftStoreFailed` in `src/lib/drafts/draftIdb.ts`).
+- A size reaches a report only through our own diagnosed errors. Since PDK-162 a failed save
+  (`DraftStoreFailed` in `src/lib/drafts/draftIdb.ts`), a failed Redact, Sign or Highlight export and a file
+  that fails to open (`src/lib/pdf/fileFailed.ts`) are wrapped in one. Any other throw from the browser or a
+  library carries no size or page count.
 - `reportError` takes no extra facts except `open`, so a call site cannot attach a size to such an error.
 - A full disk is reported like running out of memory. A closing page and a closed, blocked or lost store
   (`InvalidStateError`, `UnknownError` and the like) still send nothing.
@@ -99,19 +100,19 @@ what a report holds and needs the new facts.
 Each has the size or page count in hand and does not send it. Ranked by judgement, not measured.
 
 1. Done in PDK-162: draft save and recent-file cache (`src/lib/drafts/draftStore.ts`).
-2. Export in Redact, Sign and Highlight (`useRedactExport.ts`, `runSignExport.ts`,
-   `highlight/lib/export/download.ts`): size, pages, marks. Redact's export trace already holds them.
+2. Done in PDK-162: export in Redact, Sign and Highlight, through `exportFailed` (`src/lib/pdf/fileFailed.ts`).
 3. Hand-off to another tool: a failed `save_handoff` carries its size since PDK-162. A failure
    before that write, reading the saved file back, is only logged to the console (`useRedactExport.ts`).
-4. Editor open (`src/editor/workspace/loadPdf.ts`): size, pages and stage, sent today only on a timeout.
+4. Done in PDK-162: editor open (`src/editor/workspace/loadPdf.ts`), through `openFailed`: size, stage, and
+   pages once known.
 5. Redact's delete preview and text readers (`useDeletePreviews.ts`, `useDeletableObjects.js`,
    `usePageTexts.ts`): size, page count.
 6. Page rendering (`PdfPageCanvas.tsx`, `PageGrid.tsx`): page count, size.
 7. Compress (`compressCallbacks.ts`): size, level.
 8. Merge and Split builds: total size, file count, pages.
 9. Scan export and results: page count, photo dimensions.
-10. Opening a file in the page tools (Split, Edit Pages, PDF to Image: `useOpenPageDocument.ts`): size, and
-    the device facts the editor tools already note.
+10. Opening a file in the page tools (Split, Edit Pages, PDF to Image: `useOpenPageDocument.ts`): the size is
+    sent since PDK-162. Still missing: the device facts the editor tools already note.
 11. Image to PDF builds and Protect / Unlock (`buildImagesPdf.ts`, `security.js`): size, file count.
 
 The shared build seam (`usePreparedOutput.ts`) serves Split, Edit Pages, PDF to Image, Image to PDF and

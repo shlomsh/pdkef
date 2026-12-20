@@ -573,6 +573,17 @@ describe('loadPdf lifecycle', () => {
       expect(setLoadFailure.mock.calls).toEqual([[null]]);
     });
 
+    it('a file that fails to open reports its size and the stage', async () => {
+      vi.spyOn(console, 'error');
+      vi.mocked(reportError).mockClear();
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a device out of memory, which jsdom cannot be.
+      vi.mocked(getPdfjs).mockRejectedValueOnce(new RangeError('Array buffer allocation failed'));
+      await loadPdf(options());
+      expect(vi.mocked(reportError).mock.calls[0]).toMatchObject(['pdf_render', {
+        name: 'PdfOpenFailed', facts: { failed_with: 'RangeError', bytes: 'under_1mb', stage: 'pdfjs_import', restored: false },
+      }, 'load_document']);
+    });
+
     it('online: the same failure is the generic one and is reported', async () => {
       vi.spyOn(console, 'error');
       vi.mocked(reportError).mockClear();

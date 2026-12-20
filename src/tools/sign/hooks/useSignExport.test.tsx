@@ -73,6 +73,7 @@ function Harness({ apiRef, shareRef, preparedExportRef }: {
     file,
     fileBytesRef: { current: fileBytes },
     elements: [],
+    numPages: 1,
     exportRun,
     activeExportSpeculativeRef: { current: false },
     documentRevisionRef: { current: 0 },

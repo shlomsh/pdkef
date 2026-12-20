@@ -10,6 +10,7 @@
  */
 import { useCallback, useRef, useState } from 'preact/hooks';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
+import { openFailed } from '#lib/pdf/fileFailed.ts';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { loadPdfWithPages } from '#lib/pdf/loadPdfPages.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
@@ -166,7 +167,7 @@ export function useOpenPageDocument(options: OpenPageDocumentOptions): OpenPageD
       const offline = isOfflineEngineFailure(err, online);
       // MEM-44: not a bug and not a bad file, so nothing is reported.
       if (!offline) {
-        reportError(optionsRef.current.loader.area, err, 'load_document');
+        reportError(optionsRef.current.loader.area, openFailed(err, { bytes: selected.size }), 'load_document');
         console.error(err);
       }
       if (!ticket.isCurrent()) return;

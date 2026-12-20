@@ -227,7 +227,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
   useElementClipboard({ dispatch, elements, activeElementId, logAction, setAnnouncement, messages: t });
 
   const { runExport, handleSavePdf, handleDownloadPdf, handleSharePdf, requestHandoff, handoffBusy, outputName, identityRename } = useSignExport({
-    file, fileBytesRef, exportBytes: turned.picturesOnly.exportBytes, elements, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
+    file, fileBytesRef, exportBytes: turned.picturesOnly.exportBytes, elements, numPages, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
     signedExport, share, lifecycleDispatch, setAnnouncement, messages: t,
   });
 

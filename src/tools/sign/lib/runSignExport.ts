@@ -3,6 +3,7 @@ import type { PageTurns } from '#editor/geometry/pageTurn.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
+import { exportFailed } from '#lib/pdf/fileFailed.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import {
@@ -48,6 +49,8 @@ export interface RunSignExportDeps {
   /** A picture-only rebuild of the file, when pdf-lib cannot read it: what is signed instead of `fileBytes`. A rejection is an export failure. */
   exportBytes?: (bytes: ArrayBuffer) => Promise<ArrayBuffer | null>;
   elements: EditorElement[];
+  /** The document's page count, for a failure's report. */
+  pages?: number;
   /** Extra clockwise quarter turns per page index (SIGN-43); defaults to none. */
   pageTurns?: PageTurns;
   exportRun: LatestRun;
@@ -106,7 +109,8 @@ export async function runSignExport(
       console.error(err);
       return;
     }
-    reportError('sign_export', err, 'export');
+    const bytes = deps.fileBytes?.byteLength ?? file.size;
+    reportError('sign_export', exportFailed(err, { bytes, pages: deps.pages, marks: elements.length }), 'export');
     reportMaintenanceEvent(signExportFailed(performance.now() - exportStartedAt, err), telemetryTransport);
     reportToolLifecycleEvent('tool_operation_failed', 'sign');
     console.error(err);

@@ -3,11 +3,14 @@ import type { PageTurns } from '#editor/geometry/pageTurn.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { exportFailed } from '#lib/pdf/fileFailed.ts';
 
 export interface BuildInput {
   /** The final saved name (prefix, the person's own or the source's name, extension). */
   outputName: string | undefined;
   bytes: () => ArrayBuffer | null | undefined;
+  /** The document's page count, for a failure's report. */
+  pages?: number;
   elements: EditorElement[];
   pageTurns: PageTurns;
 }
@@ -16,7 +19,7 @@ export interface BuildInput {
  * The export step Download and Save to Drive share: the bytes the session holds (the file with its old
  * highlights already read out of it), turned as the person turned the pages, with the marks written on top.
  */
-export function buildHandler({ outputName, bytes, elements, pageTurns }: BuildInput) {
+export function buildHandler({ outputName, bytes, pages, elements, pageTurns }: BuildInput) {
   return async (): Promise<{ blob: Blob; fileName: string } | null> => {
     const source = bytes();
     if (!outputName || !source) return null;
@@ -27,7 +30,7 @@ export function buildHandler({ outputName, bytes, elements, pageTurns }: BuildIn
       const out = await exportHighlighted(source, elements, pageTurns);
       return { blob: new Blob([out as BlobPart], { type: 'application/pdf' }), fileName: outputName };
     } catch (err) {
-      reportError('pdf_tool_run', err, 'export_highlighted');
+      reportError('pdf_tool_run', exportFailed(err, { bytes: source.byteLength, pages, marks: elements.length }), 'export_highlighted');
       reportToolLifecycleEvent('tool_operation_failed', 'highlight-pdf');
       return null;
     }

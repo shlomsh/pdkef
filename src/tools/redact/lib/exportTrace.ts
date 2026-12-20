@@ -10,7 +10,7 @@ export type ExportTrace = {
   pages(total: number, covered: number): void;
   /** Pages finished so far in the current pass. */
   page(done: number): void;
-  facts(): Facts;
+  facts(): Facts & { bytes: number };
 };
 
 /** A trace of one export. The watchdog owns hidden time (pdf.js renders on requestAnimationFrame, which a hidden tab pauses). */

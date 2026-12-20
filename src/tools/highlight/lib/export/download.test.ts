@@ -12,6 +12,8 @@ vi.mock('./highlightedPdf.ts', { spy: true });
 import { reportToolLifecycleEvent, resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { resetActionTrailForTests } from '#lib/telemetry/actionTrail.ts';
 vi.mock('#lib/telemetry/productAnalytics.ts', { spy: true });
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+import { reportError } from '#lib/telemetry/errorReport.ts';
 
 const { downloadHandler, buildHandler, shareHandler } = await import('./download.ts');
 const { usePdfShare } = await import('#lib/output/usePdfShare.js');
@@ -46,6 +48,14 @@ describe('downloadHandler', () => {
     expect(await downloadHandler({ outputName: undefined, bytes: () => null, elements: [], pageTurns: {}, save })()).toBeNull();
     expect(save).not.toHaveBeenCalled();
     expect(vi.mocked(reportToolLifecycleEvent)).not.toHaveBeenCalled();
+  });
+
+  it('a failed download reports the size and page count', async () => {
+    vi.mocked(reportError).mockClear();
+    await downloadHandler({ outputName: 'a.pdf', bytes: corrupt, pages: 12, elements: [], pageTurns: {}, save: vi.fn() })();
+    const [, error, step] = vi.mocked(reportError).mock.calls[0]!;
+    expect(step).toBe('export_highlighted');
+    expect(error).toMatchObject({ name: 'PdfExportFailed', facts: { bytes: 'under_1mb', pages: '11_50', marks: 0 } });
   });
 
   it('returns null when the export throws', async () => {

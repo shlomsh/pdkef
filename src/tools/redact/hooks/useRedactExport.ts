@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { dropCause, reportError } from '#lib/telemetry/errorReport.ts';
 import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
+import { exportFailed } from '#lib/pdf/fileFailed.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
@@ -194,7 +195,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       }
       return saved;
     } catch (err) {
-      reportError('redact', err, 'export');
+      reportError('redact', exportFailed(err, trace.facts()), 'export');
       console.error(err);
       // ENC-02: the load gate should have caught a protected file, so this is reported above (a gate
       // miss), but the person gets the way on rather than a Try again that can never work.
