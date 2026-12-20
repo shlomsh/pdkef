@@ -9,6 +9,7 @@ import {
 import { seedUniqueId } from '#editor/model/ids.ts';
 import type { HistoryElement } from '#editor/model/actionHistory.ts';
 import { cacheRecentFile } from '#lib/drafts/draftStore.ts';
+import { clearDraftHintAttribute } from '#lib/drafts/useDraftLifecycle.ts';
 import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { deriveFileKind, isPdfFile, mimeTypeOf } from '#lib/handoff/fileKind.js';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
@@ -125,10 +126,28 @@ function useCarriedPick(tool: EditorToolId) {
   };
 }
 
+/**
+ * PDK-144: the page stays hidden while saved work reopens, until the editor is on screen. An open that ends with no
+ * document (a hang, a damaged or locked file) has no editor to show, so the message it ends with lifts the hiding.
+ */
+function revealingEveryEnd<TElement extends HistoryElement>(options: EditorFileSessionOptions<TElement>): EditorFileSessionOptions<TElement> {
+  return {
+    ...options,
+    setLoadStatus: (status) => {
+      if (status === 'error') clearDraftHintAttribute();
+      options.setLoadStatus(status);
+    },
+    onNeedsUnlock: (kind) => {
+      clearDraftHintAttribute();
+      options.onNeedsUnlock(kind);
+    },
+  };
+}
+
 export function useEditorFileSession<TElement extends HistoryElement>(options: EditorFileSessionOptions<TElement>) {
   const { tool, file, pdfDocument, status, draft } = options;
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  optionsRef.current = revealingEveryEnd(options);
 
   const fileBytesRef = useRef<ArrayBuffer | null>(null);
   const [loadFailure, setLoadFailure] = useState<'offline-not-ready' | null>(null); // MEM-44: why the load failed, for the card

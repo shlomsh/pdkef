@@ -14,6 +14,7 @@ import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/update
 import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
 import { uniqueId } from '#editor/model/ids.ts';
 import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
+import { waitUntil } from '../../test/support/waitUntil.ts';
 
 // Spy-through: the real loader, draft persistence and recents store run (on fake-indexeddb, the shipped pdf.js);
 // the spies show what they were handed.
@@ -402,6 +403,58 @@ describe('useEditorFileSession', () => {
       await act(async () => { await session().handleFilesAdded([pdf('broken.pdf', new TextEncoder().encode('%PDF-1.7\nnot really a pdf'))]); });
       await flushBeforeUpdateReload();
       expect(await peekHandoff('redact')).toBeNull();
+    });
+  });
+
+  // The pre-paint script hides the tool while saved work reopens, until the editor is on screen (ToolStage.astro).
+  describe('PDK-144: an open that ends without a document never leaves the page hidden', () => {
+    const MARKERS = ['data-draft-hint', 'data-editor-restore'];
+    const hidden = () => MARKERS.filter((name) => document.documentElement.hasAttribute(name));
+    const damaged = new TextEncoder().encode('%PDF-1.7 broken');
+    const hide = () => MARKERS.forEach((name) => document.documentElement.setAttribute(name, '1'));
+    afterEach(() => {
+      vi.useRealTimers();
+      MARKERS.forEach((name) => document.documentElement.removeAttribute(name));
+    });
+    // The store is empty here, so the mount-time check finds nothing and lifts the markers. With work to reopen it
+    // leaves them for the open to lift: put them back once the check is over.
+    const mountHidden = async () => {
+      hide();
+      const mounted = mount();
+      await waitUntil(() => hidden().length === 0);
+      hide();
+      return mounted;
+    };
+    const reopen = (file: File, bytes: Uint8Array) =>
+      mockedDraft.mock.calls[0][0].loadPdf(file, bytes.slice().buffer, { elements: [], actionHistory: [] }, true) as unknown as Promise<void>;
+
+    it('saved work whose open hangs', async () => {
+      const { spies } = await mountHidden();
+      vi.useFakeTimers();
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: an engine import that never settles cannot be made from a real one.
+      vi.mocked(getPdfjs).mockReturnValueOnce(new Promise(() => {}));
+      void reopen(pdf(), plainBytes); // reason: it never settles, that is the case under test
+      await act(async () => { await vi.advanceTimersByTimeAsync(19_000); });
+      expect(hidden()).toEqual(MARKERS);
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+      expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
+      expect(hidden()).toEqual([]);
+    });
+
+    it('a locked PDF that arrived over earlier work', async () => {
+      const locked = new Uint8Array(readFileSync(`${process.cwd()}/src/lib/__fixtures__/encrypted/needs-password.pdf`));
+      const { spies } = await mountHidden();
+      await act(async () => { await reopen(pdf('locked.pdf', locked), locked); });
+      expect(spies.onNeedsUnlock).toHaveBeenCalledWith('needs-password');
+      expect(hidden()).toEqual([]);
+    });
+
+    it('a damaged file opened fresh, with the app\'s "Open with", over earlier work', async () => {
+      vi.spyOn(console, 'error');
+      const { spies, session } = await mountHidden();
+      await act(async () => { await session().handleFilesAdded([pdf('damaged.pdf', damaged)]); });
+      expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
+      expect(hidden()).toEqual([]);
     });
   });
 

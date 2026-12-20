@@ -154,9 +154,9 @@ export async function loadPdf({
   setStatus('loading');
 
   const isCurrent = () => !cancelled && loadIdRef.current === loadId && loadControllerRef.current === controller;
-  const fail = (message: string) => {
+  const fail = (message: string, { keepWork = false } = {}) => {
     if (!isCurrent()) return;
-    if (restored) void clearDraft(); // reason: clearDraft goes through draftStore, which reports its own failure
+    if (restored && !keepWork) void clearDraft(); // reason: clearDraft goes through draftStore, which reports its own failure
     setStatus('error');
     setAnnouncement(message);
   };
@@ -232,7 +232,7 @@ export async function loadPdf({
     // MEM-44: not a bug and not a bad file, so nothing is reported.
     if (isOfflineEngineFailure(error, isOnline())) {
       if (isCurrent()) setLoadFailure?.('offline-not-ready');
-      fail(t.offlineNotReady);
+      fail(t.offlineNotReady, { keepWork: true }); // the connection failed, not the file (PDK-144)
       return;
     }
     recordStep('doc_err');
