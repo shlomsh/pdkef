@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { RefObject } from 'preact';
+import { noteFileArrival } from '#lib/handoff/fileArrival.ts';
 
 /** The files a file input holds, taken out of it: on `change`, and on mount for a file chosen
  * before the island could listen. Copies the list out before clearing, because `value = ''`
@@ -28,6 +29,8 @@ export function useAdoptPrePickedFiles(
     if (!ready || adopted.current) return;
     adopted.current = true;
     const files = takeInputFiles(inputRef.current);
-    if (files.length > 0) latest.current(files);
+    if (files.length === 0) return;
+    latest.current(files);
+    noteFileArrival(files, 'pick_early'); // after, so it replaces the plain `pick` noted on the way
   }, [ready, inputRef]);
 }

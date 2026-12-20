@@ -67,10 +67,11 @@ type ArrivedBy = FileSource | 'pick_early';
 // PDK-169: kept per File for as long as the File lives, so a failure met later can say how the file came in.
 const arrivedFiles = new WeakMap<File, { by: ArrivedBy; at: number }>();
 
-/** These files arrived this way, now. Read only by an error report, as a source and an age. */
-export function noteFileArrival(files: readonly File[], by: ArrivedBy): void {
+/** These files arrived this way, now; hands them back. Read only by an error report, as a source and an age. */
+export function noteFileArrival(files: File[], by: ArrivedBy): File[] {
   const at = performance.now();
   for (const file of files) arrivedFiles.set(file, { by, at });
+  return files;
 }
 
 /** How this file arrived and when (`performance.now()` ms); undefined when nothing noted it. */

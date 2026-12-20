@@ -54,6 +54,13 @@ const browserOnline = () => navigator.onLine;
 type AmendModel = Options['amendModel'];
 
 // An inspection that failed: handed to the reload path (PDK-134), shown offline (MEM-44), or unreadable.
+/** PDK-169: so a report here says what the device had, and whether the person left or lost the connection. Noted once per page. */
+function inspectWatched(file: File) {
+  recordEnvironment();
+  watchPageSignals();
+  return inspectPdf(file);
+}
+
 function handleInspectFailure(
   err: unknown,
   id: number,
@@ -113,10 +120,7 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   // thumbnail that lands after an edit survives undoing past that edit (and a
   // file removed before its count arrived still gets its pages on Undo).
   const inspectEntry = useCallback((entry: FileEntry) => {
-    // PDK-169: so a report here says what the device had, and whether the person left or lost the connection. Once per page.
-    recordEnvironment();
-    watchPageSignals();
-    const inspection = inspectPdf(entry.file)
+    const inspection = inspectWatched(entry.file)
       .then((result) => {
         // Read once: the mapper below runs on every snapshot, and the bookkeeping
         // for files dropped together must happen exactly once.

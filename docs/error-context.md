@@ -118,7 +118,8 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
 - A browser does not say that a picked file came from Drive, iCloud or a network folder. `modified: just_now` and a file
   that vanished while the others stayed (`others`) are hints, not proof. Checked 2026-12-20 in desktop Chromium and WebKit:
   a file deleted after it was picked fails as `NotFoundError`, every time it is read; clearing the file input does not cause it.
-  Not checked on an iPhone.
+  Not checked on an iPhone. `cause: not_readable` with `again: ok` means the file is there but could not be read whole:
+  look at its size and the device's memory first.
 
 The privacy page promises that nothing in a note says who the person is or what is in their document (owner,
 2026-12-20). Hold every new fact to that: no document name, no contents, nothing that could tie it to a person.

@@ -17,18 +17,23 @@ describe('goneCauseOf', () => {
   });
 });
 
-// oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file the browser refuses to read. `failures` reads fail, then it reads again.
+// oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file the browser refuses to read. `failures` looks at a piece of it fail, then it reads again. Reading it whole would cost a large file's memory twice, so that is a test failure.
 class GoneFile extends File {
+  answers = true;
   constructor(private failures = Infinity, options: FilePropertyBag = {}) {
     super(['%PDF-'], 'secret-name.pdf', { type: 'application/pdf', ...options });
   }
   override arrayBuffer(): Promise<ArrayBuffer> {
-    if (this.failures <= 0) return super.arrayBuffer();
-    this.failures -= 1;
-    return Promise.reject(new DOMException('x', 'NotFoundError'));
+    throw new Error('the whole file was read again');
   }
-  override slice(): Blob {
-    return this.failures > 0 ? new GoneFile(this.failures) : super.slice(0, 1);
+  override slice(start?: number, end?: number): Blob {
+    const piece = super.slice(start, end);
+    if (!this.answers) piece.arrayBuffer = () => new Promise(() => {});
+    else if (this.failures > 0) {
+      this.failures -= 1;
+      piece.arrayBuffer = () => Promise.reject(new DOMException('x', 'NotFoundError'));
+    }
+    return piece;
   }
 }
 
@@ -37,7 +42,10 @@ describe('reportSourceFileGone', () => {
     vi.mocked(reportError).mockClear();
     vi.useFakeTimers();
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   const gone = new DOMException('x', 'NotFoundError');
   const fine = () => new File(['%PDF-'], 'other.pdf', { type: 'application/pdf' });
@@ -59,7 +67,6 @@ describe('reportSourceFileGone', () => {
   });
 
   it.each([
-    [1, { again: 'ok' }],
     [2, { again: 'not_found', again_later: 'ok' }],
     [Infinity, { again: 'not_found', again_later: 'not_found' }],
   ])('says whether the file came back: %s failed reads after the first', async (failures, expected) => {
@@ -67,7 +74,14 @@ describe('reportSourceFileGone', () => {
     void reportSourceFileGone(gone, file, [file], 'inspect'); // reason: the test waits for the report itself
     await settle();
     expect(facts()).toMatchObject(expected);
-    if (failures === 1) expect(facts()).not.toHaveProperty('again_later');
+  });
+
+  it('does not look a second time when the first look works', async () => {
+    const file = new GoneFile(0);
+    void reportSourceFileGone(gone, file, [file], 'inspect'); // reason: the test waits for the report itself
+    await settle();
+    expect(facts()).toMatchObject({ again: 'ok' });
+    expect(facts()).not.toHaveProperty('again_later');
   });
 
   it.each([
@@ -124,7 +138,7 @@ describe('reportSourceFileGone', () => {
 
   it('a read that never answers still gets its report', async () => {
     const file = new GoneFile();
-    file.arrayBuffer = () => new Promise(() => {});
+    file.answers = false;
     void reportSourceFileGone(gone, file, [file], 'inspect'); // reason: the test waits for the report itself
     await settle();
     await settle();
@@ -132,16 +146,33 @@ describe('reportSourceFileGone', () => {
     expect(facts()).toMatchObject({ again: 'no_answer' });
   });
 
-  it('reports at once when the person leaves the page before the second look', async () => {
+  it.each([
+    ['closes the page', () => window.dispatchEvent(new Event('pagehide'))],
+    ['switches away', () => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no way to hide the page
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+    }],
+  ])('reports at once, once, when the person %s before the second look', async (_, leave) => {
     const file = new GoneFile();
     void reportSourceFileGone(gone, file, [file], 'inspect'); // reason: the test waits for the report itself
     await drainPromises();
     expect(reportError).not.toHaveBeenCalled();
-    window.dispatchEvent(new Event('pagehide'));
+    leave();
     await drainPromises();
     expect(reportError).toHaveBeenCalledTimes(1);
+    expect(facts()).toMatchObject({ again: 'not_found' });
+    expect(facts()).not.toHaveProperty('again_later');
     await settle();
     expect(reportError).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves no timer running once the report is out', async () => {
+    const file = new GoneFile(0);
+    void reportSourceFileGone(gone, file, [file, fine(), fine()], 'inspect'); // reason: the test waits for the report itself
+    await drainPromises();
+    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('reports nothing for a read failure that is not a gone file', async () => {

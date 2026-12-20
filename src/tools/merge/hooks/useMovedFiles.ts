@@ -18,7 +18,7 @@ function flagMoved(entriesRef: { current: FileEntry[] }, reportedRef: { current:
   // An entry that is not listed (yet) is still flagged, just not reported, and may be flagged again.
   if (index !== -1) {
     reportedRef.current.add(entryId);
-    void reportSourceFileGone(read, entries[index].file, entries.map((e) => e.file), doing); // reason: evidence only, it catches its own errors and never rejects
+    void reportSourceFileGone(read, entries[index].file, entries.map((e) => e.file), doing); // reason: evidence only, a failed look at the file is one of its answers
   }
   amendModel((snapshot) => markEntryMoved(snapshot, entryId));
 }

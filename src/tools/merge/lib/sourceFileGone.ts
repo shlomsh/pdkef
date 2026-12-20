@@ -26,22 +26,51 @@ class MergeSourceFileGone extends DocumentError {
   }
 }
 
-const pause = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+/** Resolves to `value` after `ms`, with a way to call it off. */
+function after<T>(ms: number, value: T) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return { done: new Promise<T>((resolve) => { timer = setTimeout(resolve, ms, value); }), stop: () => clearTimeout(timer) };
+}
 
-/** One more read of a file or a piece of one: `ok`, why it failed, or that it never answered. Never rejects. */
-async function readAgain(source: Blob): Promise<string> {
+/**
+ * Whether a file can still be read: `ok`, why not, or that it never answered. One byte is enough (checked in Chromium
+ * and WebKit: a piece of a deleted file fails as the whole does), and a large file is never held in memory twice. Never rejects.
+ */
+async function readAgain(file: File): Promise<string> {
+  const limit = after(NO_ANSWER_MS, 'no_answer');
   try {
-    return await Promise.race([source.arrayBuffer().then(() => 'ok'), pause(NO_ANSWER_MS).then(() => 'no_answer')]);
+    return await Promise.race([file.slice(0, 1).arrayBuffer().then(() => 'ok'), limit.done]);
   } catch (err) {
     // expected: the failure is the answer, and it goes out with the report
     return goneCauseOf(err) ?? 'failed';
+  } finally {
+    limit.stop();
   }
 }
 
-/** Whether the rest of the list can be read, one byte of each: all of it gone points at the browser's own copies. */
+/** Looks at the file again now and, if it is still gone, once more later; every answer goes to `learn` as it arrives. */
+async function lookAgain(file: File, others: File[], learn: (facts: Facts) => void, left: AbortSignal): Promise<void> {
+  const [again] = await Promise.all([
+    readAgain(file).then((answer) => { learn({ again: answer }); return answer; }),
+    othersAre(others).then((answer) => learn({ others: answer })),
+  ]);
+  if (again === 'ok' || left.aborted) return;
+  const later = after(LATER_MS, undefined);
+  left.addEventListener('abort', later.stop, { once: true });
+  await later.done;
+  learn({ again_later: await readAgain(file) });
+}
+
+/** Resolves when the person closes the page or switches away, a phone's last chance to send anything. */
+const leaving = (signal: AbortSignal) => new Promise<void>((resolve) => {
+  globalThis.addEventListener?.('pagehide', () => resolve(), { signal });
+  globalThis.document?.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') resolve(); }, { signal });
+});
+
+/** Whether the rest of the list can be read: all of it gone points at the browser's own copies. */
 async function othersAre(others: File[]): Promise<string> {
   if (others.length === 0) return 'none';
-  const reads = await Promise.all(others.map((file) => readAgain(file.slice(0, 1))));
+  const reads = await Promise.all(others.map(readAgain));
   const fine = reads.filter((read) => read === 'ok').length;
   return fine === others.length ? 'all_ok' : fine === 0 ? 'all_gone' : 'some_gone';
 }
@@ -56,13 +85,14 @@ function changedWhen(ago: number): string {
 /**
  * The one report for a moved file: facts only, never its name (PDK-169). It looks at the file again, at once and a
  * second later, so a report tells a file that is really gone from a read that only failed once; the person is told
- * without waiting for it. Leaving the page sends what is known so far. Never rejects.
+ * without waiting for it. Leaving the page sends what is known so far.
  */
 export async function reportSourceFileGone(read: unknown, file: File, files: File[], doing: Doing): Promise<void> {
   const cause = goneCauseOf(read);
   if (!cause) return;
   const arrival = fileArrivalOf(file);
-  const facts: Facts = {
+  // Made before any wait, so its stack still names the path that found the file gone.
+  const error = new MergeSourceFileGone({
     cause,
     doing,
     arrived_by: arrival?.by ?? 'unknown',
@@ -72,14 +102,10 @@ export async function reportSourceFileGone(read: unknown, file: File, files: Fil
     file_index: files.indexOf(file),
     files: files.length,
     bytes: file.size,
-  };
-  const look = async () => {
-    const [again, others] = await Promise.all([readAgain(file), othersAre(files.filter((other) => other !== file))]);
-    Object.assign(facts, { again, others });
-    if (again === 'ok') return;
-    await pause(LATER_MS);
-    facts.again_later = await readAgain(file);
-  };
-  await Promise.race([look(), new Promise((resolve) => { globalThis.addEventListener?.('pagehide', resolve, { once: true }); })]);
-  reportError('pdf_tool_run', new MergeSourceFileGone(facts), 'merge_source_gone');
+  });
+  const done = new AbortController();
+  const others = files.filter((other) => other !== file);
+  await Promise.race([lookAgain(file, others, (facts) => error.add(facts), done.signal), leaving(done.signal)]);
+  done.abort();
+  reportError('pdf_tool_run', error, 'merge_source_gone');
 }
