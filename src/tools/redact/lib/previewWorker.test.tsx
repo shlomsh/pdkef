@@ -24,6 +24,14 @@ describe('previewWorker', () => {
     shared.release();
   });
 
+  it('once closed, frees its worker and makes no new one for a build still running', async () => {
+    const shared = previewWorker();
+    const before = await shared.get();
+    shared.close();
+    await vi.waitFor(() => expect(before.destroyed).toBe(true));
+    await expect(shared.get()).rejects.toThrow('closed');
+  });
+
   it('gives each owner its own worker', async () => {
     const one = previewWorker();
     const two = previewWorker();

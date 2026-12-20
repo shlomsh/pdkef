@@ -17,8 +17,10 @@ import { withDeadline } from '#lib/telemetry/watchdog.ts';
 export function previewWorker() {
   let current: Promise<PDFWorker> | null = null;
   let builds = 0;
+  let closed = false;
   /** The one worker, made on first use; callers asking at the same moment get the same one. */
   const get = (): Promise<PDFWorker> => {
+    if (closed) return Promise.reject(new Error('preview worker closed'));
     if (current) return current;
     const made = getPdfjs().then((lib) => new lib.PDFWorker());
     current = made;
@@ -53,6 +55,11 @@ export function previewWorker() {
     },
     releaseIfIdle() {
       if (builds === 0) release();
+    },
+    /** Frees the worker for good: a build still running when its editor closes gets no new one, so none is left behind. */
+    close() {
+      closed = true;
+      release();
     },
     /** Opens one page's preview on the worker, within the open deadline. */
     async open(bytes: Uint8Array, facts: { changed_pages: number; page_index: number }): Promise<PDFDocumentProxy> {

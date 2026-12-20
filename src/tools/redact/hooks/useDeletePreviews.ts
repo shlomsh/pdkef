@@ -228,7 +228,7 @@ export default function useDeletePreviews(
   useEffect(
     () => () => {
       for (const doc of previewsRef.current.values()) destroyPreview(doc);
-      worker.release();
+      worker.close();
     },
     [],
   );
