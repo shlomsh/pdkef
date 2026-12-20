@@ -11,7 +11,7 @@ import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { useRunLifecycle } from './useRunLifecycle.ts';
 import { reportToolLifecycleEvent, type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
-import { markArrival } from '#lib/handoff/fileArrival.ts';
+import { markArrival, noteFileArrival } from '#lib/handoff/fileArrival.ts';
 import { useFileAccepted } from './useFileAccepted.ts';
 import type { FileSource } from '#lib/telemetry/usageEventSchema.ts';
 import { useWindowFileDrop, leftWindow } from './useWindowFileDrop.ts';
@@ -238,6 +238,7 @@ function BasePdfTool({
   const handOn = useCallback((files: File[], source: FileSource) => {
     if (!hasFiles) markArrival(source);
     else if (!multiple) markArrival('replace');
+    noteFileArrival(files, source);
     onFilesAdded(files);
   }, [hasFiles, multiple, onFilesAdded]);
 
@@ -270,7 +271,10 @@ function BasePdfTool({
 
   // A pick made before this island could listen is taken on mount; later ones on change. Every
   // tool and the empty state's input come through here (prePickedFiles.ts).
-  useAdoptPrePickedFiles(fileInputRef, (files) => receiveFiles(files, 'pick'), !checkingDraft);
+  useAdoptPrePickedFiles(fileInputRef, (files) => {
+    receiveFiles(files, 'pick');
+    noteFileArrival(files, 'pick_early'); // after, so it replaces the plain `pick` noted on the way
+  }, !checkingDraft);
   const onInputChange = (event: Event) => receiveFiles(takeInputFiles(event.currentTarget as HTMLInputElement), 'pick');
 
   // Once a file is loaded, the small dropzone is gone, so the whole tool

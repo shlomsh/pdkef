@@ -1,6 +1,6 @@
 import { useCallback } from 'preact/hooks';
 import type { Dispatch } from 'preact/hooks';
-import { markArrival } from '#lib/handoff/fileArrival.ts';
+import { markArrival, noteFileArrival } from '#lib/handoff/fileArrival.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { useHandoffFilesIntake } from '#lib/handoff/useHandoffIntake.ts';
 import { EMPTY_MODEL, toEntry, type FileEntry, type Model } from '../lib/mergeModel.ts';
@@ -38,6 +38,7 @@ export function useMergeLifecycle({
     if (handedOffRef.current) return;
     // DEBT-58: marked past that bail, so a restore that loses never relabels the hand-off.
     markArrival(source);
+    noteFileArrival(restored.files, source);
     restoreScrollPendingRef.current = true;
     const restoredEntries = restored.files.map((file) => toEntry(file));
     const idByIndex = restoredEntries.map((e) => e.id);
@@ -70,6 +71,7 @@ export function useMergeLifecycle({
     handedOffRef.current = true;
     clearWorkspace();
     dispatch({ type: 'HANDOFF_ARRIVED', addPageNumbers: readRememberedOptions().addPageNumbers });
+    noteFileArrival(files, 'handoff');
     addFiles(files, { force: true, fresh: true });
   });
 

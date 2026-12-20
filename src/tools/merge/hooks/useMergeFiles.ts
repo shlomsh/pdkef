@@ -12,6 +12,8 @@ import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { whenReloadCalledOff } from '#lib/appUpdate/updateHolds.ts';
 import { inspectPdf, MergeFileError } from '../lib/merge.js';
 import { useMovedReporter } from './useMovedFiles.ts';
+import { recordEnvironment } from '#lib/telemetry/environmentSteps.ts';
+import { watchPageSignals } from '#lib/telemetry/stepDiary.ts';
 import { reportableCause } from '../lib/reportableCause.ts';
 import { toEntry, type FileEntry, type Model, type SortMode } from '../lib/mergeModel.ts';
 import {
@@ -59,11 +61,11 @@ function handleInspectFailure(
   pendingPlanIndexRef: { current: Map<number, number> },
   isOnline: () => boolean,
   chunkFailureTarget: EventTarget | undefined,
-  flagEntryMoved: (id: number, read: unknown) => void,
+  flagEntryMoved: (id: number, read: unknown, doing: 'inspect') => void,
 ) {
   // A file the browser can no longer read is the person's to add again, not a damaged one: it keeps its place and says so.
   if (err instanceof MergeFileError && err.reason === 'moved') {
-    flagEntryMoved(id, err.cause);
+    flagEntryMoved(id, err.cause, 'inspect');
     // Its pages never arrive, so a file dropped on the grid behind it must not wait for them.
     pendingPlanIndexRef.current = settlePendingPlanIndexes(pendingPlanIndexRef.current, id, { pageCount: 0, encrypted: false });
     return;
@@ -111,6 +113,9 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   // thumbnail that lands after an edit survives undoing past that edit (and a
   // file removed before its count arrived still gets its pages on Undo).
   const inspectEntry = useCallback((entry: FileEntry) => {
+    // PDK-169: so a report here says what the device had, and whether the person left or lost the connection. Once per page.
+    recordEnvironment();
+    watchPageSignals();
     const inspection = inspectPdf(entry.file)
       .then((result) => {
         // Read once: the mapper below runs on every snapshot, and the bookkeeping

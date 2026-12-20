@@ -1,11 +1,11 @@
 // @ts-nocheck - renamed from .jsx, not yet typed; see the old board's 'Type the interactive shell' entry (git history)
-import { render } from 'preact';
+import { hydrate, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import BasePdfTool from './BasePdfTool.tsx';
 // Assert state classes on purpose (Dropzone's is-dragover, ToolShell's icon-loaded); the tool card, drop overlay, identity, meta and note have no role, label or text, so they are found by class.
 import { reportToolLifecycleEvent, resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
-import { takeArrival } from '#lib/handoff/fileArrival.ts';
+import { fileArrivalOf, takeArrival } from '#lib/handoff/fileArrival.ts';
 import { setInputFiles } from '../test/support/setInputFiles.js';
 
 vi.mock('#lib/telemetry/productAnalytics.ts', { spy: true });
@@ -786,6 +786,31 @@ describe('BasePdfTool', () => {
       mount({ hasFiles: true, multiple: true, onFilesAdded: vi.fn(), analyticsTool: 'merge' });
       selectFile(container.querySelector('input[type="file"]'));
       expect(takeArrival()).toBeUndefined();
+    });
+
+    it('each file keeps how it arrived, also one that joins a loaded list (PDK-169)', () => {
+      const onFilesAdded = vi.fn();
+      mount({ hasFiles: true, multiple: true, onFilesAdded, analyticsTool: 'merge' });
+      selectFile(container.querySelector('input[type="file"]'));
+      expect(fileArrivalOf(onFilesAdded.mock.calls[0][0][0])).toMatchObject({ by: 'pick' });
+      act(() => {
+        container.querySelector('[data-tool-loaded]').dispatchEvent(fileDragEvent('drop'));
+      });
+      expect(fileArrivalOf(onFilesAdded.mock.calls[1][0][0])).toMatchObject({ by: 'drop' });
+    });
+
+    it('a file chosen before the page was ready says so (PDK-169)', () => {
+      const onFilesAdded = vi.fn();
+      const early = new File([''], 'early.pdf', { type: 'application/pdf' });
+      const props = { hasFiles: false, onFilesAdded, analytics: { tool: 'merge' } };
+      mount({ hasFiles: false, onFilesAdded });
+      const served = container.innerHTML; // what the page ships, before any script runs
+      act(() => render(null, container));
+      container.innerHTML = served;
+      setInputFiles(container.querySelector('input[type="file"]'), [early]);
+      act(() => hydrate(<BasePdfTool {...props} />, container));
+      expect(onFilesAdded).toHaveBeenCalledTimes(1);
+      expect(fileArrivalOf(early)).toMatchObject({ by: 'pick_early' });
     });
 
     it('a page whose tool is only known later (Unlock/Protect) still sends its page view on mount, once', () => {

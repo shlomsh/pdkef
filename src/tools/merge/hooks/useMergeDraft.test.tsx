@@ -489,7 +489,7 @@ describe('useMergeDraft', () => {
       await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40, onSourceMoved }));
       await flushDebounce(40);
       expect(onSourceMoved).toHaveBeenCalledTimes(1);
-      expect(onSourceMoved).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'NotFoundError' }));
+      expect(onSourceMoved).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'NotFoundError' }), 'autosave');
       expect(api(apiRef).draftSaveState).not.toBe('error');
       expect(vi.mocked(reportError)).not.toHaveBeenCalled();
       expect(await loadDraft('merge')).toBeNull();

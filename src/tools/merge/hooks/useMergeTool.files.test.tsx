@@ -465,10 +465,11 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
       expect(v().workspace.failedEntry?.file.name).toBe('moving.pdf');
       expect(planOf()).toEqual(planBefore);
       expect(v().workspace.otherError).toBe(false);
+      await advance(1500);
       expect(reportError).toHaveBeenCalledTimes(1);
       const [, err, step] = vi.mocked(reportError).mock.calls[0];
       expect(step).toBe('merge_source_gone');
-      expect(diagnosisOf(err)?.facts).toMatchObject({ cause: 'not_found', file_index: 1, files: 2 });
+      expect(diagnosisOf(err)?.facts).toMatchObject({ cause: 'not_found', doing: 'build', again: 'not_found', again_later: 'not_found', others: 'all_ok', file_index: 1, files: 2 });
       expect(String((err as Error).message)).not.toContain('moving');
     });
 
@@ -478,8 +479,9 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
       await addAndRead([await pdf('a.pdf'), gone]);
       expect(v().workspace.entries[1].error).toBe('moved');
       expect(v().workspace.failedReason).toBe('moved');
+      await advance(1500);
       expect(reportError).toHaveBeenCalledTimes(1);
-      expect(diagnosisOf(vi.mocked(reportError).mock.calls[0][1])?.facts).toMatchObject({ cause: 'not_readable', file_index: 1, files: 2 });
+      expect(diagnosisOf(vi.mocked(reportError).mock.calls[0][1])?.facts).toMatchObject({ cause: 'not_readable', doing: 'inspect', file_index: 1, files: 2 });
     });
 
     it('is replaced by adding the file again: no duplicate hint, its entry and pages leave, the new one is read and the merge is ready', async () => {

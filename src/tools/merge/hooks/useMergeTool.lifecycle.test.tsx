@@ -7,6 +7,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_QUIET } from '#lib/output/quietPrepare.ts';
 import { recentActions } from '#lib/telemetry/actionTrail.ts';
+import { fileArrivalOf } from '#lib/handoff/fileArrival.ts';
 import { saveDraft, saveHandoff, takeHandoff, peekHandoff } from '#lib/drafts/draftStore.ts';
 import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
@@ -130,6 +131,7 @@ describe('a hand-off from the home page (SITE-42)', () => {
     mount();
     await waitUntil(() => names().length === 3 && inspected());
     expect(names()).toEqual(['c.pdf', 'a.pdf', 'b.pdf']);
+    expect(view.workspace.entries.map((entry) => fileArrivalOf(entry.file)?.by)).toEqual(['handoff', 'handoff', 'handoff']);
     // It was taken, not copied: the hand-off is gone.
     expect(await takeHandoff('merge')).toBeNull();
     expect(view.workspace.fileName).toBe('merged_c.pdf');
@@ -168,6 +170,7 @@ describe('a hand-off from the home page (SITE-42)', () => {
     await draftSurface();
     act(() => view.draft?.props.onRestore(restoreOf(old), 'restore'));
     expect(names()).toEqual(['old1.pdf', 'old2.pdf']);
+    expect(view.workspace.entries.map((entry) => fileArrivalOf(entry.file)?.by)).toEqual(['restore', 'restore']);
     expect(view.workspace.state.showPickedUpSentence).toBe(true);
     await releaseStore?.();
     await waitUntil(() => names().includes('new1.pdf'));

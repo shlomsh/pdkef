@@ -62,7 +62,7 @@ export interface UseMergeDraftOptions {
   /** Tests shorten the wait; the tool never passes it. */
   autosaveDebounceMs?: number;
   /** A save found this entry's file gone from disk (moved, deleted or changed): the island flags it, once, through its one moved path. */
-  onSourceMoved?: (entryId: number, read: unknown) => void;
+  onSourceMoved?: (entryId: number, read: unknown, doing: 'autosave') => void;
 }
 
 export type MergeDraftSaveState = 'idle' | 'pending' | 'saved' | 'error' | 'conflict';
@@ -222,7 +222,7 @@ export function useMergeDraft({
     outputName: string | null,
   ) => {
     // A moved file cannot be saved: the last saved draft stays.
-    const files = await readSourceFiles(bufferCacheRef.current, entries, (id, err) => latest.current.onSourceMoved?.(id, err));
+    const files = await readSourceFiles(bufferCacheRef.current, entries, (id, err) => latest.current.onSourceMoved?.(id, err, 'autosave'));
     if (!files) return null;
     const indexOfEntryId = new Map(entries.map((entry, index) => [entry.id, index]));
     const outPlan = plan

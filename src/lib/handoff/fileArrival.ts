@@ -61,6 +61,21 @@ export function consumeRecentOpen(tool: string): boolean {
   }
 }
 
+/** How one file got here: as `FileSource`, or `pick_early`, chosen before the page's code was ready to take it. */
+type ArrivedBy = FileSource | 'pick_early';
+
+// PDK-169: kept per File for as long as the File lives, so a failure met later can say how the file came in.
+const arrivedFiles = new WeakMap<File, { by: ArrivedBy; at: number }>();
+
+/** These files arrived this way, now. Read only by an error report, as a source and an age. */
+export function noteFileArrival(files: readonly File[], by: ArrivedBy): void {
+  const at = performance.now();
+  for (const file of files) arrivedFiles.set(file, { by, at });
+}
+
+/** How this file arrived and when (`performance.now()` ms); undefined when nothing noted it. */
+export const fileArrivalOf = (file: File): { by: ArrivedBy; at: number } | undefined => arrivedFiles.get(file);
+
 export function resetFileArrivalForTests(): void {
   pending = null;
   pendingAt = undefined;
