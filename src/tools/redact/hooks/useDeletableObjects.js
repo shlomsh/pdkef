@@ -6,7 +6,8 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
  * Finds the images and text runs the Delete tool can offer to remove, for the
  * currently loaded file.
  *
- * Runs once per `file` identity, reusing the bytes already held in
+ * Runs once per `file` identity, and only once `enabled` (Delete has been picked for the file;
+ * until then it scans nothing and returns an empty list), reusing the bytes already held in
  * `fileBytesRef` rather than re-reading the File a second time (the same
  * bytes `redactPdf`'s own pdf-lib pass would read). Any failure - a file this
  * lexer cannot parse at all, not just one odd page - yields an empty list
@@ -21,9 +22,10 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
  * @param {ArrayBuffer|Uint8Array|null} fileBytes the loaded file's bytes
  * @param {() => void} [onPicturesOnly] called when pdf-lib cannot parse the file; that failure is
  *   reported once, by the details read, so it is neither reported nor logged here
+ * @param {boolean} [enabled] false until Delete is first picked for this file (default true)
  * @returns {Array} objects as reported by `listDeletableObjects`
  */
-export default function useDeletableObjects(file, fileBytes, onPicturesOnly) {
+export default function useDeletableObjects(file, fileBytes, onPicturesOnly, enabled = true) {
   const [objects, setObjects] = useState([]);
   const onPicturesOnlyRef = useRef(onPicturesOnly);
   onPicturesOnlyRef.current = onPicturesOnly;
@@ -31,7 +33,7 @@ export default function useDeletableObjects(file, fileBytes, onPicturesOnly) {
   useEffect(() => {
     let cancelled = false;
 
-    if (!file || !fileBytes) {
+    if (!file || !fileBytes || !enabled) {
       setObjects([]);
       return undefined;
     }
@@ -57,7 +59,7 @@ export default function useDeletableObjects(file, fileBytes, onPicturesOnly) {
     return () => {
       cancelled = true;
     };
-  }, [file, fileBytes]);
+  }, [file, fileBytes, enabled]);
 
   return objects;
 }

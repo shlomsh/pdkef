@@ -28,8 +28,8 @@ export interface UseDeleteToolDeps {
   disarmTool: () => void;
   /** pdf-lib cannot parse the file, so there is nothing to list. */
   onPicturesOnly?: () => void;
-  /** False until Delete is in use, to skip reading the pages' text (default true). */
-  readPreviews?: boolean;
+  /** True while Delete is the armed tool; the first time it is, the scan and the text read begin. */
+  deleteArmed?: boolean;
 }
 
 export interface UseDeleteToolResult {
@@ -51,7 +51,7 @@ export interface UseDeleteToolResult {
  * reading everything else from here.
  */
 export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolResult {
-  const { elements, file, fileBytes, pdfDocument, pageWrapperRefs, add, announce, disarmTool, onPicturesOnly, readPreviews = true } = deps;
+  const { elements, file, fileBytes, pdfDocument, pageWrapperRefs, add, announce, disarmTool, onPicturesOnly, deleteArmed = false } = deps;
   const t = useRedactMessages();
 
   // ENC-02: both pdf-lib readers wait for pdf.js to have opened the document, so a protected file
@@ -63,7 +63,13 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
   // RED-16: each text object carries the words pdf.js reads in its box, so the
   // hover label, the mark's preview and the saved-file check's deleted term all
   // say what the page shows, Hebrew in reading order.
-  const deletableObjects: DeletablePdfObject[] = useObjectPreviews(pdfDocument, useDeletableObjects(file, pdfDocument ? fileBytes : null, onPicturesOnly), readPreviews);
+  // PDK-165: neither the scan nor the text read starts until Delete is first picked for this
+  // file, and once wanted it stays wanted for that file (disarming never undoes it).
+  const wanted = useRef<{ file: File | null; value: boolean }>({ file, value: false });
+  if (wanted.current.file !== file) wanted.current = { file, value: false };
+  if (deleteArmed) wanted.current.value = true;
+  const deleteWanted = wanted.current.value;
+  const deletableObjects: DeletablePdfObject[] = useObjectPreviews(pdfDocument, useDeletableObjects(file, pdfDocument ? fileBytes : null, onPicturesOnly, deleteWanted), deleteWanted);
   // RED-13: a page with Delete marks renders from the same rewritten content
   // the download writes, so the deleted text/image disappears on screen
   // rather than only being outlined.

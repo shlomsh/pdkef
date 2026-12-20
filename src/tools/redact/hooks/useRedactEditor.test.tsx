@@ -16,6 +16,7 @@ import { mountRedactEditor, type MountedRedactEditor } from './redactEditor.test
 import type { RedactEditor } from './useRedactEditor.ts';
 
 vi.mock('#editor-ui/whiteout/pageSampling.ts', { spy: true });
+vi.mock('../lib/deleteObjects.js', { spy: true });
 
 const BOX: PercentBox = { left: 10, top: 20, width: 20, height: 30 };
 const SECOND: PercentBox = { left: 40, top: 50, width: 20, height: 30 };
@@ -545,6 +546,25 @@ describe('useRedactEditor over the real reducer', () => {
       const [lift] = m.editor().editing.deleteTool.lifts;
       expect(snapshotRect(page, object.rect)).not.toBe(snapshotRect(copy, object.rect));
       expect(lift.image).toBe(snapshotRect(page, object.rect));
+    });
+  });
+  describe('the delete scan', () => {
+    it('waits for Delete to be armed, then stays done for the file', async () => {
+      const bytes = new Uint8Array(readFileSync(join(import.meta.dirname, '../../../lib/__fixtures__/num-1.pdf'))).buffer;
+      m = mountRedactEditor({ numPages: 1, fileBytes: bytes });
+      vi.mocked(listDeletableObjects).mockClear();
+      expect(m.editor().editing.deleteTool.deletableObjects).toEqual([]);
+      expect(listDeletableObjects).not.toHaveBeenCalled();
+
+      arm('delete');
+      await vi.waitFor(() => expect(m.editor().editing.deleteTool.deletableObjects.length).toBeGreaterThan(0));
+      const found = m.editor().editing.deleteTool.deletableObjects;
+      expect(listDeletableObjects).toHaveBeenCalledTimes(1);
+
+      act(() => m.editor().arming.disarmTool());
+      arm('delete');
+      expect(m.editor().editing.deleteTool.deletableObjects).toBe(found);
+      expect(listDeletableObjects).toHaveBeenCalledTimes(1);
     });
   });
   describe('resetForNewFile', () => {

@@ -32,7 +32,7 @@ describe('useDeleteTool: the same image on other pages', () => {
     function Harness() {
       tool = useDeleteTool({
         elements: [], file, fileBytes, pdfDocument,
-        pageWrapperRefs: { current: [] }, add, announce: () => {}, disarmTool: () => {},
+        pageWrapperRefs: { current: [] }, add, announce: () => {}, disarmTool: () => {}, deleteArmed: true,
       });
       return null;
     }
