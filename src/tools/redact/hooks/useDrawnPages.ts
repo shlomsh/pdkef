@@ -99,6 +99,11 @@ export default function useDrawnPages({ pdfDocument, numPages, pageSizes, pageWr
     if (!waiting) stall.disarm();
     watchedRef.current = waiting;
   }, []);
+  // Another file starts its own wait, not the end of the one before.
+  useEffect(() => {
+    stall.disarm();
+    watchedRef.current = false;
+  }, [pdfDocument]);
   useEffect(() => watch(false));
 
   const handlePainted = useCallback((index: number) => {

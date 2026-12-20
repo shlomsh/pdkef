@@ -28,13 +28,15 @@ export default function usePageLimit({ working, memoryGb = (globalThis.navigator
   /** The device's memory as the browser says it. */
   memoryGb?: number;
 }): number {
+  const loweredAtRef = useRef(-Infinity);
   const [limit, setLimit] = useState(() => {
     const killed = inStorage(() => sessionStorage.getItem(WORKING_KEY)) === '1';
     inStorage(() => sessionStorage.removeItem(WORKING_KEY));
-    return killed ? lowerPageLimit(memoryGb) : readPageLimit(memoryGb);
+    if (!killed) return readPageLimit(memoryGb);
+    loweredAtRef.current = Date.now(); // the same file failing again on reopening is the same cause
+    return lowerPageLimit(memoryGb);
   });
   const limitRef = useRef(limit);
-  const loweredAtRef = useRef(-Infinity);
 
   useEffect(() => onReportedError((error) => {
     if (!isDeviceTrouble(error) || Date.now() - loweredAtRef.current < ONE_CAUSE_MS) return;

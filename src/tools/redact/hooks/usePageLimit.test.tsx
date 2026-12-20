@@ -90,6 +90,14 @@ describe('usePageLimit', () => {
       expect(limit).toBe(512 * MB);
     });
 
+    it('takes trouble straight after as the same cause', () => {
+      show();
+      killed();
+      show();
+      trouble();
+      expect(limit).toBe(512 * MB);
+    });
+
     it('does not count a tab that was closed, reloaded, or killed in the background', () => {
       show();
       window.dispatchEvent(new Event('pagehide'));

@@ -15,11 +15,11 @@ describe('drawing that stops', () => {
   let heard: unknown[];
   let stop: () => void;
 
-  function Probe() {
-    drawing = useDrawnPages({ pdfDocument, numPages: 3, pageSizes: [], pageWrapperRefs, limit: 1024 ** 3 });
+  function Probe({ file = pdfDocument }: { file?: PDFDocumentProxy }) {
+    drawing = useDrawnPages({ pdfDocument: file, numPages: 3, pageSizes: [], pageWrapperRefs, limit: 1024 ** 3 });
     return null;
   }
-  const show = () => act(() => render(<Probe />, host));
+  const show = (file?: PDFDocumentProxy) => act(() => render(<Probe file={file} />, host));
   const pass = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 
   beforeEach(() => {
@@ -49,6 +49,14 @@ describe('drawing that stops', () => {
     expect(isDeviceTrouble(heard[0])).toBe(true);
     pass(120_000);
     expect(heard).toHaveLength(1);
+  });
+
+  it('waits afresh for another file opened while pages were still being drawn', () => {
+    show();
+    pass(20_000);
+    show({} as PDFDocumentProxy);
+    pass(20_000);
+    expect(heard).toEqual([]);
   });
 
   it('is not slow work that keeps moving, nor work that is done', () => {
