@@ -5,6 +5,7 @@ import { act } from 'preact/test-utils';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { setScreen } from '../../../test/support/screen.ts';
 import PdfWorkspace from './PdfWorkspace.tsx';
+import { ToolShellContext } from '#shell/ToolShell.tsx';
 import { rememberRecentWhiteoutColor } from '#editor/workspace/preferenceStore.ts';
 import { samplePageColor } from '../lib/whiteoutPageColor.ts';
 // Asserts the is-processing state class; the page overlay has no role or attribute, so it is found by class.
@@ -248,12 +249,32 @@ describe('PdfWorkspace Component', () => {
   it('shows only the offline line when the engine could not load offline', () => {
     host = mountWorkspace({ state: testState(), props: { status: 'error', loadFailure: 'offline-not-ready' } });
     const card = host.querySelector('[role="alert"]')!;
-    expect(card.textContent).toBe(englishSignMessages.pdfOfflineNotReady);
+    expect(card.textContent).toContain(englishSignMessages.pdfOfflineNotReady);
+    expect(card.textContent).not.toContain(englishSignMessages.signingStoppedLabel);
   });
 
   it('keeps the generic error line for any other failed load', () => {
     host = mountWorkspace({ state: testState(), props: { status: 'error', loadFailure: null } });
     expect(host.querySelector('[role="alert"]')!.textContent).toContain(englishSignMessages.pdfMayBeProtectedOrEncrypted);
+  });
+
+  // PDK-144: the toolbar, which holds Replace, never mounts after a failed open, and the saved file is reopened on
+  // every visit, so without this a file that cannot open leaves no way to another one.
+  it.each(['offline-not-ready', null] as const)('a failed open (%s) offers another file', (loadFailure) => {
+    const requestReplace = vi.fn();
+    host = mount(
+      <ToolShellContext.Provider value={{ requestReplace, requestClear: vi.fn() }}>
+        {workspaceTree({ state: testState(), props: { status: 'error', loadFailure } })}
+      </ToolShellContext.Provider>,
+    );
+    act(() => required(host!.querySelector<HTMLButtonElement>('[role="alert"] button'), 'the Replace button').click());
+    expect(requestReplace).toHaveBeenCalledOnce();
+  });
+
+  it('a failed download keeps its message alone: the toolbar is there', () => {
+    host = mountWorkspace({ state: testState(), props: { status: 'editing', errorDetail: 'No room' } });
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain('No room');
+    expect(host.querySelector('[role="alert"] button')).toBeNull();
   });
 
   it('keeps the same rendered page mounted while signing', () => {

@@ -66,6 +66,7 @@ import { fillKeyOf, focusNextFillInput } from '../lib/fill/fillDom.ts';
 import type { FillItem, FillSlot, ReachTarget } from '../lib/fill/fillTypes.ts';
 import fillStyles from './fill/fill.module.css';
 import type { PdfWorkspaceProps } from './pdfWorkspaceProps.ts';
+import { FileActions } from '#shell/ToolShell.tsx';
 
 const DEFAULT_PAGE_GEOMETRY = createPageGeometry({
   cropBox: { x: 0, y: 0, width: PAGE_WIDTH_DEFAULT_PTS, height: PAGE_HEIGHT_DEFAULT_PTS },
@@ -136,11 +137,17 @@ function formDetectionSummary(formRegions: NonNullable<PdfWorkspaceProps['docume
   };
 }
 
-/** MEM-44: when the engine could not load offline the card is that one line; otherwise the usual lead-in. */
-function ErrorCard({ t, errorDetail, offline }: { t: SignMessages; errorDetail: string | null; offline: boolean }) {
-  if (offline && !errorDetail) return <ErrorMessage title="" fullWidth>{t.pdfOfflineNotReady}</ErrorMessage>;
+/**
+ * MEM-44: when the engine could not load offline the card is that one line; otherwise the usual lead-in. A failed open
+ * has no toolbar, so the card carries Replace itself (PDK-144).
+ */
+function ErrorCard({ t, errorDetail, loadFailed, offline }: { t: SignMessages; errorDetail: string | null; loadFailed: boolean; offline: boolean }) {
+  const line = offline && !errorDetail;
   return (
-    <ErrorMessage title={t.signingStoppedLabel} fullWidth>{errorDetail || t.pdfMayBeProtectedOrEncrypted}</ErrorMessage>
+    <ErrorMessage title={line ? '' : t.signingStoppedLabel} fullWidth>
+      {line ? t.pdfOfflineNotReady : errorDetail || t.pdfMayBeProtectedOrEncrypted}
+      {loadFailed && <FileActions />}
+    </ErrorMessage>
   );
 }
 
@@ -678,7 +685,7 @@ export default function PdfWorkspace({
       )}
 
       {/* Error Message */}
-      {(status === 'error' || errorDetail) && <ErrorCard t={t} errorDetail={errorDetail} offline={status === 'error' && loadFailure === 'offline-not-ready'} />}
+      {(status === 'error' || errorDetail) && <ErrorCard t={t} errorDetail={errorDetail} loadFailed={status === 'error'} offline={status === 'error' && loadFailure === 'offline-not-ready'} />}
     </div></CommentNumbersScope>
   );
 }
