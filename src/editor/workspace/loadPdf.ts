@@ -99,6 +99,14 @@ function reportSlowOpen(open: { bytes: number; stage: OpenStage; restored: boole
 }
 
 /**
+ * An open document keeps its loading task for life. Left in place, the task's callback would keep this load, the load the
+ * screen it came from, and that screen the document before it: every file opened in a tab stayed in memory (PDK-165).
+ */
+function forgetLoad(task: PDFDocumentLoadingTask | null) {
+  if (task) Reflect.set(task, 'onProgress', null);
+}
+
+/**
  * Loads a source PDF for either editor with one race guard and one slow-open policy.
  * Tool-specific state is deliberately supplied as callbacks: Sign owns page-size
  * loading and its reducer, while Redact owns its simpler page state.
@@ -244,9 +252,8 @@ export async function loadPdf({
     console.error(error);
     fail(t.loadFailed);
   } finally {
-    limit.stop();
-    watch.stop();
-    reader.stop();
+    for (const running of [limit, watch, reader]) running.stop();
+    forgetLoad(loadingTask);
     if (isCurrent()) setSlowOpen?.(null);
     // The completed, current controller retains its document for the canvas.
     // Every other path (error, replacement, unmount) releases it.

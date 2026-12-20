@@ -185,6 +185,12 @@ describe('loadPdf lifecycle', () => {
     expect(codes.lastIndexOf('doc_ok')).toBeGreaterThan(codes.lastIndexOf('open_new'));
   });
 
+  it('an open document no longer points back at its load, so a file that was replaced can be freed (PDK-165)', async () => {
+    await loadPdf(options());
+    expect(openedTasks()[0].destroyed).toBe(false);
+    expect(openedTasks()[0].onProgress).toBeNull();
+  });
+
   it('destroys the active document when its owner unmounts', async () => {
     const config = options();
 
