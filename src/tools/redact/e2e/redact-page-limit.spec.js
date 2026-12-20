@@ -39,14 +39,17 @@ test('a device that runs short lowers the limit at once and keeps it, and a relo
   expect(await stored(page), 'nothing is remembered while all is well').toBeNull();
   expect(await working(page), 'a file open is noted for this tab').toBe('1');
 
+  // Chromium says how much memory it has (an eighth of it, at most 1 GB); this WebKit is an iPhone that does not (512 MB).
+  const start = await page.evaluate(() => (navigator.deviceMemory ? Math.min(1024 ** 3, (navigator.deviceMemory * 1024 ** 3) / 8) : 512 * 1024 ** 2));
+  await page.reload();
+  await open(page);
+  expect(await stored(page), 'a reload with a file open is not a killed tab').toBeNull();
+
   await page.evaluate(() => sessionStorage.setItem('refuse', '1'));
   await page.reload();
-  expect(await stored(page), 'a reload with a file open is not a killed tab').toBeNull();
   await open(page);
-  await expect.poll(() => stored(page)).not.toBeNull();
+  await expect.poll(() => stored(page), 'one refused page halves the limit').toBe(start / 2);
   const lowered = await stored(page);
-  expect(lowered).toBeGreaterThanOrEqual(128 * 1024 ** 2);
-  expect(lowered).toBeLessThanOrEqual(512 * 1024 ** 2);
 
   await page.evaluate(() => sessionStorage.removeItem('refuse'));
   await page.reload();

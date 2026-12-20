@@ -4,6 +4,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeStroke } from '#editor/model/strokeGeometry.ts';
 import { listDeletableObjects } from '../lib/deleteObjects.js';
+import { snapshotRect } from '../components/DeleteLift.tsx';
 import { DEFAULT_BLUR_STRENGTH } from '#editor/model/blurStrength.ts';
 import { getAppStyle, getRecentWhiteoutColors, rememberAppStyle, rememberRecentWhiteoutColor } from '#editor/workspace/preferenceStore.ts';
 import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
@@ -520,6 +521,30 @@ describe('useRedactEditor over the real reducer', () => {
       click(m.root.querySelector('[data-editor-page-header]')!);
       expect(boxEl().hasAttribute('data-selected')).toBe(false);
       expect(toolbarShown()).toBe(false);
+    });
+  });
+  describe('PDK-165: a page shown by its soft copy while it is drawn again', () => {
+    it('lifts a deleted object off the page itself, never off the copy', async () => {
+      const bytes = new Uint8Array(readFileSync(join(import.meta.dirname, '../../../lib/__fixtures__/num-1.pdf'))).buffer;
+      const [object] = await listDeletableObjects(bytes);
+      m = mountRedactEditor({ numPages: 1, fileBytes: bytes, render: true });
+      const filled = (canvas: HTMLCanvasElement, colour: string) => {
+        canvas.width = 20;
+        canvas.height = 20;
+        const context = canvas.getContext('2d')!;
+        context.fillStyle = colour;
+        context.fillRect(0, 0, 20, 20);
+        return canvas;
+      };
+      const wrapper = m.root.querySelector('[data-page-wrapper]')!;
+      const page = filled(wrapper.querySelector<HTMLCanvasElement>('[data-page-copy] ~ canvas')!, '#00f');
+      const copy = filled(document.createElement('canvas'), '#f00');
+      wrapper.querySelector('[data-page-copy]')!.appendChild(copy);
+      setScreen({ reducedMotion: false });
+      act(() => m.editor().editing.deleteTool.markObject(object));
+      const [lift] = m.editor().editing.deleteTool.lifts;
+      expect(snapshotRect(page, object.rect)).not.toBe(snapshotRect(copy, object.rect));
+      expect(lift.image).toBe(snapshotRect(page, object.rect));
     });
   });
   describe('resetForNewFile', () => {

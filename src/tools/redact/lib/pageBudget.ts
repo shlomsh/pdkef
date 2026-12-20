@@ -29,9 +29,8 @@ const HANDHELD_UNKNOWN_BYTES = MAX_DRAWN_PAGES_BYTES / 2;
  * or tablet at half.
  */
 export function drawnPagesBudget(memoryGb: number | undefined, handheld: boolean): number {
-  const top = handheld ? HANDHELD_UNKNOWN_BYTES : MAX_DRAWN_PAGES_BYTES;
-  if (!memoryGb || !(memoryGb > 0)) return top;
-  return Math.min(top, memoryGb * GB * DEVICE_SHARE);
+  if (!memoryGb || !(memoryGb > 0)) return handheld ? HANDHELD_UNKNOWN_BYTES : MAX_DRAWN_PAGES_BYTES;
+  return Math.min(MAX_DRAWN_PAGES_BYTES, memoryGb * GB * DEVICE_SHARE);
 }
 
 type PageAt = { unitWidth: number; unitHeight: number; cssWidth: number; dpr: number };

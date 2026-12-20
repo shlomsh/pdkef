@@ -16,10 +16,10 @@ describe('drawnPagesBudget', () => {
     expect(drawnPagesBudget(memory, false)).toBe(budget);
   });
 
-  it('is half the limit on a phone or tablet whose browser does not say, and an eighth when it does', () => {
+  it('is half the limit on a phone or tablet whose browser does not say, and an eighth, at most the limit, when it does', () => {
     expect(drawnPagesBudget(undefined, true)).toBe(GB / 2);
     expect(drawnPagesBudget(2, true)).toBe(GB / 4);
-    expect(drawnPagesBudget(16, true)).toBe(GB / 2);
+    expect(drawnPagesBudget(16, true)).toBe(GB);
   });
 
   it('holds the 1 GB Shlomi set in one constant', () => {
