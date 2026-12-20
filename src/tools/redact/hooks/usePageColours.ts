@@ -1,0 +1,37 @@
+import { useCallback, useEffect, useRef } from 'preact/hooks';
+import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
+import type { PercentBox } from '#editor-ui/whiteout/pageColor.ts';
+import type { RedactElement } from '../lib/redactElements.ts';
+import { readColours } from '../lib/unreadColour.ts';
+import type { RedactAction } from '../state/redactState.ts';
+
+/**
+ * RED-51: the page's colour just outside a box, read from that page's canvas. PDK-165: only a page that has been drawn can
+ * be read, so a box placed on one that has not gets its colour here, as soon as the page is drawn.
+ */
+export default function usePageColours({ elements, dispatch, pageWrapperRefs }: {
+  elements: readonly RedactElement[];
+  dispatch: (action: RedactAction) => void;
+  pageWrapperRefs: { current: (HTMLElement | null)[] };
+}) {
+  const paintedRef = useRef(new Set<number>());
+  const elementsRef = useRef(elements);
+  elementsRef.current = elements;
+
+  const samplePage = (pageIndex: number, box: PercentBox) =>
+    (paintedRef.current.has(pageIndex) ? sampleRingColor(pageWrapperRefs.current[pageIndex]?.querySelector('canvas'), box) : null);
+
+  const readWaiting = () => {
+    const colours = readColours(elementsRef.current, (element) => samplePage(element.pageIndex, element));
+    if (colours.size > 0) dispatch({ type: 'COLOURS_READ', colours });
+  };
+  useEffect(readWaiting, [elements]);
+
+  const handlePagePainted = useCallback((index: number) => {
+    paintedRef.current.add(index);
+    readWaiting();
+  }, []);
+  const handlePageReleased = useCallback((index: number) => { paintedRef.current.delete(index); }, []);
+
+  return { samplePage, handlePagePainted, handlePageReleased };
+}

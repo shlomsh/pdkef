@@ -13,6 +13,8 @@ import { dropUnreachable } from './reachability.js';
 import { applyDetailEdits, copyDocumentDetails } from './documentTraces.js';
 import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
 import { strokeInPixels } from '#editor/model/strokeGeometry.ts';
+import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
+import { readColours } from './unreadColour.ts';
 
 /** @typedef {import('./documentTraces.js').DetailEdits} DetailEdits */
 
@@ -100,14 +102,19 @@ function buildStrokeBlur(source, stroke, strength, scale) {
  * Renders one covered page, paints its boxes, and returns the picture as JPEG
  * bytes with the page's geometry.
  */
-async function flattenPage(pdfjsPage, pageElements) {
+async function flattenPage(pdfjsPage, pageElements, onColours) {
   return rasterizePageToJpeg(pdfjsPage, {
-    paint: (ctx, viewport, canvas) => paintBoxes(ctx, viewport, canvas, pageElements),
+    paint: (ctx, viewport, canvas) => paintBoxes(ctx, viewport, canvas, pageElements, onColours),
   });
 }
 
-/** Paints the page's redaction boxes onto its rendered canvas. */
-export function paintBoxes(ctx, viewport, canvas, pageElements) {
+/**
+ * Paints the page's redaction boxes onto its rendered canvas. A whiteout placed before its page was ever drawn has no
+ * colour yet (PDK-165): it is read here, before anything covers the page, and passed to `onColours`.
+ */
+export function paintBoxes(ctx, viewport, canvas, pageElements, onColours) {
+  const colours = readColours(pageElements, (element) => sampleRingColor(canvas, element) ?? '#ffffff');
+  if (colours.size > 0) onColours?.(colours);
   // The page may have rendered below RASTER_SCALE (RED-57 canvas cap).
   const scale = viewport.scale;
 
@@ -115,7 +122,7 @@ export function paintBoxes(ctx, viewport, canvas, pageElements) {
   // page-scoped flatten pass. The registry makes the type decision; this
   // module intentionally only owns PDF-wide canvas/raster orchestration.
   const instructions = pageElements.map((element) =>
-    getElementDefinition(element.type).serialize(element, { redaction: true }),
+    getElementDefinition(element.type).serialize(colours.has(element.id) ? { ...element, color: colours.get(element.id) } : element, { redaction: true }),
   );
 
   const placed = instructions.filter(Boolean).map((instruction) => {
@@ -215,7 +222,7 @@ export async function assemble(sourceDoc, covered, options = {}) {
  * @param {File|Blob|ArrayBuffer} file - The original PDF file, or the bytes the tool read when it was picked (never re-read a File: DEBT-51)
  * @param {Array} elements - Array of redaction box objects { pageIndex, left, top, width, height } in percentages
  * @param {Function} onProgress - Progress callback
- * @param {{ finish?: (doc: PDFDocument) => void, details?: DetailEdits, trace?: import('./exportTrace.ts').ExportTrace }} [options] see `assemble`
+ * @param {{ finish?: (doc: PDFDocument) => void, details?: DetailEdits, trace?: import('./exportTrace.ts').ExportTrace, onColours?: import('./unreadColour.ts').OnColours }} [options] see `assemble`
  * @returns {Promise<{ blob: Blob }>} The processed PDF.
  */
 export async function redactPdf(file, elements, onProgress, options = {}) {
@@ -241,7 +248,7 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
     const pageElements = elements.filter((el) => el.pageIndex === i);
     if (pageElements.length > 0) {
       const pdfjsPage = await pdfjsDoc.getPage(i + 1);
-      covered.set(i, await flattenPage(pdfjsPage, pageElements));
+      covered.set(i, await flattenPage(pdfjsPage, pageElements, options.onColours));
     }
     onProgress?.((i + 1) / pageCount);
     options.trace?.page(i + 1);
@@ -264,10 +271,10 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
  * @param {File|Blob|ArrayBuffer} file
  * @param {Array} elements
  * @param {Function} [onProgress]
- * @param {{ trace?: import('./exportTrace.ts').ExportTrace }} [options]
+ * @param {{ trace?: import('./exportTrace.ts').ExportTrace, onColours?: import('./unreadColour.ts').OnColours }} [options]
  * @returns {Promise<{ blob: Blob }>}
  */
-export async function redactPdfAsPictures(file, elements, onProgress, { trace } = {}) {
+export async function redactPdfAsPictures(file, elements, onProgress, { trace, onColours } = {}) {
   const bytes = await toBytes(file);
   const pdfjs = await getPdfjs();
   trace?.phase('pdfjs_open');
@@ -283,7 +290,7 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace } 
     trace?.phase('pages');
     for (let i = 0; i < pageCount; i++) {
       const pageElements = elements.filter((el) => el.pageIndex === i);
-      const page = await flattenPage(await pdfjsDoc.getPage(i + 1), pageElements);
+      const page = await flattenPage(await pdfjsDoc.getPage(i + 1), pageElements, onColours);
       await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
       onProgress?.((i + 1) / pageCount);
       trace?.page(i + 1);

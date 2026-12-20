@@ -3,6 +3,7 @@ import type { RedactArming } from '../hooks/useRedactArming.ts';
 import type { RedactEditing } from '../hooks/useRedactEditing.ts';
 import type { RedactPages as RedactPagesHook } from '../hooks/useRedactPages.ts';
 import type { RedactFind } from '../hooks/useRedactFind.ts';
+import useDrawnPages from '../hooks/useDrawnPages.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import RedactPage from './RedactPage.tsx';
 
@@ -15,7 +16,9 @@ export default function RedactPages({ state, dispatch, pages, arming, editing, f
   editing: RedactEditing;
   findKit: RedactFind;
 }) {
-  const { tapOutside } = pages;
+  const { tapOutside, pageSizesPt, pageWrapperRefs } = pages;
+  const { numPages, pdfDocument } = state.document;
+  const drawing = useDrawnPages({ pdfDocument, numPages, pageSizes: pageSizesPt, pageWrapperRefs });
   return (
     <div
       className={workspaceStyles['pages-container']}
@@ -23,8 +26,8 @@ export default function RedactPages({ state, dispatch, pages, arming, editing, f
       onTouchEnd={tapOutside.onTouchEnd}
       onTouchCancel={tapOutside.onTouchCancel}
     >
-      {Array.from({ length: state.document.numPages }).map((_, i) => (
-        <RedactPage key={i} index={i} state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} />
+      {Array.from({ length: numPages }).map((_, i) => (
+        <RedactPage key={i} index={i} state={state} dispatch={dispatch} pages={pages} drawing={drawing} arming={arming} editing={editing} findKit={findKit} />
       ))}
     </div>
   );

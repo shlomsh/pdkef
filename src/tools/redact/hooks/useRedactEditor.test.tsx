@@ -320,11 +320,10 @@ describe('useRedactEditor over the real reducer', () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       try {
         vi.setSystemTime(Date.now() + 550);
-        vi.mocked(sampleRingColor).mockClear();
 
         act(() => m.editor().editing.matchPage(id));
-        expect(only()).toMatchObject({ colorMode: 'auto' });
-        expect(sampleRingColor).toHaveBeenCalledTimes(1);
+        // No page is drawn here, so the chosen colour goes and the page's is read once it is (PDK-165).
+        expect(only()).toMatchObject({ color: undefined, colorMode: 'auto' });
 
         undoKey();
         expect(only()).toMatchObject({ color: '#123456', colorMode: 'custom' });
@@ -417,7 +416,7 @@ describe('useRedactEditor over the real reducer', () => {
       arm('whiteout');
       draw('whiteout');
 
-      expect(only()).toMatchObject({ color: '#ffffff', colorMode: 'auto' });
+      expect(only()).toMatchObject({ color: undefined, colorMode: 'auto' });
     });
 
     it('RED-40: a fresh document draws whiteout as auto and starts from the app-wide colour', () => {
@@ -428,7 +427,7 @@ describe('useRedactEditor over the real reducer', () => {
       arm('whiteout');
       draw('whiteout');
 
-      expect(only()).toMatchObject({ color: '#ffffff', colorMode: 'auto' });
+      expect(only()).toMatchObject({ color: undefined, colorMode: 'auto' });
     });
   });
 

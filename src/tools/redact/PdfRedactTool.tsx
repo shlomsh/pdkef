@@ -56,7 +56,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   // starts from are read once, here.
   const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
   const { announcement, isPseudoFullscreen } = state.view;
-  const { file, numPages, pdfDocument, sizedPageCount, status } = state.document;
+  const { file, numPages, pdfDocument, status } = state.document;
   const setAnnouncement = (message: string) => dispatch({ type: 'ANNOUNCED', message });
   useHoldUpdate(status === 'redacting'); // finishPhase 'exporting' is this same state
 
@@ -68,7 +68,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   });
 
   const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailure, slowOpen, reloadToRetry } = useRedactFileSession({
-    state, dispatch, setAnnouncement, setNeedsUnlock, renderedPageNumbersRef: pages.renderedPageNumbersRef,
+    state, dispatch, setAnnouncement, setNeedsUnlock,
     resetForNewFile: () => editor.resetForNewFile(), offlineNotReady: shell.offlineNotReady,
   });
 
@@ -121,7 +121,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
           data-processing={status === 'redacting' || undefined}
           data-pseudo-fullscreen={isPseudoFullscreen || undefined}
           aria-busy={status === 'redacting'}
-          data-redact-workspace-ready={numPages > 0 && sizedPageCount === numPages ? 'true' : 'false'}
+          data-redact-workspace-ready={numPages > 0 && pages.pageSizesPt.length === numPages ? 'true' : 'false'}
         >
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}

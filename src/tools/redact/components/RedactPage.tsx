@@ -8,6 +8,7 @@ import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactArming } from '../hooks/useRedactArming.ts';
 import type { RedactEditing } from '../hooks/useRedactEditing.ts';
 import type { RedactPages } from '../hooks/useRedactPages.ts';
+import type { DrawnPages } from '../hooks/useDrawnPages.ts';
 import type { RedactFind } from '../hooks/useRedactFind.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import styles from '../PdfRedactTool.module.css';
@@ -15,15 +16,17 @@ import RedactPageBoxes from './RedactPageBoxes.tsx';
 import DeletableObjectOverlay from './DeletableObjectOverlay.tsx';
 import DeleteLift from './DeleteLift.tsx';
 import DeleteMarquee from './DeleteMarquee.tsx';
+import PagePaper from './PagePaper.tsx';
 import FindHighlights from './FindHighlights.tsx';
 import BrushLayer from './BrushLayer.tsx';
 
 /** One page card: its header, the page canvas, and every layer drawn over it. */
-export default function RedactPage({ index: i, state, dispatch, pages, arming, editing, findKit }: {
+export default function RedactPage({ index: i, state, dispatch, pages, drawing, arming, editing, findKit }: {
   index: number;
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   pages: RedactPages;
+  drawing: DrawnPages;
   arming: RedactArming;
   editing: RedactEditing;
   findKit: RedactFind;
@@ -33,7 +36,8 @@ export default function RedactPage({ index: i, state, dispatch, pages, arming, e
   const { activeStyle, activeColor, activeBlurStrength, brush, drawingState } = state.tool;
   const { peekAll, brushKind } = arming;
   const { deleteTool } = editing;
-  const { find, pageSizesPt } = findKit;
+  const { find } = findKit;
+  const { pageSizesPt } = pages;
   const t = useRedactMessages();
   const editorText = useRedactEditorMessages();
   return (
@@ -63,11 +67,16 @@ export default function RedactPage({ index: i, state, dispatch, pages, arming, e
           cursor: activeStyle && activeStyle !== 'delete' ? 'crosshair' : 'default',
         }}
       >
-        <PdfPageCanvas
-          pdfDocument={(!peekAll && deleteTool.deletePreviews.get(i)) || pdfDocument}
-          pageNum={!peekAll && deleteTool.deletePreviews.has(i) ? 1 : i + 1}
-          onViewportReady={pages.handlePageViewportReady}
-        />
+        <PagePaper index={i} size={pageSizesPt[i] ?? pageSizesPt.find(Boolean)} drawn={drawing.drawn.has(i)} onPainted={pages.handlePagePainted} onReleased={pages.handlePageReleased}>
+          {drawing.drawn.has(i) && (
+            <PdfPageCanvas
+              pdfDocument={(!peekAll && deleteTool.deletePreviews.get(i)) || pdfDocument}
+              pageNum={!peekAll && deleteTool.deletePreviews.has(i) ? 1 : i + 1}
+              softer={drawing.softer.has(i)}
+              onPaintFailed={() => drawing.handlePaintFailed(i)}
+            />
+          )}
+        </PagePaper>
 
         <RedactPageBoxes index={i} state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} pageSizesPt={pageSizesPt} />
 

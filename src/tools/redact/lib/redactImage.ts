@@ -4,13 +4,14 @@ import { imageRotation, jpegAsStored, pngAsStored } from '#lib/images/imagePage.
 import { RASTER_JPEG_QUALITY } from '#editor/adapters/pdf/rasterPage.js';
 import { paintBoxes } from './redact.js';
 import { isDeleteElement, type RedactElement } from './redactElements.ts';
+import type { OnColours } from './unreadColour.ts';
 
 /**
  * RED-77: draws the opened picture at its own pixel size, paints the Blur, Blackout and Whiteout boxes on it with
  * the same code the PDF export uses, and encodes it as the picture's own type. Uncovered pixels are the picture's
  * own (PNG is lossless); Delete elements are ignored (a picture has no text to remove).
  */
-export async function redactImage(source: { bytes: ArrayBuffer | Uint8Array; type: 'image/png' | 'image/jpeg' }, elements: RedactElement[]): Promise<Blob> {
+export async function redactImage(source: { bytes: ArrayBuffer | Uint8Array; type: 'image/png' | 'image/jpeg' }, elements: RedactElement[], onColours?: OnColours): Promise<Blob> {
   // The editor shows a JPEG upright through its EXIF orientation (as page /Rotate, never mirrored), so decode the
   // pixels as stored and rotate them by the same angle: the saved picture is the one the person marked up. The tag is
   // cleared before decoding because Chrome now reads `imageOrientation: 'none'` as 'from-image' and would turn it twice.
@@ -35,6 +36,6 @@ export async function redactImage(source: { bytes: ArrayBuffer | Uint8Array; typ
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   bitmap.close();
 
-  paintBoxes(ctx, { width: canvas.width, height: canvas.height, scale: 1 }, canvas, elements.filter((el) => !isDeleteElement(el)));
+  paintBoxes(ctx, { width: canvas.width, height: canvas.height, scale: 1 }, canvas, elements.filter((el) => !isDeleteElement(el)), onColours);
   return canvasToBlob(canvas, source.type, source.type === 'image/jpeg' ? RASTER_JPEG_QUALITY : undefined);
 }

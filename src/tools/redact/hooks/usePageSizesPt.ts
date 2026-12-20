@@ -1,60 +1,50 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { isDeleteElement, type RedactElement } from '../lib/redactElements.ts';
 
 export interface PageSizePt { width: number; height: number }
 
-/**
- * RED-52: whether the island needs page sizes at all. Every box and stroke
- * does (a blur's radius, a stroke's round brush, a box's arrow-key move), and
- * so does an armed brush; a delete mark does not. A document with nothing
- * drawn reads nothing.
- */
-export function needsPageSizes(elements: readonly RedactElement[], brushArmed: boolean): boolean {
-  return brushArmed || elements.some((el) => !isDeleteElement(el));
-}
+/** One entry a page, undefined for a page whose size could not be read; empty until every page has been asked. */
+export type PageSizesPt = readonly (PageSizePt | undefined)[];
+
+const NONE: PageSizesPt = [];
 
 /**
- * RED-24: each page's size in PDF points, as displayed (rotation applied),
- * so a blur box can size its on-screen blur from its own height in points,
- * the same way the export does. RED-32 adds the width, so a brush stroke is
- * round on a Letter page and an A4 page alike, and RED-43's arrow keys move a
- * box by points. Read only once `enabled` (`needsPageSizes` above); pdf.js has
- * already loaded the pages to draw them, so this costs no parsing.
+ * Each page's size in PDF points, as displayed (rotation applied). PDK-165: a page that is not drawn holds its place with
+ * it, so every page is asked, its size only. RED-24 sizes a blur from its own height in points, RED-32 keeps a brush
+ * stroke round on any page, and RED-43's arrow keys move a box by points.
  */
-export default function usePageSizesPt(
-  pdfDocument: PDFDocumentProxy | null,
-  numPages: number,
-  enabled: boolean,
-): readonly PageSizePt[] {
-  const [read, setRead] = useState<{ document: PDFDocumentProxy | null; sizes: PageSizePt[] }>({ document: null, sizes: [] });
+export default function usePageSizesPt(pdfDocument: PDFDocumentProxy | null, numPages: number): PageSizesPt {
+  const [read, setRead] = useState<{ document: PDFDocumentProxy | null; sizes: PageSizesPt }>({ document: null, sizes: NONE });
 
   useEffect(() => {
-    if (!enabled || !pdfDocument || read.document === pdfDocument) return;
+    if (!pdfDocument) return;
     let current = true;
-    (async () => {
-      const sizes: PageSizePt[] = [];
-      try {
-        for (let pageIndex = 0; pageIndex < numPages; pageIndex += 1) {
-          const page = await pdfDocument.getPage(pageIndex + 1);
+    void (async () => { // reason: each page's read catches and reports its own failure
+      const sizes: (PageSizePt | undefined)[] = [];
+      let reported = false;
+      for (let pageNum = 1; pageNum <= numPages; pageNum += 1) {
+        try {
+          const page = await pdfDocument.getPage(pageNum);
           const { width, height } = page.getViewport({ scale: 1 });
           sizes.push({ width, height });
+        } catch (error) {
+          if (!current) return;
+          if (!reported) reportError('redact', error, 'read_page_sizes');
+          reported = true;
+          // Without a size the page holds the first page's place, a blur box draws its plain fraction, a stroke assumes
+          // a Letter page, and the arrow keys leave a box where it is; the export is unaffected.
+          console.error('Redact could not read a page size', error);
+          sizes.push(undefined);
         }
-      } catch (error) {
         if (!current) return;
-        reportError('redact', error, 'read_page_sizes');
-        // Without a size a blur box draws its plain fraction, as it did
-        // before RED-24, a stroke assumes a Letter page, and the arrow keys
-        // leave a box where it is; the export is unaffected.
-        console.error('Redact could not read a page size', error);
       }
-      if (current) setRead({ document: pdfDocument, sizes });
+      setRead({ document: pdfDocument, sizes });
     })();
     return () => {
       current = false;
     };
-  }, [pdfDocument, numPages, enabled, read.document]);
+  }, [pdfDocument, numPages]);
 
-  return read.document === pdfDocument ? read.sizes : [];
+  return read.document === pdfDocument ? read.sizes : NONE;
 }

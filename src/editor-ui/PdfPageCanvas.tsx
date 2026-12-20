@@ -5,23 +5,33 @@ import { getPdfRenderContext } from '#lib/pdf/pdfRender.js';
 import { bucketWidth, pageRenderScale } from '#editor/adapters/pdf/pageRenderScale.js';
 import workspaceStyles from './Workspace.module.css';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+
+/** The browser gave no drawing surface for a page: the device is out of room for canvases. */
+class PageCanvasRefused extends DocumentError {
+  constructor({ softer }: { softer: boolean }) {
+    super('PageCanvasRefused', 'the browser gave no canvas for a page', { softer });
+  }
+}
 
 // Dedicated canvas rendering component for clean lifecycles and race-free layout paints
 export default function PdfPageCanvas({
   pdfDocument,
   pageNum,
   pageGeometry,
-  onViewportReady,
+  softer = false,
+  onPaintFailed,
 }: {
   pdfDocument: PDFDocumentProxy | null;
   pageNum: number;
   pageGeometry?: PageGeometry;
-  /** Optional consumer signal emitted once this canvas has its final layout
-   * dimensions. Redact uses it to release static content after a saved
-   * multi-page workspace has stopped growing; callers that omit it retain the
-   * existing rendering behavior. */
-  onViewportReady?: (pageNum: number) => void;
+  /** Draws at the lowest scale instead of the one that fits the screen, for a device that could not draw it sharply. */
+  softer?: boolean;
+  /** Called when the page could not be drawn, the device refusing a canvas included. Only Redact passes it (PDK-165). */
+  onPaintFailed?: () => void;
 }) {
+  const paintFailedRef = useRef(onPaintFailed);
+  paintFailedRef.current = onPaintFailed;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   // Set once the visible canvas has painted anything at all. A later render
   // (a fresh delete preview replacing the source document, most often) then
@@ -59,7 +69,7 @@ export default function PdfPageCanvas({
           scale: pageRenderScale({
             unitWidth: unit.width,
             unitHeight: unit.height,
-            cssWidth: bucket,
+            cssWidth: softer ? 0 : bucket,
             dpr: window.devicePixelRatio,
           }),
           rotation,
@@ -69,9 +79,9 @@ export default function PdfPageCanvas({
         const renderTarget = isRepaint ? document.createElement('canvas') : canvas;
         renderTarget.width = viewport.width;
         renderTarget.height = viewport.height;
-        if (!isRepaint) onViewportReady?.(pageNum);
 
         const context = getPdfRenderContext(renderTarget);
+        if (!context && paintFailedRef.current) throw new PageCanvasRefused({ softer });
         if (!context || !active) return;
         try {
           renderTask = page.render({ canvasContext: context, canvas: renderTarget, viewport });
@@ -89,7 +99,9 @@ export default function PdfPageCanvas({
           canvas.height = renderTarget.height;
           const visibleContext = getPdfRenderContext(canvas);
           visibleContext?.drawImage(renderTarget, 0, 0);
-          onViewportReady?.(pageNum);
+          // Copied, so its pixels can go now; left alone, the browser held them as long as the page (PDK-165).
+          renderTarget.width = 0;
+          renderTarget.height = 0;
         }
         paintedRef.current = true;
         // Lets anything laid over the page wait for the drawing it depends
@@ -101,6 +113,7 @@ export default function PdfPageCanvas({
         if (active && !pdfDocument.loadingTask?.destroyed && (!(err instanceof Error) || err.name !== 'RenderingCancelledException')) {
           reportError('pdf_render', err, 'render_page');
           console.error(`Error rendering page ${pageNum}:`, err);
+          paintFailedRef.current?.();
         }
       }
     };
@@ -111,7 +124,7 @@ export default function PdfPageCanvas({
       renderTask?.cancel?.();
       page?.cleanup?.();
     };
-  }, [pdfDocument, pageNum, pageGeometry?.rotation, onViewportReady, widthBucket]);
+  }, [pdfDocument, pageNum, pageGeometry?.rotation, softer, widthBucket]);
 
   // Declared after the paint effect on purpose: on mount that effect has
   // already recorded the width it paints for, so the first measurement here

@@ -6,29 +6,23 @@ import type { FindMatch } from '../lib/find/types.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import useFind from './useFind.ts';
-import usePageSizesPt, { needsPageSizes } from './usePageSizesPt.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
 
 /**
  * RED-02: find and redact. Every box of every chosen match (one per line the
  * match covers) is added as one history entry, so one Undo takes back a whole
- * "Redact all". Also reads the page sizes (RED-52) the boxes' arrow keys and
- * the brush need, because both ride on the same document reads.
+ * "Redact all".
  */
-export default function useRedactFind({ state, setAnnouncement, commands, brushArmed }: {
+export default function useRedactFind({ state, setAnnouncement, commands }: {
   state: RedactState;
   setAnnouncement: (message: string) => void;
   commands: RedactEditing['commands'];
-  brushArmed: boolean;
 }) {
   const { elements } = state.edits;
   const t = useRedactMessages();
   const { pdfDocument, numPages } = state.document;
   const { activeBlurStrength } = state.tool;
   const find = useFind(pdfDocument, numPages, elements);
-  // RED-52: reading sizes only for blur left whiteout and blackout boxes deaf
-  // to the arrow keys; needsPageSizes names everything that needs them.
-  const pageSizesPt = usePageSizesPt(pdfDocument, numPages, needsPageSizes(elements, brushArmed));
 
   const redactMatches = (matches: FindMatch[]) => {
     if (matches.length === 0) return;
@@ -59,7 +53,7 @@ export default function useRedactFind({ state, setAnnouncement, commands, brushA
     find.setCurrentId(nextId);
   };
 
-  return { find, pageSizesPt, redactMatches };
+  return { find, redactMatches };
 }
 
 export type RedactFind = ReturnType<typeof useRedactFind>;

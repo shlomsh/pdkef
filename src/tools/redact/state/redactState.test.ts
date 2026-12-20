@@ -68,7 +68,7 @@ describe('loading a file', () => {
     expect(s.tool.activeStyle).toBeNull();
     expect(s.selection).toEqual({ activeBoxId: null, selectedBoxId: null });
     expect(s.document).toMatchObject({
-      file, pdfDocument: null, numPages: 0, sizedPageCount: 0, errorDetail: null, progress: 0,
+      file, pdfDocument: null, numPages: 0, errorDetail: null, progress: 0,
       exportCancelled: false, showWelcomeTip: false, restoredWithWork: true,
     });
     expect(s.tool).toMatchObject({ carried: { whiteoutColor: '#ff0000' }, brush: { mode: 'brush', size: 30 }, activeColor: '#ff0000', activeBlurStrength: 0.9 });
@@ -112,11 +112,18 @@ describe('loading a file', () => {
     const s = run(fresh(), { type: 'DOCUMENT_READY', pdfDocument, numPages: 3 });
     expect(s.document).toMatchObject({ pdfDocument, numPages: 3 });
   });
+});
 
-  it('PAGE_SIZED records how many canvases know their size, and is a no-op when unchanged', () => {
-    const s = redactReducer(fresh(), { type: 'PAGE_SIZED', sizedPageCount: 2 });
-    expect(s.document.sizedPageCount).toBe(2);
-    expect(redactReducer(s, { type: 'PAGE_SIZED', sizedPageCount: 2 })).toBe(s);
+describe('COLOURS_READ', () => {
+  const waiting = { ...box('a'), type: 'whiteout', colorMode: 'auto', color: undefined } as RedactElement;
+  it('fills in a colour that was not read yet, without an edit: no history, and a saved export stays good', () => {
+    const before = run(fresh(), addCommit([waiting, { ...waiting, id: 'b', color: '#111111' } as RedactElement]), { type: 'EXPORT_SAVED', saved: { blob, name: 'x' } });
+    const s = redactReducer(before, { type: 'COLOURS_READ', colours: new Map([['a', '#fafafa'], ['b', '#fafafa'], ['gone', '#fafafa']]) });
+    expect(s.edits.elements.map((el) => (el as { color?: string }).color)).toEqual(['#fafafa', '#111111']);
+    expect(s.edits.documentRevision).toBe(before.edits.documentRevision);
+    expect(s.edits.history).toBe(before.edits.history);
+    expect(s.finish).toBe(before.finish);
+    expect(redactReducer(s, { type: 'COLOURS_READ', colours: new Map([['a', '#000000']]) })).toBe(s);
   });
 });
 

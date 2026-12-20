@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { MAX_DRAWN_PAGES_BYTES, drawnPageBytes, drawnPagesBudget, pagesToDraw } from './pageBudget.ts';
+
+const GB = 1024 ** 3;
+const upTo = (count: number, from = 0) => Array.from({ length: count }, (_, i) => from + i);
+const sorted = (pages: ReadonlySet<number>) => [...pages].sort((a, b) => a - b);
+
+describe('drawnPagesBudget', () => {
+  it.each([
+    ['an eighth of the device', 4, GB / 2],
+    ['the limit on 8 GB', 8, GB],
+    ['never past the limit', 32, GB],
+    ['half the limit when the browser does not say', undefined, GB / 2],
+    ['half the limit for a figure that makes no sense', 0, GB / 2],
+  ])('is %s', (_label, memory, budget) => {
+    expect(drawnPagesBudget(memory)).toBe(budget);
+  });
+
+  it('holds the 1 GB Shlomi set in one constant', () => {
+    expect(MAX_DRAWN_PAGES_BYTES).toBe(GB);
+  });
+});
+
+describe('drawnPageBytes', () => {
+  const a4 = { unitWidth: 595, unitHeight: 842 };
+  it('grows with the width a page is shown at and with a denser screen', () => {
+    const narrow = drawnPageBytes({ ...a4, cssWidth: 900, dpr: 1 });
+    expect(drawnPageBytes({ ...a4, cssWidth: 1300, dpr: 1 })).toBeGreaterThan(narrow);
+    expect(drawnPageBytes({ ...a4, cssWidth: 900, dpr: 2 })).toBeGreaterThan(narrow * 3);
+  });
+
+  it('is about 40 MB for the largest page a screen draws', () => {
+    expect(drawnPageBytes({ ...a4, cssWidth: 1300, dpr: 2 }) / 1024 ** 2).toBeCloseTo(40, 0);
+  });
+});
+
+describe('pagesToDraw', () => {
+  const plan = (over: Partial<Parameters<typeof pagesToDraw>[0]>) =>
+    sorted(pagesToDraw({ costs: upTo(100).map(() => 10), shown: { first: 0, last: 0 }, drawn: new Set(), budget: 100, ...over }));
+
+  it('draws every page of a file that fits, wherever the person is', () => {
+    expect(plan({ costs: upTo(10).map(() => 10), shown: { first: 7, last: 8 } })).toEqual(upTo(10));
+  });
+
+  it('opens a long file with only the pages in view and their neighbours', () => {
+    expect(plan({})).toEqual([0, 1, 2]);
+    expect(plan({ shown: { first: 50, last: 51 } })).toEqual([48, 49, 50, 51, 52, 53]);
+  });
+
+  it('keeps the pages already drawn while they fit', () => {
+    expect(plan({ shown: { first: 3, last: 3 }, drawn: new Set([0, 1, 2]) })).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('lets go of the page farthest from the view first', () => {
+    const drawn = new Set(upTo(10));
+    expect(plan({ shown: { first: 9, last: 9 }, drawn })).toEqual(upTo(10, 2));
+  });
+
+  it('counts each page at its own cost', () => {
+    const costs = upTo(100).map((page) => (page === 5 ? 60 : 10));
+    expect(plan({ costs, shown: { first: 9, last: 9 }, drawn: new Set(upTo(9)) })).toEqual(upTo(6, 6));
+  });
+
+  it('always draws the pages on screen and their neighbours, even past the budget', () => {
+    expect(plan({ budget: 1, shown: { first: 20, last: 22 }, drawn: new Set([19, 2]) })).toEqual(upTo(7, 18));
+  });
+
+  it('asks for the same pages again once they are drawn', () => {
+    const shown = { first: 30, last: 31 };
+    const once = plan({ shown, drawn: new Set(upTo(25)) });
+    expect(plan({ shown, drawn: new Set(once) })).toEqual(once);
+  });
+
+  it('stays near the view until the page sizes are known', () => {
+    expect(plan({ costs: null, count: 2 })).toEqual([0, 1]);
+    expect(plan({ costs: null, count: 40, shown: { first: 5, last: 5 } })).toEqual([3, 4, 5, 6, 7]);
+  });
+});

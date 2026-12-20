@@ -33,6 +33,7 @@ import type { RedactToolType } from '#editor/model/editorModel.ts';
 import type { BrushSettings } from '../components/BrushControls.tsx';
 import type { FinishPhase } from '../lib/finishState.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
+import { hasUnreadColour } from '../lib/unreadColour.ts';
 import type { DetailEdit, DetailEdits } from '../lib/documentTraces.js';
 
 export type RedactStatus = 'idle' | 'loading' | 'editing' | 'redacting' | 'error';
@@ -66,8 +67,6 @@ export interface RedactState {
     file: File | null;
     numPages: number;
     pdfDocument: PDFDocumentProxy | null;
-    /** How many page canvases have reported their real size. */
-    sizedPageCount: number;
     status: RedactStatus;
     /** A recoverable export failure; a failed load uses `status: 'error'`. */
     errorDetail: string | null;
@@ -140,7 +139,6 @@ export function initialRedactState(init: RedactInitialValues): RedactState {
       file: null,
       numPages: 0,
       pdfDocument: null,
-      sizedPageCount: 0,
       status: 'idle',
       errorDetail: null,
       progress: 0,
@@ -209,9 +207,10 @@ export type RedactAction =
   | { type: 'DOCUMENT_READY'; pdfDocument: PDFDocumentProxy; numPages: number }
   | { type: 'FILE_LOADED' }
   | { type: 'FILE_LOAD_FAILED' }
-  | { type: 'PAGE_SIZED'; sizedPageCount: number }
   // Edits
   | ({ type: 'EDIT_COMMITTED' } & EditCommit<RedactElement>)
+  /** Colours read from their page for whiteouts placed before it was drawn (unreadColour.ts), by element id. */
+  | { type: 'COLOURS_READ'; colours: ReadonlyMap<string, string> }
   | { type: 'PLACE_REMOVED'; entry: PlaceHistoryEntry }
   | { type: 'DETAIL_EDITED'; id: string; edit: DetailEdit }
   | { type: 'DETAIL_RESTORED'; id: string }
@@ -402,7 +401,6 @@ function documentForNewFile(document: RedactState['document'], action: Extract<R
     file: action.file,
     pdfDocument: null,
     numPages: 0,
-    sizedPageCount: 0,
     errorDetail: null,
     progress: 0,
     exportCancelled: false,
@@ -430,6 +428,17 @@ function picturesReducer(state: RedactState, action: Extract<RedactAction, { typ
     case 'EXPORT_PICTURES_DECLINED':
       return state.finish.picturesOffer === null ? state : withFinish(state, { picturesOffer: null });
   }
+}
+
+/** Not an edit: no history entry, and the revision stays, so a running or finished export is still this document's. */
+function withColours(state: RedactState, colours: ReadonlyMap<string, string>): RedactState {
+  const read = (el: RedactElement) => (hasUnreadColour(el) ? colours.get(el.id) : undefined);
+  if (!state.edits.elements.some(read)) return state;
+  const elements = state.edits.elements.map((el) => {
+    const color = read(el);
+    return color === undefined ? el : { ...el, color };
+  });
+  return withEdits(state, { elements });
 }
 
 export function redactReducer(state: RedactState, action: RedactAction): RedactState {
@@ -465,9 +474,6 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
       return withDocument(state, { status: 'editing' });
     case 'FILE_LOAD_FAILED':
       return withDocument(state, { status: 'error' });
-    case 'PAGE_SIZED':
-      if (state.document.sizedPageCount === action.sizedPageCount) return state;
-      return withDocument(state, { sizedPageCount: action.sizedPageCount });
 
     case 'EDIT_COMMITTED': {
       const elements = applyEdit(state.edits.elements, action.edit);
@@ -486,6 +492,7 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
         selection,
       };
     }
+    case 'COLOURS_READ': return withColours(state, action.colours);
     case 'PLACE_REMOVED':
       return {
         ...state,

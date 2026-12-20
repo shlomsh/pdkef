@@ -94,6 +94,14 @@ describe('redactImage', () => {
       expect(at(await pixels(out), 5, 5), 'whiteout colour').toEqual([0, 255, 0, 255]);
     }
 
+    { // PDK-165: a Whiteout whose page was never drawn has no colour yet. It takes the page's, never black, and says which.
+      const read: [string, string][] = [];
+      const unread = box('whiteout', 60, 25, 20, 50, { color: undefined, colorMode: 'auto' });
+      const out = await redactImage({ bytes, type: 'image/png' }, [unread, box('blackout', 0, 0, 10, 10)], (colours) => read.push(...colours));
+      expect(Array.from((await pixels(out)).data.slice((10 * W + 28) * 4, (10 * W + 28) * 4 + 4)), 'unread whiteout').toEqual([0, 0, 255, 255]);
+      expect(read, 'the colours it read').toEqual([['whiteout', '#0000ff']]);
+    }
+
     { // A Delete element changes nothing.
       const out = await redactImage({ bytes, type: 'image/png' }, [box('delete', 0, 0, 100, 100)]);
       expect(Array.from((await pixels(out)).data), 'a delete changes no pixel').toEqual(Array.from(before.data));

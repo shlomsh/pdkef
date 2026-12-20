@@ -23,7 +23,7 @@ async function openDocument() {
 }
 
 function Sizes({ document }: { document: PDFDocumentProxy }) {
-  usePageSizesPt(document, PAGES, true);
+  usePageSizesPt(document, PAGES);
   return null;
 }
 

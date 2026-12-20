@@ -171,7 +171,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
         picture, source: sourceBytes, elements,
         removedPlaces: overrides.removedPlaces ?? selectRemovedPlaces(state),
         details: overrides.details ?? selectDetailEdits(state),
-        pictures, trace,
+        pictures, trace, onColours: (colours) => { if (run.isCurrent()) dispatch({ type: 'COLOURS_READ', colours }); },
         onProgress: (progress) => { if (run.isCurrent()) dispatch({ type: 'EXPORT_PROGRESS', progress }); },
       });
       if (!run.isCurrent()) return null;

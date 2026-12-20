@@ -19,7 +19,7 @@ import { deleteObjectsFromPdf } from './deleteObjects.js';
  * @param {Array} elements Redact tool elements; `type: 'delete'` ones carry
  *   `start`/`end` from `pdfObjects.js`, everything else is a redaction box
  * @param {(progress: number) => void} [onProgress]
- * @param {{ finish?: (doc: import('@cantoo/pdf-lib').PDFDocument) => void, details?: import('./documentTraces.js').DetailEdits, trace?: import('./exportTrace.ts').ExportTrace }} [options]
+ * @param {{ finish?: (doc: import('@cantoo/pdf-lib').PDFDocument) => void, details?: import('./documentTraces.js').DetailEdits, trace?: import('./exportTrace.ts').ExportTrace, onColours?: import('./unreadColour.ts').OnColours }} [options]
  *   RED-59: `finish` edits the output document before the details edits are
  *   applied; `details` (DetailEdits, default none) is what the person altered
  *   or deleted. `finish` runs on the first pass only (Delete when there are

@@ -29,7 +29,7 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
     state, dispatch, setAnnouncement, fileBytes, pageWrapperRefs: pages.pageWrapperRefs,
     samplePage: pages.samplePage, arming,
   });
-  const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, brushArmed: arming.brushKind !== null });
+  const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands });
 
   const resetForNewFile = () => {
     editing.deleteTool.clearLifts();

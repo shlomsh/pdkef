@@ -5,7 +5,7 @@ import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactArming } from '../hooks/useRedactArming.ts';
 import type { RedactEditing } from '../hooks/useRedactEditing.ts';
 import type { RedactPages } from '../hooks/useRedactPages.ts';
-import type { RedactFind } from '../hooks/useRedactFind.ts';
+import type { PageSizesPt } from '../hooks/usePageSizesPt.ts';
 import RedactBox from './RedactBox.tsx';
 
 /**
@@ -19,7 +19,7 @@ export default function RedactPageBoxes({ index, state, dispatch, pages, arming,
   pages: RedactPages;
   arming: RedactArming;
   editing: RedactEditing;
-  pageSizesPt: RedactFind['pageSizesPt'];
+  pageSizesPt: PageSizesPt;
 }) {
   const { elements } = state.edits;
   const { selectedBoxId } = state.selection;

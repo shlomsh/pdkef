@@ -2,7 +2,8 @@ import { useEffect } from 'preact/hooks';
 import { uniqueId } from '#editor/model/ids.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { useEyedropper } from '#editor-ui/whiteout/pageSampling.ts';
-import { autoColorChanges, type PercentBox } from '#editor-ui/whiteout/pageColor.ts';
+import type { PercentBox } from '#editor-ui/whiteout/pageColor.ts';
+import { pageColourChanges } from '../lib/unreadColour.ts';
 import type { ElementUpdateKind } from '#editor/model/updateKind.ts';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
 import { isDeleteElement, type RedactElement } from '../lib/redactElements.ts';
@@ -98,7 +99,7 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
     uniqueId,
     commands,
     select: (id) => dispatch({ type: 'BOX_SELECTED', id }),
-    derive: (element, changes) => (isDeleteElement(element) ? {} : autoColorChanges(element, changes as Partial<typeof element>, samplePage)),
+    derive: (element, changes) => (isDeleteElement(element) ? {} : pageColourChanges(element, changes as Partial<typeof element>, samplePage)),
   });
   const { unlinkFromGroup, clearPageOptions } = linkedBoxes;
   // The trail names what the edit was: a patch that reaches width or height is a resize, one that

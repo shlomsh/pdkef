@@ -25,9 +25,9 @@ describe('drawnBoxElement', () => {
     expect(sampled).toEqual([[2, patch]]);
   });
 
-  it('falls back to white when the page cannot be sampled', () => {
-    expect(build('whiteout', { samplePage: () => undefined })).toMatchObject({ color: '#ffffff', colorMode: 'auto' });
-    expect(build('whiteout')).toMatchObject({ color: '#ffffff', colorMode: 'auto' });
+  it('leaves the colour to be read later when the page cannot be read yet (PDK-165)', () => {
+    expect(build('whiteout', { samplePage: () => undefined })).toMatchObject({ color: undefined, colorMode: 'auto' });
+    expect(build('whiteout')).toMatchObject({ color: undefined, colorMode: 'auto' });
   });
 
   it('places nothing for a press that drew nothing, and never samples the page', () => {

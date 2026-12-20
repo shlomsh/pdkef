@@ -177,6 +177,11 @@
   flex-shrink: 0;
 }
 
+/* PDK-165: holds a page's place, drawn or not. The canvas may round to a fraction of a pixel taller; the place never moves. */
+.page-paper {
+  min-height: 0;
+}
+
 /* A saved Redact workspace can be dozens of canvas pages long. pdf.js gives
    each canvas its final dimensions independently, so content after the
    workspace would otherwise become visible and then step downward during a

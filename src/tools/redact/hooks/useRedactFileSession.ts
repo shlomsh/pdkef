@@ -27,12 +27,11 @@ function isRedactElement(value: unknown): value is RedactElement {
  * the file just left (the Delete tool's lifts, the Find panel), which live in hooks
  * declared after this one.
  */
-export default function useRedactFileSession({ state, dispatch, setAnnouncement, setNeedsUnlock, renderedPageNumbersRef, resetForNewFile, offlineNotReady }: {
+export default function useRedactFileSession({ state, dispatch, setAnnouncement, setNeedsUnlock, resetForNewFile, offlineNotReady }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   setNeedsUnlock: (kind: NeedsUnlockKind | null) => void;
-  renderedPageNumbersRef: { current: Set<number> };
   resetForNewFile: () => void;
   /** The shell's "not ready offline" line, in the island's language. */
   offlineNotReady: string;
@@ -58,7 +57,6 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
     initialize: ({ file: selected, preset, restored }) => {
       setNeedsUnlock(null);
       openingBytes.current = selected.size;
-      renderedPageNumbersRef.current = new Set();
       // A lift from the last file must never show over this one, and a new file starts clean:
       // RED-39: no tool armed, nothing selected, Find closed with its term.
       resetForNewFile();

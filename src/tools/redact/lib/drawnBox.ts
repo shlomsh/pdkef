@@ -16,7 +16,8 @@ export const BLACKOUT_COLOR = '#000000';
  * do nothing at all.
  *
  * RED-51: a whiteout takes the page's own colour (a synchronous read of the
- * canvas, inside this one-shot commit) and keeps following it. `samplePage` and
+ * canvas, inside this one-shot commit) and keeps following it;
+ * a page that cannot be read yet leaves it without one (unreadColour.ts). `samplePage` and
  * `newId` are only called for a box that is placed.
  */
 export function drawnBoxElement({ newId, pageIndex, type, patch, blurStrength, samplePage }: {
@@ -30,7 +31,7 @@ export function drawnBoxElement({ newId, pageIndex, type, patch, blurStrength, s
   if (!patch || patch.width <= 1 || patch.height <= 1) return null;
   return {
     id: newId(), pageIndex, ...patch, type,
-    ...(type === 'whiteout' ? { color: samplePage(pageIndex, patch) ?? '#ffffff', colorMode: 'auto' as const } : {}),
+    ...(type === 'whiteout' ? { color: samplePage(pageIndex, patch) ?? undefined, colorMode: 'auto' as const } : {}),
     ...(type === 'blackout' ? { color: BLACKOUT_COLOR } : {}),
     ...(type === 'blur' ? { strength: blurStrength } : {}),
   };
