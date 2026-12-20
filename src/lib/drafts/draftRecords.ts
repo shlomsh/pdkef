@@ -28,8 +28,8 @@ export interface DraftEntry {
   hasWork?: string[];
 }
 
-/** The IndexedDB record behind one recents entry, keyed `recent:<id>`: the source bytes (one file or
- * `files`) plus every tool's work on it. */
+/** One recents entry: the source bytes (one file or `files`) plus every tool's work on it. Stored as two
+ * records since PDK-167, `recent:<id>` and `work:<id>` (draftWork.ts). */
 export interface StoredEntry {
   tool: string;
   id: string;
@@ -98,6 +98,12 @@ export const isObject = (value: unknown): value is Record<string, unknown> =>
  * changes nothing; anything that is not an object (an absent key) is null. */
 export function parseStoredEntry(raw: unknown): StoredEntry | null {
   return isObject(raw) ? (raw as unknown as StoredEntry) : null;
+}
+
+/** Whether an entry still carries its file: one file's bytes, or every file of a set. A write cut short can leave none. */
+export function hasFileBytes(entry: StoredEntry): boolean {
+  if (entry.fileBytes) return entry.fileBytes.byteLength > 0;
+  return Array.isArray(entry.files) && entry.files.length > 0 && entry.files.every((file) => file?.fileBytes);
 }
 
 /** The read edge for hand-off records, same contract as parseStoredEntry. */

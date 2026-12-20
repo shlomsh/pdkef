@@ -36,7 +36,7 @@ async function readMergeWork(page) {
       request.onsuccess = () => {
         const db = request.result;
         const transaction = db.transaction('workspace', 'readonly');
-        const get = transaction.objectStore('workspace').get(`recent:${id}`);
+        const get = transaction.objectStore('workspace').get(`work:${id}`);
         get.onsuccess = () => resolve(get.result || null);
         get.onerror = () => reject(get.error);
         transaction.oncomplete = () => db.close();

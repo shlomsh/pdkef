@@ -2,7 +2,7 @@ import { isDraftExpired } from './draftPolicy.js';
 import { RECENT_FILES_META_KEY } from './recentFilesKey.js';
 import { isObject } from './draftRecords.ts';
 import type { DraftEntry } from './draftRecords.ts';
-import { withStore } from './draftIdb.ts';
+import { reqToPromise, withStore } from './draftIdb.ts';
 
 // Which entry a tool currently considers "the one it's on", by id. Replaces
 // the old has-draft/draft-meta pair: those said "a draft exists for this
@@ -52,9 +52,12 @@ export function readCurrentEntryId(tool: string): string | null {
 // paint. The actual PDF bytes and `work` live only in IndexedDB; this index
 // never carries them. Its key, RECENT_FILES_META_KEY, lives in recentFilesKey.js.
 const RECENT_FILE_PREFIX = 'recent:';
+const WORK_PREFIX = 'work:';
 export const MAX_RECENT_FILES = 6;
 
 export const recentFileKey = (id: string) => `${RECENT_FILE_PREFIX}${id}`;
+/** IndexedDB key for what the tools did to entry `id` (draftWork.ts). */
+export const workRecordKey = (id: string) => `${WORK_PREFIX}${id}`;
 
 export function writeRecentFiles(entries: DraftEntry[]) {
   try {
@@ -150,26 +153,22 @@ export function updateIndexHasWork(id: string, hasWorkKeys: string[]) {
 }
 
 /** Delete IndexedDB entry records that fell out of the recency index -
- * mirrors cacheRecentFile's old cursor sweep, pulled out so saveDraft,
+ * pulled out so saveDraft,
  * cacheRecentFile and the legacy migration all bound binary storage to the
  * same six PDFs the index already promises. Runs in its own transaction
  * (this is a best-effort convenience cache, not the source of truth for
  * content, so it does not need to share a transaction with the write that
  * triggered it). */
 export async function pruneOrphans(keptEntries: DraftEntry[]) {
-  const keepKeys = new Set(keptEntries.map((entry) => recentFileKey(entry.id)));
+  const keepKeys = new Set(keptEntries.flatMap(({ id }) => [recentFileKey(id), workRecordKey(id)]));
   try {
-    await withStore('readwrite', (store) => {
-      const cursor = store.openCursor();
-      cursor.onsuccess = () => {
-        const current = cursor.result;
-        if (!current) return;
-        if (typeof current.key === 'string' && current.key.startsWith(RECENT_FILE_PREFIX) && !keepKeys.has(current.key)) {
-          current.delete();
-        }
-        current.continue();
-      };
-    });
+    // Keys only: a cursor here read every stored PDF after every save (PDK-167).
+    await withStore('readwrite', (store) => reqToPromise(store.getAllKeys()).then((keys) => {
+      for (const key of keys) {
+        if (typeof key !== 'string' || keepKeys.has(key)) continue;
+        if (key.startsWith(RECENT_FILE_PREFIX) || key.startsWith(WORK_PREFIX)) store.delete(key);
+      }
+    }));
   } catch (e) {
     // expected: a legacy key we cannot remove is harmless and ignored, already reported with console.error
     console.error('draftStore.pruneOrphans failed:', e);

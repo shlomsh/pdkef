@@ -72,8 +72,8 @@ Open questions:
 - **Stop them or keep telling them.** A message that blocks, or one that stays until a save succeeds.
 - **Other advice.** On a phone, use a computer for that file. On a computer, close other tabs and
   programs.
-- **Fewer failures.** Each autosave rewrites the whole file with the edits. Storing the file once and
-  then saving only the edits would avoid much of this.
+- **Fewer failures.** Since PDK-167 the file is stored once and a save writes only the edits, so a save
+  no longer grows with the file. The first store, when a file opens, still needs room for all of it.
 
 ## What a report carries today
 

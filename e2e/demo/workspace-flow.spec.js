@@ -26,7 +26,7 @@ async function draftSnapshot(page) {
         const records = db.transaction('workspace').objectStore('workspace').getAll();
         records.onsuccess = () => {
           resolve(records.result
-            .filter(record => typeof record.tool === 'string' && record.tool.startsWith('recent:'))
+            .filter(record => typeof record.tool === 'string' && record.tool.startsWith('work:'))
             .map(({fileName, savedAt, work}) => ({fileName, savedAt, tools: Object.keys(work || {})})));
           db.close();
         };

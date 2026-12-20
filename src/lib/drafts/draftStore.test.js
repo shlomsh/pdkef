@@ -622,8 +622,8 @@ describe('saveDraft / loadDraft / deleteDraft / cacheRecentFile (IndexedDB, fake
     const theirsId = readCurrentEntryId('scan-to-pdf');
     expect(await deleteDraft('scan-to-pdf', mineId)).toBe(true);
     expect(readCurrentEntryId('scan-to-pdf')).toBe(theirsId);
-    expect((await getRawRecord(`recent:${mineId}`)).work['scan-to-pdf']).toBeUndefined();
-    expect((await getRawRecord(`recent:${theirsId}`)).work['scan-to-pdf']).toBeDefined();
+    expect((await getRawRecord(`work:${mineId}`)).work['scan-to-pdf']).toBeUndefined();
+    expect((await getRawRecord(`work:${theirsId}`)).work['scan-to-pdf']).toBeDefined();
   });
 
   it('never supersedes an entry another tool has work on', async () => {
@@ -635,7 +635,7 @@ describe('saveDraft / loadDraft / deleteDraft / cacheRecentFile (IndexedDB, fake
     expect(readCurrentEntryId('scan-to-pdf')).toBe(mergeId);
     await saveDraft('scan-to-pdf', { files: two, fileName: 'Scan', pages: [] }, { supersedes: mergeId });
     expect(readRecentFiles().map((entry) => entry.id)).toContain(mergeId);
-    expect((await getRawRecord(`recent:${mergeId}`)).work.merge).toBeDefined();
+    expect((await getRawRecord(`work:${mergeId}`)).work.merge).toBeDefined();
   });
 });
 

@@ -1,16 +1,18 @@
 import { createDraftRetention, isDraftExpired } from './draftPolicy.js';
 import { markHandoffPending } from '../handoff/handoffPending.ts';
 import { RECENT_FILES_META_KEY } from './recentFilesKey.js';
-import { parseDraftRecord, parseHandoff, parseStoredEntry } from './draftRecords.ts';
+import { hasFileBytes, parseDraftRecord, parseHandoff } from './draftRecords.ts';
 import type {
   DraftEntry, DraftFile, DraftRecord, DraftSaveRecord, HandoffFile, HandoffRecord,
-  RecentFileRecord, StoredEntry, ToolWork,
+  RecentFileRecord, ToolWork,
 } from './draftRecords.ts';
 import { hasIndexedDB, reportStoreError, reqToPromise, withStore } from './draftIdb.ts';
 import { DRAFT_CHANGE_PREFIX, getTabWriterId, notifyDraftChange } from './draftChanges.ts';
 import type { DraftChange } from './draftChanges.ts';
-import { clearCurrentEntry, pruneOrphans, readCurrentEntryId, readIndexEntries, recentFileKey, removeRecentMeta, setCurrentEntry, upsertIndexEntry, updateIndexHasWork, writeRecentFiles } from './draftRecentIndex.ts';
+import { clearCurrentEntry, pruneOrphans, readCurrentEntryId, readIndexEntries, removeRecentMeta, setCurrentEntry, upsertIndexEntry, updateIndexHasWork, workRecordKey, writeRecentFiles } from './draftRecentIndex.ts';
 import { sourceIdForBytes, sourceIdForFiles } from './draftSourceId.ts';
+import { deleteEntry, noteFileLost, readEntry, readWork, writeEntry } from './draftWork.ts';
+import type { WorkRecord } from './draftWork.ts';
 import { ensureMigrated } from './draftMigration.ts';
 import { noteTabEntry, wasRemoved } from './draftRemovalWatch.ts';
 
@@ -42,7 +44,7 @@ type DraftChangeEvent = { revision: number; kind: 'saved' | 'deleted'; conflictP
 // set of PDFs), keyed by content hash (`sourceIdForBytes`/`sourceIdForFiles`),
 // holding its bytes once and a `work` map of what every tool has done to it,
 // `{ sign: {...}, redact: {...} }`, so the same file signed and then redacted
-// keeps both. A tool's "current" entry is a per-tool pointer
+// keeps both. The two are stored apart (draftWork.ts), so a save writes only the work. A tool's "current" entry is a per-tool pointer
 // (`setCurrentEntry`/`readCurrentEntryId`), not a per-tool slot. A file in
 // PDkef is never final; download and share do not close it.
 //
@@ -240,31 +242,27 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
   if (!id || wasRemoved(id)) return false;
   noteTabEntry(id);
   const savedAt = Date.now();
-  const key = recentFileKey(id);
-  let committedEntry: StoredEntry | null = null;
+  let entry: WorkRecord;
   try {
-    await withStore('readwrite', (store) => {
-      return reqToPromise(store.get(key)).then((stored) => {
-        const old = parseStoredEntry(stored);
-        const entry: StoredEntry = {
-          tool: key,
-          id,
-          fileName: record!.fileName || old?.fileName || 'Untitled document',
-          fileType: record!.fileType || old?.fileType || 'application/pdf',
-          fileBytes: record!.fileBytes,
-          savedAt,
-          work: old?.work || {},
-        };
-        store.put(entry);
-        committedEntry = entry;
-      });
+    entry = await withStore('readwrite', async (store) => {
+      const { hasFile, record: old } = await readWork(store, id);
+      const next: WorkRecord = {
+        ...old,
+        tool: workRecordKey(id),
+        id,
+        fileName: record.fileName || old?.fileName || 'Untitled document',
+        fileType: record.fileType || old?.fileType || 'application/pdf',
+        savedAt,
+        work: old?.work || {},
+      };
+      writeEntry(store, next, { fileBytes: record.fileBytes }, hasFile);
+      return next;
     });
   } catch (e) {
     reportStoreError('drafts', e, 'cache_recent_file');
     console.error('draftStore.cacheRecentFile failed:', e);
     return false;
   }
-  const entry = committedEntry as unknown as StoredEntry;
   const kept = upsertIndexEntry({
     id,
     tool,
@@ -272,7 +270,7 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
     fileType: entry.fileType,
     savedAt,
     preview: record.preview,
-    hasWork: Object.keys(entry.work || {}),
+    hasWork: Object.keys(entry.work),
   });
   await pruneOrphans(kept);
   setCurrentEntry(tool, id);
@@ -287,19 +285,20 @@ export async function loadRecentFile(id: unknown): Promise<RecentFileRecord | nu
   await ensureMigrated();
   const meta = readIndexEntries().find((item) => item.id === id);
   if (!meta) return null;
-  const key = recentFileKey(id);
   try {
-    const record = parseStoredEntry(await withStore('readonly', (store) => reqToPromise(store.get(key))));
-    const usable = record && (
-      record.fileBytes
-      || (Array.isArray(record.files) && record.files.length > 0 && record.files.every((file) => file?.fileBytes))
-    );
-    if (!record || !usable || isDraftExpired(record.savedAt)) {
-      await withStore('readwrite', (store) => { store.delete(key); });
+    const record = await withStore('readonly', (store) => readEntry(store, id));
+    const usable = record && !isDraftExpired(record.savedAt) ? record : null;
+    if (usable && !hasFileBytes(usable) && Object.keys(usable.work ?? {}).length > 0) {
+      // The PDF is damaged, the work is not: both stay, so opening the same file again brings the work back.
+      await withStore('readwrite', (store) => noteFileLost(store, id));
+      return null;
+    }
+    if (!usable || !hasFileBytes(usable)) {
+      await withStore('readwrite', (store) => { deleteEntry(store, id); });
       removeRecentMeta(id);
       return null;
     }
-    return { ...record, tool: meta.tool };
+    return { ...usable, tool: meta.tool };
   } catch (e) {
     reportStoreError('drafts', e, 'load_recent_file');
     console.error('draftStore.loadRecentFile failed:', e);
@@ -552,20 +551,16 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
   noteTabEntry(id);
   const { savedAt } = createDraftRetention();
   const writerId = getTabWriterId();
-  const key = recentFileKey(id);
-  let committedEntry: StoredEntry | null = null;
+  let committed: WorkRecord;
   let superseded = false;
   try {
-    await withStore('readwrite', (store) => {
+    committed = await withStore('readwrite', async (store) => {
       if (supersedes && supersedes !== id) {
-        const supersededKey = recentFileKey(supersedes);
-        const previous = store.get(supersededKey);
-        previous.onsuccess = () => {
-          const entry = parseStoredEntry(previous.result);
-          if (!entry || !Object.keys(entry.work || {}).every((owner) => owner === tool)) return;
-          store.delete(supersededKey);
+        const { record: previous } = await readWork(store, supersedes);
+        if (previous && Object.keys(previous.work).every((owner) => owner === tool)) {
+          deleteEntry(store, supersedes);
           superseded = true;
-        };
+        }
       }
       // One transaction serializes same-user tabs. It reads the committed
       // entry immediately before assigning the next revision, so two tabs
@@ -573,23 +568,20 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
       // under the same revision. It also carries forward every *other*
       // tool's work already on this entry - saveDraft only ever touches its
       // own `tool` key inside `work`.
-      return reqToPromise(store.get(key)).then((stored) => {
-        const old = parseStoredEntry(stored);
-        const oldWork = old?.work || {};
-        const metadata = nextDraftRevision(oldWork[tool], writerId);
-        const toolWork = { ...toolFields, ...metadata };
-        const entry: StoredEntry = {
-          tool: key,
-          id,
-          fileName: fileName || old?.fileName || 'Untitled document',
-          fileType: fileType || old?.fileType || 'application/pdf',
-          ...(isMulti ? { files } : { fileBytes }),
-          savedAt,
-          work: { ...oldWork, [tool]: toolWork },
-        };
-        store.put(entry);
-        committedEntry = entry;
-      });
+      const { hasFile, record: old } = await readWork(store, id);
+      const oldWork = old?.work || {};
+      const next: WorkRecord = {
+        ...old,
+        tool: workRecordKey(id),
+        id,
+        fileName: fileName || old?.fileName || 'Untitled document',
+        fileType: fileType || old?.fileType || 'application/pdf',
+        ...(isMulti ? { files: recordFiles.map(({ fileBytes: _bytes, ...names }) => names) } : {}),
+        savedAt,
+        work: { ...oldWork, [tool]: { ...toolFields, ...nextDraftRevision(oldWork[tool], writerId) } },
+      };
+      writeEntry(store, next, isMulti ? { files } : { fileBytes }, hasFile);
+      return next;
     });
   } catch (e) {
     reportStoreError('drafts', e, 'save_draft');
@@ -599,7 +591,6 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
   // First real save, this module lifetime: exactly the moment to ask the
   // browser to keep this origin (see requestStoragePersistence's comment).
   requestStoragePersistence();
-  const committed = committedEntry as unknown as StoredEntry;
   if (superseded) removeRecentMeta(supersedes as string);
   const kept = upsertIndexEntry({
     id,
@@ -610,7 +601,7 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
     preview,
     pageCount: toolFields.pageCount as number | undefined,
     fileCount: toolFields.fileCount as number | undefined,
-    hasWork: Object.keys(committed.work || {}),
+    hasWork: Object.keys(committed.work),
   });
   await pruneOrphans(kept);
   setCurrentEntry(tool, id);
@@ -619,8 +610,8 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
   // built, and only notify if it is still current - the same guard the
   // single-transaction serialization above makes meaningful.
   try {
-    const latest = parseStoredEntry(await withStore('readonly', (store) => reqToPromise(store.get(key))));
-    const latestWork = latest?.work?.[tool];
+    const latest = await withStore('readonly', (store) => readWork(store, id));
+    const latestWork = latest.record?.work[tool];
     if (latestWork?.writerId === writerId) {
       notifyDraftChange(tool, { kind: 'saved', revision: latestWork.revision, updatedAt: latestWork.updatedAt, writerId });
     }
@@ -655,20 +646,17 @@ export async function loadDraft(tool: string): Promise<DraftRecord | null> {
   await ensureMigrated();
   const id = readCurrentEntryId(tool);
   if (!id) return null;
-  const key = recentFileKey(id);
   try {
-    const stored = await withStore('readonly', (store) => reqToPromise(store.get(key)));
-    if (!stored) {
+    const entry = await withStore('readonly', (store) => readEntry(store, id));
+    if (!entry) {
       clearCurrentEntry(tool);
       return null;
     }
-    // Stored but not an object: no usable `savedAt`, so it expires and is deleted below.
-    const entry = parseStoredEntry(stored) ?? ({} as StoredEntry);
     if (isDraftExpired(entry.savedAt)) {
       // Expiry drops every tool's work, not just this one's, so it bypasses
       // deleteDraft; the cross-tab signal still goes out so a peer tab that
       // has this entry open learns it is gone, as it did before MEM-01.
-      await withStore('readwrite', (store) => { store.delete(key); });
+      await withStore('readwrite', (store) => { deleteEntry(store, id); });
       removeRecentMeta(id);
       clearCurrentEntry(tool);
       const old = entry.work?.[tool];
@@ -683,11 +671,12 @@ export async function loadDraft(tool: string): Promise<DraftRecord | null> {
     // with no `fileBytes` is - treat it as no entry rather than hand a tool a record it cannot restore
     // from. Only this tool's pointer is at fault here, not the entry itself (another tool's work on it
     // may be fine), so drop the pointer without touching the stored record.
-    const record = parseDraftRecord(entry, tool, id);
+    const record = hasFileBytes(entry) ? parseDraftRecord(entry, tool, id) : null;
     if (record) {
       noteTabEntry(id);
       return record;
     }
+    await withStore('readwrite', (store) => noteFileLost(store, id));
     clearCurrentEntry(tool);
     return null;
   } catch (e) {
@@ -717,25 +706,23 @@ export async function deleteDraft(tool: string, entryId?: string): Promise<boole
     return true;
   }
   const writerId = getTabWriterId();
-  const key = recentFileKey(id);
   let change: DraftChange | null = null;
   let remainingWorkKeys: string[] | null = null;
   try {
-    await withStore('readwrite', (store) => {
-      return reqToPromise(store.get(key)).then((stored) => {
-        const entry = parseStoredEntry(stored);
-        if (!entry?.work || !(tool in entry.work)) return;
-        const oldToolWork = entry.work[tool];
-        const { [tool]: _removed, ...restWork } = entry.work;
-        store.put({ ...entry, work: restWork });
-        remainingWorkKeys = Object.keys(restWork);
-        change = {
-          kind: 'deleted',
-          revision: (Number.isInteger(oldToolWork?.revision) ? oldToolWork.revision : 0) + 1,
-          updatedAt: Date.now(),
-          writerId,
-        };
-      });
+    await withStore('readwrite', async (store) => {
+      const { record } = await readWork(store, id);
+      if (!record) return;
+      // Cleared even when only a tab on the version before saved it, inside the file record (draftWork.ts).
+      const { [tool]: removed, ...restWork } = record.work;
+      const updatedAt = Math.max(Date.now(), removed?.updatedAt || 0);
+      store.put({ ...record, work: restWork, cleared: { ...record.cleared, [tool]: updatedAt } } satisfies WorkRecord);
+      remainingWorkKeys = Object.keys(restWork);
+      if (removed) change = {
+        kind: 'deleted',
+        revision: (Number.isInteger(removed.revision) ? removed.revision : 0) + 1,
+        updatedAt,
+        writerId,
+      };
     });
   } catch (e) {
     reportStoreError('drafts', e, 'delete_draft');

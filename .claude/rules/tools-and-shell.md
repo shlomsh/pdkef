@@ -31,7 +31,8 @@ into or out of `src/tools/merge/` or `src/editor/`.
 store `workspace`, keyPath `tool`) holding **one memory space**, not a per-tool draft: the unit is an
 **entry**, keyed by content hash (`sourceIdForBytes`/`sourceIdForFiles`), carrying its source bytes
 once and a `work` map of what every tool has done to it (`{ sign: {...}, redact: {...} }`), so the
-same PDF signed and then redacted keeps both. A tool's "current" file is a localStorage pointer
+same PDF signed and then redacted keeps both. **The PDF is written once (`recent:<id>`); a save
+touches only the small `work:<id>` (PDK-167, `draftWork.ts`), never the PDF.** Older entries hold the work in `recent:<id>`. A tool's "current" file is a localStorage pointer
 (`setCurrentEntry`/`readCurrentEntryId`/`hasDraftHint`/`readDraftMeta`), not a fixed slot - opening a
 different file moves the pointer and touches nothing else. Eviction is recency only, six entries,
 regardless of whether an entry carries work; age expiry stays 28 days per entry

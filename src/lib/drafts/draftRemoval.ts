@@ -12,7 +12,8 @@
 // A tab with the file open is draftRemovalWatch.ts's part.
 import { hasIndexedDB, reportStoreError, withStore } from './draftIdb.ts';
 import { announceRemoved } from './draftRemovalWatch.ts';
-import { clearCurrentEntry, readCurrentPointers, readIndexEntries, recentFileKey, writeRecentFiles } from './draftRecentIndex.ts';
+import { clearCurrentEntry, readCurrentPointers, readIndexEntries, writeRecentFiles } from './draftRecentIndex.ts';
+import { deleteEntry } from './draftWork.ts';
 import { ensureMigrated } from './draftMigration.ts';
 import { clearAllHandoffPending } from '../handoff/handoffPending.ts';
 
@@ -35,7 +36,7 @@ export async function removeRecentEntry(id: string): Promise<boolean> {
   if (hasIndexedDB()) {
     try {
       await ensureMigrated();
-      await withStore('readwrite', (store) => { store.delete(recentFileKey(id)); store.delete(handoffs()); });
+      await withStore('readwrite', (store) => { deleteEntry(store, id); store.delete(handoffs()); });
     } catch (e) {
       reportStoreError('drafts', e, 'remove_recent_entry');
       console.error('draftStore.remove_recent_entry failed:', e);

@@ -13,7 +13,7 @@ import { cacheRecentFile, commitHandoff, deleteDraft, loadDraft, peekHandoff, re
 import '../../test/support/realPdfjs.ts';
 import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
 import { withStore, reqToPromise } from '#lib/drafts/draftIdb.ts';
-import { readCurrentEntryId, recentFileKey } from '#lib/drafts/draftRecentIndex.ts';
+import { readCurrentEntryId, recentFileKey, workRecordKey } from '#lib/drafts/draftRecentIndex.ts';
 import { takeArrival, noteRecentOpen, resetFileArrivalForTests } from '#lib/handoff/fileArrival.ts';
 import { drainPromises } from '../../test/support/drainPromises.ts';
 import { waitUntil } from '../../test/support/waitUntil.ts';
@@ -67,7 +67,8 @@ async function seedDraft(tool: string, record: Record<string, unknown>) {
 // What an older session or another writer could leave in the store: the tool's current entry, rewritten under the
 // store's own API with fields it would never save itself.
 async function corruptEntry(tool: string, patch: Record<string, unknown>) {
-  const key = recentFileKey(readCurrentEntryId(tool) as string);
+  // The bytes are in the file's record, everything else in the work record beside it (draftWork.ts).
+  const key = ('fileBytes' in patch ? recentFileKey : workRecordKey)(readCurrentEntryId(tool) as string);
   await withStore('readwrite', async (store) => {
     const entry = await reqToPromise(store.get(key)) as Record<string, unknown>;
     store.put({ ...entry, ...patch });
