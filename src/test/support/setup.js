@@ -1,6 +1,7 @@
 import { afterAll, afterEach, expect } from 'vitest';
 import { options } from 'preact';
 import { createAfterPaintGuard } from './afterPaintGuard.ts';
+import { filterKnownJsdomErrors, jsdomVirtualConsole } from './jsdomErrors.ts';
 import { matchMedia, resetScreen } from './screen.ts';
 import { sameFile } from './fileEquality.ts';
 
@@ -43,22 +44,15 @@ if (typeof window !== 'undefined' && typeof window.matchMedia === 'undefined') {
   afterEach(() => resetScreen());
 }
 
-// Keep jsdom's intentionally-unimplemented browser APIs from drowning out a
-// real test diagnostic. These are the two known, benign messages emitted by
-// existing tests: component code may attempt canvas rendering (which jsdom
-// cannot rasterise), and links may receive an otherwise ordinary click. Keep
-// every other jsdom error visible so this cannot become a blanket warning sink.
-if (typeof window !== 'undefined' && window._virtualConsole) {
-  const knownJsdomError = /Not implemented: (HTMLCanvasElement(?:'s (?:getContext\(\)|toDataURL\(\)) method: without installing the canvas npm package)|navigation to another Document)/;
-  window._virtualConsole.removeAllListeners('jsdomError');
-  window._virtualConsole.on('jsdomError', (error) => {
-    if (!knownJsdomError.test(error?.message ?? '')) console.error(error);
-  });
-}
+// jsdom only, told by Vitest's `jsdom` global: ten files set their own user agent, so it cannot be told by
+// `navigator.userAgent` (PDK-173).
+if ('jsdom' in globalThis) {
+  // PDK-173: jsdom's two known, benign "Not implemented" errors are dropped; every other one still prints
+  // (src/test/support/jsdomErrors.ts). Throws if jsdom's console moves, so it cannot lapse again.
+  filterKnownJsdomErrors(jsdomVirtualConsole(globalThis));
 
-// QUAL-58: Preact's after-paint flushes still pending when a file ends are cancelled here, so none fires
-// after jsdom is gone (src/test/support/afterPaintGuard.ts). jsdom only: a real browser outlives them.
-if (typeof navigator !== 'undefined' && navigator.userAgent.includes('jsdom')) {
+  // QUAL-58: Preact's after-paint flushes still pending when a file ends are cancelled here, so none fires
+  // after jsdom is gone (src/test/support/afterPaintGuard.ts). jsdom only: a real browser outlives them.
   const guard = createAfterPaintGuard();
   options.requestAnimationFrame = guard.schedule;
   afterAll(() => guard.finish());
