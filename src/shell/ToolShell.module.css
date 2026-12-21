@@ -587,8 +587,9 @@
   z-index: -1;
   border-radius: inherit;
   background: color-mix(in srgb, var(--color-surface) 85%, transparent);
-  backdrop-filter: blur(12px) saturate(180%);
+  /* Standard property last: the minifier keeps only the last of the pair, and Chrome needs this one. */
   -webkit-backdrop-filter: blur(12px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(180%);
 }
 
 .editor .identity {
