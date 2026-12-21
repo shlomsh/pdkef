@@ -36,9 +36,9 @@ export function memoryBand(gb: number): MemoryBand {
   return gb <= 16 ? 'up_to_16gb' : 'over_16gb';
 }
 
-/** A fact's value as a report may carry it: sizes and page counts banded by their key, anything else unchanged. Pure. */
+/** A fact's value as a report may carry it: sizes, page counts and file counts (PDK-168, in the page bands) banded by their key, anything else unchanged. Pure. */
 export function bandFact(key: string, value: number): number | string {
   if (key === 'bytes' || key.endsWith('_bytes')) return sizeBand(value);
-  if (key === 'pages' || key.endsWith('_pages')) return pageBand(value);
+  if (key === 'pages' || key.endsWith('_pages') || key === 'files' || key.endsWith('_files')) return pageBand(value);
   return value;
 }

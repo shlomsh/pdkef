@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { useObjectUrls } from './useObjectUrls.js';
 import { isAbortError } from './abort.js';
 import { createQuietPreparer, type QuietPolicy } from './quietPrepare.ts';
+import { exportFailed } from '../pdf/fileFailed.ts';
 
 /* Guideline §2, "Quiet means quiet": the output blob is built in the
    background once the person has gone quiet (src/lib/output/quietPrepare.ts decides
@@ -25,8 +26,13 @@ interface PreparedOutputInput<M = unknown> {
   /** Builds the output for the current inputs; reads them through a ref the
    * caller keeps current, so it is only ever called for the latest key. */
   build: (signal: AbortSignal, onProgress: (fraction: number) => void) => Promise<Built<M>>;
-  /** Turns a failed build into a reportable cause and reports it, or ignores it. */
-  onBuildError?: (error: unknown) => void;
+  /** Turns a failed build into a reportable cause and reports it, or ignores it. `reportable` is the error
+   * wrapped with `facts` and how far the build got (PDK-168), or the error itself when the tool gives no facts:
+   * report that one, and read `error` for anything the person sees. */
+  onBuildError?: (error: unknown, reportable: unknown) => void;
+  /** What a failure report says about the input, read when a build fails: its size, and its page or file count
+   * where known. Sent as bands. */
+  facts?: () => { bytes: number; pages?: number; files?: number };
   /** Called the moment a build for the current key lands (fresh or from the cache), before the
    * state it sets renders, so a tool can start follow-up work (Compress's previews) with no frame lost. */
   onReady?: (built: Built<M>) => void;
@@ -66,12 +72,14 @@ export interface PreparedOutput<M = unknown> {
 export type Built<M = unknown> = ({ blob: Blob; pageCount: number } | { parts: OutputPart[]; pageCount: number }) & { meta?: M };
 
 export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): PreparedOutput<M> {
-  const { key, build, onBuildError, onReady, quietPolicy, autoBuild = true, cacheScope } = input;
+  const { key, build, onBuildError, onReady, facts, quietPolicy, autoBuild = true, cacheScope } = input;
   const { url, setBlob, clear } = useObjectUrls();
   const [state, setState] = useState<{
     status: PreparedStatus; blob: Blob | null; parts: PreparedPart[] | null; pageCount: number; meta: M | null; error: Error | null; generation: number;
   }>({ status: 'idle', blob: null, parts: null, pageCount: 0, meta: null, error: null, generation: 0 });
   const [progress, setProgress] = useState(0);
+  /** The running build's progress, for a failure's report. */
+  const progressRef = useRef(0);
   const preparerRef = useRef<ReturnType<typeof createQuietPreparer<Built<M>>> | null>(null);
   const keyRef = useRef<string | null>(null);
   /** The key whose aborted build has already been re-armed once. */
@@ -85,15 +93,20 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
     partUrlsRef.current = [];
   };
   /** The preparer is made once, so it reaches the latest callbacks through this. */
-  const callbacksRef = useRef({ build, onBuildError, onReady });
-  callbacksRef.current = { build, onBuildError, onReady };
+  const callbacksRef = useRef({ build, onBuildError, onReady, facts });
+  callbacksRef.current = { build, onBuildError, onReady, facts };
 
   useEffect(() => {
     const preparer = createQuietPreparer<Built<M>>({
       policy: quietPolicy,
       build: async (_key, signal) => {
         setProgress(0);
-        return callbacksRef.current.build(signal, (fraction: number) => { if (!signal.aborted) setProgress(fraction); });
+        progressRef.current = 0;
+        return callbacksRef.current.build(signal, (fraction: number) => {
+          if (signal.aborted) return;
+          progressRef.current = fraction;
+          setProgress(fraction);
+        });
       },
       onReady: (readyKey, built) => {
         if (readyKey !== keyRef.current) return;
@@ -119,7 +132,8 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
           }
           return;
         }
-        callbacksRef.current.onBuildError?.(error);
+        const known = callbacksRef.current.facts?.();
+        callbacksRef.current.onBuildError?.(error, known ? exportFailed(error, { ...known, progress_pct: Math.round(progressRef.current * 100) }) : error);
         console.error(error);
         revokePartUrls();
         setState((current) => ({ status: 'error', blob: null, parts: null, pageCount: 0, meta: null, error: error as Error, generation: current.generation }));

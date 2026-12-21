@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { diagnosisOf, DocumentError } from '../telemetry/diagnosedError.ts';
-import { exportFailed, openFailed } from './fileFailed.ts';
+import { exportFailed, openFailed, readFailed } from './fileFailed.ts';
 
 const named = (name: string, message = 'x') => Object.assign(new Error(message), { name });
 const MB = 1024 * 1024;
@@ -17,6 +17,7 @@ describe('a failed download or open says how big the file was', () => {
     expect(error.cause).toBe(cause);
     expect(diagnosisOf(error)).toMatchObject({ pillar: 'document', facts: { failed_with: 'RangeError', bytes: 'under_100mb', pages: '11_50', marks: 3 } });
     expect((openFailed(cause, { bytes: 1, stage: 'parse' }) as Error).name).toBe('PdfOpenFailed');
+    expect((readFailed(cause, { bytes: 1, pages: 3 }) as Error).name).toBe('PdfReadFailed');
   });
 
   it('leaves out a page count nobody knows yet', () => {

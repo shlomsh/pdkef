@@ -3,6 +3,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import { usePreparedOutput, type PreparedOutput } from './usePreparedOutput.ts';
+import { diagnosisOf } from '../telemetry/diagnosedError.ts';
 
 type Input = Parameters<typeof usePreparedOutput>[0];
 type Api = { current: PreparedOutput | null };
@@ -240,7 +241,22 @@ describe('usePreparedOutput', () => {
     await settle();
     expect(out().status).toBe('error');
     expect(out().error).toBe(failure);
-    expect(onBuildError).toHaveBeenCalledWith(failure);
+    expect(onBuildError).toHaveBeenCalledWith(failure, failure);
+    spy.mockRestore();
+  });
+
+  it('hands the report a failure that says how big the input was and how far the build got (PDK-168)', async () => {
+    const failure = new RangeError('Array buffer allocation failed');
+    const onBuildError = vi.fn();
+    const spy = vi.spyOn(console, 'error');
+    const build = async (_signal: AbortSignal, onProgress: (fraction: number) => void) => { onProgress(0.42); throw failure; };
+    await mount({ key: 'a', build, onBuildError, facts: () => ({ bytes: 30 * 1024 * 1024, pages: 120, files: 3 }) });
+    await settle();
+    expect(out().error).toBe(failure);
+    const [shown, reported] = onBuildError.mock.calls[0];
+    expect(shown).toBe(failure);
+    expect(reported).toMatchObject({ name: 'PdfExportFailed', cause: failure });
+    expect(diagnosisOf(reported)?.facts).toEqual({ failed_with: 'RangeError', bytes: 'under_50mb', pages: '51_200', files: '2_10', progress_pct: 42 });
     spy.mockRestore();
   });
 

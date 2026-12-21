@@ -48,6 +48,13 @@ describe('bandFact', () => {
     expect(bandFact('elements', 4)).toBe(4);
     expect(bandFact('subpages', 4)).toBe(4);
   });
+
+  it('bands file counts like page counts (PDK-168)', () => {
+    expect(bandFact('files', 1)).toBe('1');
+    expect(bandFact('files', 12)).toBe('11_50');
+    expect(bandFact('skipped_files', 3)).toBe('2_10');
+    expect(bandFact('profiles', 4)).toBe(4);
+  });
 });
 
 describe('memoryBand', () => {

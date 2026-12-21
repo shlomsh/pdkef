@@ -21,6 +21,13 @@ class PdfOpenFailed extends DocumentError {
   }
 }
 
+/** Drawing or reading a page of a file that opened failed: a page render, a thumbnail, a text read (PDK-168). */
+class PdfReadFailed extends DocumentError {
+  constructor(cause: Error, facts: Facts) {
+    super('PdfReadFailed', 'reading or drawing a page of the open file failed', facts, { cause });
+  }
+}
+
 /**
  * The error to report: wrapped with what is known about the file. One of ours keeps its name and gains the facts.
  * Left alone: what reporting leaves out by name (a wrapper would start sending it), and a code file that did not
@@ -38,3 +45,4 @@ function about(Failed: new (cause: Error, facts: Facts) => DocumentError, error:
 
 export const exportFailed = (error: unknown, facts: FileFacts) => about(PdfExportFailed, error, facts);
 export const openFailed = (error: unknown, facts: FileFacts) => about(PdfOpenFailed, error, facts);
+export const readFailed = (error: unknown, facts: FileFacts) => about(PdfReadFailed, error, facts);
