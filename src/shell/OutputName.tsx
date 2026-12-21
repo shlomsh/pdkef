@@ -128,6 +128,15 @@ export interface OutputNameProps {
   wrapOnPhone?: boolean;
 }
 
+/** Coarse pointer only (CSS-gated): no hover to reveal the affordance. */
+function Pencil() {
+  return (
+    <svg class={styles['name-affordance-icon']} width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M11.3 2.3a1.3 1.3 0 0 1 1.9 1.9l-7.2 7.2-2.6.7.7-2.6 7.2-7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
+    </svg>
+  );
+}
+
 /**
  * The output file name as a WYSIWYG heading part: click to edit in place,
  * Enter or blur commits, Escape reverts, paste is plain text. Renders a
@@ -280,10 +289,7 @@ export default function OutputName({
         <span class={styles['doc-heading-ext']} dir="ltr">{extension}</span>
       </bdi>
       {children}
-      {/* Coarse pointer only (CSS-gated): no hover to reveal the affordance. */}
-      <svg class={styles['name-affordance-icon']} width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="M11.3 2.3a1.3 1.3 0 0 1 1.9 1.9l-7.2 7.2-2.6.7.7-2.6 7.2-7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" />
-      </svg>
+      <Pencil />
     </>
   );
 }

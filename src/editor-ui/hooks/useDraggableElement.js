@@ -27,6 +27,9 @@ const TAP_MOVEMENT_TOLERANCE_PX = 8;
 // edit session.
 const TAP_HOLD_LIMIT_MS = 500;
 
+/** An element's own buttons and handles take their own presses. */
+const OWN_CONTROLS = '[data-editor-actions], [data-editor-resizer]';
+
 /**
  * Encapsulates the complex drag-to-move gesture for a single element inside
  * a DraggableWrapper.
@@ -115,12 +118,7 @@ export default function useDraggableElement({
       return;
     }
 
-    if (
-      e.target.closest('[data-editor-actions]') ||
-      e.target.closest('[data-editor-resizer]')
-    ) {
-      return;
-    }
+    if (e.target.closest(OWN_CONTROLS)) return;
 
     // PDK-183: a selected Sign element has a halo of its own (`.active::after`),
     // and a finger on it may be inside a close neighbour.

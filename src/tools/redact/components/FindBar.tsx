@@ -5,6 +5,7 @@ import type { PresetKey } from '../lib/find/types.ts';
 import { coverAllQueueStep } from '../lib/find/coverAllQueue.ts';
 import styles from './FindBar.module.css';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import type { RedactMessages } from '../messages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
 /** What a found match becomes. Whiteout is left out on purpose: it hides
@@ -29,6 +30,25 @@ export interface FindSummary {
   numPages: number;
   /** Pages read so far that hold no searchable text. */
   pagesWithoutText: number;
+}
+
+/** PDK-183: "No matches" alone would read as "it is not in the file" when some pages had no text to search. */
+function noMatchesText({ pagesWithoutText, numPages }: FindSummary, t: RedactMessages): string {
+  if (pagesWithoutText === 0) return t.findNoMatches;
+  if (pagesWithoutText === numPages) return t.findNoText;
+  return pagesWithoutText === 1 ? t.findNoMatchesOnePageNoText : formatMessage(t.findNoMatchesPagesNoText, { count: pagesWithoutText });
+}
+
+function statusText(summary: FindSummary, { searching, queued }: { searching: boolean; queued: boolean }, t: RedactMessages): string {
+  if (summary.failed) return t.findFailed;
+  const reading = summary.reading ? formatMessage(t.findReading, { done: summary.reading.done, of: summary.reading.of }) : '';
+  if (!searching) return reading;
+  if (summary.total === 0) return summary.reading ? reading : noMatchesText(summary, t);
+  let status = formatMessage(t.findPosition, { position: summary.position, total: summary.total });
+  if (summary.pages > 1) status += formatMessage(t.findOnPages, { pages: summary.pages });
+  if (summary.covered > 0) status += formatMessage(t.findCovered, { covered: summary.covered });
+  if (summary.reading) status += formatMessage(queued ? t.findThenCovering : t.findReadingAfter, { reading });
+  return status;
 }
 
 /**
@@ -95,26 +115,8 @@ export default function FindBar({
     }
   };
 
-  const readingStatus = summary.reading ? formatMessage(t.findReading, { done: summary.reading.done, of: summary.reading.of }) : '';
-  // PDK-183: "No matches" alone would read as "it is not in the file".
-  const unsearched = summary.pagesWithoutText;
-  let noMatches = t.findNoMatches;
-  if (unsearched > 0) {
-    if (unsearched === summary.numPages) noMatches = t.findNoText;
-    else noMatches = unsearched === 1 ? t.findNoMatchesOnePageNoText : formatMessage(t.findNoMatchesPagesNoText, { count: unsearched });
-  }
-  const saysUnsearched = searching && !hasMatches && !summary.failed && !summary.reading && unsearched > 0;
-
-  let status = '';
-  if (summary.failed) status = t.findFailed;
-  else if (!searching) status = readingStatus;
-  else if (!hasMatches) status = summary.reading ? readingStatus : noMatches;
-  else {
-    status = formatMessage(t.findPosition, { position: summary.position, total: summary.total });
-    if (summary.pages > 1) status += formatMessage(t.findOnPages, { pages: summary.pages });
-    if (summary.covered > 0) status += formatMessage(t.findCovered, { covered: summary.covered });
-    if (summary.reading) status += formatMessage(queued ? t.findThenCovering : t.findReadingAfter, { reading: readingStatus });
-  }
+  const status = statusText(summary, { searching, queued }, t);
+  const saysUnsearched = searching && !hasMatches && !summary.failed && !summary.reading && summary.pagesWithoutText > 0;
 
   // A phone has room for the count alone; the full sentence stays for
   // screen readers and wider screens.
