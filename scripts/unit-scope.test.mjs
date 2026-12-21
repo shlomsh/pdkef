@@ -260,6 +260,7 @@ describe('selectUnitTests: each blind-spot widen rule fires', () => {
       'middleware.ts',
       'vercel.json',
       'spikes/red-18/corpus/shared-header-image-full.pdf',
+      'spikes/red-01/corpus/real-world-irs-1040-2024.pdf',
       'src/components/ToolHero.astro',
       'src/components/compareFigure.css',
       'src/components/CompareMatrix.astro',

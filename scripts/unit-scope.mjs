@@ -275,6 +275,12 @@ export const WIDEN_RULES = [
     tests: ['src/tools/redact/lib/deleteSharedImage.test.js'],
   },
   {
+    id: 'redact-red01-corpus',
+    reason: 'hiddenPages.test.js reads a RED-01 corpus form by path (PDK-176)',
+    match: (f) => f.startsWith('spikes/red-01/corpus/'),
+    tests: ['src/tools/redact/lib/hiddenPages.test.js'],
+  },
+  {
     id: 'hero-condense-sources',
     reason: 'heroCondense.test.js reads the tool hero and stage components as text',
     match: (f) => f === 'src/components/ToolHero.astro' || f === 'src/components/tool-page/ToolStage.astro',

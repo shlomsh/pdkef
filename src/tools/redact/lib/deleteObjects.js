@@ -2,6 +2,7 @@ import { PDFDocument, PDFName, PDFArray, PDFDict, PDFRef, PDFStream, decodePDFRa
 import { extractPageObjects, getPageContentBytes, ContentStreamDecodeError } from '#editor/adapters/pdf/pdfObjects.js';
 import { tokenize } from '#editor/adapters/pdf/contentStream.js';
 import { dropUnreachable } from './reachability.js';
+import { dropHiddenPages } from './hiddenPages.ts';
 import { applyDetailEdits } from './documentTraces.js';
 import { linksOverDeleted } from './linksOverDeleted.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
@@ -37,6 +38,8 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
   // export keeps the source's Info as it came, not pdf-lib's own something.
   // repair: a page list the latest revision lost is rebuilt (DEBT-55); the details read already reported it.
   const { doc } = await openPdfDoc(file, { updateMetadata: false, repair: true, report: false });
+  // PDK-176: before any page's /Contents is rewritten, since a hidden copy is matched to its page by the streams they share.
+  dropHiddenPages(doc);
 
   const byPage = new Map();
   for (const deletion of deletions) {

@@ -1,4 +1,5 @@
 import { PDFArray, PDFDict, PDFName, PDFPage, PDFPageLeaf, PDFRef, PDFStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { replaceRefs } from './hiddenPages.ts';
 
 // PDK-176: copies the pages Redact keeps into the new document. pdf-lib's
 // `copyPages` follows every reference out of a page, so a link, a bead or a
@@ -31,7 +32,7 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
   const copied = new Map<string, PDFRef>();
   const leftBehind = new Set<string>();
   /** New-document refs handed out while their object was being copied, then left behind: taken out once every page is copied. */
-  const withdrawn = new Set<string>();
+  const withdrawn = new Map<string, null>();
   const kept: Array<{ index: number; page: PDFPage; ref: PDFRef }> = [];
   const annotTags = (page: PDFPage): string[] => {
     const list = src.lookup(page.node.get(N('Annots')));
@@ -64,7 +65,7 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
     if (value === LEFT_BEHIND) {
       copied.delete(ref.tag);
       leftBehind.add(ref.tag);
-      withdrawn.add(target.tag);
+      withdrawn.set(target.tag, null);
       return LEFT_BEHIND;
     }
     dest.assign(target, value);
@@ -126,22 +127,5 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
     dest.assign(ref, node);
     newDoc.insertPage(index, PDFPage.of(node, ref, newDoc));
   }
-  if (withdrawn.size > 0) for (const [, obj] of dest.enumerateIndirectObjects()) withdraw(obj, withdrawn);
-}
-
-/** Takes every reference in `tags` out of the arrays and dictionaries inside `value`, without following references. */
-function withdraw(value: PDFObject, tags: Set<string>): void {
-  const gone = (item: PDFObject | undefined) => item instanceof PDFRef && tags.has(item.tag);
-  if (value instanceof PDFStream) withdraw(value.dict, tags);
-  else if (value instanceof PDFDict) {
-    for (const [key, entry] of value.entries()) {
-      if (gone(entry)) value.delete(key);
-      else withdraw(entry, tags);
-    }
-  } else if (value instanceof PDFArray) {
-    for (let i = value.size() - 1; i >= 0; i -= 1) {
-      if (gone(value.get(i))) value.remove(i);
-      else withdraw(value.get(i), tags);
-    }
-  }
+  if (withdrawn.size > 0) for (const [, obj] of dest.enumerateIndirectObjects()) replaceRefs(obj, withdrawn);
 }
