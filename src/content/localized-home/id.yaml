@@ -44,7 +44,7 @@ draftPersistence:
   heading: 'Tutup tab. Pekerjaan Anda tetap tersimpan.'
   paragraph: 'PDF dan suntingan Anda disimpan di browser ini selagi Anda bekerja. Tutup tab, nyalakan ulang komputer, atau buka file lain: semuanya tetap di tempat Anda berhenti, siap di daftar file terbaru di halaman utama.'
   pill: 'Tersimpan otomatis di perangkat'
-  availability: 'Tersedia di <strong>Tanda Tangan PDF</strong> dan <strong>Blur PDF</strong>. Pekerjaan yang tersimpan tetap di perangkat ini; menghapus data browser akan menghapusnya.'
+  availability: 'Tersedia di <strong>Tanda Tangan PDF</strong>, <strong>Sorot PDF</strong>, <strong>Blur PDF</strong>, <strong>Gabung PDF</strong>, dan <strong>Pindai ke PDF</strong>. Pekerjaan yang tersimpan tetap di perangkat ini; menghapus data browser akan menghapusnya.'
 offlineInstall:
   heading: 'Alat PDF Anda, bahkan tanpa internet'
   lead: 'Pasang PDkef agar ada di layar utama Anda. Setelah sebuah alat siap dipakai offline, Anda bisa bekerja tanpa koneksi internet.'
