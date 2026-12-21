@@ -317,10 +317,10 @@ export const WIDEN_RULES = [
     tests: ['src/site-lib/FileDropzone.test.tsx'],
   },
   {
-    id: 'vercel-flags-cache',
-    reason: 'MEM-42: scripts/vercel-flags-cache.test.mjs reads vercel.json as text to guard the /flags/ Cache-Control',
+    id: 'vercel-json',
+    reason: 'vercel-flags-cache.test.mjs (MEM-42) and live-commit.test.mjs (PDK-184) read vercel.json',
     match: (f) => f === 'vercel.json',
-    tests: ['scripts/vercel-flags-cache.test.mjs'],
+    tests: ['scripts/vercel-flags-cache.test.mjs', 'scripts/live-commit.test.mjs'],
   },
   {
     id: 'error-report-schema',
@@ -450,6 +450,7 @@ export const WIDEN_RULES = [
       'scripts/check-module-boundaries.import-scan.test.mjs',
       'scripts/dev-scan-entries.test.mjs',
       'src/site-lib/functionImports.test.js',
+      'src/test/cross-tool/backdropFilterOrder.test.js',
     ],
   },
   {

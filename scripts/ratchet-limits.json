@@ -61,7 +61,7 @@
       },
       "src/shell/OutputName.tsx": {
         "effects": 1,
-        "hooks": 13
+        "hooks": 12
       },
       "src/shell/pageGrid/PageGrid.tsx": {
         "effects": 9,

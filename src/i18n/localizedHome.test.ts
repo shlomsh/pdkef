@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { homeHrefFor } from './localizedHome';
 import { homeContent } from '../data/homeContent.js';
-import { TOOL_PAGES } from '../lib/app/toolIds.ts';
+import { TOOL_PAGES } from '#lib/app/toolIds.ts';
 
 // The shape getLocalizedHomeVariants returns: English always, plus one row per
 // localizedHome entry. Indonesian has tool pages but no home entry (LOC-19).

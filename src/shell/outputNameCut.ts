@@ -6,7 +6,7 @@ import type { RefObject } from 'preact';
 // shown is one string, head + ellipsis + tail, so the browser orders a mix of
 // Hebrew, Latin and digits as one paragraph. Editing shows the full name.
 
-export interface NameCut {
+interface NameCut {
   head: string;
   /** Empty when the whole name is the head. */
   tail: string;
@@ -53,7 +53,10 @@ export function cutNameText(cut: NameCut): string {
   return cut.tail ? cut.head + ellipsisFor(cut) + cut.tail : cut.head;
 }
 
-/** The whole name if it fits, else the longest cut that does (the last character alone when none does). */
+/**
+ * The whole name if it fits, else the longest cut that does (the last character alone when none does).
+ * @testSeam
+ */
 export function cutNameToFit(name: string, fits: (text: string) => boolean): NameCut {
   if (!name || fits(name)) return { head: name, tail: '' };
   let best = cutKeeping(name, 1);
@@ -134,7 +137,7 @@ export function useNameCut(
     fit();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
     observer?.observe(line);
-    void document.fonts?.ready.then(fit);
+    void document.fonts?.ready.then(fit); // reason: `ready` never rejects
     return () => {
       live = false;
       observer?.disconnect();
