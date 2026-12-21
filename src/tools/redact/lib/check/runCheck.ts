@@ -52,8 +52,6 @@ export interface CheckOutcome {
   results: TermResult[];
   /** Pages with a Blackout or Whiteout that didn't come out one flat colour. */
   unsolidPages: number[];
-  /** PDK-181: those boxes themselves, the same objects as in `context.boxes`. */
-  unsolidBoxes: CheckBox[];
   /** RED-59: what the original file said about itself, and what the saved one still does. */
   traces: { original: DocumentTraces; saved: DocumentTraces };
   /** PDK-176: what the saved file is made of: hidden pages, covered pages that hold more than their picture. */
@@ -148,13 +146,9 @@ export async function runSavedFileCheck({
     const saved = await readSavedFile(pdfjs, savedDoc, { picturePages, bytes: savedBytes, onPage: step });
 
     const unsolidPages: number[] = [];
-    const unsolidBoxes: CheckBox[] = [];
     for (const pageIndex of solidBoxPages) {
-      const onPage = boxes.filter((box) => box.pageIndex === pageIndex);
-      const solidity = await withPage(savedDoc, pageIndex + 1, (page) => checkBoxesOnPage(page, onPage, createCanvas));
-      const unsolid = solidity.filter((entry) => !entry.solid).map((entry) => onPage[entry.boxIndex]!);
-      if (unsolid.length > 0) unsolidPages.push(pageIndex);
-      unsolidBoxes.push(...unsolid);
+      const solidity = await withPage(savedDoc, pageIndex + 1, (page) => checkBoxesOnPage(page, boxes.filter((box) => box.pageIndex === pageIndex), createCanvas));
+      if (solidity.some((entry) => !entry.solid)) unsolidPages.push(pageIndex);
       step();
     }
 
@@ -173,6 +167,6 @@ export async function runSavedFileCheck({
     // The pages the export saved as pictures are the covered ones.
     const structure = readStructure(savedLib, picturePages);
     step();
-    return { context, results: checkSavedFile({ ...context, terms }), unsolidPages, unsolidBoxes, traces, structure };
+    return { context, results: checkSavedFile({ ...context, terms }), unsolidPages, traces, structure };
   } finally { void loadingTask.destroy(); /* reason: destroy is best effort cleanup after the check has finished */ }
 }

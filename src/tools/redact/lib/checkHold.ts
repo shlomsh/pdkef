@@ -16,7 +16,7 @@ import { wordsUnderBoxes } from './textLayer.ts';
 import type { RedactElement, ColorMode } from './redactElements.ts';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
 
-export const touches = (a: PercentBox, b: PercentBox) =>
+const touches = (a: PercentBox, b: PercentBox) =>
   a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
 
 /**

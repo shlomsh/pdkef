@@ -14,7 +14,6 @@ const bookmark: SavedPlace = { kind: 'bookmark', text: 'Haifa office' } as Saved
 const outcome = (findings: Array<[string, Finding[]]>, extra: Partial<CheckOutcome> = {}): CheckOutcome => ({
   results: findings.map(([label, list]) => ({ term: term(label), findings: list })),
   unsolidPages: [],
-  unsolidBoxes: [],
   structure: { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] },
   traces: {} as CheckOutcome['traces'],
   context: { original: [], boxes: [], saved: { places: [bookmark], picturePages: [] } } as unknown as CheckOutcome['context'],

@@ -16,6 +16,8 @@ interface ElementLike {
   width?: number;
   height?: number;
   color?: string;
+  points?: readonly (readonly [number, number])[];
+  sizePt?: number;
 }
 
 export function checkBoxesFromElements(elements: readonly ElementLike[]): CheckBox[] {
@@ -32,7 +34,7 @@ export function checkBoxesFromElements(elements: readonly ElementLike[]): CheckB
       height: el.height ?? 0,
       type: isStroke ? 'blur' : (el.type as CheckBox['type']),
       color: isStroke ? undefined : el.color,
-      ...(el.type === 'whiteoutStroke' ? { strokeColor: el.color ?? '#ffffff' } : {}),
+      ...(el.type === 'whiteoutStroke' && el.points && el.sizePt ? { stroke: { color: el.color ?? '#ffffff', points: el.points, sizePt: el.sizePt } } : {}),
     });
   }
   return boxes;

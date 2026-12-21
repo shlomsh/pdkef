@@ -17,11 +17,11 @@ describe('checkBoxesFromElements', () => {
 
   it('counts a stroke as covering its bbox and never as a solid to verify', () => {
     const boxes = checkBoxesFromElements([
-      { type: 'whiteoutStroke', color: '#dddddd', ...geometry },
+      { type: 'whiteoutStroke', color: '#dddddd', points: [[12, 22], [38, 23]], sizePt: 8, ...geometry },
       { type: 'blurStroke', ...geometry },
     ]);
     expect(boxes).toEqual([
-      { ...geometry, type: 'blur', color: undefined, strokeColor: '#dddddd' },
+      { ...geometry, type: 'blur', color: undefined, stroke: { color: '#dddddd', points: [[12, 22], [38, 23]], sizePt: 8 } },
       { ...geometry, type: 'blur', color: undefined },
     ]);
   });

@@ -29,5 +29,5 @@ export async function checkBoxesOnPage(
   page.cleanup();
   canvas.width = 0;
   canvas.height = 0;
-  return boxSolidity({ data: imageData.data, width: imageData.width, height: imageData.height }, boxes);
+  return boxSolidity({ data: imageData.data, width: imageData.width, height: imageData.height, scale: RENDER_SCALE }, boxes);
 }

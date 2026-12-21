@@ -13,7 +13,7 @@ function makeImage(fill: [number, number, number]) {
     data[i * 4 + 2] = fill[2];
     data[i * 4 + 3] = 255;
   }
-  return { data, width: WIDTH, height: HEIGHT };
+  return { data, width: WIDTH, height: HEIGHT, scale: 1 };
 }
 
 function setPixel(image: { data: Uint8ClampedArray; width: number }, x: number, y: number, color: [number, number, number]) {
@@ -92,5 +92,73 @@ describe('boxSolidity', () => {
     const box: CheckBox = { ...BLACKOUT_BOX, color: '#0a0a0a' };
     const results = boxSolidity(image, [box], { tolerance: 5 });
     expect(results).toEqual([{ boxIndex: 0, solid: true }]);
+  });
+
+  describe('under a mark drawn later (PDK-182)', () => {
+    type Rgb = [number, number, number];
+    const WHITE: Rgb = [255, 255, 255];
+    const fill = (image: ReturnType<typeof makeImage>, [x0, y0, x1, y1]: number[], colour: Rgb) => {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) setPixel(image, x, y, colour);
+    };
+    // Black spans 10..60 both ways; the later mark spans 40..80 by 10..60.
+    const later: CheckBox = { ...WHITEOUT_BOX, left: 40, width: 40 };
+    const painted = () => { const image = makeImage([0, 0, 0]); fill(image, [40, 10, 80, 60], WHITE); return image; };
+    const solid = (image: ReturnType<typeof makeImage>, boxes: CheckBox[]) => boxSolidity(image, boxes).map((entry) => entry.solid);
+
+    it('the later colour is right where it lies, whatever the box under it is', () => {
+      expect(solid(painted(), [BLACKOUT_BOX, later])).toEqual([true, true]);
+    });
+
+    it('a pixel that is neither colour fails both, inside the overlap', () => {
+      const image = painted();
+      setPixel(image, 50, 30, [200, 0, 0]);
+      expect(solid(image, [BLACKOUT_BOX, later])).toEqual([false, false]);
+    });
+
+    it('the later colour outside the later mark is a gap in the box', () => {
+      const image = painted();
+      setPixel(image, 20, 30, WHITE);
+      expect(solid(image, [BLACKOUT_BOX, later])).toEqual([false, true]);
+    });
+
+    it('a mark drawn before the box excuses nothing', () => {
+      expect(solid(painted(), [later, BLACKOUT_BOX])).toEqual([true, false]);
+    });
+
+    it('only the topmost of several marks counts', () => {
+      const red: CheckBox = { ...later, type: 'blackout', color: '#ff0000' };
+      // White shows where red, drawn last, should be on top: wrong for the black box and the red one. The white
+      // box shows its own paint, so nothing shows through it.
+      expect(solid(painted(), [BLACKOUT_BOX, later, red])).toEqual([false, true, false]);
+      const image = painted();
+      fill(image, [40, 10, 80, 60], [255, 0, 0]);
+      expect(solid(image, [BLACKOUT_BOX, later, red])).toEqual([true, true, true]);
+    });
+
+    it('a blur over the box excuses nothing', () => {
+      expect(solid(painted(), [BLACKOUT_BOX, { ...later, type: 'blur' }])).toEqual([false]);
+    });
+
+    // A white stroke 20 wide along y=35 from x=30 to x=60.
+    const brush: CheckBox = { pageIndex: 0, type: 'blur', left: 20, top: 25, width: 50, height: 20, stroke: { color: '#ffffff', points: [[30, 35], [60, 35]], sizePt: 20 } };
+
+    it('a white stroke excuses what the brush passed over, not the rest of its bounds', () => {
+      const image = makeImage([0, 0, 0]);
+      fill(image, [32, 28, 58, 42], WHITE);
+      expect(solid(image, [BLACKOUT_BOX, brush])).toEqual([true]);
+      // The corner of the stroke's bounds, outside its round end.
+      setPixel(image, 21, 26, WHITE);
+      expect(solid(image, [BLACKOUT_BOX, brush])).toEqual([false]);
+    });
+
+    it('the stroke\'s width follows the image\'s scale, and one point is a round dot', () => {
+      const dot: CheckBox = { ...brush, stroke: { color: '#ffffff', points: [[35, 35]], sizePt: 10 } };
+      const image = makeImage([0, 0, 0]);
+      setPixel(image, 35, 41, WHITE);
+      expect(solid(image, [BLACKOUT_BOX, dot])).toEqual([true]);
+      setPixel(image, 35, 44, WHITE);
+      expect(solid(image, [BLACKOUT_BOX, dot])).toEqual([false]);
+      expect(solid({ ...image, scale: 2 }, [BLACKOUT_BOX, dot])).toEqual([true]);
+    });
   });
 });
