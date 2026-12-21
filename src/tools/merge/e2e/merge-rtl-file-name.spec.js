@@ -81,7 +81,8 @@ async function rename(page, text) {
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type(text);
   await page.keyboard.press('Enter');
-  await expect(name).toContainText(text.slice(0, 5));
+  // A long name is cut to the room there is; its first and last letters always show.
+  await expect(name).toHaveText(new RegExp(`^${text.at(0)}.*${text.at(-1)}$`));
 }
 
 test('/merge/: a renamed Hebrew name keeps its direction, with ".pdf" on its right', async ({ page }) => {
