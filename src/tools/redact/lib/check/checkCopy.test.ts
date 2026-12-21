@@ -289,9 +289,9 @@ describe('details copy', () => {
     expect(DETAIL_IMPLIED).toBe('Goes with the changes above');
     expect(DETAILS_THUMBS).toBe("Page pictures from before your marks go on their own, so a mark can't be seen through them.");
     expect(DETAILS_CHANGED('title altered')).toBe('Details: title altered.');
-    expect(DETAILS_SURVIVED('Author, Title')).toBe("Still in your download: Author, Title. Don't share this copy yet.");
-    expect(DETAILS_CHANGED_ANNOUNCEMENT('title altered')).toBe('Checked your download. Details: title altered.');
-    expect(DETAILS_SURVIVED_ANNOUNCEMENT('Author')).toBe('Still in your download: Author.');
+    expect(DETAILS_SURVIVED('Author, Title')).toBe("Still in the saved copy: Author, Title. Don't share it yet.");
+    expect(DETAILS_CHANGED_ANNOUNCEMENT('title altered')).toBe('Checked the saved copy. Details: title altered.');
+    expect(DETAILS_SURVIVED_ANNOUNCEMENT('Author')).toBe('Still in the saved copy: Author.');
   });
 
   it('carries no em dash', () => {

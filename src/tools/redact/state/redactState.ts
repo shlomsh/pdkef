@@ -57,6 +57,9 @@ export interface RedactUndoChip {
   extra?: { label: string; onSelect: () => void };
 }
 
+/** PDK-179: what the person asked for when the check held the copy. */
+export type HeldAction = 'download' | 'share' | 'handoff';
+
 export interface SavedExport {
   blob: Blob;
   name: string;
@@ -115,6 +118,10 @@ export interface RedactState {
     removedNote: string | null;
     /** A PDF pdf-lib cannot parse: which export to redo as pictures once the person agrees. */
     picturesOffer: 'download' | 'share' | null;
+    /** PDK-179: the made copy is being checked before it leaves the page. */
+    checking: boolean;
+    /** PDK-179: the check found something; the copy waits for Fix it or the person's way on (named for what they asked). */
+    held: HeldAction | null;
   };
   view: {
     isFullscreen: boolean;
@@ -237,6 +244,9 @@ export type RedactAction =
   // Exporting and what follows it
   | { type: 'EXPORT_STARTED'; announcement: string }
   | { type: 'EXPORT_SAVED'; saved: SavedExport }
+  | { type: 'EXPORT_CHECK_STARTED' }
+  | { type: 'EXPORT_HELD'; action: HeldAction; announcement: string }
+  | { type: 'EXPORT_HOLD_RELEASED' }
   | { type: 'EXPORT_DELIVERED'; announcement: string }
   | { type: 'EXPORT_FAILED'; detail: string; announcement: string }
   | { type: 'EXPORT_PICTURES_OFFERED'; action: 'download' | 'share'; announcement: string }
@@ -288,7 +298,8 @@ export function isFullscreenActive(state: RedactState): boolean {
 
 /** RED-36: where the finish row is in its story. */
 export function finishPhaseOf(state: RedactState): FinishPhase {
-  if (state.document.status === 'redacting') return 'exporting';
+  if (state.document.status === 'redacting') return state.finish.checking ? 'checking' : 'exporting';
+  if (state.finish.held) return 'held';
   if (state.finish.exportedForHandoff) return 'saved';
   if (state.document.exportCancelled) return 'cancelled';
   if (state.edits.elements.length === 0) return 'empty';
@@ -346,7 +357,7 @@ function withView(state: RedactState, patch: Partial<RedactState['view']>): Reda
 }
 
 /** The finish fields a new file starts with; `exportedForHandoff` is not here, the island's invalidation effect owns it. */
-const NO_FINISH = { handoffFailed: false, removing: false, removedNote: null, picturesOffer: null } as const;
+const NO_FINISH = { handoffFailed: false, removing: false, removedNote: null, picturesOffer: null, checking: false, held: null } as const;
 
 const NO_SELECTION: RedactState['selection'] = { activeBoxId: null, selectedBoxId: null };
 
@@ -404,6 +415,31 @@ function documentForNewFile(document: RedactState['document'], action: Extract<R
     picturesOnly: false,
     picturesOnlyAccepted: false,
   };
+}
+
+/** PDK-179: the check of the made copy before it leaves the page, the hold when it finds something, and the copy leaving. */
+function checkReducer(state: RedactState, action: Extract<RedactAction, { type: 'EXPORT_CHECK_STARTED' | 'EXPORT_HELD' | 'EXPORT_HOLD_RELEASED' | 'EXPORT_DELIVERED' }>): RedactState {
+  switch (action.type) {
+    case 'EXPORT_DELIVERED':
+      return {
+        ...state,
+        document: { ...state.document, status: 'editing' },
+        finish: { ...state.finish, checking: false, held: null },
+        view: { ...state.view, announcement: action.announcement },
+      };
+    case 'EXPORT_CHECK_STARTED':
+      return withFinish(state, { checking: true });
+    case 'EXPORT_HELD':
+      // The editor comes back so the person can fix what was found; a Remove it that led here is over.
+      return {
+        ...state,
+        document: { ...state.document, status: 'editing' },
+        finish: { ...state.finish, checking: false, held: action.action, removing: false },
+        view: { ...state.view, announcement: action.announcement },
+      };
+    case 'EXPORT_HOLD_RELEASED':
+      return state.finish.held === null ? state : withFinish(state, { held: null });
+  }
 }
 
 /** The pictures-only path: a file pdf-lib cannot parse is saved as pictures, found at open or when an export fails. */
@@ -601,24 +637,20 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
       return {
         ...state,
         document: { ...state.document, errorDetail: null, exportCancelled: false, status: 'redacting' },
-        finish: { ...state.finish, removedNote: null, picturesOffer: null },
+        finish: { ...state.finish, removedNote: null, picturesOffer: null, checking: false, held: null },
         view: { ...state.view, announcement: action.announcement },
       };
     case 'EXPORT_SAVED':
       // The bytes are kept before they are delivered (download or share) so the
       // hand-off has them; EXPORT_FAILED drops them again if delivery throws.
       return withFinish(state, { exportedForHandoff: action.saved });
-    case 'EXPORT_DELIVERED':
-      return {
-        ...state,
-        document: { ...state.document, status: 'editing' },
-        view: { ...state.view, announcement: action.announcement },
-      };
+    case 'EXPORT_CHECK_STARTED': case 'EXPORT_HELD': case 'EXPORT_HOLD_RELEASED': case 'EXPORT_DELIVERED':
+      return checkReducer(state, action);
     case 'EXPORT_FAILED':
       // RED-50: a failure never leaves a saved state behind, whichever step failed.
       return {
         ...state,
-        finish: state.finish.exportedForHandoff === null ? state.finish : { ...state.finish, exportedForHandoff: null },
+        finish: { ...state.finish, exportedForHandoff: null, checking: false, held: null },
         document: { ...state.document, status: 'editing', errorDetail: action.detail },
         view: { ...state.view, announcement: action.announcement },
       };
@@ -628,12 +660,13 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
       return {
         ...state,
         document: { ...state.document, status: 'editing', exportCancelled: true },
+        finish: { ...state.finish, checking: false },
         view: { ...state.view, announcement: action.announcement },
       };
     case 'EXPORT_ERROR_CLEARED':
       return state.document.errorDetail === null ? state : withDocument(state, { errorDetail: null });
     case 'SAVED_EXPORT_DISCARDED':
-      return state.finish.exportedForHandoff === null ? state : withFinish(state, { exportedForHandoff: null });
+      return state.finish.exportedForHandoff === null && state.finish.held === null ? state : withFinish(state, { exportedForHandoff: null, held: null });
     case 'HANDOFF_STARTED':
       return state.finish.handoffFailed ? withFinish(state, { handoffFailed: false }) : state;
     case 'HANDOFF_FAILED':

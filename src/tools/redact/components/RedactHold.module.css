@@ -1,0 +1,70 @@
+/* PDK-179: the copy the check held back. One danger edge, like the check's own alarm lines; the rest stays quiet. */
+.hold {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: 0.85rem 1rem;
+  background: var(--color-danger-wash);
+  border: 1px solid var(--color-danger-soft);
+  border-radius: var(--radius-sm);
+  font-size: 0.92rem;
+  color: var(--color-text);
+}
+
+.lead {
+  margin: 0 0 0.4rem;
+  font-weight: 600;
+  color: var(--color-danger-ink);
+}
+
+.lines {
+  margin: 0 0 0.6rem;
+  padding-inline-start: 1.1rem;
+}
+
+.lines > li {
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0 0 0.6rem;
+  color: var(--color-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+/* 44px targets on touch (docs/ux-design-guidelines.md, 8). */
+.fix,
+.anyway {
+  min-block-size: 2.75rem;
+  padding: 0 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.fix {
+  color: var(--color-surface);
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+}
+
+.fix:hover {
+  background: var(--color-primary-hover);
+}
+
+.anyway {
+  color: var(--color-primary-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.after {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}

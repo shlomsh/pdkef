@@ -118,4 +118,17 @@ describe('readSavedFile', () => {
       await loadingTask.destroy();
     }
   });
+
+  it('calls onPage once per page (PDK-179)', async () => {
+    const bytes = await buildFixture();
+    const loadingTask = loadPdfjsDoc(bytes);
+    const pdfDoc = await loadingTask.promise;
+    try {
+      let calls = 0;
+      await readSavedFile(pdfjs, pdfDoc, { picturePages: [], onPage: () => { calls += 1; } });
+      expect(calls).toBe(pdfDoc.numPages);
+    } finally {
+      await loadingTask.destroy();
+    }
+  });
 });

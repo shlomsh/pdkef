@@ -13,11 +13,13 @@ import ErrorMessage from '#shell/ErrorMessage.tsx';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 
 /** Under the pages: the document details footer and the one finish row with the export error and saved-file check. */
-export default function RedactFinishRegion({ state, exp, finish, details, rating }: {
+export default function RedactFinishRegion({ state, exp, finish, details, hold = null, rating }: {
   state: RedactState;
   exp: ReturnType<typeof useRedactExport>;
   finish: RedactFinishState;
   details: RedactDetails;
+  /** PDK-179: the copy the check held back (RedactHold's HeldCopy), or null. */
+  hold?: ComponentChildren;
   rating: ComponentChildren;
 }) {
   const t = useRedactMessages();
@@ -45,6 +47,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, rating
         handoffFailed={state.finish.handoffFailed}
         picture={exp.picture}
         rating={finish.showStrip ? null : rating}
+        hold={hold}
       >
         {/* Export error - recoverable, so it renders alongside the still-mounted
             workspace instead of replacing it (see handleSavePdf's catch). */}

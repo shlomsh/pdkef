@@ -85,6 +85,7 @@ export async function runSavedFileCheck({
   extraTerms,
   picturePages,
   measure,
+  onProgress,
 }: {
   originalDoc: PDFDocumentProxy;
   savedBytes: Uint8Array;
@@ -96,8 +97,22 @@ export async function runSavedFileCheck({
   picturePages: number[];
   /** Find's text measurement, so match positions agree with Find's. */
   measure?: MeasureText;
+  /** PDK-179: the share of the check done, 0..1, so the wait before a download shows a percent. */
+  onProgress?: (fraction: number) => void;
 }): Promise<CheckOutcome> {
   const pdfjs = await getPdfjs();
+
+  // One step per original page, per saved page, per page with a solid box, and one at the end.
+  let done = 0;
+  let savedPages = originalDoc.numPages;
+  let reported = 0;
+  const solidBoxPages = [...new Set(boxes.filter((box) => box.type !== 'blur').map((box) => box.pageIndex))];
+  const step = () => {
+    done += 1;
+    // The total firms up once the saved file opens; the share shown never goes back.
+    reported = Math.max(reported, Math.min(1, done / (originalDoc.numPages + savedPages + solidBoxPages.length + 1)));
+    onProgress?.(reported);
+  };
 
   const original: SearchablePage[] = [];
   const coveredPages = [];
@@ -111,6 +126,7 @@ export async function runSavedFileCheck({
       const pageGlyphs = glyphsKept < GLYPH_BUDGET || boxes.some((box) => box.pageIndex === pageIndex) ? await readGlyphs(pdfjs, page) : null;
       return { geometry: pageGeometry, items: pageItems, glyphs: pageGlyphs };
     });
+    step();
     glyphsKept += glyphs?.length ?? 0;
     original.push({ text: buildPageText(pageIndex, items), geometry, glyphs });
     const pageBoxes = boxes.filter((box) => box.pageIndex === pageIndex);
@@ -126,13 +142,14 @@ export async function runSavedFileCheck({
       progress: pdfjsProgress(loadingTask),
       facts: () => ({ original_bytes: originalBytes.byteLength, boxes: boxes.length, ...codeLoadFacts('pdfjs_worker') }),
     });
-    const saved = await readSavedFile(pdfjs, savedDoc, { picturePages, bytes: savedBytes });
+    savedPages = savedDoc.numPages;
+    const saved = await readSavedFile(pdfjs, savedDoc, { picturePages, bytes: savedBytes, onPage: step });
 
     const unsolidPages: number[] = [];
-    const solidBoxPages = [...new Set(boxes.filter((box) => box.type !== 'blur').map((box) => box.pageIndex))];
     for (const pageIndex of solidBoxPages) {
       const solidity = await withPage(savedDoc, pageIndex + 1, (page) => checkBoxesOnPage(page, boxes.filter((box) => box.pageIndex === pageIndex), createCanvas));
       if (solidity.some((entry) => !entry.solid)) unsolidPages.push(pageIndex);
+      step();
     }
 
     const context = { original, boxes, saved, measure };
@@ -149,6 +166,7 @@ export async function runSavedFileCheck({
     const traces = { original: originalTraces, saved: readDocumentTraces(savedLib) };
     // The pages the export saved as pictures are the covered ones.
     const structure = readStructure(savedLib, picturePages);
+    step();
     return { context, results: checkSavedFile({ ...context, terms }), unsolidPages, traces, structure };
   } finally { void loadingTask.destroy(); /* reason: destroy is best effort cleanup after the check has finished */ }
 }

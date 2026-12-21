@@ -165,6 +165,8 @@ export interface RedactMessages {
   details: DetailsMessages;
   /* The finish area's status lines (finishState.ts). */
   finish: FinishMessages;
+  /* PDK-179: a copy the check held back before it left the page. */
+  hold: HoldMessages;
   /* Deleted-object summaries and chips (deleteMarquee.ts, sameImage.ts, useDeleteTool.ts). */
   deleted: DeletedMessages;
   /* Box aria labels (boxKeys.ts). */
@@ -291,6 +293,22 @@ export interface FinishMessages {
   everyPagePicture: string;
   somePicturesOne: string;
   somePicturesMany: string;
+  /** PDK-179: the saved copy is being checked before it is downloaded, shared or handed on. */
+  checking: string;
+  /** PDK-179: the check held the copy back. */
+  held: string;
+}
+
+interface HoldMessages {
+  lead: string;
+  /** Shown when part of what was found is not something Fix it can cover or remove. */
+  cannotFix: string;
+  fix: string;
+  fixNote: string;
+  /** The way on without fixing, named for what the person asked for. */
+  anyway: Record<'download' | 'share' | 'handoff', string>;
+  termLine: string;
+  more: string;
 }
 
 export interface DeletedMessages {
@@ -472,8 +490,8 @@ export const englishRedactMessages: RedactMessages = {
   check: {
     lead: "I searched the saved file's text, form fields, comments, bookmarks and document details. Text inside pictures can't be searched, so you're the one who decides it's safe to share.",
     checking: 'Checking the saved file...',
-    failed: "I couldn't read the saved file to check it. Your download is fine; look it over yourself before you share it.",
-    updated: 'PDkef was updated while this page was open. Reload the page to check the saved file. Your edits are kept.',
+    failed: "I couldn't check this copy, so it went ahead unchecked. Look it over yourself before you share it.",
+    updated: 'PDkef was updated while this page was open, so this copy went ahead unchecked. Reload the page to check it. Your edits are kept.',
     noMatch: 'No match in the text I could read.',
     allClear: 'I searched the saved file for what you covered and deleted. No match in the text I could read.',
     nothingCoveredShort: 'Nothing you covered or deleted had text I could read.',
@@ -544,9 +562,9 @@ export const englishRedactMessages: RedactMessages = {
     implied: 'Goes with the changes above',
     thumbs: "Page pictures from before your marks go on their own, so a mark can't be seen through them.",
     changed: 'Details: {summary}.',
-    survived: "Still in your download: {labels}. Don't share this copy yet.",
-    changedAnnouncement: 'Checked your download. Details: {summary}.',
-    survivedAnnouncement: 'Still in your download: {labels}.',
+    survived: "Still in the saved copy: {labels}. Don't share it yet.",
+    changedAnnouncement: 'Checked the saved copy. Details: {summary}.',
+    survivedAnnouncement: 'Still in the saved copy: {labels}.',
     labels: {
       title: 'Title',
       author: 'Author',
@@ -591,6 +609,17 @@ export const englishRedactMessages: RedactMessages = {
     everyPagePicture: 'Every page is saved as a picture, so nothing hides under a box.',
     somePicturesOne: '{count} of {total} pages is saved as a picture, so nothing hides under a box. The rest keep their text.',
     somePicturesMany: '{count} of {total} pages are saved as pictures, so nothing hides under a box. The rest keep their text.',
+    checking: 'Checking {name} for anything left behind… {pct}%',
+    held: 'I held {name} back. Something you meant to hide is still in it.',
+  },
+  hold: {
+    lead: 'I held this copy back. Something you meant to hide is still in it:',
+    cannotFix: "I can't fix this part for you. Change your boxes and save again, or use the copy as it is.",
+    fix: 'Fix it',
+    fixNote: 'Fix it covers or removes each one, then checks the new copy.',
+    anyway: { download: 'Download anyway', share: 'Share anyway', handoff: 'Use it anyway' },
+    termLine: '“{term}” · {finding}',
+    more: 'And {count} more, listed in the check under the pages.',
   },
   deleted: {
     summary: 'Deleted {what}',

@@ -21,6 +21,7 @@ import { runSavedFileCheck } from '../lib/check/runCheck.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { HeldFile } from '../../../test/support/heldFile.ts';
+import { createCheckGate, type CheckGate, type CheckVerdict } from '../lib/checkGate.ts';
 
 const toBuffer = (data: Uint8Array) => data.slice().buffer as ArrayBuffer;
 
@@ -48,24 +49,25 @@ afterAll(() => original.close());
 const exportOf = (data: Uint8Array) => new Blob([data as BlobPart]);
 const unreadable = () => Object.assign(new Error('The requested file could not be read'), { name: 'NotReadableError' });
 
+/** PDK-179: the export asks the check through the gate, before the copy leaves; the verdict says whether it may. */
 async function run(saved: Blob, heldBytes: ArrayBuffer | null = toBuffer(originalBytes)) {
-  // Stable across renders: the hook's effect depends on the document identity.
   const pdfDocument = original.doc;
+  const gate = createCheckGate();
   let latest: SavedFileCheckState = { status: 'idle' };
   function Probe() {
     latest = useSavedFileCheck({
-      pdfDocument, originalBytes: heldBytes, saved, boxes: [], deletedWords: [], picturePages: [],
+      gate, pdfDocument, originalBytes: heldBytes, saved, boxes: [], deletedWords: [], picturePages: [],
       detailEdits: {} as never, detailRows: [],
     }).state;
     return null;
   }
   const container = document.createElement('div');
   act(() => render(<Probe />, container));
-  // The effect awaits two reads and a dynamic import before it leaves 'checking' for its final state.
-  await waitUntil(() => latest.status !== 'checking');
+  let verdict: CheckVerdict | undefined;
+  await act(async () => { verdict = await gate.verify(saved, () => {}); });
   // Then the promise work still queued behind that state (a report, an announcement) runs.
   await act(async () => { await drainPromises(); });
-  return latest;
+  return Object.assign(latest, { verdict });
 }
 
 describe('useSavedFileCheck read errors', () => {
@@ -81,6 +83,7 @@ describe('useSavedFileCheck read errors', () => {
     const state = await run(saved);
     expect(reportError).not.toHaveBeenCalled();
     expect(state.status).toBe('idle');
+    expect(state.verdict).toBe('unchecked');
   });
 
   it('still reports any other read error and shows the failed state', async () => {
@@ -88,6 +91,8 @@ describe('useSavedFileCheck read errors', () => {
     const state = await run(saved);
     expect(reportError).toHaveBeenCalledWith('redact', expect.any(TypeError), 'check_saved_file');
     expect(state.status).toBe('failed');
+    // A check that could not run never holds the download.
+    expect(state.verdict).toBe('unchecked');
   });
 
   it('still reports an error from the check itself', async () => {
@@ -106,6 +111,7 @@ describe('useSavedFileCheck read errors', () => {
     const state = await run(saved);
     expect(reportError).toHaveBeenCalledWith('redact', expect.any(TypeError), 'check_saved_file');
     expect(state.status).toBe('updated');
+    expect(state.verdict).toBe('unchecked');
   });
 
   // DEBT-51: the File may have moved on disk; the bytes read at load are what the check compares.
@@ -114,6 +120,7 @@ describe('useSavedFileCheck read errors', () => {
     const state = await run(saved);
     expect(reportError).not.toHaveBeenCalled();
     expect(state.status).toBe('done');
+    expect(state.verdict).toBe('clean');
     // The original it compared is the held bytes, read for real.
     expect(state).toMatchObject({ status: 'done', outcome: { traces: { original: { title: 'Held title' } } } });
   });
@@ -138,10 +145,11 @@ describe('useSavedFileCheck results', () => {
   function mount(first: Blob | null, announce?: (message: string) => void) {
     const pdfDocument = original.doc;
     const heldBytes = toBuffer(originalBytes);
+    const gate: CheckGate = createCheckGate();
     const seen = { state: { status: 'idle' } as SavedFileCheckState, detailsSurvived: [] as string[] };
     function Probe({ saved }: { saved: Blob | null }) {
       const result = useSavedFileCheck({
-        pdfDocument, originalBytes: heldBytes, saved, boxes: [], deletedWords: [], picturePages: [],
+        gate, pdfDocument, originalBytes: heldBytes, saved, boxes: [], deletedWords: [], picturePages: [],
         announce, detailEdits: {} as never, detailRows: [],
       });
       seen.state = result.state;
@@ -150,7 +158,15 @@ describe('useSavedFileCheck results', () => {
     }
     const container = document.createElement('div');
     act(() => render(<Probe saved={first} />, container));
-    return { seen, exportAgain: (saved: Blob | null) => act(() => render(<Probe saved={saved} />, container)) };
+    // The export saves the copy, then asks the check about it.
+    const verdicts: Promise<CheckVerdict>[] = [];
+    const check = (saved: Blob, onProgress: (fraction: number) => void = () => {}) => { const v = gate.verify(saved, onProgress); verdicts.push(v); return v; };
+    if (first) void check(first); // reason: each test awaits the state the check leaves
+    const exportAgain = async (saved: Blob | null) => {
+      await act(() => render(<Probe saved={saved} />, container));
+      if (saved) void check(saved); // reason: as above
+    };
+    return { seen, exportAgain, verdicts, check };
   }
 
   beforeEach(() => {
@@ -193,10 +209,20 @@ describe('useSavedFileCheck results', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
-  it('says so, and reports it, when even one trace survives the export', async () => {
+  it('passes the check\'s progress through to the export (PDK-179)', async () => {
+    const { seen, check } = mount(null);
+    const saved = blob();
+    const fractions: number[] = [];
+    await act(async () => { await check(saved, (fraction) => fractions.push(fraction)); });
+    expect(seen.state.status).toBe('done');
+    expect(fractions.at(-1)).toBe(1);
+  });
+
+  it('says so, reports it, and holds the copy, when even one trace survives the export', async () => {
     const announce = vi.fn();
-    const { seen } = mount(blobWithThumbnail(), announce);
+    const { seen, verdicts } = mount(blobWithThumbnail(), announce);
     await waitUntil(() => seen.detailsSurvived.length > 0);
+    expect(await verdicts[0]).toBe('found');
     expect(seen.detailsSurvived).toEqual(['Page pictures']);
     expect(announce).toHaveBeenCalledWith(DETAILS_SURVIVED_ANNOUNCEMENT('Page pictures'));
     expect(reportError).toHaveBeenCalledWith('redact', expect.any(Error), 'export_trace_survived');

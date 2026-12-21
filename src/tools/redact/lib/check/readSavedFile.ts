@@ -28,6 +28,8 @@ interface ReadSavedFileOptions {
   /** The saved file's bytes, to look for parts no page shows (RED-49). Read
    * back from `doc` when not given. */
   bytes?: Uint8Array;
+  /** PDK-179: called once after each page is read, so a caller can show progress. */
+  onPage?: () => void;
 }
 
 const IMAGE_OPS_NAMES = [
@@ -169,6 +171,7 @@ export async function readSavedFile(pdfjs: PdfjsModule, doc: PdfDocument, option
       return items.length === 0 && pageHasImagePaint(await page.getOperatorList(), imageOps);
     });
     if (hasPicture) detectedPicturePages.push(pageIndex);
+    options.onPage?.();
   }
 
   const outline = await doc.getOutline();

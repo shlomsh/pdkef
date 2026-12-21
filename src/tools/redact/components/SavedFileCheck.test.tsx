@@ -166,7 +166,7 @@ describe('SavedFileCheck updated state', () => {
   it('asks for a reload when PDkef was updated under the check', () => {
     const container = document.createElement('div');
     act(() => render(<SavedFileCheck state={{ status: 'updated' }} onSearch={() => {}} onCover={() => {}} />, container));
-    expect(CHECK_UPDATED).toBe('PDkef was updated while this page was open. Reload the page to check the saved file. Your edits are kept.');
+    expect(CHECK_UPDATED).toBe('PDkef was updated while this page was open, so this copy went ahead unchecked. Reload the page to check it. Your edits are kept.');
     expect(container.textContent).toBe(CHECK_UPDATED);
   });
 });

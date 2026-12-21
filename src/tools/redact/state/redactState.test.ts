@@ -476,6 +476,50 @@ describe('exporting', () => {
   });
 });
 
+describe('PDK-179: the check before the copy leaves', () => {
+  const saved = { blob, name: 'redacted_a.pdf' };
+  const withBox = () => run(fresh(), addCommit([box('a')]));
+  const checking = () => run(withBox(), { type: 'EXPORT_STARTED', announcement: 'x' }, { type: 'EXPORT_SAVED', saved }, { type: 'EXPORT_CHECK_STARTED' });
+
+  it('is its own phase, still redacting, and never "saved" before it is delivered', () => {
+    const s = checking();
+    expect(s.document.status).toBe('redacting');
+    expect(finishPhaseOf(s)).toBe('checking');
+  });
+
+  it('a re-export of a saved copy reads as exporting until its own check starts', () => {
+    const again = run(checking(), { type: 'EXPORT_DELIVERED', announcement: 'd' }, { type: 'EXPORT_STARTED', announcement: 'x' });
+    expect(finishPhaseOf(again)).toBe('exporting');
+  });
+
+  it('EXPORT_HELD hands the editor back, keeps the copy for Fix it, and says why', () => {
+    const s = run(checking(), { type: 'REMOVE_STARTED' }, { type: 'EXPORT_HELD', action: 'share', announcement: 'held' });
+    expect(s.document.status).toBe('editing');
+    expect(s.finish).toMatchObject({ held: 'share', checking: false, exportedForHandoff: saved, removing: false });
+    expect(finishPhaseOf(s)).toBe('held');
+    expect(s.view.announcement).toBe('held');
+  });
+
+  it.each<[string, RedactAction]>([
+    ['delivered', { type: 'EXPORT_DELIVERED', announcement: 'd' }],
+    ['released', { type: 'EXPORT_HOLD_RELEASED' }],
+    ['discarded by an edit', { type: 'SAVED_EXPORT_DISCARDED' }],
+    ['failed', { type: 'EXPORT_FAILED', detail: 'd', announcement: 'a' }],
+  ])('a held copy lets go once %s', (_label, action) => {
+    const s = run(checking(), { type: 'EXPORT_HELD', action: 'download', announcement: 'h' }, action);
+    expect(s.finish.held).toBeNull();
+    expect(finishPhaseOf(s)).not.toBe('held');
+  });
+
+  it('EXPORT_DELIVERED, EXPORT_CANCELLED and EXPORT_FAILED end the check', () => {
+    for (const action of [
+      { type: 'EXPORT_DELIVERED', announcement: 'd' },
+      { type: 'EXPORT_CANCELLED', announcement: 'c' },
+      { type: 'EXPORT_FAILED', detail: 'd', announcement: 'a' },
+    ] as RedactAction[]) expect(redactReducer(checking(), action).finish.checking).toBe(false);
+  });
+});
+
 describe('the hand-off, Find terms and Remove it', () => {
   it('HANDOFF_FAILED flags it and HANDOFF_STARTED clears it', () => {
     const failed = redactReducer(fresh(), { type: 'HANDOFF_FAILED' });
@@ -514,7 +558,7 @@ describe('the hand-off, Find terms and Remove it', () => {
     let s = run(fresh(), { type: 'EXPORT_SAVED', saved }, { type: 'HANDOFF_FAILED' }, { type: 'REMOVE_STARTED' }, { type: 'REMOVAL_NOTED', note: 'x' });
     expect(s.finish).toMatchObject({ handoffFailed: true, removing: true, removedNote: 'x' });
     s = load(s);
-    expect(s.finish).toEqual({ exportedForHandoff: saved, handoffFailed: false, removing: false, removedNote: null, picturesOffer: null });
+    expect(s.finish).toEqual({ exportedForHandoff: saved, handoffFailed: false, removing: false, removedNote: null, picturesOffer: null, checking: false, held: null });
     expect(redactReducer(s, { type: 'REMOVAL_NOTED', note: 'late' })).toBe(s);
     expect(redactReducer(s, { type: 'REMOVE_SETTLED' })).toBe(s);
   });

@@ -17,14 +17,16 @@ import type { NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import type { DetailEdits } from '../lib/detailEdits.js';
 import { exportsAsPictures, picturesOfferFor } from '../lib/picturesOffer.ts';
 import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
-import { createExportProgress } from '../lib/exportProgress.ts';
+import { createExportProgress, type ExportProgress } from '../lib/exportProgress.ts';
+import { createCheckGate, type CheckGate, type HeldDecision } from '../lib/checkGate.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { pictureTypeOf, savedExtension } from '../lib/pictureType.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import type { RedactMessages } from '../messages.ts';
 import { announceShareResult } from '../lib/shareResult.ts';
-import { selectDetailEdits, selectRemovedPlaces, type RedactAction, type RedactState, type SavedExport } from '../state/redactState.ts';
+import { selectDetailEdits, selectRemovedPlaces, type HeldAction, type RedactAction, type RedactState, type SavedExport } from '../state/redactState.ts';
 
 /** An export still running after a minute. */
 class RedactExportStalled extends DocumentError {
@@ -60,6 +62,75 @@ function picturesAnswers(offer: RedactState['finish']['picturesOffer'], dispatch
   };
 }
 
+/**
+ * PDK-179: the made copy is checked before it leaves the page. A clean check (or one that could not run) lets it go;
+ * a finding holds it until the person answers: the way on lets this copy go, Fix it waits for the fixed copy,
+ * and a document that moved on (an edit, another file, another export) lets nothing go.
+ */
+async function checkBeforeLeaving({ made, gate, progress, isCurrent, settle, dispatch, heldAs, heldLine, onHeld }: {
+  made: SavedExport;
+  gate: CheckGate;
+  progress: ExportProgress;
+  isCurrent: () => boolean;
+  settle: () => void;
+  dispatch: (action: RedactAction) => void;
+  heldAs: HeldAction;
+  heldLine: string;
+  onHeld: () => void;
+}): Promise<SavedExport | null> {
+  dispatch({ type: 'EXPORT_CHECK_STARTED' });
+  progress.reset();
+  const verdict = await gate.verify(made.blob, (fraction) => { if (isCurrent()) progress.set(fraction); });
+  if (!isCurrent()) return null;
+  settle();
+  if (verdict !== 'found') return made;
+  onHeld();
+  const answer = gate.hold();
+  dispatch({ type: 'EXPORT_HELD', action: heldAs, announcement: heldLine });
+  const decision = await answer;
+  if (decision.kind === 'anyway') return made;
+  if (decision.kind === 'fix') return decision.result;
+  return null;
+}
+
+/** PDK-179: the gate the export waits at, and what a held copy changes: it is never reused as it is. */
+function useExportHold(state: RedactState, dispatch: (action: RedactAction) => void) {
+  const checkGate = useMemo(createCheckGate, []);
+  // A held copy is never passed along as it is: the chips and Drive make and check it again.
+  const reusable = state.finish.held ? null : state.finish.exportedForHandoff;
+  // Set when the last export ended at the hold rather than failing, so a hand-off waiting on it says nothing went wrong.
+  const endedAtHoldRef = useRef(false);
+  /** The person's answer to a held copy. */
+  const answerHold = (decision: HeldDecision) => {
+    dispatch({ type: 'EXPORT_HOLD_RELEASED' });
+    checkGate.decide(decision);
+  };
+  return { checkGate, reusable, endedAtHoldRef, answerHold };
+}
+
+/** The copy leaves the page, as the person asked: downloaded, ready to share, or kept for the chips. */
+function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: SavedExport, { dispatch, prepare, download, t, words }: {
+  dispatch: (action: RedactAction) => void;
+  prepare: (blob: Blob, name: string) => boolean;
+  download: (blob: Blob, name: string) => void;
+  t: RedactMessages;
+  words: Pick<RedactMessages, 'readyShare'>;
+}) {
+  if (exportAction === 'handoff') {
+    // The chips want the file, not a download: make it, keep it, deliver nothing.
+    dispatch({ type: 'EXPORT_DELIVERED', announcement: t.readyHandoff });
+    return;
+  }
+  if (exportAction === 'share' && prepare(saved.blob, saved.name)) {
+    dispatch({ type: 'EXPORT_DELIVERED', announcement: words.readyShare });
+  } else {
+    recordAction('download');
+    download(saved.blob, saved.name);
+    dispatch({ type: 'EXPORT_DELIVERED', announcement: t.savedStarted });
+  }
+  reportToolLifecycleEvent('tool_result_ready', 'redact');
+}
+
 /** Hands the made file to the next tool. RED-77: the result keeps its input's kind; a picture's Compress lands on Compress Image (same key). */
 async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, isPicture: boolean) {
   const href = finishHandoffHref(tool, isPicture);
@@ -88,7 +159,6 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   const t = useRedactMessages();
   const words = picture ? t.picture : t;
   const { elements, documentRevision } = state.edits;
-  const { exportedForHandoff } = state.finish;
   // Draft persistence needs an editor-owned baseline, not a guess based on
   // when a File object first appeared. A load/restoration captures the current
   // revision; every real document operation advances it.
@@ -108,12 +178,14 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   const { canSharePdf, shareReady, prepare, clearPrepared, download, downloadPrepared, sharePrepared } = usePdfShare();
   const { stall, arm: armStall } = useExportStall();
   const progress = useMemo(createExportProgress, []);
+  const { checkGate, reusable, endedAtHoldRef, answerHold } = useExportHold(state, dispatch);
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
   useEffect(() => () => {
     // An export resolving after the editor has left the tree must not fire a
     // download for a tool the person walked away from (Sign does the same
     // with its own useLatestRun).
     exportRun.invalidate();
+    checkGate.decide({ kind: 'stale' });
   }, []);
 
   // A generated PDF must match the current source and redaction boxes - the
@@ -121,6 +193,8 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   // change, so it is cleared alongside usePdfShare's own prepared file.
   useEffect(() => {
     clearPrepared();
+    // PDK-179: a copy held for the document as it was is let go; Fix it has already answered by the time its edit lands.
+    checkGate.decide({ kind: 'stale' });
     dispatch({ type: 'SAVED_EXPORT_DISCARDED' });
     // An export still running was started from boxes that no longer exist.
     // Retiring it here rather than in handleSavePdf's own bail is what lets
@@ -145,8 +219,11 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     // revision for the same reason (PdfSignTool.tsx).
   }, [file, documentRevision, clearPrepared, exportRun, outputFileName]);
 
-  const exportRedacted = async (exportAction: 'download' | 'share' | 'handoff' = 'download', overrides: ExportOverrides = {}): Promise<SavedExport | null> => {
+  const exportRedacted = async (exportAction: 'download' | 'share' | 'handoff' = 'download', overrides: ExportOverrides = {}, heldAs: HeldAction = exportAction): Promise<SavedExport | null> => {
     if (!file) return null;
+    endedAtHoldRef.current = false;
+    // A new export answers any hold still open: that copy is no longer the one being made.
+    checkGate.decide({ kind: 'stale' });
     if (elements.length === 0) { setAnnouncement(words.drawFirst); return null; }
 
     const hasBoxes = elements.some((el) => el.type !== 'delete');
@@ -175,24 +252,13 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
         onProgress: (fraction) => { if (run.isCurrent()) progress.set(fraction); },
       });
       if (!run.isCurrent()) return null;
-      run.settle();
-      // Finding #4: a successful export (either export path - Download or
-      // Share - counts) is what unlocks the "Compress" hand-off below.
-      const saved = { blob: redactedBlob, name: outputFileName };
-      dispatch({ type: 'EXPORT_SAVED', saved });
-
-      if (exportAction === 'handoff') {
-        // The chips want the file, not a download: make it, keep it, deliver nothing.
-        dispatch({ type: 'EXPORT_DELIVERED', announcement: t.readyHandoff });
-      } else if (exportAction === 'share' && prepare(redactedBlob, outputFileName)) {
-        dispatch({ type: 'EXPORT_DELIVERED', announcement: words.readyShare });
-        reportToolLifecycleEvent('tool_result_ready', 'redact');
-      } else {
-        recordAction('download');
-        download(redactedBlob, outputFileName);
-        dispatch({ type: 'EXPORT_DELIVERED', announcement: t.savedStarted });
-        reportToolLifecycleEvent('tool_result_ready', 'redact');
-      }
+      releaseStall(); // The build is done; the check has its own deadlines, and a long one is no export stall.
+      // Finding #4: a successful export is what unlocks the "Compress" hand-off below. PDK-179: once checked.
+      const made = { blob: redactedBlob, name: outputFileName };
+      dispatch({ type: 'EXPORT_SAVED', saved: made });
+      const saved = await checkBeforeLeaving({ made, gate: checkGate, progress, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
+        heldLine: formatMessage(t.finish.held, { name: made.name }), onHeld: () => { endedAtHoldRef.current = true; } });
+      if (saved) deliverExport(exportAction, saved, { dispatch, prepare, download, t, words });
       return saved;
     } catch (err) {
       reportError('redact', exportFailed(err, trace.facts()), 'export');
@@ -250,7 +316,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   // Save to Drive: the same export Download runs (kept when it still matches the document), delivered nowhere.
   const buildForDrive = async () => {
     dispatch({ type: 'EXPORT_ERROR_CLEARED' });
-    const exported = exportedForHandoff ?? await exportRedacted('handoff');
+    const exported = reusable ?? await exportRedacted('handoff');
     return exported ? { blob: exported.blob, fileName: exported.name } : null;
   };
 
@@ -270,7 +336,8 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     setHandoffBusy(true);
     dispatch({ type: 'HANDOFF_STARTED' });
     try {
-      const exported = exportedForHandoff ?? await exportRedacted('handoff');
+      const exported = reusable ?? await exportRedacted('handoff');
+      if (!exported && endedAtHoldRef.current) { setHandoffBusy(false); return; }
       if (!exported) throw new Error('export');
       await handOnExport(tool, exported, picture !== null);
     } catch (err) {
@@ -281,5 +348,8 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     }
   };
 
-  return { ...picturesAnswers(state.finish.picturesOffer, dispatch, exportRedacted), canSharePdf, shareReady, handoffBusy, handleSavePdf, progress, handleDownloadPdf, handleSharePdf, requestHandoff, buildForDrive, outputFileName, identityRename, picture };
+  /** PDK-179: Fix it's own export: made and checked like any other, delivered by the export that was held. */
+  const makeChecked = (overrides: ExportOverrides, heldAs: HeldAction) => exportRedacted('handoff', overrides, heldAs);
+
+  return { checkGate, answerHold, makeChecked, ...picturesAnswers(state.finish.picturesOffer, dispatch, exportRedacted), canSharePdf, shareReady, handoffBusy, handleSavePdf, progress, handleDownloadPdf, handleSharePdf, requestHandoff, buildForDrive, outputFileName, identityRename, picture };
 }

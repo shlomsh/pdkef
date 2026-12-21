@@ -3,6 +3,8 @@ import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { checkSavedFile } from '../lib/check/checkSavedFile.ts';
 import type { CheckOutcome } from '../lib/check/runCheck.ts';
+import type { CheckGate, CheckRun } from '../lib/checkGate.ts';
+import { needsFixing } from '../lib/checkHold.ts';
 import type { CheckBox, CheckTerm, TermResult } from '../lib/check/types.ts';
 import { termFinder } from '../lib/find/finders.ts';
 import type { MeasureText } from '../lib/find/matchBoxes.ts';
@@ -34,11 +36,13 @@ export type SavedFileCheckState =
   | { status: 'done'; outcome: CheckOutcome; typed: TermResult[] };
 
 /**
- * RED-17: checks each saved export on its own, once it exists, and drops the
- * result the moment the export goes stale (`saved` becomes null). A term the
- * person types is checked against the same reading, without reading again.
+ * RED-17: checks each saved export on its own and drops the result the moment the export goes stale (`saved`
+ * becomes null). PDK-179: the check runs when the export asks for it through `gate`, before the copy leaves the
+ * page, and its verdict says whether the copy may go. A term the person types is checked against the same reading,
+ * without reading again.
  */
 export default function useSavedFileCheck({
+  gate,
   pdfDocument,
   originalBytes: heldBytes,
   saved,
@@ -50,9 +54,12 @@ export default function useSavedFileCheck({
   detailEdits,
   detailRows,
 }: {
+  /** PDK-179: where the export asks for the check. */
+  gate: CheckGate;
   pdfDocument: PDFDocumentProxy | null;
   /** RED-59: the bytes read when the file opened, to compare its traces. Held, never re-read from the File. */
   originalBytes: ArrayBuffer | null;
+  /** The export the panel shows; when it goes (an edit, another file), so does the result. */
   saved: Blob | null;
   boxes: CheckBox[];
   /** Words the person deleted, checked alongside what the boxes cover. */
@@ -68,45 +75,50 @@ export default function useSavedFileCheck({
   const t = useRedactMessages();
   const [state, setState] = useState<SavedFileCheckState>({ status: 'idle' });
   const [detailsSurvived, setDetailsSurvived] = useState<string[]>([]);
-  // The check reads the latest edits and rows when it finishes, without a new edit re-running it.
-  const latest = useRef({ detailEdits, detailRows });
-  latest.current = { detailEdits, detailRows };
+  // The check reads what the export was made from when it is asked; any edit discards the export (and its run) first.
+  const latest = useRef({ pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure, announce, detailEdits, detailRows, t });
+  latest.current = { pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure, announce, detailEdits, detailRows, t };
+  // Each check's ticket: a newer check, or the export going stale, makes an older one's result unwanted.
+  const runRef = useRef(0);
 
-  // Only a new export starts a check; the boxes and terms it reads are the
-  // ones that export was made from, since any edit clears `saved` first.
   useEffect(() => {
-    if (!saved || !pdfDocument || !heldBytes) {
-      setState({ status: 'idle' });
-      setDetailsSurvived([]);
-      return;
-    }
-    let current = true;
-    setState({ status: 'checking' });
+    if (saved) return;
+    runRef.current += 1;
+    setState({ status: 'idle' });
     setDetailsSurvived([]);
-    (async () => {
+  }, [saved]);
+
+  useEffect(() => {
+    const check: CheckRun = async (blob, onProgress) => {
+      const { pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure } = latest.current;
+      if (!pdfDocument || !heldBytes) return 'unchecked';
+      const mine = ++runRef.current;
+      const current = () => runRef.current === mine;
+      setState({ status: 'checking' });
+      setDetailsSurvived([]);
       let savedBytes: Uint8Array;
       try {
-        savedBytes = new Uint8Array(await saved.arrayBuffer());
+        savedBytes = new Uint8Array(await blob.arrayBuffer());
       } catch (error) {
-        // expected: NotReadableError on a Blob or File we hold is the environment (iOS invalidates the
-        // saved Blob once its download starts), not our code. The check did not run, so say nothing.
+        // expected: NotReadableError on a Blob we hold is the environment, not our code. The check did not run, so
+        // say nothing and let the copy go.
         if ((error as { name?: string } | null)?.name === 'NotReadableError') {
-          if (current) setState({ status: 'idle' });
-          return;
+          if (current()) setState({ status: 'idle' });
+          return 'unchecked';
         }
         reportError('redact', error, 'check_saved_file');
         console.error('Redact could not read the saved file', error);
-        if (current) setState({ status: 'failed' });
-        return;
+        if (current()) setState({ status: 'failed' });
+        return 'unchecked';
       }
       // A view, not a copy: the check only reads it.
       const originalBytes = new Uint8Array(heldBytes);
       try {
         const { runSavedFileCheck } = await import('../lib/check/runCheck.ts');
-        const outcome = await runSavedFileCheck({ originalDoc: pdfDocument, savedBytes, originalBytes, boxes, extraTerms: deletedWords, picturePages, measure });
-        if (!current) return;
+        const outcome = await runSavedFileCheck({ originalDoc: pdfDocument, savedBytes, originalBytes, boxes, extraTerms: deletedWords, picturePages, measure, onProgress });
+        if (!current()) return 'unchecked';
         setState({ status: 'done', outcome, typed: [] });
-        const { detailEdits, detailRows } = latest.current;
+        const { detailEdits, detailRows, announce, t } = latest.current;
         const survivedIds = survivedDetails(detailEdits, outcome.traces.saved);
         const labels = [
           ...survivedIds.map((id) => survivorLabel(id, detailRows, t)),
@@ -120,17 +132,18 @@ export default function useSavedFileCheck({
         } else if (changes) {
           announce?.(detailsChangedAnnouncement(changes, t));
         }
+        return needsFixing(outcome, labels.length) ? 'found' : 'clean';
       } catch (error) {
         reportError('redact', error, 'check_saved_file');
         console.error('Redact could not check the saved file', error);
         // A tab left open across a deploy asks for chunks the new deploy no longer serves; a reload fixes it.
-        if (current) setState({ status: dropCause(error) === 'module_load' ? 'updated' : 'failed' });
+        if (current()) setState({ status: dropCause(error) === 'module_load' ? 'updated' : 'failed' });
+        return 'unchecked';
       }
-    })();
-    return () => {
-      current = false;
     };
-  }, [saved, pdfDocument, heldBytes]);
+    gate.check = check;
+    return () => { if (gate.check === check) gate.check = null; };
+  }, [gate]);
 
   const search = (text: string) => {
     const label = text.trim();

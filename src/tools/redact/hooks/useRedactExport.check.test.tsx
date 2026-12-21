@@ -1,0 +1,201 @@
+// PDK-179: the saved copy is checked before it leaves the page. Download, Share and the hand-offs wait for the check;
+// a finding holds the copy until the person picks Fix it or the way on, and a clean check goes ahead with no click.
+import { render } from 'preact';
+import { useReducer } from 'preact/hooks';
+import { act } from 'preact/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import useRedactExport from './useRedactExport.ts';
+import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
+import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
+import { redactReducer, type RedactAction, type RedactState } from '../state/redactState.ts';
+import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
+import { finishPhaseOf } from '../state/redactState.ts';
+import type { CheckVerdict } from '../lib/checkGate.ts';
+import { drainPromises } from '../../../test/support/drainPromises.ts';
+
+vi.mock('../lib/buildRedactedFile.ts', { spy: true });
+vi.mock('#lib/handoff/sendHandoff.ts', { spy: true });
+
+const box = { id: 'b1', type: 'blackout' as const, pageIndex: 0, left: 10, top: 10, width: 20, height: 20 };
+const made = new Blob(['%PDF-made'], { type: 'application/pdf' });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => { resolve = r; });
+  return { promise, resolve };
+}
+
+describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
+  let container = document.createElement('div');
+  let api: ReturnType<typeof useRedactExport>;
+  let state: RedactState;
+  let dispatchAction: (action: RedactAction) => void = () => {};
+  let clicks: string[];
+  let verdict: ReturnType<typeof deferred<CheckVerdict>>;
+  const onClick = (event: Event) => { const a = event.target as HTMLAnchorElement; if (a.download) clicks.push(a.download); };
+
+  function Probe() {
+    const [current, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
+    dispatchAction = dispatch;
+    state = current;
+    api = useRedactExport({ state: current, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => new ArrayBuffer(8) });
+    return null;
+  }
+
+  function open(name = 'secret.pdf') {
+    act(() => dispatchAction({
+      type: 'FILE_INITIALIZED',
+      file: new File(['%PDF-source'], name, { type: 'application/pdf' }),
+      restored: false, elements: [box], past: [], carried: undefined,
+      brush: { mode: 'box', size: 12 }, activeColor: '#ffffff', activeBlurStrength: 0.3,
+    }));
+  }
+
+  const until = (condition: () => unknown) => vi.waitFor(() => expect(condition()).toBeTruthy(), { timeout: 2000 });
+  const checking = () => until(() => finishPhaseOf(state) === 'checking');
+
+  beforeEach(() => {
+    clicks = [];
+    verdict = deferred<CheckVerdict>();
+    document.body.appendChild(container);
+    document.addEventListener('click', onClick, { capture: true });
+    act(() => render(<Probe />, container));
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the ordering is the subject; the real build is tested in buildRedactedFile.test.ts
+    vi.mocked(buildRedactedFile).mockImplementation(async () => made);
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real hand-off target in jsdom; sendHandoff has its own tests
+    vi.mocked(sendHandoff).mockImplementation(async () => true);
+    api.checkGate.check = async (_blob, onProgress) => { onProgress(0.5); return verdict.promise; };
+    open();
+  });
+  afterEach(() => {
+    document.removeEventListener('click', onClick, { capture: true });
+    act(() => render(null, container));
+    container.remove();
+    container = document.createElement('div');
+    vi.mocked(buildRedactedFile).mockReset();
+    vi.mocked(sendHandoff).mockReset();
+  });
+
+  it('nothing downloads while the check runs, and its percent is the one shown', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    expect(clicks).toEqual([]);
+    expect(api.progress.get()).toBe(0.5);
+    expect(state.document.status).toBe('redacting');
+  });
+
+  it('a clean check downloads with no extra click', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve('clean'); });
+    await until(() => clicks.length === 1);
+    expect(clicks).toEqual(['redacted_secret.pdf']);
+    expect(finishPhaseOf(state)).toBe('saved');
+  });
+
+  it('a check that could not run never blocks the download', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve('unchecked'); });
+    await until(() => clicks.length === 1);
+  });
+
+  it('a finding holds the copy and gives the editor back; nothing downloads until "Download anyway"', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve('found'); });
+    await until(() => finishPhaseOf(state) === 'held');
+    expect(state.finish.held).toBe('download');
+    expect(state.document.status).toBe('editing');
+    await act(async () => { await drainPromises(); });
+    expect(clicks).toEqual([]);
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    await until(() => clicks.length === 1);
+    expect(finishPhaseOf(state)).toBe('saved');
+  });
+
+  it('Fix it downloads the fixed copy, not the held one', async () => {
+    const createUrl = vi.spyOn(URL, 'createObjectURL');
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve('found'); });
+    await until(() => finishPhaseOf(state) === 'held');
+    const fixed = { blob: new Blob(['%PDF-fixed'], { type: 'application/pdf' }), name: 'redacted_secret.pdf' };
+    await act(async () => { api.answerHold({ kind: 'fix', result: Promise.resolve(fixed) }); });
+    await until(() => clicks.length === 1);
+    expect(createUrl).toHaveBeenCalledTimes(1);
+    expect(createUrl.mock.calls[0]![0]).toBe(fixed.blob);
+    createUrl.mockRestore();
+  });
+
+  it('a Fix it that made nothing downloads nothing', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve('found'); });
+    await until(() => finishPhaseOf(state) === 'held');
+    await act(async () => { api.answerHold({ kind: 'fix', result: Promise.resolve(null) }); });
+    await act(async () => { await drainPromises(); });
+    expect(clicks).toEqual([]);
+  });
+
+  it('a new file while held lets the held copy go without a download', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve('found'); });
+    await until(() => finishPhaseOf(state) === 'held');
+    open('other.pdf');
+    await until(() => state.finish.held === null);
+    expect(api.checkGate.holding).toBe(false);
+    await act(async () => { await drainPromises(); });
+    expect(clicks).toEqual([]);
+  });
+
+  it('a hand-off waits for the check too', async () => {
+    let handed = false;
+    const handoff = api.requestHandoff('compress').then(() => { handed = true; });
+    await checking();
+    expect(sendHandoff).not.toHaveBeenCalled();
+    await act(async () => { verdict.resolve('clean'); });
+    await handoff;
+    expect(handed).toBe(true);
+    expect(sendHandoff).toHaveBeenCalledTimes(1);
+  });
+
+  it('a held hand-off neither hands on nor says it failed; "Use it anyway" carries on', async () => {
+    const handoff = api.requestHandoff('compress');
+    await checking();
+    await act(async () => { verdict.resolve('found'); });
+    await until(() => state.finish.held === 'handoff');
+    expect(sendHandoff).not.toHaveBeenCalled();
+    expect(state.finish.handoffFailed).toBe(false);
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    await handoff;
+    expect(sendHandoff).toHaveBeenCalledTimes(1);
+  });
+
+  it('a held copy is never handed on or sent to Drive as it is', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve('found'); });
+    await until(() => finishPhaseOf(state) === 'held');
+    // A second press makes and checks the copy again rather than passing the held one along.
+    verdict = deferred<CheckVerdict>();
+    const drive = api.buildForDrive();
+    await checking();
+    expect(buildRedactedFile).toHaveBeenCalledTimes(2);
+    await act(async () => { verdict.resolve('clean'); });
+    expect(await drive).toMatchObject({ blob: made });
+  });
+
+  it('Share waits too, and "Share anyway" lets the copy go', async () => {
+    await act(async () => { void api.handleSavePdf('share'); });
+    await checking();
+    await act(async () => { verdict.resolve('found'); });
+    await until(() => state.finish.held === 'share');
+    expect(api.shareReady).toBe(false);
+    expect(clicks).toEqual([]);
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    // jsdom cannot share files, so the copy goes the way a browser without sharing sends it: downloaded.
+    await until(() => clicks.length === 1);
+  });
+});

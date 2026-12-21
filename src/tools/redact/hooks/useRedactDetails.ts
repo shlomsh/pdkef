@@ -6,10 +6,13 @@ import { checkBoxesFromElements } from '../lib/check/checkBoxes.ts';
 import { removedMessage, type InPlaceFinding } from '../lib/check/checkCopy.ts';
 import { deletedTerms } from '../lib/check/deletedTerms.ts';
 import { uncoveredMatches } from '../lib/find/findMatches.ts';
-import type { CheckTerm } from '../lib/check/types.ts';
+import type { CheckTerm, SavedPlace } from '../lib/check/types.ts';
+import type { CheckGate } from '../lib/checkGate.ts';
+import { fixPlan } from '../lib/checkHold.ts';
+import type { FindMatch } from '../lib/find/types.ts';
 import { describeDetails } from '../lib/details/describeDetails.ts';
 import type { DetailEdits } from '../lib/detailEdits.js';
-import { selectRemovedPlaces, type RedactAction, type RedactState } from '../state/redactState.ts';
+import { selectRemovedPlaces, type HeldAction, type RedactAction, type RedactState, type SavedExport } from '../state/redactState.ts';
 import { useDocumentDetails } from './details/useDocumentDetails.ts';
 import useSavedFileCheck, { traceLocale } from './useSavedFileCheck.ts';
 import type { ExportOverrides } from './useRedactExport.ts';
@@ -20,13 +23,17 @@ import type { RedactFind } from './useRedactFind.ts';
  * of each saved export (RED-17), and the re-save that Remove it and closing the
  * sheet run through the normal export (RED-60, RED-25).
  */
-export default function useRedactDetails({ state, dispatch, setAnnouncement, fileBytes, findKit, handleSavePdf }: {
+export default function useRedactDetails({ state, dispatch, setAnnouncement, fileBytes, findKit, handleSavePdf, checkGate, makeChecked }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   fileBytes: ArrayBuffer | null;
   findKit: RedactFind;
   handleSavePdf: (mode: 'download' | 'share', overrides?: ExportOverrides) => Promise<boolean>;
+  /** PDK-179: the export asks the check through this before the copy leaves the page. */
+  checkGate: CheckGate;
+  /** PDK-179: Fix it's export: made and checked, delivered by the export that was held. */
+  makeChecked: (overrides: ExportOverrides, heldAs: HeldAction) => Promise<SavedExport | null>;
 }) {
   const t = useRedactMessages();
   const { elements, documentRevision } = state.edits;
@@ -45,6 +52,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   const detailsAtOpenRef = useRef<DetailEdits>({});
   const openDetails = () => { detailsAtOpenRef.current = state.edits.details; setDetailsOpen(true); };
   const savedCheck = useSavedFileCheck({
+    gate: checkGate,
     pdfDocument,
     originalBytes: fileBytes,
     announce: setAnnouncement,
@@ -67,46 +75,80 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   // every step). The edit bumps `documentRevision`, whose invalidation effect
   // retires any export begun before the render, so the export starts from an
   // effect declared after it, once the new revision is the current one.
-  const pendingExportRef = useRef<null | { overrides: ExportOverrides; done: (ok: boolean) => void }>(null);
+  // `start` gets this render's export functions, which have seen the edit; the ones from before it have not.
+  type Exports = { handleSavePdf: typeof handleSavePdf; makeChecked: typeof makeChecked };
+  const pendingExportRef = useRef<null | { start: (fresh: Exports) => Promise<unknown>; done: (result: unknown) => void }>(null);
   useEffect(() => {
     const pending = pendingExportRef.current;
     if (!pending) return;
     pendingExportRef.current = null;
-    // expected: handleSavePdf reports its own failures; a rejection here only releases the waiting button
-    handleSavePdf('download', pending.overrides).then(pending.done, () => pending.done(false));
+    // expected: the export reports its own failures; a rejection here only releases whoever waits on it
+    pending.start({ handleSavePdf, makeChecked }).then(pending.done, () => pending.done(null));
   }, [documentRevision]);
+  /** Runs `change` (an edit, so the revision moves) and then `start`, once the new revision is the current one. */
+  const afterEdit = <T,>(change: () => void, start: (fresh: Exports) => Promise<T>) => new Promise<T | null>((resolve) => {
+    pendingExportRef.current = { start, done: resolve as (result: unknown) => void };
+    change();
+  });
 
+  // A Remove it run that a later one replaced must not settle the later one's busy state.
+  const removalRef = useRef(0);
   const reexport = async (change: () => void, overrides: ExportOverrides, note?: string) => {
     if (removing || savedCheck.state.status !== 'done' || !exportedForHandoff) return;
+    const mine = ++removalRef.current;
     dispatch({ type: 'REMOVE_STARTED' });
     try {
-      const exported = new Promise<boolean>((resolve) => { pendingExportRef.current = { overrides, done: resolve }; });
-      change();
-      if ((await exported) && note) dispatch({ type: 'REMOVAL_NOTED', note });
+      if ((await afterEdit(change, (fresh) => fresh.handleSavePdf('download', overrides))) && note) dispatch({ type: 'REMOVAL_NOTED', note });
     } finally {
-      dispatch({ type: 'REMOVE_SETTLED' });
+      if (removalRef.current === mine) dispatch({ type: 'REMOVE_SETTLED' });
     }
   };
+
+  const placeEntry = (place: SavedPlace): PlaceHistoryEntry => ({
+    id: uniqueId(),
+    type: 'place',
+    operation: 'remove-place',
+    place,
+    pageIndex: place.pageIndex ?? 0,
+    description: removedMessage(place, t).replace(` ${t.check.removedDone}`, '').replace(/\.$/, ''),
+    timestamp: Date.now(),
+  });
 
   // RED-25: Remove it.
   const removeFromCheck = async (finding: InPlaceFinding) => {
     if (savedCheck.state.status !== 'done') return;
     const place = savedCheck.state.outcome.context.saved.places[finding.placeIndex];
     if (!place) return;
-    const entry: PlaceHistoryEntry = {
-      id: uniqueId(),
-      type: 'place',
-      operation: 'remove-place',
-      place,
-      pageIndex: place.pageIndex ?? 0,
-      description: removedMessage(place, t).replace(` ${t.check.removedDone}`, '').replace(/\.$/, ''),
-      timestamp: Date.now(),
-    };
+    const entry = placeEntry(place);
     await reexport(
       () => dispatch({ type: 'PLACE_REMOVED', entry }),
       { removedPlaces: [place, ...selectRemovedPlaces(state)] },
       removedMessage(place, t),
     );
+  };
+
+  /**
+   * PDK-179: Fix it, worked out from the check on screen: a box over each word on its page, as "Add a box over it"
+   * makes, and each place taken out, as Remove it does. `complete` is false when part of what was found is not
+   * something a box or a removal answers (a box not solid, a page of the wrong shape, a detail left).
+   */
+  const planFix = (): { matches: FindMatch[]; places: SavedPlace[]; complete: boolean } | null => {
+    if (savedCheck.state.status !== 'done') return null;
+    const { outcome } = savedCheck.state;
+    const plan = fixPlan(outcome, savedCheck.detailsSurvived.length);
+    const matches = plan.cover.flatMap(({ term, pageIndex }) =>
+      uncoveredMatches(outcome.context.original.filter((page) => page.text.pageIndex === pageIndex), term.finder, checkBoxes, find.measure));
+    return { matches, places: plan.places, complete: plan.complete && matches.length >= plan.cover.length };
+  };
+  const fixable = savedCheck.state.status === 'done' && state.finish.held !== null ? planFix() : null;
+  /** Does the plan as one edit, then makes and checks the file again; the export that was held delivers the result. */
+  const fixHeld = (heldAs: HeldAction): Promise<SavedExport | null> => {
+    const plan = planFix();
+    if (!plan || (plan.matches.length === 0 && plan.places.length === 0)) return Promise.resolve(null);
+    return afterEdit(() => {
+      redactMatches(plan.matches);
+      for (const place of plan.places) dispatch({ type: 'PLACE_REMOVED', entry: placeEntry(place) });
+    }, (fresh) => fresh.makeChecked({ removedPlaces: [...[...plan.places].reverse(), ...selectRemovedPlaces(state)] }, heldAs));
   };
 
   // RED-59: closing the sheet commits what changed in it. An existing export
@@ -119,7 +161,12 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     return reexport(commit, { details: state.edits.details });
   };
 
-  return { traces, rows, detailsOpen, openDetails, closeDetails, savedCheck, coverFromCheck, removeFromCheck };
+  return {
+    traces, rows, detailsOpen, openDetails, closeDetails, savedCheck, coverFromCheck, removeFromCheck,
+    /** PDK-179: whether Fix it can do anything, and whether that answers everything found. */
+    fix: fixable && { can: fixable.matches.length + fixable.places.length > 0, complete: fixable.complete },
+    fixHeld,
+  };
 }
 
 export type RedactDetails = ReturnType<typeof useRedactDetails>;

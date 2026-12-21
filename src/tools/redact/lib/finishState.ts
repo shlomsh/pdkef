@@ -4,7 +4,7 @@ import { englishRedactMessages } from '../messages.ts';
 import type { RedactMessages } from '../messages.ts';
 
 // All wording for Redact's finish area, as pure functions of a few facts.
-export type FinishPhase = 'empty' | 'ready' | 'exporting' | 'saved' | 'cancelled';
+export type FinishPhase = 'empty' | 'ready' | 'exporting' | 'checking' | 'held' | 'saved' | 'cancelled';
 
 export interface FinishFacts {
   phase: FinishPhase;
@@ -29,6 +29,10 @@ export function finishStatusText(f: FinishFacts, messages: RedactMessages = engl
       const pct = Math.round(Math.min(1, Math.max(0, f.progress)) * 100);
       return formatMessage(m.saving, { name: f.fileName, pct });
     }
+    case 'checking':
+      return formatMessage(m.checking, { name: f.fileName, pct: Math.round(Math.min(1, Math.max(0, f.progress)) * 100) });
+    case 'held':
+      return formatMessage(m.held, { name: f.fileName });
     case 'saved': {
       const base = f.picture
         ? formatMessage(m.savedPicture, { name: f.fileName })

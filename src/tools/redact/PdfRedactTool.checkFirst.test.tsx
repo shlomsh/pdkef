@@ -1,0 +1,85 @@
+import { render } from 'preact';
+import { act } from 'preact/test-utils';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import PdfRedactTool from './PdfRedactTool.tsx';
+import { installToolHarness, type ToolHarness } from '../../test/harness/toolHarness.ts';
+import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
+import { setInputFiles } from '../../test/support/setInputFiles.js';
+import { waitUntil } from '../../test/support/waitUntil.ts';
+import '../../test/support/realPdfjs.ts';
+
+// PDK-179: the whole island, the real export and the real check. The copy is checked before it downloads; a clean
+// one downloads with no extra click, and Fix it covers what was left in sight, checks again and then downloads.
+
+const query = <T extends Element = HTMLElement>(root: ParentNode, selector: string) => {
+  const found = root.querySelector<T>(selector);
+  if (!found) throw new Error(`Expected ${selector}`);
+  return found;
+};
+const settleUntil = (description: string, ready: () => boolean) => waitUntil(ready, { timeout: 8000 }).catch(() => { throw new Error(`Timed out waiting for ${description}`); });
+
+describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
+  let harness: ToolHarness;
+  let container: HTMLElement;
+  const downloads: string[] = [];
+  const recordDownload = (event: Event) => {
+    const link = (event.target as Element | null)?.closest?.('a[download]') as HTMLAnchorElement | null;
+    if (link) downloads.push(link.href);
+  };
+
+  beforeEach(() => {
+    harness = installToolHarness();
+    downloads.length = 0;
+    document.addEventListener('click', recordDownload, { capture: true });
+  });
+  afterEach(() => {
+    document.removeEventListener('click', recordDownload, { capture: true });
+    act(() => render(null, container));
+    container.remove();
+    harness.restore();
+  });
+
+  /** Opens a one-page file with the same words on two lines, and draws one Blackout box in the 500 x 1000 frame. */
+  async function openAndBox(box: { from: [number, number]; to: [number, number] }) {
+    const bytes = await buildPdf([{ lines: ['Secret Alpha', 'Secret Alpha'] }]) as Uint8Array<ArrayBuffer>;
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    act(() => { render(<PdfRedactTool />, container); });
+    await waitUntil(() => query(container, 'input[type="file"]'));
+    await act(async () => { setInputFiles(query<HTMLInputElement>(container, 'input[type="file"]'), [new File([bytes], 'letter.pdf', { type: 'application/pdf' })]); });
+    await waitUntil(() => query(container, '.redact-draw-area'));
+    const drawArea = query(container, '.redact-draw-area');
+    // jsdom has no layout: give the page the box a browser would (the page is 400 x 200 pt).
+    drawArea.getBoundingClientRect = () => ({ left: 0, top: 0, width: 500, height: 1000, right: 500, bottom: 1000, x: 0, y: 0, toJSON() {} }) as DOMRect;
+    const toolbarButton = (label: string) => Array.from(container.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')).find((b) => b.textContent?.includes(label));
+    await act(async () => { toolbarButton('Blackout')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); });
+    await act(async () => { drawArea.dispatchEvent(new MouseEvent('mousedown', { clientX: box.from[0], clientY: box.from[1], bubbles: true })); });
+    await act(async () => { drawArea.dispatchEvent(new MouseEvent('mousemove', { clientX: box.to[0], clientY: box.to[1], bubbles: true })); });
+    await act(async () => { window.dispatchEvent(new MouseEvent('mouseup')); });
+    return toolbarButton;
+  }
+
+  it('a clean copy downloads with no extra click, and nothing is held', async () => {
+    const toolbarButton = await openAndBox({ from: [2, 2], to: [498, 998] });
+    await act(async () => { toolbarButton('Download')!.click(); });
+    await settleUntil('the download', () => downloads.length === 1);
+    expect(container.querySelector('[data-redact-hold]')).toBeNull();
+    expect(container.querySelector('[data-saved-file-check]')).not.toBeNull();
+  });
+
+  it('holds a copy that still shows a covered word; Fix it covers it, checks again and downloads the fixed copy', async () => {
+    // Covers the first line only (24 to 60 pt from the top); the second "Secret Alpha" (70 to 95 pt) stays in sight.
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] });
+    expect(container.querySelectorAll('[data-redact-box-id]')).toHaveLength(1);
+    await act(async () => { toolbarButton('Download')!.click(); });
+    await settleUntil('the hold', () => container.querySelector('[data-redact-hold]') !== null);
+    expect(downloads).toEqual([]);
+    expect(query(container, '[data-redact-hold]').textContent).toContain('“Secret Alpha”');
+
+    await act(async () => { query(container, '[data-redact-hold-fix]').click(); });
+    await settleUntil('the fixed download', () => downloads.length === 1);
+    expect(container.querySelector('[data-redact-hold]')).toBeNull();
+    // Fix it added the box over the second line, as one step Undo takes back.
+    expect(container.querySelectorAll('[data-redact-box-id]')).toHaveLength(2);
+  });
+});

@@ -17,6 +17,7 @@ import { DetailsSheet } from './components/details/DetailsSheet.tsx';
 import RedactWorkspaceToolbar from './components/RedactWorkspaceToolbar.tsx';
 import RedactPages from './components/RedactPages.tsx';
 import RedactFinishRegion from './components/RedactFinishRegion.tsx';
+import { HeldCopy, heldCopy } from './components/RedactHold.tsx';
 import useRedactPages from './hooks/useRedactPages.ts';
 import useRedactExport from './hooks/useRedactExport.ts';
 import useRedactFileSession from './hooks/useRedactFileSession.ts';
@@ -79,11 +80,15 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   const { arming, editing, findKit } = editor;
   const details = useRedactDetails({
     state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, handleSavePdf: exp.handleSavePdf,
+    checkGate: exp.checkGate, makeChecked: exp.makeChecked,
   });
   const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName });
   // SEO-46's ask, mounted once: in the strip while it is open, else last in the
   // bottom row. Two mounted copies would race for the one device-wide ask.
   const rating = <RatingPrompt tool="redact" downloaded={finish.downloaded} />;
+  // PDK-179: the copy the check held back, shown in the strip (toolbar Download) and in the finish row.
+  const heldNow = heldCopy({ state, exp, details });
+  const hold = heldNow && <HeldCopy copy={heldNow} />;
 
 
   return (
@@ -125,10 +130,10 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
         >
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
-            editing={editing} findKit={findKit} exp={exp} finish={finish} rating={rating}
+            editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} rating={rating}
           />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} />
-          <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} rating={rating} />
+          <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} hold={hold} rating={rating} />
         </div>
       )}
 

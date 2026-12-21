@@ -20,12 +20,12 @@ import { laterRevisionLostPages } from '../../../../test/support/pdfPageTreeFixt
 const blackout = (pageIndex: number, row: number, width?: number): CheckBox => ({ pageIndex, type: 'blackout', ...boxAroundLine(row, width) });
 
 /** Builds the original and the saved file, runs the real check, and closes the original again. */
-async function run(original: PageSpec[], saved: PageSpec[], rest: { boxes?: CheckBox[]; extraTerms?: CheckTerm[]; picturePages?: number[]; savedTitle?: string; originalTitle?: string; measure?: never } = {}) {
+async function run(original: PageSpec[], saved: PageSpec[], rest: { onProgress?: (fraction: number) => void; boxes?: CheckBox[]; extraTerms?: CheckTerm[]; picturePages?: number[]; savedTitle?: string; originalTitle?: string; measure?: never } = {}) {
   const originalBytes = await buildPdf(original, { title: rest.originalTitle });
   const savedBytes = await buildPdf(saved, { title: rest.savedTitle });
   const { doc, close } = await openOriginal(originalBytes, PDFJS_WASM_URL);
   try {
-    return await runSavedFileCheck({ originalDoc: doc, originalBytes, savedBytes, boxes: rest.boxes ?? [], extraTerms: rest.extraTerms ?? [], picturePages: rest.picturePages ?? [], measure: rest.measure });
+    return await runSavedFileCheck({ originalDoc: doc, originalBytes, savedBytes, boxes: rest.boxes ?? [], extraTerms: rest.extraTerms ?? [], picturePages: rest.picturePages ?? [], measure: rest.measure, onProgress: rest.onProgress });
   } finally {
     await close();
   }
@@ -34,6 +34,15 @@ async function run(original: PageSpec[], saved: PageSpec[], rest: { boxes?: Chec
 const SECRET: PageSpec = { lines: ['Secret Alpha'] };
 
 describe('runSavedFileCheck', () => {
+  it('reports the share done as it goes: never backwards, within 0..1, ending at 1 (PDK-179)', async () => {
+    const seen: number[] = [];
+    await run([SECRET, SECRET], [{}, {}], { boxes: [blackout(0, 0), blackout(1, 0)], onProgress: (fraction) => seen.push(fraction) });
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.every((fraction) => fraction >= 0 && fraction <= 1)).toBe(true);
+    expect(seen).toEqual([...seen].sort((a, b) => a - b));
+    expect(seen[seen.length - 1]).toBe(1);
+  });
+
   it('reads every original page into the context, with its text, size and the boxes', async () => {
     const boxes = [blackout(1, 0)];
     const out = await run([{ lines: ['Hello world'] }, { lines: ['Secret Beta'] }], [{}, {}], { boxes });

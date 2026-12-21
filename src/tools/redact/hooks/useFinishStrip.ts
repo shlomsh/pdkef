@@ -15,9 +15,10 @@ export default function useFinishStrip(finishPhase: FinishPhase, exportedForHand
   const [toolbarSaves, setToolbarSaves] = useState(0);
   const [downloadConfirmed, setDownloadConfirmed] = useState(false);
   const confirmedSaveRef = useRef(0);
-  const showStrip = stripOpen && (finishPhase === 'saved' || (finishPhase === 'exporting' && exportedForHandoff !== null));
+  // PDK-179: a held copy shows its hold in the strip; the wait before it (making, checking) shows the status line.
+  const showStrip = stripOpen && (finishPhase === 'saved' || finishPhase === 'held' || (finishPhase === 'exporting' && exportedForHandoff !== null));
   useEffect(() => {
-    if (finishPhase !== 'exporting' && finishPhase !== 'saved') setStripOpen(false);
+    if (finishPhase === 'empty' || finishPhase === 'ready' || finishPhase === 'cancelled') setStripOpen(false);
   }, [finishPhase]);
   // An edit discards the saved export (and a Remove it re-export starts from
   // there): that is the next edit, so the strip goes even if a save follows.

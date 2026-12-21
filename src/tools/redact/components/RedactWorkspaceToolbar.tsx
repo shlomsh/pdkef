@@ -15,9 +15,11 @@ import RedactToolbar from './RedactToolbar.tsx';
 import FindBar from './FindBar.tsx';
 import BrushControls from './BrushControls.tsx';
 import RedactDoneStrip from './RedactDoneStrip.tsx';
+import DoneStrip from '#shell/DoneStrip.tsx';
+
 
 /** The toolbar with its find bar, brush controls and (once saved) the done strip slotted in. */
-export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, rating }: {
+export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, rating }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -27,6 +29,8 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   findKit: RedactFind;
   exp: ReturnType<typeof useRedactExport>;
   finish: RedactFinishState;
+  /** PDK-179: the copy the check held back (RedactHold's HeldCopy), or null. */
+  hold?: ComponentChildren;
   rating: ComponentChildren;
 }) {
   const t = useRedactMessages();
@@ -36,6 +40,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   // PDK-171: the percent lives outside the reducer; only this toolbar re-renders on it.
   const facts = { ...finish.finishFacts, progress: useExportProgress(exp.progress) };
   const { find, redactMatches } = findKit;
+
   return (
     <RedactToolbar
       tool={{ active: activeStyle, locked: toolLocked, set: arming.setTool, brushMode: arming.brushKind !== null }}
@@ -110,7 +115,12 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
             faded={faded}
           />
         ),
-        doneStrip: showStrip && (
+        // PDK-179: a toolbar Download the check held shows the hold where the person is looking.
+        doneStrip: showStrip && hold ? (
+          <DoneStrip label={t.checkLabel} closeLabel={t.doneStripClose} onClose={finish.closeStrip} data-redact-hold-strip>
+            {hold}
+          </DoneStrip>
+        ) : showStrip && (
           <RedactDoneStrip
             facts={facts}
             handoffBusy={exp.handoffBusy}

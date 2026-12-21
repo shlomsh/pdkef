@@ -78,6 +78,10 @@ describe('PdfRedactTool, a file that can only be saved as pictures', () => {
     await act(async () => { window.dispatchEvent(new MouseEvent('mouseup')); });
     expect(query(container, '[data-redact-count]').textContent).toBe('Saves with 1 box');
     await act(async () => { toolbarButton('Download')!.click(); });
+    // PDK-179: the box leaves "page 1" in sight, so the check holds the copy before it downloads; the way on lets it go.
+    await settleUntil('the hold or a failure', () => container.querySelector('[data-redact-hold]') !== null || container.textContent!.includes('Could not export') || container.textContent!.includes('The download stopped.'));
+    expect(downloads).toEqual([]);
+    await act(async () => { query(container, '[data-redact-hold-anyway]').click(); });
     await settleUntil('the download or a failure', () => downloads.length === 1 || container.textContent!.includes('Could not export') || container.textContent!.includes('The download stopped.'));
     expect(container.textContent).not.toContain('Could not export');
     expect(container.textContent).not.toContain('The download stopped.');

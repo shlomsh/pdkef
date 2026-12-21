@@ -43,7 +43,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   // SEO-46's ask is mounted once by the island: in the strip while it is open, else last in the
   // bottom row. Two mounted copies would race for the one device-wide ask.
   const downloaded = useDownloaded();
-  const drive = useSaveToDrive({ tool: 'redact', build: buildForDrive, generation: state.edits.documentRevision, ready: elements.length > 0 && finishPhase !== 'exporting' });
+  const drive = useSaveToDrive({ tool: 'redact', build: buildForDrive, generation: state.edits.documentRevision, ready: elements.length > 0 && finishPhase !== 'exporting' && finishPhase !== 'checking' && finishPhase !== 'held' });
 
   return { drive, finishFacts, showStrip, downloadConfirmed, closeStrip, handleToolbarDownload, downloaded };
 }

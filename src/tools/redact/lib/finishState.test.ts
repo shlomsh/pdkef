@@ -26,6 +26,12 @@ describe('finishStatusText', () => {
     expect(finishStatusText(f({ phase: 'saved', picture: true, fileName: 'redacted_shot.png', pageCount: 1, fileSize: 2048 })))
       .toBe('Saved redacted_shot.png · 2.0 KB');
   });
+  it('shows the check\'s own percent while it checks the copy (PDK-179)', () => {
+    expect(finishStatusText(f({ phase: 'checking', progress: 0.42 }))).toBe('Checking redacted_x.pdf for anything left behind… 42%');
+  });
+  it('says the copy was held (PDK-179)', () => {
+    expect(finishStatusText(f({ phase: 'held' }))).toBe('I held redacted_x.pdf back. Something you meant to hide is still in it.');
+  });
   it('says a change stopped the download', () => {
     expect(finishStatusText(f({ phase: 'cancelled' }))).toBe('You changed something, so that download stopped. Download again when ready.');
   });

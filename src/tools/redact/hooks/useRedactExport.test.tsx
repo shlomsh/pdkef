@@ -449,9 +449,16 @@ describe('useRedactExport progress (PDK-171)', () => {
       for (let i = 1; i <= 300; i++) onProgress(i / 300);
       return new Blob(['%PDF-redacted'], { type: 'application/pdf' });
     });
+    // PDK-179: the check that follows reports on the same ticker, per page too.
+    api.checkGate.check = async (_blob, onProgress) => {
+      for (let i = 1; i <= 300; i++) onProgress(i / 300);
+      return 'clean';
+    };
     seen.length = 0;
     await act(async () => { await api.handleSavePdf('share'); });
     expect(seen.filter((a) => (a.type as string) === 'EXPORT_PROGRESS')).toEqual([]);
+    // Start, saved, check started, delivered (and the colours read, when the build reports them): never one per page.
+    expect(seen.length).toBeLessThan(8);
     expect(api.progress.get()).toBe(1);
   });
 });
