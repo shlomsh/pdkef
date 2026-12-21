@@ -15,11 +15,11 @@ describe('drawing that stops', () => {
   let heard: unknown[];
   let stop: () => void;
 
-  function Probe({ file = pdfDocument }: { file?: PDFDocumentProxy }) {
-    drawing = useDrawnPages({ pdfDocument: file, numPages: 3, pageSizes: [], pageWrapperRefs, limit: 1024 ** 3 });
+  function Probe({ file = pdfDocument, limit = 1024 ** 3 }: { file?: PDFDocumentProxy; limit?: number }) {
+    drawing = useDrawnPages({ pdfDocument: file, numPages: 3, pageSizes: [], pageWrapperRefs, limit });
     return null;
   }
-  const show = (file?: PDFDocumentProxy) => act(() => render(<Probe file={file} />, host));
+  const show = (file?: PDFDocumentProxy, limit?: number) => act(() => render(<Probe file={file} limit={limit} />, host));
   const pass = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 
   beforeEach(() => {
@@ -49,6 +49,28 @@ describe('drawing that stops', () => {
     expect(isDeviceTrouble(heard[0])).toBe(true);
     pass(120_000);
     expect(heard).toHaveLength(1);
+  });
+
+  it('says what the drawing looked like when it stopped, as it was then, not as it was when the file opened', () => {
+    show();
+    act(() => drawing.handlePainted(0));
+    act(() => drawing.handlePaintFailed(1, Object.assign(new Error('no canvas'), { name: 'PageCanvasRefused' })));
+    show(undefined, 512 * 1024 ** 2); // the limit the device learnt after the file opened
+    pass(30_500);
+    expect((heard[0] as { facts: object }).facts).toMatchObject({
+      pages: '2_10',
+      wanted_pages: '2_10',
+      done_pages: '2_10',
+      waiting_pages: '1',
+      softer_pages: '1',
+      shown_first: 0,
+      shown_last: 0,
+      // jsdom's observers never answer: no width yet, so the page sizes cannot be costed (a hang in our code, not a slow device).
+      width_css: 0,
+      sized: false,
+      dpr: 1,
+      limit_mb: 512,
+    });
   });
 
   it('waits afresh for another file opened while pages were still being drawn', () => {
