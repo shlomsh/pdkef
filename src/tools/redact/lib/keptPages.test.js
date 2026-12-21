@@ -108,6 +108,40 @@ describe('assemble: a kept page pointing at a covered page (PDK-176)', () => {
     expect(r.loaded.context.lookup(kids[0])).toBe(widget);
   });
 
+  it('a sub-field whose only widget is on the covered page leaves with it, value and all', async () => {
+    const r = await build((doc, [p1, p2]) => {
+      const ctx = doc.context;
+      const parent = ctx.nextRef();
+      const secretField = ctx.nextRef();
+      const keptField = ctx.nextRef();
+      const onCovered = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 50, 50], P: p1.ref, Parent: secretField }));
+      const onKept = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 50, 50], P: p2.ref, Parent: keptField }));
+      ctx.assign(secretField, ctx.obj({ FT: 'Tx', T: PDFString.of('first'), V: PDFString.of(SECRET), Parent: parent, Kids: [onCovered] }));
+      ctx.assign(keptField, ctx.obj({ FT: 'Tx', T: PDFString.of('last'), V: PDFString.of('shown'), Parent: parent, Kids: [onKept] }));
+      ctx.assign(parent, ctx.obj({ T: PDFString.of('name'), Kids: [secretField, keptField] }));
+      setAnnots(doc, p1, [onCovered]);
+      setAnnots(doc, p2, [onKept]);
+      doc.catalog.set(N('AcroForm'), ctx.obj({ Fields: [parent] }));
+    });
+    expectClean(r);
+    const [widget] = annots(r.loaded, r.loaded.getPage(1));
+    const field = r.loaded.context.lookup(widget.get(N('Parent')));
+    expect(field.get(N('V')).decodeText()).toBe('shown');
+    const parent = r.loaded.context.lookup(field.get(N('Parent')));
+    expect(r.loaded.context.lookup(parent.get(N('Kids'))).asArray()).toEqual([widget.get(N('Parent'))]);
+  });
+
+  it('an annotation listed on both a covered and a kept page stays on the kept page', async () => {
+    const r = await build((doc, [p1, p2, p3]) => {
+      const shared = link(doc.context, { Dest: [p3.ref, 'Fit'] });
+      setAnnots(doc, p1, [shared]);
+      setAnnots(doc, p2, [shared]);
+    });
+    expectClean(r);
+    const [kept] = annots(r.loaded, r.loaded.getPage(1));
+    expect(r.loaded.context.lookup(kept.get(N('Dest'))).get(0)).toBe(r.loaded.getPage(2).ref);
+  });
+
   it('keeps the page order with covered pages on both sides of the linking page', async () => {
     const r = await build((doc, [p1, p2, p3]) => {
       setAnnots(doc, p2, [link(doc.context, { Dest: [p1.ref, 'Fit'] }), link(doc.context, { Dest: [p3.ref, 'Fit'] })]);
@@ -158,6 +192,18 @@ describe('assemble: references between kept pages land on the kept pages', () =>
     const [toLast, toFirst] = annots(target, pages[1]);
     expect(target.context.lookup(toLast.get(N('Dest'))).get(0)).toBe(pages[2].ref);
     expect(target.context.lookup(toFirst.get(N('Dest'))).get(0)).toBe(pages[0].ref);
+  });
+
+  it('moves what a kept page inherits from the page tree onto the page, and drops a link to a page outside the page list', async () => {
+    const r = await build((doc, [, p2]) => {
+      const ctx = doc.context;
+      const pages = doc.catalog.Pages();
+      pages.set(N('Rotate'), ctx.obj(90));
+      const orphan = ctx.register(ctx.obj({ Type: 'Page', MediaBox: [0, 0, 9, 9], Contents: ctx.register(ctx.flateStream(`BT (${SECRET}) Tj ET`)) }));
+      setAnnots(doc, p2, [link(doc.context, { Dest: [orphan, 'Fit'] })]);
+    });
+    expectClean(r);
+    expect(r.loaded.getPage(1).node.get(N('Rotate')).asNumber()).toBe(90);
   });
 
   it('leaves the source document as it was', async () => {
