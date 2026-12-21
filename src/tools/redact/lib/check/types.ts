@@ -31,6 +31,8 @@ export interface CheckBox extends PercentBox {
   type: 'blur' | 'blackout' | 'whiteout';
   /** Fill colour of a blackout or whiteout, `#rrggbb`. */
   color?: string;
+  /** PDK-181: the paint of a white brush stroke, which is a `blur` here (only its bounds are known) but does end on top of a box drawn before it. */
+  strokeColor?: string;
 }
 
 /** Places outside page text where a secret can sit. */

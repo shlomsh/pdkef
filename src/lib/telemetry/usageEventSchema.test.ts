@@ -496,6 +496,7 @@ describe('Redact\'s check of the saved copy (PDK-181)', () => {
     ['no answer', hold({ why_word: true })],
     ['an answer off the list', hold({ answer: 'stale', why_word: true })],
     ['an answer with no reason', hold({ answer: 'fix' })],
+    ['a source on an answer', hold({ answer: 'fix', why_word: true, source: 'pick' })],
     ['a result on an answer', hold({ answer: 'fix', why_word: true, result: 'held' })],
     ['a file size', check({ result: 'clean', size: 'under_1mb', pages: '1' })],
     ['a time', check({ result: 'clean', ms: 'le1s' })],

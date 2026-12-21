@@ -21,7 +21,7 @@ describe('checkBoxesFromElements', () => {
       { type: 'blurStroke', ...geometry },
     ]);
     expect(boxes).toEqual([
-      { ...geometry, type: 'blur', color: undefined },
+      { ...geometry, type: 'blur', color: undefined, strokeColor: '#dddddd' },
       { ...geometry, type: 'blur', color: undefined },
     ]);
   });

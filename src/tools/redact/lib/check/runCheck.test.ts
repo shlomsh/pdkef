@@ -112,6 +112,9 @@ describe('runSavedFileCheck', () => {
     // Only page 0 flattened: page 1 is flagged, though page 0's page is the solid one.
     const second = await run([SECRET, SECRET], [{ blackouts: [boxes[0]] }, SECRET], { boxes });
     expect(second.unsolidPages).toEqual([1]);
+    expect(second.unsolidBoxes).toEqual([boxes[1]]);
+    // The same object, so a caller can find it among the boxes.
+    expect(second.unsolidBoxes[0]).toBe(second.context.boxes[1]);
     // Only page 1 flattened: page 0 is flagged.
     const first = await run([SECRET, SECRET], [SECRET, { blackouts: [boxes[1]] }], { boxes });
     expect(first.unsolidPages).toEqual([0]);
@@ -121,6 +124,7 @@ describe('runSavedFileCheck', () => {
     const boxes = [blackout(0, 0), blackout(0, 1), blackout(1, 0)];
     const out = await run([{ lines: ['Secret Alpha', 'Secret Beta'] }, SECRET], [{ lines: ['Secret Alpha', 'Secret Beta'] }, SECRET], { boxes });
     expect(out.unsolidPages).toEqual([0, 1]);
+    expect(out.unsolidBoxes).toEqual(boxes);
   });
 
   it('reads the saved file\'s shape: a page the export reported as a picture that still holds text is flagged (PDK-176)', async () => {

@@ -125,7 +125,7 @@ export type NavigationType = (typeof NAVIGATION_TYPES)[number];
  * `source` (DEBT-58): how the file in front of the person got there. On `tool_file_accepted` it is
  * that arrival; on every later event (first edit, started, ready, failed) it is the arrival of the
  * file those events are about, so the fresh lane and the resume lane can be read apart from daily
- * counts alone. Never on `tool_page_viewed`.
+ * counts alone. Never on `tool_page_viewed`, nor on `tool_hold_answer` (opening another file is itself an answer).
  *   pick / drop / paste - chosen here; replace - chosen over a loaded file;
  *   recent - a recent-file tile on the home page; handoff - another tool's done row;
  *   restore - the tool reopened the work it was on, with nobody asking;
@@ -266,7 +266,7 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   if (on('build') && (typeof p.build !== 'string' || !BUILD.test(p.build))) return null;
   if (on('first') && p.first !== true) return null;
   if (on('nav') && (!on('first') || !has(NAVIGATION_TYPES, p.nav))) return null;
-  if (on('source') && (name === 'tool_page_viewed' || !has(FILE_SOURCES, p.source))) return null;
+  if (on('source') && (name === 'tool_page_viewed' || answered || !has(FILE_SOURCES, p.source))) return null;
   if (on('from') && (name !== 'tool_file_accepted' || p.source !== 'handoff' || !isHandoffSender(p.from))) return null;
   if (on('visit') && (name !== 'tool_page_viewed' || !has(VISITS, p.visit))) return null;
   if (on('since') && (name !== 'tool_page_viewed' || !has(SINCES, p.since))) return null;

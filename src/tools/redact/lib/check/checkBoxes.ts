@@ -32,6 +32,7 @@ export function checkBoxesFromElements(elements: readonly ElementLike[]): CheckB
       height: el.height ?? 0,
       type: isStroke ? 'blur' : (el.type as CheckBox['type']),
       color: isStroke ? undefined : el.color,
+      ...(el.type === 'whiteoutStroke' ? { strokeColor: el.color ?? '#ffffff' } : {}),
     });
   }
   return boxes;
