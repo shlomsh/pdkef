@@ -38,6 +38,11 @@ const stroke: Mark = {
 };
 /** One pass of a brush wide enough to cover the whole line. */
 const wide: Mark = { ...stroke, sizePt: 40, points: [[3, midline], [53, midline]], left: 0, top: midline - 10, width: 58, height: 20 };
+/** Passes 4 points apart with a 2 point brush: no part of the box is far from the brush's edge. */
+const scribble: Mark = {
+  ...stroke, sizePt: 2, left: 0, top: line.top - 0.5, width: 58.25, height: 17,
+  points: Array.from({ length: 9 }, (_, i) => line.top + i * 2).flatMap((y, i): [number, number][] => (i % 2 ? [[58, y], [0, y]] : [[0, y], [58, y]])),
+};
 
 describe('overlapping marks and the check (PDK-182)', () => {
   it.each([
@@ -48,6 +53,7 @@ describe('overlapping marks and the check (PDK-182)', () => {
     ['a black box over a white one', [white, black]],
     ['a black box under a thin white stroke', [black, { ...stroke, sizePt: 2 }]],
     ['a black box under a white stroke that covers all of it', [black, wide]],
+    ['a black box under a tight thin scribble', [black, scribble]],
     ['red under blue', [red, { ...black, color: '#0000ff' }]],
     ['yellow under blue', [{ ...red, color: '#ffff00' }, { ...black, color: '#0000ff' }]],
     ['green under a red stroke', [{ ...black, color: '#00aa00' }, { ...stroke, color: '#ff0000' }]],
@@ -62,6 +68,7 @@ describe('overlapping marks and the check (PDK-182)', () => {
     ['partly under a white box', [white], [black, white]],
     ['under a white stroke that leaves most of it open', [stroke], [black, stroke]],
     ['under a white stroke that covers all of it, itself unpainted', [{ ...black, ...other }], [black, wide]],
+    ['under a tight thin scribble, itself unpainted', [{ ...black, ...other }], [black, scribble]],
     ['under a blur', [{ type: 'blur', ...line }], [black, { type: 'blur', ...line }]],
   ] as [string, Mark[], Mark[]][])('a box the export never painted is found %s', async (_label, drawn, expected) => {
     expect(await unsolidPagesAfter(drawn, expected)).toEqual([0]);

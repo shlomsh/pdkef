@@ -184,5 +184,30 @@ describe('boxSolidity', () => {
       setPixel(image, 40, 36, [200, 0, 0]);
       expect(solid(image, [BLACKOUT_BOX, thin])).toEqual([false]);
     });
+
+    it('a tight thin scribble does not excuse a page showing between its passes', () => {
+      // Passes 8 apart with a brush 4 wide: every pixel is near some edge.
+      const points = Array.from({ length: 14 }, (_, i) => [[0, i * 8], [100, i * 8]] as [number, number][]).flatMap((pass, i) => (i % 2 ? pass.reverse() : pass));
+      const scribble: CheckBox = { ...brushOf(0, 100, 4), stroke: { color: '#ffffff', points, sizePt: 4 } };
+      const image = makeImage([0, 0, 0]);
+      for (let y = 0; y < HEIGHT; y++) if (y % 8 < 2 || y % 8 >= 6) fill(image, [0, y, WIDTH, y + 1], WHITE);
+      expect(solid(image, [{ ...BLACKOUT_BOX, left: 4, width: 92 }, scribble])).toEqual([true]);
+      // Neither was painted: white paper with a line of black ink.
+      const page = makeImage(WHITE);
+      fill(page, [20, 30, 50, 33], [0, 0, 0]);
+      expect(solid(page, [{ ...BLACKOUT_BOX, left: 4, width: 92 }, scribble])).toEqual([false]);
+    });
+
+    it.each([[[0, 0, 90]], [[30, 40, 110]], [[120, 70, 40]], [[200, 140, 150]]] as [Rgb][])('ink of colour %s on the edge of a white mark over black is page content', (ink) => {
+      const image = painted();
+      setPixel(image, 40, 30, ink);
+      expect(solid(image, [BLACKOUT_BOX, later])).toEqual([false, true]);
+    });
+
+    it('a later mark of the same colour loosens nothing at its edge', () => {
+      const image = makeImage(WHITE);
+      setPixel(image, 40, 30, [255, 255, 170]);
+      expect(solid(image, [WHITEOUT_BOX, later])[0]).toBe(false);
+    });
   });
 });
