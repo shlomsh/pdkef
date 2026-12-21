@@ -8,7 +8,8 @@ import { deletedTerms } from '../lib/check/deletedTerms.ts';
 import { uncoveredMatches } from '../lib/find/findMatches.ts';
 import type { CheckTerm, SavedPlace } from '../lib/check/types.ts';
 import type { CheckGate } from '../lib/checkGate.ts';
-import { coverStyleOf, fixPlan, markOwners, type CoverStyle } from '../lib/checkHold.ts';
+import { coverStyleOf, deleteRepeats, fixPlan, markOwners, type CoverStyle } from '../lib/checkHold.ts';
+import type { UseDeleteToolResult } from './useDeleteTool.ts';
 import type { SearchablePage } from '../lib/find/findMatches.ts';
 import type { MeasureText } from '../lib/find/matchBoxes.ts';
 import type { CheckOutcome } from '../lib/check/runCheck.ts';
@@ -37,33 +38,43 @@ function ownCoverFor(original: SearchablePage[], elements: readonly RedactElemen
  * false when part of what was found is not something a box or a removal answers (a box not solid, a page of the
  * wrong shape, a detail left).
  */
-function planFixOf(outcome: CheckOutcome, detailsSurvived: number, elements: readonly RedactElement[], measure: MeasureText | undefined): {
-  matches: FindMatch[]; styleOf: (match: FindMatch) => CoverStyle | undefined; places: SavedPlace[]; complete: boolean;
-} {
+function planFixOf(outcome: CheckOutcome, detailsSurvived: number, elements: readonly RedactElement[], measure: MeasureText | undefined, deleteTool: FixDeleteTool) {
   const plan = fixPlan(outcome, detailsSurvived);
   const { original } = outcome.context;
   const coverFor = ownCoverFor(original, elements);
   const checkBoxes = checkBoxesFromElements(elements);
+  // A Delete repeat is deleted the same way where the file stores it as its own piece; the rest is pointed at.
+  const { pieces, pointAt, boxed } = deleteRepeats(plan.cover, deleteTool.deletableObjects, deleteTool.markedForDeletionIds);
   const styles = new Map<FindMatch, CoverStyle | undefined>();
-  for (const { term, pageIndex } of plan.cover) {
+  for (const { term, pageIndex } of boxed) {
     const style = coverFor(term);
     for (const match of uncoveredMatches(original.filter((page) => page.text.pageIndex === pageIndex), term.finder, checkBoxes, measure)) styles.set(match, style);
   }
   const matches = [...styles.keys()];
-  return { matches, styleOf: (match) => styles.get(match), places: plan.places, complete: plan.complete && matches.length >= plan.cover.length };
+  const answered = plan.complete && matches.length >= boxed.length;
+  return {
+    matches, styleOf: (match: FindMatch) => styles.get(match), places: plan.places, pieces, pointAt,
+    /** Part of what was found is something no box, removal or deletion answers (a box not solid, a detail left). */
+    otherGaps: !answered,
+    complete: answered && pointAt.length === 0,
+  };
 }
+
+type FixDeleteTool = Pick<UseDeleteToolResult, 'deletableObjects' | 'markedForDeletionIds' | 'markObjects'>;
 
 /**
  * What the file says about itself (RED-59) with the sheet that edits it, the check
  * of each saved export (RED-17), and the re-save that Remove it and closing the
  * sheet run through the normal export (RED-60, RED-25).
  */
-export default function useRedactDetails({ state, dispatch, setAnnouncement, fileBytes, findKit, handleSavePdf, checkGate, makeChecked }: {
+export default function useRedactDetails({ state, dispatch, setAnnouncement, fileBytes, findKit, deleteTool, handleSavePdf, checkGate, makeChecked }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   fileBytes: ArrayBuffer | null;
   findKit: RedactFind;
+  /** PDK-179: Fix it deletes a Delete repeat the way the person did. */
+  deleteTool: FixDeleteTool;
   handleSavePdf: (mode: 'download' | 'share', overrides?: ExportOverrides) => Promise<boolean>;
   /** PDK-179: the export asks the check through this before the copy leaves the page. */
   checkGate: CheckGate;
@@ -164,15 +175,16 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   };
 
   const planFix = () => (savedCheck.state.status === 'done'
-    ? planFixOf(savedCheck.state.outcome, savedCheck.detailsSurvived.length, elements, find.measure)
+    ? planFixOf(savedCheck.state.outcome, savedCheck.detailsSurvived.length, elements, find.measure, deleteTool)
     : null);
   const fixable = savedCheck.state.status === 'done' && state.finish.held !== null ? planFix() : null;
   /** Does the plan as one edit, then makes and checks the file again; the export that was held delivers the result. */
   const fixHeld = (heldAs: HeldAction): Promise<SavedExport | null> => {
     const plan = planFix();
-    if (!plan || (plan.matches.length === 0 && plan.places.length === 0)) return Promise.resolve(null);
+    if (!plan || (plan.matches.length === 0 && plan.places.length === 0 && plan.pieces.length === 0)) return Promise.resolve(null);
     return afterEdit(() => {
       redactMatches(plan.matches, plan.styleOf);
+      deleteTool.markObjects(plan.pieces);
       for (const place of plan.places) dispatch({ type: 'PLACE_REMOVED', entry: placeEntry(place) });
     }, (fresh) => fresh.makeChecked({ removedPlaces: [...[...plan.places].reverse(), ...selectRemovedPlaces(state)] }, heldAs));
   };
@@ -190,7 +202,10 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   return {
     traces, rows, detailsOpen, openDetails, closeDetails, savedCheck, coverFromCheck, removeFromCheck,
     /** PDK-179: whether Fix it can do anything, and whether that answers everything found. */
-    fix: fixable && { can: fixable.matches.length + fixable.places.length > 0, complete: fixable.complete },
+    fix: fixable && {
+      can: fixable.matches.length + fixable.places.length + fixable.pieces.length > 0,
+      complete: fixable.complete, otherGaps: fixable.otherGaps, pointAt: fixable.pointAt,
+    },
     fixHeld,
   };
 }

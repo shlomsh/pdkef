@@ -309,6 +309,9 @@ interface HoldMessages {
   anyway: Record<'download' | 'share' | 'handoff', string>;
   termLine: string;
   more: string;
+  /** A Delete repeat inside a longer line, which Fix it leaves for the person: one page, or several. */
+  pointAtOne: string;
+  pointAtMany: string;
 }
 
 export interface DeletedMessages {
@@ -620,6 +623,8 @@ export const englishRedactMessages: RedactMessages = {
     anyway: { download: 'Download anyway', share: 'Share anyway', handoff: 'Use it anyway' },
     termLine: '“{term}” · {finding}',
     more: 'And {count} more, listed in the check under the pages.',
+    pointAtOne: '“{term}” on page {pages} is part of a longer line, so Fix it leaves it. Delete or cover it there yourself.',
+    pointAtMany: '“{term}” on pages {pages} is part of a longer line, so Fix it leaves it. Delete or cover it there yourself.',
   },
   deleted: {
     summary: 'Deleted {what}',

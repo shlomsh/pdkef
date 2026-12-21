@@ -4,8 +4,9 @@
  */
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages, type RedactMessages } from '../messages.ts';
-import { canCover, canRemove, detailsSurvivedText, findingText, structureNotes, unsolidNote } from './check/checkCopy.ts';
+import { canCover, canRemove, detailsSurvivedText, findingText, pageList, structureNotes, unsolidNote } from './check/checkCopy.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
+import { foldLabel } from './check/deletedTerms.ts';
 import type { CheckTerm, SavedPlace } from './check/types.ts';
 import { uncoveredMatches, type SearchablePage } from './find/findMatches.ts';
 import type { PercentBox } from './find/types.ts';
@@ -133,4 +134,39 @@ export function coverStyleOf(mark: RedactElement): CoverStyle | null {
     default:
       return null;
   }
+}
+
+/**
+ * Shlomi, 2026-12-21: a repeat of something the person removed with Delete is deleted the same way where the file
+ * stores it as its own piece (the same text, spacing and case aside), so the page keeps its text. One inside a
+ * longer line, or whose piece is already marked, is pointed at for the person to delete or cover. A covered word
+ * goes to the boxes (`boxed`).
+ */
+export function deleteRepeats<P extends { id: string; pageIndex: number; kind: string; preview?: string }>(
+  cover: ReadonlyArray<{ term: CheckTerm; pageIndex: number }>,
+  pieces: readonly P[],
+  marked: ReadonlySet<string>,
+): { pieces: P[]; pointAt: Array<{ label: string; pageIndex: number }>; boxed: Array<{ term: CheckTerm; pageIndex: number }> } {
+  const chosen = new Map<string, P>();
+  const pointAt: Array<{ label: string; pageIndex: number }> = [];
+  const boxed: Array<{ term: CheckTerm; pageIndex: number }> = [];
+  for (const entry of cover) {
+    if (entry.term.source !== 'deleted') { boxed.push(entry); continue; }
+    const want = foldLabel(entry.term.label);
+    const own = pieces.filter((piece) => piece.pageIndex === entry.pageIndex && piece.kind !== 'image'
+      && !marked.has(piece.id) && foldLabel(piece.preview ?? '') === want);
+    if (own.length === 0) pointAt.push({ label: entry.term.label, pageIndex: entry.pageIndex });
+    for (const piece of own) chosen.set(piece.id, piece);
+  }
+  return { pieces: [...chosen.values()], pointAt, boxed };
+}
+
+/** The hold's note for the Delete repeats Fix it leaves, one per word with its pages. */
+export function pointAtLines(pointAt: ReadonlyArray<{ label: string; pageIndex: number }>, messages: RedactMessages = englishRedactMessages): string[] {
+  const pagesOf = new Map<string, number[]>();
+  for (const { label, pageIndex } of pointAt) pagesOf.set(label, [...(pagesOf.get(label) ?? []), pageIndex]);
+  return [...pagesOf].map(([term, pages]) => {
+    const sorted = [...new Set(pages)].sort((a, b) => a - b);
+    return formatMessage(sorted.length === 1 ? messages.hold.pointAtOne : messages.hold.pointAtMany, { term, pages: pageList(sorted, messages) });
+  });
 }

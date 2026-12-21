@@ -280,6 +280,8 @@ export const indonesianRedactMessages: RedactMessages = {
     anyway: { download: 'Tetap unduh', share: 'Tetap bagikan', handoff: 'Tetap gunakan' },
     termLine: '“{term}”: {finding}',
     more: 'Dan {count} lainnya, tercantum di pemeriksaan di bawah halaman.',
+    pointAtOne: '“{term}” di halaman {pages} adalah bagian dari baris yang lebih panjang, jadi Perbaiki membiarkannya. Hapus atau tutup sendiri di sana.',
+    pointAtMany: '“{term}” di halaman {pages} adalah bagian dari baris yang lebih panjang, jadi Perbaiki membiarkannya. Hapus atau tutup sendiri di sana.',
   },
   deleted: {
     summary: '{what} dihapus',

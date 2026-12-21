@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverStyleOf, fixPlan, holdLines, markOwners, needsFixing } from './checkHold.ts';
+import { coverStyleOf, deleteRepeats, fixPlan, holdLines, markOwners, needsFixing, pointAtLines } from './checkHold.ts';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { buildPageText } from './find/pageText.ts';
@@ -166,5 +166,44 @@ describe('what the person can see beside their own box does not hold (PDK-179, S
   it('the same word away from any box still holds', () => {
     expect(needsFixing(seen('Dana Levi'), 0)).toBe(true);
     expect(fixPlan(seen('Dana Levi'), 0).cover).toHaveLength(1);
+  });
+});
+
+describe('deleteRepeats (PDK-179, Shlomi 2026-12-21: a Delete repeat is deleted, else pointed at)', () => {
+  const deleted = (label: string) => ({ label, source: 'deleted' as const, finder: () => [] });
+  const piece = (id: string, pageIndex: number, preview: string, kind: 'text' | 'mark' | 'image' = 'text') => ({
+    id, pageIndex, kind, preview, rect: { left: 0, top: 0, width: 1, height: 1 }, start: 0, end: 1,
+  });
+  const cover = (label: string, pageIndex: number, source: 'deleted' | 'covered' = 'deleted') => ({ term: source === 'deleted' ? deleted(label) : term(label), pageIndex });
+
+  it('deletes a repeat the file stores as its own piece, spacing and case aside', () => {
+    const own = piece('p2', 1, '  dana   LEVI ');
+    const result = deleteRepeats([cover('Dana Levi', 1)], [own, piece('other', 1, 'Terms')], new Set());
+    expect(result.pieces).toEqual([own]);
+    expect(result.pointAt).toEqual([]);
+  });
+
+  it('points at a repeat inside a longer line, and at one whose piece is already marked', () => {
+    const longer = piece('p3', 2, 'Signed by Dana Levi');
+    const marked = piece('p4', 3, 'Dana Levi');
+    const result = deleteRepeats([cover('Dana Levi', 2), cover('Dana Levi', 3)], [longer, marked], new Set(['p4']));
+    expect(result.pieces).toEqual([]);
+    expect(result.pointAt).toEqual([{ label: 'Dana Levi', pageIndex: 2 }, { label: 'Dana Levi', pageIndex: 3 }]);
+  });
+
+  it('leaves covered words to the boxes, and never offers an image', () => {
+    const result = deleteRepeats([cover('Dana Levi', 1, 'covered'), cover('Logo', 1)], [piece('img', 1, 'Logo', 'image')], new Set());
+    expect(result.pieces).toEqual([]);
+    expect(result.pointAt).toEqual([{ label: 'Logo', pageIndex: 1 }]);
+    expect(result.boxed.map(({ term: t, pageIndex }) => [t.label, t.source, pageIndex])).toEqual([['Dana Levi', 'covered', 1]]);
+  });
+});
+
+describe('pointAtLines (PDK-179)', () => {
+  it('names each word Fix it leaves once, with its pages in order', () => {
+    expect(pointAtLines([{ label: 'Dana Levi', pageIndex: 4 }, { label: 'Dana Levi', pageIndex: 2 }, { label: 'Haifa', pageIndex: 0 }])).toEqual([
+      '“Dana Levi” on pages 3 and 5 is part of a longer line, so Fix it leaves it. Delete or cover it there yourself.',
+      '“Haifa” on page 1 is part of a longer line, so Fix it leaves it. Delete or cover it there yourself.',
+    ]);
   });
 });

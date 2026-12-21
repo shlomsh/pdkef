@@ -79,7 +79,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: textBytes, pages });
   const { arming, editing, findKit } = editor;
   const details = useRedactDetails({
-    state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, handleSavePdf: exp.handleSavePdf,
+    state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, handleSavePdf: exp.handleSavePdf,
     checkGate: exp.checkGate, makeChecked: exp.makeChecked,
   });
   const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName });

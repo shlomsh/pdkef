@@ -4,15 +4,15 @@ import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { HeldAction, RedactState } from '../state/redactState.ts';
 import type { RedactDetails } from '../hooks/useRedactDetails.ts';
 import type useRedactExport from '../hooks/useRedactExport.ts';
-import { holdLines } from '../lib/checkHold.ts';
+import { holdLines, pointAtLines } from '../lib/checkHold.ts';
 
 interface RedactHoldProps {
   action: HeldAction;
   /** What was found, as holdLines (checkHold.ts) words it. */
   lines: readonly string[];
   more: number;
-  /** Whether Fix it can do anything, and whether that answers everything found. */
-  fix: { can: boolean; complete: boolean } | null;
+  /** Whether Fix it can do anything, what it leaves for the person (`pointAt`), and anything else it can't answer. */
+  fix: { can: boolean; complete: boolean; otherGaps: boolean; pointAt: ReadonlyArray<{ label: string; pageIndex: number }> } | null;
   onFix(): void;
   onAnyway(): void;
 }
@@ -31,7 +31,8 @@ function RedactHold({ action, lines, more, fix, onFix, onAnyway }: RedactHoldPro
         {lines.map((line) => <li key={line}>{line}</li>)}
       </ul>
       {more > 0 && <p class={styles.note}>{formatMessage(t.hold.more, { count: more })}</p>}
-      {fix && !fix.complete && <p class={styles.note} data-redact-hold-cannot-fix>{t.hold.cannotFix}</p>}
+      {fix && pointAtLines(fix.pointAt, t).map((line) => <p key={line} class={styles.note} data-redact-hold-point-at>{line}</p>)}
+      {fix?.otherGaps && <p class={styles.note} data-redact-hold-cannot-fix>{t.hold.cannotFix}</p>}
       <div class={styles.actions}>
         {canFix && <button type="button" class={styles.fix} onClick={onFix} data-redact-hold-fix>{t.hold.fix}</button>}
         <button type="button" class={styles.anyway} onClick={onAnyway} data-redact-hold-anyway>{t.hold.anyway[action]}</button>

@@ -67,7 +67,8 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
   // file, and once wanted it stays wanted for that file (disarming never undoes it).
   const wanted = useRef<{ file: File | null; value: boolean }>({ file, value: false });
   if (wanted.current.file !== file) wanted.current = { file, value: false };
-  if (deleteArmed) wanted.current.value = true;
+  // PDK-179: a file with Delete marks wants the scan too, so Fix it can delete a repeat the same way after a reload.
+  if (deleteArmed || elements.some((element) => element.type === 'delete')) wanted.current.value = true;
   const deleteWanted = wanted.current.value;
   const deletableObjects: DeletablePdfObject[] = useObjectPreviews(pdfDocument, useDeletableObjects(file, pdfDocument ? fileBytes : null, onPicturesOnly, deleteWanted), deleteWanted);
   // RED-13: a page with Delete marks renders from the same rewritten content
