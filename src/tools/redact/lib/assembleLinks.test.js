@@ -1,0 +1,155 @@
+// PDK-176: a kept page's links, beads and form widgets must not carry a covered
+// page's original objects into the saved file. `assemble` is the whole export
+// after the canvas work, so these run in Node on the real thing.
+import { describe, it, expect } from 'vitest';
+import { PDFArray, PDFDocument, PDFDict, PDFName, PDFRef, PDFStream, PDFString, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
+import { assemble } from './redact.js';
+
+const JPEG = Uint8Array.from(Buffer.from(
+  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
+  'base64',
+));
+const SECRET = 'SECRET_PAGE_ONE_TEXT';
+const N = PDFName.of;
+
+const pageObjects = (doc) =>
+  doc.context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFDict && o.get(N('Type')) === N('Page'));
+
+/** Every way the secret can sit in the bytes: plain, or in a decoded stream as written or hex-encoded (drawText writes hex). */
+function holdsSecret(bytes, doc) {
+  const hex = Buffer.from(SECRET).toString('hex');
+  if (Buffer.from(bytes).toString('latin1').includes(SECRET)) return true;
+  return doc.context.enumerateIndirectObjects().some(([, o]) => {
+    if (!(o instanceof PDFStream)) return false;
+    let text;
+    try { text = Buffer.from(decodePDFRawStream(o).decode()).toString('latin1'); } catch { return false; } // expected: an image codec
+    return text.includes(SECRET) || text.toLowerCase().includes(hex);
+  });
+}
+
+/**
+ * Three 300pt pages: 0 shows the secret, 1 "page two", 2 "page three".
+ * `mutate` adds links and the like; `covered` are the page indexes saved as pictures.
+ */
+async function build(mutate, covered = [0]) {
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const pages = ['', 'page two', 'page three'].map((text, i) => {
+    const page = doc.addPage([300, 300]);
+    page.drawText(i === 0 ? SECRET : text, { x: 20, y: 150, size: 12, font });
+    return page;
+  });
+  mutate(doc, pages);
+  const sourceBytes = new Uint8Array(await doc.save({ useObjectStreams: false }));
+  const source = await PDFDocument.load(sourceBytes, { updateMetadata: false });
+  const out = new Uint8Array(await assemble(source, new Map(covered.map((i) => [i, { jpeg: JPEG, width: 300, height: 300 }]))));
+  const loaded = await PDFDocument.load(out, { updateMetadata: false });
+  return { source, sourceBytes, out, loaded };
+}
+
+const annots = (doc, page) => {
+  const list = doc.context.lookup(page.node.get(N('Annots')));
+  return list instanceof PDFArray ? list.asArray().map((a) => doc.context.lookup(a)) : [];
+};
+const link = (ctx, entries) => ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 50, 50], ...entries }));
+const setAnnots = (doc, page, refs) => page.node.set(N('Annots'), doc.context.obj(refs));
+
+function expectClean({ source, sourceBytes, out, loaded }) {
+  // Non-vacuity: the source does hold the secret, in the form the check looks for.
+  expect(holdsSecret(sourceBytes, source)).toBe(true);
+  expect(holdsSecret(out, loaded)).toBe(false);
+  expect(pageObjects(loaded)).toHaveLength(loaded.getPageCount());
+}
+
+describe('assemble: a kept page pointing at a covered page (PDK-176)', () => {
+  it('a link by /Dest leaves no trace of the covered page and lands on its picture', async () => {
+    const r = await build((doc, [p1, p2]) => setAnnots(doc, p2, [link(doc.context, { Dest: [p1.ref, 'Fit'] })]));
+    expectClean(r);
+    const [kept] = annots(r.loaded, r.loaded.getPage(1));
+    const dest = r.loaded.context.lookup(kept.get(N('Dest')));
+    expect(dest.get(0)).toBe(r.loaded.getPage(0).ref);
+  });
+
+  it('a link by /A GoTo leaves no trace of the covered page and lands on its picture', async () => {
+    const r = await build((doc, [p1, p2]) => setAnnots(doc, p2, [link(doc.context, { A: { S: 'GoTo', D: [p1.ref, 'Fit'] } })]));
+    expectClean(r);
+    const [kept] = annots(r.loaded, r.loaded.getPage(1));
+    const action = r.loaded.context.lookup(kept.get(N('A')));
+    expect(r.loaded.context.lookup(action.get(N('D'))).get(0)).toBe(r.loaded.getPage(0).ref);
+  });
+
+  it('a bead on a kept page whose /P is a covered page leaves no trace of it', async () => {
+    const r = await build((doc, [p1, p2]) => {
+      const ctx = doc.context;
+      p2.node.set(N('B'), ctx.obj([ctx.register(ctx.obj({ Type: 'Bead', P: p1.ref }))]));
+    });
+    expectClean(r);
+  });
+
+  it('a form field with a widget on the covered page and one on a kept page keeps only the kept widget', async () => {
+    const r = await build((doc, [p1, p2]) => {
+      const ctx = doc.context;
+      const look = (text) => ctx.register(ctx.flateStream(`BT /F1 10 Tf (${text}) Tj ET`, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 50, 50] }));
+      const field = ctx.nextRef();
+      const onCovered = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 50, 50], P: p1.ref, Parent: field, AP: { N: look(SECRET) } }));
+      const onKept = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 50, 50], P: p2.ref, Parent: field, AP: { N: look('shown') } }));
+      ctx.assign(field, ctx.obj({ FT: 'Tx', T: PDFString.of('name'), Kids: [onCovered, onKept] }));
+      setAnnots(doc, p1, [onCovered]);
+      setAnnots(doc, p2, [onKept]);
+      doc.catalog.set(N('AcroForm'), ctx.obj({ Fields: [field] }));
+    });
+    expectClean(r);
+    const [widget] = annots(r.loaded, r.loaded.getPage(1));
+    expect(widget.get(N('P'))).toBe(r.loaded.getPage(1).ref);
+    const field = r.loaded.context.lookup(widget.get(N('Parent')));
+    const kids = r.loaded.context.lookup(field.get(N('Kids'))).asArray();
+    expect(kids).toHaveLength(1);
+    expect(r.loaded.context.lookup(kids[0])).toBe(widget);
+  });
+
+  it('keeps the page order with covered pages on both sides of the linking page', async () => {
+    const r = await build((doc, [p1, p2, p3]) => {
+      setAnnots(doc, p2, [link(doc.context, { Dest: [p1.ref, 'Fit'] }), link(doc.context, { Dest: [p3.ref, 'Fit'] })]);
+    }, [0, 2]);
+    expectClean(r);
+    const pages = r.loaded.getPages();
+    expect(pages).toHaveLength(3);
+    const [toFirst, toLast] = annots(r.loaded, pages[1]);
+    expect(r.loaded.context.lookup(toFirst.get(N('Dest'))).get(0)).toBe(pages[0].ref);
+    expect(r.loaded.context.lookup(toLast.get(N('Dest'))).get(0)).toBe(pages[2].ref);
+    // The middle page is the kept one, with its own text; the others are pictures.
+    const contents = (page) => {
+      const value = r.loaded.context.lookup(page.node.get(N('Contents')));
+      const streams = value instanceof PDFArray ? value.asArray().map((ref) => r.loaded.context.lookup(ref)) : [value];
+      return streams.map((s) => Buffer.from(decodePDFRawStream(s).decode()).toString('latin1')).join('\n');
+    };
+    expect(contents(pages[1]).toLowerCase()).toContain(Buffer.from('page two').toString('hex'));
+    for (const i of [0, 2]) expect(contents(pages[i])).toMatch(/\bDo\b/);
+  });
+});
+
+describe('assemble: references between kept pages land on the kept pages', () => {
+  it('a link from one kept page to another points at the real page, with no copy of it', async () => {
+    const r = await build((doc, [, p2, p3]) => setAnnots(doc, p2, [link(doc.context, { Dest: [p3.ref, 'Fit'] })]));
+    expectClean(r);
+    const [kept] = annots(r.loaded, r.loaded.getPage(1));
+    expect(r.loaded.context.lookup(kept.get(N('Dest'))).get(0)).toBe(r.loaded.getPage(2).ref);
+  });
+
+  it("a widget's /P is its own page, with no copy of it", async () => {
+    const r = await build((doc, [, p2]) => {
+      const ctx = doc.context;
+      setAnnots(doc, p2, [ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 50, 50], P: p2.ref, FT: 'Tx', T: PDFString.of('f') }))]);
+    });
+    expectClean(r);
+    const [widget] = annots(r.loaded, r.loaded.getPage(1));
+    expect(widget.get(N('P'))).toBeInstanceOf(PDFRef);
+    expect(widget.get(N('P'))).toBe(r.loaded.getPage(1).ref);
+  });
+
+  it('leaves the source document as it was', async () => {
+    const r = await build((doc, [p1, p2]) => setAnnots(doc, p2, [link(doc.context, { Dest: [p1.ref, 'Fit'] })]));
+    const again = await PDFDocument.load(r.sourceBytes, { updateMetadata: false });
+    expect(new Uint8Array(await r.source.save({ useObjectStreams: false }))).toEqual(new Uint8Array(await again.save({ useObjectStreams: false })));
+  });
+});

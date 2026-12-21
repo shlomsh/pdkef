@@ -11,6 +11,7 @@ import { savePace } from '#lib/pdf/pdfLibPace.ts';
 import { getElementDefinition } from '#editor/registry/index.ts';
 import { blurRadiusPx } from '#editor/model/blurStrength.ts';
 import { dropUnreachable } from './reachability.js';
+import { copyKeptPages } from './keptPages.js';
 import { applyDetailEdits, copyDocumentDetails } from './documentTraces.js';
 import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
 import { strokeInPixels } from '#editor/model/strokeGeometry.ts';
@@ -198,15 +199,13 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours) {
  */
 export async function assemble(sourceDoc, covered, options = {}) {
   const newDoc = await PDFDocument.create({ updateMetadata: false });
+  // The pictures first, so a kept page's link to a covered page lands on its picture (PDK-176).
+  const pictures = new Map();
   for (let i = 0; i < sourceDoc.getPageCount(); i++) {
     const page = covered.get(i);
-    if (!page) {
-      const [copiedPage] = await newDoc.copyPages(sourceDoc, [i]);
-      newDoc.addPage(copiedPage);
-      continue;
-    }
-    await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
+    if (page) pictures.set(i, await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height));
   }
+  copyKeptPages(sourceDoc, newDoc, pictures);
   copyDocumentDetails(sourceDoc, newDoc, { flattened: covered.keys(), edits: options.details });
   options.finish?.(newDoc);
   applyDetailEdits(newDoc, options.details ?? {});
