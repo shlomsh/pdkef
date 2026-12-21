@@ -11,11 +11,15 @@
  * - PDK-178: when some page was saved as a picture, each kept page, and each
  *   form, appearance or Type3 font it reaches, lists in its resources only
  *   what its content draws (a dictionary shared with a covered page once
- *   carried that page's pictures along, out of sight).
+ *   carried that page's pictures along, out of sight);
+ * - PDK-180: when some page was saved as a picture, the form holds only
+ *   fields a kept page shows a widget of, only the default resources those
+ *   fields name, and no XFA form (it holds every page's values).
  *
  * Pure over a pdf-lib document the caller opened.
  */
 import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { formDrawnNames, listedAnnotations, readFieldTree } from '../formFields.ts';
 import { isPageNode, ownContents, pageContentStreams, undrawnNames, usedNames } from '../resourceNames.ts';
 import type { SavedStructure } from './types.ts';
 
@@ -138,6 +142,28 @@ function carriesUndrawn(doc: PDFDocument, pageIndex: number, walk: { seen: Set<P
   return false;
 }
 
+/** What the form holds that no kept page shows, as `SavedStructure.unshownFormParts` names it. */
+function unshownFormParts(doc: PDFDocument, covered: ReadonlySet<number>): string[] {
+  const { context } = doc;
+  const form = context.lookup(doc.catalog.get(N('AcroForm')));
+  if (!(form instanceof PDFDict)) return [];
+  const listed = listedAnnotations(context, doc.getPages().filter((_, i) => !covered.has(i)).map((page) => page.node));
+  const roots = ['Fields', 'CO'].flatMap((key) => {
+    const list = context.lookup(form.get(N(key)));
+    return list instanceof PDFArray ? list.asArray() : [];
+  });
+  const tree = readFieldTree(context, roots, listed);
+  const parts: string[] = [];
+  if ([...tree.values()].includes(false)) parts.push('field');
+  const resources = context.lookup(form.get(N('DR')));
+  if (resources instanceof PDFDict) {
+    const used = formDrawnNames(context, form, [...tree].filter(([, shown]) => shown).map(([node]) => node));
+    parts.push(...undrawnNames(context, resources, used).map((name) => `DR/${name}`));
+  }
+  if (form.has(N('XFA'))) parts.push('XFA');
+  return parts.sort();
+}
+
 /**
  * @param doc the saved file
  * @param coveredPages zero-based pages the export saved as pictures; any past the end are ignored
@@ -152,5 +178,6 @@ export function readSavedStructure(doc: PDFDocument, coveredPages: readonly numb
   const notOnlyPicture = [...covered].filter((pageIndex) => !isPictureOnly(doc, pageIndex)).sort((a, b) => a - b);
   const walk = { seen: new Set<PDFObject>(), flagged: new Set<PDFObject>() };
   const undrawnParts = covered.size === 0 ? [] : doc.getPages().map((_, i) => i).filter((i) => !covered.has(i) && carriesUndrawn(doc, i, walk));
-  return { hiddenPages, notOnlyPicture, undrawnParts };
+  const formParts = covered.size === 0 ? [] : unshownFormParts(doc, covered);
+  return { hiddenPages, notOnlyPicture, undrawnParts, unshownFormParts: formParts };
 }

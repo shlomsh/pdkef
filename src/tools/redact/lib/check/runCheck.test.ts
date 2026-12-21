@@ -125,9 +125,9 @@ describe('runSavedFileCheck', () => {
 
   it('reads the saved file\'s shape: a page the export reported as a picture that still holds text is flagged (PDK-176)', async () => {
     const out = await run([SECRET, SECRET], [SECRET, { lines: ['Kept text'] }], { picturePages: [0] });
-    expect(out.structure).toEqual({ hiddenPages: 0, notOnlyPicture: [0], undrawnParts: [] });
+    expect(out.structure).toEqual({ hiddenPages: 0, notOnlyPicture: [0], undrawnParts: [], unshownFormParts: [] });
     const none = await run([SECRET], [{ lines: ['Kept text'] }]);
-    expect(none.structure).toEqual({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [] });
+    expect(none.structure).toEqual({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] });
   });
 
   it('never flags a page for a blur box', async () => {

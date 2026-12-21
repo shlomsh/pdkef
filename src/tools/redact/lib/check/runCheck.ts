@@ -73,7 +73,7 @@ function readStructure(doc: Parameters<typeof readSavedStructure>[0], picturePag
     return readSavedStructure(doc, picturePages);
   } catch (err) {
     reportError('redact', err, 'read_saved_structure');
-    return { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [] };
+    return { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] };
   }
 }
 

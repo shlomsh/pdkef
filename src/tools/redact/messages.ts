@@ -239,6 +239,8 @@ export interface CheckMessages {
   /** PDK-178: a kept page whose resources list a part its content never draws. */
   undrawnPartsOne: string;
   undrawnPartsMany: string;
+  /** PDK-180: the saved file's form holds a field no page shows, a font no field uses, or an XFA form. */
+  unshownForm: string;
 }
 
 export interface DetailsMessages {
@@ -551,6 +553,7 @@ export const englishRedactMessages: RedactMessages = {
     notOnlyPictureMany: "Pages {pages} in the saved file hold more than their pictures. Don't share this copy.",
     undrawnPartsOne: "Page {pages} in the saved file carries a picture or part it never shows. Don't share this copy.",
     undrawnPartsMany: "Pages {pages} in the saved file carry pictures or parts they never show. Don't share this copy.",
+    unshownForm: "The form in the saved file holds a field or part that no page shows. Don't share this copy.",
   },
   details: {
     title: 'Details',

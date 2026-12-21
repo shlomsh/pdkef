@@ -31,7 +31,7 @@ describe('readSavedStructure', () => {
     p2.node.set(N('Annots'), source.context.obj([link]));
     const loaded = await reload(source);
     const out = await PDFDocument.load(await assemble(loaded, new Map([[0, { jpeg: JPEG, width: 300, height: 300 }]])), { updateMetadata: false });
-    expect(readSavedStructure(out, [0])).toEqual({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [] });
+    expect(readSavedStructure(out, [0])).toEqual({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] });
   });
 
   it('counts a page object outside the page list, reached from a link or reached from nothing', async () => {

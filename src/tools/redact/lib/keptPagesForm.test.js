@@ -1,0 +1,206 @@
+// PDK-180: a filled form keeps its values and stays fillable on the pages
+// Redact keeps, and nothing of a covered page's fields comes back with it.
+// `assemble` is the whole export after the canvas work; pdf.js (legacy build,
+// in Node) draws the kept page the way a viewer would.
+import { describe, it, expect, beforeAll } from 'vitest';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, PDFString, decodePDFRawStream } from '@cantoo/pdf-lib';
+import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
+import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import { assemble } from './redact.js';
+import { readSavedStructure } from './check/savedStructure.ts';
+import { hasStructureFinding } from './check/checkCopy.ts';
+import { removePlaces } from './check/removePlaces.ts';
+
+beforeAll(() => {
+  pointAtLegacyWorker(pdfjs);
+});
+
+const JPEG = Uint8Array.from(Buffer.from(
+  '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
+  'base64',
+));
+const SECRET = 'SECRET_IN_THE_COVERED_FIELD';
+const TYPED = 'TYPED ON THE KEPT PAGE';
+const N = PDFName.of;
+
+/** The secret in the bytes as written, or in any stream once decoded. */
+function holdsSecret(bytes, doc) {
+  if (Buffer.from(bytes).toString('latin1').includes(SECRET)) return true;
+  return doc.context.enumerateIndirectObjects().some(([, o]) => {
+    if (!(o instanceof PDFStream)) return false;
+    try { return Buffer.from(decodePDFRawStream(o).decode()).toString('latin1').includes(SECRET); } catch { return false; } // expected: an image codec
+  });
+}
+
+const font = (ctx, name) => ctx.register(ctx.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: name, Encoding: 'WinAnsiEncoding' }));
+
+/**
+ * Two pages, each with one text field filled with its value only (no
+ * appearance, `NeedAppearances` on), the way some generators and scripts fill
+ * a form. Page 0 shows `kept`, page 1 shows `secret`, each in its own /DR font.
+ * `mutate` changes the source before it is saved; `covered` pages are saved as pictures.
+ */
+async function build(mutate = () => {}, covered = [1]) {
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  const ctx = doc.context;
+  const pages = [doc.addPage([300, 300]), doc.addPage([300, 300])];
+  const field = (page, name, value, fontName) => {
+    const ref = ctx.register(ctx.obj({
+      Type: 'Annot', Subtype: 'Widget', FT: 'Tx', F: 4, T: PDFString.of(name), V: PDFString.of(value),
+      DA: PDFString.of(`/${fontName} 12 Tf 0 g`), Rect: [20, 140, 280, 170], P: page.ref,
+    }));
+    page.node.set(N('Annots'), ctx.obj([ref]));
+    return ref;
+  };
+  const kept = field(pages[0], 'kept', TYPED, 'Helv');
+  const secret = field(pages[1], 'secret', SECRET, 'Covr');
+  const form = ctx.obj({
+    Fields: [kept, secret],
+    DA: PDFString.of('/Helv 0 Tf 0 g'),
+    DR: { Font: { Helv: font(ctx, 'Helvetica'), Covr: font(ctx, 'Courier') } },
+    NeedAppearances: true,
+  });
+  doc.catalog.set(N('AcroForm'), form);
+  mutate(doc, { pages, kept, secret, form });
+  const sourceBytes = new Uint8Array(await doc.save({ useObjectStreams: false }));
+  const source = await PDFDocument.load(sourceBytes, { updateMetadata: false });
+  const out = new Uint8Array(await assemble(source, new Map(covered.map((i) => [i, { jpeg: JPEG, width: 300, height: 300 }]))));
+  const loaded = await PDFDocument.load(out, { updateMetadata: false });
+  return { source, sourceBytes, out, loaded };
+}
+
+/** The text pdf.js draws on a page, form appearances included (a viewer with forms drawn as-is). */
+async function drawnText(bytes, pageNumber) {
+  const task = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL, isEvalSupported: false });
+  const doc = await task.promise;
+  try {
+    const page = await doc.getPage(pageNumber);
+    const { fnArray, argsArray } = await page.getOperatorList({ annotationMode: pdfjs.AnnotationMode.ENABLE });
+    return fnArray
+      .map((fn, i) => (fn === pdfjs.OPS.showText ? argsArray[i][0].map((glyph) => glyph?.unicode ?? '').join('') : ''))
+      .join('');
+  } finally {
+    await task.destroy();
+  }
+}
+
+const formOf = (doc) => doc.context.lookup(doc.catalog.get(N('AcroForm')));
+const fieldNames = (doc) => doc.getForm().getFields().map((f) => f.getName()).sort();
+
+describe('assemble: a filled form on the kept pages (PDK-180)', () => {
+  it('draws a value-only fill on the kept page, as the source does', async () => {
+    const { sourceBytes, out } = await build();
+    // Non-vacuity: pdf.js draws the typed value from the source's form.
+    expect(await drawnText(sourceBytes, 1)).toContain(TYPED);
+    expect(await drawnText(out, 1)).toContain(TYPED);
+  });
+
+  it('keeps the kept page\'s field fillable, and only that field', async () => {
+    const { out } = await build();
+    const reopened = await PDFDocument.load(out, { updateMetadata: false });
+    expect(fieldNames(reopened)).toEqual(['kept']);
+    const field = reopened.getForm().getTextField('kept');
+    expect(field.getText()).toBe(TYPED);
+    field.setText('changed');
+    expect(field.getText()).toBe('changed');
+  });
+
+  it('carries the form\'s defaults and only the /DR fonts a kept field names', async () => {
+    const { loaded } = await build();
+    const form = formOf(loaded);
+    expect(form.get(N('NeedAppearances')).asBoolean()).toBe(true);
+    expect(form.lookup(N('DA'), PDFString).decodeText()).toBe('/Helv 0 Tf 0 g');
+    expect(form.lookup(N('DR'), PDFDict).lookup(N('Font'), PDFDict).keys().map((k) => k.decodeText())).toEqual(['Helv']);
+  });
+
+  it('keeps a form whole when no page was saved as a picture (Delete only)', async () => {
+    const { loaded } = await build(() => {}, []);
+    expect(fieldNames(loaded)).toEqual(['kept', 'secret']);
+    expect(formOf(loaded).lookup(N('DR'), PDFDict).lookup(N('Font'), PDFDict).keys().map((k) => k.decodeText()).sort()).toEqual(['Covr', 'Helv']);
+  });
+
+  it('a value-only fill on a kept page is still taken out by Remove it', async () => {
+    const { source } = await build();
+    const out = await assemble(source, new Map([[1, { jpeg: JPEG, width: 300, height: 300 }]]), {
+      finish: (doc) => removePlaces(doc, [{ kind: 'field', text: TYPED, pageIndex: 0 }]),
+    });
+    expect(Buffer.from(out).toString('latin1')).not.toContain(TYPED);
+    expect(await drawnText(new Uint8Array(out), 1)).not.toContain(TYPED);
+  });
+});
+
+describe('assemble: nothing of a covered page\'s fields comes back with the form (PDK-180)', () => {
+  function expectClean({ source, sourceBytes, out, loaded }) {
+    expect(holdsSecret(sourceBytes, source)).toBe(true); // non-vacuity
+    expect(holdsSecret(out, loaded)).toBe(false);
+    expect(fieldNames(loaded)).toEqual(['kept']);
+    expect(hasStructureFinding(readSavedStructure(loaded, [1]))).toBe(false);
+  }
+
+  it('leaves the covered page\'s field, its value and its font behind', async () => {
+    expectClean(await build());
+  });
+
+  it('leaves behind a field with no widget at all, and a sub-field with none under a kept field', async () => {
+    expectClean(await build((doc, { kept, form }) => {
+      const ctx = doc.context;
+      const hidden = ctx.register(ctx.obj({ FT: 'Tx', T: PDFString.of('hidden'), V: PDFString.of(SECRET) }));
+      form.lookup(N('Fields'), PDFArray).push(hidden);
+      // `kept` becomes a parent: its widget moves to a kid, beside a kid with no widget.
+      const keptDict = ctx.lookup(kept);
+      const widget = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', F: 4, Rect: [20, 140, 280, 170], P: keptDict.get(N('P')), Parent: kept }));
+      const data = ctx.register(ctx.obj({ FT: 'Tx', T: PDFString.of('data'), V: PDFString.of(SECRET), Parent: kept }));
+      for (const key of ['Type', 'Subtype', 'F', 'Rect', 'P']) keptDict.delete(N(key));
+      keptDict.set(N('Kids'), ctx.obj([widget, data]));
+      doc.getPage(0).node.set(N('Annots'), ctx.obj([widget]));
+    }));
+  });
+
+  it('never carries the XFA form or the calculation order, which name every page\'s fields', async () => {
+    expectClean(await build((doc, { secret, kept, form }) => {
+      const ctx = doc.context;
+      form.set(N('XFA'), ctx.register(ctx.stream(`<xfa:datasets><secret>${SECRET}</secret></xfa:datasets>`)));
+      form.set(N('CO'), ctx.obj([secret, kept]));
+    }));
+  });
+});
+
+describe('readSavedStructure: a form that brings back a covered page\'s field (PDK-180)', () => {
+  /** The export, then `put` changes it the way a wrong copy would, and it is read again. */
+  async function tampered(put) {
+    const { loaded } = await build();
+    put(loaded, formOf(loaded));
+    return PDFDocument.load(await loaded.save({ useObjectStreams: false }), { updateMetadata: false });
+  }
+
+  it('finds nothing in a form Redact carried', async () => {
+    const { loaded } = await build();
+    expect(readSavedStructure(loaded, [1]).unshownFormParts).toEqual([]);
+  });
+
+  it('flags a field no kept page shows', async () => {
+    const doc = await tampered((d, form) => {
+      const ctx = d.context;
+      const widget = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', FT: 'Tx', T: PDFString.of('back'), V: PDFString.of(SECRET), Rect: [0, 0, 9, 9] }));
+      form.lookup(N('Fields'), PDFArray).push(widget);
+    });
+    const structure = readSavedStructure(doc, [1]);
+    expect(structure.unshownFormParts).toEqual(['field']);
+    expect(hasStructureFinding(structure)).toBe(true);
+  });
+
+  it('flags a /DR entry no field draws, and an XFA form', async () => {
+    const doc = await tampered((d, form) => {
+      const ctx = d.context;
+      form.lookup(N('DR'), PDFDict).lookup(N('Font'), PDFDict).set(N('Covr'), font(ctx, 'Courier'));
+      form.set(N('XFA'), ctx.register(ctx.stream('<xfa/>')));
+    });
+    expect(readSavedStructure(doc, [1]).unshownFormParts).toEqual(['DR/Font/Covr', 'XFA']);
+  });
+
+  it('reads the form only when some page was saved as a picture', async () => {
+    const { loaded } = await build(() => {}, []);
+    expect(readSavedStructure(loaded, []).unshownFormParts).toEqual([]);
+  });
+});

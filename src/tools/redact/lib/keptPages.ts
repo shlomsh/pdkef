@@ -1,6 +1,7 @@
 import { PDFArray, PDFDict, PDFName, PDFNull, PDFPage, PDFPageLeaf, PDFRef, PDFStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { isDestination, isGoTo, replaceRefsEverywhere } from './hiddenPages.ts';
-import { NAMED_CATEGORIES, categoryDict, isPageNode, keepsName, ownContents, pageContentStreams, usedNames } from './resourceNames.ts';
+import { CARRIED_FORM_KEYS, formDrawnNames, listedAnnotations, pruneUnshownFields, readFieldTree } from './formFields.ts';
+import { NAMED_CATEGORIES, categoryDict, isPageNode, keepsName, ownContents, pageContentStreams, usedNames, type UsedNames } from './resourceNames.ts';
 
 // PDK-176: copies the pages Redact keeps into the new document. pdf-lib's
 // `copyPages` follows every reference out of a page, so a link, a bead or a
@@ -19,6 +20,12 @@ import { NAMED_CATEGORIES, categoryDict, isPageNode, keepsName, ownContents, pag
 // tree or the same one on both, leaves the covered page's pictures and forms
 // behind. Each owner gets its own copy: two kept pages sharing one dictionary
 // draw different names.
+//
+// PDK-180: the form comes along, holding only the fields a kept page shows a
+// widget of (`formFields.ts`), with its defaults and the /DR fonts those
+// fields name. A value-only fill (NeedAppearances, no appearance) draws only
+// through the form, so without it every typed value on a kept page vanished.
+// The XFA form and the calculation order stay behind: they name every page's fields.
 
 const N = PDFName.of;
 const LEFT_BEHIND = Symbol('leftBehind');
@@ -26,6 +33,64 @@ const LEFT_BEHIND = Symbol('leftBehind');
 const GONE = Symbol('gone');
 
 type Copied = PDFObject | typeof LEFT_BEHIND | typeof GONE;
+/** Copies a source object into the new document; undefined when it is left behind. */
+type Keep = (value: PDFObject) => PDFObject | undefined;
+
+/** A new dictionary holding only the names `used` draws from `dict`. */
+function copyUsedResources(src: PDFContext, dest: PDFContext, dict: PDFDict, used: UsedNames, keep: Keep): PDFDict {
+  const out = PDFDict.withContext(dest);
+  for (const [key, value] of dict.entries()) {
+    const category = key.decodeText();
+    const entries = (NAMED_CATEGORIES as readonly string[]).includes(category) ? categoryDict(src, dict, category) : undefined;
+    if (!entries) {
+      const next = keep(value);
+      if (next) out.set(key, next);
+      continue;
+    }
+    const kept = PDFDict.withContext(dest);
+    for (const [name, entry] of entries.entries()) {
+      const next = keepsName(used, category, name.decodeText()) ? keep(entry) : undefined;
+      if (next) kept.set(name, next);
+    }
+    if (kept.keys().length > 0) out.set(key, kept);
+  }
+  return out;
+}
+
+/**
+ * PDK-180: the source's form, holding only the fields a kept page shows a
+ * widget of, with its defaults and the /DR names those fields draw. Runs once
+ * every page is copied: a field no kept page reached was never copied.
+ *
+ * @param reached the new document's copy of a source field, if a kept page reached it
+ * @param listed the annotations the kept pages list, as the new document's ref tags
+ */
+function carryForm(sourceDoc: PDFDocument, newDoc: PDFDocument, reached: (ref: PDFRef) => PDFRef | undefined, listed: ReadonlySet<string>, keep: Keep): void {
+  const src = sourceDoc.context;
+  const dest = newDoc.context;
+  const sourceForm = src.lookup(sourceDoc.catalog.get(N('AcroForm')));
+  if (!(sourceForm instanceof PDFDict)) return;
+  const fields = src.lookup(sourceForm.get(N('Fields')));
+  const copies = (fields instanceof PDFArray ? fields.asArray() : []).flatMap((item) => {
+    const target = item instanceof PDFRef ? reached(item) : undefined;
+    return target ? [target] : [];
+  });
+  const roots = pruneUnshownFields(dest, copies, listed);
+  if (roots.length === 0) return;
+  const form = PDFDict.withContext(dest);
+  form.set(N('Fields'), dest.obj(roots));
+  for (const key of CARRIED_FORM_KEYS) {
+    const value = sourceForm.get(N(key));
+    const next = value === undefined ? undefined : keep(value);
+    if (next) form.set(N(key), next);
+  }
+  const resources = src.lookup(sourceForm.get(N('DR')));
+  if (resources instanceof PDFDict) {
+    const nodes = readFieldTree(dest, roots, listed).keys();
+    form.set(N('DR'), copyUsedResources(src, dest, resources, formDrawnNames(dest, form, nodes), keep));
+  }
+  newDoc.catalog.set(N('AcroForm'), dest.register(form));
+}
 
 /**
  * @param newDoc already holding the picture of each covered page
@@ -102,25 +167,13 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
   const copyResources = (resources: PDFObject, contents: PDFStream[]): Copied => {
     const dict = src.lookup(resources);
     const used = dict instanceof PDFDict ? usedNames(src, contents, dict) : null;
-    if (!(dict instanceof PDFDict) || !used) return copy(resources);
-    const out = PDFDict.withContext(dest);
-    for (const [key, value] of dict.entries()) {
-      const category = key.decodeText();
-      const entries = (NAMED_CATEGORIES as readonly string[]).includes(category) ? categoryDict(src, dict, category) : undefined;
-      if (!entries) {
-        const next = copy(value);
-        if (next !== LEFT_BEHIND && next !== GONE) out.set(key, next);
-        continue;
-      }
-      const kept = PDFDict.withContext(dest);
-      for (const [name, entry] of entries.entries()) {
-        if (!keepsName(used, category, name.decodeText())) continue;
-        const next = copy(entry);
-        if (next !== LEFT_BEHIND && next !== GONE) kept.set(name, next);
-      }
-      if (kept.keys().length > 0) out.set(key, kept);
-    }
-    return out;
+    return dict instanceof PDFDict && used ? copyUsedResources(src, dest, dict, used, keep) : copy(resources);
+  };
+
+  /** A copy of `value`, or undefined when it is left behind or means nothing. */
+  const keep = (value: PDFObject): PDFObject | undefined => {
+    const next = copy(value);
+    return next === LEFT_BEHIND || next === GONE ? undefined : next;
   };
 
   const copy = (value: PDFObject): Copied => {
@@ -168,5 +221,7 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
     dest.assign(ref, node);
     newDoc.insertPage(index, PDFPage.of(node, ref, newDoc));
   }
+  const listed = listedAnnotations(dest, kept.map(({ ref }) => dest.lookup(ref, PDFDict)));
+  carryForm(sourceDoc, newDoc, (ref) => copied.get(ref.tag), listed, keep);
   if (withdrawn.size > 0) replaceRefsEverywhere(newDoc, withdrawn);
 }

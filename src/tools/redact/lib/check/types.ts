@@ -78,6 +78,12 @@ export interface SavedStructure {
   notOnlyPicture: number[];
   /** PDK-178: kept pages, zero-based and sorted, whose resources (or a form's they reach) list a part their content never draws. Read only when some page was saved as a picture. */
   undrawnParts: number[];
+  /**
+   * PDK-180: what the saved file's form holds that no kept page shows, sorted: `field` (a field
+   * with no widget a kept page lists), `DR/<Category>/<Name>` (a default resource no field's /DA
+   * names), `XFA`. Read only when some page was saved as a picture.
+   */
+  unshownFormParts: string[];
 }
 
 export type Finding =

@@ -208,6 +208,7 @@ export const indonesianRedactMessages: RedactMessages = {
     notOnlyPictureMany: 'Halaman {pages} di file yang disimpan memuat lebih dari gambarnya. Jangan bagikan salinan ini.',
     undrawnPartsOne: 'Halaman {pages} di file yang disimpan membawa gambar atau bagian yang tidak pernah ditampilkannya. Jangan bagikan salinan ini.',
     undrawnPartsMany: 'Halaman {pages} di file yang disimpan membawa gambar atau bagian yang tidak pernah ditampilkannya. Jangan bagikan salinan ini.',
+    unshownForm: 'Formulir di file yang disimpan memuat isian atau bagian yang tidak ditampilkan halaman mana pun. Jangan bagikan salinan ini.',
   },
   details: {
     title: 'Detail',

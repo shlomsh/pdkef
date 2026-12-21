@@ -128,26 +128,30 @@ describe('unsolidNote', () => {
 
 describe('structureNotes (PDK-176)', () => {
   it('says nothing for a file Redact wrote right', () => {
-    expect(structureNotes({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [] })).toEqual([]);
+    expect(structureNotes({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] })).toEqual([]);
   });
 
   it('names a hidden page, and each covered page that holds more than its picture', () => {
-    expect(structureNotes({ hiddenPages: 2, notOnlyPicture: [], undrawnParts: [] })).toEqual(["The saved file holds a page no viewer shows. Don't share this copy."]);
-    expect(structureNotes({ hiddenPages: 0, notOnlyPicture: [1], undrawnParts: [] })).toEqual(["Page 2 in the saved file holds more than its picture. Don't share this copy."]);
-    expect(structureNotes({ hiddenPages: 1, notOnlyPicture: [0, 3], undrawnParts: [] })).toEqual([
+    expect(structureNotes({ hiddenPages: 2, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] })).toEqual(["The saved file holds a page no viewer shows. Don't share this copy."]);
+    expect(structureNotes({ hiddenPages: 0, notOnlyPicture: [1], undrawnParts: [], unshownFormParts: [] })).toEqual(["Page 2 in the saved file holds more than its picture. Don't share this copy."]);
+    expect(structureNotes({ hiddenPages: 1, notOnlyPicture: [0, 3], undrawnParts: [], unshownFormParts: [] })).toEqual([
       "The saved file holds a page no viewer shows. Don't share this copy.",
       "Pages 1 and 4 in the saved file hold more than their pictures. Don't share this copy.",
     ]);
   });
 
   it('names each kept page that carries a part it never shows (PDK-178)', () => {
-    expect(structureNotes({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [1] })).toEqual(["Page 2 in the saved file carries a picture or part it never shows. Don't share this copy."]);
-    expect(structureNotes({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [1, 2] })).toEqual(["Pages 2 and 3 in the saved file carry pictures or parts they never show. Don't share this copy."]);
+    expect(structureNotes({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [1], unshownFormParts: [] })).toEqual(["Page 2 in the saved file carries a picture or part it never shows. Don't share this copy."]);
+    expect(structureNotes({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [1, 2], unshownFormParts: [] })).toEqual(["Pages 2 and 3 in the saved file carry pictures or parts they never show. Don't share this copy."]);
+  });
+
+  it('names a form that holds a field or part no page shows (PDK-180)', () => {
+    expect(structureNotes({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: ['XFA', 'field'] })).toEqual(["The form in the saved file holds a field or part that no page shows. Don't share this copy."]);
   });
 
   it('counts as a finding exactly when it has a note', () => {
-    expect(hasStructureFinding({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [] })).toBe(false);
-    for (const structure of [{ hiddenPages: 1, notOnlyPicture: [], undrawnParts: [] }, { hiddenPages: 0, notOnlyPicture: [0], undrawnParts: [] }, { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [2] }]) {
+    expect(hasStructureFinding({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] })).toBe(false);
+    for (const structure of [{ hiddenPages: 1, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] }, { hiddenPages: 0, notOnlyPicture: [0], undrawnParts: [], unshownFormParts: [] }, { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [2], unshownFormParts: [] }, { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: ['field'] }]) {
       expect(hasStructureFinding(structure)).toBe(true);
     }
   });

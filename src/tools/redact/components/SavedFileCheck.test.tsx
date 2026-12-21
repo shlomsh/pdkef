@@ -16,7 +16,7 @@ const EMPTY: DocumentTraces = {
   creationDate: null, modDate: null, pieceInfo: false, otherInfoKeys: [], xmp: { present: false, hasHistory: false },
   attachments: [], scripts: { document: false, pages: [] }, thumbnails: [], pageDetails: [],
 };
-const CLEAN: SavedStructure = { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [] };
+const CLEAN: SavedStructure = { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] };
 const withTraces = (original: DocumentTraces, saved: DocumentTraces) => ({ original, saved });
 
 const inPlace = (placeIndex: number, extra: Partial<Extract<Finding, { kind: 'in-place' }>> = {}): Finding => ({
@@ -143,10 +143,10 @@ describe('SavedFileCheck disclosure (RED-66)', () => {
   });
 
   it('opens on a file of the wrong shape and says each way, as an alert (PDK-176)', () => {
-    show(stateOf([], [0], 2, [], { hiddenPages: 1, notOnlyPicture: [0], undrawnParts: [] }));
+    show(stateOf([], [0], 2, [], { hiddenPages: 1, notOnlyPicture: [0], undrawnParts: [], unshownFormParts: [] }));
     expect(more().open).toBe(true);
     const lines = Array.from(container.querySelectorAll('[data-check-structure]'));
-    expect(lines.map((line) => line.textContent)).toEqual(structureNotes({ hiddenPages: 1, notOnlyPicture: [0], undrawnParts: [] }));
+    expect(lines.map((line) => line.textContent)).toEqual(structureNotes({ hiddenPages: 1, notOnlyPicture: [0], undrawnParts: [], unshownFormParts: [] }));
     expect(lines.every((line) => line.getAttribute('role') === 'alert')).toBe(true);
   });
 

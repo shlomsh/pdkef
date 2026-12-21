@@ -15,7 +15,7 @@ import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream, decodePDFR
 import { tokenize } from '#editor/adapters/pdf/contentStream.js';
 
 /** Category name to the names drawn from it. */
-type UsedNames = Map<string, Set<string>>;
+export type UsedNames = Map<string, Set<string>>;
 
 /** The categories content looks names up in; any other resource entry (a /ProcSet) is never named. */
 export const NAMED_CATEGORIES = ['XObject', 'Font', 'ExtGState', 'ColorSpace', 'Pattern', 'Shading', 'Properties'] as const;
@@ -63,7 +63,7 @@ function inlineImageColourSpace(bytes: Uint8Array, token: Token, used: UsedNames
   });
 }
 
-/** The names one decoded content stream draws, added to `into`. @testSeam */
+/** The names one decoded content stream draws, added to `into`. */
 export function contentNames(bytes: Uint8Array, into: UsedNames = new Map()): UsedNames {
   let operands: Token[] = [];
   for (const token of tokenize(bytes)) {
