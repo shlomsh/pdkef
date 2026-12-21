@@ -34,6 +34,8 @@ interface SolidityOptions {
 
 const DEFAULT_INSET_PX = 2;
 const DEFAULT_TOLERANCE = 24;
+/** The side of a tile in a stroke's lookup; a pixel is under one tile side from its tile's centre. */
+const TILE_PX = 16;
 
 function hexToRgb(hex: string): Rgb {
   const clean = hex.replace('#', '');
@@ -49,7 +51,7 @@ function defaultColorFor(type: CheckBox['type']): string {
 
 type Rgb = [number, number, number];
 
-/** A solid mark on the image: its colour, and how far a pixel is inside it (negative outside), in pixels. */
+/** A solid mark on the image: its colour, and how far a pixel is inside it (negative outside), in pixels; past `insetPx` inside, at least that far. */
 interface Paint {
   rgb: Rgb;
   depthAt(x: number, y: number): number;
@@ -70,17 +72,35 @@ function distanceToSegment(x: number, y: number, [ax, ay]: readonly [number, num
 }
 
 /** The solid paint a mark leaves; null for a blur, which never ends on top of a solid mark. */
-function paintOf(image: PageImage, box: CheckBox): Paint | null {
+function paintOf(image: PageImage, box: CheckBox, insetPx: number): Paint | null {
   const { x: left, y: top, right, bottom } = rectOf(image, box);
   const inRect = (x: number, y: number) => Math.min(x - left, right - x, y - top, bottom - y);
   if (box.type !== 'blur') return { rgb: hexToRgb(box.color || defaultColorFor(box.type)), depthAt: inRect };
-  if (!box.stroke) return null;
+  if (!box.stroke || box.stroke.points.length === 0) return null;
   const points = box.stroke.points.map(([px, py]) => [(px / 100) * image.width, (py / 100) * image.height] as const);
   const radius = (box.stroke.sizePt * image.scale) / 2;
+  const depthOf = (index: number, x: number, y: number) => radius - distanceToSegment(x, y, points[Math.max(0, index - 1)]!, points[index]!);
+  // The segments that can reach each tile of the page, found the first time a pixel in it is asked about, so a long
+  // scribble costs a pixel the few segments near it and not all of them.
+  const columns = Math.ceil(image.width / TILE_PX);
+  const tiles: number[][] = [];
+  const near = (x: number, y: number) => {
+    const column = Math.floor(x / TILE_PX);
+    const row = Math.floor(y / TILE_PX);
+    return tiles[row * columns + column] ??= points.flatMap((_, index) =>
+      (depthOf(index, (column + 0.5) * TILE_PX, (row + 0.5) * TILE_PX) >= -insetPx - TILE_PX ? [index] : []));
+  };
   return {
     rgb: hexToRgb(box.stroke.color),
     // Round caps and joins at the brush's width, as the export strokes it.
-    depthAt: (x, y) => points.reduce((depth, point, index) => Math.max(depth, radius - distanceToSegment(x, y, points[index - 1] ?? point, point)), -Infinity),
+    depthAt: (x, y) => {
+      let depth = -Infinity;
+      for (const index of near(x, y)) {
+        depth = Math.max(depth, depthOf(index, x, y));
+        if (depth > insetPx) break;
+      }
+      return depth;
+    },
   };
 }
 
@@ -122,7 +142,7 @@ export function boxSolidity(image: PageImage, boxes: CheckBox[], options?: Solid
   const insetPx = options?.insetPx ?? DEFAULT_INSET_PX;
   const tolerance = options?.tolerance ?? DEFAULT_TOLERANCE;
 
-  const paints = boxes.map((box) => paintOf(image, box));
+  const paints = boxes.map((box) => paintOf(image, box, insetPx));
   const results: BoxSolidity[] = [];
   boxes.forEach((box, boxIndex) => {
     if (box.type === 'blur') return;
