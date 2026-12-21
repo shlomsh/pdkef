@@ -80,9 +80,15 @@ export default function useSavedFileCheck({
   latest.current = { pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure, announce, detailEdits, detailRows, t };
   // Each check's ticket: a newer check, or the export going stale, makes an older one's result unwanted.
   const runRef = useRef(0);
+  // The copy the latest check read, and the last copy the panel was for.
+  const checkedRef = useRef<Blob | null>(null);
+  const shownRef = useRef<Blob | null>(null);
 
   useEffect(() => {
-    if (saved) return;
+    if (saved) { shownRef.current = saved; return; }
+    // Only the check of the copy that went stale goes with it: Remove it saves again in the same render that drops
+    // the old copy, and its check has already started.
+    if (checkedRef.current !== null && checkedRef.current !== shownRef.current) return;
     runRef.current += 1;
     setState({ status: 'idle' });
     setDetailsSurvived([]);
@@ -93,6 +99,7 @@ export default function useSavedFileCheck({
       const { pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure } = latest.current;
       if (!pdfDocument || !heldBytes) return 'unchecked';
       const mine = ++runRef.current;
+      checkedRef.current = blob;
       const current = () => runRef.current === mine;
       setState({ status: 'checking' });
       setDetailsSurvived([]);

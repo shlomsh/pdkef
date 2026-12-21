@@ -209,6 +209,21 @@ describe('useSavedFileCheck results', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
+  it('keeps the check of an export that starts in the same render the last one went stale (Remove it, PDK-179)', async () => {
+    const { seen, exportAgain, check } = mount(blob());
+    await waitUntil(() => seen.state.status === 'done');
+    // Remove it edits, which drops the saved copy, and its re-export asks for the check before that render's effects run.
+    const again = blob();
+    let verdict: Promise<CheckVerdict> | undefined;
+    await act(async () => {
+      verdict = check(again);
+      await exportAgain(null);
+    });
+    expect(await verdict).toBe('clean');
+    await settle();
+    expect(seen.state.status).toBe('done');
+  });
+
   it('passes the check\'s progress through to the export (PDK-179)', async () => {
     const { seen, check } = mount(null);
     const saved = blob();

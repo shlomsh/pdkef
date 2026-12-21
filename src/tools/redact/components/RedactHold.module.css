@@ -3,7 +3,8 @@
   box-sizing: border-box;
   inline-size: 100%;
   padding: 0.85rem 1rem;
-  background: var(--color-danger-wash);
+  /* Opaque: the strip it sits in is frosted glass, and a box on the page blurred through behind the lead. */
+  background: linear-gradient(var(--color-danger-wash), var(--color-danger-wash)), var(--color-surface);
   border: 1px solid var(--color-danger-soft);
   border-radius: var(--radius-sm);
   font-size: 0.92rem;
