@@ -60,16 +60,25 @@ describe('rasterizePageToJpeg', () => {
   });
 
   it('caps the canvas of a huge page and paints with the scale it rendered at', async () => {
-    const paint = vi.fn();
-    const create = vi.spyOn(document, 'createElement');
+    // The canvas is let go once encoded, so its size is read while it is painted.
+    const painted = [];
+    const paint = (_ctx, viewport, canvas) => painted.push({ scale: viewport.scale, width: canvas.width, height: canvas.height });
     const page = await pageOf(10000, 10000);
     const getViewport = vi.spyOn(page, 'getViewport');
     await rasterizePageToJpeg(page, { paint });
-    const canvases = create.mock.results.map((r) => r.value).filter((el) => el.tagName === 'CANVAS');
-    const { width, height } = canvases[0];
+    const [{ width, height, scale }] = painted;
     expect(width * height).toBeLessThanOrEqual(MAX_CANVAS_AREA);
     expect(Math.max(width, height)).toBeLessThanOrEqual(MAX_CANVAS_SIDE);
-    expect(paint.mock.calls[0][1].scale).toBe(getViewport.mock.calls.at(-1)[0].scale);
+    expect(scale).toBe(getViewport.mock.calls.at(-1)[0].scale);
+  });
+
+  // PDK-165: an export draws many pages in a row; each full-size canvas is let go once its picture is made,
+  // not whenever the browser next collects garbage.
+  it('lets go of the drawing surface once the picture is made', async () => {
+    const create = vi.spyOn(document, 'createElement');
+    await rasterizePageToJpeg(await pageOf(100, 200));
+    const canvases = create.mock.results.map((r) => r.value).filter((el) => el.tagName === 'CANVAS');
+    expect(canvases.map((c) => [c.width, c.height])).toEqual([[0, 0]]);
   });
 
   it('throws instead of returning empty bytes when the browser cannot encode', async () => {
