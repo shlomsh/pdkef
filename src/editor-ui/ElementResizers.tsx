@@ -5,6 +5,7 @@ import { getPointerCoords } from '#editor/gestures/pointer.ts';
 import type { EditorPointerEvent, NodeResizeStart } from './nodeResizeTypes.ts';
 import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
+import { elementOf, handOverPress } from './pressHandOver.ts';
 import styles from './EditorElement.module.css';
 
 // Under `pointer: coarse` each handle carries a 44px halo (see the -18px inset
@@ -60,6 +61,11 @@ export default function ElementResizers({ element, isActive, onResizeStart, mess
 
   const t: SignMessages = { ...englishSignMessages, ...messages };
   const { handles } = getElementDefinition(element.type).resizeBehavior;
+  // PDK-183: the halo reaches over a close neighbour, whose press this may be.
+  const onPress = (event: EditorPointerEvent & { currentTarget: HTMLElement }, handle: ResizeHandle) => {
+    if (handOverPress(event, elementOf(event.currentTarget))) return;
+    onResizeStart(event, nearestHandle(event, event.currentTarget, handle));
+  };
 
   return (
     <>
@@ -80,8 +86,8 @@ export default function ElementResizers({ element, isActive, onResizeStart, mess
             style={isLineHandle
               ? { position: 'absolute', left: `${point.left}%`, top: `${point.top}%`, pointerEvents: 'auto', cursor: 'crosshair', transform: 'translate(-50%, -50%)', bottom: 'auto', right: 'auto' }
               : style}
-            onMouseDown={(event) => onResizeStart(event, nearestHandle(event, event.currentTarget, handle))}
-            onTouchStart={(event) => onResizeStart(event, nearestHandle(event, event.currentTarget, handle))}
+            onMouseDown={(event) => onPress(event, handle)}
+            onTouchStart={(event) => onPress(event, handle)}
             title={isLineHandle ? undefined
               : element.type !== 'text' ? t.dragToResizeTitle
               // On a comb the two grips do different jobs, and saying so is the

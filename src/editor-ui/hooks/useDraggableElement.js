@@ -3,6 +3,7 @@ import usePdfCoordinates from './usePdfCoordinates.js';
 import { startGesture } from '#lib/gestures/controller.ts';
 import { textAnchorsRightEdge } from '#editor/text/textLayout.js';
 import { touchClaimsElement } from '#editor/gestures/touchClaim.ts';
+import { handOverPress } from '../pressHandOver.ts';
 import {
   DEFAULT_FALLBACK_ELEMENT_WIDTH_PCT,
   DEFAULT_FALLBACK_ELEMENT_HEIGHT_PCT
@@ -120,6 +121,10 @@ export default function useDraggableElement({
     ) {
       return;
     }
+
+    // PDK-183: a selected Sign element has a halo of its own (`.active::after`),
+    // and a finger on it may be inside a close neighbour.
+    if (selectedRef.current && handOverPress(e, elementRef.current)) return;
 
     // SNG-04 (docs/sign-next-gen-guidelines.md §2.2): in fill mode, a touch
     // that lands on an element not yet selected must not claim the gesture -

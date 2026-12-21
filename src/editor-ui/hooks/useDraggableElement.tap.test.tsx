@@ -439,3 +439,43 @@ describe('useDraggableElement SNG-04 (fill mode touch claim)', () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
+
+// PDK-183: a selected Sign element's own halo (`.active::after`) targets its
+// wrapper from outside its rectangle, over a box on the next line.
+describe('useDraggableElement on the halo over a neighbour', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+    delete (document as any).elementsFromPoint;
+  });
+
+  // The element is 260-340 by 380-400; the neighbour starts 8px below it.
+  function mountPair() {
+    const onSelect = vi.fn();
+    const pressed = vi.fn();
+    const { el, wrapper } = mount({ onSelect, isSelected: true });
+    const other = document.createElement('div');
+    other.dataset.editorElement = '';
+    other.getBoundingClientRect = () => new DOMRect(260, 408, 80, 20);
+    other.addEventListener('touchstart', pressed);
+    wrapper.appendChild(other);
+    document.elementsFromPoint = () => [el, other];
+    return { el, onSelect, pressed };
+  }
+
+  it('gives a touch inside the neighbour to the neighbour', () => {
+    const { el, onSelect, pressed } = mountPair();
+    dispatchTouchStart(el, [touch(300, 412)]);
+    expect(pressed).toHaveBeenCalledTimes(1);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('keeps a touch in the gap, and any mouse press', () => {
+    const { el, onSelect, pressed } = mountPair();
+    dispatchTouchStart(el, [touch(300, 404)]);
+    dispatchTouchCancel();
+    dispatchMouseDown(el, 300, 412);
+    dispatchMouseUp(300, 412);
+    expect(onSelect).toHaveBeenCalledTimes(2);
+    expect(pressed).not.toHaveBeenCalled();
+  });
+});
