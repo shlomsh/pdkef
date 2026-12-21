@@ -76,7 +76,7 @@ async function checkBeforeLeaving({ made, gate, progress, isCurrent, settle, dis
   dispatch: (action: RedactAction) => void;
   heldAs: HeldAction;
   heldLine: string;
-  onHeld: () => void;
+  onHeld: (blob: Blob) => void;
 }): Promise<SavedExport | null> {
   dispatch({ type: 'EXPORT_CHECK_STARTED' });
   progress.reset();
@@ -84,7 +84,7 @@ async function checkBeforeLeaving({ made, gate, progress, isCurrent, settle, dis
   if (!isCurrent()) return null;
   settle();
   if (verdict !== 'found') return made;
-  onHeld();
+  onHeld(made.blob);
   const answer = gate.hold();
   dispatch({ type: 'EXPORT_HELD', action: heldAs, announcement: heldLine });
   const decision = await answer;
@@ -96,16 +96,20 @@ async function checkBeforeLeaving({ made, gate, progress, isCurrent, settle, dis
 /** PDK-179: the gate the export waits at, and what a held copy changes: it is never reused as it is. */
 function useExportHold(state: RedactState, dispatch: (action: RedactAction) => void) {
   const checkGate = useMemo(createCheckGate, []);
-  // A held copy is never passed along as it is: the chips and Drive make and check it again.
-  const reusable = state.finish.held ? null : state.finish.exportedForHandoff;
   // Set when the last export ended at the hold rather than failing, so a hand-off waiting on it says nothing went wrong.
   const endedAtHoldRef = useRef(false);
+  // The copy the check last found something in. "Download anyway" lets it go for the Download alone.
+  const flaggedRef = useRef<Blob | null>(null);
+  // Only a copy the check cleared is passed along as it is: one being checked, held or let through on a finding is
+  // made and checked again by the chips and Drive.
+  const kept = state.finish.exportedForHandoff;
+  const reusable = state.finish.held || state.finish.checking || kept?.blob === flaggedRef.current ? null : kept;
   /** The person's answer to a held copy. */
   const answerHold = (decision: HeldDecision) => {
     dispatch({ type: 'EXPORT_HOLD_RELEASED', discard: decision.kind === 'fix' });
     checkGate.decide(decision);
   };
-  return { checkGate, reusable, endedAtHoldRef, answerHold };
+  return { checkGate, reusable, endedAtHoldRef, flaggedRef, answerHold };
 }
 
 /** The copy leaves the page, as the person asked: downloaded, ready to share, or kept for the chips. */
@@ -178,7 +182,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   const { canSharePdf, shareReady, prepare, clearPrepared, download, downloadPrepared, sharePrepared } = usePdfShare();
   const { stall, arm: armStall } = useExportStall();
   const progress = useMemo(createExportProgress, []);
-  const { checkGate, reusable, endedAtHoldRef, answerHold } = useExportHold(state, dispatch);
+  const { checkGate, reusable, endedAtHoldRef, flaggedRef, answerHold } = useExportHold(state, dispatch);
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
   useEffect(() => () => {
     // An export resolving after the editor has left the tree must not fire a
@@ -257,7 +261,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       const made = { blob: redactedBlob, name: outputFileName };
       dispatch({ type: 'EXPORT_SAVED', saved: made });
       const saved = await checkBeforeLeaving({ made, gate: checkGate, progress, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
-        heldLine: formatMessage(t.finish.held, { name: made.name }), onHeld: () => { endedAtHoldRef.current = true; } });
+        heldLine: formatMessage(t.finish.held, { name: made.name }), onHeld: (blob) => { endedAtHoldRef.current = true; flaggedRef.current = blob; } });
       if (saved) deliverExport(exportAction, saved, { dispatch, prepare, download, t, words });
       return saved;
     } catch (err) {

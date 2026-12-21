@@ -187,6 +187,35 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     expect(await drive).toMatchObject({ blob: made });
   });
 
+  it('a copy let through with "Download anyway" goes nowhere else as it is: a hand-off checks its own (review)', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve('found'); });
+    await until(() => finishPhaseOf(state) === 'held');
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    await until(() => clicks.length === 1);
+    verdict = deferred<CheckVerdict>();
+    const handoff = api.requestHandoff('compress');
+    await checking();
+    expect(buildRedactedFile).toHaveBeenCalledTimes(2);
+    expect(sendHandoff).not.toHaveBeenCalled();
+    await act(async () => { verdict.resolve('found'); });
+    await until(() => state.finish.held === 'handoff');
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    await handoff;
+    expect(sendHandoff).toHaveBeenCalledTimes(1);
+  });
+
+  it('a copy still being checked is never handed on or sent to Drive (review)', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    const drive = api.buildForDrive();
+    await act(async () => { await drainPromises(); });
+    expect(buildRedactedFile).toHaveBeenCalledTimes(2);
+    await act(async () => { verdict.resolve('clean'); });
+    expect(await drive).toMatchObject({ blob: made });
+  });
+
   it('Share waits too, and "Share anyway" lets the copy go', async () => {
     await act(async () => { void api.handleSavePdf('share'); });
     await checking();
