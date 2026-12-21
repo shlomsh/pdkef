@@ -286,6 +286,19 @@ describe('assemble: a button group with widgets on a covered and a kept page los
     expect(readSavedStructure(r.loaded, [1]).unshownFormParts).toEqual([]);
   });
 
+  it('leaves the kept radio button drawn, unticked and tickable in pdf.js', async () => {
+    const r = await build(buttonGroup(N('Kept')));
+    const task = pdfjs.getDocument({ data: r.out.slice(0), wasmUrl: PDFJS_WASM_URL, isEvalSupported: false });
+    const doc = await task.promise;
+    try {
+      const radios = (await (await doc.getPage(1)).getAnnotations()).filter((a) => a.radioButton);
+      expect(radios.map(({ buttonValue, fieldValue, readOnly }) => ({ buttonValue, fieldValue, readOnly })))
+        .toEqual([{ buttonValue: 'Kept', fieldValue: 'Off', readOnly: false }]);
+    } finally {
+      await task.destroy();
+    }
+  });
+
   it('leaves a group with no widget on a covered page as it came', async () => {
     const r = await build(buttonGroup(N('Kept'), { bothKept: true }));
     const group = groupOf(r.loaded);
