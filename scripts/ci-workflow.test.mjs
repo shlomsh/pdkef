@@ -1,5 +1,6 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { BROWSER_SHARDS, UNIT_SHARDS } from './check-unit-shards.mjs';
 
@@ -62,7 +63,7 @@ describe('ci.yml timing-report (QUAL-57)', () => {
     expect(Object.values(jobs).filter((j) => [].concat(j.needs ?? []).includes('timing-report'))).toEqual([]);
     expect(runs('timing-report')).not.toContain('npm ci');
     expect(runs('timing-report')).toContain('node scripts/ci-timings.mjs');
-    const unmeasured = ['playwright-version','flake-report', 'narrowing-share', 'timing-report'];
+    const unmeasured = ['playwright-version','flake-report', 'narrowing-share', 'timing-report', 'ci-green'];
     expect([...report.needs].sort()).toEqual(Object.keys(jobs).filter((j) => !unmeasured.includes(j)).sort());
   });
 });
@@ -510,9 +511,10 @@ describe('ci.yml concurrency (QUAL-26, PDK-133)', () => {
   // A job or step whose `if` holds always() keeps running through a cancel, so the older run held
   // the group to its end and the newer push waited for it (runs 47210884159 and 47211106868).
   // !cancelled() still runs after an upstream failure or skip, and stops on a cancel.
-  it('no job or step runs through a cancel with always()', () => {
+  // PDK-184: ci-green's job `if` is the one exception, so a cancelled run still reports a failed check.
+  it('no job or step runs through a cancel with always(), except the ci-green job', () => {
     const ifs = Object.entries(jobs).flatMap(([name, job]) => [
-      [name, job.if],
+      [name, name === 'ci-green' ? undefined : job.if],
       ...stepsOf(name).map((step) => [`${name} > ${step.name}`, step.if]),
     ]);
     expect(ifs.filter(([, cond]) => String(cond).includes('always()')).map(([where]) => where)).toEqual([]);
@@ -536,5 +538,57 @@ describe('ci.yml concurrency (QUAL-26, PDK-133)', () => {
     ];
     const groups = [push(1), ...others].map(groupFor);
     expect(new Set(groups).size).toBe(groups.length);
+  });
+});
+
+// PDK-184: a Vercel Deployment Check holds the production domains until the check named `ci-green` passes.
+describe('ci.yml ci-green (PDK-184)', () => {
+  const green = jobs['ci-green'];
+
+  it('needs every job but itself and the report-only ones, so a new gating job must be listed', () => {
+    const gating = Object.keys(jobs).filter((j) => j !== 'ci-green' && jobs[j]['continue-on-error'] !== true);
+    expect([...(green?.needs ?? [])].sort()).toEqual(gating.sort());
+  });
+
+  it('runs whatever happened above it and cannot be waved through', () => {
+    expect(green?.if).toContain('always()');
+    expect(green).not.toHaveProperty('continue-on-error');
+    for (const step of green.steps) expect(step).not.toHaveProperty('continue-on-error');
+  });
+
+  it('reports as `ci-green` only for a push', () => {
+    const js = String(green?.name).replace(/^\$\{\{(.*)\}\}$/, (_, e) => e.replaceAll('==', '==='));
+    const nameFor = new Function('github', `return ${js};`);
+    expect(nameFor({ event_name: 'push' })).toBe('ci-green');
+    for (const event_name of ['pull_request', 'schedule', 'workflow_dispatch']) {
+      expect(nameFor({ event_name }), event_name).toBe('ci-green (not a push)');
+    }
+  });
+
+  // The step's own jq filter, taken out of the parsed workflow and run for real on `toJSON(needs)`-shaped input.
+  describe('its verdict', () => {
+    const CASES = {
+      'all success': ['success', 'success'],
+      'success plus skipped': ['success', 'skipped'],
+      'one failure': ['success', 'failure', 'skipped'],
+      'one cancelled': ['success', 'cancelled'],
+    };
+    const status = {};
+    beforeAll(() => {
+      const [, filter] = green?.steps[0].run.match(/jq -e '([^']+)'/) ?? [];
+      expect(filter).toBeDefined();
+      for (const [name, results] of Object.entries(CASES)) {
+        const input = JSON.stringify(Object.fromEntries(results.map((result, i) => [`job${i}`, { result }])));
+        status[name] = spawnSync('jq', ['-e', filter], { input }).status;
+      }
+    });
+
+    it.each(['all success', 'success plus skipped'])('passes: %s', (name) => {
+      expect(status[name]).toBe(0);
+    });
+
+    it.each(['one failure', 'one cancelled'])('fails: %s', (name) => {
+      expect(status[name]).toBe(1);
+    });
   });
 });

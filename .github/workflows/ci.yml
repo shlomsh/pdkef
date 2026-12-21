@@ -57,7 +57,8 @@ on:
 # A `cancel-in-progress` expression on the event name queued the newer PR run
 # but left the running one going (PR #41), hence the literal `true`. No job or step
 # uses always(): such a job runs through a cancel, so the older run held the group to its
-# end and the newer push waited for it. !cancelled() still runs after a failure or skip.
+# end and the newer push waited for it. !cancelled() still runs after a failure or skip. The one
+# exception is `ci-green`'s job `if` (PDK-184): it must report a failure even on a cancelled run.
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.event_name == 'push' && github.ref || github.run_id }}
   cancel-in-progress: true
@@ -1519,3 +1520,23 @@ jobs:
           playwright-report/
           test-results/
         if-no-files-found: ignore
+
+  # PDK-184: production waits for this one job. A Vercel Deployment Check on the project matches it by
+  # name, so renaming it needs the same rename there. It runs whatever happened above it and passes only
+  # when every gating job passed or was skipped on purpose; a failed or cancelled one fails it.
+  # Only a push reports as `ci-green`: a nightly skipped as unchanged would otherwise pass on a commit
+  # whose push run failed, and release it.
+  ci-green:
+    name: ${{ github.event_name == 'push' && 'ci-green' || 'ci-green (not a push)' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [scope, checks, units, units-browser, browser-test-count, plan, site-build, typecheck, build, e2e, e2e-webkit, e2e-perf, font-guards, export-guards, playwright-version]
+    if: ${{ always() }}
+    permissions: {}
+    steps:
+      - name: Every gating job passed or was skipped on purpose
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' > /dev/null

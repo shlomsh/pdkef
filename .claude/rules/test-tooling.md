@@ -158,6 +158,15 @@ fixture keeps the Nx verdict. The local typecheck is always `tsc`; CI's `typeche
 and Playwright reuses whatever holds it locally, so check:push refuses to start when another
 worktree's process (or one whose directory it cannot read) holds it.
 
+## Production waits for `ci-green` (PDK-184)
+
+`ci-green` is `ci.yml`'s last job: it passes only when every gating job passed or was skipped on purpose.
+A Vercel Deployment Check holds the production domains until it passes, matched by the job's name.
+Only a push reports as `ci-green`: a nightly skipped as unchanged would pass on a commit whose push run failed.
+A commit whose CI a newer push cancelled never goes live; the newer one does.
+A flaky failure is released by re-running the failed jobs in GitHub.
+The emergency way out is Force Promote on the deployment's page in Vercel.
+
 ## `npm run gate:ios`: Sign fill mode in the iOS Simulator (SNG-07)
 
 Real iOS Safari behaviour that Playwright's WebKit can't reproduce: native taps, the software keyboard,

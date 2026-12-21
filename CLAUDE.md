@@ -53,7 +53,7 @@ npm run test:e2e:fonts    # the 25 font screening guards, unconditionally; CI na
   whatever owns the port, so a second preview or a per-agent port silently tests another build.
 - A fresh `git worktree` needs its own `npm install`; a missing or partial `node_modules` there breaks
   CSS Modules silently (`styles.foo === undefined`), not just the dev server.
-- Deploy: push to `main` and Vercel auto-deploys.
+- Deploy: push to `main`; Vercel builds at once and goes live when CI's `ci-green` job passes. [test-tooling]
 
 ## How we work
 
