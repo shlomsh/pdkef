@@ -18,6 +18,7 @@ import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import { PdfOpenTimedOut, PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
 import { readTextItems } from '#lib/pdf/pdfTextItems.ts';
 import type { SearchablePage } from '../find/findMatches.ts';
 import { GLYPH_BUDGET } from '../find/itemGlyphs.ts';
@@ -65,6 +66,16 @@ const createCanvas = (width: number, height: number) => {
   canvas.height = height;
   return canvas;
 };
+
+/** PDK-176: the shape is an addition to the check; a file it cannot read reports and shows no shape finding, and the rest of the check stands. */
+function readStructure(doc: Parameters<typeof readSavedStructure>[0], picturePages: number[]): SavedStructure {
+  try {
+    return readSavedStructure(doc, picturePages);
+  } catch (err) {
+    reportError('redact', err, 'read_saved_structure');
+    return { hiddenPages: 0, notOnlyPicture: [] };
+  }
+}
 
 export async function runSavedFileCheck({
   originalDoc,
@@ -137,7 +148,7 @@ export async function runSavedFileCheck({
     const savedLib = await openLib(savedBytes);
     const traces = { original: originalTraces, saved: readDocumentTraces(savedLib) };
     // The pages the export saved as pictures are the covered ones.
-    const structure = readSavedStructure(savedLib, picturePages);
+    const structure = readStructure(savedLib, picturePages);
     return { context, results: checkSavedFile({ ...context, terms }), unsolidPages, traces, structure };
   } finally { void loadingTask.destroy(); /* reason: destroy is best effort cleanup after the check has finished */ }
 }
