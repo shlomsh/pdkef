@@ -6,6 +6,12 @@
   gap: 1rem;
 }
 
+/* A programmatic focus target, not a control: no ring. */
+.title:focus,
+.title:focus-visible {
+  outline: none;
+}
+
 .text {
   margin: 0;
   color: var(--color-muted);

@@ -202,7 +202,8 @@ export default function RatingModal({
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <div class={dialogStyles.header}>
-        <h3 id="rating-modal-title">{title}</h3>
+        {/* showModal() focuses the first focusable element: the heading takes it, so no star looks picked. */}
+        <h3 id="rating-modal-title" class={styles.title} tabIndex={-1} autofocus>{title}</h3>
       </div>
       <div class={`${dialogStyles.body} ${styles.body}`}>
         {step === 'pick' && <PickStep messages={messages} stars={change?.stars ?? null} failed={failed && !!change} starLabel={starLabel} onPick={pick} />}

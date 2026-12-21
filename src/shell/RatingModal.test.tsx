@@ -3,7 +3,9 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
+import type { VoteKey } from '#lib/telemetry/ratingSchema.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
+import RatingModal from './RatingModal.tsx';
 import RatingPrompt, { resetRatingPromptForTests } from './RatingPrompt.tsx';
 import { hebrewShellMessages } from './shellMessages';
 
@@ -47,6 +49,24 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     expect(dialog()?.open).toBe(true);
     expect(dialog()?.getAttribute('aria-labelledby')).toBeTruthy();
     expect(container.querySelectorAll('button[aria-label$="star"], button[aria-label$="stars"]')).toHaveLength(5);
+  });
+
+  it('gives the initial focus to the heading, not to star 1, also when changing a vote', () => {
+    const check = () => {
+      const heading = dialog()!.querySelector('#rating-modal-title')!;
+      expect(heading.hasAttribute('autofocus')).toBe(true);
+      expect(heading.getAttribute('tabindex')).toBe('-1');
+      expect(dialog()!.querySelector('button[autofocus]')).toBeNull();
+    };
+    show();
+    check();
+    act(() => render(null, container));
+    act(() => render(
+      <RatingModal tool="merge" messages={hebrewShellMessages} storage={localStorage} githubUrl="" onShare={() => {}} shareState="idle" shareLink="" onClose={() => {}} change={{ tool: 'merge', key: 'k' as VoteKey, stars: 3 }} />,
+      container,
+    ));
+    check();
+    expect(dialog()!.querySelectorAll('button[data-filled]')).toHaveLength(3);
   });
 
   it('asks in the dialog on Scan too', () => {

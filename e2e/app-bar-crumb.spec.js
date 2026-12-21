@@ -76,11 +76,16 @@ for (const route of TOOLS) {
 // name shows whole.
 test('with room to spare the crumb shows every tool name whole', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
+  const logoLeft = () => page.evaluate(() => document.querySelector('[data-has-chips] a img').getBoundingClientRect().left);
+  await page.goto('/');
+  const homeLogoLeft = await logoLeft();
   for (const route of TOOLS) {
     await page.goto(route);
     await page.waitForSelector('.trust-chips-end', { state: 'attached' });
     const m = await measure(page);
     expect(m.shown, `${route}: the crumb is missing at 1280px`).toBe(true);
     expect(m.cut, `${route}: the name is cut at 1280px`).toBe(false);
+    // PDK-183: the hidden back arrow takes no room, so the logo sits where it does on home.
+    expect(Math.abs((await logoLeft()) - homeLogoLeft), `${route}: the logo is off the home page's edge`).toBeLessThanOrEqual(1);
   }
 });
