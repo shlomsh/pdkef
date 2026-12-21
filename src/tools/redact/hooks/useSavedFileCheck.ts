@@ -140,7 +140,7 @@ export default function useSavedFileCheck({
         } else if (changes) {
           announce?.(detailsChangedAnnouncement(changes, t));
         }
-        const fault = exportFault(outcome, { heldBytes: heldBytes.byteLength, savedBytes: savedBytes.byteLength, picturePages: picturePages.length });
+        const fault = exportFault(outcome, { heldBytes: heldBytes.byteLength, savedBytes: savedBytes.byteLength, picturePages: picturePages.length, detailsSurvived: labels.length });
         if (fault) reportError('redact', fault, 'export_went_wrong');
         const found = holdReasons(outcome, labels.length);
         return found.length > 0 ? { found } : 'clean';

@@ -155,6 +155,12 @@ describe('useSavedFileCheck says why it holds, and reports an export of ours tha
     expect(state.verdict).toEqual({ found: ['detail'] });
     expect(vi.mocked(reportError).mock.calls.map(([, , step]) => step)).toEqual(['export_trace_survived']);
   });
+
+  it('nor is one that survives on a covered page, though the page then holds more than its picture', async () => {
+    const state = await run(exportOf(savedWithThumbnail), undefined, { picturePages: [0] });
+    expect(state.verdict).toEqual({ found: ['structure', 'detail'] });
+    expect(vi.mocked(reportError).mock.calls.map(([, , step]) => step)).toEqual(['export_trace_survived']);
+  });
 });
 
 describe('useSavedFileCheck results', () => {

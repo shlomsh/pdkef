@@ -234,6 +234,7 @@ function sinkOnly(name: UsageEventName, properties: Record<string, unknown>): bo
 export function reportFileSize(tool: AnalyticsTool, file: { bytes: number; pages: number }): void {
   const memory = deviceLimits.memory_gb;
   sinkFileEvent('tool_file_size', tool, {
+    ...arrivalProps('tool_operation_started', current),
     size: sizeBand(file.bytes),
     pages: pageBand(file.pages),
     ...(typeof memory === 'number' && memory > 0 ? { memory: memoryBand(memory) } : {}),
@@ -244,15 +245,15 @@ const whyFlags = (reasons: readonly HoldReason[]) => Object.fromEntries(reasons.
 
 /** PDK-181: how one check of the saved copy ended, and on a hold why, as categories only. Analytics address only. */
 export function reportCheckResult(tool: AnalyticsTool, result: CheckResult, reasons: readonly HoldReason[] = []): void {
-  sinkFileEvent('tool_check_result', tool, { result, ...whyFlags(reasons) });
+  sinkFileEvent('tool_check_result', tool, { ...arrivalProps('tool_operation_started', current), result, ...whyFlags(reasons) });
 }
 
-/** PDK-181: what the person did about a held copy, with why it was held. Analytics address only. */
+/** PDK-181: what the person did about a held copy, with why it was held. No source: opening another file is itself an answer. Analytics address only. */
 export function reportHoldAnswer(tool: AnalyticsTool, answer: HoldAnswer, reasons: readonly HoldReason[]): void {
   sinkFileEvent('tool_hold_answer', tool, { answer, ...whyFlags(reasons) });
 }
 
-/** An analytics-address-only event about the file in front of the person, with the build, `first` and the file's source. Never throws. */
+/** An analytics-address-only event about the file in front of the person, with the build and `first`. Never throws. */
 function sinkFileEvent(name: UsageEventName, tool: AnalyticsTool, properties: Partial<UsageEvent['properties']>): void {
   try {
     if (!readSinkConfig()) return;
@@ -263,7 +264,6 @@ function sinkFileEvent(name: UsageEventName, tool: AnalyticsTool, properties: Pa
       tool,
       ...(build ? { build } : {}),
       ...(first ? { first } : {}),
-      ...arrivalProps('tool_operation_started', current),
       ...properties,
     });
     if (sent) seen.add(pair);

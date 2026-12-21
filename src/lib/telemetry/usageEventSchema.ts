@@ -86,7 +86,7 @@ const FILE_SIZE_EVENT = 'tool_file_size';
  * PDK-181: Redact checks the saved copy before it leaves the page. `tool_check_result`: how one check ended, `result`
  * `clean`, `held` (something was found) or `unchecked` (it could not run, so the copy went). `tool_hold_answer`: what
  * the person did about a held copy, `answer` `fix`, `anyway` (Download, Share or Use it anyway) or `neither` (they
- * changed the document, asked again or left the editor; a closed tab sends no answer at all). Both say why it was held,
+ * changed the document themselves, asked again or left the editor; a closed tab sends no answer at all). Both say why it was held,
  * each reason a flag that is only ever the literal true: `why_word` (a covered or deleted word appears elsewhere),
  * `why_box` (a box is not solid), `why_structure` (the file's page structure is wrong), `why_detail` (a file detail
  * survived). Never the word, a page or a count. Analytics address only, never `/api/report`.

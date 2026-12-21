@@ -736,6 +736,20 @@ describe('the check of the saved copy (PDK-181)', () => {
     expect(rec.urls().filter((url) => url === '/api/report')).toEqual([]);
   });
 
+  it('a result says how its file arrived; an answer does not, since the next file may already be in front', () => {
+    markArrival('pick');
+    reportToolLifecycleEvent('tool_file_accepted', 'redact');
+    vi.mocked(sendToSink).mockClear();
+    reportCheckResult('redact', 'held', ['word']);
+    markArrival('replace');
+    reportToolLifecycleEvent('tool_file_accepted', 'redact');
+    reportHoldAnswer('redact', 'neither', ['word']);
+    const [held, , answer] = sunk();
+    expect(held.properties).toMatchObject({ source: 'pick' });
+    expect(answer).toMatchObject({ name: 'tool_hold_answer' });
+    expect(answer.properties).not.toHaveProperty('source');
+  });
+
   it('text that reaches a reason by mistake stops the whole event', () => {
     reportCheckResult('redact', 'held', ['Zebrafish' as never]);
     reportCheckResult('redact', 'Zebrafish' as never);
