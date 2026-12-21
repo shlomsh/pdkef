@@ -68,11 +68,11 @@ function handleInspectFailure(
   pendingPlanIndexRef: { current: Map<number, number> },
   isOnline: () => boolean,
   chunkFailureTarget: EventTarget | undefined,
-  flagEntryMoved: (id: number, read: unknown, doing: 'inspect') => void,
+  flagEntryMoved: (id: number, read: unknown) => void,
 ) {
   // A file the browser can no longer read is the person's to add again, not a damaged one: it keeps its place and says so.
   if (err instanceof MergeFileError && err.reason === 'moved') {
-    flagEntryMoved(id, err.cause, 'inspect');
+    flagEntryMoved(id, err.cause);
     // Its pages never arrive, so a file dropped on the grid behind it must not wait for them.
     pendingPlanIndexRef.current = settlePendingPlanIndexes(pendingPlanIndexRef.current, id, { pageCount: 0, encrypted: false });
     return;
@@ -112,7 +112,7 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   const pendingPlanIndexRef = useRef(new Map<number, number>());
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
-  // One report per moved file, whichever path finds it gone first (inspection, the build, the autosave).
+  // One report per moved file, found by the read when it was added.
   const flagEntryMoved = useMovedReporter(entriesRef, amendModel);
 
   // Everything inspectEntry writes is a late arrival, not a user edit: it is
@@ -250,6 +250,6 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   }, []);
 
   return {
-    flagEntryMoved, inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onSortChange, resetPageOrder, forgetPendingPlanIndexes,
+    inspectEntry, addFiles, removeEntry, applyFileReorder, moveFileEntry, onSortChange, resetPageOrder, forgetPendingPlanIndexes,
   };
 }

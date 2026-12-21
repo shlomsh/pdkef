@@ -32,6 +32,7 @@ import { takeArrival, noteRecentOpen, resetFileArrivalForTests } from '#lib/hand
 import { planForFile } from '#lib/pages/pagePlan.ts';
 import { flushBeforeUpdateReload, isUpdateHeld } from '#lib/appUpdate/updateHolds.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { readSourceBytes } from '../lib/sourceBytes.ts';
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
@@ -481,15 +482,27 @@ describe('useMergeDraft', () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file that moved on disk after it was added
     const gone = (entry: MergeDraftEntry) => vi.spyOn(entry.file, 'arrayBuffer').mockRejectedValue(goneError());
 
-    it('flags the entry once, skips the save quietly, and reports no autosave error', async () => {
+    // PDK-170: the file was read when it was added (Merge's inspection), so losing it on disk later changes nothing.
+    it('saves the bytes read when it was added after the file is gone from disk', async () => {
+      const entry = baseEntry(1, 'moving.pdf', 1);
+      const added = await readSourceBytes(entry.file);
+      gone(entry);
+      const apiRef: Ref<UseMergeDraftResult> = { current: null };
+      await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40 }));
+      await flushDebounce(40);
+      expect(api(apiRef).draftSaveState).toBe('saved');
+      const stored = (await storedDraft()).files as { fileBytes: ArrayBuffer }[];
+      expect(new Uint8Array(stored[0].fileBytes)).toEqual(new Uint8Array(added));
+      expect(added.byteLength).toBe(entry.file.size);
+      expect(vi.mocked(reportError)).not.toHaveBeenCalled();
+    });
+
+    it('skips the save quietly, with no autosave error or report, for a file that could not be read when it was added', async () => {
       const entry = baseEntry(1, 'moved.pdf', 1);
       const read = gone(entry);
-      const onSourceMoved = vi.fn();
       const apiRef: Ref<UseMergeDraftResult> = { current: null };
-      await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40, onSourceMoved }));
+      await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40 }));
       await flushDebounce(40);
-      expect(onSourceMoved).toHaveBeenCalledTimes(1);
-      expect(onSourceMoved).toHaveBeenCalledWith(1, expect.objectContaining({ name: 'NotFoundError' }), 'autosave');
       expect(api(apiRef).draftSaveState).not.toBe('error');
       expect(vi.mocked(reportError)).not.toHaveBeenCalled();
       expect(await loadDraft('merge')).toBeNull();
@@ -521,13 +534,12 @@ describe('useMergeDraft', () => {
       const entry = baseEntry(1, 'moved.pdf', 1);
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file that moved on disk after it was added
       vi.spyOn(entry.file, 'arrayBuffer').mockRejectedValueOnce(goneError());
-      const onSourceMoved = vi.fn();
       const apiRef: Ref<UseMergeDraftResult> = { current: null };
-      await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40, onSourceMoved }));
+      await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40 }));
       await flushDebounce(40);
       expect(await loadDraft('merge')).toBeNull();
       act(() => {
-        render(<Harness apiRef={apiRef} options={baseOptions({ entries: [entry], plan: planForFile(1, 1), title: 'back', autosaveDebounceMs: 40, onSourceMoved })} />, container);
+        render(<Harness apiRef={apiRef} options={baseOptions({ entries: [entry], plan: planForFile(1, 1), title: 'back', autosaveDebounceMs: 40 })} />, container);
       });
       await flushDebounce(40);
       expect(api(apiRef).draftSaveState).toBe('saved');
@@ -538,11 +550,9 @@ describe('useMergeDraft', () => {
       const entry = baseEntry(1, 'odd.pdf', 1);
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a read failing for another reason
       vi.spyOn(entry.file, 'arrayBuffer').mockRejectedValue(new Error('boom'));
-      const onSourceMoved = vi.fn();
       const apiRef: Ref<UseMergeDraftResult> = { current: null };
-      await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40, onSourceMoved }));
+      await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40 }));
       await flushDebounce(40);
-      expect(onSourceMoved).not.toHaveBeenCalled();
       expect(api(apiRef).draftSaveState).toBe('error');
       expect(vi.mocked(reportError)).toHaveBeenCalledWith('drafts', expect.any(Error), 'autosave_merge_draft');
     });

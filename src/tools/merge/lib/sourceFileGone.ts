@@ -12,16 +12,13 @@ export function goneCauseOf(error: unknown): GoneCause | null {
   return name === 'NotFoundError' ? 'not_found' : name === 'NotReadableError' ? 'not_readable' : null;
 }
 
-/** What Merge was reading the file for. */
-export type Doing = 'inspect' | 'build' | 'autosave';
-
 const LATER_MS = 1000;
 const NO_ANSWER_MS = 2000;
 const DAY_MS = 86_400_000;
 /** Up to this size a file is read whole a second time; a starting number, not measured. */
 const REREAD_MAX_BYTES = 50 * 1024 * 1024;
 
-/** A file Merge added could not be read again when it was needed. */
+/** A file added to Merge could not be read when it was added. */
 class MergeSourceFileGone extends DocumentError {
   constructor(facts: Facts) {
     super('MergeSourceFileGone', 'A file added to Merge could not be read again', facts);
@@ -95,14 +92,13 @@ function changedWhen(ago: number): string {
  * second later, so a report tells a file that is really gone from a read that only failed once; the person is told
  * without waiting for it. Leaving the page sends what is known so far.
  */
-export async function reportSourceFileGone(read: unknown, file: File, files: File[], doing: Doing): Promise<void> {
+export async function reportSourceFileGone(read: unknown, file: File, files: File[]): Promise<void> {
   const cause = goneCauseOf(read);
   if (!cause) return;
   const arrival = fileArrivalOf(file);
   // Made before any wait, so its stack still names the path that found the file gone.
   const error = new MergeSourceFileGone({
     cause,
-    doing,
     arrived_by: arrival?.by ?? 'unknown',
     ...(arrival ? { since_added_ms: Math.round(performance.now() - arrival.at) } : {}),
     modified: changedWhen(Date.now() - file.lastModified),

@@ -13,13 +13,16 @@ import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/update
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
 import { noRoot } from '../../../test/support/pdfPageTreeFixtures.ts';
 import { pagesPdf } from '../../../test/support/mergeFixtures.ts';
-import { HeldFile } from '../../../test/support/heldFile.ts';
+import { holdNextCall } from '../../../test/support/heldCall.ts';
+import { mergePdfs, MergeFileError } from '../lib/merge.js';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import PdfMergeTool from '../PdfMergeTool.tsx';
 import '../components/MergeDraftPersistence.tsx';
 import { setInputFiles } from '../../../test/support/setInputFiles.js';
 import { MERGE_DRAFT_SCHEMA_VERSION, type MergeDraftRestore } from './useMergeDraft.ts';
 import { useMergeTool, type PdfMergeToolProps } from './useMergeTool.ts';
+
+vi.mock('../lib/merge.js', { spy: true });
 
 let host: HTMLDivElement;
 let view: ReturnType<typeof useMergeTool>;
@@ -206,15 +209,6 @@ const lockedFile = () => new File(
   'locked.pdf',
   { type: 'application/pdf' },
 );
-
-class GivesOutFile extends File {
-  givingOut = false;
-
-  override async arrayBuffer(): Promise<ArrayBuffer> {
-    if (this.givingOut) throw new Error('could not read');
-    return super.arrayBuffer();
-  }
-}
 
 const fileNamesOnPage = () => Array.from(host.querySelectorAll('ul[aria-describedby="reorder-hint"] > li [data-file-name]')).map((el) => el.textContent);
 const downloadBox = () => host.querySelector('a[data-state]');
@@ -489,12 +483,11 @@ describe('what the island reports (DEBT-44)', () => {
 
   it('still counts a failure of the merge run itself', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
-    const bytes = new Uint8Array(await (await pagesPdf([110, 110], 'b.pdf')).arrayBuffer());
-    const b = new GivesOutFile([bytes], 'b.pdf', { type: 'application/pdf' });
     act(() => render(<PdfMergeTool />, host));
-    await addToIsland([await pagesPdf([100, 100], 'a.pdf'), b]);
+    await addToIsland([await pagesPdf([100, 100], 'a.pdf'), await pagesPdf([110, 110], 'b.pdf')]);
     await waitUntil(() => rowsRead() && host.querySelectorAll('[data-testid="file-pages"]').length === 2, { dueFakeTimers: true });
-    b.givingOut = true;
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no fixture passes inspection and then fails pdf-lib's copy
+    vi.mocked(mergePdfs).mockRejectedValueOnce(new MergeFileError('Could not read file at index 1', { fileIndex: 1, reason: 'unreadable', cause: new Error('could not read') }));
     await advance(DEFAULT_QUIET.maxMs);
     await waitUntil(() => expect(downloadBox()?.getAttribute('data-state')).toBe('error'), { dueFakeTimers: true });
     expect(await failedEvents()).toHaveLength(1);
@@ -653,14 +646,14 @@ const plain = async (widths: number[], name: string) => new File([await (await p
 
 describe('Clear all', () => {
   it('forgets a quiet Download tap that was still waiting, so the next set is not delivered by it', async () => {
-    const held = new HeldFile(new Uint8Array(await (await pagesPdf([100, 100], 'a.pdf')).arrayBuffer()), 'a.pdf', { held: false });
-    const [b, d, e] = await Promise.all([plain([110, 110], 'b.pdf'), plain([120, 120], 'd.pdf'), plain([130, 130], 'e.pdf')]);
+    const [a, b, d, e] = await Promise.all([plain([100, 100], 'a.pdf'), plain([110, 110], 'b.pdf'), plain([120, 120], 'd.pdf'), plain([130, 130], 'e.pdf')]);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     mount();
-    act(() => view.base.onFilesAdded([held, b]));
+    act(() => view.base.onFilesAdded([a, b]));
     await waitUntil(inspected, { dueFakeTimers: true });
     // The build the tap starts never finishes.
-    held.hold();
+    const { mergePdfs: realMerge } = await vi.importActual<typeof import('../lib/merge.js')>('../lib/merge.js');
+    const held = holdNextCall(vi.mocked(mergePdfs), realMerge);
     act(() => view.workspace.downloadFlow.onQuietPreparingTap());
     expect(view.workspace.downloadFlow.tap).toBe('processing');
 

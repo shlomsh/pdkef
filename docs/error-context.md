@@ -157,8 +157,9 @@ Each has the size or page count in hand and does not send it. Ranked by judgemen
    `usePageTexts.ts`): size, page count.
 6. Page rendering (`PdfPageCanvas.tsx`, `PageGrid.tsx`): page count, size.
 7. Compress (`compressCallbacks.ts`): size, level.
-8. Merge and Split builds: total size, file count, pages. A file Merge can no longer read (`MergeSourceFileGone`) says since
-   PDK-169 how and when it arrived, what Merge was doing, whether a second read worked and whether the other files could be read.
+8. Merge and Split builds: total size, file count, pages. Merge reads each file once, when it is added, and builds and
+   saves from those bytes (PDK-170), so only that first read can find a file gone. When it does (`MergeSourceFileGone`) it
+   says since PDK-169 how and when the file arrived, whether a second read worked and whether the other files could be read.
 9. Scan export and results: page count, photo dimensions.
 10. Opening a file in the page tools (Split, Edit Pages, PDF to Image: `useOpenPageDocument.ts`): the size is
     sent since PDK-162. Still missing: the device facts the editor tools already note.

@@ -8,6 +8,7 @@ import { addImagePage, hasImageSignature } from '#lib/images/imagePage.js';
 import { hasPdfHeader } from '#lib/pdf/pdfHeader.ts';
 import { deriveFileKind, mimeTypeOf } from '#lib/handoff/fileKind.js';
 import { goneCauseOf } from './sourceFileGone.ts';
+import { readSourceBytes } from './sourceBytes.ts';
 
 export { mergedFileName };
 
@@ -28,8 +29,8 @@ async function loadSourceDoc(PDFDocument, file, bytes) {
   return doc;
 }
 
-// A read the browser refuses because the file moved or changed on disk since it was added is the
-// person's to fix ('moved'); any other failure to read or parse is 'unreadable'.
+// A file the browser cannot read when it is added (moved, deleted or changed on disk since it was
+// picked) is the person's to add again ('moved'); any other failure to read is 'unreadable'.
 const readFailureReason = (cause) => (goneCauseOf(cause) ? 'moved' : 'unreadable');
 
 // Thrown by inspectPdf()/mergePdfs() for a source file that can't take part
@@ -67,10 +68,11 @@ export class MergeFileError extends Error {
 // password - which is all the merge UI needs to show a file card and route
 // the user to "this file is password protected", not to actually copy its
 // pages.
+// The read here is the one read of the file (sourceBytes.ts): the merge and the autosave reuse it.
 export async function inspectPdf(file, fileIndex = 0) {
   let bytes;
   try {
-    bytes = await file.arrayBuffer();
+    bytes = await readSourceBytes(file);
   } catch (cause) {
     throw new MergeFileError(`Could not read file at index ${fileIndex}`, {
       fileIndex,
@@ -236,12 +238,12 @@ export async function mergePdfs(files, options = {}, onProgress, signal) {
     const file = files[fileIndex];
     let source;
     try {
-      const bytes = await file.arrayBuffer();
+      const bytes = await readSourceBytes(file); // read when it was added: a file moved or changed since still merges (PDK-170)
       source = await loadSourceDoc(PDFDocument, file, bytes);
     } catch (cause) {
       throw new MergeFileError(`Could not read file at index ${fileIndex}`, {
         fileIndex,
-        reason: readFailureReason(cause),
+        reason: 'unreadable',
         cause,
       });
     }

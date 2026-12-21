@@ -10,12 +10,15 @@ import type { PdfMergeToolProps } from './hooks/useMergeTool.ts';
 import { hebrewMergeMessages } from './messages.ts';
 import { hebrewShellMessages } from '#shell/shellMessages.ts';
 import { DEFAULT_QUIET } from '#lib/output/quietPrepare.ts';
-import { HeldFile } from '../../test/support/heldFile.ts';
+import { holdNextCall } from '../../test/support/heldCall.ts';
+import { mergePdfs, MergeFileError } from './lib/merge.js';
 import { pagesPdf } from '../../test/support/mergeFixtures.ts';
 import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 import { openNewerStore } from '#lib/drafts/newerStore.test-helper.ts';
 import { installToolHarness, type ToolHarness } from '../../test/harness/toolHarness.ts';
+
+vi.mock('./lib/merge.js', { spy: true });
 
 describe('PdfMergeTool island', () => {
   let harness: ToolHarness;
@@ -202,16 +205,6 @@ describe('the island from the first file to the download', () => {
     name,
     { type: 'application/pdf' },
   );
-  /** Reads fine until told otherwise, as a file whose inspection passes and whose merge read gives out. */
-  class UnreadableLater extends File {
-    broken = false;
-
-    override async arrayBuffer(): Promise<ArrayBuffer> {
-      if (this.broken) throw new Error('could not read');
-      return super.arrayBuffer();
-    }
-  }
-
   const start = (props?: PdfMergeToolProps) => {
     if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     act(() => render(<PdfMergeTool {...props} />, host));
@@ -294,21 +287,21 @@ describe('the island from the first file to the download', () => {
   });
 
   it('a tap on the preparing Download is busy until the file lands, then offers Start again (M08)', async () => {
-    const a = new HeldFile(new Uint8Array(await (await twoPages('a.pdf')).arrayBuffer()), 'a.pdf', { held: false });
     const clicks = vi.spyOn(HTMLAnchorElement.prototype, 'click');
     start();
-    await add([a, await twoPages('b.pdf')]);
-    a.hold();
-    let reading = false;
-    void a.started.then(() => { reading = true; }); // reason: the promise only ever resolves
+    await add([await twoPages('a.pdf'), await twoPages('b.pdf')]);
+    const { mergePdfs: realMerge } = await vi.importActual<typeof import('./lib/merge.js')>('./lib/merge.js');
+    const build = holdNextCall(vi.mocked(mergePdfs), realMerge);
     await advance(DEFAULT_QUIET.maxMs);
-    await waitUntil(() => reading, { dueFakeTimers: true });
+    await waitUntil(build.started, { dueFakeTimers: true });
     await act(async () => { box()?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
     expect(box()?.getAttribute('aria-busy')).toBe('true');
     expect(box()?.textContent).toContain('Preparing');
     expect(host.textContent).not.toContain('Start again');
     document.addEventListener('click', (event) => event.preventDefault(), { once: true });
-    await act(async () => { a.release(); });
+    await act(async () => { build.release(); });
+    // The released build runs from its start, on the fake clock.
+    for (let step = 0; step < 40 && !link(); step += 1) await advance(50);
     await waitUntil(() => link() !== null, { dueFakeTimers: true });
     expect(clicks).toHaveBeenCalledOnce();
     expect(host.textContent).toContain('Start again');
@@ -358,10 +351,10 @@ describe('the island from the first file to the download', () => {
   });
 
   it('names an unreadable file in the alert, with no Unlock link, when the merge itself rejects it (M44)', async () => {
-    const broken = new UnreadableLater([await (await twoPages('broken.pdf')).arrayBuffer()], 'broken.pdf', { type: 'application/pdf' });
     start();
-    await add([await twoPages('a.pdf'), broken]);
-    broken.broken = true;
+    await add([await twoPages('a.pdf'), await twoPages('broken.pdf')]);
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no fixture passes inspection and then fails pdf-lib's copy
+    vi.mocked(mergePdfs).mockRejectedValueOnce(new MergeFileError('Could not parse PDF at index 1', { fileIndex: 1, reason: 'unreadable' }));
     await advance(DEFAULT_QUIET.maxMs);
     await waitUntil(() => q('[role="alert"]') !== null, { dueFakeTimers: true });
     expect(q('[role="alert"]')?.textContent).toContain('"broken.pdf" could not be read');

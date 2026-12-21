@@ -7,8 +7,9 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { movePlanEntry, rotateEntry, skipAll, updateEntry, type PlanEntry } from '#lib/pages/pagePlan.ts';
 import { useMergeTool, type PdfMergeToolProps } from './useMergeTool.ts';
-import { mergePdfs } from '../lib/merge.js';
+import { mergePdfs, MergeFileError } from '../lib/merge.js';
 import { HeldFile } from '../../../test/support/heldFile.ts';
+import { holdNextCall } from '../../../test/support/heldCall.ts';
 import { pagesPdf } from '../../../test/support/mergeFixtures.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
@@ -46,22 +47,14 @@ const bytesOf = async (name: string, pages = 2) => new Uint8Array(await (await p
 const fixtureBytes = (name: string) => fs.readFileSync(path.resolve(__dirname, '../../../lib/__fixtures__', name));
 const photo = (name: string, type: string) => new File([fixtureBytes(type === 'image/png' ? 'photo-2.png' : 'photo-1.jpg')], name, { type });
 
-/** A File that reads fine until told otherwise, as a file whose inspection passes and whose merge read gives out. */
-class UnreadableLater extends File {
-  broken = false;
-
-  override async arrayBuffer(): Promise<ArrayBuffer> {
-    if (this.broken) throw new Error('could not read');
-    return super.arrayBuffer();
-  }
-}
-
 class MovedLater extends File {
   gone: 'NotFoundError' | 'NotReadableError' | null = null;
+  /** Other bytes the file holds now, as a file saved over on disk. */
+  nowHolds: ArrayBuffer | null = null;
 
   override async arrayBuffer(): Promise<ArrayBuffer> {
     if (this.gone) throw new DOMException('x', this.gone);
-    return super.arrayBuffer();
+    return this.nowHolds ?? super.arrayBuffer();
   }
 
   // A browser refuses a piece of a gone file as it refuses the whole (checked in Chromium and WebKit).
@@ -126,10 +119,10 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
     for (let step = 0; step < 400 && !check(); step += 1) await advance(10);
     expect(check()).toBe(true);
   };
-  const readStarted = async (file: HeldFile) => {
-    let started = false;
-    void file.started.then(() => { started = true; }); // reason: the promise only ever resolves
-    await clockUntil(() => started);
+  const holdNextBuild = async () => {
+    const { mergePdfs: realMerge } = await vi.importActual<typeof import('../lib/merge.js')>('../lib/merge.js');
+    const build = holdNextCall(vi.mocked(mergePdfs), realMerge);
+    return { started: () => clockUntil(build.started), release: build.release };
   };
   const ready = () => clockUntil(() => v().workspace.prepared.status === 'ready' && v().workspace.prepared.url !== null);
   // Waits out the quiet time of the pre-merge and the merge itself.
@@ -205,19 +198,17 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
   });
 
   it('a tap while the pre-merge is still running shows progress and delivers the file when it lands (MERGE-12)', async () => {
-    const a = new HeldFile(await bytesOf('a.pdf'), 'a.pdf', { held: false });
     const clicks = vi.spyOn(HTMLAnchorElement.prototype, 'click');
-    await addAndRead([a, await pdf('b.pdf')]);
-    // The merge reads each file once more after its inspection: hold that read open, so the build is in flight.
-    a.hold();
+    await addAndRead([await pdf('a.pdf'), await pdf('b.pdf')]);
+    const build = await holdNextBuild();
     await advance(1500);
-    await readStarted(a);
+    await build.started();
 
     await act(async () => { v().workspace.downloadFlow.onRowPreparingTap(); });
     expect(v().workspace.downloadFlow.downloadState).toBe('preparing');
     expect(clicks).not.toHaveBeenCalled();
 
-    await act(async () => { a.release(); });
+    await act(async () => { build.release(); });
     await ready();
     expect(clicks).toHaveBeenCalledOnce();
     expect(clicks.mock.contexts[0]).toMatchObject({ download: 'merged_a.pdf' });
@@ -227,12 +218,11 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
   });
 
   it('any change to the list cancels the pending pre-merge and starts a new one', async () => {
-    const a = new HeldFile(await bytesOf('a.pdf'), 'a.pdf', { held: false });
-    await addAndRead([a, await pdf('b.pdf')]);
+    await addAndRead([await pdf('a.pdf'), await pdf('b.pdf')]);
     // The first build is held in flight when the list changes, so the abort is what has to stop it.
-    a.hold();
+    const build = await holdNextBuild();
     await advance(1500);
-    await readStarted(a);
+    await build.started();
     expect(mergePdfs).toHaveBeenCalledTimes(1);
     const firstSignal = vi.mocked(mergePdfs).mock.calls[0][3] as AbortSignal;
     expect(firstSignal).toBeInstanceOf(AbortSignal);
@@ -243,7 +233,7 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
     expect(firstSignal.aborted).toBe(true);
     // Nothing is on offer for the old order while the new one is still to come.
     expect(v().workspace.prepared.url).toBeNull();
-    await act(async () => { a.release(); });
+    await act(async () => { build.release(); });
     await built();
     // Only the build for the new list landed: the held one was cancelled and never produced a file.
     expect(harness.createdBlobs()).toHaveLength(1);
@@ -441,10 +431,10 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
   });
 
   it('reports an unreadable file by name when the merge itself rejects it (MERGE-04)', async () => {
-    // broken.pdf is readable when it is inspected and gives out when the merge reads it.
-    const broken = new UnreadableLater([await (await pdf('broken.pdf')).arrayBuffer()], 'broken.pdf', { type: 'application/pdf' });
-    await addAndRead([await pdf('a.pdf'), broken]);
-    broken.broken = true;
+    // broken.pdf passes its inspection and the merge gives up on it.
+    await addAndRead([await pdf('a.pdf'), await pdf('broken.pdf')]);
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no fixture passes inspection and then fails pdf-lib's copy
+    vi.mocked(mergePdfs).mockRejectedValueOnce(new MergeFileError('Could not parse PDF at index 1', { fileIndex: 1, reason: 'unreadable' }));
     await advance(1500);
     await clockUntil(() => v().workspace.prepared.status === 'error');
 
@@ -454,41 +444,55 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
     expect(v().workspace.downloadFlow.downloadState).toBe('error');
   });
 
-  describe('a file that moved on disk after it was added', () => {
-    const addMoved = async () => {
-      const bytes = await (await pdf('moving.pdf')).arrayBuffer();
-      const moving = new MovedLater([bytes], 'moving.pdf', { type: 'application/pdf' });
+  // PDK-170: files picked, then an edit many minutes later asks for a merge after the browser lost one of them.
+  describe('a file that moves or changes on disk after it was added', () => {
+    const addThenLose = async (lose: (file: MovedLater) => Promise<void>) => {
+      const moving = new MovedLater([await (await pdf('moving.pdf')).arrayBuffer()], 'moving.pdf', { type: 'application/pdf' });
       await addAndRead([await pdf('a.pdf'), moving]);
+      await lose(moving);
       await edit((plan) => rotateEntry(plan, plan[3].key, 90));
-      const planBefore = planOf();
-      moving.gone = 'NotFoundError';
-      await advance(1500);
-      await clockUntil(() => v().workspace.failedReason === 'moved' && v().workspace.entries[1].error === 'moved');
-      return { planBefore, id: idOf('moving.pdf'), bytes };
+      await built();
+    };
+    const mergedAsAdded = async () => {
+      expect((await outputOfBuild()).pages).toEqual(['a:0:0', 'a:1:0', 'moving:0:0', 'moving:1:90']);
+      expect(v().workspace.entries.every((e) => e.error === null)).toBe(true);
+      expect(v().workspace.failedEntry).toBeNull();
+      expect(reportError).not.toHaveBeenCalled();
     };
 
-    it('is flagged moved when the merge cannot read it, its pages kept, and reported once with facts only', async () => {
-      const { planBefore } = await addMoved();
+    it.each(['NotFoundError', 'NotReadableError'] as const)('still merges from the bytes read when it was added (%s)', async (gone) => {
+      await addThenLose(async (file) => { file.gone = gone; });
+      await mergedAsAdded();
+    });
+
+    it('merges what was added, not what the file holds now', async () => {
+      await addThenLose(async (file) => { file.nowHolds = await (await pdf('other.pdf', 5)).arrayBuffer(); });
+      await mergedAsAdded();
+    });
+  });
+
+  // The one read that can still find a file gone: the read when it is added.
+  describe('a file the browser cannot read when it is added', () => {
+    const addMoved = async (gone: 'NotFoundError' | 'NotReadableError' = 'NotFoundError') => {
+      const bytes = await (await pdf('moving.pdf')).arrayBuffer();
+      const moving = new MovedLater([bytes], 'moving.pdf', { type: 'application/pdf' });
+      moving.gone = gone;
+      await addAndRead([await pdf('a.pdf'), moving]);
+      return { id: idOf('moving.pdf'), bytes };
+    };
+
+    it.each([['NotFoundError', 'not_found'], ['NotReadableError', 'not_readable']] as const)('is flagged moved and reported once with facts only (%s)', async (gone, cause) => {
+      await addMoved(gone);
+      expect(v().workspace.entries[1].error).toBe('moved');
+      expect(v().workspace.failedReason).toBe('moved');
       expect(v().workspace.failedEntry?.file.name).toBe('moving.pdf');
-      expect(planOf()).toEqual(planBefore);
       expect(v().workspace.otherError).toBe(false);
       await advance(1500);
       expect(reportError).toHaveBeenCalledTimes(1);
       const [, err, step] = vi.mocked(reportError).mock.calls[0];
       expect(step).toBe('merge_source_gone');
-      expect(diagnosisOf(err)?.facts).toMatchObject({ cause: 'not_found', doing: 'build', again: 'not_found', again_later: 'not_found', others: 'all_ok', file_index: 1, files: 2 });
+      expect(diagnosisOf(err)?.facts).toMatchObject({ cause, again: cause, again_later: cause, others: 'all_ok', file_index: 1, files: 2 });
       expect(String((err as Error).message)).not.toContain('moving');
-    });
-
-    it('is flagged moved when it is already gone at inspection, reported once', async () => {
-      const gone = new MovedLater([await (await pdf('found.pdf', 3)).arrayBuffer()], 'gone.pdf', { type: 'application/pdf' });
-      gone.gone = 'NotReadableError';
-      await addAndRead([await pdf('a.pdf'), gone]);
-      expect(v().workspace.entries[1].error).toBe('moved');
-      expect(v().workspace.failedReason).toBe('moved');
-      await advance(1500);
-      expect(reportError).toHaveBeenCalledTimes(1);
-      expect(diagnosisOf(vi.mocked(reportError).mock.calls[0][1])?.facts).toMatchObject({ cause: 'not_readable', doing: 'inspect', file_index: 1, files: 2 });
     });
 
     it('is replaced by adding the file again: no duplicate hint, its entry and pages leave, the new one is read and the merge is ready', async () => {
