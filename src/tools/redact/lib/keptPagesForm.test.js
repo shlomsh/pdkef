@@ -158,11 +158,40 @@ describe('assemble: nothing of a covered page\'s fields comes back with the form
   });
 
   it('never carries the XFA form or the calculation order, which name every page\'s fields', async () => {
-    expectClean(await build((doc, { secret, kept, form }) => {
+    const r = await build((doc, { secret, kept, form }) => {
       const ctx = doc.context;
       form.set(N('XFA'), ctx.register(ctx.stream(`<xfa:datasets><secret>${SECRET}</secret></xfa:datasets>`)));
       form.set(N('CO'), ctx.obj([secret, kept]));
-    }));
+    });
+    expectClean(r);
+    expect(formOf(r.loaded).has(N('XFA'))).toBe(false);
+    expect(formOf(r.loaded).has(N('CO'))).toBe(false);
+  });
+
+  it('keeps a field two levels down by its kept widget, and drops its covered sibling and that sibling\'s font', async () => {
+    const r = await build((doc, { kept, secret, form }) => {
+      const ctx = doc.context;
+      const [top, middle] = [ctx.nextRef(), ctx.nextRef()];
+      ctx.assign(top, ctx.obj({ T: PDFString.of('top'), Kids: [middle] }));
+      ctx.assign(middle, ctx.obj({ T: PDFString.of('middle'), Parent: top, Kids: [kept, secret] }));
+      for (const ref of [kept, secret]) ctx.lookup(ref).set(N('Parent'), middle);
+      form.set(N('Fields'), ctx.obj([top]));
+    });
+    expect(holdsSecret(r.sourceBytes, r.source)).toBe(true);
+    expect(holdsSecret(r.out, r.loaded)).toBe(false);
+    expect(fieldNames(r.loaded)).toEqual(['top.middle.kept']);
+    expect(formOf(r.loaded).lookup(N('DR'), PDFDict).lookup(N('Font'), PDFDict).keys().map((k) => k.decodeText())).toEqual(['Helv']);
+    expect(readSavedStructure(r.loaded, [1]).unshownFormParts).toEqual([]);
+  });
+
+  it('keeps a widget both a covered and a kept page list, since the kept page shows it', async () => {
+    const r = await build((doc, { kept, secret, pages }) => {
+      doc.context.lookup(secret).set(N('V'), PDFString.of('shown on both'));
+      pages[1].node.set(N('Annots'), doc.context.obj([secret, kept]));
+      pages[0].node.set(N('Annots'), doc.context.obj([kept, secret]));
+    });
+    expect(fieldNames(r.loaded)).toEqual(['kept', 'secret']);
+    expect(hasStructureFinding(readSavedStructure(r.loaded, [1]))).toBe(false);
   });
 });
 
