@@ -241,7 +241,7 @@ describe('usePreparedOutput', () => {
     await settle();
     expect(out().status).toBe('error');
     expect(out().error).toBe(failure);
-    expect(onBuildError).toHaveBeenCalledWith(failure, failure);
+    expect(onBuildError).toHaveBeenCalledWith(failure, failure, expect.any(Function));
     spy.mockRestore();
   });
 
@@ -257,6 +257,9 @@ describe('usePreparedOutput', () => {
     expect(shown).toBe(failure);
     expect(reported).toMatchObject({ name: 'PdfExportFailed', cause: failure });
     expect(diagnosisOf(reported)?.facts).toEqual({ failed_with: 'RangeError', bytes: 'under_50mb', pages: '51_200', files: '2_10', progress_pct: 42 });
+    // A tool that reports an inner cause (Merge) wraps that one with the same facts.
+    const inner = new TypeError('inner');
+    expect(diagnosisOf(onBuildError.mock.calls[0][2](inner))?.facts).toMatchObject({ failed_with: 'TypeError', progress_pct: 42 });
     spy.mockRestore();
   });
 

@@ -28,8 +28,9 @@ interface PreparedOutputInput<M = unknown> {
   build: (signal: AbortSignal, onProgress: (fraction: number) => void) => Promise<Built<M>>;
   /** Turns a failed build into a reportable cause and reports it, or ignores it. `reportable` is the error
    * wrapped with `facts` and how far the build got (PDK-168), or the error itself when the tool gives no facts:
-   * report that one, and read `error` for anything the person sees. */
-  onBuildError?: (error: unknown, reportable: unknown) => void;
+   * report that one, and read `error` for anything the person sees. `wrap` does the same to another error, for a
+   * tool that reports an inner cause (Merge). */
+  onBuildError?: (error: unknown, reportable: unknown, wrap: (cause: unknown) => unknown) => void;
   /** What a failure report says about the input, read when a build fails: its size, and its page or file count
    * where known. Sent as bands. */
   facts?: () => { bytes: number; pages?: number; files?: number };
@@ -133,7 +134,8 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
           return;
         }
         const known = callbacksRef.current.facts?.();
-        callbacksRef.current.onBuildError?.(error, known ? exportFailed(error, { ...known, progress_pct: Math.round(progressRef.current * 100) }) : error);
+        const wrap = (cause: unknown) => (known ? exportFailed(cause, { ...known, progress_pct: Math.round(progressRef.current * 100) }) : cause);
+        callbacksRef.current.onBuildError?.(error, wrap(error), wrap);
         console.error(error);
         revokePartUrls();
         setState((current) => ({ status: 'error', blob: null, parts: null, pageCount: 0, meta: null, error: error as Error, generation: current.generation }));
