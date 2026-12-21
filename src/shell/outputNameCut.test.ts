@@ -54,6 +54,27 @@ describe('cutNameToFit', () => {
     }
   });
 
+  // Between two directions a bare ellipsis falls at the far end of the tail, and "בריאות" cut to "ריאות" reads as a whole word.
+  it('keeps the ellipsis beside the missing letters when the tail runs the other way', () => {
+    const RLM = '\u200f';
+    const LRM = '\u200e';
+    expect(cutNameText({ head: 'redacted_', tail: 'ריאות - דנה לוי 2021' })).toBe(`redacted_${RLM}…ריאות - דנה לוי 2021`);
+    expect(cutNameText({ head: '2021 ', tail: 'ריאות' })).toBe(`2021 ${RLM}…ריאות`);
+    expect(cutNameText({ head: 'הצהרת', tail: 'port final' })).toBe(`הצהרת${LRM}…port final`);
+    // One direction, or a tail with no letters, needs nothing.
+    expect(cutNameText({ head: 'הצהרת', tail: 'אות 2021' })).toBe('הצהרת…אות 2021');
+    expect(cutNameText({ head: 'הצהרת', tail: '2021' })).toBe('הצהרת…2021');
+    expect(cutNameText({ head: 'merged', tail: '(3)' })).toBe('merged…(3)');
+  });
+
+  it('maps an offset past the invisible mark to the same letter', () => {
+    const name = 'redacted_הצהרת בריאות';
+    const cut = { head: 'redacted_', tail: 'ריאות' };
+    const shown = cutNameText(cut);
+    expect(fullNameOffset(name, cut, shown.indexOf('ריאות') + 2)).toBe(name.indexOf('ריאות') + 2);
+    expect(fullNameOffset(name, cut, 4)).toBe(4);
+  });
+
   it('measures a long name a handful of times', () => {
     let calls = 0;
     cutNameToFit('x'.repeat(120), (text) => { calls += 1; return text.length <= 30; });

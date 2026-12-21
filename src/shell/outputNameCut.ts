@@ -36,9 +36,21 @@ function cutKeeping(name: string, keep: number): NameCut {
   return { head, tail: name.slice(tailStart) };
 }
 
+const isRtlLetter = (letter = '') => /[\p{Script=Hebrew}\p{Script=Arabic}]/u.test(letter);
+
+/**
+ * The ellipsis, in the tail's direction. Between two directions a bare one takes the paragraph's and lands at the
+ * tail's far end, so an invisible mark (U+200F, U+200E) holds it beside the letters that are missing.
+ */
+function ellipsisFor({ head, tail }: NameCut): string {
+  const first = tail.match(/\p{L}/u)?.[0];
+  if (!first || isRtlLetter(first) === isRtlLetter(head.match(/\p{L}/gu)?.pop())) return ELLIPSIS;
+  return (isRtlLetter(first) ? '\u200f' : '\u200e') + ELLIPSIS;
+}
+
 /** The text on screen for a cut. */
-export function cutNameText({ head, tail }: NameCut): string {
-  return tail ? head + ELLIPSIS + tail : head;
+export function cutNameText(cut: NameCut): string {
+  return cut.tail ? cut.head + ellipsisFor(cut) + cut.tail : cut.head;
 }
 
 /** The whole name if it fits, else the longest cut that does (the last character alone when none does). */
@@ -61,9 +73,10 @@ export function cutNameToFit(name: string, fits: (text: string) => boolean): Nam
 }
 
 /** An offset in the text on screen, as an offset in the full name. */
-export function fullNameOffset(name: string, { head, tail }: NameCut, offset: number): number {
+export function fullNameOffset(name: string, cut: NameCut, offset: number): number {
+  const { head, tail } = cut;
   if (!tail || offset <= head.length) return offset;
-  const intoTail = Math.max(0, offset - head.length - ELLIPSIS.length);
+  const intoTail = Math.max(0, offset - head.length - ellipsisFor(cut).length);
   return name.length - tail.length + intoTail;
 }
 
