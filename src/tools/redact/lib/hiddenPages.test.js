@@ -6,7 +6,7 @@
 import fs from 'fs';
 import path from 'path';
 import { describe, expect, it } from 'vitest';
-import { PDFArray, PDFDocument, PDFName, PDFStream, PDFString, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDocument, PDFName, PDFNull, PDFStream, PDFString, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
 import { deleteObjectsFromPdf, listDeletableObjects } from './deleteObjects.js';
 import { dropHiddenPages } from './hiddenPages.ts';
 import { dropUnreachable } from './reachability.js';
@@ -104,6 +104,48 @@ describe('dropHiddenPages', () => {
     expect(holds(out, SECRET)).toBe(false);
     const [first, second] = annots(out, out.getPage(1));
     expect(out.context.lookup(first.get(N('Dest'))).get(0)).toBe(out.getPage(0).ref);
-    expect(out.context.lookup(out.context.lookup(second.get(N('A'))).get(N('D'))).asArray()).toEqual([N('Fit')]);
+    // A destination with no page means nothing, so the GoTo action leaves whole.
+    expect(second.has(N('A'))).toBe(false);
+  });
+
+  it('matches a hidden copy to the page that shares the most of its content, not the first sharing a header', async () => {
+    const doc = await PDFDocument.create({ updateMetadata: false });
+    const ctx = doc.context;
+    const stream = (text) => ctx.register(ctx.flateStream(text));
+    const header = stream('0 0 m 9 9 l S');
+    const [p1, p2] = [doc.addPage([300, 300]), doc.addPage([300, 300])];
+    p1.node.set(N('Contents'), ctx.obj([header, stream('BT (one) Tj ET')]));
+    const two = stream('BT (two) Tj ET');
+    p2.node.set(N('Contents'), ctx.obj([header, two]));
+    const copyOfTwo = ctx.register(ctx.obj({ Type: 'Page', MediaBox: [0, 0, 300, 300], Contents: [header, two] }));
+    const widget = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 9, 9], P: copyOfTwo }));
+    p2.node.set(N('Annots'), ctx.obj([widget]));
+
+    dropHiddenPages(doc);
+    expect(ctx.lookup(widget).get(N('P'))).toBe(p2.ref);
+  });
+
+  it('takes out a destination whose page is a stray copy: a /Dest entry, a named destination and one held by reference', async () => {
+    const doc = await PDFDocument.create({ updateMetadata: false });
+    const ctx = doc.context;
+    const page = doc.addPage([300, 300]);
+    const stray = ctx.register(ctx.obj({ Type: 'Page', MediaBox: [0, 0, 300, 300], Contents: ctx.register(ctx.flateStream(`BT (${SECRET}) Tj ET`)) }));
+    const kept = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9], Dest: [page.ref, 'Fit'] }));
+    const toStray = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9], Dest: [stray, 'XYZ', 0, 300, 0] }));
+    const heldDest = ctx.register(ctx.obj([stray, 'Fit']));
+    const viaRef = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9], Dest: heldDest }));
+    page.node.set(N('Annots'), ctx.obj([kept, toStray, viaRef]));
+    const names = ctx.obj({ Names: [PDFString.of('a'), [stray, 'Fit'], PDFString.of('b'), [page.ref, 'Fit']] });
+    doc.catalog.set(N('Names'), ctx.obj({ Dests: ctx.register(names) }));
+
+    expect(dropHiddenPages(doc)).toBe(1);
+    expect(ctx.lookup(kept).get(N('Dest')).get(0)).toBe(page.ref);
+    expect(ctx.lookup(toStray).has(N('Dest'))).toBe(false);
+    expect(ctx.lookup(viaRef).has(N('Dest'))).toBe(false);
+    // A name tree's /Names pairs a name with its value; the pair stays aligned.
+    const pairs = names.get(N('Names'));
+    expect(pairs.size()).toBe(4);
+    expect(pairs.get(1)).toBe(PDFNull);
+    expect(pairs.get(3).get(0)).toBe(page.ref);
   });
 });

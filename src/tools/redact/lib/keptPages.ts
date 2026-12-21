@@ -1,5 +1,5 @@
 import { PDFArray, PDFDict, PDFName, PDFPage, PDFPageLeaf, PDFRef, PDFStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
-import { replaceRefs } from './hiddenPages.ts';
+import { isDestination, isEmptyGoTo, replaceRefsEverywhere } from './hiddenPages.ts';
 
 // PDK-176: copies the pages Redact keeps into the new document. pdf-lib's
 // `copyPages` follows every reference out of a page, so a link, a bead or a
@@ -32,7 +32,7 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
   const copied = new Map<string, PDFRef>();
   const leftBehind = new Set<string>();
   /** New-document refs handed out while their object was being copied, then left behind: taken out once every page is copied. */
-  const withdrawn = new Map<string, null>();
+  const withdrawn = new Map<string, PDFRef | null>();
   const kept: Array<{ index: number; page: PDFPage; ref: PDFRef }> = [];
   const annotTags = (page: PDFPage): string[] => {
     const list = src.lookup(page.node.get(N('Annots')));
@@ -99,12 +99,14 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
       // A form field (it has a name or a type) whose every widget or sub-field was left behind.
       const isField = value.has(N('T')) || value.has(N('FT'));
       if (isField && size(src, value.get(N('Kids'))) > 0 && size(dest, dict.get(N('Kids'))) === 0) return LEFT_BEHIND;
-      return dict;
+      return isEmptyGoTo(dict) ? LEFT_BEHIND : dict;
     }
     if (value instanceof PDFArray) {
       const array = PDFArray.withContext(dest);
+      const destination = isDestination(value);
       for (const item of value.asArray()) {
         const next = copy(item);
+        if (next === LEFT_BEHIND && destination && array.size() === 0) return LEFT_BEHIND;
         if (next !== LEFT_BEHIND) array.push(next);
       }
       return array;
@@ -127,5 +129,5 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
     dest.assign(ref, node);
     newDoc.insertPage(index, PDFPage.of(node, ref, newDoc));
   }
-  if (withdrawn.size > 0) for (const [, obj] of dest.enumerateIndirectObjects()) replaceRefs(obj, withdrawn);
+  if (withdrawn.size > 0) replaceRefsEverywhere(newDoc, withdrawn);
 }

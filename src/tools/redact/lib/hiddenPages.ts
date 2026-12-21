@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFName, PDFRef, PDFStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFNull, PDFRef, PDFStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 
 // PDK-176: a page object outside the page list is a page no viewer shows, but
 // its content is in the file. Files that went through pdf-lib's copyPages
@@ -24,27 +24,61 @@ function contentTags(doc: PDFDocument, page: PDFDict): string[] {
   return [];
 }
 
+const FITS = new Set(['XYZ', 'Fit', 'FitH', 'FitV', 'FitR', 'FitB', 'FitBH', 'FitBV'].map((name) => N(name)));
+
+/** A destination: a page, then how to show it. Without its page it means nothing, so it goes whole. */
+export const isDestination = (array: PDFArray): boolean => array.size() >= 2 && array.get(0) instanceof PDFRef && FITS.has(array.get(1) as PDFName);
+
+/** A GoTo action whose destination went: it goes too. */
+export const isEmptyGoTo = (dict: PDFDict): boolean => dict.get(N('S')) === N('GoTo') && !dict.has(N('D'));
+
 /**
  * Replaces, inside `value`'s dictionaries and arrays and without following
  * references, each reference named in `replacements` by its replacement, or
- * takes it out (the entry or array item) when the replacement is null.
+ * takes it out (the entry or array item) when the replacement is null. A
+ * destination that loses its page, or a GoTo action that loses its
+ * destination, is taken out whole; in an array it becomes null, so a name
+ * tree's name and value pairs stay aligned.
+ *
+ * @returns true when `value` itself is such a destination or action, for the
+ * caller to take out
  */
-export function replaceRefs(value: PDFObject, replacements: Map<string, PDFRef | null>): void {
+function replaceRefs(value: PDFObject, replacements: Map<string, PDFRef | null>): boolean {
   const swap = (item: PDFObject | undefined) => (item instanceof PDFRef ? replacements.get(item.tag) : undefined);
   if (value instanceof PDFStream) replaceRefs(value.dict, replacements);
   else if (value instanceof PDFDict) {
     for (const [key, entry] of value.entries()) {
       const next = swap(entry);
-      if (next === null) value.delete(key);
+      if (next === null || (next === undefined && replaceRefs(entry, replacements))) value.delete(key);
       else if (next) value.set(key, next);
-      else replaceRefs(entry, replacements);
     }
+    return isEmptyGoTo(value);
   } else if (value instanceof PDFArray) {
+    const destination = isDestination(value);
     for (let i = value.size() - 1; i >= 0; i -= 1) {
       const next = swap(value.get(i));
+      if (next === null && destination && i === 0) return true;
       if (next === null) value.remove(i);
       else if (next) value.set(i, next);
-      else replaceRefs(value.get(i), replacements);
+      else if (replaceRefs(value.get(i), replacements)) value.set(i, PDFNull);
+    }
+  }
+  return false;
+}
+
+/**
+ * Runs `replaceRefs` over every indirect object but those being replaced. An
+ * object that is itself a destination or action left with nothing to point at
+ * is taken out the same way, until none is left.
+ */
+export function replaceRefsEverywhere(doc: PDFDocument, replacements: Map<string, PDFRef | null>): void {
+  let gone = true;
+  while (gone) {
+    gone = false;
+    for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
+      if (replacements.has(ref.tag) || !replaceRefs(obj, replacements)) continue;
+      replacements.set(ref.tag, null);
+      gone = true;
     }
   }
 }
@@ -64,13 +98,20 @@ export function dropHiddenPages(doc: PDFDocument): number {
     .filter(([ref, obj]) => obj instanceof PDFDict && obj.get(N('Type')) === N('Page') && !shownTags.has(ref.tag)) as Array<[PDFRef, PDFDict]>;
   if (hidden.length === 0) return 0;
 
-  const pageOfStream = new Map<string, PDFRef>();
-  for (const page of shown) for (const tag of contentTags(doc, page.node)) if (!pageOfStream.has(tag)) pageOfStream.set(tag, page.ref);
+  const pagesOfStream = new Map<string, PDFRef[]>();
+  for (const page of shown) {
+    for (const tag of contentTags(doc, page.node)) pagesOfStream.set(tag, [...(pagesOfStream.get(tag) ?? []), page.ref]);
+  }
   const replacements = new Map<string, PDFRef | null>();
   for (const [ref, page] of hidden) {
-    const match = contentTags(doc, page).map((tag) => pageOfStream.get(tag)).find((found) => found !== undefined);
-    replacements.set(ref.tag, match ?? null);
+    // The shown page sharing the most of its streams: pages may share a header stream.
+    const shared = new Map<PDFRef, number>();
+    for (const tag of contentTags(doc, page)) for (const owner of pagesOfStream.get(tag) ?? []) shared.set(owner, (shared.get(owner) ?? 0) + 1);
+    let match: PDFRef | null = null;
+    let most = 0;
+    for (const [owner, count] of shared) if (count > most) [match, most] = [owner, count];
+    replacements.set(ref.tag, match);
   }
-  for (const [ref, obj] of doc.context.enumerateIndirectObjects()) if (!replacements.has(ref.tag)) replaceRefs(obj, replacements);
+  replaceRefsEverywhere(doc, replacements);
   return hidden.length;
 }

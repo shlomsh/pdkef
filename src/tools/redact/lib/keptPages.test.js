@@ -231,6 +231,9 @@ describe('assemble: references between kept pages land on the kept pages', () =>
     });
     expectClean(r);
     expect(r.loaded.getPage(1).node.get(N('Rotate')).asNumber()).toBe(90);
+    // A destination with no page means nothing, so the /Dest entry leaves whole.
+    const [orphanLink] = annots(r.loaded, r.loaded.getPage(1));
+    expect(orphanLink.has(N('Dest'))).toBe(false);
   });
 
   it('leaves the source document as it was', async () => {
