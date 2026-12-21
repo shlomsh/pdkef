@@ -220,6 +220,12 @@
   user-select: none;
 }
 
+/* Safari reads only the prefixed name, so `.page-wrapper`'s own `user-select` never reaches it: a tap and a quick
+   drag selected the whole page as text, and no box took a tap until that was gone (PDK-183). */
+:global(.redact-draw-area) {
+  -webkit-user-select: none;
+}
+
 /* The Peek button is held down: a long press on a phone must not select its
    label or open the callout. iOS starts the selection on the label span and
    icon, not on the button, so the rule covers the descendants explicitly;
