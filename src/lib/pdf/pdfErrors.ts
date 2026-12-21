@@ -39,6 +39,17 @@ export class PdfjsImportFailed extends CodeError {
   }
 }
 
+/**
+ * A step that needs pdf.js ran while an earlier wait on its import had already run out and the download was still on
+ * its way (`stuckPdfjsImport`), so it failed at once instead of waiting again. Ours, with that timeout as its `cause`:
+ * the timeout was reported where it ran out, with the stack and facts of the wait that hit it.
+ */
+export class PdfjsImportStuck extends CodeError {
+  constructor(cause: PdfOpenTimedOut, facts: Facts) {
+    super('PdfjsImportStuck', "pdf.js's code was still on its way", facts, { cause });
+  }
+}
+
 // pdf-lib's errors for a file it cannot parse (they carry their real names since pdfLib.js names them).
 const PARSE_ERRORS = new Set([
   'NumberParsingError', 'PDFParsingError', 'PDFObjectParsingError', 'PDFInvalidObjectParsingError', 'PDFStreamParsingError',

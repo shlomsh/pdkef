@@ -17,14 +17,13 @@ import { compressPdfImages, compressPdfImagesToTarget } from './compressImages.j
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { createCompressCallbacks, superseded } from './compressCallbacks.ts';
-import { stuckPdfjsImport } from '#lib/pdf/pdfjsImportDeadline.ts';
-import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
+import { PDFJS_IMPORT_LIMIT_MS, pdfjsWithinLimit, stuckPdfjsImport } from '#lib/pdf/pdfjsImportDeadline.ts';
+import { PdfjsImportStuck, PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 
 vi.mock('./compressImage.js', { spy: true });
 vi.mock('./compress.js', { spy: true });
 vi.mock('./compressImages.js', { spy: true });
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
-vi.mock('#lib/pdf/pdfjsImportDeadline.ts', { spy: true });
 
 // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the real compressor decodes the photo with createImageBitmap or a blob: Image, which jsdom lacks.
 vi.mocked(compressImageToTarget).mockImplementation((async (file: File) => ({
@@ -320,30 +319,46 @@ describe('createCompressCallbacks on real PDFs', () => {
   });
 
   // After the protection check's wait on pdf.js ran out, a build that needs pdf.js fails at once rather than waiting
-  // a second limit on the same download; one that does not need it carries on.
+  // a second limit on the same download; one that does not need it carries on. The stuck state is the real one: a held
+  // import whose limit runs out on a faked clock, let through at the end of each test.
   describe('while pdf.js\'s import is stuck', () => {
-    const stuck = new PdfOpenTimedOut({ purpose: 'encryption_check', limitMs: 60_000, bytes: 10, stage: 'pdfjs_import' });
+    let arrive: () => void = () => {};
+    async function stickPdfjs() {
+      vi.useFakeTimers();
+      try {
+        const timedOut = pdfjsWithinLimit(new Promise((resolve) => { arrive = () => resolve({}); }), { purpose: 'encryption_check', bytes: 10 })
+          .then(() => null, (error: unknown) => error);
+        await vi.advanceTimersByTimeAsync(PDFJS_IMPORT_LIMIT_MS);
+        const stuck = await timedOut;
+        expect(stuckPdfjsImport()).toBe(stuck);
+        return stuck as PdfOpenTimedOut;
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+    afterEach(async () => {
+      arrive();
+      await Promise.resolve();
+    });
 
-    it.each([['a level', 'medium'], ['Exact size', 'target']])('a flattened build at %s fails at once with that timeout, and renders nothing', async (_name, level) => {
+    it.each([['a level', 'medium'], ['Exact size', 'target']])('a flattened build at %s fails at once, its own error with that timeout as the cause, and renders nothing', async (_name, level) => {
       const { callbacks, optionsRef } = await pdfSetup('textOnly');
       optionsRef.current = { level, targetKB: 1, flatten: true };
-      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a stuck download of pdf.js cannot be held open in jsdom
-      vi.mocked(stuckPdfjsImport).mockReturnValueOnce(stuck);
-      await expect(run(callbacks)).rejects.toBe(stuck);
+      const stuck = await stickPdfjs();
+      // Its own error, not the probe's: the timeout was reported where it ran out, with the probe's stack and facts.
+      const error = await run(callbacks).then(() => null, (thrown: unknown) => thrown);
+      expect(error).toBeInstanceOf(PdfjsImportStuck);
+      expect((error as PdfjsImportStuck).cause).toBe(stuck);
+      expect((error as PdfjsImportStuck).facts).toMatchObject({ purpose: 'compress_flatten', level });
       expect(compressPdf).not.toHaveBeenCalled();
       expect(compressPdfToTarget).not.toHaveBeenCalled();
     });
 
     it('the default build does not need pdf.js and carries on', async () => {
       const { callbacks } = await pdfSetup('textOnly');
-      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a stuck download of pdf.js cannot be held open in jsdom
-      vi.mocked(stuckPdfjsImport).mockReturnValue(stuck);
-      try {
-        await expect(run(callbacks)).resolves.toEqual(expect.objectContaining({ blob: expect.any(Blob) }));
-        expect(compressPdfImages).toHaveBeenCalledTimes(1);
-      } finally {
-        vi.mocked(stuckPdfjsImport).mockRestore();
-      }
+      await stickPdfjs();
+      await expect(run(callbacks)).resolves.toEqual(expect.objectContaining({ blob: expect.any(Blob) }));
+      expect(compressPdfImages).toHaveBeenCalledTimes(1);
     });
   });
 
