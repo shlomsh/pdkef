@@ -30,7 +30,7 @@ export class PdfOpenTimedOut extends DocumentError {
 
 /**
  * PDK-177: pdf.js's own code file did not load at a file open, and the reload path did not take it (a second failure
- * inside its window, an export in flight). Ours, so the report has frames and says how long it waited and what the
+ * inside its window, an update hold, a tab that cannot keep the reload record). Ours, so the report has frames and says how long it waited and what the
  * network was doing; the browser's own error stays its `cause`. The file was never read, so not a DocumentError.
  */
 export class PdfjsImportFailed extends CodeError {
