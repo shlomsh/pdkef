@@ -60,7 +60,7 @@ export default withIslandBoundary(function PdfHighlightTool() {
     status,
     setLoadStatus: setStatus,
     setAnnouncement,
-    messages: { invalidPdf: t.invalidPdf, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted, load: { offlineNotReady: englishShellMessages.offlineNotReady } },
+    messages: { invalidPdf: t.invalidPdf, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted, load: { offlineNotReady: englishShellMessages.offlineNotReady, readerNotLoaded: englishShellMessages.readerNotLoaded } },
     onNeedsUnlock: setNeedsUnlock,
     prepareFile: readBackAnnotations,
     initialize: ({ file: selected, preset }) => {
@@ -131,9 +131,9 @@ export default withIslandBoundary(function PdfHighlightTool() {
       <SlowOpenCard why={session.slowOpen} onReload={session.reloadToRetry} />
 
       {status === 'error' && !needsUnlock && (
-        session.loadFailure === 'offline-not-ready' ? (
+        session.loadFailureLine ? (
           <ErrorMessage title="" fullWidth>
-            {englishShellMessages.offlineNotReady}
+            {session.loadFailureLine}
             <FileActions />
           </ErrorMessage>
         ) : (

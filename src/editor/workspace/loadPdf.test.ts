@@ -661,7 +661,7 @@ describe('loadPdf lifecycle', () => {
       vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
       const setLoadFailure = vi.fn();
       await loadPdf(options({ isOnline: () => true, setLoadFailure }));
-      expect(setLoadFailure.mock.calls).toEqual([[null]]);
+      expect(setLoadFailure).not.toHaveBeenCalledWith('offline-not-ready');
     });
 
     it('a file that fails to open reports its size and the stage', async () => {
@@ -675,7 +675,7 @@ describe('loadPdf lifecycle', () => {
       }, 'load_document']);
     });
 
-    it('online: the same failure is the generic one and is reported', async () => {
+    it('online, with no reload to take it: the reader line, and reported (PDK-177)', async () => {
       vi.spyOn(console, 'error');
       vi.mocked(reportError).mockClear();
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
@@ -684,7 +684,7 @@ describe('loadPdf lifecycle', () => {
 
       await loadPdf(config);
 
-      expect(config.setAnnouncement).toHaveBeenLastCalledWith('Failed to load PDF file.');
+      expect(config.setAnnouncement).toHaveBeenLastCalledWith(expect.stringContaining("couldn't load the part that reads PDFs"));
       expect(reportError).toHaveBeenCalledOnce();
     });
 
@@ -719,20 +719,35 @@ describe('loadPdf lifecycle', () => {
         expect(setLoadFailure.mock.calls).toEqual([[null]]);
       });
 
-      it('a reload that declines: the generic failure, reported, as before', async () => {
+      // PDK-177: the reader is what failed, not the file, so the line says so (wording approved by Shlomi, 2026-12-21).
+      it('a reload that declines: says the reader did not load, and reports it', async () => {
         vi.spyOn(console, 'error');
         vi.mocked(reportError).mockClear();
         // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build moved on, which jsdom cannot show.
         vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
         const { target, heard } = listen(false);
-        const config = options({ isOnline: () => true, chunkFailureTarget: target });
+        const setLoadFailure = vi.fn();
+        const config = options({ isOnline: () => true, chunkFailureTarget: target, setLoadFailure });
 
         await loadPdf(config);
 
         expect(heard).toHaveLength(1);
         expect(config.setStatus).toHaveBeenLastCalledWith('error');
-        expect(config.setAnnouncement).toHaveBeenLastCalledWith('Failed to load PDF file.');
+        expect(config.setAnnouncement).toHaveBeenLastCalledWith("PDkef couldn't load the part that reads PDFs. Your file is fine and stays on your device. Check your connection, then reload to try again.");
+        expect(setLoadFailure.mock.calls).toEqual([[null], ['reader-not-loaded']]);
         expect(reportError).toHaveBeenCalledOnce();
+      });
+
+      it('a reload that declines speaks the island language', async () => {
+        vi.spyOn(console, 'error');
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build moved on, which jsdom cannot show.
+        vi.mocked(getPdfjs).mockRejectedValueOnce(chunkFailure());
+        const { target } = listen(false);
+        const config = options({ isOnline: () => true, chunkFailureTarget: target, messages: { readerNotLoaded: 'Pembaca tidak dimuat.' } });
+
+        await loadPdf(config);
+
+        expect(config.setAnnouncement).toHaveBeenLastCalledWith('Pembaca tidak dimuat.');
       });
 
       // PDK-177: a declined one was only a drop count, with nothing to say it was pdf.js, how long it took, or the network.

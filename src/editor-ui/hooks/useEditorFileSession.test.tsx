@@ -132,6 +132,17 @@ describe('useEditorFileSession', () => {
     expect(session().loadFailure).toBeNull();
   });
 
+  it('gives the line for the failure, in the words the session was given (PDK-177)', async () => {
+    const { session } = mount({ messages: { invalidPdf: '', needsPassword: '', ownerRestricted: '', load: { offlineNotReady: 'Offline.', readerNotLoaded: 'No reader.' } } });
+    expect(session().loadFailureLine).toBeNull();
+    await act(async () => { await session().handleFilesAdded([pdf('one.pdf')]); });
+    const report = mockedLoad.mock.calls[0][0].setLoadFailure!;
+    act(() => report('reader-not-loaded'));
+    expect(session().loadFailureLine).toBe('No reader.');
+    act(() => report('offline-not-ready'));
+    expect(session().loadFailureLine).toBe('Offline.');
+  });
+
   it('says so, and loads nothing, when no picked file is a PDF', async () => {
     const { spies, session } = mount();
     await act(async () => { await session().handleFilesAdded([new File(['x'], 'notes.txt')]); });

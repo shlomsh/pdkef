@@ -15,8 +15,8 @@ export interface PdfWorkspaceProps {
   status: SignStatus;
   /** Overrides the default error copy below with a specific, nameable reason. */
   errorDetail?: string | null;
-  /** MEM-44: the engine could not load offline; the card shows that one line and nothing about the file. */
-  loadFailure?: 'offline-not-ready' | null;
+  /** MEM-44 offline, PDK-177 the reader did not load: the file is fine, so the card shows this one line and nothing about the file. */
+  loadFailureLine?: string | null;
   /** Next/Previous across detected fields (MOBI-06); PdfSignTool.tsx builds the
    * real one so its own Tab shortcut and this toolbar's control share one
    * hasNext/hasPrevious and one goToNext/goToPrevious. */

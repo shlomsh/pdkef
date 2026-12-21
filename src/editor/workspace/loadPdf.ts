@@ -37,14 +37,27 @@ export interface PdfLoadMessages {
   loadedTemplate?: string;
   /** MEM-44: the PDF engine could not be fetched and there is no connection; the file is fine. */
   offlineNotReady?: string;
+  /** PDK-177: the PDF engine did not load online, and the reload path did not take it; the file is fine. */
+  readerNotLoaded?: string;
 }
+
+/** Why a load failed, where the card needs more than the status (MEM-44, PDK-177). */
+export type LoadFailure = 'offline-not-ready' | 'reader-not-loaded';
 
 const englishPdfLoadMessages: Required<PdfLoadMessages> = {
   loadFailed: 'Failed to load PDF file.',
   restoredTemplate: 'Restored your last draft of "{name}".',
   loadedTemplate: 'Loaded PDF "{name}" with {pages} pages.',
   offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
+  readerNotLoaded: "PDkef couldn't load the part that reads PDFs. Your file is fine and stays on your device. Check your connection, then reload to try again.",
 };
+
+/** The line for a failed load's reason, in the given words or this module's English. */
+export function loadFailureLine(failure: LoadFailure | null, messages?: PdfLoadMessages): string | null {
+  if (!failure) return null;
+  const t = { ...englishPdfLoadMessages, ...messages };
+  return failure === 'offline-not-ready' ? t.offlineNotReady : t.readerNotLoaded;
+}
 
 function formatPdfLoadMessage(template: string, params: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (match, key) => (key in params ? String(params[key]) : match));
@@ -77,9 +90,10 @@ interface PdfLoadOptions {
   onNeedsUnlock?: (kind: 'needs-password' | 'owner-restricted') => void;
   /**
    * MEM-44: why the load failed, where the card needs more than the status. Null when a load starts;
-   * 'offline-not-ready' when the engine could not be fetched offline (the file is fine).
+   * 'offline-not-ready' when the engine could not be fetched offline, 'reader-not-loaded' when it did not load online
+   * and the reload path did not take it (the file is fine either way).
    */
-  setLoadFailure?: (failure: 'offline-not-ready' | null) => void;
+  setLoadFailure?: (failure: LoadFailure | null) => void;
   /** PDK-144: the open passed the limit and why; it is still going. Null when a load starts and when it ends. */
   setSlowOpen?: (why: SlowOpen | null) => void;
   /** Read at the catch; a test supplies it. */
@@ -185,10 +199,11 @@ export async function loadPdf({
   const isCurrent = () => !cancelled && loadIdRef.current === loadId && loadControllerRef.current === controller;
   // The saved work stays, whatever failed: the file opened when the marks were made, and one sent over from another
   // tool says nothing about the marks on the file before it (PDK-144).
-  const fail = (message: string) => {
+  const fail = (failure: LoadFailure | null = null) => {
     if (!isCurrent()) return;
+    if (failure) setLoadFailure?.(failure);
     setStatus('error');
-    setAnnouncement(message);
+    setAnnouncement(loadFailureLine(failure, t) ?? t.loadFailed);
   };
 
   // Where the open is waiting, so the report of a slow open can say which stage it was at.
@@ -262,15 +277,14 @@ export async function loadPdf({
     if (handOffChunkFailure(error, { online: isOnline(), target: chunkFailureTarget })) return;
     // MEM-44: not a bug and not a bad file, so nothing is reported.
     if (isOfflineEngineFailure(error, isOnline())) {
-      if (isCurrent()) setLoadFailure?.('offline-not-ready');
-      fail(t.offlineNotReady);
+      fail('offline-not-ready');
       return;
     }
     recordStep('doc_err');
-    const open = { bytes: bytes.byteLength, pages: document?.numPages, stage, restored, waitedMs: watch.waitedMs(), slowShown: slow };
-    reportError('pdf_render', failedOpen(error, open), 'load_document');
+    const failed = failedOpen(error, { bytes: bytes.byteLength, pages: document?.numPages, stage, restored, waitedMs: watch.waitedMs(), slowShown: slow });
+    reportError('pdf_render', failed, 'load_document');
     console.error(error);
-    fail(t.loadFailed);
+    fail(failed instanceof PdfjsImportFailed ? 'reader-not-loaded' : null); // PDK-177: the reader failed, not the file
   } finally {
     for (const running of [limit, watch, reader]) running.stop();
     forgetLoad(loadingTask);

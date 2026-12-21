@@ -11,4 +11,8 @@ describe('shell messages', () => {
     expect(englishShellMessages.offlineNotReady).toBe("You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.");
     expect(hebrewShellMessages.offlineNotReady).toBe('אין חיבור לאינטרנט, והכלי עוד לא סיים להתכונן לעבודה בלי רשת. התחברו פעם נוספת ופתחו את הקובץ שוב.');
   });
+
+  it('say the approved line for a reader that did not load (PDK-177)', () => {
+    expect(englishShellMessages.readerNotLoaded).toBe("PDkef couldn't load the part that reads PDFs. Your file is fine and stays on your device. Check your connection, then reload to try again.");
+  });
 });

@@ -10,7 +10,7 @@ import SlowOpenCard from '#shell/SlowOpenCard.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import { englishSignMessages } from './messages';
 import type { SignMessages } from '#editor/registry/messages.ts';
-import type { ShellMessages } from '#shell/shellMessages.ts';
+import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import { SignToolProvider, useDocumentStyle, useSignTool } from './components/SignToolContext.tsx';
 import { SavedSignaturesContext } from './components/SavedSignaturesContext.tsx';
 import PdfWorkspace from './components/PdfWorkspace.tsx';
@@ -61,8 +61,8 @@ export default withIslandBoundary(function PdfSignTool({ shellMessages, messages
   );
 });
 
-/** The shared file session's announcements, in Sign's words. */
-function sessionMessages(t: SignMessages): EditorSessionMessages {
+/** The shared file session's announcements, in Sign's words; the reader line is the shell's (PDK-177). */
+function sessionMessages(t: SignMessages, shell?: Partial<ShellMessages>): EditorSessionMessages {
   return {
     invalidPdf: t.invalidPdfFile,
     needsPassword: t.protectedNeedsPasswordTitle,
@@ -70,6 +70,7 @@ function sessionMessages(t: SignMessages): EditorSessionMessages {
     load: {
       loadFailed: t.pdfLoadFailedGeneric,
       offlineNotReady: t.pdfOfflineNotReady,
+      readerNotLoaded: shell?.readerNotLoaded ?? englishShellMessages.readerNotLoaded,
       restoredTemplate: t.pdfRestoredTemplate,
       loadedTemplate: t.pdfLoadedTemplate,
     },
@@ -165,14 +166,14 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
   });
 
   // The file session (load, add, recents, unique ids, draft, "Open with") is shared with Redact.
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailure, slowOpen, reloadToRetry } = useEditorFileSession<EditorElement>({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, slowOpen, reloadToRetry } = useEditorFileSession<EditorElement>({
     tool: 'sign',
     file,
     pdfDocument,
     status,
     setLoadStatus: (next) => lifecycleDispatch({ type: 'LOAD_STATUS_CHANGED', status: next }),
     setAnnouncement,
-    messages: sessionMessages(t),
+    messages: sessionMessages(t, shellMessages),
     onNeedsUnlock: (kind) => lifecycleDispatch({ type: 'NEEDS_UNLOCK_FOUND', kind }),
     prepareFile: readBackAnnotations,
     initialize: ({ file: selected, bytes, preset }) => {
@@ -295,7 +296,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
             <FillContext.Provider value={enabled ? fillContextValue : FILL_OFF}>
               <PdfWorkspace
                 status={status}
-                errorDetail={errorDetail} loadFailure={loadFailure}
+                errorDetail={errorDetail} loadFailureLine={loadFailureLine}
                 fieldNavigation={fieldNavigation}
                 messages={t}
                 document={{ numPages, pageSizes: turned.pageSizes, formRegions: turned.formRegions, pdfDocument }} turned={turned}

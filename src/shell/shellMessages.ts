@@ -61,6 +61,8 @@ export interface DownloadMessages {
 export interface ShellMessages {
   /** MEM-44: a page tool's PDF engine could not be fetched and there is no connection; the file is fine. */
   offlineNotReady: string;
+  /** PDK-177: the part that reads PDFs did not load, after the one automatic reload. The file is fine. */
+  readerNotLoaded: string;
   /** aria-label of the editable output name on Sign and Redact, which set none of their own. */
   fileNameEditableLabel: string;
   dropHereMany: string;
@@ -210,6 +212,7 @@ export interface ShellMessages {
 
 export const englishShellMessages: ShellMessages = {
   offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
+  readerNotLoaded: "PDkef couldn't load the part that reads PDFs. Your file is fine and stays on your device. Check your connection, then reload to try again.",
   fileNameEditableLabel: 'File name, editable',
   dropHereMany: 'Drop PDFs here',
   dropHereOne: 'Drop PDF here',
@@ -331,6 +334,7 @@ export const englishShellMessages: ShellMessages = {
 
 export const hebrewShellMessages: ShellMessages = {
   offlineNotReady: 'אין חיבור לאינטרנט, והכלי עוד לא סיים להתכונן לעבודה בלי רשת. התחברו פעם נוספת ופתחו את הקובץ שוב.',
+  readerNotLoaded: 'PDkef לא הצליח לטעון את החלק שקורא קובצי PDF. הקובץ שלכם תקין ונשאר במכשיר שלכם. בדקו את החיבור לאינטרנט, ואז רעננו ונסו שוב.',
   fileNameEditableLabel: 'שם הקובץ, ניתן לעריכה',
   dropHereMany: 'גררו לכאן קבצי PDF',
   dropHereOne: 'גררו לכאן קובץ PDF',
@@ -451,6 +455,7 @@ export const hebrewShellMessages: ShellMessages = {
 
 const indonesianShellMessages: ShellMessages = {
   offlineNotReady: 'Anda sedang offline, dan alat ini belum selesai bersiap untuk bekerja tanpa internet. Sambungkan sekali lagi, lalu buka filenya lagi.',
+  readerNotLoaded: 'PDkef tidak dapat memuat bagian yang membaca PDF. File Anda baik-baik saja dan tetap di perangkat Anda. Periksa koneksi Anda, lalu muat ulang untuk mencoba lagi.',
   fileNameEditableLabel: 'Nama file, bisa diedit',
   dropHereMany: 'Letakkan PDF di sini',
   dropHereOne: 'Letakkan PDF di sini',

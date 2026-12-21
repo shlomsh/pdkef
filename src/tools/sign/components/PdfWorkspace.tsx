@@ -141,11 +141,11 @@ function formDetectionSummary(formRegions: NonNullable<PdfWorkspaceProps['docume
  * MEM-44: when the engine could not load offline the card is that one line; otherwise the usual lead-in. A failed open
  * has no toolbar, so the card carries Replace itself (PDK-144).
  */
-function ErrorCard({ t, errorDetail, loadFailed, offline }: { t: SignMessages; errorDetail: string | null; loadFailed: boolean; offline: boolean }) {
-  const line = offline && !errorDetail;
+function ErrorCard({ t, errorDetail, loadFailed, failureLine }: { t: SignMessages; errorDetail: string | null; loadFailed: boolean; failureLine: string | null }) {
+  const line = errorDetail ? null : failureLine;
   return (
     <ErrorMessage title={line ? '' : t.signingStoppedLabel} fullWidth>
-      {line ? t.pdfOfflineNotReady : errorDetail || t.pdfMayBeProtectedOrEncrypted}
+      {line ?? (errorDetail || t.pdfMayBeProtectedOrEncrypted)}
       {loadFailed && <FileActions />}
     </ErrorMessage>
   );
@@ -154,7 +154,7 @@ function ErrorCard({ t, errorDetail, loadFailed, offline }: { t: SignMessages; e
 export default function PdfWorkspace({
   status,
   errorDetail = null,
-  loadFailure = null,
+  loadFailureLine = null,
   fieldNavigation = NOOP_FIELD_NAVIGATION,
   messages,
   document: documentProps,
@@ -685,7 +685,7 @@ export default function PdfWorkspace({
       )}
 
       {/* Error Message */}
-      {(status === 'error' || errorDetail) && <ErrorCard t={t} errorDetail={errorDetail} loadFailed={status === 'error'} offline={status === 'error' && loadFailure === 'offline-not-ready'} />}
+      {(status === 'error' || errorDetail) && <ErrorCard t={t} errorDetail={errorDetail} loadFailed={status === 'error'} failureLine={status === 'error' ? loadFailureLine : null} />}
     </div></CommentNumbersScope>
   );
 }

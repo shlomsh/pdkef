@@ -4,11 +4,12 @@ import { redactSessionMessages } from './sessionMessages.ts';
 
 describe('redactSessionMessages', () => {
   it('opens files in the island language, not loadPdf.ts English defaults', () => {
-    expect(redactSessionMessages(indonesianRedactMessages, 'Anda sedang offline.').load).toEqual({
+    expect(redactSessionMessages(indonesianRedactMessages, { offlineNotReady: 'Anda sedang offline.', readerNotLoaded: 'Pembaca tidak dimuat.' }).load).toEqual({
       loadFailed: 'Gagal memuat file PDF.',
       restoredTemplate: 'Draf terakhir "{name}" Anda dipulihkan.',
       loadedTemplate: 'PDF "{name}" dimuat dengan {pages} halaman.',
       offlineNotReady: 'Anda sedang offline.',
+      readerNotLoaded: 'Pembaca tidak dimuat.',
     });
   });
 });

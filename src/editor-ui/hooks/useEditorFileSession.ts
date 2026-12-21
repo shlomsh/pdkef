@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { loadPdf as loadEditorPdf, type PdfLoadController, type PdfLoadMessages } from '#editor/workspace/loadPdf.ts';
+import { loadFailureLine, loadPdf as loadEditorPdf, type LoadFailure, type PdfLoadController, type PdfLoadMessages } from '#editor/workspace/loadPdf.ts';
 import {
   useEditorDraftPersistence,
   type EditorDraftInitialState,
@@ -180,7 +180,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   optionsRef.current = revealingEveryEnd(options);
 
   const fileBytesRef = useRef<ArrayBuffer | null>(null);
-  const [loadFailure, setLoadFailure] = useState<'offline-not-ready' | null>(null); // why the load failed, for the card
+  const [loadFailure, setLoadFailure] = useState<LoadFailure | null>(null); // why the load failed, for the card
   const retireDocument = useDocumentRetirement(pdfDocument);
   const loadIdRef = useRef(0);
   const loadControllerRef = useRef<PdfLoadController | null>(null);
@@ -314,6 +314,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
 
   return {
     handleFilesAdded, loadFailure, slowOpen, reloadToRetry,
+    loadFailureLine: loadFailureLine(loadFailure, options.messages.load), // the card's line for a failure with the file fine
     loadPdf,
     /** The source PDF's bytes as last loaded: what draft autosave and export read. */
     fileBytesRef,

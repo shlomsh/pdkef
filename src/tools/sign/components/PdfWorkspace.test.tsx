@@ -112,7 +112,7 @@ type FlatProps = {
   handoffFailed?: boolean;
   onHandoff?: (tool: string) => void;
   errorDetail?: string | null;
-  loadFailure?: 'offline-not-ready' | null;
+  loadFailureLine?: string | null;
   fieldNavigation?: ComponentProps<typeof PdfWorkspace>['fieldNavigation'];
   messages?: ComponentProps<typeof PdfWorkspace>['messages'];
 };
@@ -143,7 +143,7 @@ function defaultProps(overrides: Partial<FlatProps> = {}): Omit<ComponentProps<t
   return {
     status: f.status,
     errorDetail: f.errorDetail,
-    loadFailure: f.loadFailure,
+    loadFailureLine: f.loadFailureLine,
     fieldNavigation: f.fieldNavigation,
     messages: f.messages,
     document: { numPages: f.numPages, pageSizes: f.pageSizes, formRegions: f.formRegions, pdfDocument: f.pdfDocument },
@@ -246,25 +246,27 @@ describe('PdfWorkspace Component', () => {
     }
   });
 
-  it('shows only the offline line when the engine could not load offline', () => {
-    host = mountWorkspace({ state: testState(), props: { status: 'error', loadFailure: 'offline-not-ready' } });
+  // MEM-44 offline, PDK-177 a reader that did not load: the file is fine, so the card is that one line.
+  it('shows only the line for why the open failed, when there is one', () => {
+    host = mountWorkspace({ state: testState(), props: { status: 'error', loadFailureLine: 'The reader did not load.' } });
     const card = host.querySelector('[role="alert"]')!;
-    expect(card.textContent).toContain(englishSignMessages.pdfOfflineNotReady);
+    expect(card.textContent).toContain('The reader did not load.');
     expect(card.textContent).not.toContain(englishSignMessages.signingStoppedLabel);
+    expect(card.textContent).not.toContain(englishSignMessages.pdfMayBeProtectedOrEncrypted);
   });
 
   it('keeps the generic error line for any other failed load', () => {
-    host = mountWorkspace({ state: testState(), props: { status: 'error', loadFailure: null } });
+    host = mountWorkspace({ state: testState(), props: { status: 'error', loadFailureLine: null } });
     expect(host.querySelector('[role="alert"]')!.textContent).toContain(englishSignMessages.pdfMayBeProtectedOrEncrypted);
   });
 
   // PDK-144: the toolbar, which holds Replace, never mounts after a failed open, and the saved file is reopened on
   // every visit, so without this a file that cannot open leaves no way to another one.
-  it.each(['offline-not-ready', null] as const)('a failed open (%s) offers another file', (loadFailure) => {
+  it.each(['Offline.', null] as const)('a failed open (%s) offers another file', (loadFailureLine) => {
     const requestReplace = vi.fn();
     host = mount(
       <ToolShellContext.Provider value={{ requestReplace, requestClear: vi.fn() }}>
-        {workspaceTree({ state: testState(), props: { status: 'error', loadFailure } })}
+        {workspaceTree({ state: testState(), props: { status: 'error', loadFailureLine } })}
       </ToolShellContext.Provider>,
     );
     act(() => required(host!.querySelector<HTMLButtonElement>('[role="alert"] button'), 'the Replace button').click());

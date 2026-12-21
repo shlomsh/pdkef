@@ -67,9 +67,9 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
     state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current
   });
 
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailure, slowOpen, reloadToRetry } = useRedactFileSession({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, slowOpen, reloadToRetry } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock,
-    resetForNewFile: () => editor.resetForNewFile(), offlineNotReady: shell.offlineNotReady,
+    resetForNewFile: () => editor.resetForNewFile(), shellLines: shell,
   });
 
   // RED-77: a picture's bytes are not a PDF, so the Delete and Find machinery gets none.
@@ -154,9 +154,9 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
 
       {/* Error */}
       {status === 'error' && !needsUnlock && (
-        loadFailure === 'offline-not-ready' ? (
+        loadFailureLine ? (
           <ErrorMessage title="" fullWidth>
-            {shell.offlineNotReady}
+            {loadFailureLine}
             <FileActions />
           </ErrorMessage>
         ) : (
