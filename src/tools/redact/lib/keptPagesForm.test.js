@@ -233,3 +233,80 @@ describe('readSavedStructure: a form that brings back a covered page\'s field (P
     expect(readSavedStructure(loaded, []).unshownFormParts).toEqual([]);
   });
 });
+
+// A pick made on a covered page, in a button group that also has a widget on a kept page.
+const COVERED_PICK = 'SECRET_PICK_ON_COVERED';
+const COVERED_LABEL = 'SECRET_LABEL_ON_COVERED';
+const RADIO = 1 << 15;
+
+/**
+ * A radio group `choice` with widget `Kept` on page 0 and `COVERED_PICK` on
+ * page 1, each drawn, labelled by /Opt. `picked` is the group's /V and /DV.
+ * `listed` false leaves it out of the form's /Fields; `flags` 0 makes it check boxes.
+ */
+function buttonGroup(picked, { listed = true, flags = RADIO, bothKept = false } = {}) {
+  return (doc, { pages, form }) => {
+    const ctx = doc.context;
+    const look = () => ctx.register(ctx.flateStream('0 0 9 9 re f', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 9, 9] }));
+    const group = ctx.nextRef();
+    const widget = (page, state) => {
+      const ref = ctx.register(ctx.obj({
+        Type: 'Annot', Subtype: 'Widget', F: 4, Rect: [20, 20, 29, 29], P: page.ref, Parent: group,
+        AP: { N: { [state]: look(), Off: look() } }, AS: state === picked ? state : 'Off',
+      }));
+      page.node.lookup(N('Annots'), PDFArray).push(ref);
+      return ref;
+    };
+    const kids = [widget(pages[0], 'Kept'), widget(pages[bothKept ? 0 : 1], COVERED_PICK)];
+    ctx.assign(group, ctx.obj({
+      FT: 'Btn', Ff: flags, T: PDFString.of('choice'), V: picked, DV: picked, Kids: kids,
+      Opt: [PDFString.of('Kept label'), PDFString.of(COVERED_LABEL)],
+    }));
+    if (listed) form.lookup(N('Fields'), PDFArray).push(group);
+  };
+}
+
+const groupOf = (doc) => doc.context.enumerateIndirectObjects().map(([, o]) => o)
+  .find((o) => o instanceof PDFDict && o.get(N('T')) instanceof PDFString && o.get(N('T')).decodeText() === 'choice');
+const keptWidget = (doc) => doc.getPage(0).node.lookup(N('Annots'), PDFArray).asArray().map((ref) => doc.context.lookup(ref)).find((a) => a.has(N('Parent')));
+
+describe('assemble: a button group with widgets on a covered and a kept page loses its pick (PDK-180)', () => {
+  it.each([
+    ['a radio pick made on the covered page', 'SECRET_PICK_ON_COVERED', {}],
+    ['a pick made on the kept page', 'Kept', {}],
+    ['a group outside the form\'s /Fields', 'SECRET_PICK_ON_COVERED', { listed: false }],
+    ['check boxes sharing one name', 'SECRET_PICK_ON_COVERED', { flags: 0 }],
+  ])('says nothing of %s', async (_label, picked, options) => {
+    const r = await build(buttonGroup(N(picked), options));
+    expect(holdsSecret(r.sourceBytes, r.source, COVERED_PICK)).toBe(true); // non-vacuity
+    expect(holdsSecret(r.out, r.loaded, COVERED_PICK)).toBe(false);
+    expect(holdsSecret(r.out, r.loaded, COVERED_LABEL)).toBe(false);
+    const group = groupOf(r.loaded);
+    expect([group.get(N('V')), group.get(N('DV')), keptWidget(r.loaded).get(N('AS'))]).toEqual([N('Off'), N('Off'), N('Off')]);
+    expect(readSavedStructure(r.loaded, [1]).unshownFormParts).toEqual([]);
+  });
+
+  it('leaves a group with no widget on a covered page as it came', async () => {
+    const r = await build(buttonGroup(N('Kept'), { bothKept: true }));
+    const group = groupOf(r.loaded);
+    expect(group.get(N('V'))).toBe(N('Kept'));
+    expect(group.lookup(N('Opt'), PDFArray).size()).toBe(2);
+  });
+
+  // The usual shape of government forms: every field under one container, each check box a field of its own.
+  it('leaves kept check boxes alone that share only a container with a covered one', async () => {
+    const r = await build((doc, { pages, form }) => {
+      const ctx = doc.context;
+      const container = ctx.nextRef();
+      const box = (page, name) => {
+        const ref = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', F: 4, Rect: [20, 20, 29, 29], P: page.ref, Parent: container, FT: 'Btn', T: PDFString.of(name), V: 'Yes', AS: 'Yes' }));
+        page.node.lookup(N('Annots'), PDFArray).push(ref);
+        return ref;
+      };
+      ctx.assign(container, ctx.obj({ T: PDFString.of('topmostSubform[0]'), Kids: [box(pages[1], 'gone'), box(pages[0], 'tick')] }));
+      form.lookup(N('Fields'), PDFArray).push(container);
+    });
+    const tick = r.loaded.getForm().getFields().find((f) => f.getName().endsWith('tick')).acroField.dict;
+    expect([tick.get(N('V')), tick.get(N('AS'))]).toEqual([N('Yes'), N('Yes')]);
+  });
+});

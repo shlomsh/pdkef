@@ -26,6 +26,7 @@ import { NAMED_CATEGORIES, categoryDict, isPageNode, keepsName, ownContents, pag
 // fields name. A value-only fill (NeedAppearances, no appearance) draws only
 // through the form, so without it every typed value on a kept page vanished.
 // The XFA form and the calculation order stay behind: they name every page's fields.
+// A button group with widgets on both kinds of page loses its pick (`forgetSplitPicks`).
 
 const N = PDFName.of;
 const LEFT_BEHIND = Symbol('leftBehind');
@@ -90,6 +91,57 @@ function carryForm(sourceDoc: PDFDocument, newDoc: PDFDocument, reached: (ref: P
     form.set(N('DR'), copyUsedResources(src, dest, resources, formDrawnNames(dest, form, nodes), keep));
   }
   newDoc.catalog.set(N('AcroForm'), dest.register(form));
+}
+
+/** Whether a widget is a button, by its own /FT or the nearest field above it that has one. */
+function isButton(context: PDFContext, ref: PDFRef): boolean {
+  const seen = new Set<string>();
+  let at: PDFObject | undefined = ref;
+  while (at instanceof PDFRef && !seen.has(at.tag)) {
+    seen.add(at.tag);
+    const node: PDFObject | undefined = context.lookup(at);
+    if (!(node instanceof PDFDict)) return false;
+    const type = node.get(N('FT'));
+    if (type !== undefined) return type === N('Btn');
+    at = node.get(N('Parent'));
+  }
+  return false;
+}
+
+/**
+ * PDK-180: a button field (a radio group, or check boxes sharing one name)
+ * holding a widget on a covered page and one on a kept page loses its pick.
+ * Its value, its default, its kept widgets' states and its /Opt labels could
+ * each say what was picked on the covered page, so all go to Off or away; a
+ * pick made on the kept page goes too, and the person ticks it again. The
+ * field is the one holding the widgets as its /Kids, never a container above
+ * it, so check boxes that only share a container are left as they came.
+ *
+ * @param kept the source's kept pages; @param covered its covered pages
+ */
+function forgetSplitPicks(src: PDFContext, dest: PDFContext, kept: PDFDict[], covered: PDFDict[], copyOf: (ref: PDFRef) => PDFRef | undefined): void {
+  // Widgets that are kids of a field: no name of their own, a field as /Parent.
+  const kidWidgets = (pages: PDFDict[]) => pages.flatMap((page) => {
+    const annots = src.lookup(page.get(N('Annots')));
+    return (annots instanceof PDFArray ? annots.asArray() : []).filter((item): item is PDFRef => {
+      const widget = item instanceof PDFRef ? src.lookup(item) : undefined;
+      return widget instanceof PDFDict && widget.get(N('Subtype')) === N('Widget') && !widget.has(N('T')) && widget.get(N('Parent')) instanceof PDFRef;
+    });
+  });
+  const fieldOf = (widget: PDFRef) => src.lookup(widget, PDFDict).get(N('Parent')) as PDFRef;
+  const keptWidgets = kidWidgets(kept);
+  const keptTags = new Set(keptWidgets.map((widget) => widget.tag));
+  const split = new Set(kidWidgets(covered).filter((widget) => !keptTags.has(widget.tag)).map((widget) => fieldOf(widget).tag));
+  for (const widget of keptWidgets) {
+    if (!split.has(fieldOf(widget).tag) || !isButton(src, widget)) continue;
+    for (const ref of [fieldOf(widget), widget]) {
+      const target = copyOf(ref);
+      const copy = target ? dest.lookup(target) : undefined;
+      if (!(copy instanceof PDFDict)) continue;
+      for (const key of ['V', 'DV', 'AS']) if (copy.has(N(key))) copy.set(N(key), N('Off'));
+      copy.delete(N('Opt'));
+    }
+  }
 }
 
 /**
@@ -224,4 +276,6 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
   const listed = listedAnnotations(dest, kept.map(({ ref }) => dest.lookup(ref, PDFDict)));
   carryForm(sourceDoc, newDoc, (ref) => copied.get(ref.tag), listed, keep);
   if (withdrawn.size > 0) replaceRefsEverywhere(newDoc, withdrawn);
+  const coveredPages = sourcePages.filter((_, i) => pictures.has(i)).map((page) => page.node);
+  forgetSplitPicks(src, dest, kept.map(({ page }) => page.node), coveredPages, (ref) => copied.get(ref.tag));
 }
