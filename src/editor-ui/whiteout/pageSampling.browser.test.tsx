@@ -92,7 +92,7 @@ describe('sampleRingColor', () => {
     expect(getImageData.mock.calls).toEqual([[0, 0, 300, 150]]);
   });
 
-  it('gives null when reading throws, there is no canvas or it has no size', async () => {
+  it('gives null when the page is unpainted, reading throws, there is no canvas or it has no size', async () => {
     const box = { left: 40, top: 40, width: 20, height: 20 };
     const tainted = ringCanvas();
     paint(tainted, 'rgb(1,2,3)', []);
@@ -102,11 +102,7 @@ describe('sampleRingColor', () => {
     expect(sampleRingColor(null, box)).toBeNull();
     expect(sampleRingColor(undefined, box)).toBeNull();
     expect(sampleRingColor(ringCanvas(0, 150), box)).toBeNull();
-  });
-
-  it('gives null when the page is unpainted', () => {
-    const canvas = ringCanvas();
-    expect(sampleRingColor(canvas, { left: 40, top: 40, width: 20, height: 20 })).toBeNull();
+    expect(sampleRingColor(ringCanvas(), box)).toBeNull();
   });
 });
 
