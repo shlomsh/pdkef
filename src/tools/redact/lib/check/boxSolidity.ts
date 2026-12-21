@@ -121,14 +121,14 @@ function toJpeg([r, g, b]: Rgb): Rgb {
 function isPainted(image: PageImage, x: number, y: number, own: Rgb, over: readonly Paint[], insetPx: number, tolerance: number): boolean {
   const offset = (y * image.width + x) * 4;
   const colour: Rgb = [image.data[offset]!, image.data[offset + 1]!, image.data[offset + 2]!];
-  // The marks whose edge runs through this pixel, down to the first one that covers it whole.
+  // The marks whose edge runs through this pixel, down to the first one that covers it whole; bottom one first.
   const edges: { paint: Rgb; depth: number }[] = [];
   let base = own;
   for (const { rgb, depthAt } of over) {
     // A pixel's centre, since the marks are measured from the pixel grid's corners.
     const depth = depthAt(x + 0.5, y + 0.5);
     if (depth >= insetPx) { base = rgb; break; }
-    if (depth > -insetPx) edges.push({ paint: toJpeg(rgb), depth });
+    if (depth > -insetPx) edges.unshift({ paint: toJpeg(rgb), depth });
   }
   if (edges.length === 0) return colour.every((value, channel) => Math.abs(value - base[channel]!) <= tolerance);
 
@@ -138,7 +138,7 @@ function isPainted(image: PageImage, x: number, y: number, own: Rgb, over: reado
     let high = low;
     // Bottom up, each mark hides some of what is under it: none of it 2 px outside its edge, all of it 2 px inside, and
     // at the edge itself anything between.
-    for (const { paint, depth } of edges.reverse()) {
+    for (const { paint, depth } of edges) {
       const least = Math.max(0, depth / insetPx);
       const most = Math.min(1, 1 + depth / insetPx);
       const mix = (under: number, share: number) => under + (paint[part]! - under) * share;
