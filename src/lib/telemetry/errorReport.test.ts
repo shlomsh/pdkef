@@ -636,6 +636,16 @@ describe('an earlier failure on the page travels with the next report', () => {
     at(45_000);
     expect(readPageContext().before).toEqual(['TypeError@first_cause:under_1m', 'NotReadableError@render_preview_page:under_10s']);
   });
+  it("never names a window error from outside our code (an extension's), which is not reported either", async () => {
+    const { reportError, resetErrorReportingForTests } = await import('./errorReport.ts');
+    resetErrorReportingForTests();
+    reportError('pdf_render', unreadable(), 'render_preview_page');
+    for (const noise of [null, 'x', Object.assign(new Error('ext'), { stack: 'Error\n    at f (chrome-extension://abc/x.js:1:1)' })]) {
+      reportError('uncaught', noise, 'window_error');
+    }
+    reportError('uncaught', errorAt('Ours.js:1:1'), 'window_error');
+    expect(readPageContext().before).toEqual(['NotReadableError@render_preview_page:under_10s', 'TypeError@window_error:under_10s']);
+  });
   it("never names an encrypted PDF, which is the person's file, not a failure", async () => {
     const { reportError, resetErrorReportingForTests } = await import('./errorReport.ts');
     resetErrorReportingForTests();

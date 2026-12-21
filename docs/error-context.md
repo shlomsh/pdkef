@@ -118,7 +118,8 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   page-wide, since a report has no file identity to match on.
 - Since PDK-170 a pdf.js open that runs out of time says what the network was doing (`codeLoadFacts.ts`): whether the
   code file it waited on had arrived and from where, its timings as bands, the browser's connection estimate and whether
-  the offline copy was downloading. A file still downloading has no Resource Timing entry (checked in Chromium), so
+  the offline copy was downloading. A file still downloading has no Resource Timing entry, and pdf.js's worker script
+  has one on the page once loaded (both checked in Chromium on 2026-12-21; Safari and Firefox not checked), so
   `code_wait=pending` means it had not arrived. On a first visit the offline copy is registered after a tool's code
   loads, so `sw_copy` keeps asking for two minutes. `sw_copy=installing` does not cover downloads the running worker
   makes for a tool added later. Waits on other chunks (a tool's own code) have no time limit yet, so nothing reports them.
