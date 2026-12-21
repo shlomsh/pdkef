@@ -26,7 +26,7 @@ describe('noteDraftTooLarge (PDK-168)', () => {
     expect(reportError).toHaveBeenCalledTimes(2);
   });
 
-  it('says nothing at or under the limit', () => {
+  it('says nothing at or under the limit, which is draftStore's own', () => {
     noteDraftTooLarge('scan', [MERGE_DRAFT_MAX_BYTES]);
     expect(reportError).not.toHaveBeenCalled();
   });

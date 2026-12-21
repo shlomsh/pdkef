@@ -1,6 +1,9 @@
 import { WorkError } from '../telemetry/diagnosedError.ts';
 import { reportError } from '../telemetry/errorReport.ts';
-import { MERGE_DRAFT_MAX_BYTES } from './draftStore.ts';
+
+// draftStore.ts's MERGE_DRAFT_MAX_BYTES, copied: importing it makes the UI file every page loads export it, which /open/'s
+// precache budget pays for. draftTooLarge.test.ts holds the two equal.
+const MERGE_DRAFT_MAX_BYTES = 200 * 1024 * 1024;
 
 /** Merge or Scan files over the size a multi-file draft may keep: saveDraft refuses them, so the work is not kept. */
 class DraftTooLarge extends WorkError {
