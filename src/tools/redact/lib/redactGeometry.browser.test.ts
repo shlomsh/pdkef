@@ -100,8 +100,10 @@ async function renderPage(page: PDFPageProxy): Promise<Pixels> {
   return { width: canvas.width, height: canvas.height, data: ctx.getImageData(0, 0, canvas.width, canvas.height).data };
 }
 
-type Colour = 'red' | 'green' | 'blue' | 'magenta';
+type Colour = 'red' | 'green' | 'blue' | 'magenta' | 'black' | 'grey';
 const IS: Record<Colour, (r: number, g: number, b: number) => boolean> = {
+  grey: (r, g, b) => r > 100 && r < 160 && Math.abs(r - g) < 12 && Math.abs(r - b) < 12,
+  black: (r, g, b) => r < 60 && g < 60 && b < 60,
   red: (r, g, b) => r > 150 && g < 110 && b < 110,
   green: (r, g, b) => g > 120 && r < 90 && b < 90,
   blue: (r, g, b) => b > 150 && r < 90 && g < 90,
@@ -178,8 +180,8 @@ describe('Redact on unusual page geometry (PDK-175)', () => {
       // Same size on paper: the saved page is the page as shown, upright.
       const unitBefore = originalPage.getViewport({ scale: 1 });
       const unitAfter = savedPage.getViewport({ scale: 1 });
-      expect(unitAfter.width).toBeCloseTo(unitBefore.width, 0);
-      expect(unitAfter.height).toBeCloseTo(unitBefore.height, 0);
+      expect(unitAfter.width).toBeCloseTo(unitBefore.width, 1);
+      expect(unitAfter.height).toBeCloseTo(unitBefore.height, 1);
 
       const after = await renderPage(savedPage);
       expect(inkBox(after, 'red'), 'no trace of the secret anywhere on the saved page').toBeNull();
@@ -188,13 +190,19 @@ describe('Redact on unusual page geometry (PDK-175)', () => {
       const blueAfter = inkBox(after, 'blue');
       expect(greenAfter, 'the marker beside the box survives').not.toBeNull();
       expect(blueAfter).not.toBeNull();
-      // The picture sits where the page was: both markers at the same percent position (within a pixel or two).
+      // The picture sits where the page was: both markers at the same percent position (measured under 0.08%).
       for (const [a, b] of [[greenBefore!, greenAfter!], [blueBefore!, blueAfter!]]) {
         const [ax, ay] = centre(a);
         const [bx, by] = centre(b);
-        expect(Math.abs(ax - bx)).toBeLessThan(0.5);
-        expect(Math.abs(ay - by)).toBeLessThan(0.5);
+        expect(Math.abs(ax - bx)).toBeLessThan(0.15);
+        expect(Math.abs(ay - by)).toBeLessThan(0.15);
       }
+      // The black box sits where it was drawn, edge for edge (one pixel here is about 0.1% of the page;
+      // measured offsets are under 0.09%, the anti-aliased rim being left out of the black).
+      const blackAfter = inkBox(after, 'black');
+      expect(blackAfter, 'the box is in the picture').not.toBeNull();
+      const edges = (b: { left: number; top: number; width: number; height: number }) => [b.left, b.top, b.left + b.width, b.top + b.height];
+      edges(blackAfter!).forEach((edge, i) => expect(Math.abs(edge - edges(box)[i])).toBeLessThan(0.15));
       expect((await savedPage.getTextContent()).items, 'a covered page keeps no text layer').toHaveLength(0);
 
       // The page without a box is copied as it was: same geometry, text intact.
@@ -239,6 +247,8 @@ describe('Redact brush and blur on a UserUnit page (PDK-175)', () => {
     if (userUnit !== 1) page.node.set(PDFName.of('UserUnit'), PDFNumber.of(userUnit));
     // A red bar 20pt tall on paper, for a 30pt whiteout brush to cover.
     page.drawRectangle({ x: 100 * k, y: 500 * k, width: 300 * k, height: 20 * k, color: rgb(1, 0, 0) });
+    // Grey bands 6pt above and below the bar, just out of the brush's reach: a brush too wide paints them out.
+    for (const y of [526, 486]) page.drawRectangle({ x: 100 * k, y: y * k, width: 300 * k, height: 8 * k, color: rgb(0.5, 0.5, 0.5) });
     // Small text under a short blur box (under the blur's 24pt floor, where the floor sets the radius).
     page.drawText('BLURME', { x: 100 * k, y: 300 * k, size: 14 * k, font, color: rgb(0, 0, 0) });
     return doc.save();
@@ -265,7 +275,7 @@ describe('Redact brush and blur on a UserUnit page (PDK-175)', () => {
     const bytes = await physicalTwin(userUnit);
     const { blob } = await redactPdf(bytes.buffer.slice(0) as ArrayBuffer, elements, () => {});
     const saved = await openPdf(new Uint8Array(await blob.arrayBuffer()));
-    return renderPage(await saved.getPage(1));
+    return { original: await renderPage(await (await openPdf(bytes)).getPage(1)), saved: await renderPage(await saved.getPage(1)) };
   }
 
   /** Mean absolute channel difference between two same-size renders, inside a page-percent box. */
@@ -287,12 +297,21 @@ describe('Redact brush and blur on a UserUnit page (PDK-175)', () => {
   }
 
   it('paints the same stroke and the same blur as on a UserUnit 1 page', async () => {
-    const plain = await exportAndRender(1);
-    const doubled = await exportAndRender(2);
+    const { original, saved: plain } = await exportAndRender(1);
+    const { saved: doubled } = await exportAndRender(2);
     expect([doubled.width, doubled.height]).toEqual([plain.width, plain.height]);
     expect(inkBox(plain, 'red'), 'the brush covers the bar on a plain page').toBeNull();
     expect(inkBox(doubled, 'red'), 'the brush covers the bar on a UserUnit 2 page').toBeNull();
-    // Measured 0: the two pictures are the same pixels. A blur measured in user units differs visibly.
-    expect(meanDiff(plain, doubled, elements[1])).toBeLessThan(2);
+    const [, blur] = elements;
+    // The stroke's reach and the grey bands beside it.
+    const strokeArea = { left: pct(80, 612), top: pct(252, 792), width: pct(340, 612), height: pct(60, 792) };
+    // Both bands survive beside the stroke on a plain page: from the lower band's foot to the upper band's top, 48pt.
+    expect(inkBox(plain, 'grey')?.height, 'the bands survive beside a plain stroke').toBeGreaterThan(pct(46, 792));
+    // The blur really changed the text, or two unblurred pages would match too.
+    expect(meanDiff(original, plain, blur)).toBeGreaterThan(10);
+    // Measured 0 for both: the two pictures are the same pixels, so the brush is no wider and the blur no
+    // stronger on the UserUnit 2 page.
+    expect(meanDiff(plain, doubled, strokeArea)).toBeLessThan(2);
+    expect(meanDiff(plain, doubled, blur)).toBeLessThan(2);
   });
 });
