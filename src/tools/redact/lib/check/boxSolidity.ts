@@ -138,7 +138,7 @@ function isPainted(image: PageImage, x: number, y: number, own: Rgb, over: reado
     let high = low;
     // Bottom up, each mark hides some of what is under it: none of it 2 px outside its edge, all of it 2 px inside, and
     // at the edge itself anything between.
-    for (const { paint, depth } of edges.toReversed()) {
+    for (const { paint, depth } of edges.reverse()) {
       const least = Math.max(0, depth / insetPx);
       const most = Math.min(1, 1 + depth / insetPx);
       const mix = (under: number, share: number) => under + (paint[part]! - under) * share;

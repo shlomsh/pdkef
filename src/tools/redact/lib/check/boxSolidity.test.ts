@@ -204,7 +204,7 @@ describe('boxSolidity', () => {
       expect(solid(image, [BLACKOUT_BOX, later])).toEqual([false, true]);
     });
 
-    it('a later mark of the same colour loosens nothing at its edge', () => {
+    it('a tint at the edge of a later mark of the same colour is still a gap', () => {
       const image = makeImage(WHITE);
       setPixel(image, 40, 30, [255, 255, 170]);
       expect(solid(image, [WHITEOUT_BOX, later])[0]).toBe(false);
