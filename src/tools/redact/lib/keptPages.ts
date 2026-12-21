@@ -1,6 +1,6 @@
 import { PDFArray, PDFDict, PDFName, PDFNull, PDFPage, PDFPageLeaf, PDFRef, PDFStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { isDestination, isGoTo, replaceRefsEverywhere } from './hiddenPages.ts';
-import { NAMED_CATEGORIES, categoryDict, keepsName, ownContents, pageContentStreams, usedNames } from './resourceNames.ts';
+import { NAMED_CATEGORIES, categoryDict, isPageNode, keepsName, ownContents, pageContentStreams, usedNames } from './resourceNames.ts';
 
 // PDK-176: copies the pages Redact keeps into the new document. pdf-lib's
 // `copyPages` follows every reference out of a page, so a link, a bead or a
@@ -24,8 +24,6 @@ const N = PDFName.of;
 const LEFT_BEHIND = Symbol('leftBehind');
 // A destination whose page was left behind, or a GoTo that lost its /D: it means nothing.
 const GONE = Symbol('gone');
-
-const isPageNode = (obj: PDFObject | undefined): boolean => obj instanceof PDFDict && (obj.get(N('Type')) === N('Page') || obj.get(N('Type')) === N('Pages'));
 
 type Copied = PDFObject | typeof LEFT_BEHIND | typeof GONE;
 

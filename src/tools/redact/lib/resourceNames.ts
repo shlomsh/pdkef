@@ -56,7 +56,10 @@ function inlineImageColourSpace(bytes: Uint8Array, token: Token, used: UsedNames
   const entries = tokenize(bytes.subarray(token.start + 2, end));
   entries.forEach((entry, i) => {
     const next = entries[i + 1];
-    if (entry.type === 'name' && (entry.value === 'CS' || entry.value === 'ColorSpace') && next?.type === 'name') add(used, 'ColorSpace', next.value);
+    if (entry.type !== 'name' || (entry.value !== 'CS' && entry.value !== 'ColorSpace')) return;
+    // A name, or an indexed space `[/I /Base hival lookup]` whose base may be a resource.
+    const named = next?.type === 'name' ? [next] : next?.type === 'array' ? next.value.filter((item) => item.type === 'name') : [];
+    for (const name of named) if (name.type === 'name') add(used, 'ColorSpace', name.value);
   });
 }
 
@@ -104,7 +107,8 @@ export function categoryDict(context: PDFContext, resources: PDFDict, category: 
   return dict instanceof PDFDict ? dict : undefined;
 }
 
-const isPageNode = (obj: PDFObject | undefined) => obj instanceof PDFDict && (obj.get(N('Type')) === N('Page') || obj.get(N('Type')) === N('Pages'));
+/** A page or a page tree node: never part of another page's content. */
+export const isPageNode = (obj: PDFObject | undefined): boolean => obj instanceof PDFDict && (obj.get(N('Type')) === N('Page') || obj.get(N('Type')) === N('Pages'));
 
 /** A Type3 font's glyph streams, when it draws from the resources of what uses it. */
 function inheritingGlyphs(context: PDFContext, font: PDFDict, seen: Set<PDFObject>): PDFStream[] {
@@ -133,7 +137,8 @@ function inheritingStreams(context: PDFContext, root: PDFObject, seen: Set<PDFOb
     if (obj instanceof PDFArray) stack.push(...obj.asArray());
     const dict = obj instanceof PDFStream ? obj.dict : obj;
     if (!(dict instanceof PDFDict) || dict.has(N('Resources'))) continue;
-    if (obj instanceof PDFStream && dict.get(N('Subtype')) === N('Form')) found.push(obj);
+    // A form, or a tiling pattern (it should bring resources; some producers leave them out).
+    if (obj instanceof PDFStream && (dict.get(N('Subtype')) === N('Form') || lookup(context, dict.get(N('PatternType')))?.toString() === '1')) found.push(obj);
     if (obj instanceof PDFDict) found.push(...inheritingGlyphs(context, obj, seen));
     for (const [key, entry] of dict.entries()) if (key !== N('Parent')) stack.push(entry);
   }
@@ -234,4 +239,3 @@ export function ownContents(context: PDFContext, value: PDFStream | PDFDict): PD
   if (value.has(N('Resources')) && value.get(N('Subtype')) === N('Type3')) return streamsIn(context, value.get(N('CharProcs')));
   return undefined;
 }
-

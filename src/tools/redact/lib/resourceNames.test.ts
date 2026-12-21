@@ -23,6 +23,7 @@ describe('contentNames', () => {
   it('reads a colour space named inside an inline image, and skips the image data', () => {
     expect(names('BI /W 1 /H 1 /CS /Indexed0 /BPC 8 ID \x00\x2fIm9 Do EI /Im2 Do')).toEqual({ ColorSpace: ['Indexed0'], XObject: ['Im2'] });
     expect(names('BI /Width 1 /Height 1 /ColorSpace /Cs1 /BitsPerComponent 8 ID \x00 EI')).toEqual({ ColorSpace: ['Cs1'] });
+    expect(names('BI /W 1 /H 1 /CS [/I /Cs2 1 <00ff>] /BPC 8 ID \x00 EI')).toEqual({ ColorSpace: ['Cs2', 'I'] });
   });
 
   it('ignores a name that is only an operand of an operator that draws nothing', () => {
@@ -52,6 +53,13 @@ describe('usedNames and undrawnNames', () => {
     const form = ctx.register(ctx.stream('/Im2 Do', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1], Resources: { XObject: { Im2: image('b') } } }));
     const resources = ctx.obj({ XObject: { Fm0: form, Im2: image('b') } }) as PDFDict;
     expect(undrawnNames(ctx, resources, usedNames(ctx, [ctx.stream('/Fm0 Do') as PDFStream], resources)!)).toEqual(['XObject/Im2']);
+  });
+
+  it('follows a tiling pattern with no resources of its own', async () => {
+    const { ctx, image } = await doc();
+    const pattern = ctx.register(ctx.stream('/Im1 Do', { PatternType: 1, PaintType: 1, TilingType: 1, BBox: [0, 0, 1, 1], XStep: 1, YStep: 1 }));
+    const resources = ctx.obj({ Pattern: { P1: pattern }, XObject: { Im1: image('a') } }) as PDFDict;
+    expect(undrawnNames(ctx, resources, usedNames(ctx, [ctx.stream('/Pattern cs /P1 scn 0 0 1 1 re f') as PDFStream], resources)!)).toEqual([]);
   });
 
   it('follows a Type3 font\'s glyphs when the font has no resources of its own', async () => {

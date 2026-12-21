@@ -16,7 +16,7 @@
  * Pure over a pdf-lib document the caller opened.
  */
 import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
-import { ownContents, pageContentStreams, undrawnNames, usedNames } from '../resourceNames.ts';
+import { isPageNode, ownContents, pageContentStreams, undrawnNames, usedNames } from '../resourceNames.ts';
 import type { SavedStructure } from './types.ts';
 
 const N = PDFName.of;
@@ -104,24 +104,32 @@ function listsUndrawn(context: PDFContext, contents: PDFStream[], resources: PDF
   return used === null || undrawnNames(context, dict, used).length > 0;
 }
 
-/** A kept page, or anything it reaches with resources of its own, that lists a resource nothing there draws. */
-function carriesUndrawn(doc: PDFDocument, pageIndex: number): boolean {
+/**
+ * A kept page, or anything it reaches with resources of its own, that lists a
+ * resource nothing there draws. `walk` is shared across pages: what another
+ * page reached was read then, and what it flagged flags this page too.
+ */
+function carriesUndrawn(doc: PDFDocument, pageIndex: number, walk: { seen: Set<PDFObject>; flagged: Set<PDFObject> }): boolean {
+  const { seen, flagged } = walk;
   const { context } = doc;
   const { node } = doc.getPage(pageIndex);
   if (listsUndrawn(context, pageContentStreams(context, node), node.Resources())) return true;
-  const seen = new Set<PDFObject>();
   const stack: PDFObject[] = node.entries().filter(([key]) => key !== N('Parent')).map(([, value]) => value);
   while (stack.length > 0) {
     const value = stack.pop()!;
     const obj = value instanceof PDFRef ? context.lookup(value) : value;
+    if (obj !== undefined && flagged.has(obj)) return true;
     if (obj === undefined || seen.has(obj)) continue;
     seen.add(obj);
     const dict = obj instanceof PDFStream ? obj.dict : obj;
     if (dict instanceof PDFDict) {
       // Another page is read on its own.
-      if (dict.get(N('Type')) === N('Page') || dict.get(N('Type')) === N('Pages')) continue;
+      if (isPageNode(dict)) continue;
       const contents = ownContents(context, obj as PDFStream | PDFDict);
-      if (contents && listsUndrawn(context, contents, dict.get(N('Resources')))) return true;
+      if (contents && listsUndrawn(context, contents, dict.get(N('Resources')))) {
+        flagged.add(obj);
+        return true;
+      }
       for (const [key, entry] of dict.entries()) if (key !== N('Parent')) stack.push(entry);
     } else if (obj instanceof PDFArray) {
       stack.push(...obj.asArray());
@@ -140,10 +148,9 @@ export function readSavedStructure(doc: PDFDocument, coveredPages: readonly numb
     .enumerateIndirectObjects()
     .filter(([ref, obj]) => obj instanceof PDFDict && obj.get(N('Type')) === N('Page') && !shown.has(ref.tag)).length;
   const pageCount = doc.getPageCount();
-  const notOnlyPicture = [...new Set(coveredPages)]
-    .filter((pageIndex) => pageIndex >= 0 && pageIndex < pageCount && !isPictureOnly(doc, pageIndex))
-    .sort((a, b) => a - b);
   const covered = new Set(coveredPages.filter((pageIndex) => pageIndex >= 0 && pageIndex < pageCount));
-  const undrawnParts = covered.size === 0 ? [] : doc.getPages().map((_, i) => i).filter((i) => !covered.has(i) && carriesUndrawn(doc, i));
+  const notOnlyPicture = [...covered].filter((pageIndex) => !isPictureOnly(doc, pageIndex)).sort((a, b) => a - b);
+  const walk = { seen: new Set<PDFObject>(), flagged: new Set<PDFObject>() };
+  const undrawnParts = covered.size === 0 ? [] : doc.getPages().map((_, i) => i).filter((i) => !covered.has(i) && carriesUndrawn(doc, i, walk));
   return { hiddenPages, notOnlyPicture, undrawnParts };
 }

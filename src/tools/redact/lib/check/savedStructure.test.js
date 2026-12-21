@@ -105,6 +105,18 @@ describe('readSavedStructure: what a kept page carries (PDK-178)', () => {
     expect(readSavedStructure(doc, [0]).undrawnParts).toEqual([1]);
   });
 
+  it('flags every kept page that draws a form carrying an undrawn picture', async () => {
+    const doc = await saved((d, _picture, text) => {
+      const ctx = d.context;
+      const fm = ctx.register(ctx.flateStream('', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1], Resources: { XObject: { Im9: secretImage(d) } } }));
+      for (const page of [text, d.addPage([300, 300])]) {
+        page.node.set(N('Resources'), ctx.obj({ XObject: { Fm0: fm } }));
+        page.node.set(N('Contents'), ctx.register(ctx.flateStream('/Fm0 Do')));
+      }
+    });
+    expect(readSavedStructure(doc, [0]).undrawnParts).toEqual([1, 2]);
+  });
+
   it('flags a kept page whose content cannot be read', async () => {
     const doc = await saved((d, _picture, text) => {
       text.node.addContentStream(d.context.register(d.context.stream('junk', { Filter: 'JBIG2Decode' })));
