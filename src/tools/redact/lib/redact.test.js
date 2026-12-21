@@ -11,6 +11,7 @@ import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { MAX_CANVAS_AREA, RASTER_SCALE } from '#editor/adapters/pdf/rasterPage.js';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 import { laterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
+import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 
 beforeAll(() => {
   pointAtLegacyWorker(pdfjs);
@@ -41,6 +42,29 @@ async function getPdfDocDetails(blob) {
   }
   await loadingTask.destroy();
   return { pageCount: pdf.numPages, pageTexts, pageSizes };
+}
+
+// The pdf.js page and document classes the export uses, so a test can watch every page it reads and lets go.
+async function pdfjsProtos() {
+  const lib = await getPdfjs();
+  const task = lib.getDocument({ data: new Uint8Array(fs.readFileSync(path.resolve(__dirname, '../../../lib/__fixtures__', 'num-5.pdf'))) });
+  const doc = await task.promise;
+  const protos = { doc: Object.getPrototypeOf(doc), page: Object.getPrototypeOf(await doc.getPage(1)) };
+  await task.destroy();
+  return protos;
+}
+
+// PDK-165: each covered page is let go once its picture is made, before the next page is read, so a long
+// export never holds every drawn page's parsed content at once.
+function expectEachPageLetGoBeforeTheNext(getPage, cleanup, pageNumbers) {
+  const reads = getPage.mock.calls.map(([n], i) => [n, getPage.mock.invocationCallOrder[i]]).filter(([n]) => pageNumbers.includes(n));
+  expect(reads.map(([n]) => n)).toEqual(pageNumbers);
+  expect(cleanup).toHaveBeenCalledTimes(pageNumbers.length);
+  const released = cleanup.mock.invocationCallOrder;
+  reads.forEach(([, readAt], i) => {
+    expect(released[i]).toBeGreaterThan(readAt);
+    if (reads[i + 1]) expect(released[i]).toBeLessThan(reads[i + 1][1]);
+  });
 }
 
 const JPEG_1X1_BASE64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
@@ -285,6 +309,20 @@ describe('redactPdf library integration with real fixtures', () => {
     expect(fillRectStyles).toContain('#ffffff');
   });
 
+  it('lets go of each covered page once its picture is made, before reading the next', async () => {
+    const protos = await pdfjsProtos();
+    const getPage = vi.spyOn(protos.doc, 'getPage');
+    const cleanup = vi.spyOn(protos.page, 'cleanup');
+    try {
+      const box = (pageIndex) => ({ id: `r${pageIndex}`, type: 'blackout', pageIndex, left: 10, top: 10, width: 30, height: 20, color: '#000000' });
+      await redactPdf(getFixtureFile('num-5.pdf'), [box(1), box(3)]);
+      expectEachPageLetGoBeforeTheNext(getPage, cleanup, [2, 4]);
+    } finally {
+      getPage.mockRestore();
+      cleanup.mockRestore();
+    }
+  });
+
   it('reports progress once per page, ending at 1', async () => {
     const file = getFixtureFile('num-5.pdf');
     const progressValues = [];
@@ -333,7 +371,7 @@ describe('redactPdf: brush strokes', () => {
     originalToDataURL = HTMLCanvasElement.prototype.toDataURL;
     originalGetContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.toDataURL = function toDataURL() {
-      calls.push({ canvas: this, op: 'encode' });
+      calls.push({ canvas: this, op: 'encode', width: this.width, height: this.height });
       return `data:image/jpeg;base64,${JPEG_1X1_BASE64}`;
     };
     HTMLCanvasElement.prototype.getContext = function getContext() {
@@ -396,8 +434,7 @@ describe('redactPdf: brush strokes', () => {
       { id: 'w', type: 'whiteout', pageIndex: 0, left: 10, top: 20, width: 30, height: 10, color: '#f7f1de', colorMode: 'auto' },
       whiteoutStroke({ pageIndex: 0 }),
     ]);
-    const page = calls.find((c) => c.op === 'encode').canvas;
-    const { width: W, height: H } = page;
+    const { canvas: page, width: W, height: H } = calls.find((c) => c.op === 'encode');
     const scale = W / 2000;
     expect(scale).toBeLessThan(RASTER_SCALE);
     expect(W * H).toBeLessThanOrEqual(MAX_CANVAS_AREA);
@@ -419,8 +456,7 @@ describe('redactPdf: brush strokes', () => {
     const { blob } = await redactPdf(getFixtureFile('num-5.pdf'), [
       { id: 'w', type: 'whiteout', pageIndex: 0, left: 10, top: 20, width: 30, height: 10, color: '#f7f1de', colorMode: 'auto' },
     ]);
-    const page = calls.find((c) => c.op === 'encode').canvas;
-    const { width: W, height: H } = page;
+    const { canvas: page, width: W, height: H } = calls.find((c) => c.op === 'encode');
     const fill = calls.find((c) => c.op === 'fillRect' && c.canvas === page && c.fillStyle === '#f7f1de');
     expect(fill).toBeTruthy();
     const [x, y, w, h] = fill.args;
@@ -505,18 +541,32 @@ describe('redactPdf: brush strokes', () => {
       }
       expect((await getPdfDocDetails(blob)).pageTexts).toEqual(['', '', '', '', '']);
       // The marks are painted, onto their own page only.
-      const pages = calls.filter((c) => c.op === 'encode').map((c) => c.canvas);
+      const encoded = calls.filter((c) => c.op === 'encode');
+      const pages = encoded.map((c) => c.canvas);
       expect(pages).toHaveLength(5);
       const blackouts = (canvas) => calls.filter((c) => c.canvas === canvas && c.op === 'fillRect' && c.fillStyle === '#000000');
       const marked = blackouts(pages[1]);
       expect(marked).toHaveLength(1);
       const [x, y, w, h] = marked[0].args;
-      // 10% / 10% of the page, 30% x 20% in size.
-      expect(x / pages[1].width).toBeCloseTo(0.1, 5);
-      expect(y / pages[1].height).toBeCloseTo(0.1, 5);
-      expect(w / pages[1].width).toBeCloseTo(0.3, 5);
-      expect(h / pages[1].height).toBeCloseTo(0.2, 5);
+      // 10% / 10% of the page, 30% x 20% in size, measured on the canvas as it was encoded.
+      expect(x / encoded[1].width).toBeCloseTo(0.1, 5);
+      expect(y / encoded[1].height).toBeCloseTo(0.1, 5);
+      expect(w / encoded[1].width).toBeCloseTo(0.3, 5);
+      expect(h / encoded[1].height).toBeCloseTo(0.2, 5);
       for (const i of [0, 2, 3, 4]) expect(blackouts(pages[i])).toHaveLength(0);
+    });
+
+    it('redactPdfAsPictures lets go of each page once its picture is made, before reading the next', async () => {
+      const protos = await pdfjsProtos();
+      const getPage = vi.spyOn(protos.doc, 'getPage');
+      const cleanup = vi.spyOn(protos.page, 'cleanup');
+      try {
+        await redactPdfAsPictures((await headerless()).buffer, []);
+        expectEachPageLetGoBeforeTheNext(getPage, cleanup, [1, 2, 3, 4, 5]);
+      } finally {
+        getPage.mockRestore();
+        cleanup.mockRestore();
+      }
     });
   });
 });

@@ -15,6 +15,7 @@ import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/ra
 import { strokeInPixels } from '#editor/model/strokeGeometry.ts';
 import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
 import { readColours } from './unreadColour.ts';
+import { withPage } from './withPage.ts';
 
 /** @typedef {import('./documentTraces.js').DetailEdits} DetailEdits */
 
@@ -247,8 +248,7 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   for (let i = 0; i < pageCount; i++) {
     const pageElements = elements.filter((el) => el.pageIndex === i);
     if (pageElements.length > 0) {
-      const pdfjsPage = await pdfjsDoc.getPage(i + 1);
-      covered.set(i, await flattenPage(pdfjsPage, pageElements, options.onColours));
+      covered.set(i, await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours)));
     }
     onProgress?.((i + 1) / pageCount);
     options.trace?.page(i + 1);
@@ -290,7 +290,7 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace, o
     trace?.phase('pages');
     for (let i = 0; i < pageCount; i++) {
       const pageElements = elements.filter((el) => el.pageIndex === i);
-      const page = await flattenPage(await pdfjsDoc.getPage(i + 1), pageElements, onColours);
+      const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours));
       await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
       onProgress?.((i + 1) / pageCount);
       trace?.page(i + 1);
