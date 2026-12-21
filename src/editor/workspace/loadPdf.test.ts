@@ -735,6 +735,38 @@ describe('loadPdf lifecycle', () => {
         expect(reportError).toHaveBeenCalledOnce();
       });
 
+      // PDK-177: a declined one was only a drop count, with nothing to say it was pdf.js, how long it took, or the network.
+      it('a reload that declines: the report names the pdf.js import, how long it waited, and the connection', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+        const connection = Object.getOwnPropertyDescriptor(navigator, 'connection');
+        Object.defineProperty(navigator, 'connection', { value: { effectiveType: '3g' }, configurable: true });
+        try {
+          vi.spyOn(console, 'error');
+          vi.mocked(reportError).mockClear();
+          let fail!: (error: unknown) => void;
+          // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the build moved on, which jsdom cannot show.
+          vi.mocked(getPdfjs).mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+          const { target } = listen(false);
+          const opened = loadPdf(options({ isOnline: () => true, chunkFailureTarget: target }));
+          vi.advanceTimersByTime(3_000);
+          fail(chunkFailure());
+          await opened;
+
+          expect(reportError).toHaveBeenCalledOnce();
+          const [area, error, step] = vi.mocked(reportError).mock.calls[0];
+          expect([area, step]).toEqual(['pdf_render', 'load_document']);
+          expect(error).toMatchObject({
+            name: 'PdfjsImportFailed',
+            facts: { failed_with: 'TypeError', stage: 'pdfjs_import', elapsed_ms: 3_000, slow_shown: false, code_wait: 'pending', net_type: '3g' },
+          });
+          expect((error as Error).cause).toMatchObject({ name: 'TypeError' });
+        } finally {
+          if (connection) Object.defineProperty(navigator, 'connection', connection);
+          else Reflect.deleteProperty(navigator, 'connection');
+          vi.useRealTimers();
+        }
+      });
+
       it('a damaged file is never handed over', async () => {
         vi.spyOn(console, 'error');
         // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a parse failure with a known message, without a fixture for it.

@@ -20,6 +20,7 @@ export function watchOpen(byteLength: number, restored = false) {
   const doc = globalThis.document;
   let hidden = doc.visibilityState === 'hidden';
   let received = false;
+  const startedAt = performance.now();
   const onChange = () => {
     if (doc.visibilityState === 'hidden') hidden = true;
   };
@@ -30,6 +31,8 @@ export function watchOpen(byteLength: number, restored = false) {
       recordStep('doc_data');
     },
     received: () => received,
+    /** How long since the open began (PDK-177). */
+    waitedMs: () => performance.now() - startedAt,
     stop: () => doc.removeEventListener('visibilitychange', onChange),
     facts: (bytesSent: boolean, online: boolean): OpenFacts => ({
       size: sizeBand(byteLength),

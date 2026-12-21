@@ -1,4 +1,4 @@
-import { DocumentError } from '../telemetry/diagnosedError.ts';
+import { CodeError, DocumentError } from '../telemetry/diagnosedError.ts';
 import type { Facts } from '../telemetry/diagnosedError.ts';
 
 /** Opening a PDF (pdf.js import, parse or permissions) hit its time limit. `purpose` is a code-shaped name for the caller. */
@@ -25,6 +25,17 @@ export class PdfOpenTimedOut extends DocumentError {
       },
       { limitMs },
     );
+  }
+}
+
+/**
+ * PDK-177: pdf.js's own code file did not load at a file open, and the reload path did not take it (a second failure
+ * inside its window, an export in flight). Ours, so the report has frames and says how long it waited and what the
+ * network was doing; the browser's own error stays its `cause`. The file was never read, so not a DocumentError.
+ */
+export class PdfjsImportFailed extends CodeError {
+  constructor(cause: Error, facts: Facts) {
+    super('PdfjsImportFailed', "pdf.js's code did not load", facts, { cause });
   }
 }
 

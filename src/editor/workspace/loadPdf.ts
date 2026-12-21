@@ -5,6 +5,8 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { classifyPdfOpen } from '#lib/pdf/pdfEncryption.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
+import { hasChunkLoadFailure } from '#lib/app/chunkLoadFailure.ts';
+import { errorName } from '#lib/telemetry/errorIdentity.ts';
 import { recordStep } from '#lib/telemetry/stepDiary.ts';
 import { disposePdfHandle } from './disposePdfHandle.ts';
 import { watchOpen } from './openFacts.ts';
@@ -12,7 +14,7 @@ import { watchReader } from './stallFacts.ts';
 import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import { visibleTimeout } from '#lib/telemetry/watchdog.ts';
-import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
+import { PdfjsImportFailed, PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { openFailed } from '#lib/pdf/fileFailed.ts';
 import { slowOpenReason, type SlowOpen } from '#lib/pdf/slowOpen.ts';
 
@@ -99,6 +101,20 @@ function reportSlowOpen(open: { bytes: number; stage: OpenStage; restored: boole
   const error = new PdfOpenTimedOut({ purpose: 'editor', limitMs: OPEN_LIMIT_MS, ...open }).add({ ...facts, ...network });
   recordStep('open_stall'); // before the report, so it carries this
   reportError('pdf_render', error, `load_timeout_${open.stage}`, { open: openFacts });
+}
+
+/**
+ * What a failed open is reported as. pdf.js's own code file that did not load is ours to name (PDK-177): left to
+ * `openFailed` it stays the browser's error, which has no frames of ours and is only counted, so nothing said it was
+ * pdf.js, how long the open waited, or what the network was doing.
+ */
+function failedOpen(error: unknown, open: { bytes: number; pages?: number; stage: OpenStage; restored: boolean; waitedMs: number; slowShown: boolean }) {
+  const { waitedMs, slowShown, ...file } = open;
+  if (open.stage !== 'pdfjs_import' || !(error instanceof Error) || !hasChunkLoadFailure(error)) return openFailed(error, file);
+  return new PdfjsImportFailed(error, {
+    failed_with: errorName(error), stage: open.stage, bytes: open.bytes, restored: open.restored,
+    elapsed_ms: Math.round(waitedMs), slow_shown: slowShown, ...codeLoadFacts('pdfjs'),
+  });
 }
 
 /**
@@ -251,7 +267,8 @@ export async function loadPdf({
       return;
     }
     recordStep('doc_err');
-    reportError('pdf_render', openFailed(error, { bytes: bytes.byteLength, pages: document?.numPages, stage, restored }), 'load_document');
+    const open = { bytes: bytes.byteLength, pages: document?.numPages, stage, restored, waitedMs: watch.waitedMs(), slowShown: slow };
+    reportError('pdf_render', failedOpen(error, open), 'load_document');
     console.error(error);
     fail(t.loadFailed);
   } finally {
