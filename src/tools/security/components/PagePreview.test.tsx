@@ -1,12 +1,16 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import PagePreview from './PagePreview.tsx';
 import { planPreview } from '../lib/previewPlan.js';
 import { realFile } from './securityTool.test-helper.tsx';
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
+
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 type Props = Parameters<typeof PagePreview>[0];
 type Plan = Props['plan'];
@@ -82,7 +86,11 @@ describe('PagePreview', () => {
     await show({ source: brokenPdf() });
     expect(busy()).toBe('true');
     await waitUntil(() => expect(busy()).toBeNull());
-    expect(await reports()).toMatchObject([{ area: 'pdf_render', step: 'render_security_preview', name: 'InvalidPDFException' }]);
+    expect(await reports()).toMatchObject([{ area: 'pdf_render', step: 'render_security_preview' }]);
+    // PDK-168: the report says how big the file was, in a band.
+    const reported = vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'render_security_preview').at(-1)?.[1];
+    expect(reported).toMatchObject({ name: 'PdfReadFailed' });
+    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb', failed_with: 'InvalidPDFException' });
     expect(container.querySelector('[data-page-frame] img')).toBeNull();
     expect(placeholderIcon()).toContain('lucide-file-text');
     expect(tag()?.textContent).toBe('Not protected');

@@ -1,11 +1,15 @@
 import fs from 'fs';
 import path from 'path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { PDFDocument, PDFName, PDFString, PDFHexString, PDFInvalidObject } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { unlockPdf, protectPdf, WrongPasswordError, SecurityError, UnreadablePdfError } from './security.js';
 import { laterRevisionLostPages, noRoot, withLaterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
+
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 describe('security.js', () => {
   function getFixtureFile(name = 'num-1.pdf') {
@@ -97,6 +101,18 @@ describe('security.js', () => {
 
     expect(await readWithPdfjs(unlocked)).toEqual(await readWithPdfjs(original));
   }, 30000);
+
+  it('reports a failed protect with the file size and page count in bands (PDK-168)', async () => {
+    const encrypt = vi.spyOn(PDFDocument.prototype, 'encrypt').mockImplementation(() => { throw new RangeError('boom'); });
+    try {
+      await expect(protectPdf(getFixtureFile(), 'pw')).rejects.toThrow(SecurityError);
+    } finally {
+      encrypt.mockRestore();
+    }
+    const reported = vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'protect').at(-1)?.[1];
+    expect(reported).toMatchObject({ name: 'PdfExportFailed' });
+    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb', pages: '1', failed_with: 'RangeError' });
+  });
 
   it('fails to protect an already encrypted PDF', async () => {
     const blob = await createEncryptedPdfBlob('secret');

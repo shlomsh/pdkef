@@ -5,6 +5,7 @@ import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { classifyOpenFailure, describeRunFailure } from './lib/openFailure.ts';
 import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { exportFailed, openFailed } from '#lib/pdf/fileFailed.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { useObjectUrls } from '#lib/output/useObjectUrls.js';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
@@ -121,7 +122,7 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
       if (kind === 'reloading') { run.settle(); backToEmpty(); return; }
       const wrongPassword = err instanceof WrongPasswordError;
       // A file that would not open wraps what pdf-lib threw; report that, it is the frame that says where.
-      if (!wrongPassword && kind === 'error') reportError('pdf_tool_run', err instanceof UnreadablePdfError && err.cause instanceof Error ? err.cause : err, sourceMode);
+      if (!wrongPassword && kind === 'error') reportError('pdf_tool_run', exportFailed(err instanceof UnreadablePdfError && err.cause instanceof Error ? err.cause : err, { bytes: sourceFile.size }), sourceMode);
       run.settle();
       setStatus('error');
       const failure = describeRunFailure(err, sourceMode, kind, { ...t, offline: OFFLINE_NOT_READY });
@@ -161,7 +162,7 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
       const kind = classifyOpenFailure(err, { online: isOnline(), target: chunkFailureTarget });
       if (kind === 'reloading') { run.settle(); backToEmpty(); return; }
       const offline = kind === 'offline';
-      if (!offline) reportError('pdf_tool_run', err, 'check_encryption');
+      if (!offline) reportError('pdf_tool_run', openFailed(err, { bytes: selectedFile.size }), 'check_encryption');
       run.settle();
       const message = offline ? OFFLINE_NOT_READY : t.openFailed;
       setReadError(message);

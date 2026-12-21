@@ -2,6 +2,7 @@ import { getPdfLib } from '#lib/pdf/pdfLib.js';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { exportFailed } from '#lib/pdf/fileFailed.ts';
 
 export class SecurityError extends Error {
   constructor(message, options) {
@@ -49,6 +50,16 @@ export async function unlockPdf(file, password) {
   return new Blob([unlockedBytes], { type: 'application/pdf' });
 }
 
+// The page count as a fact, or none: a metadata getter may throw, and a report must not.
+const pageCountOf = (doc) => {
+  try {
+    return { pages: doc.getPageCount() };
+  } catch {
+    // expected: a page count that cannot be read is left out of the report, which then says only what it knows
+    return {};
+  }
+};
+
 // Encrypts a PDF with a password and returns it as a Blob.
 export async function protectPdf(file, password) {
   const bytes = await file.arrayBuffer();
@@ -70,7 +81,7 @@ export async function protectPdf(file, password) {
     const protectedBytes = await pdfDoc.save();
     return new Blob([protectedBytes], { type: 'application/pdf' });
   } catch (err) {
-    reportError('pdf_tool_run', err, 'protect');
+    reportError('pdf_tool_run', exportFailed(err, { bytes: bytes.byteLength, ...pageCountOf(pdfDoc) }), 'protect');
     throw new SecurityError('Failed to protect the PDF.');
   }
 }

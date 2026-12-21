@@ -7,6 +7,8 @@ import { peekHandoff, readRecentFiles } from '#lib/drafts/draftStore.ts';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { recentActions } from '#lib/telemetry/actionTrail.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { protectPdf, unlockPdf, UnreadablePdfError } from './lib/security.js';
 import { BYTES, UNLOCK_PASSWORD, realFile, useSecurityTool, waitUntil } from './components/securityTool.test-helper.tsx';
 import { HeldFile } from '../../test/support/heldFile.ts';
@@ -14,6 +16,10 @@ import { mockNativeFileShare } from '../../test/support/mockFileShare.js';
 
 vi.mock('#lib/pdf/pdfEncryption.ts', { spy: true });
 vi.mock('./lib/security.js', { spy: true });
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+
+// PDK-168: what the last report under {step} carried, so a test can say it names the failure and the file's size band.
+const reportedUnder = (step: string) => vi.mocked(reportError).mock.calls.filter(([, , reportedStep]) => reportedStep === step).at(-1)?.[1];
 
 // A real file whose encryption reads as {kind} but whose "%PDF" header is broken, so opening it for real fails.
 const withBrokenHeader = (kind: 'needs-password' | 'owner-restricted') => {
@@ -60,6 +66,16 @@ describe('PdfSecurityTool', () => {
     expect(s.form()).toBeNull();
     expect(s.container.querySelector('[role="status"]')?.textContent).not.toContain('Checking file');
     expect(s.container.querySelector('[role="status"]')?.textContent).toContain('could not be read');
+  });
+
+  it('reports a failed encryption check with the file size in a band (PDK-168)', async () => {
+    const file = realFile('open');
+    file.arrayBuffer = () => Promise.reject(new ReferenceError('x is not defined'));
+    s.mount();
+    await s.load(file);
+    await s.harness.flush();
+    expect(reportedUnder('check_encryption')).toMatchObject({ name: 'PdfOpenFailed' });
+    expect(diagnosisOf(reportedUnder('check_encryption'))?.facts).toMatchObject({ bytes: 'under_1mb', failed_with: 'ReferenceError' });
   });
 
   it('does not count an unreadable file as a failed operation (DEBT-44)', async () => {
@@ -170,7 +186,9 @@ describe('PdfSecurityTool', () => {
     expect(s.text()).toContain('Something went wrong while unlocking this file. Please try again.');
     expect(s.text()).not.toContain('It may be damaged.');
     expect(s.harness.usageEvents('tool_operation_failed')).toMatchObject([{ properties: { tool: 'unlock' } }]);
-    expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'unlock', type: 'ReferenceError' }]);
+    expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'unlock' }]);
+    expect(reportedUnder('unlock')).toMatchObject({ name: 'PdfExportFailed' });
+    expect(diagnosisOf(reportedUnder('unlock'))?.facts).toMatchObject({ bytes: 'under_1mb', failed_with: 'ReferenceError' });
   });
 
   // MEM-44: the PDF engine chunk failing to load with no connection is not a bad file.
@@ -397,7 +415,7 @@ describe('PdfSecurityTool', () => {
       await s.load(withBrokenHeader('needs-password'));
       await s.submitPassword('whatever');
       expect(s.text()).toContain('This file could not be unlocked. It may be damaged.');
-      expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'unlock', name: 'MissingPDFHeaderError', stack: ['MissingPDFHeaderError.js:1:1'] }]);
+      expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'unlock', name: 'PdfExportFailed', stack: ['MissingPDFHeaderError.js:1:1'] }]);
     } finally {
       Error.prepareStackTrace = prepare;
     }
