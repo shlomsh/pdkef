@@ -475,6 +475,8 @@ describe('useMergeDraft', () => {
 
     expect(api(apiRef).draftSaveState).toBe('error');
     expect(await loadDraft('merge')).toBeNull();
+    // PDK-168: our own limit is never quiet in our reports.
+    expect(vi.mocked(reportError)).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'DraftTooLarge' }), 'draft_too_large');
   });
 
   describe('a source file that moved on disk', () => {

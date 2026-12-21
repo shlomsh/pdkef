@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'preact/hooks';
 import { deleteDraft, loadDraft, saveDraft } from '#lib/drafts/draftStore.ts';
+import { noteDraftTooLarge } from '#lib/drafts/draftTooLarge.ts';
 import { useDraftRestore, useDraftSave } from '#lib/drafts/useDraftLifecycle.ts';
 import { mimeTypeOf } from '#lib/handoff/fileKind.js';
 import { outputPageCount, type PlanEntry } from '#lib/pages/pagePlan.ts';
@@ -245,7 +246,10 @@ export function useMergeDraft({
       const { entries: e, plan: p, options: o, title: t, outputName: n } = latest.current;
       return e.length === 0 ? null : buildRecord(e, p, o, t, n);
     },
-    write: (record) => saveDraft(TOOL, record).then((saved) => saved === true),
+    write: (record) => {
+      noteDraftTooLarge(TOOL, record.files.map((file) => file.fileBytes.byteLength));
+      return saveDraft(TOOL, record).then((saved) => saved === true);
+    },
     errorStep: 'autosave_merge_draft',
     watchConflicts: true,
     // A restored set still hydrating is work on screen too: another tab's write concerns it.

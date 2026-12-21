@@ -3,9 +3,11 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportToolLifecycleEvent, resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { FILE_OPENED_EVENT, FILE_OPENED_KEY } from '#lib/appUpdate/engagement.ts';
+import { recordEnvironment } from '#lib/telemetry/environmentSteps.ts';
 import { useFileAccepted } from './useFileAccepted.ts';
 
 vi.mock('#lib/telemetry/productAnalytics.ts', { spy: true });
+vi.mock('#lib/telemetry/environmentSteps.ts', { spy: true });
 
 type Props = Parameters<typeof useFileAccepted>[0];
 
@@ -75,5 +77,13 @@ describe('useFileAccepted', () => {
     expect(opened()).toBe(false);
     expect(announced).toBe(0);
     expect(reportToolLifecycleEvent).not.toHaveBeenCalled();
+  });
+
+  // PDK-168: what the device had reaches a report from every tool, not only the editors and Merge.
+  it('notes the device facts once a file is in front of the person, in any tool', async () => {
+    await mount({ analyticsTool: undefined, hasFiles: false, file: null, multiple: false });
+    expect(recordEnvironment).not.toHaveBeenCalled();
+    await mount({ analyticsTool: undefined, hasFiles: true, file: pdf('a.pdf'), multiple: false });
+    expect(recordEnvironment).toHaveBeenCalled();
   });
 });

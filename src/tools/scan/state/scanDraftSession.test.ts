@@ -2,9 +2,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { loadDraft, readRecentFiles } from '#lib/drafts/draftStore.ts';
+import { loadDraft, readRecentFiles, MERGE_DRAFT_MAX_BYTES } from '#lib/drafts/draftStore.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { resetDraftTooLargeForTest } from '#lib/drafts/draftTooLarge.ts';
 import { newPage } from '../lib/scanPages.ts';
 import { ScanDraftSession } from './scanDraftSession.ts';
+
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 const settings = { pageSize: 'fit' as const, limit: 'none' as const, defaultFilter: 'document' as const, name: 'Scan 4 Nov 2026' };
 const page = (name: string) => newPage(new File([`photo ${name}`], name, { type: 'image/jpeg' }), 'document');
@@ -30,6 +34,18 @@ describe('ScanDraftSession', () => {
     expect(readRecentFiles().map((row) => [row.id, row.pageCount])).toEqual([[session.entryId, 2]]);
     const record = await loadDraft('scan-to-pdf');
     expect(record?.files?.map((f) => f.fileName)).toEqual(['a.jpg', 'b.jpg']);
+  });
+
+  // PDK-168: photos over the multi-file draft limit are not kept, and our report says so with their size.
+  it('reports photos over the draft limit instead of failing quietly', async () => {
+    resetDraftTooLargeForTest();
+    vi.mocked(reportError).mockClear();
+    const session = new ScanDraftSession();
+    const huge = page('huge.jpg');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a real 200MB photo would hold several copies in memory.
+    vi.spyOn(huge.file, 'arrayBuffer').mockResolvedValue({ byteLength: MERGE_DRAFT_MAX_BYTES + 1 } as ArrayBuffer);
+    expect(await session.save(snapshot(session, [huge]))).toBe(false);
+    expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'DraftTooLarge' }), 'draft_too_large');
   });
 
   it('does not write a snapshot it already holds', async () => {

@@ -1,3 +1,4 @@
+import { noteDraftTooLarge } from '#lib/drafts/draftTooLarge.ts';
 import { attachDraftPreview, deleteDraft, readCurrentEntryId, saveDraft, sourceIdForFiles } from '#lib/drafts/draftStore.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import {
@@ -61,6 +62,7 @@ export class ScanDraftSession {
         fileType: page.file.type || 'image/jpeg',
         fileBytes: await this.bytesOf(page.file),
       })));
+      noteDraftTooLarge(TOOL, files.map((file) => file.fileBytes.byteLength));
       // The id this write addresses, worked out here rather than read back from the pointer, which another
       // Scan tab may move between the write and the read (and this session would then supersede its scan).
       // The digests are cached per buffer, so saveDraft does not hash the photos twice.
