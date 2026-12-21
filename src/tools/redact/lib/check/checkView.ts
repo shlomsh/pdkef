@@ -4,7 +4,7 @@
  * component only renders this.
  */
 import { englishRedactMessages, type RedactMessages } from '../../messages.ts';
-import { picturePagesNote } from './checkCopy.ts';
+import { hasStructureFinding, picturePagesNote } from './checkCopy.ts';
 import type { SavedStructure, TermResult } from './types.ts';
 
 export interface CheckView {
@@ -28,7 +28,7 @@ export function checkView(input: {
 }, messages: RedactMessages = englishRedactMessages): CheckView {
   const { results, typed, pageCount, picturePages, unsolidPages, structure, detailsSurvived, hasNote } = input;
   const found = (list: TermResult[]) => list.some(({ findings }) => findings.length > 0);
-  const expanded = found(results) || found(typed) || unsolidPages.length > 0 || structure.hiddenPages > 0 || structure.notOnlyPicture.length > 0 || detailsSurvived > 0 || hasNote;
+  const expanded = found(results) || found(typed) || unsolidPages.length > 0 || hasStructureFinding(structure) || detailsSurvived > 0 || hasNote;
   const allPictures = pageCount > 0 && picturePages.length >= pageCount;
   const hasText = !allPictures;
 

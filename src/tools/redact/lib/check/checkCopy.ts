@@ -97,8 +97,14 @@ export function structureNotes(structure: SavedStructure, messages: RedactMessag
   if (structure.hiddenPages > 0) notes.push(messages.check.hiddenPage);
   const pages = structure.notOnlyPicture;
   if (pages.length > 0) notes.push(formatMessage(pages.length === 1 ? messages.check.notOnlyPictureOne : messages.check.notOnlyPictureMany, { pages: pageList(pages, messages) }));
+  const kept = structure.undrawnParts;
+  if (kept.length > 0) notes.push(formatMessage(kept.length === 1 ? messages.check.undrawnPartsOne : messages.check.undrawnPartsMany, { pages: pageList(kept, messages) }));
   return notes;
 }
+
+/** Whether the saved file's shape is wrong in any way `structureNotes` names. */
+export const hasStructureFinding = (structure: SavedStructure): boolean =>
+  structure.hiddenPages > 0 || structure.notOnlyPicture.length > 0 || structure.undrawnParts.length > 0;
 
 /** RED-59: the file's details are the person's to keep, alter or delete. These four take a summary or labels. */
 export const detailsChangedText = (summary: string, messages: RedactMessages = englishRedactMessages) => formatMessage(messages.details.changed, { summary });

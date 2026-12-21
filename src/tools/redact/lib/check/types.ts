@@ -76,6 +76,8 @@ export interface SavedStructure {
   hiddenPages: number;
   /** Covered pages, zero-based and sorted, that draw more than their one picture. */
   notOnlyPicture: number[];
+  /** PDK-178: kept pages, zero-based and sorted, whose resources (or a form's they reach) list a part their content never draws. Read only when some page was saved as a picture. */
+  undrawnParts: number[];
 }
 
 export type Finding =

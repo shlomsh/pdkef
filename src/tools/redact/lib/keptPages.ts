@@ -1,5 +1,6 @@
 import { PDFArray, PDFDict, PDFName, PDFNull, PDFPage, PDFPageLeaf, PDFRef, PDFStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { isDestination, isGoTo, replaceRefsEverywhere } from './hiddenPages.ts';
+import { NAMED_CATEGORIES, categoryDict, keepsName, ownContents, pageContentStreams, usedNames } from './resourceNames.ts';
 
 // PDK-176: copies the pages Redact keeps into the new document. pdf-lib's
 // `copyPages` follows every reference out of a page, so a link, a bead or a
@@ -11,6 +12,13 @@ import { isDestination, isGoTo, replaceRefsEverywhere } from './hiddenPages.ts';
 // the source's page list, are left behind, and taken out of the array or
 // dictionary that named them (a field's /Kids keeps its other widgets). A form
 // field whose widgets were all left behind goes with them, value and all.
+//
+// PDK-178: a resource dictionary is copied with only the names the content
+// that owns it draws (a page, a form, an appearance, a Type3 font), so a
+// dictionary a kept page shares with a covered page, inherited from the page
+// tree or the same one on both, leaves the covered page's pictures and forms
+// behind. Each owner gets its own copy: two kept pages sharing one dictionary
+// draw different names.
 
 const N = PDFName.of;
 const LEFT_BEHIND = Symbol('leftBehind');
@@ -81,24 +89,52 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
   };
 
   /** `to` may start as a shallow clone of `from` (a stream's dict), so an entry left behind is deleted, not skipped. */
-  const copyEntries = (from: PDFDict, to: PDFDict): void => {
+  const copyEntries = (from: PDFDict, to: PDFDict, contents?: PDFStream[]): void => {
     for (const [key, value] of from.entries()) {
-      const next = copy(value);
+      const next = key === N('Resources') && contents ? copyResources(value, contents) : copy(value);
       if (next === LEFT_BEHIND || next === GONE) to.delete(key);
       else to.set(key, next);
     }
+  };
+
+  /**
+   * A new dictionary holding only what `contents` draws from `resources`.
+   * Content that cannot be read keeps them all (the saved-file check flags that page).
+   */
+  const copyResources = (resources: PDFObject, contents: PDFStream[]): Copied => {
+    const dict = src.lookup(resources);
+    const used = dict instanceof PDFDict ? usedNames(src, contents, dict) : null;
+    if (!(dict instanceof PDFDict) || !used) return copy(resources);
+    const out = PDFDict.withContext(dest);
+    for (const [key, value] of dict.entries()) {
+      const category = key.decodeText();
+      const entries = (NAMED_CATEGORIES as readonly string[]).includes(category) ? categoryDict(src, dict, category) : undefined;
+      if (!entries) {
+        const next = copy(value);
+        if (next !== LEFT_BEHIND && next !== GONE) out.set(key, next);
+        continue;
+      }
+      const kept = PDFDict.withContext(dest);
+      for (const [name, entry] of entries.entries()) {
+        if (!keepsName(used, category, name.decodeText())) continue;
+        const next = copy(entry);
+        if (next !== LEFT_BEHIND && next !== GONE) kept.set(name, next);
+      }
+      if (kept.keys().length > 0) out.set(key, kept);
+    }
+    return out;
   };
 
   const copy = (value: PDFObject): Copied => {
     if (value instanceof PDFRef) return copyRef(value);
     if (value instanceof PDFStream) {
       const stream = value.clone(dest);
-      copyEntries(value.dict, stream.dict);
+      copyEntries(value.dict, stream.dict, ownContents(src, value));
       return stream;
     }
     if (value instanceof PDFDict) {
       const dict = PDFDict.withContext(dest);
-      copyEntries(value, dict);
+      copyEntries(value, dict, ownContents(src, value));
       // A form field (it has a name or a type) whose every widget or sub-field was left behind.
       const isField = value.has(N('T')) || value.has(N('FT'));
       if (isField && size(src, value.get(N('Kids'))) > 0 && size(dest, dict.get(N('Kids'))) === 0) return LEFT_BEHIND;
@@ -130,7 +166,7 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
       if (!source.has(key) && value !== undefined) source.set(key, value);
     }
     source.delete(N('Parent'));
-    copyEntries(source, node);
+    copyEntries(source, node, pageContentStreams(src, source));
     dest.assign(ref, node);
     newDoc.insertPage(index, PDFPage.of(node, ref, newDoc));
   }

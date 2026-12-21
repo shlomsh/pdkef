@@ -7,11 +7,16 @@
  *   covered page once carried that page's original, out of the page list);
  * - each covered page draws one picture and nothing else: no text, no other
  *   drawing, no annotation, no resource beyond the picture, no page entry
- *   that could hold a copy (a thumbnail, page actions).
+ *   that could hold a copy (a thumbnail, page actions);
+ * - PDK-178: when some page was saved as a picture, each kept page, and each
+ *   form, appearance or Type3 font it reaches, lists in its resources only
+ *   what its content draws (a dictionary shared with a covered page once
+ *   carried that page's pictures along, out of sight).
  *
  * Pure over a pdf-lib document the caller opened.
  */
-import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFStream, decodePDFRawStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { ownContents, pageContentStreams, undrawnNames, usedNames } from '../resourceNames.ts';
 import type { SavedStructure } from './types.ts';
 
 const N = PDFName.of;
@@ -91,6 +96,40 @@ function isPictureOnly(doc: PDFDocument, pageIndex: number): boolean {
   return picture instanceof PDFStream && picture.dict.get(N('Subtype')) === N('Image');
 }
 
+/** Whether `resources` list something `contents` never draws, or the contents cannot be read. */
+function listsUndrawn(context: PDFContext, contents: PDFStream[], resources: PDFObject | undefined): boolean {
+  const dict = resources === undefined ? undefined : context.lookup(resources);
+  if (!(dict instanceof PDFDict)) return false;
+  const used = usedNames(context, contents, dict);
+  return used === null || undrawnNames(context, dict, used).length > 0;
+}
+
+/** A kept page, or anything it reaches with resources of its own, that lists a resource nothing there draws. */
+function carriesUndrawn(doc: PDFDocument, pageIndex: number): boolean {
+  const { context } = doc;
+  const { node } = doc.getPage(pageIndex);
+  if (listsUndrawn(context, pageContentStreams(context, node), node.Resources())) return true;
+  const seen = new Set<PDFObject>();
+  const stack: PDFObject[] = node.entries().filter(([key]) => key !== N('Parent')).map(([, value]) => value);
+  while (stack.length > 0) {
+    const value = stack.pop()!;
+    const obj = value instanceof PDFRef ? context.lookup(value) : value;
+    if (obj === undefined || seen.has(obj)) continue;
+    seen.add(obj);
+    const dict = obj instanceof PDFStream ? obj.dict : obj;
+    if (dict instanceof PDFDict) {
+      // Another page is read on its own.
+      if (dict.get(N('Type')) === N('Page') || dict.get(N('Type')) === N('Pages')) continue;
+      const contents = ownContents(context, obj as PDFStream | PDFDict);
+      if (contents && listsUndrawn(context, contents, dict.get(N('Resources')))) return true;
+      for (const [key, entry] of dict.entries()) if (key !== N('Parent')) stack.push(entry);
+    } else if (obj instanceof PDFArray) {
+      stack.push(...obj.asArray());
+    }
+  }
+  return false;
+}
+
 /**
  * @param doc the saved file
  * @param coveredPages zero-based pages the export saved as pictures; any past the end are ignored
@@ -104,5 +143,7 @@ export function readSavedStructure(doc: PDFDocument, coveredPages: readonly numb
   const notOnlyPicture = [...new Set(coveredPages)]
     .filter((pageIndex) => pageIndex >= 0 && pageIndex < pageCount && !isPictureOnly(doc, pageIndex))
     .sort((a, b) => a - b);
-  return { hiddenPages, notOnlyPicture };
+  const covered = new Set(coveredPages.filter((pageIndex) => pageIndex >= 0 && pageIndex < pageCount));
+  const undrawnParts = covered.size === 0 ? [] : doc.getPages().map((_, i) => i).filter((i) => !covered.has(i) && carriesUndrawn(doc, i));
+  return { hiddenPages, notOnlyPicture, undrawnParts };
 }

@@ -234,6 +234,9 @@ export interface CheckMessages {
   hiddenPage: string;
   notOnlyPictureOne: string;
   notOnlyPictureMany: string;
+  /** PDK-178: a kept page whose resources list a part its content never draws. */
+  undrawnPartsOne: string;
+  undrawnPartsMany: string;
 }
 
 export interface DetailsMessages {
@@ -525,6 +528,8 @@ export const englishRedactMessages: RedactMessages = {
     hiddenPage: "The saved file holds a page no viewer shows. Don't share this copy.",
     notOnlyPictureOne: "Page {pages} in the saved file holds more than its picture. Don't share this copy.",
     notOnlyPictureMany: "Pages {pages} in the saved file hold more than their pictures. Don't share this copy.",
+    undrawnPartsOne: "Page {pages} in the saved file carries a picture or part it never shows. Don't share this copy.",
+    undrawnPartsMany: "Pages {pages} in the saved file carry pictures or parts they never show. Don't share this copy.",
   },
   details: {
     title: 'Details',

@@ -31,7 +31,7 @@ describe('readSavedStructure', () => {
     p2.node.set(N('Annots'), source.context.obj([link]));
     const loaded = await reload(source);
     const out = await PDFDocument.load(await assemble(loaded, new Map([[0, { jpeg: JPEG, width: 300, height: 300 }]])), { updateMetadata: false });
-    expect(readSavedStructure(out, [0])).toEqual({ hiddenPages: 0, notOnlyPicture: [] });
+    expect(readSavedStructure(out, [0])).toEqual({ hiddenPages: 0, notOnlyPicture: [], undrawnParts: [] });
   });
 
   it('counts a page object outside the page list, reached from a link or reached from nothing', async () => {
@@ -82,5 +82,40 @@ describe('readSavedStructure', () => {
     expect(readSavedStructure(doc, [1]).notOnlyPicture).toEqual([1]);
     expect(readSavedStructure(doc, []).notOnlyPicture).toEqual([]);
     expect(readSavedStructure(doc, [5]).notOnlyPicture).toEqual([]);
+  });
+});
+
+describe('readSavedStructure: what a kept page carries (PDK-178)', () => {
+  const secretImage = (d) => d.context.register(d.context.stream('x', { Type: 'XObject', Subtype: 'Image', Width: 1, Height: 1, ColorSpace: 'DeviceGray', BitsPerComponent: 8 }));
+
+  it('flags a kept page whose resources list a picture its content never draws', async () => {
+    const doc = await saved((d, _picture, text) => {
+      text.node.Resources().set(N('XObject'), d.context.obj({ Im9: secretImage(d) }));
+    });
+    expect(readSavedStructure(doc, [0]).undrawnParts).toEqual([1]);
+  });
+
+  it('flags it through a form the kept page draws, whose own resources carry the picture', async () => {
+    const doc = await saved((d, _picture, text) => {
+      const ctx = d.context;
+      const fm = ctx.register(ctx.flateStream('', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1], Resources: { XObject: { Im9: secretImage(d) } } }));
+      text.node.Resources().set(N('XObject'), ctx.obj({ Fm0: fm }));
+      text.node.addContentStream(ctx.register(ctx.flateStream('/Fm0 Do')));
+    });
+    expect(readSavedStructure(doc, [0]).undrawnParts).toEqual([1]);
+  });
+
+  it('flags a kept page whose content cannot be read', async () => {
+    const doc = await saved((d, _picture, text) => {
+      text.node.addContentStream(d.context.register(d.context.stream('junk', { Filter: 'JBIG2Decode' })));
+    });
+    expect(readSavedStructure(doc, [0]).undrawnParts).toEqual([1]);
+  });
+
+  it('reads kept pages only when some page was saved as a picture', async () => {
+    const doc = await saved((d, _picture, text) => {
+      text.node.Resources().set(N('XObject'), d.context.obj({ Im9: secretImage(d) }));
+    });
+    expect(readSavedStructure(doc, []).undrawnParts).toEqual([]);
   });
 });

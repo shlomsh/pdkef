@@ -10,7 +10,7 @@ const result = (label: string, findings: Finding[] = []): TermResult => ({
   term: { label, source: 'covered', finder: () => [] },
   findings,
 });
-const base = { results: [], typed: [], pageCount: 2, picturePages: [], unsolidPages: [], structure: { hiddenPages: 0, notOnlyPicture: [] }, detailsSurvived: 0, hasNote: false };
+const base = { results: [], typed: [], pageCount: 2, picturePages: [], unsolidPages: [], structure: { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [] }, detailsSurvived: 0, hasNote: false };
 
 describe('checkView', () => {
   it('is closed with the all-clear line when nothing was found', () => {
@@ -28,8 +28,9 @@ describe('checkView', () => {
     expect(checkView({ ...base, results: [result('A', [{ kind: 'in-text', pageIndex: 0 }])] }).expanded).toBe(true);
     expect(checkView({ ...base, typed: [result('A', [{ kind: 'in-text', pageIndex: 0 }])] }).expanded).toBe(true);
     expect(checkView({ ...base, unsolidPages: [0] }).expanded).toBe(true);
-    expect(checkView({ ...base, structure: { hiddenPages: 1, notOnlyPicture: [] } }).expanded).toBe(true);
-    expect(checkView({ ...base, structure: { hiddenPages: 0, notOnlyPicture: [0] } }).expanded).toBe(true);
+    expect(checkView({ ...base, structure: { hiddenPages: 1, notOnlyPicture: [], undrawnParts: [] } }).expanded).toBe(true);
+    expect(checkView({ ...base, structure: { hiddenPages: 0, notOnlyPicture: [0], undrawnParts: [] } }).expanded).toBe(true);
+    expect(checkView({ ...base, structure: { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [1] } }).expanded).toBe(true);
     expect(checkView({ ...base, detailsSurvived: 1 }).expanded).toBe(true);
     expect(checkView({ ...base, hasNote: true }).expanded).toBe(true);
   });
