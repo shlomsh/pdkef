@@ -1,4 +1,5 @@
-import { groupMembers, duplicateGroup, isRepeated, repeatCopies } from '../lib/repeatGroup.ts';
+import { useMemo } from 'preact/hooks';
+import { groupMembers, duplicateGroup, groupKey, repeatedKeys, repeatCopies } from '../lib/repeatGroup.ts';
 import { withoutFindSet } from '../lib/findSet.ts';
 import { linkedChanges, linkMembers, type LinkedElement, type LinkKind } from '../lib/links.ts';
 import type { RedactCommands } from './useRedactCommands.ts';
@@ -54,6 +55,18 @@ export default function useLinkedBoxes<T extends LinkedElement>(
 ): UseLinkedBoxesResult<T> {
   const { elements, numPages, uniqueId, commands, select, derive } = deps;
   const t = useRedactMessages();
+  // PDK-171: built once per elements array, so one page's menu costs its own
+  // boxes, not a scan of the whole document per box.
+  const { byPage, repeated } = useMemo(() => {
+    const pages = new Map<number, T[]>();
+    for (const el of elements) {
+      const list = pages.get(el.pageIndex);
+      if (list) list.push(el);
+      else pages.set(el.pageIndex, [el]);
+    }
+    return { byPage: pages, repeated: repeatedKeys(elements) };
+  }, [elements]);
+  const isRepeatedBox = (el: T) => repeated.has(groupKey(el));
   const withDerived = (element: T): T => (derive ? { ...element, ...derive(element, element) } : element);
 
   // RED-03: a linked box's edit reaches every member of its repeat group.
@@ -140,8 +153,7 @@ export default function useLinkedBoxes<T extends LinkedElement>(
   // RED-03: `keepRepeated` clears only the page's own boxes and leaves any
   // box repeated on other pages in place, with its set intact.
   const clearPage = (pageIndex: number, { keepRepeated = false } = {}) => {
-    const clears = (el: T) => el.pageIndex === pageIndex && !(keepRepeated && isRepeated(elements, el));
-    const removed = elements.filter(clears);
+    const removed = (byPage.get(pageIndex) ?? []).filter((el) => !(keepRepeated && isRepeatedBox(el)));
     if (removed.length === 0) return;
     const description = formatMessage(removed.length === 1 ? t.linked.clearedOne : t.linked.clearedMany, { count: removed.length, page: pageIndex + 1 });
     commands.remove(new Set(removed.map((el) => el.id)), { type: 'CLEAR_PAGE', description, pageIndex });
@@ -150,9 +162,9 @@ export default function useLinkedBoxes<T extends LinkedElement>(
   // RED-03: Clear page asks only when the page holds a repeated box, so a
   // copy never disappears from its set without the person choosing it.
   const clearPageOptions = (pageIndex: number): ToolbarMenuItem[] | undefined => {
-    const onPage = elements.filter(el => el.pageIndex === pageIndex);
-    if (!onPage.some(el => isRepeated(elements, el))) return undefined;
-    const ownBoxes = onPage.some(el => !isRepeated(elements, el));
+    const onPage = byPage.get(pageIndex) ?? [];
+    if (!onPage.some(isRepeatedBox)) return undefined;
+    const ownBoxes = onPage.some(el => !isRepeatedBox(el));
     return [
       ...(ownBoxes
         ? [{ label: t.keepRepeated, onSelect: () => clearPage(pageIndex, { keepRepeated: true }), attrs: { 'data-editor-clear-keep-repeated': true } }]

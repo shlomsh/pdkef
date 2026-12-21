@@ -53,12 +53,13 @@ export default function ElementResizers({ element, isActive, onResizeStart, mess
    * 10px)` fallback is what makes that a no-op. */
   style?: Record<string, string>;
 }) {
-  const t: SignMessages = { ...englishSignMessages, ...messages };
-  const { handles } = getElementDefinition(element.type).resizeBehavior;
-
   // Line endpoints remain available without selection so the SVG's hit target
   // can select and then adjust either endpoint, matching the prior behavior.
+  // PDK-171: bail before the message copy and registry read, 15,000 boxes render this.
   if (!isActive && element.type !== 'line') return null;
+
+  const t: SignMessages = { ...englishSignMessages, ...messages };
+  const { handles } = getElementDefinition(element.type).resizeBehavior;
 
   return (
     <>

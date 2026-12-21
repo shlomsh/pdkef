@@ -5,6 +5,9 @@ import type { FinishFacts, FinishPhase } from '../lib/finishState.ts';
 import { pictureTypeOf } from '../lib/pictureType.ts';
 import useFinishStrip from './useFinishStrip.ts';
 
+/** PDK-171: the facts state knows; the live percent is added by the two places that show it (useExportProgress). */
+type StaticFinishFacts = Omit<FinishFacts, 'progress'>;
+
 /**
  * RED-36: everything the finish row and the status line say, from state that
  * already exists. A page with any box is saved as a picture; a page with only
@@ -17,12 +20,11 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   buildForDrive: () => Promise<{ blob: Blob; fileName: string } | null>;
 }) {
   const { elements } = state.edits;
-  const { file, numPages, progress } = state.document;
+  const { file, numPages } = state.document;
   const { exportedForHandoff } = state.finish;
   const finishPhase: FinishPhase = finishPhaseOf(state);
-  const finishFacts: FinishFacts = {
+  const finishFacts: StaticFinishFacts = {
     phase: finishPhase,
-    progress,
     fileName: exportedForHandoff?.name ?? (file ? outputFileName : ''),
     pageCount: numPages,
     picturePages: new Set(elements.filter((el) => el.type !== 'delete').map((el) => el.pageIndex)).size,

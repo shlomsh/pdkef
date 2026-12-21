@@ -414,3 +414,44 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     expect(currentState.document.errorDetail).toBeNull();
   });
 });
+
+describe('useRedactExport progress (PDK-171)', () => {
+  let container = document.createElement('div');
+  let api: ReturnType<typeof useRedactExport>;
+  let dispatchAction: (action: RedactAction) => void = () => {};
+  const seen: RedactAction[] = [];
+
+  function Probe() {
+    const [state, rawDispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
+    const dispatch = (action: RedactAction) => { seen.push(action); rawDispatch(action); };
+    dispatchAction = dispatch;
+    api = useRedactExport({ state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => new TextEncoder().encode('%PDF-source').buffer });
+    return null;
+  }
+
+  afterEach(() => {
+    act(() => render(null, container));
+    container.remove();
+    container = document.createElement('div');
+    vi.mocked(buildRedactedFile).mockReset();
+    seen.length = 0;
+  });
+
+  it('a 300-page export dispatches no progress action: the ticker lives outside the reducer', async () => {
+    document.body.appendChild(container);
+    act(() => render(<Probe />, container));
+    act(() => dispatchAction({
+      type: 'FILE_INITIALIZED', file: new File(['%PDF-source'], 'big.pdf', { type: 'application/pdf' }), restored: false,
+      elements: [box], past: [], carried: undefined, brush: { mode: 'box', size: 12 }, activeColor: '#ffffff', activeBlurStrength: 0.3,
+    }));
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the per-page progress calls need 300 real pages; the real build runs in buildRedactedFile.test.ts
+    vi.mocked(buildRedactedFile).mockImplementation(async ({ onProgress }) => {
+      for (let i = 1; i <= 300; i++) onProgress(i / 300);
+      return new Blob(['%PDF-redacted'], { type: 'application/pdf' });
+    });
+    seen.length = 0;
+    await act(async () => { await api.handleSavePdf('share'); });
+    expect(seen.filter((a) => (a.type as string) === 'EXPORT_PROGRESS')).toEqual([]);
+    expect(api.progress.get()).toBe(1);
+  });
+});

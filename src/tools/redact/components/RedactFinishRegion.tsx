@@ -6,6 +6,7 @@ import type useRedactExport from '../hooks/useRedactExport.ts';
 import { changesPieces, detailsSummary } from '../lib/details/describeDetails.ts';
 import { DetailsFooter } from './details/DetailsFooter.tsx';
 import RedactPicturesDialog from './RedactPicturesDialog.tsx';
+import useExportProgress from '../hooks/useExportProgress.ts';
 import RedactFinish from './RedactFinish.tsx';
 import SavedFileCheck from './SavedFileCheck.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
@@ -22,6 +23,8 @@ export default function RedactFinishRegion({ state, exp, finish, details, rating
   const t = useRedactMessages();
   const { rows, savedCheck } = details;
   const { errorDetail } = state.document;
+  // PDK-171: the percent lives outside the reducer; only this region re-renders on it.
+  const facts = { ...finish.finishFacts, progress: useExportProgress(exp.progress) };
   return (
     <>
       <DetailsFooter summary={detailsSummary(rows, state.edits.details, t)} onReview={details.openDetails} reading={details.traces === null} unavailable={state.document.picturesOnly} />
@@ -31,7 +34,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, rating
           Sign it. The export error and the saved-file check sit under it,
           where the result is. */}
       <RedactFinish
-        facts={finish.finishFacts}
+        facts={facts}
         canShare={exp.canSharePdf}
         shareReady={exp.shareReady}
         onDownload={exp.handleDownloadPdf}

@@ -68,7 +68,7 @@ describe('loading a file', () => {
     expect(s.tool.activeStyle).toBeNull();
     expect(s.selection).toEqual({ activeBoxId: null, selectedBoxId: null });
     expect(s.document).toMatchObject({
-      file, pdfDocument: null, numPages: 0, errorDetail: null, progress: 0,
+      file, pdfDocument: null, numPages: 0, errorDetail: null,
       exportCancelled: false, showWelcomeTip: false, restoredWithWork: true,
     });
     expect(s.tool).toMatchObject({ carried: { whiteoutColor: '#ff0000' }, brush: { mode: 'brush', size: 30 }, activeColor: '#ff0000', activeBlurStrength: 0.9 });
@@ -409,15 +409,9 @@ describe('exporting', () => {
     let s = redactReducer(fresh(), { type: 'EXPORT_FAILED', detail: 'bad', announcement: 'x' });
     s = run(s, { type: 'EXPORT_CANCELLED', announcement: 'c' }, { type: 'REMOVE_STARTED' }, { type: 'REMOVAL_NOTED', note: 'gone' });
     s = redactReducer(s, { type: 'EXPORT_STARTED', announcement: 'Saving…' });
-    expect(s.document).toMatchObject({ status: 'redacting', errorDetail: null, exportCancelled: false, progress: 0 });
+    expect(s.document).toMatchObject({ status: 'redacting', errorDetail: null, exportCancelled: false });
     expect(s.finish.removedNote).toBeNull();
     expect(s.view.announcement).toBe('Saving…');
-  });
-
-  it('EXPORT_PROGRESS records progress', () => {
-    const s = redactReducer(fresh(), { type: 'EXPORT_PROGRESS', progress: 0.5 });
-    expect(s.document.progress).toBe(0.5);
-    expect(redactReducer(s, { type: 'EXPORT_PROGRESS', progress: 0.5 })).toBe(s);
   });
 
   it('EXPORT_SAVED keeps the bytes for the hand-off before they are delivered, leaving the status alone', () => {
@@ -441,9 +435,9 @@ describe('exporting', () => {
     expect(s.view.announcement).toBe('Saved. Download started.');
   });
 
-  it('EXPORT_FAILED returns to editing with the detail, leaving progress as it was', () => {
-    const s = run(fresh(), { type: 'EXPORT_STARTED', announcement: 'x' }, { type: 'EXPORT_PROGRESS', progress: 0.4 }, { type: 'EXPORT_FAILED', detail: 'Could not export', announcement: 'stopped' });
-    expect(s.document).toMatchObject({ status: 'editing', errorDetail: 'Could not export', progress: 0.4 });
+  it('EXPORT_FAILED returns to editing with the detail, returning to editing', () => {
+    const s = run(fresh(), { type: 'EXPORT_STARTED', announcement: 'x' }, { type: 'EXPORT_FAILED', detail: 'Could not export', announcement: 'stopped' });
+    expect(s.document).toMatchObject({ status: 'editing', errorDetail: 'Could not export' });
     expect(s.view.announcement).toBe('stopped');
   });
 
@@ -461,9 +455,9 @@ describe('exporting', () => {
     expect(fresh().finish.picturesOffer).toBeNull();
   });
 
-  it('EXPORT_CANCELLED returns to editing, zeroes progress and flags the cancellation', () => {
-    const s = run(fresh(), { type: 'EXPORT_STARTED', announcement: 'x' }, { type: 'EXPORT_PROGRESS', progress: 0.4 }, { type: 'EXPORT_CANCELLED', announcement: 'You changed something' });
-    expect(s.document).toMatchObject({ status: 'editing', progress: 0, exportCancelled: true });
+  it('EXPORT_CANCELLED returns to editing and flags the cancellation', () => {
+    const s = run(fresh(), { type: 'EXPORT_STARTED', announcement: 'x' }, { type: 'EXPORT_CANCELLED', announcement: 'You changed something' });
+    expect(s.document).toMatchObject({ status: 'editing', exportCancelled: true });
     expect(s.view.announcement).toBe('You changed something');
   });
 

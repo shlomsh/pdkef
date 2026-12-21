@@ -17,6 +17,35 @@ const HANDLE_CENTRES: Record<string, { x: number; y: number }> = {
   right: { x: 200, y: 110 },
 };
 
+// PDK-171: an inactive non-line element must not pay for the message table copy.
+describe('ElementResizers on an inactive non-line element', () => {
+  it('renders nothing and never touches messages', () => {
+    let touched = 0;
+    const messages = new Proxy({}, {
+      ownKeys() { touched++; return []; },
+      get() { touched++; return undefined; },
+      getOwnPropertyDescriptor() { touched++; return undefined; },
+    });
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    act(() => {
+      render(
+        <ElementResizers
+          element={{ id: 'b1', type: 'blackout', pageIndex: 0 } as any}
+          isActive={false}
+          onResizeStart={vi.fn()}
+          messages={messages}
+        />,
+        container,
+      );
+    });
+    expect(container.innerHTML).toBe('');
+    expect(touched).toBe(0);
+    act(() => render(null, container as any));
+    container.remove();
+  });
+});
+
 describe('ElementResizers routes a press to the nearest handle', () => {
   let container: HTMLDivElement | null;
 

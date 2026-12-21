@@ -70,14 +70,13 @@ describe('useRedactFinish', () => {
     expect(latest.finishFacts.fileName).toBe('');
   });
 
-  it('reads the phase, progress, saved name and size from state', () => {
+  it('reads the phase, saved name and size from state', () => {
     const blob = new Blob([new Uint8Array(1234)]);
     mount(stateWith([box('a', 0)], (state) => ({
       ...state,
-      document: { ...state.document, progress: 0.5 },
       finish: { ...state.finish, exportedForHandoff: { blob, name: 'saved_as.pdf' } },
     })));
-    expect(latest.finishFacts).toMatchObject({ phase: 'saved', progress: 0.5, fileName: 'saved_as.pdf', fileSize: 1234 });
+    expect(latest.finishFacts).toMatchObject({ phase: 'saved', fileName: 'saved_as.pdf', fileSize: 1234 });
   });
 
   it('has no file size before a save, and is ready with a box and empty without one', () => {

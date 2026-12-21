@@ -10,6 +10,7 @@ import type { RedactPages } from '../hooks/useRedactPages.ts';
 import type { RedactFind } from '../hooks/useRedactFind.ts';
 import type { RedactFinishState } from '../hooks/useRedactFinish.ts';
 import type useRedactExport from '../hooks/useRedactExport.ts';
+import useExportProgress from '../hooks/useExportProgress.ts';
 import RedactToolbar from './RedactToolbar.tsx';
 import FindBar from './FindBar.tsx';
 import BrushControls from './BrushControls.tsx';
@@ -32,6 +33,8 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   const { activeStyle, toolLocked, activeColor, brush, eyedropping } = state.tool;
   const { undoAction } = state.edits;
   const { showStrip } = finish;
+  // PDK-171: the percent lives outside the reducer; only this toolbar re-renders on it.
+  const facts = { ...finish.finishFacts, progress: useExportProgress(exp.progress) };
   const { find, redactMatches } = findKit;
   return (
     <RedactToolbar
@@ -64,7 +67,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
       picture={exp.picture !== null}
       picturesOnly={state.document.picturesOnly}
       status={{
-        message: showStrip ? null : finishStatusText(finish.finishFacts, t),
+        message: showStrip ? null : finishStatusText(facts, t),
         welcomeTip: state.document.showWelcomeTip,
         restoredNote: restoredNoteVisible(state),
       }}
@@ -109,7 +112,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
         ),
         doneStrip: showStrip && (
           <RedactDoneStrip
-            facts={finish.finishFacts}
+            facts={facts}
             handoffBusy={exp.handoffBusy}
             handoffFailed={state.finish.handoffFailed}
             onHandoff={(tool) => { void exp.requestHandoff(tool); /* reason: requestHandoff catches its own failure and shows the hand-off error */ }}

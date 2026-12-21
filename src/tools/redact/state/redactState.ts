@@ -70,8 +70,6 @@ export interface RedactState {
     status: RedactStatus;
     /** A recoverable export failure; a failed load uses `status: 'error'`. */
     errorDetail: string | null;
-    /** 0..1 while exporting. */
-    progress: number;
     /** RED-36: an edit retired a running export. */
     exportCancelled: boolean;
     showWelcomeTip: boolean;
@@ -141,7 +139,6 @@ export function initialRedactState(init: RedactInitialValues): RedactState {
       pdfDocument: null,
       status: 'idle',
       errorDetail: null,
-      progress: 0,
       exportCancelled: false,
       showWelcomeTip: true,
       restoredWithWork: false,
@@ -239,7 +236,6 @@ export type RedactAction =
   | { type: 'ESCAPED' }
   // Exporting and what follows it
   | { type: 'EXPORT_STARTED'; announcement: string }
-  | { type: 'EXPORT_PROGRESS'; progress: number }
   | { type: 'EXPORT_SAVED'; saved: SavedExport }
   | { type: 'EXPORT_DELIVERED'; announcement: string }
   | { type: 'EXPORT_FAILED'; detail: string; announcement: string }
@@ -402,7 +398,6 @@ function documentForNewFile(document: RedactState['document'], action: Extract<R
     pdfDocument: null,
     numPages: 0,
     errorDetail: null,
-    progress: 0,
     exportCancelled: false,
     showWelcomeTip: !action.restored,
     restoredWithWork: action.restored && action.elements.length > 0,
@@ -605,12 +600,10 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
     case 'EXPORT_STARTED':
       return {
         ...state,
-        document: { ...state.document, errorDetail: null, exportCancelled: false, status: 'redacting', progress: 0 },
+        document: { ...state.document, errorDetail: null, exportCancelled: false, status: 'redacting' },
         finish: { ...state.finish, removedNote: null, picturesOffer: null },
         view: { ...state.view, announcement: action.announcement },
       };
-    case 'EXPORT_PROGRESS':
-      return state.document.progress === action.progress ? state : withDocument(state, { progress: action.progress });
     case 'EXPORT_SAVED':
       // The bytes are kept before they are delivered (download or share) so the
       // hand-off has them; EXPORT_FAILED drops them again if delivery throws.
@@ -634,7 +627,7 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
     case 'EXPORT_CANCELLED':
       return {
         ...state,
-        document: { ...state.document, status: 'editing', progress: 0, exportCancelled: true },
+        document: { ...state.document, status: 'editing', exportCancelled: true },
         view: { ...state.view, announcement: action.announcement },
       };
     case 'EXPORT_ERROR_CLEARED':

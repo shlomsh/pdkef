@@ -93,3 +93,58 @@ describe('useLinkedBoxes: derive', () => {
     expect(commands.remove).not.toHaveBeenCalled();
   });
 });
+
+// PDK-171: Cover all makes thousands of boxes; the page menu must cost its own page, not the document.
+describe('useLinkedBoxes: clearPageOptions cost', () => {
+  let container: HTMLDivElement;
+  afterEach(() => { act(() => { render(null, container); }); container.remove(); });
+
+  function countedElements(repeatedGroups: number) {
+    const raw: Box[] = [];
+    for (let page = 0; page < 300; page += 1) {
+      for (let i = 0; i < 50; i += 1) {
+        const shared = i < repeatedGroups;
+        raw.push(box(`b-${page}-${i}`, page, shared ? { repeatGroupId: `g-${i}` } : {}));
+      }
+    }
+    const reads = { count: 0 };
+    const proxy = new Proxy(raw, {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads.count += 1;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    return { raw, proxy, reads };
+  }
+
+  function mountCounted(elements: Box[]) {
+    container = document.createElement('div');
+    let tool!: UseLinkedBoxesResult<Box>;
+    function Harness() {
+      tool = useLinkedBoxes<Box>({
+        elements, numPages: 300, uniqueId: () => 'x', commands: { add: vi.fn(), update: vi.fn(), remove: vi.fn() }, select: () => {},
+      });
+      return null;
+    }
+    act(() => { render(h(Harness, {}), container); });
+    return tool;
+  }
+
+  it.each([0, 3])('reads each element a bounded number of times across every page (%i repeated groups)', (repeatedGroups) => {
+    const { raw, proxy, reads } = countedElements(repeatedGroups);
+    const tool = mountCounted(proxy);
+    reads.count = 0;
+    for (let page = 0; page < 300; page += 1) tool.clearPageOptions(page);
+    expect(reads.count).toBeLessThan(3 * raw.length);
+  });
+
+  it('with no repeated box, no page asks before clearing', () => {
+    const tool = mountCounted(countedElements(0).proxy);
+    for (let page = 0; page < 300; page += 1) expect(tool.clearPageOptions(page)).toBeUndefined();
+  });
+
+  it('with a repeated box on every page, every page asks before clearing', () => {
+    const tool = mountCounted(countedElements(3).proxy);
+    for (let page = 0; page < 300; page += 1) expect(tool.clearPageOptions(page)).toHaveLength(2);
+  });
+});

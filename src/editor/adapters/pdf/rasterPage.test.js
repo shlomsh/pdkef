@@ -24,6 +24,9 @@ async function pageOf(w, h) {
 
 beforeAll(() => pointAtLegacyWorker(pdfjs));
 
+// PDK-165: the picture's bytes come from the real toBlob, never a base64 string through toDataURL.
+const observeToBlob = () => vi.spyOn(HTMLCanvasElement.prototype, 'toBlob');
+
 describe('rasterScaleFor', () => {
   it('keeps the shared scale for a normal page', () => {
     expect(rasterScaleFor(100, 200)).toBe(RASTER_SCALE);
@@ -35,6 +38,10 @@ describe('rasterScaleFor', () => {
     const thin = rasterScaleFor(20, 100000);
     expect(100000 * thin).toBeLessThanOrEqual(MAX_CANVAS_SIDE);
   });
+  it('clamps a scale the caller gives (PDK-171)', () => {
+    expect(rasterScaleFor(100, 200, 2)).toBe(2);
+    expect(rasterScaleFor(10000, 10000, 2)).toBeLessThan(2);
+  });
 });
 
 describe('rasterizePageToJpeg', () => {
@@ -45,18 +52,34 @@ describe('rasterizePageToJpeg', () => {
   it('renders at the shared scale, paints between render and encode, returns bytes and point size', async () => {
     const page = await pageOf(100, 200);
     const render = vi.spyOn(page, 'render');
-    const encode = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL');
+    const encode = observeToBlob();
     const paint = vi.fn();
     const out = await rasterizePageToJpeg(page, { paint });
     const at = (spy) => spy.mock.invocationCallOrder[0];
     expect(at(render)).toBeLessThan(at(paint));
     expect(at(paint)).toBeLessThan(at(encode));
     expect(paint.mock.calls[0][1].width).toBe(100 * RASTER_SCALE);
-    expect(encode).toHaveBeenCalledWith('image/jpeg', RASTER_JPEG_QUALITY);
+    // No options: Sign's picture rebuild keeps 2.5x / 0.95 (PDK-171).
+    expect([RASTER_SCALE, RASTER_JPEG_QUALITY]).toEqual([2.5, 0.95]);
+    expect(encode).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', RASTER_JPEG_QUALITY);
     const bytes = Array.from(out.jpeg);
     expect(bytes.slice(0, 3)).toEqual([0xff, 0xd8, 0xff]);
     expect(bytes.slice(-2)).toEqual([0xff, 0xd9]);
     expect([out.width, out.height]).toEqual([100, 200]);
+  });
+
+  it('renders and encodes at the scale and quality the caller gives (PDK-171)', async () => {
+    const encode = observeToBlob();
+    const paint = vi.fn();
+    await rasterizePageToJpeg(await pageOf(100, 200), { paint, scale: 2, quality: 0.85 });
+    expect(paint.mock.calls[0][1].width).toBe(200);
+    expect(encode).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.85);
+  });
+
+  it('never goes through a base64 data URL (PDK-165)', async () => {
+    const dataUrl = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL');
+    await rasterizePageToJpeg(await pageOf(100, 200));
+    expect(dataUrl).not.toHaveBeenCalled();
   });
 
   it('caps the canvas of a huge page and paints with the scale it rendered at', async () => {
@@ -92,11 +115,7 @@ describe('rasterizePageToJpeg', () => {
   });
 
   it('throws instead of returning empty bytes when the browser cannot encode', async () => {
-    // A page too small to have a pixel: the real canvas encodes it as "data:,".
-    const page = await pageOf(0.1, 0.1);
-    const empty = document.createElement('canvas');
-    empty.width = 0;
-    expect(empty.toDataURL('image/jpeg')).toBe('data:,');
-    await expect(rasterizePageToJpeg(page)).rejects.toThrow(/came back empty/);
+    // A page too small to have a pixel: the real canvas hands back no Blob.
+    await expect(rasterizePageToJpeg(await pageOf(0.1, 0.1))).rejects.toThrow('The page picture came back empty.');
   });
 });

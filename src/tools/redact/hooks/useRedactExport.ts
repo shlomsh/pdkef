@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { dropCause, reportError } from '#lib/telemetry/errorReport.ts';
 import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
@@ -17,6 +17,7 @@ import type { NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import type { DetailEdits } from '../lib/detailEdits.js';
 import { exportsAsPictures, picturesOfferFor } from '../lib/picturesOffer.ts';
 import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
+import { createExportProgress } from '../lib/exportProgress.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
@@ -106,6 +107,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   statusRef.current = status;
   const { canSharePdf, shareReady, prepare, clearPrepared, download, downloadPrepared, sharePrepared } = usePdfShare();
   const { stall, arm: armStall } = useExportStall();
+  const progress = useMemo(createExportProgress, []);
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
   useEffect(() => () => {
     // An export resolving after the editor has left the tree must not fire a
@@ -145,16 +147,14 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
 
   const exportRedacted = async (exportAction: 'download' | 'share' | 'handoff' = 'download', overrides: ExportOverrides = {}): Promise<SavedExport | null> => {
     if (!file) return null;
-    if (elements.length === 0) {
-      setAnnouncement(words.drawFirst);
-      return null;
-    }
+    if (elements.length === 0) { setAnnouncement(words.drawFirst); return null; }
 
     const hasBoxes = elements.some((el) => el.type !== 'delete');
     dispatch({
       type: 'EXPORT_STARTED',
       announcement: hasBoxes ? words.exportSaving : t.exportDeleting,
     });
+    progress.reset();
     recordAction('export');
     reportToolLifecycleEvent('tool_operation_started', 'redact');
     // DEBT-18: everything this run is an export *of*, captured before the first await;
@@ -172,7 +172,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
         removedPlaces: overrides.removedPlaces ?? selectRemovedPlaces(state),
         details: overrides.details ?? selectDetailEdits(state),
         pictures, trace, onColours: (colours) => { if (run.isCurrent()) dispatch({ type: 'COLOURS_READ', colours }); },
-        onProgress: (progress) => { if (run.isCurrent()) dispatch({ type: 'EXPORT_PROGRESS', progress }); },
+        onProgress: (fraction) => { if (run.isCurrent()) progress.set(fraction); },
       });
       if (!run.isCurrent()) return null;
       run.settle();
@@ -281,5 +281,5 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     }
   };
 
-  return { ...picturesAnswers(state.finish.picturesOffer, dispatch, exportRedacted), canSharePdf, shareReady, handoffBusy, handleSavePdf, handleDownloadPdf, handleSharePdf, requestHandoff, buildForDrive, outputFileName, identityRename, picture };
+  return { ...picturesAnswers(state.finish.picturesOffer, dispatch, exportRedacted), canSharePdf, shareReady, handoffBusy, handleSavePdf, progress, handleDownloadPdf, handleSharePdf, requestHandoff, buildForDrive, outputFileName, identityRename, picture };
 }

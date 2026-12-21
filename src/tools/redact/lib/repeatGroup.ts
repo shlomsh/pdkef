@@ -109,12 +109,23 @@ export function duplicateGroup<T extends GroupableElement>(
   }));
 }
 
+/**
+ * The group keys shared by two or more boxes, in one pass. PDK-171: asking
+ * isRepeated per box scans every element each time, which is quadratic on
+ * the thousands of boxes Find's "Cover all" makes.
+ */
+export function repeatedKeys(elements: readonly GroupableElement[]): Set<string> {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const element of elements) {
+    const key = groupKey(element);
+    if (seen.has(key)) repeated.add(key);
+    else seen.add(key);
+  }
+  return repeated;
+}
+
 /** Whether a box belongs to a linked set of two or more. */
 export function isRepeated<T extends GroupableElement>(elements: readonly T[], element: T): boolean {
-  const key = groupKey(element);
-  let count = 0;
-  for (const other of elements) {
-    if (groupKey(other) === key && ++count > 1) return true;
-  }
-  return false;
+  return repeatedKeys(elements).has(groupKey(element));
 }

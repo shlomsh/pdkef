@@ -19,6 +19,7 @@ import type { RedactFind } from '../hooks/useRedactFind.ts';
 import type { RedactFinishState } from '../hooks/useRedactFinish.ts';
 import type useRedactExport from '../hooks/useRedactExport.ts';
 import type { FinishFacts } from '../lib/finishState.ts';
+import { createExportProgress } from '../lib/exportProgress.ts';
 import { englishRedactMessages as t } from '../messages.ts';
 import { onAction } from '#lib/telemetry/actionTrail.ts';
 import { getAppStyle } from '#editor/workspace/preferenceStore.ts';
@@ -31,10 +32,12 @@ const facts = (over: Partial<FinishFacts> = {}): FinishFacts => ({
   phase: 'ready', progress: 0, fileName: 'out.pdf', pageCount: 2, picturePages: 1, boxCount: 1, deletionCount: 0, fileSize: null, ...over,
 });
 
+const staticFacts = (over: Partial<FinishFacts> = {}) => { const { progress: _live, ...rest } = facts(over); return rest; };
+
 function makeExp(over: Record<string, unknown> = {}) {
   // Forced: the real hook reaches these states only through a real export, a share sheet and a hand-off that leaves the page; it runs in useRedactExport.test.tsx.
   return {
-    canSharePdf: false, shareReady: false, handoffBusy: false, picture: null,
+    canSharePdf: false, shareReady: false, handoffBusy: false, picture: null, progress: createExportProgress(),
     handleSavePdf: vi.fn(), handleSharePdf: vi.fn(), requestHandoff: vi.fn(),
     ...over,
   } as unknown as Exp & { handleSavePdf: ReturnType<typeof vi.fn>; handleSharePdf: ReturnType<typeof vi.fn>; requestHandoff: ReturnType<typeof vi.fn> };
@@ -44,7 +47,7 @@ function makeFinish(over: Record<string, unknown> = {}) {
   // forced: the finish hook owns a timer and Drive state; the toolbar reads only these fields
   return {
     drive: { available: false, state: 'idle', link: null, save: vi.fn() },
-    finishFacts: facts(), showStrip: false, downloadConfirmed: false,
+    finishFacts: staticFacts(), showStrip: false, downloadConfirmed: false,
     closeStrip: vi.fn(), handleToolbarDownload: vi.fn(), downloaded: false,
     ...over,
   } as unknown as RedactFinishState & { closeStrip: ReturnType<typeof vi.fn>; handleToolbarDownload: ReturnType<typeof vi.fn> };
@@ -133,11 +136,21 @@ describe('RedactWorkspaceToolbar wiring', () => {
 
   describe('status line', () => {
     it('says the finished save while the strip is closed, and nothing of it under the open strip', () => {
-      mount({ finish: makeFinish({ finishFacts: facts({ phase: 'saved', fileName: 'kept.pdf' }) }) });
+      mount({ finish: makeFinish({ finishFacts: staticFacts({ phase: 'saved', fileName: 'kept.pdf' }) }) });
       expect(statusText()).toContain('kept.pdf');
       act(() => render(null, root));
-      mount({ finish: makeFinish({ finishFacts: facts({ phase: 'saved', fileName: 'kept.pdf' }), showStrip: true }) });
+      mount({ finish: makeFinish({ finishFacts: staticFacts({ phase: 'saved', fileName: 'kept.pdf' }), showStrip: true }) });
       expect(statusText()).not.toContain('kept.pdf');
+    });
+
+    it('PDK-171: while exporting, the percent comes from exp.progress and follows it', () => {
+      const exp = makeExp();
+      mount({ exp, finish: makeFinish({ finishFacts: staticFacts({ phase: 'exporting' }) }) });
+      expect(statusText()).toContain('0%');
+      act(() => exp.progress.set(0.4));
+      expect(statusText()).toContain('40%');
+      act(() => exp.progress.set(0.75));
+      expect(statusText()).toContain('75%');
     });
 
     it('shows the welcome tip on a fresh document, and not on one that already has work', () => {
@@ -431,7 +444,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
   });
 
   describe('done strip', () => {
-    const saved = () => makeFinish({ showStrip: true, finishFacts: facts({ phase: 'saved', fileName: 'strip.pdf', fileSize: 2048 }) });
+    const saved = () => makeFinish({ showStrip: true, finishFacts: staticFacts({ phase: 'saved', fileName: 'strip.pdf', fileSize: 2048 }) });
 
     it('is absent until the finish hook shows it', () => {
       mount();
