@@ -86,11 +86,12 @@ async function installShiftSampler(page, { recentsCount = 0 } = {}) {
 }
 
 // The home page streams, so a browser can paint after the launcher is parsed and before
-// `<nav class="home-dock">` is. This is a tiny proxy of `/` that sends the HTML up to the dock and
-// holds the rest until `release()`. `stylesheetsDone` resolves once the browser has fetched every
+// `<nav class="home-dock">` is. This is a tiny proxy of `/` that sends the HTML up to the dock (or,
+// with `inside`, up to the dock's first label, so the dock is parsed only in part) and holds the
+// rest until `release()`. `stylesheetsDone` resolves once the browser has fetched every
 // stylesheet linked in the part already sent, so the page has all it needs to paint a launcher-only
 // frame.
-async function startHeldHome(baseURL) {
+async function startHeldHome(baseURL, { inside = false } = {}) {
   const pending = new Set();
   let release;
   const released = new Promise((resolve) => { release = resolve; });
@@ -108,8 +109,10 @@ async function startHeldHome(baseURL) {
       return;
     }
     const html = body.toString();
-    const cut = html.search(/<nav\b[^>]*class="home-dock"/);
-    if (cut < 0) throw new Error('home dock nav not found in the HTML of /');
+    const nav = html.search(/<nav\b[^>]*class="home-dock"/);
+    if (nav < 0) throw new Error('home dock nav not found in the HTML of /');
+    const cut = inside ? html.indexOf('<div class="app-label"', nav) : nav;
+    if (cut < 0) throw new Error('no dock label found in the HTML of /');
     const first = html.slice(0, cut);
     for (const match of first.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)) pending.add(match[1]);
     res.writeHead(200, headers);
@@ -128,6 +131,19 @@ async function startHeldHome(baseURL) {
       await new Promise((resolve) => server.close(resolve));
     },
   };
+}
+
+// Whether the page gets two animation frames within a second. While rendering is held back no frame
+// can run, so the wait ends at the cap with false.
+function paintOpportunities(page) {
+  return page.evaluate(() => new Promise((resolve) => {
+    const cap = setTimeout(() => resolve(false), 1000);
+    let frames = 0;
+    const tick = () => {
+      if (++frames === 2) { clearTimeout(cap); resolve(true); } else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
 }
 
 // Fonts loaded, recent thumbnails decoded, then two frames: the condition the late-reflow
@@ -352,14 +368,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
         await page.goto(held.url, { waitUntil: 'commit' });
         await held.stylesheetsDone;
         await page.waitForFunction(() => document.querySelector('[data-home-picker]') && !document.querySelector('nav.home-dock'));
-        const framesRan = await page.evaluate(() => new Promise((resolve) => {
-          const cap = setTimeout(() => resolve(false), 1000);
-          let frames = 0;
-          const tick = () => {
-            if (++frames === 2) { clearTimeout(cap); resolve(true); } else requestAnimationFrame(tick);
-          };
-          requestAnimationFrame(tick);
-        }));
+        const framesRan = await paintOpportunities(page);
         const heldState = await page.evaluate(() => ({
           picker: document.querySelector('[data-home-picker]') != null,
           dock: document.querySelector('nav.home-dock') != null,
@@ -381,6 +390,32 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
       }
     });
   }
+
+  // The same streaming, one step later: the dock has begun but its first label has not arrived. A
+  // browser that stops holding the first paint once the dock's opening tag is parsed (Chromium 156
+  // does) painted a dock of bare icons, 73px tall instead of 111px, and the whole first screen moved
+  // when the labels landed (CI 2026-12-21: CLS 0.047, NAV.home-dock 0,827 1440x73 -> 0,789 1440x111).
+  // The first paint must wait for the whole dock, so no animation frame may run while it is held.
+  test('no frame is painted while the dock has arrived only in part at 1440x900', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installShiftSampler(page);
+    const held = await startHeldHome(baseURL, { inside: true });
+    try {
+      await page.goto(held.url, { waitUntil: 'commit' });
+      await held.stylesheetsDone;
+      await page.waitForFunction(() => document.querySelector('nav.home-dock .app-card') && !document.querySelector('nav.home-dock .app-label'));
+      const framesRan = await paintOpportunities(page);
+      expect(framesRan, 'frames painted with a dock of icons and no labels').toBe(false);
+      held.release();
+      await page.waitForLoadState('load');
+      await expect(page.locator('#home-files li')).toHaveCount(1);
+      await settleLayout(page);
+      const result = await readRects(page);
+      expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
+    } finally {
+      await held.close();
+    }
+  });
 
   // Phones don't reserve two rows (their first screen grows instead), so only
   // the picker's own stability and CLS matter here.

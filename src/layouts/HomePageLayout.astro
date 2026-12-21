@@ -146,8 +146,9 @@ if (video) Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`
 
 <BaseLayout pageView={false} title={title} description={description} lang={lang} dir={dir} canonical={canonical} alternates={alternates} socialImageAlt={messages.socialImageAlt}>
   <Fragment slot="head">
-    {/* The page streams: without this the first paint can come after the launcher and before the dock, with the launcher row too tall, and the picker then jumps up. */}
-    <link rel="expect" href="#home-dock" blocking="render" />
+    {/* The page streams: without this the first paint can come after the launcher and before the dock, with the launcher row too tall, and the picker then jumps up.
+        It names the last card's tooltip, not the dock: Chromium 156 stops holding the paint once the target's opening tag is parsed, and a dock parsed only that far is bare icons, 38px short. The tooltip comes after every label. */}
+    <link rel="expect" href="#home-dock-end" blocking="render" />
     <SeoSchema name="PDkef" description={description} faq={home.faq} rating={rating} />
     {/* The hero demo's handwritten caption ('Caveat Demo', or 'Gveret Levin
         Demo' in Hebrew - see HeroDemo.module.css) sits above the fold only
