@@ -81,6 +81,16 @@ describe('rasterizePageToJpeg', () => {
     expect(canvases.map((c) => [c.width, c.height])).toEqual([[0, 0]]);
   });
 
+  it('lets go of the drawing surface when painting it fails too', async () => {
+    const create = vi.spyOn(document, 'createElement');
+    const paint = () => {
+      throw new Error('paint failed');
+    };
+    await expect(rasterizePageToJpeg(await pageOf(100, 200), { paint })).rejects.toThrow('paint failed');
+    const canvases = create.mock.results.map((r) => r.value).filter((el) => el.tagName === 'CANVAS');
+    expect(canvases.map((c) => [c.width, c.height])).toEqual([[0, 0]]);
+  });
+
   it('throws instead of returning empty bytes when the browser cannot encode', async () => {
     // A page too small to have a pixel: the real canvas encodes it as "data:,".
     const page = await pageOf(0.1, 0.1);

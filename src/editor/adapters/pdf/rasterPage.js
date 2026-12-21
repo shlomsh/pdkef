@@ -49,11 +49,15 @@ export async function rasterizePageToJpeg(pdfjsPage, { paint } = {}) {
   const scale = rasterScaleFor(unit.width, unit.height);
   // Paper white behind the page: JPEG has no alpha, a transparent page would come out black.
   const canvas = await renderPageToCanvas(pdfjsPage, { scale });
-  if (paint) paint(canvas.getContext('2d'), pdfjsPage.getViewport({ scale }), canvas);
-  const dataUrl = canvas.toDataURL('image/jpeg', RASTER_JPEG_QUALITY);
-  // PDK-165: an export draws page after page; the full-size canvas is freed now, not at the next garbage collection.
-  canvas.width = 0;
-  canvas.height = 0;
+  let dataUrl;
+  try {
+    if (paint) paint(canvas.getContext('2d'), pdfjsPage.getViewport({ scale }), canvas);
+    dataUrl = canvas.toDataURL('image/jpeg', RASTER_JPEG_QUALITY);
+  } finally {
+    // PDK-165: an export draws page after page; the full-size canvas is freed now, not at the next garbage collection.
+    canvas.width = 0;
+    canvas.height = 0;
+  }
   const jpeg = base64ToBytes(dataUrl.split(',')[1] ?? '');
   // An over-limit or failed encode yields "data:,"; never embed that as a page.
   if (jpeg.length < 2 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) {
