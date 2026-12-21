@@ -122,14 +122,13 @@ describe('boxSolidity', () => {
     });
 
     it('a mark drawn before the box excuses nothing', () => {
-      expect(solid(painted(), [later, BLACKOUT_BOX])).toEqual([true, false]);
+      expect(solid(painted(), [later, BLACKOUT_BOX])).toEqual([false, false]);
     });
 
     it('only the topmost of several marks counts', () => {
       const red: CheckBox = { ...later, type: 'blackout', color: '#ff0000' };
-      // White shows where red, drawn last, should be on top: wrong for the black box and the red one. The white
-      // box shows its own paint, so nothing shows through it.
-      expect(solid(painted(), [BLACKOUT_BOX, later, red])).toEqual([false, true, false]);
+      // White shows where red, drawn last, should be on top: wrong for every box there.
+      expect(solid(painted(), [BLACKOUT_BOX, later, red])).toEqual([false, false, false]);
       const image = painted();
       fill(image, [40, 10, 80, 60], [255, 0, 0]);
       expect(solid(image, [BLACKOUT_BOX, later, red])).toEqual([true, true, true]);
@@ -139,26 +138,51 @@ describe('boxSolidity', () => {
       expect(solid(painted(), [BLACKOUT_BOX, { ...later, type: 'blur' }])).toEqual([false]);
     });
 
-    // A white stroke 20 wide along y=35 from x=30 to x=60.
-    const brush: CheckBox = { pageIndex: 0, type: 'blur', left: 20, top: 25, width: 50, height: 20, stroke: { color: '#ffffff', points: [[30, 35], [60, 35]], sizePt: 20 } };
+    /** A brush along y=35 from `x0` to `x1`, painted where a round brush of that radius passes. */
+    const brushOf = (x0: number, x1: number, sizePt: number): CheckBox => ({
+      pageIndex: 0, type: 'blur', left: x0 - sizePt / 2, top: 35 - sizePt / 2, width: x1 - x0 + sizePt, height: sizePt,
+      stroke: { color: '#ffffff', points: x0 === x1 ? [[x0, 35]] : [[x0, 35], [x1, 35]], sizePt },
+    });
+    const paintBrush = (image: ReturnType<typeof makeImage>, x0: number, x1: number, radius: number, colour: Rgb) => {
+      for (let y = 0; y < HEIGHT; y++) for (let x = 0; x < WIDTH; x++) {
+        const cx = x + 0.5;
+        if (Math.hypot(cx - Math.min(x1, Math.max(x0, cx)), y + 0.5 - 35) <= radius) setPixel(image, x, y, colour);
+      }
+    };
 
     it('a white stroke excuses what the brush passed over, not the rest of its bounds', () => {
       const image = makeImage([0, 0, 0]);
-      fill(image, [32, 28, 58, 42], WHITE);
-      expect(solid(image, [BLACKOUT_BOX, brush])).toEqual([true]);
+      paintBrush(image, 30, 60, 10, WHITE);
+      expect(solid(image, [BLACKOUT_BOX, brushOf(30, 60, 20)])).toEqual([true]);
       // The corner of the stroke's bounds, outside its round end.
       setPixel(image, 21, 26, WHITE);
-      expect(solid(image, [BLACKOUT_BOX, brush])).toEqual([false]);
+      expect(solid(image, [BLACKOUT_BOX, brushOf(30, 60, 20)])).toEqual([false]);
     });
 
     it('the stroke\'s width follows the image\'s scale, and one point is a round dot', () => {
-      const dot: CheckBox = { ...brush, stroke: { color: '#ffffff', points: [[35, 35]], sizePt: 10 } };
       const image = makeImage([0, 0, 0]);
-      setPixel(image, 35, 41, WHITE);
-      expect(solid(image, [BLACKOUT_BOX, dot])).toEqual([true]);
-      setPixel(image, 35, 44, WHITE);
-      expect(solid(image, [BLACKOUT_BOX, dot])).toEqual([false]);
-      expect(solid({ ...image, scale: 2 }, [BLACKOUT_BOX, dot])).toEqual([true]);
+      paintBrush(image, 35, 35, 10, WHITE);
+      expect(solid({ ...image, scale: 2 }, [BLACKOUT_BOX, brushOf(35, 35, 10)])).toEqual([true]);
+      expect(solid(image, [BLACKOUT_BOX, brushOf(35, 35, 10)])).toEqual([false]);
+    });
+
+    it('black ink on white paper under a stroke is not the box and the stroke', () => {
+      // Neither mark was painted: a striped page shows, in just the two colours the marks would have.
+      const image = makeImage(WHITE);
+      for (let y = 0; y < HEIGHT; y += 6) fill(image, [0, y, WIDTH, y + 3], [0, 0, 0]);
+      expect(solid(image, [BLACKOUT_BOX, brushOf(0, 100, 100)])).toEqual([false]);
+    });
+
+    it('a brush thinner than its own soft edge does not excuse page colours beside it', () => {
+      const image = makeImage([0, 0, 0]);
+      paintBrush(image, 0, 100, 1, WHITE);
+      const thin = brushOf(0, 100, 2);
+      expect(solid(image, [BLACKOUT_BOX, thin])).toEqual([true]);
+      // Between black and white is the blend along the edge; red is something else.
+      setPixel(image, 40, 36, [128, 128, 128]);
+      expect(solid(image, [BLACKOUT_BOX, thin])).toEqual([true]);
+      setPixel(image, 40, 36, [200, 0, 0]);
+      expect(solid(image, [BLACKOUT_BOX, thin])).toEqual([false]);
     });
   });
 });

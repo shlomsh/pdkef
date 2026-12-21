@@ -5,11 +5,12 @@
  * inset on every side before checking, because an anti-aliased edge is
  * expected to blend with what is underneath; the inset margin is not.
  *
- * PDK-182: a pixel that is not the box's own colour is still right when a
- * solid mark drawn later lies over it: then it must be that mark's colour, the
- * topmost one's. Along a later mark's edge the two paints blend, so that band
- * is skipped like the box's own edge. A later blur excuses nothing: the export
- * paints every solid mark again after the blurs (`redact.js`).
+ * PDK-182: where a solid mark drawn later lies over the box, the pixel must be
+ * that mark's colour, the topmost one's, and the box's own is wrong there: a
+ * black box under a white stroke must not let black ink on white paper pass.
+ * Along a later mark's edge the two paints blend, so there any mix of their
+ * colours is right. A later blur excuses nothing: the export paints every
+ * solid mark again after the blurs (`redact.js`).
  *
  * Blur boxes are never checked: RED-24's default strength is medium, and a
  * person who picked light chose it knowingly. There is no "solid enough"
@@ -36,6 +37,8 @@ const DEFAULT_INSET_PX = 2;
 const DEFAULT_TOLERANCE = 24;
 /** The side of a tile in a stroke's lookup; a pixel is under one tile side from its tile's centre. */
 const TILE_PX = 16;
+/** Enough for the few marks that ever meet at one pixel. */
+const MIX_STEPS = 16;
 
 function hexToRgb(hex: string): Rgb {
   const clean = hex.replace('#', '');
@@ -104,15 +107,55 @@ function paintOf(image: PageImage, box: CheckBox, insetPx: number): Paint | null
   };
 }
 
-/** Whether the pixel is what the marks over it paint: the topmost one's colour, or the blend along its edge. */
-function isPaintedOver(x: number, y: number, over: readonly Paint[], insetPx: number, isColour: (rgb: Rgb) => boolean): boolean {
+/** The mix of `paints` nearest to `colour`: steps towards whichever paint brings it closer. Exact for two paints. */
+function nearestMix(colour: Rgb, paints: readonly Rgb[]): Rgb {
+  const dot = (a: Rgb, b: Rgb) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const minus = (a: Rgb, b: Rgb): Rgb => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  let mix = paints[0]!;
+  for (let step = 0; step < MIX_STEPS; step += 1) {
+    const missing = minus(colour, mix);
+    const towards = paints.map((paint) => minus(paint, mix)).reduce((best, next) => (dot(next, missing) > dot(best, missing) ? next : best));
+    const gain = dot(towards, missing);
+    if (gain <= 0) break;
+    const share = Math.min(1, gain / dot(towards, towards));
+    mix = [mix[0] + share * towards[0], mix[1] + share * towards[1], mix[2] + share * towards[2]];
+  }
+  return mix;
+}
+
+/** Brightness, and the colour apart from it, as JPEG splits them. */
+const brightness = ([r, g, b]: Rgb) => 0.299 * r + 0.587 * g + 0.114 * b;
+const hueOf = (rgb: Rgb): Rgb => [0, 0.564 * (rgb[2] - brightness(rgb)), 0.713 * (rgb[0] - brightness(rgb))];
+
+/**
+ * Whether `colour` is a blend of `paints` as the saved page's JPEG keeps one. It stores colour more coarsely than
+ * brightness, so along an edge the two blend by different amounts and each is judged by itself, the colour with twice
+ * the room (between saturated paints, such as red and yellow, it strays up to about 35).
+ */
+function isBlend(colour: Rgb, paints: readonly Rgb[], tolerance: number): boolean {
+  const levels = paints.map(brightness);
+  const level = brightness(colour);
+  if (level < Math.min(...levels) - tolerance || level > Math.max(...levels) + tolerance) return false;
+  const hue = hueOf(colour);
+  const mix = nearestMix(hue, paints.map(hueOf));
+  return Math.abs(hue[1] - mix[1]) <= 2 * tolerance && Math.abs(hue[2] - mix[2]) <= 2 * tolerance;
+}
+
+/** Whether the pixel is the topmost mark's colour, or a mix of the marks that meet there. */
+function isPainted(image: PageImage, x: number, y: number, own: Rgb, over: readonly Paint[], insetPx: number, tolerance: number): boolean {
+  const offset = (y * image.width + x) * 4;
+  const colour: Rgb = [image.data[offset]!, image.data[offset + 1]!, image.data[offset + 2]!];
+  const isNear = (rgb: Rgb) => colour.every((value, channel) => Math.abs(value - rgb[channel]!) <= tolerance);
+  // The marks whose edge runs through this pixel, down to the first one that covers it whole.
+  const meeting: Rgb[] = [];
+  let base = own;
   for (const { rgb, depthAt } of over) {
     // A pixel's centre, since the marks are measured from the pixel grid's corners.
     const depth = depthAt(x + 0.5, y + 0.5);
-    if (Math.abs(depth) <= insetPx) return true;
-    if (depth > 0) return isColour(rgb);
+    if (depth > insetPx) { base = rgb; break; }
+    if (depth >= -insetPx) meeting.push(rgb);
   }
-  return false;
+  return isNear(base) || (meeting.length > 0 && isBlend(colour, [base, ...meeting], tolerance));
 }
 
 /** Checks one box's inset area against every pixel in `image`. `over` is the solid paint drawn after it, topmost first. */
@@ -126,11 +169,7 @@ function checkBox(image: PageImage, box: CheckBox, over: readonly Paint[], inset
 
   for (let py = y0; py < y1; py++) {
     for (let px = x0; px < x1; px++) {
-      const offset = (py * image.width + px) * 4;
-      const isColour = ([r, g, b]: Rgb) => Math.abs(image.data[offset]! - r) <= tolerance
-        && Math.abs(image.data[offset + 1]! - g) <= tolerance
-        && Math.abs(image.data[offset + 2]! - b) <= tolerance;
-      if (!isColour(own) && !isPaintedOver(px, py, over, insetPx, isColour)) return false;
+      if (!isPainted(image, px, py, own, over, insetPx, tolerance)) return false;
     }
   }
   return true;

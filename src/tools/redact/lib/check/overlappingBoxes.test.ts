@@ -36,6 +36,8 @@ const stroke: Mark = {
   type: 'whiteoutStroke', color: '#ffffff', pageIndex: 0, sizePt: 12,
   points: [[10, midline - 6], [45, midline + 6]], left: 8.5, top: midline - 9, width: 38, height: 18,
 };
+/** One pass of a brush wide enough to cover the whole line. */
+const wide: Mark = { ...stroke, sizePt: 40, points: [[3, midline], [53, midline]], left: 0, top: midline - 10, width: 58, height: 20 };
 
 describe('overlapping marks and the check (PDK-182)', () => {
   it.each([
@@ -44,6 +46,12 @@ describe('overlapping marks and the check (PDK-182)', () => {
     ['two boxes of different colours', [black, red]],
     ['three deep', [black, red, stroke]],
     ['a black box over a white one', [white, black]],
+    ['a black box under a thin white stroke', [black, { ...stroke, sizePt: 2 }]],
+    ['a black box under a white stroke that covers all of it', [black, wide]],
+    ['red under blue', [red, { ...black, color: '#0000ff' }]],
+    ['yellow under blue', [{ ...red, color: '#ffff00' }, { ...black, color: '#0000ff' }]],
+    ['green under a red stroke', [{ ...black, color: '#00aa00' }, { ...stroke, color: '#ff0000' }]],
+    ['red under a thin blue stroke', [{ ...black, color: '#ff0000' }, { ...stroke, color: '#0000ff', sizePt: 2 }]],
     ['a black box under a blur, which the export paints beneath it', [black, { type: 'blur', ...over }]],
   ] as [string, Mark[]][])('%s: nothing is wrong with the file', async (_label, marks) => {
     expect(await unsolidPagesAfter(marks)).toEqual([]);
@@ -53,6 +61,7 @@ describe('overlapping marks and the check (PDK-182)', () => {
     ['beside an overlap on the same page', [white, red], [white, red, { ...black, ...other }]],
     ['partly under a white box', [white], [black, white]],
     ['under a white stroke that leaves most of it open', [stroke], [black, stroke]],
+    ['under a white stroke that covers all of it, itself unpainted', [{ ...black, ...other }], [black, wide]],
     ['under a blur', [{ type: 'blur', ...line }], [black, { type: 'blur', ...line }]],
   ] as [string, Mark[], Mark[]][])('a box the export never painted is found %s', async (_label, drawn, expected) => {
     expect(await unsolidPagesAfter(drawn, expected)).toEqual([0]);
