@@ -20,6 +20,7 @@ import { isRtlPage } from './pageDirection.ts';
    tag, the phone chip), so they can never disagree. */
 const TAIL_BEFORE_EXTENSION = 5;
 
+/** @testSeam */
 export function splitFileName(name: string, options: { extension?: boolean } = {}): { head: string; tail: string; extension: string } {
   const keepExtension = options.extension !== false;
   const dot = name.lastIndexOf('.');
