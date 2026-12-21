@@ -18,6 +18,7 @@ describe('a failed download or open says how big the file was', () => {
     expect(diagnosisOf(error)).toMatchObject({ pillar: 'document', facts: { failed_with: 'RangeError', bytes: 'under_100mb', pages: '11_50', marks: 3 } });
     expect((openFailed(cause, { bytes: 1, stage: 'parse' }) as Error).name).toBe('PdfOpenFailed');
     expect((readFailed(cause, { bytes: 1, pages: 3 }) as Error).name).toBe('PdfReadFailed');
+    expect(diagnosisOf(readFailed(cause, { pages: 3 }))?.facts).toEqual({ failed_with: 'RangeError', pages: '2_10' });
   });
 
   it('leaves out a page count nobody knows yet', () => {

@@ -4,8 +4,8 @@ import { errorName } from '../telemetry/errorIdentity.ts';
 import { IGNORED_ERROR_NAMES, dropCause } from '../telemetry/errorReport.ts';
 import { isEncryptedPdfError } from './encryptedPdfError.ts';
 
-/** PDK-162: what a report says about the file a step failed on. Sizes and page counts are sent as bands. */
-type FileFacts = { bytes: number; pages?: number; [fact: string]: Facts[string] | undefined };
+/** PDK-162: what a report says about the file a step failed on. Sizes and page counts are sent as bands; a page render may know no size (PDK-168). */
+type FileFacts = { bytes?: number; pages?: number; [fact: string]: Facts[string] | undefined };
 
 /** Making the finished file failed. */
 class PdfExportFailed extends DocumentError {
