@@ -98,6 +98,16 @@
   }
 }
 
+/* `inlineStatus` between the phone width and the wide row below: the hint never fits beside the name, so it
+   always wraps, and the auto margin stranded it mid-row with the undo chip under nothing (Shlomi, 2026-12-21).
+   It takes its own line and starts where the name starts. */
+@media (min-width: 720px) and (max-width: 1199px) {
+  .inline-status .status {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
