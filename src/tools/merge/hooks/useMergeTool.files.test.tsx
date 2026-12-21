@@ -433,7 +433,7 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
   it('reports an unreadable file by name when the merge itself rejects it (MERGE-04)', async () => {
     // broken.pdf passes its inspection and the merge gives up on it.
     await addAndRead([await pdf('a.pdf'), await pdf('broken.pdf')]);
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no fixture passes inspection and then fails pdf-lib's copy
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no known fixture passes inspection and then fails pdf-lib's copy, the merge's own rejection is what is under test
     vi.mocked(mergePdfs).mockRejectedValueOnce(new MergeFileError('Could not parse PDF at index 1', { fileIndex: 1, reason: 'unreadable' }));
     await advance(1500);
     await clockUntil(() => v().workspace.prepared.status === 'error');

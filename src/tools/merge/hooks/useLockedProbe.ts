@@ -4,6 +4,7 @@ import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import type { FileEntry } from '../lib/mergeModel.ts';
 import { lockedStateOf } from '../lib/mergeView.ts';
+import { readSourceBytes } from '../lib/sourceBytes.ts';
 import type { MergeAction, LockedProbe } from '../state/mergeState.ts';
 
 export type { NeedsUnlockView } from '../lib/mergeView.ts';
@@ -22,7 +23,8 @@ export function useLockedProbe(entries: FileEntry[], lockedProbe: LockedProbe | 
     let cancelled = false;
     void (async () => { // reason: the async body catches and reports its own failure
       try {
-        const bytes = await lockedFile.arrayBuffer();
+        // The bytes its inspection read: probeEncryption copies before pdf.js, the Unlock hand-off is stored, so sharing is safe.
+        const bytes = await readSourceBytes(lockedFile);
         const kind = await probeEncryption(bytes);
         const locked = kind === 'needs-password' || kind === 'owner-restricted';
         if (!cancelled) dispatch({ type: 'LOCK_PROBED', probe: { file: lockedFile, kind: locked ? kind : null, bytes: locked ? bytes : null } });

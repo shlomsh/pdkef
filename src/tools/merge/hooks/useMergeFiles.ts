@@ -11,7 +11,7 @@ import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { whenReloadCalledOff } from '#lib/appUpdate/updateHolds.ts';
 import { inspectPdf, MergeFileError } from '../lib/merge.js';
-import { useMovedReporter } from './useMovedFiles.ts';
+import { useMovedReporter } from './useMovedReporter.ts';
 import { recordEnvironment } from '#lib/telemetry/environmentSteps.ts';
 import { watchPageSignals } from '#lib/telemetry/stepDiary.ts';
 import { reportableCause } from '../lib/reportableCause.ts';

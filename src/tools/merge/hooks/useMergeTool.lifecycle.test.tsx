@@ -486,7 +486,7 @@ describe('what the island reports (DEBT-44)', () => {
     act(() => render(<PdfMergeTool />, host));
     await addToIsland([await pagesPdf([100, 100], 'a.pdf'), await pagesPdf([110, 110], 'b.pdf')]);
     await waitUntil(() => rowsRead() && host.querySelectorAll('[data-testid="file-pages"]').length === 2, { dueFakeTimers: true });
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no fixture passes inspection and then fails pdf-lib's copy
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no known fixture passes inspection and then fails pdf-lib's copy, the merge's own rejection is what is under test
     vi.mocked(mergePdfs).mockRejectedValueOnce(new MergeFileError('Could not read file at index 1', { fileIndex: 1, reason: 'unreadable', cause: new Error('could not read') }));
     await advance(DEFAULT_QUIET.maxMs);
     await waitUntil(() => expect(downloadBox()?.getAttribute('data-state')).toBe('error'), { dueFakeTimers: true });

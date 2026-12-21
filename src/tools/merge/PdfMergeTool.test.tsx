@@ -353,7 +353,7 @@ describe('the island from the first file to the download', () => {
   it('names an unreadable file in the alert, with no Unlock link, when the merge itself rejects it (M44)', async () => {
     start();
     await add([await twoPages('a.pdf'), await twoPages('broken.pdf')]);
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no fixture passes inspection and then fails pdf-lib's copy
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no known fixture passes inspection and then fails pdf-lib's copy, the merge's own rejection is what is under test
     vi.mocked(mergePdfs).mockRejectedValueOnce(new MergeFileError('Could not parse PDF at index 1', { fileIndex: 1, reason: 'unreadable' }));
     await advance(DEFAULT_QUIET.maxMs);
     await waitUntil(() => q('[role="alert"]') !== null, { dueFakeTimers: true });

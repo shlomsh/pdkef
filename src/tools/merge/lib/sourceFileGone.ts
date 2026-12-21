@@ -21,6 +21,7 @@ const REREAD_MAX_BYTES = 50 * 1024 * 1024;
 /** A file added to Merge could not be read when it was added. */
 class MergeSourceFileGone extends DocumentError {
   constructor(facts: Facts) {
+    // The text is unchanged since PDK-169 so the error keeps its one issue in error tracking.
     super('MergeSourceFileGone', 'A file added to Merge could not be read again', facts);
   }
 }

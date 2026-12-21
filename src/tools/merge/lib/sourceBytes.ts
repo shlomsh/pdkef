@@ -1,10 +1,12 @@
 /**
  * Every file Merge takes is read once, when it is added, and everything after that (inspection, the merge, the
- * autosave) reads these bytes, never the disk again. A browser can lose a picked file in the minutes before Merge
- * is pressed (moved, saved over, re-synced from a cloud folder), and the merge must not depend on it (PDK-170).
+ * autosave, the locked-file probe) reads these bytes, never the disk again. A browser can lose a picked file in the
+ * minutes before Merge is pressed (moved, saved over, re-synced from a cloud folder), and the merge must not depend
+ * on it (PDK-170).
  *
- * One copy per file: the autosave hashes and stores this same buffer, and a restored file starts from its stored
- * one. Keyed by the File itself (weakly), so a file Merge no longer holds, in its list or its undo history, takes its
+ * One copy per file in memory: the autosave hashes and stores this same buffer (it held one per file before PDK-170
+ * too). A restored file also has its blob, made from the stored buffer, which is kept here rather than read again.
+ * Keyed by the File itself (weakly), so a file Merge no longer holds, in its list or its undo history, takes its
  * bytes with it. Readers only read the buffer: none hands it to pdf.js, which would move it to its worker.
  */
 const bytesOf = new WeakMap<File, Promise<ArrayBuffer>>();
