@@ -7,6 +7,7 @@ import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { compressPdf, compressPdfToTarget } from './compress.js';
+import { stuckPdfjsImport } from '#lib/pdf/pdfjsImportDeadline.ts';
 import { compressImageToTarget } from './compressImage.js';
 import { compressedFileName as deriveDownloadName } from './outputName.ts';
 import { flattenMeta } from './flattenMeta.ts';
@@ -102,6 +103,10 @@ async function buildPdfImages({ activeFile, targetKB, level, onProgress, isCurre
 }
 
 async function buildPdfFlattened({ activeFile, targetKB, level, onProgress, isCurrent, t }: BuildStep): Promise<Built<CompressMeta>> {
+  // Flattening renders with pdf.js. When the protection check's wait on pdf.js already ran out and the download is
+  // still stuck, fail now with that timeout rather than wait a second limit on it. The default build needs no pdf.js.
+  const stuck = stuckPdfjsImport();
+  if (stuck) throw stuck;
   let compressedBlob: Blob;
   let didMeetTarget = true;
   let resultRasterBytes: number | null = null;

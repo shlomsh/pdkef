@@ -17,11 +17,14 @@ import { compressPdfImages, compressPdfImagesToTarget } from './compressImages.j
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { createCompressCallbacks, superseded } from './compressCallbacks.ts';
+import { stuckPdfjsImport } from '#lib/pdf/pdfjsImportDeadline.ts';
+import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 
 vi.mock('./compressImage.js', { spy: true });
 vi.mock('./compress.js', { spy: true });
 vi.mock('./compressImages.js', { spy: true });
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+vi.mock('#lib/pdf/pdfjsImportDeadline.ts', { spy: true });
 
 // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the real compressor decodes the photo with createImageBitmap or a blob: Image, which jsdom lacks.
 vi.mocked(compressImageToTarget).mockImplementation((async (file: File) => ({
@@ -314,6 +317,34 @@ describe('createCompressCallbacks on real PDFs', () => {
     expect(vi.mocked(compressPdf).mock.calls[0][0]).toBe(file);
     expect(vi.mocked(compressPdf).mock.calls[0][1]).toEqual(expect.objectContaining({ level: 'medium' }));
     expect(compressPdfImages).toHaveBeenCalledTimes(1);
+  });
+
+  // After the protection check's wait on pdf.js ran out, a build that needs pdf.js fails at once rather than waiting
+  // a second limit on the same download; one that does not need it carries on.
+  describe('while pdf.js\'s import is stuck', () => {
+    const stuck = new PdfOpenTimedOut({ purpose: 'encryption_check', limitMs: 60_000, bytes: 10, stage: 'pdfjs_import' });
+
+    it.each([['a level', 'medium'], ['Exact size', 'target']])('a flattened build at %s fails at once with that timeout, and renders nothing', async (_name, level) => {
+      const { callbacks, optionsRef } = await pdfSetup('textOnly');
+      optionsRef.current = { level, targetKB: 1, flatten: true };
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a stuck download of pdf.js cannot be held open in jsdom
+      vi.mocked(stuckPdfjsImport).mockReturnValueOnce(stuck);
+      await expect(run(callbacks)).rejects.toBe(stuck);
+      expect(compressPdf).not.toHaveBeenCalled();
+      expect(compressPdfToTarget).not.toHaveBeenCalled();
+    });
+
+    it('the default build does not need pdf.js and carries on', async () => {
+      const { callbacks } = await pdfSetup('textOnly');
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a stuck download of pdf.js cannot be held open in jsdom
+      vi.mocked(stuckPdfjsImport).mockReturnValue(stuck);
+      try {
+        await expect(run(callbacks)).resolves.toEqual(expect.objectContaining({ blob: expect.any(Blob) }));
+        expect(compressPdfImages).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.mocked(stuckPdfjsImport).mockRestore();
+      }
+    });
   });
 
   it('raises one buildStarted per started build', async () => {
