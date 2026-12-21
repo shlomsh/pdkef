@@ -38,10 +38,6 @@ describe('rasterScaleFor', () => {
     const thin = rasterScaleFor(20, 100000);
     expect(100000 * thin).toBeLessThanOrEqual(MAX_CANVAS_SIDE);
   });
-  it('clamps a scale the caller gives (PDK-171)', () => {
-    expect(rasterScaleFor(100, 200, 2)).toBe(2);
-    expect(rasterScaleFor(10000, 10000, 2)).toBeLessThan(2);
-  });
 });
 
 describe('rasterizePageToJpeg', () => {
@@ -66,14 +62,6 @@ describe('rasterizePageToJpeg', () => {
     expect(bytes.slice(0, 3)).toEqual([0xff, 0xd8, 0xff]);
     expect(bytes.slice(-2)).toEqual([0xff, 0xd9]);
     expect([out.width, out.height]).toEqual([100, 200]);
-  });
-
-  it('renders and encodes at the scale and quality the caller gives (PDK-171)', async () => {
-    const encode = observeToBlob();
-    const paint = vi.fn();
-    await rasterizePageToJpeg(await pageOf(100, 200), { paint, scale: 2, quality: 0.85 });
-    expect(paint.mock.calls[0][1].width).toBe(200);
-    expect(encode).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.85);
   });
 
   it('never goes through a base64 data URL (PDK-165)', async () => {

@@ -100,18 +100,12 @@ function buildStrokeBlur(source, stroke, strength, scale) {
   return piece;
 }
 
-/** PDK-171: a covered page is saved as a 2x picture at JPEG 0.85 (220 MB to 117 MB on 300 pages, same look at reading size). Sign keeps 2.5x / 0.95. */
-export const REDACT_RASTER_SCALE = 2;
-export const REDACT_JPEG_QUALITY = 0.85;
-
 /**
  * Renders one covered page, paints its boxes, and returns the picture as JPEG
  * bytes with the page's geometry.
  */
 async function flattenPage(pdfjsPage, pageElements, onColours) {
   return rasterizePageToJpeg(pdfjsPage, {
-    scale: REDACT_RASTER_SCALE,
-    quality: REDACT_JPEG_QUALITY,
     paint: (ctx, viewport, canvas) => paintBoxes(ctx, viewport, canvas, pageElements, onColours),
   });
 }
@@ -123,7 +117,7 @@ async function flattenPage(pdfjsPage, pageElements, onColours) {
 export function paintBoxes(ctx, viewport, canvas, pageElements, onColours) {
   const colours = readColours(pageElements, (element) => sampleRingColor(canvas, element) ?? '#ffffff');
   if (colours.size > 0) onColours?.(colours);
-  // The page may have rendered below REDACT_RASTER_SCALE (RED-57 canvas cap).
+  // The page may have rendered below RASTER_SCALE (RED-57 canvas cap).
   const scale = viewport.scale;
 
   // Each type owns the instruction it contributes to this destructive,

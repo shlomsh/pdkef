@@ -4,11 +4,11 @@ import { describe, expect, it, vi, beforeAll, beforeEach, afterAll } from 'vites
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
 import { PDFDocument, PDFName, PDFDict } from '@cantoo/pdf-lib';
-import { redactPdf, redactPdfAsPictures, REDACT_RASTER_SCALE, REDACT_JPEG_QUALITY } from './redact.js';
+import { redactPdf, redactPdfAsPictures } from './redact.js';
 import { exportTrace } from './exportTrace.ts';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
-import { MAX_CANVAS_AREA } from '#editor/adapters/pdf/rasterPage.js';
+import { MAX_CANVAS_AREA, RASTER_SCALE, RASTER_JPEG_QUALITY } from '#editor/adapters/pdf/rasterPage.js';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 import { laterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
@@ -223,9 +223,9 @@ describe('redactPdf library integration with real fixtures', () => {
     expect(details.pageTexts).toEqual(['11', '12', '13', '', '15']);
   });
 
-  // num-5.pdf's pages render at 400x400px at the export's scale of 2 (PDK-171), so a
-  // full-height (100%) box is 400px tall and a half-height (50%) box is
-  // 200px tall. blurStrength.ts's factors (light 0.3, medium 0.4, strong 0.5)
+  // num-5.pdf's pages render at 500x500px at the export's scale of 2.5, so a
+  // full-height (100%) box is 500px tall and a half-height (50%) box is
+  // 250px tall. blurStrength.ts's factors (light 0.3, medium 0.4, strong 0.5)
   // apply to the box's own height, not the page's.
   it('blurs at UNSET_BLUR_STRENGTH (0.3) when a blur box carries no strength, so an old file exports as it did', async () => {
     const file = getFixtureFile('num-5.pdf');
@@ -233,13 +233,13 @@ describe('redactPdf library integration with real fixtures', () => {
       { id: 'r1', type: 'blur', pageIndex: 3, left: 0, top: 0, width: 100, height: 100 },
     ]);
 
-    expect(appliedFilters).toEqual(['blur(120px)']);
+    expect(appliedFilters).toEqual(['blur(150px)']);
   });
 
   // RED-24: radius = factor x max(box height, 24pt). num-5.pdf's pages are
-  // 400x400px at the export's 2x scale, i.e. 200x200pt, so a 5%-tall box is
+  // 500x500px at the export's 2.5x scale, i.e. 200x200pt, so a 5%-tall box is
   // 10pt high - under the 24pt floor. Medium's floor is exactly the old
-  // pre-SITE-41 fixed blur (19.2px at this same 2x scale).
+  // pre-SITE-41 fixed blur (24px at this same 2.5x scale).
   it('floors a small box\'s radius at the old pre-SITE-41 fixed blur', async () => {
     const file = getFixtureFile('num-5.pdf');
     await redactPdf(file, [
@@ -247,7 +247,7 @@ describe('redactPdf library integration with real fixtures', () => {
     ]);
 
     expect(appliedFilters).toHaveLength(1);
-    expect(appliedFilters[0]).toMatch(/^blur\(19\.2\d*px\)$/);
+    expect(appliedFilters[0]).toMatch(/^blur\(24(\.\d+)?px\)$/);
   });
 
   it('blurs at the box\'s own strength, relative to its own height', async () => {
@@ -256,7 +256,7 @@ describe('redactPdf library integration with real fixtures', () => {
       { id: 'r1', type: 'blur', strength: 'light', pageIndex: 3, left: 0, top: 0, width: 100, height: 100 },
     ]);
 
-    expect(appliedFilters).toEqual(['blur(120px)']);
+    expect(appliedFilters).toEqual(['blur(150px)']);
   });
 
   it('exports the slider ends: 0.05 and 0.55 of the box\'s own height (RED-30)', async () => {
@@ -266,7 +266,7 @@ describe('redactPdf library integration with real fixtures', () => {
       { id: 'r2', type: 'blur', strength: 0.55, pageIndex: 3, left: 0, top: 0, width: 100, height: 100 },
     ]);
 
-    expect(appliedFilters.map((f) => Number.parseFloat(f.slice(5)))).toEqual([expect.closeTo(20, 5), expect.closeTo(220, 5)]);
+    expect(appliedFilters).toEqual(['blur(25px)', 'blur(275px)']);
   });
 
   it('gives two boxes of different heights different radii', async () => {
@@ -277,9 +277,9 @@ describe('redactPdf library integration with real fixtures', () => {
       { id: 'r2', type: 'blur', strength: 'strong', pageIndex: 3, left: 0, top: 50, width: 100, height: 20 },
     ]);
 
-    // r1: 50% of 400px = 200px tall -> strong radius 100px.
-    // r2: 20% of 400px = 80px tall -> strong radius 40px.
-    expect(appliedFilters).toEqual(['blur(100px)', 'blur(40px)']);
+    // r1: 50% of 500px = 250px tall -> strong radius 125px.
+    // r2: 20% of 500px = 100px tall -> strong radius 50px.
+    expect(appliedFilters).toEqual(['blur(125px)', 'blur(50px)']);
   });
 
   it('never lets a blur drawn after a blackout paint over it, or sample what it hides', async () => {
@@ -421,25 +421,25 @@ describe('redactPdf: brush strokes', () => {
   it('paints a whiteout stroke across the page in its colour at the brush diameter, round-capped', async () => {
     await redactPdf(getFixtureFile('num-5.pdf'), [whiteoutStroke()]);
     const stroke = calls.find((c) => c.op === 'stroke');
-    // num-5.pdf renders at 400 x 400px (200 x 200pt, scale 2).
-    expect(stroke).toMatchObject({ strokeStyle: '#dddddd', lineWidth: 40, lineCap: 'round', lineJoin: 'round' });
+    // num-5.pdf renders at 500 x 500px (200 x 200pt, scale 2.5).
+    expect(stroke).toMatchObject({ strokeStyle: '#dddddd', lineWidth: 50, lineCap: 'round', lineJoin: 'round' });
     const page = stroke.canvas;
     const path = calls.filter((c) => c.canvas === page && (c.op === 'moveTo' || c.op === 'lineTo'));
-    expect(path.map((c) => [c.op, ...c.args])).toEqual([['moveTo', 80, 180], ['lineTo', 160, 180]]);
+    expect(path.map((c) => [c.op, ...c.args])).toEqual([['moveTo', 100, 225], ['lineTo', 200, 225]]);
   });
 
-  // RED-57: a 2100pt page at 2x would be 4200px a side, past the canvas cap, so it renders smaller.
+  // RED-57: a 2000pt page at 2.5x would be 5000px a side, past the canvas cap, so it renders smaller.
   it('lands boxes and strokes where they were drawn on a page rendered below the export scale', async () => {
     const big = await PDFDocument.create();
-    big.addPage([2100, 2100]);
+    big.addPage([2000, 2000]);
     const file = new File([await big.save()], 'big.pdf', { type: 'application/pdf' });
     await redactPdf(file, [
       { id: 'w', type: 'whiteout', pageIndex: 0, left: 10, top: 20, width: 30, height: 10, color: '#f7f1de', colorMode: 'auto' },
       whiteoutStroke({ pageIndex: 0 }),
     ]);
     const { canvas: page, width: W, height: H } = calls.find((c) => c.op === 'encode');
-    const scale = W / 2100;
-    expect(scale).toBeLessThan(REDACT_RASTER_SCALE);
+    const scale = W / 2000;
+    expect(scale).toBeLessThan(RASTER_SCALE);
     expect(W * H).toBeLessThanOrEqual(MAX_CANVAS_AREA);
     const [x, y, w, h] = calls.find((c) => c.op === 'fillRect' && c.canvas === page && c.fillStyle === '#f7f1de').args;
     expect([x / W, y / H, w / W, h / H]).toEqual([expect.closeTo(0.1, 3), expect.closeTo(0.2, 3), expect.closeTo(0.3, 3), expect.closeTo(0.1, 3)]);
@@ -448,22 +448,21 @@ describe('redactPdf: brush strokes', () => {
     expect(stroke.lineWidth).toBeCloseTo(20 * scale, 1);
   });
 
-  // PDK-171: a covered page is one picture at 2x and JPEG 0.85, lighter than Sign's 2.5x / 0.95.
-  it('renders a covered page at the Redact picture scale and encodes it at the Redact quality', async () => {
-    expect([REDACT_RASTER_SCALE, REDACT_JPEG_QUALITY]).toEqual([2, 0.85]);
+  // PDK-171: Redact keeps the shared picture settings; 2x / 0.85 rang 28 levels in Firefox, past the saved-file check.
+  it('renders a covered page at the shared scale and encodes it at the shared quality', async () => {
     const doc = await PDFDocument.create();
     doc.addPage([100, 200]);
     const file = new File([await doc.save()], 'small.pdf', { type: 'application/pdf' });
     await redactPdf(file, [{ id: 'w', type: 'whiteout', pageIndex: 0, left: 10, top: 20, width: 30, height: 10, color: '#ffffff', colorMode: 'auto' }]);
     const encode = calls.find((c) => c.op === 'encode');
-    expect([encode.width, encode.height]).toEqual([200, 400]);
-    expect([encode.type, encode.quality]).toEqual(['image/jpeg', 0.85]);
+    expect([encode.width, encode.height]).toEqual([100 * RASTER_SCALE, 200 * RASTER_SCALE]);
+    expect([encode.type, encode.quality]).toEqual(['image/jpeg', RASTER_JPEG_QUALITY]);
   });
 
   it('paints a tap as a disc of the brush diameter', async () => {
     await redactPdf(getFixtureFile('num-5.pdf'), [whiteoutStroke({ points: [[50, 50]], sizePt: 10, left: 45, top: 45, width: 10, height: 10 })]);
     const arc = calls.find((c) => c.op === 'arc');
-    expect(arc.args).toEqual([200, 200, 10, 0, Math.PI * 2]);
+    expect(arc.args).toEqual([250, 250, 12.5, 0, Math.PI * 2]);
     expect(arc.fillStyle).toBe('#dddddd');
   });
 
@@ -504,22 +503,22 @@ describe('redactPdf: brush strokes', () => {
     await redactPdf(getFixtureFile('num-5.pdf'), [
       { id: 's2', type: 'blurStroke', pageIndex: 2, left: 10, top: 40, width: 40, height: 10, points: [[20, 45], [40, 45]], sizePt: 40, strength: 'strong' },
     ]);
-    // Diameter 40pt = 80px; strong 0.5 of max(diameter, 24pt) = 40px.
-    expect(appliedFilters).toEqual(['blur(40px)']);
+    // Diameter 40pt = 100px; strong 0.5 of max(diameter, 24pt) = 50px.
+    expect(appliedFilters).toEqual(['blur(50px)']);
     const clip = calls.find((c) => c.op === 'stroke' && c.composite === 'destination-in');
-    expect(clip).toMatchObject({ lineWidth: 80, lineCap: 'round', lineJoin: 'round' });
+    expect(clip).toMatchObject({ lineWidth: 100, lineCap: 'round', lineJoin: 'round' });
     // The piece is pasted at the stroke's bbox on the page canvas.
     const page = calls.find((c) => c.op === 'encode').canvas;
     const paste = calls.filter((c) => c.canvas === page && c.op === 'drawImage' && c.args.length === 3).pop();
-    expect(paste.args.slice(1)).toEqual([40, 160]);
+    expect(paste.args.slice(1)).toEqual([50, 200]);
   });
 
   it('gives a small blur stroke the 24pt-floor radius, like a small box', async () => {
     await redactPdf(getFixtureFile('num-5.pdf'), [
       { id: 's3', type: 'blurStroke', pageIndex: 2, left: 10, top: 40, width: 40, height: 10, points: [[20, 45], [40, 45]], sizePt: 8, strength: 'medium' },
     ]);
-    // 8pt brush: medium radius = 0.4 x 24pt = 9.6pt = 19.2px.
-    expect(appliedFilters[0]).toMatch(/^blur\(19\.2\d*px\)$/);
+    // 8pt brush: medium radius = 0.4 x 24pt = 9.6pt = 24px.
+    expect(appliedFilters[0]).toMatch(/^blur\(24(\.\d+)?px\)$/);
   });
   // pdf.js opens it; pdf-lib does not parse it.
   describe('a file pdf.js opens but pdf-lib cannot parse', () => {
