@@ -13,6 +13,7 @@ import { previewActionsFor } from './previewActions.ts';
 import { EyeIcon, HiddenMark } from '../HiddenEye.tsx';
 import type { PreviewTarget, PreviewActions, PreviewMessages } from '../PagePreviewDialog.tsx';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { thumbnailFailure } from './thumbnailFailure.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { CELL_RATIO, MIN_CELL, useStageFit } from './useStageFit.ts';
 import { usePageAspects } from './usePageAspects.ts';
@@ -328,9 +329,8 @@ export default function PageGrid({
           bump((n) => n + 1);
           reportRenderedCount();
         } catch (err) {
-          if (!held.controller.signal.aborted) reportError('pdf_render', err, 'render_thumbnail');
-          // A page that will not render stays a placeholder; the merge itself
-          // reports a broken file through inspectPdf, not through here.
+          if (!held.controller.signal.aborted) reportError('pdf_render', thumbnailFailure(err, entry), 'render_thumbnail');
+          // A page that will not render stays a placeholder; the merge reports a broken file through inspectPdf.
         }
         // Yield so a long grid never freezes scrolling.
         await new Promise((resolve) => setTimeout(resolve, 0));

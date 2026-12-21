@@ -333,7 +333,7 @@ describe('PageGrid', () => {
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a failed thumbnail leaves only its placeholder, so the moment to wait on is the real render settling: the real source, run through, with a hook on its render promise (registered before the grid awaits it, so the grid's catch has not run yet).
       vi.mocked(thumbnailsLib.openThumbnailSource).mockImplementation(realOpen);
     }
-    expect(vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'render_thumbnail').map(([area, error]) => [area, error.message])).toEqual([['pdf_render', 'Invalid page request.']]);
+    expect(vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'render_thumbnail').map(([area, error]) => [area, error.name, error.cause?.message])).toEqual([['pdf_render', 'PdfReadFailed', 'Invalid page request.']]);
   });
 
   // DEBT-65: the span comes from the PDF's own page sizes, so a landscape page is two cells wide

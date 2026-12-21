@@ -6,11 +6,12 @@ import { bucketWidth, pageRenderScale } from '#editor/adapters/pdf/pageRenderSca
 import workspaceStyles from './Workspace.module.css';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { readFailed } from '#lib/pdf/fileFailed.ts';
 
 /** The browser gave no drawing surface for a page: the device is out of room for canvases. */
 class PageCanvasRefused extends DocumentError {
-  constructor({ softer }: { softer: boolean }) {
-    super('PageCanvasRefused', 'the browser gave no canvas for a page', { softer });
+  constructor(facts: { softer: boolean; width_px: number; height_px: number; dpr: number; pages: number }) {
+    super('PageCanvasRefused', 'the browser gave no canvas for a page', facts);
   }
 }
 
@@ -33,6 +34,8 @@ export default function PdfPageCanvas({
   const paintFailedRef = useRef(onPaintFailed);
   paintFailedRef.current = onPaintFailed;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // A refusal nobody is told about (Sign, Highlight) is still reported, once per canvas.
+  const refusalReportedRef = useRef(false);
   // Set once the visible canvas has painted anything at all. A later render
   // (a fresh delete preview replacing the source document, most often) then
   // draws into an offscreen canvas and is only copied over on completion, so
@@ -81,8 +84,16 @@ export default function PdfPageCanvas({
         renderTarget.height = viewport.height;
 
         const context = getPdfRenderContext(renderTarget);
-        if (!context && paintFailedRef.current) throw new PageCanvasRefused({ softer });
-        if (!context || !active) return;
+        if (!context) {
+          const refused = new PageCanvasRefused({ softer, width_px: renderTarget.width, height_px: renderTarget.height, dpr: window.devicePixelRatio, pages: pdfDocument.numPages });
+          if (paintFailedRef.current) throw refused;
+          if (active && !refusalReportedRef.current) {
+            refusalReportedRef.current = true;
+            reportError('pdf_render', refused, 'render_page');
+          }
+          return;
+        }
+        if (!active) return;
         try {
           renderTask = page.render({ canvasContext: context, canvas: renderTarget, viewport });
         } catch (renderErr) {
@@ -111,7 +122,7 @@ export default function PdfPageCanvas({
         // Cancellation is the normal teardown path when a document/page is
         // replaced or this canvas unmounts; only report real render failures.
         if (active && !pdfDocument.loadingTask?.destroyed && (!(err instanceof Error) || err.name !== 'RenderingCancelledException')) {
-          reportError('pdf_render', err, 'render_page');
+          reportError('pdf_render', readFailed(err, { pages: pdfDocument.numPages }), 'render_page');
           console.error(`Error rendering page ${pageNum}:`, err);
           paintFailedRef.current?.(err);
         }

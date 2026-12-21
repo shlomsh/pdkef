@@ -107,7 +107,7 @@ describe('PdfPageCanvas when the document is destroyed between getPage and rende
     const doc = { getPage: async () => page };
     act(() => render(<PdfPageCanvas pdfDocument={fakePdfDocument(doc)} pageNum={1} />, host!));
     await act(flush);
-    expect(reportError).toHaveBeenCalledWith('pdf_render', expect.any(Error), 'render_page');
+    expect(reportError).toHaveBeenCalledWith('pdf_render', expect.objectContaining({ name: 'PdfReadFailed', cause: expect.objectContaining({ message: 'bad content stream' }) }), 'render_page');
   });
 
   it('still reports a synchronous TypeError from page.render on a live document', async () => {
@@ -120,6 +120,6 @@ describe('PdfPageCanvas when the document is destroyed between getPage and rende
     const doc = { getPage: async () => page, loadingTask: { destroyed: false } };
     act(() => render(<PdfPageCanvas pdfDocument={fakePdfDocument(doc)} pageNum={1} />, host!));
     await act(flush);
-    expect(reportError).toHaveBeenCalledWith('pdf_render', expect.any(TypeError), 'render_page');
+    expect(reportError).toHaveBeenCalledWith('pdf_render', expect.objectContaining({ name: 'PdfReadFailed', cause: expect.any(TypeError) }), 'render_page');
   });
 });
