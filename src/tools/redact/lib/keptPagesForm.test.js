@@ -24,12 +24,12 @@ const SECRET = 'SECRET_IN_THE_COVERED_FIELD';
 const TYPED = 'TYPED ON THE KEPT PAGE';
 const N = PDFName.of;
 
-/** The secret in the bytes as written, or in any stream once decoded. */
-function holdsSecret(bytes, doc) {
-  if (Buffer.from(bytes).toString('latin1').includes(SECRET)) return true;
+/** `secret` in the bytes as written, or in any stream once decoded. */
+function holdsSecret(bytes, doc, secret = SECRET) {
+  if (Buffer.from(bytes).toString('latin1').includes(secret)) return true;
   return doc.context.enumerateIndirectObjects().some(([, o]) => {
     if (!(o instanceof PDFStream)) return false;
-    try { return Buffer.from(decodePDFRawStream(o).decode()).toString('latin1').includes(SECRET); } catch { return false; } // expected: an image codec
+    try { return Buffer.from(decodePDFRawStream(o).decode()).toString('latin1').includes(secret); } catch { return false; } // expected: an image codec
   });
 }
 
