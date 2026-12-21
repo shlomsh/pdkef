@@ -4,7 +4,7 @@
  */
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages, type RedactMessages } from '../messages.ts';
-import { canCover, canRemove, detailsSurvivedText, findingText, pageList, structureNotes, unsolidNote } from './check/checkCopy.ts';
+import { canCover, canRemove, detailsSurvivedText, findingText, hasStructureFinding, pageList, structureNotes, unsolidNote } from './check/checkCopy.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
 import { foldLabel } from './check/deletedTerms.ts';
 import type { CheckTerm, SavedPlace } from './check/types.ts';
@@ -45,8 +45,7 @@ export function needsFixing(checked: CheckOutcome, detailsSurvived: number): boo
   const { results, unsolidPages, structure } = outcome;
   return results.some(({ findings }) => findings.length > 0)
     || unsolidPages.length > 0
-    || structure.hiddenPages > 0
-    || structure.notOnlyPicture.length > 0
+    || hasStructureFinding(structure)
     || detailsSurvived > 0;
 }
 
@@ -64,8 +63,7 @@ export function fixPlan(checked: CheckOutcome, detailsSurvived: number): FixPlan
   const cover: FixPlan['cover'] = [];
   const placeIndexes = new Set<number>();
   let complete = outcome.unsolidPages.length === 0
-    && outcome.structure.hiddenPages === 0
-    && outcome.structure.notOnlyPicture.length === 0
+    && !hasStructureFinding(outcome.structure)
     && detailsSurvived === 0;
   for (const { term, findings } of outcome.results) {
     for (const finding of findings) {

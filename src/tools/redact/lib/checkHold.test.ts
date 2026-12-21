@@ -14,7 +14,7 @@ const bookmark: SavedPlace = { kind: 'bookmark', text: 'Haifa office' } as Saved
 const outcome = (findings: Array<[string, Finding[]]>, extra: Partial<CheckOutcome> = {}): CheckOutcome => ({
   results: findings.map(([label, list]) => ({ term: term(label), findings: list })),
   unsolidPages: [],
-  structure: { hiddenPages: 0, notOnlyPicture: [] },
+  structure: { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [] },
   traces: {} as CheckOutcome['traces'],
   context: { original: [], boxes: [], saved: { places: [bookmark], picturePages: [] } } as unknown as CheckOutcome['context'],
   ...extra,
@@ -30,8 +30,9 @@ describe('needsFixing (PDK-179)', () => {
     ['a word visible in a picture', outcome([['Haifa', [{ kind: 'visible-in-picture', pageIndex: 0 }]]]), 0],
     ['a word in a bookmark', outcome([['Haifa', [{ kind: 'in-place', place: 'bookmark', text: 'Haifa office', placeIndex: 0 }]]]), 0],
     ['a box that is not solid', outcome([], { unsolidPages: [1] }), 0],
-    ['a hidden page', outcome([], { structure: { hiddenPages: 1, notOnlyPicture: [] } }), 0],
-    ['a covered page holding more than its picture', outcome([], { structure: { hiddenPages: 0, notOnlyPicture: [3] } }), 0],
+    ['a hidden page', outcome([], { structure: { hiddenPages: 1, notOnlyPicture: [], undrawnParts: [] } }), 0],
+    ['a covered page holding more than its picture', outcome([], { structure: { hiddenPages: 0, notOnlyPicture: [3], undrawnParts: [] } }), 0],
+    ['a page carrying a part it never draws (PDK-178)', outcome([], { structure: { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [1] } }), 0],
     ['a detail that survived', outcome([]), 1],
   ] as const)('holds on %s', (_label, result, survived) => {
     expect(needsFixing(result, survived)).toBe(true);
@@ -57,7 +58,8 @@ describe('fixPlan (PDK-179)', () => {
 
   it.each([
     ['an unsolid box', outcome([], { unsolidPages: [0] }), 0],
-    ['a hidden page', outcome([], { structure: { hiddenPages: 2, notOnlyPicture: [] } }), 0],
+    ['a hidden page', outcome([], { structure: { hiddenPages: 2, notOnlyPicture: [], undrawnParts: [] } }), 0],
+    ['a part a page never draws (PDK-178)', outcome([], { structure: { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [0] } }), 0],
     ['a surviving detail', outcome([]), 1],
   ] as const)('%s is not something Fix it can do', (_label, result, survived) => {
     const plan = fixPlan(result, survived);
@@ -78,11 +80,11 @@ describe('fixPlan (PDK-179)', () => {
 describe('holdLines (PDK-179)', () => {
   it('says each finding with its word, then the file-wide notes', () => {
     const found: Finding = { kind: 'in-text', pageIndex: 2 };
-    const result = outcome([['Haifa', [found]]], { unsolidPages: [1], structure: { hiddenPages: 1, notOnlyPicture: [] } });
+    const result = outcome([['Haifa', [found]]], { unsolidPages: [1], structure: { hiddenPages: 1, notOnlyPicture: [], undrawnParts: [] } });
     expect(holdLines(result, ['Author'], t)).toEqual({
       lines: [
         unsolidNote([1], t),
-        ...structureNotes({ hiddenPages: 1, notOnlyPicture: [] }, t),
+        ...structureNotes({ hiddenPages: 1, notOnlyPicture: [], undrawnParts: [] }, t),
         "Still in the saved copy: Author. Don't share it yet.",
         `“Haifa” · ${findingText(found, t)}`,
       ],
