@@ -88,7 +88,7 @@ export function useCompressTool({
   const optionsRef = useRef({ level, targetKB, flatten });
   optionsRef.current = { level, targetKB, flatten };
   // The latest build, failure and landing callbacks, assigned during render, as usePreparedOutput asks.
-  const callbacksRef = useRef<CompressCallbacks>({ build: async () => { throw superseded(); }, fail: () => {}, land: () => {} });
+  const callbacksRef = useRef<CompressCallbacks>({ build: async () => { throw superseded(); }, fail: () => {}, facts: () => ({ bytes: 0, level: '' }), land: () => {} });
 
   // The machine's run token is bumped on every change that invalidates an in-flight run (new file,
   // option change, failure). A build and the previews capture it before their first await and check it
@@ -103,7 +103,8 @@ export function useCompressTool({
     key: file ? buildKey(fileSeq, level, targetKB, flatten) : null,
     autoBuild: runnable,
     build: (signal, onProgress) => callbacksRef.current.build(signal, onProgress),
-    onBuildError: (err) => callbacksRef.current.fail(err),
+    facts: () => callbacksRef.current.facts(),
+    onBuildError: (err, reportable) => callbacksRef.current.fail(err, reportable),
     onReady: (built) => callbacksRef.current.land(built),
     quietPolicy,
   });

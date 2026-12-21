@@ -119,6 +119,26 @@ describe('createCompressCallbacks', () => {
     expect(setAnnouncement).toHaveBeenCalledWith(t.imageFailed);
   });
 
+  // PDK-168: the report carries the wrapped error; the person-facing handling keeps reading the raw one.
+  it('fail reports the wrapped error it is handed, and facts name the file size and the level', () => {
+    const { callbacks, setAnnouncement } = setup();
+    vi.mocked(reportError).mockClear();
+    const raw = new Error('boom');
+    const wrapped = new Error('wrapped');
+    callbacks.fail(raw, wrapped);
+    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', wrapped, 'compress');
+    expect(setAnnouncement).toHaveBeenCalledWith(t.imageFailed);
+    expect(callbacks.facts()).toEqual({ bytes: expect.any(Number), level: 'medium' });
+  });
+
+  it('fail reports the error itself when no wrapped one is handed', () => {
+    const { callbacks } = setup();
+    vi.mocked(reportError).mockClear();
+    const raw = new Error('boom');
+    callbacks.fail(raw);
+    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', raw, 'compress');
+  });
+
   // MEM-44: the PDF engine chunk failing to load with no connection is not a bad file.
   it('fail says the offline line when the engine chunk could not be fetched offline', () => {
     const { callbacks, setAnnouncement } = setup('photo.png', { online: false });

@@ -60,9 +60,14 @@ export function usePreparedMerge(input: PreparedMergeInput): PreparedMerge {
       );
       return { blob, pageCount: outputPageCount(p) };
     },
-    onBuildError: (error) => {
+    facts: () => {
+      const { files: sourceFiles, plan: p } = inputsRef.current;
+      const sources = sourceFiles ?? [];
+      return { bytes: sources.reduce((sum, f) => sum + f.size, 0), files: sources.length, pages: outputPageCount(p) };
+    },
+    onBuildError: (error, _reportable, wrap) => {
       const cause = reportableCause(error);
-      if (cause) reportError('pdf_tool_run', cause, 'build_merge');
+      if (cause) reportError('pdf_tool_run', wrap(cause), 'build_merge');
     },
   });
 }

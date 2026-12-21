@@ -149,7 +149,9 @@ interface CompressCallbacksInput {
 
 export interface CompressCallbacks {
   build: (signal: AbortSignal, onProgress: (fraction: number) => void) => Promise<Built<CompressMeta>>;
-  fail: (err: unknown) => void;
+  fail: (err: unknown, reportable?: unknown) => void;
+  /** What a failed build tells the report about its input (PDK-168): the active file's size and the chosen level. */
+  facts: () => { bytes: number; level: string };
   land: (built: Built<CompressMeta>) => void;
 }
 
@@ -177,7 +179,9 @@ export function createCompressCallbacks({ t, machine, compare, currentFileRef, o
     return flatten ? buildPdfFlattened(step) : buildPdfImages(step);
   };
 
-  const fail = (err: unknown) => {
+  const facts = () => ({ bytes: currentFileRef.current?.size ?? 0, level: optionsRef.current.level });
+
+  const fail = (err: unknown, reportable: unknown = err) => {
     // PDK-134: a stale build's missing chunk, online: the page is reloading, so no error and no report.
     if (handOffChunkFailure(err, { online: isOnline(), target: chunkFailureTarget, onlyThisFileOpen: true })) {
       onChunkReload?.();
@@ -189,7 +193,7 @@ export function createCompressCallbacks({ t, machine, compare, currentFileRef, o
       setAnnouncement(offlineNotReady);
       return;
     }
-    reportError('pdf_tool_run', err, 'compress');
+    reportError('pdf_tool_run', reportable, 'compress');
     setAnnouncement(currentFileRef.current && deriveFileKind(currentFileRef.current) === 'image' ? t.imageFailed : t.failed);
   };
 
@@ -202,5 +206,5 @@ export function createCompressCallbacks({ t, machine, compare, currentFileRef, o
     // Open by default (SEO-25, 2026-09-12). Not for a passthrough, whose slider would hold the same bytes on both sides.
     if (!built.meta.passthrough) compare.open(currentFileRef.current, built.blob).catch((err) => reportError('pdf_render', err, 'compare_open'));
   };
-  return { build, fail, land };
+  return { build, fail, facts, land };
 }
