@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordStep, resetStepsForTest } from './stepDiary.ts';
 import { WorkError } from './diagnosedError.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
@@ -595,3 +595,41 @@ describe('toErrorCount and toDropCount (MEM-45)', () => {
     expect('chunk' in toDropRecord('redact', e, 'export')!).toBe(false);
   });
 });
+
+// PDK-170: a preview that could not read a file (a drop) 8 to 35 s before Merge's report was never tied to it.
+describe('an earlier failure on the page travels with the next report', () => {
+  // The page clock, moved by the fake timers to `ms` since the test began.
+  let clock = 0;
+  const at = (ms: number) => { vi.advanceTimersByTime(ms - clock); clock = ms; };
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['performance'] }); clock = 0; });
+  afterEach(() => { vi.useRealTimers(); });
+  const unreadable = () => Object.assign(new DOMException('The file could not be read', 'NotReadableError'), { stack: '' });
+
+  it('names a dropped failure, its step and how long before', async () => {
+    const { reportError, resetErrorReportingForTests } = await import('./errorReport.ts');
+    resetErrorReportingForTests();
+    at(100_000);
+    reportError('pdf_render', unreadable(), 'render_preview_page');
+    at(130_000);
+    expect(readPageContext().before).toEqual(['NotReadableError@render_preview_page:under_1m']);
+  });
+  it('keeps the last three from the last ten minutes, oldest first, and never a cancellation', async () => {
+    const { reportError, resetErrorReportingForTests } = await import('./errorReport.ts');
+    resetErrorReportingForTests();
+    at(0);
+    reportError('drafts', errorAt('A.js:1:1'), 'too_old');
+    at(700_000);
+    for (const step of ['one', 'two', 'three', 'four']) reportError('drafts', errorAt('A.js:1:1'), step);
+    reportError('drafts', Object.assign(new Error('x'), { name: 'AbortError' }), 'cancelled');
+    at(705_000);
+    expect(readPageContext().before).toEqual(['TypeError@two:under_10s', 'TypeError@three:under_10s', 'TypeError@four:under_10s']);
+  });
+  it('rides in the report, and a malformed one costs only itself', () => {
+    const before = ['NotReadableError@render_preview_page:under_1m'];
+    expect(toErrorReport('pdf_tool_run', errorAt('A.js:1:1'), 'merge_source_gone', { ...CTX, before })?.before).toEqual(before);
+    const bad = toErrorReport('pdf_tool_run', errorAt('A.js:1:1'), 'merge_source_gone', { ...CTX, before: ['a file named tax.pdf'] });
+    expect(bad).not.toBeNull();
+    expect(bad).not.toHaveProperty('before');
+  });
+});
+

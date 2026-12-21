@@ -5,6 +5,7 @@ import { renderPageToCanvas } from '#lib/pdf/renderPage.js';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { toGray } from '#lib/pageEnhance/dewarp/index.ts';
@@ -65,6 +66,7 @@ export async function openPdfSheetReader(pdf: File, signal?: AbortSignal): Promi
   const task = getDocument({ data, wasmUrl: PDFJS_WASM_URL });
   const doc: PDFDocumentProxy = await withDeadline(task.promise, new PdfOpenTimedOut({ purpose: 'scan_sheets', limitMs: 60_000, bytes: data.byteLength }), 'pdf_render', 'deadline_scan_pdf_open', {
     progress: pdfjsProgress(task),
+    facts: () => codeLoadFacts('pdfjs_worker'),
   });
   return {
     pageCount: doc.numPages,

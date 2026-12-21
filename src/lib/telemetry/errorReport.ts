@@ -21,6 +21,7 @@ import {
   type ErrorReport,
   type OpenFacts,
   type PageContext,
+  MAX_BEFORE,
   MAX_FRAMES,
   MAX_REPORT_BYTES,
 } from './errorReportSchema.ts';
@@ -209,6 +210,7 @@ export function readPageContext(): PageContext {
   const path = safely(() => location.pathname, '/');
   const build = readBuildCommit();
   const diary = safely(() => recentSteps(), '');
+  const before = safely(() => earlierFailures(), []);
   return {
     // Same shape as the schema's TOOL; a path outside it must not kill the report.
     tool: /^\/(?:[a-z0-9-]{1,40}\/){0,3}$/.test(path) ? path : '/',
@@ -219,7 +221,27 @@ export function readPageContext(): PageContext {
     ...(build ? { build } : {}),
     ...(readTranslated() ? { translated: true } : {}),
     ...(diary ? { diary } : {}),
+    ...(before.length ? { before } : {}),
   };
+}
+
+// The page's last few failures (PDK-170): a preview that could not read a file was the first sign of Merge's report
+// half a minute later, and nothing tied the two. Name and step only, as `Name@step`, with when.
+const earlier: [number, string][] = [];
+const BEFORE_MS = 600_000;
+
+/** Every failure handed to `reportError` but a cancellation, sent or not, so the next report can name it. */
+function noteEarlier(error: unknown, step: string): void {
+  const name = error instanceof Error ? errorName(error) : typeof error;
+  if (IGNORED_ERROR_NAMES.has(name)) return;
+  earlier.push([performance.now(), `${name}@${step}`]);
+  if (earlier.length > MAX_BEFORE) earlier.shift();
+}
+
+/** The remembered failures of the last ten minutes, oldest first, each `Name@step:band`. */
+function earlierFailures(now = performance.now()): string[] {
+  return earlier.filter(([at]) => now - at < BEFORE_MS)
+    .map(([at, sign]) => `${sign}:under_${now - at < 10_000 ? '10s' : now - at < 60_000 ? '1m' : '10m'}`);
 }
 
 /** Chrome's built-in page translation sets `translated-ltr` / `translated-rtl` on `<html>`. */
@@ -266,6 +288,12 @@ export function onReportedError(listener: ErrorListener): () => void {
  */
 export function reportError(area: ErrorArea, error: unknown, step: string, extra?: { open?: OpenFacts }): void {
   for (const listener of listeners) safely(() => listener(error), undefined);
+  send(area, error, step, extra);
+  // After the report is made, so it does not name itself.
+  safely(() => noteEarlier(error, step), undefined);
+}
+
+function send(area: ErrorArea, error: unknown, step: string, extra?: { open?: OpenFacts }): void {
   try {
     if (!canSend()) return;
     const report = toErrorReport(area, error, step, {
@@ -360,6 +388,7 @@ export function resetErrorReportingForTests(): void {
   sent.clear();
   sentSites.clear();
   drops.clear();
+  earlier.length = 0;
 }
 
 let installed = false;

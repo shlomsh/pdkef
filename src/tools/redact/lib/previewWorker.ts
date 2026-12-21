@@ -4,6 +4,7 @@ import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 
 // Every Delete preview is its own small pdf.js document, and pdf.js starts a Web Worker (with its
 // own copy of pdf.js in memory) for each document that is not handed one. Seven pages with marks
@@ -67,7 +68,7 @@ export function previewWorker() {
       const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL, worker: await get() });
       return withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_preview', limitMs: 20_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_preview_open', {
         progress: pdfjsProgress(loadingTask),
-        facts: () => facts,
+        facts: () => ({ ...facts, ...codeLoadFacts('pdfjs_worker') }),
       });
     },
   };

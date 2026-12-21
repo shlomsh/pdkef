@@ -15,7 +15,8 @@ export type Facts = Record<string, Fact>;
 
 const KEY = /^[a-z][a-z0-9_]{0,31}$/;
 const TEXT = /^[\w.:+-]{1,64}$/;
-const MAX_FACTS = 12;
+// Was 12 until PDK-170: Merge's report and the editor's slow open both reached it, so a new fact vanished unsaid.
+const MAX_FACTS = 24;
 
 /** The facts safe to send, in their given order: snake_case keys, finite numbers, booleans, code-shaped strings. Pure. */
 function cleanFacts(facts: unknown): Facts {

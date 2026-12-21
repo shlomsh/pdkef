@@ -112,6 +112,15 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   the person's file; `no_answer` or `failed` at our reader, how it reached the device, or the device. `probe_ms` and
   `elapsed_ms` against `away_ms` say how the device was doing.
 - `reportError` takes no extra facts except `open`, so a call site cannot attach a size to such an error.
+- Since PDK-170 a message is cut only between whole facts, ending ` (+N more)`, and a report holds up to 24 facts (it was
+  12, which Merge's report and the editor's slow open had both reached). A report also names up to three failures the
+  page saw in the ten minutes before it, sent or dropped (`before`, `NotReadableError@render_preview_page:under_1m`):
+  page-wide, since a report has no file identity to match on.
+- Since PDK-170 a pdf.js open that runs out of time says what the network was doing (`codeLoadFacts.ts`): whether the
+  code file it waited on had arrived and from where, its timings as bands, the browser's connection estimate and whether
+  the offline copy was downloading. A file still downloading has no Resource Timing entry (checked in Chromium), so
+  `code_wait=pending` means it had not arrived. `sw_copy=installing` does not cover downloads the running worker makes
+  for a tool added later. Waits on other chunks (a tool's own code) have no time limit yet, so nothing reports them.
 - A full disk is reported like running out of memory. A closing page and a closed, blocked or lost store
   (`InvalidStateError`, `UnknownError` and the like) still send nothing.
 - Low memory and low storage appear only as `mem_low` and `disk_low` steps, and only in the editor tools and Merge.

@@ -77,10 +77,11 @@ describe('cleanFacts', () => {
     })).toEqual({});
   });
 
-  it('drops keys that are not short snake_case and keeps at most 12 facts', () => {
+  // PDK-170: was 12, which Merge's report and the editor's slow open already reached.
+  it('drops keys that are not short snake_case and keeps at most 24 facts', () => {
     expect(cleanFacts({ 'Bad Key': 1, ok_key: 2 })).toEqual({ ok_key: 2 });
-    const many = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`k${i}`, i]));
-    expect(Object.keys(cleanFacts(many))).toHaveLength(12);
+    const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`k${i}`, i]));
+    expect(Object.keys(cleanFacts(many))).toHaveLength(24);
   });
 
   it('is empty for a non-object', () => {

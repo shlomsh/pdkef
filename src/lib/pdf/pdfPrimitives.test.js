@@ -54,3 +54,14 @@ describe('one set of PDF primitives (ARCH-39)', () => {
     expect(offenders(/instanceof ArrayBuffer/)).toEqual([]);
   });
 });
+
+// PDK-170: a pdf.js open that runs out of time waited on our code files too (pdf.js, its worker, its wasm), and the
+// report could not say whether the network was why. Every such limit reads it, one `codeLoadFacts` per limit.
+it('every PdfOpenTimedOut limit carries the network facts', () => {
+  const count = (source, pattern) => (source.match(pattern) ?? []).length;
+  const missing = walk(srcRoot)
+    .map((file) => [rel(file), stripComments(fs.readFileSync(file, 'utf8'))])
+    .filter(([, source]) => count(source, /new PdfOpenTimedOut\(/g) > count(source, /codeLoadFacts\(/g))
+    .map(([file]) => file);
+  expect(missing).toEqual([]);
+});

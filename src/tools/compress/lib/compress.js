@@ -1,6 +1,7 @@
 import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { searchTargetSize, MIN_QUALITY, MAX_QUALITY, QUALITY_SEARCH_STEPS, MAX_SEARCH_MS } from '#lib/images/targetSizeSearch.js';
 import { canvasToBlob } from '#lib/images/canvasBlob.js';
@@ -43,6 +44,7 @@ export async function compressPdf(file, { level = 'medium', onProgress } = {}) {
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
   const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'compress', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_compress_open', {
     progress: pdfjsProgress(loadingTask),
+    facts: () => codeLoadFacts('pdfjs_worker'),
   });
 
   const pdfDoc = await PDFDocument.create();
@@ -194,6 +196,7 @@ export async function compressPdfToTarget(file, { targetKB, onProgress } = {}) {
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
   const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'compress_reopen', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_compress_reopen', {
     progress: pdfjsProgress(loadingTask),
+    facts: () => codeLoadFacts('pdfjs_worker'),
   });
 
   try {

@@ -17,4 +17,20 @@ describe('scrubMessage', () => {
     expect(scrubMessage('a\n\tbéc')).toBe('a bc');
     expect(scrubMessage('x'.repeat(500))).toHaveLength(200);
   });
+  // PDK-170: Merge's MergeSourceFileGone ended at `oth`, mid-fact, and the facts after it were lost.
+  it('never cuts a fact: whole facts go from the end, and it says how many', () => {
+    const facts = Array.from({ length: 20 }, (_, i) => `fact_${i}=value_${i}`);
+    const message = `A file added to Merge could not be read again: ${facts.join(' ')}`;
+    const scrubbed = scrubMessage(message);
+    expect(scrubbed.length).toBeLessThanOrEqual(200);
+    const match = /^(.*) \(\+(\d+) more\)$/.exec(scrubbed);
+    expect(match).not.toBeNull();
+    const kept = match![1]!.split(': ')[1]!.split(' ');
+    expect(kept).toEqual(facts.slice(0, kept.length));
+    expect(kept.length + Number(match![2])).toBe(facts.length);
+  });
+  it('leaves a message that fits as it is', () => {
+    const m = `${'a'.repeat(99)} ${'b'.repeat(100)}`;
+    expect(scrubMessage(m)).toBe(m);
+  });
 });

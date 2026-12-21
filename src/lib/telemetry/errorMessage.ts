@@ -2,7 +2,7 @@
  * One best-effort scrubber for every message that leaves the device (owner decision 2026-12-14:
  * technical context only, a light scrub, no hardening rounds). It keeps what describes code and
  * replaces what could be somebody's data: quoted runs that are not code-shaped, path-shaped and
- * filename-shaped tokens, anything outside printable ASCII, and everything past `MAX_MESSAGE`.
+ * filename-shaped tokens, anything outside printable ASCII, and whole tokens past `MAX_MESSAGE`.
  * Used by Sign's form-detection line (FORM-11) and by error reports (PDK-147).
  */
 
@@ -57,9 +57,25 @@ const CODE_SNIPPET = /^[\w$.()[\]]{1,60}$/;
  */
 const FILE_SHAPED = /^[\w.-]+\.(?:pdf|png|jpe?g|gif|webp|docx?|xlsx?|pptx?|txt|csv|json|xml|zip)$/i;
 
+/**
+ * The message cut to `MAX_MESSAGE` without splitting a token (PDK-170): a fact our errors write is one
+ * `key=value` token, and Merge's report ended at `oth`, half a fact. Whole tokens go from the end, the
+ * lowest priority in a diagnosed error's fact order, and ` (+N more)` says how many. A single token longer
+ * than the limit is the one case still cut, since there is nothing whole to keep.
+ */
+function fitTokens(line: string): string {
+  if (line.length <= MAX_MESSAGE) return line;
+  const tokens = line.split(' ');
+  for (let kept = tokens.length - 1; kept > 0; kept--) {
+    const fitted = `${tokens.slice(0, kept).join(' ')} (+${tokens.length - kept} more)`;
+    if (fitted.length <= MAX_MESSAGE) return fitted;
+  }
+  return line.slice(0, MAX_MESSAGE);
+}
+
 /** The message as one printable-ASCII line with content-shaped runs and tokens replaced by `...`. */
 export function scrubMessage(message: string): string {
-  return String(message ?? '')
+  return fitTokens(String(message ?? '')
     // One line, printable ASCII only: a newline would smuggle a stack into a
     // single-line field, and anything outside this range is not something an
     // engine message is made of.
@@ -72,6 +88,5 @@ export function scrubMessage(message: string): string {
     .split(' ')
     .map((token) => (CONTENT_SHAPED.test(token) || FILE_SHAPED.test(token) ? '...' : token))
     .join(' ')
-    .trim()
-    .slice(0, MAX_MESSAGE);
+    .trim());
 }

@@ -41,8 +41,8 @@ function staleCodeError(hit: Hit): CodeError {
   const have = CHECK.exec(hit.have);
   const want = CHECK.exec(hit.want);
   // Our own code files, never the person's: their lengths stay exact under `_len`, which no size band touches.
-  // Builds and sizes first, so they fit the report's 200-character message; the hashes may be cut there and stay
-  // whole in the event's structured facts. The file is named in the sentence.
+  // Builds and sizes first, so they fit the report's 200-character message; the hashes may be left out there (whole
+  // facts only, PDK-170) and stay in the event's structured facts. The file is named in the sentence.
   return new CASES[hit.outcome]!({
     file: hit.file,
     facts: {

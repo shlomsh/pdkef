@@ -5,6 +5,7 @@ import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { canvasToBlob } from '#lib/images/canvasBlob.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { parsePageSelector } from '#lib/pages/pageSelector.js';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
@@ -113,6 +114,7 @@ export async function convertPdfToImages(
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
   const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'to_image', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_to_image_open', {
     progress: pdfjsProgress(loadingTask),
+    facts: () => codeLoadFacts('pdfjs_worker'),
   });
   const baseName = imageBaseName(file.name);
   const extension = imageExtension(format);

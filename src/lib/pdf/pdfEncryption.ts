@@ -17,6 +17,7 @@ import { PdfOpenTimedOut } from './pdfErrors.ts';
 import { getPdfjs } from './loadPdfjs.js';
 import { PDFJS_WASM_URL } from './pdfjsWasm.js';
 import { withDeadline } from '../telemetry/watchdog.ts';
+import { codeLoadFacts } from '../telemetry/codeLoadFacts.ts';
 import { pdfjsProgress } from './pdfjsProgress.ts';
 
 type PdfProtection = 'open' | 'needs-password' | 'owner-restricted' | 'unreadable';
@@ -68,6 +69,7 @@ export async function probeEncryption(
   try {
     const doc = await withDeadline(task.promise, new PdfOpenTimedOut({ purpose: 'encryption_check', limitMs: 60_000, bytes: data.byteLength }), 'pdf_render', 'deadline_encryption_check', {
       progress: pdfjsProgress(task),
+      facts: () => codeLoadFacts('pdfjs_worker'),
     });
     outcome = { opened: true, permissions: await doc.getPermissions() };
   } catch (error) {

@@ -3,6 +3,7 @@ import { getPdfLib } from '#lib/pdf/pdfLib.js';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
 
@@ -20,6 +21,7 @@ export async function rebuildAsPicturePdf(
   try {
     const pdfjsDoc = await withDeadline(task.promise, new PdfOpenTimedOut({ purpose: 'picture_rebuild', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_picture_rebuild_open', {
       progress: pdfjsProgress(task),
+      facts: () => codeLoadFacts('pdfjs_worker'),
     });
     const newDoc = await PDFDocument.create({ updateMetadata: false });
     const pageCount = pdfjsDoc.numPages;

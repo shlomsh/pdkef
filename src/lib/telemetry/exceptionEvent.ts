@@ -60,7 +60,7 @@ export function toExceptionEvent(
 ): { name: '$exception'; properties: Record<string, unknown> } {
   // Error tracking reads oldest call first, the throwing frame last.
   const frames = [...report.stack].reverse().map((frame) => toFrame(frame, origin, chunkIds));
-  const { area, step, tool, installed, sw, age, actions, build, translated, open, diary, message, chain } = report;
+  const { area, step, tool, installed, sw, age, actions, build, translated, open, diary, message, chain, before } = report;
   return {
     name: '$exception',
     properties: {
@@ -80,6 +80,7 @@ export function toExceptionEvent(
       ...(open ? { open } : {}),
       ...(diary ? { diary } : {}),
       ...(chain ? { chain } : {}),
+      ...(before ? { before } : {}),
       ...limits,
       ...(diagnosis ? grouping(report, diagnosis) : {}),
     },

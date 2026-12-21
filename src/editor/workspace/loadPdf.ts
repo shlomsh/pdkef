@@ -9,6 +9,7 @@ import { recordStep } from '#lib/telemetry/stepDiary.ts';
 import { disposePdfHandle } from './disposePdfHandle.ts';
 import { watchOpen } from './openFacts.ts';
 import { watchReader } from './stallFacts.ts';
+import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import { visibleTimeout } from '#lib/telemetry/watchdog.ts';
 import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
@@ -93,7 +94,9 @@ type OpenStage = 'pdfjs_import' | 'parse' | 'permissions' | 'on_document';
 
 /** Tells us of an open that passed the limit. The stage tells a stuck engine import from a stuck parse. */
 function reportSlowOpen(open: { bytes: number; stage: OpenStage; restored: boolean; taskStarted: boolean }, facts: Facts, openFacts: ReturnType<ReturnType<typeof watchOpen>['facts']>) {
-  const error = new PdfOpenTimedOut({ purpose: 'editor', limitMs: OPEN_LIMIT_MS, ...open }).add(facts);
+  // The network last (PDK-170): what pdf.js itself was doing while it was imported, its worker after.
+  const network = codeLoadFacts(open.stage === 'pdfjs_import' ? 'pdfjs' : 'pdfjs_worker');
+  const error = new PdfOpenTimedOut({ purpose: 'editor', limitMs: OPEN_LIMIT_MS, ...open }).add({ ...facts, ...network });
   recordStep('open_stall'); // before the report, so it carries this
   reportError('pdf_render', error, `load_timeout_${open.stage}`, { open: openFacts });
 }

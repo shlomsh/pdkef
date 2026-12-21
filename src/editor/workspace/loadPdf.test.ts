@@ -405,6 +405,21 @@ describe('loadPdf lifecycle', () => {
         }
       });
 
+      // PDK-170: a Redact open stuck here could not say whether the network was why.
+      it('stuck importing pdf.js: the report says pdf.js had not arrived, and what the connection and the offline copy were doing', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
+        try {
+          vi.mocked(reportError).mockClear();
+          // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine import never settling is a network hang jsdom cannot show.
+          vi.mocked(getPdfjs).mockImplementationOnce(() => new Promise(() => {}));
+          void loadPdf(options());
+          vi.advanceTimersByTime(20_001);
+          expect(stalledFacts()).toMatchObject({ stage: 'pdfjs_import', code_wait: 'pending', code_from: expect.any(String), sw_copy: expect.any(String) });
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
       it('an open that finishes never tries the tiny PDF', async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] });
         try {

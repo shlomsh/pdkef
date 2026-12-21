@@ -7,6 +7,7 @@ import { PdfOpenTimedOut } from './pdfErrors.ts';
 import { renderPageToCanvas } from './renderPage.js';
 import { throwIfAborted } from '../output/abort.js';
 import { withDeadline } from '../telemetry/watchdog.ts';
+import { codeLoadFacts } from '../telemetry/codeLoadFacts.ts';
 import { pdfjsProgress } from './pdfjsProgress.ts';
 import { CodeError } from '../telemetry/diagnosedError.ts';
 
@@ -74,6 +75,7 @@ async function openPdfWithRepair(lib, file, purpose, deadlineEvent) {
     try {
       const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose, limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', deadlineEvent, {
         progress: pdfjsProgress(loadingTask),
+        facts: () => codeLoadFacts('pdfjs_worker'),
       });
       return { loadingTask, pdf };
     } catch (error) {

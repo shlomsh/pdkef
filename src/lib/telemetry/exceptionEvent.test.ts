@@ -55,6 +55,11 @@ describe('toExceptionEvent', () => {
       in_app: true,
     });
   });
+  it('sends the earlier failures the report names (PDK-170)', () => {
+    const before = ['NotReadableError@render_preview_page:under_1m'];
+    expect(toExceptionEvent({ ...REPORT, before }, ORIGIN, new Map()).properties.before).toEqual(before);
+    expect(toExceptionEvent(REPORT, ORIGIN, new Map()).properties).not.toHaveProperty('before');
+  });
   it('uses the message as the exception value and sends the chain, falling back to the name', () => {
     const list = (e: ReturnType<typeof toExceptionEvent>) => (e.properties.$exception_list as { value: string }[])[0];
     const plain = toExceptionEvent(REPORT, ORIGIN, new Map());

@@ -3,6 +3,7 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { toBytes } from '#lib/output/toBytes.js';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
@@ -237,7 +238,7 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
   const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_export', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_export_open', {
     progress: pdfjsProgress(loadingTask),
-    facts: () => ({ elements: elements.length }),
+    facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
   });
 
   const covered = new Map();
@@ -282,7 +283,7 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace, o
   try {
     const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_pictures', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_pictures_open', {
       progress: pdfjsProgress(loadingTask),
-      facts: () => ({ elements: elements.length }),
+      facts: () => ({ elements: elements.length, ...codeLoadFacts('pdfjs_worker') }),
     });
     const newDoc = await PDFDocument.create({ updateMetadata: false });
     const pageCount = pdfjsDoc.numPages;
