@@ -194,6 +194,13 @@ describe('OutputName', () => {
       expect(nameEl().getAttribute('title')).toBe(LONG);
     });
 
+    it('says the whole name to a screen reader while it is cut, and only then', async () => {
+      mountLong();
+      expect(nameEl().getAttribute('aria-label')).toBe(`x: ${LONG}`);
+      await begin();
+      expect(nameEl().getAttribute('aria-label')).toBe('x');
+    });
+
     it('leaves a name that fits as it is, over 28 characters too', () => {
       const name = 'redacted_הצהרת בריאות - דנה לוי 2021';
       mountLong({ name });

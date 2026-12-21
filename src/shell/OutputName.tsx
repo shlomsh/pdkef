@@ -266,7 +266,7 @@ export default function OutputName({
           class={`${styles.name}${editing ? ` ${styles.editing}` : ''}${wrapClass}`}
           tabIndex={0}
           role={editing ? 'textbox' : undefined}
-          aria-label={label}
+          aria-label={cut ? `${label}: ${name}` : label}
           title={cut ? name : undefined}
           contentEditable={editing ? (PLAINTEXT_ONLY_SUPPORTED ? 'plaintext-only' : 'true') : 'false'}
           onMouseDown={onMouseDown}

@@ -16,6 +16,9 @@ const holds = (rect: PressRect, { x, y }: { x: number; y: number }) =>
  * element's own rectangle nor on a handle's visible square. Null means the
  * halo keeps it, so a lone thin box is as easy to resize as ever.
  *
+ * An element that holds the selected one's centre is under it, not beside it
+ * (text typed over a whiteout), and takes nothing from the halo.
+ *
  * `neighbours` is topmost first: the one the browser would have hit wins.
  */
 export function neighbourUnderPress<T extends { rect: PressRect }>({ point, own, handles, neighbours }: {
@@ -25,5 +28,6 @@ export function neighbourUnderPress<T extends { rect: PressRect }>({ point, own,
   neighbours: readonly T[];
 }): T | null {
   if (holds(own, point) || handles.some((rect) => holds(rect, point))) return null;
-  return neighbours.find(({ rect }) => holds(rect, point)) ?? null;
+  const centre = { x: (own.left + own.right) / 2, y: (own.top + own.bottom) / 2 };
+  return neighbours.find(({ rect }) => holds(rect, point) && !holds(rect, centre)) ?? null;
 }
