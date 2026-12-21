@@ -131,6 +131,33 @@ describe('assemble: a kept page pointing at a covered page (PDK-176)', () => {
     expect(r.loaded.context.lookup(parent.get(N('Kids'))).asArray()).toEqual([widget.get(N('Parent'))]);
   });
 
+  it('a field dropped while its parent was being copied leaves no dangling kid (a kept widget its field does not list)', async () => {
+    const r = await build((doc, [p1, p2]) => {
+      const ctx = doc.context;
+      const [parent, sub, other] = [ctx.nextRef(), ctx.nextRef(), ctx.nextRef()];
+      const onCovered = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 50, 50], P: p1.ref, Parent: sub }));
+      const unlisted = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 50, 50], P: p2.ref, Parent: sub }));
+      const onKept = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [60, 0, 90, 50], P: p2.ref, Parent: other }));
+      ctx.assign(sub, ctx.obj({ FT: 'Tx', T: PDFString.of('first'), V: PDFString.of(SECRET), Parent: parent, Kids: [onCovered] }));
+      ctx.assign(other, ctx.obj({ FT: 'Tx', T: PDFString.of('last'), Parent: parent, Kids: [onKept] }));
+      ctx.assign(parent, ctx.obj({ T: PDFString.of('name'), Kids: [sub, other] }));
+      setAnnots(doc, p1, [onCovered]);
+      setAnnots(doc, p2, [unlisted, onKept]);
+    });
+    expectClean(r);
+    for (const [, obj] of r.loaded.context.enumerateIndirectObjects()) {
+      const refs = [];
+      const stack = [obj instanceof PDFStream ? obj.dict : obj];
+      while (stack.length) {
+        const value = stack.pop();
+        if (value instanceof PDFRef) refs.push(value);
+        else if (value instanceof PDFDict) stack.push(...value.values());
+        else if (value instanceof PDFArray) stack.push(...value.asArray());
+      }
+      for (const ref of refs) expect(r.loaded.context.lookup(ref), `${ref} resolves`).toBeDefined();
+    }
+  });
+
   it('an annotation listed on both a covered and a kept page stays on the kept page', async () => {
     const r = await build((doc, [p1, p2, p3]) => {
       const shared = link(doc.context, { Dest: [p3.ref, 'Fit'] });

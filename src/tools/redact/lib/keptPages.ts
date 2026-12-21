@@ -30,6 +30,8 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
   /** Source ref tag to the new document's ref, set before anything is copied. */
   const copied = new Map<string, PDFRef>();
   const leftBehind = new Set<string>();
+  /** New-document refs handed out while their object was being copied, then left behind: taken out once every page is copied. */
+  const withdrawn = new Set<string>();
   const kept: Array<{ index: number; page: PDFPage; ref: PDFRef }> = [];
   const annotTags = (page: PDFPage): string[] => {
     const list = src.lookup(page.node.get(N('Annots')));
@@ -60,9 +62,9 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
     copied.set(ref.tag, target);
     const value = copy(obj);
     if (value === LEFT_BEHIND) {
-      // A reference handed out while copying it (a cycle back to it) stays dangling, read as null.
       copied.delete(ref.tag);
       leftBehind.add(ref.tag);
+      withdrawn.add(target.tag);
       return LEFT_BEHIND;
     }
     dest.assign(target, value);
@@ -93,8 +95,9 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
     if (value instanceof PDFDict) {
       const dict = PDFDict.withContext(dest);
       copyEntries(value, dict);
-      // A form field whose every widget (or sub-field) was left behind.
-      if (size(src, value.get(N('Kids'))) > 0 && size(dest, dict.get(N('Kids'))) === 0) return LEFT_BEHIND;
+      // A form field (it has a name or a type) whose every widget or sub-field was left behind.
+      const isField = value.has(N('T')) || value.has(N('FT'));
+      if (isField && size(src, value.get(N('Kids'))) > 0 && size(dest, dict.get(N('Kids'))) === 0) return LEFT_BEHIND;
       return dict;
     }
     if (value instanceof PDFArray) {
@@ -122,5 +125,23 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
     copyEntries(source, node);
     dest.assign(ref, node);
     newDoc.insertPage(index, PDFPage.of(node, ref, newDoc));
+  }
+  if (withdrawn.size > 0) for (const [, obj] of dest.enumerateIndirectObjects()) withdraw(obj, withdrawn);
+}
+
+/** Takes every reference in `tags` out of the arrays and dictionaries inside `value`, without following references. */
+function withdraw(value: PDFObject, tags: Set<string>): void {
+  const gone = (item: PDFObject | undefined) => item instanceof PDFRef && tags.has(item.tag);
+  if (value instanceof PDFStream) withdraw(value.dict, tags);
+  else if (value instanceof PDFDict) {
+    for (const [key, entry] of value.entries()) {
+      if (gone(entry)) value.delete(key);
+      else withdraw(entry, tags);
+    }
+  } else if (value instanceof PDFArray) {
+    for (let i = value.size() - 1; i >= 0; i -= 1) {
+      if (gone(value.get(i))) value.remove(i);
+      else withdraw(value.get(i), tags);
+    }
   }
 }
