@@ -22,9 +22,14 @@ export function isBuildFailure(err: unknown): boolean {
   return !(err instanceof UnreadableImageError);
 }
 
-/** Reports a build failure that is ours. */
-export function reportBuildError(err: unknown): void {
-  if (isBuildFailure(err)) reportError('pdf_tool_run', err, 'build_pdf_from_images');
+/** Reports a build failure that is ours: the raw error decides, `reportable` (the error with its input facts, PDK-168) is what is sent. */
+export function reportBuildError(err: unknown, reportable: unknown = err): void {
+  if (isBuildFailure(err)) reportError('pdf_tool_run', reportable, 'build_pdf_from_images');
+}
+
+/** What a failed build's report says about the pictures (PDK-168): their total size and how many. */
+export function imagesFacts(entries: { file: { size: number } }[]): { bytes: number; files: number } {
+  return { bytes: entries.reduce((sum, entry) => sum + entry.file.size, 0), files: entries.length };
 }
 
 /**

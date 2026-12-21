@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { includedPageNumbers, planKey, type PlanEntry } from '#lib/pages/pagePlan.ts';
 import { usePreparedOutput } from '#lib/output/usePreparedOutput.ts';
+import { buildFailureReport } from '#lib/output/buildFailureReport.ts';
 import type { QuietPolicy } from '#lib/output/quietPrepare.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
-import { reportError } from '#lib/telemetry/errorReport.ts';
 import { formatFileSize, isolateLtr } from '#lib/text/format.js';
 import { englishToImageMessages, type ToImageMessages } from './messages';
 import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
@@ -121,7 +121,7 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
       const { file: source, plan: current, ...options } = inputsRef.current;
       return buildImages(source as File, current, options, onProgress, signal);
     },
-    onBuildError: (err) => reportError('pdf_tool_run', err, 'convert'),
+    ...buildFailureReport('pdf_tool_run', 'convert', () => ({ bytes: inputsRef.current.file?.size ?? 0, pages: inputsRef.current.plan.length })),
   });
 
   const downloadFlow = useDownloadFlow({

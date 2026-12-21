@@ -72,6 +72,17 @@ export interface PreparedOutput<M = unknown> {
 /** A build resolves one blob or several parts, never both, and may carry a `meta` value the caller reads back. */
 export type Built<M = unknown> = ({ blob: Blob; pageCount: number } | { parts: OutputPart[]; pageCount: number }) & { meta?: M };
 
+/** Revokes every object URL in `urls` and empties it. */
+function revokeAll(urls: { current: string[] }): void {
+  for (const partUrl of urls.current) URL.revokeObjectURL(partUrl);
+  urls.current = [];
+}
+
+/** Wraps a failed build's error with the tool's facts and how far the build got (PDK-168); unchanged with no facts. */
+function failureWrap(known: ReturnType<NonNullable<PreparedOutputInput['facts']>> | undefined, progress: number) {
+  return (cause: unknown) => (known ? exportFailed(cause, { ...known, progress_pct: Math.round(progress * 100) }) : cause);
+}
+
 export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): PreparedOutput<M> {
   const { key, build, onBuildError, onReady, facts, quietPolicy, autoBuild = true, cacheScope } = input;
   const { url, setBlob, clear } = useObjectUrls();
@@ -89,10 +100,7 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
   autoBuildRef.current = autoBuild;
   /** Every object URL made for the parts on screen; revoked whenever they go. */
   const partUrlsRef = useRef<string[]>([]);
-  const revokePartUrls = () => {
-    for (const partUrl of partUrlsRef.current) URL.revokeObjectURL(partUrl);
-    partUrlsRef.current = [];
-  };
+  const revokePartUrls = () => revokeAll(partUrlsRef);
   /** The preparer is made once, so it reaches the latest callbacks through this. */
   const callbacksRef = useRef({ build, onBuildError, onReady, facts });
   callbacksRef.current = { build, onBuildError, onReady, facts };
@@ -101,13 +109,8 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
     const preparer = createQuietPreparer<Built<M>>({
       policy: quietPolicy,
       build: async (_key, signal) => {
-        setProgress(0);
-        progressRef.current = 0;
-        return callbacksRef.current.build(signal, (fraction: number) => {
-          if (signal.aborted) return;
-          progressRef.current = fraction;
-          setProgress(fraction);
-        });
+        setProgress(progressRef.current = 0);
+        return callbacksRef.current.build(signal, (fraction: number) => { if (!signal.aborted) setProgress(progressRef.current = fraction); });
       },
       onReady: (readyKey, built) => {
         if (readyKey !== keyRef.current) return;
@@ -133,8 +136,7 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
           }
           return;
         }
-        const known = callbacksRef.current.facts?.();
-        const wrap = (cause: unknown) => (known ? exportFailed(cause, { ...known, progress_pct: Math.round(progressRef.current * 100) }) : cause);
+        const wrap = failureWrap(callbacksRef.current.facts?.(), progressRef.current);
         callbacksRef.current.onBuildError?.(error, wrap(error), wrap);
         console.error(error);
         revokePartUrls();

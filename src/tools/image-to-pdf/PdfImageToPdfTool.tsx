@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { defaultOutputName, moveEntry, orderKey, reorderEntries, sortEntries } from '#lib/pages/pageOrder.js';
-import { buildImagesPdf, isBuildFailure, reportBuildError, skippedNames } from './lib/buildImagesPdf.ts';
+import { buildImagesPdf, imagesFacts, isBuildFailure, reportBuildError, skippedNames } from './lib/buildImagesPdf.ts';
 import { usePreparedOutput } from '#lib/output/usePreparedOutput.ts';
 import { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
 import { downloadDetail } from '#shell/pageWorkspace/pageCounts.ts';
@@ -90,7 +90,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
     key: key === '' ? null : key,
     quietPolicy,
     build: (signal, onProgress) => buildImagesPdf(entriesRef.current.map((entry) => entry.file), onProgress, signal, setUnreadableFiles),
-    onBuildError: reportBuildError,
+    facts: () => imagesFacts(entriesRef.current), onBuildError: reportBuildError,
   });
   const fresh = prepared.status === 'ready';
   const failed = prepared.status === 'error';

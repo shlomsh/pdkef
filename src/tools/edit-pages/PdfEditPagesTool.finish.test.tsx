@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
 import { setScreen } from '../../test/support/screen.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { getPdfLib } from '#lib/pdf/pdfLib.js';
 import { mockNativeFileShare } from '../../test/support/mockFileShare.js';
 import { HeldFile } from '../../test/support/heldFile.ts';
@@ -10,6 +12,7 @@ import { editPages } from './lib/editPages.js';
 import { encryptedFixture, pagesOf, pdf, useEditPagesTool, waitUntil } from './components/editPagesTool.test-helper.tsx';
 
 vi.mock('./lib/editPages.js', { spy: true });
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 describe('PdfEditPagesTool finish', () => {
   const s = useEditPagesTool();
@@ -41,7 +44,11 @@ describe('PdfEditPagesTool finish', () => {
 
     expect(s.container.querySelector('[role="alert"] a[href="/unlock/"]')).not.toBeNull();
     expect(s.downloadElement().dataset.state).toBe('error');
-    expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'apply_page_edits', type: 'Error' }]);
+    expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'apply_page_edits', type: 'custom' }]);
+    // PDK-168: the report names the build and says how big the file was and how many pages it had, in bands.
+    const reported = vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'apply_page_edits').at(-1)?.[1];
+    expect(reported).toMatchObject({ name: 'PdfExportFailed' });
+    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb', pages: '2_10' });
   });
 
   it('builds the edited PDF from the plan and offers it as a download under the output name', async () => {

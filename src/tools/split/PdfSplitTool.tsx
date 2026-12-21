@@ -3,9 +3,9 @@ import type { ComponentChildren } from 'preact';
 import { FileSignature, Shrink } from 'lucide-preact';
 import { outputPageCount, planKey } from '#lib/pages/pagePlan.ts';
 import { usePreparedOutput } from '#lib/output/usePreparedOutput.ts';
+import { buildFailureReport } from '#lib/output/buildFailureReport.ts';
 import type { QuietPolicy } from '#lib/output/quietPrepare.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
-import { reportError } from '#lib/telemetry/errorReport.ts';
 import { reportEdit } from '#lib/telemetry/productAnalytics.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { formatFileSize, isolateLtr } from '#lib/text/format.js';
@@ -119,8 +119,8 @@ export default withIslandBoundary(function PdfSplitTool({
     ? `${loadId}|${planKey(plan)}|${mode}`
     : null;
   /** What the next build reads; always the inputs of the current key. */
-  const inputsRef = useRef({ workingFile, plan, mode });
-  inputsRef.current = { workingFile, plan, mode };
+  const inputsRef = useRef({ workingFile, plan, mode, pageCount });
+  inputsRef.current = { workingFile, plan, mode, pageCount };
   const prepared = usePreparedOutput({
     cacheScope: loadId,
     key,
@@ -129,7 +129,7 @@ export default withIslandBoundary(function PdfSplitTool({
       const { workingFile: source, plan: current, mode: chosen } = inputsRef.current;
       return buildSplit(source as File, current, chosen, onProgress, signal);
     },
-    onBuildError: (err) => reportError('pdf_tool_run', err, 'prepare_split'),
+    ...buildFailureReport('pdf_tool_run', 'prepare_split', () => ({ bytes: inputsRef.current.workingFile?.size ?? 0, pages: inputsRef.current.pageCount })),
   });
 
   const downloadFlow = useDownloadFlow({

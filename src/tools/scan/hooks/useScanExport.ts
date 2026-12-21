@@ -1,9 +1,9 @@
 import { useCallback } from 'preact/hooks';
 import type { MutableRef } from 'preact/hooks';
 import { throwIfAborted } from '#lib/output/abort.js';
-import { reportError } from '#lib/telemetry/errorReport.ts';
 import type { QuietPolicy } from '#lib/output/quietPrepare.ts';
 import { usePreparedOutput } from '#lib/output/usePreparedOutput.ts';
+import { buildFailureReport } from '#lib/output/buildFailureReport.ts';
 import { useSaveToDrive } from '#shell/pageWorkspace/useSaveToDrive.ts';
 import { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
 import { loadPipeline } from '../lib/loadPipeline.ts';
@@ -57,7 +57,10 @@ export function useScanExport(input: ScanExportInput) {
     key,
     quietPolicy,
     build: (signal, onProgress) => buildScan(input, signal, onProgress),
-    onBuildError: (err) => reportError('pdf_tool_run', err, 'prepare_scan'),
+    ...buildFailureReport('pdf_tool_run', 'prepare_scan', () => {
+      const photos = work.inputs.pages;
+      return { bytes: photos.reduce((sum, page) => sum + page.file.size, 0), pages: photos.length, files: photos.length };
+    }),
   });
 
   const outputName = customName ?? defaultName;

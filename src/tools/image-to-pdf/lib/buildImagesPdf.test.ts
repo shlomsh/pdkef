@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildImagesPdf, reportBuildError, skippedNames } from './buildImagesPdf.ts';
+import { buildImagesPdf, imagesFacts, reportBuildError, skippedNames } from './buildImagesPdf.ts';
 import { imagesToPdf, UnreadableImageError } from '#lib/images/imagesToPdf.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 
@@ -46,9 +46,26 @@ describe('reportBuildError', () => {
     expect(reportError).toHaveBeenCalledWith('pdf_tool_run', err, 'build_pdf_from_images');
   });
 
+  it('reports the wrapped failure it is given, and the raw one when it is given none', () => {
+    const err = new Error('boom');
+    const wrapped = new Error('wrapped');
+    reportBuildError(err, wrapped);
+    expect(reportError).toHaveBeenLastCalledWith('pdf_tool_run', wrapped, 'build_pdf_from_images');
+    reportBuildError(err);
+    expect(reportError).toHaveBeenLastCalledWith('pdf_tool_run', err, 'build_pdf_from_images');
+    reportBuildError(new UnreadableImageError('cut.png'), wrapped);
+    expect(reportError).toHaveBeenCalledTimes(2);
+  });
+
   it('reports nothing for a picture neither decoder can read', () => {
     reportBuildError(new UnreadableImageError('cut.png'));
     expect(reportError).not.toHaveBeenCalled();
+  });
+});
+
+describe('imagesFacts', () => {
+  it('sums the pictures and counts them', () => {
+    expect(imagesFacts([{ file: { size: 3 } }, { file: { size: 4 } }])).toEqual({ bytes: 7, files: 2 });
   });
 });
 

@@ -5,8 +5,8 @@ import { editOptionsFromPlan } from './lib/editPlan.ts';
 import { englishEditPagesMessages as t } from './messages.ts';
 import { outputPageCount, planKey } from '#lib/pages/pagePlan.ts';
 import { usePreparedOutput } from '#lib/output/usePreparedOutput.ts';
+import { buildFailureReport } from '#lib/output/buildFailureReport.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
-import { reportError } from '#lib/telemetry/errorReport.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { englishShellMessages as sm } from '#shell/shellMessages.ts';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
@@ -94,8 +94,8 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
     ? `${loadId}|${planKey(plan)}|${addPageNumbers ? 1 : 0}`
     : null;
   /** What the next build reads; always the inputs of the current key. */
-  const inputsRef = useRef({ workingFile, plan, addPageNumbers });
-  inputsRef.current = { workingFile, plan, addPageNumbers };
+  const inputsRef = useRef({ workingFile, plan, addPageNumbers, pageCount });
+  inputsRef.current = { workingFile, plan, addPageNumbers, pageCount };
   const prepared = usePreparedOutput({
     cacheScope: loadId,
     key,
@@ -104,7 +104,7 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
       const blob = await editPages(source as File, { ...editOptionsFromPlan(current), addPageNumbers: numbers }, onProgress, signal);
       return { blob, pageCount: outputPageCount(current) };
     },
-    onBuildError: (err) => reportError('pdf_tool_run', err, 'apply_page_edits'),
+    ...buildFailureReport('pdf_tool_run', 'apply_page_edits', () => ({ bytes: inputsRef.current.workingFile?.size ?? 0, pages: inputsRef.current.pageCount })),
   });
 
   const downloadFlow = useDownloadFlow({

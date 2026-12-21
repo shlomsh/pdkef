@@ -3,10 +3,13 @@ import { act } from 'preact/test-utils';
 import { mockNativeFileShare } from '../../test/support/mockFileShare.js';
 import { HeldFile } from '../../test/support/heldFile.ts';
 import { hideEncryption } from '../../test/support/hideEncryption.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { buildSplit } from './lib/splitOutput.ts';
 import { fivePages, fixtureFile, pagesOf, pdf, waitUntil, useSplitTool } from './components/splitTool.test-helper.tsx';
 
 vi.mock('./lib/splitOutput.ts', { spy: true });
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 const SLOW_QUIET = { baseMs: 60000, stepMs: 0, maxMs: 60000, burstWindowMs: 1 };
 const FIVE_NAMES = ['open-page-1.pdf', 'open-page-2.pdf', 'open-page-3.pdf', 'open-page-4.pdf', 'open-page-5.pdf'];
@@ -120,8 +123,12 @@ describe('PdfSplitTool finish', () => {
     await waitUntil(() => expect(s.downloadElement().dataset.state).toBe('error'));
     await s.harness.flush();
     expect(s.container.querySelector('[role="alert"] a[href="/unlock/"]')).not.toBeNull();
-    expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'prepare_split', type: 'Error' }]);
+    expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'prepare_split', type: 'custom' }]);
     expect(await s.events('tool_operation_failed')).toBe(1);
+    // PDK-168: the report names the build and says how big the file was and how many pages it had, in bands.
+    const reported = vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'prepare_split').at(-1)?.[1];
+    expect(reported).toMatchObject({ name: 'PdfExportFailed' });
+    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb', pages: '2_10' });
   });
 
   describe('usage events (DEBT-46)', () => {

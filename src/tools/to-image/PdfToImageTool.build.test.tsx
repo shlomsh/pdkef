@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { recentActions } from '#lib/telemetry/actionTrail.ts';
 import { setScreen } from '../../test/support/screen.ts';
 import { HeldFile } from '../../test/support/heldFile.ts';
@@ -8,6 +10,7 @@ import { convertPdfToImages } from './lib/toImage.js';
 import { BUILT, pdf, pdfBytes, SLOW_QUIET, useToImageTool, waitUntil } from './components/toImageTool.test-helper.tsx';
 
 vi.mock('./lib/toImage.js', { spy: true });
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 const LONG_QUIET = { baseMs: 60000, stepMs: 0, maxMs: 60000, burstWindowMs: 1 };
 
@@ -109,7 +112,11 @@ describe('PdfToImageTool builds', () => {
       await waitUntil(() => expect(state()).toBe('error'));
       expect(s.downloadText()).toContain('Could not make the images. Tap to try again.');
       await s.harness.flush();
-      expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'convert', type: 'Error' }]);
+      expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'convert', type: 'custom' }]);
+      // PDK-168: the report names the build and says how big the file was and how many pages it had, in bands.
+      const reported = vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'convert').at(-1)?.[1];
+      expect(reported).toMatchObject({ name: 'PdfExportFailed' });
+      expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb', pages: '2_10' });
       expect(await s.events('tool_operation_failed')).toBe(1);
       Reflect.deleteProperty(file, 'arrayBuffer');
       await s.press();
