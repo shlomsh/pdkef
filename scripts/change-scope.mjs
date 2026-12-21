@@ -43,11 +43,11 @@
 // on what counts as docs-only: ci.yml's `scope` job, and vercel.json's
 // `ignoreCommand`, which greps this script's output for docs_only=true to skip
 // the production build (exit 0 skips, anything else builds). Vercel compares
-// against the last deployed commit, VERCEL_GIT_PREVIOUS_SHA, and runs before
-// npm install, so this file stays plain node and git.
+// against the commit pdkef.com is serving (scripts/live-commit.mjs), and runs
+// before npm install, so this file stays plain node and git.
 //
 // Fails open: when the base cannot be resolved (first push of a branch, a
-// force-push, no origin/main locally, an empty previous deploy SHA), or --head
+// force-push, no origin/main locally, a live commit nobody could read), or --head
 // does not resolve, nothing is docs-only.
 //
 //   node scripts/change-scope.mjs --base <ref>               prints docs_only=…

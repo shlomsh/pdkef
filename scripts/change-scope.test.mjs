@@ -183,7 +183,7 @@ describe('changedFilesWithStatus', () => {
   });
 });
 
-// Vercel's ignoreCommand runs `change-scope.mjs --base $VERCEL_GIT_PREVIOUS_SHA
+// Vercel's ignoreCommand runs `change-scope.mjs --base <the live commit>
 // --head HEAD` and builds unless it prints docs_only=true. Driven through the
 // real CLI against a throwaway repo, since main() reads git directly.
 describe('CLI --head (a fixed commit range, the Vercel ignoreCommand form)', () => {
