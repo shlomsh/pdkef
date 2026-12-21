@@ -13,6 +13,7 @@ import { CodeError } from '../telemetry/diagnosedError.ts';
 
 import { PDFJS_WASM_URL } from './pdfjsWasm.js';
 import { getPdfjs } from './loadPdfjs.js';
+import { pdfjsWithinLimit } from './pdfjsImportDeadline.ts';
 import { deriveFileKind } from '../handoff/fileKind.js';
 
 /** A thumbnail render() was called after its source's destroy(). */
@@ -247,7 +248,7 @@ export async function renderThumbnailWithMeta(file, opts = {}) {
   if (isPhoto(file)) {
     return { ...(await renderPhoto(file, opts)), pageCount: 1 };
   }
-  const lib = await getPdfjs();
+  const lib = await pdfjsWithinLimit(getPdfjs(), { purpose: 'thumbnails', bytes: file.size });
   const { loadingTask, pdf } = await openPdfWithRepair(lib, file, 'thumbnails', 'deadline_thumbnails_open');
   try {
     const page = await pdf.getPage(1);
@@ -330,7 +331,7 @@ export function renderComparePreview(fileOrBlob, width = COMPARE_PREVIEW_WIDTH) 
  */
 export async function openThumbnailSource(file) {
   if (isPhoto(file)) return openPhotoSource(file);
-  const lib = await getPdfjs();
+  const lib = await pdfjsWithinLimit(getPdfjs(), { purpose: 'thumbnail_source', bytes: file.size });
   const { loadingTask, pdf } = await openPdfWithRepair(lib, file, 'thumbnail_source', 'deadline_thumbnails_source');
   let destroyed = false;
 

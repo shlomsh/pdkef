@@ -7,6 +7,7 @@ import { searchTargetSize, MIN_QUALITY, MAX_QUALITY, QUALITY_SEARCH_STEPS, MAX_S
 import { canvasToBlob } from '#lib/images/canvasBlob.js';
 import { getPdfLib } from '#lib/pdf/pdfLib.js';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
+import { pdfjsWithinLimit } from '#lib/pdf/pdfjsImportDeadline.ts';
 import { renderPageToCanvas } from '#lib/pdf/renderPage.js';
 import { toBytes } from '#lib/output/toBytes.js';
 import { kbToBytes } from '#lib/text/format.js';
@@ -38,9 +39,9 @@ export async function compressPdf(file, { level = 'medium', onProgress } = {}) {
     quality = 0.8;
   }
 
-  const lib = await getPdfjs();
-  const { PDFDocument } = await getPdfLib();
   const bytes = await toBytes(file);
+  const lib = await pdfjsWithinLimit(getPdfjs(), { purpose: 'compress', bytes: bytes.byteLength });
+  const { PDFDocument } = await getPdfLib();
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
   const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'compress', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_compress_open', {
     progress: pdfjsProgress(loadingTask),
@@ -190,9 +191,9 @@ export async function compressPdfToTarget(file, { targetKB, onProgress } = {}) {
     return { blob: file, metTarget: true, rasterBytes: null };
   }
 
-  const lib = await getPdfjs();
-  const { PDFDocument } = await getPdfLib();
   const bytes = await toBytes(file);
+  const lib = await pdfjsWithinLimit(getPdfjs(), { purpose: 'compress_reopen', bytes: bytes.byteLength });
+  const { PDFDocument } = await getPdfLib();
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
   const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'compress_reopen', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_compress_reopen', {
     progress: pdfjsProgress(loadingTask),

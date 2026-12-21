@@ -3,6 +3,7 @@ import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { renderPageToCanvas } from '#lib/pdf/renderPage.js';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
+import { pdfjsWithinLimit } from '#lib/pdf/pdfjsImportDeadline.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
@@ -61,8 +62,8 @@ const toJpeg = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject
 
 /** Opens `pdf` with pdf.js. A protected file rejects here, with pdf.js's PasswordException. */
 export async function openPdfSheetReader(pdf: File, signal?: AbortSignal): Promise<SheetReader> {
-  const { getDocument } = await getPdfjs();
   const data = new Uint8Array(await pdf.arrayBuffer());
+  const { getDocument } = await pdfjsWithinLimit(getPdfjs(), { purpose: 'scan_sheets', bytes: data.byteLength });
   const task = getDocument({ data, wasmUrl: PDFJS_WASM_URL });
   const doc: PDFDocumentProxy = await withDeadline(task.promise, new PdfOpenTimedOut({ purpose: 'scan_sheets', limitMs: 60_000, bytes: data.byteLength }), 'pdf_render', 'deadline_scan_pdf_open', {
     progress: pdfjsProgress(task),

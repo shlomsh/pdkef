@@ -122,7 +122,11 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   has one on the page once loaded (both checked in Chromium on 2026-12-21; Safari and Firefox not checked), so
   `code_wait=pending` means it had not arrived. On a first visit the offline copy is registered after a tool's code
   loads, so `sw_copy` keeps asking for two minutes. `sw_copy=installing` does not cover downloads the running worker
-  makes for a tool added later. Waits on other chunks (a tool's own code) have no time limit yet, so nothing reports them.
+  makes for a tool added later. Since 2026-12-21 the tools outside the editors (Compress, PDF to Image, Scan, the page
+  grids and thumbnails, Redact's export, the protection check) also wait on pdf.js's own code within 60 s
+  (`pdfjsImportDeadline.ts`): a stuck download fails as their open timing out, `stage=pdfjs_import`, step
+  `deadline_pdfjs_import`, with these facts about pdf.js itself. Waits on other chunks (a tool's own code) have no time
+  limit yet, so nothing reports them.
 - Since 2026-12-21 Redact's `RedactPagesStalled` (no page drawn for 30 s while some wait) says how the drawing stood
   (`useDrawnPages.ts`): `pages`, `wanted_pages`, `done_pages`, `waiting_pages`, `softer_pages`, `before_view_pages` and
   `in_view_pages` as bands, `width_css`, `sized`, `dpr` and `limit_mb`. `sized: false` (`width_css: 0`) means the page was never

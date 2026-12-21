@@ -15,6 +15,7 @@
  */
 import { PdfOpenTimedOut } from './pdfErrors.ts';
 import { getPdfjs } from './loadPdfjs.js';
+import { pdfjsWithinLimit } from './pdfjsImportDeadline.ts';
 import { PDFJS_WASM_URL } from './pdfjsWasm.js';
 import { withDeadline } from '../telemetry/watchdog.ts';
 import { codeLoadFacts } from '../telemetry/codeLoadFacts.ts';
@@ -62,8 +63,9 @@ export async function probeEncryption(
   bytes: ArrayBuffer | Uint8Array,
   loadPdfjs: () => Promise<PdfjsLike> = getPdfjs as unknown as () => Promise<PdfjsLike>,
 ): Promise<PdfProtection> {
-  const pdfjs = await loadPdfjs();
   const data = new Uint8Array(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).slice();
+  // Outside the try: a stuck import is not an answer about the file, it goes to the caller as the open timing out.
+  const pdfjs = await pdfjsWithinLimit(loadPdfjs(), { purpose: 'encryption_check', bytes: data.byteLength });
   const task = pdfjs.getDocument({ data, wasmUrl: PDFJS_WASM_URL });
   let outcome: PdfOpenOutcome;
   try {

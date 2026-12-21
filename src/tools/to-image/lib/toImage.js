@@ -9,6 +9,7 @@ import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { parsePageSelector } from '#lib/pages/pageSelector.js';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
+import { pdfjsWithinLimit } from '#lib/pdf/pdfjsImportDeadline.ts';
 import { renderPageToCanvas } from '#lib/pdf/renderPage.js';
 import { throwIfAborted } from '#lib/output/abort.js';
 import { toBytes } from '#lib/output/toBytes.js';
@@ -109,8 +110,8 @@ export async function convertPdfToImages(
   } = {},
 ) {
   throwIfAborted(signal);
-  const lib = await getPdfjs();
   const bytes = await toBytes(file);
+  const lib = await pdfjsWithinLimit(getPdfjs(), { purpose: 'to_image', bytes: bytes.byteLength });
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
   const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'to_image', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_to_image_open', {
     progress: pdfjsProgress(loadingTask),

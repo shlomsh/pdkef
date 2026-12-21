@@ -1,6 +1,7 @@
 import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
+import { pdfjsWithinLimit } from '#lib/pdf/pdfjsImportDeadline.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
@@ -232,7 +233,7 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   const { doc: sourceDoc, bytes } = await openPdfDoc(file, { updateMetadata: false, repair: true, report: false });
 
   // We need pdf.js to render pages to an image canvas for flattening
-  const pdfjs = await getPdfjs();
+  const pdfjs = await pdfjsWithinLimit(getPdfjs(), { purpose: 'redact_export', bytes: bytes.byteLength });
   options.trace?.phase('pdfjs_open');
   const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
   const pdfjsDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_export', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_redact_export_open', {
@@ -276,7 +277,7 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
  */
 export async function redactPdfAsPictures(file, elements, onProgress, { trace, onColours } = {}) {
   const bytes = await toBytes(file);
-  const pdfjs = await getPdfjs();
+  const pdfjs = await pdfjsWithinLimit(getPdfjs(), { purpose: 'redact_pictures', bytes: bytes.byteLength });
   trace?.phase('pdfjs_open');
   const loadingTask = pdfjs.getDocument({ data: bytes.slice(0), wasmUrl: PDFJS_WASM_URL });
   try {

@@ -65,3 +65,24 @@ it('every PdfOpenTimedOut limit carries the network facts', () => {
     .map(([file]) => file);
   expect(missing).toEqual([]);
 });
+
+// PDK-170 follow-up: a PdfOpenTimedOut limit on the parse began only once pdf.js's own code had arrived, so a stuck
+// download of it hung with nothing on screen and nothing reported. A file that sets one also waits on the import within
+// a limit, `pdfjsWithinLimit(getPdfjs(), ...)`. The exceptions run only once an editor's open has imported pdf.js under
+// its own limit (`loadPdf.ts`), so their `getPdfjs()` is the memoized module, already there.
+it('every file with a PdfOpenTimedOut limit waits on the pdf.js import within one', () => {
+  const ALREADY_IMPORTED = [
+    'editor/workspace/loadPdf.ts', // the editors' open: one visible-time limit over import and parse, stage pdfjs_import
+    'tools/redact/lib/previewWorker.ts', // previews of a document the editor has open
+    'tools/redact/lib/check/runCheck.ts', // the check after an export of a document the editor has open
+    'tools/sign/lib/rebuildAsPicturePdf.ts', // Sign's export of a document the editor has open
+  ];
+  const count = (source, pattern) => (source.match(pattern) ?? []).length;
+  const unguarded = walk(srcRoot)
+    .map((file) => [rel(file), stripComments(fs.readFileSync(file, 'utf8'))])
+    .filter(([, source]) => /new PdfOpenTimedOut\(/.test(source))
+    .filter(([, source]) => count(source, /getPdfjs\(\)/g) > count(source, /pdfjsWithinLimit\(getPdfjs\(\)/g))
+    .map(([file]) => file)
+    .filter((file) => !ALREADY_IMPORTED.includes(file));
+  expect(unguarded).toEqual([]);
+});
