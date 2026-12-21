@@ -2,7 +2,7 @@
 // page's original objects into the saved file. `assemble` is the whole export
 // after the canvas work, so these run in Node on the real thing.
 import { describe, it, expect } from 'vitest';
-import { PDFArray, PDFDocument, PDFDict, PDFName, PDFRef, PDFStream, PDFString, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDocument, PDFDict, PDFName, PDFNull, PDFRef, PDFStream, PDFString, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
 import { assemble } from './redact.js';
 import { copyKeptPages } from './keptPages.ts';
 
@@ -234,6 +234,22 @@ describe('assemble: references between kept pages land on the kept pages', () =>
     // A destination with no page means nothing, so the /Dest entry leaves whole.
     const [orphanLink] = annots(r.loaded, r.loaded.getPage(1));
     expect(orphanLink.has(N('Dest'))).toBe(false);
+  });
+
+  it('turns a destination held by reference into the null object when its page is not in the page list, and keeps a structure GoTo', async () => {
+    const r = await build((doc, [, p2]) => {
+      const ctx = doc.context;
+      const orphan = ctx.register(ctx.obj({ Type: 'Page', MediaBox: [0, 0, 9, 9] }));
+      const held = ctx.register(ctx.obj([orphan, 'Fit']));
+      setAnnots(doc, p2, [
+        link(ctx, { Dest: held }),
+        link(ctx, { A: { S: 'GoTo', SD: [ctx.register(ctx.obj({ Type: 'StructElem' })), 'Fit'] } }),
+      ]);
+    });
+    expectClean(r);
+    const [toOrphan, toStructure] = annots(r.loaded, r.loaded.getPage(1));
+    expect(r.loaded.context.lookup(toOrphan.get(N('Dest')))).toBe(PDFNull);
+    expect(toStructure.has(N('A'))).toBe(true);
   });
 
   it('leaves the source document as it was', async () => {

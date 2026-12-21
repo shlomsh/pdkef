@@ -29,16 +29,16 @@ const FITS = new Set(['XYZ', 'Fit', 'FitH', 'FitV', 'FitR', 'FitB', 'FitBH', 'Fi
 /** A destination: a page, then how to show it. Without its page it means nothing, so it goes whole. */
 export const isDestination = (array: PDFArray): boolean => array.size() >= 2 && array.get(0) instanceof PDFRef && FITS.has(array.get(1) as PDFName);
 
-/** A GoTo action whose destination went: it goes too. */
-export const isEmptyGoTo = (dict: PDFDict): boolean => dict.get(N('S')) === N('GoTo') && !dict.has(N('D'));
+/** A GoTo action. One whose destination was just taken out means nothing, so it goes too. */
+export const isGoTo = (dict: PDFDict): boolean => dict.get(N('S')) === N('GoTo');
 
 /**
  * Replaces, inside `value`'s dictionaries and arrays and without following
  * references, each reference named in `replacements` by its replacement, or
  * takes it out (the entry or array item) when the replacement is null. A
- * destination that loses its page, or a GoTo action that loses its
- * destination, is taken out whole; in an array it becomes null, so a name
- * tree's name and value pairs stay aligned.
+ * destination that loses its page, or a GoTo action that loses its /D, is
+ * taken out whole; in an array it becomes null, so a name tree's name and
+ * value pairs stay aligned.
  *
  * @returns true when `value` itself is such a destination or action, for the
  * caller to take out
@@ -47,12 +47,15 @@ function replaceRefs(value: PDFObject, replacements: Map<string, PDFRef | null>)
   const swap = (item: PDFObject | undefined) => (item instanceof PDFRef ? replacements.get(item.tag) : undefined);
   if (value instanceof PDFStream) replaceRefs(value.dict, replacements);
   else if (value instanceof PDFDict) {
+    let lostDestination = false;
     for (const [key, entry] of value.entries()) {
       const next = swap(entry);
-      if (next === null || (next === undefined && replaceRefs(entry, replacements))) value.delete(key);
-      else if (next) value.set(key, next);
+      if (next === null || (next === undefined && replaceRefs(entry, replacements))) {
+        value.delete(key);
+        lostDestination ||= key === N('D');
+      } else if (next) value.set(key, next);
     }
-    return isEmptyGoTo(value);
+    return lostDestination && isGoTo(value);
   } else if (value instanceof PDFArray) {
     const destination = isDestination(value);
     for (let i = value.size() - 1; i >= 0; i -= 1) {
@@ -67,19 +70,14 @@ function replaceRefs(value: PDFObject, replacements: Map<string, PDFRef | null>)
 }
 
 /**
- * Runs `replaceRefs` over every indirect object but those being replaced. An
- * object that is itself a destination or action left with nothing to point at
- * is taken out the same way, until none is left.
+ * Runs `replaceRefs` over every indirect object but those being replaced. One
+ * that is itself a destination or action left with nothing to point at
+ * becomes the null object, so whatever holds it (a /Dest, a name tree's
+ * value) reads as no destination and needs no change.
  */
 export function replaceRefsEverywhere(doc: PDFDocument, replacements: Map<string, PDFRef | null>): void {
-  let gone = true;
-  while (gone) {
-    gone = false;
-    for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
-      if (replacements.has(ref.tag) || !replaceRefs(obj, replacements)) continue;
-      replacements.set(ref.tag, null);
-      gone = true;
-    }
+  for (const [ref, obj] of doc.context.enumerateIndirectObjects()) {
+    if (!replacements.has(ref.tag) && replaceRefs(obj, replacements)) doc.context.assign(ref, PDFNull);
   }
 }
 

@@ -135,17 +135,32 @@ describe('dropHiddenPages', () => {
     const heldDest = ctx.register(ctx.obj([stray, 'Fit']));
     const viaRef = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9], Dest: heldDest }));
     page.node.set(N('Annots'), ctx.obj([kept, toStray, viaRef]));
-    const names = ctx.obj({ Names: [PDFString.of('a'), [stray, 'Fit'], PDFString.of('b'), [page.ref, 'Fit']] });
+    const heldNamed = ctx.register(ctx.obj([stray, 'Fit']));
+    const names = ctx.obj({ Names: [PDFString.of('a'), [stray, 'Fit'], PDFString.of('b'), heldNamed, PDFString.of('c'), [page.ref, 'Fit']] });
     doc.catalog.set(N('Names'), ctx.obj({ Dests: ctx.register(names) }));
 
     expect(dropHiddenPages(doc)).toBe(1);
     expect(ctx.lookup(kept).get(N('Dest')).get(0)).toBe(page.ref);
     expect(ctx.lookup(toStray).has(N('Dest'))).toBe(false);
-    expect(ctx.lookup(viaRef).has(N('Dest'))).toBe(false);
-    // A name tree's /Names pairs a name with its value; the pair stays aligned.
+    // One held by reference becomes the null object, so what points at it means nothing and changes not.
+    expect(ctx.lookup(ctx.lookup(viaRef).get(N('Dest')))).toBe(PDFNull);
+    // A name tree's /Names pairs a name with its value; every pair stays aligned.
     const pairs = names.get(N('Names'));
-    expect(pairs.size()).toBe(4);
+    expect(pairs.size()).toBe(6);
     expect(pairs.get(1)).toBe(PDFNull);
-    expect(pairs.get(3).get(0)).toBe(page.ref);
+    expect(ctx.lookup(pairs.get(3))).toBe(PDFNull);
+    expect(pairs.get(5).get(0)).toBe(page.ref);
+  });
+
+  it('leaves a GoTo it did not change alone, a structure destination (/SD) with no /D included', async () => {
+    const doc = await PDFDocument.create({ updateMetadata: false });
+    const ctx = doc.context;
+    const page = doc.addPage([300, 300]);
+    ctx.register(ctx.obj({ Type: 'Page', MediaBox: [0, 0, 300, 300] }));
+    const toStructure = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 9, 9], A: { S: 'GoTo', SD: [ctx.register(ctx.obj({ Type: 'StructElem' })), 'Fit'] } }));
+    page.node.set(N('Annots'), ctx.obj([toStructure]));
+
+    expect(dropHiddenPages(doc)).toBe(1);
+    expect(ctx.lookup(toStructure).has(N('A'))).toBe(true);
   });
 });

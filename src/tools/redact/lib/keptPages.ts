@@ -1,5 +1,5 @@
-import { PDFArray, PDFDict, PDFName, PDFPage, PDFPageLeaf, PDFRef, PDFStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
-import { isDestination, isEmptyGoTo, replaceRefsEverywhere } from './hiddenPages.ts';
+import { PDFArray, PDFDict, PDFName, PDFNull, PDFPage, PDFPageLeaf, PDFRef, PDFStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { isDestination, isGoTo, replaceRefsEverywhere } from './hiddenPages.ts';
 
 // PDK-176: copies the pages Redact keeps into the new document. pdf-lib's
 // `copyPages` follows every reference out of a page, so a link, a bead or a
@@ -14,10 +14,12 @@ import { isDestination, isEmptyGoTo, replaceRefsEverywhere } from './hiddenPages
 
 const N = PDFName.of;
 const LEFT_BEHIND = Symbol('leftBehind');
+// A destination whose page was left behind, or a GoTo that lost its /D: it means nothing.
+const GONE = Symbol('gone');
 
 const isPageNode = (obj: PDFObject | undefined): boolean => obj instanceof PDFDict && (obj.get(N('Type')) === N('Page') || obj.get(N('Type')) === N('Pages'));
 
-type Copied = PDFObject | typeof LEFT_BEHIND;
+type Copied = PDFObject | typeof LEFT_BEHIND | typeof GONE;
 
 /**
  * @param newDoc already holding the picture of each covered page
@@ -68,7 +70,8 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
       withdrawn.set(target.tag, null);
       return LEFT_BEHIND;
     }
-    dest.assign(target, value);
+    // Held by reference, it becomes the null object, so what holds it needs no change.
+    dest.assign(target, value === GONE ? PDFNull : value);
     return target;
   };
 
@@ -81,7 +84,7 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
   const copyEntries = (from: PDFDict, to: PDFDict): void => {
     for (const [key, value] of from.entries()) {
       const next = copy(value);
-      if (next === LEFT_BEHIND) to.delete(key);
+      if (next === LEFT_BEHIND || next === GONE) to.delete(key);
       else to.set(key, next);
     }
   };
@@ -99,15 +102,17 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
       // A form field (it has a name or a type) whose every widget or sub-field was left behind.
       const isField = value.has(N('T')) || value.has(N('FT'));
       if (isField && size(src, value.get(N('Kids'))) > 0 && size(dest, dict.get(N('Kids'))) === 0) return LEFT_BEHIND;
-      return isEmptyGoTo(dict) ? LEFT_BEHIND : dict;
+      return isGoTo(value) && value.has(N('D')) && !dict.has(N('D')) ? GONE : dict;
     }
     if (value instanceof PDFArray) {
       const array = PDFArray.withContext(dest);
       const destination = isDestination(value);
       for (const item of value.asArray()) {
         const next = copy(item);
-        if (next === LEFT_BEHIND && destination && array.size() === 0) return LEFT_BEHIND;
-        if (next !== LEFT_BEHIND) array.push(next);
+        if (next === LEFT_BEHIND && destination && array.size() === 0) return GONE;
+        // A name tree pairs names with values, so a value that means nothing stays as null.
+        if (next === GONE) array.push(PDFNull);
+        else if (next !== LEFT_BEHIND) array.push(next);
       }
       return array;
     }
