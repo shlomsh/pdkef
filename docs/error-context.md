@@ -102,11 +102,14 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
 
 - Carried: error name, frames, scrubbed message, step, tool, what the person did, phone or computer,
   browser and system family. Since PDK-162, browser version, device memory and free storage too, once a
-  file is open in Sign, Redact or Highlight, and since PDK-169 in Merge (`environmentSteps.ts`). Other tools do not note them yet.
+  file is open; since PDK-168 in every tool (`useFileAccepted.ts` calls `environmentSteps.ts`).
 - A size reaches a report only through our own diagnosed errors. Since PDK-162 a failed save
   (`DraftStoreFailed` in `src/lib/drafts/draftIdb.ts`), a failed Redact, Sign or Highlight export and a file
-  that fails to open (`src/lib/pdf/fileFailed.ts`) are wrapped in one. Any other throw from the browser or a
-  library carries no size or page count.
+  that fails to open (`src/lib/pdf/fileFailed.ts`) are wrapped in one. Since PDK-168 so is every other tool's
+  failed build (`usePreparedOutput` wraps it with the tool's `facts` and `progress_pct`; Compress, Merge and
+  Protect/Unlock too), a page render, a thumbnail, Redact's previews and text readers (`readFailed`), and the
+  read of a saved file before a hand-off in Redact and Sign (`read_handoff_bytes`). File counts travel in the
+  page bands (`files`). Any other throw from the browser or a library carries no size or page count.
 - An editor open that passes 20 s is reported once, while it keeps going, and says who was at fault (PDK-144, `src/editor/workspace/stallFacts.ts`): `worker` is whether
   pdf.js's worker ever replied, and `probe` is how a tiny built-in PDF did in the same reader. `probe: opened` points at
   the person's file; `no_answer` or `failed` at our reader, how it reached the device, or the device. `probe_ms` and
@@ -134,7 +137,7 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   is not carried: the `tool_file_accepted` event's `source` has it.
 - A full disk is reported like running out of memory. A closing page and a closed, blocked or lost store
   (`InvalidStateError`, `UnknownError` and the like) still send nothing.
-- Low memory and low storage appear only as `mem_low` and `disk_low` steps, and only in the editor tools and Merge.
+- Low memory and low storage appear only as `mem_low` and `disk_low` steps, in every tool since PDK-168.
 - A browser does not say that a picked file came from Drive, iCloud or a network folder. `modified: just_now` and a file
   that vanished while the others stayed (`others`) are hints, not proof. Checked 2026-12-20 in desktop Chromium and WebKit:
   a file deleted after it was picked fails as `NotFoundError` every time it is read whole, while a small piece of it can
@@ -153,21 +156,23 @@ Each has the size or page count in hand and does not send it. Ranked by judgemen
 
 1. Done in PDK-162: draft save and recent-file cache (`src/lib/drafts/draftStore.ts`).
 2. Done in PDK-162: export in Redact, Sign and Highlight, through `exportFailed` (`src/lib/pdf/fileFailed.ts`).
-3. Hand-off to another tool: a failed `save_handoff` carries its size since PDK-162. A failure
-   before that write, reading the saved file back, is only logged to the console (`useRedactExport.ts`).
+3. Done in PDK-162 and PDK-168: hand-off to another tool. A failed `save_handoff` carries its size, and since
+   PDK-168 so does reading the saved file back first (`read_handoff_bytes`, Redact and Sign).
 4. Done in PDK-162: editor open (`src/editor/workspace/loadPdf.ts`), through `openFailed`: size, stage, and
    pages once known.
-5. Redact's delete preview and text readers (`useDeletePreviews.ts`, `useDeletableObjects.js`,
-   `usePageTexts.ts`): size, page count.
-6. Page rendering (`PdfPageCanvas.tsx`, `PageGrid.tsx`): page count, size.
-7. Compress (`compressCallbacks.ts`): size, level.
-8. Merge and Split builds: total size, file count, pages. Merge reads each file once, when it is added, and builds and
+5. Done in PDK-168: Redact's delete preview and text readers (`useDeletePreviews.ts`, `useDeletableObjects.js`,
+   `usePageTexts.ts`): size, page count, pages read.
+6. Done in PDK-168: page rendering (`PdfPageCanvas.tsx`: page count; `PageGrid.tsx`: size and page count).
+7. Done in PDK-168: Compress (`compressCallbacks.ts`): size, level, progress.
+8. Done in PDK-168: Merge and Split builds: total size, file count, pages, progress. Merge reads each file once, when it is added, and builds and
    saves from those bytes (PDK-170), so only that first read can find a file gone. When it does (`MergeSourceFileGone`) it
    says since PDK-169 how and when the file arrived, whether a second read worked and whether the other files could be read.
-9. Scan export and results: page count, photo dimensions.
-10. Opening a file in the page tools (Split, Edit Pages, PDF to Image: `useOpenPageDocument.ts`): the size is
-    sent since PDK-162. Still missing: the device facts the editor tools already note.
-11. Image to PDF builds and Protect / Unlock (`buildImagesPdf.ts`, `security.js`): size, file count.
+9. Scan export: done in PDK-168 (size, photo count, progress). Still missing: Scan's per-photo steps
+   (`scan_process_page` and the others in `src/tools/scan/`) carry no photo size or dimensions.
+10. Done in PDK-168: opening a file in the page tools (Split, Edit Pages, PDF to Image: `useOpenPageDocument.ts`)
+    sends the size since PDK-162, and the device facts since PDK-168.
+11. Done in PDK-168: Image to PDF builds and Protect / Unlock (`buildImagesPdf.ts`, `security.js`): size, file
+    count, pages where known.
 
 The shared build seam (`usePreparedOutput.ts`) serves Split, Edit Pages, PDF to Image, Image to PDF and
 Scan, so one wrapper there covers five tools.
@@ -178,13 +183,14 @@ From a reviewer's read of the whole app on 2026-12-20 (PDK-166). Checked against
 
 1. **Highlight: a failed Download shows nothing at all** (`PdfHighlightTool.tsx`, `if (!name) return`). We
    get a report; the person gets silence.
-2. **Merge and Scan stop saving above 200 MB, and nobody is told why, us included** (`MERGE_DRAFT_MAX_BYTES`
-   in `draftStore.ts`). It is our own limit, set as a starting number and never measured. The person sees
+2. **Merge and Scan stop saving above 200 MB, and the person is not told why** (`MERGE_DRAFT_MAX_BYTES`
+   in `draftStore.ts`). Since PDK-168 we are: `DraftTooLarge` (`src/lib/drafts/draftTooLarge.ts`), once per tool and page. It is our own limit, set as a starting number and never measured. The person sees
    "Draft not saved". The total is known as each file is added, so this can be said in advance.
 3. **A large file on a slow device was called "corrupted"** after 20 seconds (`loadPdf.ts`). Fixed in PDK-144: the
    open keeps going and the card says what it waits for; from 50 MB it names the size (`slowOpen.ts`, a starting
    number, not measured).
-4. **A page whose canvas cannot be made stays blank**, with no report (`PdfPageCanvas.tsx`, `!context`).
+4. **A page whose canvas cannot be made stays blank** (`PdfPageCanvas.tsx`, `!context`). Since PDK-168 it is
+   reported (`PageCanvasRefused`, once per page canvas in Sign and Highlight), with the canvas size and pixel ratio.
 5. **Compress Image draws a photo at full size first**, without the canvas limit other tools apply
    (`compressImage.js`). Where a browser hands back a blank canvas, the result could be a white photo. Not
    seen in a browser yet.
@@ -192,7 +198,7 @@ From a reviewer's read of the whole app on 2026-12-20 (PDK-166). Checked against
 Reported by the reviewer, not checked: "Try again" or "the file may be damaged" shown for any failed
 export or build (Redact, Sign, Compress, Protect, Image to PDF); Merge naming a file as unreadable when
 memory ran out while reading it; pictures Compress silently leaves as they were; stalls we report but never
-mention on screen, and no stall watch on Sign and Highlight exports.
+mention on screen. Sign and Highlight exports have a stall watch since PDK-168.
 
 Open question: a write that fails as `UnknownError` is quiet, because a lost store has the same name. Some
 browsers may use it for a full disk too. Find out before trusting that silence.
