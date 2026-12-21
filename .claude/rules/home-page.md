@@ -185,6 +185,9 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   --try-card`), which Chrome and Safari reject whole: the closing heading's marker never ran on
   pdkef.com while the dev server, which does not minify, was fine. Verify scroll-driven CSS on
   `npm run build`, never only in `astro dev`. Guard: `scripts/check-animation-shorthand.js` (`test:css`).
+- **The demo is clipped at the window, not at its column (PDK-183).** `.root` uses `clip-path` with open
+  sides and `.home-hero` has `overflow-x: clip`; `overflow: hidden` on `.root` slices the sliding phones
+  and their shadow mid-page. On desktop the outgoing phone fades before it reaches the launcher.
 - **`overflow: hidden` makes a scroll container**, so a `view()` timeline on anything inside a card
   never moves. Declare a named `view-timeline` on the card and run the animation on a descendant.
 - **Safari ignores `backface-visibility` in these flips, and never re-evaluates a style query for a

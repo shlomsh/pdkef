@@ -34,8 +34,26 @@ test('the visible demo plays without scrolling, scroll scrubs it, and story two 
     const sign = document.querySelector('[data-hero-track="sign"]')?.getBoundingClientRect();
     const blur = document.querySelector('[data-hero-track="blur"]')?.getBoundingClientRect();
     if (!root || !sign || !blur) throw new Error('demo tracks are missing');
-    return { rootLeft: root.left, width: root.width, signLeft: sign.left, blurLeft: blur.left };
+    // PDK-183: nothing cuts a phone inside the page. The clip is open to the window's edge, the parked
+    // panel stays off the launcher, and the outgoing phone has faded before it would reach it.
+    const launcher = document.querySelector('.workspace-launcher').getBoundingClientRect();
+    let covered = 0;
+    for (let x = 0.1; x < 1; x += 0.2) for (let y = 0.1; y < 1; y += 0.2) {
+      if (document.elementFromPoint(launcher.left + launcher.width * x, launcher.top + launcher.height * y)?.closest('[data-home-demo]')) covered += 1;
+    }
+    const sideways = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+    document.querySelector('[data-hero-track="sign"]').style.setProperty('--story-slide', '-40%');
+    const phone = document.querySelector('[data-hero-track="sign"] [class*="phone"]');
+    return {
+      rootLeft: root.left, width: root.width, signLeft: sign.left, blurLeft: blur.left,
+      covered, sideways, outgoing: Number(getComputedStyle(phone).opacity),
+      clip: getComputedStyle(document.querySelector('[data-home-demo]')).overflowX,
+    };
   });
+  expect(handoff.clip, 'the demo column cuts whatever slides past it').toBe('visible');
+  expect(handoff.covered, 'the parked story covers the launcher').toBe(0);
+  expect(handoff.sideways, 'the parked story widens the page').toBeLessThanOrEqual(0);
+  expect(handoff.outgoing, 'the outgoing phone is still visible beside the launcher').toBe(0);
   expect(handoff.signLeft).toBeLessThan(handoff.rootLeft - handoff.width * 0.45);
   expect(handoff.blurLeft).toBeGreaterThan(handoff.rootLeft + handoff.width * 0.45);
 

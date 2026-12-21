@@ -22,8 +22,11 @@
   position: relative;
   width: 100%;
   height: 100%;
-  overflow: hidden;
   color: var(--color-text);
+  /* Open sideways to the window's edge, closed above and below, so neither a
+     sliding story nor the phone's shadow is cut inside the page. .home-hero's
+     `overflow-x: clip` ends it at the window. */
+  clip-path: inset(0 -100vw);
   /* .phone below needs its actual pixel height to cap its width by aspect
      ratio, but that height is no longer a JS-measured custom property (see
      index.astro's homeWorkspace.ts) - it is derived entirely from the .root
@@ -205,6 +208,9 @@
 
 .phone { opacity: var(--story-opacity, 1); grid-area: phone; width: min(360px, calc((100cqh - 32px) * 9 / 19)); }
 @media (max-width: 1023px) {
+  /* Spans .demo-track's 16px gutters, so a slide of 100% is one whole window
+     and a parked story leaves nothing in them. */
+  .track { inset-inline: -16px; padding-inline: 16px; }
   /* No height override needed here any more: .root is now a direct child of
      .home-frame at every breakpoint (see index.astro), so the base rule's
      `height: 100%` above already resolves against .home-frame's own content
@@ -1434,6 +1440,17 @@
 /* Keep the PDF wide enough to read on ordinary laptop-height viewports.
    The caption never borrows vertical room from the phone. */
 @media (min-width: 1024px) {
+  /* The launcher is 40px away on the inline-start side: the slip story fades
+     out before it gets there, its note (the nearest part) first, and the clip
+     keeps the parked panel from covering the launcher's buttons. The mail
+     story fades in from the gutter. All of it follows --story-slide. */
+  .root { clip-path: inset(0 -100vw 0 -40px); }
+  :global(html[dir="rtl"]) .root { clip-path: inset(0 -40px 0 -100vw); }
+  .track { --note-shown: calc(100% + 14 * var(--story-slide, 0%)); --phone-shown: calc(100% + 2.5 * var(--story-slide, 0%)); }
+  .track[data-hero-track='blur'] { --note-shown: calc(300% - 3 * var(--story-slide)); --phone-shown: var(--note-shown); }
+  .track .caption { opacity: var(--note-shown); }
+  .track .phone { opacity: var(--phone-shown); }
+
   /* The prompt-like caption becomes a handwritten margin note at desktop
      widths. Its arrow keeps the sketch's "look here" energy, but the teal
      ink, not a warm accent, makes it belong to Sea Glass. */

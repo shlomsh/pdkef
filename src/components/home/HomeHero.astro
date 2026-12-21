@@ -85,6 +85,9 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
   }
   .home-hero {
     color: var(--color-text);
+    /* The demo's stories slide in and out at the window's edge. clip, never
+       hidden: hidden would make the pinned hero a scroll container. */
+    overflow-x: clip;
     /* The hero is the first 100svh of a much taller .home-tour on both
        breakpoints (sticky-pinned on desktop, static-then-1216svh-tall on
        mobile - see the mobile override below). Sizing the gradient to one
