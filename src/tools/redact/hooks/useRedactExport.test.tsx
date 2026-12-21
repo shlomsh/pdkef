@@ -248,7 +248,7 @@ describe('useRedactExport hand-offs of a PDF', () => {
     blob.arrayBuffer = () => Promise.reject(new Error('read-back failed'));
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom cannot render a page, and a Blob that cannot be read back cannot be provoked for real
     vi.mocked(applyPageEdits).mockImplementation(async () => ({ blob }));
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error');
     vi.mocked(reportError).mockClear();
     await act(async () => { await api.requestHandoff('compress'); });
     expect(sendHandoff).not.toHaveBeenCalled();

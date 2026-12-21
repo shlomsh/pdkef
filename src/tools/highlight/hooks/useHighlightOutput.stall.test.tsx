@@ -3,6 +3,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
+import { HighlightExportStalled } from '../lib/export/highlightExportStalled.ts';
 import { exportHighlighted } from '../lib/export/highlightedPdf.ts';
 import { useHighlightOutput } from './useHighlightOutput.ts';
 
@@ -44,6 +45,7 @@ describe('useHighlightOutput stall watch (PDK-168)', () => {
     await advance(120_000);
     expect(stalls()).toHaveLength(1);
     expect(stalls()[0]![0]).toBe('pdf_tool_run');
+    expect(stalls()[0]![1]).toBeInstanceOf(HighlightExportStalled);
     expect((stalls()[0]![1] as Error).name).toBe('HighlightExportStalled');
     expect(diagnosisOf(stalls()[0]![1] as Error)?.facts).toMatchObject({ limit_ms: 60_000, bytes: 'under_1mb', pages: '2_10', marks: 0 });
   });

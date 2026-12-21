@@ -103,6 +103,7 @@ describe('security.js', () => {
   }, 30000);
 
   it('reports a failed protect with the file size and page count in bands (PDK-168)', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real file makes pdf-lib's encrypt throw once the document loaded
     const encrypt = vi.spyOn(PDFDocument.prototype, 'encrypt').mockImplementation(() => { throw new RangeError('boom'); });
     try {
       await expect(protectPdf(getFixtureFile(), 'pw')).rejects.toThrow(SecurityError);

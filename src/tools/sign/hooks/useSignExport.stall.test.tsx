@@ -6,6 +6,7 @@ import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { usePdfShare } from '#lib/output/usePdfShare.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
+import { SignExportStalled } from '../lib/signExportStalled.ts';
 import { runSignExport } from '../lib/runSignExport.ts';
 import { useSignExport } from './useSignExport.ts';
 
@@ -53,6 +54,7 @@ describe('useSignExport stall watch (PDK-168)', () => {
     await past();
     expect(stalls()).toHaveLength(1);
     expect(stalls()[0]![0]).toBe('sign_export');
+    expect(stalls()[0]![1]).toBeInstanceOf(SignExportStalled);
     expect((stalls()[0]![1] as Error).name).toBe('SignExportStalled');
     expect(diagnosisOf(stalls()[0]![1] as Error)?.facts).toMatchObject({ limit_ms: 60_000, bytes: 'under_1mb', pages: '2_10', marks: 0 });
   });

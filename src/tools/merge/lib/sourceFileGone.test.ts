@@ -58,7 +58,7 @@ describe('reportSourceFileGone', () => {
     await settle();
     expect(reportError).toHaveBeenCalledTimes(1);
     expect(vi.mocked(reportError).mock.calls[0][2]).toBe('merge_source_gone');
-    expect(facts()).toMatchObject({ cause: 'not_found', file_index: 2, files: 3, bytes: 'under_1mb', kind: 'pdf' });
+    expect(facts()).toMatchObject({ cause: 'not_found', file_index: 2, files: '2_10', bytes: 'under_1mb', kind: 'pdf' });
     expect(JSON.stringify(sent())).not.toContain('secret-name');
   });
 

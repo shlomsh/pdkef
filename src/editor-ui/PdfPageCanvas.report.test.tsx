@@ -23,7 +23,7 @@ describe('PdfPageCanvas reports', () => {
   let host: HTMLElement;
   beforeEach(() => {
     vi.mocked(reportError).mockClear();
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error');
     host = document.createElement('div');
     document.body.appendChild(host);
   });
@@ -35,6 +35,7 @@ describe('PdfPageCanvas reports', () => {
 
   it('says how many pages the document had when a page fails to render', async () => {
     const doc = documentOf(page(() => ({ promise: Promise.reject(new Error('bad content stream')), cancel: vi.fn() })));
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no 2D context, and this case needs one to reach the render
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
     act(() => render(<PdfPageCanvas pdfDocument={doc} pageNum={1} />, host));
     await act(drainPromises);
@@ -45,6 +46,7 @@ describe('PdfPageCanvas reports', () => {
   });
 
   it('reports a page with no canvas once, with the size it tried, when no one is told', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser out of room for canvases cannot be provoked in a test
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const doc = documentOf(page(() => { throw new Error('never drawn'); }));
     act(() => render(<PdfPageCanvas pdfDocument={doc} pageNum={1} />, host));
@@ -57,6 +59,7 @@ describe('PdfPageCanvas reports', () => {
   });
 
   it('keeps handing Redact the refusal, with the richer facts', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser out of room for canvases cannot be provoked in a test
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const doc = documentOf(page(() => { throw new Error('never drawn'); }));
     const failed = vi.fn();

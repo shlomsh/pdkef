@@ -173,7 +173,7 @@ describe('useDeletePreviews failure report (PDK-168)', () => {
 
   it('reports a failed preview with the file size and how many pages were being rebuilt', async () => {
     const { fileBytes, elements } = await fileWithFirstLineDeleted(['Alpha one', 'Alpha two']);
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error');
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a rewrite failure cannot be provoked from a real file
     vi.mocked(buildDeletePreviewPage).mockRejectedValueOnce(new Error('rewrite failed'));
     container = document.createElement('div');

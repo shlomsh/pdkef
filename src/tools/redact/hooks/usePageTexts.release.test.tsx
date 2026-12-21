@@ -45,7 +45,7 @@ describe('usePageTexts releases its pages (PDK-165)', () => {
     const bytes = await buildPdf([{ lines: ['one'] }, { lines: ['two'] }, { lines: ['three'] }]);
     const opened = await openOriginal(bytes, PDFJS_WASM_URL);
     close = opened.close;
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error');
     vi.mocked(reportError).mockClear();
     const real = opened.doc.getPage.bind(opened.doc);
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a page that fails to read cannot be provoked from a real file

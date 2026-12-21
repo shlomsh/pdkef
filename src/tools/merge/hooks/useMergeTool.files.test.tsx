@@ -491,7 +491,7 @@ describe('useMergeTool: the file list, the plan and the pre-merge', () => {
       expect(reportError).toHaveBeenCalledTimes(1);
       const [, err, step] = vi.mocked(reportError).mock.calls[0];
       expect(step).toBe('merge_source_gone');
-      expect(diagnosisOf(err)?.facts).toMatchObject({ cause, again: cause, again_later: cause, others: 'all_ok', file_index: 1, files: 2 });
+      expect(diagnosisOf(err)?.facts).toMatchObject({ cause, again: cause, again_later: cause, others: 'all_ok', file_index: 1, files: '2_10' });
       expect(String((err as Error).message)).not.toContain('moving');
     });
 
