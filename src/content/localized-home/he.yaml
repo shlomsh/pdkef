@@ -54,7 +54,7 @@ draftPersistence:
   heading: 'סוגרים את הלשונית. שומרים על ההתקדמות.'
   paragraph: 'קובץ ה-PDF והעריכות שלכם נשמרים בדפדפן הזה תוך כדי העבודה. סוגרים לשונית, מפעילים מחדש את המחשב, או פותחים קובץ אחר: הכול נשאר בדיוק איפה שהפסקתם, מוכן ברשימת הקבצים האחרונים בדף הבית.'
   pill: 'נשמר אוטומטית במכשיר'
-  availability: 'זמין בכלים <strong>חתימה ומילוי</strong> ו<strong>טשטוש ומחיקה</strong>. העבודה השמורה שלכם נשארת במכשיר הזה, וניקוי נתוני הדפדפן מוחק אותה.'
+  availability: 'זמין בכלים <strong>חתימה ומילוי</strong>, <strong>הדגשה</strong>, <strong>טשטוש ומחיקה</strong>, <strong>איחוד</strong> ו<strong>סריקה</strong>. העבודה השמורה שלכם נשארת במכשיר הזה, וניקוי נתוני הדפדפן מוחק אותה.'
 offlineInstall:
   heading: 'כלי ה-PDF שלכם, גם בלי אינטרנט'
   lead: 'התקינו את PDkef כדי לקבל מקום על מסך הבית. ברגע שכלי מוכן לעבודה לא מקוונת, תוכלו לעבוד גם בלי חיבור לאינטרנט.'
@@ -98,4 +98,4 @@ reviewNotes: >-
   name, and approved the rest as it stands, draftPersistence included.
   Earlier: 09-17 subhead says איחוד and 10-01 closing headingStroke נסו, both
   chosen by Shlomi.
-sourceHash: 'fnv1a64:9675c60057ccfc99'
+sourceHash: 'fnv1a64:915a72c7a77795fd'

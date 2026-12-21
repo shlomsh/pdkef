@@ -24,6 +24,8 @@ export interface FileDropzoneMessages {
   orDropThenPick: string;
   /** The closing launcher's resting line: no toolbar sits below it. */
   orDropThem: string;
+  /** The first launcher's resting line on touch, where nothing can be dropped. */
+  thenPick: string;
   /** SITE-42: the tile while one file waits for a tool in the toolbar. */
   pickAToolBelow: string;
   change: string;
@@ -50,6 +52,7 @@ export const englishFileDropzoneMessages: FileDropzoneMessages = {
   chooseFiles: 'Choose files',
   orDropThenPick: 'or drop them here, then pick a tool below',
   orDropThem: 'or drop them here',
+  thenPick: 'then pick a tool below',
   pickAToolBelow: 'Now pick a tool below',
   change: 'Change',
   fileCount: '{count} files',
@@ -71,6 +74,7 @@ const hebrewFileDropzoneMessages: FileDropzoneMessages = {
   chooseFiles: 'בחירת קבצים',
   orDropThenPick: 'או גררו לכאן, ואז בחרו כלי למטה',
   orDropThem: 'או גררו לכאן',
+  thenPick: 'ואז בחרו כלי למטה',
   pickAToolBelow: 'עכשיו בחרו כלי למטה',
   change: 'החלפה',
   fileCount: '{count} קבצים',
@@ -90,6 +94,7 @@ const indonesianFileDropzoneMessages: FileDropzoneMessages = {
   chooseFiles: 'Pilih file',
   orDropThenPick: 'atau seret ke sini, lalu pilih alat di bawah',
   orDropThem: 'atau seret ke sini',
+  thenPick: 'lalu pilih alat di bawah',
   pickAToolBelow: 'Sekarang pilih alat di bawah',
   change: 'Ganti',
   fileCount: '{count} file',

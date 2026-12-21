@@ -30,11 +30,40 @@ describe('RecentFiles', () => {
     expect(container!.querySelector('[data-home-recents]')).toBeNull();
   });
 
-  it('lays each file name out in its own direction, so a digit-led name keeps its order on /he/', () => {
-    mount([{ tool: 'sign', fileName: '2025-invoice.pdf', cacheId: 'sha256:a', savedAt: Date.now() }]);
-    const name = container!.querySelector('[data-home-recents] span[title="2025-invoice.pdf"]');
-    expect(name).not.toBeNull();
-    expect(name.getAttribute('dir')).toBe('auto');
+  const nameSpan = () => container!.querySelector('[data-home-recents] span[title]')!;
+
+  it.each(['2025-invoice.pdf', 'דוח מס 2025 טופס 1301.pdf'])('on a left-to-right page keeps the extension on the right of %s', (fileName) => {
+    mount([{ tool: 'sign', fileName, cacheId: 'sha256:a', savedAt: Date.now() }]);
+    expect(nameSpan().getAttribute('dir')).toBe('ltr');
+    expect(nameSpan().querySelector('bdi')!.textContent).toBe(fileName.slice(0, -4));
+    expect(nameSpan().textContent).toBe(fileName);
+    expect(nameSpan().getAttribute('title')).toBe(fileName);
+  });
+
+  it('on a right-to-left page lets the name pick its own direction', () => {
+    document.documentElement.dir = 'rtl';
+    try {
+      mount([{ tool: 'sign', fileName: '2025-invoice.pdf', cacheId: 'sha256:a', savedAt: Date.now() }]);
+      expect(nameSpan().getAttribute('dir')).toBe('auto');
+      expect(nameSpan().querySelector('bdi')).toBeNull();
+      expect(nameSpan().textContent).toBe('2025-invoice.pdf');
+    } finally {
+      document.documentElement.removeAttribute('dir');
+    }
+  });
+
+  // The sample is in the server's HTML, which knows no page direction: the first client render must match it.
+  it('renders the bundled sample the same on either page direction', () => {
+    const files = [{ tool: 'sign', fileName: 'PDkef practice form.pdf', bundledSample: true }];
+    mount(files);
+    const server = container!.querySelector('span[title]')!.outerHTML;
+    document.documentElement.dir = 'rtl';
+    try {
+      mount(files);
+      expect(container!.querySelector('span[title]')!.outerHTML).toBe(server);
+    } finally {
+      document.documentElement.removeAttribute('dir');
+    }
   });
 
   it('renders the bundled sample as a button, unaffected by the draft branch', () => {
@@ -94,7 +123,7 @@ describe('RecentFiles', () => {
   // element carries its own base direction. <bdi> is dir="auto" by default.
   it('wraps the saved-at label in a <bdi> so it keeps its own direction on an RTL page', () => {
     mount([{ cacheId: 'sha256:x', tool: 'sign', fileName: 'a.pdf', savedAt: Date.now() - 2 * 86_400_000 }]);
-    const bdi = container!.querySelector('button bdi');
+    const bdi = container!.querySelector('button [class*="sub"] > bdi');
     expect(bdi).not.toBeNull();
     expect(bdi.textContent).toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-2, 'day'));
     expect(bdi.parentElement!.tagName).toBe('SPAN');
@@ -103,7 +132,7 @@ describe('RecentFiles', () => {
   it('routes the "just now" fallback through the same <bdi> wrapper', () => {
     mount([{ cacheId: 'sha256:x', tool: 'sign', fileName: 'a.pdf', savedAt: Date.now() }],
       { messages: { ...englishRecentFilesMessages, heading: 'h', openSampleAriaLabel: 's {name}', openRecentAriaLabel: 'Open recent file, {name}', justNow: 'הרגע', pageCountOne: '1', pageCountOther: '{count}' } });
-    const bdi = container!.querySelector('button bdi');
+    const bdi = container!.querySelector('button [class*="sub"] > bdi');
     expect(bdi).not.toBeNull();
     expect(bdi.textContent).toBe('הרגע');
   });

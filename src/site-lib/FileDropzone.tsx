@@ -430,8 +430,12 @@ function FileDropzone({
           <path d="M6 2h16l9 9v28H6zM22 2v10h9M12 26h13M18.5 19.5v13" />
         </svg>
         <strong class={styles.title}><bdi class={styles.name}>{title}</bdi>{choosing && <em class={styles.change}>{messages.change}</em>}</strong>
-        <span class={tone === 'note' ? styles.note : undefined} data-tone={tone === 'note' ? 'note' : undefined}
-          title={tone === 'note' ? line : undefined}>{line}</span>
+        {/* At rest a touch screen has nothing to drop: both lines render, CSS shows one. */}
+        {!error && !choice && !opening ? <>
+          <span class={styles.fine}>{line}</span>
+          <span class={styles.coarse}>{final ? '\u00a0' : messages.thenPick}</span>
+        </> : <span class={tone === 'note' ? styles.note : undefined} data-tone={tone === 'note' ? 'note' : undefined}
+          title={tone === 'note' ? line : undefined}>{line}</span>}
         {!final && <svg class={styles.arrow} viewBox="0 0 40 72" aria-hidden="true" focusable="false">
           {/* One path, shaft then head: Mobile Safari never runs a second, later draw-on on a separate head path. */}
           <path pathLength={1} d="M36 6C22 2 8 8 7 22C6 34 16 38 18 30C20 22 6 22 7 40C8 52 13 60 16 67M7 61L15.8 67.6L19 56.5" />

@@ -15,6 +15,11 @@
 .tile { box-sizing: border-box; width: 100%; min-height: 180px; border: 1.5px dashed var(--color-border-strong); border-radius: 18px; padding: 18px; background: var(--color-paper); color: var(--color-primary-text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font: inherit; }
 .tile strong { color: var(--color-text); font-size: 0.95rem; }
 .tile span { font-size: 0.78rem; color: var(--color-muted); }
+.tile .coarse { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .tile .fine { display: none; }
+  .tile .coarse { display: block; }
+}
 .launcher > .tile {
   position: relative;
   isolation: isolate;

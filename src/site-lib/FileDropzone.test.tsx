@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { drainPromises } from '../test/support/drainPromises.ts';
 import { describe, expect, it, vi, afterEach, beforeEach, type Mock } from 'vitest';
 import FileDropzone, { tileCopy, isolateNames, LAUNCHER_PICK_EVENT } from './FileDropzone.tsx';
-import { englishFileDropzoneMessages as en } from './fileDropzoneMessages';
+import { englishFileDropzoneMessages as en, getFileDropzoneMessages } from './fileDropzoneMessages';
 import { consumeRecentOpen } from '#lib/handoff/fileArrival.ts';
 import { cacheRecentFile, saveDraft, saveHandoff, setCurrentEntry, readRecentFiles, loadRecentFile, takeHandoff, removeRecentEntry } from '#lib/drafts/draftStore.ts';
 import { RECENT_FILES_META_KEY } from '#lib/drafts/recentFilesKey.js';
@@ -102,6 +102,40 @@ describe('FileDropzone', () => {
     expect(input.accept).toBe('application/pdf,.pdf,image/jpeg,image/png,.jpg,.jpeg,.png');
   });
 
+
+  describe('the resting line on a touch device', () => {
+    const lines = () => [...container.querySelectorAll('[data-home-picker] > span')].map(span => span.textContent);
+
+    it('carries the line without "drop them here" beside the full one; CSS picks', () => {
+      mount();
+      expect(lines()).toEqual([en.orDropThenPick, 'then pick a tool below']);
+      expect(container.querySelector('[data-home-picker] [class*="fine"]')!.textContent).toBe(en.orDropThenPick);
+      expect(container.querySelector('[data-home-picker] [class*="coarse"]')!.textContent).toBe(en.thenPick);
+    });
+
+    it('keeps a blank line on the closing launcher', () => {
+      mount({ final: true });
+      expect(lines()).toEqual([en.orDropThem, '\u00a0']);
+    });
+
+    it('a note stays one plain line', async () => {
+      mount();
+      const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+      setInputFiles(input, [new File(['x'], 'a.txt', { type: 'text/plain' })]);
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+      expect(lines()).toEqual([en.unsupportedFiles]);
+    });
+
+    it('switches in CSS on the pointer, never in JS', () => {
+      const css = readFileSync('src/site-lib/FileDropzone.module.css', 'utf8');
+      expect(css).toMatch(/@media \(hover: none\) and \(pointer: coarse\) \{\s*\.tile \.fine \{ display: none; \}\s*\.tile \.coarse \{ display: block; \}/);
+    });
+
+    it('has the approved clause in every locale', () => {
+      expect([en, getFileDropzoneMessages('he'), getFileDropzoneMessages('id')].map(m => m.thenPick))
+        .toEqual(['then pick a tool below', 'ואז בחרו כלי למטה', 'lalu pilih alat di bawah']);
+    });
+  });
 
   describe('open from Google Drive', () => {
     it('is a plain anchor right after the tile, with the unmodified logo', () => {

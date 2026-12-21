@@ -107,7 +107,7 @@ export const homeContent = {
       "Your PDF and edits are saved in this browser as you work. Close the tab, restart your computer, or open a different file: everything stays exactly where you left it, ready in your recent files on the home page.",
     pill: 'Autosaved to device',
     availability:
-      'Available in <strong>Sign &amp; Fill</strong> and <strong>Redact &amp; Blur</strong>. Your saved work stays on this device; clearing browser data removes it.',
+      'Available in <strong>Sign &amp; Fill</strong>, <strong>Highlight</strong>, <strong>Redact &amp; Blur</strong>, <strong>Merge</strong> and <strong>Scan</strong>. Your saved work stays on this device; clearing browser data removes it.',
   },
   offlineInstall: {
     heading: 'Your PDF tools, even offline',

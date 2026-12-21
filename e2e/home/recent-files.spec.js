@@ -60,12 +60,14 @@ test.describe('home launcher shell', () => {
   // the markup is in the document rather than merely quick to hydrate.
   test.use({ javaScriptEnabled: false });
 
-  test('server-renders the picker and the starter document', async ({ page }) => {
+  test('server-renders the picker and the starter document', async ({ page, hasTouch }) => {
     await page.goto('/');
 
     const launcher = page.locator('#home-files');
     await expect(launcher.getByText('Choose files', { exact: true })).toBeVisible();
-    await expect(launcher.getByText('or drop them here, then pick a tool below', { exact: true })).toBeVisible();
+    // PDK-183: nothing can be dropped on a touch screen, so CSS shows the line without that part.
+    const resting = hasTouch ? 'then pick a tool below' : 'or drop them here, then pick a tool below';
+    await expect(launcher.getByText(resting, { exact: true })).toBeVisible();
     await expect(launcher.getByRole('button', { name: /Open bundled sample PDF/ })).toBeVisible();
     await expect(launcher.getByRole('button', { name: /Open bundled sample PDF/ }).locator('img')).toHaveAttribute('src', '/images/redaction-guide/sample-preview.jpg');
     await expect(launcher.getByRole('link', { name: 'Open from Google Drive' })).toBeVisible();

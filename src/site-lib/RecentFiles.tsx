@@ -1,6 +1,8 @@
 import { pageForToolId } from '../data/tools.js';
 import { useState } from 'preact/hooks';
 import ConfirmDialog from '#shell/ConfirmDialog.tsx';
+import { splitFileName } from '#shell/FileName.tsx';
+import { isRtlPage } from '#shell/pageDirection.ts';
 import styles from './RecentFiles.module.css';
 import { englishRecentFilesMessages, type RecentFilesMessages } from './recentFilesMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
@@ -67,9 +69,15 @@ export default function RecentFiles({
                 height="84"
               />
             : <svg class={styles.preview} viewBox="0 0 64 84" aria-hidden="true"><path d="M8 2h32l16 16v64H8zM40 2v18h16" fill="var(--color-surface)" stroke="var(--color-border-strong)"/><text x="32" y="54" text-anchor="middle" fill="var(--color-primary)" font-size="14">PDF</text></svg>;
+          // FileName.tsx's direction rule, on a name that wraps. The sample is in the server's HTML,
+          // which knows no page direction, so it always takes the left-to-right form.
+          const rtlPage = !isBundledSample && isRtlPage();
+          const { head, tail, extension } = splitFileName(file.fileName);
           const identity = <>
             {preview}
-            <span class={styles.name} dir="auto" title={file.fileName}>{file.fileName}</span>
+            <span class={styles.name} dir={rtlPage ? 'auto' : 'ltr'} title={file.fileName}>
+              {rtlPage ? file.fileName : <><bdi>{head + tail}</bdi>{extension}</>}
+            </span>
           </>;
           return <li key={file.cacheId || `${file.tool}:${file.fileName}`}>
             {isBundledSample ? (
