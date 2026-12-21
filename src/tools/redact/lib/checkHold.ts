@@ -7,15 +7,40 @@ import { englishRedactMessages, type RedactMessages } from '../messages.ts';
 import { canCover, canRemove, detailsSurvivedText, findingText, structureNotes, unsolidNote } from './check/checkCopy.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
 import type { CheckTerm, SavedPlace } from './check/types.ts';
-import type { SearchablePage } from './find/findMatches.ts';
+import { uncoveredMatches, type SearchablePage } from './find/findMatches.ts';
 import type { PercentBox } from './find/types.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { wordsUnderBoxes } from './textLayer.ts';
 import type { RedactElement, ColorMode } from './redactElements.ts';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
 
+const touches = (a: PercentBox, b: PercentBox) =>
+  a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
+
+/**
+ * Shlomi, 2026-12-21: the hold is for what the person cannot see. A word left partly showing beside one of their
+ * own boxes (Find boxed "Salary", the colon after it shows) is on their screen, so it does not hold and Fix it
+ * leaves it; the check under the pages still lists it. A finding is dropped only when every open match of its
+ * word on that page touches one of their boxes; none found is kept, so an unread page never hides a finding.
+ */
+function unseenOnly(outcome: CheckOutcome): CheckOutcome {
+  const { original, boxes, measure } = outcome.context;
+  const besideOwnBox = (term: CheckTerm, pageIndex: number) => {
+    const onPage = boxes.filter((box) => box.pageIndex === pageIndex);
+    if (onPage.length === 0) return false;
+    const open = uncoveredMatches(original.filter((page) => page.text.pageIndex === pageIndex), term.finder, boxes, measure);
+    return open.length > 0 && open.every((match) => match.boxes.some((part) => onPage.some((box) => touches(part, box))));
+  };
+  const results = outcome.results.map((result) => ({
+    ...result,
+    findings: result.findings.filter((finding) => !(finding.kind === 'visible-in-picture' && besideOwnBox(result.term, finding.pageIndex))),
+  }));
+  return { ...outcome, results };
+}
+
 /** Held when anything checkView would open on: a word found, a box not solid, a page of the wrong shape, a detail left. */
-export function needsFixing(outcome: CheckOutcome, detailsSurvived: number): boolean {
+export function needsFixing(checked: CheckOutcome, detailsSurvived: number): boolean {
+  const outcome = unseenOnly(checked);
   const { results, unsolidPages, structure } = outcome;
   return results.some(({ findings }) => findings.length > 0)
     || unsolidPages.length > 0
@@ -33,7 +58,8 @@ interface FixPlan {
   complete: boolean;
 }
 
-export function fixPlan(outcome: CheckOutcome, detailsSurvived: number): FixPlan {
+export function fixPlan(checked: CheckOutcome, detailsSurvived: number): FixPlan {
+  const outcome = unseenOnly(checked);
   const cover: FixPlan['cover'] = [];
   const placeIndexes = new Set<number>();
   let complete = outcome.unsolidPages.length === 0
@@ -54,7 +80,8 @@ export function fixPlan(outcome: CheckOutcome, detailsSurvived: number): FixPlan
 const SHOWN = 4;
 
 /** The hold's list: what is wrong with the whole file first, then each word where it was found; the rest counted. */
-export function holdLines(outcome: CheckOutcome, detailsSurvived: readonly string[], messages: RedactMessages = englishRedactMessages): { lines: string[]; more: number } {
+export function holdLines(checked: CheckOutcome, detailsSurvived: readonly string[], messages: RedactMessages = englishRedactMessages): { lines: string[]; more: number } {
+  const outcome = unseenOnly(checked);
   const all = [
     unsolidNote(outcome.unsolidPages, messages),
     ...structureNotes(outcome.structure, messages),

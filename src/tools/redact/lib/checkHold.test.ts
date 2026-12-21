@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { coverStyleOf, fixPlan, holdLines, markOwners, needsFixing } from './checkHold.ts';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
+import { buildPageText } from './find/pageText.ts';
+import { termFinder } from './find/finders.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
 import type { Finding, SavedPlace } from './check/types.ts';
 import { englishRedactMessages as t } from '../messages.ts';
@@ -140,5 +142,29 @@ describe('coverStyleOf (PDK-179)', () => {
     ['a whiteout stroke, as a whiteout box', { ...at, type: 'whiteoutStroke', color: '#eeeeee', points: [], sizePt: 4 }, { type: 'whiteout', color: '#eeeeee' }],
   ] as const)('copies %s', (_label, mark, style) => {
     expect(coverStyleOf(mark as never)).toEqual(style);
+  });
+});
+
+describe('what the person can see beside their own box does not hold (PDK-179, Shlomi 2026-12-21)', () => {
+  const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
+  const item = (str: string, x: number, y: number) => ({ str, transform: [12, 0, 0, 12, x, y], width: str.length * 6, height: 12 });
+  const original = [{ text: buildPageText(0, [item('Salary: 18,000', 100, 700), item('Dana Levi', 100, 600)]), geometry }];
+  // Find's box over "Salary" alone (x 100 to 136), the colon after it left in sight.
+  const findBox = { pageIndex: 0, type: 'blackout' as const, left: (100 / 600) * 100, top: (84 / 800) * 100, width: (36 / 600) * 100, height: (20 / 800) * 100 };
+  const seen = (label: string): CheckOutcome => ({
+    ...outcome([]),
+    results: [{ term: { label, source: 'covered', finder: termFinder(label) }, findings: [{ kind: 'visible-in-picture', pageIndex: 0 }] }],
+    context: { original, boxes: [findBox], saved: { places: [], picturePages: [0] } } as unknown as CheckOutcome['context'],
+  });
+
+  it('a word only partly under the person\'s box is on their screen: no hold, nothing for Fix it to do', () => {
+    expect(needsFixing(seen('Salary:'), 0)).toBe(false);
+    expect(fixPlan(seen('Salary:'), 0).cover).toEqual([]);
+    expect(holdLines(seen('Salary:'), []).lines).toEqual([]);
+  });
+
+  it('the same word away from any box still holds', () => {
+    expect(needsFixing(seen('Dana Levi'), 0)).toBe(true);
+    expect(fixPlan(seen('Dana Levi'), 0).cover).toHaveLength(1);
   });
 });
