@@ -87,7 +87,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   // bottom row. Two mounted copies would race for the one device-wide ask.
   const rating = <RatingPrompt tool="redact" downloaded={finish.downloaded} />;
   // PDK-179: the copy the check held back, shown in the strip (toolbar Download) and in the finish row.
-  const heldNow = heldCopy({ state, exp, details });
+  const heldNow = heldCopy({ state, exp, details, followFix: finish.followFix });
   const hold = heldNow && <HeldCopy copy={heldNow} />;
 
 

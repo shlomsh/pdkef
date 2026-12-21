@@ -45,7 +45,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   const downloaded = useDownloaded();
   const drive = useSaveToDrive({ tool: 'redact', build: buildForDrive, generation: state.edits.documentRevision, ready: elements.length > 0 && finishPhase !== 'exporting' && finishPhase !== 'checking' && finishPhase !== 'held' });
 
-  return { drive, finishFacts, showStrip, downloadConfirmed, closeStrip, handleToolbarDownload, downloaded };
+  return { drive, finishFacts, showStrip, downloadConfirmed, closeStrip, followFix: finishStrip.followFix, handleToolbarDownload, downloaded };
 }
 
 export type RedactFinishState = ReturnType<typeof useRedactFinish>;

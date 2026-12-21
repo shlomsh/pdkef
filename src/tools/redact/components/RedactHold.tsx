@@ -42,16 +42,16 @@ function RedactHold({ action, lines, more, fix, onFix, onAnyway }: RedactHoldPro
 }
 
 /** The hold for the island's own state: null unless the check is holding a copy. */
-export function heldCopy({ state, exp, details }: { state: RedactState; exp: ReturnType<typeof useRedactExport>; details: RedactDetails }) {
+export function heldCopy({ state, exp, details, followFix }: { state: RedactState; exp: ReturnType<typeof useRedactExport>; details: RedactDetails; followFix: () => void }) {
   const { held } = state.finish;
   const check = details.savedCheck.state;
   if (!held || check.status !== 'done') return null;
-  return { held, outcome: check.outcome, survived: details.savedCheck.detailsSurvived, fix: details.fix, exp, details };
+  return { held, outcome: check.outcome, survived: details.savedCheck.detailsSurvived, fix: details.fix, exp, details, followFix };
 }
 
 export function HeldCopy({ copy }: { copy: NonNullable<ReturnType<typeof heldCopy>> }) {
   const t = useRedactMessages();
-  const { held, outcome, survived, fix, exp, details } = copy;
+  const { held, outcome, survived, fix, exp, details, followFix } = copy;
   const { lines, more } = holdLines(outcome, survived, t);
   return (
     <RedactHold
@@ -59,7 +59,10 @@ export function HeldCopy({ copy }: { copy: NonNullable<ReturnType<typeof heldCop
       lines={lines}
       more={more}
       fix={fix}
-      onFix={() => exp.answerHold({ kind: 'fix', result: details.fixHeld(held) })}
+      onFix={() => {
+        followFix();
+        exp.answerHold({ kind: 'fix', result: details.fixHeld(held) });
+      }}
       onAnyway={() => exp.answerHold({ kind: 'anyway' })}
     />
   );

@@ -110,6 +110,49 @@ describe('useRedactFinish', () => {
     expect(latest.showStrip).toBe(false);
   });
 
+  describe('PDK-179: a hold in the strip and Fix it', () => {
+    const element = box('a', 0);
+    const copy = { blob: new Blob(['x']), name: 'out.pdf' };
+    const held = (state: RedactState): RedactState => ({ ...state, finish: { ...state.finish, exportedForHandoff: copy, held: 'download' } });
+    const making = (state: RedactState): RedactState => ({ ...state, document: { ...state.document, status: 'redacting' }, finish: { ...state.finish, checking: true } });
+    const saved = (state: RedactState): RedactState => ({ ...state, finish: { ...state.finish, exportedForHandoff: copy } });
+
+    function holdInStrip() {
+      const show = mount(stateWith([element]));
+      act(() => latest.handleToolbarDownload());
+      show(stateWith([element], held));
+      expect(latest.showStrip).toBe(true);
+      expect(latest.downloadConfirmed).toBe(false);
+      return show;
+    }
+
+    it('the strip follows Fix it and comes back with the fixed copy, confirming that save', () => {
+      const show = holdInStrip();
+      act(() => latest.followFix());
+      show(stateWith([element]));
+      show(stateWith([element], making));
+      expect(latest.showStrip).toBe(false);
+      show(stateWith([element], saved));
+      expect(latest.showStrip).toBe(true);
+      expect(latest.downloadConfirmed).toBe(true);
+    });
+
+    it('the strip comes back with the hold when the fixed copy is held again', () => {
+      const show = holdInStrip();
+      act(() => latest.followFix());
+      show(stateWith([element]));
+      show(stateWith([element], held));
+      expect(latest.showStrip).toBe(true);
+    });
+
+    it('an edit of the person\'s own still closes the strip for good', () => {
+      const show = holdInStrip();
+      show(stateWith([element]));
+      show(stateWith([element], saved));
+      expect(latest.showStrip).toBe(false);
+    });
+  });
+
   it('learns of a download or a share, for the rating ask', () => {
     mount(stateWith([box('a', 0)]));
     expect(latest.downloaded).toBe(false);

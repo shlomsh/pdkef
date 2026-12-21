@@ -246,7 +246,8 @@ export type RedactAction =
   | { type: 'EXPORT_SAVED'; saved: SavedExport }
   | { type: 'EXPORT_CHECK_STARTED' }
   | { type: 'EXPORT_HELD'; action: HeldAction; announcement: string }
-  | { type: 'EXPORT_HOLD_RELEASED' }
+  /** `discard`: Fix it, so the held copy is let go rather than delivered. */
+  | { type: 'EXPORT_HOLD_RELEASED'; discard?: boolean }
   | { type: 'EXPORT_DELIVERED'; announcement: string }
   | { type: 'EXPORT_FAILED'; detail: string; announcement: string }
   | { type: 'EXPORT_PICTURES_OFFERED'; action: 'download' | 'share'; announcement: string }
@@ -438,7 +439,8 @@ function checkReducer(state: RedactState, action: Extract<RedactAction, { type: 
         view: { ...state.view, announcement: action.announcement },
       };
     case 'EXPORT_HOLD_RELEASED':
-      return state.finish.held === null ? state : withFinish(state, { held: null });
+      if (state.finish.held === null) return state;
+      return withFinish(state, action.discard ? { held: null, exportedForHandoff: null } : { held: null });
   }
 }
 

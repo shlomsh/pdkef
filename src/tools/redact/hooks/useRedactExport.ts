@@ -102,7 +102,7 @@ function useExportHold(state: RedactState, dispatch: (action: RedactAction) => v
   const endedAtHoldRef = useRef(false);
   /** The person's answer to a held copy. */
   const answerHold = (decision: HeldDecision) => {
-    dispatch({ type: 'EXPORT_HOLD_RELEASED' });
+    dispatch({ type: 'EXPORT_HOLD_RELEASED', discard: decision.kind === 'fix' });
     checkGate.decide(decision);
   };
   return { checkGate, reusable, endedAtHoldRef, answerHold };

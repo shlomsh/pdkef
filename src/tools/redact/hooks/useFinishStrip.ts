@@ -17,7 +17,16 @@ export default function useFinishStrip(finishPhase: FinishPhase, exportedForHand
   const confirmedSaveRef = useRef(0);
   // PDK-179: a held copy shows its hold in the strip; the wait before it (making, checking) shows the status line.
   const showStrip = stripOpen && (finishPhase === 'saved' || finishPhase === 'held' || (finishPhase === 'exporting' && exportedForHandoff !== null));
+  // PDK-179: Fix it edits the document, which closes the strip; the strip follows the fix and comes
+  // back with what it ends in, the fixed copy saved or held again.
+  const followingFixRef = useRef(false);
   useEffect(() => {
+    if (finishPhase === 'empty' || finishPhase === 'cancelled') followingFixRef.current = false;
+    if (followingFixRef.current && (finishPhase === 'saved' || finishPhase === 'held')) {
+      followingFixRef.current = false;
+      setStripOpen(true);
+      return;
+    }
     if (finishPhase === 'empty' || finishPhase === 'ready' || finishPhase === 'cancelled') setStripOpen(false);
   }, [finishPhase]);
   // An edit discards the saved export (and a Remove it re-export starts from
@@ -41,6 +50,8 @@ export default function useFinishStrip(finishPhase: FinishPhase, exportedForHand
     showStrip,
     downloadConfirmed,
     closeStrip: () => setStripOpen(false),
+    /** Fix it was pressed on a hold: if the strip shows it, the strip comes back with the result. */
+    followFix: () => { followingFixRef.current = stripOpen; },
     /** The toolbar Download was pressed: ask for the strip and count the save. */
     startToolbarSave: () => {
       setStripOpen(true);
