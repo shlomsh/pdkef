@@ -38,8 +38,9 @@ function stallFacts({ numPages, drawn, done, shown, width, sized, softer, limit 
     done_pages: finished,
     waiting_pages: drawn.size - finished,
     softer_pages: softer.size,
-    shown_first: shown.first,
-    shown_last: shown.last,
+    // Where the view is, banded too: an exact place would tell the page count the band hides.
+    before_view_pages: shown.first,
+    in_view_pages: shown.last - shown.first + 1,
     width_css: width,
     sized,
     dpr: window.devicePixelRatio,

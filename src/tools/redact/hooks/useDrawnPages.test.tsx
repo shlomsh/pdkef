@@ -57,14 +57,16 @@ describe('drawing that stops', () => {
     act(() => drawing.handlePaintFailed(1, Object.assign(new Error('no canvas'), { name: 'PageCanvasRefused' })));
     show(undefined, 512 * 1024 ** 2); // the limit the device learnt after the file opened
     pass(30_500);
-    expect((heard[0] as { facts: object }).facts).toMatchObject({
+    const { facts } = heard[0] as { facts: Record<string, unknown> };
+    expect(Object.values(facts).filter((value) => typeof value === 'number' && value > 2), 'no exact page count or position').toEqual([30_000, 30_000, 512]);
+    expect(facts).toMatchObject({
       pages: '2_10',
       wanted_pages: '2_10',
       done_pages: '2_10',
       waiting_pages: '1',
       softer_pages: '1',
-      shown_first: 0,
-      shown_last: 0,
+      before_view_pages: '0',
+      in_view_pages: '1',
       // jsdom's observers never answer: no width yet, so the page sizes cannot be costed (a hang in our code, not a slow device).
       width_css: 0,
       sized: false,

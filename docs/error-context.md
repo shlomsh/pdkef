@@ -124,8 +124,8 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   loads, so `sw_copy` keeps asking for two minutes. `sw_copy=installing` does not cover downloads the running worker
   makes for a tool added later. Waits on other chunks (a tool's own code) have no time limit yet, so nothing reports them.
 - Since 2026-12-21 Redact's `RedactPagesStalled` (no page drawn for 30 s while some wait) says how the drawing stood
-  (`useDrawnPages.ts`): `pages`, `wanted_pages`, `done_pages`, `waiting_pages` and `softer_pages` as bands, `shown_first`
-  and `shown_last`, `width_css`, `sized`, `dpr` and `limit_mb`. `sized: false` (`width_css: 0`) means the page was never
+  (`useDrawnPages.ts`): `pages`, `wanted_pages`, `done_pages`, `waiting_pages`, `softer_pages`, `before_view_pages` and
+  `in_view_pages` as bands, `width_css`, `sized`, `dpr` and `limit_mb`. `sized: false` (`width_css: 0`) means the page was never
   measured, a hang in our code; pages done with some still waiting point at a slow device. Whether the file was restored
   is not carried: the `tool_file_accepted` event's `source` has it.
 - A full disk is reported like running out of memory. A closing page and a closed, blocked or lost store
