@@ -14,12 +14,15 @@ import RedactPicturesDialog from '../components/RedactPicturesDialog.tsx';
 import { redactReducer, type RedactAction } from '../state/redactState.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import { englishRedactMessages as t } from '../messages.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
 vi.mock('../lib/redactImage.ts', { spy: true });
 vi.mock('../lib/applyPageEdits.js', { spy: true });
 vi.mock('../lib/buildRedactedFile.ts', { spy: true });
 vi.mock('#lib/handoff/sendHandoff.ts', { spy: true });
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 const box = { id: 'b1', type: 'blackout' as const, pageIndex: 0, left: 10, top: 10, width: 20, height: 20 };
 
@@ -181,12 +184,14 @@ describe('useRedactExport of a picture', () => {
 describe('useRedactExport hand-offs of a PDF', () => {
   let container = document.createElement('div');
   let api: ReturnType<typeof useRedactExport>;
+  let handoffFailed = false;
   let dispatchAction: (action: RedactAction) => void = () => {};
   const sourceBytes = new TextEncoder().encode('%PDF-source').buffer;
 
   function Probe() {
     const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
     dispatchAction = dispatch;
+    handoffFailed = state.finish.handoffFailed;
     api = useRedactExport({ state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => sourceBytes });
     return null;
   }
@@ -235,6 +240,24 @@ describe('useRedactExport hand-offs of a PDF', () => {
     await act(async () => { await api.requestHandoff('image-to-pdf'); });
     expect(sendHandoff).not.toHaveBeenCalled();
     expect(applyPageEdits, 'refused before any export is made').not.toHaveBeenCalled();
+  });
+
+  it('reports a saved file that cannot be read back, with its size, and still shows the hand-off failed (PDK-168)', async () => {
+    openPdf();
+    const blob = new Blob(['%PDF-redacted'], { type: 'application/pdf' });
+    blob.arrayBuffer = () => Promise.reject(new Error('read-back failed'));
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom cannot render a page, and a Blob that cannot be read back cannot be provoked for real
+    vi.mocked(applyPageEdits).mockImplementation(async () => ({ blob }));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(reportError).mockClear();
+    await act(async () => { await api.requestHandoff('compress'); });
+    expect(sendHandoff).not.toHaveBeenCalled();
+    const handoffReports = vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'read_handoff_bytes');
+    expect(handoffReports).toHaveLength(1);
+    const reported = handoffReports[0]![1];
+    expect((reported as Error).name).toBe('PdfExportFailed');
+    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb' });
+    expect(handoffFailed).toBe(true);
   });
 });
 

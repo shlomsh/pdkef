@@ -10,6 +10,7 @@ import type { SearchablePage } from '../lib/find/findMatches.ts';
 import type { TextItemLike } from '../lib/find/types.ts';
 import { withPage } from '../lib/withPage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { readFailed } from '#lib/pdf/fileFailed.ts';
 
 type PageTextsState =
   | { status: 'idle' | 'reading'; pages: SearchablePage[] }
@@ -60,7 +61,7 @@ export default function usePageTexts(
         finished = true;
         if (current) setState({ status: 'ready', pages });
       } catch (error) {
-        reportError('redact', error, 'read_page_text');
+        reportError('redact', readFailed(error, { pages: numPages, read_pages: pages.length }), 'read_page_text');
         console.error('Find could not read the page text', error);
         if (current) setState({ status: 'failed', pages });
       }

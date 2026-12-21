@@ -7,6 +7,7 @@ import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import useDeletableObjects from './useDeletableObjects.js';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
@@ -176,5 +177,11 @@ describe('useDeletableObjects', () => {
     await waitUntil(() => vi.mocked(reportError).mock.calls.length > 0);
     expect(onPicturesOnly).not.toHaveBeenCalled();
     expect(consoleSpy).toHaveBeenCalledTimes(1);
+    // PDK-168: the report says how big the file was; the console keeps the raw error.
+    const [, reported, step] = vi.mocked(reportError).mock.calls[0];
+    expect(step).toBe('list_objects');
+    expect(reported.name).toBe('PdfReadFailed');
+    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb' });
+    expect(consoleSpy.mock.calls[0][1].name).not.toBe('PdfReadFailed');
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { readFailed } from '#lib/pdf/fileFailed.ts';
 import { previewWorker } from '../lib/previewWorker.ts';
 
 const REBUILD_DEBOUNCE_MS = 120;
@@ -204,7 +205,7 @@ export default function useDeletePreviews(
         keysRef.current = nextKeys;
       } catch (err) {
         if (cancelled) return; // expected: a build a newer file or edit made stale is nobody's preview
-        reportError('redact', err, 'render_delete_preview');
+        reportError('redact', readFailed(err, { bytes: fileBytes.byteLength, changed_pages: changedPages.length }), 'render_delete_preview');
         // Same fallback as the rest of Delete: an unreadable preview just
         // means that page keeps showing the (still correct, if less exact)
         // original render, not a broken editor.

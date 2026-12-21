@@ -138,7 +138,14 @@ function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: Sa
 /** Hands the made file to the next tool. RED-77: the result keeps its input's kind; a picture's Compress lands on Compress Image (same key). */
 async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, isPicture: boolean) {
   const href = finishHandoffHref(tool, isPicture);
-  await sendHandoff(tool, { fileName: exported.name, fileType: exported.blob.type || 'application/pdf', fileBytes: await exported.blob.arrayBuffer(), from: 'redact' }, {
+  let fileBytes: ArrayBuffer;
+  try {
+    fileBytes = await exported.blob.arrayBuffer();
+  } catch (err) {
+    reportError('redact', exportFailed(err, { bytes: exported.blob.size }), 'read_handoff_bytes');
+    throw err;
+  }
+  await sendHandoff(tool, { fileName: exported.name, fileType: exported.blob.type || 'application/pdf', fileBytes, from: 'redact' }, {
     ...(href ? { href } : {}),
     proceed: () => { reportHandedOn('redact'); return true; },
   });
@@ -345,7 +352,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       if (!exported) throw new Error('export');
       await handOnExport(tool, exported, picture !== null);
     } catch (err) {
-      // expected: saveHandoff reports its own failure, this shows the handoff-failed state
+      // expected: the read-back and saveHandoff report their own failures, this shows the handoff-failed state
       console.error(err);
       dispatch({ type: 'HANDOFF_FAILED' });
       setHandoffBusy(false);

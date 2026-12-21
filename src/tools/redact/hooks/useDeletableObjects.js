@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { readFailed } from '#lib/pdf/fileFailed.ts';
 
 /**
  * Finds the images and text runs the Delete tool can offer to remove, for the
@@ -51,7 +52,7 @@ export default function useDeletableObjects(file, fileBytes, onPicturesOnly, ena
           }
           return;
         }
-        reportError('redact', err, 'list_objects');
+        reportError('redact', readFailed(err, { bytes: fileBytes.byteLength }), 'list_objects');
         console.error('Could not read deletable objects from this PDF', err);
         if (!cancelled) setObjects((prev) => (prev.length ? [] : prev));
       });

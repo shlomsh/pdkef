@@ -15,9 +15,12 @@ import { buildDeletePreviewPage, listDeletableObjects } from '../lib/deleteObjec
 import { buildPdf } from '../../../test/support/redactCheckPdfs.test-helper.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 
 // Spy-through: the shipped pdf.js runs for real; the spy shows which loading tasks the hook opened.
 vi.mock('pdfjs-dist', { spy: true });
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 // Spy-through: the real page rewrite runs; a test only needs to see it was asked, and times one rewrite.
 vi.mock('../lib/deleteObjects.js', { spy: true });
 
@@ -153,6 +156,34 @@ describe('useDeletePreviews', () => {
     // pdf.js finished that parse after the cancel: its handle is destroyed, not leaked.
     await waitUntil(() => openedTasks()[0]?.destroyed === true, { timeout: 3000 });
     expect(openedTasks()).toHaveLength(1);
+  });
+});
+
+describe('useDeletePreviews failure report (PDK-168)', () => {
+  let container: HTMLDivElement | null = null;
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(reportError).mockClear();
+    if (container) {
+      act(() => { render(null, container!); });
+      container.remove();
+      container = null;
+    }
+  });
+
+  it('reports a failed preview with the file size and how many pages were being rebuilt', async () => {
+    const { fileBytes, elements } = await fileWithFirstLineDeleted(['Alpha one', 'Alpha two']);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a rewrite failure cannot be provoked from a real file
+    vi.mocked(buildDeletePreviewPage).mockRejectedValueOnce(new Error('rewrite failed'));
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    act(() => { render(h(Harness, { fileBytes, elements, onPreviews: () => {} }), container!); });
+    await waitUntil(() => expect(reportError).toHaveBeenCalled(), { timeout: 3000 });
+    const [, reported, step] = vi.mocked(reportError).mock.calls[0]!;
+    expect(step).toBe('render_delete_preview');
+    expect((reported as Error).name).toBe('PdfReadFailed');
+    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb', changed_pages: '1' });
   });
 });
 
