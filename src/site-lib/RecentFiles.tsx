@@ -1,13 +1,15 @@
 import { pageForToolId } from '../data/tools.js';
 import { useState } from 'preact/hooks';
 import ConfirmDialog from '#shell/ConfirmDialog.tsx';
-import { splitFileName } from '#shell/FileName.tsx';
 import { isRtlPage } from '#shell/pageDirection.ts';
 import styles from './RecentFiles.module.css';
 import { englishRecentFilesMessages, type RecentFilesMessages } from './recentFilesMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { getDraftExpiry } from '#lib/drafts/draftPolicy.js';
 import { MAX_RECENT_FILES } from '#lib/drafts/draftStore.ts';
+
+// FileName.tsx's extension rule. Importing it would put that component in /shared/ui.js, on every page.
+const STEM_AND_EXTENSION = /^(.+)(\.[^.]{0,5})$/s;
 
 /** Recent source documents, or the bundled practice form when the cache is empty. */
 export interface RecentFileItem {
@@ -72,11 +74,11 @@ export default function RecentFiles({
           // FileName.tsx's direction rule, on a name that wraps. The sample is in the server's HTML,
           // which knows no page direction, so it always takes the left-to-right form.
           const rtlPage = !isBundledSample && isRtlPage();
-          const { head, tail, extension } = splitFileName(file.fileName);
+          const [, stem = file.fileName, extension = ''] = STEM_AND_EXTENSION.exec(file.fileName) ?? [];
           const identity = <>
             {preview}
             <span class={styles.name} dir={rtlPage ? 'auto' : 'ltr'} title={file.fileName}>
-              {rtlPage ? file.fileName : <><bdi>{head + tail}</bdi>{extension}</>}
+              {rtlPage ? file.fileName : <><bdi>{stem}</bdi>{extension}</>}
             </span>
           </>;
           return <li key={file.cacheId || `${file.tool}:${file.fileName}`}>
