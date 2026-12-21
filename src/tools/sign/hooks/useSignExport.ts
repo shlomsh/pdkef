@@ -5,12 +5,16 @@ import type { SignMessages } from '#editor/registry/messages.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
+import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { exportFailed } from '#lib/pdf/fileFailed.ts';
 import type { LatestRun } from '#lib/hooks/useLatestRun.ts';
 import type { usePdfShare } from '#lib/output/usePdfShare.js';
 import { exportAtRevision, exportToHandOff, handoffHref, type SignedExport } from '../lib/exportHandoff.ts';
 import { reportHandedOn, reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { runSignExport } from '../lib/runSignExport.ts';
+import { SignExportStalled } from '../lib/signExportStalled.ts';
 import type { SignLifecycleAction } from '../state/signState.ts';
 
 interface SignExportOptions {
@@ -59,16 +63,25 @@ export function useSignExport({
     reportToolLifecycleEvent('tool_result_ready', 'sign', { untimed: true });
   };
 
+  // PDK-168: an export still running after a minute is reported. A background one stays quiet: nobody waits on it.
+  const stall = useStallWatch('sign_export', 'stall_export', () => new SignExportStalled({ limitMs: 60_000 }),
+    () => ({ bytes: fileBytesRef.current?.byteLength ?? file?.size ?? 0, pages: numPages, marks: elements.length }));
+
   const runExport = async (
     onSigned: (signedBlob: Blob, filename: string) => void,
     options: { speculative?: boolean } = {},
   ) => {
     if (!file) return;
-    await runSignExport(
-      { file, outputName, fileBytes: fileBytesRef.current, exportBytes, elements, pages: numPages, pageTurns, exportRun, activeExportSpeculativeRef, lifecycleDispatch, messages: t },
-      onSigned,
-      options,
-    );
+    const release = options.speculative ? () => {} : stall.arm();
+    try {
+      await runSignExport(
+        { file, outputName, fileBytes: fileBytesRef.current, exportBytes, elements, pages: numPages, pageTurns, exportRun, activeExportSpeculativeRef, lifecycleDispatch, messages: t },
+        onSigned,
+        options,
+      );
+    } finally {
+      release();
+    }
   };
 
   // Apply signing and prepare the PDF for sharing or downloading.
@@ -134,13 +147,20 @@ export function useSignExport({
   // (draftStore's saveHandoff, taken by useHandoffIntake on the other end), as Redact does.
   const carryOn = async (tool: string, current: SignedExport) => {
     try {
+      let fileBytes: ArrayBuffer;
+      try {
+        fileBytes = await current.blob.arrayBuffer();
+      } catch (err) {
+        reportError('sign_export', exportFailed(err, { bytes: current.blob.size }), 'read_handoff_bytes');
+        throw err; // the catch below shows the failed state
+      }
       await sendHandoff(
         tool,
-        { fileName: current.name, fileType: 'application/pdf', fileBytes: await current.blob.arrayBuffer(), from: 'sign' },
+        { fileName: current.name, fileType: 'application/pdf', fileBytes, from: 'sign' },
         { href: handoffHref(tool, window.location.pathname), proceed: () => { reportHandedOn('sign'); return true; } },
       );
     } catch (err) {
-      // expected: saveHandoff reports its own failure, this shows the quiet line
+      // expected: saveHandoff and the read above report their own failure, this shows the quiet line
       console.error(err);
       lifecycleDispatch({ type: 'HANDOFF_FAILED' });
       setHandoffBusy(false);
