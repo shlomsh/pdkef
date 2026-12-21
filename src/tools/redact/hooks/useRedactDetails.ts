@@ -8,7 +8,11 @@ import { deletedTerms } from '../lib/check/deletedTerms.ts';
 import { uncoveredMatches } from '../lib/find/findMatches.ts';
 import type { CheckTerm, SavedPlace } from '../lib/check/types.ts';
 import type { CheckGate } from '../lib/checkGate.ts';
-import { fixPlan } from '../lib/checkHold.ts';
+import { coverStyleOf, fixPlan, markOwners, type CoverStyle } from '../lib/checkHold.ts';
+import type { SearchablePage } from '../lib/find/findMatches.ts';
+import type { MeasureText } from '../lib/find/matchBoxes.ts';
+import type { CheckOutcome } from '../lib/check/runCheck.ts';
+import type { RedactElement } from '../lib/redactElements.ts';
 import type { FindMatch } from '../lib/find/types.ts';
 import { describeDetails } from '../lib/details/describeDetails.ts';
 import type { DetailEdits } from '../lib/detailEdits.js';
@@ -17,6 +21,37 @@ import { useDocumentDetails } from './details/useDocumentDetails.ts';
 import useSavedFileCheck, { traceLocale } from './useSavedFileCheck.ts';
 import type { ExportOverrides } from './useRedactExport.ts';
 import type { RedactFind } from './useRedactFind.ts';
+
+/** PDK-179: the person's own cover for a phrase (Blur, Blackout or Whiteout), or none for the find bar's. */
+function ownCoverFor(original: SearchablePage[], elements: readonly RedactElement[]) {
+  const owners = markOwners(original, elements);
+  return (term: CheckTerm) => {
+    const owner = owners.get(term.label);
+    return owner ? coverStyleOf(owner) ?? undefined : undefined;
+  };
+}
+
+/**
+ * PDK-179: Fix it, worked out from the check on screen: a box over each word on its page, as "Add a box over it"
+ * makes, in the person's own cover for that phrase, and each place taken out, as Remove it does. `complete` is
+ * false when part of what was found is not something a box or a removal answers (a box not solid, a page of the
+ * wrong shape, a detail left).
+ */
+function planFixOf(outcome: CheckOutcome, detailsSurvived: number, elements: readonly RedactElement[], measure: MeasureText | undefined): {
+  matches: FindMatch[]; styleOf: (match: FindMatch) => CoverStyle | undefined; places: SavedPlace[]; complete: boolean;
+} {
+  const plan = fixPlan(outcome, detailsSurvived);
+  const { original } = outcome.context;
+  const coverFor = ownCoverFor(original, elements);
+  const checkBoxes = checkBoxesFromElements(elements);
+  const styles = new Map<FindMatch, CoverStyle | undefined>();
+  for (const { term, pageIndex } of plan.cover) {
+    const style = coverFor(term);
+    for (const match of uncoveredMatches(original.filter((page) => page.text.pageIndex === pageIndex), term.finder, checkBoxes, measure)) styles.set(match, style);
+  }
+  const matches = [...styles.keys()];
+  return { matches, styleOf: (match) => styles.get(match), places: plan.places, complete: plan.complete && matches.length >= plan.cover.length };
+}
 
 /**
  * What the file says about itself (RED-59) with the sheet that edits it, the check
@@ -66,8 +101,9 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   });
   const coverFromCheck = (term: CheckTerm, pageIndex: number) => {
     if (savedCheck.state.status !== 'done') return;
-    const pages = savedCheck.state.outcome.context.original.filter((page) => page.text.pageIndex === pageIndex);
-    redactMatches(uncoveredMatches(pages, term.finder, checkBoxes, find.measure));
+    const { original } = savedCheck.state.outcome.context;
+    const style = ownCoverFor(original, elements)(term);
+    redactMatches(uncoveredMatches(original.filter((page) => page.text.pageIndex === pageIndex), term.finder, checkBoxes, find.measure), () => style);
   };
 
   // RED-60: a change that takes something out of the saved file is a history
@@ -127,26 +163,16 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     );
   };
 
-  /**
-   * PDK-179: Fix it, worked out from the check on screen: a box over each word on its page, as "Add a box over it"
-   * makes, and each place taken out, as Remove it does. `complete` is false when part of what was found is not
-   * something a box or a removal answers (a box not solid, a page of the wrong shape, a detail left).
-   */
-  const planFix = (): { matches: FindMatch[]; places: SavedPlace[]; complete: boolean } | null => {
-    if (savedCheck.state.status !== 'done') return null;
-    const { outcome } = savedCheck.state;
-    const plan = fixPlan(outcome, savedCheck.detailsSurvived.length);
-    const matches = plan.cover.flatMap(({ term, pageIndex }) =>
-      uncoveredMatches(outcome.context.original.filter((page) => page.text.pageIndex === pageIndex), term.finder, checkBoxes, find.measure));
-    return { matches, places: plan.places, complete: plan.complete && matches.length >= plan.cover.length };
-  };
+  const planFix = () => (savedCheck.state.status === 'done'
+    ? planFixOf(savedCheck.state.outcome, savedCheck.detailsSurvived.length, elements, find.measure)
+    : null);
   const fixable = savedCheck.state.status === 'done' && state.finish.held !== null ? planFix() : null;
   /** Does the plan as one edit, then makes and checks the file again; the export that was held delivers the result. */
   const fixHeld = (heldAs: HeldAction): Promise<SavedExport | null> => {
     const plan = planFix();
     if (!plan || (plan.matches.length === 0 && plan.places.length === 0)) return Promise.resolve(null);
     return afterEdit(() => {
-      redactMatches(plan.matches);
+      redactMatches(plan.matches, plan.styleOf);
       for (const place of plan.places) dispatch({ type: 'PLACE_REMOVED', entry: placeEntry(place) });
     }, (fresh) => fresh.makeChecked({ removedPlaces: [...[...plan.places].reverse(), ...selectRemovedPlaces(state)] }, heldAs));
   };

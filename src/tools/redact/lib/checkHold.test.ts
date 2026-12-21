@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { fixPlan, holdLines, needsFixing } from './checkHold.ts';
+import { coverStyleOf, fixPlan, holdLines, markOwners, needsFixing } from './checkHold.ts';
+import { createPageGeometry } from '#editor/geometry/coords.ts';
+import type { PageGlyph } from './pageGlyphs.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
 import type { Finding, SavedPlace } from './check/types.ts';
 import { englishRedactMessages as t } from '../messages.ts';
@@ -91,5 +93,52 @@ describe('holdLines (PDK-179)', () => {
     const { lines, more } = holdLines(outcome([['Haifa', many]]), [], t);
     expect(lines).toHaveLength(4);
     expect(more).toBe(2);
+  });
+});
+
+describe('markOwners (PDK-179: Fix it copies the person\'s own mark)', () => {
+  const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
+  /** One line of 10-point glyphs at baseline `y`, each half an em wide. */
+  const line = (chars: string, y: number): PageGlyph[] => [...chars].map((ch, i) => ({ unicode: ch, isSpace: ch === ' ', matrix: [10, 0, 0, 10, i * 5, y], width: 0.5 }));
+  const page = (pageIndex: number, glyphs: PageGlyph[] | null) => ({ text: { pageIndex } as never, geometry, glyphs });
+  /** A mark from viewport-pixel corners. */
+  const mark = (id: string, type: string, pageIndex: number, x0: number, x1: number, y0: number, y1: number) => ({
+    id, type, pageIndex, left: (x0 / 600) * 100, top: (y0 / 800) * 100, width: ((x1 - x0) / 600) * 100, height: ((y1 - y0) / 800) * 100,
+  });
+  // Page 0: "Dana Levi" on the line at baseline 400 (viewport y 400), "Haifa office" at baseline 300 (viewport y 500).
+  const pages = [page(0, [...line('Dana Levi', 400), ...line('Haifa office', 300)]), page(1, line('Dana Levi', 400))];
+
+  it('names the mark that covered each phrase, strokes as the box they paint', () => {
+    const blur = mark('b', 'blur', 0, 0, 50, 390, 405);
+    const white = mark('w', 'whiteoutStroke', 0, 0, 65, 490, 505);
+    const owners = markOwners(pages, [blur, white]);
+    expect(owners.get('Dana Levi')).toBe(blur);
+    expect(owners.get('Haifa office')).toBe(white);
+  });
+
+  it('the first mark to cover a phrase owns it, as the check\'s own term does', () => {
+    const first = mark('a', 'whiteout', 0, 0, 50, 390, 405);
+    const second = mark('c', 'blur', 1, 0, 50, 390, 405);
+    expect(markOwners(pages, [second, first]).get('Dana Levi')).toBe(first);
+  });
+
+  it('ignores Delete marks and pages whose letters were not read', () => {
+    const deletion = mark('d', 'delete', 0, 0, 50, 390, 405);
+    const unread = mark('u', 'blackout', 0, 0, 50, 390, 405);
+    expect(markOwners(pages, [deletion]).size).toBe(0);
+    expect(markOwners([page(0, null)], [unread]).size).toBe(0);
+  });
+});
+
+describe('coverStyleOf (PDK-179)', () => {
+  const at = { id: 'x', pageIndex: 0, left: 1, top: 1, width: 1, height: 1 };
+  it.each([
+    ['a blur box', { ...at, type: 'blur', strength: 0.8 }, { type: 'blur', strength: 0.8 }],
+    ['a blur stroke, as a blur box', { ...at, type: 'blurStroke', strength: 0.3, points: [], sizePt: 4 }, { type: 'blur', strength: 0.3 }],
+    ['a blackout in its colour', { ...at, type: 'blackout', color: '#112233' }, { type: 'blackout', color: '#112233' }],
+    ['a whiteout following the page', { ...at, type: 'whiteout', color: '#fafafa', colorMode: 'auto' }, { type: 'whiteout', color: '#fafafa', colorMode: 'auto' }],
+    ['a whiteout stroke, as a whiteout box', { ...at, type: 'whiteoutStroke', color: '#eeeeee', points: [], sizePt: 4 }, { type: 'whiteout', color: '#eeeeee' }],
+  ] as const)('copies %s', (_label, mark, style) => {
+    expect(coverStyleOf(mark as never)).toEqual(style);
   });
 });

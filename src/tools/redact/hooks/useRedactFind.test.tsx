@@ -40,4 +40,20 @@ describe('useRedactFind redactMatches', () => {
 
     expect(findSetIds()).toEqual([undefined]);
   });
+
+  it('PDK-179: each match can take its own style, and the whole lot is still one Undo', () => {
+    mounted = mountRedactEditor();
+    act(() => mounted.editor().findKit.redactMatches([match('0:0', 1), match('0:20', 1), match('0:40', 1)], (m) => (
+      m.id === '0:0' ? { type: 'blur', strength: 0.8 } : m.id === '0:20' ? { type: 'whiteout', color: '#f4f4f4', colorMode: 'auto' } : undefined
+    )));
+
+    const made = mounted.state().edits.elements;
+    expect(made[0]).toMatchObject({ type: 'blur', strength: 0.8 });
+    expect(made[0]).not.toHaveProperty('color');
+    expect(made[1]).toMatchObject({ type: 'whiteout', color: '#f4f4f4', colorMode: 'auto' });
+    // No style given: the find bar's own, Blackout by default.
+    expect(made[2]).toMatchObject({ type: 'blackout', color: '#000000' });
+    act(() => mounted.editor().editing.undoLast());
+    expect(mounted.state().edits.elements).toEqual([]);
+  });
 });

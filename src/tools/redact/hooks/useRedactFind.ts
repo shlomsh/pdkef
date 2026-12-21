@@ -3,6 +3,7 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import type { FindMatch } from '../lib/find/types.ts';
+import type { CoverStyle } from '../lib/checkHold.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import useFind from './useFind.ts';
@@ -24,16 +25,15 @@ export default function useRedactFind({ state, setAnnouncement, commands }: {
   const { activeBlurStrength } = state.tool;
   const find = useFind(pdfDocument, numPages, elements);
 
-  const redactMatches = (matches: FindMatch[]) => {
+  // PDK-179: `styleOf` gives a match its own cover (Fix it copies the person's mark); otherwise the find bar's style.
+  const redactMatches = (matches: FindMatch[], styleOf?: (match: FindMatch) => CoverStyle | undefined) => {
     if (matches.length === 0) return;
     const type = find.redactStyle;
-    const additions: RedactElement[] = matches.flatMap((match) => match.boxes.map((box) => ({
-      id: uniqueId(),
-      pageIndex: match.pageIndex,
-      ...box,
-      type,
-      ...(type === 'blur' ? { strength: activeBlurStrength } : { color: '#000000' }),
-    })));
+    const findBarStyle: CoverStyle = type === 'blur' ? { type, strength: activeBlurStrength } : { type, color: '#000000' };
+    const additions: RedactElement[] = matches.flatMap((match) => {
+      const style = styleOf?.(match) ?? findBarStyle;
+      return match.boxes.map((box) => ({ id: uniqueId(), pageIndex: match.pageIndex, ...box, ...style }) as RedactElement);
+    });
     // RED-11: two or more boxes from this action share a findSetId, so they
     // can be removed together and share blur strength later; a single box
     // joins no set. "Redact this" on one match that wraps onto a second line

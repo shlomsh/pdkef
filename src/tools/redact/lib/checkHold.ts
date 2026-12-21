@@ -7,6 +7,12 @@ import { englishRedactMessages, type RedactMessages } from '../messages.ts';
 import { canCover, canRemove, detailsSurvivedText, findingText, structureNotes, unsolidNote } from './check/checkCopy.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
 import type { CheckTerm, SavedPlace } from './check/types.ts';
+import type { SearchablePage } from './find/findMatches.ts';
+import type { PercentBox } from './find/types.ts';
+import type { PageGlyph } from './pageGlyphs.ts';
+import { wordsUnderBoxes } from './textLayer.ts';
+import type { RedactElement, ColorMode } from './redactElements.ts';
+import type { BlurStrength } from '#editor/model/blurStrength.ts';
 
 /** Held when anything checkView would open on: a word found, a box not solid, a page of the wrong shape, a detail left. */
 export function needsFixing(outcome: CheckOutcome, detailsSurvived: number): boolean {
@@ -56,4 +62,48 @@ export function holdLines(outcome: CheckOutcome, detailsSurvived: readonly strin
     ...outcome.results.flatMap(({ term, findings }) => findings.map((finding) => formatMessage(messages.hold.termLine, { term: term.label, finding: findingText(finding, messages) }))),
   ].filter((line): line is string => line !== null);
   return { lines: all.slice(0, SHOWN), more: Math.max(0, all.length - SHOWN) };
+}
+
+const COVERING = new Set(['blur', 'blackout', 'whiteout', 'blurStroke', 'whiteoutStroke']);
+
+/**
+ * Which of the person's marks covered each phrase, keyed by the phrase as the check labels it: the words a
+ * mark touches, read the way the check's covered terms read them (`coveredTerms`), the first mark in page order
+ * owning a phrase two cover. Fix it covers a repeat the way the person covered the original. Delete marks own
+ * no phrase here: a Delete is a piece of the file, not a rectangle.
+ */
+export function markOwners<M extends PercentBox & { pageIndex: number; type: string }>(pages: readonly SearchablePage[], marks: readonly M[]): Map<string, M> {
+  const owners = new Map<string, M>();
+  for (const page of pages) {
+    if (!page.glyphs) continue;
+    const onPage = marks.filter((mark) => mark.pageIndex === page.text.pageIndex && COVERING.has(mark.type));
+    if (onPage.length === 0) continue;
+    wordsUnderBoxes(page.glyphs as PageGlyph[], page.geometry, onPage).forEach((words, index) => {
+      const phrase = words.join(' ');
+      if (phrase && !owners.has(phrase)) owners.set(phrase, onPage[index]!);
+    });
+  }
+  return owners;
+}
+
+/** How Fix it covers a repeat: the kind of mark, with the strength or colour that made it. */
+export type CoverStyle =
+  | { type: 'blur'; strength?: BlurStrength }
+  | { type: 'blackout'; color: string }
+  | { type: 'whiteout'; color: string; colorMode?: ColorMode };
+
+/** The cover a mark makes, a stroke as the box of its kind; null for a Delete, which covers nothing. */
+export function coverStyleOf(mark: RedactElement): CoverStyle | null {
+  switch (mark.type) {
+    case 'blur': case 'blurStroke':
+      return mark.strength === undefined ? { type: 'blur' } : { type: 'blur', strength: mark.strength };
+    case 'blackout':
+      return { type: 'blackout', color: mark.color ?? '#000000' };
+    case 'whiteout':
+      return mark.colorMode === undefined ? { type: 'whiteout', color: mark.color ?? '#ffffff' } : { type: 'whiteout', color: mark.color ?? '#ffffff', colorMode: mark.colorMode };
+    case 'whiteoutStroke':
+      return { type: 'whiteout', color: mark.color ?? '#ffffff' };
+    default:
+      return null;
+  }
 }

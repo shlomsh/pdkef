@@ -40,7 +40,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   });
 
   /** Opens a one-page file with the same words on two lines, and draws one Blackout box in the 500 x 1000 frame. */
-  async function openAndBox(box: { from: [number, number]; to: [number, number] }) {
+  async function openAndBox(box: { from: [number, number]; to: [number, number] }, tool = 'Blackout') {
     const bytes = await buildPdf([{ lines: ['Secret Alpha', 'Secret Alpha'] }]) as Uint8Array<ArrayBuffer>;
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -52,7 +52,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     // jsdom has no layout: give the page the box a browser would (the page is 400 x 200 pt).
     drawArea.getBoundingClientRect = () => ({ left: 0, top: 0, width: 500, height: 1000, right: 500, bottom: 1000, x: 0, y: 0, toJSON() {} }) as DOMRect;
     const toolbarButton = (label: string) => Array.from(container.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')).find((b) => b.textContent?.includes(label));
-    await act(async () => { toolbarButton('Blackout')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); });
+    await act(async () => { toolbarButton(tool)!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); });
     await act(async () => { drawArea.dispatchEvent(new MouseEvent('mousedown', { clientX: box.from[0], clientY: box.from[1], bubbles: true })); });
     await act(async () => { drawArea.dispatchEvent(new MouseEvent('mousemove', { clientX: box.to[0], clientY: box.to[1], bubbles: true })); });
     await act(async () => { window.dispatchEvent(new MouseEvent('mouseup')); });
@@ -81,5 +81,17 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     expect(container.querySelector('[data-redact-hold]')).toBeNull();
     // Fix it added the box over the second line, as one step Undo takes back.
     expect(container.querySelectorAll('[data-redact-box-id]')).toHaveLength(2);
+  });
+
+  it('Fix it covers a repeat the way the person covered it: a Whiteout stays a Whiteout', async () => {
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Whiteout');
+    await act(async () => { toolbarButton('Download')!.click(); });
+    await settleUntil('the hold', () => container.querySelector('[data-redact-hold]') !== null);
+    const kinds = () => Array.from(container.querySelectorAll('[data-redact-box-id]'), (el) => el.getAttribute('aria-label'));
+    const [drawn] = kinds();
+
+    await act(async () => { query(container, '[data-redact-hold-fix]').click(); });
+    await settleUntil('the fixed download', () => downloads.length === 1);
+    expect(kinds()).toEqual([drawn, drawn]);
   });
 });
