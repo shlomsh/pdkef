@@ -230,6 +230,10 @@ export interface CheckMessages {
   attachmentMany: string;
   unsolidOne: string;
   unsolidMany: string;
+  /** PDK-176: the saved file's shape (savedStructure.ts). */
+  hiddenPage: string;
+  notOnlyPictureOne: string;
+  notOnlyPictureMany: string;
 }
 
 export interface DetailsMessages {
@@ -518,6 +522,9 @@ export const englishRedactMessages: RedactMessages = {
     attachmentMany: "This file has {count} attached files. I didn't look inside them.",
     unsolidOne: "A box on page {pages} didn't come out solid in the saved file. Don't share this copy.",
     unsolidMany: "Boxes on pages {pages} didn't come out solid in the saved file. Don't share this copy.",
+    hiddenPage: "The saved file holds a page no viewer shows. Don't share this copy.",
+    notOnlyPictureOne: "Page {pages} in the saved file holds more than its picture. Don't share this copy.",
+    notOnlyPictureMany: "Pages {pages} in the saved file hold more than their pictures. Don't share this copy.",
   },
   details: {
     title: 'Details',

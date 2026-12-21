@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFName, PDFPage, PDFPageLeaf, PDFRef, PDFStream } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFPage, PDFPageLeaf, PDFRef, PDFStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 
 // PDK-176: copies the pages Redact keeps into the new document. pdf-lib's
 // `copyPages` follows every reference out of a page, so a link, a bead or a
@@ -11,24 +11,25 @@ import { PDFArray, PDFDict, PDFName, PDFPage, PDFPageLeaf, PDFRef, PDFStream } f
 // dictionary that named them (a field's /Kids keeps its other widgets).
 
 const N = PDFName.of;
-const LEFT_BEHIND = Symbol('left behind');
+const LEFT_BEHIND = Symbol('leftBehind');
 
-const isPageNode = (obj) => obj instanceof PDFDict && (obj.get(N('Type')) === N('Page') || obj.get(N('Type')) === N('Pages'));
+const isPageNode = (obj: PDFObject | undefined): boolean => obj instanceof PDFDict && (obj.get(N('Type')) === N('Page') || obj.get(N('Type')) === N('Pages'));
+
+type Copied = PDFObject | typeof LEFT_BEHIND;
 
 /**
- * @param {import('@cantoo/pdf-lib').PDFDocument} sourceDoc
- * @param {import('@cantoo/pdf-lib').PDFDocument} newDoc already holding the picture of each covered page
- * @param {Map<number, import('@cantoo/pdf-lib').PDFPage>} pictures covered source page index to its picture page
+ * @param newDoc already holding the picture of each covered page
+ * @param pictures covered source page index to its picture page
  */
-export function copyKeptPages(sourceDoc, newDoc, pictures) {
+export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictures: Map<number, PDFPage>): void {
   const src = sourceDoc.context;
   const dest = newDoc.context;
   const sourcePages = sourceDoc.getPages();
 
   /** Source ref tag to the new document's ref, set before anything is copied. */
-  const copied = new Map();
-  const leftBehind = new Set();
-  const kept = [];
+  const copied = new Map<string, PDFRef>();
+  const leftBehind = new Set<string>();
+  const kept: Array<{ index: number; page: PDFPage; ref: PDFRef }> = [];
   sourcePages.forEach((page, i) => {
     const picture = pictures.get(i);
     if (picture) {
@@ -42,7 +43,7 @@ export function copyKeptPages(sourceDoc, newDoc, pictures) {
     }
   });
 
-  const copyRef = (ref) => {
+  const copyRef = (ref: PDFRef): Copied => {
     if (leftBehind.has(ref.tag)) return LEFT_BEHIND;
     const known = copied.get(ref.tag);
     if (known) return known;
@@ -51,12 +52,12 @@ export function copyKeptPages(sourceDoc, newDoc, pictures) {
     if (obj === undefined || isPageNode(obj)) return LEFT_BEHIND;
     const target = dest.nextRef();
     copied.set(ref.tag, target);
-    dest.assign(target, copy(obj));
+    dest.assign(target, copy(obj) as PDFObject);
     return target;
   };
 
   /** `to` may start as a shallow clone of `from` (a stream's dict), so an entry left behind is deleted, not skipped. */
-  const copyEntries = (from, to) => {
+  const copyEntries = (from: PDFDict, to: PDFDict): void => {
     for (const [key, value] of from.entries()) {
       const next = copy(value);
       if (next === LEFT_BEHIND) to.delete(key);
@@ -64,7 +65,7 @@ export function copyKeptPages(sourceDoc, newDoc, pictures) {
     }
   };
 
-  const copy = (value) => {
+  const copy = (value: PDFObject): Copied => {
     if (value instanceof PDFRef) return copyRef(value);
     if (value instanceof PDFStream) {
       const stream = value.clone(dest);

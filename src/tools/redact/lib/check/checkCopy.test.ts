@@ -8,6 +8,7 @@ import {
   pageList,
   picturePagesNote,
   unsolidNote,
+  structureNotes,
   detailsChangedText,
   detailsSurvivedText,
   detailsChangedAnnouncement,
@@ -121,6 +122,21 @@ describe('unsolidNote', () => {
 
   it('is plural for several pages', () => {
     expect(unsolidNote([0, 3])).toBe("Boxes on pages 1 and 4 didn't come out solid in the saved file. Don't share this copy.");
+  });
+});
+
+describe('structureNotes (PDK-176)', () => {
+  it('says nothing for a file Redact wrote right', () => {
+    expect(structureNotes({ hiddenPages: 0, notOnlyPicture: [] })).toEqual([]);
+  });
+
+  it('names a hidden page, and each covered page that holds more than its picture', () => {
+    expect(structureNotes({ hiddenPages: 2, notOnlyPicture: [] })).toEqual(["The saved file holds a page no viewer shows. Don't share this copy."]);
+    expect(structureNotes({ hiddenPages: 0, notOnlyPicture: [1] })).toEqual(["Page 2 in the saved file holds more than its picture. Don't share this copy."]);
+    expect(structureNotes({ hiddenPages: 1, notOnlyPicture: [0, 3] })).toEqual([
+      "The saved file holds a page no viewer shows. Don't share this copy.",
+      "Pages 1 and 4 in the saved file hold more than their pictures. Don't share this copy.",
+    ]);
   });
 });
 

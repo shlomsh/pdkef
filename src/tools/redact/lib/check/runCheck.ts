@@ -28,9 +28,10 @@ import { checkSavedFile } from './checkSavedFile.ts';
 import { coveredTerms } from './coveredTerms.ts';
 import { uniqueTerms } from './deletedTerms.ts';
 import { readSavedFile } from './readSavedFile.ts';
+import { readSavedStructure } from './savedStructure.ts';
 import { withPage } from '../withPage.ts';
 import { checkBoxesOnPage } from './renderBoxes.ts';
-import type { CheckBox, CheckTerm, SavedFile, TermResult } from './types.ts';
+import type { CheckBox, CheckTerm, SavedFile, SavedStructure, TermResult } from './types.ts';
 
 const NO_TRACES: DocumentTraces = {
   title: null, author: null, subject: null, keywords: null, creator: null, producer: null,
@@ -52,6 +53,8 @@ export interface CheckOutcome {
   unsolidPages: number[];
   /** RED-59: what the original file said about itself, and what the saved one still does. */
   traces: { original: DocumentTraces; saved: DocumentTraces };
+  /** PDK-176: what the saved file is made of: hidden pages, covered pages that hold more than their picture. */
+  structure: SavedStructure;
 }
 
 const isTextItem = (item: object): item is TextItemLike => typeof (item as TextItemLike).str === 'string';
@@ -125,14 +128,16 @@ export async function runSavedFileCheck({
     const terms = uniqueTerms([...coveredTerms(coveredPages), ...extraTerms]);
     // The original may have lost its page list (DEBT-55): repair it, quietly, since its open already reported it.
     // The saved file is our own output and opens as it is.
-    const readTraces = async (bytes: Uint8Array, repair = false) =>
-      readDocumentTraces((await openPdfDoc(bytes, { updateMetadata: false, fast: true, repair, report: false })).doc);
+    const openLib = async (bytes: Uint8Array, repair = false) => (await openPdfDoc(bytes, { updateMetadata: false, fast: true, repair, report: false })).doc;
     // A file pdf-lib cannot parse was saved as pictures only; it has no traces to read, so the check runs against the saved file alone.
-    const originalTraces = await readTraces(originalBytes, true).catch((error: unknown) => {
+    const originalTraces = await openLib(originalBytes, true).then(readDocumentTraces, (error: unknown) => {
       if (error instanceof PdfParseFailed) return NO_TRACES;
       throw error;
     });
-    const traces = { original: originalTraces, saved: await readTraces(savedBytes) };
-    return { context, results: checkSavedFile({ ...context, terms }), unsolidPages, traces };
+    const savedLib = await openLib(savedBytes);
+    const traces = { original: originalTraces, saved: readDocumentTraces(savedLib) };
+    // The pages the export saved as pictures are the covered ones.
+    const structure = readSavedStructure(savedLib, picturePages);
+    return { context, results: checkSavedFile({ ...context, terms }), unsolidPages, traces, structure };
   } finally { void loadingTask.destroy(); /* reason: destroy is best effort cleanup after the check has finished */ }
 }

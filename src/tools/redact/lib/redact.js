@@ -11,7 +11,7 @@ import { savePace } from '#lib/pdf/pdfLibPace.ts';
 import { getElementDefinition } from '#editor/registry/index.ts';
 import { blurRadiusPx } from '#editor/model/blurStrength.ts';
 import { dropUnreachable } from './reachability.js';
-import { copyKeptPages } from './keptPages.js';
+import { copyKeptPages } from './keptPages.ts';
 import { applyDetailEdits, copyDocumentDetails } from './documentTraces.js';
 import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
 import { strokeInPixels } from '#editor/model/strokeGeometry.ts';

@@ -70,6 +70,14 @@ export interface SavedFile {
   attachmentCount: number;
 }
 
+/** PDK-176: what the saved file is made of (`savedStructure.ts`). Both empty on a file Redact wrote right. */
+export interface SavedStructure {
+  /** Page objects in the file that are not in its page list, so no viewer shows them. */
+  hiddenPages: number;
+  /** Covered pages, zero-based and sorted, that draw more than their one picture. */
+  notOnlyPicture: number[];
+}
+
 export type Finding =
   /** In the original, under no box, on a page that is now a picture. */
   | { kind: 'visible-in-picture'; pageIndex: number }

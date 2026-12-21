@@ -203,6 +203,9 @@ export const indonesianRedactMessages: RedactMessages = {
     attachmentMany: 'File ini memiliki {count} file lampiran. Saya tidak memeriksa isinya.',
     unsolidOne: 'Kotak di halaman {pages} tidak tampil pekat di file yang disimpan. Jangan bagikan salinan ini.',
     unsolidMany: 'Kotak di halaman {pages} tidak tampil pekat di file yang disimpan. Jangan bagikan salinan ini.',
+    hiddenPage: 'File yang disimpan memuat halaman yang tidak ditampilkan penampil mana pun. Jangan bagikan salinan ini.',
+    notOnlyPictureOne: 'Halaman {pages} di file yang disimpan memuat lebih dari gambarnya. Jangan bagikan salinan ini.',
+    notOnlyPictureMany: 'Halaman {pages} di file yang disimpan memuat lebih dari gambarnya. Jangan bagikan salinan ini.',
   },
   details: {
     title: 'Detail',

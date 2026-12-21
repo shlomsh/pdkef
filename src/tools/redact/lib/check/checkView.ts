@@ -5,10 +5,10 @@
  */
 import { englishRedactMessages, type RedactMessages } from '../../messages.ts';
 import { picturePagesNote } from './checkCopy.ts';
-import type { TermResult } from './types.ts';
+import type { SavedStructure, TermResult } from './types.ts';
 
 export interface CheckView {
-  /** Open the check: something needs the person (a finding, an unsolid box, a surviving detail, a removal note). */
+  /** Open the check: something needs the person (a finding, an unsolid box, a file of the wrong shape, a surviving detail, a removal note). */
   expanded: boolean;
   /** One-line summaries shown above the disclosure, in order. */
   lines: string[];
@@ -22,12 +22,13 @@ export function checkView(input: {
   pageCount: number;
   picturePages: number[];
   unsolidPages: number[];
+  structure: SavedStructure;
   detailsSurvived: number;
   hasNote: boolean;
 }, messages: RedactMessages = englishRedactMessages): CheckView {
-  const { results, typed, pageCount, picturePages, unsolidPages, detailsSurvived, hasNote } = input;
+  const { results, typed, pageCount, picturePages, unsolidPages, structure, detailsSurvived, hasNote } = input;
   const found = (list: TermResult[]) => list.some(({ findings }) => findings.length > 0);
-  const expanded = found(results) || found(typed) || unsolidPages.length > 0 || detailsSurvived > 0 || hasNote;
+  const expanded = found(results) || found(typed) || unsolidPages.length > 0 || structure.hiddenPages > 0 || structure.notOnlyPicture.length > 0 || detailsSurvived > 0 || hasNote;
   const allPictures = pageCount > 0 && picturePages.length >= pageCount;
   const hasText = !allPictures;
 

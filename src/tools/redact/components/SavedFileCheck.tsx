@@ -11,6 +11,7 @@ import {
   detailsSurvivedText,
   findingText,
   unsolidNote,
+  structureNotes,
 } from '../lib/check/checkCopy.ts';
 import type { InPlaceFinding } from '../lib/check/checkCopy.ts';
 import { checkView } from '../lib/check/checkView.ts';
@@ -88,14 +89,17 @@ export default function SavedFileCheck({
     pageCount: saved.pages?.length || original.length,
     picturePages: saved.picturePages,
     unsolidPages: outcome.unsolidPages,
+    structure: outcome.structure,
     detailsSurvived: detailsSurvived.length,
     hasNote: Boolean(note),
   }, t);
   const unsolid = unsolidNote(outcome.unsolidPages, t);
+  const shape = structureNotes(outcome.structure, t);
 
   return (
     <section className={styles.check} aria-label={t.checkLabel} data-saved-file-check>
       {unsolid && <p className={styles.danger} role="alert">{unsolid}</p>}
+      {shape.map((line) => <p key={line} className={styles.danger} role="alert" data-check-structure>{line}</p>)}
       {note && <p className={styles.note} role="status" data-check-removed>{note}</p>}
       {detailsSurvived.length > 0 ? (
         <p className={styles.danger} role="alert" data-details-survived>

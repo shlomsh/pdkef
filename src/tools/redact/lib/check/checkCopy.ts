@@ -10,7 +10,7 @@
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages } from '../../messages.ts';
 import type { RedactMessages } from '../../messages.ts';
-import type { Finding, PlaceKind, SavedPlace } from './types.ts';
+import type { Finding, PlaceKind, SavedPlace, SavedStructure } from './types.ts';
 
 /** "3", "3 and 7", "2, 5 and 9", from zero-based indexes. */
 export function pageList(pages: readonly number[], messages: RedactMessages = englishRedactMessages): string {
@@ -89,6 +89,15 @@ export function attachmentsNote(count: number, messages: RedactMessages = englis
 export function unsolidNote(pages: readonly number[], messages: RedactMessages = englishRedactMessages): string | null {
   if (pages.length === 0) return null;
   return formatMessage(pages.length === 1 ? messages.check.unsolidOne : messages.check.unsolidMany, { pages: pageList(pages, messages) });
+}
+
+/** PDK-176: one line per way the saved file's shape is wrong; none for a file Redact wrote right. */
+export function structureNotes(structure: SavedStructure, messages: RedactMessages = englishRedactMessages): string[] {
+  const notes: string[] = [];
+  if (structure.hiddenPages > 0) notes.push(messages.check.hiddenPage);
+  const pages = structure.notOnlyPicture;
+  if (pages.length > 0) notes.push(formatMessage(pages.length === 1 ? messages.check.notOnlyPictureOne : messages.check.notOnlyPictureMany, { pages: pageList(pages, messages) }));
+  return notes;
 }
 
 /** RED-59: the file's details are the person's to keep, alter or delete. These four take a summary or labels. */

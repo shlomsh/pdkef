@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { PDFArray, PDFDocument, PDFDict, PDFName, PDFRef, PDFStream, PDFString, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
 import { assemble } from './redact.js';
+import { copyKeptPages } from './keptPages.ts';
 
 const JPEG = Uint8Array.from(Buffer.from(
   '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
@@ -145,6 +146,18 @@ describe('assemble: references between kept pages land on the kept pages', () =>
     const [widget] = annots(r.loaded, r.loaded.getPage(1));
     expect(widget.get(N('P'))).toBeInstanceOf(PDFRef);
     expect(widget.get(N('P'))).toBe(r.loaded.getPage(1).ref);
+  });
+
+  it('with no picture, copies every page in order, each page referring to itself', async () => {
+    const r = await build((doc, [p1, p2, p3]) => setAnnots(doc, p2, [link(doc.context, { Dest: [p3.ref, 'Fit'] }), link(doc.context, { Dest: [p1.ref, 'Fit'] })]), [1]);
+    const target = await PDFDocument.create({ updateMetadata: false });
+    copyKeptPages(r.source, target, new Map());
+    const pages = target.getPages();
+    expect(pages).toHaveLength(3);
+    expect(pageObjects(target)).toHaveLength(3);
+    const [toLast, toFirst] = annots(target, pages[1]);
+    expect(target.context.lookup(toLast.get(N('Dest'))).get(0)).toBe(pages[2].ref);
+    expect(target.context.lookup(toFirst.get(N('Dest'))).get(0)).toBe(pages[0].ref);
   });
 
   it('leaves the source document as it was', async () => {

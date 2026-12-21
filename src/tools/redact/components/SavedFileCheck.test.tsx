@@ -3,9 +3,9 @@ import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SavedFileCheck from './SavedFileCheck.tsx';
 import type { SavedFileCheckState } from '../hooks/useSavedFileCheck.ts';
-import type { Finding } from '../lib/check/types.ts';
+import type { Finding, SavedStructure } from '../lib/check/types.ts';
 import type { DocumentTraces } from '../lib/documentTraces.js';
-import { picturePagesNote, detailsChangedText as DETAILS_CHANGED, detailsSurvivedText as DETAILS_SURVIVED } from '../lib/check/checkCopy.ts';
+import { picturePagesNote, structureNotes, detailsChangedText as DETAILS_CHANGED, detailsSurvivedText as DETAILS_SURVIVED } from '../lib/check/checkCopy.ts';
 import { englishRedactMessages } from '../messages.ts';
 
 const { allClear: ALL_CLEAR, updated: CHECK_UPDATED } = englishRedactMessages.check;
@@ -16,6 +16,7 @@ const EMPTY: DocumentTraces = {
   creationDate: null, modDate: null, pieceInfo: false, otherInfoKeys: [], xmp: { present: false, hasHistory: false },
   attachments: [], scripts: { document: false, pages: [] }, thumbnails: [], pageDetails: [],
 };
+const CLEAN: SavedStructure = { hiddenPages: 0, notOnlyPicture: [] };
 const withTraces = (original: DocumentTraces, saved: DocumentTraces) => ({ original, saved });
 
 const inPlace = (placeIndex: number, extra: Partial<Extract<Finding, { kind: 'in-place' }>> = {}): Finding => ({
@@ -27,7 +28,7 @@ function stateWith(findings: Finding[], traces = withTraces(EMPTY, EMPTY)): Save
   return {
     status: 'done',
     typed: [],
-    outcome: { results: [{ term, findings }], unsolidPages: [], traces, context: { saved: { places: [], picturePages: [] }, original: [] } },
+    outcome: { results: [{ term, findings }], unsolidPages: [], structure: CLEAN, traces, context: { saved: { places: [], picturePages: [] }, original: [] } },
   } as unknown as SavedFileCheckState;
 }
 
@@ -110,11 +111,11 @@ describe('SavedFileCheck disclosure (RED-66)', () => {
   const container = document.createElement('div');
   afterEach(() => act(() => render(null, container)));
   const term = { label: 'Haifa', source: 'covered' as const, finder: () => [] };
-  const stateOf = (findings: Finding[], picturePages: number[], pageCount: number, typed: unknown[] = []) => ({
+  const stateOf = (findings: Finding[], picturePages: number[], pageCount: number, typed: unknown[] = [], structure: SavedStructure = CLEAN) => ({
     status: 'done',
     typed,
     outcome: {
-      results: [{ term, findings }], unsolidPages: [], traces: withTraces(EMPTY, EMPTY),
+      results: [{ term, findings }], unsolidPages: [], structure, traces: withTraces(EMPTY, EMPTY),
       context: { saved: { places: [], picturePages, pages: new Array(pageCount).fill(null) }, original: new Array(pageCount).fill(null) },
     },
   }) as unknown as SavedFileCheckState;
@@ -139,6 +140,19 @@ describe('SavedFileCheck disclosure (RED-66)', () => {
     show(stateOf([{ kind: 'in-text', pageIndex: 0 }], [], 2));
     expect(more().open).toBe(true);
     expect(container.querySelectorAll('[data-check-term="Haifa"]')).toHaveLength(1);
+  });
+
+  it('opens on a file of the wrong shape and says each way, as an alert (PDK-176)', () => {
+    show(stateOf([], [0], 2, [], { hiddenPages: 1, notOnlyPicture: [0] }));
+    expect(more().open).toBe(true);
+    const lines = Array.from(container.querySelectorAll('[data-check-structure]'));
+    expect(lines.map((line) => line.textContent)).toEqual(structureNotes({ hiddenPages: 1, notOnlyPicture: [0] }));
+    expect(lines.every((line) => line.getAttribute('role') === 'alert')).toBe(true);
+  });
+
+  it('says nothing about the shape of a file Redact wrote right', () => {
+    show(stateOf([], [0], 2));
+    expect(container.querySelector('[data-check-structure]')).toBeNull();
   });
 
   it('shows typed results', () => {
