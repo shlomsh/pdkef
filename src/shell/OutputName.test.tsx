@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OutputName from './OutputName.tsx';
 
 describe('OutputName', () => {
@@ -105,6 +105,17 @@ describe('OutputName', () => {
     expect(nameEl().getAttribute('contenteditable')).toBe('false');
   });
 
+  // Safari fires no blur for the element Escape remounts, as jsdom does here.
+  it('Enter commits the edit that follows an Escape', async () => {
+    const onRename = mount();
+    await begin();
+    await key('Escape');
+    await begin();
+    await type('Something else');
+    await key('Enter');
+    expect(onRename).toHaveBeenCalledWith('Something else');
+  });
+
   it('an empty commit reverts to the given name and reports an empty string', async () => {
     const onRename = mount();
     await begin();
@@ -131,31 +142,125 @@ describe('OutputName', () => {
     expect(container.querySelector('bdi')?.textContent).toBe('extracted_num-3.pdf');
   });
 
-  // Cut at the end, "...itc10" lost the part that tells two merges apart.
-  it('cuts a long name in the middle at rest and shows the full name while editing', async () => {
-    const long = 'merged_redacted_signed_Service_Pages_Income_tax_annual-report-2024_itc1040 (final) (3)';
+  const LONG = 'merged_redacted_signed_Service_Pages_Income_tax_annual-report-2024_itc1040 (final) (3)';
+
+  it('shows the whole name in one text node where nothing can be measured', () => {
     container = document.createElement('div');
     document.body.appendChild(container);
-    act(() => render(<OutputName name={long} label="x" onRename={() => {}} />, container));
-    expect(nameEl().querySelector('[data-name-tail]')?.textContent).toBe(long.slice(-20));
-    expect(nameEl().textContent).toBe(long);
-    await begin();
-    expect(nameEl().querySelector('[data-name-tail]')).toBeNull();
-    expect(nameEl().textContent).toBe(long);
+    act(() => render(<OutputName name={LONG} label="x" onRename={() => {}} />, container));
+    expect(nameEl().childNodes.length).toBe(1);
+    expect(nameEl().textContent).toBe(LONG);
+    expect(nameEl().hasAttribute('title')).toBe(false);
+  });
+
+  describe('in a line with room for 40 characters', () => {
+    const CHAR = 10;
+    let room = 40 * CHAR;
+    let onResize = () => {};
+    let sheet: HTMLStyleElement;
+
+    beforeEach(() => {
+      room = 40 * CHAR;
+      sheet = document.head.appendChild(document.createElement('style'));
+      sheet.textContent = 'bdi { display: flex }';
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no layout; every character is 10px and the file name's box takes its width, up to the room.
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const natural = this.textContent!.length * CHAR;
+        const width = this.tagName === 'BDI' ? Math.min(parseFloat((this as HTMLElement).style.width) || natural, room) : natural;
+        return new DOMRect(0, 0, width, 20);
+      });
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom never calls a ResizeObserver back.
+      vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { onResize = cb; } observe() {} disconnect() {} });
+    });
+    afterEach(() => {
+      sheet.remove();
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+      delete (document as { caretRangeFromPoint?: unknown }).caretRangeFromPoint;
+    });
+
+    const mountLong = (props: { name?: string; onRename?: (next: string) => void } = {}) => {
+      container = document.createElement('div');
+      document.body.appendChild(container);
+      act(() => render(<OutputName name={LONG} label="x" onRename={() => {}} {...props} />, container));
+    };
+    const CUT = `${LONG.slice(0, 15)}…${LONG.slice(-20)}`; // 36, and 4 for ".pdf"
+
+    // Two nodes were two bidi paragraphs: a Hebrew name showed its halves swapped (PDK-183).
+    it('cuts a long name in the middle, in one text node, and keeps the whole name in the title', () => {
+      mountLong();
+      expect(nameEl().childNodes.length).toBe(1);
+      expect(nameEl().textContent).toBe(CUT);
+      expect(nameEl().getAttribute('title')).toBe(LONG);
+    });
+
+    it('leaves a name that fits as it is, over 28 characters too', () => {
+      const name = 'redacted_הצהרת בריאות - דנה לוי 2021';
+      mountLong({ name });
+      expect(nameEl().textContent).toBe(name);
+      expect(nameEl().hasAttribute('title')).toBe(false);
+      expect(nameEl().closest('bdi')?.getAttribute('style')).toBeFalsy();
+    });
+
+    it('fits the name again when the room changes, both ways', () => {
+      mountLong();
+      room = 200 * CHAR;
+      act(() => onResize());
+      expect(nameEl().textContent).toBe(LONG);
+      expect(nameEl().closest('bdi')?.getAttribute('style')).toBeFalsy();
+      room = 40 * CHAR;
+      act(() => onResize());
+      expect(nameEl().textContent).toBe(CUT);
+    });
+
+    it('does not cut a name that wraps', () => {
+      sheet.textContent = 'bdi { display: inline }';
+      mountLong();
+      expect(nameEl().textContent).toBe(LONG);
+    });
+
+    it('a click in the tail puts the caret at the same letter of the full name', async () => {
+      mountLong();
+      Object.assign(document, {
+        caretRangeFromPoint: () => {
+          const range = document.createRange();
+          range.setStart(nameEl().firstChild!, CUT.indexOf('(final)'));
+          return range;
+        },
+      });
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      await act(async () => { nameEl().dispatchEvent(press); });
+      expect(nameEl().childNodes.length).toBe(1);
+      expect(nameEl().textContent).toBe(LONG);
+      expect(window.getSelection()?.anchorOffset).toBe(LONG.indexOf('(final)'));
+      // The browser's own caret would land by position, in the text that has just been swapped in.
+      expect(press.defaultPrevented).toBe(true);
+    });
+
+    it('Enter commits the full name, never the cut one, and Escape goes back to the cut', async () => {
+      const onRename = vi.fn();
+      mountLong({ onRename });
+      await begin();
+      await key('Enter');
+      expect(onRename).toHaveBeenCalledWith(LONG);
+      await begin();
+      await type('other');
+      await key('Escape');
+      expect(nameEl().textContent).toBe(CUT);
+    });
   });
 
   // Playwright selects all right after the click: the full name and the
   // selection must be in place by the next event, not in a passive effect.
   it('has the full name selected before passive effects run', async () => {
-    const long = 'merged_redacted_signed_Service_Pages_Income_tax_annual-report-2024_itc1040 (final) (3)';
     container = document.createElement('div');
     document.body.appendChild(container);
-    act(() => render(<OutputName name={long} label="x" onRename={() => {}} />, container));
+    act(() => render(<OutputName name={LONG} label="x" onRename={() => {}} />, container));
     nameEl().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     await Promise.resolve();
     await Promise.resolve();
     expect(nameEl().childNodes.length).toBe(1);
-    expect(nameEl().firstChild?.textContent).toBe(long);
-    expect(window.getSelection()?.toString()).toBe(long);
+    expect(nameEl().firstChild?.textContent).toBe(LONG);
+    expect(window.getSelection()?.toString()).toBe(LONG);
   });
 });

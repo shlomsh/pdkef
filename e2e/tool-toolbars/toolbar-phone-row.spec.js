@@ -57,6 +57,12 @@ for (const tool of tools) {
       const idleToolbar = await rect(toolbar);
       expect(idleCard.height, `card is ${idleCard.height}px tall`).toBeLessThanOrEqual(MAX_CARD_HEIGHT);
 
+      // The help line shares the cell; with nothing to say it must not take the tap that renames the file.
+      const outputName = card.locator('bdi span[contenteditable]');
+      await outputName.tap();
+      await expect(outputName).toBeFocused();
+      await page.keyboard.press('Escape');
+
       // Armed: the sentence and the keep-on switch take the same row, and
       // nothing under it moves. The switch reads its short label here.
       await page.getByRole('button', { name: tool.arm, exact: true }).click();

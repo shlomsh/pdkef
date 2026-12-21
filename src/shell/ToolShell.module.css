@@ -698,6 +698,11 @@
     visibility: hidden;
   }
 
+  /* With nothing to say it still lies over the filename, and took the tap that renames the file. */
+  .editor .status:not(:has([data-status-active])) {
+    pointer-events: none;
+  }
+
   .editor .meta-text {
     display: none;
   }

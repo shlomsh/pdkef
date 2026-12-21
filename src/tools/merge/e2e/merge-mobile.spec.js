@@ -427,7 +427,9 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     await page.locator('input[type="file"]').setInputFiles(files);
 
     const name = page.locator('#page-grid-heading span[contenteditable]').first();
-    await expect(name).toHaveText('merged_Statement_20260730163241_123456789_AccountSummary', { timeout: 10_000 });
+    // Too long for one line: cut in the middle, both ends kept, the whole name in the tooltip.
+    await expect(name).toHaveAttribute('title', 'merged_Statement_20260730163241_123456789_AccountSummary', { timeout: 10_000 });
+    await expect(name).toHaveText(/^merged.*….*Summary$/);
 
     const layout = await name.evaluate((el) => {
       const card = el.closest('[class*="_document_"]');

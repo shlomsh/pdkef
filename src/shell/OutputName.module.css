@@ -1,7 +1,7 @@
 /* The output file name as a heading part (Merge's document heading, Split's
    canvas heading). Its owner is a nowrap flex row with `align-items: baseline`;
-   everything here is one line, a long name cut in the middle first while the
-   extension and the owner's meta never shrink. Moved from MergeDocument.module.css. */
+   everything here is one line, a name that does not fit is cut in the middle
+   (outputNameCut.ts) while the extension and the owner's meta never shrink. Moved from MergeDocument.module.css. */
 
 .prefix {
   flex: none;
@@ -34,31 +34,21 @@
   padding: 0;
   margin: 0;
   overflow: hidden;
-  /* `pre`, not `nowrap`: the head often ends in a space and a flex item drops it. */
   white-space: pre;
   /* Keeps a Hebrew name and the trailing Latin meta from scrambling into one bidi run. */
   unicode-bidi: plaintext;
 }
 
-/* At rest a long name is a head that takes the ellipsis and a tail kept whole
-   (the file's distinguishing end, as Merge's FileName does); editing swaps them
-   for the full text, which is cut at its end like any one-line input. */
-.name-head {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  unicode-bidi: plaintext;
+/* The candidate text while a cut is measured: out of flow, in the name's font. */
+.probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
 }
 
-.name-tail {
-  flex: none;
-  unicode-bidi: plaintext;
-}
-
+/* No ellipsis here: Safari keeps drawing it over the text, and the caret, being edited. */
 .name.editing {
   display: inline-block;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -118,15 +108,5 @@
     text-overflow: clip;
     min-width: 0;
     max-width: 100%;
-  }
-
-  /* Wrapped, nothing is cut, so the halves are one run of text: as two
-     isolates, the tail sat on the wrong side of the head on a Hebrew line. */
-  .wrap-on-phone .name-head,
-  .wrap-on-phone .name-tail {
-    display: inline;
-    overflow: visible;
-    text-overflow: clip;
-    unicode-bidi: normal;
   }
 }

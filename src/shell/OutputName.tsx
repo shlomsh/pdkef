@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { sanitizeOutputName } from '#lib/output/sanitizeOutputName.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
-import { splitOutputName, fullNameOffset } from './outputNameCut.ts';
+import { cutNameText, fullNameOffset, useNameCut } from './outputNameCut.ts';
 import { isRtlPage } from './pageDirection.ts';
 import styles from './OutputName.module.css';
 
@@ -42,6 +42,19 @@ function insertPlainTextAtSelection(text: string) {
   selection.addRange(range);
 }
 
+// Both are a no-op wherever `plaintext-only` is supported, since the browser already restricts it.
+function onPaste(event: ClipboardEvent) {
+  if (PLAINTEXT_ONLY_SUPPORTED) return;
+  event.preventDefault();
+  insertPlainTextAtSelection(event.clipboardData?.getData('text/plain') ?? '');
+}
+
+function onDrop(event: DragEvent) {
+  if (PLAINTEXT_ONLY_SUPPORTED) return;
+  event.preventDefault();
+  insertPlainTextAtSelection(event.dataTransfer?.getData('text/plain') ?? '');
+}
+
 function setNameContentEditable(el: HTMLElement, editing: boolean) {
   const value = editing ? (PLAINTEXT_ONLY_SUPPORTED ? 'plaintext-only' : 'true') : 'false';
   // Both the IDL property (what the browser's editing behaviour actually
@@ -55,9 +68,8 @@ function setNameContentEditable(el: HTMLElement, editing: boolean) {
 // click-to-place-caret behaviour: this span only becomes editable inside our
 // own mousedown handler, one tick too late. So a click finds its OWN offset,
 // from the same clientX/clientY, via `caretRangeFromPoint` (Chromium/WebKit)
-// or `caretPositionFromPoint` (Firefox). At rest a long name is two parts
-// (head, tail) and editing swaps them for the full text, so the offset is read
-// in the cut layout and mapped into the full name. Null falls back to the end
+// or `caretPositionFromPoint` (Firefox). The offset is in the text on screen,
+// which may be cut; `begin` maps it into the full name. Null falls back to the end
 // of the text (never the start, which reads as if nothing happened).
 function offsetAtPoint(el: HTMLElement, x: number, y: number): number | null {
   const doc = el.ownerDocument as Document & {
@@ -76,13 +88,11 @@ function offsetAtPoint(el: HTMLElement, x: number, y: number): number | null {
     offset = position?.offset ?? 0;
   }
   if (!node || !el.contains(node)) return null;
-  const tail = el.querySelector('[data-name-tail]');
-  const head = el.querySelector('[data-name-head]');
-  if (tail?.contains(node)) return fullNameOffset(head?.textContent ?? '', 'tail', offset);
   return offset;
 }
 
-function placeCaretAtOffset(el: HTMLElement, offset: number | null) {
+/** `keepAtX`: scroll the name so the caret stays under the pointer (the full text has just replaced a cut one). */
+function placeCaretAtOffset(el: HTMLElement, offset: number | null, keepAtX?: number) {
   const range = document.createRange();
   const text = el.firstChild;
   if (text && offset !== null) {
@@ -95,6 +105,7 @@ function placeCaretAtOffset(el: HTMLElement, offset: number | null) {
   const selection = window.getSelection();
   selection?.removeAllRanges();
   selection?.addRange(range);
+  if (keepAtX !== undefined) el.scrollLeft += (range.getBoundingClientRect?.().left ?? keepAtX) - keepAtX;
 }
 
 export interface OutputNameProps {
@@ -117,23 +128,11 @@ export interface OutputNameProps {
   wrapOnPhone?: boolean;
 }
 
-/** At rest a long name is cut in the middle (the tail stays whole); editing shows the full text as one node so the caret and typing behave natively. */
-function NameText({ name, whole }: { name: string; whole: boolean }) {
-  const { head, tail } = whole ? { head: name, tail: '' } : splitOutputName(name);
-  if (!tail) return <>{head}</>;
-  return (
-    <>
-      <span class={styles['name-head']} data-name-head>{head}</span>
-      <span class={styles['name-tail']} data-name-tail>{tail}</span>
-    </>
-  );
-}
-
 /**
  * The output file name as a WYSIWYG heading part: click to edit in place,
  * Enter or blur commits, Escape reverts, paste is plain text. Renders a
  * fragment (the name isolate, the children, a pencil) for its owner's flex
- * heading; one line, a long name is cut in the middle first.
+ * heading; one line, a name that does not fit is cut in the middle.
  */
 export default function OutputName({
   name, extension = '.pdf', label, onRename, prefix, children, onEditingChange, wrapOnPhone = false,
@@ -146,8 +145,10 @@ export default function OutputName({
   // caret just placed) makes Preact mount a fresh span from the current name.
   const remountKey = useRef(0);
   const nameRef = useRef<HTMLSpanElement | null>(null);
+  const lineRef = useRef<HTMLElement | null>(null);
+  const cut = useNameCut(lineRef, nameRef, name, editing, styles.probe);
   // What to select once the full name is in the DOM (the render after `begin`).
-  const pendingSelection = useRef<{ all: boolean; offset: number | null } | null>(null);
+  const pendingSelection = useRef<{ all: boolean; offset: number | null; keepAtX?: number } | null>(null);
 
   const setEditing = useCallback((next: boolean) => {
     setEditingState(next);
@@ -157,11 +158,15 @@ export default function OutputName({
   const begin = useCallback((selectAll: boolean, point?: { x: number; y: number }) => {
     const el = nameRef.current;
     if (!el || editing) return;
-    pendingSelection.current = { all: selectAll, offset: point ? offsetAtPoint(el, point.x, point.y) : null };
+    const shown = point ? offsetAtPoint(el, point.x, point.y) : null;
+    const offset = shown !== null && cut ? fullNameOffset(name, cut, shown) : shown;
+    pendingSelection.current = { all: selectAll, offset, keepAtX: cut ? point?.x : undefined };
+    // Safari sends no blur for the span an Escape remounted, so the skip would still be waiting here.
+    skipNextBlurCommit.current = false;
     setNameContentEditable(el, true);
     setEditing(true);
     el.focus();
-  }, [editing, setEditing]);
+  }, [editing, setEditing, cut, name]);
 
   // A layout effect, so the selection lands in the same task as the swap to
   // the full name: a passive effect ran after the person's next keystroke
@@ -179,7 +184,7 @@ export default function OutputName({
       selection?.removeAllRanges();
       selection?.addRange(range);
     } else {
-      placeCaretAtOffset(el, pending.offset);
+      placeCaretAtOffset(el, pending.offset, pending.keepAtX);
     }
   }, [editing]);
 
@@ -211,8 +216,10 @@ export default function OutputName({
   }, [commit]);
 
   const onMouseDown = useCallback((event: MouseEvent) => {
+    // A cut name's text is swapped before the browser's own caret would land, in the wrong letters.
+    if (cut) event.preventDefault();
     begin(false, { x: event.clientX, y: event.clientY });
-  }, [begin]);
+  }, [begin, cut]);
 
   const onKeyDown = useCallback((event: KeyboardEvent) => {
     if (!editing) {
@@ -231,19 +238,6 @@ export default function OutputName({
     }
   }, [editing, begin, cancel]);
 
-  // A no-op wherever `plaintext-only` is supported, since the browser already restricts it.
-  const onPaste = useCallback((event: ClipboardEvent) => {
-    if (PLAINTEXT_ONLY_SUPPORTED) return;
-    event.preventDefault();
-    insertPlainTextAtSelection(event.clipboardData?.getData('text/plain') ?? '');
-  }, []);
-
-  const onDrop = useCallback((event: DragEvent) => {
-    if (PLAINTEXT_ONLY_SUPPORTED) return;
-    event.preventDefault();
-    insertPlainTextAtSelection(event.dataTransfer?.getData('text/plain') ?? '');
-  }, []);
-
   const wrapClass = wrapOnPhone ? ` ${styles['wrap-on-phone']}` : '';
   const rtlPage = isRtlPage();
 
@@ -257,7 +251,12 @@ export default function OutputName({
           right-to-left page `<bdi>` takes the direction from the first strong
           character, which is why the name carries no `dir` there: `dir=auto`
           skips an element with a `dir` when it looks for that character. */}
-      <bdi class={`${styles['doc-heading-file']}${wrapClass}`} dir={rtlPage ? undefined : 'ltr'}>
+      <bdi
+        ref={lineRef}
+        class={`${styles['doc-heading-file']}${wrapClass}`}
+        dir={rtlPage ? undefined : 'ltr'}
+        style={cut ? { width: `${cut.fullWidth}px` } : undefined}
+      >
         {prefix ? <span class={styles.prefix}>{prefix}</span> : null}
         <span
           key={remountKey.current}
@@ -267,6 +266,7 @@ export default function OutputName({
           tabIndex={0}
           role={editing ? 'textbox' : undefined}
           aria-label={label}
+          title={cut ? name : undefined}
           contentEditable={editing ? (PLAINTEXT_ONLY_SUPPORTED ? 'plaintext-only' : 'true') : 'false'}
           onMouseDown={onMouseDown}
           onKeyDown={onKeyDown}
@@ -274,7 +274,7 @@ export default function OutputName({
           onPaste={onPaste}
           onDrop={onDrop}
         >
-          <NameText name={name} whole={editing} />
+          {cut ? cutNameText(cut) : name}
         </span>
         <span class={styles['doc-heading-ext']} dir="ltr">{extension}</span>
       </bdi>
