@@ -6,7 +6,7 @@ import { indonesianRedactMessages } from '../lib/indonesian/messages.ts';
 import { RedactMessagesProvider } from '../state/redactMessagesContext.tsx';
 import FindBar, { type FindSummary } from './FindBar.tsx';
 
-const summary: FindSummary = { open: 2, covered: 1, position: 1, total: 3, pages: 2, reading: { done: 2, of: 20 }, failed: false, currentCovered: false };
+const summary: FindSummary = { open: 2, covered: 1, position: 1, total: 3, pages: 2, reading: { done: 2, of: 20 }, failed: false, currentCovered: false, numPages: 20, pagesWithoutText: 0 };
 
 describe('FindBar in Indonesian (LOC-20)', () => {
   const container = document.createElement('div');
@@ -39,5 +39,16 @@ describe('FindBar in Indonesian (LOC-20)', () => {
   it('says no matches in Indonesian', () => {
     mount({ preset: null, summary: { ...summary, total: 0, position: 0, reading: null } });
     expect(container.querySelector('[data-redact-find-status]')?.textContent).toBe('Tidak ada hasil');
+  });
+
+  it('says in Indonesian that pages have no text (PDK-183)', () => {
+    const none = { ...summary, total: 0, position: 0, reading: null };
+    const status = () => container.querySelector('[data-redact-find-status]')?.textContent;
+    mount({ preset: null, summary: { ...none, pagesWithoutText: 20 } });
+    expect(status()).toBe('Tidak ada teks yang dapat dicari di file ini. Periksa sendiri dengan mata.');
+    mount({ preset: null, summary: { ...none, pagesWithoutText: 1 } });
+    expect(status()).toBe('Tidak ada hasil. 1 halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri dengan mata.');
+    mount({ preset: null, summary: { ...none, pagesWithoutText: 4 } });
+    expect(status()).toBe('Tidak ada hasil. 4 halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri dengan mata.');
   });
 });

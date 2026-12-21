@@ -265,6 +265,15 @@
   .status:has(.status-long:empty) { display: block; }
   .status-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .status-short { display: inline; }
+  /* PDK-183: the unsearched-pages sentence takes its own line under the field. */
+  .find-bar:has(.status-wrap) {
+    grid-template-areas:
+      'field field field close'
+      'status status status status'
+      '. nav segmented segmented'
+      'actions actions actions actions';
+  }
+  .status.status-wrap { white-space: normal; }
   .nav { grid-area: nav; }
   .segmented { grid-area: segmented; justify-self: end; }
   .segment { padding: 0 0.6rem; }

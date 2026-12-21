@@ -25,6 +25,10 @@ export interface FindSummary {
   reading: { done: number; of: number } | null;
   failed: boolean;
   currentCovered: boolean;
+  /** Pages in the document. */
+  numPages: number;
+  /** Pages read so far that hold no searchable text. */
+  pagesWithoutText: number;
 }
 
 /**
@@ -92,10 +96,19 @@ export default function FindBar({
   };
 
   const readingStatus = summary.reading ? formatMessage(t.findReading, { done: summary.reading.done, of: summary.reading.of }) : '';
+  // PDK-183: "No matches" alone would read as "it is not in the file".
+  const unsearched = summary.pagesWithoutText;
+  let noMatches = t.findNoMatches;
+  if (unsearched > 0) {
+    if (unsearched === summary.numPages) noMatches = t.findNoText;
+    else noMatches = unsearched === 1 ? t.findNoMatchesOnePageNoText : formatMessage(t.findNoMatchesPagesNoText, { count: unsearched });
+  }
+  const saysUnsearched = searching && !hasMatches && !summary.failed && !summary.reading && unsearched > 0;
+
   let status = '';
   if (summary.failed) status = t.findFailed;
   else if (!searching) status = readingStatus;
-  else if (!hasMatches) status = summary.reading ? readingStatus : t.findNoMatches;
+  else if (!hasMatches) status = summary.reading ? readingStatus : noMatches;
   else {
     status = formatMessage(t.findPosition, { position: summary.position, total: summary.total });
     if (summary.pages > 1) status += formatMessage(t.findOnPages, { pages: summary.pages });
@@ -150,7 +163,7 @@ export default function FindBar({
         />
       </div>
 
-      <span className={styles.status} data-redact-find-status-box>
+      <span className={`${styles.status}${saysUnsearched ? ` ${styles['status-wrap']}` : ''}`} data-redact-find-status-box>
         <span className={styles['status-long']} aria-live="polite" data-redact-find-status>{status}</span>
         <span className={styles['status-short']} aria-hidden="true">{shortStatus}</span>
       </span>

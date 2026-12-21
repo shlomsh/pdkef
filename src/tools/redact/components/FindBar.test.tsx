@@ -3,7 +3,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import FindBar, { type FindSummary } from './FindBar.tsx';
 
-const base: FindSummary = { open: 3, covered: 0, position: 1, total: 3, pages: 1, reading: { done: 2, of: 20 }, failed: false, currentCovered: false };
+const base: FindSummary = { open: 3, covered: 0, position: 1, total: 3, pages: 1, reading: { done: 2, of: 20 }, failed: false, currentCovered: false, numPages: 20, pagesWithoutText: 0 };
 
 describe('FindBar Cover all', () => {
   const container = document.createElement('div');
@@ -75,5 +75,62 @@ describe('FindBar Cover all', () => {
     act(() => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
     window.removeEventListener('keydown', onWindow);
     expect(onWindow).not.toHaveBeenCalled();
+  });
+});
+
+describe('FindBar on pages with no text (PDK-183)', () => {
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  afterEach(() => act(() => render(null, container)));
+
+  const status = (over: Partial<FindSummary>) => {
+    act(() => render(
+      <FindBar
+        term="name" preset={null} onTermChange={() => {}} onPresetChange={() => {}}
+        summary={{ ...base, reading: null, open: 0, total: 0, position: 0, pages: 0, numPages: 3, ...over }}
+        onPrev={() => {}} onNext={() => {}} redactStyle="blackout" onRedactStyleChange={() => {}}
+        onRedactCurrent={() => {}} onRedactAll={() => {}} onClose={() => {}}
+      />,
+      container,
+    ));
+    return container.querySelector('[data-redact-find-status]')!.textContent;
+  };
+
+  const wraps = () => container.querySelector('[data-redact-find-status-box]')!.className.includes('status-wrap');
+
+  it('lets only the longer sentences wrap', () => {
+    for (const pagesWithoutText of [1, 2, 3]) {
+      status({ pagesWithoutText });
+      expect(wraps()).toBe(true);
+    }
+    for (const over of [{}, { total: 3, position: 1, pagesWithoutText: 2 }, { reading: { done: 2, of: 3 }, pagesWithoutText: 2 }]) {
+      status(over);
+      expect(wraps()).toBe(false);
+    }
+  });
+
+  it('says plain no matches when every page has text', () => {
+    expect(status({})).toBe('No matches');
+  });
+
+  it('says there is nothing to search when no page has text', () => {
+    expect(status({ pagesWithoutText: 3 })).toBe('No text to search in this file. Look it over by eye.');
+    expect(status({ numPages: 1, pagesWithoutText: 1 })).toBe('No text to search in this file. Look it over by eye.');
+  });
+
+  it('counts one page without text', () => {
+    expect(status({ pagesWithoutText: 1 })).toBe('No matches. 1 page has no text to search, so look it over by eye.');
+  });
+
+  it('counts several pages without text', () => {
+    expect(status({ pagesWithoutText: 2 })).toBe('No matches. 2 pages have no text to search, so look them over by eye.');
+  });
+
+  it('keeps the reading status until every page is read', () => {
+    expect(status({ reading: { done: 2, of: 3 }, pagesWithoutText: 2 })).toBe('Reading page 2 of 3');
+  });
+
+  it('changes nothing when there are matches', () => {
+    expect(status({ total: 3, open: 3, position: 1, pages: 1, pagesWithoutText: 2 })).toBe('1 of 3');
   });
 });

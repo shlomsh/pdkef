@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { countPagesWithoutText } from '../lib/find/countPagesWithoutText.ts';
 import { findMatches, isCovered } from '../lib/find/findMatches.ts';
 import { PRESET_FINDERS, termFinder } from '../lib/find/finders.ts';
 import type { FindMatch, PercentBox, PresetKey } from '../lib/find/types.ts';
@@ -55,6 +56,7 @@ export default function useFind(pdfDocument: PDFDocumentProxy | null, numPages: 
     () => (open ? findMatches(texts.pages, finder, measure) : NO_MATCHES),
     [open, texts.pages, finder, measure],
   );
+  const pagesWithoutText = useMemo(() => countPagesWithoutText(texts.pages), [texts.pages]);
   const coveredIds = useMemo(() => {
     const boxes = covers.filter(isBox);
     return new Set(matches.filter((match) => isCovered(match, boxes)).map((match) => match.id));
@@ -87,6 +89,8 @@ export default function useFind(pdfDocument: PDFDocumentProxy | null, numPages: 
     reading: texts.status === 'reading' ? { done: texts.pages.length, of: numPages } : null,
     failed: texts.status === 'failed',
     currentCovered: current ? coveredIds.has(current.id) : false,
+    numPages,
+    pagesWithoutText,
   };
 
   const matchesOnPage = (pageIndex: number) => matches.filter((match) => match.pageIndex === pageIndex);
