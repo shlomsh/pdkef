@@ -5,6 +5,7 @@
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages, type RedactMessages } from '../messages.ts';
 import { canCover, canRemove, detailsSurvivedText, findingText, hasStructureFinding, pageList, structureNotes, unsolidNote } from './check/checkCopy.ts';
+import type { HoldReason } from '#lib/telemetry/usageEventSchema.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
 import { foldLabel } from './check/deletedTerms.ts';
 import type { CheckTerm, SavedPlace } from './check/types.ts';
@@ -39,14 +40,15 @@ function unseenOnly(outcome: CheckOutcome): CheckOutcome {
   return { ...outcome, results };
 }
 
-/** Held when anything checkView would open on: a word found, a box not solid, a page of the wrong shape, a detail left. */
-export function needsFixing(checked: CheckOutcome, detailsSurvived: number): boolean {
-  const outcome = unseenOnly(checked);
-  const { results, unsolidPages, structure } = outcome;
-  return results.some(({ findings }) => findings.length > 0)
-    || unsolidPages.length > 0
-    || hasStructureFinding(structure)
-    || detailsSurvived > 0;
+/** Why the copy is held, as categories only (PDK-181): a word found, a box not solid, a page of the wrong shape, a detail left. */
+export function holdReasons(checked: CheckOutcome, detailsSurvived: number): HoldReason[] {
+  const { results, unsolidPages, structure } = unseenOnly(checked);
+  const reasons: HoldReason[] = [];
+  if (results.some(({ findings }) => findings.length > 0)) reasons.push('word');
+  if (unsolidPages.length > 0) reasons.push('box');
+  if (hasStructureFinding(structure)) reasons.push('structure');
+  if (detailsSurvived > 0) reasons.push('detail');
+  return reasons;
 }
 
 interface FixPlan {

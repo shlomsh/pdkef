@@ -467,3 +467,43 @@ describe('tool_file_size (PDK-165)', () => {
     expect(usageMeasureField(e)).toBeUndefined();
   });
 });
+
+describe('Redact\'s check of the saved copy (PDK-181)', () => {
+  const e = (name: string, p: Record<string, unknown>, tool: unknown = 'redact') => ({ name, properties: { tool, ...p } });
+  const check = (p: Record<string, unknown>) => e('tool_check_result', p);
+  const hold = (p: Record<string, unknown>) => e('tool_hold_answer', p);
+  const all = { why_word: true, why_box: true, why_structure: true, why_detail: true };
+  it.each([
+    ['clean', check({ result: 'clean' })],
+    ['unchecked', check({ result: 'unchecked' })],
+    ['held for one reason', check({ result: 'held', why_word: true })],
+    ['held for every reason, with build, first and source', check({ result: 'held', ...all, build: 'abcdef1', first: true, source: 'pick' })],
+    ['fix', hold({ answer: 'fix', why_box: true })],
+    ['anyway', hold({ answer: 'anyway', ...all })],
+    ['neither', hold({ answer: 'neither', why_detail: true })],
+  ])('accepts %s', (_l, event) => {
+    expect(parseUsageEvent(event)).toEqual(event);
+  });
+  it.each([
+    ['no result', check({})],
+    ['a result off the list', check({ result: 'Zebrafish' })],
+    ['held with no reason', check({ result: 'held' })],
+    ['clean with a reason', check({ result: 'clean', why_word: true })],
+    ['a reason carrying text', check({ result: 'held', why_word: 'Zebrafish' })],
+    ['a reason carrying a count', check({ result: 'held', why_word: 3 })],
+    ['a reason off the list', check({ result: 'held', why_word: true, why_page: true })],
+    ['an answer on a result', check({ result: 'held', why_word: true, answer: 'fix' })],
+    ['no answer', hold({ why_word: true })],
+    ['an answer off the list', hold({ answer: 'stale', why_word: true })],
+    ['an answer with no reason', hold({ answer: 'fix' })],
+    ['a result on an answer', hold({ answer: 'fix', why_word: true, result: 'held' })],
+    ['a file size', check({ result: 'clean', size: 'under_1mb', pages: '1' })],
+    ['a time', check({ result: 'clean', ms: 'le1s' })],
+    ['a result on another event', e('tool_result_ready', { result: 'clean' })],
+    ['a reason on another event', e('tool_result_ready', { why_word: true })],
+    ['an answer on another event', e('tool_file_accepted', { answer: 'fix' })],
+    ['the home page', e('tool_check_result', { result: 'clean' }, 'home')],
+  ])('rejects %s', (_l, event) => {
+    expect(parseUsageEvent(event)).toBeNull();
+  });
+});

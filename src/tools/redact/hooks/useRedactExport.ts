@@ -6,7 +6,7 @@ import { exportFailed } from '#lib/pdf/fileFailed.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
-import { reportHandedOn, reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
+import { reportCheckResult, reportHandedOn, reportHoldAnswer, reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { usePdfShare } from '#lib/output/usePdfShare.js';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
@@ -67,8 +67,10 @@ function picturesAnswers(offer: RedactState['finish']['picturesOffer'], dispatch
  * a finding holds it until the person answers: the way on lets this copy go, Fix it waits for the fixed copy,
  * and a document that moved on (an edit, another file, another export) lets nothing go.
  */
-async function checkBeforeLeaving({ made, gate, progress, isCurrent, settle, dispatch, heldAs, heldLine, onHeld }: {
+async function checkBeforeLeaving({ made, checkable, gate, progress, isCurrent, settle, dispatch, heldAs, heldLine, onHeld }: {
   made: SavedExport;
+  /** False for a picture (RED-77): it has no check to run, so none is counted. */
+  checkable: boolean;
   gate: CheckGate;
   progress: ExportProgress;
   isCurrent: () => boolean;
@@ -83,11 +85,17 @@ async function checkBeforeLeaving({ made, gate, progress, isCurrent, settle, dis
   const verdict = await gate.verify(made.blob, (fraction) => { if (isCurrent()) progress.set(fraction); });
   if (!isCurrent()) return null;
   settle();
-  if (verdict !== 'found') return made;
+  // PDK-181: counted only here, past the isCurrent gate, so a run the document moved on from never counts.
+  if (typeof verdict === 'string') {
+    if (checkable) reportCheckResult('redact', verdict);
+    return made;
+  }
+  reportCheckResult('redact', 'held', verdict.found);
   onHeld(made.blob);
   const answer = gate.hold();
   dispatch({ type: 'EXPORT_HELD', action: heldAs, announcement: heldLine });
   const decision = await answer;
+  reportHoldAnswer('redact', decision.kind === 'stale' ? 'neither' : decision.kind, verdict.found);
   if (decision.kind === 'anyway') return made;
   if (decision.kind === 'fix') return decision.result;
   return null;
@@ -267,7 +275,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       // Finding #4: a successful export is what unlocks the "Compress" hand-off below. PDK-179: once checked.
       const made = { blob: redactedBlob, name: outputFileName };
       dispatch({ type: 'EXPORT_SAVED', saved: made });
-      const saved = await checkBeforeLeaving({ made, gate: checkGate, progress, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
+      const saved = await checkBeforeLeaving({ made, checkable: picture === null, gate: checkGate, progress, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
         heldLine: formatMessage(t.finish.held, { name: made.name }), onHeld: (blob) => { endedAtHoldRef.current = true; flaggedRef.current = blob; } });
       if (saved) deliverExport(exportAction, saved, { dispatch, prepare, download, t, words });
       return saved;

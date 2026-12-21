@@ -82,8 +82,28 @@ export const MEMORY_BANDS = ['up_to_2gb', 'up_to_4gb', 'up_to_8gb', 'up_to_16gb'
 export type MemoryBand = (typeof MEMORY_BANDS)[number];
 const FILE_SIZE_EVENT = 'tool_file_size';
 
-export type UsageEventName = ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof FILE_SIZE_EVENT;
-const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', FILE_SIZE_EVENT];
+/**
+ * PDK-181: Redact checks the saved copy before it leaves the page. `tool_check_result`: how one check ended, `result`
+ * `clean`, `held` (something was found) or `unchecked` (it could not run, so the copy went). `tool_hold_answer`: what
+ * the person did about a held copy, `answer` `fix`, `anyway` (Download, Share or Use it anyway) or `neither` (they
+ * changed the document, asked again or left the editor; a closed tab sends no answer at all). Both say why it was held,
+ * each reason a flag that is only ever the literal true: `why_word` (a covered or deleted word appears elsewhere),
+ * `why_box` (a box is not solid), `why_structure` (the file's page structure is wrong), `why_detail` (a file detail
+ * survived). Never the word, a page or a count. Analytics address only, never `/api/report`.
+ */
+const CHECK_RESULT_EVENT = 'tool_check_result';
+const HOLD_ANSWER_EVENT = 'tool_hold_answer';
+const CHECK_RESULTS = ['clean', 'held', 'unchecked'] as const;
+export type CheckResult = (typeof CHECK_RESULTS)[number];
+const HOLD_ANSWERS = ['fix', 'anyway', 'neither'] as const;
+export type HoldAnswer = (typeof HOLD_ANSWERS)[number];
+const HOLD_REASONS = ['word', 'box', 'structure', 'detail'] as const;
+export type HoldReason = (typeof HOLD_REASONS)[number];
+type WhyKey = `why_${HoldReason}`;
+const WHY_KEYS = HOLD_REASONS.map((reason): WhyKey => `why_${reason}`);
+
+export type UsageEventName = ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof FILE_SIZE_EVENT | typeof CHECK_RESULT_EVENT | typeof HOLD_ANSWER_EVENT;
+const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', FILE_SIZE_EVENT, CHECK_RESULT_EVENT, HOLD_ANSWER_EVENT];
 
 /**
  * `build` (DEBT-44): the 7-character commit the page was built from, as in an error report, so a
@@ -186,7 +206,9 @@ export type UsageEvent = Readonly<{
     refresh?: DownloadBucket;
     forwarded?: DownloadBucket;
     unmeasured?: true;
-  }>;
+    result?: CheckResult;
+    answer?: HoldAnswer;
+  } & { [Key in WhyKey]?: true }>;
 }>;
 
 const BUILD = /^[0-9a-f]{7}$/;
@@ -207,7 +229,7 @@ function exactKeys(value: object, keys: readonly string[]): boolean {
   return actual.length === keys.length && [...keys].sort().every((key, i) => key === actual[i]);
 }
 
-const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured'] as const;
+const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', ...WHY_KEYS] as const;
 
 /**
  * Accepts exactly `{name, properties: {tool}}` plus any of the optional properties above, each value
@@ -230,6 +252,13 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   if (on('size') && !has(OPEN_SIZES, p.size)) return null;
   if (on('pages') && !has(PAGE_BANDS, p.pages)) return null;
   if (on('memory') && !has(MEMORY_BANDS, p.memory)) return null;
+  const checked = name === CHECK_RESULT_EVENT;
+  const answered = name === HOLD_ANSWER_EVENT;
+  const why = WHY_KEYS.filter(on);
+  if (checked ? !has(CHECK_RESULTS, p.result) : on('result')) return null;
+  if (answered ? !has(HOLD_ANSWERS, p.answer) : on('answer')) return null;
+  // A held copy always has a reason, and nothing else ever does.
+  if ((answered || (checked && p.result === 'held')) !== why.length > 0 || why.some((key) => p[key] !== true)) return null;
   const counted = DOWNLOAD_KINDS.filter(on);
   if (worker && present.some((key) => key !== 'unmeasured' && !(DOWNLOAD_KINDS as readonly string[]).includes(key))) return null;
   if (worker ? !counted.length && !on('unmeasured') : counted.length || on('unmeasured')) return null;
@@ -275,6 +304,9 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
       ...(on('memory') ? { memory: p.memory as MemoryBand } : {}),
       ...Object.fromEntries(counted.map((kind) => [kind, p[kind]])),
       ...(on('unmeasured') ? { unmeasured: true as const } : {}),
+      ...(on('result') ? { result: p.result as CheckResult } : {}),
+      ...(on('answer') ? { answer: p.answer as HoldAnswer } : {}),
+      ...Object.fromEntries(why.map((key) => [key, true])),
     }),
   });
 }

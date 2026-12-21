@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverStyleOf, deleteRepeats, fixPlan, holdLines, markOwners, needsFixing, pointAtLines } from './checkHold.ts';
+import { coverStyleOf, deleteRepeats, fixPlan, holdLines, holdReasons, markOwners, pointAtLines } from './checkHold.ts';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { buildPageText } from './find/pageText.ts';
@@ -20,23 +20,23 @@ const outcome = (findings: Array<[string, Finding[]]>, extra: Partial<CheckOutco
   ...extra,
 });
 
-describe('needsFixing (PDK-179)', () => {
-  it('a clean outcome downloads', () => {
-    expect(needsFixing(outcome([['Haifa', []]]), 0)).toBe(false);
-  });
-
+describe('holdReasons (PDK-179, PDK-181)', () => {
+  const structure = { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] };
+  const word: Finding = { kind: 'in-text', pageIndex: 2 };
   it.each([
-    ['a word still in the text', outcome([['Haifa', [{ kind: 'in-text', pageIndex: 2 }]]]), 0],
-    ['a word visible in a picture', outcome([['Haifa', [{ kind: 'visible-in-picture', pageIndex: 0 }]]]), 0],
-    ['a word in a bookmark', outcome([['Haifa', [{ kind: 'in-place', place: 'bookmark', text: 'Haifa office', placeIndex: 0 }]]]), 0],
-    ['a box that is not solid', outcome([], { unsolidPages: [1] }), 0],
-    ['a hidden page', outcome([], { structure: { hiddenPages: 1, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] } }), 0],
-    ['a covered page holding more than its picture', outcome([], { structure: { hiddenPages: 0, notOnlyPicture: [3], undrawnParts: [], unshownFormParts: [] } }), 0],
-    ['a page carrying a part it never draws (PDK-178)', outcome([], { structure: { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [1], unshownFormParts: [] } }), 0],
-    ['a form holding a field no page shows (PDK-180)', outcome([], { structure: { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: ['field'] } }), 0],
-    ['a detail that survived', outcome([]), 1],
-  ] as const)('holds on %s', (_label, result, survived) => {
-    expect(needsFixing(result, survived)).toBe(true);
+    ['a clean copy', outcome([['Haifa', []]]), 0, []],
+    ['a word repeated', outcome([['Haifa', [word]]]), 0, ['word']],
+    ['a word visible in a picture', outcome([['Haifa', [{ kind: 'visible-in-picture', pageIndex: 0 }]]]), 0, ['word']],
+    ['a word in a bookmark', outcome([['Haifa', [{ kind: 'in-place', place: 'bookmark', text: 'Haifa office', placeIndex: 0 }]]]), 0, ['word']],
+    ['a box not solid', outcome([], { unsolidPages: [1] }), 0, ['box']],
+    ['a hidden page', outcome([], { structure: { ...structure, hiddenPages: 1 } }), 0, ['structure']],
+    ['a covered page holding more than its picture', outcome([], { structure: { ...structure, notOnlyPicture: [3] } }), 0, ['structure']],
+    ['a page carrying a part it never draws (PDK-178)', outcome([], { structure: { ...structure, undrawnParts: [1] } }), 0, ['structure']],
+    ['a form part no page shows', outcome([], { structure: { ...structure, unshownFormParts: ['pick'] } }), 0, ['structure']],
+    ['a detail that survived', outcome([]), 2, ['detail']],
+    ['all of them, each once', outcome([['Haifa', [word, word]], ['Dana', [word]]], { unsolidPages: [1, 2], structure: { ...structure, hiddenPages: 1 } }), 1, ['word', 'box', 'structure', 'detail']],
+  ] as const)('%s', (_label, result, survived, reasons) => {
+    expect(holdReasons(result, survived)).toEqual(reasons);
   });
 });
 
@@ -162,13 +162,13 @@ describe('what the person can see beside their own box does not hold (PDK-179, S
   });
 
   it('a word only partly under the person\'s box is on their screen: no hold, nothing for Fix it to do', () => {
-    expect(needsFixing(seen('Salary:'), 0)).toBe(false);
+    expect(holdReasons(seen('Salary:'), 0)).toEqual([]);
     expect(fixPlan(seen('Salary:'), 0).cover).toEqual([]);
     expect(holdLines(seen('Salary:'), []).lines).toEqual([]);
   });
 
   it('the same word away from any box still holds', () => {
-    expect(needsFixing(seen('Dana Levi'), 0)).toBe(true);
+    expect(holdReasons(seen('Dana Levi'), 0)).toEqual(['word']);
     expect(fixPlan(seen('Dana Levi'), 0).cover).toHaveLength(1);
   });
 });

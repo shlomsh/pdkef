@@ -14,9 +14,11 @@ import { recordEnvironment, resetEnvironmentForTest } from './environmentSteps.t
 import { watchWorkerDownloads } from './workerDownloads.ts';
 import {
   MAX_USAGE_EVENTS_PER_PAGE,
+  reportCheckResult,
   reportEdit,
   reportFileSize,
   reportHandedOn,
+  reportHoldAnswer,
   reportHomePageView,
   reportResult,
   reportToolLifecycleEvent,
@@ -711,6 +713,42 @@ describe('file size (PDK-165)', () => {
     for (let i = 0; i < MAX_USAGE_EVENTS_PER_PAGE; i++) reportToolLifecycleEvent('tool_operation_started', 'redact');
     vi.mocked(sendToSink).mockClear();
     reportFileSize('redact', { bytes: 100, pages: 1 });
+    expect(sunk()).toEqual([]);
+  });
+});
+
+describe('the check of the saved copy (PDK-181)', () => {
+  const sunk = () => vi.mocked(sendToSink).mock.calls.map(([e]) => e as { name: string; properties: Record<string, unknown> });
+  beforeEach(() => {
+    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
+    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
+  });
+
+  it('sends the result, the reasons and the answer to the analytics address only', () => {
+    reportCheckResult('redact', 'clean');
+    reportCheckResult('redact', 'held', ['word', 'structure']);
+    reportHoldAnswer('redact', 'anyway', ['word', 'structure']);
+    expect(sunk()).toEqual([
+      { name: 'tool_check_result', properties: { tool: 'redact', first: true, result: 'clean' } },
+      { name: 'tool_check_result', properties: { tool: 'redact', result: 'held', why_word: true, why_structure: true } },
+      { name: 'tool_hold_answer', properties: { tool: 'redact', first: true, answer: 'anyway', why_word: true, why_structure: true } },
+    ]);
+    expect(rec.urls().filter((url) => url === '/api/report')).toEqual([]);
+  });
+
+  it('text that reaches a reason by mistake stops the whole event', () => {
+    reportCheckResult('redact', 'held', ['Zebrafish' as never]);
+    reportCheckResult('redact', 'Zebrafish' as never);
+    expect(sunk()).toEqual([]);
+  });
+
+  it('sends nothing without an analytics address, and a sink that throws stops nothing', () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the real sink catches its own failures, so only a double can throw here
+    vi.mocked(sendToSink).mockImplementationOnce(() => { throw new Error('boom'); });
+    expect(() => reportCheckResult('redact', 'clean')).not.toThrow();
+    vi.mocked(sendToSink).mockClear();
+    vi.unstubAllEnvs();
+    reportHoldAnswer('redact', 'fix', ['word']);
     expect(sunk()).toEqual([]);
   });
 });

@@ -10,8 +10,8 @@ describe('createCheckGate (PDK-179)', () => {
   it('asks the wired check and passes its progress through', async () => {
     const gate = createCheckGate();
     const seen: number[] = [];
-    gate.check = async (_blob, onProgress) => { onProgress(0.5); return 'found'; };
-    expect(await gate.verify(new Blob(['x']), (f) => seen.push(f))).toBe('found');
+    gate.check = async (_blob, onProgress) => { onProgress(0.5); return { found: ['word'] }; };
+    expect(await gate.verify(new Blob(['x']), (f) => seen.push(f))).toEqual({ found: ['word'] });
     expect(seen).toEqual([0.5]);
   });
 

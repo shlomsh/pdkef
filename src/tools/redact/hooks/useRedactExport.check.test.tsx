@@ -11,10 +11,14 @@ import { redactReducer, type RedactAction, type RedactState } from '../state/red
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import { finishPhaseOf } from '../state/redactState.ts';
 import type { CheckVerdict } from '../lib/checkGate.ts';
+import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
+import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 
 vi.mock('../lib/buildRedactedFile.ts', { spy: true });
 vi.mock('#lib/handoff/sendHandoff.ts', { spy: true });
+// Spy-through: the real events run; the sink shows what was handed to it.
+vi.mock('#lib/telemetry/analyticsSink.ts', { spy: true });
 
 const box = { id: 'b1', type: 'blackout' as const, pageIndex: 0, left: 10, top: 10, width: 20, height: 20 };
 const made = new Blob(['%PDF-made'], { type: 'application/pdf' });
@@ -42,10 +46,24 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     return null;
   }
 
-  function open(name = 'secret.pdf') {
+  /** PDK-181: the check's result and the person's answer, as the analytics address got them. */
+  const counted = () => vi.mocked(sendToSink).mock.calls.map(([event]) => event as { name: string; properties: Record<string, unknown> })
+    .filter(({ name }) => name === 'tool_check_result' || name === 'tool_hold_answer')
+    .map(({ name, properties: { build: _build, first: _first, source: _source, ...rest } }) => [name, rest]);
+  const result = (rest: object) => ['tool_check_result', { tool: 'redact', ...rest }];
+  const answer = (value: string) => ['tool_hold_answer', { tool: 'redact', answer: value, why_word: true, why_box: true }];
+  const heldResult = result({ result: 'held', why_word: true, why_box: true });
+  const holdDownload = async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
+    await until(() => finishPhaseOf(state) === 'held');
+  };
+
+  function open(name = 'secret.pdf', type = 'application/pdf') {
     act(() => dispatchAction({
       type: 'FILE_INITIALIZED',
-      file: new File(['%PDF-source'], name, { type: 'application/pdf' }),
+      file: new File(['%PDF-source'], name, { type }),
       restored: false, elements: [box], past: [], carried: undefined,
       brush: { mode: 'box', size: 12 }, activeColor: '#ffffff', activeBlurStrength: 0.3,
     }));
@@ -55,6 +73,10 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   const checking = () => until(() => finishPhaseOf(state) === 'checking');
 
   beforeEach(() => {
+    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
+    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
+    resetUsageEventsForTests();
+    vi.mocked(sendToSink).mockClear();
     clicks = [];
     verdict = deferred<CheckVerdict>();
     document.body.appendChild(container);
@@ -74,6 +96,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     container = document.createElement('div');
     vi.mocked(buildRedactedFile).mockReset();
     vi.mocked(sendHandoff).mockReset();
+    vi.unstubAllEnvs();
   });
 
   it('nothing downloads while the check runs, and its percent is the one shown', async () => {
@@ -103,7 +126,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   it('a finding holds the copy and gives the editor back; nothing downloads until "Download anyway"', async () => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
-    await act(async () => { verdict.resolve('found'); });
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
     await until(() => finishPhaseOf(state) === 'held');
     expect(state.finish.held).toBe('download');
     expect(state.document.status).toBe('editing');
@@ -118,7 +141,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     const createUrl = vi.spyOn(URL, 'createObjectURL');
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
-    await act(async () => { verdict.resolve('found'); });
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
     await until(() => finishPhaseOf(state) === 'held');
     const fixed = { blob: new Blob(['%PDF-fixed'], { type: 'application/pdf' }), name: 'redacted_secret.pdf' };
     await act(async () => { api.answerHold({ kind: 'fix', result: Promise.resolve(fixed) }); });
@@ -131,7 +154,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   it('a Fix it that made nothing downloads nothing', async () => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
-    await act(async () => { verdict.resolve('found'); });
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
     await until(() => finishPhaseOf(state) === 'held');
     await act(async () => { api.answerHold({ kind: 'fix', result: Promise.resolve(null) }); });
     await act(async () => { await drainPromises(); });
@@ -141,7 +164,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   it('a new file while held lets the held copy go without a download', async () => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
-    await act(async () => { verdict.resolve('found'); });
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
     await until(() => finishPhaseOf(state) === 'held');
     open('other.pdf');
     await until(() => state.finish.held === null);
@@ -164,7 +187,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   it('a held hand-off neither hands on nor says it failed; "Use it anyway" carries on', async () => {
     const handoff = api.requestHandoff('compress');
     await checking();
-    await act(async () => { verdict.resolve('found'); });
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
     await until(() => state.finish.held === 'handoff');
     expect(sendHandoff).not.toHaveBeenCalled();
     expect(state.finish.handoffFailed).toBe(false);
@@ -176,7 +199,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   it('a held copy is never handed on or sent to Drive as it is', async () => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
-    await act(async () => { verdict.resolve('found'); });
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
     await until(() => finishPhaseOf(state) === 'held');
     // A second press makes and checks the copy again rather than passing the held one along.
     verdict = deferred<CheckVerdict>();
@@ -190,7 +213,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   it('a copy let through with "Download anyway" goes nowhere else as it is: a hand-off checks its own (review)', async () => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
-    await act(async () => { verdict.resolve('found'); });
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
     await until(() => finishPhaseOf(state) === 'held');
     await act(async () => { api.answerHold({ kind: 'anyway' }); });
     await until(() => clicks.length === 1);
@@ -199,7 +222,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await checking();
     expect(buildRedactedFile).toHaveBeenCalledTimes(2);
     expect(sendHandoff).not.toHaveBeenCalled();
-    await act(async () => { verdict.resolve('found'); });
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
     await until(() => state.finish.held === 'handoff');
     await act(async () => { api.answerHold({ kind: 'anyway' }); });
     await handoff;
@@ -219,12 +242,66 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   it('Share waits too, and "Share anyway" lets the copy go', async () => {
     await act(async () => { void api.handleSavePdf('share'); });
     await checking();
-    await act(async () => { verdict.resolve('found'); });
+    await act(async () => { verdict.resolve({ found: ['word', 'box'] }); });
     await until(() => state.finish.held === 'share');
     expect(api.shareReady).toBe(false);
     expect(clicks).toEqual([]);
     await act(async () => { api.answerHold({ kind: 'anyway' }); });
     // jsdom cannot share files, so the copy goes the way a browser without sharing sends it: downloaded.
     await until(() => clicks.length === 1);
+  });
+
+  it.each(['clean', 'unchecked'] as const)('counts a check that came back %s, once, before the copy goes (PDK-181)', async (value) => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    expect(counted()).toEqual([]);
+    await act(async () => { verdict.resolve(value); });
+    await until(() => clicks.length === 1);
+    expect(counted()).toEqual([result({ result: value })]);
+  });
+
+  it('counts a hold with its reasons, and "Download anyway" as the answer (PDK-181)', async () => {
+    await holdDownload();
+    expect(counted()).toEqual([heldResult]);
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    await until(() => clicks.length === 1);
+    expect(counted()).toEqual([heldResult, answer('anyway')]);
+  });
+
+  it('counts Fix it once, though its edit moves the document on right after (PDK-181)', async () => {
+    await holdDownload();
+    await act(async () => {
+      api.answerHold({ kind: 'fix', result: Promise.resolve(null) });
+      dispatchAction({ type: 'SAVED_EXPORT_DISCARDED' });
+      open('secret.pdf');
+    });
+    await act(async () => { await drainPromises(); });
+    expect(counted()).toEqual([heldResult, answer('fix')]);
+  });
+
+  it('counts a hold the person moved on from as neither (PDK-181)', async () => {
+    await holdDownload();
+    open('other.pdf');
+    await until(() => state.finish.held === null);
+    await act(async () => { await drainPromises(); });
+    expect(counted()).toEqual([heldResult, answer('neither')]);
+  });
+
+  it('does not count a check whose document changed while it ran (PDK-181)', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    open('other.pdf');
+    await act(async () => { verdict.resolve('unchecked'); await drainPromises(); });
+    expect(counted()).toEqual([]);
+    expect(clicks).toEqual([]);
+  });
+
+  it('does not count a picture, which has no check to run (PDK-181)', async () => {
+    open('photo.png', 'image/png');
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve('unchecked'); });
+    await until(() => clicks.length === 1);
+    expect(counted()).toEqual([]);
   });
 });

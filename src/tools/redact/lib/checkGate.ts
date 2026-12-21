@@ -3,10 +3,11 @@
  * the check's verdict, and on a finding for the person's answer. The check lives with the details hook, which is
  * made after the export hook, so it plugs itself in through `check` rather than an argument.
  */
+import type { HoldReason } from '#lib/telemetry/usageEventSchema.ts';
 import type { SavedExport } from '../state/redactState.ts';
 
-/** @testSeam clean: nothing found. found: something needs the person. unchecked: the check could not run, so it never blocks. */
-export type CheckVerdict = 'clean' | 'found' | 'unchecked';
+/** @testSeam clean: nothing found. found: something needs the person, and why. unchecked: the check could not run, so it never blocks. */
+export type CheckVerdict = 'clean' | 'unchecked' | { found: readonly HoldReason[] };
 
 /** What the person chose for a held file; stale when the document moved on before they chose. */
 export type HeldDecision =

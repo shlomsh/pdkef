@@ -13,7 +13,7 @@ import { readSinkConfig, sendToSink } from './analyticsSink.ts';
 import { sendBeacon } from './errorReport.ts';
 import { resetFileArrivalForTests, takeArrival, takeArrivalTime, type Arrival } from '../handoff/fileArrival.ts';
 import { collectPageMeasures, navigationType, pageSettled, pageViewMeasures, parseBuildCommit, timeBucket } from './pagePerformance.ts';
-import { parseUsageEvent, type AnalyticsTool, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit } from './usageEventSchema';
+import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit } from './usageEventSchema';
 import { memoryBand, pageBand, sizeBand } from './factBands.ts';
 import { deviceLimits } from './deviceLimits.ts';
 import { prepareToolHistory } from './toolHistory.ts';
@@ -232,20 +232,39 @@ function sinkOnly(name: UsageEventName, properties: Record<string, unknown>): bo
  * the analytics address only. Never the exact figures. Sets how much memory drawn pages may spend.
  */
 export function reportFileSize(tool: AnalyticsTool, file: { bytes: number; pages: number }): void {
+  const memory = deviceLimits.memory_gb;
+  sinkFileEvent('tool_file_size', tool, {
+    size: sizeBand(file.bytes),
+    pages: pageBand(file.pages),
+    ...(typeof memory === 'number' && memory > 0 ? { memory: memoryBand(memory) } : {}),
+  });
+}
+
+const whyFlags = (reasons: readonly HoldReason[]) => Object.fromEntries(reasons.map((reason) => [`why_${reason}`, true]));
+
+/** PDK-181: how one check of the saved copy ended, and on a hold why, as categories only. Analytics address only. */
+export function reportCheckResult(tool: AnalyticsTool, result: CheckResult, reasons: readonly HoldReason[] = []): void {
+  sinkFileEvent('tool_check_result', tool, { result, ...whyFlags(reasons) });
+}
+
+/** PDK-181: what the person did about a held copy, with why it was held. Analytics address only. */
+export function reportHoldAnswer(tool: AnalyticsTool, answer: HoldAnswer, reasons: readonly HoldReason[]): void {
+  sinkFileEvent('tool_hold_answer', tool, { answer, ...whyFlags(reasons) });
+}
+
+/** An analytics-address-only event about the file in front of the person, with the build, `first` and the file's source. Never throws. */
+function sinkFileEvent(name: UsageEventName, tool: AnalyticsTool, properties: Partial<UsageEvent['properties']>): void {
   try {
     if (!readSinkConfig()) return;
-    const pair = `tool_file_size|${tool}`;
+    const pair = `${name}|${tool}`;
     const build = parseBuildCommit(navigationEntries());
-    const memory = deviceLimits.memory_gb;
     const first = !seen.has(pair);
-    const sent = sinkOnly('tool_file_size', {
+    const sent = sinkOnly(name, {
       tool,
       ...(build ? { build } : {}),
       ...(first ? { first } : {}),
       ...arrivalProps('tool_operation_started', current),
-      size: sizeBand(file.bytes),
-      pages: pageBand(file.pages),
-      ...(typeof memory === 'number' && memory > 0 ? { memory: memoryBand(memory) } : {}),
+      ...properties,
     });
     if (sent) seen.add(pair);
   } catch {

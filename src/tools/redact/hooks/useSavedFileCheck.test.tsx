@@ -21,6 +21,8 @@ import { runSavedFileCheck } from '../lib/check/runCheck.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { HeldFile } from '../../../test/support/heldFile.ts';
+import { termFinder } from '../lib/find/finders.ts';
+import type { CheckTerm } from '../lib/check/types.ts';
 import { createCheckGate, type CheckGate, type CheckVerdict } from '../lib/checkGate.ts';
 
 const toBuffer = (data: Uint8Array) => data.slice().buffer as ArrayBuffer;
@@ -50,13 +52,13 @@ const exportOf = (data: Uint8Array) => new Blob([data as BlobPart]);
 const unreadable = () => Object.assign(new Error('The requested file could not be read'), { name: 'NotReadableError' });
 
 /** PDK-179: the export asks the check through the gate, before the copy leaves; the verdict says whether it may. */
-async function run(saved: Blob, heldBytes: ArrayBuffer | null = toBuffer(originalBytes)) {
+async function run(saved: Blob, heldBytes: ArrayBuffer | null = toBuffer(originalBytes), { picturePages = [], deletedWords = [] }: { picturePages?: number[]; deletedWords?: CheckTerm[] } = {}) {
   const pdfDocument = original.doc;
   const gate = createCheckGate();
   let latest: SavedFileCheckState = { status: 'idle' };
   function Probe() {
     latest = useSavedFileCheck({
-      gate, pdfDocument, originalBytes: heldBytes, saved, boxes: [], deletedWords: [], picturePages: [],
+      gate, pdfDocument, originalBytes: heldBytes, saved, boxes: [], deletedWords, picturePages,
       detailEdits: {} as never, detailRows: [],
     }).state;
     return null;
@@ -123,6 +125,35 @@ describe('useSavedFileCheck read errors', () => {
     expect(state.verdict).toBe('clean');
     // The original it compared is the held bytes, read for real.
     expect(state).toMatchObject({ status: 'done', outcome: { traces: { original: { title: 'Held title' } } } });
+  });
+});
+
+describe('useSavedFileCheck says why it holds, and reports an export of ours that went wrong (PDK-181)', () => {
+  const word: CheckTerm = { label: 'Zebrafish', source: 'deleted', finder: termFinder('Zebrafish') };
+  let savedWithWord: Blob;
+  beforeAll(async () => { savedWithWord = exportOf(await buildPdf([{ lines: ['Zebrafish'] }])); });
+  beforeEach(() => { vi.mocked(reportError).mockClear(); });
+
+  it('a word repeated is a reason, never an error', async () => {
+    const state = await run(savedWithWord, undefined, { deletedWords: [word] });
+    expect(state.verdict).toEqual({ found: ['word'] });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('a covered page that holds more than its picture is a reason and an error, with nothing from the document', async () => {
+    const state = await run(savedWithWord, undefined, { deletedWords: [word], picturePages: [0] });
+    expect(state.verdict).toEqual({ found: ['word', 'structure'] });
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const [tool, error, step] = vi.mocked(reportError).mock.calls[0]! as [string, Error & { facts: object }, string];
+    expect([tool, error.name, step]).toEqual(['redact', 'RedactExportWentWrong', 'export_went_wrong']);
+    expect(error.facts).toMatchObject({ more_than_picture: true, box_not_solid: false, pages: '1', picture_pages: '1' });
+    expect(JSON.stringify([error.message, error.facts])).not.toMatch(/Zebrafish|Secret|Held title/);
+  });
+
+  it('a surviving detail is reported once, by its own report', async () => {
+    const state = await run(exportOf(savedWithThumbnail));
+    expect(state.verdict).toEqual({ found: ['detail'] });
+    expect(vi.mocked(reportError).mock.calls.map(([, , step]) => step)).toEqual(['export_trace_survived']);
   });
 });
 
@@ -237,7 +268,7 @@ describe('useSavedFileCheck results', () => {
     const announce = vi.fn();
     const { seen, verdicts } = mount(blobWithThumbnail(), announce);
     await waitUntil(() => seen.detailsSurvived.length > 0);
-    expect(await verdicts[0]).toBe('found');
+    expect(await verdicts[0]).toEqual({ found: ['detail'] });
     expect(seen.detailsSurvived).toEqual(['Page pictures']);
     expect(announce).toHaveBeenCalledWith(DETAILS_SURVIVED_ANNOUNCEMENT('Page pictures'));
     expect(reportError).toHaveBeenCalledWith('redact', expect.any(Error), 'export_trace_survived');
