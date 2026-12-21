@@ -50,8 +50,8 @@
  *   under the same rules.
  * - `before` (PDK-170), optional: up to `MAX_BEFORE` failures this page saw in the ten minutes before, reported or
  *   dropped, oldest first, each `Name@step:band`: the error's name, the step its call site wrote, and how long before
- *   (`under_10s`, `under_1m`, `under_10m`). Page-wide: nothing ties it to a file. A malformed list is left out,
- *   the report kept.
+ *   (`under_10s`, `under_1m`, `under_10m`). Page-wide: nothing ties it to a file. A malformed entry is left out,
+ *   the rest and the report kept.
  *
  * The browser posts only to its own origin, so `connect-src 'self'` and the privacy page's sentence about it
  * stay literally true.
@@ -128,30 +128,11 @@ function parseOpen(value: unknown): OpenFacts | null {
   return { size, bytes, hidden, online } as OpenFacts;
 }
 
-/**
- * The network facts a timed-out wait on one of our code files carries (PDK-170, `codeLoadFacts.ts`), closed on
- * purpose. They ride in a diagnosed error's facts, not in a field of their own, so these lists are their allowlist:
- * - `code_wait`: how the file waited on arrived, or `pending` while it had not (Resource Timing has no entry until
- *   the last byte); `code_from`: the same for the page's other code files, `mixed` or `none` besides;
- * - `code_ttfb`, `code_ms`: that file's response start and duration; `net_rtt`: the browser's round-trip estimate;
- * - `code_kb`: bytes that came over the wire for it, `none` from a cache;
- * - `net_type`, `net_down`: the browser's connection type and bandwidth estimate, where it has one;
- * - `sw_copy`: the offline copy, `installing` while its first download runs. Never a URL, a name or an exact number.
- * @testSeam
+/*
+ * The network facts a timed-out wait on one of our code files carries (PDK-170) ride in a diagnosed error's facts, not
+ * in a field of their own; their closed lists live beside the code that reads them, `codeLoadFacts.ts`, so the
+ * pages that carry this file do not carry them.
  */
-export const CODE_SOURCES = ['pending', 'network', 'http_cache', 'sw', 'mixed', 'none'] as const;
-/** @testSeam */
-export const TIME_BANDS = ['under_100ms', 'under_500ms', 'under_2s', 'under_10s', 'over_10s'] as const;
-/** @testSeam */
-export const WIRE_BANDS = ['none', 'under_100kb', 'under_1mb', 'over_1mb'] as const;
-/** @testSeam */
-export const NET_TYPES = ['slow-2g', '2g', '3g', '4g'] as const;
-/** @testSeam */
-export const DOWN_BANDS = ['under_1mbps', 'under_5mbps', 'under_20mbps', 'over_20mbps'] as const;
-/** @testSeam */
-export const SW_COPIES = ['installing', 'waiting', 'ready', 'none', 'unknown'] as const;
-export type CodeSource = (typeof CODE_SOURCES)[number];
-export type SwCopy = (typeof SW_COPIES)[number];
 
 /** What the step diary may say, closed on purpose (PDK-146): a code here is the only way a step reaches a report. */
 export const STEP_CODES = [
@@ -183,9 +164,9 @@ function validDiary(value: unknown): value is string {
 export const MAX_BEFORE = 3;
 const BEFORE_ENTRY = /^[A-Za-z][A-Za-z0-9_]{0,63}@[a-z][a-z0-9_]{0,31}:under_(?:10s|1m|10m)$/;
 
-function validBefore(value: unknown): value is string[] {
-  return Array.isArray(value) && value.length >= 1 && value.length <= MAX_BEFORE
-    && value.every((entry) => typeof entry === 'string' && BEFORE_ENTRY.test(entry));
+/** The well-formed entries, the last `MAX_BEFORE` of them; a malformed one costs only itself. */
+function validBefore(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((entry) => typeof entry === 'string' && BEFORE_ENTRY.test(entry)).slice(-MAX_BEFORE) : [];
 }
 
 export type ErrorReport = Readonly<{
@@ -257,6 +238,7 @@ export function parseErrorReport(value: unknown): ErrorReport | null {
   if ('translated' in value && typeof value.translated !== 'boolean') return null;
   if ('diary' in value && !validDiary(value.diary)) return null;
   const open = 'open' in value ? parseOpen(value.open) : undefined;
+  const before = validBefore((value as { before?: unknown }).before);
   if (open === null) return null;
   const { actions, build, area, name, stack, step, tool, installed, sw, age } = value as Record<string, unknown>;
   if (typeof area !== 'string' || !AREAS.has(area)) return null;
@@ -278,7 +260,7 @@ export function parseErrorReport(value: unknown): ErrorReport | null {
     ...('diary' in value ? { diary: value.diary as string } : {}),
     ...('message' in value && validMessage(value.message) ? { message: value.message } : {}),
     ...('chain' in value && validChain(value.chain) ? { chain: Object.freeze([...value.chain]) } : {}),
-    ...('before' in value && validBefore(value.before) ? { before: Object.freeze([...value.before]) } : {}),
+    ...(before.length ? { before: Object.freeze(before) } : {}),
     actions: Object.freeze([...trail] as ActionName[]),
     area: area as ErrorArea,
     name,

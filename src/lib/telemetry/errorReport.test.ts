@@ -624,12 +624,32 @@ describe('an earlier failure on the page travels with the next report', () => {
     at(705_000);
     expect(readPageContext().before).toEqual(['TypeError@two:under_10s', 'TypeError@three:under_10s', 'TypeError@four:under_10s']);
   });
+  // Review of PDK-170: a preview failing in a loop filled all three places with itself.
+  it('a repeat of the newest failure moves it, so a loop cannot push the earlier cause out', async () => {
+    const { reportError, resetErrorReportingForTests } = await import('./errorReport.ts');
+    resetErrorReportingForTests();
+    at(1000);
+    reportError('drafts', errorAt('A.js:1:1'), 'first_cause');
+    for (let i = 0; i < 5; i++) reportError('pdf_render', unreadable(), 'render_preview_page');
+    at(40_000);
+    reportError('pdf_render', unreadable(), 'render_preview_page');
+    at(45_000);
+    expect(readPageContext().before).toEqual(['TypeError@first_cause:under_1m', 'NotReadableError@render_preview_page:under_10s']);
+  });
+  it("never names an encrypted PDF, which is the person's file, not a failure", async () => {
+    const { reportError, resetErrorReportingForTests } = await import('./errorReport.ts');
+    resetErrorReportingForTests();
+    reportError('pdf_tool_run', Object.assign(errorAt('A.js:1:1', 'Input document to `PDFDocument.load` is encrypted'), { name: 'fm' }), 'merge');
+    expect(readPageContext()).not.toHaveProperty('before');
+  });
   it('rides in the report, and a malformed one costs only itself', () => {
     const before = ['NotReadableError@render_preview_page:under_1m'];
     expect(toErrorReport('pdf_tool_run', errorAt('A.js:1:1'), 'merge_source_gone', { ...CTX, before })?.before).toEqual(before);
     const bad = toErrorReport('pdf_tool_run', errorAt('A.js:1:1'), 'merge_source_gone', { ...CTX, before: ['a file named tax.pdf'] });
     expect(bad).not.toBeNull();
     expect(bad).not.toHaveProperty('before');
+    const mixed = toErrorReport('pdf_tool_run', errorAt('A.js:1:1'), 'merge_source_gone', { ...CTX, before: ['TypeError@Bad-Step:under_1m', ...before] });
+    expect(mixed?.before).toEqual(before);
   });
 });
 

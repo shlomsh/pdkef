@@ -230,11 +230,14 @@ export function readPageContext(): PageContext {
 const earlier: [number, string][] = [];
 const BEFORE_MS = 600_000;
 
-/** Every failure handed to `reportError` but a cancellation, sent or not, so the next report can name it. */
+/** Every failure handed to `reportError` but a cancellation or an encrypted PDF, sent or not, so the next report can name it. */
 function noteEarlier(error: unknown, step: string): void {
   const name = error instanceof Error ? errorName(error) : typeof error;
-  if (IGNORED_ERROR_NAMES.has(name)) return;
-  earlier.push([performance.now(), `${name}@${step}`]);
+  if (IGNORED_ERROR_NAMES.has(name) || (error instanceof Error && isPdfLibEncryptedError(error))) return;
+  const sign = `${name}@${step}`;
+  // A repeat of the newest moves it, so a failure in a loop cannot push an earlier cause out.
+  if (earlier[earlier.length - 1]?.[1] === sign) earlier.pop();
+  earlier.push([performance.now(), sign]);
   if (earlier.length > MAX_BEFORE) earlier.shift();
 }
 
