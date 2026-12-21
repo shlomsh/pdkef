@@ -8,7 +8,6 @@ const fixture = (name: string) => {
   return new File([bytes], name, { type: 'application/pdf' });
 };
 
-// oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file moved on disk after it was added. The browser keeps the File object and fails the read.
 class GoneFile extends File {
   constructor(private readonly errorName: string) {
     super(['x'], 'gone.pdf', { type: 'application/pdf' });
@@ -28,7 +27,6 @@ describe('a source file that moved or changed on disk', () => {
   });
 
   it('keeps any other read failure unreadable', async () => {
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a read failing for another reason than a gone file
     class BrokenFile extends File {
       override arrayBuffer(): Promise<ArrayBuffer> {
         return Promise.reject(new TypeError('x'));

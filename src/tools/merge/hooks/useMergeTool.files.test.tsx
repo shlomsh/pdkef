@@ -56,7 +56,6 @@ class UnreadableLater extends File {
   }
 }
 
-// oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file moved on disk after it was added
 class MovedLater extends File {
   gone: 'NotFoundError' | 'NotReadableError' | null = null;
 

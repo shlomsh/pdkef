@@ -19,6 +19,7 @@ vi.mock('#lib/pdf/renderPage.js', { spy: true });
 import { readPageInk } from '../hooks/readInkBounds.ts';
 import { sketchBands } from '#editor/geometry/sketchStroke.ts';
 import { renderPageToCanvas } from '#lib/pdf/renderPage.js';
+import '#editor/geometry/hatchStroke.ts';
 
 const band = { left: 0, top: 0, width: 100, height: 100 };
 const elements: EditorElement[] = [

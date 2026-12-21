@@ -19,7 +19,6 @@ function stubCaches(records: Record<string, unknown>) {
       store.set(req.url, JSON.parse(await res.text()));
     },
   };
-  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no Cache Storage
   Object.defineProperty(globalThis, 'caches', { configurable: true, value: { open: async () => cache } });
   return store;
 }

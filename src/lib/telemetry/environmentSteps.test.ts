@@ -9,7 +9,6 @@ const touched: string[] = [];
 
 function stub(name: string, value: unknown) {
   touched.push(name);
-  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no deviceMemory, connection, storage or serviceWorker
   Object.defineProperty(navigator, name, { configurable: true, value });
 }
 const codes = () =>
@@ -28,7 +27,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   for (const name of touched.splice(0)) {
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: undoes the navigator overrides made by stub()
     Reflect.deleteProperty(navigator, name);
   }
 });

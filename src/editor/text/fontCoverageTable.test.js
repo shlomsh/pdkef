@@ -141,13 +141,12 @@ describe('fontCoverageTable is not stale', () => {
 
   it('never has a file whose ranges overlap a block its own bitmap owns', () => {
     for (const [file, bitmaps] of Object.entries(FONT_COVERAGE_BITMAPS)) {
-      bitmaps.forEach((base64, i) => {
-        if (!base64) return;
-        const [start, end] = COVERAGE_BITMAP_BLOCKS[i];
+      const owned = bitmaps.map((base64, i) => (base64 ? COVERAGE_BITMAP_BLOCKS[i] : null)).filter(Boolean);
+      for (const [start, end] of owned) {
         for (const [rangeStart, rangeEnd] of FONT_COVERAGE[file]) {
           expect(rangeStart > end || rangeEnd < start).toBe(true);
         }
-      });
+      }
     }
   });
 
@@ -164,9 +163,9 @@ describe('bitmap-encoded blocks agree with fontkit on every codepoint, not a sam
 
   it.each(bitmapFiles)('%s: every codepoint of every bitmap-encoded block matches hasGlyphForCodePoint', (file) => {
     const font = realFonts[file];
-    FONT_COVERAGE_BITMAPS[file].forEach((base64, i) => {
-      if (!base64) return;
-      const [start, end] = COVERAGE_BITMAP_BLOCKS[i];
+    const owned = FONT_COVERAGE_BITMAPS[file].map((base64, i) => (base64 ? COVERAGE_BITMAP_BLOCKS[i] : null)).filter(Boolean);
+    expect(owned.length, `${file} lists a bitmap table with no bitmap-encoded block`).toBeGreaterThan(0);
+    for (const [start, end] of owned) {
       let covered = 0;
       for (let cp = start; cp <= end; cp += 1) {
         const expected = font.hasGlyphForCodePoint(cp);
@@ -177,7 +176,7 @@ describe('bitmap-encoded blocks agree with fontkit on every codepoint, not a sam
       // an all-zero bitmap would satisfy it for a font with no Han at all.
       expect(covered).toBeGreaterThan(0);
       expect(covered).toBeLessThan(end - start + 1);
-    });
+    }
   });
 });
 
@@ -202,9 +201,9 @@ describe('fontFileHasGlyph agrees with fontkit on every font it covers', () => {
     }
   });
 
-  it.each(realFontFiles)('%s: characterSet U+FFFF sentinel is correctly excluded (the one real characterSet/hasGlyphForCodePoint disagreement)', (file) => {
+  // No bundled font's characterSet carries U+FFFF today, so the old guarded form never ran; asserted for every font, carried or not.
+  it.each(realFontFiles)('%s: U+FFFF sentinel is never covered, whether or not characterSet carries it (the one real characterSet/hasGlyphForCodePoint disagreement)', (file) => {
     const font = realFonts[file];
-    if (!font.characterSet.includes(0xffff)) return; // not every font necessarily carries the sentinel
     expect(font.hasGlyphForCodePoint(0xffff)).toBe(false);
     expect(fontFileHasGlyph(file, 0xffff)).toBe(false);
   });

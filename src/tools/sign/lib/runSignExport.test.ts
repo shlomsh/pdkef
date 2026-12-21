@@ -8,6 +8,7 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { useLatestRun, type LatestRun } from '#lib/hooks/useLatestRun.ts';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { describeSignFailure, runSignExport, type RunSignExportDeps } from './runSignExport.ts';
+import './sign.js';
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 

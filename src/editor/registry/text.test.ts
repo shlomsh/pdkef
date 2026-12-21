@@ -4,6 +4,7 @@ import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import * as fontkit from 'fontkit';
 import { embeddedFontFile } from '../text/fonts.js';
 import { applyCombWidth, applyTextPosition, applyTextResize, combWidthFloor, textDefinition } from './text.ts';
+import './textPdf.ts';
 
 describe('applyCombWidth', () => {
   const start = { left: 20, width: 30 };

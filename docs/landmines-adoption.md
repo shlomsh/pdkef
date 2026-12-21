@@ -11,7 +11,7 @@ writing another local guard.
 
 ## The trial (2026-11-18, origin/main 9f43c5d07)
 
-`oxlint@1.94.0` + `@interfere/landmines@0.1.0` (0.4.0 is installed now), recommended config, over `src scripts e2e api
+`oxlint@1.94.0` + `@interfere/landmines@0.1.0` (0.5.0 is installed now), recommended config, over `src scripts e2e api
 middleware.ts`: 30,908 findings in 2,487 files, about 3 seconds.
 
 | Rule | Hits | Verdict |
@@ -23,7 +23,7 @@ middleware.ts`: 30,908 findings in 2,487 files, about 3 seconds.
 | `no-comments` | 26,202 | **Declined.** pdkef comments carry ticket ids and the reason a guard exists, on purpose. |
 | `no-explicit-return-types` | 2,475 | **Declined.** Style choice that does not fit `checkJs` code. |
 | `test-file-names` | 188 | **Declined.** 176 are Playwright `.spec.js`, our convention. |
-| `colocated-tests` | 13 | **Adopted (LAND-05).** Ten tests whose subject the rule cannot see carry a disable line naming it; the ticket waits on upstream's colocated-tests fix (PR 33). |
+| `colocated-tests` | 13 | **Adopted (LAND-05).** Nine tests whose subject the rule cannot see carry a disable line naming it. Twelve did before 0.5.0: upstream's colocated-tests fix (PR 33) shipped in it and took two, and it no longer reports a third. |
 | `strict-msw`, `package-exports` | 0 | **On** (none then; `strict-msw` has 2 recorded sites since the MSW waves). |
 
 ### Rules new since the trial (2026-11-27, landmines 0.3.2, origin/main 4b3117dc7)
@@ -33,7 +33,7 @@ Counts over `src scripts e2e api middleware.ts`.
 | Rule | Hits | Verdict |
 | --- | --- | --- |
 | `no-shared-signal`, `no-stale-render-assertion`, `no-styling-class-assertion`, `no-clipboard-read-text`, `no-imported-mutation`, `no-self-container-query`, `no-github-scripts` | 0 | **On (LAND-06).** `no-self-container-query` also reports child variants such as `*:@md:grid`, which it should not (issue 59); we have none. |
-| `no-project-max-workers` | 1 | **Off, false positive.** It reports `vitest.config.js:119`, but Vitest 5.1 does apply a project's `maxWorkers` (`groupSpecs` passes it to `pool.setMaxWorkers`): browser projects run at 3, the root at 9. Already in issue 59. |
+| `no-project-max-workers` | 1 | **On (LAND-11).** Under 0.4.0 it reported `vitest.config.js:119`, a false positive: Vitest 5.1 does apply a project's `maxWorkers` (`groupSpecs` passes it to `pool.setMaxWorkers`). Fixed upstream in 0.5.0 (issue 59). |
 | `declared-test-inputs` | 0 | **Off.** It checks Turbo task inputs; pdkef uses Nx. |
 | `no-parameter-branch` | 7 in 6 files | **On (LAND-07).** The body computed its expected value from the case, so it mirrored the code under test; every expected value now sits in the case table. |
 | `no-elapsed-time-bound` | 6 | **On (LAND-07).** A wall-clock upper bound fails on a slow machine with no bug. All six are deliberate (a kill or an exit that is the behaviour, a hang guard, two linear-time guards, a perf budget) and keep a disable naming why. |
@@ -52,6 +52,18 @@ Same 34 rules. `no-flake-masking` now reports Playwright's raised timeouts (15 e
 `no-cold-import-in-test` reports an `import()` inside a hook (12 warm-ups, now static imports). An `allow` count may rise
 only for a file the change leaves untouched, so a rule that sees more sets its own baseline and code never does.
 
+### landmines 0.5.0 (2026-12-21, LAND-11)
+
+Taken ahead of the cooldown: a dev dependency only tests use. The cold rules now follow calls into imported
+modules (a helper that runs `git`, a function whose module lazy-loads another, an in-process `vite` build) and
+`no-conditional-expect` reads an early `if (...) return` before an `expect`: 143 new findings in 37 files, all fixed
+without a disable. Warm-ups became static imports, process starts and builds moved into a `beforeAll` per case, and
+branches became a selection asserted in full. The four project timeouts in `playwright.config.js` are in
+`no-flake-masking`'s `allow` map. Our PRs 33 and 65 shipped in it, `no-project-max-workers` is on, and 14 disables
+that matched nothing came out: three colocated-tests, one cold import already warmed, and ten `no-test-doubles` the
+rule never reported (a `File` subclass, a `navigator` property set by a variable name, `caches`, an observation-only
+spy, two on the wrong line).
+
 Oxlint's own default `correctness` rules added about 140 findings (45 unused variables, comma and
 short-circuit expressions). The ones opened were style, not bugs; they are switched off in
 `.oxlintrc.json` so the lint is landmines only.
@@ -64,12 +76,12 @@ Oxlint's built-in categories and enables only the landmines rules adopted so far
 the rule supports one. `scripts/check-ratchet-raises.mjs` treats each rule's `allow` map like
 `scripts/ratchet-limits.json`: a raised count or a new file fails, a lower one passes.
 
-Adopted so far, as `landmines/...` rules of the one 0.4.0 plugin: `no-unsignaled-poll` (LAND-01),
+Adopted so far, as `landmines/...` rules of the one 0.5.0 plugin: `no-unsignaled-poll` (LAND-01),
 `no-flake-masking` (LAND-03), `no-fixed-sleep` (LAND-02, its `allow` map includes 47 e2e sites;
 it replaced `check-e2e-sleeps`), `strict-msw`, `colocated-tests` and
 `package-exports`, `no-test-doubles` with a disable per kept line, the seven zero-hit rules of LAND-06, and
-`no-parameter-branch`, `no-elapsed-time-bound` and `no-silent-catch` (LAND-07), `no-conditional-expect` (LAND-08), and `no-cold-import-in-test` and `no-cold-start-in-test` (LAND-09). A disable of `no-test-doubles`, a
-LAND-07 rule, `no-conditional-expect` or a LAND-09 rule is one line with a reason, checked by `scripts/test-double-reasons.mjs`. Off: `no-project-max-workers` (false positive) and
+`no-parameter-branch`, `no-elapsed-time-bound` and `no-silent-catch` (LAND-07), `no-conditional-expect` (LAND-08), and `no-cold-import-in-test` and `no-cold-start-in-test` (LAND-09), and `no-project-max-workers` (LAND-11). A disable of `no-test-doubles`, a
+LAND-07 rule, `no-conditional-expect` or a LAND-09 rule is one line with a reason, checked by `scripts/test-double-reasons.mjs`. Off:
 `declared-test-inputs` (Turbo); declined: `no-comments`, `no-explicit-return-types`, `test-file-names`
 and the nine layout and style rules in the table above.
 

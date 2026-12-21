@@ -8,6 +8,7 @@ import { reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
 import { PDF_REPAIRS } from './pdfRepairs';
 import { noPagesKey, twoRoots } from '../../test/support/pdfPageTreeFixtures';
 import { pointAtLegacyWorker } from '../../test/support/realPdfjs.ts';
+import '@cantoo/pdf-lib';
 
 vi.mock('../telemetry/errorReport', { spy: true });
 vi.mock('../telemetry/maintenanceTelemetry', { spy: true });

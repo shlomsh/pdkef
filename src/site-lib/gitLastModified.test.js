@@ -28,24 +28,37 @@ describe('documentationSourceFiles', () => {
 });
 
 describe('lastModifiedFor', () => {
+  const YAML = 'src/content/content-pages/how-to-sign-a-pdf-on-mac.yaml';
+  const TEMPLATE = 'src/pages/[contentPage].astro';
+  let yaml;
+  let template;
+  let latestOfSet;
+  let guideDate;
+  let missingFile;
+  let missingSet;
+
+  beforeAll(() => {
+    yaml = gitFileLastModifiedIso(YAML);
+    template = gitFileLastModifiedIso(TEMPLATE);
+    latestOfSet = lastModifiedFor([YAML, TEMPLATE]);
+    guideDate = lastModifiedFor(documentationSourceFiles('how-to-sign-a-pdf-on-mac'));
+    missingFile = gitFileLastModifiedIso('src/does-not-exist.yaml');
+    missingSet = lastModifiedFor(['src/does-not-exist.yaml']);
+  });
+
   it('reads a real commit date for a tracked file and picks the latest of a set', () => {
-    const yaml = gitFileLastModifiedIso('src/content/content-pages/how-to-sign-a-pdf-on-mac.yaml');
-    const template = gitFileLastModifiedIso('src/pages/[contentPage].astro');
     expect(yaml).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(template).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-    expect(lastModifiedFor(['src/content/content-pages/how-to-sign-a-pdf-on-mac.yaml', 'src/pages/[contentPage].astro'])).toBe(
-      yaml > template ? yaml : template,
-    );
+    expect(latestOfSet).toBe(yaml > template ? yaml : template);
   });
 
   it('dates an English guide by its YAML commit, unmoved by a later template commit', () => {
-    const yaml = gitFileLastModifiedIso('src/content/content-pages/how-to-sign-a-pdf-on-mac.yaml');
-    expect(lastModifiedFor(documentationSourceFiles('how-to-sign-a-pdf-on-mac'))).toBe(yaml);
+    expect(guideDate).toBe(yaml);
   });
 
   it('returns null when no file has history', () => {
-    expect(gitFileLastModifiedIso('src/does-not-exist.yaml')).toBeNull();
-    expect(lastModifiedFor(['src/does-not-exist.yaml'])).toBeNull();
+    expect(missingFile).toBeNull();
+    expect(missingSet).toBeNull();
   });
 });
 
@@ -60,20 +73,14 @@ describe('lastModifiedFor', () => {
 // gives null for the identical file.
 describe('a shallow clone cannot date a file outside its window', () => {
   let shallowClone;
+  let fullCloneValue;
+  let shallowCloneOutput;
 
   beforeAll(() => {
     const repoRoot = execSync('git rev-parse --show-toplevel', { encoding: 'utf8' }).trim();
     shallowClone = fs.mkdtempSync(path.join(os.tmpdir(), 'pdkef-shallow-clone-test-'));
     execSync(`git clone --quiet --depth 1 file://${repoRoot} ${shallowClone}`, { encoding: 'utf8' });
-  });
-
-  afterAll(() => {
-    if (shallowClone) fs.rmSync(shallowClone, { recursive: true, force: true });
-  });
-
-  it('dates the guide for real in the full clone, and refuses to date it in the shallow one', () => {
-    const fullCloneValue = lastModifiedFor(documentationSourceFiles('how-to-sign-a-pdf-on-mac'));
-    expect(fullCloneValue).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    fullCloneValue = lastModifiedFor(documentationSourceFiles('how-to-sign-a-pdf-on-mac'));
 
     // Import the module by absolute file:// URL and run it with the shallow
     // clone as cwd, so its `git log` shells out against that clone's own
@@ -85,8 +92,15 @@ describe('a shallow clone cannot date a file outside its window', () => {
       `import { documentationSourceFiles, lastModifiedFor } from ${JSON.stringify(moduleUrl)};\n` +
         `console.log(JSON.stringify(lastModifiedFor(documentationSourceFiles('how-to-sign-a-pdf-on-mac'))));\n`,
     );
-    // oxlint-disable-next-line landmines/no-cold-start-in-test -- real git history (a shallow clone, merge-base --is-ancestor) is the input
-    const shallowCloneOutput = execSync(`node "${scriptFile}"`, { cwd: shallowClone, encoding: 'utf8' }).trim();
+    shallowCloneOutput = execSync(`node "${scriptFile}"`, { cwd: shallowClone, encoding: 'utf8' }).trim();
+  });
+
+  afterAll(() => {
+    if (shallowClone) fs.rmSync(shallowClone, { recursive: true, force: true });
+  });
+
+  it('dates the guide for real in the full clone, and refuses to date it in the shallow one', () => {
+    expect(fullCloneValue).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(JSON.parse(shallowCloneOutput)).toBeNull();
   });
 });
@@ -136,6 +150,10 @@ describe('gitToolEntryLastModifiedIso', () => {
       `export const tools = [\n  {\n    slug: 'alpha',\n    title: '${alpha}',\n  },\n\n  {\n    slug: 'beta',\n    title: '${beta}',\n  },\n];\n`,
     );
 
+  let alphaDate;
+  let betaDate;
+  let gammaDate;
+
   beforeAll(() => {
     repo = fs.mkdtempSync(path.join(os.tmpdir(), 'pdkef-tool-entry-test-'));
     git('init --quiet', '2026-01-01T00:00:00Z');
@@ -148,6 +166,10 @@ describe('gitToolEntryLastModifiedIso', () => {
     git('commit --quiet -am beta-only', '2026-02-01T00:00:00Z');
     write('a2', 'b2');
     git('commit --quiet -am alpha-only', '2026-03-01T00:00:00Z');
+    const opts = { file: 'tools.js', cwd: repo };
+    alphaDate = gitToolEntryLastModifiedIso('alpha', opts);
+    betaDate = gitToolEntryLastModifiedIso('beta', opts);
+    gammaDate = gitToolEntryLastModifiedIso('gamma', opts);
   });
 
   afterAll(() => {
@@ -155,13 +177,12 @@ describe('gitToolEntryLastModifiedIso', () => {
   });
 
   it("dates each entry by the last commit that touched its own lines, not the file's", () => {
-    const opts = { file: 'tools.js', cwd: repo };
-    expect(gitToolEntryLastModifiedIso('alpha', opts)).toBe('2026-03-01T00:00:00.000Z');
-    expect(gitToolEntryLastModifiedIso('beta', opts)).toBe('2026-02-01T00:00:00.000Z');
+    expect(alphaDate).toBe('2026-03-01T00:00:00.000Z');
+    expect(betaDate).toBe('2026-02-01T00:00:00.000Z');
   });
 
   it('returns null for a slug with no entry', () => {
-    expect(gitToolEntryLastModifiedIso('gamma', { file: 'tools.js', cwd: repo })).toBeNull();
+    expect(gammaDate).toBeNull();
   });
 });
 
@@ -185,6 +206,10 @@ describe('structure-only commits listed in .git-blame-ignore-revs', () => {
   const tools = (title, specifier) =>
     `import x from '${specifier}';\nexport const tools = [\n  {\n    slug: 'alpha',\n    title: '${title}',\n    icon: '${specifier}',\n  },\n];\n`;
   let refactor;
+  let heroDate;
+  let heroSetDate;
+  let entryDate;
+  let movedDate;
 
   beforeAll(() => {
     repo = fs.mkdtempSync(path.join(os.tmpdir(), 'pdkef-ignore-revs-test-'));
@@ -207,6 +232,10 @@ describe('structure-only commits listed in .git-blame-ignore-revs', () => {
     write('.git-blame-ignore-revs', `# imports use aliases\n${refactor}\n`);
     git('add .git-blame-ignore-revs');
     git('commit --quiet -m list', '2026-04-01T00:00:00Z');
+    heroDate = gitFileLastModifiedIso('home/Hero.astro', { cwd: repo });
+    heroSetDate = lastModifiedFor(['home/Hero.astro'], { cwd: repo });
+    entryDate = gitToolEntryLastModifiedIso('alpha', { file: 'tools.js', cwd: repo });
+    movedDate = gitFileLastModifiedIso('home/Moved.astro', { cwd: repo });
   });
 
   afterAll(() => {
@@ -214,18 +243,18 @@ describe('structure-only commits listed in .git-blame-ignore-revs', () => {
   });
 
   it('dates a file and a directory by the last commit before the listed one', () => {
-    expect(gitFileLastModifiedIso('home/Hero.astro', { cwd: repo })).toBe('2026-02-01T00:00:00.000Z');
-    expect(lastModifiedFor(['home/Hero.astro'], { cwd: repo })).toBe('2026-02-01T00:00:00.000Z');
+    expect(heroDate).toBe('2026-02-01T00:00:00.000Z');
+    expect(heroSetDate).toBe('2026-02-01T00:00:00.000Z');
   });
 
   it("dates a tool entry by its lines' last commit before the listed one", () => {
-    expect(gitToolEntryLastModifiedIso('alpha', { file: 'tools.js', cwd: repo })).toBe('2026-02-01T00:00:00.000Z');
+    expect(entryDate).toBe('2026-02-01T00:00:00.000Z');
   });
 
   it('keeps the date of a file that only listed commits ever touched, rather than dropping it', () => {
     // A listed commit only ever moves a date back to a real content change;
     // "no date" stays reserved for a shallow clone that cannot know.
-    expect(gitFileLastModifiedIso('home/Moved.astro', { cwd: repo })).toBe('2026-03-01T00:00:00.000Z');
+    expect(movedDate).toBe('2026-03-01T00:00:00.000Z');
   });
 });
 
@@ -238,6 +267,20 @@ describe("this repository's .git-blame-ignore-revs", () => {
       .map((line) => line.trim())
       .filter((line) => line && !line.startsWith('#'));
   const shallow = execSync('git rev-parse --is-shallow-repository', { encoding: 'utf8' }).trim() === 'true';
+  // rev -> whether it is an ancestor of HEAD; a shallow clone skips the check, so it stays empty there.
+  const isAncestor = new Map();
+
+  beforeAll(() => {
+    if (shallow) return;
+    for (const rev of listedRevs()) {
+      try {
+        execSync(`git merge-base --is-ancestor ${rev} HEAD`, { cwd: repoRoot, stdio: 'ignore' });
+        isAncestor.set(rev, true);
+      } catch {
+        isAncestor.set(rev, false);
+      }
+    }
+  });
 
   it('lists full commit hashes', () => {
     const revs = listedRevs();
@@ -247,9 +290,6 @@ describe("this repository's .git-blame-ignore-revs", () => {
 
   // A rebase rewrites a listed hash, and a stale one silently stops working.
   it.skipIf(shallow)('names only commits that exist in this history', () => {
-    for (const rev of listedRevs()) {
-      // oxlint-disable-next-line landmines/no-cold-start-in-test -- real git history (a shallow clone, merge-base --is-ancestor) is the input
-      expect(() => execSync(`git merge-base --is-ancestor ${rev} HEAD`, { cwd: repoRoot, stdio: 'ignore' }), rev).not.toThrow();
-    }
+    for (const rev of listedRevs()) expect(isAncestor.get(rev), rev).toBe(true);
   });
 });

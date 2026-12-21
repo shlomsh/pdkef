@@ -1,4 +1,3 @@
-// oxlint-disable landmines/colocated-tests -- the subject is every tool folder that opens a file through the shared session; a lib test may not import tools (module-boundaries rule 6)
 import { expect, it } from 'vitest';
 
 const sources = import.meta.glob(['/src/tools/*/**/*.{ts,tsx}', '!**/*.test.*', '!**/e2e/**'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;

@@ -11,6 +11,8 @@ import { reportMaintenanceEvent } from '#lib/telemetry/maintenanceTelemetry.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { buildDeletePreviewPage, deleteObjectsFromPdf, listDeletableObjects, openPreviewSource } from './deleteObjects.js';
 import { readDetails } from './details/readDetails.ts';
+import '#lib/pdf/openPdfDoc.ts';
+import './documentTraces.js';
 
 beforeAll(() => pointAtLegacyWorker(pdfjs));
 beforeEach(() => vi.mocked(reportMaintenanceEvent).mockClear());

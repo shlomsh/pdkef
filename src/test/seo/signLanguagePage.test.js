@@ -97,7 +97,7 @@ describe('SEO-18 language table matches the generated font-coverage data', () =>
 
     it(`"${label}"'s font column names only fonts that fully cover it`, () => {
       const key = keyForLabel(label);
-      if (!key) return; // already failed above; don't double-report
+      expect(key, `"${label}" does not resolve to any LANGUAGE_COVERAGE entry`).toBeDefined();
       const fullFamilies = LANGUAGE_COVERAGE[key].full.map((f) => f.family);
       const mentioned = familiesMentionedIn(row[fontColumn]);
       expect(mentioned.length, `no known font family found in "${row[fontColumn]}" for "${label}"`).toBeGreaterThan(0);
@@ -112,7 +112,7 @@ describe('SEO-18 language table matches the generated font-coverage data', () =>
     if (handwritingColumn >= 0) {
       it(`"${label}"'s handwriting column names only fonts that fully cover it`, () => {
         const key = keyForLabel(label);
-        if (!key) return;
+        expect(key, `"${label}" does not resolve to any LANGUAGE_COVERAGE entry`).toBeDefined();
         const fullFamilies = LANGUAGE_COVERAGE[key].full.map((f) => f.family);
         for (const family of familiesMentionedIn(row[handwritingColumn])) {
           expect(

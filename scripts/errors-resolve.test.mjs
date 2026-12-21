@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { buildMissMessage, candidateShas, clipLine, mapFrame, matchChunks, onlyStable, parseArgs, parseFrame, parseFrames, searchCommits, wrapperConfigText } from './errors-resolve.mjs';
 
 describe('parseFrame', () => {
@@ -73,44 +73,51 @@ describe('parseArgs --build', () => {
 
 describe('candidateShas', () => {
   const full = 'abcdef1' + '0'.repeat(33);
-  it('resolves one full sha for --build, with no first-parent limit', () => {
-    const calls = [];
-    const git = (...args) => { calls.push(args); return full; };
-    expect(candidateShas({ build: 'abcdef1', from: 'origin/main', max: 40 }, git)).toEqual({ shas: [full] });
-    expect(calls).toEqual([['rev-parse', '--verify', 'abcdef1^{commit}']]);
-  });
-  it('fetches once on an unknown sha, then retries', () => {
-    const calls = [];
+  const arg = { build: 'abcdef1', from: 'origin/main', max: 40 };
+  let one;
+  let retry;
+  let unknown;
+  let ambiguous;
+  let listed;
+  beforeAll(() => {
+    one = { calls: [] };
+    one.result = candidateShas(arg, (...args) => { one.calls.push(args); return full; });
     let fetched = false;
-    const git = (...args) => {
-      calls.push(args);
+    retry = { calls: [] };
+    retry.result = candidateShas(arg, (...args) => {
+      retry.calls.push(args);
       if (args[0] === 'fetch') { fetched = true; return ''; }
       if (!fetched) throw new Error('unknown');
       return full;
-    };
-    expect(candidateShas({ build: 'abcdef1', from: 'origin/main', max: 40 }, git)).toEqual({ shas: [full] });
-    expect(calls.filter((c) => c[0] === 'fetch')).toEqual([['fetch', 'origin']]);
+    });
+    unknown = { calls: [] };
+    unknown.result = candidateShas(arg, (...args) => { unknown.calls.push(args); throw new Error('unknown'); });
+    ambiguous = { calls: [] };
+    ambiguous.result = candidateShas(arg, (...args) => { ambiguous.calls.push(args); throw new Error('error: short object ID abcdef1 is ambiguous'); });
+    listed = { calls: [] };
+    listed.result = candidateShas({ build: null, from: 'drill', max: 7 }, (...args) => { listed.calls.push(args); return 'a1\nb2\n\nc3'; });
+  });
+  it('resolves one full sha for --build, with no first-parent limit', () => {
+    expect(one.result).toEqual({ shas: [full] });
+    expect(one.calls).toEqual([['rev-parse', '--verify', 'abcdef1^{commit}']]);
+  });
+  it('fetches once on an unknown sha, then retries', () => {
+    expect(retry.result).toEqual({ shas: [full] });
+    expect(retry.calls.filter((c) => c[0] === 'fetch')).toEqual([['fetch', 'origin']]);
   });
   it('errors when the commit is still unknown after one fetch', () => {
-    const calls = [];
-    const git = (...args) => { calls.push(args); throw new Error('unknown'); };
-    expect(candidateShas({ build: 'abcdef1', from: 'origin/main', max: 40 }, git)).toEqual({ error: 'commit abcdef1 is not in this repository (git fetch origin?)' });
-    expect(calls.filter((c) => c[0] === 'fetch')).toHaveLength(1);
-    expect(calls.filter((c) => c[0] === 'rev-parse')).toHaveLength(2);
+    expect(unknown.result).toEqual({ error: 'commit abcdef1 is not in this repository (git fetch origin?)' });
+    expect(unknown.calls.filter((c) => c[0] === 'fetch')).toHaveLength(1);
+    expect(unknown.calls.filter((c) => c[0] === 'rev-parse')).toHaveLength(2);
   });
   it('says an ambiguous short sha is ambiguous, without a pointless fetch', () => {
-    const calls = [];
-    const git = (...args) => { calls.push(args); throw new Error('error: short object ID abcdef1 is ambiguous'); };
-    const r = candidateShas({ build: 'abcdef1', from: 'origin/main', max: 40 }, git);
-    expect(r.error).toContain('abcdef1 is ambiguous');
-    expect(r.error).toContain('more characters');
-    expect(calls.filter((c) => c[0] === 'fetch')).toHaveLength(0);
+    expect(ambiguous.result.error).toContain('abcdef1 is ambiguous');
+    expect(ambiguous.result.error).toContain('more characters');
+    expect(ambiguous.calls.filter((c) => c[0] === 'fetch')).toHaveLength(0);
   });
   it('without --build keeps the first-parent list and respects max', () => {
-    const calls = [];
-    const git = (...args) => { calls.push(args); return 'a1\nb2\n\nc3'; };
-    expect(candidateShas({ build: null, from: 'drill', max: 7 }, git)).toEqual({ shas: ['a1', 'b2', 'c3'] });
-    expect(calls).toEqual([['rev-list', '--first-parent', '-n', '7', 'drill']]);
+    expect(listed.result).toEqual({ shas: ['a1', 'b2', 'c3'] });
+    expect(listed.calls).toEqual([['rev-list', '--first-parent', '-n', '7', 'drill']]);
   });
 });
 

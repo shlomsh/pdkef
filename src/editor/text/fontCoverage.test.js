@@ -204,10 +204,17 @@ describe('covers is not vacuous', () => {
  * assertion below keep that list honest.
  */
 describe('W5: every (family, weight, style) the picker could offer has a real file', () => {
-  it.each(CATALOGUE.flatMap((family) => STYLE_COMBOS.map(([weight, style]) => [family, weight, style])))(
+  // The picker disables a face with no real file - nothing offered, nothing to check - so only offered faces are selected.
+  const offered = CATALOGUE.flatMap((family) => STYLE_COMBOS.map(([weight, style]) => [family, weight, style]))
+    .filter(([family, weight, style]) => hasRealFace(family, weight, style));
+
+  it('offers at least one face, so the check below is not vacuous', () => {
+    expect(offered.length).toBeGreaterThan(0);
+  });
+
+  it.each(offered)(
     '%s bold=%s italic=%s',
     (family, weight, style) => {
-      if (!hasRealFace(family, weight, style)) return; // the picker disables it - nothing offered, nothing to check
       const file = requestedFontFile(family, weight, style);
       expect(existsSync(join(FONT_DIR, file))).toBe(true);
     }
@@ -234,20 +241,14 @@ describe('resolveFontSubstitution: every outcome is either a real cover or an ho
     ['Greek in a handwriting font', 'Pacifico', 'Ελλάδα'],
   ];
 
+  // Case 2 (left alone) or case 3 (substituted) is a real pick. Case 4: nothing the resolver could offer
+  // covers the whole string, so it kept the requested family, and every catalogue family genuinely fails to
+  // cover the text too. Anything else is a silent third outcome instead of the honest refusal the rule promises.
   it.each(CASES)('%s', (_label, family, text) => {
     const { family: resolved } = resolveFontSubstitution(family, text);
-    if (reallyCovers(resolved, text)) {
-      // Case 2 (left alone) or case 3 (substituted): either way, a real pick.
-      return;
-    }
-    // Case 4: nothing the resolver could offer covers the whole string, so it
-    // kept the requested family. Verify that honestly - every catalogue
-    // family must genuinely fail to cover the text too, or this would be a
-    // silent third outcome instead of the honest refusal the rule promises.
-    expect(resolved).toBe(family);
-    for (const badFamily of CATALOGUE) {
-      expect(reallyCovers(badFamily, text)).toBe(false);
-    }
+    const realPick = reallyCovers(resolved, text);
+    const honestRefusal = resolved === family && CATALOGUE.every((other) => !reallyCovers(other, text));
+    expect({ realPick, honestRefusal }).not.toEqual({ realPick: false, honestRefusal: false });
   });
 });
 

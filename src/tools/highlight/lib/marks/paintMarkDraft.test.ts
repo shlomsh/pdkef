@@ -6,6 +6,7 @@ import { hatchPathD } from '#editor/geometry/hatchInk.ts';
 import { _resetForTest, hatchIfLoaded, loadHatch } from '../outline/hatchLoader.ts';
 import { sketchMark, bandRectsPts } from '#editor-ui/highlight/HighlightNode.tsx';
 import type { HighlightElement } from '#editor/model/editorModel.ts';
+import '#editor/geometry/hatchStroke.ts';
 
 const bands = [{ left: 0, top: 10, width: 100, height: 40 }, { left: 5, top: 60, width: 90, height: 30 }];
 const box = { width: 200, height: 20 };

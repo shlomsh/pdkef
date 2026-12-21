@@ -1,10 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { reasonProblems, repoReasonProblems } from './test-double-reasons.mjs';
 
 const ok = '  // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no camera to refuse a photo';
 
 describe('test double reasons', () => {
+  let repoProblems;
+  beforeAll(() => {
+    repoProblems = repoReasonProblems(fileURLToPath(new URL('..', import.meta.url)));
+  });
+
   it('passes a per-line disable that gives its reason', () => {
     expect(reasonProblems('a.test.ts', `${ok}\n  vi.fn();`)).toEqual([]);
   });
@@ -60,6 +65,6 @@ describe('test double reasons', () => {
   });
 
   it('finds none in the repository', () => {
-    expect(repoReasonProblems(fileURLToPath(new URL('..', import.meta.url)))).toEqual([]);
+    expect(repoProblems).toEqual([]);
   });
 });

@@ -251,11 +251,12 @@ describe('traceSides', () => {
     const pins: Pins = [[], [], [], [{ k: 4, at: { x: 115 / W, y: 493.75 / H } }]];
     const left = traceSides(flatImage(), quad, pins)[3].map(px);
     expect(Math.abs(left[4].x - 115)).toBeLessThanOrEqual(1);
-    left.forEach((p, k) => {
-      if (k === 4) return;
+    const others = left.filter((_, k) => k !== 4);
+    expect(others.length).toBe(left.length - 1);
+    for (const p of others) {
       expect(p.x).toBeGreaterThanOrEqual(100 - 0.5);
       expect(p.x).toBeLessThanOrEqual(115 + 0.5);
-    });
+    }
   });
 
   // Protects jumps being charged, not forbidden: two far-apart pins on one side are both honoured.

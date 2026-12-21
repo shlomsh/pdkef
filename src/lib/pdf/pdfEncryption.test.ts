@@ -69,7 +69,6 @@ describe('probeEncryption when pdf.js never answers', () => {
 
   it('keeps waiting while the loading task reports progress, however long the open takes', async () => {
     vi.useFakeTimers();
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a real open of a slow file cannot be made to take minutes; this drives the loading task's onProgress on a fake clock.
     const task: { promise: Promise<unknown>; destroy: () => Promise<void>; onProgress?: (p: unknown) => void } = {
       promise: new Promise((resolve) => {
         setTimeout(() => resolve({ getPermissions: async () => null, destroy: async () => {} }), 180_000);

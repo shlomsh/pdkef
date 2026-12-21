@@ -55,6 +55,9 @@ describe('scanRepo only scans files git knows about', () => {
 
   let rootA;
   let rootB;
+  let deadBefore;
+  let deadAfter;
+  let deadInB;
   beforeAll(() => {
     rootA = makeRepo();
     put(rootA, '.claude/agents/impeccable-applier.md', 'cites `src/App.jsx`\n');
@@ -64,6 +67,10 @@ describe('scanRepo only scans files git knows about', () => {
     put(rootB, 'src/real/a.ts', 'export {};\n');
     put(rootB, 'docs/cites.md', 'dir `src/real/`, file `src/real/a.ts`, local `.claude/skills/impeccable/reference/live.md`\n');
     git(rootB, 'add', 'src/real/a.ts', 'docs/cites.md');
+    deadBefore = deadIn(rootA);
+    put(rootA, 'docs/new-note.md', 'cites `src/missing-new.ts`\n');
+    deadAfter = deadIn(rootA);
+    deadInB = scanRepo(rootB).filter((d) => d.file === 'docs/cites.md').map((d) => d.path);
   });
   afterAll(() => {
     rmSync(rootA, { recursive: true, force: true });
@@ -71,13 +78,11 @@ describe('scanRepo only scans files git knows about', () => {
   });
 
   it('flags a tracked file, skips a gitignored one, still flags an untracked unignored one', () => {
-    expect(deadIn(rootA)).toEqual(['.claude/agents/implementer.md']);
-    put(rootA, 'docs/new-note.md', 'cites `src/missing-new.ts`\n');
-    expect(deadIn(rootA)).toEqual(['.claude/agents/implementer.md', 'docs/new-note.md']);
+    expect(deadBefore).toEqual(['.claude/agents/implementer.md']);
+    expect(deadAfter).toEqual(['.claude/agents/implementer.md', 'docs/new-note.md']);
   });
 
   it('judges a cited path by the same git-known set, so a gitignored-only target is dead as on CI', () => {
-    const dead = scanRepo(rootB).filter((d) => d.file === 'docs/cites.md').map((d) => d.path);
-    expect(dead).toEqual(['.claude/skills/impeccable/reference/live.md']);
+    expect(deadInB).toEqual(['.claude/skills/impeccable/reference/live.md']);
   });
 });

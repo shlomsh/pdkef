@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { build } from 'vite';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import astroConfig from '../astro.config.mjs';
 import { assetFileName, cssAssetKeys, stableChunkNames } from './stableNames.mjs';
 
@@ -48,12 +48,17 @@ async function buildFixture(css, edits = {}) {
 }
 
 describe('a CSS Module edit (MEM-26)', () => {
-  it('changes only the CSS file that holds it', async () => {
+  let diff;
+  beforeAll(async () => {
     const before = await buildFixture(FIXTURE['panel.module.css']);
     const after = await buildFixture(EDITED_CSS);
     const renamed = [...after.keys()].filter((name) => !before.has(name));
     const changed = [...after.keys()].filter((name) => before.has(name) && before.get(name) !== after.get(name));
-    expect({ renamed, changed }).toEqual({ renamed: [], changed: [expect.stringMatching(/^shared\/panel-[0-9a-f]{6}\.css$/)] });
+    diff = { renamed, changed };
+  });
+
+  it('changes only the CSS file that holds it', () => {
+    expect(diff).toEqual({ renamed: [], changed: [expect.stringMatching(/^shared\/panel-[0-9a-f]{6}\.css$/)] });
   });
 
   it('keeps class names unique per file', () => {
@@ -76,18 +81,32 @@ describe('assetFileName', () => {
 });
 
 // Keep the fixture honest: the edited CSS must really reach the build.
-it('the fixture edit reaches the CSS output', async () => {
-  const after = await buildFixture(EDITED_CSS);
-  expect([...after.values()].some((text) => text.includes('2rem'))).toBe(true);
-  expect(readFileSync(path.join(root, 'panel.module.css'), 'utf8')).toBe(EDITED_CSS);
+describe('the fixture edit', () => {
+  let after;
+  let onDisk;
+  beforeAll(async () => {
+    after = await buildFixture(EDITED_CSS);
+    onDisk = readFileSync(path.join(root, 'panel.module.css'), 'utf8');
+  });
+
+  it('reaches the CSS output', () => {
+    expect([...after.values()].some((text) => text.includes('2rem'))).toBe(true);
+    expect(onDisk).toBe(EDITED_CSS);
+  });
 });
 
 describe('an edit inside a shared module (MEM-31)', () => {
-  it('changes that module\'s chunk and renames no chunk that imports it', async () => {
+  let renamed;
+  let changed;
+  let after;
+  beforeAll(async () => {
     const before = await buildFixture(FIXTURE['panel.module.css']);
-    const after = await buildFixture(FIXTURE['panel.module.css'], { 'leaf.js': 'export const leaf = () => 2;\n' });
-    const renamed = [...after.keys()].filter((name) => !before.has(name));
-    const changed = [...after.keys()].filter((name) => before.has(name) && before.get(name) !== after.get(name));
+    after = await buildFixture(FIXTURE['panel.module.css'], { 'leaf.js': 'export const leaf = () => 2;\n' });
+    renamed = [...after.keys()].filter((name) => !before.has(name));
+    changed = [...after.keys()].filter((name) => before.has(name) && before.get(name) !== after.get(name));
+  });
+
+  it('changes that module\'s chunk and renames no chunk that imports it', () => {
     expect(renamed).toEqual([]);
     expect(changed).toHaveLength(1);
     expect(changed[0]).toMatch(/^(?:shared|site)\//);

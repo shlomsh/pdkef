@@ -219,23 +219,28 @@ describe.each(OPENED)('$name with a PDF opened on the shared page workspace', ({
     expect(isSkipped(2)).toBe(false);
     expect(heading().textContent).not.toContain('skipped');
     expectRange('1-5');
-
-    if (!hasField) return;
-    // Typing a range skips the other pages, as one Undo step.
-    await type('2-3');
-    expect(skipped()).toEqual([true, false, false, true, true]);
-    expect(heading().textContent).toContain(`2 ${noun}`);
-    await undo();
-    expect(skipped()).toEqual([false, false, false, false, false]);
-    expect(rangeField().value).toBe('1-5');
-
-    // An out-of-range page keeps the selection and shows the error.
-    await click(skipButton(1));
-    await type('99');
-    expect(root().querySelector('[role="alert"]')!.textContent).toContain('99');
-    expect(isSkipped(1)).toBe(true);
-    expect(isSkipped(2)).toBe(false);
-    await type('1-');
-    expect(root().querySelector('[role="alert"]')).toBeNull();
   });
+
+  // Edit Pages has no range field, so this case exists only for the tools that do.
+  if (hasField) {
+    it('typing a range skips the other pages as one Undo step, and an out-of-range page shows the error', async () => {
+      await open();
+      // Typing a range skips the other pages, as one Undo step.
+      await type('2-3');
+      expect(skipped()).toEqual([true, false, false, true, true]);
+      expect(heading().textContent).toContain(`2 ${noun}`);
+      await undo();
+      expect(skipped()).toEqual([false, false, false, false, false]);
+      expect(rangeField().value).toBe('1-5');
+
+      // An out-of-range page keeps the selection and shows the error.
+      await click(skipButton(1));
+      await type('99');
+      expect(root().querySelector('[role="alert"]')!.textContent).toContain('99');
+      expect(isSkipped(1)).toBe(true);
+      expect(isSkipped(2)).toBe(false);
+      await type('1-');
+      expect(root().querySelector('[role="alert"]')).toBeNull();
+    });
+  }
 });

@@ -199,6 +199,10 @@ describe('CLI --head (a fixed commit range, the Vercel ignoreCommand form)', () 
     return out.join('\n').trim();
   };
   let cli;
+  let docsOnly;
+  let srcTouched;
+  let badHead;
+  let emptyBase;
 
   beforeAll(() => {
     repo = mkdtempSync(join(tmpdir(), 'change-scope-'));
@@ -222,6 +226,10 @@ describe('CLI --head (a fixed commit range, the Vercel ignoreCommand form)', () 
     // dirty tree and untracked file must not leak into a fixed range
     writeFileSync(join(repo, 'untracked.js'), '1');
     cli = spawnSync(process.execPath, [fileURLToPath(new URL('./change-scope.mjs', import.meta.url)), '--base', first, '--head', docsCommit], { cwd: repo, encoding: 'utf8' });
+    docsOnly = verdict(['--base', first, '--head', docsCommit]);
+    srcTouched = verdict(['--base', docsCommit, '--head', srcCommit]);
+    badHead = verdict(['--base', first, '--head', 'no-such-ref']);
+    emptyBase = verdict(['--base', '', '--head', 'HEAD']);
   });
 
   it('the real CLI prints docs_only=true on stdout and exits 0', () => {
@@ -232,19 +240,19 @@ describe('CLI --head (a fixed commit range, the Vercel ignoreCommand form)', () 
   afterAll(() => rmSync(repo, { recursive: true, force: true }));
 
   it('is docs_only=true for a docs-only range, ignoring untracked files', () => {
-    expect(verdict(['--base', first, '--head', docsCommit])).toBe('docs_only=true');
+    expect(docsOnly).toBe('docs_only=true');
   });
 
   it('is docs_only=false when the range touches src/', () => {
-    expect(verdict(['--base', docsCommit, '--head', srcCommit])).toBe('docs_only=false');
+    expect(srcTouched).toBe('docs_only=false');
   });
 
   it('fails open when --head does not resolve', () => {
-    expect(verdict(['--base', first, '--head', 'no-such-ref'])).toBe('docs_only=false');
+    expect(badHead).toBe('docs_only=false');
   });
 
   it('fails open on an empty base', () => {
-    expect(verdict(['--base', '', '--head', 'HEAD'])).toBe('docs_only=false');
+    expect(emptyBase).toBe('docs_only=false');
   });
 });
 

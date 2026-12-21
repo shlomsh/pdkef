@@ -18,6 +18,7 @@ import {
   shouldCheckForUpdate,
   startAppUpdates,
 } from './appUpdate';
+import './swInstallReport.ts';
 
 type Listener = (event: any) => void;
 

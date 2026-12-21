@@ -122,6 +122,7 @@ describe('ratchet comparison (ARCH-61)', () => {
 
 describe('listSourceFiles', () => {
   let dir;
+  let listed;
   beforeAll(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unused-exports-'));
     const git = (...a) => execFileSync('git', a, { cwd: dir });
@@ -132,12 +133,13 @@ describe('listSourceFiles', () => {
     git('add', '.gitignore', 'src/tracked.ts');
     fs.writeFileSync(path.join(dir, 'src/fresh.ts'), 'export const b = 1;\n');
     fs.writeFileSync(path.join(dir, 'src/ignored.ts'), 'export const c = 1;\n');
+    listed = listSourceFiles(dir).sort();
   });
   afterAll(() => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
   it('lists a new untracked file, but not an ignored one', () => {
-    expect(listSourceFiles(dir).sort()).toEqual(['src/fresh.ts', 'src/tracked.ts']);
+    expect(listed).toEqual(['src/fresh.ts', 'src/tracked.ts']);
   });
 });

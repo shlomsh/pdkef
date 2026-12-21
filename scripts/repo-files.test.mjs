@@ -2,18 +2,20 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { repoFiles } from './repo-files.mjs';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 
 describe('repoFiles', () => {
   let root;
+  let all;
+  let narrowed;
   const write = (file, text = '') => {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
   };
-  beforeEach(() => {
+  beforeAll(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'repo-files-'));
     execFileSync('git', ['init', '-q'], { cwd: root });
     write('.gitignore', 'local/\n');
@@ -22,15 +24,17 @@ describe('repoFiles', () => {
     write('e2e/new.spec.js');
     write('other/new.txt');
     write('local/ignored.spec.js');
+    all = [...repoFiles(root)].sort();
+    narrowed = [...repoFiles(root, 'e2e')].sort();
   });
-  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+  afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
   it('holds what git tracks and new files, never ignored ones', () => {
-    expect([...repoFiles(root)].sort()).toEqual(['.gitignore', 'e2e/new.spec.js', 'e2e/tracked.spec.js', 'other/new.txt']);
+    expect(all).toEqual(['.gitignore', 'e2e/new.spec.js', 'e2e/tracked.spec.js', 'other/new.txt']);
   });
 
   it('narrows to the paths asked for', () => {
-    expect([...repoFiles(root, 'e2e')].sort()).toEqual(['e2e/new.spec.js', 'e2e/tracked.spec.js']);
+    expect(narrowed).toEqual(['e2e/new.spec.js', 'e2e/tracked.spec.js']);
   });
 });
 

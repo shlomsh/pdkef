@@ -33,6 +33,7 @@
           "e2e/handoff/reload-mid-arrival.spec.js": 1,
           "e2e/offline/offline-workflows.spec.js": 2,
           "e2e/tool-hero-first-screen.spec.js": 2,
+          "playwright.config.js": 4,
           "scripts/vitest-worker-watchdog.test.mjs": 5,
           "src/test/cross-tool/draftCheckingPlaceholder.test.tsx": 2,
           "src/tools/merge/e2e/merge-saved-work-restore-acceptance.spec.js": 1,
@@ -113,6 +114,7 @@
     "landmines/no-cold-import-in-test": "error",
     "landmines/no-cold-start-in-test": "error",
     "landmines/no-conditional-expect": "error",
+    "landmines/no-project-max-workers": "error",
     "landmines/declared-test-inputs": "off",
     "no-restricted-imports": [
       "error",

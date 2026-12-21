@@ -1,4 +1,3 @@
-// oxlint-disable landmines/colocated-tests -- the subject is the report contract with api/report.ts (landmines PR 33)
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
 import { http, HttpResponse } from 'msw';

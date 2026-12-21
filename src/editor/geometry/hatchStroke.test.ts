@@ -52,13 +52,12 @@ describe('READ-14: hatchOps', () => {
   it('never leaves a speck: no stroke is shorter than a point', () => {
     const ops = hatchOps(one, seed);
     expect(ops.filter((op) => op[0] === 'M').length).toBeGreaterThan(0);
-    ops.forEach((op, i) => {
-      if (op[0] !== 'M') return;
-      const c = ops[i + 1];
+    const moves = ops.map((op, i) => [op, ops[i + 1]] as const).filter(([op]) => op[0] === 'M');
+    for (const [op, c] of moves) {
       expect(c[0]).toBe('C');
-      assert(c[0] === 'C');
+      assert(op[0] === 'M' && c[0] === 'C');
       expect(Math.hypot(c[5] - op[1], c[6] - op[2])).toBeGreaterThan(1);
-    });
+    }
   });
 
   it('slants the strokes the way a right hand shades: up and to the right', () => {

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import astroConfig from '../astro.config.mjs';
 import {
   GUARD_ERROR,
@@ -138,47 +138,72 @@ function mix(sharedText, lateFile) {
 const read = (dir, file) => readFileSync(path.join(dir, file), 'utf8');
 
 describe('a lazy chunk beside the other build’s shared chunk', () => {
-  it('evaluates beside its own build’s shared chunk', async () => {
-    const a = await buildFixture('a', SHARED_A);
-    // oxlint-disable-next-line landmines/no-cold-start-in-test -- built chunks must link in plain Node, because the vitest transform turns a missing named import into undefined
-    expect(evaluate(a, 'shared/late.js')).toBe('OK [2,4]');
+  // Each case builds and evaluates in its own beforeAll, so its test asserts on the result only.
+  describe('beside its own build', () => {
+    let own;
+    beforeAll(async () => {
+      own = evaluate(await buildFixture('a', SHARED_A), 'shared/late.js');
+    });
+    it('evaluates beside its own build’s shared chunk', () => {
+      expect(own).toBe('OK [2,4]');
+    });
   });
 
-  it('fails to evaluate beside the other build’s shared chunk, instead of binding the wrong names', async () => {
-    const a = await buildFixture('a2', SHARED_A);
-    const b = await buildFixture('b2', SHARED_B, PAGE_B_B);
-    // the new lazy chunk beside the old shared chunk (the deployed-while-open case), and the other way round
-    // oxlint-disable-next-line landmines/no-cold-start-in-test -- built chunks must link in plain Node, because the vitest transform turns a missing named import into undefined
-    expect(evaluate(mix(read(a, 'shared/shared.js'), path.join(b, 'shared/late.js')), 'shared/late.js')).toContain(`ERR Error: ${GUARD_ERROR} late`);
-    // oxlint-disable-next-line landmines/no-cold-start-in-test -- built chunks must link in plain Node, because the vitest transform turns a missing named import into undefined
-    expect(evaluate(mix(read(b, 'shared/shared.js'), path.join(a, 'shared/late.js')), 'shared/late.js')).toContain(`ERR Error: ${GUARD_ERROR} late`);
+  describe('beside the other build', () => {
+    let oldShared;
+    let newShared;
+    beforeAll(async () => {
+      const a = await buildFixture('a2', SHARED_A);
+      const b = await buildFixture('b2', SHARED_B, PAGE_B_B);
+      // the new lazy chunk beside the old shared chunk (the deployed-while-open case), and the other way round
+      oldShared = evaluate(mix(read(a, 'shared/shared.js'), path.join(b, 'shared/late.js')), 'shared/late.js');
+      newShared = evaluate(mix(read(b, 'shared/shared.js'), path.join(a, 'shared/late.js')), 'shared/late.js');
+    });
+    it('fails to evaluate beside the other build’s shared chunk, instead of binding the wrong names', () => {
+      expect(oldShared).toContain(`ERR Error: ${GUARD_ERROR} late`);
+      expect(newShared).toContain(`ERR Error: ${GUARD_ERROR} late`);
+    });
   });
 
-  it('keeps a lazy chunk’s bytes the same while the interface it imports is the same', async () => {
-    const one = await buildFixture('c1', SHARED_A);
-    const two = await buildFixture('c2', SHARED_A.replace('x + 1', 'x + 1 + 0'));
-    // an edit inside a function body does not change the export table, so the late chunk is byte-identical
-    expect(read(two, 'shared/late.js')).toBe(read(one, 'shared/late.js'));
-    expect(read(two, 'shared/shared.js')).not.toBe(read(one, 'shared/shared.js'));
+  describe('an edit inside a function body', () => {
+    let one;
+    let two;
+    beforeAll(async () => {
+      one = await buildFixture('c1', SHARED_A);
+      two = await buildFixture('c2', SHARED_A.replace('x + 1', 'x + 1 + 0'));
+    });
+    it('keeps a lazy chunk’s bytes the same while the interface it imports is the same', () => {
+      // an edit inside a function body does not change the export table, so the late chunk is byte-identical
+      expect(read(two, 'shared/late.js')).toBe(read(one, 'shared/late.js'));
+      expect(read(two, 'shared/shared.js')).not.toBe(read(one, 'shared/shared.js'));
+    });
   });
 
-  it('a pre-guard shared chunk (no guard export) fails to link, a failure chunkReload also recognises', async () => {
-    const b = await buildFixture('b3', SHARED_B, PAGE_B_B);
-    const dir = mix('export const first = (x) => x;\nexport const second = (x) => x;\n', path.join(b, 'shared/late.js'));
-    // oxlint-disable-next-line landmines/no-cold-start-in-test -- built chunks must link in plain Node, because the vitest transform turns a missing named import into undefined
-    expect(evaluate(dir, 'shared/late.js')).toMatch(new RegExp(`^ERR SyntaxError: .*${GUARD_EXPORT}`));
+  describe('a pre-guard shared chunk', () => {
+    let preGuard;
+    beforeAll(async () => {
+      const b = await buildFixture('b3', SHARED_B, PAGE_B_B);
+      preGuard = evaluate(mix('export const first = (x) => x;\nexport const second = (x) => x;\n', path.join(b, 'shared/late.js')), 'shared/late.js');
+    });
+    it('a pre-guard shared chunk (no guard export) fails to link, a failure chunkReload also recognises', () => {
+      expect(preGuard).toMatch(new RegExp(`^ERR SyntaxError: .*${GUARD_EXPORT}`));
+    });
   });
 
-  it('is needed: without the guard the same mix links and runs with the wrong functions', async () => {
-    const a = await buildFixture('u-a', SHARED_A, PAGE_B_A, false);
-    const b = await buildFixture('u-b', SHARED_B, PAGE_B_B, false);
-    // build B's lazy chunk calls first(1) and second(2): beside A's shared chunk they bind to other functions
-    // oxlint-disable-next-line landmines/no-cold-start-in-test -- built chunks must link in plain Node, because the vitest transform turns a missing named import into undefined
-    const own = evaluate(b, 'shared/late.js');
-    // oxlint-disable-next-line landmines/no-cold-start-in-test -- built chunks must link in plain Node, because the vitest transform turns a missing named import into undefined
-    const mixed = evaluate(mix(read(a, 'shared/shared.js'), path.join(b, 'shared/late.js')), 'shared/late.js');
-    // build B's first() adds 100; beside build A's shared chunk the same call runs A's first() and nobody is told
-    expect(own).toBe('OK [101,4]');
-    expect(mixed).toBe('OK [2,4]');
+  describe('without the guard', () => {
+    let own;
+    let mixed;
+    beforeAll(async () => {
+      const a = await buildFixture('u-a', SHARED_A, PAGE_B_A, false);
+      const b = await buildFixture('u-b', SHARED_B, PAGE_B_B, false);
+      // build B's lazy chunk calls first(1) and second(2): beside A's shared chunk they bind to other functions
+      own = evaluate(b, 'shared/late.js');
+      mixed = evaluate(mix(read(a, 'shared/shared.js'), path.join(b, 'shared/late.js')), 'shared/late.js');
+    });
+    it('is needed: without the guard the same mix links and runs with the wrong functions', () => {
+      // build B's first() adds 100; beside build A's shared chunk the same call runs A's first() and nobody is told
+      expect(own).toBe('OK [101,4]');
+      expect(mixed).toBe('OK [2,4]');
+    });
   });
 });

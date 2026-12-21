@@ -17,7 +17,6 @@ describe('goneCauseOf', () => {
   });
 });
 
-// oxlint-disable-next-line landmines/no-test-doubles -- Forced: a file the browser refuses to read. `failures` reads fail, then it reads again.
 class GoneFile extends File {
   answers = true;
   constructor(private failures = Infinity, options: FilePropertyBag = {}, contents: BlobPart[] = ['%PDF-']) {

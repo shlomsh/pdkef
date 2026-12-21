@@ -3,6 +3,8 @@ import { PDFArray, PDFDocument, PDFName } from '@cantoo/pdf-lib';
 import { serializeHighlight } from '../registry/highlightPdf.ts';
 import { importStandardAnnotations } from './importAnnotations.ts';
 import { readBackAnnotations } from './readBack.ts';
+import './importAnnotations.ts';
+import '../geometry/hatchStroke.ts';
 
 // Spy-through: the real reader runs on a real file; the one forced line below is a reader chunk that cannot load.
 vi.mock('./importAnnotations.ts', { spy: true });

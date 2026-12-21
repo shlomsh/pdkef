@@ -55,7 +55,6 @@ describe('NoteWriter', () => {
 
   it('focuses without scrolling, so iOS keeps the header on screen with the keyboard up', () => {
     const { field, open } = mount({ id: 'a', comment: '', isNew: true });
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom never scrolls, so the focus options are the only thing to observe
     const focus = vi.spyOn(field, 'focus');
     open.click();
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });

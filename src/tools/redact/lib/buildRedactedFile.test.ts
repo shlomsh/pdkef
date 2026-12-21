@@ -7,6 +7,10 @@ import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { buildRedactedFile } from './buildRedactedFile.ts';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
+import './redactImage.ts';
+import './redact.js';
+import './applyPageEdits.js';
+import './check/removePlaces.ts';
 
 beforeAll(() => { pointAtLegacyWorker(pdfjs); });
 

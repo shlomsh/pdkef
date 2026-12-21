@@ -26,13 +26,14 @@ test.use({
 
 test('a lazy chunk from a later build beside the older shared chunks reloads the page onto one build', async ({ page }) => {
   let servedLater = 0;
+  let rewrote = false;
   await page.route('**/shared/scan-late.js', async (route) => {
     const response = await route.fetch();
     const real = await response.text();
     if (servedLater++ > 0) return route.fulfill({ response, body: real });
     // The first request only: the later build's chunk, expecting another interface from the first shared chunk it guards.
     const later = real.replace(/!=="[0-9a-f]{6}"/, '!=="decafe"');
-    expect(later).not.toBe(real);
+    rewrote = later !== real;
     return route.fulfill({ response, body: later });
   });
 
@@ -54,4 +55,5 @@ test('a lazy chunk from a later build beside the older shared chunks reloads the
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(reloads).toHaveLength(2);
   expect(servedLater).toBe(2);
+  expect(rewrote, 'the first chunk request was rewritten to the later build').toBe(true);
 });

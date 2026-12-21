@@ -75,22 +75,27 @@ describe('form 101, children table', () => {
       .filter((c) => near(c.left, left) && c.cells === cells && ptY(c.top) > ROW_TOP)
       .sort((a, b) => a.top - b.top);
     expect(combs).toHaveLength(13);
-    let aligned = 0;
     combs.forEach((comb, row) => {
       expect(ptY(comb.height)).toBeLessThan(8);
       expect(comb.writable, `row ${row + 1} has its cell as writable`).toBeDefined();
       expect(Math.abs(ptY(comb.writable.top) - (ROW_TOP + row * ROW_HEIGHT))).toBeLessThan(0.2);
       expect(Math.abs(ptY(comb.writable.height) - ROW_HEIGHT)).toBeLessThan(0.2);
-      // The name cell of the same row, where the detector finds one (10 of 13 today).
-      const name = found.cells.find((cell) => near(cell.left, 448.8)
-        && Math.abs(ptY(cell.top) - ptY(comb.writable.top)) < TOLERANCE_PT);
-      if (!name) return;
-      aligned += 1;
+    });
+    // The name cell of the same row, where the detector finds one (10 of 13 today).
+    const aligned = combs
+      .map((comb, row) => ({
+        comb,
+        row,
+        name: found.cells.find((cell) => near(cell.left, 448.8)
+          && Math.abs(ptY(cell.top) - ptY(comb.writable.top)) < TOLERANCE_PT),
+      }))
+      .filter(({ name }) => name);
+    expect(aligned.length).toBeGreaterThanOrEqual(10);
+    for (const { comb, row, name } of aligned) {
       const digits = placeCombOnRegion(comb, options);
       const text = placeTextOnCell(name, options);
       expect(Math.abs(ptY(digits.top) - ptY(text.top)), `row ${row + 1}: digits on the name's line`).toBeLessThan(TOLERANCE_PT);
-    });
-    expect(aligned).toBeGreaterThanOrEqual(10);
+    }
   });
 });
 

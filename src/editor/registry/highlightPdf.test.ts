@@ -3,6 +3,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFString } from '@
 import { serializeHighlight, textCorners } from './highlightPdf.ts';
 import { sketchBands, sketchUnderline } from '../geometry/sketchStroke.ts';
 import type { HighlightElement } from '../model/editorModel.ts';
+import '../geometry/hatchStroke.ts';
 
 // READ-11: spy-through, the real sketch functions run and the spies show what the writer handed them.
 vi.mock('../geometry/sketchStroke.ts', { spy: true });

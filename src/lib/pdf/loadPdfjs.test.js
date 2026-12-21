@@ -38,7 +38,6 @@ describe('getPdfjs diary steps', () => {
   const load = async (mod) => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the import of pdfjs-dist is hardcoded in getPdfjs, so a broken module needs a mock.
     vi.doMock('pdfjs-dist', () => mod);
-    // oxlint-disable-next-line landmines/no-cold-import-in-test -- Forced: the memo lives in the module, so each test needs a fresh copy.
     const { getPdfjs } = await import('./loadPdfjs.js');
     // oxlint-disable-next-line landmines/no-cold-import-in-test -- Forced: resetModules gave getPdfjs a fresh diary, so read that one.
     const { recentSteps, resetStepsForTest } = await import('../telemetry/stepDiary.ts');

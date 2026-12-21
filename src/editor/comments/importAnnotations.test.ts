@@ -8,6 +8,7 @@ import { serializeHighlight } from '../registry/highlightPdf.ts';
 import {
   annotationsToElements, importStandardAnnotations, parsePdfDate, type RawAnnotation, type RawPage,
 } from './importAnnotations.ts';
+import '../geometry/hatchStroke.ts';
 
 const upright = createPageGeometry({ cropBox: { x: 0, y: 0, width: 200, height: 100 } });
 const counter = () => { let n = 0; return () => `gen-${++n}`; };

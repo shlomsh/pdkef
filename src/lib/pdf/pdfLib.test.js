@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getPdfLib } from './pdfLib.js';
+import '@cantoo/pdf-lib';
 
 // Production 2026-12-15: a Redact parse failure arrived named `zo`. pdf-lib's error classes never set `name`, so
 // reports fell back to the constructor's name, which the production build shortens.

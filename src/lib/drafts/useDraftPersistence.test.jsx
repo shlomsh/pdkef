@@ -26,6 +26,7 @@ vi.mock('./draftStore.ts', { spy: true });
 import { renderDraftPreview } from '../pdf/thumbnails.js';
 import { saveDraft, attachDraftPreview, isStoragePersisted, loadDraft, readRecentFiles, cacheRecentFile, hasDraftHint } from './draftStore.ts';
 import { takeArrival, noteRecentOpen, resetFileArrivalForTests } from '../handoff/fileArrival.ts';
+import '../pdf/loadPdfPages.ts';
 
 // A real store, empty, for every test.
 beforeEach(() => {

@@ -166,7 +166,6 @@ describe('convertPdfToImages when pdf.js never opens the file', () => {
     const doc = await real.promise;
     vi.useFakeTimers();
     try {
-      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a real open of a slow file cannot be made to take minutes; this drives the loading task's onProgress on a fake clock.
       let finishOpen;
       const task = {
         promise: new Promise((resolve) => {
