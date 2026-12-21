@@ -61,6 +61,9 @@ for (const tool of tools) {
       const outputName = card.locator('bdi span[contenteditable]');
       await outputName.tap();
       await expect(outputName).toBeFocused();
+      // Under 16px iOS zooms the page in on the field and leaves it there.
+      expect(await outputName.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+      expect(await rect(toolbar)).toEqual(idleToolbar);
       await page.keyboard.press('Escape');
 
       // Armed: the sentence and the keep-on switch take the same row, and

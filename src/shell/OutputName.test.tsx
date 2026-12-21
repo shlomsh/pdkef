@@ -237,6 +237,25 @@ describe('OutputName', () => {
       expect(press.defaultPrevented).toBe(true);
     });
 
+    // On touch the letters grow to 16px as editing starts, so the browser's own caret would land in another word.
+    it('a press on a whole name keeps its letter too, and one while editing is left to the browser', async () => {
+      mountLong({ name: 'short name' });
+      Object.assign(document, {
+        caretRangeFromPoint: () => {
+          const range = document.createRange();
+          range.setStart(nameEl().firstChild!, 6);
+          return range;
+        },
+      });
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      await act(async () => { nameEl().dispatchEvent(press); });
+      expect(press.defaultPrevented).toBe(true);
+      expect(window.getSelection()?.anchorOffset).toBe(6);
+      const second = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      await act(async () => { nameEl().dispatchEvent(second); });
+      expect(second.defaultPrevented).toBe(false);
+    });
+
     it('Enter commits the full name, never the cut one, and Escape goes back to the cut', async () => {
       const onRename = vi.fn();
       mountLong({ onRename });

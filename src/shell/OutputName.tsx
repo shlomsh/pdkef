@@ -216,10 +216,11 @@ export default function OutputName({
   }, [commit]);
 
   const onMouseDown = useCallback((event: MouseEvent) => {
-    // A cut name's text is swapped before the browser's own caret would land, in the wrong letters.
-    if (cut) event.preventDefault();
+    if (editing) return;
+    // The browser's own caret would land by position, after the text has been swapped (a cut name) or grown (touch).
+    event.preventDefault();
     begin(false, { x: event.clientX, y: event.clientY });
-  }, [begin, cut]);
+  }, [begin, editing]);
 
   const onKeyDown = useCallback((event: KeyboardEvent) => {
     if (!editing) {

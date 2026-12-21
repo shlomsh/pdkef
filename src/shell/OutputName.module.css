@@ -52,6 +52,16 @@
   white-space: nowrap;
 }
 
+/* iOS zooms into an edited field set smaller than 16px and stays zoomed. By the attribute, not `.editing`:
+   it is set before the focus that zooms, the class a render later. */
+@media (pointer: coarse) {
+  .name:not([contenteditable='false']) {
+    font-size: max(1em, 16px);
+    /* The parent's line height, so the row keeps its height. */
+    line-height: 1lh;
+  }
+}
+
 .name:focus-visible {
   /* box-shadow never changes the box's geometry: zero layout shift on entering edit. */
   box-shadow: var(--shadow-focus);
