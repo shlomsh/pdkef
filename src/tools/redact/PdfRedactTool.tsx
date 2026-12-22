@@ -18,6 +18,7 @@ import RedactWorkspaceToolbar from './components/RedactWorkspaceToolbar.tsx';
 import RedactPages from './components/RedactPages.tsx';
 import RedactFinishRegion from './components/RedactFinishRegion.tsx';
 import { HeldCopy, heldCopy } from './components/RedactHold.tsx';
+import RepeatsNote from './components/RepeatsNote.tsx';
 import useRedactPages from './hooks/useRedactPages.ts';
 import useRedactExport from './hooks/useRedactExport.ts';
 import useRedactFileSession from './hooks/useRedactFileSession.ts';
@@ -89,7 +90,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   // PDK-179: the copy the check held back, shown in the strip (toolbar Download) and in the finish row.
   const heldNow = heldCopy({ state, exp, details, followFix: finish.followFix });
   const hold = heldNow && <HeldCopy copy={heldNow} />;
-
+  const repeats = details.repeats && <RepeatsNote repeats={details.repeats} busy={state.finish.removing} onHide={() => { finish.followFix(); void details.hideRepeats(); /* reason: the export catches and reports its own failure */ }} />;
 
   return (
     <BasePdfTool
@@ -130,7 +131,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
         >
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
-            editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} rating={rating}
+            editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} repeats={repeats} rating={rating}
           />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} />
           <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} hold={hold} rating={rating} />

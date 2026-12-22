@@ -19,7 +19,7 @@ import DoneStrip from '#shell/DoneStrip.tsx';
 
 
 /** The toolbar with its find bar, brush controls and (once saved) the done strip slotted in. */
-export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, rating }: {
+export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, repeats = null, rating }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -31,6 +31,8 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   finish: RedactFinishState;
   /** PDK-179: the copy the check held back (RedactHold's HeldCopy), or null. */
   hold?: ComponentChildren;
+  /** PDK-204: the saved copy's repeats in plain sight (RepeatsNote), or null. */
+  repeats?: ComponentChildren;
   rating: ComponentChildren;
 }) {
   const t = useRedactMessages();
@@ -128,10 +130,13 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
             onHandoff={(tool) => { void exp.requestHandoff(tool); /* reason: requestHandoff catches its own failure and shows the hand-off error */ }}
             onClose={finish.closeStrip}
             picture={exp.picture}
+            repeats={repeats}
           >
             {rating}
           </RedactDoneStrip>
         ),
+        // PDK-204: on touch, an armed Blur or Whiteout must not hide what the person has to read.
+        stripFirst: showStrip && Boolean(hold || repeats),
       }}
       peek={{ active: arming.peekAll, onChange: arming.setPeekAll }}
     />

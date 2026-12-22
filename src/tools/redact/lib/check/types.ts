@@ -23,6 +23,8 @@ export interface CheckTerm {
   label: string;
   source: TermSource;
   finder: Finder;
+  /** PDK-204: the page of each deletion of this text, so a deletion that did not come out is told from a repeat. */
+  deletedOn?: readonly number[];
 }
 
 /** A box the person drew, in page-percent units. */
@@ -91,8 +93,9 @@ export interface SavedStructure {
 export type Finding =
   /** In the original, under no box, on a page that is now a picture. */
   | { kind: 'visible-in-picture'; pageIndex: number }
-  /** Found in a saved page's text. */
-  | { kind: 'in-text'; pageIndex: number }
+  /** Found in a saved page's text. `holds` says why it must hold the copy (PDK-204): nobody sees it there, or it was
+   * deleted there and did not come out. Without it the word is in plain sight. */
+  | { kind: 'in-text'; pageIndex: number; holds?: 'unseen' | 'undeleted' }
   /** Found in a place outside page text. `placeIndex` is that place's index in
    * `SavedFile.places`, and `text` its text, so a caller can hand the place
    * back unchanged (to `removePlaces`). */

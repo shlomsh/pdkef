@@ -2,11 +2,13 @@ import { test, expect } from '@playwright/test';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 
-// PDK-179: the saved copy is checked before it leaves the page. What jsdom cannot show: that the browser
-// starts no download while the check holds the copy, that the hold hangs on screen under the sticky toolbar
-// card at a desktop and a phone width, and that Fix it ends in a real download with the Saved strip.
+// PDK-179, PDK-204: the saved copy is checked before it leaves the page. What jsdom cannot show: that the browser
+// starts no download while the check holds the copy, that a hold or a repeat hangs on screen under the sticky toolbar
+// card at a desktop and a phone width, whatever tool is armed on touch, and that a real page render tells a word in
+// plain sight from a hidden one.
 
-const twoPagesNamingDana = () => makePdfBuffer(null, { title: false, pages: 2, lines: (i) => [{ text: 'Dana Levi' }, { text: `Page ${i + 1} of the letter`, y: 600 }] });
+/** Two pages naming Dana Levi; with `titled`, the file's own title names her too, which no page shows. */
+const pagesNamingDana = (titled) => makePdfBuffer('Dana Levi', { title: titled, pages: 2, lines: (i) => [{ text: 'Dana Levi' }, { text: `Page ${i + 1} of the letter`, y: 600 }] });
 
 async function expectInViewport(page, locator, what) {
   const box = await locator.boundingBox();
@@ -16,49 +18,72 @@ async function expectInViewport(page, locator, what) {
   expect(box.y + box.height, `${what} ends below the viewport`).toBeLessThanOrEqual(viewport.height);
 }
 
-for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-  test(`a repeat left on another page holds the download until Fix it, at ${size.width}x${size.height}`, async ({ page }) => {
-    await page.setViewportSize(size);
-    await page.addInitScript(() => localStorage.clear());
-    await page.goto('/redact');
-    await waitForIsland(page);
-    const chooser = page.waitForEvent('filechooser');
-    await page.getByText('Choose file', { exact: true }).click();
-    await (await chooser).setFiles({ name: 'letter.pdf', mimeType: 'application/pdf', buffer: await twoPagesNamingDana() });
-    const toolbar = page.getByRole('toolbar', { name: 'PDF redaction' });
+/** Opens the file and draws a Blackout over "Dana Levi" on page 1 only; page 2 still names her. */
+async function coverFirstName(page, buffer) {
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto('/redact');
+  await waitForIsland(page);
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByText('Choose file', { exact: true }).click();
+  await (await chooser).setFiles({ name: 'letter.pdf', mimeType: 'application/pdf', buffer });
+  const toolbar = page.getByRole('toolbar', { name: 'PDF redaction' });
+  await toolbar.getByRole('button', { name: 'Blackout', exact: true }).click();
+  const overlay = page.locator('.redact-draw-area').first();
+  // At the top of the page, so the drag starts on page 1 and not under the sticky toolbar card.
+  await expect(overlay).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const area = await overlay.boundingBox();
+  if (!area) throw new Error('PDF redaction overlay has no bounding box');
+  await page.mouse.move(area.x + area.width * 0.08, area.y + area.height * 0.05);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width * 0.4, area.y + area.height * 0.11, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('[class*="redact-box"]')).toHaveCount(1);
+  return toolbar;
+}
 
-    // A Blackout over "Dana Levi" on page 1 only; page 2 still names her.
-    await toolbar.getByRole('button', { name: 'Blackout', exact: true }).click();
-    const overlay = page.locator('.redact-draw-area').first();
-    // At the top of the page, so the drag starts on page 1 and not under the sticky toolbar card.
-    await expect(overlay).toBeVisible();
-    await page.evaluate(() => window.scrollTo(0, 0));
-    const area = await overlay.boundingBox();
-    if (!area) throw new Error('PDF redaction overlay has no bounding box');
-    await page.mouse.move(area.x + area.width * 0.08, area.y + area.height * 0.05);
-    await page.mouse.down();
-    await page.mouse.move(area.x + area.width * 0.4, area.y + area.height * 0.11, { steps: 6 });
-    await page.mouse.up();
-    await expect(page.locator('[class*="redact-box"]')).toHaveCount(1);
+for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`a repeat in plain sight downloads, and the Saved message offers to cover it, at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const toolbar = await coverFirstName(page, await pagesNamingDana(false));
+    const saved = page.waitForEvent('download');
+    await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
+    expect((await saved).suggestedFilename()).toBe('redacted_letter.pdf');
+
+    const strip = page.locator('[data-redact-done-strip]');
+    await expect(strip.locator('[data-redact-repeats]')).toContainText('“Dana Levi” is also on page 2.');
+    const cover = strip.getByRole('button', { name: 'Cover it too' });
+    await expectInViewport(page, cover, 'Cover it too');
+    await page.screenshot({ path: test.info().outputPath(`repeat-told-${size.width}.png`) });
+
+    const covered = page.waitForEvent('download');
+    await cover.click();
+    await covered;
+    await expect(page.locator('[class*="redact-box"]')).toHaveCount(2);
+    await expect(strip.locator('[data-redact-done-result]')).toContainText('Saved');
+    await expect(strip.locator('[data-redact-repeats]')).toHaveCount(0);
+  });
+}
+
+test.describe('on touch, with Blur armed', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('a word nobody sees holds the download, on screen, until Fix it', async ({ page }) => {
+    const toolbar = await coverFirstName(page, await pagesNamingDana(true));
+    await toolbar.getByRole('button', { name: 'Blur', exact: true }).tap();
+    await expect(page.locator('[data-brush-controls]')).toBeVisible();
 
     const downloads = [];
     page.on('download', (download) => downloads.push(download.suggestedFilename()));
-    await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
-
-    const hold = page.locator('[data-redact-hold="download"]').first();
+    await toolbar.getByRole('button', { name: 'Download', exact: true }).tap();
+    const hold = page.locator('[data-redact-hold-strip] [data-redact-hold="download"]');
     await expect(hold).toBeVisible();
-    await expect(hold).toContainText('“Dana Levi” · Page 2');
-    expect(downloads, 'nothing downloads while the copy is held').toEqual([]);
     await expectInViewport(page, hold.locator('[data-redact-hold-fix]'), 'Fix it');
     await expectInViewport(page, hold.locator('[data-redact-hold-anyway]'), 'Download anyway');
-    await page.screenshot({ path: test.info().outputPath(`check-first-hold-${size.width}.png`) });
+    expect(downloads, 'nothing downloads while the copy is held').toEqual([]);
 
-    const fixed = page.waitForEvent('download');
-    await hold.locator('[data-redact-hold-fix]').click();
-    expect((await fixed).suggestedFilename()).toBe('redacted_letter.pdf');
-    await expect(page.locator('[class*="redact-box"]')).toHaveCount(2);
-    await expect(page.locator('[data-redact-done-strip] [data-redact-done-result]')).toContainText('Saved');
-    await expect(hold).toHaveCount(0);
-    expect(downloads).toEqual(['redacted_letter.pdf']);
+    await hold.locator('[data-redact-hold-fix]').tap();
+    await expect.poll(() => downloads).toEqual(['redacted_letter.pdf']);
+    await expect(page.locator('[data-redact-hold]')).toHaveCount(0);
   });
-}
+});

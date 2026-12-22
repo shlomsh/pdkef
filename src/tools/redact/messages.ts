@@ -170,6 +170,7 @@ export interface RedactMessages {
   finish: FinishMessages;
   /* PDK-179: a copy the check held back before it left the page. */
   hold: HoldMessages;
+  repeats: RepeatMessages;
   /* Deleted-object summaries and chips (deleteMarquee.ts, sameImage.ts, useDeleteTool.ts). */
   deleted: DeletedMessages;
   /* Box aria labels (boxKeys.ts). */
@@ -317,6 +318,18 @@ interface HoldMessages {
   /** A Delete repeat inside a longer line, which Fix it leaves for the person: one page, or several. */
   pointAtOne: string;
   pointAtMany: string;
+}
+
+/** PDK-204: the saved copy still shows a covered or deleted word somewhere in plain sight. */
+interface RepeatMessages {
+  one: string;
+  many: string;
+  more: string;
+  cover: string;
+  coverAll: string;
+  /** For words the person deleted. */
+  remove: string;
+  removeAll: string;
 }
 
 export interface DeletedMessages {
@@ -634,6 +647,15 @@ export const englishRedactMessages: RedactMessages = {
     more: 'And {count} more, listed in the check under the pages.',
     pointAtOne: '“{term}” on page {pages} is part of a longer line, so Fix it leaves it. Delete or cover it there yourself.',
     pointAtMany: '“{term}” on pages {pages} is part of a longer line, so Fix it leaves it. Delete or cover it there yourself.',
+  },
+  repeats: {
+    one: '“{term}” is also on page {pages}.',
+    many: '“{term}” is also on pages {pages}.',
+    more: 'And {count} more, listed in the check under the pages.',
+    cover: 'Cover it too',
+    coverAll: 'Cover them too',
+    remove: 'Delete it too',
+    removeAll: 'Delete them too',
   },
   deleted: {
     summary: 'Deleted {what}',

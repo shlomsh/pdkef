@@ -12,11 +12,10 @@ import type { BoxSolidity, CheckBox } from './types.ts';
 
 const RENDER_SCALE = 2;
 
-export async function checkBoxesOnPage(
-  page: PdfPage,
-  boxes: CheckBox[],
-  createCanvas: (w: number, h: number) => HTMLCanvasElement | OffscreenCanvas,
-): Promise<BoxSolidity[]> {
+type CreateCanvas = (w: number, h: number) => HTMLCanvasElement | OffscreenCanvas;
+
+/** The page as painted, at `RENDER_SCALE` pixels per point. */
+export async function paintPage(page: PdfPage, createCanvas: CreateCanvas): Promise<ImageData> {
   const viewport = page.getViewport({ scale: RENDER_SCALE });
   const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
   const ctx = getPdfRenderContext(canvas as HTMLCanvasElement);
@@ -29,5 +28,10 @@ export async function checkBoxesOnPage(
   page.cleanup();
   canvas.width = 0;
   canvas.height = 0;
-  return boxSolidity({ data: imageData.data, width: imageData.width, height: imageData.height, scale: RENDER_SCALE }, boxes);
+  return imageData;
+}
+
+export async function checkBoxesOnPage(page: PdfPage, boxes: CheckBox[], createCanvas: CreateCanvas): Promise<BoxSolidity[]> {
+  const { data, width, height } = await paintPage(page, createCanvas);
+  return boxSolidity({ data, width, height, scale: RENDER_SCALE }, boxes);
 }

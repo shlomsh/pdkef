@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import type { ComponentChildren } from 'preact';
 import { useReducer } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,7 +81,9 @@ describe('RedactWorkspaceToolbar wiring', () => {
     root.remove();
   });
 
-  function mount({ elements = [], patch = (state) => state, exp = makeExp(), finish = makeFinish(), overrideFind, coarse = false }: {
+  function mount({ elements = [], patch = (state) => state, exp = makeExp(), finish = makeFinish(), overrideFind, coarse = false, hold, repeats }: {
+    hold?: ComponentChildren;
+    repeats?: ComponentChildren;
     elements?: RedactElement[];
     patch?: (state: RedactState) => RedactState;
     exp?: Exp;
@@ -103,7 +106,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={editor.arming}
             editing={editor.editing} findKit={overrideFind ? overrideFind(editor.findKit) : editor.findKit}
-            exp={exp} finish={finish} rating={<span data-rating />}
+            exp={exp} finish={finish} hold={hold} repeats={repeats} rating={<span data-rating />}
           />
         </div>
       );
@@ -493,6 +496,26 @@ describe('RedactWorkspaceToolbar wiring', () => {
       expect(q('[data-redact-done-strip]')).not.toBeNull();
       click(toolButton('Blur'));
       expect(q('[data-redact-done-strip]')).toBeNull();
+    });
+
+    it('a hold, or a saved copy with repeats to tell about, stays over a hung brush row (PDK-204)', () => {
+      const held = makeFinish({ showStrip: true, finishFacts: staticFacts({ phase: 'held', fileName: 'strip.pdf' }) });
+      mount({ coarse: true, finish: held, hold: <p>held copy</p> });
+      click(toolButton('Blur'));
+      expect(q('[data-redact-hold-strip]')!.textContent).toContain('held copy');
+      expect(q('[data-brush-controls]')).toBeNull();
+
+      act(() => render(null, root));
+      mount({ coarse: true, finish: saved(), repeats: <p>also on page 1</p> });
+      click(toolButton('Blur'));
+      expect(q('[data-redact-done-strip]')!.textContent).toContain('also on page 1');
+      expect(q('[data-brush-controls]')).toBeNull();
+    });
+
+    it('once the strip is closed the brush row is back', () => {
+      mount({ coarse: true, finish: makeFinish(), hold: <p>held copy</p> });
+      click(toolButton('Blur'));
+      expect(q('[data-brush-controls]')).not.toBeNull();
     });
   });
 

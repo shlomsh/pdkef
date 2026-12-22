@@ -8,7 +8,7 @@ import { canCover, canRemove, detailsSurvivedText, findingText, hasStructureFind
 import type { HoldReason } from '#lib/telemetry/usageEventSchema.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
 import { foldLabel } from './check/deletedTerms.ts';
-import type { CheckTerm, SavedPlace } from './check/types.ts';
+import type { CheckTerm, Finding, SavedPlace } from './check/types.ts';
 import { uncoveredMatches, type SearchablePage } from './find/findMatches.ts';
 import type { PercentBox } from './find/types.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
@@ -40,15 +40,45 @@ function unseenOnly(outcome: CheckOutcome): CheckOutcome {
   return { ...outcome, results };
 }
 
+/**
+ * PDK-204 (Shlomi, 2026-12-22): a repeat in plain sight on a page does not hold the copy; the Saved message tells about
+ * it. What holds is what the person cannot see: a word outside the pages (a bookmark, a file detail), one hidden in a
+ * page's text, or a deletion that did not come out.
+ */
+const holdsCopy = (finding: Finding): boolean => finding.kind === 'in-place' || (finding.kind === 'in-text' && finding.holds !== undefined);
+
 /** Why the copy is held, as categories only (PDK-181): a word found, a box not solid, a page of the wrong shape, a detail left. */
 export function holdReasons(checked: CheckOutcome, detailsSurvived: number): HoldReason[] {
-  const { results, unsolidPages, structure } = unseenOnly(checked);
+  const { results, unsolidPages, structure } = checked;
   const reasons: HoldReason[] = [];
-  if (results.some(({ findings }) => findings.length > 0)) reasons.push('word');
+  if (results.some(({ findings }) => findings.some(holdsCopy))) reasons.push('word');
   if (unsolidPages.length > 0) reasons.push('box');
   if (hasStructureFinding(structure)) reasons.push('structure');
   if (detailsSurvived > 0) reasons.push('detail');
   return reasons;
+}
+
+/** A word the saved copy still shows elsewhere, with its pages, zero-based and sorted. */
+interface Repeat {
+  label: string;
+  pages: number[];
+}
+
+/** The repeats to tell about once a copy is saved: none for a held copy, whose hold already lists everything. */
+export function repeatsInSight(checked: CheckOutcome, detailsSurvived: number): Repeat[] {
+  if (holdReasons(checked, detailsSurvived).length > 0) return [];
+  return unseenOnly(checked).results.flatMap(({ term, findings }) => {
+    const pages = [...new Set(findings.filter(canCover).map(({ pageIndex }) => pageIndex))].sort((a, b) => a - b);
+    return pages.length > 0 ? [{ label: term.label, pages }] : [];
+  });
+}
+
+const TOLD = 3;
+
+export function repeatLines(repeats: readonly Repeat[], messages: RedactMessages = englishRedactMessages): string[] {
+  const m = messages.repeats;
+  const lines = repeats.slice(0, TOLD).map(({ label, pages }) => formatMessage(pages.length === 1 ? m.one : m.many, { term: label, pages: pageList(pages, messages) }));
+  return repeats.length > TOLD ? [...lines, formatMessage(m.more, { count: repeats.length - TOLD })] : lines;
 }
 
 interface FixPlan {
@@ -87,7 +117,9 @@ export function holdLines(checked: CheckOutcome, detailsSurvived: readonly strin
     unsolidNote(outcome.unsolidPages, messages),
     ...structureNotes(outcome.structure, messages),
     detailsSurvived.length > 0 ? detailsSurvivedText(detailsSurvived.join(', '), messages) : null,
-    ...outcome.results.flatMap(({ term, findings }) => findings.map((finding) => formatMessage(messages.hold.termLine, { term: term.label, finding: findingText(finding, messages) }))),
+    // What holds the copy leads; the words in plain sight follow.
+    ...[true, false].flatMap((holds) => outcome.results.flatMap(({ term, findings }) => findings.filter((finding) => holdsCopy(finding) === holds)
+      .map((finding) => formatMessage(messages.hold.termLine, { term: term.label, finding: findingText(finding, messages) })))),
   ].filter((line): line is string => line !== null);
   return { lines: all.slice(0, SHOWN), more: Math.max(0, all.length - SHOWN) };
 }

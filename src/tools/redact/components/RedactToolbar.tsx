@@ -124,6 +124,8 @@ interface RedactToolbarProps {
     brushControls?: (tool: 'blur' | 'whiteout', hung: boolean, faded?: boolean) => ComponentChildren;
     /** RED-66: the done strip, hung under this sticky card so it stays where the person clicked. */
     doneStrip?: ComponentChildren;
+    /** The strip asks something of the person, so it stays over a hung brush row until it is closed. */
+    stripFirst?: boolean;
   };
   peek?: {
     /** RED-31: the Peek button is held down (or Space is). View state only. */
@@ -169,7 +171,7 @@ export default function RedactToolbar({
   const { entries: actionHistory, undo: onUndo, redo: onRedo, canRedo } = history, { action: undoAction = null, run: onUndoAction } = undoChip;
   const { message: statusMessage, welcomeTip: showWelcomeTip = true, restoredNote = false } = status;
   const { open: findOpen = false, toggle: onToggleFind, bar: findBar = null } = find;
-  const { brushControls, doneStrip = null } = slots, { active: peeking = false, onChange: onPeekChange } = peek;
+  const { brushControls, doneStrip = null, stripFirst = false } = slots, { active: peeking = false, onChange: onPeekChange } = peek;
   const { requestReplace } = useToolShell();
   const words = picture ? t.picture : t;
   // One-shot arming, double-click to lock - the same gesture the Sign toolbar
@@ -216,7 +218,7 @@ export default function RedactToolbar({
   const coarsePointer = useCoarsePointer();
   const rowShown = coarsePointer && (activeStyle === 'blur' || activeStyle === 'whiteout');
   const rowFaded = useBrushRowFade(rowShown, activeStyle);
-  const hungBrushRow = rowShown ? brushControls?.(activeStyle as 'blur' | 'whiteout', true, rowFaded) : null;
+  const hungBrushRow = rowShown && !stripFirst ? brushControls?.(activeStyle as 'blur' | 'whiteout', true, rowFaded) : null;
   const withBrushMenu = (tool: 'blur' | 'whiteout', button: VNode) => (
     coarsePointer || !brushControls
       ? button

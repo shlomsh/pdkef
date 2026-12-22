@@ -31,7 +31,8 @@ import { uniqueTerms } from './deletedTerms.ts';
 import { readSavedFile } from './readSavedFile.ts';
 import { readSavedStructure } from './savedStructure.ts';
 import { withPage } from '../withPage.ts';
-import { checkBoxesOnPage } from './renderBoxes.ts';
+import { checkBoxesOnPage, paintPage } from './renderBoxes.ts';
+import { markHolding, stillUndeleted, termInSight } from './inSight.ts';
 import type { CheckBox, CheckTerm, SavedFile, SavedStructure, TermResult } from './types.ts';
 
 const NO_TRACES: DocumentTraces = {
@@ -75,6 +76,28 @@ function readStructure(doc: Parameters<typeof readSavedStructure>[0], picturePag
     reportError('redact', err, 'read_saved_structure');
     return { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] };
   }
+}
+
+/** Pages painted to see whether a repeat is in sight. A word on more pages than this is running text, judged by these. */
+const SIGHT_PAGES = 20;
+
+/**
+ * PDK-204: which words left in the saved pages' text hold the copy. Each page with one is painted once, with its letters
+ * read (the invisible ones too) so a word is looked for where it really is.
+ */
+async function withHolds(pdfjs: Awaited<ReturnType<typeof getPdfjs>>, savedDoc: PDFDocumentProxy, { original, saved, measure }: CheckContext, results: TermResult[]): Promise<TermResult[]> {
+  const pagesWithText = [...new Set(results.flatMap(({ findings }) => findings.flatMap((finding) => (finding.kind === 'in-text' ? [finding.pageIndex] : []))))].sort((a, b) => a - b);
+  const unseen = new Map<number, Set<CheckTerm>>();
+  for (const pageIndex of pagesWithText.slice(0, SIGHT_PAGES)) {
+    const here = results.filter(({ findings }) => findings.some((finding) => finding.kind === 'in-text' && finding.pageIndex === pageIndex));
+    const [glyphs, painted] = await withPage(savedDoc, pageIndex + 1, async (page) => [await readGlyphs(pdfjs, page, { invisibleText: true }), await paintPage(page, createCanvas)] as const);
+    const page = { ...saved.pages[pageIndex]!, glyphs };
+    unseen.set(pageIndex, new Set(here.map(({ term }) => term).filter((term) => !termInSight(page, painted, term, measure))));
+  }
+  return markHolding(results, (term, pageIndex) => {
+    if (stillUndeleted(term, original[pageIndex], saved.pages[pageIndex]!)) return 'undeleted';
+    return unseen.get(pageIndex)?.has(term) ? 'unseen' : undefined;
+  });
 }
 
 export async function runSavedFileCheck({
@@ -166,7 +189,8 @@ export async function runSavedFileCheck({
     const traces = { original: originalTraces, saved: readDocumentTraces(savedLib) };
     // The pages the export saved as pictures are the covered ones.
     const structure = readStructure(savedLib, picturePages);
+    const results = await withHolds(pdfjs, savedDoc, context, checkSavedFile({ ...context, terms }));
     step();
-    return { context, results: checkSavedFile({ ...context, terms }), unsolidPages, traces, structure };
+    return { context, results, unsolidPages, traces, structure };
   } finally { void loadingTask.destroy(); /* reason: destroy is best effort cleanup after the check has finished */ }
 }

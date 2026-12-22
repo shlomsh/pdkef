@@ -287,6 +287,15 @@ export const indonesianRedactMessages: RedactMessages = {
     pointAtOne: '“{term}” di halaman {pages} adalah bagian dari baris yang lebih panjang, jadi Perbaiki membiarkannya. Hapus atau tutup sendiri di sana.',
     pointAtMany: '“{term}” di halaman {pages} adalah bagian dari baris yang lebih panjang, jadi Perbaiki membiarkannya. Hapus atau tutup sendiri di sana.',
   },
+  repeats: {
+    one: '“{term}” juga ada di halaman {pages}.',
+    many: '“{term}” juga ada di halaman {pages}.',
+    more: 'Dan {count} lainnya, tercantum di pemeriksaan di bawah halaman.',
+    cover: 'Tutup juga',
+    coverAll: 'Tutup semuanya juga',
+    remove: 'Hapus juga',
+    removeAll: 'Hapus semuanya juga',
+  },
   deleted: {
     summary: '{what} dihapus',
     and: '{head} dan {last}',

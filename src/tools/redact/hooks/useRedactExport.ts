@@ -112,12 +112,18 @@ function useExportHold(state: RedactState, dispatch: (action: RedactAction) => v
   // made and checked again by the chips and Drive.
   const kept = state.finish.exportedForHandoff;
   const reusable = state.finish.held || state.finish.checking || kept?.blob === flaggedRef.current ? null : kept;
+  // PDK-204: the copy "Download anyway" let go. Download gives that same copy again until the document drops it.
+  const letGoRef = useRef<Blob | null>(null);
+  const downloadedAnyway = kept && kept.blob === letGoRef.current ? kept : null;
+  /** Whether a copy is already held for this action: asking again shows that hold, and makes nothing. */
+  const alreadyHeldFor = (action: HeldAction) => state.finish.held === action && checkGate.holding;
   /** The person's answer to a held copy. */
   const answerHold = (decision: HeldDecision) => {
+    if (decision.kind === 'anyway' && state.finish.held === 'download') letGoRef.current = kept?.blob ?? null;
     dispatch({ type: 'EXPORT_HOLD_RELEASED', discard: decision.kind === 'fix' });
     checkGate.decide(decision);
   };
-  return { checkGate, reusable, endedAtHoldRef, flaggedRef, answerHold };
+  return { checkGate, reusable, downloadedAnyway, alreadyHeldFor, endedAtHoldRef, flaggedRef, answerHold };
 }
 
 /** The copy leaves the page, as the person asked: downloaded, ready to share, or kept for the chips. */
@@ -141,6 +147,32 @@ function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: Sa
     dispatch({ type: 'EXPORT_DELIVERED', announcement: t.savedStarted });
   }
   reportToolLifecycleEvent('tool_result_ready', 'redact');
+}
+
+/**
+ * Download. Skips regenerating the redacted PDF when a Share-prepared file already matches the current elements
+ * (usePdfShare.downloadPrepared, cleared whenever file/elements change, so this never serves a stale export), and
+ * when the person already let this very copy go with "Download anyway" (`again`, PDK-204).
+ */
+function downloadAction({ dispatch, downloadPrepared, again, onStarted, deliver, make }: {
+  dispatch: (action: RedactAction) => void;
+  downloadPrepared: () => boolean;
+  again: SavedExport | null;
+  onStarted: () => void;
+  deliver: (saved: SavedExport) => void;
+  make: () => void;
+}) {
+  return () => {
+    dispatch({ type: 'EXPORT_ERROR_CLEARED' });
+    if (downloadPrepared()) {
+      onStarted();
+      recordAction('download');
+      return;
+    }
+    if (!again) { make(); return; }
+    reportToolLifecycleEvent('tool_operation_started', 'redact');
+    deliver(again);
+  };
 }
 
 /** Hands the made file to the next tool. RED-77: the result keeps its input's kind; a picture's Compress lands on Compress Image (same key). */
@@ -197,7 +229,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   const { canSharePdf, shareReady, prepare, clearPrepared, download, downloadPrepared, sharePrepared } = usePdfShare();
   const { stall, arm: armStall } = useExportStall();
   const progress = useMemo(createExportProgress, []);
-  const { checkGate, reusable, endedAtHoldRef, flaggedRef, answerHold } = useExportHold(state, dispatch);
+  const { checkGate, reusable, downloadedAnyway, alreadyHeldFor, endedAtHoldRef, flaggedRef, answerHold } = useExportHold(state, dispatch);
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
   useEffect(() => () => {
     // An export resolving after the editor has left the tree must not fire a
@@ -315,22 +347,16 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   // The export Download, Share and the hand-off chips all run: makes the redacted file
   // and keeps it as exportedForHandoff. Saving it to the device is exportRedacted's
   // delivery step, chosen by exportAction, so a hand-off never triggers a download.
-  const handleSavePdf = async (exportAction: 'download' | 'share' = 'download', overrides: ExportOverrides = {}): Promise<boolean> =>
-    (await exportRedacted(exportAction, overrides)) !== null;
+  const handleSavePdf = async (exportAction: 'download' | 'share' = 'download', overrides?: ExportOverrides): Promise<boolean> =>
+    // Overrides are a change to the file (Remove it), so they always make a new copy.
+    (overrides || !alreadyHeldFor(exportAction)) && (await exportRedacted(exportAction, overrides)) !== null;
 
-  // Skips regenerating the redacted PDF when a Share-prepared file already
-  // matches the current elements (usePdfShare.downloadPrepared - cleared
-  // automatically by the effect above whenever file/elements change, so this
-  // never serves a stale export). Mirrors PdfSignTool's handleDownloadPdf.
-  const handleDownloadPdf = () => {
-    dispatch({ type: 'EXPORT_ERROR_CLEARED' });
-    if (downloadPrepared()) {
-      setAnnouncement(t.downloadStarted);
-      recordAction('download');
-      return;
-    }
-    void handleSavePdf('download'); // reason: exportRedacted catches and reports its own failure
-  };
+  const handleDownloadPdf = downloadAction({
+    dispatch, downloadPrepared, again: downloadedAnyway,
+    onStarted: () => setAnnouncement(t.downloadStarted),
+    deliver: (saved) => deliverExport('download', saved, { dispatch, prepare, download, t, words }),
+    make: () => void handleSavePdf('download'), // reason: exportRedacted catches and reports its own failure
+  });
 
   // Save to Drive: the same export Download runs (kept when it still matches the document), delivered nowhere.
   const buildForDrive = async () => {

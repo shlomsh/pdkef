@@ -131,10 +131,16 @@ describe('useSavedFileCheck read errors', () => {
 describe('useSavedFileCheck says why it holds, and reports an export of ours that went wrong (PDK-181)', () => {
   const word: CheckTerm = { label: 'Zebrafish', source: 'deleted', finder: termFinder('Zebrafish') };
   let savedWithWord: Blob;
-  beforeAll(async () => { savedWithWord = exportOf(await buildPdf([{ lines: ['Zebrafish'] }])); });
+  beforeAll(async () => { savedWithWord = exportOf(await buildPdf([{ lines: ['Zebrafish'], unseen: 'white' }])); });
   beforeEach(() => { vi.mocked(reportError).mockClear(); });
 
-  it('a word repeated is a reason, never an error', async () => {
+  it('a word in plain sight is no reason to hold (PDK-204)', async () => {
+    const state = await run(exportOf(await buildPdf([{ lines: ['Zebrafish'] }])), undefined, { deletedWords: [word] });
+    expect(state.verdict).toBe('clean');
+    expect(state).toMatchObject({ outcome: { results: [{ findings: [{ kind: 'in-text', pageIndex: 0 }] }] } });
+  });
+
+  it('a word nobody sees is a reason, never an error', async () => {
     const state = await run(savedWithWord, undefined, { deletedWords: [word] });
     expect(state.verdict).toEqual({ found: ['word'] });
     expect(reportError).not.toHaveBeenCalled();

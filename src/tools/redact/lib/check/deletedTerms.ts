@@ -10,6 +10,7 @@ import type { CheckTerm } from './types.ts';
 
 export interface DeleteMarkLike {
   type: string;
+  pageIndex?: number;
   kind?: string;
   preview?: string;
 }
@@ -19,28 +20,27 @@ export function foldLabel(label: string): string {
   return label.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
 }
 
-/** The terms with repeats (by folded label) dropped; the first wins. */
+/** The terms with repeats (by folded label) dropped; the first wins, and keeps where every one of them was deleted. */
 export function uniqueTerms(terms: CheckTerm[]): CheckTerm[] {
-  const seen = new Set<string>();
-  return terms.filter((term) => {
+  const unique = new Map<string, CheckTerm>();
+  for (const term of terms) {
     const key = foldLabel(term.label);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+    const first = unique.get(key);
+    if (!first) unique.set(key, term);
+    else if (term.deletedOn) unique.set(key, { ...first, deletedOn: [...(first.deletedOn ?? []), ...term.deletedOn] });
+  }
+  return [...unique.values()];
 }
 
 /** One term per deleted text run, in mark order, skipping runs too short to
  * search reliably (the covered-text rule) and repeats. */
 export function deletedTerms(marks: readonly DeleteMarkLike[]): CheckTerm[] {
   const terms: CheckTerm[] = [];
-  const seen = new Set<string>();
   for (const mark of marks) {
     if (mark.type !== 'delete' || (mark.kind !== 'text' && mark.kind !== 'mark')) continue;
     const label = (mark.preview ?? '').replace(/\s+/g, ' ').trim();
-    if (label.replace(/\s/g, '').length < MIN_COVERED_CHARS || seen.has(foldLabel(label))) continue;
-    seen.add(foldLabel(label));
-    terms.push({ label, source: 'deleted', finder: termFinder(label) });
+    if (label.replace(/\s/g, '').length < MIN_COVERED_CHARS) continue;
+    terms.push({ label, source: 'deleted', finder: termFinder(label), ...(mark.pageIndex === undefined ? {} : { deletedOn: [mark.pageIndex] }) });
   }
-  return terms;
+  return uniqueTerms(terms);
 }

@@ -239,6 +239,55 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     expect(await drive).toMatchObject({ blob: made });
   });
 
+  it('pressing Download again on a held copy keeps the same hold: nothing is made or checked again (PDK-204)', async () => {
+    await holdDownload();
+    await act(async () => { api.handleDownloadPdf(); });
+    await act(async () => { await drainPromises(); });
+    expect(buildRedactedFile).toHaveBeenCalledTimes(1);
+    expect(finishPhaseOf(state)).toBe('held');
+    expect(api.checkGate.holding).toBe(true);
+    expect(counted()).toEqual([heldResult]);
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    await until(() => clicks.length === 1);
+  });
+
+  it('preparing Share again on a copy held for Share keeps the hold too (PDK-204)', async () => {
+    await act(async () => { void api.handleSavePdf('share'); });
+    await checking();
+    await act(async () => { verdict.resolve({ found: ['word'] }); });
+    await until(() => state.finish.held === 'share');
+    await act(async () => { void api.handleSavePdf('share'); });
+    await act(async () => { await drainPromises(); });
+    expect(buildRedactedFile).toHaveBeenCalledTimes(1);
+    expect(state.finish.held).toBe('share');
+  });
+
+  it('after "Download anyway", Download gives the same copy again and asks nothing (PDK-204)', async () => {
+    const createUrl = vi.spyOn(URL, 'createObjectURL');
+    await holdDownload();
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    await until(() => clicks.length === 1);
+    await act(async () => { api.handleDownloadPdf(); });
+    await until(() => clicks.length === 2);
+    expect(buildRedactedFile).toHaveBeenCalledTimes(1);
+    expect(createUrl.mock.calls.map(([blob]) => blob)).toEqual([made, made]);
+    expect(finishPhaseOf(state)).toBe('saved');
+    createUrl.mockRestore();
+  });
+
+  it('after "Download anyway", a changed document is made and checked again (PDK-204)', async () => {
+    await holdDownload();
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    await until(() => clicks.length === 1);
+    open('secret.pdf');
+    await until(() => state.finish.exportedForHandoff === null);
+    verdict = deferred<CheckVerdict>();
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    expect(buildRedactedFile).toHaveBeenCalledTimes(2);
+    expect(clicks).toHaveLength(1);
+  });
+
   it('Share waits too, and "Share anyway" lets the copy go', async () => {
     await act(async () => { void api.handleSavePdf('share'); });
     await checking();

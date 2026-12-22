@@ -887,9 +887,11 @@ test.describe('delete shows the page as it will be saved (RED-13)', () => {
     );
     await expect(page.locator('[class*="redact-box"]')).toHaveCount(1);
 
-    // PDK-179: the repeat is checked before the copy leaves, so the download is held, not started.
+    // PDK-204: the repeat is in plain sight, so the copy downloads and the check lists it.
+    const download = page.waitForEvent('download');
     await page.getByRole('toolbar', { name: 'PDF redaction' }).getByRole('button', { name: 'Download', exact: true }).click();
-    await expect(page.locator('[data-redact-hold="download"]').first()).toBeVisible();
+    await download;
+    await expect(page.locator('[data-redact-hold]')).toHaveCount(0);
 
     const check = page.locator('[data-saved-file-check]');
     await expect(check).toBeVisible();
@@ -902,7 +904,6 @@ test.describe('delete shows the page as it will be saved (RED-13)', () => {
 
     await expect(page.locator('[class*="redact-box"]')).toHaveCount(2);
     await expect(page.locator('[data-saved-file-check]')).toHaveCount(0);
-    await expect(page.locator('[data-redact-hold]')).toHaveCount(0);
   });
 
   // A reviewer found that a Blur box overlapping an earlier Blackout pasted

@@ -8,7 +8,7 @@ import { deletedTerms } from '../lib/check/deletedTerms.ts';
 import { uncoveredMatches } from '../lib/find/findMatches.ts';
 import type { CheckTerm, SavedPlace } from '../lib/check/types.ts';
 import type { CheckGate } from '../lib/checkGate.ts';
-import { coverStyleOf, deleteRepeats, fixPlan, markOwners, type CoverStyle } from '../lib/checkHold.ts';
+import { coverStyleOf, deleteRepeats, fixPlan, markOwners, repeatsInSight, type CoverStyle } from '../lib/checkHold.ts';
 import type { UseDeleteToolResult } from './useDeleteTool.ts';
 import type { SearchablePage } from '../lib/find/findMatches.ts';
 import type { MeasureText } from '../lib/find/matchBoxes.ts';
@@ -58,6 +58,20 @@ function planFixOf(outcome: CheckOutcome, detailsSurvived: number, elements: rea
     otherGaps: !answered,
     complete: answered && pointAt.length === 0,
   };
+}
+
+/**
+ * PDK-204: the repeats in plain sight in a copy that went out, and how they can be hidden: in the person's own way, as one
+ * edit, after which the file is saved again as Remove it does. A repeat inside a longer deleted line is told about, with
+ * nothing to press (`hide` is null).
+ */
+function savedRepeats({ finish, document }: RedactState, { state: check, detailsSurvived }: ReturnType<typeof useSavedFileCheck>, planFix: () => ReturnType<typeof planFixOf> | null) {
+  const saved = finish.exportedForHandoff !== null && !finish.held && document.status === 'editing';
+  const found = saved && check.status === 'done' ? repeatsInSight(check.outcome, detailsSurvived.length) : [];
+  if (found.length === 0) return { repeats: null, plan: null };
+  const plan = planFix();
+  const hide = plan?.matches.length ? 'cover' as const : plan?.pieces.length ? 'remove' as const : null;
+  return { repeats: { found, hide }, plan };
 }
 
 type FixDeleteTool = Pick<UseDeleteToolResult, 'deletableObjects' | 'markedForDeletionIds' | 'markObjects'>;
@@ -189,6 +203,12 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     }, (fresh) => fresh.makeChecked({ removedPlaces: [...[...plan.places].reverse(), ...selectRemovedPlaces(state)] }, heldAs));
   };
 
+  const { repeats, plan: hidePlan } = savedRepeats(state, savedCheck, planFix);
+  const hideRepeats = () => reexport(() => {
+    redactMatches(hidePlan!.matches, hidePlan!.styleOf);
+    deleteTool.markObjects(hidePlan!.pieces);
+  }, {});
+
   // RED-59: closing the sheet commits what changed in it. An existing export
   // is made again with the new details; otherwise the commit only saves the draft.
   const closeDetails = () => {
@@ -206,7 +226,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
       can: fixable.matches.length + fixable.places.length + fixable.pieces.length > 0,
       complete: fixable.complete, otherGaps: fixable.otherGaps, pointAt: fixable.pointAt,
     },
-    fixHeld,
+    fixHeld, repeats, hideRepeats,
   };
 }
 
