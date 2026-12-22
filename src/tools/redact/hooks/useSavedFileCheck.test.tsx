@@ -28,8 +28,6 @@ import { createCheckGate, type CheckGate, type CheckVerdict } from '../lib/check
 const toBuffer = (data: Uint8Array) => data.slice().buffer as ArrayBuffer;
 
 // Real files: the original as the island holds it (open in pdf.js, its bytes kept) and a plain saved export.
-declare const process: { cwd(): string };
-
 pointAtLegacyWorker(pdfjs);
 
 let originalBytes: Uint8Array;

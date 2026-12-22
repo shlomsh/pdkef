@@ -23,7 +23,7 @@ describe('useScanPdfPages: the PDF engine could not be fetched', () => {
 
   async function open(online: boolean, target?: EventTarget, failure: Error = new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js'), names = ['a.pdf']) {
     const harness = installToolHarness();
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
+    // oxlint-disable-next-line landmines/no-test-doubles, require-yield -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show. The generator only throws.
     vi.mocked(pdfSheets).mockImplementation(() => (async function* () {
       throw failure;
     })());
@@ -103,7 +103,7 @@ describe('useScanPdfPages: an abort stops the whole import', () => {
   it('does not open the second PDF after the first aborts', async () => {
     const harness = installToolHarness();
     const opened: string[] = [];
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a sheet reader that aborts mid-import needs a real PDF engine otherwise.
+    // oxlint-disable-next-line landmines/no-test-doubles, require-yield -- Forced: a sheet reader that aborts mid-import needs a real PDF engine otherwise. The generator only throws.
     vi.mocked(pdfSheets).mockImplementation((pdf: File) => (async function* () {
       opened.push(pdf.name);
       throw new DOMException('aborted', 'AbortError');
@@ -141,7 +141,7 @@ describe('useScanPdfPages: a PDF carried through a chunk-failure reload (PDK-158
     const target = new EventTarget();
     // What chunkReload does: take the event and mark the reload pending.
     target.addEventListener(CHUNK_FAILURE_EVENT, (e) => { e.preventDefault(); setReloadPending(true); });
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the sheet reader's chunk fails only on a stale build, which jsdom cannot show.
+    // oxlint-disable-next-line landmines/no-test-doubles, require-yield -- Forced: the sheet reader's chunk fails only on a stale build, which jsdom cannot show. The generator throws or ends without a sheet.
     vi.mocked(pdfSheets).mockImplementation(() => (async function* () {
       if (fail) throw new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
     })());

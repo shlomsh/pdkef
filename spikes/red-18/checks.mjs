@@ -568,7 +568,6 @@ async function main() {
     process.exit(2);
   }
   const corpus = JSON.parse(fs.readFileSync(corpusJsonPath, 'utf8'));
-  const entries = fileNameArg ? corpus.filter((e) => e.file === fileNameArg) : corpus;
 
   const canvasAvailable = Boolean(await tryLoadCanvas());
   if (!canvasAvailable) {

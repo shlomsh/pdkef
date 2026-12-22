@@ -8,8 +8,6 @@
 //   npx vitest run --project=browser --reporter=default --reporter=json --outputFile.json=test-results/browser.json
 //   node scripts/check-browser-test-count.mjs test-results/browser.json   (or one report per shard)
 import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { readRatchetLimits } from './ratchet-limits.mjs';
 import { isEntry } from './is-entry.mjs';
 

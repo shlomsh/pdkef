@@ -22,10 +22,9 @@
 // Not part of the app; measures, does not touch src/.
 import fs from 'node:fs';
 import path from 'node:path';
-import zlib from 'node:zlib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
-  PDFDocument, PDFName, PDFDict, PDFArray, PDFStream, PDFRawStream, PDFRef, decodePDFRawStream,
+  PDFDocument, PDFName, PDFDict, PDFArray, PDFStream, PDFRef,
 } from '@cantoo/pdf-lib';
 import { rawShowOps, pdfjsShowOps, align, Tokenizer, decodeStreamBytes, pageContentBytes } from './align.mjs';
 import {
