@@ -393,8 +393,8 @@ const sentences = subhead.split(/(?<=\. )/);
      desktop viewport after a file is picked - is now met a different way: the
      loaded card's identity row below is a compact row on desktop instead of
      the ~320px stacked dropzone that used to sit there (see
-     ToolShell.module.css), and the HERO-02 fold below (one row of tile and
-     name) takes the hero's own height back, which together buy back more
+     ToolShell.module.css), and the one-line fold at the end of this style
+     takes the hero's own height back, which together buy back more
      vertical space than this fold-away used to cost. See the fit
      numbers this traded against in pick-stability.mjs's report. Confirm the
      fit again before ever reverting this split.
@@ -502,70 +502,6 @@ const sentences = subhead.split(/(?<=\. )/);
     }
   }
 
-  /* HERO-02: after a file lands, a stacked (page-grid) hero on desktop folds
-     to one row: the 2rem tile beside the tool name at 1.6rem, start-aligned,
-     1rem above and 0.75rem below (5.5rem all told; PdfTool.module.css gives
-     the loaded card that much less min-height than the first screen). Same
-     mechanism as the folds above: the subhead leaves the paint with display:none and the rest of the h1
-     is visually hidden (still read by assistive tech). The Merge restore
-     markers repeat the gates so a returning visitor's hero is condensed from first paint. The signals are the page-level ones: [data-tool-shell]
-     (every ToolShell tool) and [data-tool-loaded] (the loaded card; Merge has
-     no ToolShell). Sign and Redact are not stacked: loaded, they keep their own rules above,
-     and their empty desktop state is the HERO-05 block. */
-  @media (min-width: 1024px) {
-    :global(html:has([data-tool-shell])) .tool-hero[data-hero-stacked][data-hero-condensable],
-    :global(html:has([data-tool-loaded])) .tool-hero[data-hero-stacked][data-hero-condensable],
-    :global(html[data-merge-restore]) .tool-hero[data-hero-stacked][data-hero-condensable],
-    :global(html[data-handoff-pending]) .tool-hero[data-hero-stacked][data-hero-condensable],
-    :global(html:has([data-merge-restored-workspace])) .tool-hero[data-hero-stacked][data-hero-condensable] {
-      --hero-icon: 2rem;
-      padding-top: 1rem;
-      padding-bottom: 0.75rem;
-    }
-
-    :global(html:has([data-tool-shell])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-row],
-    :global(html:has([data-tool-loaded])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-row],
-    :global(html[data-merge-restore]) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-row],
-    :global(html[data-handoff-pending]) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-row],
-    :global(html:has([data-merge-restored-workspace])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-row] {
-      flex-direction: row;
-      align-items: center;
-      justify-content: flex-start;
-      margin-bottom: 0;
-    }
-
-    :global(html:has([data-tool-shell])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-name],
-    :global(html:has([data-tool-loaded])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-name],
-    :global(html[data-merge-restore]) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-name],
-    :global(html[data-handoff-pending]) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-name],
-    :global(html:has([data-merge-restored-workspace])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-name] {
-      font-size: 1.6rem;
-    }
-
-    :global(html:has([data-tool-shell])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-sub],
-    :global(html:has([data-tool-loaded])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-sub],
-    :global(html[data-merge-restore]) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-sub],
-    :global(html[data-handoff-pending]) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-sub],
-    :global(html:has([data-merge-restored-workspace])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-sub] {
-      display: none;
-    }
-
-    /* Visually hidden, not display:none: the h1 keeps reading in full. */
-    :global(html:has([data-tool-shell])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-rest],
-    :global(html:has([data-tool-loaded])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-rest],
-    :global(html[data-merge-restore]) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-rest],
-    :global(html[data-handoff-pending]) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-rest],
-    :global(html:has([data-merge-restored-workspace])) .tool-hero[data-hero-stacked][data-hero-condensable] [data-hero-rest] {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0 0 0 0);
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  }
-
   /* Every tool (data-hero-condense-on-load): a loaded file
      gives the screen to the tool, so the hero folds to ONE line, the tile
      beside the name. html[data-handoff-pending]
@@ -574,8 +510,8 @@ const sentences = subhead.split(/(?<=\. )/);
      instead of jumping when it lands. The subhead stays in the HTML (display:none
      only). The page-grid first-screen rules in ToolPageLayout.astro apply only
      while nothing is loaded and no hand-off is pending, so they never meet
-     these. The hero class is repeated so these rules beat the stacked-hero
-     folds above (up to 0,6,1) without depending on source order. Every part
+     these. The hero class is repeated so these rules beat the other hero
+     rules without depending on source order. Every part
      that names an element outside the hero is :global(); the hero part keeps
      this component's scope. The hints repeat the old fold rules' (draft hint, Merge restore, editor restore), so
      a restore has the loaded hero's size from first paint. Sign and Redact (data-hero-editor) obey this only
@@ -613,8 +549,8 @@ const sentences = subhead.split(/(?<=\. )/);
   }
 
   /* The tool's name only ("Compress PDF to 100KB"): the rest of the h1 is
-     visually hidden, as the fold above does, so the h1 still reads in
-     full and stays one line on a 393px phone. */
+     visually hidden, not display:none, so the h1 still reads in full and
+     stays one line on a 393px phone. */
   :global(html .tool-stage:has([data-tool-loaded], [data-tool-shell])) .tool-hero.tool-hero.tool-hero[data-hero-condense-on-load]:not([data-hero-editor]) [data-hero-rest],
   :global(html[data-handoff-pending]) .tool-hero.tool-hero.tool-hero[data-hero-condense-on-load]:not([data-hero-editor]) [data-hero-rest],
   :global(html[data-draft-hint]) .tool-hero.tool-hero.tool-hero[data-hero-condense-on-load]:not([data-hero-editor]) [data-hero-rest],
