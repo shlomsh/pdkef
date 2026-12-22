@@ -10,7 +10,7 @@ import { getPdfjs } from './loadPdfjs.js';
 import * as loadPdfPages from './loadPdfPages.ts';
 import { reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry.ts';
 import { noPagesKey, noRoot } from '../../test/support/pdfPageTreeFixtures.ts';
-import { openThumbnailSource, renderPdfThumbnails, renderThumbnail, renderThumbnailWithMeta } from './thumbnails.js';
+import { openThumbnailSource, renderThumbnail, renderThumbnailWithMeta } from './thumbnails.js';
 
 vi.mock('pdfjs-dist', { spy: true });
 vi.mock('./loadPdfPages.ts', { spy: true });
@@ -73,21 +73,18 @@ const canvasesEncoded = () => toDataUrl.mock.contexts;
 const pixelAt = (canvas, x, y) => Array.from(canvas.getContext('2d').getImageData(x, y, 1, 1).data);
 
 describe('thumbnails.js', () => {
-  describe('renderPdfThumbnails', () => {
-    it('calls the callback once per page with 1-based page numbers and returns numPages', async () => {
-      const calls = [];
+  describe('openThumbnailSource', () => {
+    it('renders the page asked for, at its own proportions, in any order', async () => {
+      const source = await openThumbnailSource(pdfFile);
+      const urls = [await source.render(2), await source.render(0)];
 
-      const numPages = await renderPdfThumbnails(pdfFile, (pageNumber, dataUrl) => {
-        calls.push([pageNumber, dataUrl]);
-      });
-
-      expect(numPages).toBe(3);
-      expect(calls.map(([pageNumber]) => pageNumber)).toEqual([1, 2, 3]);
-      // Each data URL is what the real encoder made of that page's canvas, and the canvases follow the pages' sizes.
-      expect(calls.map(([, dataUrl]) => dataUrl)).toEqual(toDataUrl.mock.results.map((result) => result.value));
-      for (const [, dataUrl] of calls) expect(dataUrl.startsWith(PNG)).toBe(true);
-      expect(canvasesEncoded().map((canvas) => [canvas.width, canvas.height])).toEqual([[150, 194], [150, 112], [150, 450]]);
-      expect(getPage.mock.calls.map(([pageNumber]) => pageNumber)).toEqual([1, 2, 3]);
+      // 0-based indices 2 and 0 are pages 3 and 1.
+      expect(getPage.mock.calls.map(([pageNumber]) => pageNumber)).toEqual([3, 1]);
+      expect(urls).toEqual(toDataUrl.mock.results.map((result) => result.value));
+      for (const url of urls) expect(url.startsWith(PNG)).toBe(true);
+      expect(canvasesEncoded().map((canvas) => [canvas.width, canvas.height])).toEqual([[150, 450], [150, 194]]);
+      await source.destroy();
+      expect(destroyedTasks()).toHaveLength(1);
     });
 
     it('prefills white before rendering each page', async () => {
@@ -97,7 +94,9 @@ describe('thumbnails.js', () => {
       const fillStyle = vi.spyOn(contextProto, 'fillStyle', 'set');
       const fillRect = vi.spyOn(contextProto, 'fillRect');
       try {
-        await renderPdfThumbnails(pdfFile, () => {});
+        const source = await openThumbnailSource(pdfFile);
+        for (let page = 0; page < source.pageCount; page += 1) await source.render(page);
+        await source.destroy();
 
         const canvases = canvasesEncoded();
         expect(canvases).toHaveLength(3);
@@ -124,57 +123,15 @@ describe('thumbnails.js', () => {
       }
     });
 
-    it('rejects with an AbortError before any page renders when the signal is already aborted', async () => {
+    it('rejects with an AbortError and renders nothing when the signal is already aborted', async () => {
+      const source = await openThumbnailSource(pdfFile);
       const controller = new AbortController();
       controller.abort();
-
-      const onPageRender = vi.fn();
-      await expect(
-        renderPdfThumbnails(pdfFile, onPageRender, { signal: controller.signal }),
-      ).rejects.toMatchObject({ name: 'AbortError' });
-
-      expect(onPageRender).not.toHaveBeenCalled();
+      await expect(source.render(0, { signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' });
       expect(renderCall).not.toHaveBeenCalled();
-      // The source was still opened (and its document therefore still needs
-      // tearing down) even though no page ever rendered.
-      expect(openedTasks()).toHaveLength(1);
-      expect(destroyedTasks()).toHaveLength(1);
+      await source.destroy();
     });
 
-    it('stops before the next page when the signal aborts inside the callback, and destroys the loading task', async () => {
-      const controller = new AbortController();
-      const rendered = [];
-      const onPageRender = (pageNumber) => {
-        rendered.push(pageNumber);
-        if (pageNumber === 1) controller.abort();
-      };
-
-      await expect(
-        renderPdfThumbnails(pdfFile, onPageRender, { signal: controller.signal }),
-      ).rejects.toMatchObject({ name: 'AbortError' });
-
-      expect(rendered).toHaveLength(1);
-      expect(getPage.mock.calls.map(([pageNumber]) => pageNumber)).toEqual([1]);
-      expect(openedTasks()).toHaveLength(1);
-      expect(destroyedTasks()).toHaveLength(1);
-    });
-
-    it('renders exactly the given pageIndices, in that order', async () => {
-      const calls = [];
-
-      await renderPdfThumbnails(pdfFile, (pageNumber, dataUrl) => calls.push([pageNumber, dataUrl]), {
-        pageIndices: [2, 0],
-      });
-
-      // 0-based indices 2 and 0 are pages 3 and 1.
-      expect(calls.map(([pageNumber]) => pageNumber)).toEqual([3, 1]);
-      expect(calls.map(([, dataUrl]) => dataUrl)).toEqual(toDataUrl.mock.results.map((result) => result.value));
-      expect(canvasesEncoded().map((canvas) => [canvas.width, canvas.height])).toEqual([[150, 450], [150, 194]]);
-      expect(getPage.mock.calls.map(([pageNumber]) => pageNumber)).toEqual([3, 1]);
-    });
-  });
-
-  describe('openThumbnailSource', () => {
     it('shares one pdf.js worker across multiple documents instead of one per file (thumbnail throughput)', async () => {
 
       const first = await openThumbnailSource(pdfFile);
@@ -383,12 +340,20 @@ describe('thumbnails.js', () => {
       expect(pixelAt(canvasesEncoded()[0], 25, 25)).toEqual([200, 30, 30, 255]);
     });
 
-    it('renderPdfThumbnails reports the photo as page 1 of 1', async () => {
-      const calls = [];
-      const count = await renderPdfThumbnails(photo(), (n, url) => calls.push([n, url]));
-      expect(count).toBe(1);
-      expect(calls).toEqual([[1, toDataUrl.mock.results[0].value]]);
-      expect(calls[0][1].startsWith(PNG)).toBe(true);
+    it('decodes the bytes the caller holds, never the file, for its proportions and for each render (PDK-211)', async () => {
+      const file = photo();
+      file.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotReadableError'));
+      const held = new Uint8Array([9, 8, 7]).buffer;
+      const source = await openThumbnailSource(file, async () => held);
+      expect(await source.aspects()).toEqual([2]);
+      expect((await source.render(0, { width: 80 })).startsWith(PNG)).toBe(true);
+      expect(decodeSpy).toHaveBeenCalledTimes(2);
+      for (const [picture] of decodeSpy.mock.calls) {
+        expect(picture).not.toBe(file);
+        expect(picture.type).toBe('image/jpeg');
+        expect(new Uint8Array(await picture.arrayBuffer())).toEqual(new Uint8Array([9, 8, 7]));
+      }
+      await source.destroy();
     });
 
     it('honours an already-aborted signal without decoding at all', async () => {

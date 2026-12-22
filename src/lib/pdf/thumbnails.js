@@ -69,8 +69,9 @@ function openDocument(lib, bytes) {
  * itself (a catalog that lost /Pages, which Merge repairs with pdf-lib before merging). pdf-lib is
  * imported only on that path. Any other failure (a time limit, an abort, a password prompt), a file the
  * repair cannot fix or a repair that throws rethrows pdf.js's own error.
+ * `readCopy` must resolve to a fresh buffer each time: pdf.js moves the one it is given to its worker.
  */
-async function openPdfWithRepair(lib, file, purpose, deadlineEvent) {
+async function openPdfWithRepair(lib, readCopy, purpose, deadlineEvent) {
   const attempt = async (bytes) => {
     const loadingTask = openDocument(lib, bytes);
     try {
@@ -88,7 +89,7 @@ async function openPdfWithRepair(lib, file, purpose, deadlineEvent) {
     }
   };
   try {
-    return await attempt(await file.arrayBuffer());
+    return await attempt(await readCopy());
   } catch (error) {
     // Only the structural rejections a lost page list produces; anything else is not worth a second read.
     if (!['InvalidPDFException', 'FormatError'].includes(error?.name)) throw error;
@@ -96,7 +97,7 @@ async function openPdfWithRepair(lib, file, purpose, deadlineEvent) {
     try {
       const { loadPdfWithPages } = await import('./loadPdfPages.ts');
       // The tool's own open already reported this repair; this second read must not count it again.
-      repaired = await loadPdfWithPages(await file.arrayBuffer(), { report: false });
+      repaired = await loadPdfWithPages(await readCopy(), { report: false });
     } catch { // expected: nothing to repair, so the person gets pdf.js's own error below
       throw error;
     }
@@ -115,8 +116,7 @@ const TARGET_WIDTH = 150;
  *
  * MERGE-01: a PDF page is paper - it assumes white behind it. Canvas starts
  * transparent, and JPEG has no alpha, so without the prefill a transparent
- * page flattens to black. This used to be `renderThumbnail`-only; the Edit
- * Pages grid (`renderPdfThumbnails`) went through pdf.js with no prefill.
+ * page flattens to black.
  *
  * What MERGE-01 actually was: the "blank page 1" report came from feeding
  * the reproduction PDF to the deployed page as a hand-typed base64 string
@@ -198,12 +198,14 @@ async function renderPhoto(file, opts = {}) {
   }
 }
 
-function openPhotoSource(file) {
+function openPhotoSource(file, readHeld) {
   let destroyed = false;
+  // Made for one decode and let go, so held bytes never have a second copy for as long as the grid lives.
+  const picture = async () => (readHeld ? new Blob([await readHeld()], { type: file.type }) : file);
   return {
     pageCount: 1,
     async aspects() {
-      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const bitmap = await createImageBitmap(await picture(), { imageOrientation: 'from-image' });
       try {
         return [bitmap.width / bitmap.height];
       } finally {
@@ -213,7 +215,7 @@ function openPhotoSource(file) {
     async render(pageIndex, opts = {}) {
       if (destroyed) throw new ThumbnailRenderAfterDestroy({ pageIndex, source: 'photo' });
       if (pageIndex !== 0) throw new RangeError(`A photo has one page, asked for index ${pageIndex}`);
-      return (await renderPhoto(file, opts)).dataUrl;
+      return (await renderPhoto(await picture(), opts)).dataUrl;
     },
     async destroy() {
       destroyed = true;
@@ -249,7 +251,7 @@ export async function renderThumbnailWithMeta(file, opts = {}) {
     return { ...(await renderPhoto(file, opts)), pageCount: 1 };
   }
   const lib = await pdfjsWithinLimit(getPdfjs(), { purpose: 'thumbnails', bytes: file.size });
-  const { loadingTask, pdf } = await openPdfWithRepair(lib, file, 'thumbnails', 'deadline_thumbnails_open');
+  const { loadingTask, pdf } = await openPdfWithRepair(lib, () => file.arrayBuffer(), 'thumbnails', 'deadline_thumbnails_open');
   try {
     const page = await pdf.getPage(1);
     const { dataUrl, width, height } = await renderPageToDataUrl(page, opts);
@@ -323,16 +325,19 @@ export function renderComparePreview(fileOrBlob, width = COMPARE_PREVIEW_WIDTH) 
  * only per-page cost paid lazily.
  *
  * @param {File | Blob} file
+ * @param {() => Promise<ArrayBuffer>} [readHeld] The file's bytes, when the caller already holds them: the
+ *   file is then never read from disk, where it may have moved since it was picked (PDK-211). The buffer
+ *   stays the caller's; pdf.js gets a copy.
  * @returns {Promise<{
  *   pageCount: number,
  *   render(pageIndex: number, opts?: { width?: number, type?: string, quality?: number, signal?: AbortSignal }): Promise<string>,
  *   destroy(): Promise<void>,
  * }>}
  */
-export async function openThumbnailSource(file) {
-  if (isPhoto(file)) return openPhotoSource(file);
+export async function openThumbnailSource(file, readHeld) {
+  if (isPhoto(file)) return openPhotoSource(file, readHeld);
   const lib = await pdfjsWithinLimit(getPdfjs(), { purpose: 'thumbnail_source', bytes: file.size });
-  const { loadingTask, pdf } = await openPdfWithRepair(lib, file, 'thumbnail_source', 'deadline_thumbnails_source');
+  const { loadingTask, pdf } = await openPdfWithRepair(lib, readHeld ? async () => (await readHeld()).slice(0) : () => file.arrayBuffer(), 'thumbnail_source', 'deadline_thumbnails_source');
   let destroyed = false;
 
   return {
@@ -363,47 +368,4 @@ export async function openThumbnailSource(file) {
       await loadingTask.destroy();
     },
   };
-}
-
-/**
- * Renders a file's pages (all of them by default) to data URLs, one at a
- * time, calling `onPageRender(pageNumber, dataUrl)` in order as each
- * resolves - the Edit Pages page grid's contract, unchanged since before
- * this was reimplemented over `openThumbnailSource`. Every page now gets the
- * same white prefill `renderThumbnail` always has (MERGE-01: this function
- * used to have none, so a page pdf.js silently dropped would come back
- * transparent rather than visibly white - see `renderPageToDataUrl`).
- *
- * @param {File | Blob} file
- * @param {(pageNumber: number, dataUrl: string) => void} onPageRender
- * @param {{
- *   width?: number,
- *   type?: string,
- *   quality?: number,
- *   signal?: AbortSignal,
- *   pageIndices?: number[],
- * }} [opts] `pageIndices` is 0-based and defaults to every page in order.
- * @returns {Promise<number>} the file's total page count
- */
-export async function renderPdfThumbnails(file, onPageRender, opts = {}) {
-  const { width, type, quality, signal, pageIndices } = opts;
-  const source = await openThumbnailSource(file);
-  try {
-    throwIfAborted(signal);
-
-    const indices = pageIndices ?? Array.from({ length: source.pageCount }, (_, i) => i);
-    for (const pageIndex of indices) {
-      throwIfAborted(signal);
-      const dataUrl = await source.render(pageIndex, { width, type, quality, signal });
-      onPageRender(pageIndex + 1, dataUrl);
-
-      // Yield to the event loop between pages so a 200-page file renders
-      // without freezing the tab for the whole sequence.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
-
-    return source.pageCount;
-  } finally {
-    await source.destroy();
-  }
 }

@@ -86,7 +86,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, repeats: details.repeats, savedCheck: details.savedCheck, setAnnouncement });
   // SEO-46's ask, mounted once, last in the bottom row: it opens as a dialog over the page wherever the person is,
   // and the message under the toolbar can come and go without taking it along (PDK-185).
-  const rating = <RatingPrompt tool="redact" downloaded={finish.downloaded} />;
+  const rating = <RatingPrompt tool="redact" downloaded={finish.downloaded} messages={shell} />;
   // PDK-179: the copy the check held back, shown in the strip (toolbar Download) and in the finish row.
   const heldNow = heldCopy({ state, exp, details, followFix: finish.followFix });
   const hold = heldNow && <HeldCopy copy={heldNow} />;

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { swallowNextClick } from '#lib/gestures/swallowNextClick.ts';
 import { overlayHost } from './overlayHost.ts';
 import { createLoupe } from './eyedropperLoupe.ts';
@@ -75,7 +75,9 @@ export function useEyedropper(active: boolean, onPick: (color: string) => void, 
   doneRef.current = onDone;
   const selectorRef = useRef(surfaceSelector);
   selectorRef.current = surfaceSelector;
-  useEffect(() => {
+  // A layout effect, so the listeners go with the render that ends the pick. A plain effect's cleanup waits for the
+  // next paint, and an Escape before it went to the finished picker: the box stayed selected (PDK-212).
+  useLayoutEffect(() => {
     if (!active) return undefined;
     const loupe = createLoupe(overlayHost);
     document.documentElement.setAttribute('data-eyedropping', '');

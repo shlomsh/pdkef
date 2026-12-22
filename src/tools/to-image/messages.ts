@@ -39,6 +39,7 @@ export interface ToImageMessages extends PageGridMessages, PageToolMessages, Dow
   previewPrev: string;
   previewNext: string;
   previewLoading: string;
+  previewFailed: string;
   convertFailed: string;
   buildFailed: string;
   /** Detail line under the Download above the auto-build page limit, before anything is built. */
@@ -98,6 +99,7 @@ export const englishToImageMessages: ToImageMessages = {
   previewPrev: 'Previous page',
   previewNext: 'Next page',
   previewLoading: 'Rendering the page…',
+  previewFailed: 'This page could not be shown.',
   convertFailed: 'The file may be damaged. Try another PDF.',
   buildFailed: 'Could not make the images. Tap to try again.',
   madeOnTap: 'Made when you tap',
@@ -199,6 +201,7 @@ export const hebrewToImageMessages: ToImageMessages = {
   previewPrev: 'העמוד הקודם',
   previewNext: 'העמוד הבא',
   previewLoading: 'מציירים את העמוד…',
+  previewFailed: 'לא הצלחנו להציג את העמוד.',
   convertFailed: 'ייתכן שהקובץ פגום. נסו קובץ PDF אחר.',
   buildFailed: 'לא הצלחנו ליצור את התמונות. הקישו כדי לנסות שוב.',
   madeOnTap: 'נוצרות כשמקישים',

@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useModalDialog } from './useModalDialog.ts';
 import dialogStyles from './Dialog.module.css';
 import styles from './PagePreviewDialog.module.css';
-import { renderPdfThumbnails } from '#lib/pdf/thumbnails.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { EyeIcon, HiddenMark } from './HiddenEye.tsx';
+import { thumbnailFailure } from './pageGrid/thumbnailFailure.ts';
+import type { DrawPage, GridSource } from './pageGrid/useThumbnailSources.ts';
 
 export interface PreviewTarget {
-  file: File;
+  source: Pick<GridSource, 'id' | 'file' | 'pageCount'>;
   pageIndex: number;
   rotation: number;
   /** The finished heading, e.g. "Page 2 of 5". Each tool builds its own. */
@@ -38,10 +39,14 @@ export interface PreviewMessages {
   previous: string;
   next: string;
   loading?: string;
+  /** Shown in place of the page when it cannot be drawn. */
+  failed: string;
 }
 
-interface PagePreviewDialogProps {
+export interface PagePreviewDialogProps {
   target: PreviewTarget | null;
+  /** The grid's own renderer, so the page comes from the document the grid has open. Must be stable. */
+  drawPage: DrawPage;
   onClose: () => void;
   onStep: (delta: 1 | -1) => void;
   actions?: PreviewActions;
@@ -94,7 +99,7 @@ function ActionsRow({ actions }: { actions: PreviewActions }) {
   );
 }
 
-export default function PagePreviewDialog({ target, onClose, onStep, actions, messages: t }: PagePreviewDialogProps) {
+export default function PagePreviewDialog({ target, drawPage, onClose, onStep, actions, messages: t }: PagePreviewDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [dataUrl, setDataUrl] = useState<string | null>(null);
@@ -104,10 +109,12 @@ export default function PagePreviewDialog({ target, onClose, onStep, actions, me
   // `stale`) until its replacement has rendered, and the stage itself has a
   // fixed height (PagePreviewDialog.module.css `.preview-stage`), so nothing moves.
   const [stale, setStale] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useModalDialog(dialogRef, !!target, onClose, { escape: false });
 
   useEffect(() => {
+    setFailed(false);
     if (!target) {
       setDataUrl(null);
       setStale(false);
@@ -121,17 +128,23 @@ export default function PagePreviewDialog({ target, onClose, onStep, actions, me
       : (typeof window !== 'undefined' ? window.innerWidth : PREVIEW_WIDTH);
     const dpr = typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1;
     const width = Math.min(PREVIEW_WIDTH, Math.round(stageWidth * dpr));
-    renderPdfThumbnails(
-      target.file,
-      (_pageNumber: number, url: string) => {
+    drawPage(target.source, target.pageIndex, { width, type: 'image/jpeg', quality: 0.85, signal: controller.signal }).then(
+      (url) => {
         if (controller.signal.aborted) return;
         setDataUrl(url);
         setStale(false);
       },
-      { pageIndices: [target.pageIndex], width, type: 'image/jpeg', quality: 0.85, signal: controller.signal },
-    ).catch((err) => { reportError('pdf_render', err, 'render_preview_page'); });
+      (err) => {
+        if (controller.signal.aborted) return; // expected: the person stepped on or closed, and no one is waiting for this page
+        reportError('pdf_render', thumbnailFailure(err, target.source), 'render_preview_page');
+        // The page still up is another page: it goes, so the message never sits beside the wrong one.
+        setDataUrl(null);
+        setStale(false);
+        setFailed(true);
+      },
+    );
     return () => controller.abort();
-  }, [target?.file, target?.pageIndex]);
+  }, [target?.source.file, target?.pageIndex, drawPage]);
 
   useEffect(() => {
     if (!target) return undefined;
@@ -172,10 +185,12 @@ export default function PagePreviewDialog({ target, onClose, onStep, actions, me
       <div ref={stageRef} class={styles['preview-stage']} data-rotation={target?.rotation || undefined} data-stale={stale || undefined} data-skipped={actions?.hidden ? true : undefined}>
         {dataUrl ? (
           <img class={styles['preview-image']} src={dataUrl} alt="" />
+        ) : failed ? (
+          <p class={styles['preview-loading']} role="alert">{t.failed}</p>
         ) : (
           <p class={styles['preview-loading']}>{(t.loading ?? '')}</p>
         )}
-        {actions?.hidden && <HiddenMark className={styles['preview-hidden-mark']} size={64} />}
+        {actions?.hidden && !failed && <HiddenMark className={styles['preview-hidden-mark']} size={64} />}
         <div
           class={`${styles['preview-zone']} ${styles['preview-zone-prev']}`}
           aria-hidden="true"

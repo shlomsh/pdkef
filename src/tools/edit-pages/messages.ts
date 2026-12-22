@@ -39,6 +39,7 @@ export const englishEditPagesMessages: EditPagesMessages = {
   previewRotateLeft: 'Rotate left',
   previewRotateRight: 'Rotate right',
   previewLoading: 'Rendering the page…',
+  previewFailed: 'This page could not be shown.',
   previewNext: 'Next page',
   previewPrev: 'Previous page',
   previewTitle: 'Page {number} of {total}',
