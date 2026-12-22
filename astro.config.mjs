@@ -325,8 +325,9 @@ export default defineConfig({
         "form-action 'self'",
         "manifest-src 'self'"
       ],
-      // Hand-computed hash for the one `is:inline` script in the app
-      // (ToolPageLayout.astro's draft-hint reader). Astro only auto-hashes
+      // Hand-computed hash for the tool pages' `is:inline` script
+      // (ToolPageLayout.astro's draft-hint reader; HomePageLayout.astro hashes
+      // its own from the text, at build time). Astro only auto-hashes
       // scripts it bundles; `is:inline` opts out of bundling on purpose,
       // because that script must block parsing and run before first paint —
       // a bundled script compiles to type="module", which is always deferred

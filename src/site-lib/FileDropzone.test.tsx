@@ -10,6 +10,7 @@ import { englishFileDropzoneMessages as en, getFileDropzoneMessages } from './fi
 import { consumeRecentOpen } from '#lib/handoff/fileArrival.ts';
 import { cacheRecentFile, saveDraft, saveHandoff, setCurrentEntry, readRecentFiles, loadRecentFile, takeHandoff, removeRecentEntry } from '#lib/drafts/draftStore.ts';
 import { RECENT_FILES_META_KEY } from '#lib/drafts/recentFilesKey.js';
+import { SAVED_FILES_HINT } from './savedFilesHint.ts';
 import { setInputFiles } from '../test/support/setInputFiles.js';
 import { waitUntil } from '../test/support/waitUntil.ts';
 import { openNewerStore } from '#lib/drafts/newerStore.test-helper.ts';
@@ -242,6 +243,19 @@ describe('FileDropzone', () => {
       expect(container.querySelectorAll('li')).toHaveLength(2);
       expect(labelCount('Sign & Fill PDF')).toBe(1);
       expect(labelCount('Blur & Redact')).toBe(1);
+    });
+
+    it('brings the practice document back when the files the page was told about are gone', async () => {
+      // The hint is set in the <head>, before anything is painted (savedFilesHint.ts), and hides the document.
+      document.documentElement.setAttribute(SAVED_FILES_HINT, '1');
+      seedRecents([{ id: 'sha256:contract', tool: 'sign', fileName: 'contract.pdf', savedAt: Date.now() }]);
+      await mount();
+      expect(document.documentElement.hasAttribute(SAVED_FILES_HINT)).toBe(true);
+
+      seedRecents([]);
+      await act(async () => { window.dispatchEvent(new Event('storage')); });
+      expect(document.documentElement.hasAttribute(SAVED_FILES_HINT)).toBe(false);
+      expect(container.querySelector('button[aria-label^="Open bundled sample PDF"]')).not.toBeNull();
     });
 
     it('renders the starter document before it reads browser storage', async () => {

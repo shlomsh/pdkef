@@ -29,6 +29,8 @@ import { listedTools } from '../data/tools.js';
 import { dockOrder } from '../data/homeDock.js';
 import { documentationShellMessages, type DocumentationShellMessages } from '../i18n/documentationMessages';
 import { getFileDropzoneMessages } from '../site-lib/fileDropzoneMessages';
+import { cspSha256 } from '../site-lib/cspHash.js';
+import { savedFilesHintScript } from '../site-lib/savedFilesHint.ts';
 import { getRecentFilesMessages } from '../site-lib/recentFilesMessages';
 import { getLocalizedHomeContext } from '../i18n/localizedHome';
 import { getPublishedEditionPaths } from '../i18n/localizedTools';
@@ -142,12 +144,15 @@ const rating = await appRating();
 // The video follows The O, so the home page that has the story has the video, and its player's frame.
 const video = showTheO ? toolVideos.redact : undefined;
 if (video) Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`);
+Astro.csp?.insertScriptHash(cspSha256(savedFilesHintScript));
 ---
 
 <BaseLayout pageView={false} title={title} description={description} lang={lang} dir={dir} canonical={canonical} alternates={alternates} socialImageAlt={messages.socialImageAlt}>
   <Fragment slot="head">
     {/* The page streams: without this the first paint can come after the launcher and before the dock, with the launcher row too tall, and the picker then jumps up.
         It names the last card's tooltip, not the dock: Chromium 156 stops holding the paint once the target's opening tag is parsed, and a dock parsed only that far is bare icons, 38px short. The tooltip comes after every label. */}
+    {/* Inline, because a bundled script is a deferred module and runs after the first paint. Its hash is taken from this same text, above. */}
+    <script is:inline set:html={savedFilesHintScript} />
     <link rel="expect" href="#home-dock-end" blocking="render" />
     <SeoSchema name="PDkef" description={description} faq={home.faq} rating={rating} />
     {/* The hero demo's handwritten caption ('Caveat Demo', or 'Gveret Levin

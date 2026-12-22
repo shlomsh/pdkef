@@ -119,14 +119,15 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   duplicate recent tiles once (`203b204`). Changing either half alone brings it back. Guards with
   checked sabotage controls: `e2e/home/recent-files.spec.js` (shell present with JS disabled) and
   `FileDropzone.test.tsx` (first render shows the starter card and has not called `readRecentFiles`).
-  Recent tiles always arrive after mount. The swap moves nothing at 768px and up, on a phone with height to spare,
-  or with one to three files. On a short phone (390x664) four or more files need a second row, so the picker moves
-  138px down (CLS 0.07 with the scripts held back, the same before and after PDK-189).
+  Recent tiles always arrive after mount, and nothing moves when they do: a phone holds back the exact height of
+  the one or two rows on their way (`RecentFiles.module.css`, from the hint below), 768px and up reserves two anyway.
 - **With no files, the practice document fills the reserved rows** (PDK-189): `PracticeTile`, the `starter` of
   `RecentFiles`, sized by the area and never the other way round (`container-type: size`, one row's floor on a
   phone). `PRACTICE_DOCUMENTS` (`sampleDocument.ts`) holds both: the letter opens in Redact from the first screen, the
-  form in Sign from the closing card. The server renders the tile for everyone, so it fades in after
-  80 ms: on a fast load someone with files sees only those, on a slow one the letter first. `npm run generate:practice-letter` / `generate:practice-form` draw each PDF
+  form in Sign from the closing card. The server renders the tile for everyone, so an inline script in the
+  `<head>` (`savedFilesHint.ts`) puts `data-saved-files` on `<html>` before the first paint and someone with files
+  never sees it (PDK-205): shown for 0.3 to 1 s and then swapped for their files, it read as a bug. `useHomeRecents` removes
+  the hint when there are none. Guard: the phone cases of `launcher-picker-pinned.spec.js`. `npm run generate:practice-letter` / `generate:practice-form` draw each PDF
   and its SVG picture together; change either there, never by hand.
 - **The picker tile's shape is the same on every frame.** `FileDropzone.module.css` once collapsed the
   tile from 180px (132px mobile) to a 76px compact row via `.launcher:has([data-home-recents] li:nth-child(3))`; since
@@ -159,8 +160,7 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   1280x720, 1024x768) to 0.0000, and from 0.017-0.074 on portrait tablets (768x1024 up to 800x600) to
   0.0000.
 - **The demo and the launcher cannot simply swap.** Demo copy must be server-rendered (SEO surface), so
-  hiding it after hydration flashes and collapses several screens, and deciding before first paint
-  needs an `is:inline` script that CSP cannot hash. If a conditional is wanted, **collapse rather than
+  hiding it after hydration flashes and collapses several screens. If a conditional is wanted, **collapse rather than
   remove**: a class on `<html>` from the bundled script that registers the service worker, driving a
   CSS `max-height`.
 - **The video (SEO-59) is the stack's first card on the English home page**, right after The O (`VideoCard.astro`). Its poster is lazy: the page's eager-image budget has no room for it this far down.

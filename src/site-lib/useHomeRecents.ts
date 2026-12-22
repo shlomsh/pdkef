@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { readRecentFiles, removeRecentEntry } from '#lib/drafts/draftStore.ts';
 import type { RecentFileItem } from './RecentFiles.tsx';
+import { SAVED_FILES_HINT } from './savedFilesHint.ts';
 
 /* MEM-03: every entry in the recency index - Sign/Redact source PDFs and a
    Merge file set alike - is an ordinary row now that work lives on the entry
@@ -10,7 +11,10 @@ import type { RecentFileItem } from './RecentFiles.tsx';
    here is the same belt-and-suspenders this always had, not new capping
    logic. */
 function readHomeRecents(): RecentFileItem[] {
-  return readRecentFiles().map((entry: any) => ({ ...entry, cacheId: entry.id })).slice(0, 6);
+  const files = readRecentFiles().map((entry: any) => ({ ...entry, cacheId: entry.id })).slice(0, 6);
+  // The hint hides the practice document, which is what to show when there are no files.
+  if (!files.length) document.documentElement.removeAttribute(SAVED_FILES_HINT);
+  return files;
 }
 
 /**

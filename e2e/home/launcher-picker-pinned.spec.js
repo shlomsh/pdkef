@@ -211,9 +211,9 @@ const SHORT_DESKTOP_VIEWPORTS = [
 const SHORT_DESKTOP_COUNTS = [0, 6];
 const SHORT_DESKTOP_LAST_TILE = { 0: /^(?![\s\S]*recent-\d)/, 6: /recent-5\.pdf/ };
 const PHONES = [
-  { width: 390, height: 844, count: 5 },
-  // No height to spare and the narrowest tiles: one row of files has to match the letter's own floor.
+  // No height to spare and the narrowest tiles: the space held back has to match one row of files, and two.
   { width: 360, height: 640, count: 3 },
+  { width: 390, height: 664, count: 6 },
 ];
 // Five recents is the two-row case that used to move the picker on desktop.
 
@@ -424,13 +424,15 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
       await page.setViewportSize({ width, height });
       await seedRecentFiles(page, makeRecents(count));
       await installShiftSampler(page);
-      // Hold the scripts until the first sample is in, so it is always the practice document's frame.
+      // Hold the scripts until the first sample is in, so it is always the frame before the files are read.
       let letGo;
       const sampled = new Promise((resolve) => { letGo = resolve; });
       await page.route(/\.js(\?|$)/, async (route) => { await sampled; await route.continue(); });
       await page.goto('/', { waitUntil: 'commit' });
       await page.waitForFunction(() => window.__firstRects);
+      // The letter is for a first visit: shown and then swapped for the files, it read as a bug.
       await expect(page.locator('#home-files li img[src*="practice-letter"]')).toHaveCount(1);
+      await expect(page.locator('#home-files li img[src*="practice-letter"]')).toBeHidden();
       letGo();
 
       await expect(page.locator('#home-files li')).toHaveCount(count);

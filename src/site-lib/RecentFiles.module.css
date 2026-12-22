@@ -95,11 +95,9 @@
   .list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 /* The starter takes every reserved row. Last, and two classes deep, so no grid above re-divides it.
-   Its floor is one row of files', so up to three on a phone move nothing when they take its place.
-   Every visit starts on it, since only the browser knows its files: the short wait before it fades in
-   is for people with files of their own, whose tiles are usually there first. */
+   Its floor is about one row of files'. */
 .starting { align-self: stretch; }
-.starting li { animation: starter-in 240ms var(--ease-out) 80ms both; }
+.starting li { animation: starter-in 240ms var(--ease-out) both; }
 @keyframes starter-in { from { opacity: 0; } }
 .starting .list { height: 100%; min-height: 0; grid-template: minmax(var(--starter-floor, 139px), 1fr) / minmax(0, 1fr); }
 @media (min-width: 768px) and (min-height: 561px) {
@@ -111,4 +109,19 @@
 }
 @media (max-height: 560px) {
   .starting .list { --starter-floor: 100px; }
+}
+/* Someone with files of their own never sees the starter: savedFilesHint.ts has said so before the first
+   paint. On a phone, where nothing else reserves the files' rows, their exact height is held instead: a
+   tile's padding and four lines of text (77px), its thumbnail, and the gap between two rows. */
+:global([data-saved-files]) .starting li { visibility: hidden; animation: none; }
+@media (max-width: 767px), (max-height: 560px) {
+  :global([data-saved-files]) .starting .list { --files-row: calc(77px + clamp(62px, 9svh, 84px)); --starter-floor: var(--files-row); }
+  :global([data-saved-files='2']) .starting .list { --starter-floor: calc(2 * var(--files-row) + 16px); }
+}
+@media (max-height: 560px) {
+  :global([data-saved-files]) .starting .list { --files-row: calc(77px + clamp(42px, 12svh, 64px)); }
+  :global([data-saved-files='2']) .starting .list { --starter-floor: calc(2 * var(--files-row) + 10px); }
+}
+@media (max-height: 560px) and (min-width: 700px) {
+  :global([data-saved-files='2']) .starting .list { --starter-floor: var(--files-row); }
 }
