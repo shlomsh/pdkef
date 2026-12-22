@@ -259,6 +259,21 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     expect(sendHandoff).toHaveBeenCalledTimes(1);
   });
 
+  it('pressing Download while a chip is held drops the chip quietly, with no hand-off error (PDK-204)', async () => {
+    const handoff = api.requestHandoff('compress');
+    await checking();
+    await act(async () => { verdict.resolve('repeats'); });
+    await until(() => state.finish.held === 'handoff');
+    verdict = deferred<CheckVerdict>();
+    await act(async () => { api.handleDownloadPdf(); });
+    await act(async () => { await handoff; });
+    await checking();
+    await act(async () => { verdict.resolve('repeats'); });
+    await until(() => clicks.length === 1);
+    expect(state.finish.handoffFailed).toBe(false);
+    expect(sendHandoff).not.toHaveBeenCalled();
+  });
+
   it('a chip on a copy already saved, its repeat told about, goes on at once (PDK-204)', async () => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();

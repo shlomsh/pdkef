@@ -108,7 +108,7 @@ async function checkBeforeLeaving({ made, checkable, leavesPage, gate, progress,
 /** PDK-179: the gate the export waits at, and what a held copy changes: it is never reused as it is. */
 function useExportHold(state: RedactState, dispatch: (action: RedactAction) => void) {
   const checkGate = useMemo(createCheckGate, []);
-  // Set when the last export ended at the hold rather than failing, so a hand-off waiting on it says nothing went wrong.
+  // Set when an export since the last chip was pressed ended at the hold rather than failing, so that chip says nothing went wrong.
   const endedAtHoldRef = useRef(false);
   // The copy the check last found something in. "Download anyway" lets it go for the Download alone.
   const flaggedRef = useRef<Blob | null>(null);
@@ -276,7 +276,6 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
 
   const exportRedacted = async (exportAction: 'download' | 'share' | 'handoff' = 'download', overrides: ExportOverrides = {}, heldAs: HeldAction = exportAction, leavesPage = false): Promise<SavedExport | null> => {
     if (!file) return null;
-    endedAtHoldRef.current = false;
     // A new export answers any hold still open: that copy is no longer the one being made.
     checkGate.decide({ kind: 'stale' });
     if (elements.length === 0) { setAnnouncement(words.drawFirst); return null; }
@@ -383,6 +382,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     // The finish rows offer only this list: any other target is a caller's mistake and makes no export.
     if (handoffBusy || !finishHandoffs(picture !== null).includes(tool)) return;
     setHandoffBusy(true);
+    endedAtHoldRef.current = false;
     dispatch({ type: 'HANDOFF_STARTED' });
     try {
       const exported = reusable ?? await exportRedacted('handoff', {}, 'handoff', true);
