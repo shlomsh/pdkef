@@ -2,11 +2,16 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
+import { PDFDocument } from '@cantoo/pdf-lib';
+import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { DEFAULT_BLUR_STRENGTH } from '#editor/model/blurStrength.ts';
 import { listDeletableObjects } from '../lib/deleteObjects.js';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { mountRedactEditor, type MountedRedactEditor } from './redactEditor.test-helper.tsx';
 import type { RedactEditor } from './useRedactEditor.ts';
+
+const PNG_1X1_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 const box = (id: string, pageIndex: number, extra: Partial<RedactElement> = {}): RedactElement => (
   { id, pageIndex, type: 'blackout', left: 10, top: 20, width: 30, height: 10, ...extra } as RedactElement
@@ -243,6 +248,7 @@ describe('useRedactEditor: repeated and found sets', () => {
       const m = mount({ numPages: 1, fileBytes, render: true });
       run(m, (e) => e.arming.setTool('delete'));
       expect(m.state().tool.activeStyle).toBe('delete');
+      await waitUntil(() => m.editor().editing.deleteTool.deletableObjects.length > 0);
 
       run(m, (e) => e.editing.deleteTool.markObject(object));
 
@@ -258,6 +264,28 @@ describe('useRedactEditor: repeated and found sets', () => {
       act(() => undoButton.click());
       expect(elements(m)).toHaveLength(0);
       expect(m.editor().editing.deleteTool.markedForDeletionIds.has(object.id)).toBe(false);
+    });
+
+    it('one Undo brings back an object marked together with the twin drawn under it', async () => {
+      const doc = await PDFDocument.create();
+      const png = await doc.embedPng(Uint8Array.from(atob(PNG_1X1_BASE64), (c) => c.charCodeAt(0)));
+      const page = doc.addPage([200, 200]);
+      for (let draw = 0; draw < 2; draw += 1) page.drawImage(png, { x: 10, y: 10, width: 20, height: 20 });
+      const fileBytes = new Uint8Array(await doc.save()).buffer;
+      const [object, twin] = await listDeletableObjects(fileBytes);
+      const m = mount({ numPages: 1, fileBytes, render: true });
+      run(m, (e) => e.arming.setTool('delete'));
+      await waitUntil(() => m.editor().editing.deleteTool.deletableObjects.length === 2);
+      const marked = () => m.editor().editing.deleteTool.markedForDeletionIds;
+
+      // One dragged box over both copies.
+      run(m, (e) => e.editing.deleteTool.markObjects([object, twin]));
+      expect(elements(m)).toHaveLength(1);
+      expect([...marked()].sort()).toEqual([object.id, twin.id].sort());
+
+      run(m, (e) => e.editing.undoLast());
+      expect(elements(m)).toHaveLength(0);
+      expect([...marked()]).toEqual([]);
     });
 
     it('does not start a redaction-box drag gesture while the Delete tool is active', () => {

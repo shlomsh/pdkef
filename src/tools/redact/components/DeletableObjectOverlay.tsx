@@ -17,6 +17,8 @@ export interface DeletablePdfObject {
   end: number;
   /** RED-29: the Form XObjects from page to the stream holding the span; absent or empty for the page's own content. */
   formPath?: string[];
+  /** How far down `formPath` the last Form drawn more than once is, counted from the page (twins.ts). */
+  repeatDepth?: number;
 }
 
 /**
