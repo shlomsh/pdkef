@@ -6,8 +6,8 @@
  * (`@cantoo/pdf-lib` calls, positioning arithmetic) and once to derive the scored corpus's ground
  * truth (`src/tools/sign/lib/fields/corpus/scoring/ground-truth/practice-form-page1.json`), so a field
  * moved here moves in both places at once and can never quietly drift out of sync with what the
- * page actually draws. `src/site-lib/FileDropzone.tsx` fetches the rendered PDF as "PDkef practice
- * form.pdf", the try-it sample that opens Sign from the home page.
+ * page actually draws. The home page opened it in Sign until PDK-189; it opens
+ * `practice-letter-content.mjs`'s letter in Redact now, and this form stays as Sign's test document.
  *
  * v2 is a flat vector form: no `/AcroForm`, no widgets, every box and comb cell is drawn ink the
  * detector has to read off the page's own content stream, the same as a real form someone receives

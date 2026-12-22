@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +10,7 @@ import {
   PAGE_SIZE, DOCUMENT_META, PALETTE_TOKENS, HEADER, SECTIONS, DECLARATION_TEXT, FOOTER,
   FIELDS, fieldLayout,
 } from './practice-form-content.mjs';
+import { GLOBAL_CSS_PATH, resolvePalette } from './practice-document-kit.mjs';
 
 /**
  * Renders the app's own practice form (SNG-10 v2) from `practice-form-content.mjs`'s layout, and
@@ -36,7 +36,7 @@ import {
  *
  * SNG-10 v2's brand pass (2026-09-25): colour is never a literal here. `practice-form-content.mjs`'s
  * `PALETTE_TOKENS` names which `src/styles/global.css` `:root` custom property each drawing role
- * uses; `readColorTokens()`/`resolvePalette()` below read that file at generation time and resolve
+ * uses; `resolvePalette()` (`practice-document-kit.mjs`) reads that file at generation time and resolves
  * those names to real `#rrggbb` hex, failing loudly if a token is missing or is anything other than
  * a literal hex colour (a `var()`/`rgba()`/`color-mix()` value this generator cannot evaluate). The
  * header also embeds the app's own logo - `practice-form-logo.png`, a 192x192 derivative of
@@ -48,59 +48,16 @@ import {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_PDF = path.resolve(here, '../public/images/redaction-guide/sample.pdf');
-const OUTPUT_PREVIEW = path.resolve(here, '../public/images/redaction-guide/sample-preview.jpg');
 const OUTPUT_TRUTH = path.resolve(
   here, '../src/tools/sign/lib/fields/corpus/scoring/ground-truth/practice-form-page1.json',
 );
-const GLOBAL_CSS_PATH = path.resolve(here, '../src/styles/global.css');
 const LOGO_PATH = path.resolve(here, './practice-form-logo.png');
 
 /** Fixed so two builds, run on different days, hash identically. */
 const FIXED_DATE = new Date('2026-09-25T00:00:00Z');
 const PRODUCER = 'PDkef practice form generator';
 
-/**
- * Reads every requested `--custom-property` out of `cssText`'s first top-level `:root { ... }`
- * block. Strict on purpose: throws if there is no `:root` block, or if a requested token is absent
- * or is not a literal `#rrggbb` hex colour, rather than silently drawing the wrong ink. Pure (no
- * filesystem access) so it can be unit-tested against a fabricated stylesheet.
- */
-export function readColorTokens(cssText, tokenNames) {
-  const rootMatch = cssText.match(/:root\s*\{([\s\S]*?)\n\}/);
-  if (!rootMatch) {
-    throw new Error("practice-form palette: no top-level ':root { ... }' block found in global.css");
-  }
-  const rootBody = rootMatch[1];
-  const resolved = {};
-  for (const tokenName of tokenNames) {
-    const tokenPattern = new RegExp(`${tokenName}\\s*:\\s*(#[0-9a-fA-F]{6})\\s*;`);
-    const match = rootBody.match(tokenPattern);
-    if (!match) {
-      throw new Error(
-        `practice-form palette: ${tokenName} is missing from global.css's :root, or is not a `
-        + 'literal #rrggbb hex colour (var()/rgba()/color-mix() cannot be resolved here)',
-      );
-    }
-    resolved[tokenName] = match[1].toLowerCase();
-  }
-  return resolved;
-}
-
-/** `#rrggbb` to an `[r, g, b]` triple in the 0-1 range `rgb()` (`@cantoo/pdf-lib`) expects. */
-function hexToRgb01(hex) {
-  const value = Number.parseInt(hex.slice(1), 16);
-  return [((value >> 16) & 0xff) / 255, ((value >> 8) & 0xff) / 255, (value & 0xff) / 255];
-}
-
-/** Resolves every `PALETTE_TOKENS` role to a drawable `[r, g, b]` triple from a global.css source. */
-export function resolvePalette(cssText) {
-  const hexByToken = readColorTokens(cssText, Object.values(PALETTE_TOKENS));
-  return Object.fromEntries(
-    Object.entries(PALETTE_TOKENS).map(([role, tokenName]) => [role, hexToRgb01(hexByToken[tokenName])]),
-  );
-}
-
-const PALETTE = resolvePalette(fs.readFileSync(GLOBAL_CSS_PATH, 'utf8'));
+const PALETTE = resolvePalette(fs.readFileSync(GLOBAL_CSS_PATH, 'utf8'), PALETTE_TOKENS);
 
 const colorOf = (key) => rgb(...PALETTE[key]);
 const round4 = (value) => +value.toFixed(4);
@@ -353,95 +310,6 @@ export async function buildPracticeForm() {
   return { pdfBytes, truth };
 }
 
-/**
- * Renders `sample-preview.jpg`, the static first-page thumbnail `SAMPLE_PREVIEW_SRC`
- * (`src/site-lib/sampleDocument.ts`) shows in the empty recent-documents slot before any real
- * draft preview exists (`RecentFiles.tsx`'s `.preview` box, `width="64" height="84"`,
- * `object-fit: cover`). That box crops to its own portrait shape regardless of the source image's
- * pixel size, so nothing here needs to match it exactly - only decode to a real, undistorted crop
- * of the page's own top.
- *
- * There is no `canvas` package in this repo to rasterise a PDF page in plain Node, and shelling out
- * to `pdftoppm` would add an undeclared system dependency this generator has never needed. What the
- * repo already has is `@playwright/test` (every e2e spec runs on it) and `pdfjs-dist` (a runtime
- * dependency, the same renderer every tool page uses) - so this drives real pdf.js, in a real
- * Chromium tab, the same rendering path the product itself uses, and lets Chromium's own JPEG
- * encoder do the format conversion (`locator.screenshot({ type: 'jpeg' })`), no extra dependency
- * either way. A throwaway static server hands the tab pdf.js's own build and the freshly-built PDF
- * bytes, since a `file://` navigation to a PDF makes Chromium download it rather than render it, and
- * an ES module import needs a real origin to resolve against.
- *
- * `PREVIEW_TARGET_WIDTH` (168px, so ~238px tall at this page's A4 ratio) was picked by measuring
- * against the old landscape thumbnail's 5636 bytes at quality 80: close enough in size to not move
- * `test:weight`'s budget, sharp enough for the box's retina range. Re-run `npm run
- * generate:practice-form` to regenerate both the PDF and this thumbnail together whenever the form's
- * layout changes; there is no separate command to remember.
- */
-const PREVIEW_TARGET_WIDTH = 168;
-
-async function renderPreviewJpeg(pdfBytes) {
-  const { chromium } = await import('@playwright/test');
-  const pdfjsDir = path.resolve(here, '../node_modules/pdfjs-dist/build');
-  const mimeTypes = { '.mjs': 'text/javascript', '.pdf': 'application/pdf', '.html': 'text/html' };
-  // A bare `<canvas>` plus a module script: the script is what does the rendering, once the tab has
-  // navigated here and can resolve the absolute `/pdfjs/...` imports below against a real origin
-  // (an ES module import cannot resolve against `about:blank`, which `page.setContent()` stays on).
-  const html = `<!doctype html><canvas id="preview"></canvas><script type="module">
-    const pdfjsLib = await import('/pdfjs/pdf.mjs');
-    pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
-    // getDocument() takes a same-origin fetch's bytes rather than the '/sample.pdf' URL directly:
-    // passed as a bare string it is read as a *document id*, not a location, and pdf.js rejects it
-    // for carrying none of \`data\`/\`range\`/\`url\`.
-    const pdfResponse = await fetch('/sample.pdf');
-    const doc = await pdfjsLib.getDocument({ data: await pdfResponse.arrayBuffer() }).promise;
-    const page = await doc.getPage(1);
-    const baseViewport = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: ${PREVIEW_TARGET_WIDTH} / baseViewport.width });
-    const canvas = document.getElementById('preview');
-    canvas.width = Math.round(viewport.width);
-    canvas.height = Math.round(viewport.height);
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-    window.__rendered = true;
-  </script>`;
-
-  const server = http.createServer((req, res) => {
-    if (req.url === '/') {
-      res.writeHead(200, { 'Content-Type': mimeTypes['.html'] });
-      res.end(html);
-      return;
-    }
-    if (req.url === '/sample.pdf') {
-      res.writeHead(200, { 'Content-Type': mimeTypes['.pdf'] });
-      res.end(pdfBytes);
-      return;
-    }
-    if (req.url.startsWith('/pdfjs/')) {
-      const filePath = path.join(pdfjsDir, req.url.slice('/pdfjs/'.length));
-      fs.readFile(filePath, (err, data) => {
-        if (err) { res.writeHead(404); res.end(); return; }
-        res.writeHead(200, { 'Content-Type': mimeTypes[path.extname(filePath)] || 'application/octet-stream' });
-        res.end(data);
-      });
-      return;
-    }
-    res.writeHead(404);
-    res.end();
-  });
-  await new Promise((resolve) => server.listen(0, resolve));
-  const { port } = server.address();
-
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage();
-    await page.goto(`http://localhost:${port}/`);
-    await page.waitForFunction(() => window.__rendered === true);
-    return await page.locator('#preview').screenshot({ type: 'jpeg', quality: 80 });
-  } finally {
-    await browser.close();
-    server.close();
-  }
-}
-
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const { pdfBytes, truth } = await buildPracticeForm();
@@ -449,7 +317,4 @@ if (isMain) {
   fs.writeFileSync(OUTPUT_TRUTH, `${JSON.stringify(truth, null, 1)}\n`);
   console.log(`Wrote ${OUTPUT_PDF}`);
   console.log(`Wrote ${OUTPUT_TRUTH}`);
-  const previewBytes = await renderPreviewJpeg(pdfBytes);
-  fs.writeFileSync(OUTPUT_PREVIEW, previewBytes);
-  console.log(`Wrote ${OUTPUT_PREVIEW}`);
 }

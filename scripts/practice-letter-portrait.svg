@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="276" height="345" viewBox="0 0 92 115">
+  <rect width="92" height="115" fill="#c3e6df"/>
+  <circle cx="46" cy="50" r="38" fill="#a5d8cd"/>
+  <!-- hair behind -->
+  <path d="M20 58C15 28 30 14 47 14s32 15 27 44c-1 9 3 14 1 21-8 5-14 3-17-1H36c-4 4-11 6-18 1-1-7 3-12 2-21z" fill="#6b3b2a"/>
+  <!-- neck, shoulders, apron -->
+  <path d="M38 66h17v17c0 6-17 6-17 0z" fill="#e2a784"/>
+  <path d="M6 115c1-19 12-26 32-31 3 5 14 5 17 0 20 5 30 12 31 31z" fill="#f6efe2"/>
+  <path d="M30 87l5-2 3 16h17l3-16 5 2v28H30z" fill="#007979"/>
+  <!-- face -->
+  <path d="M28 46c0-14 7-21 18.500-21S65 32 65 46c0 15-8 27-18.500 27S28 61 28 46z" fill="#f2c3a2"/>
+  <circle cx="27.500" cy="50" r="3.600" fill="#f2c3a2"/><circle cx="65.500" cy="50" r="3.600" fill="#f2c3a2"/>
+  <!-- fringe -->
+  <path d="M26 45c0-15 8-24 21-24 12 0 20 8 20 24-5-2-9-7-11-12-6 7-18 11-30 12z" fill="#7d4733"/>
+  <!-- features -->
+  <circle cx="38.500" cy="50" r="1.900" fill="#3a241c"/><circle cx="54.500" cy="50" r="1.900" fill="#3a241c"/>
+  <path d="M35 45.200c2-1.500 5-1.500 6.500-.4M51.500 44.800c2-1.100 4.500-1.100 6.500.4" fill="none" stroke="#6b3b2a" stroke-width="1.300" stroke-linecap="round"/>
+  <path d="M46.500 51.500c-.8 2.500-1.600 4-.2 4.800" fill="none" stroke="#c98a66" stroke-width="1.200" stroke-linecap="round"/>
+  <path d="M40 60.500c3.500 4.500 9.500 4.500 13 0" fill="none" stroke="#a8473f" stroke-width="1.700" stroke-linecap="round"/>
+  <circle cx="34.500" cy="57" r="3" fill="#eda58a" opacity=".6"/><circle cx="58.500" cy="57" r="3" fill="#eda58a" opacity=".6"/>
+  <!-- headscarf -->
+  <path d="M25 40c1-15 10-23 22-23s20 8 21 23c-12-9-31-9-43 0z" fill="#e8b04a"/>
+  <g fill="#fff6dd"><circle cx="36" cy="29" r="1.500"/><circle cx="47" cy="25" r="1.500"/><circle cx="58" cy="29" r="1.500"/><circle cx="41.500" cy="33" r="1.300"/><circle cx="53" cy="33" r="1.300"/></g>
+</svg>
