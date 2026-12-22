@@ -36,7 +36,7 @@ async function draw(page, tool, from, to) {
   await expect(page.locator('[data-redact-box-id]')).toHaveCount(count + 1);
 }
 
-/** For each part of the saved picture: its brightest pixel, and its sharpest step between two neighbours. */
+/** For each part of the saved picture: its brightest pixel, and its sharpest step between two neighbours, across or down. */
 const readPicture = (page, jpeg, parts) => page.evaluate(async ({ base64, regions, size }) => {
   const image = new Image();
   image.src = `data:image/jpeg;base64,${base64}`;
@@ -55,6 +55,7 @@ const readPicture = (page, jpeg, parts) => page.evaluate(async ({ base64, region
     for (let i = 0; i < data.length; i += 4) {
       brightest = Math.max(brightest, data[i]);
       if ((i / 4) % width) sharpest = Math.max(sharpest, Math.abs(data[i] - data[i - 4]));
+      if (i >= width * 4) sharpest = Math.max(sharpest, Math.abs(data[i] - data[i - width * 4]));
     }
     return [name, { brightest, sharpest }];
   }));
@@ -96,5 +97,6 @@ test('a word under Blackout and a word under Blur are gone from the saved file',
   });
   expect(parts.open.sharpest, 'the word left open is still sharp, so the measure works').toBeGreaterThan(120);
   expect(parts.covered.brightest, 'the Blackout is solid, under the blur too').toBeLessThanOrEqual(40);
-  expect(parts.blurred.sharpest, 'no letter edge survives the Blur').toBeLessThan(40);
+  // 4 or 5 as it is; a blur a quarter as strong, which still reads, measures 25.
+  expect(parts.blurred.sharpest, 'no letter edge survives the Blur').toBeLessThan(10);
 });

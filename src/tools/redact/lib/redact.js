@@ -57,6 +57,12 @@ function buildBoxBlur(original, x, y, w, h, radius) {
   return { canvas: temp, sx, sy };
 }
 
+/** Gives a canvas's memory back now: an iPhone allows a page only so much, and collects dropped canvases late. */
+function releaseCanvas(canvas) {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 /**
  * Traces a brush stroke on a 2D context: round caps and joins at the brush
  * diameter, the same shape the screen draws (redactionSurface.ts). `dx`/`dy`
@@ -96,6 +102,7 @@ function buildStrokeBlur(source, stroke, strength, scale) {
   piece.height = Math.max(1, Math.ceil(h));
   const pctx = piece.getContext('2d');
   pctx.drawImage(blurred, x - sx, y - sy, w, h, 0, 0, w, h);
+  releaseCanvas(blurred);
   // Keep the blurred pixels only where the brush passed.
   pctx.globalCompositeOperation = 'destination-in';
   pctx.fillStyle = '#000000';
@@ -180,12 +187,15 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours) {
       if (stroke) {
         const piece = buildStrokeBlur(source, stroke, instruction.element.strength, scale);
         ctx.drawImage(piece, x, y);
+        releaseCanvas(piece);
         continue;
       }
       const radius = blurRadiusPx(instruction.element.strength, h, scale);
       const { canvas: blurred, sx, sy } = buildBoxBlur(source, x, y, w, h, radius);
       ctx.drawImage(blurred, x - sx, y - sy, w, h, x, y, w, h);
+      releaseCanvas(blurred);
     }
+    releaseCanvas(source);
     paintSolids();
   }
 }
