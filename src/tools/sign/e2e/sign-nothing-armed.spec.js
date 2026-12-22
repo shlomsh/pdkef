@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { tapOnce } from '../../../../e2e/support/touch.js';
 
@@ -25,8 +26,8 @@ const PROFILES = [
   ['phone 390x844', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
 ];
 
-async function openFillMode(page) {
-  await page.goto('/sign/?next=1');
+async function openFillMode(page, route = '/sign/?next=1') {
+  await page.goto(route);
   await waitForIsland(page);
   const chooser = page.waitForEvent('filechooser');
   await page.getByText('Choose file', { exact: true }).click();
@@ -157,3 +158,44 @@ for (const [label, profile] of PROFILES) {
     });
   });
 }
+
+/** The text a downloaded PDF really holds. */
+async function downloadedText(download) {
+  const data = new Uint8Array(fs.readFileSync(await download.path()));
+  const wasmUrl = new URL('../../../../node_modules/pdfjs-dist/wasm/', import.meta.url).href;
+  const task = getDocument({ data, wasmUrl });
+  const { items } = await (await (await task.promise).getPage(1)).getTextContent();
+  await task.destroy();
+  return items.map((item) => item.str).join(' ');
+}
+
+/**
+ * PDK-208: what a person types is safe while they type it. One journey on the page people use
+ * (`/sign/`, no switch in the address), because it needs what jsdom has not got: a real reload
+ * over real browser storage, and a real press whose blur, render, click and after-paint effects
+ * run in the browser's own order. The rules themselves are unit tests (PdfWorkspace.test.tsx,
+ * useExportRun.test.tsx).
+ */
+test('PDK-208: text in the field still being typed in survives a reload, and is in the file after one press on Download', async ({ page }) => {
+  await openFillMode(page, '/sign/');
+  await textButton(page).click();
+  await press(page, page.locator('[data-fill-input]').first(), false);
+  await page.keyboard.type('Ann');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('123456789');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Lee');
+  await expect(page.locator('[data-tool-shell]').getByText('Draft saved')).toBeVisible({ timeout: 10_000 });
+
+  await page.reload();
+  const filled = page.locator('[data-editor-element] textarea');
+  await expect(filled.first()).toBeVisible({ timeout: 15_000 });
+  expect(await filled.evaluateAll((boxes) => boxes.map((box) => box.value))).toEqual(['Ann', '123456789', 'Lee']);
+
+  await textButton(page).click();
+  await press(page, page.locator('input[data-fill-input]').first(), false);
+  await page.keyboard.type('Rome');
+  const file = page.waitForEvent('download', { timeout: 10_000 });
+  await press(page, page.getByRole('toolbar', { name: 'PDF annotations' }).getByRole('button', { name: 'Download', exact: true }), false);
+  expect(await downloadedText(await file)).toContain('Rome');
+});

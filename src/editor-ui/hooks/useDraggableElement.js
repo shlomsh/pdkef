@@ -17,15 +17,16 @@ import {
 // `src/lib/gestures/controller.ts` to reuse - it commits whatever the last
 // move computed - so this is the one place that has to name it, and it is
 // read only to decide whether `onTap` fires. The drag itself still commits
-// exactly as before at any distance, tap or not.
-const TAP_MOVEMENT_TOLERANCE_PX = 8;
+// exactly as before at any distance, tap or not. Sign's fill mode reads the
+// same number, and the hold limit below, to tell a finger's tap on a mark from a drag of it (PDK-208).
+export const TAP_MOVEMENT_TOLERANCE_PX = 8;
 
 // MOBI-21 review fix. How long a touch may be held before a release stops
 // counting as a tap. 500ms is roughly where platforms (iOS's long-press,
 // Android's default) start treating a hold as a long-press rather than a
 // tap, so a finger resting on the box past that point no longer opens an
 // edit session.
-const TAP_HOLD_LIMIT_MS = 500;
+export const TAP_HOLD_LIMIT_MS = 500;
 
 /** An element's own buttons and handles take their own presses. */
 const OWN_CONTROLS = '[data-editor-actions], [data-editor-resizer]';

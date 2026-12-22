@@ -31,6 +31,8 @@ import { clientPointToPagePercent, type PageGeometry } from '#editor/geometry/co
 import { fillTapDecision } from '../../lib/fill/fillTap.ts';
 import { reachTarget } from '../../lib/fill/fillReach.ts';
 import { fillKeyOf, focusFillInput } from '../../lib/fill/fillDom.ts';
+import { MOUSE_WOBBLE_PX, movedPress, pressWasDrag, type ElementPress } from '../../lib/fill/elementPress.ts';
+import { TAP_HOLD_LIMIT_MS, TAP_MOVEMENT_TOLERANCE_PX } from '#editor-ui/hooks/useDraggableElement.js';
 import { classifyTouchTap, readTapSample, type TapGestureSample } from '#lib/gestures/tapOutsideDeselect.ts';
 import { useFill } from '../../components/fill/FillContext.tsx';
 import { FILL_KEY_ATTR, type FillTapDecision, type FillTool, type PagePoint, type ReachTarget } from '../../lib/fill/fillTypes.ts';
@@ -48,8 +50,10 @@ export interface UseFillTapOptions {
   /** One page's reach targets for the armed tool. */
   targetsOf: (pageIndex: number) => ReachTarget[];
   pageGeometryOf: (pageIndex: number) => PageGeometry | undefined;
-  /** A fill input has focus or an element is selected; read at press time. */
+  /** A fill input has focus: text is being typed. Read at press time. */
   engaged: () => boolean;
+  /** An element is selected. Read at press time. */
+  selected?: () => boolean;
   /**
    * Production's own tap path (handlePageClick), at `at` when given. `tool` is set when
    * the decision ran as if a different tool were armed (nothing armed, a tap on a
@@ -62,7 +66,7 @@ export interface UseFillTapOptions {
 
 export interface FillTapHandlers {
   onClickCapture: (event: FillMouseEvent, pageIndex: number) => void;
-  onMouseDown: () => void;
+  onMouseDown: (event?: FillMouseEvent) => void;
   onPointerMove: (event: FillPointerEvent, pageIndex: number) => void;
   onPointerLeave: () => void;
   onTouchStart: (event: FillTouchEvent, pageIndex: number) => void;
@@ -70,8 +74,34 @@ export interface FillTapHandlers {
   onTouchCancel: () => void;
 }
 
+// A tap inside an existing element's own DOM (its body, its handles, its toolbar)
+// belongs to production, never to fill mode - unless that DOM is itself a fill input
+// (a placed text element's textarea), which must still fall through to the reach check.
+const ownedByElement = (target: Element | null): boolean =>
+  target?.closest('[data-editor-element]') != null && fillKeyOf(target) === null;
+
+// The fill key of the tapped element's own textarea, when the element the tap landed on
+// (its hit overhang included, not only its rendered box) is a text element with a fill
+// input of its own. Null for a non-text element, or one production renders without one.
+const elementFillKeyOf = (target: Element | null): string | null =>
+  target
+    ?.closest('[data-editor-element]')
+    ?.querySelector(`[${FILL_KEY_ATTR}]`)
+    ?.getAttribute(FILL_KEY_ATTR) ?? null;
+
+// The element's own options bar (Delete, colour, font) always wins over the box-first
+// rule below it in fillTapDecision - see FillTapInput.onElementBar's own comment.
+const onElementBar = (target: Element | null): boolean => target?.closest('[data-editor-actions]') != null;
+
+// A mouse on a handle is resizing from the first pixel: nobody unticks a box by its handle.
+const mouseSlopOn = (target: EventTarget | null): number =>
+  target instanceof Element && target.closest('[data-editor-resizer]') ? 0 : MOUSE_WOBBLE_PX;
+
+const sample = (touch: Touch): TapGestureSample =>
+  readTapSample(touch, Date.now(), document.scrollingElement?.scrollTop ?? 0);
+
 export default function useFillTap(options: UseFillTapOptions): FillTapHandlers {
-  const { tool, targetsOf, pageGeometryOf, engaged, delegate, dismiss } = options;
+  const { tool, targetsOf, pageGeometryOf, engaged, selected = () => false, delegate, dismiss } = options;
   const { setAimedKey, openFreeSlot, proxyRef } = useFill();
 
   // Touch-gesture tracking, read and cleared once the tracked touch ends or is
@@ -82,6 +112,9 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
   const touchIdRef = useRef<number | null>(null);
   const multiTouchRef = useRef(false);
   const engagedAtPress = useRef(false);
+  const selectedAtPress = useRef(false);
+  // The press now down, when it began on an element: moving that element is not a tap (elementPress.ts).
+  const pressRef = useRef<ElementPress | null>(null);
   // A touch decides once, at touchend. A 'native' or plain 'delegate' (no resolved point)
   // decision made there waits for the click iOS synthesizes afterwards to carry it out,
   // and that click never decides again: by then the focus that tap caused may have moved
@@ -122,28 +155,6 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
     return reachTarget(at, targetsOf(at.pageIndex), { x: (rect.width / 100) * scale, y: (rect.height / 100) * scale });
   };
 
-  // A tap inside an existing element's own DOM (its body, its handles, its toolbar)
-  // belongs to production, never to fill mode - unless that DOM is itself a fill input
-  // (a placed text element's textarea), which must still fall through to the reach check.
-  const ownedByElement = (target: Element | null): boolean =>
-    target?.closest('[data-editor-element]') != null && fillKeyOf(target) === null;
-
-  // The fill key of the tapped element's own textarea, when the element the tap landed on
-  // (its hit overhang included, not only its rendered box) is a text element with a fill
-  // input of its own. Null for a non-text element, or one production renders without one.
-  const elementFillKeyOf = (target: Element | null): string | null =>
-    target
-      ?.closest('[data-editor-element]')
-      ?.querySelector(`[${FILL_KEY_ATTR}]`)
-      ?.getAttribute(FILL_KEY_ATTR) ?? null;
-
-  const sample = (touch: Touch): TapGestureSample =>
-    readTapSample(touch, Date.now(), document.scrollingElement?.scrollTop ?? 0);
-
-  // The element's own options bar (Delete, colour, font) always wins over the box-first
-  // rule below it in fillTapDecision - see FillTapInput.onElementBar's own comment.
-  const onElementBar = (target: Element | null): boolean => target?.closest('[data-editor-actions]') != null;
-
   const decide = (target: Element | null, at: PagePoint, overlay: HTMLElement): FillTapDecision =>
     fillTapDecision({
       onFillInput: fillKeyOf(target) !== null,
@@ -152,6 +163,7 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
       elementFillKey: elementFillKeyOf(target),
       onMark: target?.closest('[data-editor-mark]') != null,
       typing: engagedAtPress.current,
+      selected: selectedAtPress.current,
       tool,
       reach: reachAt(at, overlay),
       at,
@@ -170,6 +182,7 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
       return true;
     }
     if (decision.type === 'freeSlot') {
+      if (selectedAtPress.current) dismiss(); // the new text is what is being worked on now
       // Proxy first, synchronously, before the slot (and its own input) exists - MOBI-24.
       proxyRef.current?.focus({ preventScroll: true });
       openFreeSlot(decision.at);
@@ -178,13 +191,25 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
     return false;
   };
 
-  const onMouseDown = () => {
-    // Read now: on desktop, mousedown itself blurs whatever was focused before the click
-    // fires, so onClickCapture's own engaged() read would already be too late.
+  /** Read now: on desktop, mousedown itself blurs whatever was focused before the click fires. */
+  const pressDown = (target: EventTarget | null, x: number, y: number, slop: number) => {
     engagedAtPress.current = engaged();
+    selectedAtPress.current = selected();
+    pressRef.current = target instanceof Element && target.closest('[data-editor-element]') ? { x, y, slop, time: Date.now(), moved: 0 } : null;
   };
 
+  /** Whether the press ending here moved an element. Asked once: the next press starts afresh. */
+  const endsDrag = (x: number, y: number): boolean => {
+    const press = movedPress(pressRef.current, x, y);
+    pressRef.current = null;
+    return pressWasDrag(press, Date.now(), TAP_HOLD_LIMIT_MS);
+  };
+
+  const onMouseDown = (event?: FillMouseEvent) =>
+    pressDown(event?.target ?? null, event?.clientX ?? 0, event?.clientY ?? 0, mouseSlopOn(event?.target ?? null));
+
   const onClickCapture = (event: FillMouseEvent, pageIndex: number) => {
+    const dragged = endsDrag(event.clientX, event.clientY);
     const handledAt = handledTouchAtRef.current;
     handledTouchAtRef.current = null;
     if (handledAt !== null && Date.now() - handledAt < TOUCH_CLICK_WINDOW_MS) {
@@ -200,6 +225,9 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
       else event.stopPropagation();
       return;
     }
+    // A drag that ends in a click is not a tap. Left alone, not stopped: a wobbly press on one of the
+    // element's own buttons is still that button's click.
+    if (dragged) return;
     const target = event.target as Element | null;
     const at = pointAt(event.clientX, event.clientY, event.currentTarget, pageIndex);
     const decision = decide(target, at, event.currentTarget);
@@ -221,6 +249,7 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
   };
 
   const onPointerMove = (event: FillPointerEvent, pageIndex: number) => {
+    pressRef.current = movedPress(pressRef.current, event.clientX, event.clientY);
     // Pointer events, not mouse events: the mouse events iOS synthesizes after a tap
     // must never set a hover aim. A real mouse hovering has buttons === 0.
     if (event.pointerType !== 'mouse' || event.buttons !== 0) return;
@@ -249,7 +278,7 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
     touchStartRef.current = sample(touch);
     touchIdRef.current = touch.identifier;
     multiTouchRef.current = false;
-    engagedAtPress.current = engaged();
+    pressDown(event.target, touch.clientX, touch.clientY, TAP_MOVEMENT_TOLERANCE_PX);
     const target = event.target as Element | null;
     if (!ownedByElement(target)) {
       const at = pointAt(touch.clientX, touch.clientY, event.currentTarget, pageIndex);
@@ -267,6 +296,7 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
     touchStartRef.current = null;
     touchIdRef.current = null;
     multiTouchRef.current = false;
+    if (endsDrag(touch.clientX, touch.clientY)) return;
     // A scroll or drag is not a tap - event.touches is empty by touchend, so the point
     // and the decision below both read clientX/Y off this changedTouches entry instead.
     if (!start || !classifyTouchTap(start, sample(touch), { multiTouch })) return;

@@ -2,7 +2,7 @@ import { render } from 'preact';
 import type { ComponentChildren, ComponentProps } from 'preact';
 import { useReducer } from 'preact/hooks';
 import { act } from 'preact/test-utils';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setScreen } from '../../../test/support/screen.ts';
 import PdfWorkspace from './PdfWorkspace.tsx';
 import { ToolShellContext } from '#shell/ToolShell.tsx';
@@ -12,6 +12,7 @@ import { samplePageColor } from '../lib/whiteoutPageColor.ts';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import { turnGeometry } from '#editor/geometry/pageTurn.ts';
 import { topKeepingInkCentre } from '../lib/combPlacement.ts';
+import { textElementLayout } from '#editor/text/textLayout.js';
 import type { RectangleElement, MarkElement, TextElement } from '#editor/model/editorModel.ts';
 import { SignToolContext, reducer, useSignTool, type SignToolAction, type SignToolState } from './SignToolContext.tsx';
 import { useTurnedPages } from '../hooks/useTurnedPages.ts';
@@ -1257,5 +1258,379 @@ describe('PdfWorkspace fill mode: a committed slot is one placement', () => {
   it('a locked Text stays armed through the reducer', () => {
     const locked = reducer(testState({ selectedTool: 'text', toolLocked: true }), { type: 'DISARM_TOOL' });
     expect(locked.selectedTool).toBe('text');
+  });
+});
+
+// PDK-208: autosave, the export and the hand-offs all read the document's elements. Text that
+// only lived in the field's own input until it was left was missing from every one of them.
+describe('PdfWorkspace fill mode: typing in a field reaches the document at once (PDK-208)', () => {
+  const nameField = { pageIndex: 0, left: 10, top: 20, width: 40, height: 4 };
+  const cityField = { pageIndex: 0, left: 10, top: 40, width: 40, height: 4 };
+  const slotSelector = (top: number) => `input[data-fill-key="slot:0:10.00:${top.toFixed(2)}"]`;
+  let host: HTMLDivElement | null = null;
+  let stateRef: { current: SignToolState };
+  let dispatchRef: { current: (action: SignToolAction) => void };
+  afterEach(() => {
+    if (host) { act(() => { render(null, host!); }); document.body.removeChild(host); host = null; }
+  });
+
+  function mountForm(initial: Partial<SignToolState> = {}) {
+    stateRef = { current: testState() };
+    dispatchRef = { current: () => {} };
+    host = mount(
+      <FillContext.Provider value={{ ...FILL_OFF, enabled: true }}>
+        <StatefulWorkspace
+          initialState={testState(initial)}
+          stateRef={stateRef}
+          dispatchRef={dispatchRef}
+          props={{ formRegions: { detection: 'done', combs: [], checkboxes: [], cells: [nameField, cityField], pageDirections: [] } }}
+        />
+      </FillContext.Provider>,
+    );
+  }
+  const slot = (top = 20) => required(host!.querySelector<HTMLInputElement>(slotSelector(top)), `the empty field at ${top}`);
+  const type = (input: HTMLInputElement, text: string) => act(() => {
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const enter = (top = 20) => { const input = slot(top); act(() => { input.focus(); }); return input; };
+  const texts = () => stateRef.current.elements.map((el) => (el as TextElement).text);
+
+  it('has the text while the person is still in the field, trimmed, and follows every letter', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'A');
+    expect(texts()).toEqual(['A']);
+    const revision = stateRef.current.documentRevision;
+    type(input, 'Ann ');
+    expect(texts()).toEqual(['Ann']);
+    expect(stateRef.current.documentRevision).toBeGreaterThan(revision);
+    type(input, 'Ann Lee');
+    expect(texts()).toEqual(['Ann Lee']);
+  });
+
+  it('keeps the same input focused through the first letter, emptying and typing again (the iPhone keyboard)', () => {
+    mountForm();
+    const input = enter();
+    for (const [typed, saved] of [['A', ['A']], ['', []], ['Bo', ['Bo']]] as const) {
+      type(input, typed);
+      expect(texts()).toEqual(saved);
+      expect(slot()).toBe(input);
+      expect(document.activeElement).toBe(input);
+      // Drawn once: the field's own input, never a second copy of the text beside it.
+      expect(host!.querySelectorAll('[data-editor-element]')).toHaveLength(0);
+    }
+  });
+
+  it('leaving the field adds nothing: one element, the one that was being typed', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'Ann');
+    const [typed] = stateRef.current.elements;
+    act(() => { input.blur(); });
+    expect(stateRef.current.elements).toEqual([typed]);
+    expect(host!.querySelectorAll('[data-editor-element]')).toHaveLength(1);
+    expect(host!.querySelector(slotSelector(20))).toBeNull();
+  });
+
+  it('leaving the field right after the last letter, before any render, adds nothing either', () => {
+    mountForm();
+    const input = enter();
+    act(() => {
+      input.value = 'Ann';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.blur();
+    });
+    expect(texts()).toEqual(['Ann']);
+  });
+
+  // A browser can say "blur" twice for one leaving: when the window loses focus, and when the input goes.
+  it('being told twice that the field was left adds nothing', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'Ann');
+    const left = () => { for (const name of ['blur', 'focusout']) input.dispatchEvent(new FocusEvent(name, { bubbles: name === 'focusout' })); };
+    act(() => { left(); left(); });
+    expect(host!.querySelector(slotSelector(20))).toBeNull(); // it was left: the placed text is in its place
+    act(left);
+    expect(texts()).toEqual(['Ann']);
+  });
+
+  it('emptying the field leaves nothing behind, not even an Undo step', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'Ann');
+    type(input, '  ');
+    act(() => { input.blur(); });
+    expect(stateRef.current.elements).toEqual([]);
+    expect(stateRef.current.actionHistory).toEqual([]);
+    expect(slot()).toBe(input);
+  });
+
+  it('is one Undo step per field, and Redo brings the whole text back', () => {
+    mountForm();
+    const name = enter(20);
+    for (const typed of ['A', 'An', 'Ann']) type(name, typed);
+    const city = enter(40);
+    for (const typed of ['R', 'Rome']) type(city, typed);
+    act(() => { city.blur(); });
+    expect(stateRef.current.actionHistory).toHaveLength(2);
+
+    act(() => { dispatchRef.current({ type: 'UNDO' }); });
+    expect(texts()).toEqual(['Ann']);
+    act(() => { dispatchRef.current({ type: 'UNDO' }); });
+    expect(texts()).toEqual([]);
+    act(() => { dispatchRef.current({ type: 'REDO' }); });
+    act(() => { dispatchRef.current({ type: 'REDO' }); });
+    expect(texts()).toEqual(['Ann', 'Rome']);
+  });
+
+  // Every document-changing action drops a file prepared for Share, so leaving must not be one.
+  it('leaving the first field of a new document is not another edit, its size is the document\'s from the first letter', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'Ann');
+    const [typed] = stateRef.current.elements as TextElement[];
+    expect(stateRef.current.carried.fontSize).toBe(typed.fontSize);
+    const revision = stateRef.current.documentRevision;
+    act(() => { input.blur(); });
+    expect(stateRef.current.documentRevision).toBe(revision);
+    expect(stateRef.current.carried.fontSize).toBe(typed.fontSize);
+  });
+
+  it('a first field emptied again leaves its size to the next one', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'A');
+    type(input, '');
+    act(() => { input.blur(); });
+    expect(stateRef.current.carried.fontSize).toBeUndefined();
+  });
+
+  it('an Undo that arrives while the field still has focus empties it, and leaving does not bring the text back', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'Ann');
+    act(() => { dispatchRef.current({ type: 'UNDO' }); });
+    expect(texts()).toEqual([]);
+    expect(input.value).toBe('');
+    act(() => { input.blur(); });
+    expect(texts()).toEqual([]);
+  });
+
+  // The field is one more text box: what its typing decides stays with the document exactly as
+  // "typing a script switch remembers both the resolved font and the detected direction" above
+  // pins for a placed one. Caveat is Latin only, so Hebrew forces a real font switch.
+  describe('what the typing decides stays with the document, as in a text box', () => {
+    const hebrewIn = (carried: SignToolState['carried']) => {
+      mountForm({ carried });
+      const input = enter();
+      type(input, 'ש');
+      type(input, 'שלום');
+      return input;
+    };
+
+    it('Hebrew typed in a field is the direction the next free text box starts in', () => {
+      hebrewIn({ fontSize: 12 });
+      expect(stateRef.current.carried.direction).toBe('rtl');
+      expect(stateRef.current.appStyle).toEqual({}); // the form's language, never the person's
+    });
+
+    it('a font the typing switched to is the field\'s own and the document\'s, not the app\'s', () => {
+      hebrewIn({ fontSize: 12, font: 'Caveat' });
+      const [field] = stateRef.current.elements as TextElement[];
+      expect(field.fontFamily).toBe('Gveret Levin');
+      expect(stateRef.current.carried.font).toBe('Gveret Levin');
+      expect(stateRef.current.appStyle).toEqual({});
+    });
+
+    it('digits and dates leave the direction as it was', () => {
+      mountForm({ carried: { fontSize: 12 } });
+      const input = enter();
+      for (const typed of ['1', '12/03/2026', '052-1234567']) type(input, typed);
+      expect(stateRef.current.carried).toEqual({ fontSize: 12 });
+      act(() => { input.blur(); });
+      act(() => { dispatchRef.current({ type: 'SET_CARRIED', payload: { direction: 'rtl' } }); });
+      type(enter(40), '17');
+      expect(stateRef.current.carried.direction).toBe('rtl');
+    });
+
+    it('nothing jumps: the text keeps the side and the place it was typed at, before and after leaving', () => {
+      const input = hebrewIn({ fontSize: 12, font: 'Caveat' });
+      const [typed] = stateRef.current.elements as TextElement[];
+      const drawn = textElementLayout(typed);
+      expect(input.dir).toBe(drawn.direction);
+      expect(input.style.left).toBe((drawn.box as { left: string }).left); // on a field a box keeps its left edge
+      act(() => { input.blur(); });
+      expect(stateRef.current.elements).toEqual([typed]);
+    });
+  });
+
+  it('leaving a field whose text is already in the document does not count as another edit', () => {
+    mountForm({ carried: { fontSize: 12 } });
+    const input = enter();
+    type(input, 'Ann');
+    const revision = stateRef.current.documentRevision;
+    act(() => { input.blur(); });
+    expect(stateRef.current.documentRevision).toBe(revision); // a file already prepared stays valid
+  });
+});
+
+// PDK-208: the export draws elements in the order they were made; the page has to look the same while
+// its text stays in reading order. That it really paints so is fill-mode-geometry.spec.js's to show.
+it('PdfWorkspace fill mode: a whiteout goes a layer above the text it was drawn over, and nothing moves in the DOM (PDK-208)', () => {
+  const elements = [
+    textElement('low', { top: 40, text: 'Lee' }), textElement('high', { top: 20, text: 'Ann' }),
+    { id: 'cover', type: 'whiteout', pageIndex: 0, left: 0, top: 19, width: 30, height: 4, color: '#ffffff' } as const,
+  ];
+  const host = mount(
+    <FillContext.Provider value={{ ...FILL_OFF, enabled: true }}>{workspaceTree({ state: testState({ elements }) })}</FillContext.Provider>,
+  );
+  const drawn = [...host.querySelectorAll<HTMLElement>('[data-editor-element]')];
+  expect(drawn.map((el) => [el.dataset.editorElementId, el.style.getPropertyValue('--element-layer')]))
+    .toEqual([['cover', '2'], ['high', '1'], ['low', '1']]);
+  act(() => { render(null, host); });
+  host.remove();
+});
+
+// PDK-208: which presses on the page are taps. Real drag and resize hooks, the real reducer and the
+// real gesture controller; only the page's size is given, 600 x 800, so 1% is 6px across, 8px down.
+describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places every time (PDK-208)', () => {
+  const tickBox = { pageIndex: 0, left: 10, top: 10, width: 4, height: 3 };
+  const inBox = { x: 72, y: 92 };
+  let host: HTMLDivElement | null = null;
+  let stateRef: { current: SignToolState };
+  let dispatchRef: { current: (action: SignToolAction) => void };
+  // How long a press is held is part of what it means, so the clock is the test's own.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); });
+  afterEach(() => {
+    vi.useRealTimers();
+    if (host) { act(() => { render(null, host!); }); document.body.removeChild(host); host = null; }
+  });
+
+  function mountPage(initial: Partial<SignToolState> = {}) {
+    stateRef = { current: testState() };
+    dispatchRef = { current: () => {} };
+    host = mount(
+      <FillContext.Provider value={{ ...FILL_OFF, enabled: true }}>
+        <StatefulWorkspace
+          initialState={testState(initial)}
+          stateRef={stateRef}
+          dispatchRef={dispatchRef}
+          props={{ formRegions: { detection: 'done', combs: [], checkboxes: [tickBox], cells: [], pageDirections: [] } }}
+        />
+      </FillContext.Provider>,
+    );
+    for (const selector of ['[data-page-overlay]', '[data-page-wrapper]']) {
+      required(host.querySelector(selector), selector).getBoundingClientRect = () => rect(0, 0, 600, 800);
+    }
+  }
+  const overlay = () => required(host!.querySelector<HTMLElement>('[data-page-overlay]'), 'the page overlay');
+  const tick = () => required(host!.querySelector<HTMLElement>('[data-editor-mark]'), 'the tick');
+  const at = (x: number, y: number) => ({ bubbles: true, cancelable: true, clientX: x, clientY: y });
+
+  /** A mouse press on `target`, moved by `dx`, released, and the click the browser then sends. A quick one unless held. */
+  function mousePress(target: Element, { x, y }: { x: number; y: number }, dx = 0, heldMs = 100) {
+    act(() => { target.dispatchEvent(new MouseEvent('mousedown', at(x, y))); });
+    if (dx) act(() => { window.dispatchEvent(new MouseEvent('mousemove', at(x + dx, y))); });
+    vi.setSystemTime(Date.now() + heldMs);
+    act(() => { window.dispatchEvent(new MouseEvent('mouseup', at(x + dx, y))); });
+    act(() => { (target.isConnected ? target : overlay()).dispatchEvent(new MouseEvent('click', at(x + dx, y))); });
+  }
+  /** The same with a finger. No click follows: the element's own touchstart keeps the touch. */
+  function fingerPress(target: Element, { x, y }: { x: number; y: number }, dx = 0) {
+    const touch = (type: string, tx: number, down: boolean) => {
+      const point = { identifier: 1, clientX: tx, clientY: y };
+      const event = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: down ? [point] : [], changedTouches: [point] });
+      act(() => { (target.isConnected ? target : overlay()).dispatchEvent(event); });
+    };
+    touch('touchstart', x, true);
+    if (dx) touch('touchmove', x + dx, true);
+    touch('touchend', x + dx, false);
+  }
+  const placeTick = () => {
+    mousePress(overlay(), inBox);
+    expect(stateRef.current.elements).toHaveLength(1);
+    return stateRef.current.elements[0] as MarkElement;
+  };
+  const marksNow = () => stateRef.current.elements as MarkElement[];
+
+  for (const [name, press, distances] of [['mouse', mousePress, [4, 6, 12, 30]], ['finger', fingerPress, [12, 30]]] as const) {
+    it.each(distances)(`a tick moved %ipx with a ${name} is the same tick, moved`, (dx) => {
+      mountPage();
+      const placed = placeTick();
+      press(tick(), inBox, dx);
+      expect(marksNow().map((mark) => mark.id)).toEqual([placed.id]);
+      expect(marksNow()[0].left).toBeCloseTo(placed.left + dx / 6);
+    });
+
+    it(`a tick resized with a ${name} is the same tick, resized`, () => {
+      mountPage();
+      const placed = placeTick();
+      press(required(tick().querySelector('[data-editor-resizer]'), 'a resize handle'), { x: 84, y: 104 }, 12);
+      expect(marksNow().map((mark) => mark.id)).toEqual([placed.id]);
+      expect(marksNow()[0].width).not.toBe(placed.width);
+    });
+
+    it(`a plain ${name} press on a ticked box still unticks it`, () => {
+      mountPage();
+      placeTick();
+      press(tick(), inBox);
+      expect(marksNow()).toEqual([]);
+    });
+  }
+
+  it.each([1, 2, 3])('a plain mouse click that wobbles %ipx on a ticked box still unticks it', (dx) => {
+    mountPage();
+    placeTick();
+    mousePress(tick(), inBox, dx);
+    expect(marksNow()).toEqual([]);
+  });
+
+  it.each([1, 2, 3])('a tick nudged %ipx with the mouse held down, as a person does it, is the same tick, moved', (dx) => {
+    mountPage();
+    const placed = placeTick();
+    mousePress(tick(), inBox, dx, 600);
+    expect(marksNow().map((mark) => mark.id)).toEqual([placed.id]);
+    expect(marksNow()[0].left).toBeCloseTo(placed.left + dx / 6);
+  });
+
+  it('a mouse resize of 1px is a resize, however quick', () => {
+    mountPage();
+    const placed = placeTick();
+    mousePress(required(tick().querySelector('[data-editor-resizer]'), 'a resize handle'), { x: 84, y: 104 }, 1);
+    expect(marksNow().map((mark) => mark.id)).toEqual([placed.id]);
+  });
+
+  it('a locked Mark nudged in its box is kept too', () => {
+    mountPage({ selectedTool: 'symbol', toolLocked: true });
+    const placed = placeTick();
+    mousePress(tick(), inBox, 3, 600);
+    expect(marksNow().map((mark) => mark.id)).toEqual([placed.id]);
+  });
+
+  const blankSpots = [{ x: 120, y: 400 }, { x: 300, y: 480 }, { x: 420, y: 560 }, { x: 180, y: 640 }];
+  it.each(['date', 'symbol'] as const)('a locked %s places on every click, not every other one', (tool) => {
+    mountPage({ selectedTool: tool, toolLocked: true });
+    const counts = blankSpots.map((spot) => { mousePress(overlay(), spot); return stateRef.current.elements.length; });
+    expect(counts).toEqual([1, 2, 3, 4]);
+  });
+
+  it('Mark pressed again and clicked elsewhere places a second mark, with the first still selected', () => {
+    mountPage();
+    for (const spot of blankSpots.slice(0, 2)) {
+      act(() => { dispatchRef.current({ type: 'SET_TOOL', payload: 'symbol' }); });
+      mousePress(overlay(), spot);
+    }
+    expect(stateRef.current.elements).toHaveLength(2);
+  });
+
+  it('with nothing armed, a click beside a selected mark only deselects it', () => {
+    mountPage({ selectedTool: 'symbol' });
+    mousePress(overlay(), blankSpots[0]);
+    expect(stateRef.current.activeElementId).toBe(stateRef.current.elements[0].id);
+    mousePress(overlay(), blankSpots[1]);
+    expect(stateRef.current.elements).toHaveLength(1);
+    expect(stateRef.current.activeElementId).toBeNull();
   });
 });

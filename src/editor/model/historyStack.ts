@@ -1,4 +1,4 @@
-import { canCoalesce, coalesceUpdates, type ActionHistoryEntry, type HistoryElement } from './actionHistory.ts';
+import { canCoalesce, coalesceUpdates, foldIntoPlacement, type ActionHistoryEntry, type HistoryElement } from './actionHistory.ts';
 
 /**
  * Pure undo/redo stack bookkeeping over the existing ActionHistoryEntry shape.
@@ -58,7 +58,8 @@ export const MAX_HISTORY_DEPTH = 100;
  * a fold that adds up to no change removes that step. Only while nothing is
  * undone: with a non-empty `future` the newest past entry is an older step
  * the person has already walked back to, and folding into it would make one
- * Undo revert two separate things.
+ * Undo revert two separate things. The typing that placed a text folds into
+ * its add the same way (`foldIntoPlacement`).
  */
 export function pushCommand<TElement extends HistoryElement>(
   past: readonly ActionHistoryEntry<TElement>[],
@@ -71,6 +72,8 @@ export function pushCommand<TElement extends HistoryElement>(
     const folded = coalesceUpdates(top, entry);
     return { past: folded ? [folded, ...rest] : rest, future: [] };
   }
+  const placement = future.length === 0 && top ? foldIntoPlacement(top, entry) : undefined;
+  if (placement !== undefined) return { past: placement ? [placement, ...rest] : rest, future: [] };
   return { past: [entry, ...past].slice(0, MAX_HISTORY_DEPTH), future: [] };
 }
 
