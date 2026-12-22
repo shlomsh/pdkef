@@ -16,6 +16,7 @@ import { copyKeptPages } from './keptPages.ts';
 import { applyDetailEdits, copyDocumentDetails } from './documentTraces.js';
 import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
 import { strokeInPixels } from '#editor/model/strokeGeometry.ts';
+import { blurPixels } from './blurPixels.ts';
 import { sampleRingColor } from '#editor-ui/whiteout/pageSampling.ts';
 import { readColours } from './unreadColour.ts';
 import { withPage } from './withPage.ts';
@@ -30,27 +31,28 @@ import { withPage } from './withPage.ts';
  * box needs its own blurred canvas rather than one shared per-page blur. The
  * source rect is grown by a margin on every side because a blur needs
  * surrounding pixels to draw from; without the margin the box's edges would
- * blur toward nothing and look lighter than its center. The temp canvas is
- * filled opaque white before drawing so the pasted result is fully opaque
- * even at the page edge, where the grown source rect runs off the original
- * canvas and would otherwise leave semi-transparent pixels showing the
- * (unblurred) page underneath.
+ * ignore what lies beside them. The temp canvas is filled opaque white before
+ * drawing and the blur writes opaque pixels, so nothing of the (unblurred)
+ * page underneath shows through the pasted result.
  */
 function buildBoxBlur(original, x, y, w, h, radius) {
   const margin = Math.ceil(3 * radius);
   const sx = Math.max(0, x - margin);
   const sy = Math.max(0, y - margin);
-  const sw = Math.min(original.width, x + w + margin) - sx;
-  const sh = Math.min(original.height, y + h + margin) - sy;
+  const sw = Math.ceil(Math.min(original.width, x + w + margin) - sx);
+  const sh = Math.ceil(Math.min(original.height, y + h + margin) - sy);
 
   const temp = document.createElement('canvas');
   temp.width = sw;
   temp.height = sh;
-  const tctx = temp.getContext('2d');
+  const tctx = temp.getContext('2d', { willReadFrequently: true });
   tctx.fillStyle = '#ffffff';
   tctx.fillRect(0, 0, sw, sh);
-  tctx.filter = `blur(${radius}px)`;
   tctx.drawImage(original, sx, sy, sw, sh, 0, 0, sw, sh);
+  // Never the context's own `filter`: Safari ignores it and the words are saved sharp (PDK-203).
+  const pixels = tctx.getImageData(0, 0, sw, sh);
+  blurPixels(pixels, radius);
+  tctx.putImageData(pixels, 0, 0);
 
   return { canvas: temp, sx, sy };
 }

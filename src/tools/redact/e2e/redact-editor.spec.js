@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { PDFDocument, rgb, PDFName, PDFDict, PDFStream } from '@cantoo/pdf-lib';
+import { PDFDocument, rgb } from '@cantoo/pdf-lib';
 import { getPageContentBytes } from '../../../editor/adapters/pdf/pdfObjects.js';
-import { makePdfBuffer as buildPdf, helveticaWidth, makeHelveticaLinesPdf, makeRedHalfConfidentialPdf, makeMarkedPdf } from '../../../../e2e/support/pdf.js';
+import { makePdfBuffer as buildPdf, helveticaWidth, makeHelveticaLinesPdf, makeRedHalfConfidentialPdf, makeMarkedPdf, flattenedJpegBytes } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 
 // Reads a saved page's own content stream the same way deleteObjects.js does,
@@ -17,32 +17,6 @@ function decodedPageText(pdfPage) {
   return [...raw.matchAll(/<([0-9A-Fa-f]+)>/g)]
     .map((m) => Buffer.from(m[1], 'hex').toString('latin1'))
     .join(' ');
-}
-
-// A covered page's saved picture is a single JPEG XObject drawn full-page
-// (flattenPage in redact.js). DCTDecode is a filter @cantoo/pdf-lib's own
-// decodePDFRawStream() does not decode (it throws UnsupportedEncodingError),
-// which is fine here: for that filter the raw stream contents already ARE
-// the JPEG bytes, so this reads them directly off the XObject dict instead.
-function extractFlattenedJpegBytes(pdfPage) {
-  const context = pdfPage.doc.context;
-  const resources = pdfPage.node.Resources();
-  if (!resources) throw new Error('Saved page has no Resources dict');
-  const xObjects = context.lookup(resources.get(PDFName.of('XObject')));
-  if (!(xObjects instanceof PDFDict)) throw new Error('Saved page has no XObject dictionary');
-  for (const name of xObjects.keys()) {
-    const xObject = context.lookup(xObjects.get(name));
-    if (!(xObject instanceof PDFStream)) continue;
-    const subtype = xObject.dict.lookup(PDFName.of('Subtype'));
-    const filter = xObject.dict.lookup(PDFName.of('Filter'));
-    if (
-      subtype instanceof PDFName && subtype.asString() === '/Image' &&
-      filter instanceof PDFName && filter.asString() === '/DCTDecode'
-    ) {
-      return xObject.getContents();
-    }
-  }
-  throw new Error('Saved page has no DCTDecode image XObject');
 }
 
 const makeMultiPagePdfBuffer = (pageCount) => buildPdf(null, { pages: pageCount, title: false, lines: (i) => [{ text: `Redact tool e2e fixture, page ${i + 1}` }] });
@@ -957,7 +931,7 @@ test.describe('delete shows the page as it will be saved (RED-13)', () => {
     const savedPath = await download.path();
     if (!savedPath) throw new Error('Playwright did not retain the downloaded PDF');
     const saved = await PDFDocument.load(fs.readFileSync(savedPath));
-    const jpegBase64 = Buffer.from(extractFlattenedJpegBytes(saved.getPage(0))).toString('base64');
+    const jpegBase64 = Buffer.from(flattenedJpegBytes(saved.getPage(0))).toString('base64');
 
     const [blackoutOnly, overlap, blurOnly] = await page.evaluate(async ({ base64, points }) => {
       const image = await new Promise((resolve, reject) => {

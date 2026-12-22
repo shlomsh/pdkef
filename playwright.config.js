@@ -224,8 +224,9 @@ export default defineConfig({
       // exercises. fill-mode-phone-regressions.spec.js added for SNG-17: a
       // tap on a <button> does not focus it in WebKit, so the fill input
       // blurs to <body>; those bugs reproduce only in this engine. redact-page-limit.spec.js
-      // (PDK-165): Safari says nothing of the device's memory, so its lowering is proven here too.
-      testMatch: ['**/recent-files.spec.js', '**/redact-mobile-export.spec.js', '**/thumbnail-render.spec.js', '**/merge-mobile.spec.js', '**/merge-direction-a.spec.js', '**/merge-share.spec.js', '**/fill-mode-phone-regressions.spec.js', '**/ios-text-stream.spec.js', '**/panel-gutters-webkit.spec.js', '**/note-writer.spec.js', '**/flag-sprite.spec.js', '**/redact-page-limit.spec.js'],
+      // (PDK-165): Safari says nothing of the device's memory, so its lowering is proven here too. redact-saved-copy.spec.js
+      // (PDK-203): the covered page is painted by the browser's own canvas, and Safari's has no filter.
+      testMatch: ['**/recent-files.spec.js', '**/redact-mobile-export.spec.js', '**/thumbnail-render.spec.js', '**/merge-mobile.spec.js', '**/merge-direction-a.spec.js', '**/merge-share.spec.js', '**/fill-mode-phone-regressions.spec.js', '**/ios-text-stream.spec.js', '**/panel-gutters-webkit.spec.js', '**/note-writer.spec.js', '**/flag-sprite.spec.js', '**/redact-page-limit.spec.js', '**/redact-saved-copy.spec.js'],
       use: { ...devices['iPhone 15'] },
     },
   ],

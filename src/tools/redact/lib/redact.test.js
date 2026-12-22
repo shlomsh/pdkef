@@ -5,6 +5,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
 import { PDFDocument, PDFName, PDFDict } from '@cantoo/pdf-lib';
 import { redactPdf, redactPdfAsPictures } from './redact.js';
+import { blurPixels } from './blurPixels.ts';
 import { exportTrace } from './exportTrace.ts';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
@@ -12,6 +13,12 @@ import { MAX_CANVAS_AREA, RASTER_SCALE, RASTER_JPEG_QUALITY } from '#editor/adap
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 import { laterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
+
+// oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's canvas holds no pixels, so what each blur is asked for is the evidence; blurPixels.test.ts blurs real ones.
+vi.mock('./blurPixels.ts', () => ({ blurPixels: vi.fn() }));
+/** The radius of every blur the last export painted, in order. */
+const blurRadii = () => vi.mocked(blurPixels).mock.calls.map(([, radius]) => radius);
+beforeEach(() => vi.mocked(blurPixels).mockClear());
 
 beforeAll(() => {
   pointAtLegacyWorker(pdfjs);
@@ -81,10 +88,6 @@ const jpegBlob = () => new Blob([Buffer.from(JPEG_1X1_BASE64, 'base64')], { type
 describe('redactPdf library integration with real fixtures', () => {
   let originalToBlob;
   let originalGetContext;
-  // Every time a mocked 2D context has `.filter` set, the value lands here in
-  // order. Only the blur flatten path in redact.js ever sets `.filter`, so
-  // this array's length is exactly the number of blurred canvases built.
-  let appliedFilters;
   // Every `fillRect()` call on a mocked 2D context records the fillStyle it
   // was called with, in order. buildBoxBlur's opaque-white fill is the only
   // fillRect on a temp (blur) canvas; a solid redaction box's fillRect lands
@@ -132,9 +135,6 @@ describe('redactPdf library integration with real fixtures', () => {
         },
         set(target, prop, value) {
           target[prop] = value;
-          if (prop === 'filter' && value !== 'none') {
-            appliedFilters.push(value);
-          }
           return true;
         },
       });
@@ -142,7 +142,6 @@ describe('redactPdf library integration with real fixtures', () => {
   });
 
   beforeEach(() => {
-    appliedFilters = [];
     fillRectStyles = [];
     paintOps = [];
     encodedCanvases = [];
@@ -233,7 +232,7 @@ describe('redactPdf library integration with real fixtures', () => {
       { id: 'r1', type: 'blur', pageIndex: 3, left: 0, top: 0, width: 100, height: 100 },
     ]);
 
-    expect(appliedFilters).toEqual(['blur(150px)']);
+    expect(blurRadii()).toEqual([150]);
   });
 
   // RED-24: radius = factor x max(box height, 24pt). num-5.pdf's pages are
@@ -246,8 +245,7 @@ describe('redactPdf library integration with real fixtures', () => {
       { id: 'r1', type: 'blur', strength: 'medium', pageIndex: 3, left: 0, top: 0, width: 100, height: 5 },
     ]);
 
-    expect(appliedFilters).toHaveLength(1);
-    expect(appliedFilters[0]).toMatch(/^blur\(24(\.\d+)?px\)$/);
+    expect(blurRadii()).toEqual([expect.closeTo(24, 5)]);
   });
 
   it('blurs at the box\'s own strength, relative to its own height', async () => {
@@ -256,7 +254,7 @@ describe('redactPdf library integration with real fixtures', () => {
       { id: 'r1', type: 'blur', strength: 'light', pageIndex: 3, left: 0, top: 0, width: 100, height: 100 },
     ]);
 
-    expect(appliedFilters).toEqual(['blur(150px)']);
+    expect(blurRadii()).toEqual([150]);
   });
 
   it('exports the slider ends: 0.05 and 0.55 of the box\'s own height (RED-30)', async () => {
@@ -266,7 +264,7 @@ describe('redactPdf library integration with real fixtures', () => {
       { id: 'r2', type: 'blur', strength: 0.55, pageIndex: 3, left: 0, top: 0, width: 100, height: 100 },
     ]);
 
-    expect(appliedFilters).toEqual(['blur(25px)', 'blur(275px)']);
+    expect(blurRadii()).toEqual([25, 275]);
   });
 
   it('gives two boxes of different heights different radii', async () => {
@@ -279,7 +277,7 @@ describe('redactPdf library integration with real fixtures', () => {
 
     // r1: 50% of 500px = 250px tall -> strong radius 125px.
     // r2: 20% of 500px = 100px tall -> strong radius 50px.
-    expect(appliedFilters).toEqual(['blur(125px)', 'blur(50px)']);
+    expect(blurRadii()).toEqual([125, 50]);
   });
 
   it('never lets a blur drawn after a blackout paint over it, or sample what it hides', async () => {
@@ -368,7 +366,6 @@ describe('redactPdf: brush strokes', () => {
   let originalToBlob;
   let originalGetContext;
   let calls;
-  let appliedFilters;
 
   beforeAll(() => {
     originalToBlob = HTMLCanvasElement.prototype.toBlob;
@@ -390,7 +387,6 @@ describe('redactPdf: brush strokes', () => {
         },
         set(t, p, v) {
           t[p] = v;
-          if (p === 'filter' && v !== 'none') appliedFilters.push(v);
           return true;
         },
       });
@@ -399,7 +395,6 @@ describe('redactPdf: brush strokes', () => {
 
   beforeEach(() => {
     calls = [];
-    appliedFilters = [];
   });
 
   afterAll(() => {
@@ -504,7 +499,7 @@ describe('redactPdf: brush strokes', () => {
       { id: 's2', type: 'blurStroke', pageIndex: 2, left: 10, top: 40, width: 40, height: 10, points: [[20, 45], [40, 45]], sizePt: 40, strength: 'strong' },
     ]);
     // Diameter 40pt = 100px; strong 0.5 of max(diameter, 24pt) = 50px.
-    expect(appliedFilters).toEqual(['blur(50px)']);
+    expect(blurRadii()).toEqual([50]);
     const clip = calls.find((c) => c.op === 'stroke' && c.composite === 'destination-in');
     expect(clip).toMatchObject({ lineWidth: 100, lineCap: 'round', lineJoin: 'round' });
     // The piece is pasted at the stroke's bbox on the page canvas.
@@ -518,7 +513,7 @@ describe('redactPdf: brush strokes', () => {
       { id: 's3', type: 'blurStroke', pageIndex: 2, left: 10, top: 40, width: 40, height: 10, points: [[20, 45], [40, 45]], sizePt: 8, strength: 'medium' },
     ]);
     // 8pt brush: medium radius = 0.4 x 24pt = 9.6pt = 24px.
-    expect(appliedFilters[0]).toMatch(/^blur\(24(\.\d+)?px\)$/);
+    expect(blurRadii()).toEqual([expect.closeTo(24, 5)]);
   });
   // pdf.js opens it; pdf-lib does not parse it.
   describe('a file pdf.js opens but pdf-lib cannot parse', () => {

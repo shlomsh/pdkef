@@ -1,7 +1,7 @@
 // One PDF fixture builder for the e2e specs (ARCH-77). Every spec used to carry
 // its own makePdfBuffer; each variant is expressible through `opts`.
 import fs from 'node:fs';
-import { PDFDocument, PDFInvalidObject, PDFName, PDFString, StandardFonts, rgb } from '@cantoo/pdf-lib';
+import { PDFDict, PDFDocument, PDFInvalidObject, PDFName, PDFStream, PDFString, StandardFonts, rgb } from '@cantoo/pdf-lib';
 import * as fontkit from 'fontkit';
 
 const publicFont = (name) => fs.readFileSync(new URL(`../../public/fonts/${name}`, import.meta.url));
@@ -204,4 +204,30 @@ export async function makeMarkedPdf(markerColor) {
   pdfPage.drawText('BBBB 222', { x: 40, y: 80, size: 20, font, color: rgb(0, 0, 0) });
   pdfPage.drawRectangle({ x: 220, y: 20, width: 40, height: 40, color: markerColor });
   return Buffer.from(await doc.save());
+}
+
+// A covered page's saved picture is a single JPEG XObject drawn full-page
+// (flattenPage in redact.js). DCTDecode is a filter @cantoo/pdf-lib's own
+// decodePDFRawStream() does not decode (it throws UnsupportedEncodingError),
+// which is fine here: for that filter the raw stream contents already ARE
+// the JPEG bytes, so this reads them directly off the XObject dict instead.
+export function flattenedJpegBytes(pdfPage) {
+  const context = pdfPage.doc.context;
+  const resources = pdfPage.node.Resources();
+  if (!resources) throw new Error('Saved page has no Resources dict');
+  const xObjects = context.lookup(resources.get(PDFName.of('XObject')));
+  if (!(xObjects instanceof PDFDict)) throw new Error('Saved page has no XObject dictionary');
+  for (const name of xObjects.keys()) {
+    const xObject = context.lookup(xObjects.get(name));
+    if (!(xObject instanceof PDFStream)) continue;
+    const subtype = xObject.dict.lookup(PDFName.of('Subtype'));
+    const filter = xObject.dict.lookup(PDFName.of('Filter'));
+    if (
+      subtype instanceof PDFName && subtype.asString() === '/Image' &&
+      filter instanceof PDFName && filter.asString() === '/DCTDecode'
+    ) {
+      return xObject.getContents();
+    }
+  }
+  throw new Error('Saved page has no DCTDecode image XObject');
 }
