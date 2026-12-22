@@ -25,9 +25,12 @@ async function openFixture(page, width) {
   await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
 }
 
-/** Collects every label that leaves its own button, at each width and on two phones held sideways. */
+/** Phones held sideways: the first two are too narrow for one line of controls, the others are not. */
+const SIDEWAYS = [[568, 320], [640, 360], [667, 375], [844, 390]];
+
+/** Collects every label that leaves its own button, or is too small to read, at each size. */
 async function expectLabelsInside(page, toolbar, where) {
-  for (const [width, height] of [...WIDTHS.map((w) => [w, 844]), [844, 390], [667, 375]]) {
+  for (const [width, height] of [...WIDTHS.map((w) => [w, 844]), ...SIDEWAYS]) {
     await test.step(`${where} at ${width}x${height}`, async () => {
       await page.setViewportSize({ width, height });
       const rows = await toolbar.evaluate((bar) => {
@@ -42,6 +45,7 @@ async function expectLabelsInside(page, toolbar, where) {
             label: button.textContent.trim() || button.getAttribute('aria-label') || '(icon)',
             overhang: Math.max(box.left - text.left, text.right - box.right, box.top - text.top, text.bottom - box.bottom),
             hasText: button.textContent.trim().length > 0,
+            size: parseFloat(getComputedStyle(button.lastElementChild).fontSize),
           });
         }
         return out;
@@ -49,6 +53,7 @@ async function expectLabelsInside(page, toolbar, where) {
       expect(rows.length, 'the toolbar rendered its buttons').toBeGreaterThanOrEqual(10);
       const names = rows.filter((row) => row.hasText && row.overhang > 0).map((row) => `${row.label} (overhang ${row.overhang.toFixed(1)}px)`);
       expect.soft(names, `labels that leave their button on ${where} at ${width}x${height}`).toEqual([]);
+      expect.soft(Math.min(...rows.filter((row) => row.hasText).map((row) => row.size)), `the smallest label on ${where} at ${width}x${height}`).toBeGreaterThan(7);
     });
   }
 }
