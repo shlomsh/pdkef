@@ -90,8 +90,8 @@ under it as dark as it was, on screen and in the file, and the on-screen node us
   (`registry/renderers.ts`), `ELEMENT_TYPES` in `registry/draftValidation.ts` (runtime list, not
   compile-checked), and `signElementTypeLabel` plus the English and Hebrew strings.
 - Style memory: a `highlightColor` key in `DocumentStyle`, `validateDocumentStyle`, `carriedPatchFor`
-  (so a highlight color never overwrites the shared shape and text `color`), `elementDefaultsFor`, and
-  the initial value passed to `create`.
+  (so a highlight color never overwrites the shared shape and text `color`), and the initial value
+  passed to `create`.
 - Sign UI: `SIGN_TOOL_TYPES` and `TOOL_COPY` in `SignToolbar.tsx`, a `HighlightNode` in
   `PdfWorkspace.tsx`'s `ELEMENT_RENDERERS`, and a highlight block in `ElementToolbar.tsx` with the
   six-color picker and no thickness picker.
