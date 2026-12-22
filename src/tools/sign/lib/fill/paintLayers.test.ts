@@ -49,6 +49,13 @@ describe('paintLayers', () => {
     expect(paintOrder([text('name', 20), whiteout('w', 19), element])).toEqual(['name', 'w', element.id]);
   });
 
+  it('a whiteout beside it in the same row does not lift it over a text the whiteout never touched', () => {
+    const page = [text('right', 20, { left: 60 }), text('left', 20), whiteout('w', 19), { ...signature, left: 58 }];
+    const layers = paintLayers(page, 800);
+    expect(layers.get('w')).toBeGreaterThan(layers.get('left')!);
+    expect(layers.get('signature')).toBe(layers.get('right'));
+  });
+
   it('however high the pile, it stays under the page\'s own controls', () => {
     const pile = Array.from({ length: 60 }, (_, i) => [text(`t${i}`, 20), whiteout(`w${i}`, 19)]).flat();
     expect(Math.max(...paintLayers(pile, 800).values())).toBe(MAX_LAYER);
