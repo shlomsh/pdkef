@@ -27,6 +27,12 @@
   }
 }
 
+/* A tablet, or a narrow window: two rows of six, as on a phone (PDK-209, Shlomi 2026-12-22). On one line a control was
+   44 to 61px wide, and "Full screen" and "Download" were cut off at both ends. */
+@media (min-width: 481px) and (max-width: 919px) {
+  .bar.bar.bar > * { flex: 0 0 calc((100% - 5 * var(--toolbar-gap)) / 6); }
+}
+
 /* Find open and Peek held look, they arm nothing, so never the armed teal: the tinted
    ground of an open menu, and a firmer ring while Peek is held. */
 .bar.bar[data-finish="strip"] button[data-redact-find-toggle][aria-pressed="true"],

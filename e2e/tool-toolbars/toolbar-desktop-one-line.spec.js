@@ -63,8 +63,9 @@ async function readToolbarLine(page) {
 // N * 44px + (N-1) * 4.8px of gap inside the toolbar's content box, which is
 // the viewport less 112.8px of page gutters and toolbar padding from 768px
 // (62.8px below it, where the loaded card has no frame since 2026-10-28).
-// Redact's nine need 434.4px and hold down to 544px (measured after History
-// came out on 2026-09-20); its floor is still 700px. Sign's floor is 648px:
+// Redact's floor is 920px: below it the row is two rows of six, because its
+// words did not fit one line on a tablet (PDK-209, Shlomi 2026-12-22). Sign's
+// floor is 648px:
 // SIGN-49's ghost row (twelve controls with Share, Share split 6+6 below) holds
 // one line with Share present down to a 644px window and wraps 6+6 at 643px
 // (stepped down from 1000px in 1px steps, macOS Chromium, 2026-11-12), plus a
@@ -82,7 +83,7 @@ const MAX_DOWNLOAD_SHARE = 0.4;
 
 const tools = [
   { name: 'Sign', path: '/sign/?next=0', fixture: 'sign-desktop-one-line.pdf', floor: 648 },
-  { name: 'Redact', path: '/redact', fixture: 'redact-desktop-one-line.pdf', floor: 700 },
+  { name: 'Redact', path: '/redact', fixture: 'redact-desktop-one-line.pdf', floor: 920 },
 ];
 
 for (const tool of tools) {

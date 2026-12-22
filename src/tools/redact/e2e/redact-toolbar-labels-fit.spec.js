@@ -12,9 +12,9 @@ import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 
 const makeFixture = () => makePdfBuffer(null, { size: [300, 400], title: false, lines: [{ text: 'KEEP ME', x: 40, y: 320, size: 20, gray: null }, { text: 'SECRET 123', x: 40, y: 80, size: 20, gray: null }] });
 
-const WIDTHS = [360, 375, 390, 414, 430];
+const WIDTHS = [360, 375, 390, 414, 430, 600, 700, 744, 768, 820, 834];
 
-test('every Redact toolbar label sits inside its button on every phone width', async ({ page }) => {
+test('every Redact toolbar label sits inside its button on phones and tablets', async ({ page }) => {
   await page.setViewportSize({ width: WIDTHS[0], height: 844 });
   await page.goto('/redact');
   await waitForIsland(page);

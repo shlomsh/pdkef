@@ -54,15 +54,13 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   `:nth-child(N of :not(.desktop-download):not([role="radiogroup"]))`: Sign counts **twelve** with Share
   and **eleven** without (SIGN-49: Highlight, Comment and the three shapes live in the More menu, and
   Feedback is not a Sign control, so nothing on Sign carries `data-optional-control` and nothing stands
-  down), Redact **nine** (ten once a redacted export exists and "Compress" appears). Twelve, eleven and
-  nine balance, so no stand-down is needed. Measured 2026-11-12: Sign with Share is one line from a
+  down), Redact the same, twelve with Share and eleven without. Both counts balance, so no
+  stand-down is needed. Measured 2026-11-12: Sign with Share is one line from a
   648px window, wraps 6+6 below it (4+4+4 from 288px, 3+3+3+3 from 239px) and 6+5 without Share; every
   control is >= 44px from 360px. The eleven-control rule fires at 532px, not 531px: the box is
-  fractional (531.2px at a 594px window) and 531 stranded 10+1. Redact holds one line to 544px, wraps
-  5+4 to 348px and 3+3+3 from 347px. Redact's tenth control (the "Compress" hand-off, which only exists
-  once a redacted export does) puts it on the one count that cannot balance: one line to 608px, 5+5 to
-  336px, then 4+4+2 from 335px down. That is the shape the file tolerates for ten - a full short row,
-  never a lone control - and no cap improves it (three gives 3+3+3+1). The 13-of to 15-of rules and the
+  fractional (531.2px at a 594px window) and 531 stranded 10+1. Redact is one line only from
+  920px: from 481 to 919px it is two rows of six (PDK-209, Shlomi 2026-12-22), because twelve words did not fit
+  one line on a tablet; guards `redact-toolbar-labels-fit.spec.js` and `toolbar-desktop-one-line.spec.js`. The 13-of to 15-of rules and the
   337px/387px queries in `SignToolbar.module.css` served the thirteen-to-fifteen Sign of SIGN-44/46 and
   are inert now; keep them as the ladder for a toolbar that grows. Guard:
   `src/tools/sign/e2e/sign-toolbar-labels-fit.spec.js`, every width 919px to 239px with Share, no lone
@@ -75,7 +73,7 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   formula below; a two-word label wraps between words. Sign's guard is
   `sign-toolbar-labels-fit.spec.js` (360-430px and `/he/sign/`). Redact keeps its own 480px block,
   because its tripled `.bar` rule would otherwise outrank the shared size.
-- Redact's eleven counted controls stay two rows on a phone (the card-height guard, `toolbar-phone-row.spec.js`), so at 390px a control is 44.9px wide; Redact's phone label size is `min(0.66rem, (control width - 8px) / 5.2)` (RedactToolbar.module.css, RED-61, Shlomi's call 2026-10-08), 7.1px at 390px, guarded by `redact-toolbar-labels-fit.spec.js` at 360 to 430px. A four-per-row step was tried and broke the card guard, and its `:nth-child(11 of ...)` selector also caught Sign's eleven or twelve.
+- Redact's eleven counted controls stay two rows on a phone (the card-height guard, `toolbar-phone-row.spec.js`), so at 390px a control is 44.9px wide; Redact's phone label size is `min(0.66rem, (control width - 8px) / 5.2)` (RedactToolbar.module.css, RED-61, Shlomi's call 2026-10-08), 7.1px at 390px, guarded by `redact-toolbar-labels-fit.spec.js`. A four-per-row step was tried and broke the card guard, and its `:nth-child(11 of ...)` selector also caught Sign's eleven or twelve.
 - **Redact keeps the file's details unless the person changes them (RED-59).** The engine's `applyDetailEdits` (`src/tools/redact/lib/documentTraces.js`) takes per-id edits (`title`, `author`, `made`, `attachment:<page>:<name>`, `scripts`, `hidden`...), always drops `/Thumb`, XMP thumbnails and `/PieceInfo` (each can show what a mark covers), and on the flattened path never copies a value that reaches a page (`reachesPage`); the footer line and Review sheet live in `src/tools/redact/components/details/`. Copy that says a download "leaves out" details is wrong; `docs/redact-content-removal.md` has the per-id table.
 - Two anchors, desktop and iPhone, one step between (SIGN-29, 2026-09-18). Highlight: from
   1300px the row is one line with labels, set 4px apart; the toolbar box plateaus at 1172px of content
