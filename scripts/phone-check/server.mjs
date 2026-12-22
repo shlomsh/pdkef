@@ -16,7 +16,7 @@ const ASTRO = Number(process.env.ASTRO_PORT || 4331);
 const CAPTURES = resolve(process.env.CAPTURES || join(homedir(), '.pdkef-phone-check', 'captures'));
 const send = (res, code, type, body) => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
 const safe = (s) => String(s || 'x').replace(/[^\w-]/g, '').slice(0, 60) || 'x';
-const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'application/pdf': 'pdf', 'application/octet-stream': 'pdf' };
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'application/pdf': 'pdf' };
 const seq = {};
 
 const certDir = process.env.CERT_DIR;
@@ -52,7 +52,8 @@ const server = make((req, res) => {
       const sid = safe(p.get('sid')); const dir = join(CAPTURES, sid); mkdirSync(dir, { recursive: true });
       const n = (seq[sid] = (seq[sid] ?? readdirSync(dir).length) + 1);
       const type = p.get('type') || ''; const name = p.get('name') || '';
-      const ext = EXT[type] || (name.match(/\.(\w{2,5})$/) || [])[1] || 'bin';
+      // On an iPhone a PDF is downloaded as octet-stream (PDK-200) and has no name here; a picked file of that type keeps its own ending.
+      const ext = EXT[type] || (name.match(/\.(\w{2,5})$/) || [])[1] || (type === 'application/octet-stream' ? 'pdf' : 'bin');
       const file = `${String(n).padStart(3, '0')}-${safe(p.get('kind'))}.${ext}`;
       const out = createWriteStream(join(dir, file));
       req.pipe(out);
