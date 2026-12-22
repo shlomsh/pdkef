@@ -113,7 +113,9 @@
 }
 
 /* PDK-208: the text being typed is the newest thing on the page, so it shows over an older whiteout
-   (paintLayers.ts), and so do a comb's digits, drawn right after its input. Under the site header's 20. */
+   (paintLayers.ts), and so do its focus line and a comb's digits, drawn beside its input. Under the
+   site header's 20. */
+.field-frame.focused,
 .slot:focus,
 .slot:focus + .comb-overlay {
   z-index: 19;

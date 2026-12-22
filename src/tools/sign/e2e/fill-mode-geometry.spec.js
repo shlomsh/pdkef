@@ -351,6 +351,11 @@ test.describe('fill mode on a desktop', () => {
     await whiteOut(field(DATE_OF_BIRTH));
     await type(DATE_OF_BIRTH, '29/10/1990');
     expect(await findInk(page, await boxOf(field(DATE_OF_BIRTH)), ink), 'text shows over an older whiteout while it is typed').not.toBeNull();
+    // The focus line is drawn on a frame of its own beside the input; its left edge has no text on it.
+    const frame = page.locator('[data-field-frame][data-focused]');
+    const line = rgbOf(await frame.evaluate((node) => getComputedStyle(node).boxShadow.match(/rgba?\([^)]*\)/)[0]));
+    const edge = await boxOf(frame);
+    expect(await findInk(page, { x: edge.x, y: edge.y + 3, width: 5, height: edge.height - 6 }, line), 'so does the focus line').not.toBeNull();
     await leave();
     const date = name.nth(1);
     await expect(date).toHaveValue('29/10/1990');

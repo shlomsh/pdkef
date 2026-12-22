@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { EditorElement, LineElement, MarkElement, TextElement, WhiteoutElement } from '#editor/model/editorModel.ts';
-import { paintLayers } from './paintLayers.ts';
+import type { EditorElement, EllipseElement, LineElement, MarkElement, SignatureElement, TextElement, WhiteoutElement } from '#editor/model/editorModel.ts';
+import { MAX_LAYER, paintLayers } from './paintLayers.ts';
 
 const text = (id: string, top: number, overrides: Partial<TextElement> = {}): TextElement => (
   { id, type: 'text', pageIndex: 0, left: 10, top, text: 'Ann', fontSize: 12, ...overrides }
@@ -35,11 +35,23 @@ describe('paintLayers', () => {
     expect(paintOrder([lines, whiteout('w', 25, 1)])).toEqual(['lines', 'w']);
   });
 
-  it('a line and an element with no height of its own count too', () => {
-    const line: LineElement = { id: 'line', type: 'line', pageIndex: 0, x1: 5, y1: 30, x2: 50, y2: 10, color: '#000000', strokeWidth: 1 } as LineElement;
-    const mark = { id: 'mark', type: 'symbol', pageIndex: 0, left: 10, top: 18, width: 5 } as MarkElement;
-    expect(paintOrder([text('name', 20), line])).toEqual(['name', 'line']);
-    expect(paintOrder([text('name', 20), mark])).toEqual(['name', 'mark']);
+  const line = { id: 'line', type: 'line', pageIndex: 0, x1: 5, y1: 30, x2: 50, y2: 10, color: '#000000', strokeWidth: 1 } as LineElement;
+  const mark = { id: 'mark', type: 'symbol', pageIndex: 0, left: 10, top: 18, width: 5 } as MarkElement;
+  const ellipse = { id: 'ellipse', type: 'ellipse', pageIndex: 0, left: 8, top: 18, width: 30, height: 6 } as EllipseElement;
+  const signature = { id: 'signature', type: 'signature', pageIndex: 0, left: 8, top: 18, width: 30, height: 6, dataUrl: '' } as SignatureElement;
+
+  // They hide nothing, and above the text they would take its clicks and drop it from the iPhone's arrows.
+  it.each([line, mark, ellipse, signature])('what does not cover the text it is drawn over stays below it: $type', (element) => {
+    expect(paintOrder([text('name', 20), element])).toEqual([element.id, 'name']);
+  });
+
+  it.each([line, mark, ellipse, signature])('but shows over a whiteout made before it: $type', (element) => {
+    expect(paintOrder([text('name', 20), whiteout('w', 19), element])).toEqual(['name', 'w', element.id]);
+  });
+
+  it('however high the pile, it stays under the page\'s own controls', () => {
+    const pile = Array.from({ length: 60 }, (_, i) => [text(`t${i}`, 20), whiteout(`w${i}`, 19)]).flat();
+    expect(Math.max(...paintLayers(pile, 800).values())).toBe(MAX_LAYER);
   });
 
   it('a filled form with nothing on top of anything stays on one layer, however long it is', () => {

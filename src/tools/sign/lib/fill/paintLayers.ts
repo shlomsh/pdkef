@@ -3,12 +3,16 @@
  *
  * The export draws elements in the order they were made. Fill mode keeps the page's text in
  * reading order in the DOM, after everything else, because the iPhone's arrows, Tab and VoiceOver
- * follow the DOM, and that alone painted every text over a whiteout drawn on top of it. So an
- * element made after a text it can touch goes one layer (z-index) above that text, and a text made
- * later still shares or passes that layer. Nothing in the DOM moves.
+ * follow the DOM, and that alone painted every text over a whiteout drawn on top of it. So a
+ * whiteout made after a text it can touch goes one layer (z-index) above that text, and whatever is
+ * made on top of it later is at least as high. Nothing in the DOM moves.
+ *
+ * Only a whiteout climbs over text. Shapes are hollow, and lines, marks and signatures are ink on a
+ * clear ground: they hide nothing, and above a text they would take its clicks, and drop its field
+ * from the iPhone's arrows, which skip a field whose centre something else covers.
  *
  * Only elements whose heights on the page meet are compared, so the numbers count what is piled
- * up in one place, not what is on the page, and stay well under the selected element's own 50.
+ * up in one place, not what is on the page.
  */
 import type { EditorElement } from '#editor/model/editorModel.ts';
 import { DEFAULT_FONT_SIZE_PT, TEXT_BOX_LINE_HEIGHT_EM } from '#editor/model/signGeometry.js';
@@ -25,20 +29,23 @@ function rowsOf(element: EditorElement, pageHeightPoints: number): [top: number,
 }
 
 /** One page's elements, in the order they were made, each with the layer it paints on (1 is the lowest). */
+/** Under the comment marker (18), the field being typed in (19) and the site header (20). */
+export const MAX_LAYER = 17;
+
 export function paintLayers(elements: EditorElement[], pageHeightPoints: number): Map<string, number> {
   const layers = new Map<string, number>();
-  const below: { rows: [number, number]; isText: boolean; layer: number }[] = [];
+  const below: { rows: [number, number]; type: EditorElement['type']; layer: number }[] = [];
   for (const element of elements) {
     const rows = rowsOf(element, pageHeightPoints);
-    const isText = element.type === 'text';
     let layer = 1;
     for (const under of below) {
       if (under.rows[0] > rows[1] || under.rows[1] < rows[0]) continue;
       // Text comes last in the DOM, so on the same layer it is already above everything but text.
-      layer = Math.max(layer, under.isText && !isText ? under.layer + 1 : under.layer);
+      layer = Math.max(layer, under.type === 'text' && element.type === 'whiteout' ? under.layer + 1 : under.layer);
     }
+    layer = Math.min(layer, MAX_LAYER);
     layers.set(element.id, layer);
-    below.push({ rows, isText, layer });
+    below.push({ rows, type: element.type, layer });
   }
   return layers;
 }

@@ -19,8 +19,8 @@
    element's own (touch-action isn't literal CSS inheritance, but the same
    computed intersection along the touched element's ancestor chain), so a
    handle gets the same pinch-zoom allowance with no rule of its own. */
-/* `--element-layer` is Sign's fill mode only (paintLayers.ts): its text comes last in the DOM, so what was
-   made on top of a text needs a layer of its own. Everywhere else the DOM order is the paint order. */
+/* `--element-layer` is Sign's fill mode only (paintLayers.ts): its text comes last in the DOM, so a whiteout
+   drawn over a text needs a layer of its own. Everywhere else the DOM order is the paint order. */
 .element { position: absolute; z-index: var(--element-layer, 1); cursor: move; user-select: none; touch-action: pinch-zoom; outline: 1px dashed transparent; outline-offset: -1px; border-radius: 4px; transition: outline-color .15s ease; }
 /* SNG-04: fill mode only, and only while unselected - `useDraggableElement`'s
    touchstart handler already bails out with no side effects for an

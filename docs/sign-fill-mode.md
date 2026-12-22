@@ -35,10 +35,11 @@ contract; change them first, then the pieces.
   - Each page's overlay has one fill layer holding its slots and its text elements, sorted into reading
     order: page, then row, then the start edge, right to left on an RTL page.
   - Other elements (shapes, signatures, marks) render before it, in creation order.
-  - What paints on top is the order things were made, as in the file, not the DOM order (PDK-208).
-    `paintLayers` gives an element made over an older text a higher `--element-layer`, which is only its
-    `z-index`; the DOM never moves. The slot being typed in is above them all, and the selected element
-    above that.
+  - A whiteout covers the text it was drawn over, as in the file, and text typed later shows over it
+    (PDK-208). `paintLayers` gives that whiteout a higher `--element-layer`, which is only its `z-index`;
+    the DOM never moves. The slot being typed in is above them all, and the selected element above that.
+    Shapes, lines, marks and signatures stay under the text: they hide nothing, and above it they would
+    take its clicks and drop its field from the iPhone's arrows. Two texts that overlap keep the DOM order.
   - Slots take the remembered font (`lastFont`, `lastFontSize`), not the selected element's, so empty
     fields never re-layout as focus moves. A commit uses the same values, so nothing jumps.
   - iOS's arrows, Tab and VoiceOver all follow the same order.
