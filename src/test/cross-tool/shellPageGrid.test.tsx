@@ -122,8 +122,12 @@ describe('PageGrid', () => {
     globalThis.IntersectionObserver = FakeIntersectionObserver;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     if (container) {
+      // An open preview draws from the grid's document. Closing that mid-draw makes pdf.js's worker reject a promise of its own,
+      // which a browser keeps on the worker's thread and jsdom, running the worker here, reports as unhandled.
+      const dialog = container.querySelector('dialog');
+      if (dialog) await waitFor(() => dialog.querySelector('img, [role="alert"]') !== null);
       act(() => render(null, container));
       container.remove();
       container = null;
@@ -597,6 +601,64 @@ describe('PageGrid', () => {
     expect(plans).toHaveLength(1);
     expect(plans[0][2]).toMatchObject({ key: '2:0', skipped: false });
     expect(announce).toHaveBeenLastCalledWith(expect.stringContaining('Page 3 included again'));
+  });
+
+  // PDK-211: the file is read for the grid, and never again for a page opened large.
+  describe('a page opened large', () => {
+    const openLarge = async (index) => {
+      await act(async () => { cards()[index].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+      await waitFor(() => container.querySelector('dialog img, dialog [role="alert"]') !== null);
+      return container.querySelector('dialog img')?.getAttribute('src') ?? null;
+    };
+    const lost = (file) => Object.assign(file, { arrayBuffer: async () => { throw new DOMException('gone', 'NotReadableError'); } });
+    const oneFile = (file) => ({ entries: [{ id: 1, file, pageCount: 2, error: null }], plan: planForFile(1, 2) });
+
+    it('is drawn from the document the grid has open, though the file has since gone from the disk', async () => {
+      const file = makeFile('a.pdf');
+      mount(oneFile(file));
+      await waitFor(() => container.querySelector('[data-fit-settled]') != null);
+      lost(file);
+      expect(await openLarge(1)).toMatch(/^data:image\/jpeg/);
+      expect(thumbnailsLib.openThumbnailSource).toHaveBeenCalledTimes(1);
+    });
+
+    it('comes from the bytes the tool holds when it passes them, and leaves those bytes whole', async () => {
+      const held = pdfBytes.get('a.pdf').slice().buffer;
+      const size = held.byteLength;
+      const readBytes = async () => held;
+      mount({ ...oneFile(lost(makeFile('a.pdf'))), props: { readBytes } });
+      expect(await openLarge(0)).toMatch(/^data:image\/jpeg/);
+      expect(held.byteLength).toBe(size);
+    });
+
+    it('opens the file once more when the grid could not', async () => {
+      const file = makeFile('a.pdf');
+      const bytes = await file.arrayBuffer();
+      lost(file);
+      mount(oneFile(file));
+      await waitFor(() => container.querySelector('[data-fit-settled]') != null);
+      Object.assign(file, { arrayBuffer: async () => bytes.slice(0) });
+      expect(await openLarge(0)).toMatch(/^data:image\/jpeg/);
+    });
+
+    it('is not opened again for a person who left while the file was still opening', async () => {
+      const reading = Promise.withResolvers();
+      mount(oneFile(Object.assign(makeFile('a.pdf'), { arrayBuffer: () => reading.promise })));
+      await act(async () => { cards()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+      await waitFor(() => container.querySelector('dialog') !== null);
+      act(() => render(null, container));
+      container.remove();
+      container = null;
+      reading.reject(new DOMException('gone', 'NotReadableError'));
+      await drainPromises();
+      expect(thumbnailsLib.openThumbnailSource).toHaveBeenCalledTimes(1);
+    });
+
+    it('says so when the file cannot be read at all', async () => {
+      mount(oneFile(lost(makeFile('a.pdf'))));
+      expect(await openLarge(0)).toBeNull();
+      expect(container.querySelector('dialog [role="alert"]').textContent).toBe('This page could not be shown.');
+    });
   });
 
   it('the preview dialog rotates the previewed page left and right', async () => {

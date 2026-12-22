@@ -6,6 +6,11 @@
   gap: 1rem;
 }
 
+/* Dialog.module.css hides overflow; on a short phone (375 by 667) that cut Done off with no way to reach it. */
+dialog.modal {
+  overflow-y: auto;
+}
+
 /* A programmatic focus target, not a control: no ring. */
 .title:focus,
 .title:focus-visible {
@@ -22,6 +27,17 @@
   display: flex;
   justify-content: center;
   gap: 0.25rem;
+}
+
+/* The first question: larger stars across the dialog, the one thing to press. */
+.wide {
+  justify-content: space-between;
+}
+
+.wide .star {
+  width: 3.5rem;
+  height: 3.5rem;
+  color: var(--color-primary);
 }
 
 .star {
@@ -57,7 +73,7 @@
 }
 
 /* The reason step's stars sit above its text inside the form, outside .body's gap (PDK-142). */
-.stars + .text {
+.stars:not(.wide) + .text {
   margin-top: 1rem;
 }
 
@@ -95,24 +111,25 @@
   font-size: 0.9rem;
 }
 
-/* Five filled stars kept in view on the thanks step (SEO-62). */
-.given {
-  display: flex;
-  justify-content: center;
-  gap: 0.1rem;
-}
-
-.given svg {
-  fill: var(--color-primary);
-  stroke: var(--color-primary);
-}
-
 .link {
   padding: 0.25rem 0;
   border: none;
   background: none;
   color: var(--color-primary);
   font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The way out that sends nothing: in plain view with a full thumb target, never the loudest thing. */
+.leave {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  border: none;
+  background: none;
+  color: var(--color-primary-text);
+  font: inherit;
+  font-size: 0.9375rem;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -128,64 +145,7 @@
   font-size: 0.875rem;
 }
 
-/* --- Words after five stars, and the way to GitHub beside a reason (SEO-56) --- */
-.form {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-
-.label {
-  width: 100%;
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.label .words {
-  margin-top: 0.375rem;
-  font-weight: 400;
-}
-
-.consent {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.625rem;
-  color: var(--color-muted);
-  font-size: 0.9375rem;
-  line-height: 1.4;
-  cursor: pointer;
-}
-
-.consent input {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin: 0.0625rem 0 0;
-  accent-color: var(--color-primary);
-}
-
-/* SEO-65: the one question when words go with the share box unticked; both answers weigh the same. */
-.ask {
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  width: 100%;
-}
-
-.askText {
-  margin: 0;
-  color: var(--color-text);
-  font-size: 0.9375rem;
-  line-height: 1.4;
-}
-
-.askButtons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
+/* --- The way to GitHub beside a reason (SEO-56) --- */
 .help {
   display: flex;
   flex-direction: column;
@@ -233,36 +193,13 @@
   outline-offset: 2px;
 }
 
-/* --- Words question's hint and signature, and the quiet share line (SEO-62) --- */
-.sub {
-  display: block;
-  margin-top: 0.15rem;
-  font-weight: 400;
-  color: var(--color-muted);
-  font-size: 0.9375rem;
-  line-height: 1.45;
-}
 
-.sign {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.9375rem;
-  font-style: italic;
-}
-
-.sign b {
-  font-style: normal;
-  font-weight: 600;
-  color: var(--color-text);
-}
-
+/* The quiet share line after five stars (SEO-62). */
 .quiet {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.25rem 0.9rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--color-border);
   color: var(--color-muted);
   font-size: 0.9375rem;
 }

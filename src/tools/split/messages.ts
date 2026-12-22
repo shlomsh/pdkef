@@ -40,6 +40,7 @@ export interface SplitMessages extends PageGridMessages, PageToolMessages, Downl
   previewPrev: string;
   previewNext: string;
   previewLoading: string;
+  previewFailed: string;
   savedMany: string;
   downloadAgain: string;
   downloadMany: string;
@@ -91,6 +92,7 @@ export const englishSplitMessages: SplitMessages = {
   previewPrev: 'Previous page',
   previewNext: 'Next page',
   previewLoading: 'Rendering the page…',
+  previewFailed: 'This page could not be shown.',
   savedMany: 'Saved {files}',
   downloadAgain: 'download again',
   downloadMany: 'Download {files}',
@@ -186,6 +188,7 @@ export const hebrewSplitMessages: SplitMessages = {
   previewPrev: 'העמוד הקודם',
   previewNext: 'העמוד הבא',
   previewLoading: 'מציירים את העמוד…',
+  previewFailed: 'לא הצלחנו להציג את העמוד.',
   savedMany: 'נשמרו {files}',
   downloadAgain: 'הורדה שוב',
   downloadMany: 'הורדת {files}',

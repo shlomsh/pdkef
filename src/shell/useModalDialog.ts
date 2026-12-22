@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { RefObject } from 'preact';
 
 export interface ModalDialogOptions {
@@ -32,7 +32,9 @@ export function useModalDialog(
 ): void {
   const openRef = useRef(open);
   openRef.current = open;
-  useEffect(() => {
+  // Layout effects here and below, so the dialog shows, shuts and hears Escape with the render. After the next paint is
+  // too late for a press that reopens it at once: the first close's event found it still shut and cleared the new one (PDK-215).
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
@@ -44,7 +46,7 @@ export function useModalDialog(
     }
   }, [open, syncOn]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || !escape) return undefined;
     if (escape === 'cancel') {
       const dialog = ref.current;
@@ -67,7 +69,7 @@ export function useModalDialog(
   }, [open, onClose, escape]);
 
   // A close Sign itself caused (open already false) is not reported again.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!reportNativeClose || !dialog) return undefined;
     const onNativeClose = () => {

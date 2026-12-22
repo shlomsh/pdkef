@@ -95,6 +95,9 @@ export function labelOf(slug: string): string {
   return page.label;
 }
 
+/** The English display name for a tool id as votes carry it; an id with no page reads as itself. */
+export const toolLabel = (id: string): string => pages.find((p) => p.id === id)?.label ?? id;
+
 /** The key a hand-off to `slug` (or to a tool id) is parked under in the draft store. */
 export function handoffKeyOf(slugOrId: string): string {
   const page = pageBySlug(slugOrId);
