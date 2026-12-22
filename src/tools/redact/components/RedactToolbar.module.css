@@ -27,10 +27,16 @@
   }
 }
 
-/* A tablet, or a narrow window: two rows of six, as on a phone (PDK-209, Shlomi 2026-12-22). On one line a control was
-   44 to 61px wide, and "Full screen" and "Download" were cut off at both ends. */
-@media (min-width: 481px) and (max-width: 919px) {
-  .bar.bar.bar > * { flex: 0 0 calc((100% - 5 * var(--toolbar-gap)) / 6); }
+/* A tablet, or a narrow window: two even rows, as on a phone (PDK-209, Shlomi 2026-12-22). On one line a control was
+   44 to 61px wide, and "Full screen" and "Download" were cut off at both ends. Six a row for the eleven or twelve
+   controls of a PDF, five for the nine or ten of a picture, which has no Delete and no Find. The Drive arrow is part of
+   Download: it is not counted, and its width comes off the row. A phone held sideways is as wide but has no height for a
+   second row, so it keeps one line. */
+@media (min-width: 481px) and (max-width: 919px) and (min-height: 501px) {
+  .bar.bar.bar { --per-row: 5; --arrow: 0px; }
+  .bar.bar.bar:has(> :nth-child(11 of :not([data-drive-arrow]))) { --per-row: 6; }
+  .bar.bar.bar:has(> [data-drive-arrow]) { --arrow: 1.75rem; }
+  .bar.bar.bar > :not([data-drive-arrow]) { flex: 0 0 calc((100% - var(--arrow) - (var(--per-row) - 1) * var(--toolbar-gap)) / var(--per-row)); }
 }
 
 /* Find open and Peek held look, they arm nothing, so never the armed teal: the tinted

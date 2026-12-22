@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
+import { addDriveArrow } from '../../../../e2e/support/driveArrow.js';
 
 // RED-61: after a Delete export the Redact toolbar has eleven controls, and
 // at 390px six per row gave each one 44.9px, narrower than "Download" (52.2px
@@ -14,14 +15,18 @@ const makeFixture = () => makePdfBuffer(null, { size: [300, 400], title: false, 
 
 const WIDTHS = [360, 375, 390, 414, 430, 600, 700, 744, 768, 820, 834];
 
-test('every Redact toolbar label sits inside its button on phones and tablets', async ({ page }) => {
-  await page.setViewportSize({ width: WIDTHS[0], height: 844 });
+async function openFixture(page, width) {
+  await page.setViewportSize({ width, height: 844 });
   await page.goto('/redact');
   await waitForIsland(page);
   const chooser = page.waitForEvent('filechooser');
   await page.getByText('Choose file', { exact: true }).click();
   await (await chooser).setFiles({ name: 'toolbar-fit.pdf', mimeType: 'application/pdf', buffer: await makeFixture() });
   await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
+}
+
+test('every Redact toolbar label sits inside its button on phones and tablets', async ({ page }) => {
+  await openFixture(page, WIDTHS[0]);
 
   const toolbar = page.getByRole('toolbar', { name: 'PDF redaction' });
   await toolbar.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -59,4 +64,44 @@ test('every Redact toolbar label sits inside its button on phones and tablets', 
       expect.soft(names, `labels that overflow their button at ${width}px`).toEqual([]);
     });
   }
+});
+
+/** How many controls sit on each line, top to bottom; the Drive arrow is part of Download, so it is named, not counted. */
+const lines = (page) => page.locator('[data-editor-toolbar]').evaluate((bar) => {
+  const byLine = new Map();
+  for (const control of bar.children) {
+    const box = control.getBoundingClientRect();
+    if (box.width === 0) continue;
+    const middle = Math.round((box.top + box.height / 2) / 10); // controls differ by 4px in height and are centred in their line
+    byLine.set(middle, [...(byLine.get(middle) ?? []), control]);
+  }
+  return [...byLine].sort(([a], [b]) => a - b)
+    .map(([, controls]) => `${controls.filter((c) => !c.matches('[data-drive-arrow]')).length}${controls.some((c) => c.matches('[data-drive-arrow]')) ? ' and the arrow' : ''}`);
+});
+
+// PDK-209: from 481 to 919px the row is two even lines, whatever is in it. The Drive arrow once dropped onto a third line
+// by itself, and a picture's ten controls split 6 and 4.
+test('on a tablet the toolbar is two even lines, with the Drive arrow beside Download, and for a picture', async ({ page }) => {
+  await page.addInitScript(() => { navigator.canShare = () => true; navigator.share = async () => {}; });
+  await openFixture(page, 768);
+  const at = async (expected) => {
+    for (const width of [481, 640, 768, 919]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect.soft(await lines(page), `at ${width}px`).toEqual(expected);
+    }
+  };
+  await at(['6', '6']);
+  // A phone held sideways is as wide as a tablet but has no height for a second line.
+  await page.setViewportSize({ width: 844, height: 390 });
+  expect.soft(await lines(page), 'a phone held sideways').toEqual(['12']);
+
+  await addDriveArrow(page);
+  await at(['6', '6 and the arrow']);
+
+  // A picture has no text, so no Delete and no Find: ten controls.
+  await page.locator('[data-editor-toolbar]').evaluate((bar) => {
+    bar.querySelector('[data-drive-arrow]').remove();
+    for (const name of ['Delete', 'Find']) [...bar.children].find((c) => c.textContent.trim() === name).remove();
+  });
+  await at(['5', '5']);
 });

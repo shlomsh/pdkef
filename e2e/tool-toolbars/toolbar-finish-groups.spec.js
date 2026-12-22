@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { makePdfBuffer as buildPdf } from '../support/pdf.js';
 import { openTool as openSharedTool, waitForIsland } from '../support/tool.js';
+import { addDriveArrow } from '../support/driveArrow.js';
 
 /* RED-73 (Shlomi, 2026-11-12): Redact's main toolbar wears Sign's strip finish.
    jsdom cannot see a ::before divider, a label's rect or a computed fill, so
@@ -165,27 +166,16 @@ test('Redact: Find open and Peek held are not the armed teal fill', async ({ pag
 });
 
 /* With Drive connected, Download and its arrow read as one outlined control in both
-   label states. Signing in to Drive is not possible here, so a stand-in arrow with the
-   real DriveSaveMenu class and the hook the finish styles (`data-drive-arrow`) goes right
-   after Download. The halves meet edge to edge: a 1px step between them is visible. */
+   label states. The halves meet edge to edge: a 1px step between them is visible. */
 for (const viewport of VIEWPORTS) {
   test(`Redact at ${viewport.width}px: the Drive arrow joins Download at its full height`, async ({ page }) => {
     await stubSharePresent(page);
     await page.setViewportSize(viewport);
     await openTool(page, '/redact', 'redact-groups-drive.pdf');
+    await addDriveArrow(page);
     const join = await page.evaluate(() => {
-      const toolbar = document.querySelector('[data-editor-toolbar]');
-      const download = [...toolbar.children].find((el) => /download/i.test(el.textContent ?? ''));
-      const arrowClass = [...document.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } })
-        .map((rule) => rule.selectorText?.match(/^\.(_arrow_[\w-]+)\.\1\.\1\.\1$/)?.[1]).find(Boolean);
-      if (!arrowClass) throw new Error('DriveSaveMenu arrow class not found in the page sheets');
-      const arrow = document.createElement('button');
-      arrow.type = 'button';
-      arrow.className = arrowClass;
-      arrow.setAttribute('data-drive-arrow', '');
-      arrow.setAttribute('aria-label', 'Save to Google Drive');
-      download.after(arrow);
-      const d = download.getBoundingClientRect();
+      const arrow = document.querySelector('[data-editor-toolbar] > [data-drive-arrow]');
+      const d = arrow.previousElementSibling.getBoundingClientRect();
       const a = arrow.getBoundingClientRect();
       return { top: Math.abs(a.top - d.top), bottom: Math.abs(a.bottom - d.bottom), gap: a.left - d.right };
     });
@@ -281,21 +271,7 @@ for (const tool of OUTLINE_TOOLS) {
     await setDisabled(false);
     await expectFrame(download, strong, all, 'Download');
 
-    // The real arrow class from DriveSaveMenu.module.css, found in the loaded sheets, so its own
-    // `.arrow.arrow.arrow.arrow` rules take part in the cascade, as with a connected Drive.
-    await page.evaluate(() => {
-      const toolbar = document.querySelector('[data-editor-toolbar]');
-      const dl = [...toolbar.children].find((el) => /(^| )_download_/.test(el.className));
-      const arrowClass = [...document.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } })
-        .map((rule) => rule.selectorText?.match(/^\.(_arrow_[\w-]+)\.\1\.\1\.\1$/)?.[1]).find(Boolean);
-      if (!arrowClass) throw new Error('DriveSaveMenu arrow class not found in the page sheets');
-      const arrow = document.createElement('button');
-      arrow.type = 'button';
-      arrow.className = arrowClass;
-      arrow.setAttribute('data-drive-arrow', '');
-      arrow.setAttribute('aria-label', 'Save to Google Drive');
-      dl.after(arrow);
-    });
+    await addDriveArrow(page);
     const arrow = page.locator('[data-editor-toolbar] > [data-drive-arrow]');
     const seamColour = () => arrow.evaluate((el, s) => getComputedStyle(el)[`border${s[0].toUpperCase()}${s.slice(1)}Color`], tool.start);
 

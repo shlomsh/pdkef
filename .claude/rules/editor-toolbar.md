@@ -59,8 +59,9 @@ guard. The rest of the editor (arming, selection, gestures, undo, the element to
   648px window, wraps 6+6 below it (4+4+4 from 288px, 3+3+3+3 from 239px) and 6+5 without Share; every
   control is >= 44px from 360px. The eleven-control rule fires at 532px, not 531px: the box is
   fractional (531.2px at a 594px window) and 531 stranded 10+1. Redact is one line only from
-  920px: from 481 to 919px it is two rows of six (PDK-209, Shlomi 2026-12-22), because twelve words did not fit
-  one line on a tablet; guards `redact-toolbar-labels-fit.spec.js` and `toolbar-desktop-one-line.spec.js`. The 13-of to 15-of rules and the
+  920px: from 481 to 919px it is two even rows (PDK-209, Shlomi 2026-12-22), because twelve words did not fit
+  one line on a tablet: six a row, five for a picture (no Delete, no Find), a Drive arrow beside Download and not
+  counted. A phone held sideways (500px tall or less) keeps one line. Guard: `redact-toolbar-labels-fit.spec.js`. The 13-of to 15-of rules and the
   337px/387px queries in `SignToolbar.module.css` served the thirteen-to-fifteen Sign of SIGN-44/46 and
   are inert now; keep them as the ladder for a toolbar that grows. Guard:
   `src/tools/sign/e2e/sign-toolbar-labels-fit.spec.js`, every width 919px to 239px with Share, no lone
