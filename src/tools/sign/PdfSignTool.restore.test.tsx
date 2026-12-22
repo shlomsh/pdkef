@@ -89,12 +89,14 @@ describe('Sign reopening saved work while the pdf.js document is missing (PDK-14
     window.history.pushState({}, '', '/');
   });
 
+  /** Everything recorded about the field check: how it ended, and any error report, which a check that never started sends too. */
   const fieldChecks = async () => {
     await harness.flush();
-    return harness.beacons()
+    const ended = harness.beacons()
       .map((beacon) => beacon.payload as { name: string; properties: Record<string, unknown> })
       .filter((event) => event.name === 'sign_form_detection')
       .map((event) => event.properties);
+    return [...ended, ...harness.reports().filter((report) => 'area' in report && report.area === 'sign_form_detection')];
   };
   const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   const slowCard = () => container.querySelector<HTMLElement>('[data-slow-open]');
@@ -130,7 +132,7 @@ describe('Sign reopening saved work while the pdf.js document is missing (PDK-14
     expect(await fieldChecks()).toEqual([]);
   });
 
-  // What production recorded on 7 December: one protected file, reopened again and again.
+  // The likely source of the December records (PDK-145): the old wiring counted a protected file as a check that never started.
   it('a file with a password: its own card with Unlock, and no field check is claimed', async () => {
     const locked = await PDFDocument.create();
     locked.addPage();
@@ -138,9 +140,12 @@ describe('Sign reopening saved work while the pdf.js document is missing (PDK-14
     expect(await saveDraft('sign', { fileName: 'locked.pdf', fileType: 'application/pdf', fileBytes: (await locked.save()).slice().buffer as ArrayBuffer, elements: [], extra: {} })).toBe(true);
     await reopen();
     await act(async () => { answer.resolve(); });
-    await waitUntil(() => container.querySelector('[data-needs-unlock]') !== null, { dueFakeTimers: true });
+    await waitUntil(() => container.querySelector('[data-needs-unlock]') !== null, { timeout: 3000, dueFakeTimers: true });
     await advance(25_000);
-    expect(container.querySelector('[data-needs-unlock]')?.textContent).toContain('This PDF has a password');
+    const card = container.querySelector('[data-needs-unlock]');
+    expect(card?.textContent).toContain('This PDF has a password');
+    expect(card?.querySelector('[data-unlock]')).not.toBeNull();
+    expect(document.documentElement.hasAttribute('data-draft-hint')).toBe(false); // the card is not hidden with the page
     expect(slowCard()).toBeNull();
     expect(await fieldChecks()).toEqual([]);
   });
@@ -152,11 +157,11 @@ describe('Sign reopening saved work while the pdf.js document is missing (PDK-14
 
     await act(async () => { answer.resolve(); });
     // In short acts: a render asked for inside an act waits for that act to end.
-    await waitUntil(() => workspace() !== null, { dueFakeTimers: true });
+    await waitUntil(() => workspace() !== null, { timeout: 2000, dueFakeTimers: true });
     // With the Text tool armed, a printed field is outlined once the check has found it.
     const text = Array.from(container.querySelectorAll('button')).find((button) => button.textContent?.includes('Text'))!;
     await act(async () => { text.click(); });
-    await waitUntil(() => container.querySelector('[data-page-overlay] [aria-hidden="true"]') !== null, { dueFakeTimers: true });
+    await waitUntil(() => container.querySelector('[data-page-overlay] [aria-hidden="true"]') !== null, { timeout: 2000, dueFakeTimers: true });
     expect(await fieldChecks()).toEqual([{ outcome: 'success', field_count_bucket: 'one_to_five', page_kind: 'vector' }]);
   });
 });
