@@ -38,9 +38,12 @@ contract; change them first, then the pieces.
   - A whiteout covers the text it was drawn over, as in the file, and text typed later shows over it
     (PDK-208). `paintLayers` gives that whiteout a higher `--element-layer`, which is only its `z-index`;
     the DOM never moves. The slot being typed in is above them all, and the selected element above that.
-    Shapes, lines, marks and signatures stay under the text, unless they were drawn on top of such a
-    whiteout: they hide nothing, and above it they would
-    take its clicks and drop its field from the iPhone's arrows. Two texts that overlap keep the DOM order.
+    A signature picture that kept its paper covers text the same way. Its pixels decide
+    (`solidPicture.ts`: a solid block in it, thicker than any pen), not "Remove white background", and
+    `useSolidPictures` measures each picture once on the page, so nothing is stored.
+    Shapes, lines, marks and other signatures stay under the text, unless they were drawn on top of
+    something that covers it: they hide nothing, and above it they would take its clicks and drop its
+    field from the iPhone's arrows. Two texts that overlap keep the DOM order.
   - Slots take the remembered font (`lastFont`, `lastFontSize`), not the selected element's, so empty
     fields never re-layout as focus moves. A commit uses the same values, so nothing jumps.
   - iOS's arrows, Tab and VoiceOver all follow the same order.
