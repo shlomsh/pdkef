@@ -5,9 +5,9 @@
    a 44px hit area via a ::before pseudo-element (PageWorkspace.module.css's
    .quiet-button::before pattern) since it sits in a dense identity row on
    mobile while the visible icon stays small, matching the other status
-   icons in ToolShell.tsx. */
+   icons in ToolShell.tsx. In the editors the bubble's containing block is the
+   toolbar card's file line (`.editor .text` in ToolShell.module.css). */
 .info-icon {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -16,7 +16,14 @@
   transition: color 0.15s var(--ease-out);
 }
 
-.info-icon::before {
+/* The 44px hit area stays on the icon; `.info-icon` itself is not positioned,
+   so the bubble is placed against the line of text before it. */
+.info-hit {
+  position: relative;
+  display: inline-flex;
+}
+
+.info-hit::before {
   content: '';
   position: absolute;
   inset: -16px;
@@ -32,10 +39,13 @@
   display: none;
   position: absolute;
   top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 260px;
+  /* Its end edge lines up with the icon's, which ends the line. A line shorter
+     than the bubble makes it open from the line's start instead, so it stays
+     inside the window on both sides. */
+  inset-inline-end: min(0px, 100% - 16rem);
+  box-sizing: border-box;
+  width: 16rem;
+  white-space: normal;
   flex-direction: column;
   gap: 0.35rem;
   padding: 0.6rem 0.75rem;
@@ -44,7 +54,7 @@
   font-size: 0.78rem;
   font-weight: 400;
   line-height: 1.4;
-  text-align: left;
+  text-align: start;
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-pop);
   z-index: 10;
@@ -54,15 +64,26 @@
    up with the icon's and it opens back over the row, and upward: below the
    row there is one more row before the region ends, too little for a
    three-line bubble, while above it sit the Sort row and the file list. */
+.info-icon[data-align='end'] {
+  position: relative;
+}
+
 .info-icon[data-align='end'] .tooltip-bubble {
   top: auto;
   bottom: calc(100% + 8px);
-  left: auto;
   inset-inline-end: 0;
-  transform: none;
+  width: max-content;
+  max-width: 260px;
 }
 
 .info-icon:hover .tooltip-bubble,
 .info-icon:focus-visible .tooltip-bubble {
   display: flex;
+}
+
+/* A tap focuses the icon and a tap elsewhere takes the focus away. */
+@media (hover: none) {
+  .info-icon:focus .tooltip-bubble {
+    display: flex;
+  }
 }

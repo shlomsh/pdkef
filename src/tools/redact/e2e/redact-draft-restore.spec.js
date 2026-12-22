@@ -174,3 +174,57 @@ test('a reopened tab restores blur and whiteout boxes, not only blackout', async
   });
   expect(types).toEqual(['blur', 'whiteout']);
 });
+
+/* PDK-195: the sentence behind the info icon beside "Draft saved" stayed on one
+   line (cut on a desktop, past the window on a phone). Only a browser has the
+   layout; the properties here hold for any system font. */
+test.describe('the draft info bubble', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  const LONGEST = 'Pekerjaan sebelumnya pada file ini disimpan oleh versi PDkef yang lebih baru. Pekerjaan itu tetap tersimpan, dan perubahan di sini tidak disimpan.';
+
+  const layout = (page) => page.evaluate(() => [document.documentElement.scrollWidth, ...[...document.querySelectorAll('[data-editor-toolbar], [data-file-identity]')]
+    .map((el) => JSON.stringify(el.getBoundingClientRect()))]);
+
+  async function expectBubbleReadable(page, where, sentence) {
+    const icon = page.locator('[data-draft-status] [aria-describedby]');
+    const bubble = page.locator('[data-draft-status] [role="tooltip"]');
+    if (sentence) await bubble.evaluate((el, text) => { el.textContent = text; }, sentence);
+    const before = await layout(page);
+    await icon.tap();
+    await expect(bubble, `${where}: a tap opens it`).toBeVisible();
+    const seen = await bubble.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      const corners = [[box.left + 8, box.top + 8], [box.right - 8, box.top + 8], [box.left + 8, box.bottom - 8], [box.right - 8, box.bottom - 8]];
+      return {
+        toLeft: box.left,
+        toRight: document.documentElement.clientWidth - box.right,
+        textPastBubble: Math.max(box.left - text.left, text.right - box.right, box.top - text.top, text.bottom - box.bottom),
+        coveredCorners: corners.filter(([x, y]) => document.elementFromPoint(x, y) !== el).length,
+      };
+    });
+    expect.soft(seen.toLeft, `${where}: room on the left`).toBeGreaterThanOrEqual(8);
+    expect.soft(seen.toRight, `${where}: room on the right`).toBeGreaterThanOrEqual(8);
+    expect.soft(seen.textPastBubble, `${where}: the sentence stays inside the bubble`).toBeLessThanOrEqual(0);
+    expect.soft(seen.coveredCorners, `${where}: nothing lies over the bubble`).toBe(0);
+    expect.soft(await layout(page), `${where}: opening moves nothing`).toEqual(before);
+    await page.locator('h1').tap();
+    await expect(bubble, `${where}: a tap elsewhere closes it`).toBeHidden();
+  }
+
+  test('shows its whole sentence inside the window, and a tap opens and closes it', async ({ page }) => {
+    await openRedactTool(page, await makePdfBuffer('bubble'), 'a long lease agreement for the flat, signed copy 2026.pdf');
+    expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+    await drawRedaction(page, 'Blackout', { x: 0.2, y: 0.3 }, { x: 0.5, y: 0.35 });
+    await expect(page.locator('[data-tool-shell]').getByText('Draft saved')).toBeVisible({ timeout: 10_000 });
+    for (const width of [320, 820, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expectBubbleReadable(page, `${width}px`);
+      await expectBubbleReadable(page, `${width}px, longest sentence`, LONGEST);
+    }
+  });
+});

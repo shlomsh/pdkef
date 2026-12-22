@@ -44,7 +44,7 @@ record is folded into its entry on first access (`migrateLegacyDraft`).
 source of truth; download does not clear it), and "Replace file" now clears only this tool's work on
 the pointed entry - the file, its bytes, and every other tool's work on it stay in recents. Sign and
 Redact share a `loadPdf()` for fresh picks and restore, and call `seedUniqueId()` after
-restore so new ids don't collide. Nothing is uploaded. Marketed as crash recovery on the sign,
+restore so new ids don't collide. Marketed as crash recovery on the sign,
 redact and home pages, one FAQ entry each, mirrored into `<SeoSchema>`.
 
 **A save never deletes or overwrites a newer version's work (PDK-195)**: `saveDraft` answers `'newer'`.
