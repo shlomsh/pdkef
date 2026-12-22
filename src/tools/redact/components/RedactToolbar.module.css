@@ -25,6 +25,11 @@
     line-height: 1.1;
     padding-inline: 0.25rem;
   }
+
+  /* Full screen, the control before Replace, has the one label of two or three words. It breaks between them when one
+     line is too long: "Exit full screen" was cut at both ends on a phone, "Layar penuh" a little (PDK-216). It may
+     use the button's side padding, so "Full screen" keeps one line on nearly every phone. */
+  .bar.bar.bar > button:has(+ [data-replace]) > span:last-child { white-space: normal; text-align: center; margin-inline: -0.125rem; }
 }
 
 /* A tablet, or a narrow window: two even rows, as on a phone (PDK-209, Shlomi 2026-12-22). On one line a control was
@@ -62,14 +67,14 @@
 
 /* On a phone the grid stays two rows (the editor card's height guard), so a
    control can be as narrow as 44.9px at 390px with eleven controls (RED-61,
-   Shlomi's call 2026-10-08: two rows, smaller labels). The label is 0.66rem
-   unless its control is too narrow for the widest label: "Download" is 4.94px
-   of text per pixel of font size in SF and wider on Linux, so the size is the
-   control's width less 8px (padding, border, air) over 5.2, never above
-   0.66rem. 100cqi is the toolbar's content box (it is the `toolbar` container). */
-@media (max-width: 480px) {
-  .bar.bar.bar button {
-    font-size: min(0.66rem, calc(((100cqi - (var(--controls-per-row, 6) - 1) * var(--toolbar-gap)) / var(--controls-per-row, 6) - 8px) / 5.2));
-    padding-inline: 0.125rem;
-  }
+   Shlomi's call 2026-10-08: two rows, smaller labels), and 46px on one line of
+   a phone held sideways (PDK-216). The label is 0.66rem unless its control is
+   too narrow for the widest label: "Download" is 4.94px of text per pixel of
+   font size in SF and wider on Linux, so the size is the control's width less
+   8px (padding, border, air) over 5.2. Each control is its own container:
+   100cqi is its width less the 6px of padding and border, however many share
+   its line. */
+@media (max-width: 480px), (max-width: 919px) and (max-height: 500px) {
+  .bar.bar.bar button { container-type: inline-size; padding-inline: 0.125rem; }
+  .bar.bar.bar button > span:last-child { font-size: min(0.66rem, calc((100cqi - 2px) / 5.2)); }
 }

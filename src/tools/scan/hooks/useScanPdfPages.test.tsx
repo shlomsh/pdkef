@@ -14,6 +14,12 @@ import { useScanPdfPages } from './useScanPdfPages.ts';
 vi.mock('../lib/pdfSheets.ts', { spy: true });
 
 // MEM-44: the PDF engine chunk failing to load with no connection is not a damaged PDF.
+/** A sheet reader that gives no sheet: it runs `start`, which may throw, when the first one is asked for. */
+async function* noSheets(start: () => void): AsyncGenerator<never> {
+  start();
+  yield* [];
+}
+
 describe('useScanPdfPages: the PDF engine could not be fetched', () => {
   let host: HTMLElement | null = null;
   afterEach(() => {
@@ -24,9 +30,7 @@ describe('useScanPdfPages: the PDF engine could not be fetched', () => {
   async function open(online: boolean, target?: EventTarget, failure: Error = new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js'), names = ['a.pdf']) {
     const harness = installToolHarness();
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the engine chunk fails only when the network is gone, which jsdom cannot show.
-    vi.mocked(pdfSheets).mockImplementation(() => (async function* () {
-      throw failure;
-    })());
+    vi.mocked(pdfSheets).mockImplementation(() => noSheets(() => { throw failure; }));
     const skipped = vi.fn();
     let add!: (pdfs: File[]) => Promise<void>;
     const work = new ScanWork();
@@ -104,10 +108,10 @@ describe('useScanPdfPages: an abort stops the whole import', () => {
     const harness = installToolHarness();
     const opened: string[] = [];
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a sheet reader that aborts mid-import needs a real PDF engine otherwise.
-    vi.mocked(pdfSheets).mockImplementation((pdf: File) => (async function* () {
+    vi.mocked(pdfSheets).mockImplementation((pdf: File) => noSheets(() => {
       opened.push(pdf.name);
       throw new DOMException('aborted', 'AbortError');
-    })());
+    }));
     let add!: (pdfs: File[]) => Promise<void>;
     const work = new ScanWork();
     const host = document.createElement('div');
@@ -142,9 +146,9 @@ describe('useScanPdfPages: a PDF carried through a chunk-failure reload (PDK-158
     // What chunkReload does: take the event and mark the reload pending.
     target.addEventListener(CHUNK_FAILURE_EVENT, (e) => { e.preventDefault(); setReloadPending(true); });
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the sheet reader's chunk fails only on a stale build, which jsdom cannot show.
-    vi.mocked(pdfSheets).mockImplementation(() => (async function* () {
+    vi.mocked(pdfSheets).mockImplementation(() => noSheets(() => {
       if (fail) throw new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
-    })());
+    }));
     let add!: (pdfs: File[]) => Promise<void>;
     const work = new ScanWork();
     const host = document.createElement('div');

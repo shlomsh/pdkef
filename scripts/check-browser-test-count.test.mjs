@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -86,5 +86,79 @@ describe('check-browser-test-count', () => {
   });
   it('fails without a report', () => {
     expect(() => main(['/nowhere/report.json'], { log: () => {}, err: () => {} })).toThrow();
+  });
+});
+
+// check:push's half: the total comes from a run that loads every file and runs no test, so an over-record
+// diff stops before the push. `spawn` is the seam, so the real command line and its exit code are covered.
+describe('check-browser-test-count --collect', () => {
+  const recorded = readRatchetLimits().browserTests.ci;
+  const GRID = 'src/test/cross-tool/pageGridTools.browser.test.tsx';
+  const file = (name, tests) => ({ name: path.join(process.cwd(), name), assertionResults: Array.from({ length: tests }, () => ({})) });
+  const run = (changed, spawn) => {
+    const out = [];
+    const code = main(['--collect', ...changed], { log: (l) => out.push(String(l)), err: (l) => out.push(String(l)), spawn });
+    return { code, out: out.join('\n') };
+  };
+  const reportPath = (args) => args.find((arg) => arg.startsWith('--outputFile.json=')).split('=')[1];
+  const vitestWrites = (over, status = 0) => (_command, args) => {
+    fs.writeFileSync(reportPath(args), JSON.stringify(report(over)));
+    return { status };
+  };
+
+  it('fails a diff that adds one browser test, naming its file and the way down', () => {
+    const { code, out } = run([GRID, 'src/shell/pageGrid/PageGrid.tsx'], vitestWrites({ numTotalTests: recorded + 1, testResults: [file(GRID, 4), file('src/untouched.browser.test.ts', 9)] }));
+    expect(code).toBe(1);
+    expect(out).toContain(`${recorded + 1} browser tests, the record is ${recorded}`);
+    expect(out).toContain(`${GRID} (4)`);
+    expect(out).toContain('Move 1 case to jsdom or plain logic');
+    expect(out).not.toContain('untouched');
+    expect(out).not.toContain('PageGrid.tsx');
+  });
+  it('passes a diff that removes as many as it adds', () => {
+    expect(run([GRID], vitestWrites({ numTotalTests: recorded, testResults: [file(GRID, 4)] })).code).toBe(0);
+  });
+  it('adds up a file that two browser instances run', () => {
+    const { out } = run([GRID], vitestWrites({ numTotalTests: recorded + 2, testResults: [file(GRID, 2), file(GRID, 2)] }));
+    expect(out).toContain(`${GRID} (4)`);
+  });
+  it('names what set the count off when the diff holds no browser test file', () => {
+    const { code, out } = run(['vitest.config.js'], vitestWrites({ numTotalTests: recorded + 2, testResults: [file(GRID, 5)] }));
+    expect(code).toBe(1);
+    expect(out).toContain('vitest.config.js');
+    expect(out).toContain('Move 2 cases');
+  });
+  it('refuses a short count: a browser that did not start exits 1 while its report still says success', () => {
+    expect(() => run([GRID], vitestWrites({ success: true, numTotalTests: recorded - 6 }, 1))).toThrow('exit 1');
+    expect(() => run([GRID], vitestWrites({ success: false, numTotalTests: 3 }))).toThrow('failed');
+  });
+  it('refuses a run that never started or left no report', () => {
+    expect(() => run([GRID], () => ({ status: null, error: new Error('spawn npx ENOENT') }))).toThrow('ENOENT');
+    expect(() => run([GRID], () => ({ status: 0 }))).toThrow('no such file');
+  });
+
+  // The whole check rests on this: the real command counts every generated case and runs no body. Same
+  // arguments, on a small tree of its own under node instead of the browser project.
+  let real;
+  let command;
+  beforeAll(() => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-tests-collect-'));
+    fs.writeFileSync(path.join(root, 'rows.test.mjs'), `
+      const body = () => { throw new Error('a body ran'); };
+      it('plain', body);
+      it.each([1, 2, 3])('row %i', body);
+      for (const n of [1, 2]) it('loop ' + n, body);
+    `);
+    real = run([GRID], (bin, args, options) => {
+      command = [bin, ...args];
+      return spawnSync(bin, [...args.filter((arg) => arg !== '--project=browser'), '--root', root, '--globals'], { ...options, stdio: 'pipe' });
+    });
+    fs.rmSync(root, { recursive: true, force: true });
+  }, 60_000);
+  it('counts each it.each row and each looped test, and runs none of them', () => {
+    expect(real).toEqual({ code: 0, out: `browser test count: ok (6, record ${recorded}).` });
+  });
+  it('asks for the whole browser project', () => {
+    expect(command.slice(0, 4)).toEqual(['npx', 'vitest', 'run', '--project=browser']);
   });
 });

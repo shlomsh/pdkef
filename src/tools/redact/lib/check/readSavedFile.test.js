@@ -1,5 +1,4 @@
 import { describe, expect, it, beforeAll } from 'vitest';
-import path from 'path';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from '../../../../test/support/realPdfjs.ts';
 import { PDFDocument, PDFString, StandardFonts } from '@cantoo/pdf-lib';

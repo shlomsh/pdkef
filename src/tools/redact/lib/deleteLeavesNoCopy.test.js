@@ -2,7 +2,7 @@
 // gives a page a new content stream; the old one must leave the file too,
 // because pdf-lib saves every object still registered in the document.
 import { describe, expect, it } from 'vitest';
-import { PDFDocument, PDFName, PDFRef, PDFStream, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName, PDFStream, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { deleteObjectsFromPdf, listDeletableObjects } from './deleteObjects.js';
 import { buildFormXObjectPdf } from '#editor/adapters/pdf/formXObjectFixture.test-helper.js';

@@ -176,7 +176,6 @@ test('Look holds its physical size under zoom, like the toolbar', async ({ page,
   const bar = page.locator('[data-rest-toolbar]');
   await expect(bar).toBeVisible();
 
-  const scale = () => page.evaluate(() => window.visualViewport.scale);
   const widths = () => page.evaluate(() => {
     const w = (el) => el.getBoundingClientRect().width * window.visualViewport.scale;
     return { bar: w(document.querySelector('[data-rest-toolbar]')), menu: w(document.querySelector('[data-editor-popover] > *')) };

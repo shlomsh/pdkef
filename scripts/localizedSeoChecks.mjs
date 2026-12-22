@@ -90,11 +90,9 @@ export function localeForRelPath(relPath) {
 
 /**
  * Problems with one localized page. `sitemapLocs` is the set of absolute
- * <loc> URLs in dist/sitemap.xml; `builtCanonicals` is the map of absolute
- * canonical URL -> { isNoindex } for every built page; `siteBase` is the
- * origin the canonicals are absolute against.
+ * <loc> URLs in dist/sitemap.xml.
  */
-export function localizedPageProblems({ relPath, document, sitemapLocs, builtCanonicals, siteBase }) {
+export function localizedPageProblems({ relPath, document, sitemapLocs }) {
   const problems = [];
   const locale = localeForRelPath(relPath);
   if (!locale) return problems;

@@ -1,1 +1,1 @@
-["src/editor/adapters/pdf", "src/lib/drafts"]
+["src/editor/adapters/pdf", "src/lib/drafts", "src/tools/redact/lib"]

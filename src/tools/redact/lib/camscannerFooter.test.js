@@ -9,7 +9,6 @@
 // `type: 'delete'` marks to deleteObjectsFromPdf and every other box type to
 // redactPdf - see applyPageEdits.js's own docstring), reusing the read-back
 // helpers redact.test.js and deleteObjects.test.js already established.
-import path from 'path';
 import { describe, expect, it, beforeAll } from 'vitest';
 import {
   PDFDocument,

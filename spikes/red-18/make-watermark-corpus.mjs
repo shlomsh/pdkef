@@ -24,7 +24,6 @@ import {
   PDFContentStream,
   PDFOperator,
   PDFName,
-  PDFArray,
   PDFNumber,
   PDFString,
   StandardFonts,
