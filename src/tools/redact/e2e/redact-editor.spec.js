@@ -682,6 +682,29 @@ test.describe('find and redact (RED-02)', () => {
     await page.locator('[role="toolbar"][aria-label="PDF redaction"]').getByRole('button', { name: 'Undo' }).click();
     await expect(page.locator('[class*="redact-box"]')).toHaveCount(0);
     await expect(page.locator('[data-redact-find-all]')).toHaveText('Cover all 4');
+
+    // PDK-207: beside a chosen kind, the Kinds button spilled out of the field and over Close on a phone.
+    await page.setViewportSize({ width: 320, height: 667 });
+    for (const kind of ['email', 'phone', 'idNumber']) {
+      await page.locator('[data-redact-find-presets]').click();
+      await page.locator(`[data-redact-find-preset="${kind}"]`).click();
+      await expect(page.locator('[data-redact-find-status]')).toHaveText('None I could spot. Look it over by eye.');
+      const edges = await page.locator('[data-redact-find-preset-chip]').evaluate((chip) => {
+        const rect = (el) => el.getBoundingClientRect();
+        const trigger = document.querySelector('[data-redact-find-presets]');
+        return {
+          clearRight: rect(chip.querySelector('button')).right,
+          input: rect(document.querySelector('[data-redact-find-input]')),
+          trigger: rect(trigger),
+          arrow: rect(trigger.querySelector('svg')).width,
+          fieldRight: rect(chip.parentElement).right,
+        };
+      });
+      expect(edges.clearRight, kind).toBeLessThanOrEqual(edges.input.left);
+      expect(edges.input.right, kind).toBeLessThanOrEqual(edges.trigger.left);
+      expect(edges.trigger.right, kind).toBeLessThanOrEqual(edges.fieldRight);
+      expect(edges.arrow, kind).toBeGreaterThan(10);
+    }
   });
 
   // RED-11: the four boxes "Redact all" just added share one findSetId, so
