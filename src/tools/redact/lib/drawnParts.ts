@@ -3,12 +3,21 @@
  * still be named by a list the page shares with others, by the page tree or by the accessibility tree, and
  * a save writes whatever is named. So what stays is decided by what the file draws, not by what it lists.
  */
-import { PDFArray, PDFDict, PDFName, PDFRef, PDFStream, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFName, PDFNull, PDFRef, PDFStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
 import { NAMED_CATEGORIES, categoryDict, isPageNode, keepsName, ownContents, pageContentStreams, usedNames } from './resourceNames.ts';
 
 const N = PDFName.of;
 
-/** The tag of every object the pages and their annotations draw, or draw with. Content that cannot be read counts as drawing all it lists. */
+/** The ref tag of each object an edit replaced, with its edited copies by the ref tag of the page each was made for. */
+export type Replaced = Map<string, Map<string, PDFRef>>;
+
+/** Not followed when looking for what is drawn: up to the field or page, and from a link into the accessibility tree. */
+const NOT_DRAWN = new Set([N('Parent'), N('SD')]);
+
+/**
+ * The tag of every object the pages and their annotations draw, or draw with. Content that cannot be read counts as
+ * drawing all it lists. A hidden template page does not count: nobody sees what it would draw.
+ */
 function drawnTags(doc: PDFDocument): Set<string> {
   const { context } = doc;
   const drawn = new Set<string>();
@@ -39,41 +48,61 @@ function drawnTags(doc: PDFDocument): Set<string> {
     const obj = context.lookup(value);
     if (obj === undefined || seen.has(obj) || isPageNode(obj)) continue;
     seen.add(obj);
-    if (obj instanceof PDFArray) stack.push(...obj.asArray());
+    if (obj instanceof PDFArray) for (const entry of obj.asArray()) stack.push(entry);
     const dict = obj instanceof PDFStream ? obj.dict : obj;
     if (!(dict instanceof PDFDict)) continue;
     const contents = ownContents(context, obj as PDFStream | PDFDict);
     if (contents) draw(contents, dict.get(N('Resources')));
-    for (const [key, entry] of dict.entries()) if (key !== N('Parent') && !(contents && key === N('Resources'))) stack.push(entry);
+    for (const [key, entry] of dict.entries()) if (!NOT_DRAWN.has(key) && !(contents && key === N('Resources'))) stack.push(entry);
   }
   return drawn;
 }
 
-/**
- * Removes from the file each of `replaced` that nothing draws any more, with every dictionary entry that names it.
- * Says whether anything went. Reads the pages' content only when one of `replaced` is still in the file.
- */
-export function dropUndrawn(doc: PDFDocument, replaced: ReadonlySet<string>): boolean {
-  const { context } = doc;
-  const left = context.enumerateIndirectObjects().map(([ref]) => ref.tag).filter((tag) => replaced.has(tag));
-  if (left.length === 0) return false;
-  const drawn = drawnTags(doc);
-  const gone = new Set(left.filter((tag) => !drawn.has(tag)));
-  if (gone.size === 0) return false;
-  const stack: PDFObject[] = [];
-  for (const [ref, obj] of context.enumerateIndirectObjects()) {
-    if (gone.has(ref.tag)) context.delete(ref);
-    else stack.push(obj);
-  }
+/** Every dictionary and array of the file, those inside others too. */
+function* containers(context: PDFContext): Generator<PDFDict | PDFArray> {
+  const stack: PDFObject[] = context.enumerateIndirectObjects().map(([, obj]) => obj);
   while (stack.length > 0) {
     const obj = stack.pop();
-    const dict = obj instanceof PDFStream ? obj.dict : obj;
-    if (obj instanceof PDFArray) stack.push(...obj.asArray());
-    if (!(dict instanceof PDFDict)) continue;
-    for (const [key, entry] of dict.entries()) {
-      if (entry instanceof PDFRef && gone.has(entry.tag)) dict.delete(key);
-      else stack.push(entry);
+    const holder = obj instanceof PDFStream ? obj.dict : obj;
+    if (!(holder instanceof PDFDict || holder instanceof PDFArray)) continue;
+    for (const entry of holder instanceof PDFDict ? holder.values() : holder.asArray()) stack.push(entry);
+    yield holder;
+  }
+}
+
+/** The accessibility tree names a form together with the page that draws it: it follows that page's edited copy. */
+function followCopies(context: PDFContext, replaced: Replaced): void {
+  for (const holder of containers(context)) {
+    if (!(holder instanceof PDFDict)) continue;
+    for (const key of [N('Stm'), N('Obj')]) {
+      const named = holder.get(key);
+      const copies = named instanceof PDFRef ? replaced.get(named.tag) : undefined;
+      if (!copies) continue;
+      const page = holder.get(N('Pg'));
+      const copy = page instanceof PDFRef ? copies.get(page.tag) : copies.size === 1 ? [...copies.values()][0] : undefined;
+      if (copy) holder.set(key, copy);
     }
+  }
+}
+
+/**
+ * Removes from the file each of `replaced` that nothing draws any more, with everything that names it.
+ * Says whether anything went. Reads the pages' content only when one of `replaced` is still in the file.
+ */
+export function dropUndrawn(doc: PDFDocument, replaced: Replaced): boolean {
+  const { context } = doc;
+  const left = context.enumerateIndirectObjects().map(([ref]) => ref).filter((ref) => replaced.has(ref.tag));
+  if (left.length === 0) return false;
+  followCopies(context, replaced);
+  const drawn = drawnTags(doc);
+  const undrawn = left.filter((ref) => !drawn.has(ref.tag));
+  if (undrawn.length === 0) return false;
+  for (const ref of undrawn) context.delete(ref);
+  const gone = new Set(undrawn.map((ref) => ref.tag));
+  const isGone = (entry: PDFObject) => entry instanceof PDFRef && gone.has(entry.tag);
+  for (const holder of containers(context)) {
+    if (holder instanceof PDFDict) holder.entries().forEach(([key, entry]) => { if (isGone(entry)) holder.delete(key); });
+    else holder.asArray().forEach((entry, i) => { if (isGone(entry)) holder.set(i, PDFNull); }); // a list keeps its places
   }
   return true;
 }

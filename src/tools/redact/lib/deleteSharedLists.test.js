@@ -1,7 +1,7 @@
 // PDK-214: a Delete inside a form edits a copy of it. The original leaves the file too, wherever a list or
 // another part of the PDF still names it, unless something still draws it.
 import { describe, expect, it } from 'vitest';
-import { PDFDocument, PDFName, PDFRef, PDFStream, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName, PDFRef, PDFStream, PDFString, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { deleteObjectsFromPdf, listDeletableObjects } from './deleteObjects.js';
 
@@ -40,7 +40,7 @@ async function copiesOf(bytes, text) {
   }).length;
 }
 
-/** What each page shows, and the fonts it could not find. */
+/** The text each page shows. */
 async function shown(bytes) {
   const task = pdfjs.getDocument({ data: bytes.slice(), useSystemFonts: true });
   const pdf = await task.promise;
@@ -65,6 +65,13 @@ async function danglingRefs(bytes) {
   };
   for (const [, o] of doc.context.enumerateIndirectObjects()) visit(o);
   return missing;
+}
+
+/** An accessibility tree of one element, holding `mark`. */
+function tag(doc, mark) {
+  const element = doc.context.register(doc.context.obj({ S: 'P', K: mark }));
+  doc.catalog.set(N('StructTreeRoot'), doc.context.register(doc.context.obj({ Type: 'StructTreeRoot', K: element })));
+  return element;
 }
 
 const TEXT = `${SECRET_LINE}\n${KEEP_LINE}`;
@@ -107,8 +114,26 @@ const CASES = {
   'the accessibility tree points at the form': ({ doc, c, page, Font, form, lists }) => {
     const A = form(TEXT, c.obj({ Font }));
     lists(page, c.obj({ XObject: { A } }));
-    const mark = c.obj({ Type: 'MCR', Pg: page.ref, Stm: A, MCID: 0 });
-    doc.catalog.set(N('StructTreeRoot'), c.register(c.obj({ Type: 'StructTreeRoot', K: c.register(c.obj({ S: 'P', K: mark })) })));
+    tag(doc, c.obj({ Type: 'MCR', Pg: page.ref, Stm: A, MCID: 0 }));
+  },
+  'a link leads to the form through the accessibility tree': ({ doc, c, page, Font, form, lists }) => {
+    const A = form(TEXT, c.obj({ Font }));
+    lists(page, c.obj({ XObject: { A } }));
+    const element = tag(doc, c.obj({ Type: 'MCR', Pg: page.ref, Stm: A, MCID: 0 }));
+    const link = c.obj({ Type: 'Annot', Subtype: 'Link', Rect: [200, 200, 220, 220], A: { S: 'GoTo', D: [page.ref, 'Fit'], SD: [element, 'Fit'] } });
+    page.node.set(N('Annots'), c.obj([c.register(link)]));
+  },
+  // A page a form's script could add later. Nobody sees it, so it must not hold what was deleted either.
+  'a hidden template page draws it too': ({ doc, c, page, Font, form, content, lists }) => {
+    const A = form(TEXT, c.obj({ Font }));
+    lists(page, c.obj({ XObject: { A } }));
+    const template = c.register(c.obj({ Type: 'Template', MediaBox: [0, 0, 300, 300], Contents: content('/A Do'), Resources: { XObject: { A } } }));
+    doc.catalog.set(N('Names'), c.obj({ Templates: { Names: [PDFString.of('t'), template] } }));
+  },
+  'a list of names holds it': ({ doc, c, page, Font, form, lists }) => {
+    const A = form(TEXT, c.obj({ Font }));
+    lists(page, c.obj({ XObject: { A } }));
+    doc.catalog.set(N('Names'), c.obj({ AP: { Names: [PDFString.of('a'), A] } }));
   },
 };
 
@@ -134,6 +159,23 @@ describe('text deleted from a form is gone from the file', () => {
     ));
     const resources = doc.context.lookup(kept.dict.get(N('Resources')));
     expect(resources.lookup(N('Font')).get(N('F1'))).toBeInstanceOf(PDFRef);
+  });
+});
+
+describe('the accessibility tree follows the edited copy', () => {
+  it('of its own page, whether or not the original stays for another', async () => {
+    const out = await removeSecret(await build(({ doc, c, page, Font, form, content, lists }) => {
+      const A = form(TEXT, c.obj({ Font }));
+      const other = doc.addPage([300, 300]);
+      other.node.set(N('Contents'), content('/A Do'));
+      for (const p of [page, other]) lists(p, c.obj({ XObject: { A } }));
+      tag(doc, c.obj([page, other].map((p) => c.obj({ Type: 'MCR', Pg: p.ref, Stm: A, MCID: 0 }))));
+    }));
+    const doc = await PDFDocument.load(out, { updateMetadata: false });
+    const marks = doc.catalog.lookup(N('StructTreeRoot')).lookup(N('K')).lookup(N('K')).asArray();
+    const drawnBy = doc.getPages().map(({ node }) => node.Resources().lookup(N('XObject')).get(N('A')));
+    expect(marks.map((mark) => doc.context.lookup(mark).get(N('Stm')))).toEqual(drawnBy);
+    expect(drawnBy[0]).not.toBe(drawnBy[1]);
   });
 });
 

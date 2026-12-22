@@ -121,7 +121,6 @@
       "src/editor/adapters/pdf/contentStream.js#decodeLiteralString": 5,
       "src/lib/pageLayout/rasterInk.ts#connectedComponents": 5,
       "src/tools/compress/lib/compressImages.js#compressPdfImagesToTarget": 5,
-      "src/tools/redact/lib/deleteObjects.js#stillDrawnImages": 5,
       "src/tools/scan/lib/edges/outline.ts#outlineFromMap": 7
     }
   },

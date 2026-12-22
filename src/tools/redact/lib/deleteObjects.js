@@ -47,8 +47,8 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
     byPage.get(deletion.pageIndex).push(deletion);
   }
 
-  /** Ref tags of what the edits replace or stop drawing: forms and content streams with a new copy, deleted images. */
-  const replaced = new Set();
+  /** What the edits replace or stop drawing: old content streams, deleted images, and forms with their copies. */
+  const replaced = /** @type {import('./drawnParts.ts').Replaced} */ (new Map());
   const pageIndexes = [...byPage.keys()].sort((a, b) => a - b);
   for (const [step, pageIndex] of pageIndexes.entries()) {
     const page = doc.getPage(pageIndex);
@@ -62,8 +62,8 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
     for (const { found, spans: resolved } of resolveDeletions(page, pageIndex, byPage.get(pageIndex))) {
       const bbox = found?.bbox ?? resolved[0].bbox;
       if (bbox) deletedBoxes.push(bbox);
-      if (resolved[0].imageRef) replaced.add(resolved[0].imageRef);
-      for (const ref of found?.imageRefs ?? []) replaced.add(ref); // a mark's images (RED-55)
+      if (resolved[0].imageRef) copiesOf(replaced, resolved[0].imageRef);
+      for (const ref of found?.imageRefs ?? []) copiesOf(replaced, ref); // a mark's images (RED-55)
       spans.push(...resolved);
     }
 
@@ -204,35 +204,41 @@ function removeLinksOverDeleted(doc, page, deletedBoxes) {
  *   that the rewritten streams are registered against)
  * @param {import('@cantoo/pdf-lib').PDFPage} page
  * @param {Array<{start: number, end: number, formPath?: string[], imageRef?: string}>} spans
- * @param {Set<string>} [replacedForms] collects the ref tags of the original
- *   Forms a copy replaced and of the page's old `/Contents` streams, for
- *   `dropUndrawn` (RED-48)
+ * @param {import('./drawnParts.ts').Replaced} [replaced] collects the original Forms a copy replaced and the
+ *   page's old `/Contents` streams, for `dropUndrawn` (RED-48)
  */
-export function rewritePageContent(doc, page, spans, replacedForms = new Set()) {
+export function rewritePageContent(doc, page, spans, replaced = new Map()) {
   const pageSpans = spans.filter((span) => !span.formPath?.length);
   const formSpans = spans.filter((span) => span.formPath?.length);
 
   if (formSpans.length === 0 || pageSpans.length > 0) {
     const rewritten = spliceOut(getPageContentBytes(page), pageSpans);
-    noteOldContents(doc.context, page, replacedForms);
+    noteOldContents(doc.context, page, replaced);
     // One merged stream replaces however many the page had. Offsets were
     // computed against the merged buffer, so the two must agree.
     page.node.set(PDFName.of('Contents'), doc.context.register(doc.context.flateStream(rewritten)));
   }
-  if (formSpans.length > 0) rewriteFormContent(doc, page, formSpans, replacedForms);
+  if (formSpans.length > 0) rewriteFormContent(doc, page, formSpans, replaced);
 }
 
 /**
  * Adds the ref tags of the page's current `/Contents` (a ref to a stream, to an
- * array, or a direct array of refs) to `candidates`, before the rewrite
+ * array, or a direct array of refs) to `replaced`, before the rewrite
  * replaces them: pdf-lib saves every registered object, so an old stream left
  * behind would still carry the deleted text (RED-48).
  */
-function noteOldContents(context, page, candidates) {
+function noteOldContents(context, page, replaced) {
   const contents = page.node.get(PDFName.of('Contents'));
-  if (contents instanceof PDFRef) candidates.add(contents.tag);
   const array = context.lookup(contents);
-  if (array instanceof PDFArray) collectRefs(array, candidates);
+  for (const entry of [contents, ...(array instanceof PDFArray ? array.asArray() : [])]) {
+    if (entry instanceof PDFRef) copiesOf(replaced, entry.tag);
+  }
+}
+
+/** The copies of a replaced object, by the ref tag of the page each was made for; asking marks it as replaced. */
+function copiesOf(replaced, tag) {
+  if (!replaced.has(tag)) replaced.set(tag, new Map());
+  return replaced.get(tag);
 }
 
 const formPathKey = (item) => (item.formPath ?? []).join('>');
@@ -269,7 +275,7 @@ function openResources(context, effective) {
  * per page, the parent (the page, or the previous copy) is repointed at the
  * copy, and only the copy's content loses the span.
  */
-function rewriteFormContent(doc, page, spans, replacedForms) {
+function rewriteFormContent(doc, page, spans, replaced) {
   const { context } = doc;
   const root = openResources(context, page.node.Resources());
   page.node.set(PDFName.of('Resources'), root.resources);
@@ -288,7 +294,8 @@ function rewriteFormContent(doc, page, spans, replacedForms) {
     let level = root;
     for (let i = 0; i < path.length && level; i += 1) {
       const prefix = path.slice(0, i + 1).join('>');
-      if (!copies.has(prefix)) copies.set(prefix, copyForm(context, level, path[i], replacedForms));
+      if (!copies.has(prefix)) copies.set(prefix, copyForm(context, level, path[i]));
+      if (copies.get(prefix)) copiesOf(replaced, path[i]).set(page.ref.tag, copies.get(prefix).ref);
       level = copies.get(prefix);
     }
     // A path that does not resolve in this document offers nothing to delete.
@@ -312,7 +319,7 @@ function rewriteFormContent(doc, page, spans, replacedForms) {
  * the parent that held the old ref. Returns undefined when nothing in the
  * parent names that form.
  */
-function copyForm(context, parent, tag, replacedForms) {
+function copyForm(context, parent, tag) {
   const names = [];
   for (const [key, value] of parent.xobjects.entries()) {
     if (value instanceof PDFRef && value.tag === tag) names.push(key);
@@ -328,16 +335,7 @@ function copyForm(context, parent, tag, replacedForms) {
 
   const ref = context.nextRef();
   for (const key of names) parent.xobjects.set(key, ref);
-  replacedForms.add(tag);
   return { ref, dict, resources, xobjects, bytes: decodePDFRawStream(original).decode() };
-}
-
-/** Every ref reachable from a direct object (dicts, arrays, stream dicts). */
-function collectRefs(object, out) {
-  if (object instanceof PDFRef) out.add(object.tag);
-  else if (object instanceof PDFStream) collectRefs(object.dict, out);
-  else if (object instanceof PDFDict) for (const [, value] of object.entries()) collectRefs(value, out);
-  else if (object instanceof PDFArray) for (let i = 0; i < object.size(); i += 1) collectRefs(object.get(i), out);
 }
 
 /**
