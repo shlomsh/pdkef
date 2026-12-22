@@ -10,6 +10,7 @@ const SOLID_SHARE = 0.5;
 /** The picture is measured at this size: enough for a share, and nothing to read back. */
 const SAMPLE_PX = 64;
 
+/** @testSeam */
 export function isMostlySolid(rgba: Uint8ClampedArray): boolean {
   let alpha = 0;
   for (let i = 3; i < rgba.length; i += 4) alpha += rgba[i];
