@@ -25,8 +25,9 @@ reviewNotes: >-
 # 12-08: English step 2 became "Pick how small" (the picker's label); the Hebrew step follows as "בחרו כמה לכווץ"; Shlomi approved it. Hash refreshed mechanically.
 # 12-08 (PDK-128 follow-on): seoTitle leads with כיווץ and הקטנת and drops 100KB (no Hebrew query in 28 days has it); tail בלי מנוי ובלי הרשמה, Shlomi's pick.
 # 12-08 (PDK-128), the same as /he/merge/ and before Google showed that tail: it becomes אין גרסה בתשלום; the description says מוצר ישראלי and ends בלי הרשמה ובלי אותיות קטנות (Shlomi). The דחיסת/הקטנת clause leaves the description to keep it under Google's ~160 characters; הקטנת is in the title.
+# 12-22 (PDK-128): tail becomes כחול-לבן ובלי הרשמה, the same as /he/merge/, Shlomi's pick; the lead stays word for word.
 sourceHash: 'fnv1a64:66aae5f84d0a1a8e'
-seoTitle: 'כיווץ והקטנת קובץ PDF בחינם, אין גרסה בתשלום | PDkef'
+seoTitle: 'כיווץ והקטנת קובץ PDF בחינם, כחול-לבן ובלי הרשמה | PDkef'
 seoDescription: >-
   כווצו קובץ PDF ל-100KB בחינם. מוצר ישראלי שרץ בדפדפן, בלי העלאה לשרת. אם
   אי אפשר להגיע ליעד, נגיד את זה במקום לנחש. בלי הרשמה ובלי אותיות קטנות.
