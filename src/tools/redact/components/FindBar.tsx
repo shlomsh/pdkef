@@ -52,9 +52,9 @@ function pagesLeftByEye({ open, covered, reading, failed, pagesWithoutText }: Fi
 interface FindStatus {
   /** The full sentence, for wider screens and screen readers. */
   long: string;
-  /** A phone has room for the count alone. */
+  /** For a phone: the count alone, plus whatever the person has to read whole. */
   short: string;
-  /** A sentence the person has to read whole, so on a phone it wraps instead of being cut off. */
+  /** A sentence the person has to read whole, so it wraps instead of being cut off. */
   wraps: boolean;
 }
 
