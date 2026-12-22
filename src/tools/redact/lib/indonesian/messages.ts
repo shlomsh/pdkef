@@ -60,6 +60,8 @@ export const indonesianRedactMessages: RedactMessages = {
   findNoText: 'Tidak ada teks yang dapat dicari di file ini. Periksa sendiri dengan mata.',
   findNoMatchesOnePageNoText: 'Tidak ada hasil. 1 halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri dengan mata.',
   findNoMatchesPagesNoText: 'Tidak ada hasil. {count} halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri dengan mata.',
+  findThenOnePageNoText: '. 1 halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri dengan mata.',
+  findThenPagesNoText: '. {count} halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri dengan mata.',
   findPosition: '{position} dari {total}',
   findOnPages: ' di {pages} halaman',
   findCovered: ', {covered} sudah ditutup',

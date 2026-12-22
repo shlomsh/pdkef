@@ -74,6 +74,9 @@ export interface RedactMessages {
   findNoText: string;
   findNoMatchesOnePageNoText: string;
   findNoMatchesPagesNoText: string;
+  /** PDK-201: after the count, once every match is covered. */
+  findThenOnePageNoText: string;
+  findThenPagesNoText: string;
   findPosition: string;
   findOnPages: string;
   findCovered: string;
@@ -422,6 +425,8 @@ export const englishRedactMessages: RedactMessages = {
   findNoText: 'No text to search in this file. Look it over by eye.',
   findNoMatchesOnePageNoText: 'No matches. 1 page has no text to search, so look it over by eye.',
   findNoMatchesPagesNoText: 'No matches. {count} pages have no text to search, so look them over by eye.',
+  findThenOnePageNoText: '. 1 page has no text to search, so look it over by eye.',
+  findThenPagesNoText: '. {count} pages have no text to search, so look them over by eye.',
   findPosition: '{position} of {total}',
   findOnPages: ' on {pages} pages',
   findCovered: ', {covered} covered',

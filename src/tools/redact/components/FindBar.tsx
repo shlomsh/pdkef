@@ -43,16 +43,33 @@ function noMatchesText({ pagesWithoutText, numPages }: FindSummary, preset: Pres
   return pagesWithoutText === 1 ? t.findNoMatchesOnePageNoText : formatMessage(t.findNoMatchesPagesNoText, { count: pagesWithoutText });
 }
 
-function statusText(summary: FindSummary, { searching, queued, preset }: { searching: boolean; queued: boolean; preset: PresetKey | null }, t: RedactMessages): string {
-  if (summary.failed) return t.findFailed;
+/** PDK-201: every match found is covered, and some pages could not be searched. Said then, not while matches are still open. */
+function pagesLeftByEye({ open, covered, reading, failed, pagesWithoutText }: FindSummary, t: RedactMessages): string {
+  if (covered === 0 || open > 0 || reading || failed || pagesWithoutText === 0) return '';
+  return pagesWithoutText === 1 ? t.findThenOnePageNoText : formatMessage(t.findThenPagesNoText, { count: pagesWithoutText });
+}
+
+interface FindStatus {
+  /** The full sentence, for wider screens and screen readers. */
+  long: string;
+  /** A phone has room for the count alone. */
+  short: string;
+  /** A sentence the person has to read whole, so on a phone it wraps instead of being cut off. */
+  wraps: boolean;
+}
+
+function findStatus(summary: FindSummary, { searching, queued, preset }: { searching: boolean; queued: boolean; preset: PresetKey | null }, t: RedactMessages): FindStatus {
+  const same = (text: string, wraps = false): FindStatus => ({ long: text, short: text, wraps });
+  if (summary.failed) return same(t.findFailed, true);
   const reading = summary.reading ? formatMessage(t.findReading, { done: summary.reading.done, of: summary.reading.of }) : '';
-  if (!searching) return reading;
-  if (summary.total === 0) return summary.reading ? reading : noMatchesText(summary, preset, t);
-  let status = formatMessage(t.findPosition, { position: summary.position, total: summary.total });
-  if (summary.pages > 1) status += formatMessage(t.findOnPages, { pages: summary.pages });
-  if (summary.covered > 0) status += formatMessage(t.findCovered, { covered: summary.covered });
-  if (summary.reading) status += formatMessage(queued ? t.findThenCovering : t.findReadingAfter, { reading });
-  return status;
+  if (!searching) return same(reading);
+  if (summary.total === 0) return summary.reading ? same(reading) : same(noMatchesText(summary, preset, t), preset !== null || summary.pagesWithoutText > 0);
+  let long = formatMessage(t.findPosition, { position: summary.position, total: summary.total });
+  if (summary.pages > 1) long += formatMessage(t.findOnPages, { pages: summary.pages });
+  if (summary.covered > 0) long += formatMessage(t.findCovered, { covered: summary.covered });
+  if (summary.reading) long += formatMessage(queued ? t.findThenCovering : t.findReadingAfter, { reading });
+  const byEye = pagesLeftByEye(summary, t);
+  return { long: long + byEye, short: `${summary.position}/${summary.total}${byEye}`, wraps: byEye !== '' };
 }
 
 /**
@@ -119,12 +136,7 @@ export default function FindBar({
     }
   };
 
-  const status = statusText(summary, { searching, queued, preset }, t);
-  const saysLookByEye = searching && !hasMatches && !summary.failed && !summary.reading && (preset !== null || summary.pagesWithoutText > 0);
-
-  // A phone has room for the count alone; the full sentence stays for
-  // screen readers and wider screens.
-  const shortStatus = searching && hasMatches ? `${summary.position}/${summary.total}` : status;
+  const status = findStatus(summary, { searching, queued, preset }, t);
 
   return (
     <div className={styles['find-bar']} role="search" aria-label={t.findAndCover} data-redact-find-bar>
@@ -169,9 +181,9 @@ export default function FindBar({
         />
       </div>
 
-      <span className={`${styles.status}${saysLookByEye ? ` ${styles['status-wrap']}` : ''}`} data-redact-find-status-box>
-        <span className={styles['status-long']} aria-live="polite" data-redact-find-status>{status}</span>
-        <span className={styles['status-short']} aria-hidden="true">{shortStatus}</span>
+      <span className={`${styles.status}${status.wraps ? ` ${styles['status-wrap']}` : ''}`} data-redact-find-status-box>
+        <span className={styles['status-long']} aria-live="polite" data-redact-find-status>{status.long}</span>
+        <span className={styles['status-short']} aria-hidden="true">{status.short}</span>
       </span>
 
       <div className={styles.nav}>

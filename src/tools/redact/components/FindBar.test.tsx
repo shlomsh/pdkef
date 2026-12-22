@@ -97,6 +97,8 @@ describe('FindBar on pages with no text (PDK-183)', () => {
   };
 
   const wraps = () => container.querySelector('[data-redact-find-status-box]')!.className.includes('status-wrap');
+  /** What a phone shows, hidden from screen readers. */
+  const short = () => container.querySelector('[data-redact-find-status-box] [aria-hidden]')!.textContent;
 
   it('lets only the longer sentences wrap', () => {
     for (const pagesWithoutText of [1, 2, 3]) {
@@ -141,7 +143,30 @@ describe('FindBar on pages with no text (PDK-183)', () => {
     expect(status({ reading: { done: 2, of: 3 }, pagesWithoutText: 2 })).toBe('Reading page 2 of 3');
   });
 
-  it('changes nothing when there are matches', () => {
+  it('says nothing about them while matches are still open', () => {
     expect(status({ total: 3, open: 3, position: 1, pages: 1, pagesWithoutText: 2 })).toBe('1 of 3');
+    expect(status({ total: 3, open: 1, covered: 2, position: 1, pages: 1, pagesWithoutText: 2 }, 'phone')).toBe('1 of 3, 2 covered');
+    expect(wraps()).toBe(false);
+  });
+
+  it('says how many pages it could not search once every match is covered', () => {
+    const covered = { total: 3, open: 0, covered: 3, position: 3, pages: 1 };
+    expect(status({ ...covered, pagesWithoutText: 2 })).toBe('3 of 3, 3 covered. 2 pages have no text to search, so look them over by eye.');
+    expect(short()).toBe('3/3. 2 pages have no text to search, so look them over by eye.');
+    expect(wraps()).toBe(true);
+    expect(status({ ...covered, pagesWithoutText: 1 }, 'phone')).toBe('3 of 3, 3 covered. 1 page has no text to search, so look it over by eye.');
+  });
+
+  it('says on a phone too that reading failed, even with matches found before it did', () => {
+    expect(status({ failed: true, total: 3, open: 3, position: 1, pages: 1 })).toBe(short());
+    expect(wraps()).toBe(true);
+  });
+
+  it('stays as it was with every match covered, when every page has text or pages are still being read', () => {
+    const covered = { total: 3, open: 0, covered: 3, position: 3, pages: 1 };
+    expect(status(covered)).toBe('3 of 3, 3 covered');
+    expect(short()).toBe('3/3');
+    expect(status({ ...covered, reading: { done: 2, of: 3 }, pagesWithoutText: 1 })).toBe('3 of 3, 3 covered. Reading page 2 of 3');
+    expect(wraps()).toBe(false);
   });
 });
