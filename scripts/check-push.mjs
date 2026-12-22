@@ -209,8 +209,8 @@ export function touchesAstro(files) {
 
 // CI refuses more browser tests than scripts/ratchet-limits.json records, and `unit` runs only the ones the
 // diff reaches, so it cannot see the total. Any src/ file counts, not only a *.browser.test.* one: an
-// it.each may read its table from a product module. Not another test or spec: nothing imports one, and with
-// no build in the plan the step would set the pace. Otherwise it collects beside the build, which takes longer.
+// it.each may read its table from a product module. Not another test or spec: nothing imports one.
+// It runs beside `unit`; measured with a build in the plan, it added nothing to the total.
 const BROWSER_TEST_COUNT_FILES = new Set(['vitest.config.js', 'package.json', 'package-lock.json', 'scripts/ratchet-limits.json', 'scripts/check-browser-test-count.mjs']);
 export function canChangeBrowserTestCount(files) {
   const otherTest = (file) => /\.(test|spec)\.[^/]+$/.test(file) && !/\.browser\.test\.[^/]+$/.test(file);
