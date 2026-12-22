@@ -641,6 +641,19 @@ describe('PageGrid', () => {
       expect(await openLarge(0)).toMatch(/^data:image\/jpeg/);
     });
 
+    it('is not opened again for a person who left while the file was still opening', async () => {
+      const reading = Promise.withResolvers();
+      mount(oneFile(Object.assign(makeFile('a.pdf'), { arrayBuffer: () => reading.promise })));
+      await act(async () => { cards()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+      await waitFor(() => container.querySelector('dialog') !== null);
+      act(() => render(null, container));
+      container.remove();
+      container = null;
+      reading.reject(new DOMException('gone', 'NotReadableError'));
+      await drainPromises();
+      expect(thumbnailsLib.openThumbnailSource).toHaveBeenCalledTimes(1);
+    });
+
     it('says so when the file cannot be read at all', async () => {
       mount(oneFile(lost(makeFile('a.pdf'))));
       expect(await openLarge(0)).toBeNull();

@@ -44,7 +44,9 @@ export function useThumbnailSources(readBytes?: ReadBytes) {
     let source: ThumbnailSource;
     try {
       source = await held.source;
-    } catch {
+    } catch (err) {
+      // The file left the grid, or the person left the page: opening it again would be for no one, and nothing would close it.
+      if (held.controller.signal.aborted || opts.signal?.aborted) throw err;
       // expected: an open that failed once (a time limit, code that did not load) gets one more try when a person asks for the page; a second failure is the caller's to report
       if (sources.current.get(entry.id) === held) sources.current.delete(entry.id);
       source = await sourceFor(entry).source;

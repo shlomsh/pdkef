@@ -15,8 +15,10 @@ vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 const messages = { close: 'Close', previous: 'Previous page', next: 'Next page', loading: 'Rendering the page…', failed: 'This page could not be shown.' };
 let document5: Awaited<ReturnType<typeof openThumbnailSource>>;
 let drawn: Promise<string>[] = [];
+let askedFor: number[] = [];
 /** Draws from one open document, as the grid does: the real pdf.js on a real PDF. */
 const drawPage: DrawPage = (_entry, pageIndex, opts) => {
+  askedFor.push(pageIndex);
   const page = document5.render(pageIndex, opts);
   drawn.push(page);
   return page;
@@ -39,6 +41,7 @@ describe('shared PagePreviewDialog', () => {
     // Let the real renders finish (or abort) before the next test.
     await act(async () => { await Promise.allSettled(drawn); });
     drawn = [];
+    askedFor = [];
     vi.mocked(reportError).mockClear();
   });
 
@@ -58,7 +61,7 @@ describe('shared PagePreviewDialog', () => {
     expect(dialog.textContent).toContain('Page 2 of 5');
     await waitUntil(() => dialog.querySelector('img') !== null);
     // The page the target names, and no other, is the one drawn.
-    expect(drawn).toHaveLength(1);
+    expect(askedFor).toEqual([1]);
     expect(dialog.querySelector('img')?.getAttribute('src')).toBe(await drawn[0]);
     expect(await drawn[0]).toMatch(/^data:image\/jpeg;base64,/);
     expect(dialog.querySelector('[role="alert"]')).toBeNull();
