@@ -211,9 +211,12 @@ const SHORT_DESKTOP_VIEWPORTS = [
 const SHORT_DESKTOP_COUNTS = [0, 6];
 const SHORT_DESKTOP_LAST_TILE = { 0: /^(?![\s\S]*recent-\d)/, 6: /recent-5\.pdf/ };
 const PHONES = [
-  // No height to spare and the narrowest tiles: the space held back has to match one row of files, and two.
+  // None has height to spare, so the space held back has to match the files': one row, two with a thumbnail
+  // that grows with the screen (in a browser set to larger text, which the bar and the tiles both follow), and a
+  // phone on its side, where six files are one row.
   { width: 360, height: 640, count: 3 },
-  { width: 390, height: 664, count: 6 },
+  { width: 412, height: 740, count: 6, rootFont: 20 },
+  { width: 844, height: 390, count: 6 },
 ];
 // Five recents is the two-row case that used to move the picker on desktop.
 
@@ -419,9 +422,14 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
 
   // Phones don't reserve two rows (their first screen grows instead), so only
   // the picker's own stability and CLS matter here.
-  for (const { width, height, count } of PHONES) {
-    test(`picker box is unchanged from first frame to settled layout at ${width}x${height} with ${count} recents`, async ({ page }, testInfo) => {
+  for (const { width, height, count, rootFont = 16 } of PHONES) {
+    test(`picker box is unchanged from first frame to settled layout at ${width}x${height} with ${count} recents, text at ${rootFont}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height });
+      await page.addInitScript((px) => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(`html { font-size: ${px}px; }`);
+        document.adoptedStyleSheets = [sheet];
+      }, rootFont);
       await seedRecentFiles(page, makeRecents(count));
       await installShiftSampler(page);
       // Hold the scripts until the first sample is in, so it is always the frame before the files are read.

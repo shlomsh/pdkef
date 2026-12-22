@@ -386,7 +386,7 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
       grid-template-rows: min-content 1fr min-content 1216svh;
       grid-template-areas: "header" "launcher" "dock" "demo";
     }
-    .home-header :global([data-home-bar] > div) { min-height: 56px; padding-block: 6px; gap: 6px; }
+    .home-header :global([data-home-bar] > div) { min-height: 3.5rem; padding-block: 6px; gap: 6px; }
     /* Match the live demo heading's top rhythm, so the homepage promise and
        both demo titles begin at the same distance below the app bar. */
     header.hero-header.hero-header {
@@ -461,8 +461,8 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
   }
   @media (max-width: 720px) {
     .home-header :global([data-home-bar] > div) {
-      height: 56px;
-      min-height: 56px;
+      height: 3.5rem;
+      min-height: 3.5rem;
       flex-wrap: nowrap;
       gap: 0.35rem;
     }

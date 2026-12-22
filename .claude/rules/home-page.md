@@ -103,8 +103,9 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   hairline, so it is 56.5px, not 56px, and `.home-header`'s `padding-top` and the card stack's sticky
   band derive from it. The CSS default `calc(3.5rem + 0.5px)` is exact in real browsers (CLS 0); the
   one-element measurement in `homeWorkspace.ts` only corrects headless Chromium, which rounds the
-  hairline up. Hard-coding it left `e2e/card-reveal.spec.js` 0.063px from failing in CI. Guard:
-  `e2e/home/nav-height.spec.js`.
+  hairline up. Hard-coding it left `e2e/card-reveal.spec.js` 0.063px from failing in CI. The bar's inner row stays in rem
+  at every width: a phone rule in px moved the first screen 14px after load for anyone whose browser text is set
+  larger (PDK-205). Guard: `e2e/home/nav-height.spec.js`, and the 20px case in `launcher-picker-pinned.spec.js`.
 - **The first screen is one composed unit; insert nothing into it.** `HomePageLayout.astro`'s
   `.home-hero` grid (see "One canonical DOM" above) holds header, launcher, demo and dock as named
   areas of one 100svh grid, not a wrapper `index.astro` composes; the dock sits in its own `dock` row
