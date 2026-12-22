@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { main, browserTestCount, browserTestTotal, compareBrowserTests } from './check-browser-test-count.mjs';
+import { main, browserTestCount, browserTestTotal, compareBrowserTests, COLLECT_FLAGS } from './check-browser-test-count.mjs';
 import { readRatchetLimits } from './ratchet-limits.mjs';
 
 const script = fileURLToPath(new URL('./check-browser-test-count.mjs', import.meta.url));
@@ -86,5 +86,59 @@ describe('check-browser-test-count', () => {
   });
   it('fails without a report', () => {
     expect(() => main(['/nowhere/report.json'], { log: () => {}, err: () => {} })).toThrow();
+  });
+});
+
+// check:push's half: the total comes from a collect-only run, so an over-record diff stops before the push.
+describe('check-browser-test-count --collect', () => {
+  const recorded = readRatchetLimits().browserTests.ci;
+  const GRID = 'src/test/cross-tool/pageGridTools.browser.test.tsx';
+  const file = (name, tests) => ({ name: path.join(process.cwd(), name), assertionResults: Array.from({ length: tests }, () => ({})) });
+  const run = (collected, changed) => {
+    const out = [];
+    const io = { log: (l) => out.push(String(l)), err: (l) => out.push(String(l)), collect: () => collected };
+    return { code: main(['--collect', ...changed], io), out: out.join('\n') };
+  };
+
+  it('fails a diff that adds one browser test, naming its file and the way down', () => {
+    const { code, out } = run(report({ numTotalTests: recorded + 1, testResults: [file(GRID, 4), file('src/untouched.browser.test.ts', 9)] }), [GRID, 'src/shell/pageGrid/PageGrid.tsx']);
+    expect(code).toBe(1);
+    expect(out).toContain(`${recorded + 1} browser tests, the record is ${recorded}`);
+    expect(out).toContain(`${GRID} (4)`);
+    expect(out).toContain('Move 1 case to jsdom or plain logic');
+    expect(out).not.toContain('untouched');
+    expect(out).not.toContain('PageGrid.tsx');
+  });
+  it('passes a diff that removes as many as it adds', () => {
+    expect(run(report({ numTotalTests: recorded, testResults: [file(GRID, 4)] }), [GRID]).code).toBe(0);
+  });
+  it('names what set the count off when the diff holds no browser test file', () => {
+    const { code, out } = run(report({ numTotalTests: recorded + 2, testResults: [file(GRID, 5)] }), ['vitest.config.js']);
+    expect(code).toBe(1);
+    expect(out).toContain('vitest.config.js');
+    expect(out).toContain('Move 2 cases');
+  });
+  it('refuses a collection that broke, whose count is short', () => {
+    expect(() => run(report({ success: false, numTotalTests: 3 }), [GRID])).toThrow('failed');
+  });
+
+  // The whole check rests on this: the flags count every generated case and run no body.
+  let collected;
+  beforeAll(() => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'browser-tests-collect-'));
+    const out = path.join(root, 'report.json');
+    fs.writeFileSync(path.join(root, 'rows.test.mjs'), `
+      const body = () => { throw new Error('a body ran'); };
+      it('plain', body);
+      it.each([1, 2, 3])('row %i', body);
+      for (const n of [1, 2]) it('loop ' + n, body);
+    `);
+    execFileSync('npx', ['vitest', 'run', '--root', root, '--globals', ...COLLECT_FLAGS, '--reporter=json', `--outputFile.json=${out}`], { stdio: 'pipe' });
+    collected = JSON.parse(fs.readFileSync(out, 'utf8'));
+    fs.rmSync(root, { recursive: true, force: true });
+  }, 60_000);
+  it('counts each it.each row and each looped test, and runs none of them', () => {
+    expect(browserTestCount(collected)).toBe(6);
+    expect(collected.numPassedTests).toBe(0);
   });
 });

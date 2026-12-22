@@ -41,6 +41,7 @@ import { resolveBase, changedFiles, classify, isDocsOnly } from './change-scope.
 import { resolveScope, runE2eProduct, runE2ePerf, runFonts, runExportGuards } from './affected-scope.mjs';
 import { resolveUnitScope, runUnitByImpact } from './unit-scope.mjs';
 import { typecheckSteps, runTypecheck } from './check-fast.mjs';
+import { main as checkBrowserTestCount } from './check-browser-test-count.mjs';
 import { scriptClosure } from './script-closure.mjs';
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
@@ -148,7 +149,7 @@ export function reachesDist(files, guardScripts) {
 // QUAL-35: resolveScope already applied the test-only narrowing (finishScope),
 // so check:push only adds its local facts and must not narrow a second time.
 export function localScope(nxScope, files, docsOnly) {
-  return { ...nxScope, docsOnly, reachesDist: reachesDist(files), touchesAstro: touchesAstro(files) };
+  return { ...nxScope, docsOnly, reachesDist: reachesDist(files), touchesAstro: touchesAstro(files), browserTestCount: canChangeBrowserTestCount(files) };
 }
 
 // ARCH-31: Playwright reuses whatever listens on its port (4173, or
@@ -206,6 +207,16 @@ export function touchesAstro(files) {
   return files.some((file) => file.endsWith('.astro'));
 }
 
+// CI refuses more browser tests than scripts/ratchet-limits.json records, and `unit` runs only the ones the
+// diff reaches, so it cannot see the total. Any src/ file counts, not only a *.browser.test.* one: an
+// it.each may read its table from a product module. Not another test or spec: nothing imports one, and with
+// no build in the plan the step would set the pace. Otherwise it collects beside the build, which takes longer.
+const BROWSER_TEST_COUNT_FILES = new Set(['vitest.config.js', 'package.json', 'package-lock.json', 'scripts/ratchet-limits.json', 'scripts/check-browser-test-count.mjs']);
+export function canChangeBrowserTestCount(files) {
+  const otherTest = (file) => /\.(test|spec)\.[^/]+$/.test(file) && !/\.browser\.test\.[^/]+$/.test(file);
+  return files.some((file) => (file.startsWith('src/') && !otherTest(file)) || BROWSER_TEST_COUNT_FILES.has(file));
+}
+
 // The dist guards ci.yml's `build` job runs after `astro build`, in order.
 export const DIST_GUARD_STEPS = ['test:csp', 'test:seo', 'test:redirects', 'test:css', 'test:weight', 'test:lazy-modules', 'test:precache-budget', 'test:stable-names'];
 
@@ -225,7 +236,7 @@ export const DOCS_ONLY_STEPS = ['check:guidance'];
 // else. CI runs the full Playwright suite either way; locally it is opt-in so
 // a pre-push gate stays short enough for any agent. `perf` is opt-in too: it
 // runs alone on one worker and asserts wall-clock budgets.
-export function planSteps({ docsOnly, everything, e2e_paths, fonts, export_guards, reachesDist: build, touchesAstro: astro }, { mode = 'gate', perf = false, astroTypesExist = true } = {}) {
+export function planSteps({ docsOnly, everything, e2e_paths, fonts, export_guards, reachesDist: build, touchesAstro: astro, browserTestCount }, { mode = 'gate', perf = false, astroTypesExist = true } = {}) {
   if (docsOnly) return mode === 'gate' ? [...DOCS_ONLY_STEPS] : [];
   const e2eProductSelected = Boolean(everything) || Boolean(e2e_paths && e2e_paths.trim());
   const e2eSelected = e2eProductSelected || Boolean(fonts) || Boolean(export_guards);
@@ -242,6 +253,7 @@ export function planSteps({ docsOnly, everything, e2e_paths, fonts, export_guard
 
   const steps = [...ALWAYS_GUARD_STEPS, 'unit', 'typecheck'];
   if (!astroTypesExist) steps.unshift('astro-sync');
+  if (browserTestCount) steps.push('browser-test-count');
   if (astro) steps.push('astro-check');
   if (build) steps.push('build', ...DIST_GUARD_STEPS);
   return steps;
@@ -349,8 +361,9 @@ function previewOwnerCwd() {
 // One step, run synchronously with inherited stdio. The parent spawns this
 // script once per step (`--step <id>`) so a stage can run steps concurrently
 // without any runner needing an async twin.
-function runStep(id, { scope, unitScope, typecheck }) {
+function runStep(id, { files, scope, unitScope, typecheck }) {
   if (id === 'unit') return runUnitByImpact(unitScope);
+  if (id === 'browser-test-count') return checkBrowserTestCount(['--collect', ...files]);
   if (id === 'typecheck') return typecheck.filter((tool) => tool !== 'astro-sync').reduce((status, tool) => status || runTypecheck(tool), 0);
   // Locally Playwright runs chromium only; webkit is CI's.
   if (id === 'e2e:product') return runE2eProduct(scope, ['chromium']);
@@ -369,7 +382,7 @@ function computeScope() {
   const unitScope = resolveUnitScope({ explicitBase: base ?? undefined, mode: 'local' });
   const scope = localScope(nxScope, files, docsOnly);
   const typecheck = typecheckSteps({ astroTypesExist: existsSync(join(ROOT, '.astro', 'types.d.ts')) });
-  return { base, dirty, scope, unitScope, typecheck };
+  return { base, dirty, files, scope, unitScope, typecheck };
 }
 
 // Stage children run in their own process group (`detached`), so a guard's compound command
