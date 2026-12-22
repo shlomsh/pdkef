@@ -134,6 +134,7 @@ concurrently (guards + unit + typecheck + build in one stage, dist guards after 
 shown only for a failure, the first failure kills the stage). `npm run check:e2e` is the build plus
 the Playwright projects the diff selects, chromium only (webkit is CI's); `-- --perf` adds the
 wall-clock perf project. Subagents run neither, only `check:fast`. CI still runs the whole unit suite.
+A `src/` diff also counts the browser tests (`browser-test-count`: every file loaded, no test run) and fails above the `browserTests` record, as CI does: move a case to jsdom, never raise it.
 
 The local pre-push command: computes the same scope as CI, once, then runs only the steps that scope
 needs, stopping at the first failure. It never re-derives the scope itself - it calls

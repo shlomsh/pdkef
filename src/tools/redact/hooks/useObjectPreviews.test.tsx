@@ -18,8 +18,6 @@ import type { PageSpec } from '../../../test/support/redactCheckPdfs.test-helper
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 
-declare const process: { cwd(): string };
-
 // Spy-through: the real glyph reader runs on real pages; the spy shows which pages were read.
 vi.mock('../lib/readGlyphs.js', { spy: true });
 

@@ -388,8 +388,6 @@ function buildReport({ pixelRows, sizeRows, skipped, collisions, removeTextTimin
       lines.push(`| ${r.outLabel} | ${r.file} | ${pageLabel} | ${r.boxCount} | ERROR | ${r.error} | - | - | - |`);
       continue;
     }
-    const outCell = `${r.outMax} (${fmtPct(r.outTotal ? r.outOver / r.outTotal : 0)})`;
-    const inCell = r.inTotal > 0 ? `${r.inMax} (${fmtPct(r.inOver / r.inTotal)})` : '-';
     const inCountCell = r.inTotal > 0 ? `${r.inOver} / ${r.inTotal}` : '-';
     const outCountCell = `${r.outOver} / ${r.outTotal}`;
     const note = r.isBoxPage && r.boxCount > 0 && r.outLabel === 'text' ? 'text-only writer paints no box (see above)' : '';

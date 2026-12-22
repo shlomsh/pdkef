@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { runStageWith, touchesAstro, fileCannotReachDist, reachesDist, planSteps, stageSteps, localScope, portOwnerVerdict, ALWAYS_GUARD_STEPS, DIST_GUARD_STEPS, DOCS_ONLY_STEPS, distGuardScripts, STEP_RUNNERS, guardCommand, guardLane, orderStage, spawnGroup, killGroup } from './check-push.mjs';
+import { runStageWith, touchesAstro, canChangeBrowserTestCount, fileCannotReachDist, reachesDist, planSteps, stageSteps, localScope, portOwnerVerdict, ALWAYS_GUARD_STEPS, DIST_GUARD_STEPS, DOCS_ONLY_STEPS, distGuardScripts, STEP_RUNNERS, guardCommand, guardLane, orderStage, spawnGroup, killGroup } from './check-push.mjs';
 import { deriveScope, wide, finishScope } from './affected-scope.mjs';
 import { narrowTestOnlyChange } from './test-only-scope.mjs';
 import { classify } from './change-scope.mjs';
@@ -188,6 +188,30 @@ describe('planSteps', () => {
     const plan = (files) => planSteps({ ...wide([], 'x'), docsOnly: false, reachesDist: reachesDist(files), touchesAstro: touchesAstro(files) });
     expect(plan(astro)).toContain('astro-check');
     expect(plan(ts)).not.toContain('astro-check');
+  });
+
+  it('a diff that can change how many browser tests exist also plans browser-test-count; another does not', () => {
+    const plan = (files) => {
+      const scope = localScope(wide([], 'x'), files, false);
+      return { gate: planSteps(scope), e2e: planSteps(scope, { mode: 'e2e' }) };
+    };
+    // A product module counts too: an it.each may read its table from one.
+    const counts = ['src/shell/ConfirmDialog.browser.test.tsx', 'src/test/support/scanTool.browser.tsx', 'src/data/tools.js', 'vitest.config.js', 'package-lock.json', 'scripts/ratchet-limits.json'];
+    const doesNot = ['src/lib/text/format.test.js', 'src/tools/merge/e2e/merge.spec.js', 'scripts/check-fast.mjs', 'e2e/home/home.spec.js', 'vercel.json', 'public/sw.js'];
+    for (const file of counts) {
+      expect(canChangeBrowserTestCount([file]), file).toBe(true);
+      expect(plan(['docs/x.md', file]).gate, file).toContain('browser-test-count');
+      expect(plan([file]).e2e, file).not.toContain('browser-test-count');
+    }
+    for (const file of doesNot) {
+      expect(canChangeBrowserTestCount([file]), file).toBe(false);
+      expect(plan([file]).gate, file).not.toContain('browser-test-count');
+    }
+  });
+
+  it('browser-test-count runs beside the unit step, not after it', () => {
+    const files = ['src/shell/ConfirmDialog.browser.test.tsx'];
+    expect(stageSteps(planSteps(localScope(wide([], 'x'), files, false)))[0]).toEqual(expect.arrayContaining(['browser-test-count', 'unit']));
   });
 
   it('the ratchet guards run on every diff (ARCH-76)', () => {

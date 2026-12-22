@@ -51,10 +51,8 @@ import { init } from '@embedpdf/pdfium';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const FPDF_PAGEOBJ_TEXT = 1;
 const FPDF_PAGEOBJ_PATH = 2;
 const FPDF_PAGEOBJ_IMAGE = 3;
-const FPDF_PAGEOBJ_SHADING = 4;
 const FPDF_PAGEOBJ_FORM = 5;
 
 let pdfiumModulePromise = null;

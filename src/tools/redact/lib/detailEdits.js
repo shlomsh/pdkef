@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * RED-59: the vocabulary of detail edits, shared by the engine and by Redact's
  * UI. Pure data and one pure function; deliberately NO imports, so the island
@@ -8,7 +9,10 @@
 export const TEXT_DETAIL_IDS = ['title', 'author', 'subject', 'keywords', 'made'];
 /** Detail ids that accept delete only, like attachments, 'scripts' and 'hidden'. */
 export const DATE_DETAIL_IDS = ['created', 'changed'];
-/** The detail id of an attached file: `attachment:<pageIndex or empty>:<name>`. */
+/**
+ * The detail id of an attached file: `attachment:<pageIndex or empty>:<name>`.
+ * @param {{ name: string, pageIndex?: number }} file
+ */
 export const attachmentDetailId = (file) => `attachment:${file.pageIndex ?? ''}:${file.name}`;
 
 /** @typedef {{ action: 'delete' } | { action: 'alter', value: string }} DetailEdit */

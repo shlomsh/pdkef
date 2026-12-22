@@ -5,7 +5,6 @@ import { test, expect } from '@playwright/test';
 // jsdom has no animation clock, so only a browser can prove there is no jump.
 
 const SHEET = '[data-empty-state]';
-const PIECES = `${SHEET} i`;
 const HYDRATED = `astro-island:not([ssr]) ${SHEET}`;
 
 test.use({ viewport: { width: 1440, height: 820 } });

@@ -8,8 +8,6 @@ import { loadPdfium } from './engine-pdfium.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const FPDF_PAGEOBJ_TEXT = 1;
-
 function withScratch(m, sizes, fn) {
   const ptrs = sizes.map((s) => m.pdfium.wasmExports.malloc(s));
   try {

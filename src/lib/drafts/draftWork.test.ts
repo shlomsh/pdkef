@@ -156,7 +156,7 @@ it.each([['empty', new ArrayBuffer(0)], ['missing', undefined]])('a stored PDF t
   expect(await loadDraft('sign')).toBeNull();
   await cacheRecentFile('sign', doc);
   const back = await loadDraft('sign');
-  expect((back?.fileBytes as ArrayBuffer).byteLength).toBe(PDF.byteLength);
+  expect((back!.fileBytes as ArrayBuffer).byteLength).toBe(PDF.byteLength);
   expect(back?.elements).toEqual(marks('a'));
   expect((await traffic(() => saveDraft('sign', { ...doc, elements: marks('b') }))).put).toEqual([`work:${id}`]);
 });

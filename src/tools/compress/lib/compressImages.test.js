@@ -61,7 +61,6 @@ async function analyze(blob) {
 }
 
 describe('planImageRewrite', () => {
-  const opts = { maxLongSidePx: 1000 };
   it('re-encodes DCT and Flate RGB/Gray images', () => {
     expect(planImageRewrite(base)).toBe('reencode');
     expect(planImageRewrite({ ...base, filters: ['FlateDecode'] })).toBe('reencode');

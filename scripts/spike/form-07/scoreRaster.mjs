@@ -7,7 +7,6 @@ import { inkFromRaster } from '../../../src/lib/pageLayout/rasterInk.ts';
 import { detectFormFields } from '../../../src/tools/sign/lib/fields/detectFormFields.ts';
 import { toPagePercentBox } from '../../../src/editor/geometry/coords.ts';
 import { titleLineWritable } from '../../../src/tools/sign/lib/fields/combTitleLine.js';
-import { pageGeometry } from '../../../src/tools/sign/lib/fields/detectFormFields.ts';
 import { detectRegions } from '../../../src/tools/sign/lib/fields/formGrid.js';
 import { detectCellCandidates } from '../../../src/tools/sign/lib/fields/formCells.js';
 import { detectLineCandidates } from '../../../src/tools/sign/lib/fields/formLines.js';
