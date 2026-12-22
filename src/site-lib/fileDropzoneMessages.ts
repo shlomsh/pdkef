@@ -17,7 +17,6 @@ import type { DocumentationLocaleId } from '../i18n/documentationLocales';
  */
 export interface FileDropzoneMessages {
   handoffFailed: string;
-  recentFileUnavailable: string;
   sampleLoadFailed: string;
   opening: string;
   chooseFiles: string;
@@ -46,7 +45,6 @@ export interface FileDropzoneMessages {
 
 export const englishFileDropzoneMessages: FileDropzoneMessages = {
   handoffFailed: 'PDkef could not save this file on your device. Please try again.',
-  recentFileUnavailable: 'That recent file is no longer available in this browser.',
   sampleLoadFailed: 'The sample could not be loaded. Please try again or choose your own PDF.',
   opening: 'Opening…',
   chooseFiles: 'Choose files',
@@ -68,7 +66,6 @@ export const englishFileDropzoneMessages: FileDropzoneMessages = {
 // (LOC-18).
 const hebrewFileDropzoneMessages: FileDropzoneMessages = {
   handoffFailed: 'לא הצלחנו לשמור את הקובץ הזה במכשיר שלכם. נסו שוב.',
-  recentFileUnavailable: 'הקובץ הזה כבר לא זמין בדפדפן הזה.',
   sampleLoadFailed: 'לא הצלחנו לטעון את קובץ הדוגמה. נסו שוב או בחרו קובץ PDF משלכם.',
   opening: 'פותחים…',
   chooseFiles: 'בחירת קבצים',
@@ -88,7 +85,6 @@ const hebrewFileDropzoneMessages: FileDropzoneMessages = {
 // LOC-20: Indonesian, glossary from LOC-19 (file, Unduh, Pilih file, seret, perangkat).
 const indonesianFileDropzoneMessages: FileDropzoneMessages = {
   handoffFailed: 'PDkef tidak dapat menyimpan file ini di perangkat Anda. Silakan coba lagi.',
-  recentFileUnavailable: 'File terbaru itu sudah tidak tersedia di browser ini.',
   sampleLoadFailed: 'Contoh tidak dapat dimuat. Silakan coba lagi atau pilih PDF Anda sendiri.',
   opening: 'Membuka…',
   chooseFiles: 'Pilih file',

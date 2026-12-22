@@ -43,13 +43,6 @@ export function addNoise(image: GrayImage, amplitude: number, seed: number): voi
   for (let i = 0; i < image.data.length; i += 1) image.data[i] += (rnd() - 0.5) * 2 * amplitude;
 }
 
-/** Add a left-to-right brightness ramp of `strength` levels across the width. */
-export function addGradient(image: GrayImage, strength: number): void {
-  for (let y = 0; y < image.height; y += 1) {
-    for (let x = 0; x < image.width; x += 1) image.data[y * image.width + x] += (x / image.width - 0.5) * strength;
-  }
-}
-
 /** Normalized (x+0.5)/w style truth for pixel-space corners given as raw edge positions. */
 export const norm = (p: Point, w: number, h: number): Point => ({ x: p.x / w, y: p.y / h });
 
