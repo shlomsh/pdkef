@@ -1,4 +1,4 @@
-// Edge guess, strategy two: try several brightness cuts, clean each mask with an opening, fit the
+// Edge guess: try several brightness cuts, clean each mask with an opening, fit the
 // best four-corner shape to each large bright blob and keep the blob that fills its quad best.
 // A white page on a busy floor merges with bright clutter at the Otsu cut but separates at a
 // brighter one; the score picks whichever cut leaves a clean, page-sized quadrilateral. Pure.

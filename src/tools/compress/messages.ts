@@ -79,7 +79,6 @@ export interface CompressMessages {
   imagesUnsupportedNotice: string;
   imagesEncryptedNotice: string;
   imageLoaded: string;
-  imageStarting: string;
   imageComplete: string;
   missedTarget: string;
   imageFailed: string;
@@ -224,7 +223,6 @@ export const englishCompressMessages: CompressMessages = {
   imagesUnsupportedNotice: "The images in this PDF are stored in a way I can't recompress, so nothing was changed. Turning the pages into pictures still works, with the switch above.",
   imagesEncryptedNotice: "This PDF is locked, so its images can't be recompressed here. Your original is unchanged. If you have its password, unlock it first, then compress it.",
   imageLoaded: 'File "{name}" loaded.',
-  imageStarting: 'Starting image compression...',
   imageComplete: 'Image compression complete. Your file is ready.',
   missedTarget: 'Target missed. Showing the smallest result found instead.',
   imageFailed: 'Image compression failed.',
@@ -364,7 +362,6 @@ export const hebrewCompressMessages: CompressMessages = {
   imagesUnsupportedNotice: 'התמונות ב-PDF הזה שמורות בצורה שאנחנו לא יכולים לדחוס מחדש, אז שום דבר לא השתנה. אפשר עדיין להפוך את העמודים לתמונות, עם המתג למעלה.',
   imagesEncryptedNotice: 'ה-PDF הזה נעול, ולכן אי אפשר לדחוס כאן את התמונות שבו. הקובץ המקורי לא השתנה. אם יש לכם את הסיסמה, בטלו קודם את הנעילה ואז כווצו אותו.',
   imageLoaded: 'הקובץ "{name}" נטען.',
-  imageStarting: 'מתחילים בכיווץ התמונה...',
   imageComplete: 'כיווץ התמונה הושלם. הקובץ שלכם מוכן.',
   missedTarget: 'לא הגענו ליעד. מוצגת התוצאה הקטנה ביותר שנמצאה.',
   imageFailed: 'כיווץ התמונה נכשל.',
@@ -502,7 +499,6 @@ const indonesianCompressMessages: CompressMessages = {
   imagesUnsupportedNotice: 'Gambar di PDF ini disimpan dengan cara yang tidak bisa saya kompres ulang, jadi tidak ada yang diubah. Mengubah halaman menjadi gambar tetap bisa dilakukan, dengan tombol di atas.',
   imagesEncryptedNotice: 'PDF ini terkunci, jadi gambarnya tidak bisa dikompres ulang di sini. File asli Anda tidak berubah. Jika Anda punya kata sandinya, buka kuncinya dulu, lalu kompres.',
   imageLoaded: 'File "{name}" dimuat.',
-  imageStarting: 'Memulai kompresi gambar...',
   imageComplete: 'Kompresi gambar selesai. File Anda sudah siap.',
   missedTarget: 'Target tidak tercapai. Menampilkan hasil terkecil yang ditemukan.',
   imageFailed: 'Kompresi gambar gagal.',

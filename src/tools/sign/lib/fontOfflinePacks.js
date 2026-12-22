@@ -16,7 +16,6 @@ class SignOfflineFontsUpdateFailed extends CodeError {
 }
 
 export const FONT_PACK_MESSAGE = Object.freeze({
-  status: 'pdkef:font-pack-status',
   provision: 'pdkef:font-pack-provision',
 });
 
@@ -57,13 +56,6 @@ async function requestWorker(type, packs) {
     };
     worker.postMessage({ type, packs }, [channel.port2]);
   });
-}
-
-export async function getFontPackReadiness(families) {
-  const packs = families.map(fontPackDescriptor).filter(Boolean);
-  if (packs.length === 0) return {};
-  const result = await requestWorker(FONT_PACK_MESSAGE.status, packs);
-  return result.ready || {};
 }
 
 export async function provisionFontPack(family) {
