@@ -1,13 +1,11 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GLOBAL_CSS_PATH, readColorTokens, resolvePalette } from './practice-document-kit.mjs';
-import { PALETTE_TOKENS as FORM_TOKENS } from './practice-form-content.mjs';
-import { PALETTE_TOKENS as LETTER_TOKENS } from './practice-letter-content.mjs';
+import { GLOBAL_CSS_PATH, PALETTE_TOKENS, readColorTokens, resolvePalette } from './practice-document-kit.mjs';
 
 describe('practice document colours', () => {
-  it.each([['the form', FORM_TOKENS], ['the letter', LETTER_TOKENS]])("resolves every colour of %s from global.css's own :root block", (_, tokens) => {
-    const palette = resolvePalette(fs.readFileSync(GLOBAL_CSS_PATH, 'utf8'), tokens);
-    Object.keys(tokens).forEach((role) => {
+  it("resolves every role from global.css's own :root block", () => {
+    const palette = resolvePalette(fs.readFileSync(GLOBAL_CSS_PATH, 'utf8'), PALETTE_TOKENS);
+    Object.keys(PALETTE_TOKENS).forEach((role) => {
       expect(palette).toHaveProperty(role);
       expect(palette[role]).toHaveLength(3);
       palette[role].forEach((component) => {

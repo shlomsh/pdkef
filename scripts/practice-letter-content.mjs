@@ -1,5 +1,5 @@
 /**
- * Every word and position on the practice letter: the made-up document the home page opens in
+ * Every word on the practice letter: the made-up document the home page opens in
  * Redact (PDK-189). `generate-practice-letter.mjs` draws it; nothing else holds its text.
  *
  * It is a letter someone would really have to send on, with more on it than the reader needs:
@@ -10,9 +10,10 @@
  * number whose first group is never issued, a phone number from the range kept for fiction,
  * an example.com address, an account number that fails its check digit.
  *
- * Positions are points from the page's top edge. Colours are `global.css` token names, resolved
- * when the file is generated (`practice-document-kit.mjs`).
+ * The bakery, its letterhead and the colours are in `practice-document-kit.mjs`, shared with the form.
  */
+
+import { BAKERY } from './practice-document-kit.mjs';
 
 /** A4 portrait, in points. */
 export const PAGE_SIZE = [595, 842];
@@ -34,28 +35,13 @@ export const DOCUMENT_META = {
   subject: 'A made-up letter for practising in PDkef',
 };
 
-export const PALETTE_TOKENS = {
-  ink: '--color-text',
-  muted: '--color-muted',
-  accent: '--color-primary',
-  soft: '--color-primary-soft',
-  rule: '--color-border',
-  paper: '--color-paper',
-  paperEdge: '--color-clay',
-};
-
-export const LETTERHEAD = {
-  name: 'Paper Lantern Bakery',
-  line: 'Bread, buns and good company',
-};
-
 export const TITLE = 'Proof of employment';
 export const DATE = '1 October 2026';
 
 export const OPENING = [
   'To whom it may concern,',
   `This letter confirms that ${PERSON.name} (ID ${PERSON.idNumber}) has worked at`,
-  `${LETTERHEAD.name} since 4 March 2021, full time, as a senior baker.`,
+  `${BAKERY.name} since 4 March 2021, full time, as a senior baker.`,
 ];
 
 export const DETAILS = {
@@ -91,7 +77,7 @@ export const CLOSING = {
   greeting: 'Kind regards,',
   signature: 'Basil Thornberry',
   name: 'Basil Thornberry',
-  role: `Owner, ${LETTERHEAD.name}`,
+  role: `Owner, ${BAKERY.name}`,
 };
 
 export const FOOTER = {

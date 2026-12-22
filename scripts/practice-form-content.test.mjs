@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PALETTE_TOKENS, FIELDS, PAGE_SIZE, fieldLayout, lineWritableRect,
+  FIELDS, PAGE_SIZE, PICTURE, fieldLayout, lineWritableRect,
 } from './practice-form-content.mjs';
-
-const CSS_CUSTOM_PROPERTY = /^--[a-z][a-z0-9-]*$/;
 
 describe('practice-form-content', () => {
   it('has unique, non-empty field ids', () => {
@@ -36,20 +34,17 @@ describe('practice-form-content', () => {
     });
   });
 
-  it('names a global.css custom property for every palette role, no colour literals', () => {
-    const entries = Object.values(PALETTE_TOKENS);
-    expect(entries.length).toBeGreaterThan(0);
-    entries.forEach((tokenName) => {
-      expect(typeof tokenName).toBe('string');
-      expect(tokenName).toMatch(CSS_CUSTOM_PROPERTY);
-    });
-  });
-
   it('has a positive page width and height', () => {
     expect(PAGE_SIZE).toHaveLength(2);
     const [width, height] = PAGE_SIZE;
     expect(width).toBeGreaterThan(0);
     expect(height).toBeGreaterThan(0);
+  });
+
+  it('keeps the picture clear of every field', () => {
+    const overlaps = ({ rect }) => rect.x < PICTURE.x + PICTURE.width && PICTURE.x < rect.x + rect.width
+      && rect.y < PICTURE.y + PICTURE.height && PICTURE.y < rect.y + rect.height;
+    expect(fieldLayout().filter(overlaps)).toEqual([]);
   });
 
   it('derives a line field\'s rect as the strip above its line', () => {

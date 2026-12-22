@@ -1,6 +1,6 @@
 {
  "form": "pdkef-practice-form",
- "sha256": "43960a11f1a8ea90fbb756a929ff4fbf24a87ec42801083546af45125d22eb6b",
+ "sha256": "f45dc77b56c98c2e76ecd9cb0317f570d29661cd0a1b69b6606d3ff63fc92f79",
  "sourceUrl": "in-repo: public/images/redaction-guide/sample.pdf",
  "pageIndex": 0,
  "pageSize": {
@@ -105,7 +105,7 @@
     "width": 0.4571,
     "height": 0.0261
    },
-   "label": "Employer",
+   "label": "Last employer",
    "notes": "from the form's own layout (scripts/practice-form-content.mjs): the field's own defined rect, exact by construction"
   },
   {
