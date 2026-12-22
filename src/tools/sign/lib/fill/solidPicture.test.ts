@@ -1,26 +1,38 @@
 import { describe, expect, it } from 'vitest';
 import { hasSolidBlock } from './solidPicture.ts';
 
-/** A 60 x 20 picture's pixels, solid where `solid` says. */
-const pixels = (solid: (x: number, y: number) => boolean, height = 20) => new Uint8ClampedArray(
-  Array.from({ length: 60 * height }, (_, i) => [0, 0, 0, solid(i % 60, Math.floor(i / 60)) ? 255 : 0]).flat(),
+/** A picture's pixels, solid where `solid` says. */
+const pixels = (width: number, height: number, solid: (x: number, y: number) => boolean) => {
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i += 1) rgba[i * 4 + 3] = solid(i % width, Math.floor(i / width)) ? 255 : 0;
+  return rgba;
+};
+const square = (left: number, top: number, side: number) => (x: number, y: number) => (
+  x >= left && x < left + side && y >= top && y < top + side
 );
 
-describe('hasSolidBlock', () => {
-  it('finds a block wherever it is, and not one a sample too small', () => {
-    const block = (left: number, top: number, side: number) => pixels((x, y) => x >= left && x < left + side && y >= top && y < top + side);
-    expect(hasSolidBlock(block(0, 0, 12), 60)).toBe(true);
-    expect(hasSolidBlock(block(48, 8, 12), 60)).toBe(true);
-    expect(hasSolidBlock(block(24, 4, 11), 60)).toBe(false);
+describe('hasSolidBlock: paper hides what is under it', () => {
+  it.each<[string, number, number, (x: number, y: number) => boolean]>([
+    ['the whole picture', 900, 300, () => true],
+    ['a long strip', 1200, 90, () => true],
+    ['a small picture', 30, 10, () => true],
+    ['a shadowed patch left after clearing the rest', 900, 300, (x) => x < 270],
+    ['a patch in the last corner', 900, 300, square(720, 120, 180)],
+    ['paper with every third pixel of it cleared', 900, 300, (x, y) => (y * 900 + x) % 3 !== 0],
+  ])('%s', (_, width, height, solid) => {
+    expect(hasSolidBlock(pixels(width, height, solid), width)).toBe(true);
   });
+});
 
-  it('does not take many strokes, or a block with a hole in it, for paper', () => {
-    expect(hasSolidBlock(pixels((x) => x % 12 !== 0), 60)).toBe(false);
-    expect(hasSolidBlock(pixels((x, y) => x < 12 && y < 12 && !(x === 6 && y === 6)), 60)).toBe(false);
-  });
-
-  it('a picture lower than the block is paper when it is solid all the way down', () => {
-    expect(hasSolidBlock(pixels(() => true, 5), 60)).toBe(true);
-    expect(hasSolidBlock(pixels((_, y) => y > 0 && y < 4, 5), 60)).toBe(false);
+describe('hasSolidBlock: ink does not', () => {
+  it.each<[string, number, number, (x: number, y: number) => boolean]>([
+    ['nothing drawn', 900, 300, () => false],
+    ['a thick wave', 900, 300, (x, y) => Math.abs(y - 150 - 110 * Math.sin(x / 90)) < 14],
+    ['close strokes', 900, 300, (x) => x % 60 < 24],
+    // The dialog keeps 8 clear pixels around the ink; the pen is at most 6 wide, 18 on the densest phones.
+    ['one straight stroke of the thickest pen', 1200, 34, (x, y) => x >= 8 && x < 1192 && y >= 8 && y < 26],
+    ['a block narrower than a fifth of the picture', 900, 300, square(330, 90, 150)],
+  ])('%s', (_, width, height, solid) => {
+    expect(hasSolidBlock(pixels(width, height, solid), width)).toBe(false);
   });
 });
