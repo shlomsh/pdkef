@@ -87,6 +87,22 @@ describe('fillTapDecision', () => {
     expect(fillTapDecision(input)).toEqual({ type: 'dismiss' });
   });
 
+  // PDK-208: what was just placed is still selected, so a locked tool placed on every other click.
+  it('an armed tool places while something is only selected; with nothing armed the tap deselects', () => {
+    const at = point(3, 4);
+    expect(fillTapDecision({ ...base, selected: true, tool: 'date', at })).toEqual({ type: 'delegate' });
+    expect(fillTapDecision({ ...base, selected: true, tool: 'mark', at })).toEqual({ type: 'delegate' });
+    expect(fillTapDecision({ ...base, selected: true, tool: 'other', at })).toEqual({ type: 'delegate' });
+    expect(fillTapDecision({ ...base, selected: true, tool: 'text', at })).toEqual({ type: 'freeSlot', at });
+    expect(fillTapDecision({ ...base, selected: true, tool: 'none', at })).toEqual({ type: 'dismiss' });
+  });
+
+  it('while text is being typed, the first tap still only ends the typing, whatever is armed', () => {
+    for (const tool of ['text', 'date', 'mark', 'other', 'none'] as const) {
+      expect(fillTapDecision({ ...base, typing: true, selected: true, tool, at: point(3, 4) })).toEqual({ type: 'dismiss' });
+    }
+  });
+
   it('opens a free slot when Text is armed, not typing, and nothing is in reach', () => {
     const input: FillTapInput = { ...base, tool: 'text', at: point(3, 4) };
     expect(fillTapDecision(input)).toEqual({ type: 'freeSlot', at: point(3, 4) });

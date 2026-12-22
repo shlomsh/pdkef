@@ -1,6 +1,10 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
+import { resetRatingPromptForTests } from '#shell/RatingPrompt.tsx';
+import { hebrewShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
+import { installBeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import PdfRedactTool from './PdfRedactTool.tsx';
 import { installToolHarness, type ToolHarness } from '../../test/harness/toolHarness.ts';
 import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
@@ -40,11 +44,11 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   });
 
   /** Opens a one-page file with the same words on two lines, and draws one Blackout box in the 500 x 1000 frame. */
-  async function openAndBox(box: { from: [number, number]; to: [number, number] }, tool = 'Blackout', { lines = ['Secret Alpha', 'Secret Alpha'], title }: { lines?: string[]; title?: string } = {}) {
+  async function openAndBox(box: { from: [number, number]; to: [number, number] }, tool = 'Blackout', { lines = ['Secret Alpha', 'Secret Alpha'], title, shellMessages }: { lines?: string[]; title?: string; shellMessages?: ShellMessages } = {}) {
     const bytes = await buildPdf([{ lines }], { title }) as Uint8Array<ArrayBuffer>;
     container = document.createElement('div');
     document.body.appendChild(container);
-    act(() => { render(<PdfRedactTool />, container); });
+    act(() => { render(<PdfRedactTool shellMessages={shellMessages} />, container); });
     await waitUntil(() => query(container, 'input[type="file"]'));
     await act(async () => { setInputFiles(query<HTMLInputElement>(container, 'input[type="file"]'), [new File([bytes], 'letter.pdf', { type: 'application/pdf' })]); });
     await waitUntil(() => query(container, '.redact-draw-area'));
@@ -65,6 +69,22 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     await settleUntil('the download', () => downloads.length === 1);
     expect(container.querySelector('[data-redact-hold]')).toBeNull();
     expect(container.querySelector('[data-saved-file-check]')).not.toBeNull();
+  });
+
+  it('asks for a rating after the download in the page\'s own language', async () => {
+    resetRatingPromptForTests();
+    setReportingEnabledForTests(true); // the ask only shows where a vote could be sent
+    const beacons = installBeaconRecorder();
+    try {
+      const toolbarButton = await openAndBox({ from: [2, 2], to: [498, 998] }, 'Blackout', { shellMessages: hebrewShellMessages });
+      await act(async () => { toolbarButton('Download')!.click(); });
+      await settleUntil('the rating ask', () => container.querySelector('#rating-modal-title') !== null);
+      expect(query(container, '#rating-modal-title').textContent).toBe('איך היה?');
+    } finally {
+      beacons.restore();
+      setReportingEnabledForTests(false);
+      resetRatingPromptForTests();
+    }
   });
 
   it('a covered word in plain sight elsewhere downloads, and the Saved message offers to cover it too (PDK-204)', async () => {

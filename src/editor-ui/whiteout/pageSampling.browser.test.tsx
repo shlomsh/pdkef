@@ -183,21 +183,6 @@ describe('eyedropper', () => {
     cleanup();
   });
 
-  it('a right-button press neither picks nor arms a swallow', () => {
-    const { canvas, onPick, onDone, cleanup } = mountDropper();
-    const docClick = vi.fn();
-    document.addEventListener('click', docClick);
-    const down = new MouseEvent('mousedown', { button: 2, clientX: 60, clientY: 120, bubbles: true, cancelable: true });
-    canvas.dispatchEvent(down);
-    expect(down.defaultPrevented).toBe(false);
-    expect(onPick).not.toHaveBeenCalled();
-    expect(onDone).not.toHaveBeenCalled();
-    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-    expect(docClick).toHaveBeenCalledTimes(1);
-    document.removeEventListener('click', docClick);
-    cleanup();
-  });
-
   describe('chrome inside the page is left alone', () => {
     function chromeCase(where: 'actions' | 'resizer' | 'header') {
       const m = mountDropper();

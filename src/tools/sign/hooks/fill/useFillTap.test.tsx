@@ -159,6 +159,16 @@ describe('useFillTap', () => {
     expect(delegate).not.toHaveBeenCalled();
   });
 
+  it('opening a free slot ends the selection of what was placed before it (PDK-208)', () => {
+    const { handlers, overlay, dismiss, openFreeSlot } = setup({ selected: () => true });
+
+    handlers.onMouseDown();
+    handlers.onClickCapture(mouseEvent(overlay, overlay, 300, 400), 0);
+
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(dismiss.mock.invocationCallOrder[0]).toBeLessThan(openFreeSlot.mock.invocationCallOrder[0]);
+  });
+
   it('focuses a fill target within reach when Text is armed', () => {
     const { handlers, overlay, delegate } = setup({ targetsOf: () => [target('fill', 'slot:a')] });
     const fillInput = appendFillInput(overlay, 'slot:a');
@@ -346,6 +356,44 @@ describe('useFillTap', () => {
     expect(openFreeSlot).not.toHaveBeenCalled();
     expect(delegate).not.toHaveBeenCalled();
     expect(endEvent.preventDefault).not.toHaveBeenCalled();
+  });
+
+  // PDK-208: dragging an element ends in a click or a touchend on the page, over the box it sits in.
+  describe('a drag of an element is not a tap', () => {
+    const overBox = (attribute = 'data-editor-mark') => {
+      const wired = setup({ tool: 'none', targetsOf: () => [target('box', 'box:1')] });
+      const element = document.createElement('div');
+      element.setAttribute('data-editor-element', '');
+      const part = document.createElement('div');
+      part.setAttribute(attribute, '');
+      element.appendChild(part);
+      wired.overlay.appendChild(element);
+      return { ...wired, part };
+    };
+
+    it('not even when it ends where it began', () => {
+      const { handlers, overlay, part, delegate } = overBox();
+      handlers.onMouseDown(mouseEvent(overlay, part, 500, 500));
+      handlers.onPointerMove(pointerEvent(overlay, part, 540, 500, 'mouse', 1), 0);
+      const click = mouseEvent(overlay, part, 500, 500);
+      handlers.onClickCapture(click, 0);
+      expect(delegate).not.toHaveBeenCalled();
+      expect(click.stopPropagation).not.toHaveBeenCalled();
+
+      handlers.onMouseDown(mouseEvent(overlay, part, 500, 500));
+      handlers.onClickCapture(mouseEvent(overlay, part, 500, 500), 0);
+      expect(delegate).toHaveBeenCalledTimes(1); // the next plain click is a tap again
+    });
+
+    it('a finger that trembles inside its slop is still tapping, one that goes past it is dragging', () => {
+      for (const [dx, taps] of [[5, 1], [12, 0]]) {
+        const { handlers, overlay, part, delegate } = overBox();
+        const touch = fakeTouch(1, 500, 500);
+        handlers.onTouchStart(touchEvent(overlay, part, [touch], [touch]), 0);
+        handlers.onTouchEnd(touchEvent(overlay, part, [], [fakeTouch(1, 500 + dx, 500)]), 0);
+        expect(delegate).toHaveBeenCalledTimes(taps);
+      }
+    });
   });
 
   it('takes no action on end once a second touch has joined', () => {

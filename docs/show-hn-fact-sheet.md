@@ -110,7 +110,7 @@ From the same thread. Answer with what PDkef does, never by running another proj
   ask for it) and `api/report.ts` (anonymous counts, error reports and star ratings, kept in a hosted
   key-value store; bodies over 2 KB are rejected, `errorReportSchema.ts:111`). A rating can carry a
   comment the person types, up to 500 characters (`ratingSchema.ts:50`), shown on the site only if they
-  tick the box for it; the server adds the country and region Vercel reports, never the IP.
+  send it with "Send and show them"; the server adds the country and region Vercel reports, never the IP.
 - **Google Drive** is opt-in on `/drive/` only: `drive.file` scope, the token stays on the device, and
   files go straight between the browser and Google (`www.googleapis.com`, and Google's file picker; the
   page's CSP, `src/pages/drive.astro:27-28`). Other tools reach Drive only by opening `/drive/`

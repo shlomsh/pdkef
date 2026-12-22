@@ -56,6 +56,8 @@ interface HistoryEntryBase {
 interface SnapshotHistoryEntry<TElement extends HistoryElement = HistoryElement> extends HistoryEntryBase {
   operation: SnapshotOperation;
   elements: HistoryElementSnapshot<TElement>[];
+  /** Names the typing that placed (or emptied) this text, which is one step with it: see `foldIntoPlacement`. */
+  group?: string;
 }
 
 /**
@@ -269,6 +271,27 @@ export function captureElementUpdate<TElement extends HistoryElement>(
   return Object.keys(after).length > 0 ? { id: element.id, before, after } : null;
 }
 
+/**
+ * PDK-208: text typed into an empty field enters the document at its first
+ * letter, so the letters after it are part of the same placement. `incoming`
+ * folds into the add when both carry its `group`: an update rewrites the
+ * snapshot Redo restores, and a delete (the field was emptied again) returns
+ * null, because then nothing was ever placed. Undefined when it is no part of
+ * that placement.
+ */
+export function foldIntoPlacement<TElement extends HistoryElement>(
+  top: ActionHistoryEntry<TElement>,
+  incoming: ActionHistoryEntry<TElement>,
+): ActionHistoryEntry<TElement> | null | undefined {
+  if (top.operation !== 'add' || !top.group) return undefined;
+  if (incoming.operation === 'delete') return incoming.group === top.group ? null : undefined;
+  if (incoming.operation !== 'update' || incoming.group !== top.group) return undefined;
+  const elements = top.elements.map(({ element, index }) => (
+    { element: patchElements([element], incoming.updates, 'after')[0], index }
+  ));
+  return { ...top, elements };
+}
+
 /** Runtime guard used at the persisted-draft boundary. */
 export function isActionHistoryEntry<TElement extends HistoryElement>(
   value: unknown,
@@ -287,6 +310,7 @@ export function isActionHistoryEntry<TElement extends HistoryElement>(
     return entry.type === 'ROTATE_PAGE' && isGeometryPayload(entry.geometry) && isTextWidths(entry.textWidths);
   }
   if (entry.operation !== 'add' && entry.operation !== 'delete') return false;
+  if (!isGroup(entry.group)) return false;
   if (!Array.isArray(entry.elements) || entry.elements.length === 0) return false;
 
   const seenIds = new Set<string>();
@@ -300,6 +324,11 @@ export function isActionHistoryEntry<TElement extends HistoryElement>(
     seenIds.add(snapshot.element.id);
     return true;
   });
+}
+
+/** Absent, or the name of a typing session. */
+function isGroup(value: unknown): boolean {
+  return value === undefined || (typeof value === 'string' && value !== '');
 }
 
 function isPlacePayload(entry: Record<string, unknown>): boolean {
@@ -341,7 +370,7 @@ const isPlainRecord = (value: unknown): value is Record<string, unknown> => (
  * set of fields, and never its identity (`id`, `pageIndex`).
  */
 function isUpdatePayload(entry: Record<string, unknown>): boolean {
-  if (entry.group !== undefined && (typeof entry.group !== 'string' || !entry.group)) return false;
+  if (!isGroup(entry.group)) return false;
   if (!Array.isArray(entry.updates) || entry.updates.length === 0) return false;
   const seenIds = new Set<string>();
   return entry.updates.every((candidate) => {

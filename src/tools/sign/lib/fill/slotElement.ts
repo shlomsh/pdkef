@@ -17,6 +17,7 @@ import { getElementDefinition } from '#editor/registry/index.ts';
 import { fieldFontSize, placeTextOnField } from '../combPlacement.ts';
 import { resolveFontFamily } from '#editor/text/fonts.js';
 import { carriedTextStyle } from '../elementDefaults.ts';
+import { typedTextPatch } from '../typedText.ts';
 import type { DocumentStyle } from '#editor/model/documentStyle.ts';
 import type { TextDirection, TextElement } from '#editor/model/editorModel.ts';
 import { DEFAULT_FONT_FAMILY, DEFAULT_STROKE_WIDTH } from '#editor/model/signGeometry.js';
@@ -102,4 +103,21 @@ export function elementForSlot(slot: FillSlot, text: string, base: SlotElementBa
   const element: TextElement = { ...placed, ...(snapped ?? {}), text, ...carriedTextStyle(carried) };
   if (slot.field) element.textDirection = carried.direction ?? base.pageDirection ?? 'ltr';
   return element;
+}
+
+/**
+ * `slot` with `text` typed into it so far: the element, what the typing itself changed (the same
+ * patch a placed text box sends, for `chooseStyle`), and the base the next letter builds on. A
+ * font the typing switched to stays for the rest of the field, as it does in a text box.
+ */
+export function typedSlotElement(slot: FillSlot, text: string, base: SlotElementBase): {
+  element: TextElement;
+  change: ReturnType<typeof typedTextPatch>;
+  base: SlotElementBase;
+} {
+  const element = elementForSlot(slot, text, base);
+  const change = typedTextPatch(element, text);
+  if (change.fontFamily === undefined) return { element, change, base };
+  const switched = { ...base, carried: { ...base.carried, font: change.fontFamily } };
+  return { element: elementForSlot(slot, text, switched), change, base: switched };
 }

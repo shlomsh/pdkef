@@ -12,8 +12,20 @@ contract; change them first, then the pieces.
 
 - **A slot while empty, an element once filled.**
   - An empty detected field is a slot: a single-line `<input>` that never enters the editor model.
-  - When the person leaves a slot with text in it, one `ADD_ELEMENT` creates the text element through
-    production's placement (`placeTextOnField`). That is one undo step.
+  - The first letter typed creates the text element through production's placement (`placeTextOnField`),
+    and every letter after it updates that element (`useSlotTyping`, PDK-208). Autosave, Download, Share
+    and the hand-offs read the document's elements, so text that waited for the field to be left was in
+    none of them.
+  - Until the slot is left, its own input stays on screen in the element's place (`LiveSlot`,
+    `documentFillItems`): replacing it mid-typing would drop the iPhone keyboard. Leaving only ends the
+    typing, so it adds nothing, however often the browser reports it, and it is not an edit: an edit would
+    drop a file already prepared for Share. An Undo that takes the element away empties the input too.
+  - In a document with no text size yet, the first letter also makes the field's size the document's.
+    Emptying the field takes that back, and so does an Undo while it is still being typed in.
+  - One field is one undo step: the typing folds into the step that added the element
+    (`foldIntoPlacement`, by the element's id as `group`), and emptying the field removes both.
+  - What the typing decides goes through `chooseStyle`, as in a text box: the direction of typed letters
+    and a font the script needed stay with the document. Digits never set a direction.
   - A slot left empty leaves nothing behind. The free slot closes whenever it is left (`FieldSlot`'s
     `onLeave`).
   - A filled field is the text element production already renders (`TextNode` inside
@@ -22,8 +34,13 @@ contract; change them first, then the pieces.
 - **Reading order is DOM order.**
   - Each page's overlay has one fill layer holding its slots and its text elements, sorted into reading
     order: page, then row, then the start edge, right to left on an RTL page.
-  - Other elements (shapes, signatures, marks) render before it, in creation order, so typed text sits
-    above a whiteout drawn under it.
+  - Other elements (shapes, signatures, marks) render before it, in creation order.
+  - A whiteout covers the text it was drawn over, as in the file, and text typed later shows over it
+    (PDK-208). `paintLayers` gives that whiteout a higher `--element-layer`, which is only its `z-index`;
+    the DOM never moves. The slot being typed in is above them all, and the selected element above that.
+    Shapes, lines, marks and signatures stay under the text, unless they were drawn on top of such a
+    whiteout: they hide nothing, and above it they would
+    take its clicks and drop its field from the iPhone's arrows. Two texts that overlap keep the DOM order.
   - Slots take the remembered font (`lastFont`, `lastFontSize`), not the selected element's, so empty
     fields never re-layout as focus moves. A commit uses the same values, so nothing jumps.
   - iOS's arrows, Tab and VoiceOver all follow the same order.
@@ -39,6 +56,12 @@ contract; change them first, then the pieces.
   `.field-nav`, `.quick-field-nav`) stays off.
 - **The main toolbar stays visible while typing, on every pointer.** It no longer hides for a focused
   fill input.
+- **A drag is not a tap** (PDK-208). Moving or resizing an element ends in a click or a `touchend` over
+  the box it sits in, and must not toggle that box. A press that began on an element is followed until it
+  is let go (`elementPress.ts`): a quick press may wobble and still be a tap, by 3 px with a mouse and by 8 px
+  with a finger, the drag hook's own slop. Held for half a second, any movement is a nudge, and a mouse on
+  a resize handle resizes from the first pixel. The farthest it got counts, so a drag that ends where it
+  began is still a drag.
 - **Taps** (`FillTapDecision`), in this order:
   1. On a fill input: native focus.
   2. On an existing element's own options bar (`[data-editor-actions]`, Delete, colour, font): its
@@ -50,8 +73,8 @@ contract; change them first, then the pieces.
      element is a mark or the tap is inside the box itself (`boxClaims`): production's own rule
      (`useWorkspaceGestures.ts` `handlePageClick`, "a mark covers the very target that toggles it"),
      where a ✓ sits in its box or a selected mark's touch-sized resize handle sits over the next box.
-     A signature beside a printed "☐ I agree" keeps its tap. With nothing armed and a typing session open, this also finishes that
-     session (`finishTyping`): otherwise the fill input the person was typing in keeps its focus while
+     A signature beside a printed "☐ I agree" keeps its tap. With nothing armed and a typing session open or something selected, this also finishes that
+     (`finishTyping`): otherwise the fill input the person was typing in keeps its focus while
      the reducer ends its editing state underneath it.
   4. On an existing editor element whose own fill input the tap landed on, even outside the
      element's rendered box (its hit overhang, `EditorElement.module.css`'s `inset: -4px`, common on
@@ -66,7 +89,9 @@ contract; change them first, then the pieces.
      (MOBI-24). Date goes to production's `handlePageClick` at the target's centre, so its snap lands
      where the droppable look promised. Reach is 22 px, the printed label just above a field counts,
      and between two rows the label's row wins.
-  7. Typing or something selected, and away from every spot: finish that only.
+  7. Away from every spot while text is being typed, whatever is armed: finish the typing only. With
+     nothing armed, the same for something selected. A selection never holds up an armed tool: what was
+     just placed is still selected, and a locked Date or Mark placed on every other tap (PDK-208).
   8. Text armed, nothing in reach: open a free slot there. With nothing armed (SIGN-45) a click makes
      no text: it falls through to step 9, which only selects or deselects.
   9. Everything else: production's `handlePageClick`.
@@ -117,11 +142,14 @@ All new files are in `src/tools/sign/{components,hooks,lib}/fill/`. They are sin
 | `slotElement.ts` | pure | `elementForSlot(slot, text, defaults)`: the `TextElement` a filled slot becomes |
 | `fillReach.ts` | pure | `reachTarget(point, targets, pxPerPercent, options?)` |
 | `fillTap.ts` | pure | `fillTapDecision(input)`, `fillToolOf(selectedTool)` |
+| `elementPress.ts` | pure | `movedPress(press, x, y)`: how far a press on an element got; `pressWasDrag(press, now, holdLimitMs)`: whether it was a drag |
+| `paintLayers.ts` | pure | `paintLayers(elements, pageHeightPoints)`: which element paints over which |
 | `fillWorkspace.ts` | pure | `documentFillItems(input)`, `fillReachTargets(tool, items, checkboxes, boxOf)`, `fillItemsByPage`, `boxOf`, `fillItemIndex` |
-| `FieldSlot.tsx` | component | the slot input: placement style, `enterkeyhint`, Enter, commit on blur |
+| `FieldSlot.tsx` | component | the slot input: placement style, `enterkeyhint`, Enter, every letter to `onType` |
 | `FillLayer.tsx` | component | one page's fill items in order: `FieldSlot`, or a caller-supplied render for text |
 | `FocusProxy.tsx` | component | the hidden input a free-slot tap focuses first |
 | `useFillFocus.ts` | hook | focus-driven editing |
+| `useSlotTyping.ts` | hook | the text being typed into a slot, kept in the document |
 | `useFillTap.ts` | hook | the overlay's taps and hover, adapted to `fillTapDecision` and `reachTarget` |
 | `fill.module.css` | styles | the slot frame, the droppable look |
 
@@ -201,15 +229,16 @@ These are the only places the pieces meet. Each is written down in code: `fillTy
   Only a box's or a Date field's centre is a resolved point; every other production tap is a plain
   `delegate`. Native and a plain `delegate` wait for the click iOS synthesizes afterward, and that
   click never decides again. The mouse
-  reads "typing" at `mousedown`, before the default blur. The decisions:
+  reads "typing" and "selected" at `mousedown`, before the default blur, in the capture phase, because an
+  element's own press stops there. The decisions:
   - `native`: leave the event alone;
   - `element`: the tap landed on an existing element's own options bar, not fill mode's tap at all -
     leave the event alone, so the bar's own button click fires. Distinct from `native`: `native`'s own
     handling of the click that follows a touch tap calls `stopPropagation`, which would swallow the
     bar's click before it ever reached the button;
   - `focus`: `focusFillInput(key)` synchronously;
-  - `dismiss`: blur;
-  - `freeSlot`: the proxy dance above. `openFreeSlot(at)` opens the slot and sets the pending focus
+  - `dismiss`: blur and deselect;
+  - `freeSlot`: end any selection, then the proxy dance above. `openFreeSlot(at)` opens the slot and sets the pending focus
     key to its key, so the gesture only focuses the proxy and calls it;
   - `delegate`: production's `handlePageClick`, at the corrected point when one is given. A
     `finishTyping` delegate (nothing armed, a box toggle while typing) calls `dismiss()` first, so the

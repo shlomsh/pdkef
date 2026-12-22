@@ -42,6 +42,14 @@ export function focusFillInput(key: string, root: ParentNode = document): boolea
   return true;
 }
 
+/** Empty the fill input with this key, as if the person had: it hears its own `input` event. */
+export function clearFillInput(key: string, root: ParentNode = document): void {
+  const target = fillInputs(root).find((el) => el.getAttribute(FILL_KEY_ATTR) === key);
+  if (!(target instanceof HTMLInputElement)) return;
+  target.value = '';
+  target.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 /**
  * Move to the fill input after the one holding `fromKey`; on the last one, end typing.
  * Called from a key event, so iOS keeps its keyboard up across the move. The next field may be

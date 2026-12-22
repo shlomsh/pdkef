@@ -11,7 +11,7 @@ import { appWideStyleOf, type DocumentStyle } from '#editor/model/documentStyle.
  * remembered field) carry nothing, same as today.
  *
  * `detectDirection` is injected rather than imported directly
- * (`detectTextDirection`, `src/editor/text/textDirection.js`) because model code may
+ * (`strongTextDirection`, `src/editor/text/textDirection.js`) because model code may
  * only depend on other model code - `test:editor-dependency-directions`
  * enforces it.
  */

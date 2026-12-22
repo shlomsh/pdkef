@@ -112,6 +112,21 @@ describe('useModalDialog', () => {
     document.removeEventListener('keydown', bubbling);
   });
 
+  it('hears Escape, a cancel and a close on its own as soon as it is open, before the next paint', async () => {
+    const heard = async (options: ModalDialogOptions, during: () => void) => {
+      const onClose = vi.fn();
+      preactRender(<Harness open onClose={onClose} options={options} />, root);
+      await Promise.resolve(); // only the render itself may pass, never a frame
+      expect(dialogOf(root).open).toBe(true);
+      during();
+      act(() => { preactRender(null, root); });
+      return onClose.mock.calls.length;
+    };
+    expect(await heard({}, () => { esc(); })).toBe(1);
+    expect(await heard({ escape: 'cancel' }, () => { dialogOf(root).dispatchEvent(new Event('cancel', { cancelable: true })); })).toBe(1);
+    expect(await heard({ escape: false, reportNativeClose: true }, () => { dialogOf(root).dispatchEvent(new Event('close')); })).toBe(1);
+  });
+
   it('ignores Escape while closed and other keys while open', () => {
     const onClose = vi.fn();
     const { rerender } = render(<Harness open={false} onClose={onClose} />);

@@ -5,7 +5,7 @@
 import type { EditorElement, EditorElementPatch } from '#editor/model/editorModel.ts';
 import type { DocumentStyle } from '#editor/model/documentStyle.ts';
 import { appStylePatchFor, carriedPatchFor } from './carriedPatch.ts';
-import { detectTextDirection } from '#editor/text/textDirection.js';
+import { strongTextDirection } from '#editor/text/textDirection.js';
 import { rememberAppStyle } from '#editor/workspace/preferenceStore.ts';
 import type { SignToolAction } from '../components/SignToolContext.tsx';
 
@@ -15,7 +15,7 @@ export function chooseStyle(
   dispatch: (action: SignToolAction) => void,
   remember: (patch: Partial<DocumentStyle>) => unknown = rememberAppStyle,
 ): void {
-  const carriedPatch = carriedPatchFor(element, patch, detectTextDirection);
+  const carriedPatch = carriedPatchFor(element, patch, strongTextDirection);
   if (Object.keys(carriedPatch).length > 0) dispatch({ type: 'SET_CARRIED', payload: carriedPatch });
 
   const appPatch = appStylePatchFor(carriedPatch, patch);

@@ -113,8 +113,7 @@ describe('changing your own vote on a later visit (PDK-143)', () => {
     act(() => button(/^5 stars$/)!.click());
     const textarea = container.querySelector<HTMLTextAreaElement>('textarea')!;
     act(() => { textarea.value = 'Handy'; textarea.dispatchEvent(new Event('input', { bubbles: true })); });
-    act(() => { container.querySelector<HTMLFormElement>('dialog form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })); });
-    act(() => button(/^Keep them private$/)!.click());
+    act(() => button(/^Send just to me$/)!.click());
     const key = localStorage.getItem('pdkef:my-vote-key')!;
     expect(key).toMatch(/^[0-9a-f]{32}$/);
     expect(localStorage.getItem('pdkef:my-vote-tool')).toBe('merge');

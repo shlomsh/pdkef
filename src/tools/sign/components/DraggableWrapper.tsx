@@ -36,6 +36,14 @@ type DraggableChildProps = {
   isSpanResizing?: boolean;
 };
 
+interface FieldNav {
+  hasNext: boolean;
+  hasPrevious: boolean;
+  onNext: () => void;
+  onPrevious: () => void;
+  direction: 'ltr' | 'rtl';
+}
+
 export default function DraggableWrapper<T extends EditorElement>({
   element,
   isActive,
@@ -52,6 +60,7 @@ export default function DraggableWrapper<T extends EditorElement>({
   children,
   messages,
   fieldNav = null,
+  layer,
 }: {
   element: T;
   isActive: boolean;
@@ -74,13 +83,9 @@ export default function DraggableWrapper<T extends EditorElement>({
    * isn't the one in an edit session). Non-null is also the signal that a
    * touch device may collapse the toolbar down to this control plus a
    * disclosure - see `useCompactEditingBar` below. */
-  fieldNav?: {
-    hasNext: boolean;
-    hasPrevious: boolean;
-    onNext: () => void;
-    onPrevious: () => void;
-    direction: 'ltr' | 'rtl';
-  } | null;
+  fieldNav?: FieldNav | null;
+  /** PDK-208: fill mode's paint layer (paintLayers.ts); unset, the DOM order decides. */
+  layer?: number;
 }) {
   const elementRef = useRef<HTMLDivElement | null>(null);
   const t: SignMessages = { ...englishSignMessages, ...messages };
@@ -324,7 +329,7 @@ export default function DraggableWrapper<T extends EditorElement>({
       // selected the attribute drops and the ordinary pinch-zoom-only rule
       // (JS owns single-finger drag) applies again.
       data-touch-scroll={(fillContext.enabled && !isActive) || undefined}
-      style={style}
+      style={layer ? { ...style, '--element-layer': layer } : style}
       onMouseDown={!isLine ? handlePointerDown : undefined}
       onTouchStart={!isLine ? handlePointerDown : undefined}
       onClick={(e) => e.stopPropagation()}

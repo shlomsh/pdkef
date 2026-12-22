@@ -31,8 +31,7 @@ import { useCallback, useState } from 'preact/hooks';
 // creating a history entry. It applies the same mapper to `present` and to
 // every entry in `past` and `future`, so a thumbnail that finishes rendering
 // after a commit is not lost when the user undoes past that commit - the
-// thumbnail is not a user edit, so undo must not be able to take it away
-// (see PdfEditPagesTool.tsx's `renderPdfThumbnails` callback).
+// thumbnail is not a user edit, so undo must not be able to take it away.
 //
 // No history cap exists anywhere else in this app to copy (nothing else here
 // keeps a snapshot stack at all), so this is a fresh call: cap `past` at 50

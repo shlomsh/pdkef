@@ -3,14 +3,13 @@
 // alone. Most notes are a vote with no words.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { formatMessage } from '#lib/text/formatMessage.ts';
-import { TOOL_PAGES } from '#lib/app/toolIds.ts';
+import { toolLabel } from '#lib/app/toolIds.ts';
+import { noteDay } from '#lib/text/noteDay.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import type { PinnedNote } from './pinnedNote';
 import styles from './PinnedNotes.module.css';
 
 const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
-
-const toolLabel = (id: string) => TOOL_PAGES.find((p) => p.id === id)?.label ?? id;
 
 const countryName = (code: string, locale: string) => {
   try {
@@ -18,20 +17,6 @@ const countryName = (code: string, locale: string) => {
   } catch {
     // expected: a code or locale this browser cannot name reads as the code
     return code;
-  }
-};
-
-const dateOf = (day: string, locale: string) => {
-  try {
-    return new Intl.DateTimeFormat(locale, {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(new Date(`${day}T00:00:00Z`));
-  } catch {
-    // expected: a locale this browser cannot format reads as the stored day
-    return day;
   }
 };
 
@@ -103,7 +88,7 @@ function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, onT
           </svg>
           {n.day && (
             <time class={styles.when} dateTime={n.day}>
-              {dateOf(n.day, locale)}
+              {noteDay(n.day, locale)}
             </time>
           )}
         </div>

@@ -156,6 +156,23 @@ describe('documentFillItems', () => {
     expect(items).toEqual([{ kind: 'text', key: 'el:el-1', element }]);
   });
 
+  // PDK-208: the text is in the document from its first letter, but the input being typed in stays.
+  it('keeps the slot being typed into, and leaves its own element out, until the typing ends', () => {
+    const element = textElement({ left: FIELD_REGION.left, top: FIELD_REGION.top });
+    const other = textElement({ id: 'el-2', top: 70 });
+    const input = { order: [FIELD], textElements: [element, other], freeAt: null, typography, pageSizeOf, directionOfPage: ltr };
+    const live = { slotKey: slotKey(FIELD), elementId: element.id };
+    expect(documentFillItems({ ...input, live }).map((item) => item.key)).toEqual([slotKey(FIELD), 'el:el-2']);
+    expect(documentFillItems({ ...input, live: null }).map((item) => item.key)).toEqual(['el:el-1', 'el:el-2']);
+  });
+
+  it('shows the element when the slot it was typed into is no longer there', () => {
+    const element = textElement({ left: FIELD_REGION.left, top: FIELD_REGION.top });
+    const live = { slotKey: 'slot:0:77.00:77.00', elementId: element.id };
+    const items = documentFillItems({ order: [FIELD], textElements: [element], live, freeAt: null, typography, pageSizeOf, directionOfPage: ltr });
+    expect(items.map((item) => item.key)).toEqual(['el:el-1']);
+  });
+
   it('includes a free slot keyed by freeSlotKey, with field null, when freeAt is set', () => {
     const freeAt: PagePoint = { pageIndex: 0, x: 10, y: 20 };
     const items = documentFillItems({

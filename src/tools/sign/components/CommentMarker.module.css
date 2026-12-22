@@ -1,5 +1,6 @@
+/* 18: above every element's paint layer (paintLayers.ts), below the text being typed and the selected element. */
 .marker {
-  position: absolute; z-index: 3; box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 22px;
+  position: absolute; z-index: 18; box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 22px;
   padding: 0; margin: 0; border: 0; border-radius: 50%; cursor: pointer; pointer-events: auto;
   background: var(--color-comment-anchor); color: var(--color-text);
 }
