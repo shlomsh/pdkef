@@ -22,6 +22,6 @@
   {
     "file": "src/tools/redact/hooks/useCheckInView.ts",
     "includes": "new IntersectionObserver(",
-    "reason": "PDK-185: watches the saved-file check under the pages, so the Saved message that points at it steps aside while it is on screen. The check itself is always shown; nothing JS hid is revealed."
+    "reason": "PDK-185: watches the saved-file check under the pages, so the Saved message that points at it steps aside while it is on screen. The check is always shown. The message follows the observer both ways and starts out shown, so a scroll that skips the check leaves it up."
   }
 ]

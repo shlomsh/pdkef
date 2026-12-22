@@ -38,8 +38,8 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   const { activeStyle, toolLocked, activeColor, brush, eyedropping } = state.tool;
   const { undoAction } = state.edits;
   const { showStrip, result } = finish;
-  // PDK-185: beside the check it points at, the message has nothing left to say.
-  const showMessage = showStrip && !finish.checkInView;
+  // PDK-185: beside the check it points at, the message has nothing left to say, unless it tells of repeats: only it does.
+  const showMessage = showStrip && (!finish.checkInView || Boolean(repeats));
   // PDK-171: the percent lives outside the reducer; only this toolbar re-renders on it.
   const facts = { ...finish.finishFacts, progress: useExportProgress(exp.progress) };
   const { find, redactMatches } = findKit;

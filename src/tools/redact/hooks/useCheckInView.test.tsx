@@ -28,7 +28,7 @@ describe('useCheckInView (PDK-185)', () => {
   });
   afterEach(() => {
     act(() => render(null, root));
-    root.remove();
+    document.body.replaceChildren();
     vi.unstubAllGlobals();
   });
 
@@ -51,6 +51,16 @@ describe('useCheckInView (PDK-185)', () => {
     show(false);
     expect(latest.inView).toBe(false);
     expect(HeldObserver.live).toEqual([]);
+  });
+
+  it('waits while the focus is inside the message, which would take it along', () => {
+    const message = document.body.appendChild(document.createElement('div'));
+    message.setAttribute('data-redact-done-strip', '');
+    const close = message.appendChild(document.createElement('button'));
+    show(true);
+    close.focus();
+    act(() => HeldObserver.live[0]!.say(true));
+    expect(latest.inView).toBe(false);
   });
 
   it('is never in view with no section to watch, and going there does nothing', () => {

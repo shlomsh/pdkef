@@ -5,9 +5,9 @@ import type { SavedExport } from '../state/redactState.ts';
 /**
  * RED-66: the toolbar Download finishes where the person is looking. It asks
  * for the strip under the sticky toolbar; the strip shows once the save lands,
- * is back with the new copy after a re-export (Download again, Remove it), and
- * goes with the next edit (which ends the 'saved' phase), a failed save or the
- * close button. The toolbar button says "Saved" for a moment after each of its
+ * is back with the new copy after Download again, Fix it or Cover it too, and
+ * goes with the next edit (which ends the 'saved' phase, and Remove it is one),
+ * a failed save or the close button. The toolbar button says "Saved" for a moment after each of its
  * own clicks lands, never after a save started elsewhere.
  */
 export default function useFinishStrip(finishPhase: FinishPhase, exportedForHandoff: SavedExport | null) {

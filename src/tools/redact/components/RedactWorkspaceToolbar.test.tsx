@@ -529,6 +529,11 @@ describe('RedactWorkspaceToolbar wiring', () => {
       expect(q('[data-redact-hold-strip]')!.textContent).toContain('held copy');
     });
 
+    it('stays while the check is on screen when it tells of repeats: "Cover it too" is nowhere else (PDK-185)', () => {
+      mount({ finish: saved({ result: look, checkInView: true }), repeats: <p>also on page 1</p> });
+      expect(q('[data-redact-done-strip]')!.textContent).toContain('also on page 1');
+    });
+
     it.each([['look', true], ['unchecked', true], ['clear', false]] as const)('a %s result stays over a hung brush row: %s (PDK-185)', (kind, stays) => {
       mount({ coarse: true, finish: saved({ result: { kind, text: 'What the check says.' } }) });
       click(toolButton('Blur'));
@@ -537,7 +542,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
     });
 
     it('gives the hung brush row its place back while the check is on screen and the message is not (PDK-185)', () => {
-      mount({ coarse: true, finish: saved({ result: look, checkInView: true }), repeats: <p>repeats</p> });
+      mount({ coarse: true, finish: saved({ result: look, checkInView: true }) });
       click(toolButton('Blur'));
       expect(q('[data-redact-done-strip]')).toBeNull();
       expect(q('[data-brush-controls]')).not.toBeNull();

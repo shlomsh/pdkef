@@ -127,7 +127,8 @@ test('a leftover beside the box is said in the message, and Show me goes to the 
       expect(await top(check), 'the check is under the toolbar').toBeGreaterThanOrEqual(card.y + card.height);
       await expectInViewport(page, check.locator('[data-check-term="Confidential"]'), 'the finding');
 
-      await scrollMidDocument(page);
+      // The top of the check peeking in is not the finding: the message is what still says it.
+      await check.evaluate((section) => window.scrollBy(0, section.getBoundingClientRect().top - window.innerHeight + 100));
       await expect(strip).toBeVisible();
     });
   }
