@@ -12,6 +12,7 @@ import { samplePageColor } from '../lib/whiteoutPageColor.ts';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import { turnGeometry } from '#editor/geometry/pageTurn.ts';
 import { topKeepingInkCentre } from '../lib/combPlacement.ts';
+import { textElementLayout } from '#editor/text/textLayout.js';
 import type { RectangleElement, MarkElement, TextElement } from '#editor/model/editorModel.ts';
 import { SignToolContext, reducer, useSignTool, type SignToolAction, type SignToolState } from './SignToolContext.tsx';
 import { useTurnedPages } from '../hooks/useTurnedPages.ts';
@@ -1381,6 +1382,54 @@ describe('PdfWorkspace fill mode: typing in a field reaches the document at once
     expect(input.value).toBe('');
     act(() => { input.blur(); });
     expect(texts()).toEqual([]);
+  });
+
+  // The field is one more text box: what its typing decides stays with the document exactly as
+  // "typing a script switch remembers both the resolved font and the detected direction" above
+  // pins for a placed one. Caveat is Latin only, so Hebrew forces a real font switch.
+  describe('what the typing decides stays with the document, as in a text box', () => {
+    const hebrewIn = (carried: SignToolState['carried']) => {
+      mountForm({ carried });
+      const input = enter();
+      type(input, 'ש');
+      type(input, 'שלום');
+      return input;
+    };
+
+    it('Hebrew typed in a field is the direction the next free text box starts in', () => {
+      hebrewIn({ fontSize: 12 });
+      expect(stateRef.current.carried.direction).toBe('rtl');
+      expect(stateRef.current.appStyle).toEqual({}); // the form's language, never the person's
+    });
+
+    it('a font the typing switched to is the field\'s own and the document\'s, not the app\'s', () => {
+      hebrewIn({ fontSize: 12, font: 'Caveat' });
+      const [field] = stateRef.current.elements as TextElement[];
+      expect(field.fontFamily).toBe('Gveret Levin');
+      expect(stateRef.current.carried.font).toBe('Gveret Levin');
+      expect(stateRef.current.appStyle).toEqual({});
+    });
+
+    it('digits and dates leave the direction as it was', () => {
+      mountForm({ carried: { fontSize: 12 } });
+      const input = enter();
+      for (const typed of ['1', '12/03/2026', '052-1234567']) type(input, typed);
+      expect(stateRef.current.carried).toEqual({ fontSize: 12 });
+      act(() => { input.blur(); });
+      act(() => { dispatchRef.current({ type: 'SET_CARRIED', payload: { direction: 'rtl' } }); });
+      type(enter(40), '17');
+      expect(stateRef.current.carried.direction).toBe('rtl');
+    });
+
+    it('nothing jumps: the text keeps the side and the place it was typed at, before and after leaving', () => {
+      const input = hebrewIn({ fontSize: 12, font: 'Caveat' });
+      const [typed] = stateRef.current.elements as TextElement[];
+      const drawn = textElementLayout(typed);
+      expect(input.dir).toBe(drawn.direction);
+      expect(input.style.left).toBe((drawn.box as { left: string }).left); // on a field a box keeps its left edge
+      act(() => { input.blur(); });
+      expect(stateRef.current.elements).toEqual([typed]);
+    });
   });
 
   it('leaving a field whose text is already in the document does not count as another edit', () => {

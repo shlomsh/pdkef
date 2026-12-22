@@ -8,7 +8,9 @@
  * Leaving the field only ends the typing, so it cannot add a second copy.
  *
  * The whole field is one Undo step (historyStack.ts folds the typing into the placement, by the
- * element's id as `group`), and emptying it removes the element and the step together.
+ * element's id as `group`), and emptying it removes the element and the step together. What the
+ * typing decides, the direction and a font the script needed, stays with the document through
+ * `chooseStyle`, exactly as in a placed text box.
  */
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { captureAddedElement, createActionEntry } from '#editor/model/actionHistory.ts';
@@ -19,9 +21,10 @@ import type { SignMessages } from '#editor/registry/messages.ts';
 import { signUpdateDescription } from '#editor/registry/signLabels.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import type { SignToolAction } from '../../components/SignToolContext.tsx';
+import { chooseStyle } from '../../lib/chooseStyle.ts';
 import { clearFillInput } from '../../lib/fill/fillDom.ts';
 import type { FillSlot, LiveSlot } from '../../lib/fill/fillTypes.ts';
-import { elementForSlot, type SlotElementBase } from '../../lib/fill/slotElement.ts';
+import { elementForSlot, typedSlotElement, type SlotElementBase } from '../../lib/fill/slotElement.ts';
 
 interface UseSlotTypingOptions {
   elements: EditorElement[];
@@ -67,8 +70,7 @@ export function useSlotTyping({ elements, dispatch, baseOf, seedsSize, textArmed
     elementForSlot(slot, text, typingIn(slot)?.base ?? baseOf(slot, 'fill-slot-preview'));
 
   const start = (slot: FillSlot, text: string) => {
-    const base = baseOf(slot, createElementId());
-    const element = elementForSlot(slot, text, base);
+    const { element, change, base } = typedSlotElement(slot, text, baseOf(slot, createElementId()));
     typingRef.current = { slotKey: slot.key, base, element };
     setLive({ slotKey: slot.key, elementId: element.id });
     dispatch({ type: 'ADD_ELEMENT', payload: element });
@@ -79,14 +81,16 @@ export function useSlotTyping({ elements, dispatch, baseOf, seedsSize, textArmed
         elements: [captureAddedElement<EditorElement>(element, elements.length)], group: element.id,
       }),
     });
+    chooseStyle(element, change, dispatch);
   };
 
   const follow = (typing: Typing, slot: FillSlot, text: string) => {
-    const element = elementForSlot(slot, text, typing.base);
+    const { element, change, base } = typedSlotElement(slot, text, typing.base);
     const entry = createUpdateEntry<EditorElement>(typing.element, element, (kind) => signUpdateDescription(t, kind, 'text'), element.id);
-    typingRef.current = { ...typing, element };
+    typingRef.current = { slotKey: slot.key, base, element };
     dispatch({ type: 'UPDATE_ELEMENT', payload: { id: element.id, changes: element } });
     if (entry) dispatch({ type: 'ADD_ACTION_HISTORY', payload: entry });
+    chooseStyle(element, change, dispatch);
   };
 
   const empty = ({ element }: Typing) => {

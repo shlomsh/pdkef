@@ -4,7 +4,7 @@ import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
 import usePdfCoordinates from '#editor-ui/hooks/usePdfCoordinates.ts';
 import { strongTextDirection } from '#editor/text/textDirection.js';
 import { fieldTextInset, textElementLayout } from '#editor/text/textLayout.js';
-import { resolveFontSubstitution } from '#editor/text/fonts.js';
+import { typedTextPatch } from '../../lib/typedText.ts';
 import { getTextFontSupport } from '../../lib/textFontSupport.js';
 import { describeTextFontSupport } from '../textMessages.ts';
 import FontSupportNotice from '../FontSupportNotice.tsx';
@@ -194,26 +194,7 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
     ? (placeholderDirection === 'rtl' ? 'right' : 'left')
     : layout.textAlign;
   const handleInput = (event: Event) => {
-    const text = (event.currentTarget as HTMLTextAreaElement).value;
-    // A new text box starts with the app's neutral default, not a meaningful
-    // typographic decision. Let its first real content select a family that
-    // can be represented, so typing Hebrew (or another supported script) is
-    // uninterrupted. A family selected through the menu is deliberately
-    // different: retain it and let the existing support notice explain any
-    // automatic rendering fallback.
-    if (element.fontFamilyExplicit === false) {
-      const { family } = resolveFontSubstitution(
-        element.fontFamily,
-        text,
-        element.fontWeight || 'normal',
-        element.fontStyle || 'normal',
-      );
-      if (family !== element.fontFamily) {
-        onChange({ text, fontFamily: family });
-        return;
-      }
-    }
-    onChange({ text });
+    onChange(typedTextPatch(element, (event.currentTarget as HTMLTextAreaElement).value));
   };
   // SNG-15: the platform's own next/previous do the hopping (docs/sign-fill-mode.md).
   // Only wired when `fill` is set (see the textarea below), so this is a no-op
