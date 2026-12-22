@@ -75,7 +75,50 @@ function FieldFrame({ box, aimed, focused }: { box: Record<string, string>; aime
   );
 }
 
-export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, label, elementOf, onEnter, onCommit, onLeave }: {
+/**
+ * A comb slot's live cells. It draws the element's own box, not the frame: the digits sit on the
+ * element's own line, which never moves however big the frame around the input has to be.
+ */
+function CombOverlay({ cells, element, font, isRtl, caretIndex, box }: {
+  cells: NonNullable<ReturnType<typeof combLayout>>;
+  element: TextElement;
+  font: ReturnType<typeof textElementLayout>['font'];
+  isRtl: boolean;
+  caretIndex: number | null;
+  box: Record<string, string>;
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      data-comb-overlay
+      className={styles['comb-overlay']}
+      style={{ ...box, fontSize: `${font.fontSize}px`, '--text-pad-em': `${font.paddingEm}em` }}
+    >
+      {/* The committed element's own display shell (TextNode.tsx's
+          `.text-display[data-comb="on"]`), so the cells inherit its
+          line-height, grid and clipping from the one rule that draws the
+          committed comb, never a parallel copy. Without it the cells took
+          the page's inherited line-height (1.6 against 1.05) and every
+          digit sat 0.275em below where it lands on commit (form 101's
+          date of birth and postal code, Shlomi's phone). */}
+      <div className={elementStyles['text-display']} data-comb="on">
+        <CombCells
+          cells={cells}
+          isRtl={isRtl}
+          showGuides={false}
+          visible
+          caretIndex={caretIndex}
+          color={element.color || '#000000'}
+          fontFamily={font.fontFamily}
+          fontWeight={font.fontWeight}
+          fontStyle={font.fontStyle}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, label, elementOf, onEnter, onType, onCommit, onLeave }: {
   slot: FillSlot;
   enterKeyHint: EnterKeyHint;
   /** The droppable look: this slot is what the armed tool's own reach would tap next. */
@@ -87,7 +130,9 @@ export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, 
   elementOf: (text: string) => TextElement;
   /** Enter, without Shift and not composing: move to the next fill input. */
   onEnter: () => void;
-  /** Blurred with a non-blank value: the caller turns this slot into a text element. */
+  /** Every change to the text, trimmed: the caller keeps the document up to date with it (PDK-208). */
+  onType?: (text: string) => void;
+  /** Blurred with a non-blank value: the caller shows the text element in this slot's place. */
   onCommit: (text: string) => void;
   /** Every blur, after onCommit when there was text: the free slot closes on it. */
   onLeave?: () => void;
@@ -206,7 +251,9 @@ export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, 
     : null;
 
   const handleInput = (event: Event) => {
-    setValue((event.currentTarget as HTMLInputElement).value);
+    const typed = (event.currentTarget as HTMLInputElement).value;
+    setValue(typed);
+    onType?.(typed.trim());
   };
 
   // The comb caret (useCombCaret.ts): null while the input has no focus, the
@@ -284,43 +331,7 @@ export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, 
           ...(comb ? {} : { color: element.color }),
         }}
       />
-      {cells && (
-        <div
-          aria-hidden="true"
-          data-comb-overlay
-          className={styles['comb-overlay']}
-          style={{
-            // The overlay draws the element's own box, not the frame: it
-            // paints the comb digits on the element's own line, and that
-            // line never moves regardless of how big the frame around the
-            // input has to be to cover the field.
-            ...fieldBox,
-            fontSize: `${layout.font.fontSize}px`,
-            '--text-pad-em': `${layout.font.paddingEm}em`,
-          }}
-        >
-          {/* The committed element's own display shell (TextNode.tsx's
-              `.text-display[data-comb="on"]`), so the cells inherit its
-              line-height, grid and clipping from the one rule that draws the
-              committed comb, never a parallel copy. Without it the cells took
-              the page's inherited line-height (1.6 against 1.05) and every
-              digit sat 0.275em below where it lands on commit (form 101's
-              date of birth and postal code, Shlomi's phone). */}
-          <div className={elementStyles['text-display']} data-comb="on">
-            <CombCells
-              cells={cells}
-              isRtl={direction === 'rtl'}
-              showGuides={false}
-              visible
-              caretIndex={caretIndex}
-              color={element.color || '#000000'}
-              fontFamily={layout.font.fontFamily}
-              fontWeight={layout.font.fontWeight}
-              fontStyle={layout.font.fontStyle}
-            />
-          </div>
-        </div>
-      )}
+      {cells && <CombOverlay cells={cells} element={element} font={layout.font} isRtl={direction === 'rtl'} caretIndex={caretIndex} box={fieldBox} />}
     </>
   );
 }

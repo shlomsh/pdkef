@@ -6,7 +6,9 @@
  * reading order, so the platform's own next and previous (the arrows above the iOS
  * keyboard, Tab on desktop) do the hopping. An empty spot is a slot, a UI-only input
  * that never enters the editor model. A filled spot is the text element production
- * already renders. A slot becomes an element when it is left with text in it.
+ * already renders. Text typed into a slot is a text element in the model from its first
+ * letter (PDK-208), so autosave and Download have it; the slot's own input stays on
+ * screen in its place until it is left (LiveSlot).
  */
 import type { ComponentChildren } from 'preact';
 import type { TextElement } from '#editor/model/editorModel.ts';
@@ -40,6 +42,16 @@ export interface FillSlot {
   pageIndex: number;
   field: TypableField | null;
   placement: SlotPlacement;
+}
+
+/**
+ * The slot being typed into, and the element its text already is in the model. The input
+ * the person is typing in must not be swapped for another one (the iPhone keyboard would
+ * drop), so until it is left the slot is drawn and its element is not.
+ */
+export interface LiveSlot {
+  slotKey: string;
+  elementId: string;
 }
 
 /** One entry in a page's fill layer: an empty slot, or a text element already placed. */
@@ -151,6 +163,9 @@ export interface FillLayerProps {
   /** Renders a text element exactly as production does (DraggableWrapper and TextNode). */
   renderText: (element: TextElement) => ComponentChildren;
   onEnter: (key: string) => void;
+  /** Every change to a slot's text, trimmed; blank when it was emptied. */
+  onTypeSlot?: (slot: FillSlot, text: string) => void;
+  /** A slot left with text in it. */
   onCommitSlot: (slot: FillSlot, text: string) => void;
   /** The element this slot becomes with `text` in it (elementForSlot), for the live comb layout and direction. */
   slotElementOf: (slot: FillSlot, text: string) => TextElement;

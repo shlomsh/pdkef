@@ -1259,3 +1259,136 @@ describe('PdfWorkspace fill mode: a committed slot is one placement', () => {
     expect(locked.selectedTool).toBe('text');
   });
 });
+
+// PDK-208: autosave, the export and the hand-offs all read the document's elements. Text that
+// only lived in the field's own input until it was left was missing from every one of them.
+describe('PdfWorkspace fill mode: typing in a field reaches the document at once (PDK-208)', () => {
+  const nameField = { pageIndex: 0, left: 10, top: 20, width: 40, height: 4 };
+  const cityField = { pageIndex: 0, left: 10, top: 40, width: 40, height: 4 };
+  const slotSelector = (top: number) => `input[data-fill-key="slot:0:10.00:${top.toFixed(2)}"]`;
+  let host: HTMLDivElement | null = null;
+  let stateRef: { current: SignToolState };
+  let dispatchRef: { current: (action: SignToolAction) => void };
+  afterEach(() => {
+    if (host) { act(() => { render(null, host!); }); document.body.removeChild(host); host = null; }
+  });
+
+  function mountForm(initial: Partial<SignToolState> = {}) {
+    stateRef = { current: testState() };
+    dispatchRef = { current: () => {} };
+    host = mount(
+      <FillContext.Provider value={{ ...FILL_OFF, enabled: true }}>
+        <StatefulWorkspace
+          initialState={testState(initial)}
+          stateRef={stateRef}
+          dispatchRef={dispatchRef}
+          props={{ formRegions: { detection: 'done', combs: [], checkboxes: [], cells: [nameField, cityField], pageDirections: [] } }}
+        />
+      </FillContext.Provider>,
+    );
+  }
+  const slot = (top = 20) => required(host!.querySelector<HTMLInputElement>(slotSelector(top)), `the empty field at ${top}`);
+  const type = (input: HTMLInputElement, text: string) => act(() => {
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const enter = (top = 20) => { const input = slot(top); act(() => { input.focus(); }); return input; };
+  const texts = () => stateRef.current.elements.map((el) => (el as TextElement).text);
+
+  it('has the text while the person is still in the field, trimmed, and follows every letter', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'A');
+    expect(texts()).toEqual(['A']);
+    const revision = stateRef.current.documentRevision;
+    type(input, 'Ann ');
+    expect(texts()).toEqual(['Ann']);
+    expect(stateRef.current.documentRevision).toBeGreaterThan(revision);
+    type(input, 'Ann Lee');
+    expect(texts()).toEqual(['Ann Lee']);
+  });
+
+  it('keeps the same input focused through the first letter, emptying and typing again (the iPhone keyboard)', () => {
+    mountForm();
+    const input = enter();
+    for (const [typed, saved] of [['A', ['A']], ['', []], ['Bo', ['Bo']]] as const) {
+      type(input, typed);
+      expect(texts()).toEqual(saved);
+      expect(slot()).toBe(input);
+      expect(document.activeElement).toBe(input);
+      // Drawn once: the field's own input, never a second copy of the text beside it.
+      expect(host!.querySelectorAll('[data-editor-element]')).toHaveLength(0);
+    }
+  });
+
+  it('leaving the field adds nothing: one element, the one that was being typed', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'Ann');
+    const [typed] = stateRef.current.elements;
+    act(() => { input.blur(); });
+    expect(stateRef.current.elements).toEqual([typed]);
+    expect(host!.querySelectorAll('[data-editor-element]')).toHaveLength(1);
+    expect(host!.querySelector(slotSelector(20))).toBeNull();
+  });
+
+  it('leaving the field right after the last letter, before any render, adds nothing either', () => {
+    mountForm();
+    const input = enter();
+    act(() => {
+      input.value = 'Ann';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.blur();
+    });
+    expect(texts()).toEqual(['Ann']);
+  });
+
+  it('emptying the field leaves nothing behind, not even an Undo step', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'Ann');
+    type(input, '  ');
+    act(() => { input.blur(); });
+    expect(stateRef.current.elements).toEqual([]);
+    expect(stateRef.current.actionHistory).toEqual([]);
+    expect(slot()).toBe(input);
+  });
+
+  it('is one Undo step per field, and Redo brings the whole text back', () => {
+    mountForm();
+    const name = enter(20);
+    for (const typed of ['A', 'An', 'Ann']) type(name, typed);
+    const city = enter(40);
+    for (const typed of ['R', 'Rome']) type(city, typed);
+    act(() => { city.blur(); });
+    expect(stateRef.current.actionHistory).toHaveLength(2);
+
+    act(() => { dispatchRef.current({ type: 'UNDO' }); });
+    expect(texts()).toEqual(['Ann']);
+    act(() => { dispatchRef.current({ type: 'UNDO' }); });
+    expect(texts()).toEqual([]);
+    act(() => { dispatchRef.current({ type: 'REDO' }); });
+    act(() => { dispatchRef.current({ type: 'REDO' }); });
+    expect(texts()).toEqual(['Ann', 'Rome']);
+  });
+
+  it('an Undo that arrives while the field still has focus empties it, and leaving does not bring the text back', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'Ann');
+    act(() => { dispatchRef.current({ type: 'UNDO' }); });
+    expect(texts()).toEqual([]);
+    expect(input.value).toBe('');
+    act(() => { input.blur(); });
+    expect(texts()).toEqual([]);
+  });
+
+  it('leaving a field whose text is already in the document does not count as another edit', () => {
+    mountForm({ carried: { fontSize: 12 } });
+    const input = enter();
+    type(input, 'Ann');
+    const revision = stateRef.current.documentRevision;
+    act(() => { input.blur(); });
+    expect(stateRef.current.documentRevision).toBe(revision); // a file already prepared stays valid
+  });
+});

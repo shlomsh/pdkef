@@ -39,10 +39,10 @@
       "src/tools/sign/PdfSignTool.tsx#PdfSignToolInner": 274,
       "src/tools/sign/components/DraggableWrapper.tsx#DraggableWrapper": 412,
       "src/tools/sign/components/ElementToolbar.tsx#ElementToolbar": 360,
-      "src/tools/sign/components/PdfWorkspace.tsx#PdfWorkspace": 538,
+      "src/tools/sign/components/PdfWorkspace.tsx#PdfWorkspace": 511,
       "src/tools/sign/components/SignToolbar.tsx#SignToolbar": 579,
       "src/tools/sign/components/SignatureDialog.tsx#SignatureDialog": 537,
-      "src/tools/sign/components/fill/FieldSlot.tsx#FieldSlot": 249,
+      "src/tools/sign/components/fill/FieldSlot.tsx#FieldSlot": 217,
       "src/tools/sign/components/nodes/TextNode.tsx#TextNode": 378,
       "src/tools/sign/hooks/fill/useFillTap.ts#useFillTap": 240,
       "src/tools/sign/hooks/useWorkspaceGestures.ts#useWorkspaceGestures": 423,
@@ -85,7 +85,7 @@
       },
       "src/tools/sign/components/PdfWorkspace.tsx": {
         "effects": 1,
-        "hooks": 27
+        "hooks": 25
       },
       "src/tools/sign/components/SignatureDialog.tsx": {
         "effects": 5,

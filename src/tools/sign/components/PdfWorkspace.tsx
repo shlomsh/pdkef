@@ -19,7 +19,6 @@ import { useCommentsView } from '#editor-ui/comments/useCommentsView.tsx';
 import { autoColorChanges, followsPage } from '#editor-ui/whiteout/pageColor.ts';
 import { samplePageColor } from '../lib/whiteoutPageColor.ts';
 import type { EditorElement, EditorElementPatch, TextElement, WhiteoutElement } from '#editor/model/editorModel.ts';
-import { createElementId } from '#editor/model/ids.ts';
 import { orderTypableFields } from '../lib/fieldOrder.ts';
 import { useDocumentStyle, useSignTool } from './SignToolContext.tsx';
 import { chooseStyle } from '../lib/chooseStyle.ts';
@@ -58,12 +57,12 @@ import { useFill } from './fill/FillContext.tsx';
 import FillLayer from './fill/FillLayer.tsx';
 import FocusProxy from './fill/FocusProxy.tsx';
 import useFillTap from '../hooks/fill/useFillTap.ts';
+import { useSlotTyping } from '../hooks/fill/useSlotTyping.ts';
 import { fillToolOf } from '../lib/fill/fillTap.ts';
 import { enterKeyHint } from '../lib/fill/fillOrder.ts';
 import { boxOf, documentFillItems, fillItemIndex, fillItemsByPage, fillReachTargets, slotFramesShown } from '../lib/fill/fillWorkspace.ts';
-import { elementForSlot, type SlotElementBase } from '../lib/fill/slotElement.ts';
 import { fillKeyOf, focusNextFillInput } from '../lib/fill/fillDom.ts';
-import type { FillItem, FillSlot, ReachTarget } from '../lib/fill/fillTypes.ts';
+import type { FillItem, ReachTarget } from '../lib/fill/fillTypes.ts';
 import fillStyles from './fill/fill.module.css';
 import type { PdfWorkspaceProps } from './pdfWorkspaceProps.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
@@ -236,14 +235,26 @@ export default function PdfWorkspace({
     () => (fill.enabled ? orderTypableFields(formRegions.combs, formRegions.cells, directionOfPage) : []),
     [fill.enabled, formRegions, directionOfPage],
   );
+  const { live, slotElementOf, typeInSlot, leaveSlot } = useSlotTyping({
+    elements,
+    dispatch,
+    baseOf: (slot, id) => {
+      const { width: pageWidthPoints, height: pageHeightPoints } = pageSizeOf(slot.pageIndex);
+      return { id, color: style.color ?? DEFAULT_COLOR_BLUE, carried: style, pageDirection: directionOfPage(slot.pageIndex), pageWidthPoints, pageHeightPoints };
+    },
+    seedsSize: style.fontSize === undefined,
+    textArmed: fillTool === 'text',
+    messages: t,
+  });
   const fillItems = useMemo<FillItem[]>(() => (fill.enabled ? documentFillItems({
     order: fieldOrder,
     textElements: elements.filter((el): el is TextElement => el.type === 'text'),
+    live,
     freeAt: fill.freeAt,
     typography: { fontFamily: style.font ?? DEFAULT_FONT_FAMILY, carriedFontSize: style.fontSize ?? null },
     pageSizeOf,
     directionOfPage,
-  }) : []), [fill.enabled, fieldOrder, elements, fill.freeAt, style.font, style.fontSize, pageSizeOf, directionOfPage]);
+  }) : []), [fill.enabled, fieldOrder, elements, live, fill.freeAt, style.font, style.fontSize, pageSizeOf, directionOfPage]);
   const fillPages = useMemo(() => fillItemsByPage(fillItems, numPages), [fillItems, numPages]);
   const reachTargetsByPage = useMemo(() => {
     const byPage = new Map<number, ReachTarget[]>();
@@ -255,46 +266,6 @@ export default function PdfWorkspace({
     return byPage;
   }, [fill.enabled, fillTool, fillItems, fieldOrder, formRegions.checkboxes, pageSizeOf]);
   const enterKeyHintOf = (key: string) => enterKeyHint(fillItemIndex(fillItems, key), fillItems.length);
-
-  // The base elementForSlot needs beyond the slot and its text - shared by
-  // commitSlot (a real id, for the element that actually gets added) and
-  // slotElementOf (a fixed preview id, for the live comb layout and
-  // direction FieldSlot previews before anything is committed).
-  const slotElementBase = useCallback((slot: FillSlot, id: string): SlotElementBase => {
-    const size = pageSizeOf(slot.pageIndex);
-    return {
-      id,
-      color: style.color ?? DEFAULT_COLOR_BLUE,
-      carried: style,
-      pageDirection: directionOfPage(slot.pageIndex),
-      pageWidthPoints: size.width,
-      pageHeightPoints: size.height,
-    };
-  }, [pageSizeOf, style, directionOfPage]);
-
-  // The element this slot would become with `text` in it, for FieldSlot's
-  // live comb layout and direction preview. A fixed id: it never reaches
-  // ADD_ELEMENT, so nothing needs it to be unique.
-  const slotElementOf = useCallback((slot: FillSlot, text: string) =>
-    elementForSlot(slot, text, slotElementBase(slot, 'fill-slot-preview')),
-  [slotElementBase]);
-
-  // A slot left with text in it becomes a text element: one ADD_ELEMENT, one undo
-  // step, built from exactly what handlePageClick places a tap with. Like a tap,
-  // the first placement seeds only the document's size (SIGN-35: seeding is not
-  // choosing, so the font is never seeded).
-  const commitSlot = useCallback((slot: FillSlot, text: string) => {
-    const element = elementForSlot(slot, text, slotElementBase(slot, createElementId()));
-    if (style.fontSize === undefined) dispatch({ type: 'SET_CARRIED', payload: { fontSize: element.fontSize } });
-    dispatch({ type: 'ADD_ELEMENT', payload: element });
-    // Text places once (SIGN-45): a slot commit is that placement, so an armed
-    // Text disarms like handlePageClick's does (a locked one stays). Nothing
-    // armed means a keyboard fill, which has nothing to disarm. Focus is the
-    // keyboard's, so the Enter hop to the next field is unaffected.
-    if (fillTool === 'text') dispatch({ type: 'DISARM_TOOL' });
-    logAction('add', 'ADD_TEXT', slot.pageIndex, t.addedTextBoxDescription, [captureAddedElement(element, elements.length)]);
-    recordAction('fill_field');
-  }, [slotElementBase, style, dispatch, logAction, t, elements.length, fillTool]);
 
   // --- Stable element mutation callbacks (hoisted out of the map loop) ---
   // Hoisted so the map loop does not allocate a closure per element; several
@@ -625,7 +596,8 @@ export default function PdfWorkspace({
                             slotLabel={t.textButton}
                             renderText={(el) => renderElement(el, size)}
                             onEnter={focusNextFillInput}
-                            onCommitSlot={commitSlot}
+                            onTypeSlot={typeInSlot}
+                            onCommitSlot={leaveSlot}
                             slotElementOf={slotElementOf}
                           />
                         </>
