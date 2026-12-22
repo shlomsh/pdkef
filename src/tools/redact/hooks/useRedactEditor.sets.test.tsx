@@ -248,6 +248,7 @@ describe('useRedactEditor: repeated and found sets', () => {
       const m = mount({ numPages: 1, fileBytes, render: true });
       run(m, (e) => e.arming.setTool('delete'));
       expect(m.state().tool.activeStyle).toBe('delete');
+      await waitUntil(() => m.editor().editing.deleteTool.deletableObjects.length > 0);
 
       run(m, (e) => e.editing.deleteTool.markObject(object));
 
