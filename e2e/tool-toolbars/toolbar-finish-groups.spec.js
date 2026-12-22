@@ -46,21 +46,27 @@ const tools = [
   { name: 'Redact', path: '/redact', fixture: 'redact-groups.pdf', starts: ['Find', 'Undo'] },
 ];
 
-for (const tool of tools) {
+async function expectDividersAtEachViewport(page, tool, exportStart) {
+  await page.setViewportSize(VIEWPORTS[0]);
+  await openTool(page, tool.path, tool.fixture);
   for (const viewport of VIEWPORTS) {
-    test(`${tool.name} at ${viewport.width}px: dividers sit before ${tool.starts.join(', ')} and the export group`, async ({ page }) => {
-      await stubSharePresent(page);
+    await test.step(`at ${viewport.width}px`, async () => {
       await page.setViewportSize(viewport);
-      await openTool(page, tool.path, tool.fixture);
-      expect(canon(await dividerNames(page))).toEqual([...tool.starts, 'Share']);
-    });
-
-    test(`${tool.name} at ${viewport.width}px without Share: the export group starts at Download`, async ({ page }) => {
-      await page.setViewportSize(viewport);
-      await openTool(page, tool.path, tool.fixture);
-      expect(canon(await dividerNames(page))).toEqual([...tool.starts, 'Download']);
+      expect(await page.evaluate(() => window.innerWidth), `resized to ${viewport.width}px`).toBe(viewport.width);
+      expect(canon(await dividerNames(page)), `dividers at ${viewport.width}px`).toEqual([...tool.starts, exportStart]);
     });
   }
+}
+
+for (const tool of tools) {
+  test(`${tool.name}: dividers sit before ${tool.starts.join(', ')} and the export group`, async ({ page }) => {
+    await stubSharePresent(page);
+    await expectDividersAtEachViewport(page, tool, 'Share');
+  });
+
+  test(`${tool.name} without Share: the export group starts at Download`, async ({ page }) => {
+    await expectDividersAtEachViewport(page, tool, 'Download');
+  });
 }
 
 // Where a word sits against its icon, measured on real rects.

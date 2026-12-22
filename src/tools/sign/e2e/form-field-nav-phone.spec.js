@@ -128,61 +128,6 @@ function readBarRows(page) {
 }
 
 test.describe('filling a form field on a phone', () => {
-  test('Next and Previous are on the element, not the top card, and on screen', async ({ page }) => {
-    await openWithFixture(page);
-    await tapFirstCellHint(page);
-
-    const bar = elementBar(page);
-    await expect(bar).toBeVisible();
-    await expect(bar.getByRole('button', { name: 'Previous field' })).toBeVisible();
-    await expect(bar.getByRole('button', { name: 'Next field' })).toBeVisible();
-
-    // And not a second copy alongside: the top card's own `fieldNav` is null on
-    // a coarse pointer (SignToolbar.tsx), so `[data-tool-shell]` - the identity
-    // row and the control row, not the pages under them - carries no field-nav
-    // control at all. Matched on the substring, so a relabelled control still
-    // fails this rather than slipping past an exact name.
-    await expect(page.locator('[data-tool-shell]').getByRole('button', { name: /field/i })).toHaveCount(0);
-
-    const geometry = await page.evaluate(() => {
-      const element = document.querySelector('[data-editor-element][data-editor-active]');
-      const rect = (node) => {
-        const r = node.getBoundingClientRect();
-        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
-      };
-      return {
-        element: rect(element),
-        bar: rect(element.querySelector('[data-editor-actions]')),
-        // The layout viewport, which is the 390x844 this file asks for.
-        // Deliberately not `window.innerWidth`: Chromium's mobile emulation
-        // zooms the page out on a transient horizontal overflow, and innerWidth
-        // then reports the zoomed-out visual viewport (measured 489x1057 right
-        // after the disclosure expands the bar in the next test), which would
-        // let this assertion pass for the wrong reason.
-        viewport: {
-          width: document.documentElement.clientWidth,
-          height: document.documentElement.clientHeight,
-        },
-      };
-    });
-
-    // The whole point of the ticket: on a phone the old copies were above the
-    // top of the screen. Every button of this one is fully within it.
-    for (const button of await readButtons(page)) {
-      expect(button.left, `${button.label} left`).toBeGreaterThanOrEqual(0);
-      expect(button.top, `${button.label} top`).toBeGreaterThanOrEqual(0);
-      expect(button.right, `${button.label} right`).toBeLessThanOrEqual(geometry.viewport.width);
-      expect(button.bottom, `${button.label} bottom`).toBeLessThanOrEqual(geometry.viewport.height);
-    }
-
-    // They are on screen *because* they hang off the element: the bar's bottom
-    // edge sits just above the element's top, at Floating UI's own offset,
-    // rather than at a sticky card's coordinates. That is the property an
-    // on-screen keyboard cannot take away.
-    expect(geometry.bar.bottom).toBeLessThanOrEqual(geometry.element.top + ANCHOR_SLACK_PX);
-    expect(geometry.element.top - geometry.bar.bottom).toBeLessThan(HIT_TARGET_PX);
-  });
-
   test('the bar is one row while typing, and the disclosure expands it', async ({ page }) => {
     await openWithFixture(page);
     await tapFirstCellHint(page);
@@ -214,144 +159,199 @@ test.describe('filling a form field on a phone', () => {
     expect(expanded.height).toBeGreaterThanOrEqual(compact.height + compact.rowHeight + compact.rowGap - 1);
   });
 
-  test('wrapped rows keep whole 44px hit boxes that do not overlap each other', async ({ page }) => {
+  test('the field bar hangs off the element, moves with Next, and wraps without collisions', async ({ page }) => {
     await openWithFixture(page);
     await tapFirstCellHint(page);
-    const bar = elementBar(page);
-    // The expanded state is the wrapped, multi-row case the row-gap fix
-    // targets; the compact one has nothing to collide with.
-    await bar.getByRole('button', { name: 'Formatting options' }).click();
-    await expect(bar.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
 
-    const buttons = await readButtons(page);
-    const hit = buttons.map((button) => ({
-      label: button.label,
-      left: button.left - HIT_INSET_PX,
-      right: button.right + HIT_INSET_PX,
-      top: button.top - HIT_INSET_PX,
-      bottom: button.bottom + HIT_INSET_PX,
-    }));
+    await test.step('Next and Previous are on the element, not the top card, and on screen', async () => {
+      const bar = elementBar(page);
+      await expect(bar).toBeVisible();
+      await expect(bar.getByRole('button', { name: 'Previous field' })).toBeVisible();
+      await expect(bar.getByRole('button', { name: 'Next field' })).toBeVisible();
 
-    // Still 44px, for every control - the row gap had to make room for the hit
-    // box, not the hit box shrink to fit the row.
-    for (const box of hit) {
-      expect(box.bottom - box.top, `${box.label} hit height`).toBe(HIT_TARGET_PX);
-      expect(box.right - box.left, `${box.label} hit width`).toBeGreaterThanOrEqual(HIT_TARGET_PX);
-    }
+      // And not a second copy alongside: the top card's own `fieldNav` is null on
+      // a coarse pointer (SignToolbar.tsx), so `[data-tool-shell]` - the identity
+      // row and the control row, not the pages under them - carries no field-nav
+      // control at all. Matched on the substring, so a relabelled control still
+      // fails this rather than slipping past an exact name.
+      await expect(page.locator('[data-tool-shell]').getByRole('button', { name: /field/i })).toHaveCount(0);
 
-    // If the expanded bar ever stops wrapping at 390px, this guard has stopped
-    // guarding anything, so say so here rather than passing vacuously.
-    const rows = [...new Set(buttons.map((button) => Math.round(button.top)))].sort((a, b) => a - b);
-    expect(rows.length).toBeGreaterThanOrEqual(2);
+      const geometry = await page.evaluate(() => {
+        const element = document.querySelector('[data-editor-element][data-editor-active]');
+        const rect = (node) => {
+          const r = node.getBoundingClientRect();
+          return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+        };
+        return {
+          element: rect(element),
+          bar: rect(element.querySelector('[data-editor-actions]')),
+          // The layout viewport, which is the 390x844 this file asks for.
+          // Deliberately not `window.innerWidth`: Chromium's mobile emulation
+          // zooms the page out on a transient horizontal overflow, and innerWidth
+          // then reports the zoomed-out visual viewport (measured 489x1057 right
+          // after the disclosure expands the bar, as in the step below), which would
+          // let this assertion pass for the wrong reason.
+          viewport: {
+            width: document.documentElement.clientWidth,
+            height: document.documentElement.clientHeight,
+          },
+        };
+      });
 
-    // The MOBI-16 hazard exactly: before the fix the row pitch was the 28px
-    // button plus the bar's 4px gap = 32px, so two rows' 44px hit boxes
-    // overlapped vertically by 12px, with Delete sitting in the second row. No
-    // pair of buttons on different rows may have intersecting hit boxes.
-    for (let i = 0; i < hit.length; i += 1) {
-      for (let j = i + 1; j < hit.length; j += 1) {
-        if (Math.round(buttons[i].top) === Math.round(buttons[j].top)) continue;
-        const overlapX = Math.min(hit[i].right, hit[j].right) - Math.max(hit[i].left, hit[j].left);
-        const overlapY = Math.min(hit[i].bottom, hit[j].bottom) - Math.max(hit[i].top, hit[j].top);
-        expect(
-          overlapX <= 0 || overlapY <= 0,
-          `${hit[i].label} and ${hit[j].label} overlap by ${overlapX.toFixed(2)}x${overlapY.toFixed(2)}px`,
-        ).toBe(true);
+      // The whole point of the ticket: on a phone the old copies were above the
+      // top of the screen. Every button of this one is fully within it.
+      for (const button of await readButtons(page)) {
+        expect(button.left, `${button.label} left`).toBeGreaterThanOrEqual(0);
+        expect(button.top, `${button.label} top`).toBeGreaterThanOrEqual(0);
+        expect(button.right, `${button.label} right`).toBeLessThanOrEqual(geometry.viewport.width);
+        expect(button.bottom, `${button.label} bottom`).toBeLessThanOrEqual(geometry.viewport.height);
       }
-    }
 
-    // The same thing stated as the rule that produces it, so a failure names
-    // the cause and not only the symptom: consecutive rows are a full hit box
-    // apart (28px button + 16px row-gap = 44px pitch).
-    for (let i = 1; i < rows.length; i += 1) {
-      expect(rows[i] - rows[i - 1], `row ${i} pitch`).toBeGreaterThanOrEqual(HIT_TARGET_PX);
-    }
+      // They are on screen *because* they hang off the element: the bar's bottom
+      // edge sits just above the element's top, at Floating UI's own offset,
+      // rather than at a sticky card's coordinates. That is the property an
+      // on-screen keyboard cannot take away.
+      expect(geometry.bar.bottom).toBeLessThanOrEqual(geometry.element.top + ANCHOR_SLACK_PX);
+      expect(geometry.element.top - geometry.bar.bottom).toBeLessThan(HIT_TARGET_PX);
+    });
 
-    // Deliberately NOT asserted here, and not something this change introduced:
-    // two buttons side by side *within* a row of the EXPANDED bar are 4px
-    // apart, so their hit boxes still overlap horizontally by 12px. Measured
-    // 2026-09-22: 4 such pairs, each 12.0 x 44.0px - the disclosure and the
-    // font trigger, the two font-size buttons, Bold and Italic, and
-    // Duplicate/Delete. Buttons either side of a `.divider` are 17px apart and
-    // do not overlap. Cross-row pairs: none, which is what the row gap bought
-    // and what the assertions above hold.
-    // Closing it means a 16px column gap across the whole bar, which pushes the
-    // expanded set to a third row over the document - the cost MOBI-16 existed
-    // to remove - so it is its own ticket, MOBI-20, and not a silent omission.
-    // The compact bar, which is the state a phone fills a form in, has no
-    // overlapping pair at all; the test below is what holds that.
-  });
+    // The compact bar is the one MOBI-16 is actually about, and unlike the
+    // expanded set it is small enough to space properly, so it gets the whole
+    // acceptance line: no two 44px hit boxes intersect, in either axis, at all.
+    await test.step('the compact bar has no overlapping hit boxes at all', async () => {
+      const buttons = await readButtons(page);
+      expect(buttons).toHaveLength(3);
+      const hit = buttons.map((button) => ({
+        label: button.label,
+        left: button.left - HIT_INSET_PX,
+        right: button.right + HIT_INSET_PX,
+        top: button.top - HIT_INSET_PX,
+        bottom: button.bottom + HIT_INSET_PX,
+      }));
 
-  // The compact bar is the one MOBI-16 is actually about, and unlike the
-  // expanded set it is small enough to space properly, so it gets the whole
-  // acceptance line: no two 44px hit boxes intersect, in either axis, at all.
-  test('the compact bar has no overlapping hit boxes at all', async ({ page }) => {
-    await openWithFixture(page);
-    await tapFirstCellHint(page);
-
-    const buttons = await readButtons(page);
-    expect(buttons).toHaveLength(3);
-    const hit = buttons.map((button) => ({
-      label: button.label,
-      left: button.left - HIT_INSET_PX,
-      right: button.right + HIT_INSET_PX,
-      top: button.top - HIT_INSET_PX,
-      bottom: button.bottom + HIT_INSET_PX,
-    }));
-
-    for (let i = 0; i < hit.length; i += 1) {
-      for (let j = i + 1; j < hit.length; j += 1) {
-        const overlapX = Math.min(hit[i].right, hit[j].right) - Math.max(hit[i].left, hit[j].left);
-        const overlapY = Math.min(hit[i].bottom, hit[j].bottom) - Math.max(hit[i].top, hit[j].top);
-        expect(
-          overlapX <= 0 || overlapY <= 0,
-          `${hit[i].label} and ${hit[j].label} overlap by ${overlapX.toFixed(2)}x${overlapY.toFixed(2)}px`,
-        ).toBe(true);
+      for (let i = 0; i < hit.length; i += 1) {
+        for (let j = i + 1; j < hit.length; j += 1) {
+          const overlapX = Math.min(hit[i].right, hit[j].right) - Math.max(hit[i].left, hit[j].left);
+          const overlapY = Math.min(hit[i].bottom, hit[j].bottom) - Math.max(hit[i].top, hit[j].top);
+          expect(
+            overlapX <= 0 || overlapY <= 0,
+            `${hit[i].label} and ${hit[j].label} overlap by ${overlapX.toFixed(2)}x${overlapY.toFixed(2)}px`,
+          ).toBe(true);
+        }
       }
-    }
 
-    // Previous and Next are the pair a mis-tap costs most on: the wrong one
-    // walks the form backwards. 28px button + 16px gap = a 44px pitch, so they
-    // meet at exactly zero rather than 12px inside each other.
-    const [previous, next] = buttons;
-    expect(next.left - previous.right, 'Previous/Next gap').toBeGreaterThanOrEqual(2 * HIT_INSET_PX);
-  });
+      // Previous and Next are the pair a mis-tap costs most on: the wrong one
+      // walks the form backwards. 28px button + 16px gap = a 44px pitch, so they
+      // meet at exactly zero rather than 12px inside each other.
+      const [previous, next] = buttons;
+      expect(next.left - previous.right, 'Previous/Next gap').toBeGreaterThanOrEqual(2 * HIT_INSET_PX);
+    });
 
-  test('Next still moves to another field from the element toolbar', async ({ page }) => {
-    await openWithFixture(page);
-    await tapFirstCellHint(page);
+    await test.step('Next moves to another field from the element toolbar, and the new box takes typing', async () => {
+      await activeElement(page).locator('[data-editor-text-input]').fill('Shlomi');
 
-    await activeElement(page).locator('[data-editor-text-input]').fill('Shlomi');
+      const first = await activeElement(page).evaluate((node) => ({
+        id: node.getAttribute('data-editor-element-id'),
+        top: node.getBoundingClientRect().top,
+        left: node.getBoundingClientRect().left,
+      }));
 
-    const first = await activeElement(page).evaluate((node) => ({
-      id: node.getAttribute('data-editor-element-id'),
-      top: node.getBoundingClientRect().top,
-      left: node.getBoundingClientRect().left,
-    }));
+      const next = elementBar(page).getByRole('button', { name: 'Next field' });
+      await expect(next).toBeEnabled();
+      await next.click();
 
-    const next = elementBar(page).getByRole('button', { name: 'Next field' });
-    await expect(next).toBeEnabled();
-    await next.click();
+      // A different element is the active one now: Next either selects the box
+      // already sitting on the following field or creates one there
+      // (useFieldNavigation's goTo), and either way the identity changes.
+      await expect(activeElement(page)).toHaveCount(1);
+      await expect(activeElement(page)).not.toHaveAttribute('data-editor-element-id', first.id);
 
-    // A different element is the active one now: Next either selects the box
-    // already sitting on the following field or creates one there
-    // (useFieldNavigation's goTo), and either way the identity changes.
-    await expect(activeElement(page)).toHaveCount(1);
-    await expect(activeElement(page)).not.toHaveAttribute('data-editor-element-id', first.id);
+      // And it is somewhere else on the page, not the same field under a new id.
+      // The text just typed stays on the field it was typed into.
+      const second = await activeElement(page).evaluate((node) => ({
+        top: node.getBoundingClientRect().top,
+        left: node.getBoundingClientRect().left,
+      }));
+      expect(Math.abs(second.top - first.top) + Math.abs(second.left - first.left)).toBeGreaterThan(1);
+      await expect(page.locator(`[data-editor-element-id="${first.id}"] [data-editor-text-input]`)).toHaveValue('Shlomi');
 
-    // And it is somewhere else on the page, not the same field under a new id.
-    // The text just typed stays on the field it was typed into.
-    const second = await activeElement(page).evaluate((node) => ({
-      top: node.getBoundingClientRect().top,
-      left: node.getBoundingClientRect().left,
-    }));
-    expect(Math.abs(second.top - first.top) + Math.abs(second.left - first.left)).toBeGreaterThan(1);
-    await expect(page.locator(`[data-editor-element-id="${first.id}"] [data-editor-text-input]`)).toHaveValue('Shlomi');
+      // The bar came with it: the control is on the newly active element, and
+      // the newly active element's bar is a compact one row again.
+      await expect(elementBar(page).getByRole('button', { name: 'Next field' })).toBeVisible();
+      const moved = await readBarRows(page);
+      expect(moved.height).toBeCloseTo(moved.oneRow, 1);
 
-    // The bar came with it: the control is on the newly active element, and
-    // the newly active element's bar is a compact one row again.
-    await expect(elementBar(page).getByRole('button', { name: 'Next field' })).toBeVisible();
-    const moved = await readBarRows(page);
-    expect(moved.height).toBeCloseTo(moved.oneRow, 1);
+      // The newly active field is itself in an edit session: its textarea takes typing.
+      await expect(elementBar(page).getByRole('button', { name: 'Previous field' })).toBeVisible();
+      const input = activeElement(page).locator('[data-editor-text-input]');
+      await input.fill('Shlomi');
+      await expect(input).toHaveValue('Shlomi');
+    });
+
+    await test.step('wrapped rows keep whole 44px hit boxes that do not overlap each other', async () => {
+      const bar = elementBar(page);
+      // The expanded state is the wrapped, multi-row case the row-gap fix
+      // targets; the compact one has nothing to collide with.
+      await bar.getByRole('button', { name: 'Formatting options' }).click();
+      await expect(bar.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
+
+      const buttons = await readButtons(page);
+      const hit = buttons.map((button) => ({
+        label: button.label,
+        left: button.left - HIT_INSET_PX,
+        right: button.right + HIT_INSET_PX,
+        top: button.top - HIT_INSET_PX,
+        bottom: button.bottom + HIT_INSET_PX,
+      }));
+
+      // Still 44px, for every control - the row gap had to make room for the hit
+      // box, not the hit box shrink to fit the row.
+      for (const box of hit) {
+        expect(box.bottom - box.top, `${box.label} hit height`).toBe(HIT_TARGET_PX);
+        expect(box.right - box.left, `${box.label} hit width`).toBeGreaterThanOrEqual(HIT_TARGET_PX);
+      }
+
+      // If the expanded bar ever stops wrapping at 390px, this guard has stopped
+      // guarding anything, so say so here rather than passing vacuously.
+      const rows = [...new Set(buttons.map((button) => Math.round(button.top)))].sort((a, b) => a - b);
+      expect(rows.length).toBeGreaterThanOrEqual(2);
+
+      // The MOBI-16 hazard exactly: before the fix the row pitch was the 28px
+      // button plus the bar's 4px gap = 32px, so two rows' 44px hit boxes
+      // overlapped vertically by 12px, with Delete sitting in the second row. No
+      // pair of buttons on different rows may have intersecting hit boxes.
+      for (let i = 0; i < hit.length; i += 1) {
+        for (let j = i + 1; j < hit.length; j += 1) {
+          if (Math.round(buttons[i].top) === Math.round(buttons[j].top)) continue;
+          const overlapX = Math.min(hit[i].right, hit[j].right) - Math.max(hit[i].left, hit[j].left);
+          const overlapY = Math.min(hit[i].bottom, hit[j].bottom) - Math.max(hit[i].top, hit[j].top);
+          expect(
+            overlapX <= 0 || overlapY <= 0,
+            `${hit[i].label} and ${hit[j].label} overlap by ${overlapX.toFixed(2)}x${overlapY.toFixed(2)}px`,
+          ).toBe(true);
+        }
+      }
+
+      // The same thing stated as the rule that produces it, so a failure names
+      // the cause and not only the symptom: consecutive rows are a full hit box
+      // apart (28px button + 16px row-gap = 44px pitch).
+      for (let i = 1; i < rows.length; i += 1) {
+        expect(rows[i] - rows[i - 1], `row ${i} pitch`).toBeGreaterThanOrEqual(HIT_TARGET_PX);
+      }
+
+      // Deliberately NOT asserted here, and not something this change introduced:
+      // two buttons side by side *within* a row of the EXPANDED bar are 4px
+      // apart, so their hit boxes still overlap horizontally by 12px. Measured
+      // 2026-09-22: 4 such pairs, each 12.0 x 44.0px - the disclosure and the
+      // font trigger, the two font-size buttons, Bold and Italic, and
+      // Duplicate/Delete. Buttons either side of a `.divider` are 17px apart and
+      // do not overlap. Cross-row pairs: none, which is what the row gap bought
+      // and what the assertions above hold.
+      // Closing it means a 16px column gap across the whole bar, which pushes the
+      // expanded set to a third row over the document - the cost MOBI-16 existed
+      // to remove - so it is its own ticket, MOBI-20, and not a silent omission.
+      // The compact bar, which is the state a phone fills a form in, has no
+      // overlapping pair at all; the compact-bar step above is what holds that.
+    });
   });
 });

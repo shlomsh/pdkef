@@ -115,61 +115,65 @@ function expectHandlesNearBox(handles, elementBox) {
   expect(tooFar, `Handles more than ${MAX_BOX_GAP_PX}px from the element:\n${tooFar.join('\n')}`).toEqual([]);
 }
 
-test('a text box\'s resize handles never overlap, however short the field is', async ({ page }) => {
+test('resize handles never overlap, on a short text box or a tiny mark', async ({ page }) => {
   await openWithFixture(page);
-  const textTool = page
-    .getByRole('toolbar', { name: 'PDF annotations' })
-    .getByRole('button', { name: 'Text', exact: true });
-  if ((await textTool.getAttribute('aria-pressed')) !== 'true') await textTool.click();
-  await expect(page.locator('[class*="field-hint-cell"]').first()).toBeVisible();
 
-  // The widest cell hint on this fixture's shortest row - the same one the
-  // original bug screenshot showed, and short enough (measured ~8px tall at
-  // this viewport) that the fixed-geometry handles fully overlapped.
-  const hints = page.locator('[class*="field-hint-cell"]');
-  const count = await hints.count();
-  let best = null;
-  for (let i = 0; i < count; i += 1) {
-    const box = await hints.nth(i).boundingBox();
-    if (box && (!best || box.width > best.box.width)) best = { hint: hints.nth(i), box };
-  }
-  await best.hint.click({ position: { x: best.box.width / 2, y: best.box.height / 2 }, force: true });
+  // The mark goes first: with the text box first, the checkbox tap placed no mark
+  // and the text box stayed the active element.
+  await test.step('a mark\'s resize handles never overlap, however small the checkbox is', async () => {
+    const markTool = page
+      .getByRole('toolbar', { name: 'PDF annotations' })
+      .getByRole('button', { name: 'Mark', exact: true });
+    if ((await markTool.getAttribute('aria-pressed')) !== 'true') await markTool.click();
+    await expect(page.locator('[class*="field-hint-checkbox"]').first()).toBeVisible();
 
-  const element = page.locator('[data-editor-element][data-editor-active]');
-  const elementBox = await element.boundingBox();
-  // Confirms this run is actually exercising the short-field case the fix
-  // targets, not a coincidentally tall one that would pass for free.
-  expect(elementBox.height).toBeLessThan(20);
+    // A real detected checkbox, not a freshly placed mark from the toolbar
+    // (which defaults to a comfortably usable size) - tapping the hint sizes
+    // the placed mark to the print itself, the case that overlapped.
+    const hint = page.locator('[class*="field-hint-checkbox"]').first();
+    const hintBox = await hint.boundingBox();
+    await hint.click({ position: { x: hintBox.width / 2, y: hintBox.height / 2 }, force: true });
 
-  const handles = await readHandles(element);
-  expect(handles.length).toBe(6);
-  expectNoOverlap(handles);
-});
+    const element = page.locator('[data-editor-element][data-editor-active]');
+    const elementBox = await element.boundingBox();
+    // Confirms this run is actually exercising the tiny-checkbox case the fix
+    // targets: the real fixture measured 4.28x4.28px at this viewport.
+    expect(elementBox.width).toBeLessThan(10);
+    expect(elementBox.height).toBeLessThan(10);
 
-test('a mark\'s resize handles never overlap, however small the checkbox is', async ({ page }) => {
-  await openWithFixture(page);
-  const markTool = page
-    .getByRole('toolbar', { name: 'PDF annotations' })
-    .getByRole('button', { name: 'Mark', exact: true });
-  if ((await markTool.getAttribute('aria-pressed')) !== 'true') await markTool.click();
-  await expect(page.locator('[class*="field-hint-checkbox"]').first()).toBeVisible();
+    const handles = await readHandles(element);
+    expect(handles.length).toBe(4);
+    expectNoOverlap(handles);
+    expectHandlesNearBox(handles, elementBox);
+  });
 
-  // A real detected checkbox, not a freshly placed mark from the toolbar
-  // (which defaults to a comfortably usable size) - tapping the hint sizes
-  // the placed mark to the print itself, the case that overlapped.
-  const hint = page.locator('[class*="field-hint-checkbox"]').first();
-  const hintBox = await hint.boundingBox();
-  await hint.click({ position: { x: hintBox.width / 2, y: hintBox.height / 2 }, force: true });
+  await test.step('a text box\'s resize handles never overlap, however short the field is', async () => {
+    const textTool = page
+      .getByRole('toolbar', { name: 'PDF annotations' })
+      .getByRole('button', { name: 'Text', exact: true });
+    if ((await textTool.getAttribute('aria-pressed')) !== 'true') await textTool.click();
+    await expect(page.locator('[class*="field-hint-cell"]').first()).toBeVisible();
 
-  const element = page.locator('[data-editor-element][data-editor-active]');
-  const elementBox = await element.boundingBox();
-  // Confirms this run is actually exercising the tiny-checkbox case the fix
-  // targets: the real fixture measured 4.28x4.28px at this viewport.
-  expect(elementBox.width).toBeLessThan(10);
-  expect(elementBox.height).toBeLessThan(10);
+    // The widest cell hint on this fixture's shortest row - the same one the
+    // original bug screenshot showed, and short enough (measured ~8px tall at
+    // this viewport) that the fixed-geometry handles fully overlapped.
+    const hints = page.locator('[class*="field-hint-cell"]');
+    const count = await hints.count();
+    let best = null;
+    for (let i = 0; i < count; i += 1) {
+      const box = await hints.nth(i).boundingBox();
+      if (box && (!best || box.width > best.box.width)) best = { hint: hints.nth(i), box };
+    }
+    await best.hint.click({ position: { x: best.box.width / 2, y: best.box.height / 2 }, force: true });
 
-  const handles = await readHandles(element);
-  expect(handles.length).toBe(4);
-  expectNoOverlap(handles);
-  expectHandlesNearBox(handles, elementBox);
+    const element = page.locator('[data-editor-element][data-editor-active]');
+    const elementBox = await element.boundingBox();
+    // Confirms this run is actually exercising the short-field case the fix
+    // targets, not a coincidentally tall one that would pass for free.
+    expect(elementBox.height).toBeLessThan(20);
+
+    const handles = await readHandles(element);
+    expect(handles.length).toBe(6);
+    expectNoOverlap(handles);
+  });
 });

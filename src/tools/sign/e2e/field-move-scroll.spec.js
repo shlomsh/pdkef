@@ -43,12 +43,8 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
  * press from the same position dispatched as a DOM `click()` is one smooth
  * monotonic `scrollBy(-928.5)` and nothing else.
  *
- * So: the first test presses the button through Playwright, having first
- * asserted the button is comfortably on screen so no actionability scroll can
- * fire - which is also the real case, since the control hangs off the element
- * the person is looking at (MOBI-16). The second test, which is the long move
- * the report describes, starts deliberately scrolled away and therefore has to
- * dispatch the press in-page, or the driver would scroll the page itself and
+ * So: the long move the report describes starts deliberately scrolled away and
+ * dispatches the press in-page, or the driver would scroll the page itself and
  * the measurement would be of Playwright.
  */
 
@@ -167,7 +163,7 @@ async function traceScroll(page, press, settleMs = 1200) {
   }, KEYBOARD_BAND_PX);
 }
 
-/** The assertions both moves share: one scroll, and a landing the keyboard
+/** What a move has to show: one scroll, and a landing the keyboard
  * does not cover. */
 function expectOneMoveIntoTheBand(trace) {
   expect(
@@ -191,28 +187,6 @@ function expectOneMoveIntoTheBand(trace) {
 }
 
 test.describe('a field move scrolls once', () => {
-  test('Next is one monotonic scroll that lands the field in the visible band', async ({ page }) => {
-    await openWithFixture(page);
-    await tapFirstCellHint(page);
-    await activeElement(page).locator('[data-editor-text-input]').fill('Shlomi');
-    await fakeKeyboard(page, KEYBOARD_BAND_PX);
-
-    const next = elementBar(page).getByRole('button', { name: 'Next field' });
-    await expect(next).toBeEnabled();
-
-    // The press must not itself scroll, or the trace is of Playwright (see the
-    // module doc). Fully on screen with room to spare means the driver's
-    // actionability scroll is a no-op.
-    const button = await next.boundingBox();
-    const viewport = page.viewportSize();
-    expect(button.y, 'Next button top on screen').toBeGreaterThan(8);
-    expect(button.y + button.height, 'Next button bottom on screen')
-      .toBeLessThan(viewport.height - 8);
-
-    const trace = await traceScroll(page, () => next.click());
-    expectOneMoveIntoTheBand(trace);
-  });
-
   // Full screen is a different scroller. `.workspace` scrolls there, not the
   // page, and on an iPhone full screen is ALWAYS that pseudo-fullscreen: Safari
   // has no element `requestFullscreen`, so PdfSignTool falls back to it. A move
@@ -285,6 +259,7 @@ test.describe('a field move scrolls once', () => {
     await page.evaluate(() => { window.scrollTo(0, 1400); });
     await expect.poll(() => page.evaluate(() => Math.round(window.scrollY) === Math.round(Math.min(1400, document.scrollingElement.scrollHeight - window.innerHeight)))).toBe(true);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await expect(elementBar(page).getByRole('button', { name: 'Next field' })).toBeEnabled();
 
     const trace = await traceScroll(page, () => page.evaluate(() => {
       document.querySelector(

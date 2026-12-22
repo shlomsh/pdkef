@@ -72,24 +72,23 @@ for (const [label, profile] of PROFILES) {
     test.use(profile);
     const isTouch = !!profile.hasTouch;
 
-    test('a fresh document shows Text unpressed; a tap on blank page or a fill line makes no text', async ({ page }) => {
-      await openFillMode(page);
-      await expect(textButton(page)).toHaveAttribute('aria-pressed', 'false');
-      const before = await elementCount(page);
-
-      const spot = await blankSpot(page);
-      if (isTouch) await tapOnce(page, spot);
-      else await page.mouse.click(spot.x, spot.y);
-      await press(page, page.locator('[data-fill-input]').first(), isTouch);
-
-      expect(await elementCount(page)).toBe(before);
-      expect(await typingInProgress(page)).toBe(false);
-      await expect(textButton(page)).toHaveAttribute('aria-pressed', 'false');
-    });
-
-    test('Text arms and the same tap on the fill line types there; pressing Text again disarms', async ({ page }) => {
+    test('nothing is armed at first; Text arms and the same tap on the fill line types there; pressing Text again disarms', async ({ page }) => {
       await openFillMode(page);
       const line = page.locator('[data-fill-input]').first();
+
+      await test.step('a tap on blank page or a fill line makes no text', async () => {
+        await expect(textButton(page)).toHaveAttribute('aria-pressed', 'false');
+        const untouched = await elementCount(page);
+
+        const spot = await blankSpot(page);
+        if (isTouch) await tapOnce(page, spot);
+        else await page.mouse.click(spot.x, spot.y);
+        await press(page, line, isTouch);
+
+        expect(await elementCount(page)).toBe(untouched);
+        expect(await typingInProgress(page)).toBe(false);
+        await expect(textButton(page)).toHaveAttribute('aria-pressed', 'false');
+      });
       const before = await elementCount(page);
 
       await textButton(page).click();

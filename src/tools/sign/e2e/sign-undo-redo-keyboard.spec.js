@@ -113,7 +113,7 @@ function closeEnough(a, b) {
 }
 
 test.describe('Sign editor keyboard undo/redo', () => {
-  test('redo restores a placed element at the same rect and the same stacking position', async ({ page }) => {
+  test('redo restores placed elements at the same rect and stacking position, and a drag-move', async ({ page }) => {
     await openSignTool(page);
 
     // Three separate placements, each its own history entry, so redo has to
@@ -147,40 +147,39 @@ test.describe('Sign editor keyboard undo/redo', () => {
     closeEnough(cAfterRedo, c.rect);
     const aStillThere = await measureRelative(page, a.id);
     closeEnough(aStillThere, a.rect);
-  });
 
-  test('undoing a drag-move restores the pre-drag position, then redo moves it again', async ({ page }) => {
-    await openSignTool(page);
+    await test.step('undoing a drag-move restores the pre-drag position, then redo moves it again', async () => {
+      // The mark dragged is the top one of the three already placed.
+      const placed = c;
 
-    const placed = await addSymbol(page, 0.4, 0.4);
+      // Drag it to a clearly different spot, the same mouse-driven pattern
+      // sign-editor.spec.js uses to move a placed whiteout box (move to the
+      // element's centre, down, move to the target, up).
+      const locator = page.locator(`[data-editor-element-id="${placed.id}"]`);
+      const box = await locator.boundingBox();
+      if (!box) throw new Error('placed element has no bounding box');
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 60);
+      await page.mouse.up();
 
-    // Drag it to a clearly different spot, the same mouse-driven pattern
-    // sign-editor.spec.js uses to move a placed whiteout box (move to the
-    // element's centre, down, move to the target, up).
-    const locator = page.locator(`[data-editor-element-id="${placed.id}"]`);
-    const box = await locator.boundingBox();
-    if (!box) throw new Error('placed element has no bounding box');
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2 + 90, box.y + box.height / 2 + 60);
-    await page.mouse.up();
+      const moved = await measureRelative(page, placed.id);
+      expect(Math.abs(moved.left - placed.rect.left)).toBeGreaterThan(40);
+      expect(Math.abs(moved.top - placed.rect.top)).toBeGreaterThan(40);
+      await expect(page.locator('[data-editor-element-id]')).toHaveCount(3);
 
-    const moved = await measureRelative(page, placed.id);
-    expect(Math.abs(moved.left - placed.rect.left)).toBeGreaterThan(40);
-    expect(Math.abs(moved.top - placed.rect.top)).toBeGreaterThan(40);
-    await expect(page.locator('[data-editor-element-id]')).toHaveCount(1);
+      // Nothing here ever focuses a textarea (Mark has none), so the mouse
+      // drag above leaves focus on the page and the keyboard shortcut listener
+      // stays live for this real Cmd/Ctrl+Z.
+      await page.keyboard.press(`${MODIFIER}+z`);
+      await expect(page.locator('[data-editor-element-id]')).toHaveCount(3);
+      // The keypress returns before the re-render, so poll the position rather
+      // than measuring once.
+      await expect.poll(() => distanceFrom(page, placed.id, placed.rect)).toBeLessThan(1);
 
-    // Nothing here ever focuses a textarea (Mark has none), so the mouse
-    // drag above leaves focus on the page and the keyboard shortcut listener
-    // stays live for this real Cmd/Ctrl+Z.
-    await page.keyboard.press(`${MODIFIER}+z`);
-    await expect(page.locator('[data-editor-element-id]')).toHaveCount(1);
-    // The keypress returns before the re-render, so poll the position rather
-    // than measuring once.
-    await expect.poll(() => distanceFrom(page, placed.id, placed.rect)).toBeLessThan(1);
-
-    await page.keyboard.press(`Shift+${MODIFIER}+z`);
-    await expect(page.locator('[data-editor-element-id]')).toHaveCount(1);
-    await expect.poll(() => distanceFrom(page, placed.id, moved)).toBeLessThan(1);
+      await page.keyboard.press(`Shift+${MODIFIER}+z`);
+      await expect(page.locator('[data-editor-element-id]')).toHaveCount(3);
+      await expect.poll(() => distanceFrom(page, placed.id, moved)).toBeLessThan(1);
+    });
   });
 });

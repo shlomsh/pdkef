@@ -112,27 +112,4 @@ test.describe('Sign per-element toolbar on a phone (MOBI-16)', () => {
     await expect(actions.getByRole('button', { name: 'Previous field' })).toBeVisible();
     await expect(actions.getByRole('button', { name: 'B', exact: true })).toHaveCount(0);
   });
-
-  test('Next steps to the next field and keeps the compact bar, without losing the caret session', async ({ page }) => {
-    await openWithFixture(page);
-    // First hint in DOM order, not the widest: 81 fields are detected on this
-    // page, and the widest one (used by the sibling test above, which never
-    // taps Next) can land at the end of the fill order with nowhere to go.
-    const hint = page.locator('[class*="field-hint-cell"]').first();
-    const cell = await hint.boundingBox();
-    await hint.click({ position: { x: cell.width / 2, y: cell.height / 2 }, force: true });
-    const firstId = await page.locator('[data-editor-element][data-editor-active]').getAttribute('data-editor-element-id');
-
-    await expect(activeActions(page).getByRole('button', { name: 'Next field' })).toBeEnabled();
-    await activeActions(page).getByRole('button', { name: 'Next field' }).click();
-
-    await expect(activeActions(page).getByRole('button', { name: 'Previous field' })).toBeVisible();
-    const secondId = await page.locator('[data-editor-element][data-editor-active]').getAttribute('data-editor-element-id');
-    expect(secondId).not.toBe(firstId);
-    // The newly active field is itself in an edit session (its textarea is
-    // interactable), which is what a compact bar being visible implies.
-    const input = page.locator('[data-editor-element][data-editor-active] [data-editor-text-input]');
-    await input.fill('Shlomi');
-    await expect(input).toHaveValue('Shlomi');
-  });
 });

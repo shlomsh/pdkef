@@ -91,5 +91,7 @@ test('fill two fields, put the keyboard away, then go back and fix the first', a
   await page.keyboard.type(' Lee');
 
   await expect.poll(() => textOf(first), { message: 'the fix landed in the box that was tapped' }).toBe('Ann Lee');
+  const second = page.locator('[data-editor-element]').filter({ has: page.locator('textarea') }).nth(1);
+  await expect(second.locator('textarea'), 'the other box keeps its own text').toHaveValue('Bob');
   expect(await elementCount(page), 'going back into a box never creates another one').toBe(2);
 });

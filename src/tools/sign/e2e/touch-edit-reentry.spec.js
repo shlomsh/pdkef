@@ -131,31 +131,6 @@ async function touchDrag(page, from, to) {
 }
 
 test.describe('getting back into a text box on touch', () => {
-  test('one tap reopens a closed session on the same box, and adds no element', async ({ page }) => {
-    const textTool = await openWithFixture(page);
-    const { id, box } = await fillNthCell(page, textTool, 0, 'Shlomi');
-    await expect(elements(page)).toHaveCount(1);
-
-    await closeSession(page);
-    await expect(elements(page)).toHaveCount(1);
-
-    // The whole ticket, in one gesture.
-    await tapCentre(page, box);
-    await expect(openSession(page)).toHaveCount(1);
-
-    // And it is *this* box's session, not a session on something new: the
-    // caret is in the same element, and what is typed next lands there.
-    await expect(page.locator(`[data-editor-element-id="${id}"] [data-editor-text-input]:not([readonly])`))
-      .toHaveCount(1);
-    await page.keyboard.type(' Levi');
-    await expect(page.locator(`[data-editor-element-id="${id}"] [data-editor-text-input]`))
-      .toHaveValue('Shlomi Levi');
-
-    // The half of this bug that reached the exported file: taps on an
-    // existing box must never stack empty boxes behind it.
-    await expect(elements(page)).toHaveCount(1);
-  });
-
   // The element bar floats 8px above the box, and on a coarse pointer every
   // one of its buttons carries a 44px hit area that overhangs the button by
   // 8px. The dangerous state is a box that is selected but NOT being edited -
@@ -185,31 +160,5 @@ test.describe('getting back into a text box on touch', () => {
     await expect(elements(page), 'the tap neither duplicated nor deleted the element').toHaveCount(1);
     await expect(page.locator(`[data-editor-element-id="${id}"] [data-editor-text-input]:not([readonly])`),
       'the tap opened this box for typing').toHaveCount(1);
-  });
-
-  test('one tap opens a different, unselected box for typing', async ({ page }) => {
-    const textTool = await openWithFixture(page);
-    const { id: firstId, box: first } = await fillNthCell(page, textTool, 0, 'Shlomi');
-    // The open session's own bar hangs over the field next to it, so the
-    // first box is put away before the second is placed - which is also the
-    // order a person fills a form in.
-    await closeSession(page);
-    const { id: secondId } = await fillNthCell(page, textTool, 2, 'Levi', 2);
-    expect(secondId).not.toBe(firstId);
-
-    await closeSession(page);
-
-    // `first` is neither selected nor being edited at this point, so this is
-    // the cold case: one tap, and it is the box being typed into.
-    await tapCentre(page, first);
-    await expect(page.locator(`[data-editor-element-id="${firstId}"] [data-editor-text-input]:not([readonly])`))
-      .toHaveCount(1);
-    await page.keyboard.type('!');
-    await expect(page.locator(`[data-editor-element-id="${firstId}"] [data-editor-text-input]`))
-      .toHaveValue('Shlomi!');
-    // The other box is untouched, and nothing new appeared.
-    await expect(page.locator(`[data-editor-element-id="${secondId}"] [data-editor-text-input]`))
-      .toHaveValue('Levi');
-    await expect(elements(page)).toHaveCount(2);
   });
 });

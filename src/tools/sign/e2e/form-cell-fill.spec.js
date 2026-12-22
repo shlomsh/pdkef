@@ -94,21 +94,17 @@ async function typedTextRect(page) {
 }
 
 test.describe('typing into a detected form cell', () => {
-  test('the box fills the cell edge to edge on the tap', async ({ page }) => {
-    await openWithFixture(page);
-    const { hint, box: cell } = await widestCellHint(page);
-    await hint.click({ position: { x: cell.width * 0.3, y: cell.height / 2 }, force: true });
-    const element = await activeBox(page);
-    expect(element).not.toBeNull();
-    expect(Math.abs(element.x - cell.x)).toBeLessThanOrEqual(EDGE_SLACK_PX);
-    expect(Math.abs((element.x + element.width) - (cell.x + cell.width))).toBeLessThanOrEqual(EDGE_SLACK_PX);
-  });
-
   test('Latin text starts at the cell\'s left edge; Hebrew ends at its right edge; the box never moves', async ({ page }) => {
     await openWithFixture(page);
     const { hint, box: cell } = await widestCellHint(page);
     await hint.click({ position: { x: cell.width * 0.7, y: cell.height / 2 }, force: true });
     const input = page.locator('[data-editor-element][data-editor-active] [data-editor-text-input]');
+
+    // The box fills the cell edge to edge on the tap, before anything is typed.
+    const tapped = await activeBox(page);
+    expect(tapped).not.toBeNull();
+    expect(Math.abs(tapped.x - cell.x)).toBeLessThanOrEqual(EDGE_SLACK_PX);
+    expect(Math.abs((tapped.x + tapped.width) - (cell.x + cell.width))).toBeLessThanOrEqual(EDGE_SLACK_PX);
 
     await input.fill('Shlomi');
     const latin = await typedTextRect(page);
@@ -129,16 +125,9 @@ test.describe('typing into a detected form cell', () => {
     const element = await activeBox(page);
     expect(Math.abs(element.x - cell.x)).toBeLessThanOrEqual(EDGE_SLACK_PX);
     expect(Math.abs((element.x + element.width) - (cell.x + cell.width))).toBeLessThanOrEqual(EDGE_SLACK_PX);
-  });
 
-  test('a roomy cell keeps its text a quarter-em off the wall, as the export does', async ({ page }) => {
-    // fieldTextInset: up to 0.25em when the cell has room. The health form's
-    // name cell is far wider than a short name, so the full inset applies.
-    await openWithFixture(page);
-    const { hint, box: cell } = await widestCellHint(page);
-    await hint.click({ position: { x: cell.width / 2, y: cell.height / 2 }, force: true });
-    const input = page.locator('[data-editor-element][data-editor-active] [data-editor-text-input]');
-    await input.fill('שלומי');
+    // A roomy cell keeps its text a quarter-em off the wall, as the export does
+    // (fieldTextInset: up to 0.25em when the cell has room).
     const { fontPx, gap } = await input.evaluate((node) => {
       const style = getComputedStyle(node);
       return { fontPx: parseFloat(style.fontSize), gap: parseFloat(style.paddingRight) };
@@ -146,10 +135,9 @@ test.describe('typing into a detected form cell', () => {
     // The textarea's padding is what sets the glyphs in from the box's wall
     // (text-align right, so the right padding is the gap).
     expect(Math.abs(gap - 0.25 * fontPx)).toBeLessThan(0.5);
-    const text = await typedTextRect(page);
-    expect(text.right).toBeLessThan(cell.x + cell.width - 0.2 * fontPx);
+    const inset = await typedTextRect(page);
+    expect(inset.right).toBeLessThan(cell.x + cell.width - 0.2 * fontPx);
   });
-
 });
 
 /** Form 101's employer-row phone cell, detected at page-percent left 21.89, width 13.22, top 19.56. */

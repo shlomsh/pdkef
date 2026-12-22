@@ -3,8 +3,9 @@ import { makePdfBuffer as buildPdf } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 
 /**
- * SIGN-30: double-clicking any Sign toolbar tool must lock it armed across
- * repeated placements, with a real mouse. jsdom cannot prove this - it needs
+ * SIGN-30: double-clicking a Sign toolbar tool must lock it armed across
+ * repeated placements, with a real mouse (Whiteout is in
+ * e2e/tool-toolbars/toolbar-double-click-lock-timed.spec.js). jsdom cannot prove this - it needs
  * a real double-click (native `detail` click counting) and real rendered
  * button positions, which is exactly what a layout shift between the two
  * clicks of a double-click would break.
@@ -45,53 +46,45 @@ async function clickOverlayAt(page, xRatio, yRatio) {
   await overlay.click({ position: { x: box.width * xRatio, y: box.height * yRatio } });
 }
 
-// The page overlay is routinely taller than the viewport (a full PDF page at
-// real zoom), so a raw `page.mouse` drag - unlike `locator.click()` - is never
-// auto-scrolled into view: a ratio point below the fold silently resolves to
-// no element at all (a no-op mousedown, not a failure at that point). Both
-// ratios here are kept inside the top of the page (see call sites) so the one
-// scroll-into-view before the drag starts is enough for its whole path.
-async function dragOverlay(page, startRatio, endRatio) {
-  const overlay = page.locator('[class*="page-overlay"]').first();
-  await overlay.scrollIntoViewIfNeeded();
-  const box = await overlay.boundingBox();
-  await page.mouse.move(box.x + box.width * startRatio.x, box.y + box.height * startRatio.y);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * endRatio.x, box.y + box.height * endRatio.y, { steps: 5 });
-  await page.mouse.up();
-}
-
-async function expectLocked(page, btn, hasAriaPressed) {
+async function expectLocked(page, btn) {
   await expect(lockSwitch(page)).toHaveAttribute('aria-checked', 'true');
-  if (hasAriaPressed) await expect(btn).toHaveAttribute('aria-pressed', 'true');
+  await expect(btn).toHaveAttribute('aria-pressed', 'true');
   await expect(btn).toHaveClass(/locked/);
 }
 
+// Each tool clicks its own two spots, so no click lands on an earlier element.
+const TOOLS = [
+  { name: 'Text', spots: [[0.2, 0.2], [0.5, 0.5]] },
+  { name: 'Date', spots: [[0.2, 0.32], [0.5, 0.62]] },
+  { name: 'Mark', spots: [[0.2, 0.44], [0.5, 0.74]] },
+];
+
 test.describe('Sign toolbar double-click locks every tool (SIGN-30)', () => {
-  for (const [name, hasAriaPressed] of [['Text', true], ['Date', true], ['Mark', true], ['Whiteout', false]]) {
-    test(`double-clicking ${name} locks it across two real placements`, async ({ page }) => {
-      await openSignTool(page);
-      const btn = toolButton(page, name);
+  test('double-clicking Text, Date or Mark locks it across two real placements', async ({ page }) => {
+    await openSignTool(page);
+    const elements = page.locator('[data-editor-element]');
 
-      await btn.dblclick();
-      await expectLocked(page, btn, hasAriaPressed);
+    for (const { name, spots: [first, second] } of TOOLS) {
+      await test.step(name, async () => {
+        const btn = toolButton(page, name);
+        const before = await elements.count();
 
-      const isDrag = name === 'Whiteout';
-      if (isDrag) {
-        await dragOverlay(page, { x: 0.2, y: 0.2 }, { x: 0.32, y: 0.28 });
-      } else {
-        await clickOverlayAt(page, 0.2, 0.2);
-      }
-      // A locked tool must still show locked immediately after one placement.
-      await expectLocked(page, btn, hasAriaPressed);
+        await btn.dblclick();
+        await expectLocked(page, btn);
 
-      if (isDrag) {
-        await dragOverlay(page, { x: 0.5, y: 0.15 }, { x: 0.62, y: 0.23 });
-      } else {
-        await clickOverlayAt(page, 0.5, 0.5);
-      }
-      await expectLocked(page, btn, hasAriaPressed);
-      await expect(page.locator('[data-editor-element]')).toHaveCount(2);
-    });
-  }
+        await clickOverlayAt(page, ...first);
+        // A locked tool must still show locked immediately after one placement.
+        await expectLocked(page, btn);
+
+        await clickOverlayAt(page, ...second);
+        await expectLocked(page, btn);
+        await expect(elements, `two ${name} placements`).toHaveCount(before + 2);
+
+        // Stop the tool with its own button, as a person would, before the next one.
+        await btn.click();
+        await expect(lockSwitch(page), `${name} stopped`).toHaveCount(0);
+        await expect(btn, `${name} stopped`).toHaveAttribute('aria-pressed', 'false');
+      });
+    }
+  });
 });

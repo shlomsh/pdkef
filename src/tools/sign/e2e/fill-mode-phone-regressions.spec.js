@@ -7,7 +7,7 @@ import { tapOnce } from '../../../../e2e/support/touch.js';
 
 /**
  * Fill mode (`/sign/?next=1`) on a phone: guards for the regressions Shlomi
- * found by hand on 2026-09-26, one test per bug, each named in its title.
+ * found by hand on 2026-09-26, each bug named in a test or step title.
  *
  * WebKit only (the `webkit` project, iPhone 15 profile). Every one of these
  * reproduced only there: a tap on a `<button>` does not focus it in WebKit, so
@@ -108,9 +108,8 @@ async function expectNoHorizontalOverflow(page, message) {
   expect(scrollWidth, `${message}: page is no wider than the viewport`).toBeLessThanOrEqual(innerWidth);
 }
 
-/** Open the font sheet from the formatting row and tap a font other than the current one. */
-async function previewAnotherFont(page, element, textarea, actions) {
-  await openFormattingRow(actions);
+/** Open the font sheet from the (open) formatting row and tap a font other than the current one. */
+async function previewAnotherFont(page, textarea, actions) {
   const original = await fontOf(textarea);
   await actions.locator('button[title^="Font:"]').tap();
   const sheet = page.locator('dialog[data-fill-keep-session]');
@@ -123,72 +122,77 @@ async function previewAnotherFont(page, element, textarea, actions) {
 }
 
 test.describe('fill mode on a phone, WebKit (SNG-17 regressions, Shlomi 2026-09-26)', () => {
-  test('Aa opens the formatting row and it stays open, with the field still focused (975538bc)', async ({ page }) => {
+  test('the compact one-row bar (e1ab9cba); Aa and a second button keep the edit session (975538bc)', async ({ page }) => {
     const { element, textarea, actions } = await editFilledField(page);
-    await openFormattingRow(actions);
-    // The bug: the row opened, then the deferred blur-to-body check ended the
-    // edit session and the row folded shut a moment later.
-    // Time on purpose: the bug closed the row a moment later.
-    await page.waitForTimeout(300);
-    await expect(actions.getByRole('button', { name: 'Formatting options' })).toHaveAttribute('aria-expanded', 'true');
-    await expectStillEditing(element, textarea, 'after Aa');
+
+    await test.step('fill mode uses the compact one-row bar on phones, without Previous/Next', async () => {
+      const box = await actions.boundingBox();
+      // One row of 28px buttons plus padding; the full toolbar wraps to ~80px.
+      expect(box.height).toBeLessThan(60);
+      // Fill mode's keyboard Next/Previous moves between fields, so the bar has no pair of its own.
+      await expect(actions.getByRole('button', { name: 'Previous field' })).toHaveCount(0);
+      await expect(actions.getByRole('button', { name: 'Next field' })).toHaveCount(0);
+    });
+
+    await test.step('Aa opens the formatting row and it stays open, with the field still focused', async () => {
+      await openFormattingRow(actions);
+      // The bug: the row opened, then the deferred blur-to-body check ended the
+      // edit session and the row folded shut a moment later.
+      // Time on purpose: the bug closed the row a moment later.
+      await page.waitForTimeout(300);
+      await expect(actions.getByRole('button', { name: 'Formatting options' })).toHaveAttribute('aria-expanded', 'true');
+      await expectStillEditing(element, textarea, 'after Aa');
+    });
+
+    await test.step('a second button on the formatting row keeps the edit session', async () => {
+      await actions.getByRole('button', { name: /^Text direction/ }).tap();
+      // Time on purpose: the bug ended the edit session a moment later.
+      await page.waitForTimeout(300);
+      await expectStillEditing(element, textarea, 'after Text direction');
+      await expect(actions.getByRole('button', { name: 'Formatting options' })).toHaveAttribute('aria-expanded', 'true');
+    });
   });
 
-  test('a second button on the formatting row keeps the edit session (975538bc)', async ({ page }) => {
-    const { element, textarea, actions } = await editFilledField(page);
-    await openFormattingRow(actions);
-    await actions.getByRole('button', { name: /^Text direction/ }).tap();
-    // Time on purpose: the bug ended the edit session a moment later.
-    await page.waitForTimeout(300);
-    await expectStillEditing(element, textarea, 'after Text direction');
-    await expect(actions.getByRole('button', { name: 'Formatting options' })).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  test('fill mode uses the compact one-row bar on phones, without Previous/Next (e1ab9cba)', async ({ page }) => {
-    const { actions } = await editFilledField(page);
-    const box = await actions.boundingBox();
-    // One row of 28px buttons plus padding; the full toolbar wraps to ~80px.
-    expect(box.height).toBeLessThan(60);
-    // Fill mode's keyboard Next/Previous moves between fields, so the bar has no pair of its own.
-    await expect(actions.getByRole('button', { name: 'Previous field' })).toHaveCount(0);
-    await expect(actions.getByRole('button', { name: 'Next field' })).toHaveCount(0);
-  });
-
-  test('the font picker is a bottom sheet: preview on tap, Done keeps it and returns to the field (3f32b9a2)', async ({ page }) => {
+  test('the font picker is a bottom sheet: Cancel reverts the preview, Done keeps it (3f32b9a2)', async ({ page }) => {
     const { element, textarea, actions } = await editFilledField(page);
     await expectNoHorizontalOverflow(page, 'before the sheet');
-    const { sheet, previewed } = await previewAnotherFont(page, element, textarea, actions);
+    await openFormattingRow(actions);
 
-    // Docked to the bottom of the viewport, full width.
-    const dock = await sheet.evaluate((node) => {
-      const rect = node.getBoundingClientRect();
-      return { open: node.open, left: rect.left, width: rect.width, bottom: rect.bottom, innerWidth: window.innerWidth, innerHeight: window.innerHeight };
+    await test.step('Cancel reverts the preview and leaves the field being edited', async () => {
+      const { sheet, original } = await previewAnotherFont(page, textarea, actions);
+      // Docked to the bottom of the viewport, full width.
+      const dock = await sheet.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return { open: node.open, left: rect.left, width: rect.width, bottom: rect.bottom, innerWidth: window.innerWidth, innerHeight: window.innerHeight };
+      });
+      expect(dock.open).toBe(true);
+      expect(Math.abs(dock.left)).toBeLessThanOrEqual(1);
+      expect(Math.abs(dock.width - dock.innerWidth)).toBeLessThanOrEqual(1);
+      expect(Math.abs(dock.bottom - dock.innerHeight)).toBeLessThanOrEqual(1);
+      // The search field never takes focus by itself: that would raise the keyboard over the list.
+      expect(await sheet.locator('input').evaluate((node) => node === document.activeElement)).toBe(false);
+      // A preview leaves the sheet open for another try.
+      await expect(sheet).toBeVisible();
+      await expectNoHorizontalOverflow(page, 'with the sheet open');
+
+      await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap();
+      await expect(sheet).toHaveCount(0);
+      await expect.poll(() => fontOf(textarea), 'Cancel puts the original font back').toBe(original);
+      await expect(textarea, 'focus returns to the field').toBeFocused();
+      await expectStillEditing(element, textarea, 'after Cancel');
+      await expectNoHorizontalOverflow(page, 'after Cancel');
     });
-    expect(dock.open).toBe(true);
-    expect(Math.abs(dock.left)).toBeLessThanOrEqual(1);
-    expect(Math.abs(dock.width - dock.innerWidth)).toBeLessThanOrEqual(1);
-    expect(Math.abs(dock.bottom - dock.innerHeight)).toBeLessThanOrEqual(1);
-    // The search field never takes focus by itself: that would raise the keyboard over the list.
-    expect(await sheet.locator('input').evaluate((node) => node === document.activeElement)).toBe(false);
-    // A preview leaves the sheet open for another try.
-    await expect(sheet).toBeVisible();
-    await expectNoHorizontalOverflow(page, 'with the sheet open');
 
-    await sheet.getByRole('button', { name: 'Done', exact: true }).tap();
-    await expect(sheet).toHaveCount(0);
-    expect(await fontOf(textarea), 'Done keeps the previewed font').toBe(previewed);
-    await expect.poll(() => isFocused(textarea), 'focus returns to the field').toBe(true);
-    await expectStillEditing(element, textarea, 'after Done');
-    await expectNoHorizontalOverflow(page, 'after Done');
-  });
+    await test.step('reopened, preview on tap and Done keeps it and returns to the field', async () => {
+      const { sheet, previewed } = await previewAnotherFont(page, textarea, actions);
 
-  test('Cancel on the font sheet reverts the preview (3f32b9a2)', async ({ page }) => {
-    const { element, textarea, actions } = await editFilledField(page);
-    const { sheet, original } = await previewAnotherFont(page, element, textarea, actions);
-    await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap();
-    await expect(sheet).toHaveCount(0);
-    await expect.poll(() => fontOf(textarea), 'Cancel puts the original font back').toBe(original);
-    await expectNoHorizontalOverflow(page, 'after Cancel');
+      await sheet.getByRole('button', { name: 'Done', exact: true }).tap();
+      await expect(sheet).toHaveCount(0);
+      expect(await fontOf(textarea), 'Done keeps the previewed font').toBe(previewed);
+      await expect.poll(() => isFocused(textarea), 'focus returns to the field').toBe(true);
+      await expectStillEditing(element, textarea, 'after Done');
+      await expectNoHorizontalOverflow(page, 'after Done');
+    });
   });
 
   test('a tap on a filled element\'s edge focuses its own input, not a selection under the next field (1fd881c5)', async ({ page }) => {

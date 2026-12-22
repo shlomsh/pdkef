@@ -131,69 +131,66 @@ async function measure(page) {
 }
 
 test.describe('tapping a printed comb run', () => {
-  test('types nine digits into nine printed cells', async ({ page }) => {
+  test('a comb takes nine digits, holds its span in Hebrew, and sits level with the name cell', async ({ page }) => {
     await openWithFixture(page);
     await tapRun(page, IDENTITY_RUN);
-
     const input = page.locator('[data-editor-element][data-editor-active] [data-editor-text-input]');
-    await expect(input).toBeVisible();
-    await input.fill('312456789');
 
-    const { cells } = await measure(page);
-    expect(cells).toHaveLength(IDENTITY_RUN.cells);
-    expect(cells.map((cell) => cell.char).join('')).toBe('312456789');
+    await test.step('types nine digits into nine printed cells', async () => {
+      await expect(input).toBeVisible();
+      await input.fill('312456789');
 
-    // Every digit centred on its own printed cell, which is the acceptance
-    // criterion: verified against the detected cell centres, not by eye.
-    cells.forEach((cell, index) => {
-      const expected = IDENTITY_RUN.left
-        + ((index + 0.5) / IDENTITY_RUN.cells) * IDENTITY_RUN.width;
-      expect(Math.abs(cell.center - expected)).toBeLessThan(0.15);
+      const { cells } = await measure(page);
+      expect(cells).toHaveLength(IDENTITY_RUN.cells);
+      expect(cells.map((cell) => cell.char).join('')).toBe('312456789');
+
+      // Every digit centred on its own printed cell, which is the acceptance
+      // criterion: verified against the detected cell centres, not by eye.
+      cells.forEach((cell, index) => {
+        const expected = IDENTITY_RUN.left
+          + ((index + 0.5) / IDENTITY_RUN.cells) * IDENTITY_RUN.width;
+        expect(Math.abs(cell.center - expected)).toBeLessThan(0.15);
+      });
     });
-  });
 
-  test('keeps the span on the field when the text turns RTL', async ({ page }) => {
-    // Both evidence forms are Hebrew. A comb's span is fixed by the paper, so
-    // unlike a growing text box it has no anchored edge to flip - typing Hebrew
-    // used to slide the whole box a field-width to the left, off the boxes it
-    // had just been sized to.
-    await openWithFixture(page);
-    await tapRun(page, IDENTITY_RUN);
-    const input = page.locator('[data-editor-element][data-editor-active] [data-editor-text-input]');
-    await input.fill('123456789');
-    const latin = await measure(page);
+    await test.step('keeps the span on the field when the text turns RTL', async () => {
+      // Both evidence forms are Hebrew. A comb's span is fixed by the paper, so
+      // unlike a growing text box it has no anchored edge to flip - typing Hebrew
+      // used to slide the whole box a field-width to the left, off the boxes it
+      // had just been sized to.
+      await input.fill('123456789');
+      const latin = await measure(page);
 
-    await input.fill('אבגדהוזחט');
-    const hebrew = await measure(page);
+      await input.fill('אבגדהוזחט');
+      const hebrew = await measure(page);
 
-    expect(hebrew.left).toBeCloseTo(latin.left, 1);
-    expect(hebrew.right).toBeCloseTo(latin.right, 1);
-    expect(hebrew.left).toBeCloseTo(IDENTITY_RUN.left, 0);
+      expect(hebrew.left).toBeCloseTo(latin.left, 1);
+      expect(hebrew.right).toBeCloseTo(latin.right, 1);
+      expect(hebrew.left).toBeCloseTo(IDENTITY_RUN.left, 0);
 
-    // Reading order still mirrors inside the fixed span: the first character
-    // typed belongs in the rightmost cell (comb.js owns that).
-    expect(hebrew.cells[0].char).toBe('א');
-    expect(hebrew.cells[0].center).toBeGreaterThan(hebrew.cells[8].center);
-  });
+      // Reading order still mirrors inside the fixed span: the first character
+      // typed belongs in the rightmost cell (comb.js owns that).
+      expect(hebrew.cells[0].char).toBe('א');
+      expect(hebrew.cells[0].center).toBeGreaterThan(hebrew.cells[8].center);
+    });
 
-  test('sits at the same height as the name cell beside it, not down on its own rule', async ({ page }) => {
-    // The teeth are dividers on the bottom rule of a cell as tall as the name
-    // cell next to it; the digits belong where that cell's text goes. On the
-    // rule they sat 5pt lower than the row's other answers (live report).
-    await openWithFixture(page);
-    await tapRun(page, IDENTITY_RUN);
-    await page.locator('[data-editor-element][data-editor-active] [data-editor-text-input]').fill('038243085');
-    const digits = await measure(page);
+    await test.step('sits at the same height as the name cell beside it, not down on its own rule', async () => {
+      // The teeth are dividers on the bottom rule of a cell as tall as the name
+      // cell next to it; the digits belong where that cell's text goes. On the
+      // rule they sat 5pt lower than the row's other answers (live report).
+      await page.locator('[data-editor-element][data-editor-active] [data-editor-text-input]').fill('038243085');
+      const digits = await measure(page);
 
-    await armText(page);
-    await tapRun(page, { ...NAME_CELL, top: NAME_CELL.top + NAME_CELL.height / 2 - 0.4 });
-    await page.locator('[data-editor-element][data-editor-active] [data-editor-text-input]').fill('שמש');
-    const name = await measure(page);
+      await armText(page);
+      await tapRun(page, { ...NAME_CELL, top: NAME_CELL.top + NAME_CELL.height / 2 - 0.4 });
+      await page.locator('[data-editor-element][data-editor-active] [data-editor-text-input]').fill('שמש');
+      const name = await measure(page);
 
-    expect(Math.abs(digits.centreY - name.centreY)).toBeLessThan(0.15);
-    // Centred in the cell means the box's middle is above the teeth; a box
-    // standing on the rule has its middle inside them.
-    expect(digits.centreY).toBeLessThan(IDENTITY_RUN.top);
+      expect(Math.abs(digits.centreY - name.centreY)).toBeLessThan(0.15);
+      // Centred in the cell means the box's middle is above the teeth; a box
+      // standing on the rule has its middle inside them.
+      expect(digits.centreY).toBeLessThan(IDENTITY_RUN.top);
+    });
   });
 
 });

@@ -19,7 +19,7 @@ const tools = [
   { name: 'Sign (Hebrew)', path: '/he/sign/?next=0', whiteout: 'טיפקס', share: 'שיתוף', download: 'הורדה' },
   { name: 'Redact', path: '/redact', whiteout: 'Whiteout', share: 'Share', download: 'Download' },
 ];
-const VIEWPORTS = [{ width: 390, height: 844 }, { width: 1440, height: 1000 }];
+const VIEWPORTS = [{ width: 1440, height: 1000 }, { width: 390, height: 844 }];
 
 const colours = (locator) => locator.evaluate((el) => {
   const s = getComputedStyle(el);
@@ -27,52 +27,59 @@ const colours = (locator) => locator.evaluate((el) => {
 });
 
 for (const tool of tools) {
-  for (const viewport of VIEWPORTS) {
-    test(`${tool.name} at ${viewport.width}px: a restored draft leaves Share and Download plain`, async ({ page }) => {
-      await page.addInitScript(() => {
-        Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
-        Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
-      });
-      await page.setViewportSize(viewport);
-      await page.goto(tool.path);
-      await waitForIsland(page);
-      const chooser = page.waitForEvent('filechooser');
-      await page.locator('[data-tool-shell], main').getByText(/Choose file|בחירת קובץ/).first().click();
-      await (await chooser).setFiles({ name: 'quiet-export.pdf', mimeType: 'application/pdf', buffer: await makeFixture() });
-
-      const toolbar = page.locator('[role="toolbar"]').first();
-      const pageArea = page.locator('[class*="page-wrapper"]').first();
-      await expect(pageArea).toBeVisible();
-      await toolbar.getByRole('button', { name: tool.whiteout, exact: true }).click();
-      const area = await pageArea.boundingBox();
-      await page.mouse.move(area.x + area.width * 0.3, area.y + area.height * 0.3);
-      await page.mouse.down();
-      await page.mouse.move(area.x + area.width * 0.6, area.y + area.height * 0.4, { steps: 6 });
-      await page.mouse.up();
-      const download = toolbar.getByRole('button', { name: tool.download, exact: true });
-      await expect(download).toBeEnabled();
-
-      // Let the debounced save land, then come back with nothing asked for.
-      // Time on purpose: the save indicator text is per language, so the debounce is waited out.
-      await page.waitForTimeout(1500);
-      await page.reload();
-      await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
-      const restored = page.locator('[role="toolbar"]').first();
-      const share = restored.getByRole('button', { name: tool.share, exact: true });
-      const restoredDownload = restored.getByRole('button', { name: tool.download, exact: true });
-      await expect(restoredDownload).toBeEnabled();
-      await expect(share).toBeEnabled();
-      await page.mouse.move(0, 0);
-
-      const plain = await colours(restored.getByRole('button', { name: tool.whiteout, exact: true }));
-      const shareColours = await colours(share);
-      const downloadColours = await colours(restoredDownload);
-      // SIGN-49 / RED-73: Download is the one outlined control (its border or ring differs
-      // from plain Whiteout), so it is held to "never filled" and the same text colour.
-      // Sign and Redact wear the same strip finish.
-      expect(shareColours, 'Share wears the plain button').toEqual(plain);
-      expect(['rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)'], 'Download is never filled').toContain(downloadColours.background);
-      expect(downloadColours.color, 'Download text matches the plain button').toBe(plain.color);
+  test(`${tool.name}: a restored draft leaves Share and Download plain`, async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+      Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
     });
-  }
+    await page.setViewportSize(VIEWPORTS[0]);
+    await page.goto(tool.path);
+    await waitForIsland(page);
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('[data-tool-shell], main').getByText(/Choose file|בחירת קובץ/).first().click();
+    await (await chooser).setFiles({ name: 'quiet-export.pdf', mimeType: 'application/pdf', buffer: await makeFixture() });
+
+    const toolbar = page.locator('[role="toolbar"]').first();
+    const pageArea = page.locator('[class*="page-wrapper"]').first();
+    await expect(pageArea).toBeVisible();
+    await toolbar.getByRole('button', { name: tool.whiteout, exact: true }).click();
+    const area = await pageArea.boundingBox();
+    await page.mouse.move(area.x + area.width * 0.3, area.y + area.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(area.x + area.width * 0.6, area.y + area.height * 0.4, { steps: 6 });
+    await page.mouse.up();
+    const download = toolbar.getByRole('button', { name: tool.download, exact: true });
+    await expect(download).toBeEnabled();
+
+    // Let the debounced save land, then come back with nothing asked for.
+    // Time on purpose: the save indicator text is per language, so the debounce is waited out.
+    await page.waitForTimeout(1500);
+    await page.reload();
+    await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
+    const restored = page.locator('[role="toolbar"]').first();
+    const share = restored.getByRole('button', { name: tool.share, exact: true });
+    const restoredDownload = restored.getByRole('button', { name: tool.download, exact: true });
+    for (const viewport of VIEWPORTS) {
+      await test.step(`at ${viewport.width}px`, async () => {
+        const at = `at ${viewport.width}px`;
+        await page.setViewportSize(viewport);
+        expect(await page.evaluate(() => window.innerWidth), `resized ${at}`).toBe(viewport.width);
+        await expect(restoredDownload, `Download enabled ${at}`).toBeEnabled();
+        await expect(share, `Share enabled ${at}`).toBeEnabled();
+        await page.mouse.move(0, 0);
+        // A resize can start a colour transition; read the colours it ends on.
+        await restored.evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+
+        const plain = await colours(restored.getByRole('button', { name: tool.whiteout, exact: true }));
+        const shareColours = await colours(share);
+        const downloadColours = await colours(restoredDownload);
+        // SIGN-49 / RED-73: Download is the one outlined control (its border or ring differs
+        // from plain Whiteout), so it is held to "never filled" and the same text colour.
+        // Sign and Redact wear the same strip finish.
+        expect(shareColours, `Share wears the plain button ${at}`).toEqual(plain);
+        expect(['rgba(0, 0, 0, 0)', 'rgb(255, 255, 255)'], `Download is never filled ${at}`).toContain(downloadColours.background);
+        expect(downloadColours.color, `Download text matches the plain button ${at}`).toBe(plain.color);
+      });
+    }
+  });
 }

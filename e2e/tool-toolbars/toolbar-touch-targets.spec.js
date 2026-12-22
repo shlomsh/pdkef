@@ -52,7 +52,7 @@ async function readToolbar(page) {
       trailGap: toolbarRect.right - row[row.length - 1].right,
     }));
 
-    return { controls, rows };
+    return { viewportWidth: window.innerWidth, controls, rows };
   });
 }
 
@@ -87,82 +87,88 @@ const tools = [
   { name: 'Redact', path: '/redact', fixture: 'redact-toolbar-e2e.pdf', wrapCases: [pinned(300, '4+4+3', 1), pinned(320, '4+4+3', 1), balanced(340)] },
 ];
 
+// The two viewports below the 920px icon-only breakpoint where every control's
+// size is checked: one wide enough for a single row, one narrow enough to wrap.
+const SIZE_WIDTHS = [700, 390];
+
+async function measureAt(page, width) {
+  await page.setViewportSize({ width, height: 900 });
+  const measured = await readToolbar(page);
+  expect(measured.viewportWidth, `measured at ${width}px`).toBe(width);
+  return measured;
+}
+
 for (const tool of tools) {
   test.describe(`${tool.name} toolbar touch targets`, () => {
     // jsdom has no layout, so only a real browser can prove the rendered rects.
-    // Two viewports below the 920px icon-only breakpoint: one wide enough for a
-    // single row, one narrow enough that the grid has to wrap to a second row.
-    for (const width of [700, 390]) {
-      test(`keeps every icon-only control at least ${MIN_TARGET}px and all the same size at ${width}px`, async ({
-        page,
-      }) => {
-        await page.setViewportSize({ width, height: 900 });
-        await openTool(page, tool.path, tool.fixture);
+    test(`keeps icon-only controls at least ${MIN_TARGET}px and equal, and wraps into evenly filled rows`, async ({ page }) => {
+      await page.setViewportSize({ width: SIZE_WIDTHS[0], height: 900 });
+      await openTool(page, tool.path, tool.fixture);
 
-        const { controls, rows } = await readToolbar(page);
-        expect(controls.length).toBeGreaterThan(5);
+      for (const width of SIZE_WIDTHS) {
+        await test.step(`every control's size at ${width}px`, async () => {
+          const { controls, rows } = await measureAt(page, width);
+          expect(controls.length, `controls at ${width}px`).toBeGreaterThan(5);
 
-        for (const control of controls) {
+          for (const control of controls) {
+            expect(
+              control.width,
+              `At ${width}px "${control.name}" is ${control.width}px wide, below the ${MIN_TARGET}px touch target`,
+            ).toBeGreaterThanOrEqual(MIN_TARGET);
+            expect(
+              control.height,
+              `At ${width}px "${control.name}" is ${control.height}px tall, below the ${MIN_TARGET}px touch target`,
+            ).toBeGreaterThanOrEqual(MIN_TARGET);
+          }
+
+          // Icon-only controls all carry the same content, so any difference in
+          // rendered width is a layout bug, not a design choice. The dropdown
+          // wrappers used to land ~13px narrower than the buttons beside them.
+          const widths = controls.map((control) => control.width);
+          const spread = Math.max(...widths) - Math.min(...widths);
           expect(
-            control.width,
-            `"${control.name}" is ${control.width}px wide, below the ${MIN_TARGET}px touch target`,
-          ).toBeGreaterThanOrEqual(MIN_TARGET);
-          expect(
-            control.height,
-            `"${control.name}" is ${control.height}px tall, below the ${MIN_TARGET}px touch target`,
-          ).toBeGreaterThanOrEqual(MIN_TARGET);
-        }
-
-        // Icon-only controls all carry the same content, so any difference in
-        // rendered width is a layout bug, not a design choice. The dropdown
-        // wrappers used to land ~13px narrower than the buttons beside them.
-        const widths = controls.map((control) => control.width);
-        const spread = Math.max(...widths) - Math.min(...widths);
-        expect(
-          spread,
-          `Toolbar controls differ in width by ${spread}px: ${controls
-            .map((control) => `${control.name}=${control.width}`)
-            .join(', ')}`,
-        ).toBeLessThanOrEqual(1);
-
-        // Each wrapped line is centred on its own, so a short final row reads as
-        // deliberate instead of stranded against the leading edge. This is the
-        // part grid could not do — its rows share one set of columns.
-        for (const [index, row] of rows.entries()) {
-          expect(
-            Math.abs(row.leadGap - row.trailGap),
-            `Row ${index + 1} (${row.count} controls) is off-centre: ${row.leadGap}px before, ${row.trailGap}px after`,
+            spread,
+            `At ${width}px toolbar controls differ in width by ${spread}px: ${controls
+              .map((control) => `${control.name}=${control.width}`)
+              .join(', ')}`,
           ).toBeLessThanOrEqual(1);
-        }
-      });
-    }
 
-    // Flex packs greedily left to right, so without the per-line cap in
-    // SignToolbar.module.css these widths strand one or two controls on a line
-    // of their own (390px used to give 6+3, 500px gave 8+1, for Sign's control
-    // count - Redact's own widths were found the same way against its own,
-    // smaller control count).
-    for (const { width, split, maxSpread } of tool.wrapCases) {
-      test(`splits into evenly filled rows at ${width}px`, async ({ page }) => {
-        await page.setViewportSize({ width, height: 900 });
-        await openTool(page, tool.path, tool.fixture);
+          // Each wrapped line is centred on its own, so a short final row reads as
+          // deliberate instead of stranded against the leading edge. This is the
+          // part grid could not do - its rows share one set of columns.
+          for (const [index, row] of rows.entries()) {
+            expect(
+              Math.abs(row.leadGap - row.trailGap),
+              `At ${width}px row ${index + 1} (${row.count} controls) is off-centre: ${row.leadGap}px before, ${row.trailGap}px after`,
+            ).toBeLessThanOrEqual(1);
+          }
+        });
+      }
 
-        const { rows } = await readToolbar(page);
-        expect(rows.length).toBeGreaterThan(1);
+      // Flex packs greedily left to right, so without the per-line cap in
+      // SignToolbar.module.css these widths strand one or two controls on a line
+      // of their own (390px used to give 6+3, 500px gave 8+1, for Sign's control
+      // count - Redact's own widths were found the same way against its own,
+      // smaller control count).
+      for (const { width, split, maxSpread } of tool.wrapCases) {
+        await test.step(`splits into evenly filled rows at ${width}px`, async () => {
+          const { rows } = await measureAt(page, width);
+          expect(rows.length, `rows at ${width}px`).toBeGreaterThan(1);
 
-        const counts = rows.map((row) => row.count);
-        expect(counts.join('+'), 'The split chosen for this width').toMatch(split);
-        expect(
-          Math.max(...counts) - Math.min(...counts),
-          `Rows are unbalanced: ${counts.join('+')}`,
-        ).toBeLessThanOrEqual(maxSpread);
+          const counts = rows.map((row) => row.count);
+          expect(counts.join('+'), `The split chosen at ${width}px`).toMatch(split);
+          expect(
+            Math.max(...counts) - Math.min(...counts),
+            `Rows are unbalanced at ${width}px: ${counts.join('+')}`,
+          ).toBeLessThanOrEqual(maxSpread);
 
-        // No row may spill past the toolbar it sits in.
-        for (const row of rows) {
-          expect(row.leadGap).toBeGreaterThanOrEqual(0);
-          expect(row.trailGap).toBeGreaterThanOrEqual(0);
-        }
-      });
-    }
+          // No row may spill past the toolbar it sits in.
+          for (const row of rows) {
+            expect(row.leadGap, `space before a row at ${width}px`).toBeGreaterThanOrEqual(0);
+            expect(row.trailGap, `space after a row at ${width}px`).toBeGreaterThanOrEqual(0);
+          }
+        });
+      }
+    });
   });
 }

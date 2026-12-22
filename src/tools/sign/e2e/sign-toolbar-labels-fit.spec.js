@@ -66,40 +66,46 @@ const WIDTHS = [360, 375, 390, 402, 414, 430];
 // More is 'More' / 'עוד' (Hebrew, SIGN-49).
 const MORE = { en: 'More', he: 'עוד' };
 const CASES = [
-  ...WIDTHS.map((width) => ({ width, path: '/sign/?next=0', share: 'Share', download: 'Download', more: MORE.en })),
-  { width: 390, path: '/he/sign/?next=0', share: 'שיתוף', download: 'הורדה', more: MORE.he },
+  { widths: WIDTHS, path: '/sign/?next=0', share: 'Share', download: 'Download', more: MORE.en },
+  { widths: [390], path: '/he/sign/?next=0', share: 'שיתוף', download: 'הורדה', more: MORE.he },
 ];
 
-for (const { width, path, share, download, more } of CASES) {
-  test.describe(`${path} at ${width}px`, () => {
-    test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
+for (const { widths, path, share, download, more } of CASES) {
+  test.describe(`${path} on a phone`, () => {
+    test.use({ viewport: { width: widths[0], height: 844 }, hasTouch: true, isMobile: true });
 
     test('every control shows a word that fits, Download stays beside Share, rows balance', async ({ page }) => {
       await openSign(page, path);
-      const controls = await page.evaluate(measureToolbar);
-      expect(controls.length, 'the toolbar rendered its controls').toBeGreaterThanOrEqual(10);
+      for (const width of widths) {
+        await test.step(`at ${width}px`, async () => {
+          await page.setViewportSize({ width, height: 844 });
+          expect(await page.evaluate(() => window.innerWidth), `resized to ${width}px`).toBe(width);
+          const controls = await page.evaluate(measureToolbar);
+          expect(controls.length, `the toolbar rendered its controls at ${width}px`).toBeGreaterThanOrEqual(10);
 
-      const noWord = [];
-      const overhang = [];
-      for (const c of controls) {
-        if (!c.label || c.label.w <= 2 || c.label.h <= 2) {
-          noWord.push(`${c.name} (button ${c.width.toFixed(1)}px, label ${c.label ? `${c.label.w.toFixed(1)}x${c.label.h.toFixed(1)}` : 'none'})`);
-        } else if (c.label.left < -0.5 || c.label.right < -0.5) {
-          overhang.push(`${c.name} (button ${c.width.toFixed(1)}px, overhang ${Math.max(-c.label.left, -c.label.right).toFixed(1)}px)`);
-        }
+          const noWord = [];
+          const overhang = [];
+          for (const c of controls) {
+            if (!c.label || c.label.w <= 2 || c.label.h <= 2) {
+              noWord.push(`${c.name} (button ${c.width.toFixed(1)}px, label ${c.label ? `${c.label.w.toFixed(1)}x${c.label.h.toFixed(1)}` : 'none'})`);
+            } else if (c.label.left < -0.5 || c.label.right < -0.5) {
+              overhang.push(`${c.name} (button ${c.width.toFixed(1)}px, overhang ${Math.max(-c.label.left, -c.label.right).toFixed(1)}px)`);
+            }
+          }
+          const names = controls.map((c) => c.name);
+          const missing = [share, download, more].filter((n) => !names.includes(n));
+          const split = rowCounts(controls);
+          console.log(`${path} WIDTH ${width}: rows ${split.join('+')}, narrowest ${Math.min(...controls.map((c) => c.width)).toFixed(1)}px`);
+
+          const balanced = split.every((n) => n >= 2) && Math.max(...split) - Math.min(...split) <= 1;
+          expect.soft(noWord, `controls with no visible word at ${width}px`).toEqual([]);
+          expect.soft(overhang, `labels that overflow their button at ${width}px`).toEqual([]);
+          expect.soft(missing, `Share, Download and More all rendered at ${width}px`).toEqual([]);
+          expect.soft(balanced, `rows balanced (>=2 each, differ by <=1) at ${width}px, got ${split.join('+')}`).toBe(true);
+          // SIGN-49: Sign's twelve controls with Share split 6+6 on every phone width.
+          expect.soft(split.join('+'), `6+6 on a phone at ${width}px`).toBe('6+6');
+        });
       }
-      const names = controls.map((c) => c.name);
-      const missing = [share, download, more].filter((n) => !names.includes(n));
-      const split = rowCounts(controls);
-      console.log(`${path} WIDTH ${width}: rows ${split.join('+')}, narrowest ${Math.min(...controls.map((c) => c.width)).toFixed(1)}px`);
-
-      const balanced = split.every((n) => n >= 2) && Math.max(...split) - Math.min(...split) <= 1;
-      expect.soft(noWord, `controls with no visible word at ${width}px`).toEqual([]);
-      expect.soft(overhang, `labels that overflow their button at ${width}px`).toEqual([]);
-      expect.soft(missing, `Share, Download and More all rendered at ${width}px`).toEqual([]);
-      expect.soft(balanced, `rows balanced (>=2 each, differ by <=1), got ${split.join('+')}`).toBe(true);
-      // SIGN-49: Sign's twelve controls with Share split 6+6 on every phone width.
-      expect.soft(split.join('+'), `6+6 on a phone at ${width}px`).toBe('6+6');
     });
   });
 }
