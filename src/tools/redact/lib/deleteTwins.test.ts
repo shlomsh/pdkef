@@ -88,6 +88,33 @@ describe('deleting one copy of something drawn twice', () => {
     await expectGone(await doc.save({ useObjectStreams: false }), 'Tom');
   });
 
+  /** Form F holds `content` and is drawn as it is and 300 pt lower; the page draws `after` on top. */
+  async function formDrawnTwice(content: string, after = '') {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const { context } = doc;
+    const Font = { F1: font.ref };
+    const F = context.register(context.stream(content, {
+      Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 612, 792], Resources: { Font },
+    }));
+    const page = doc.addPage([612, 792]);
+    page.node.set(PDFName.of('Resources'), context.obj({ Font, XObject: { F } }));
+    page.node.set(PDFName.of('Contents'), context.register(context.stream(`/F Do q 1 0 0 1 0 -300 cm /F Do Q ${after}`)));
+    return doc.save({ useObjectStreams: false });
+  }
+
+  it('a click on page text leaves a Form the page also draws elsewhere', async () => {
+    const source = await formDrawnTwice(line('Tom'), line('Tom'));
+    const shown = async (bytes: Uint8Array) => (await read(bytes)).text.split('Tom').length - 1;
+    expect(await shown(source)).toBe(3);
+    const clicked = (await listDeletableObjects(source)).find((o) => o.formPath?.length === 0)!;
+    for (const out of await both(source, [clicked])) expect(await shown(out)).toBe(2);
+  });
+
+  it('removes both copies inside a Form the page draws twice', async () => {
+    await expectGone(await formDrawnTwice(`${line('Tom')} ${line('Tom')}`), 'Tom');
+  });
+
   it('removes the same picture drawn twice', async () => {
     const doc = await PDFDocument.create();
     const png = await doc.embedPng(Uint8Array.from(atob(PNG_1X1_BASE64), (c) => c.charCodeAt(0)));

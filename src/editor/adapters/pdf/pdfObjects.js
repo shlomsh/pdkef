@@ -203,7 +203,7 @@ function formMatrix(context, stream) {
  * other Forms is listed under both. One path that draws it more than once is
  * reported for its first `Do` only: a delete rewrites the Form's stream, which
  * would remove every draw, so offering the later ones would promise a deletion
- * that is not local. A Form is not walked inside itself. Once a page has spent
+ * that is not local. What it holds says so with a `repeatDepth`. A Form is not walked inside itself. Once a page has spent
  * its `REPEAT_BUDGET`, a Form already walked by any path is skipped, so a file
  * with a huge number of paths, or a heavy Form many others draw, still ends quickly.
  *
@@ -224,13 +224,15 @@ export function extractPageObjects(page, pageIndex = 0) {
   const blocks = [];
   // The paths walked on this page, and the Forms they reached.
   const walkedPaths = new Set();
+  const repeatedPaths = new Set();
   const walkedForms = new Set();
   let repeatBudget = REPEAT_BUDGET;
   // The `/PDkef` mark being read (RED-55), shared with nested Forms.
   const mark = closedMark();
-  const env = { context, pageIndex, objects, blocks, mark, walkForm };
+  const env = { context, pageIndex, objects, blocks, mark, walkForm, fontTables: new Map() };
 
   walkContentStream(bytes, resources, IDENTITY, [], env);
+  if (repeatedPaths.size > 0) assignRepeatDepths(objects, repeatedPaths);
   assignIdsAndRects(objects, pageIndex, pageSize);
 
   return { objects, bytes, blocks };
@@ -249,7 +251,11 @@ export function extractPageObjects(page, pageIndex = 0) {
     const path = [...parentPath, ref.tag];
     const key = path.join('>');
     const again = walkedForms.has(ref.tag);
-    if (walkedPaths.has(key) || (again && repeatBudget <= 0)) return;
+    if (walkedPaths.has(key)) {
+      repeatedPaths.add(key);
+      return;
+    }
+    if (again && repeatBudget <= 0) return;
     walkedPaths.add(key);
     walkedForms.add(ref.tag);
     const before = objects.length;
@@ -276,6 +282,22 @@ export function extractPageObjects(page, pageIndex = 0) {
       if (err instanceof ContentStreamDecodeError) return;
       reportError('redact', err, 'walk_form_stream');
       console.error(`Could not read Form XObject ${ref.tag} on page ${pageIndex + 1}`, err);
+    }
+  }
+}
+
+/**
+ * Says of each object inside a Form drawn more than once how far down its path the last such Form is.
+ *
+ * @param {PageObject[]} objects
+ * @param {Set<string>} repeatedPaths the paths reached again, joined with `>`
+ */
+function assignRepeatDepths(objects, repeatedPaths) {
+  for (const object of objects) {
+    for (let depth = object.formPath.length; depth > 0; depth -= 1) {
+      if (!repeatedPaths.has(object.formPath.slice(0, depth).join('>'))) continue;
+      object.repeatDepth = depth;
+      break;
     }
   }
 }

@@ -3,6 +3,7 @@ import { extractPageObjects, getPageContentBytes, ContentStreamDecodeError } fro
 import { dropUnreachable } from './reachability.js';
 import { dropUndrawn } from './drawnParts.ts';
 import { isTwin } from './twins.ts';
+import { formPathKey, spanKey } from './spanKey.ts';
 import { dropHiddenPages } from './hiddenPages.ts';
 import { applyDetailEdits } from './documentTraces.js';
 import { linksOverDeleted } from './linksOverDeleted.js';
@@ -257,10 +258,6 @@ function copiesOf(replaced, tag) {
   if (!replaced.has(tag)) replaced.set(tag, new Map());
   return replaced.get(tag);
 }
-
-const formPathKey = (item) => (item.formPath ?? []).join('>');
-/** Which bytes of which stream a deletion or an object is. */
-const spanKey = (item) => `${formPathKey(item)}:${item.start}:${item.end}`;
 
 function refFromTag(tag) {
   const [objectNumber, generationNumber] = tag.split(' ').map(Number);

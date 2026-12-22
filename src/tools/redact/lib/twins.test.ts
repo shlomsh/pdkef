@@ -44,6 +44,17 @@ describe('isTwin', () => {
     expect(isTwin(text(72), { ...text(72), kind: 'image', imageRef: '5 0 R' })).toBe(false);
   });
 
+  it('takes a piece of a Form drawn more than once only along with a piece of that Form', () => {
+    const page = { ...text(72), formPath: [] };
+    const inF = { ...text(72), formPath: ['5 0 R'], repeatDepth: 1 };
+    const inGInF = { ...text(72), formPath: ['5 0 R', '6 0 R'], repeatDepth: 2 };
+    expect(isTwin(page, inF)).toBe(false);
+    expect(isTwin(inF, page)).toBe(true);
+    expect(isTwin(inF, inF)).toBe(true);
+    expect(isTwin(inF, inGInF)).toBe(false);
+    expect(isTwin(inGInF, inF)).toBe(true);
+  });
+
   it('never matches across pages or without a box', () => {
     expect(isTwin(text(72), text(72, 20, 12, 1))).toBe(false);
     expect(isTwin({ kind: 'text', pageIndex: 0 }, { kind: 'text', pageIndex: 0 })).toBe(false);

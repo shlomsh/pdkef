@@ -83,6 +83,15 @@ describe('useDeleteTool: the same image on other pages', () => {
     expect(mounted.tool.markedForDeletionIds.has(other.id)).toBe(false);
   });
 
+  it('finds a saved mark by the bytes it removes, whatever id the scan gives them now', async () => {
+    const mounted = await mountOnLogoPdf(1, 2);
+    const [first, second] = mounted.tool.deletableObjects;
+    act(() => { mounted.tool.markObject(second); });
+    const [[mark]] = mounted.add.mock.calls[0];
+    mounted.keep([{ ...mark, sourceObjectId: first.id }]);
+    expect([...mounted.tool.markedForDeletionIds]).toEqual([second.id]);
+  });
+
   it('marks each place once when a dragged box holds both copies', async () => {
     const mounted = await mountOnLogoPdf(2, 1);
     act(() => { mounted.tool.markObjects(mounted.tool.deletableObjects); });

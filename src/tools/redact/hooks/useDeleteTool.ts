@@ -12,6 +12,7 @@ import { deletedSummary } from '../lib/deleteMarquee.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { restOfImage, sharedImageMessage } from '../lib/sameImage.ts';
 import { isTwin } from '../lib/twins.ts';
+import { spanKey } from '../lib/spanKey.ts';
 import { pageCanvas } from '../lib/pageCanvas.ts';
 
 // See redactElements.ts's own comment on RedactElement for why the
@@ -77,16 +78,16 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
   // rather than only being outlined.
   const deletePreviews = useDeletePreviews(pdfDocument ? fileBytes : null, elements);
   const [lifts, setLifts] = useState<Lift[]>([]);
-  // With the twins of what is marked: they leave with it (resolveDeletions), so nothing is left there to click.
+  // A mark is found by the bytes it removes, as the save finds it: an id counts what the scan listed before it, so
+  // a mark saved by an older scan can carry another object's. With the twins of what is marked: they leave with it
+  // (resolveDeletions), so nothing is left there to click.
   const markedForDeletionIds = useMemo(() => {
-    const ids = new Set<string>(elements.flatMap((element) => (
-      element.type === 'delete' && typeof element.sourceObjectId === 'string'
-        ? [element.sourceObjectId]
-        : []
-    )));
-    const marked = deletableObjects.filter((object) => ids.has(object.id));
-    for (const object of deletableObjects) if (marked.some((unit) => isTwin(unit, object))) ids.add(object.id);
-    return ids;
+    const placeOf = (item: Parameters<typeof spanKey>[0] & { pageIndex: number }) => `${item.pageIndex}:${spanKey(item)}`;
+    const places = new Set(elements.flatMap((element) => (element.type === 'delete' ? [placeOf(element)] : [])));
+    const marked = deletableObjects.filter((object) => places.has(placeOf(object)));
+    return new Set(deletableObjects.filter((object) => (
+      places.has(placeOf(object)) || marked.some((unit) => isTwin(unit, object))
+    )).map((object) => object.id));
   }, [elements, deletableObjects]);
 
   // Delete tool: clicking a highlighted object queues it for removal by
