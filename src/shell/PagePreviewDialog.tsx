@@ -111,7 +111,9 @@ export default function PagePreviewDialog({ target, drawPage, onClose, onStep, a
   const [stale, setStale] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  useModalDialog(dialogRef, !!target, onClose, { escape: false });
+  // Escape, and Back on Android, come as one cancel request and close through the grid's own state. Left to the browser,
+  // the dialog shuts a frame before the grid hears of it, and a page opened in between was lost (PDK-215).
+  useModalDialog(dialogRef, !!target, onClose, { escape: 'cancel' });
 
   useEffect(() => {
     setFailed(false);
@@ -160,7 +162,7 @@ export default function PagePreviewDialog({ target, drawPage, onClose, onStep, a
     <dialog
       ref={dialogRef}
       class={`${dialogStyles.dialog} ${styles['preview-dialog']}`}
-      onClose={onClose}
+      onClose={(event) => { if (target && !event.currentTarget.open) onClose(); }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
       aria-labelledby="page-preview-title"
     >

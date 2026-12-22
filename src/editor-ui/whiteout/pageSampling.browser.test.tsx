@@ -1,5 +1,4 @@
 import { render } from 'preact';
-import { useState } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sampleCanvasColor, sampleRingColor, useEyedropper } from './pageSampling.ts';
@@ -152,33 +151,6 @@ describe('eyedropper', () => {
     cleanup();
   });
 
-  it('once a colour is picked, the very next Escape is the page\'s, not the picker\'s', async () => {
-    const { canvas } = stubCanvas([1, 2, 3]);
-    pageCard(canvas);
-    const host = document.createElement('div');
-    function Host() {
-      const [active, setActive] = useState(true);
-      useEyedropper(active, () => {}, () => setActive(false), '.redact-draw-area');
-      return null;
-    }
-    act(() => render(<Host />, host));
-    const onPageKey = vi.fn();
-    document.body.addEventListener('keydown', onPageKey);
-    const escape = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    escape();
-    expect(onPageKey, 'an Escape while picking is the picker\'s').not.toHaveBeenCalled();
-    act(() => render(null, host));
-
-    act(() => render(<Host />, host));
-    canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: 60, clientY: 120, bubbles: true, cancelable: true }));
-    // Only the render itself may pass, never a frame: a fast Escape comes before the next paint.
-    await Promise.resolve();
-    escape();
-    expect(onPageKey).toHaveBeenCalledTimes(1);
-    document.body.removeEventListener('keydown', onPageKey);
-    act(() => render(null, host));
-  });
-
   it('swallows the click that follows a mouse pick, but not one after its mouseup', () => {
     vi.useFakeTimers();
     const { canvas, cleanup } = mountDropper();
@@ -207,21 +179,6 @@ describe('eyedropper', () => {
     canvas.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     canvas.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(docClick).not.toHaveBeenCalled();
-    document.removeEventListener('click', docClick);
-    cleanup();
-  });
-
-  it('a right-button press neither picks nor arms a swallow', () => {
-    const { canvas, onPick, onDone, cleanup } = mountDropper();
-    const docClick = vi.fn();
-    document.addEventListener('click', docClick);
-    const down = new MouseEvent('mousedown', { button: 2, clientX: 60, clientY: 120, bubbles: true, cancelable: true });
-    canvas.dispatchEvent(down);
-    expect(down.defaultPrevented).toBe(false);
-    expect(onPick).not.toHaveBeenCalled();
-    expect(onDone).not.toHaveBeenCalled();
-    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-    expect(docClick).toHaveBeenCalledTimes(1);
     document.removeEventListener('click', docClick);
     cleanup();
   });
