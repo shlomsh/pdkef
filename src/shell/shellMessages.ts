@@ -195,11 +195,15 @@ export interface ShellMessages {
   ratingShowWords: string;
   ratingWordsNowShown: string;
   ratingWordsPlaceholder: string;
-  ratingWordsShare: string;
-  /** SEO-65: asked once when words go with the share box unticked, and its two answers. */
+  /** On the note being written, where the board shows a place: the browser never knows which. */
+  ratingWordsPlace: string;
+  /** Asked once there are words. The two answers send them; ratingWordsClose leaves without sending. */
   ratingWordsAsk: string;
-  ratingWordsAskYes: string;
-  ratingWordsAskNo: string;
+  ratingWordsSendShow: string;
+  ratingWordsSendPrivate: string;
+  ratingWordsClose: string;
+  /** After "Send just to me"; ratingWordsNowShown is the other one. */
+  ratingWordsKeptPrivate: string;
   ratingHelpPrompt: string;
   ratingReportBug: string;
   ratingSuggestIdea: string;
@@ -312,10 +316,12 @@ export const englishShellMessages: ShellMessages = {
   ratingShowWords: 'Show my words',
   ratingWordsNowShown: 'Thank you. Your words may now appear on the site, with your region and no name.',
   ratingWordsPlaceholder: 'Only if you feel like it',
-  ratingWordsShare: 'PDkef may show these words on the site, with my region and no name.',
+  ratingWordsPlace: 'Your region and country',
   ratingWordsAsk: 'May PDkef show these words on the site, with your region and no name?',
-  ratingWordsAskYes: 'Yes, show them',
-  ratingWordsAskNo: 'Keep them private',
+  ratingWordsSendShow: 'Send and show them',
+  ratingWordsSendPrivate: 'Send just to me',
+  ratingWordsClose: 'Close without sending',
+  ratingWordsKeptPrivate: 'Got it, thank you. Only I will read it.',
   ratingHelpPrompt: 'Is it a bug, or an idea? On GitHub I can write back to you. Here I can only read it.',
   ratingReportBug: 'Report a bug',
   ratingSuggestIdea: 'Suggest an idea',
@@ -433,10 +439,12 @@ export const hebrewShellMessages: ShellMessages = {
   ratingShowWords: 'הציגו את המילים שלי',
   ratingWordsNowShown: 'תודה. המילים שלכם עשויות להופיע עכשיו באתר, עם האזור שלכם ובלי שם.',
   ratingWordsPlaceholder: 'רק אם בא לכם',
-  ratingWordsShare: 'PDkef יכול להציג את המילים האלה באתר, עם האזור שלי וללא שם.',
-  ratingWordsAsk: 'האם PDkef יכול להציג את המילים האלה באתר, עם האזור שלכם וללא שם?',
-  ratingWordsAskYes: 'כן, להציג אותן',
-  ratingWordsAskNo: 'להשאיר אותן פרטיות',
+  ratingWordsPlace: 'האזור והמדינה שלכם',
+  ratingWordsAsk: 'אפשר להציג את המילים האלה באתר, עם האזור שלכם ובלי שם?',
+  ratingWordsSendShow: 'לשלוח ולהציג',
+  ratingWordsSendPrivate: 'לשלוח רק אליי',
+  ratingWordsClose: 'סגירה בלי לשלוח',
+  ratingWordsKeptPrivate: 'קיבלתי, תודה. רק אני אקרא את זה.',
   ratingHelpPrompt: 'זה באג או רעיון? ב-GitHub אוכל לענות לכם. כאן אני יכול רק לקרוא.',
   ratingReportBug: 'דיווח על באג',
   ratingSuggestIdea: 'הצעת רעיון',
@@ -550,10 +558,12 @@ const indonesianShellMessages: ShellMessages = {
   ratingShowWords: 'Tampilkan kata-kata saya',
   ratingWordsNowShown: 'Terima kasih. Kata-kata Anda kini bisa muncul di situs, dengan wilayah Anda dan tanpa nama.',
   ratingWordsPlaceholder: 'Hanya jika Anda mau',
-  ratingWordsShare: 'PDkef boleh menampilkan kata-kata ini di situs, dengan wilayah saya dan tanpa nama.',
+  ratingWordsPlace: 'Wilayah dan negara Anda',
   ratingWordsAsk: 'Bolehkah PDkef menampilkan kata-kata ini di situs, dengan wilayah Anda dan tanpa nama?',
-  ratingWordsAskYes: 'Ya, tampilkan',
-  ratingWordsAskNo: 'Tetap pribadi',
+  ratingWordsSendShow: 'Kirim dan tampilkan',
+  ratingWordsSendPrivate: 'Kirim ke saya saja',
+  ratingWordsClose: 'Tutup tanpa mengirim',
+  ratingWordsKeptPrivate: 'Diterima, terima kasih. Hanya saya yang akan membacanya.',
   ratingHelpPrompt: 'Ini bug, atau ide? Di GitHub saya bisa membalas Anda. Di sini saya hanya bisa membacanya.',
   ratingReportBug: 'Laporkan bug',
   ratingSuggestIdea: 'Usulkan ide',

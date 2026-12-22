@@ -91,7 +91,7 @@ export const REPORT_BYTE_LIMIT = 4096;
 
 export interface RatingCommentEvent {
   readonly name: 'tool_rating_comment';
-  /** `share` is present, and true, only when the person ticked the box to let the site show these words (SEO-56). */
+  /** `share` is present, and true, only when the person pressed "Send and show them" (SEO-56). */
   readonly properties: { readonly tool: RatingTool; readonly stars: Stars; readonly comment: string; readonly share?: true; readonly key?: VoteKey };
 }
 
