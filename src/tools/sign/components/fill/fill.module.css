@@ -112,6 +112,13 @@
   box-shadow: inset 0 0 0 1.5px var(--color-primary);
 }
 
+/* PDK-208: the text being typed is the newest thing on the page, so it shows over an older whiteout
+   (paintLayers.ts), and so do a comb's digits, drawn right after its input. Under the site header's 20. */
+.slot:focus,
+.slot:focus + .comb-overlay {
+  z-index: 19;
+}
+
 /* A clear focus line, inset so it can never grow past the printed field or
    the input's own box (SNG-15: an outward outline on a field slot covered
    the printed label above it, and its own offset let it overlap the next

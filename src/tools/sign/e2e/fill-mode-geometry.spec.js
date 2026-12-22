@@ -30,9 +30,13 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
  *    The cell placement centred each font's em box, not its digits' ink, so
  *    Pacifico's digits sat about 6pt lower than Arimo's in the same cell.
  *
+ * 6. A whiteout drawn over typed text covers it on screen, as it does in the
+ *    downloaded file, and text typed over an older whiteout shows (PDK-208).
+ *    Every text used to paint above everything else.
+ *
  * All of it is rendered layout jsdom cannot see: line-height inheritance, an
  * input's own vertical centring of its value, floating-ui's placement against
- * real rects, and glyph ink. Every assertion compares two rendered things with
+ * real rects, glyph ink, and which of two overlapping elements paints on top. Every assertion compares two rendered things with
  * each other (live against committed, slot against the detected field, one font
  * against another), never a pixel value measured on one platform, so it holds
  * on CI's Linux fonts as well as a Mac's (.claude/rules/tests.md).
@@ -54,8 +58,8 @@ const FULL_NAME = 'slot:0:8.07:16.15';
 const ID_NUMBER = 'slot:0:8.07:21.38'; // a boxed comb
 const DATE_OF_BIRTH = 'slot:0:8.07:26.60'; // a plain cell at the page's left edge
 
-async function openInFillMode(page, file, name) {
-  await page.goto('/sign/?next=1');
+async function openInFillMode(page, file, name, route = '/sign/?next=1') {
+  await page.goto(route);
   await waitForIsland(page);
   const chooser = page.waitForEvent('filechooser');
   await page.getByText('Choose file', { exact: true }).click();
@@ -123,6 +127,13 @@ function combGlyphRects(root) {
  * itself (a Blob and createImageBitmap need no network, so the CSP is moot).
  */
 async function inkBox(page, clip, ink) {
+  const box = await findInk(page, clip, ink);
+  expect(box, 'text ink found in the clip').not.toBeNull();
+  return box;
+}
+
+/** The same, or null where no text ink shows at all. */
+async function findInk(page, clip, ink) {
   const scale = await page.evaluate(() => window.devicePixelRatio);
   const png = await page.screenshot({ clip, scale: 'device' });
   const box = await page.evaluate(async ({ b64, ink }) => {
@@ -160,8 +171,7 @@ async function inkBox(page, clip, ink) {
     }
     return Number.isFinite(top) ? { top, bottom, left, right, cx: sx / mass, cy: sy / mass } : null;
   }, { b64: png.toString('base64'), ink });
-  expect(box, 'text ink found in the clip').not.toBeNull();
-  return {
+  return box && {
     top: clip.y + box.top / scale,
     bottom: clip.y + box.bottom / scale,
     left: clip.x + box.left / scale,
@@ -308,6 +318,47 @@ test.describe('fill mode on a desktop', () => {
     expect(box.x - overlay.x, 'the element sits in the page\'s left third').toBeLessThan(overlay.width / 3);
     const list = await menu.boundingBox();
     expect(intersects(list, box), `font list ${JSON.stringify(list)} over element ${JSON.stringify(box)}`).toBe(false);
+  });
+
+  test('a whiteout covers the text it was drawn over, and not the text typed after it (PDK-208)', async ({ page }) => {
+    await openInFillMode(page, PRACTICE_FORM, 'practice-form.pdf', '/sign/');
+    const field = (key) => page.locator(`[data-fill-key="${key}"]`);
+    const type = async (key, text) => { await field(key).focus(); await page.keyboard.type(text); };
+    const leave = () => page.evaluate(() => document.activeElement.blur());
+    /** Focusing a field can scroll the page, so a box is read right before it is used. */
+    const boxOf = async (locator) => { await locator.scrollIntoViewIfNeeded(); return locator.boundingBox(); };
+    /** Draws a whiteout over `target`, then clears the selection it leaves behind. */
+    const whiteOut = async (target) => {
+      const box = await boxOf(target);
+      await page.getByRole('toolbar', { name: 'PDF annotations' }).getByRole('button', { name: 'Whiteout', exact: true }).click();
+      await page.mouse.move(box.x - 6, box.y - 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width + 6, box.y + box.height + 2, { steps: 4 });
+      await page.mouse.up();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('[data-editor-active]')).toHaveCount(0);
+    };
+
+    const order = await page.locator('[data-fill-input]').evaluateAll((inputs) => inputs.map((input) => input.dataset.fillKey));
+    await type(FULL_NAME, 'Ann Lee');
+    const ink = rgbOf(await field(FULL_NAME).evaluate((node) => getComputedStyle(node).color));
+    await leave();
+    const name = page.locator('[data-editor-element] textarea');
+    expect(await findInk(page, await boxOf(name), ink), 'the typed name shows before the whiteout').not.toBeNull();
+    await whiteOut(name);
+    expect(await findInk(page, await boxOf(name), ink), 'the whiteout covers the name typed before it').toBeNull();
+
+    await whiteOut(field(DATE_OF_BIRTH));
+    await type(DATE_OF_BIRTH, '29/10/1990');
+    expect(await findInk(page, await boxOf(field(DATE_OF_BIRTH)), ink), 'text shows over an older whiteout while it is typed').not.toBeNull();
+    await leave();
+    const date = name.nth(1);
+    await expect(date).toHaveValue('29/10/1990');
+    expect(await findInk(page, await boxOf(date), ink), 'and after the field is left').not.toBeNull();
+
+    // The stacking never reorders the page: the iPhone's arrows, Tab and VoiceOver follow DOM order.
+    const values = await page.locator('[data-fill-input]').evaluateAll((inputs) => inputs.map((input) => input.value));
+    expect(values).toEqual(order.map((key) => ({ [FULL_NAME]: 'Ann Lee', [DATE_OF_BIRTH]: '29/10/1990' }[key] ?? '')));
   });
 
   test('every font puts digits at the same height in a cell (SIGN-38, 0245d8ba)', async ({ page }) => {

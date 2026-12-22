@@ -60,6 +60,7 @@ import useFillTap from '../hooks/fill/useFillTap.ts';
 import { useSlotTyping } from '../hooks/fill/useSlotTyping.ts';
 import { fillToolOf } from '../lib/fill/fillTap.ts';
 import { enterKeyHint } from '../lib/fill/fillOrder.ts';
+import { paintLayers } from '../lib/fill/paintLayers.ts';
 import { boxOf, documentFillItems, fillItemIndex, fillItemsByPage, fillReachTargets, slotFramesShown } from '../lib/fill/fillWorkspace.ts';
 import { fillKeyOf, focusNextFillInput } from '../lib/fill/fillDom.ts';
 import type { FillItem, ReachTarget } from '../lib/fill/fillTypes.ts';
@@ -393,9 +394,10 @@ export default function PdfWorkspace({
   });
 
   // One element, drawn as production draws it; fill mode draws text through FillLayer, the rest here.
-  const renderElement = (el: EditorElement, size: PageGeometry) => (
+  const renderElement = (el: EditorElement, size: PageGeometry, layer?: number) => (
     <DraggableWrapper
       key={el.id}
+      layer={layer}
       element={el}
       isActive={activeElementId === el.id}
       isEditing={editingElementId === el.id}
@@ -527,6 +529,7 @@ export default function PdfWorkspace({
               const size = pageSizes[pageIdx] || DEFAULT_PAGE_GEOMETRY;
 
               const pageElements = resolveCommentBoxes(elements).filter((el) => el.pageIndex === pageIdx);
+              const layers = fill.enabled ? paintLayers(pageElements, size.height) : null;
 
               return (
                 <div key={pageIdx} data-editor-page-card className={comments.cardClass}>
@@ -584,14 +587,14 @@ export default function PdfWorkspace({
                       )}
                       {fill.enabled ? (
                         <>
-                          {pageElements.filter((el) => el.type !== 'text').map((el) => renderElement(el, size))}
-                          {/* After the rest, so typed text sits above a whiteout drawn under it. */}
+                          {pageElements.filter((el) => el.type !== 'text').map((el) => renderElement(el, size, layers?.get(el.id)))}
+                          {/* Last, in reading order; paintLayers puts what was drawn over a text above it. */}
                           <FillLayer
                             items={fillPages[pageIdx] ?? []}
                             pageWidthPoints={size.width}
                             enterKeyHintOf={enterKeyHintOf}
                             slotLabel={t.textButton}
-                            renderText={(el) => renderElement(el, size)}
+                            renderText={(el) => renderElement(el, size, layers?.get(el.id))}
                             onEnter={focusNextFillInput}
                             onTypeSlot={typeInSlot}
                             onCommitSlot={leaveSlot}

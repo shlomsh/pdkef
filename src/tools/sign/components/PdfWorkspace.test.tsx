@@ -1442,6 +1442,23 @@ describe('PdfWorkspace fill mode: typing in a field reaches the document at once
   });
 });
 
+// PDK-208: the export draws elements in the order they were made; the page has to look the same while
+// its text stays in reading order. That it really paints so is fill-mode-geometry.spec.js's to show.
+it('PdfWorkspace fill mode: a whiteout goes a layer above the text it was drawn over, and nothing moves in the DOM (PDK-208)', () => {
+  const elements = [
+    textElement('low', { top: 40, text: 'Lee' }), textElement('high', { top: 20, text: 'Ann' }),
+    { id: 'cover', type: 'whiteout', pageIndex: 0, left: 0, top: 19, width: 30, height: 4, color: '#ffffff' } as const,
+  ];
+  const host = mount(
+    <FillContext.Provider value={{ ...FILL_OFF, enabled: true }}>{workspaceTree({ state: testState({ elements }) })}</FillContext.Provider>,
+  );
+  const drawn = [...host.querySelectorAll<HTMLElement>('[data-editor-element]')];
+  expect(drawn.map((el) => [el.dataset.editorElementId, el.style.getPropertyValue('--element-layer')]))
+    .toEqual([['cover', '2'], ['high', '1'], ['low', '1']]);
+  act(() => { render(null, host); });
+  host.remove();
+});
+
 // PDK-208: which presses on the page are taps. Real drag and resize hooks, the real reducer and the
 // real gesture controller; only the page's size is given, 600 x 800, so 1% is 6px across, 8px down.
 describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places every time (PDK-208)', () => {
