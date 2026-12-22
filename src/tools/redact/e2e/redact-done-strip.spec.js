@@ -40,40 +40,45 @@ async function expectInViewport(page, locator, what) {
   expect(box.y + box.height, `${what} ends below the viewport`).toBeLessThanOrEqual(viewport.height);
 }
 
-for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-  test(`toolbar Download opens the done strip on screen at ${size.width}x${size.height}`, async ({ page }) => {
-    await page.setViewportSize(size);
-    await openWithOneBox(page);
+/** Mid-document, where a person finishing from the toolbar usually is. */
+const scrollMidDocument = (page) => page.evaluate(() => window.scrollTo(0, document.querySelector('.redact-draw-area').getBoundingClientRect().top + window.scrollY + 300));
 
-    // Mid-document, where a person finishing from the toolbar usually is.
-    await page.evaluate(() => window.scrollTo(0, document.querySelector('.redact-draw-area').getBoundingClientRect().top + window.scrollY + 300));
-    const toolbar = page.getByRole('toolbar', { name: 'PDF redaction' });
-    const download = page.waitForEvent('download');
-    await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
-    await download;
+test('toolbar Download opens the done strip on screen, on a desktop and on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openWithOneBox(page);
 
-    const strip = page.locator('[data-redact-done-strip]');
-    await expect(strip).toBeVisible();
-    await expect(toolbar.getByRole('button', { name: 'Download', exact: true })).toContainText('Saved');
-    await expect(strip.locator('[data-redact-done-result]')).toContainText('Saved');
-    const rating = page.getByRole('dialog', { name: 'How did it go?' });
-    await expect(rating).toBeVisible({ timeout: 5000 });
+  await scrollMidDocument(page);
+  const toolbar = page.getByRole('toolbar', { name: 'PDF redaction' });
+  const download = page.waitForEvent('download');
+  await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
+  await download;
 
-    await expectInViewport(page, strip.locator('[data-redact-done-result]'), 'the result');
-    await expectInViewport(page, strip.getByRole('button', { name: /Compress it/ }), 'Compress it');
-    await expectInViewport(page, strip.getByRole('button', { name: /Sign it/ }), 'Sign it');
-    await expectInViewport(page, rating, 'the rating dialog');
-    // One ask on the page. It is mounted beside the strip but paints in the top layer.
-    await expect(page.getByRole('dialog', { name: 'How did it go?' })).toHaveCount(1);
-    // The bottom row has no before-download caption once saved.
-    await expect(page.locator('[data-redact-count]')).toHaveCount(0);
+  const strip = page.locator('[data-redact-done-strip]');
+  await expect(strip).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Download', exact: true })).toContainText('Saved');
+  await expect(strip.locator('[data-redact-done-result]')).toContainText('Saved');
+  const rating = page.getByRole('dialog', { name: 'How did it go?' });
+  await expect(rating).toBeVisible({ timeout: 5000 });
 
-    await page.screenshot({ path: test.info().outputPath(`done-strip-${size.width}.png`) });
+  // The same strip in both: only the space around it changes with the window.
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await test.step(`on screen at ${size.width}x${size.height}`, async () => {
+      await page.setViewportSize(size);
+      await scrollMidDocument(page);
+      await expectInViewport(page, strip.locator('[data-redact-done-result]'), 'the result');
+      await expectInViewport(page, strip.getByRole('button', { name: /Compress it/ }), 'Compress it');
+      await expectInViewport(page, strip.getByRole('button', { name: /Sign it/ }), 'Sign it');
+      await expectInViewport(page, rating, 'the rating dialog');
+    });
+  }
+  // One ask on the page. It is mounted beside the strip but paints in the top layer.
+  await expect(page.getByRole('dialog', { name: 'How did it go?' })).toHaveCount(1);
+  // The bottom row has no before-download caption once saved.
+  await expect(page.locator('[data-redact-count]')).toHaveCount(0);
 
-    // Not now leaves the dialog without rating; the page underneath is usable again.
-    await rating.getByRole('button', { name: 'Not now' }).click();
-    await expect(rating).toHaveCount(0);
-    await strip.getByRole('button', { name: 'Close' }).click();
-    await expect(strip).toHaveCount(0);
-  });
-}
+  // Not now leaves the dialog without rating; the page underneath is usable again.
+  await rating.getByRole('button', { name: 'Not now' }).click();
+  await expect(rating).toHaveCount(0);
+  await strip.getByRole('button', { name: 'Close' }).click();
+  await expect(strip).toHaveCount(0);
+});

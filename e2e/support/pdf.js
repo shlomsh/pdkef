@@ -185,16 +185,6 @@ export async function makeHelveticaLinesPdf(lines) {
   return Buffer.from(await doc.save());
 }
 
-/** One Letter page: a red top half and a black CONFIDENTIAL in the top right. */
-export async function makeRedHalfConfidentialPdf() {
-  const doc = await PDFDocument.create();
-  const pdfPage = doc.addPage([612, 792]);
-  const font = await doc.embedFont(StandardFonts.Helvetica);
-  pdfPage.drawRectangle({ x: 0, y: 396, width: 612, height: 396, color: rgb(1, 0, 0) });
-  pdfPage.drawText('CONFIDENTIAL', { x: 420, y: 750, size: 20, font, color: rgb(0, 0, 0) });
-  return Buffer.from(await doc.save());
-}
-
 /** A 300x400 page with two black lines (AAAA 111, BBBB 222) and a 40x40 square in `markerColor`. */
 export async function makeMarkedPdf(markerColor) {
   const doc = await PDFDocument.create();

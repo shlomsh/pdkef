@@ -138,11 +138,14 @@ describe('Redact editor page column', () => {
       expect(els(m).map((el) => el.id)).toEqual(['b']);
     });
 
-    it('Repeat on every page adds one linked copy to each other page', () => {
-      const m = mount({ numPages: 3, elements: [box('a', 0)] });
+    it('Repeat on every page adds one linked copy to each other page, in the same place on it', () => {
+      const source = box('a', 0);
+      const m = mount({ numPages: 3, elements: [source] });
       repeatFromToolbar(m, 'a');
 
       expect(perPage(m, 3)).toEqual([1, 1, 1]);
+      const { left, top, width, height } = source;
+      for (const el of els(m)) expect(el).toMatchObject({ left, top, width, height });
       expect(els(m).filter((el) => el.pageIndex > 0).map((el) => el.repeatGroupId)).toEqual(['a', 'a']);
     });
 

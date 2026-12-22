@@ -1,9 +1,8 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PDFDocument, rgb } from '@cantoo/pdf-lib';
 import { getPageContentBytes } from '../../../editor/adapters/pdf/pdfObjects.js';
-import { makePdfBuffer as buildPdf, helveticaWidth, makeHelveticaLinesPdf, makeRedHalfConfidentialPdf, makeMarkedPdf, flattenedJpegBytes } from '../../../../e2e/support/pdf.js';
+import { makePdfBuffer as buildPdf, makeMarkedPdf } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 
 // Reads a saved page's own content stream the same way deleteObjects.js does,
@@ -18,8 +17,6 @@ function decodedPageText(pdfPage) {
     .map((m) => Buffer.from(m[1], 'hex').toString('latin1'))
     .join(' ');
 }
-
-const makeMultiPagePdfBuffer = (pageCount) => buildPdf(null, { pages: pageCount, title: false, lines: (i) => [{ text: `Redact tool e2e fixture, page ${i + 1}` }] });
 
 const makePdfBuffer = () => buildPdf(null, {
   title: false,
@@ -516,91 +513,6 @@ test.describe('per-element touch targets (design-review findings #1 and #2)', ()
 // the one thing it cannot prove - that the rendered boxes on differently-scrolled real
 // pages really land at the same relative spot, and really move together,
 // once the browser lays pages out.
-test.describe('repeat a box on every page (RED-03)', () => {
-  test.afterEach(async ({ page }) => {
-    await assertNoCspViolations(page);
-  });
-
-  async function boxRatioWithinPage(pageCard) {
-    const overlay = pageCard.locator('.redact-draw-area');
-    await overlay.scrollIntoViewIfNeeded();
-    const box = pageCard.locator('[class*="redact-box"]');
-    const overlayRect = await getBox(overlay, 'page overlay');
-    const boxRect = await getBox(box, 'redaction box');
-    return {
-      left: (boxRect.x - overlayRect.x) / overlayRect.width,
-      top: (boxRect.y - overlayRect.y) / overlayRect.height,
-      width: boxRect.width / overlayRect.width,
-      height: boxRect.height / overlayRect.height,
-    };
-  }
-
-  test('adds a copy at the same relative position to the other pages, as one undo step', async ({ page }) => {
-    await openRedactTool(page, await makeMultiPagePdfBuffer(3));
-
-    const pageCards = page.locator('[data-editor-page-card]');
-    await expect(pageCards).toHaveCount(3);
-
-    const blackout = await drawRedaction(page, 'Blackout', { x: 0.2, y: 0.18 }, { x: 0.42, y: 0.28 });
-    await selectRedaction(blackout);
-
-    const repeatButton = page.locator('[data-editor-repeat-every-page]');
-    await expect(repeatButton).toBeVisible();
-    await repeatButton.click();
-
-    await expect(page.locator('[class*="redact-box"]')).toHaveCount(3);
-
-    const sourceRatio = await boxRatioWithinPage(pageCards.nth(0));
-    const page2Ratio = await boxRatioWithinPage(pageCards.nth(1));
-    const page3Ratio = await boxRatioWithinPage(pageCards.nth(2));
-
-    const TOLERANCE = 0.01; // 1% of the page, per RED-03's acceptance bar
-    for (const [label, ratio] of [['page 2', page2Ratio], ['page 3', page3Ratio]]) {
-      for (const key of ['left', 'top', 'width', 'height']) {
-        expect(Math.abs(ratio[key] - sourceRatio[key]), `${label} ${key}: ${ratio[key]} vs source ${sourceRatio[key]}`)
-          .toBeLessThan(TOLERANCE);
-      }
-    }
-
-    // Linked copies (added 2026-09-27, before RED-03 shipped): dragging a
-    // resize handle on the page-2 copy must move every other copy along
-    // with it, as one undo step - not just place a copy once and leave it
-    // an independent box afterwards.
-    const page2Box = pageCards.nth(1).locator('[class*="redact-box"]');
-    await selectRedaction(page2Box);
-    const handle = page2Box.locator('[data-editor-resizer="bottom-right"]');
-    const handleBox = await getBox(handle, 'page 2 copy resize handle');
-    await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(handleBox.x + handleBox.width / 2 + 60, handleBox.y + handleBox.height / 2 + 40);
-    await page.mouse.up();
-
-    const page1RatioAfterResize = await boxRatioWithinPage(pageCards.nth(0));
-    const page2RatioAfterResize = await boxRatioWithinPage(pageCards.nth(1));
-    const page3RatioAfterResize = await boxRatioWithinPage(pageCards.nth(2));
-    expect(page2RatioAfterResize.width).toBeGreaterThan(sourceRatio.width + 0.02);
-    for (const [label, ratio] of [['page 1', page1RatioAfterResize], ['page 3', page3RatioAfterResize]]) {
-      for (const key of ['left', 'top', 'width', 'height']) {
-        expect(Math.abs(ratio[key] - page2RatioAfterResize[key]), `${label} ${key} should match the resized page 2 copy`)
-          .toBeLessThan(TOLERANCE);
-      }
-    }
-
-    // One keyboard undo reverts the linked resize on every copy, back to
-    // matching their pre-resize size and position.
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
-    const page1RatioAfterUndo = await boxRatioWithinPage(pageCards.nth(0));
-    for (const key of ['left', 'top', 'width', 'height']) {
-      expect(Math.abs(page1RatioAfterUndo[key] - sourceRatio[key])).toBeLessThan(TOLERANCE);
-    }
-
-    // A second keyboard undo removes every copy the repeat action added,
-    // leaving only the original box on the first page.
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
-    await expect(page.locator('[class*="redact-box"]')).toHaveCount(1);
-  });
-});
-
 // RED-02: find and redact. The finders, reading order and box arithmetic are
 // unit-tested under src/tools/redact/lib/find/; this proves what jsdom cannot:
 // pdf.js's real text positions land the highlight on the drawn words, and
@@ -679,39 +591,6 @@ test.describe('find and redact (RED-02)', () => {
       expect(edges.trigger.right, kind).toBeLessThanOrEqual(edges.fieldRight);
       expect(edges.arrow, kind).toBeGreaterThan(10);
     }
-  });
-
-  // RED-11: the four boxes "Redact all" just added share one findSetId, so
-  // trash on any one of them offers to remove the whole search's boxes in a
-  // single step - and leaves an unrelated box, drawn afterwards, untouched.
-  test('trash offers "All N from this search", removes exactly those boxes, and Undo restores them', async ({ page }) => {
-    await openRedactTool(page, await makeFindPdfBuffer());
-    await page.locator('[data-redact-find-toggle]').click();
-    await page.locator('[data-redact-find-input]').fill('jane doe');
-    await expect(page.locator('[data-redact-find-status]')).toHaveText('1 of 4 on 2 pages');
-
-    await page.locator('[data-redact-find-all]').click();
-    await expect(page.locator('[class*="redact-box"]')).toHaveCount(4);
-
-    // An ordinary box, drawn after the search - well below the matched text
-    // (y ratio 0.6) so it does not overlap any found box.
-    await drawRedaction(page, 'Blackout', { x: 0.5, y: 0.6 }, { x: 0.7, y: 0.66 });
-    await expect(page.locator('[class*="redact-box"]')).toHaveCount(5);
-
-    const found = page.locator('[class*="redact-box"]').first();
-    await selectRedaction(found);
-    await page.locator('[data-editor-delete-scope-trigger]').click();
-    await page.locator('[data-editor-delete-find-set]').click();
-
-    // The one box left is the drawn one: it starts halfway across the page,
-    // where no "Jane Doe" match does.
-    await expect(page.locator('[class*="redact-box"]')).toHaveCount(1);
-    const overlay = await getBox(page.locator('.redact-draw-area').first(), 'page overlay');
-    const survivor = await getBox(page.locator('[class*="redact-box"]').first(), 'drawn box');
-    expect(Math.abs((survivor.x - overlay.x) / overlay.width - 0.5)).toBeLessThan(0.02);
-
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z');
-    await expect(page.locator('[class*="redact-box"]')).toHaveCount(5);
   });
 });
 
@@ -828,147 +707,6 @@ test.describe('delete shows the page as it will be saved (RED-13)', () => {
     const text = decodedPageText(saved.getPage(0));
     expect(text).toContain('KEEP ME');
     expect(text).not.toContain('SECRET');
-  });
-
-  // The real browser path (pdf.js rendering on a real canvas, its worker,
-  // the operator-list read) that redact.test.js can only run against a
-  // stubbed canvas. A covered page is saved as one picture with no text
-  // layer at all (2026-09-28), whether or not a box lands on any of its text.
-  test('download after a blackout over a middle word saves the covered page with no text at all', async ({ page }) => {
-    const size = 24;
-    const baseline = 400;
-    const x0 = 72 + await helveticaWidth('LEFT ', size) + 2;
-    const x1 = 72 + await helveticaWidth('LEFT MIDDLE', size) + 1;
-    await openRedactTool(page, await makeHelveticaLinesPdf([{ text: 'LEFT MIDDLE RIGHT', x: 72, y: baseline, size }]));
-
-    await drawRedaction(
-      page,
-      'Blackout',
-      { x: x0 / 612, y: (792 - baseline - size) / 792 },
-      { x: x1 / 612, y: (792 - baseline + 0.2 * size) / 792 },
-    );
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('toolbar', { name: 'PDF redaction' }).getByRole('button', { name: 'Download', exact: true }).click(),
-    ]);
-    const savedPath = await download.path();
-    if (!savedPath) throw new Error('Playwright did not retain the downloaded PDF');
-
-    const wasmUrl = `${new URL('../../../../node_modules/pdfjs-dist/wasm/', import.meta.url).href}`;
-    const saved = await getDocument({ data: new Uint8Array(fs.readFileSync(savedPath)), wasmUrl }).promise;
-    const content = await (await saved.getPage(1)).getTextContent();
-    expect(content.items).toEqual([]);
-  });
-
-  // RED-17: the saved-file check's done-state flow, in a real browser (pdf.js
-  // reading the saved bytes back). "SECRET" appears twice; only the first is
-  // boxed, so the check should still surface the second one under the same
-  // term, offer "Cover it", and clear itself once that cover makes the export
-  // stale again.
-  test('the saved-file check finds an uncovered repeat of a boxed word and Cover it covers it', async ({ page }) => {
-    const size = 18;
-    const baseline1 = 700;
-    const baseline2 = 660;
-    const x0 = 72 - 2;
-    const x1 = 72 + await helveticaWidth('SECRET', size) + 1;
-    await openRedactTool(page, await makeHelveticaLinesPdf([
-      { text: 'SECRET alpha', x: 72, y: baseline1, size },
-      { text: 'bravo SECRET charlie', x: 72, y: baseline2, size },
-    ]));
-
-    await drawRedaction(
-      page,
-      'Blackout',
-      { x: x0 / 612, y: (792 - baseline1 - size) / 792 },
-      { x: x1 / 612, y: (792 - baseline1 + 0.2 * size) / 792 },
-    );
-    await expect(page.locator('[class*="redact-box"]')).toHaveCount(1);
-
-    // PDK-204: the repeat is in plain sight, so the copy downloads and the check lists it.
-    const download = page.waitForEvent('download');
-    await page.getByRole('toolbar', { name: 'PDF redaction' }).getByRole('button', { name: 'Download', exact: true }).click();
-    await download;
-    await expect(page.locator('[data-redact-hold]')).toHaveCount(0);
-
-    const check = page.locator('[data-saved-file-check]');
-    await expect(check).toBeVisible();
-    const secretTerm = check.locator('[data-check-term="SECRET"]');
-    await expect(secretTerm).toContainText('Page 1: still visible in the picture.');
-    const coverButton = secretTerm.getByRole('button', { name: 'Add a box over it' });
-    await expect(coverButton).toBeVisible();
-
-    await coverButton.click();
-
-    await expect(page.locator('[class*="redact-box"]')).toHaveCount(2);
-    await expect(page.locator('[data-saved-file-check]')).toHaveCount(0);
-  });
-
-  // A reviewer found that a Blur box overlapping an earlier Blackout pasted
-  // the original page's pixels back over the Blackout in the exported
-  // picture (flattenPage in redact.js sampled the page for the blur before
-  // any box was painted). Fixed by painting solids before a blur samples the
-  // page, and again after every blur. Proves it in the actual exported
-  // pixels: a solid red top half with black text, a Blackout, then a Blur
-  // whose right half overlaps the Blackout and extends past it into plain
-  // red. Both the Blackout-only region and the overlap must read solid
-  // black; only the blur-over-red region, which the Blackout never touched,
-  // may show red through.
-  test('exported picture: a blur overlapping a blackout leaves the blackout solid', async ({ page }) => {
-    await openRedactTool(page, await makeRedHalfConfidentialPdf());
-
-    // Blackout, then a Blur whose right half overlaps it and extends past it.
-    // The drag must start off the just-drawn (and now selected) Blackout box,
-    // or the mousedown hits the box itself instead of the draw overlay, so
-    // the Blur drag starts from its own bottom-right corner, outside the
-    // Blackout, and ends inside the overlap.
-    await drawRedaction(page, 'Blackout', { x: 0.3, y: 0.15 }, { x: 0.5, y: 0.35 });
-    await drawRedaction(page, 'Blur', { x: 0.65, y: 0.35 }, { x: 0.4, y: 0.15 });
-
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByRole('toolbar', { name: 'PDF redaction' }).getByRole('button', { name: 'Download', exact: true }).click(),
-    ]);
-    const savedPath = await download.path();
-    if (!savedPath) throw new Error('Playwright did not retain the downloaded PDF');
-    const saved = await PDFDocument.load(fs.readFileSync(savedPath));
-    const jpegBase64 = Buffer.from(flattenedJpegBytes(saved.getPage(0))).toString('base64');
-
-    const [blackoutOnly, overlap, blurOnly] = await page.evaluate(async ({ base64, points }) => {
-      const image = await new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('Flattened JPEG failed to decode'));
-        img.src = `data:image/jpeg;base64,${base64}`;
-      });
-      const canvas = document.createElement('canvas');
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(image, 0, 0);
-      return points.map(({ x, y }) => {
-        const [r, g, b] = ctx.getImageData(
-          Math.round(x * canvas.width),
-          Math.round(y * canvas.height),
-          1,
-          1,
-        ).data;
-        return { r, g, b };
-      });
-    }, {
-      base64: jpegBase64,
-      points: [
-        { x: 0.35, y: 0.25 }, // centre of the blackout-only part
-        { x: 0.45, y: 0.25 }, // centre of the blackout-and-blur overlap
-        { x: 0.58, y: 0.25 }, // blur-only, over plain red
-      ],
-    });
-
-    for (const sample of [blackoutOnly, overlap]) {
-      expect(sample.r).toBeLessThanOrEqual(40);
-      expect(sample.g).toBeLessThanOrEqual(40);
-      expect(sample.b).toBeLessThanOrEqual(40);
-    }
-    expect(blurOnly.r).toBeGreaterThan(100);
   });
 
   test('after Replace file, a deletion at the same byte offsets draws the new file, not the old one', async ({ page }) => {

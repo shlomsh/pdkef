@@ -94,6 +94,19 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     expect(container.querySelector('[data-redact-done-strip]')).toBeNull();
   });
 
+  it('"Add a box over it" in the saved-file check covers the one place it names, with nothing more downloaded', async () => {
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] });
+    await act(async () => { toolbarButton('Download')!.click(); });
+    await settleUntil('the check', () => container.querySelector('[data-saved-file-check] [data-check-term="Secret Alpha"]') !== null);
+    const term = query(container, '[data-saved-file-check] [data-check-term="Secret Alpha"]');
+    expect(term.textContent).toContain('Page 1: still visible in the picture.');
+
+    await act(async () => { Array.from(term.querySelectorAll('button')).find((b) => b.textContent === 'Add a box over it')!.click(); });
+    expect(container.querySelectorAll('[data-redact-box-id]')).toHaveLength(2);
+    expect(container.querySelector('[data-saved-file-check]')).toBeNull();
+    expect(downloads).toHaveLength(1);
+  });
+
   it('covers a repeat the way the person covered it: a Whiteout stays a Whiteout', async () => {
     const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Whiteout');
     await act(async () => { toolbarButton('Download')!.click(); });

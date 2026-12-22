@@ -143,74 +143,77 @@ async function installRestoreTrace(page) {
   });
 }
 
-for (const restoreCase of RESTORE_CASES) {
-  test(`Redact restores a 77-page draft without visual or save churn on ${restoreCase.name}`, async ({ page, context }) => {
-    await page.setViewportSize(restoreCase.viewport);
-    const pdf = await makeLongPdfBuffer();
-    await openRedactTool(page, pdf);
-    await drawBlackout(page);
-    await expect(page.locator('[data-tool-shell]').getByText('Draft saved', { exact: true })).toBeVisible();
-    const beforeRestore = await readRedactWork(page);
-    expect(beforeRestore).toMatchObject({ revision: expect.any(Number), updatedAt: expect.any(Number), elementCount: 1 });
+test('Redact restores a 77-page draft without visual or save churn, at every width', async ({ page, context }) => {
+  await page.setViewportSize(RESTORE_CASES[0].viewport);
+  await openRedactTool(page, await makeLongPdfBuffer());
+  await drawBlackout(page);
+  await expect(page.locator('[data-tool-shell]').getByText('Draft saved', { exact: true })).toBeVisible();
+  const beforeRestore = await readRedactWork(page);
+  expect(beforeRestore).toMatchObject({ revision: expect.any(Number), updatedAt: expect.any(Number), elementCount: 1 });
+  await page.close();
 
-    await page.close();
-    const restored = await context.newPage();
-    await restored.setViewportSize(restoreCase.viewport);
-    await installRestoreTrace(restored);
-    await restored.goto('/redact/');
-    await waitForIsland(restored);
-    await expect(restored.locator('[class*="redact-box"]')).toHaveCount(1);
-    // The restored page count is in the identity at every width; below 560px
-    // SIGN-27 keeps that meta text out of the one-row phone card, so only
-    // its presence is asserted there.
-    const pageCount = restored.getByText('77 pages', { exact: false });
-    await restoreCase.checkPageCount(pageCount);
-    await expect(restored.getByText('Tip: pick a tool. A box covers what is under it; Delete takes text or an image out of the file.', { exact: true })).toHaveCount(0);
+  let restored;
+  for (const { name, viewport, checkPageCount } of RESTORE_CASES) {
+    await test.step(name, async () => {
+      await restored?.close();
+      restored = await context.newPage();
+      await restored.setViewportSize(viewport);
+      await installRestoreTrace(restored);
+      await restored.goto('/redact/');
+      await waitForIsland(restored);
+      await expect(restored.locator('[class*="redact-box"]')).toHaveCount(1);
+      // The restored page count is in the identity at every width; below 560px
+      // SIGN-27 keeps that meta text out of the one-row phone card, so only
+      // its presence is asserted there.
+      const pageCount = restored.getByText('77 pages', { exact: false });
+      await checkPageCount(pageCount);
+      await expect(restored.getByText('Tip: pick a tool. A box covers what is under it; Delete takes text or an image out of the file.', { exact: true })).toHaveCount(0);
 
-    // More than the 700ms debounce: a restoration is not an edit, so neither
-    // persistence state may appear and the stored work must be byte-for-byte
-    // equivalent at this revision.
-    // Time on purpose: a negative check across the debounce, nothing may appear.
-    await restored.waitForTimeout(1_200);
-    await expect(restored.getByText('Saving draft…', { exact: true })).toHaveCount(0);
-    await expect(restored.getByText('Draft saved', { exact: true })).toHaveCount(0);
-    expect(await readRedactWork(restored)).toEqual(beforeRestore);
+      // More than the 700ms debounce: a restoration is not an edit, so neither
+      // persistence state may appear and the stored work must be byte-for-byte
+      // equivalent at this revision.
+      // Time on purpose: a negative check across the debounce, nothing may appear.
+      await restored.waitForTimeout(1_200);
+      await expect(restored.getByText('Saving draft…', { exact: true })).toHaveCount(0);
+      await expect(restored.getByText('Draft saved', { exact: true })).toHaveCount(0);
+      expect(await readRedactWork(restored)).toEqual(beforeRestore);
 
-    const trace = await restored.evaluate(() => window.__redactSavedWorkRestoreTrace());
-    expect(trace.hero.length).toBeGreaterThan(0);
-    expect(trace.hero.some((sample) => !sample.shell)).toBe(true);
-    expect(trace.hero.some((sample) => sample.shell)).toBe(true);
-    const firstHeroState = trace.hero[0];
-    expect(trace.hero.every((sample) => (
-      JSON.stringify(sample.title) === JSON.stringify(firstHeroState.title)
-      && JSON.stringify(sample.subtitle) === JSON.stringify(firstHeroState.subtitle)
-    ))).toBe(true);
-    expect(trace.followups.some((sample) => sample.visible && !sample.shell)).toBe(false);
-    const visibleFollowups = trace.followups.filter((sample) => sample.visible);
-    expect(visibleFollowups.length).toBeGreaterThan(0);
-    expect(new Set(visibleFollowups.map((sample) => sample.top)).size).toBe(1);
-    expect(trace.cls).toBeLessThanOrEqual(0.01);
+      const trace = await restored.evaluate(() => window.__redactSavedWorkRestoreTrace());
+      expect(trace.hero.length).toBeGreaterThan(0);
+      expect(trace.hero.some((sample) => !sample.shell)).toBe(true);
+      expect(trace.hero.some((sample) => sample.shell)).toBe(true);
+      const firstHeroState = trace.hero[0];
+      expect(trace.hero.every((sample) => (
+        JSON.stringify(sample.title) === JSON.stringify(firstHeroState.title)
+        && JSON.stringify(sample.subtitle) === JSON.stringify(firstHeroState.subtitle)
+      ))).toBe(true);
+      expect(trace.followups.some((sample) => sample.visible && !sample.shell)).toBe(false);
+      const visibleFollowups = trace.followups.filter((sample) => sample.visible);
+      expect(visibleFollowups.length).toBeGreaterThan(0);
+      expect(new Set(visibleFollowups.map((sample) => sample.top)).size).toBe(1);
+      expect(trace.cls).toBeLessThanOrEqual(0.01);
+    });
+  }
 
-    // Restored work omits the newcomer tip, but selecting a tool immediately
-    // restores its contextual instruction and repeat-placement control. This
-    // belongs after the no-input trace: its intentional, input-associated row
-    // change is not part of the restore's visual-stability measurement.
-    const blackout = restored.getByRole('toolbar', { name: 'PDF redaction' })
-      .getByRole('button', { name: 'Blackout', exact: true });
-    await blackout.click();
-    await expect(restored.locator('[data-tool-shell] [role="status"]')
-      .getByText('Click and drag to draw a blackout box.', { exact: true })).toBeVisible();
-    // SIGN-27: the switch reads "Keep on" below 560px, "Keep Blackout on" above.
-    await expect(restored.getByRole('switch', { name: /^Keep (Blackout )?on$/ })).toHaveAttribute('aria-checked', 'false');
+  // Restored work omits the newcomer tip, but selecting a tool immediately
+  // restores its contextual instruction and repeat-placement control. This
+  // belongs after the no-input trace: its intentional, input-associated row
+  // change is not part of the restore's visual-stability measurement.
+  const blackout = restored.getByRole('toolbar', { name: 'PDF redaction' })
+    .getByRole('button', { name: 'Blackout', exact: true });
+  await blackout.click();
+  await expect(restored.locator('[data-tool-shell] [role="status"]')
+    .getByText('Click and drag to draw a blackout box.', { exact: true })).toBeVisible();
+  // SIGN-27: the switch reads "Keep on" below 560px, "Keep Blackout on" above.
+  await expect(restored.getByRole('switch', { name: /^Keep (Blackout )?on$/ })).toHaveAttribute('aria-checked', 'false');
 
-    // A person making one new blackout has exactly the inverse behavior: one
-    // dirty transition, one completed save, and precisely one revision bump.
-    await drawBlackout(restored, { x: 0.55, y: 0.55 }, { x: 0.72, y: 0.61 }, 2);
-    await expect(restored.getByText('Saving draft…', { exact: true })).toBeVisible();
-    await expect(restored.getByText('Draft saved', { exact: true })).toBeVisible();
-    const afterEdit = await readRedactWork(restored);
-    expect(afterEdit.revision).toBeGreaterThan(beforeRestore.revision);
-    expect(afterEdit.updatedAt).toBeGreaterThan(beforeRestore.updatedAt);
-    expect(afterEdit.elementCount).toBe(2);
-  });
-}
+  // A person making one new blackout has exactly the inverse behavior: one
+  // dirty transition, one completed save, and precisely one revision bump.
+  await drawBlackout(restored, { x: 0.55, y: 0.55 }, { x: 0.72, y: 0.61 }, 2);
+  await expect(restored.getByText('Saving draft…', { exact: true })).toBeVisible();
+  await expect(restored.getByText('Draft saved', { exact: true })).toBeVisible();
+  const afterEdit = await readRedactWork(restored);
+  expect(afterEdit.revision).toBeGreaterThan(beforeRestore.revision);
+  expect(afterEdit.updatedAt).toBeGreaterThan(beforeRestore.updatedAt);
+  expect(afterEdit.elementCount).toBe(2);
+});

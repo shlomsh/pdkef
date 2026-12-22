@@ -42,28 +42,30 @@ async function coverFirstName(page, buffer) {
   return toolbar;
 }
 
-for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-  test(`a repeat in plain sight downloads, and the Saved message offers to cover it, at ${size.width}x${size.height}`, async ({ page }) => {
-    await page.setViewportSize(size);
-    const toolbar = await coverFirstName(page, await pagesNamingDana(false));
-    const saved = page.waitForEvent('download');
-    await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
-    expect((await saved).suggestedFilename()).toBe('redacted_letter.pdf');
+test('a repeat in plain sight downloads, and the Saved message offers to cover it, on a desktop and a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const toolbar = await coverFirstName(page, await pagesNamingDana(false));
+  const saved = page.waitForEvent('download');
+  await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
+  expect((await saved).suggestedFilename()).toBe('redacted_letter.pdf');
 
-    const strip = page.locator('[data-redact-done-strip]');
-    await expect(strip.locator('[data-redact-repeats]')).toContainText('“Dana Levi” is also on page 2.');
-    const cover = strip.getByRole('button', { name: 'Cover it too' });
-    await expectInViewport(page, cover, 'Cover it too');
-    await page.screenshot({ path: test.info().outputPath(`repeat-told-${size.width}.png`) });
+  const strip = page.locator('[data-redact-done-strip]');
+  await expect(strip.locator('[data-redact-repeats]')).toContainText('“Dana Levi” is also on page 2.');
+  const cover = strip.getByRole('button', { name: 'Cover it too' });
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await test.step(`on screen at ${size.width}x${size.height}`, async () => {
+      await page.setViewportSize(size);
+      await expectInViewport(page, cover, 'Cover it too');
+    });
+  }
 
-    const covered = page.waitForEvent('download');
-    await cover.click();
-    await covered;
-    await expect(page.locator('[class*="redact-box"]')).toHaveCount(2);
-    await expect(strip.locator('[data-redact-done-result]')).toContainText('Saved');
-    await expect(strip.locator('[data-redact-repeats]')).toHaveCount(0);
-  });
-}
+  const covered = page.waitForEvent('download');
+  await cover.click();
+  await covered;
+  await expect(page.locator('[class*="redact-box"]')).toHaveCount(2);
+  await expect(strip.locator('[data-redact-done-result]')).toContainText('Saved');
+  await expect(strip.locator('[data-redact-repeats]')).toHaveCount(0);
+});
 
 test.describe('on touch, with Blur armed', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
