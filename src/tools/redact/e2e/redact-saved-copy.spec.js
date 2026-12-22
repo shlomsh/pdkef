@@ -99,4 +99,5 @@ test('a word under Blackout and a word under Blur are gone from the saved file',
   expect(parts.covered.brightest, 'the Blackout is solid, under the blur too').toBeLessThanOrEqual(40);
   // 4 or 5 as it is; a blur a quarter as strong, which still reads, measures 25.
   expect(parts.blurred.sharpest, 'no letter edge survives the Blur').toBeLessThan(10);
+  expect(parts.blurred.brightest, 'a Blur still shows the paper, it is not a solid box').toBeGreaterThan(100);
 });
