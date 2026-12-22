@@ -375,8 +375,10 @@ test.describe('fill mode on a desktop', () => {
     const dialog = page.locator('dialog[open]');
     await dialog.locator('[data-editor-dialog-tab="upload"]').click();
     await dialog.locator('input[type="file"]').setInputFiles({ name: 'signature.png', mimeType: 'image/png', buffer: Buffer.from(paper, 'base64') });
+    const preview = dialog.getByAltText('Uploaded signature preview');
+    const cleared = await preview.getAttribute('src');
     await dialog.getByRole('checkbox', { name: 'Remove white background' }).uncheck();
-    await expect(dialog.getByAltText('Uploaded signature preview')).toBeVisible();
+    await expect(preview).not.toHaveAttribute('src', cleared);
     await dialog.locator('[data-editor-signature-save]').click();
     const signature = page.locator('[data-editor-element]').filter({ has: page.locator('img') });
     const digits = await inkBox(page, await boxOf(date), ink);

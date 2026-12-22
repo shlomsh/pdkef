@@ -39,7 +39,7 @@ contract; change them first, then the pieces.
     (PDK-208). `paintLayers` gives that whiteout a higher `--element-layer`, which is only its `z-index`;
     the DOM never moves. The slot being typed in is above them all, and the selected element above that.
     A signature picture that kept its paper covers text the same way. Its pixels decide
-    (`solidPicture.ts`: more than half of it solid), not "Remove white background", and
+    (`solidPicture.ts`: a solid block in it, thicker than any pen), not "Remove white background", and
     `useSolidPictures` measures each picture once on the page, so nothing is stored.
     Shapes, lines, marks and other signatures stay under the text, unless they were drawn on top of
     something that covers it: they hide nothing, and above it they would take its clicks and drop its
