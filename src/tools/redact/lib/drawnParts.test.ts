@@ -1,6 +1,6 @@
 // The rule on its own; what a whole Delete leaves in a file is deleteSharedLists.test.js.
 import { describe, expect, it } from 'vitest';
-import { PDFDict, PDFDocument, PDFName, type PDFRef } from '@cantoo/pdf-lib';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNull, type PDFRef } from '@cantoo/pdf-lib';
 import { dropUndrawn, type Replaced } from './drawnParts.ts';
 
 const N = PDFName.of;
@@ -27,6 +27,13 @@ describe('dropUndrawn', () => {
     expect(doc.context.lookup(old)).toBeUndefined();
     expect(doc.context.lookup(used)).toBeDefined();
     expect(listed()).toEqual(['Used']);
+  });
+
+  it('keeps the places of a list that named it', async () => {
+    const { doc, used, old } = await onePage();
+    doc.catalog.set(N('Names'), doc.context.obj([old, used]));
+    dropUndrawn(doc, replaced(old));
+    expect(doc.catalog.lookup(N('Names'), PDFArray).asArray()).toEqual([PDFNull, used]);
   });
 
   it('leaves a listed part the edits did not replace', async () => {

@@ -67,11 +67,11 @@ async function danglingRefs(bytes) {
   return missing;
 }
 
-/** An accessibility tree of one element, holding `mark`. */
-function tag(doc, mark) {
-  const element = doc.context.register(doc.context.obj({ S: 'P', K: mark }));
-  doc.catalog.set(N('StructTreeRoot'), doc.context.register(doc.context.obj({ Type: 'StructTreeRoot', K: element })));
-  return element;
+/** An accessibility tree of these elements; gives back their refs. */
+function tag(doc, ...elements) {
+  const refs = elements.map((element) => doc.context.register(doc.context.obj({ S: 'P', ...element })));
+  doc.catalog.set(N('StructTreeRoot'), doc.context.register(doc.context.obj({ Type: 'StructTreeRoot', K: refs })));
+  return refs;
 }
 
 const TEXT = `${SECRET_LINE}\n${KEEP_LINE}`;
@@ -114,12 +114,13 @@ const CASES = {
   'the accessibility tree points at the form': ({ doc, c, page, Font, form, lists }) => {
     const A = form(TEXT, c.obj({ Font }));
     lists(page, c.obj({ XObject: { A } }));
-    tag(doc, c.obj({ Type: 'MCR', Pg: page.ref, Stm: A, MCID: 0 }));
+    tag(doc, { K: { Type: 'MCR', Pg: page.ref, Stm: A, MCID: 0 } });
   },
   'a link leads to the form through the accessibility tree': ({ doc, c, page, Font, form, lists }) => {
     const A = form(TEXT, c.obj({ Font }));
     lists(page, c.obj({ XObject: { A } }));
-    const element = tag(doc, c.obj({ Type: 'MCR', Pg: page.ref, Stm: A, MCID: 0 }));
+    // A tag that names no page with a copy stays on the original, so only the link is left to decide.
+    const [element] = tag(doc, { K: { Type: 'MCR', Pg: doc.catalog.get(N('Pages')), Stm: A, MCID: 0 } });
     const link = c.obj({ Type: 'Annot', Subtype: 'Link', Rect: [200, 200, 220, 220], A: { S: 'GoTo', D: [page.ref, 'Fit'], SD: [element, 'Fit'] } });
     page.node.set(N('Annots'), c.obj([c.register(link)]));
   },
@@ -163,18 +164,27 @@ describe('text deleted from a form is gone from the file', () => {
 });
 
 describe('the accessibility tree follows the edited copy', () => {
-  it('of its own page, whether or not the original stays for another', async () => {
+  const cases = {
+    'a mark that names its page': (Pg, A) => ({ K: { Type: 'MCR', Pg, Stm: A, MCID: 0 } }),
+    'a mark whose element names the page': (Pg, A) => ({ Pg, K: { Type: 'MCR', Stm: A, MCID: 0 } }),
+    'an object in a list, whose element names the page': (Pg, A) => ({ Pg, K: [{ Type: 'OBJR', Obj: A }] }),
+  };
+  it.each(Object.entries(cases))('%s, whether or not the original stays for another page', async (_, element) => {
     const out = await removeSecret(await build(({ doc, c, page, Font, form, content, lists }) => {
       const A = form(TEXT, c.obj({ Font }));
       const other = doc.addPage([300, 300]);
       other.node.set(N('Contents'), content('/A Do'));
       for (const p of [page, other]) lists(p, c.obj({ XObject: { A } }));
-      tag(doc, c.obj([page, other].map((p) => c.obj({ Type: 'MCR', Pg: p.ref, Stm: A, MCID: 0 }))));
+      tag(doc, element(other.ref, A), element(page.ref, A));
     }));
     const doc = await PDFDocument.load(out, { updateMetadata: false });
-    const marks = doc.catalog.lookup(N('StructTreeRoot')).lookup(N('K')).lookup(N('K')).asArray();
+    const named = doc.catalog.lookup(N('StructTreeRoot')).lookup(N('K')).asArray().map((ref) => {
+      const kids = doc.context.lookup(ref).lookup(N('K'));
+      const mark = kids.asArray?.()[0] ?? kids;
+      return mark.get(N('Stm')) ?? mark.get(N('Obj'));
+    });
     const drawnBy = doc.getPages().map(({ node }) => node.Resources().lookup(N('XObject')).get(N('A')));
-    expect(marks.map((mark) => doc.context.lookup(mark).get(N('Stm')))).toEqual(drawnBy);
+    expect(named).toEqual([drawnBy[1], drawnBy[0]]);
     expect(drawnBy[0]).not.toBe(drawnBy[1]);
   });
 });

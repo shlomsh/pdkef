@@ -70,17 +70,22 @@ function* containers(context: PDFContext): Generator<PDFDict | PDFArray> {
   }
 }
 
-/** The accessibility tree names a form together with the page that draws it: it follows that page's edited copy. */
+/**
+ * An element of the accessibility tree names a form together with the page that draws it, on the mark or on the
+ * element itself: it follows that page's edited copy.
+ */
 function followCopies(context: PDFContext, replaced: Replaced): void {
-  for (const holder of containers(context)) {
-    if (!(holder instanceof PDFDict)) continue;
-    for (const key of [N('Stm'), N('Obj')]) {
-      const named = holder.get(key);
-      const copies = named instanceof PDFRef ? replaced.get(named.tag) : undefined;
-      if (!copies) continue;
-      const page = holder.get(N('Pg'));
-      const copy = page instanceof PDFRef ? copies.get(page.tag) : copies.size === 1 ? [...copies.values()][0] : undefined;
-      if (copy) holder.set(key, copy);
+  for (const element of containers(context)) {
+    const kids = element instanceof PDFDict ? context.lookup(element.get(N('K'))) : undefined;
+    for (const kid of kids instanceof PDFArray ? kids.asArray() : [kids]) {
+      const mark = context.lookup(kid);
+      if (!(mark instanceof PDFDict)) continue;
+      const page = mark.get(N('Pg')) ?? (element as PDFDict).get(N('Pg'));
+      for (const key of [N('Stm'), N('Obj')]) {
+        const named = mark.get(key);
+        const copy = named instanceof PDFRef && page instanceof PDFRef ? replaced.get(named.tag)?.get(page.tag) : undefined;
+        if (copy) mark.set(key, copy);
+      }
     }
   }
 }
