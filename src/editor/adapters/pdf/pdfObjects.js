@@ -169,6 +169,10 @@ function rectOf(object) {
 /** Form XObjects nested inside one another are followed this deep, no further. */
 const MAX_FORM_DEPTH = 8;
 
+/** Content bytes a page may spend on walking its Forms again by another path; each repeat costs at least `MIN_REPEAT_COST`. */
+const REPEAT_BUDGET = 2 * 1024 * 1024;
+const MIN_REPEAT_COST = 4096;
+
 /** A Form XObject's `/Matrix` as six numbers, identity when absent or malformed.
  * @param {import('@cantoo/pdf-lib').PDFContext} context
  * @param {import('@cantoo/pdf-lib').PDFStream} stream
@@ -195,9 +199,13 @@ function formMatrix(context, stream) {
  * in page space: the page CTM at the `Do`, times the Form's `/Matrix`, times
  * the Form's own `q`/`cm`/`Q` state.
  *
- * A Form drawn more than once on the page is reported for its first `Do`
- * only: a delete rewrites the Form's stream, which would remove every draw,
- * so offering the later ones would promise a deletion that is not local.
+ * A Form is reported once for each path that reaches it, so one drawn by two
+ * other Forms is listed under both. One path that draws it more than once is
+ * reported for its first `Do` only: a delete rewrites the Form's stream, which
+ * would remove every draw, so offering the later ones would promise a deletion
+ * that is not local. A Form is not walked inside itself. Once a page has spent
+ * its `REPEAT_BUDGET`, a Form already walked by any path is skipped, so a file
+ * with a huge number of paths, or a heavy Form many others draw, still ends quickly.
  *
  * @param {import('@cantoo/pdf-lib').PDFPage} page
  * @param {number} pageIndex
@@ -214,9 +222,10 @@ export function extractPageObjects(page, pageIndex = 0) {
   const objects = [];
   /** @type {TextBlock[]} */
   const blocks = [];
-  // Forms already walked on this page. Also the cycle guard: a Form that
-  // (indirectly) draws itself finds itself here and stops.
+  // The paths walked on this page, and the Forms they reached.
+  const walkedPaths = new Set();
   const walkedForms = new Set();
+  let repeatBudget = REPEAT_BUDGET;
   // The `/PDkef` mark being read (RED-55), shared with nested Forms.
   const mark = closedMark();
   const env = { context, pageIndex, objects, blocks, mark, walkForm };
@@ -236,7 +245,12 @@ export function extractPageObjects(page, pageIndex = 0) {
    * @param {string[]} parentPath
    */
   function walkForm({ ref, stream }, parentResources, ctmAtDo, parentPath) {
-    if (parentPath.length >= MAX_FORM_DEPTH || walkedForms.has(ref.tag)) return;
+    if (parentPath.length >= MAX_FORM_DEPTH || parentPath.includes(ref.tag)) return;
+    const path = [...parentPath, ref.tag];
+    const key = path.join('>');
+    const again = walkedForms.has(ref.tag);
+    if (walkedPaths.has(key) || (again && repeatBudget <= 0)) return;
+    walkedPaths.add(key);
     walkedForms.add(ref.tag);
     const before = objects.length;
     try {
@@ -248,11 +262,12 @@ export function extractPageObjects(page, pageIndex = 0) {
       } catch (decodeErr) {
         throw new ContentStreamDecodeError(decodeErr);
       }
+      if (again) repeatBudget -= Math.max(bytes.length, MIN_REPEAT_COST);
       walkContentStream(
         bytes,
         ownResources ?? parentResources,
         multiplyMatrix(formMatrix(context, stream), ctmAtDo),
-        [...parentPath, ref.tag],
+        path,
         env,
       );
     } catch (err) {

@@ -11,6 +11,7 @@ import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { deletedSummary } from '../lib/deleteMarquee.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { restOfImage, sharedImageMessage } from '../lib/sameImage.ts';
+import { isTwin } from '../lib/twins.ts';
 import { pageCanvas } from '../lib/pageCanvas.ts';
 
 // See redactElements.ts's own comment on RedactElement for why the
@@ -76,21 +77,27 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
   // rather than only being outlined.
   const deletePreviews = useDeletePreviews(pdfDocument ? fileBytes : null, elements);
   const [lifts, setLifts] = useState<Lift[]>([]);
-  const markedForDeletionIds = useMemo(
-    () => new Set<string>(elements.flatMap((element) => (
+  // With the twins of what is marked: they leave with it (resolveDeletions), so nothing is left there to click.
+  const markedForDeletionIds = useMemo(() => {
+    const ids = new Set<string>(elements.flatMap((element) => (
       element.type === 'delete' && typeof element.sourceObjectId === 'string'
         ? [element.sourceObjectId]
         : []
-    ))),
-    [elements],
-  );
+    )));
+    const marked = deletableObjects.filter((object) => ids.has(object.id));
+    for (const object of deletableObjects) if (marked.some((unit) => isTwin(unit, object))) ids.add(object.id);
+    return ids;
+  }, [elements, deletableObjects]);
 
   // Delete tool: clicking a highlighted object queues it for removal by
   // recording the byte span pdfObjects.js found for it. A marked object
   // renders no hover target of its own (DeletableObjectOverlay filters it
   // out), so this is only ever reached for an object not yet queued.
-  const markObjects = (objects: readonly DeletablePdfObject[], options: { summary?: string } = {}) => {
-    if (objects.length === 0) return;
+  const markObjects = (picks: readonly DeletablePdfObject[], options: { summary?: string } = {}) => {
+    if (picks.length === 0) return;
+    // Each place once: a twin goes with the one marked before it, and the message counts what a person sees.
+    const objects: DeletablePdfObject[] = [];
+    for (const pick of picks) if (!objects.some((object) => isTwin(object, pick))) objects.push(pick);
     // RED-13: each object lifts off the page once the page is drawn without it.
     const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const newLifts: Lift[] = [];
@@ -127,7 +134,9 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
     let chipMessage: string | undefined;
     let undoExtra: { label: string; onSelect: () => void } | undefined;
     if (!options.summary && objects.length === 1) {
-      const { rest, otherPages } = restOfImage(deletableObjects, markedForDeletionIds, objects[0]);
+      const { rest: draws, otherPages } = restOfImage(deletableObjects, markedForDeletionIds, objects[0]);
+      // The pick's own twins are not marked yet on this render, and they leave with it.
+      const rest = draws.filter((draw) => !isTwin(objects[0], draw));
       if (otherPages > 0) {
         chipMessage = sharedImageMessage(otherPages, t);
         // Through a ref: this runs on a later render, and `add` must see that render's elements.

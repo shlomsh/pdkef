@@ -2,6 +2,7 @@ import { PDFDocument, PDFName, PDFArray, PDFDict, PDFRef, PDFStream, decodePDFRa
 import { extractPageObjects, getPageContentBytes, ContentStreamDecodeError } from '#editor/adapters/pdf/pdfObjects.js';
 import { dropUnreachable } from './reachability.js';
 import { dropUndrawn } from './drawnParts.ts';
+import { isTwin } from './twins.ts';
 import { dropHiddenPages } from './hiddenPages.ts';
 import { applyDetailEdits } from './documentTraces.js';
 import { linksOverDeleted } from './linksOverDeleted.js';
@@ -90,18 +91,21 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
  * fresh extraction. A text unit brings its `replacement` (RED-54), or one span per
  * part when several show ops were joined, so the positioning operators between
  * them stay; a deletion saved when a whole `BT ... ET` was the unit matches a
- * block and is cut whole; anything else passes through as given.
+ * block and is cut whole; anything else passes through as given. A matched unit's
+ * twins (the same thing drawn again in the same place) go with it, in its result.
  *
- * @returns {Array<{found?: object, spans: object[]}>} `found` is the matched unit or block
+ * @returns {Array<{found?: object, spans: object[]}>} one per deletion; `found` is the matched unit or block,
+ *   and the deletion's own spans come before its twins'
  */
 function resolveDeletions(page, pageIndex, deletions) {
   const { objects, blocks } = extractPageObjects(page, pageIndex);
   const stripped = new Set();
-  return deletions.map((deletion) => {
+  const taken = new Set(deletions.map(spanKey));
+  const unitAt = new Map(objects.map((o) => [spanKey(o), o]));
+
+  /** The spans that cut one deletion, `unit` being the object it matched, if any. */
+  const spansOf = (deletion, unit) => {
     const key = formPathKey(deletion);
-    const same = (o) => o.start === deletion.start && o.end === deletion.end && formPathKey(o) === key;
-    const unit = objects.find(same);
-    const found = unit ?? blocks.find(same);
     const imageRef = deletion.imageRef ?? unit?.imageRef;
     // The enclosing BDC dicts that may repeat the text (RED-55): emptied once, however many units share them.
     const strips = (unit?.strip ?? [])
@@ -109,10 +113,23 @@ function resolveDeletions(page, pageIndex, deletions) {
       .map(({ start, end }) => ({ start, end, formPath: deletion.formPath, replacement: '<< >>' }));
     if (unit?.parts) {
       const { start, end, ...rest } = deletion;
-      return { found, spans: [...unit.parts.map((part) => ({ ...rest, ...part })), ...strips] };
+      return [...unit.parts.map((part) => ({ ...rest, ...part })), ...strips];
     }
     const replacement = unit?.replacement;
-    return { found, spans: [{ ...deletion, imageRef, ...(replacement ? { replacement } : {}) }, ...strips] };
+    return [{ ...deletion, imageRef, ...(replacement ? { replacement } : {}) }, ...strips];
+  };
+
+  return deletions.map((deletion) => {
+    const key = spanKey(deletion);
+    const unit = unitAt.get(key);
+    const spans = spansOf(deletion, unit);
+    for (const twin of unit ? objects : []) {
+      if (!isTwin(unit, twin) || taken.has(spanKey(twin))) continue;
+      taken.add(spanKey(twin));
+      const { start, end, formPath } = twin;
+      spans.push(...spansOf({ pageIndex, start, end, formPath }, twin));
+    }
+    return { found: unit ?? blocks.find((block) => spanKey(block) === key), spans };
   });
 }
 
@@ -242,6 +259,8 @@ function copiesOf(replaced, tag) {
 }
 
 const formPathKey = (item) => (item.formPath ?? []).join('>');
+/** Which bytes of which stream a deletion or an object is. */
+const spanKey = (item) => `${formPathKey(item)}:${item.start}:${item.end}`;
 
 function refFromTag(tag) {
   const [objectNumber, generationNumber] = tag.split(' ').map(Number);
