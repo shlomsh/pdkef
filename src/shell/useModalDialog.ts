@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import type { RefObject } from 'preact';
 
 export interface ModalDialogOptions {
@@ -32,7 +32,9 @@ export function useModalDialog(
 ): void {
   const openRef = useRef(open);
   openRef.current = open;
-  useEffect(() => {
+  // A layout effect, so the dialog shows and shuts with the render. After the next paint is too late for a press that
+  // reopens it at once: the first close's event found it still shut and cleared the new one (PDK-215).
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
