@@ -1,4 +1,5 @@
 import { render } from 'preact';
+import { useState } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sampleCanvasColor, sampleRingColor, useEyedropper } from './pageSampling.ts';
@@ -149,6 +150,33 @@ describe('eyedropper', () => {
     expect(onDone).toHaveBeenCalled();
     expect(pageHandler).not.toHaveBeenCalled();
     cleanup();
+  });
+
+  it('once a colour is picked, the very next Escape is the page\'s, not the picker\'s', async () => {
+    const { canvas } = stubCanvas([1, 2, 3]);
+    pageCard(canvas);
+    const host = document.createElement('div');
+    function Host() {
+      const [active, setActive] = useState(true);
+      useEyedropper(active, () => {}, () => setActive(false), '.redact-draw-area');
+      return null;
+    }
+    act(() => render(<Host />, host));
+    const onPageKey = vi.fn();
+    document.body.addEventListener('keydown', onPageKey);
+    const escape = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    escape();
+    expect(onPageKey, 'an Escape while picking is the picker\'s').not.toHaveBeenCalled();
+    act(() => render(null, host));
+
+    act(() => render(<Host />, host));
+    canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: 60, clientY: 120, bubbles: true, cancelable: true }));
+    // Only the render itself may pass, never a frame: a fast Escape comes before the next paint.
+    await Promise.resolve();
+    escape();
+    expect(onPageKey).toHaveBeenCalledTimes(1);
+    document.body.removeEventListener('keydown', onPageKey);
+    act(() => render(null, host));
   });
 
   it('swallows the click that follows a mouse pick, but not one after its mouseup', () => {
