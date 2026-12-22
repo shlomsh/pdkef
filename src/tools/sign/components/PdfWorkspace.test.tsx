@@ -1344,6 +1344,18 @@ describe('PdfWorkspace fill mode: typing in a field reaches the document at once
     expect(texts()).toEqual(['Ann']);
   });
 
+  // A browser can say "blur" twice for one leaving: when the window loses focus, and when the input goes.
+  it('being told twice that the field was left adds nothing', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'Ann');
+    const left = () => { for (const name of ['blur', 'focusout']) input.dispatchEvent(new FocusEvent(name, { bubbles: name === 'focusout' })); };
+    act(() => { left(); left(); });
+    expect(host!.querySelector(slotSelector(20))).toBeNull(); // it was left: the placed text is in its place
+    act(left);
+    expect(texts()).toEqual(['Ann']);
+  });
+
   it('emptying the field leaves nothing behind, not even an Undo step', () => {
     mountForm();
     const input = enter();
@@ -1371,6 +1383,28 @@ describe('PdfWorkspace fill mode: typing in a field reaches the document at once
     act(() => { dispatchRef.current({ type: 'REDO' }); });
     act(() => { dispatchRef.current({ type: 'REDO' }); });
     expect(texts()).toEqual(['Ann', 'Rome']);
+  });
+
+  // Every document-changing action drops a file prepared for Share, so leaving must not be one.
+  it('leaving the first field of a new document is not another edit, its size is the document\'s from the first letter', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'Ann');
+    const [typed] = stateRef.current.elements as TextElement[];
+    expect(stateRef.current.carried.fontSize).toBe(typed.fontSize);
+    const revision = stateRef.current.documentRevision;
+    act(() => { input.blur(); });
+    expect(stateRef.current.documentRevision).toBe(revision);
+    expect(stateRef.current.carried.fontSize).toBe(typed.fontSize);
+  });
+
+  it('a first field emptied again leaves its size to the next one', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'A');
+    type(input, '');
+    act(() => { input.blur(); });
+    expect(stateRef.current.carried.fontSize).toBeUndefined();
   });
 
   it('an Undo that arrives while the field still has focus empties it, and leaving does not bring the text back', () => {

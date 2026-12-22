@@ -43,6 +43,8 @@ interface Typing {
   slotKey: string;
   base: SlotElementBase;
   element: TextElement;
+  /** This typing gave the document its text size; a field emptied again takes it back. */
+  seeded: boolean;
 }
 
 interface SlotTyping {
@@ -71,7 +73,7 @@ export function useSlotTyping({ elements, dispatch, baseOf, seedsSize, textArmed
 
   const start = (slot: FillSlot, text: string) => {
     const { element, change, base } = typedSlotElement(slot, text, baseOf(slot, createElementId()));
-    typingRef.current = { slotKey: slot.key, base, element };
+    typingRef.current = { slotKey: slot.key, base, element, seeded: seedsSize };
     setLive({ slotKey: slot.key, elementId: element.id });
     dispatch({ type: 'ADD_ELEMENT', payload: element });
     dispatch({
@@ -81,20 +83,24 @@ export function useSlotTyping({ elements, dispatch, baseOf, seedsSize, textArmed
         elements: [captureAddedElement<EditorElement>(element, elements.length)], group: element.id,
       }),
     });
+    // Like a tap, the first placement seeds only the size: seeding is not choosing, so never the font.
+    // Now and not on leaving, which would be one more edit and drop a file already prepared for Share.
+    if (seedsSize) dispatch({ type: 'SET_CARRIED', payload: { fontSize: element.fontSize } });
     chooseStyle(element, change, dispatch);
   };
 
   const follow = (typing: Typing, slot: FillSlot, text: string) => {
     const { element, change, base } = typedSlotElement(slot, text, typing.base);
     const entry = createUpdateEntry<EditorElement>(typing.element, element, (kind) => signUpdateDescription(t, kind, 'text'), element.id);
-    typingRef.current = { slotKey: slot.key, base, element };
+    typingRef.current = { ...typing, base, element };
     dispatch({ type: 'UPDATE_ELEMENT', payload: { id: element.id, changes: element } });
     if (entry) dispatch({ type: 'ADD_ACTION_HISTORY', payload: entry });
     chooseStyle(element, change, dispatch);
   };
 
-  const empty = ({ element }: Typing) => {
+  const empty = ({ element, seeded }: Typing) => {
     end();
+    if (seeded) dispatch({ type: 'SET_CARRIED', payload: { fontSize: undefined } });
     dispatch({ type: 'DELETE_ELEMENT', payload: element.id });
     dispatch({
       type: 'ADD_ACTION_HISTORY',
@@ -115,10 +121,7 @@ export function useSlotTyping({ elements, dispatch, baseOf, seedsSize, textArmed
 
   const leaveSlot = (slot: FillSlot, text: string) => {
     typeInSlot(slot, text); // whatever changed without an input event of its own
-    const typing = typingIn(slot);
-    if (!typing) return;
-    // Like a tap, the first placement seeds only the size: seeding is not choosing, so never the font.
-    if (seedsSize) dispatch({ type: 'SET_CARRIED', payload: { fontSize: typing.element.fontSize } });
+    if (!typingIn(slot)) return;
     if (textArmed) dispatch({ type: 'DISARM_TOOL' });
     recordAction('fill_field');
     end();

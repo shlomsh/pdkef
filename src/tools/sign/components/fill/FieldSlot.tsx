@@ -118,6 +118,30 @@ function CombOverlay({ cells, element, font, isRtl, caretIndex, box }: {
   );
 }
 
+/**
+ * What is typed in the slot. `value` mirrors the real, uncontrolled input (never drives it) so the
+ * comb preview and the direction can follow every keystroke, the same as TextNode's own textarea
+ * does through committed element state.
+ */
+function useSlotText(onType: ((text: string) => void) | undefined, onCommit: (text: string) => void) {
+  const [value, setValue] = useState('');
+  // One leaving can blur twice (the window loses focus, then this input is taken away): hand over once.
+  const handedOver = useRef(false);
+  const handleInput = (event: Event) => {
+    const typed = (event.currentTarget as HTMLInputElement).value;
+    handedOver.current = false;
+    setValue(typed);
+    onType?.(typed.trim());
+  };
+  const handOver = (event: FocusEvent) => {
+    const text = (event.currentTarget as HTMLInputElement).value.trim();
+    if (!text || handedOver.current) return;
+    handedOver.current = true;
+    onCommit(text);
+  };
+  return { value, handleInput, handOver };
+}
+
 export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, label, elementOf, onEnter, onType, onCommit, onLeave }: {
   slot: FillSlot;
   enterKeyHint: EnterKeyHint;
@@ -144,10 +168,7 @@ export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, 
   // it to convert the field's and the element's page-percent tops into the
   // same px the frame and its padding are computed in.
   const [pageHeightPx, setPageHeightPx] = useState(0);
-  // Mirrors the real, uncontrolled input's value (never drives it) so the
-  // comb preview and the direction can follow every keystroke, the same as
-  // TextNode's own textarea does through committed element state.
-  const [value, setValue] = useState('');
+  const { value, handleInput, handOver } = useSlotText(onType, onCommit);
   // SNG-15: whether the real input currently has focus, so the visible focus
   // line can be drawn on the separate field-frame element below (a plain CSS
   // `:focus-visible` on the input itself cannot reach a sibling).
@@ -250,12 +271,6 @@ export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, 
     }
     : null;
 
-  const handleInput = (event: Event) => {
-    const typed = (event.currentTarget as HTMLInputElement).value;
-    setValue(typed);
-    onType?.(typed.trim());
-  };
-
   // The comb caret (useCombCaret.ts): null while the input has no focus, the
   // live selectionStart while it does. The real input's own caret is hidden
   // for a comb (.slot-comb below) because it sits at the unspaced text
@@ -270,8 +285,7 @@ export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, 
 
   const handleBlur = (event: FocusEvent) => {
     setFocused(false);
-    const text = (event.currentTarget as HTMLInputElement).value.trim();
-    if (text) onCommit(text);
+    handOver(event);
     caretEvents.onBlur?.();
     onLeave?.();
   };

@@ -18,7 +18,10 @@ contract; change them first, then the pieces.
     none of them.
   - Until the slot is left, its own input stays on screen in the element's place (`LiveSlot`,
     `documentFillItems`): replacing it mid-typing would drop the iPhone keyboard. Leaving only ends the
-    typing, so it adds nothing. An Undo that takes the element away empties the input too.
+    typing, so it adds nothing, however often the browser reports it, and it is not an edit: an edit would
+    drop a file already prepared for Share. An Undo that takes the element away empties the input too.
+  - In a document with no text size yet, the first letter also makes the field's size the document's.
+    Emptying the field takes that back.
   - One field is one undo step: the typing folds into the step that added the element
     (`foldIntoPlacement`, by the element's id as `group`), and emptying the field removes both.
   - What the typing decides goes through `chooseStyle`, as in a text box: the direction of typed letters
