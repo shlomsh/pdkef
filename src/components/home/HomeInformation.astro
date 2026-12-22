@@ -162,23 +162,18 @@ const closingVariantGroups = locale === 'en' ? variantGroups(tools) : [];
       padding: 0.5rem 0.75rem;
     }
   }
-  /* A phone's credit line is two rows, each a full 44px (2.75rem) tap target: smaller type,
-     no icons or flag beside the words and space instead of bullets. Pinned or not, so its
-     height never changes under the reader. */
+  /* A phone's credit line is a slim footer: 26px rows, smaller type, no icons or flag beside the
+     words, so it stays under its old height even if a wider font wraps it once more. Pinned or
+     not, so its height never changes under the reader. */
   @media (max-width: 767px) {
-    :global(body[data-home-demo-visible]) .card-stack :global(footer),
-    :global(body[data-home-cards-visible]) .card-stack :global(footer),
-    .card-stack :global(footer) { padding: 0 0.125rem; }
-    .card-stack :global(footer div) { font-size: 0.7rem; line-height: 2.75rem; }
+    :global(body) .card-stack :global(footer[class]) { padding: 0.0625rem 0.375rem; }
+    .card-stack :global(footer div) { font-size: 0.7rem; line-height: 1.625rem; }
     .card-stack :global(footer a[target] > svg),
-    .card-stack :global(footer .lang-menu[data-tone] summary .lang-menu-flag),
-    .card-stack :global(footer span.opacity-60) { display: none; }
-    .card-stack :global(footer div > span) { margin-inline: 0.2rem 0; }
-    /* The name sits inside the sentence, so it gets the height and no side padding. */
-    .card-stack :global(footer div div > a) { display: inline-block; height: 2.75rem; }
-    .card-stack :global(footer div span a:not(.lang-menu-link)),
-    .card-stack :global(footer .lang-menu[data-tone] summary.lang-menu-summary) { display: inline-block; height: 2.75rem; padding-inline: 0.2rem; }
-    /* The language sits at the end of its row, so its menu opens back into the screen. */
+    .card-stack :global(footer summary .lang-menu-flag.lang-menu-flag) { display: none; }
+    .card-stack :global(footer span.opacity-60) { margin-inline: 0.2rem; }
+    .card-stack :global(footer div a:not(.lang-menu-link)),
+    .card-stack :global(footer .lang-menu[data-tone] summary.lang-menu-summary) { display: inline-block; height: 1.625rem; }
+    /* The language can end a row, so its menu opens back into the screen. */
     .card-stack :global(footer .lang-menu-list) { inset-inline: auto 0; line-height: 1.4; }
   }
 
