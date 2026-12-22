@@ -199,7 +199,9 @@ describe('useScanDraft', () => {
     expect(saveDraft).not.toHaveBeenCalled();
     await show([{ ...restoredPages[0], turns: 1 }]);
     await advance(700);
-    await waitUntil(() => expect(out.status?.label).toBe(sm.draftNewerInfo));
+    // The line reads newer from the edit itself, so wait for the refused write, not for the line.
+    expect(out.status?.label).toBe(sm.draftNewerInfo);
+    await waitUntil(() => expect(saveDraft).toHaveBeenCalled());
     await expect(vi.mocked(saveDraft).mock.results[0].value).resolves.toBe('newer');
     expect(await loadDraft('scan-to-pdf')).toEqual(before);
     // Turned back: what is on screen is the kept entry again.

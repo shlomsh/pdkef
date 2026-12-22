@@ -159,7 +159,7 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
         // work (the source PDF and any other tool's work remain in recents).
         clearDraftHintAttribute();
         // oxlint-disable-next-line landmines/no-silent-catch -- best-effort cleanup of malformed draft work
-        void deleteDraft(tool).catch(() => {});
+        void deleteDraft(tool, undefined, { version: DRAFT_SCHEMA_VERSION }).catch(() => {});
         return;
       }
       loadStartedRef.current = true;

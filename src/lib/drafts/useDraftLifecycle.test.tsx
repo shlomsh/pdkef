@@ -242,6 +242,19 @@ describe('useDraftSave', () => {
     expect(writes).toEqual([]);
   });
 
+  it('an edit after markNewer never reads as saving, only as newer (PDK-195)', async () => {
+    const refuse = async () => 'newer' as const;
+    show({ snapshot: ['a'], write: refuse });
+    act(() => { save.markNewer(); });
+    show({ snapshot: ['b'], write: refuse });
+    expect(save.state).toBe('newer');
+    // Now there is unsaved work on screen: it holds updates.
+    expect(isUpdateHeld()).toBe(true);
+    act(() => { vi.advanceTimersByTime(700); });
+    await settle();
+    expect(save.state).toBe('newer');
+  });
+
   it('nothing to build ends idle without writing', async () => {
     show({ snapshot: ['a'], build: () => null });
     act(() => { vi.advanceTimersByTime(700); });

@@ -119,6 +119,7 @@ export interface ShellMessages {
   replaceConfirmChoose: string;
   replaceOpening: string;
   replaceChoosing: string;
+  replaceUnsaved: string;
   theCurrentPdf: string;
   severalFiles: string;
   clearDialogTitle: string;
@@ -266,6 +267,7 @@ export const englishShellMessages: ShellMessages = {
   replaceConfirmChoose: 'Choose a file',
   replaceOpening: "Opening {file} closes {current}. It stays in your recent files with everything you've done, so you can come back to it from the home page.",
   replaceChoosing: "This closes {current}. It stays in your recent files with everything you've done, so you can come back to it from the home page.",
+  replaceUnsaved: 'This closes {current}. Changes here are not saved, so they will be gone.',
   theCurrentPdf: 'the current PDF',
   severalFiles: '{count} files',
   clearDialogTitle: 'Clear all files?',
@@ -388,6 +390,7 @@ export const hebrewShellMessages: ShellMessages = {
   replaceConfirmChoose: 'בחירת קובץ',
   replaceOpening: 'פתיחת {file} סוגרת את {current}. הוא נשאר ברשימת הקבצים האחרונים עם כל מה שעשיתם, כך שתוכלו לחזור אליו מהדף הבית.',
   replaceChoosing: 'הפעולה הזו סוגרת את {current}. הוא נשאר ברשימת הקבצים האחרונים עם כל מה שעשיתם, כך שתוכלו לחזור אליו מהדף הבית.',
+  replaceUnsaved: 'הפעולה הזו סוגרת את {current}. השינויים כאן לא נשמרים, ולכן הם יאבדו.',
   theCurrentPdf: 'ה-PDF הנוכחי',
   severalFiles: '{count} קבצים',
   clearDialogTitle: 'לנקות את כל הקבצים?',
@@ -508,6 +511,7 @@ const indonesianShellMessages: ShellMessages = {
   replaceConfirmChoose: 'Pilih file',
   replaceOpening: 'Membuka {file} akan menutup {current}. File itu tetap ada di file terbaru beserta semua yang sudah Anda kerjakan, sehingga Anda bisa kembali ke sana dari beranda.',
   replaceChoosing: 'Ini akan menutup {current}. File itu tetap ada di file terbaru beserta semua yang sudah Anda kerjakan, sehingga Anda bisa kembali ke sana dari beranda.',
+  replaceUnsaved: 'Ini akan menutup {current}. Perubahan di sini tidak disimpan, jadi akan hilang.',
   theCurrentPdf: 'PDF saat ini',
   severalFiles: '{count} file',
   clearDialogTitle: 'Hapus semua file?',

@@ -33,6 +33,12 @@ function renderTemplate(text: string, values: Record<string, string>, className:
   );
 }
 
+/** PDK-195: with nothing being saved, "it stays in your recent files" would not be true. */
+function replaceSentence(sm: ShellMessages, saveState: string, picked: boolean) {
+  if (saveState === 'newer' || saveState === 'error') return sm.replaceUnsaved;
+  return picked ? sm.replaceOpening : sm.replaceChoosing;
+}
+
 // Loosely typed on purpose (see the old board's "Type the interactive shell" entry (git history)): the
 // per-tool callbacks below carry domain shapes (elements, actions) that
 // aren't modeled yet, so they stay `any` rather than inventing types nothing
@@ -488,7 +494,7 @@ function BasePdfTool({
             picker path never had a file to name, so it interpolates only
             {current}. */}
         {renderTemplate(
-          formatMessage(pendingFiles ? sm.replaceOpening : sm.replaceChoosing, {
+          formatMessage(replaceSentence(sm, draftSaveState, !!pendingFiles), {
             file: '\u0000file\u0000',
             current: '\u0000current\u0000',
           }),

@@ -239,13 +239,13 @@ export function useDraftSave<R>(input: DraftSaveInput<R>): DraftSave {
       : canSave && enabled && savedRevision.current !== revision ? (saveState.refused ? 'newer' : 'pending') : 'idle';
 
   // Work whose save failed lives only in memory, so it holds ordinary updates, not forced ones (MEM-10).
-  useHoldUpdate(state === 'error' || (state === 'newer' && !!saveState.refused), 'open');
+  useHoldUpdate(state === 'error' || (state === 'newer' && !!saveState.refused && savedRevision.current !== revision), 'open');
 
   const markStored = (shown: 'idle' | 'newer') => {
     savedRevision.current = revisionRef.current;
     const rev = revisionRef.current;
     // A conflict another tab raised still stands: the stored draft is theirs now.
-    setSaveState((prev) => (prev.state === 'conflict' ? prev : { state: shown, revision: rev }));
+    setSaveState((prev) => (prev.state === 'conflict' ? prev : { state: shown, revision: rev, refused: shown === 'newer' }));
   };
   const api = useRef<Pick<DraftSave, 'markSaved' | 'markNewer' | 'invalidate'>>({
     markSaved: () => markStored('idle'),

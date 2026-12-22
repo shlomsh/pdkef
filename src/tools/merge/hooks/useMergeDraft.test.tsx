@@ -26,7 +26,7 @@ import {
 } from './useMergeDraft.ts';
 import {
   loadDraft, saveDraft, loadRecentFile, sourceIdForFiles, MERGE_DRAFT_MAX_BYTES,
-  setCurrentEntry, readCurrentEntryId, type DraftRecord,
+  setCurrentEntry, readCurrentEntryId, deleteDraft, type DraftRecord,
 } from '#lib/drafts/draftStore.ts';
 import { takeArrival, noteRecentOpen, resetFileArrivalForTests } from '#lib/handoff/fileArrival.ts';
 import { planForFile } from '#lib/pages/pagePlan.ts';
@@ -35,6 +35,8 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { readSourceBytes } from '../lib/sourceBytes.ts';
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+// The store runs for real; the spy only lets a test see how it was called.
+vi.mock('#lib/drafts/draftStore.ts', { spy: true });
 
 type MergeDraftEntry = UseMergeDraftOptions['entries'][number];
 
@@ -408,11 +410,14 @@ describe('useMergeDraft', () => {
 
     const onRestore = vi.fn<OnRestore>();
     const apiRef: Ref<UseMergeDraftResult> = { current: null };
+    vi.mocked(deleteDraft).mockClear();
     // The restore clears the hint attribute only after it has deleted the record it rejected.
     await mount(apiRef, baseOptions({ onRestore }), () => !document.documentElement.hasAttribute('data-draft-hint'));
 
     expect(onRestore).not.toHaveBeenCalled();
     expect(await loadDraft('merge')).toBeNull();
+    // With its own version, so work a newer tab saved in between stays (PDK-195).
+    expect(deleteDraft).toHaveBeenCalledWith('merge', undefined, { version: MERGE_DRAFT_SCHEMA_VERSION });
     expect(document.documentElement.hasAttribute('data-draft-hint')).toBe(false);
     expect(api(apiRef).isRestoring).toBe(false);
   });
@@ -667,6 +672,39 @@ describe('useMergeDraft', () => {
     expect(readCurrentEntryId('merge')).toBeNull();
     setCurrentEntry('merge', id);
     expect(await storedDraft()).toEqual(before);
+  });
+
+  it('clearDraft after a refused save only drops the pointer: the set open before keeps its work (PDK-195)', async () => {
+    const a = baseEntry(1, 'a.pdf', 1);
+    const b = baseEntry(2, 'b.pdf', 1);
+    const apiRef: Ref<UseMergeDraftResult> = { current: null };
+    const show = (entry: MergeDraftEntry) => mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(entry.id, 1), autosaveDebounceMs: 40 }));
+
+    // Set B holds work from a newer version.
+    await show(b);
+    await flushDebounce(40);
+    const { files = [], plan, options } = await storedDraft();
+    await saveDraft('merge', { files, plan, options, fileName: 'b.pdf', schemaVersion: MERGE_DRAFT_SCHEMA_VERSION + 1 });
+    const idB = readCurrentEntryId('merge') as string;
+    const beforeB = await storedDraft();
+
+    await show(a);
+    await flushDebounce(40);
+    const idA = readCurrentEntryId('merge') as string;
+    const beforeA = await storedDraft();
+    expect(idA).not.toBe(idB);
+
+    await show(b);
+    await flushDebounce(40);
+    expect(api(apiRef).draftSaveState).toBe('newer');
+    expect(readCurrentEntryId('merge')).toBe(idA);
+
+    await act(async () => { await api(apiRef).clearDraft(); });
+    expect(readCurrentEntryId('merge')).toBeNull();
+    setCurrentEntry('merge', idA);
+    expect((await storedDraft()).plan).toEqual(beforeA.plan);
+    setCurrentEntry('merge', idB);
+    expect(await storedDraft()).toEqual(beforeB);
   });
 
   it('clearDraft deletes the pointer (MEM-01: the entry itself stays in recents)', async () => {

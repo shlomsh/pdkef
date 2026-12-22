@@ -220,7 +220,8 @@ describe('useEditorDraftPersistence - restore migrates and validates', () => {
     await act(async () => { await vi.mocked(deleteDraft).mock.results[0].value; });
 
     expect(props.loadPdf.calls).toHaveLength(0);
-    expect(deleteDraft).toHaveBeenCalledWith('redact');
+    // With its own version, so work a newer tab saved in between stays (PDK-195).
+    expect(deleteDraft).toHaveBeenCalledWith('redact', undefined, { version: DRAFT_SCHEMA_VERSION });
     expect(document.documentElement.hasAttribute('data-draft-hint')).toBe(false);
     expect(document.documentElement.hasAttribute('data-editor-restore')).toBe(false);
   });
