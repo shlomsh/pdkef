@@ -32,18 +32,22 @@ export interface FindSummary {
   pagesWithoutText: number;
 }
 
-/** PDK-183: "No matches" alone would read as "it is not in the file" when some pages had no text to search. */
-function noMatchesText({ pagesWithoutText, numPages }: FindSummary, t: RedactMessages): string {
+/**
+ * PDK-183: "No matches" alone would read as "it is not in the file" when some pages had no text to search.
+ * A kind of detail is only ever a best effort, so finding none never says there are none.
+ */
+function noMatchesText({ pagesWithoutText, numPages }: FindSummary, preset: PresetKey | null, t: RedactMessages): string {
+  if (pagesWithoutText > 0 && pagesWithoutText === numPages) return t.findNoText;
+  if (preset) return t.findNoneSpotted;
   if (pagesWithoutText === 0) return t.findNoMatches;
-  if (pagesWithoutText === numPages) return t.findNoText;
   return pagesWithoutText === 1 ? t.findNoMatchesOnePageNoText : formatMessage(t.findNoMatchesPagesNoText, { count: pagesWithoutText });
 }
 
-function statusText(summary: FindSummary, { searching, queued }: { searching: boolean; queued: boolean }, t: RedactMessages): string {
+function statusText(summary: FindSummary, { searching, queued, preset }: { searching: boolean; queued: boolean; preset: PresetKey | null }, t: RedactMessages): string {
   if (summary.failed) return t.findFailed;
   const reading = summary.reading ? formatMessage(t.findReading, { done: summary.reading.done, of: summary.reading.of }) : '';
   if (!searching) return reading;
-  if (summary.total === 0) return summary.reading ? reading : noMatchesText(summary, t);
+  if (summary.total === 0) return summary.reading ? reading : noMatchesText(summary, preset, t);
   let status = formatMessage(t.findPosition, { position: summary.position, total: summary.total });
   if (summary.pages > 1) status += formatMessage(t.findOnPages, { pages: summary.pages });
   if (summary.covered > 0) status += formatMessage(t.findCovered, { covered: summary.covered });
@@ -115,8 +119,8 @@ export default function FindBar({
     }
   };
 
-  const status = statusText(summary, { searching, queued }, t);
-  const saysUnsearched = searching && !hasMatches && !summary.failed && !summary.reading && summary.pagesWithoutText > 0;
+  const status = statusText(summary, { searching, queued, preset }, t);
+  const saysLookByEye = searching && !hasMatches && !summary.failed && !summary.reading && (preset !== null || summary.pagesWithoutText > 0);
 
   // A phone has room for the count alone; the full sentence stays for
   // screen readers and wider screens.
@@ -128,7 +132,7 @@ export default function FindBar({
         <Search size={16} aria-hidden="true" className={styles['field-icon']} />
         {preset ? (
           <span className={styles.chip} data-redact-find-preset-chip>
-            {t.presetLabels[preset]}
+            <span className={styles['chip-label']}>{t.presetLabels[preset]}</span>
             <button type="button" className={styles['chip-clear']} onClick={() => { onPresetChange(null); inputRef.current?.focus(); }} aria-label={t.clear}>
               <X size={12} aria-hidden="true" />
             </button>
@@ -165,7 +169,7 @@ export default function FindBar({
         />
       </div>
 
-      <span className={`${styles.status}${saysUnsearched ? ` ${styles['status-wrap']}` : ''}`} data-redact-find-status-box>
+      <span className={`${styles.status}${saysLookByEye ? ` ${styles['status-wrap']}` : ''}`} data-redact-find-status-box>
         <span className={styles['status-long']} aria-live="polite" data-redact-find-status>{status}</span>
         <span className={styles['status-short']} aria-hidden="true">{shortStatus}</span>
       </span>

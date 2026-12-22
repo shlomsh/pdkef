@@ -83,10 +83,10 @@ describe('FindBar on pages with no text (PDK-183)', () => {
   document.body.appendChild(container);
   afterEach(() => act(() => render(null, container)));
 
-  const status = (over: Partial<FindSummary>) => {
+  const status = (over: Partial<FindSummary>, preset: 'phone' | null = null) => {
     act(() => render(
       <FindBar
-        term="name" preset={null} onTermChange={() => {}} onPresetChange={() => {}}
+        term="name" preset={preset} onTermChange={() => {}} onPresetChange={() => {}}
         summary={{ ...base, reading: null, open: 0, total: 0, position: 0, pages: 0, numPages: 3, ...over }}
         onPrev={() => {}} onNext={() => {}} redactStyle="blackout" onRedactStyleChange={() => {}}
         onRedactCurrent={() => {}} onRedactAll={() => {}} onClose={() => {}}
@@ -124,6 +124,17 @@ describe('FindBar on pages with no text (PDK-183)', () => {
 
   it('counts several pages without text', () => {
     expect(status({ pagesWithoutText: 2 })).toBe('No matches. 2 pages have no text to search, so look them over by eye.');
+  });
+
+  it('never says there are none of a kind, only that none were spotted', () => {
+    const sentence = 'None I could spot. Look it over by eye.';
+    expect(status({}, 'phone')).toBe(sentence);
+    expect(wraps()).toBe(true);
+    // Naming only the pages without text would vouch for the others.
+    expect(status({ pagesWithoutText: 2 }, 'phone')).toBe(sentence);
+    expect(status({ pagesWithoutText: 3 }, 'phone')).toBe('No text to search in this file. Look it over by eye.');
+    expect(status({ reading: { done: 2, of: 3 } }, 'phone')).toBe('Reading page 2 of 3');
+    expect(wraps()).toBe(false);
   });
 
   it('keeps the reading status until every page is read', () => {

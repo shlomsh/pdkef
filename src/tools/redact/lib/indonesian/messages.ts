@@ -56,6 +56,7 @@ export const indonesianRedactMessages: RedactMessages = {
   findReading: 'Membaca halaman {done} dari {of}',
   findFailed: 'Teks file ini tidak dapat dibaca',
   findNoMatches: 'Tidak ada hasil',
+  findNoneSpotted: 'Tidak ada yang dapat saya kenali. Periksa sendiri dengan mata.',
   findNoText: 'Tidak ada teks yang dapat dicari di file ini. Periksa sendiri dengan mata.',
   findNoMatchesOnePageNoText: 'Tidak ada hasil. 1 halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri dengan mata.',
   findNoMatchesPagesNoText: 'Tidak ada hasil. {count} halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri dengan mata.',

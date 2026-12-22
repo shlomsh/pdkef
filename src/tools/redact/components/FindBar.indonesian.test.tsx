@@ -41,6 +41,11 @@ describe('FindBar in Indonesian (LOC-20)', () => {
     expect(container.querySelector('[data-redact-find-status]')?.textContent).toBe('Tidak ada hasil');
   });
 
+  it('says in Indonesian that none of a kind were spotted', () => {
+    mount({ preset: 'email', summary: { ...summary, total: 0, position: 0, reading: null } });
+    expect(container.querySelector('[data-redact-find-status]')?.textContent).toBe('Tidak ada yang dapat saya kenali. Periksa sendiri dengan mata.');
+  });
+
   it('says in Indonesian that pages have no text (PDK-183)', () => {
     const none = { ...summary, total: 0, position: 0, reading: null };
     const status = () => container.querySelector('[data-redact-find-status]')?.textContent;

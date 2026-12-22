@@ -70,6 +70,7 @@ export interface RedactMessages {
   findReading: string;
   findFailed: string;
   findNoMatches: string;
+  findNoneSpotted: string;
   findNoText: string;
   findNoMatchesOnePageNoText: string;
   findNoMatchesPagesNoText: string;
@@ -417,6 +418,7 @@ export const englishRedactMessages: RedactMessages = {
   findReading: 'Reading page {done} of {of}',
   findFailed: "Could not read this file's text",
   findNoMatches: 'No matches',
+  findNoneSpotted: 'None I could spot. Look it over by eye.',
   findNoText: 'No text to search in this file. Look it over by eye.',
   findNoMatchesOnePageNoText: 'No matches. 1 page has no text to search, so look it over by eye.',
   findNoMatchesPagesNoText: 'No matches. {count} pages have no text to search, so look them over by eye.',
