@@ -225,7 +225,7 @@ const hebrewMessages = {
 // the English editor for pages that link /sign/ or tools with no Indonesian island.
 const indonesianMessages = {
   homeAriaLabel: 'Beranda PDkef, semua alat',
-  onDevice: 'Berjalan di perangkat',
+  onDevice: 'Di perangkat',
   offlineLive: 'Anda sedang offline. Alat ini tetap berfungsi.',
   language: 'Bahasa',
   previewNotice: 'Terjemahan pratinjau untuk ditinjau oleh penutur asli. Halaman ini tidak diindeks.',
@@ -258,9 +258,9 @@ const indonesianMessages = {
   contact: 'Kontak',
   privacy: 'Privasi',
   toolControlsEnglishNotice: 'Tombol dan menu alat ini masih berbahasa Inggris.',
-  starOnGithub: 'Beri kami bintang di GitHub',
+  starOnGithub: 'Beri bintang',
   openSource: 'Sumber terbuka',
-  worksOffline: 'Berfungsi tanpa internet',
+  worksOffline: 'Tanpa internet',
   inEnglish: 'dalam bahasa Inggris',
   lastUpdated: 'Terakhir diperbarui',
   airplaneModeNotice: 'Aktifkan mode pesawat dan coba sendiri. Tetap berfungsi.',
