@@ -25,8 +25,6 @@ export const scanToPdfEntry = {
     'Scan as many pages as you like, with no account and no watermark. When an upload form caps files at 1 MB, set a size limit and the quality steps down until the PDF fits. For the scanners built into iPhone and Android, see <a class="font-medium text-[var(--color-primary-text)]" href="/how-to-scan-a-document-to-pdf/">how to scan a document to PDF</a>.',
   aboutSketch: 'grid',
   aboutIconPos: 'tl',
-  faqSketch: 'rings',
-  faqIconPos: 'br',
   steps: [
     { title: 'Scan your pages', text: 'On a phone, tap Start scanning and hold it over a page. The page is taken once it is steady and sharp, then turn to the next one. You can also choose photos you already have, or a PDF.' },
     { title: 'Check each page', text: 'Every page is found, turned upright and flattened, and Document gives crisp black text on white. Tap a page to fix its edges, turn it, change its look or retake it.' },

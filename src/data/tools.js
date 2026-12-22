@@ -64,8 +64,6 @@ export const tools = [
       'Fill and sign PDFs with no account, watermark, or page limit. Your signature and file are processed locally, and drafts can save in this browser so you can pick up later. For phone instructions, see <a class="font-medium text-[var(--color-primary-text)]" href="/how-to-sign-a-pdf-on-iphone/">sign a PDF on iPhone</a> or <a class="font-medium text-[var(--color-primary-text)]" href="/how-to-sign-a-pdf-on-android/">sign a PDF on Android</a>.',
     aboutSketch: 'waves',
     aboutIconPos: 'tr',
-    faqSketch: 'arcs',
-    faqIconPos: 'bl',
     // Which languages actually survive the download, stated plainly (see
     // ToolLanguagesCard.astro). Only the Sign tool declares this: it is the
     // one tool where you type your own text into the file, so it is the only
@@ -355,8 +353,6 @@ export const tools = [
       "Combine as many PDFs as you like, in any order, with no watermark and no page limits. Because merging runs on your device, there's nothing to upload and no usage to ration.",
     aboutSketch: 'waves',
     aboutIconPos: 'tr',
-    faqSketch: 'grid',
-    faqIconPos: 'bl',
     steps: [
       { title: 'Add your PDFs and photos', text: 'Select or drag-and-drop the PDFs, or JPEG and PNG photos, you want to combine.' },
       { title: 'Arrange them', text: 'Sort by name or date, drag files into the order you want, or work on the pages themselves: every page of the result is shown below the list, and you can drag one anywhere, rotate it or skip it.' },
@@ -399,8 +395,6 @@ export const tools = [
       "Convert as many PDFs to JPG or PNG as you like, at the resolution you pick and with no watermark. Because conversion runs on your device, there's nothing to upload and no server cost to pass on to you.",
     aboutSketch: 'arcs',
     aboutIconPos: 'tr',
-    faqSketch: 'rings',
-    faqIconPos: 'bl',
     steps: [
       { title: 'Add your PDF', text: 'Select or drag-and-drop the file you want to convert.' },
       { title: 'Choose format and quality', text: 'Pick PNG or JPG, and a quality level from Standard to Maximum.' },
@@ -443,8 +437,6 @@ export const tools = [
       "Combine as many JPG or PNG images into a PDF as you like, at their original quality with no watermark. Because it runs on your device, there's nothing to upload and no limits to ration.",
     aboutSketch: 'arcs',
     aboutIconPos: 'tr',
-    faqSketch: 'waves',
-    faqIconPos: 'bl',
     steps: [
       { title: 'Add your images', text: 'Select or drag-and-drop the JPG or PNG files you want to combine.' },
       { title: 'Reorder them', text: 'Drag the pages into the order you want, or sort them by name or date.' },
@@ -489,8 +481,6 @@ export const tools = [
       "Extract pages or split a PDF into separate files as often as you like, with no watermark or page caps. Because it runs on your device, there's nothing to upload and no usage to ration. Want to remove a few pages and keep the rest of the original document? Use <a class=\"font-medium text-[var(--color-primary-text)]\" href=\"/remove-pages/\">Remove PDF pages</a> instead: Split pulls the pages you pick out into a new file, Remove pages deletes them and keeps everything else.",
     aboutSketch: 'grid',
     aboutIconPos: 'tr',
-    faqSketch: 'arcs',
-    faqIconPos: 'bl',
     steps: [
       { title: 'Open your PDF', text: 'Select the PDF file you want to split or drag-and-drop it into the tool.' },
       { title: 'Choose one file or one per page', text: 'One PDF, already selected, puts the pages you keep into a single file. One PDF per page saves each page as its own PDF.' },
@@ -535,8 +525,6 @@ export const tools = [
       "Extract pages from as many PDFs as you like, with no watermark or page caps. Because it runs on your device, there's nothing to upload and no usage to ration. Want to break a whole document into many files instead? <a class=\"font-medium text-[var(--color-primary-text)]\" href=\"/split/\">Split PDF</a> is the same tool, set up for that. And if it is easier to name the pages you do not want, <a class=\"font-medium text-[var(--color-primary-text)]\" href=\"/remove-pages/\">Remove PDF Pages</a> drops them and keeps the rest of the document.",
     aboutSketch: 'grid',
     aboutIconPos: 'tr',
-    faqSketch: 'arcs',
-    faqIconPos: 'bl',
     steps: [
       { title: 'Open your PDF', text: 'Select the PDF you want pages from, or drag it into the tool. Every page appears in a grid, all of them included to begin with.' },
       { title: 'Pick the pages to keep', text: 'Type them in the Pages box, like 2-4, 9 or 8- for page 8 to the end, or tap Skip all and bring back just the ones you want with the eye button on each page. The preview shows what is in and what is left out.' },
@@ -585,8 +573,6 @@ export const tools = [
       "Shrink PDFs to a target like 100KB for strict portal limits as many times as you need, with no watermark or daily cap. Because compression runs on your device, there's nothing to upload and no server cost to pass on to you.",
     aboutSketch: 'waves',
     aboutIconPos: 'br',
-    faqSketch: 'rings',
-    faqIconPos: 'tr',
     steps: [
       { title: 'Open your PDF', text: 'Select or drag in the file you want to compress. It stays on your device.' },
       { title: 'Pick how small', text: 'Your PDF shrinks right away at Balanced. Pick Smallest or Sharpest instead, or Exact size and enter a limit like 100 KB, 200 KB, or 1 MB.' },
@@ -631,8 +617,6 @@ export const tools = [
       "Shrink a photo to a target like 100KB, or 20KB for a strict portal photo cap, as many times as you need, with no watermark or daily limit. Because compression runs on your device, there's nothing to upload and no server cost to pass on to you. Need to shrink a PDF document instead? Use <a class=\"font-medium text-[var(--color-primary-text)]\" href=\"/compress/\">Compress PDF</a>.",
     aboutSketch: 'arcs',
     aboutIconPos: 'br',
-    faqSketch: 'grid',
-    faqIconPos: 'tl',
     steps: [
       { title: 'Add your photo', text: 'Select or drag in the JPG or PNG you want to shrink, or several at once. It stays on your device.' },
       { title: 'Set a target size', text: 'Enter a limit in KB, or pick a shortcut like 50 KB, 100 KB, or 500 KB for a portal\'s cap. The photo is compressed as soon as you pick it, and again whenever you change the target.' },
@@ -676,8 +660,6 @@ export const tools = [
       'Protect or unlock as many PDFs as you like, with no watermark or usage caps. Because the file and its password are processed on your device, nothing is ever uploaded.',
     aboutSketch: 'rings',
     aboutIconPos: 'tl',
-    faqSketch: 'grid',
-    faqIconPos: 'br',
     steps: [
       { title: 'Open your PDF', text: 'Select or drag-and-drop the file you want to protect or unlock.' },
       { title: 'Enter a password', text: 'If the PDF asks for a password to open, type it to remove it. If it only blocks printing or copying, there is nothing to type. To protect a file, set a new password.' },
@@ -718,8 +700,6 @@ export const tools = [
       "Organize as many PDFs as you like, with no watermark or daily cap. Because everything happens on your device, there's nothing to upload and no usage to ration. If you only need one job done, there are pages for each: <a class=\"font-medium text-[var(--color-primary-text)]\" href=\"/rotate-pdf/\">Rotate PDF</a>, <a class=\"font-medium text-[var(--color-primary-text)]\" href=\"/remove-pages/\">Remove PDF pages</a> and <a class=\"font-medium text-[var(--color-primary-text)]\" href=\"/add-page-numbers-to-pdf/\">Add page numbers</a>. They open the same page grid. And to pull a few pages out into their own file, leaving the original untouched, use <a class=\"font-medium text-[var(--color-primary-text)]\" href=\"/extract-pdf-pages/\">Extract PDF pages</a>.",
     aboutSketch: 'arcs',
     aboutIconPos: 'br',
-    faqSketch: 'waves',
-    faqIconPos: 'tl',
     steps: [
       { title: 'Open your PDF', text: 'Click Choose file or drag and drop a PDF into the tool. Every page appears as a thumbnail, in its current order. Nothing is uploaded.' },
       { title: 'Sort the pages', text: 'Drag a page to where it belongs, or focus it and press the left or right arrow key to move it one place. Click a page to see its buttons: the eye skips a page you do not want, Rotate turns it 90 degrees at a time, and Open shows it larger. Tick "Add page numbers" if you want them, and use Undo and Redo if you change your mind.' },
@@ -762,8 +742,6 @@ export const tools = [
       "Rotate as many pages in as many PDFs as you like, with no watermark or daily cap. Because the turning happens on your device, there's nothing to upload and no usage to ration. The same tool can also remove, reorder and number pages in the same pass, if the document needs more than a quarter turn: see <a class=\"font-medium text-[var(--color-primary-text)]\" href=\"/organize-pdf/\">Organize PDF</a>.",
     aboutSketch: 'arcs',
     aboutIconPos: 'br',
-    faqSketch: 'waves',
-    faqIconPos: 'tl',
     steps: [
       { title: 'Open your PDF', text: 'Click Choose file or drag and drop the PDF into the tool. Every page appears as a thumbnail, so you can spot the ones lying on their side.' },
       { title: 'Turn the pages that need it', text: 'Click a page (on a phone, tap it) and press its Rotate button, or select it and press R. Each press turns that page a quarter turn clockwise, and its thumbnail turns with it, so you can see it upright before you save. Pages you leave alone stay exactly as they were.' },
@@ -806,8 +784,6 @@ export const tools = [
       "Remove pages from as many PDFs as you like, with no watermark or daily cap. Because it all happens on your device, there's nothing to upload and no usage to ration. This is the same page tool as <a class=\"font-medium text-[var(--color-primary-text)]\" href=\"/organize-pdf/\">Organize PDF</a>, which also reorders, rotates and numbers pages. Want the opposite, pulling the pages you want into a new file? Use <a class=\"font-medium text-[var(--color-primary-text)]\" href=\"/extract-pdf-pages/\">Extract PDF pages</a>: extract takes the pages you pick into a new file, while remove drops the ones you don't and keeps the rest.",
     aboutSketch: 'arcs',
     aboutIconPos: 'br',
-    faqSketch: 'waves',
-    faqIconPos: 'tl',
     steps: [
       { title: 'Open your PDF', text: 'Click Choose file or drag and drop a PDF into the tool. Every page appears as a thumbnail, so you can spot the ones to remove by eye.' },
       { title: 'Skip the pages you want removed', text: 'Click a page and press its eye button, or select it and press Delete. A skipped page stays in place, dimmed and marked "Skipped", and is left out of the download. The heading keeps count, for example "3 pages skipped". Changed your mind? Press the eye again, or use Undo.' },
@@ -850,8 +826,6 @@ export const tools = [
       'Number as many PDFs as you like, with no watermark and no daily cap. The same tool also removes, reorders and rotates pages, and the numbers are added after those changes, so they always follow the final order. That side of it is covered on the <a class="font-medium text-[var(--color-primary-text)]" href="/organize-pdf/">Organize PDF</a> page.',
     aboutSketch: 'arcs',
     aboutIconPos: 'br',
-    faqSketch: 'waves',
-    faqIconPos: 'tl',
     steps: [
       { title: 'Open your PDF', text: 'Click Choose file or drag and drop a PDF into the tool. You will see all of its pages as thumbnails.' },
       { title: 'Tick "Add page numbers"', text: 'The checkbox sits at the top of the side panel, above the page actions. It starts unticked, so nothing is stamped until you choose it.' },
