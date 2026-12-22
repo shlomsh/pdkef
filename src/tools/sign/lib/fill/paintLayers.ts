@@ -28,13 +28,13 @@ function rowsOf(element: EditorElement, pageHeightPoints: number): [top: number,
   return [element.top, element.top + (element.height ?? 100)];
 }
 
-/** One page's elements, in the order they were made, each with the layer it paints on (1 is the lowest). */
 /**
  * Under the comment marker (18), the field being typed in (19) and the site header (20).
  * @testSeam
  */
 export const MAX_LAYER = 17;
 
+/** One page's elements, in the order they were made, each with the layer it paints on (1 is the lowest). */
 export function paintLayers(elements: EditorElement[], pageHeightPoints: number): Map<string, number> {
   const layers = new Map<string, number>();
   const below: { rows: [number, number]; type: EditorElement['type']; layer: number }[] = [];
