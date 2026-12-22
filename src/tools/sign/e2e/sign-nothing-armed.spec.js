@@ -162,7 +162,8 @@ for (const [label, profile] of PROFILES) {
 /** The text a downloaded PDF really holds. */
 async function downloadedText(download) {
   const data = new Uint8Array(fs.readFileSync(await download.path()));
-  const task = getDocument({ data });
+  const wasmUrl = new URL('../../../../node_modules/pdfjs-dist/wasm/', import.meta.url).href;
+  const task = getDocument({ data, wasmUrl });
   const { items } = await (await (await task.promise).getPage(1)).getTextContent();
   await task.destroy();
   return items.map((item) => item.str).join(' ');
