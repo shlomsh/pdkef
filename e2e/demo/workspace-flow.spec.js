@@ -127,6 +127,8 @@ test('the complete form fits above the dock on a laptop and iPhone-sized viewpor
     const screen = await stage.locator('[class*="_screen_"]').boundingBox();
     const date = await stage.locator('[class*="_date-line_"]').boundingBox();
     expect(date.y + date.height).toBeLessThanOrEqual(screen.y + screen.height + 1);
+    expect(date.x).toBeGreaterThanOrEqual(screen.x - 1);
+    expect(date.x + date.width).toBeLessThanOrEqual(screen.x + screen.width + 1);
     await scrollStory(page,'blur',.74);
     const bill = stageLocator(page,'blur');
     const billScreen = await bill.locator('[class*="_screen_"]').boundingBox();
@@ -213,6 +215,8 @@ test('mobile always shows the file workspace before the live demo', async ({ pag
   const screen = await stage.locator('[class*="_screen_"]').boundingBox();
   const date = await stage.locator('[class*="_date-line_"]').boundingBox();
   expect(date.y + date.height).toBeLessThanOrEqual(screen.y + screen.height + 1);
+  expect(date.x).toBeGreaterThanOrEqual(screen.x - 1);
+  expect(date.x + date.width).toBeLessThanOrEqual(screen.x + screen.width + 1);
   await page.locator('#try-workspace').scrollIntoViewIfNeeded();
   await expect.poll(order).toEqual({ heroContainsFiles: true, filesFirst: true, dockOutsideDemo: true });
   // This half of the test wants a *fresh load at the top*, and the line above
