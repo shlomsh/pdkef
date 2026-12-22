@@ -73,7 +73,6 @@ export interface ScanMessages extends DownloadMessages {
   splitLineTop: string;
   splitLineBottom: string;
   announceSplit: string;
-  cornersDone: string;
   useCorners: string;
   resultExact: string;
   resultDetail: string;
@@ -224,7 +223,6 @@ export const englishScanMessages: ScanMessages = {
   splitLineTop: 'Top of the line',
   splitLineBottom: 'Bottom of the line',
   announceSplit: 'Page {position} is now two pages.',
-  cornersDone: 'Done',
   useCorners: 'Use these edges',
   resultExact: 'Exactly as it will download',
   resultDetail: '{size} for {pages}',
