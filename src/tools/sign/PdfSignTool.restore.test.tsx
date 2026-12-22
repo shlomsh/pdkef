@@ -130,6 +130,21 @@ describe('Sign reopening saved work while the pdf.js document is missing (PDK-14
     expect(await fieldChecks()).toEqual([]);
   });
 
+  // What production recorded on 7 December: one protected file, reopened again and again.
+  it('a file with a password: its own card with Unlock, and no field check is claimed', async () => {
+    const locked = await PDFDocument.create();
+    locked.addPage();
+    locked.encrypt({ userPassword: 'open', ownerPassword: 'owner' });
+    expect(await saveDraft('sign', { fileName: 'locked.pdf', fileType: 'application/pdf', fileBytes: (await locked.save()).slice().buffer as ArrayBuffer, elements: [], extra: {} })).toBe(true);
+    await reopen();
+    await act(async () => { answer.resolve(); });
+    await waitUntil(() => container.querySelector('[data-needs-unlock]') !== null, { dueFakeTimers: true });
+    await advance(25_000);
+    expect(container.querySelector('[data-needs-unlock]')?.textContent).toContain('This PDF has a password');
+    expect(slowCard()).toBeNull();
+    expect(await fieldChecks()).toEqual([]);
+  });
+
   it('a document that arrives after 1.5 s: the fields are offered, with nothing recorded before it', async () => {
     await reopen();
     await advance(5_000);
