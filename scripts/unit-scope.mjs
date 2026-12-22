@@ -180,6 +180,16 @@ export const WIDEN_RULES = [
     ],
   },
   {
+    id: 'practice-letter-pdf',
+    reason: 'the committed practice letter is read by path, not imported',
+    match: (f) => f === 'public/images/redaction-guide/practice-letter.pdf',
+    tests: [
+      'scripts/generate-practice-letter.test.mjs',
+      'src/tools/redact/lib/find/practiceLetter.test.js',
+      'src/site-lib/FileDropzone.test.tsx',
+    ],
+  },
+  {
     id: 'scoring-corpus',
     reason: 'baselines.json, its forms and ground-truth files are all read by path from scoring.test.js',
     match: (f) => f.startsWith('src/tools/sign/lib/fields/corpus/scoring/') || f.startsWith('scripts/spike/mobi-10/ground-truth/'),
@@ -245,10 +255,17 @@ export const WIDEN_RULES = [
     ],
   },
   {
-    id: 'practice-form-generator-inputs',
-    reason: 'scripts/generate-practice-form.test.mjs reads the ground truth and global.css by path',
-    match: (f) => f === 'src/tools/sign/lib/fields/corpus/scoring/ground-truth/practice-form-page1.json' || f === 'src/styles/global.css',
-    tests: ['scripts/generate-practice-form.test.mjs'],
+    id: 'practice-document-generator-inputs',
+    reason: 'the two generators read the ground truth, global.css, their drawings, the fonts and the committed pictures by path',
+    match: (f) => ['src/tools/sign/lib/fields/corpus/scoring/ground-truth/practice-form-page1.json', 'src/styles/global.css'].includes(f)
+      || /^scripts\/practice-(form|letter)-[a-z]+\.(svg|png)$/.test(f)
+      || /^public\/fonts\/(Arimo-(Regular|Bold)|Sacramento-Regular)\.ttf$/.test(f)
+      || /^public\/images\/redaction-guide\/(sample|practice-letter)-preview\.svg$/.test(f),
+    tests: [
+      'scripts/generate-practice-form.test.mjs',
+      'scripts/generate-practice-letter.test.mjs',
+      'scripts/practice-document-kit.test.mjs',
+    ],
   },
   {
     id: 'guard-clis-run-by-path',

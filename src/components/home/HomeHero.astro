@@ -14,10 +14,9 @@ interface Props {
   homeTools: any[];
   dropzoneMessages: any;
   recentFilesMessages: any;
-  signToolDisplayName: string;
   toolHrefs?: Record<string, string>;
 }
-const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneMessages, recentFilesMessages, signToolDisplayName, toolHrefs } = Astro.props;
+const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneMessages, recentFilesMessages, toolHrefs } = Astro.props;
 ---
 <div class="home-tour" id="home-tour" data-demo-track="desktop">
   <section class="home-hero" aria-labelledby="home-heading" data-demo-pin="desktop">
@@ -44,7 +43,7 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
           exactly - see the note on the `recents` state there, which is
           what keeps browser storage out of the render body. Reverting
           either half alone brings back the duplicate tiles of 203b204. */}
-      <FileDropzone client:load toolTarget="sign" messages={dropzoneMessages} recentFilesMessages={recentFilesMessages} toolDisplayName={signToolDisplayName} toolHrefs={toolHrefs} />
+      <FileDropzone client:load toolTarget="redact" messages={dropzoneMessages} recentFilesMessages={recentFilesMessages} toolHrefs={toolHrefs} />
     </div>
     <nav id="home-dock" class="home-dock" aria-label={messages.toolDockAriaLabel}>
         {homeTools.map((tool, index) => (

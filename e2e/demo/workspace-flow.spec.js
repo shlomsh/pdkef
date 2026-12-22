@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { scrollStory, stageLocator } from './heroDemoHelpers.js';
-import { SAMPLE_FILE_NAME } from '../../src/site-lib/sampleDocument.ts';
+import { PRACTICE_DOCUMENTS } from '../../src/site-lib/sampleDocument.ts';
 import { waitForIsland } from '../support/tool.js';
 test.use({serviceWorkers:'block'});
 
@@ -75,12 +75,13 @@ async function stableSavedAt(page, tool) {
 }
 
 test('complete stories, information, session handoff, and real bundled sample entry', async ({ page }) => {
+  const { redact: letter, sign: form } = PRACTICE_DOCUMENTS;
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
   const before = await draftSnapshot(page);
-  await expect(page.locator('#home-files').getByRole('button',{name:/Open bundled sample PDF/})).toContainText(SAMPLE_FILE_NAME);
-  await expect(page.locator('#home-files img[src="/images/redaction-guide/sample-preview.jpg"]')).toBeVisible();
+  await expect(page.locator('#home-files').getByRole('button',{name:/Open bundled sample PDF/})).toContainText(letter.fileName);
+  await expect(page.locator(`#home-files img[src="${letter.preview}"]`)).toBeVisible();
   for (const [key, fraction, beat] of [['sign',.55,'fill-allergies'], ['sign',.81,'sign'], ['sign',.93,'share'], ['blur',.37,'blur'], ['blur',.5,'blackout'], ['blur',.64,'whiteout'], ['blur',.78,'delete']]) {
     await scrollStory(page,key,fraction);
     await expect.poll(() => stageLocator(page,key).evaluate((el,beat) => Number(el.style.getPropertyValue(`--p-${beat}`)),beat)).toBe(1);
@@ -100,17 +101,17 @@ test('complete stories, information, session handoff, and real bundled sample en
   // Explicit top movement also covers browsers mapping that key differently.
   await page.evaluate(() => window.scrollTo(0,0));
   expect(await draftSnapshot(page)).toEqual(before);
-  await page.locator('#try-workspace').getByRole('button',{name:/PDkef practice form\.pdf/}).click();
+  await page.locator('#try-workspace').getByRole('button',{name:form.fileName}).click();
   await expect(page).toHaveURL(/\/sign\/$/);
   await expect(page.locator('canvas').first()).toBeVisible({timeout:20000});
-  await expect(page.locator('[data-output-name]')).toHaveText(`signed_${SAMPLE_FILE_NAME}`);
+  await expect(page.locator('[data-output-name]')).toHaveText(`signed_${form.fileName}`);
   // QUAL-10: opening alone deliberately writes no `work` (that starts on the
   // first real edit); the entry and its current-tool pointer are what land
   // immediately, which is what the recents card below actually reads.
-  await expect.poll(async () => (await currentIndexRow(page, 'sign'))?.fileName).toBe(SAMPLE_FILE_NAME);
+  await expect.poll(async () => (await currentIndexRow(page, 'sign'))?.fileName).toBe(form.fileName);
   await page.goto('/');
   const recent = page.locator('.workspace-launcher button[aria-label^="Open recent file"]');
-  await expect(recent).toContainText(SAMPLE_FILE_NAME);
+  await expect(recent).toContainText(form.fileName);
   await expect(recent).not.toContainText('Bundled sample');
   await recent.click();
   await expect(page).toHaveURL(/\/sign\/$/);

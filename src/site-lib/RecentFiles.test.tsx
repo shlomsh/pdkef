@@ -52,25 +52,15 @@ describe('RecentFiles', () => {
     }
   });
 
-  // The sample is in the server's HTML, which knows no page direction: the first client render must match it.
-  it('renders the bundled sample the same on either page direction', () => {
-    const files = [{ tool: 'sign', fileName: 'PDkef practice form.pdf', bundledSample: true }];
-    mount(files);
-    const server = container!.querySelector('span[title]')!.outerHTML;
-    document.documentElement.dir = 'rtl';
-    try {
-      mount(files);
-      expect(container!.querySelector('span[title]')!.outerHTML).toBe(server);
-    } finally {
-      document.documentElement.removeAttribute('dir');
-    }
-  });
-
-  it('renders the bundled sample as a button, unaffected by the draft branch', () => {
-    mount([{ tool: 'sign', fileName: 'PDkef practice form.pdf', bundledSample: true }]);
-    const button = container!.querySelector('button[aria-label^="Open bundled sample PDF"]');
-    expect(button).not.toBeNull();
-    expect(button.textContent).toContain('Sign & Fill PDF');
+  it('shows the starter in place of the files while there are none, and never beside one', () => {
+    const starter = <button type="button">Practice</button>;
+    mount([], { starter });
+    expect(container!.querySelectorAll('[data-home-recents] li')).toHaveLength(1);
+    expect(container!.querySelector('li')!.textContent).toBe('Practice');
+    expect(container!.querySelector('button[aria-label^="Remove "]')).toBeNull();
+    mount([{ tool: 'sign', fileName: 'a.pdf', cacheId: 'sha256:a', savedAt: Date.now() }], { starter });
+    expect(container!.querySelectorAll('li')).toHaveLength(1);
+    expect(container!.textContent).not.toContain('Practice');
   });
 
   it('names the tool from messages.toolTitles when the page has its own name for it, so /id/ shows Blur PDF', () => {
@@ -180,18 +170,15 @@ describe('RecentFiles', () => {
     const now = Date.now();
     const a = { cacheId: 'sha256:a', tool: 'sign', fileName: 'a.pdf', savedAt: now };
     const b = { cacheId: 'sha256:b', tool: 'sign', fileName: 'b.pdf', savedAt: now };
-    const sample = { tool: 'sign', fileName: 'PDkef practice form.pdf', bundledSample: true };
     const removeButtons = () => Array.from(container!.querySelectorAll<HTMLButtonElement>('button[aria-label^="Remove "]'));
     const dialogButton = (label: string) => Array.from(container!.querySelectorAll<HTMLButtonElement>('dialog button')).find((x) => x.textContent === label)!;
 
-    it('puts a remove button beside each real tile, outside the open button, and none on the sample', () => {
+    it('puts a remove button beside each tile, outside the open button', () => {
       mount([a, b]);
       expect(removeButtons()).toHaveLength(2);
       expect(removeButtons()[0].getAttribute('aria-label')).toBe('Remove a.pdf from recent files');
       expect(removeButtons().every((x) => !x.closest('button[aria-label^="Open"]'))).toBe(true);
       expect(removeButtons().every((x) => x.parentElement!.tagName === 'LI')).toBe(true);
-      mount([sample]);
-      expect(removeButtons()).toHaveLength(0);
     });
 
     it('renders no dialog until a control is clicked, and the click does not open the file', () => {

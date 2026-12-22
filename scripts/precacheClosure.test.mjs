@@ -30,7 +30,7 @@ const files = new Map([
   ['_astro/hydrate.js', 'export const h=1;'],
   ['_astro/page.css', '.x{background:url(../fonts/Alef-Regular.ttf)}.y{background:url("data:image/png;base64,AAA")}'],
   ['_astro/PdfSignTool.js', 'import{a}from"./shared.js";const load=()=>import("./pdf-lib.js");const w=`/_astro/pdfWorker.js`;const d=(i)=>i.map(i=>m.f[i]);m.f=["_astro/mapped.js","_astro/page.css"];'],
-  ['_astro/pdf-lib.js', 'const wasm="/pdfjs-dist-wasm/";const s="/images/redaction-guide/sample.pdf",p=`/images/redaction-guide/sample-preview.jpg`,g="/images/scan-guide/one.jpg";const k="/_astro/worker.mjs";export default wasm;'],
+  ['_astro/pdf-lib.js', 'const wasm="/pdfjs-dist-wasm/";const s="/images/redaction-guide/sample.pdf",p=`/images/redaction-guide/sample-preview.svg`,g="/images/scan-guide/one.jpg";const k="/_astro/worker.mjs";export default wasm;'],
   ['_astro/mapped.js', 'export const m=1;'],
   ['_astro/pdfWorker.js', 'const u=new URL("./workerHelper.js",import.meta.url);const w=["openjpeg","jbig2"];'],
   ['_astro/worker.mjs', 'import{d}from"./dep.mjs";export const w=1;'],
@@ -40,7 +40,7 @@ const files = new Map([
 ]);
 const paths = [
   ...files.keys(),
-  '_astro/never.js', '_astro/logo.a.webp', '_astro/logo.b.webp', 'images/lazy.jpg', 'images/lazy2.jpg', 'images/redaction-guide/sample.pdf', 'images/redaction-guide/sample-preview.jpg', 'images/scan-guide/one.jpg', '_astro/worker.mjs', '_astro/dep.mjs', 'images/photo.jpg', 'images/photo.webp', 'icons/favicon.png', 'manifest.webmanifest',
+  '_astro/never.js', '_astro/logo.a.webp', '_astro/logo.b.webp', 'images/lazy.jpg', 'images/lazy2.jpg', 'images/redaction-guide/sample.pdf', 'images/redaction-guide/sample-preview.svg', 'images/scan-guide/one.jpg', '_astro/worker.mjs', '_astro/dep.mjs', 'images/photo.jpg', 'images/photo.webp', 'icons/favicon.png', 'manifest.webmanifest',
   'fonts/Arimo-Regular.ttf', 'fonts/Heebo-Bold.ttf', 'fonts/Alef-Regular.ttf',
   'pdfjs-dist-wasm/openjpeg.wasm', 'pdfjs-dist-wasm/jbig2.wasm', 'pdfjs-dist-wasm/openjpeg_nowasm_fallback.js',
   'pdfjs-dist-wasm/quickjs-eval.wasm', 'pdfjs-dist-wasm/quickjs-eval.js', 'sign/index.md',
@@ -82,7 +82,7 @@ describe('pageClosure', () => {
 
   it('adds /images/ paths a chunk names, then lets the byte policy drop runtime-only directories', () => {
     expect(sign).toContain('/images/redaction-guide/sample.pdf');
-    expect(sign).toContain('/images/redaction-guide/sample-preview.jpg');
+    expect(sign).toContain('/images/redaction-guide/sample-preview.svg');
     const scanKeep = (relative) => keep(relative) && !relative.startsWith('images/scan-guide/');
     expect(pageClosure(view, 'sign/index.html', { keep })).toContain('/images/scan-guide/one.jpg');
     expect(pageClosure(view, 'sign/index.html', { keep: scanKeep })).not.toContain('/images/scan-guide/one.jpg');

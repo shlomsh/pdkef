@@ -55,7 +55,7 @@ interface Props {
   locale?: string;
   variants?: Variant[];
   messages?: DocumentationShellMessages;
-  /** The name FileDropzone's practice-document caption uses for its
+  /** The name the closing card's practice document uses for its
    * destination tool ("opens in {tool}") - defaults to the exact English
    * string the hardcoded caption always used, so the English page is
    * byte-identical to before this ticket. A localized route passes its own
@@ -170,7 +170,7 @@ if (video) Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`
 
   <OfflineNotice lang={lang} />
   <main id="home-content">
-    <HomeHero h1Prefix={h1Prefix} h1Accent={home.h1Accent} subhead={home.subhead} dir={dir} locale={locale} messages={messages} homeTools={homeTools} dropzoneMessages={dropzoneMessages} recentFilesMessages={recentFilesMessages} signToolDisplayName={signToolDisplayName} toolHrefs={toolHrefs} />
+    <HomeHero h1Prefix={h1Prefix} h1Accent={home.h1Accent} subhead={home.subhead} dir={dir} locale={locale} messages={messages} homeTools={homeTools} dropzoneMessages={dropzoneMessages} recentFilesMessages={recentFilesMessages} toolHrefs={toolHrefs} />
     {showTheO && <TheO story={home.theO} />}
     <HomeInformation home={home} rating={rating} showTheO={showTheO} video={video} dir={dir} locale={locale} messages={messages} variants={variants} dropzoneMessages={dropzoneMessages} recentFilesMessages={recentFilesMessages} signToolDisplayName={signToolDisplayName} toolHrefs={toolHrefs} />
   </main>

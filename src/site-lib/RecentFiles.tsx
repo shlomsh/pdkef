@@ -1,4 +1,5 @@
 import { pageForToolId } from '../data/tools.js';
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import ConfirmDialog from '#shell/ConfirmDialog.tsx';
 import { isRtlPage } from '#shell/pageDirection.ts';
@@ -11,14 +12,13 @@ import { MAX_RECENT_FILES } from '#lib/drafts/draftStore.ts';
 // FileName.tsx's extension rule. Importing it would put that component in /shared/ui.js, on every page.
 const STEM_AND_EXTENSION = /^(.+)(\.[^.]{0,5})$/s;
 
-/** Recent source documents, or the bundled practice form when the cache is empty. */
+/** Recent source documents, or the starter in their place while there are none. */
 export interface RecentFileItem {
   cacheId?: string;
   tool: string;
   fileName: string;
   preview?: string;
   savedAt?: number;
-  bundledSample?: boolean;
   /** Output page count, e.g. a Merge entry's planned page total
    * (draftStore's recency index). Shown as a second detail line when present. */
   pageCount?: number;
@@ -26,14 +26,15 @@ export interface RecentFileItem {
 
 export default function RecentFiles({
   files,
-  onOpenSample,
+  starter,
   onOpenRecent,
   onRemoveRecent,
   busy = false,
   messages = englishRecentFilesMessages,
 }: {
   files: RecentFileItem[];
-  onOpenSample?: () => void;
+  /** Fills the files' place until there is one: the home page's practice document. */
+  starter?: ComponentChildren;
   onOpenRecent?: (file: RecentFileItem) => void;
   /** MEM-30: called once the person has confirmed removing one tile. */
   onRemoveRecent?: (file: RecentFileItem) => void;
@@ -43,7 +44,7 @@ export default function RecentFiles({
   // Hooks run before the empty early return. Null on the server and on the
   // first client render, so no dialog is ever part of the hydrated markup.
   const [confirming, setConfirming] = useState<RecentFileItem | null>(null);
-  if (!files.length) return null;
+  if (!files.length && !starter) return null;
 
   const confirm = () => {
     const file = confirming;
@@ -52,14 +53,14 @@ export default function RecentFiles({
   };
 
   return (
-    <section data-home-recents class={styles.card} aria-labelledby="recent-files-heading">
+    <section data-home-recents class={files.length ? styles.card : `${styles.card} ${styles.starting}`} aria-labelledby="recent-files-heading">
       <h2 class="sr-only" id="recent-files-heading">{messages.heading}</h2>
       <ul class={styles.list}>
+        {!files.length && <li>{starter}</li>}
         {files.map((file, index) => {
           const meta = pageForToolId(file.tool);
           if (!meta) return null;
           const toolTitle = messages.toolTitles?.[meta.slug] ?? meta.gridTitle;
-          const isBundledSample = file.bundledSample === true;
           const notice = retentionNotice(file, index, files.length, messages);
           const savedAtLabel = notice || formatSavedAt(file.savedAt, messages);
           const preview = file.preview
@@ -71,76 +72,55 @@ export default function RecentFiles({
                 height="84"
               />
             : <svg class={styles.preview} viewBox="0 0 64 84" aria-hidden="true"><path d="M8 2h32l16 16v64H8zM40 2v18h16" fill="var(--color-surface)" stroke="var(--color-border-strong)"/><text x="32" y="54" text-anchor="middle" fill="var(--color-primary)" font-size="14">PDF</text></svg>;
-          // FileName.tsx's direction rule, on a name that wraps. The sample is in the server's HTML,
-          // which knows no page direction, so it always takes the left-to-right form.
-          const rtlPage = !isBundledSample && isRtlPage();
+          // FileName.tsx's direction rule, on a name that wraps.
+          const rtlPage = isRtlPage();
           const [, stem = file.fileName, extension = ''] = STEM_AND_EXTENSION.exec(file.fileName) ?? [];
-          const identity = <>
-            {preview}
-            <span class={styles.name} dir={rtlPage ? 'auto' : 'ltr'} title={file.fileName}>
-              {rtlPage ? file.fileName : <><bdi>{stem}</bdi>{extension}</>}
-            </span>
-          </>;
           return <li key={file.cacheId || `${file.tool}:${file.fileName}`}>
-            {isBundledSample ? (
-              <button
-                type="button"
-                class={styles.document}
-                aria-label={formatMessage(messages.openSampleAriaLabel, { name: file.fileName })}
-                disabled={busy}
-                onClick={onOpenSample}
-              >
-                {identity}
-                <span class={styles.sub}>{toolTitle}</span>
-              </button>
-            ) : (
-              // MEM-03: every recent entry, Merge's file set included, opens
-              // through the same button now - the tool it belongs to already
-              // has its own work on it (draftStore.ts's one memory space), so
-              // there is no per-tool draft it could collide with. See
-              // openRecent in FileDropzone.tsx for how a Merge row and an
-              // ordinary source file each resume from here.
-              <button
-                type="button"
-                class={styles.document}
-                aria-label={formatMessage(messages.openRecentAriaLabel, { name: file.fileName })}
-                disabled={busy}
-                onClick={() => onOpenRecent?.(file)}
-              >
-                {identity}
-                {/* Tool and page count share one line: the desktop tile's height is
-                    reserved for the name plus two detail lines (RecentFiles.module.css),
-                    and a third one is clipped (e2e/home/recent-tile-fits.spec.js). */}
-                <span class={styles.sub}>
-                  {toolTitle}
-                  {typeof file.pageCount === 'number' && ` · ${
-                    file.pageCount === 1 ? messages.pageCountOne : formatMessage(messages.pageCountOther, { count: file.pageCount })
-                  }`}
-                </span>
-                {savedAtLabel && (
-                  // formatSavedAt resolves against the browser's locale, so
-                  // this is often an LTR "2 days ago" on an RTL page (/he/),
-                  // where the page's base direction would reorder it to
-                  // "days ago 2". <bdi> defaults to dir="auto": the string
-                  // keeps its own direction, and the localized "just now"
-                  // fallback comes through the same wrapper.
-                  <span class={styles.sub}><bdi>{savedAtLabel}</bdi></span>
-                )}
-              </button>
-            )}
-            {!isBundledSample && (
-              <button
-                type="button"
-                class={styles.remove}
-                aria-label={formatMessage(messages.removeAriaLabel, { name: file.fileName })}
-                disabled={busy}
-                onClick={() => setConfirming(file)}
-              >
-                <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-                  <path d="M4 4l8 8M12 4l-8 8" />
-                </svg>
-              </button>
-            )}
+            {/* MEM-03: every recent entry, Merge's file set included, opens through this one button:
+                the tool it belongs to already has its own work on it (draftStore.ts's one memory
+                space), so there is no per-tool draft it could collide with. See openRecent in
+                FileDropzone.tsx for how each resumes from here. */}
+            <button
+              type="button"
+              class={styles.document}
+              aria-label={formatMessage(messages.openRecentAriaLabel, { name: file.fileName })}
+              disabled={busy}
+              onClick={() => onOpenRecent?.(file)}
+            >
+              {preview}
+              <span class={styles.name} dir={rtlPage ? 'auto' : 'ltr'} title={file.fileName}>
+                {rtlPage ? file.fileName : <><bdi>{stem}</bdi>{extension}</>}
+              </span>
+              {/* Tool and page count share one line: the desktop tile's height is
+                  reserved for the name plus two detail lines (RecentFiles.module.css),
+                  and a third one is clipped (e2e/home/recent-tile-fits.spec.js). */}
+              <span class={styles.sub}>
+                {toolTitle}
+                {typeof file.pageCount === 'number' && ` · ${
+                  file.pageCount === 1 ? messages.pageCountOne : formatMessage(messages.pageCountOther, { count: file.pageCount })
+                }`}
+              </span>
+              {savedAtLabel && (
+                // formatSavedAt resolves against the browser's locale, so
+                // this is often an LTR "2 days ago" on an RTL page (/he/),
+                // where the page's base direction would reorder it to
+                // "days ago 2". <bdi> defaults to dir="auto": the string
+                // keeps its own direction, and the localized "just now"
+                // fallback comes through the same wrapper.
+                <span class={styles.sub}><bdi>{savedAtLabel}</bdi></span>
+              )}
+            </button>
+            <button
+              type="button"
+              class={styles.remove}
+              aria-label={formatMessage(messages.removeAriaLabel, { name: file.fileName })}
+              disabled={busy}
+              onClick={() => setConfirming(file)}
+            >
+              <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 4l8 8M12 4l-8 8" />
+              </svg>
+            </button>
           </li>;
         })}
       </ul>

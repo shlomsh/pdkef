@@ -118,10 +118,14 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   duplicate recent tiles once (`203b204`). Changing either half alone brings it back. Guards with
   checked sabotage controls: `e2e/home/recent-files.spec.js` (shell present with JS disabled) and
   `FileDropzone.test.tsx` (first render shows the starter card and has not called `readRecentFiles`).
-  Recent tiles always arrive after mount; on tablet and desktop the card swap is not a layout shift. On a
-  phone (no reserved rows) the starter card is 111px taller than five real tiles, so the picker moves up
-  once they land; hydration usually beats first paint, a 6x-throttled run does not (CLS 0.031, DEBT-65).
-  The phone spec therefore samples from the moment the tiles are in.
+  Recent tiles always arrive after mount, and the swap moves nothing (CLS 0 at 1440x900 and 390x844, 1 and 5
+  recents, up to 6x throttled, PDK-189; DEBT-65's 0.031 on phones went with the old one-tile starter card).
+- **With no files, the practice document fills the reserved rows** (PDK-189): `PracticeTile`, the `starter` of
+  `RecentFiles`, sized by the area and never the other way round (`container-type: size`, one row's floor on a
+  phone). `PRACTICE_DOCUMENTS` (`sampleDocument.ts`) holds both: the letter opens in Redact from the first screen, the
+  form in Sign from the closing card. The server renders the tile for everyone, so it fades in after 80 ms:
+  someone with files of their own usually sees only those. `npm run generate:practice-letter` / `generate:practice-form` draw each PDF
+  and its SVG picture together; change either there, never by hand.
 - **The picker tile's shape is the same on every frame.** `FileDropzone.module.css` once collapsed the
   tile from 180px (132px mobile) to a 76px compact row via `.launcher:has([data-home-recents] li:nth-child(3))`; since
   the first frame always renders one fallback item, three or more real recents flipped it a frame later

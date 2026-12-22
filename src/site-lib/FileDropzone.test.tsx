@@ -89,7 +89,7 @@ describe('FileDropzone', () => {
     container.setAttribute('data-working-area', '');
     document.body.appendChild(container);
     act(() => {
-      render(<FileDropzone toolTarget="sign" {...props} />, container);
+      render(<FileDropzone toolTarget="redact" {...props} />, container);
     });
   }
 
@@ -199,14 +199,14 @@ describe('FileDropzone', () => {
 
   describe('recent-file card', () => {
     it('offers the bundled sample when there are no recent files', () => {
-      mount({ toolTarget: 'sign', href: '/sign?action=open' });
+      mount();
       const sample = container.querySelector('button[aria-label^="Open bundled sample PDF"]');
       expect(sample).not.toBeNull();
-      expect(sample.textContent).toContain('PDkef practice form.pdf');
-      expect(sample.textContent).toContain('Sign & Fill PDF');
+      expect(sample.textContent).toContain('PDkef practice letter.pdf');
+      expect(sample.textContent).toContain('opens in Blur & Redact');
       expect(sample.textContent).not.toContain('Bundled sample');
       expect(sample.textContent).not.toContain('Open sample');
-      expect(sample.querySelector('img[src="/images/redaction-guide/sample-preview.jpg"]')).not.toBeNull();
+      expect(sample.querySelector('img[src="/images/redaction-guide/practice-letter-preview.svg"]')).not.toBeNull();
     });
 
     it('shows one cached source once', () => {
@@ -214,7 +214,7 @@ describe('FileDropzone', () => {
         id: 'sha256:contract', tool: 'sign', fileName: 'contract.pdf',
         savedAt: Date.now() - 60_000, preview: 'data:image/jpeg;base64,abc',
       }]);
-      mount({ toolTarget: 'sign', href: '/sign?action=open' });
+      mount();
 
       expect(container.querySelectorAll('li')).toHaveLength(1);
       expect(container.textContent).toContain('contract.pdf');
@@ -261,7 +261,7 @@ describe('FileDropzone', () => {
       document.body.appendChild(container);
       // Deliberately not wrapped in act(): act flushes effects, and the state
       // under test is the render that happens before they run.
-      render(<FileDropzone toolTarget="sign" />, container);
+      render(<FileDropzone toolTarget="redact" />, container);
 
       expect(readRecentFiles).not.toHaveBeenCalled();
       expect(container.querySelector('button[aria-label^="Open bundled sample PDF"]')).not.toBeNull();
@@ -269,7 +269,7 @@ describe('FileDropzone', () => {
 
       // Flush the mount effect the way the browser would, once the first
       // render has already been committed.
-      await act(async () => { render(<FileDropzone toolTarget="sign" />, container); });
+      await act(async () => { render(<FileDropzone toolTarget="redact" />, container); });
       expect(readRecentFiles).toHaveBeenCalled();
       expect(container.textContent).toContain('contract.pdf');
       expect(container.querySelector('button[aria-label^="Open bundled sample PDF"]')).toBeNull();
@@ -388,7 +388,7 @@ describe('FileDropzone', () => {
       seedRecents([{
         id: 'sha256:merge-set', tool: 'merge', fileName: 'invoice + 2 more', savedAt: Date.now() - 60_000, pageCount: 7,
       }]);
-      mount({ toolTarget: 'sign', href: '/sign?action=open' });
+      mount();
       await act(async () => { await Promise.resolve(); });
 
       const item = container.querySelector('li');
@@ -409,7 +409,7 @@ describe('FileDropzone', () => {
       seedRecents([{
         id: 'sha256:no-preview', tool: 'sign', fileName: 'pdf1.pdf', savedAt: Date.now(),
       }]);
-      mount({ toolTarget: 'sign', href: '/sign?action=open' });
+      mount();
 
       expect(container.querySelector('img:not([src*="google-drive"])')).toBeNull();
       expect(container.textContent).toContain('pdf1.pdf');
@@ -426,7 +426,7 @@ describe('FileDropzone', () => {
   });
 
   // toolTarget is the only mode a production caller ever uses (index.astro
-  // mounts this with toolTarget="sign"), so until tests like these existed the
+  // mounts this with toolTarget="redact"), so until tests like these existed the
   // only live branch had no coverage at all and shipped a bug that overwrote
   // the user's saved Sign draft with a record the tool could not even restore.
   describe('handing a dropped file to a tool (toolTarget)', () => {
@@ -450,7 +450,7 @@ describe('FileDropzone', () => {
     }).then(landed);
 
     function mountTarget() {
-      mount({ toolTarget: 'sign', href: '/sign?action=open' });
+      mount();
       return container;
     }
 
@@ -478,7 +478,7 @@ describe('FileDropzone', () => {
     // exactly the same way a drop does, reading the FileList before resetting
     // the input (see setInputFiles.js's own note on why that order matters).
     it('parks the file in a handoff when chosen via the file input too', async () => {
-      mount({ toolTarget: 'sign' });
+      mount();
       const input = container.querySelector<HTMLInputElement>('input[type="file"]');
 
       await act(async () => {
@@ -773,23 +773,27 @@ describe('FileDropzone', () => {
       expect(lit()).toHaveLength(8);
     });
 
-    it('still opens the practice document in Sign directly', async () => {
-      const sampleBytes = new Uint8Array(readFileSync('public/images/redaction-guide/sample.pdf'));
+    // PDK-189: the first screen's document is a letter to redact, the closing card's a form to sign.
+    it.each([
+      { from: 'the first screen', props: {}, tool: 'redact', file: 'practice-letter.pdf', name: 'PDkef practice letter.pdf' },
+      { from: 'the closing card', props: { toolTarget: 'sign', final: true }, tool: 'sign', file: 'sample.pdf', name: 'PDkef practice form.pdf' },
+    ])('opens the practice document from $from straight in $tool', async ({ props, tool, file, name }) => {
+      const bytes = new Uint8Array(readFileSync(`public/images/redaction-guide/${file}`));
       window.location.href = 'http://localhost:3000/';
       const seen: Request[] = [];
-      server.use(http.get('/images/redaction-guide/sample.pdf', ({ request }) => {
+      server.use(http.get(`/images/redaction-guide/${file}`, ({ request }) => {
         seen.push(request);
-        return new HttpResponse(sampleBytes, { headers: { 'content-type': 'application/pdf' } });
+        return new HttpResponse(bytes, { headers: { 'content-type': 'application/pdf' } });
       }));
-      mount();
+      mount(props);
       await act(async () => { await Promise.resolve(); });
-      await act(async () => { container.querySelector('button[aria-label^="Open bundled sample PDF"]').click(); });
-      await waitUntil(() => window.location.href === '/sign/');
+      const tile = [...container.querySelectorAll('button')].find((button) => button.textContent.includes(name))!;
+      await act(async () => { tile.click(); });
+      await waitUntil(() => window.location.href === `/${tool}/`);
       await flush();
-      expect(seen.map((r) => `${r.method} ${r.url}`)).toEqual(['GET http://localhost:3000/images/redaction-guide/sample.pdf']);
-      expect(vi.mocked(saveHandoff).mock.calls[0][0]).toBe('sign');
-      expect(singleFile(vi.mocked(saveHandoff).mock.calls[0][1]).fileName).toBe('PDkef practice form.pdf');
-      expect(window.location.href).toBe('/sign/');
+      expect(seen.map((r) => `${r.method} ${r.url}`)).toEqual([`GET http://localhost:3000/images/redaction-guide/${file}`]);
+      expect(vi.mocked(saveHandoff).mock.calls[0][0]).toBe(tool);
+      expect(singleFile(vi.mocked(saveHandoff).mock.calls[0][1]).fileName).toBe(name);
       expect(lit()).toEqual([]);
     });
 

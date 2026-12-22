@@ -27,22 +27,12 @@ function makeRecents(count) {
   }));
 }
 
-// Samples the picker's, the recents list's and its first tile's boxes on the
-// first animation frame where they exist - essentially first paint, since this installs via
-// addInitScript before any page script runs - plus a buffered
-// PerformanceObserver summing every layout-shift entry for the whole load.
-// Both signals are read again once the page has settled and compared against
-// this first sample.
-//
-// `recentsCount` (phones only, DEBT-65): a phone reserves no recents rows, so the
-// server-rendered starter card is a different height from the real tiles and
-// the picker moves once they land. How early that happens depends on the
-// runner (a 6x throttled run sampled the card frame, the picker 111px lower).
-// With it, the first sample waits for that many tiles and only shifts from then
-// on count, so the spec guards what phones promise: nothing moves after the
-// recents are in.
-async function installShiftSampler(page, { recentsCount = 0 } = {}) {
-  await page.addInitScript((minTiles) => {
+// Samples the picker's, the recents list's and the box around it on the first animation frame where
+// they exist - essentially first paint, since this installs via addInitScript before any page
+// script runs - plus a buffered PerformanceObserver summing every layout-shift entry for the whole
+// load. Both signals are read again once the page has settled and compared against this first sample.
+async function installShiftSampler(page) {
+  await page.addInitScript(() => {
     window.__firstRects = null;
     window.__firstAt = 0;
     window.__clsEntries = [];
@@ -74,15 +64,15 @@ async function installShiftSampler(page, { recentsCount = 0 } = {}) {
       const picker = document.querySelector('[data-home-picker]');
       const list = document.querySelector('[data-home-recents] ul');
       const tile = list?.querySelector('li');
-      if (picker && tile && list.children.length >= minTiles && !window.__firstRects) {
+      if (picker && tile && !window.__firstRects) {
         window.__firstAt = performance.now();
-        window.__firstRects = { picker: boxOf(picker), list: boxOf(list), tile: boxOf(tile) };
+        window.__firstRects = { picker: boxOf(picker), list: boxOf(list), area: boxOf(list.parentElement) };
         return;
       }
       requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
-  }, recentsCount);
+  });
 }
 
 // The home page streams, so a browser can paint after the launcher is parsed and before
@@ -172,7 +162,7 @@ async function readRects(page) {
     const phone = document.querySelector('[data-hero-track="sign"] [class*="_phone_"]');
     return {
       firstRects: window.__firstRects,
-      settledRects: { picker: box(picker), list: box(list), tile: box(list.querySelector('li')) },
+      settledRects: { picker: box(picker), list: box(list), area: box(list.parentElement), tile: box(list.querySelector('li')) },
       clsSum: window.__clsEntries.filter((entry) => entry.at >= window.__firstAt).reduce((sum, entry) => sum + entry.value, 0),
       shifts: window.__clsEntries.filter((entry) => entry.at >= window.__firstAt).map((entry) => `${entry.value.toFixed(4)} at ${Math.round(entry.at)}ms: ${entry.moved.join('; ')}`),
       heroBottom: hero ? hero.getBoundingClientRect().bottom : null,
@@ -189,6 +179,11 @@ function expectStableBox(settled, first) {
   expect(Math.abs(settled.y - first.y)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(settled.width - first.width)).toBeLessThanOrEqual(0.5);
   expect(Math.abs(settled.height - first.height)).toBeLessThanOrEqual(0.5);
+}
+
+function expectSameStart(tile, area) {
+  expect(Math.abs(tile.x - area.x)).toBeLessThanOrEqual(0.5);
+  expect(Math.abs(tile.y - area.y)).toBeLessThanOrEqual(0.5);
 }
 
 const DESKTOP_VIEWPORTS = [
@@ -242,8 +237,8 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
         expect(result.firstRects).not.toBeNull();
         expectStableBox(result.settledRects.picker, result.firstRects.picker);
         expectStableBox(result.settledRects.list, result.firstRects.list);
-        // The placeholder's slot is the first real recent's slot.
-        expectStableBox(result.settledRects.tile, result.firstRects.tile);
+        // The practice document fills the reserved rows; the first real recent lands at their start.
+        expectSameStart(result.settledRects.tile, result.firstRects.list);
         expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
 
         // The reserved two rows must not overlap the headline above, and the
@@ -282,7 +277,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
         expect(result.firstRects).not.toBeNull();
         expectStableBox(result.settledRects.picker, result.firstRects.picker);
         expectStableBox(result.settledRects.list, result.firstRects.list);
-        expectStableBox(result.settledRects.tile, result.firstRects.tile);
+        expectSameStart(result.settledRects.tile, result.firstRects.list);
         expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
 
         const listBottom = result.settledRects.list.y + result.settledRects.list.height;
@@ -316,7 +311,9 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
 
         expect(result.firstRects).not.toBeNull();
         expectStableBox(result.settledRects.picker, result.firstRects.picker);
-        expectStableBox(result.settledRects.list, result.firstRects.list);
+        // The area, not the list: here two rows of files scroll inside it, and the practice document fits it.
+        expectStableBox(result.settledRects.area, result.firstRects.area);
+        if (count === 0) expectStableBox(result.settledRects.tile, result.settledRects.list);
         expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
 
         const tileMetrics = await page.evaluate(() => {
@@ -422,7 +419,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
   test(`picker box is unchanged from first frame to settled layout at ${PHONE_VIEWPORT.width}x${PHONE_VIEWPORT.height}`, async ({ page }, testInfo) => {
     await page.setViewportSize(PHONE_VIEWPORT);
     await seedRecentFiles(page, PHONE_RECENTS);
-    await installShiftSampler(page, { recentsCount: PHONE_RECENTS.length });
+    await installShiftSampler(page);
     await page.goto('/');
 
     await expect(page.locator('#home-files li')).toHaveCount(PHONE_RECENTS.length);

@@ -7,7 +7,8 @@ import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
 import RecentFiles, { type RecentFileItem } from './RecentFiles.tsx';
 import { useHomeRecents } from './useHomeRecents.ts';
 import styles from './FileDropzone.module.css';
-import { SAMPLE_FILE_NAME, SAMPLE_PREVIEW_SRC } from './sampleDocument.ts';
+import PracticeTile from './PracticeTile.tsx';
+import { PRACTICE_DOCUMENTS, type PracticeTool } from './sampleDocument.ts';
 import DriveLink from './DriveLink.tsx';
 import { withFillModeParam } from './withFillModeParam.ts';
 import { tools, pageForToolId } from '../data/tools.js';
@@ -134,10 +135,8 @@ function FileDropzone({
   final = false,
   messages = englishFileDropzoneMessages,
   recentFilesMessages,
-  // LOC-09: the practice-document caption used to hardcode "Sign & Fill"
-  // regardless of what a localized edition of that tool calls itself
-  // (docs/home-page-localization-plan.md, section 2 row 21). Defaults to the
-  // English tool registry's own name, so every existing caller is unaffected.
+  // LOC-09: what the practice document's caption calls its tool. Defaults to the
+  // name a recent file's tile gives it, which is the dock's.
   toolDisplayName,
   // Where a hand-off lands, per tool slug. A localized home page passes the
   // hrefs its dock already resolved (the locale's own edition where one is
@@ -146,7 +145,8 @@ function FileDropzone({
   // The draft store and the recents cache stay keyed by the bare slug.
   toolHrefs,
 }: {
-  toolTarget: string;
+  /** The tool the practice document opens in, which decides which of the two it is. */
+  toolTarget: PracticeTool;
   final?: boolean;
   messages?: FileDropzoneMessages;
   recentFilesMessages?: RecentFilesMessages;
@@ -193,7 +193,7 @@ function FileDropzone({
   // nothing, so a hand-off is just park-the-bytes-then-navigate.
   // Resolves true once navigation is under way. On failure it shows the error
   // and frees the page, and leaves the dock and the tile's copy to the caller.
-  const handOff = async (files: File[], tool = toolTarget, href = toolHref(tool)) => {
+  const handOff = async (files: File[], tool: string = toolTarget, href = toolHref(tool)) => {
     handing.current = true;
     setBusy(true);
     try {
@@ -373,63 +373,42 @@ function FileDropzone({
     if (!final) window.addEventListener(LAUNCHER_PICK_EVENT, picked);
     return () => { window.removeEventListener(LAUNCHER_PICK_EVENT, picked); window.removeEventListener('pageshow', restored); };
   }, [final]);
-  const sample = async () => {
+  const practice = PRACTICE_DOCUMENTS[toolTarget];
+  const openPractice = async () => {
     try {
-      const response = await fetch('/images/redaction-guide/sample.pdf');
+      const response = await fetch(practice.href);
       if (!response.ok) throw new Error('sample');
       if (busy) return;
       setError('');
-      // The practice document is Sign's own, so it skips the routing.
-      await handOff([new File([await response.blob()], SAMPLE_FILE_NAME, { type: 'application/pdf' })]);
+      // The practice document has its own tool, so it skips the routing.
+      await handOff([new File([await response.blob()], practice.fileName, { type: 'application/pdf' })]);
     } catch {
       // expected: a same-origin fetch can fail offline, the user sees sampleLoadFailed
       setError(messages.sampleLoadFailed);
     }
   };
-  const resolvedToolDisplayName = toolDisplayName ?? tools.find(t => t.slug === toolTarget)?.gridTitle ?? toolTarget;
+  const practiceTool = toolDisplayName ?? recentMessages.toolTitles?.[toolTarget] ?? tools.find(t => t.slug === toolTarget)?.gridTitle ?? toolTarget;
+  const practiceTile = <PracticeTile
+    document={practice}
+    caption={formatMessage(messages.practiceDocumentCaption, { tool: practiceTool })}
+    label={final ? undefined : formatMessage(recentMessages.openSampleAriaLabel, { name: practice.fileName })}
+    lazy={final}
+    busy={busy}
+    onOpen={openPractice}
+  />;
   const { title, line, tone, choosing } = tileCopy({ choice, opening, busy: busy || reading, note: error, final }, messages);
   const failed = [messages.handoffFailed, messages.sampleLoadFailed, messages.unsupportedFiles, recentMessages.removeFailed].includes(error);
   const live = liveMessages({ note: error, failed, waiting: !!choice && !opening }, messages);
   return (
     <div ref={container} class={final ? styles.final : styles.launcher}>
-      {!final && <RecentFiles
-        files={recents && recents.length > 0 ? recents : [{
-          tool: 'sign',
-          fileName: SAMPLE_FILE_NAME,
-          preview: SAMPLE_PREVIEW_SRC,
-          bundledSample: true,
-        }]}
-        onOpenSample={sample}
+      {final ? practiceTile : <RecentFiles
+        files={recents ?? []}
+        starter={practiceTile}
         onOpenRecent={openRecent}
         onRemoveRecent={removeRecent}
         busy={busy}
         messages={recentFilesMessages}
       />}
-
-      {/* The practice document is offered as a document, not as a sentence
-          about one. It deliberately borrows the recent-documents card shape -
-          page thumbnail, filename, tool underneath - so the two ways into the
-          app on this page look like the same kind of thing, and so someone
-          who has used the page before recognises it without reading it.
-          The thumbnail is inline SVG rather than a rasterised first page: the
-          sample is 2KB of vector PDF with no page image shipped alongside it,
-          and rendering one through pdf.js to decorate a button would pull the
-          whole worker into the page for a 64x84 image. */}
-      {final && <button type="button" class={styles.sample} onClick={sample} disabled={busy}>
-        <svg class={styles['sample-page']} viewBox="0 0 64 84" aria-hidden="true">
-          <path d="M2.5 2.5h39l20 20v59h-59z" fill="var(--color-surface)" stroke="var(--color-border-strong)" />
-          <path d="M41.5 2.5v20h20" fill="none" stroke="var(--color-border-strong)" />
-          <g stroke="var(--color-muted-light)" stroke-width="2.5" stroke-linecap="round">
-            <path d="M10 34h30M10 42h44M10 50h34" />
-          </g>
-          <g stroke="var(--color-primary)" stroke-width="2.5" stroke-linecap="round">
-            <path d="M10 62h20" />
-          </g>
-          <path d="M34 68c4-5 7 4 11-1s6 3 9 0" fill="none" stroke="var(--color-primary)" stroke-width="2" stroke-linecap="round" />
-        </svg>
-        <strong>{SAMPLE_FILE_NAME}</strong>
-        <span>{formatMessage(messages.practiceDocumentCaption, { tool: resolvedToolDisplayName })}</span>
-      </button>}
       <button type="button" ref={tile} class={styles.tile} data-home-picker data-picking={choice ? '' : undefined} disabled={busy}
         onClick={() => { setChoice(null); setError(''); input.current?.click(); }}>
         <svg width="36" height="42" viewBox="0 0 36 42" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">

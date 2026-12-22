@@ -65,7 +65,7 @@ describe('precache manifest delivery policy', () => {
 
   it('leaves the sample PDF, the guide media, the Scan guide photos and the codec wasm to the runtime cache (MEM-35)', () => {
     expect(shouldPrecache('images/redaction-guide/sample.pdf', names)).toBe(false);
-    expect(shouldPrecache('images/redaction-guide/sample-preview.jpg', names)).toBe(false);
+    expect(shouldPrecache('images/redaction-guide/sample-preview.svg', names)).toBe(false);
     expect(shouldPrecache('images/redaction-guide/how-to-blur-text-in-pdf-video.webp', names)).toBe(false);
     expect(shouldPrecache('images/scan-guide/step-1.jpg', names)).toBe(false);
     expect(shouldPrecache('pdfjs-dist-wasm/openjpeg.wasm', names)).toBe(false);

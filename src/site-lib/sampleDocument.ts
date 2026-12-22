@@ -1,20 +1,27 @@
 /**
- * The name the bundled practice document is handed off under.
- *
- * Its own module rather than an export from either component that needs it:
- * FileDropzone renders RecentFiles, so exporting it from FileDropzone and
- * importing it back into RecentFiles closed an import cycle. That happens
- * to work here - the value is only read during render, by which point both
- * modules have finished evaluating - but a cycle whose safety depends on when
- * a binding is read is not worth keeping for one string.
- *
- * Shared so the homepage starter card, editor handoff, and end-to-end flow all
- * use the same visible filename.
+ * The bundled practice documents, keyed by the tool each one opens in (PDK-189). The home page's
+ * first screen offers the letter, with private details to cover; its closing card offers the form,
+ * with fields to fill. `scripts/generate-practice-{letter,form}.mjs` draw both, and their pictures.
  */
-export const SAMPLE_FILE_NAME = 'PDkef practice form.pdf';
+export interface PracticeDocument {
+  /** The name it is handed off under, and so the one every screen shows. */
+  fileName: string;
+  href: string;
+  /** Its page as a picture, so the tile shows the document before anything has opened it. */
+  preview: string;
+}
 
-/** Static first-page thumbnail for the empty recent-documents slot. The real
- * draft preview is rendered lazily only after a file has been opened, so the
- * bundled sample needs this build-time counterpart to look like the document
- * it offers before any IndexedDB record exists. */
-export const SAMPLE_PREVIEW_SRC = '/images/redaction-guide/sample-preview.jpg';
+export const PRACTICE_DOCUMENTS = {
+  redact: {
+    fileName: 'PDkef practice letter.pdf',
+    href: '/images/redaction-guide/practice-letter.pdf',
+    preview: '/images/redaction-guide/practice-letter-preview.svg',
+  },
+  sign: {
+    fileName: 'PDkef practice form.pdf',
+    href: '/images/redaction-guide/sample.pdf',
+    preview: '/images/redaction-guide/sample-preview.svg',
+  },
+} satisfies Record<string, PracticeDocument>;
+
+export type PracticeTool = keyof typeof PRACTICE_DOCUMENTS;

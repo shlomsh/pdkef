@@ -69,7 +69,7 @@ test.describe('home launcher shell', () => {
     const resting = hasTouch ? 'then pick a tool below' : 'or drop them here, then pick a tool below';
     await expect(launcher.getByText(resting, { exact: true })).toBeVisible();
     await expect(launcher.getByRole('button', { name: /Open bundled sample PDF/ })).toBeVisible();
-    await expect(launcher.getByRole('button', { name: /Open bundled sample PDF/ }).locator('img')).toHaveAttribute('src', '/images/redaction-guide/sample-preview.jpg');
+    await expect(launcher.getByRole('button', { name: /Open bundled sample PDF/ }).locator('img')).toHaveAttribute('src', '/images/redaction-guide/practice-letter-preview.svg');
     await expect(launcher.getByRole('link', { name: 'Open from Google Drive' })).toBeVisible();
   });
 });

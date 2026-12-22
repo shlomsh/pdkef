@@ -94,3 +94,21 @@
 @media (max-height: 560px) and (min-width: 700px) {
   .list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+/* The starter takes every reserved row. Last, and two classes deep, so no grid above re-divides it.
+   Its floor is one tile's, so nothing under it moves when the first real files take its place.
+   Every visit starts on it, since only the browser knows its files: it fades in late enough that
+   someone with files of their own sees those, not a flash of this. */
+.starting { align-self: stretch; }
+.starting li { animation: starter-in 240ms var(--ease-out) 80ms both; }
+@keyframes starter-in { from { opacity: 0; } }
+.starting .list { height: 100%; min-height: 0; grid-template: minmax(var(--starter-floor, 132px), 1fr) / minmax(0, 1fr); }
+@media (min-width: 768px) and (min-height: 561px) {
+  .starting .list { --starter-floor: var(--recent-row-floor); }
+}
+/* Its top edge lines up with the demo phone's, as the first thumbnail's does (MOBI-37). */
+@media (min-width: 1024px) and (min-height: 561px) {
+  .starting li { box-sizing: border-box; padding-top: 6px; }
+}
+@media (max-height: 560px) {
+  .starting .list { --starter-floor: 100px; }
+}

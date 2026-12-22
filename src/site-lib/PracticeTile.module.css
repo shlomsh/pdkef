@@ -1,0 +1,64 @@
+/* The stand takes the size it is given, never its content's, so the reserved rows on the home page
+   stay reserved (MOBI-35). The folder inside answers to that size. */
+.stand { container: practice / size; box-sizing: border-box; width: 100%; height: 100%; min-height: inherit; }
+.folder {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 18px 0 0;
+  overflow: hidden;
+  border: 1.5px solid var(--color-surface);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--color-surface) 45%, transparent);
+  color: var(--color-text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease-out);
+}
+.preview {
+  flex: 1 1 0;
+  min-height: 0;
+  width: min(78%, 340px);
+  height: auto;
+  /* Behind the pocket's edge, so the sheet still reaches it when it rises. */
+  margin-bottom: -12px;
+  object-fit: cover;
+  object-position: 50% 0;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface);
+  box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--color-text) 45%, transparent);
+  transition: transform 220ms var(--ease-out);
+}
+.pocket {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.pocket strong { font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; }
+.pocket span { font-size: 0.78rem; color: var(--color-muted); text-wrap: balance; }
+.folder:hover, .folder:focus-visible { border-color: var(--color-primary); }
+.folder:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
+.folder:hover .preview, .folder:focus-visible .preview { transform: translateY(-6px); }
+.folder:disabled { cursor: wait; opacity: 0.72; }
+/* Too low for a sheet above its name: the sheet stands beside it. */
+@container practice (max-height: 210px) {
+  .folder { flex-direction: row; align-items: stretch; padding: 0; text-align: start; }
+  .preview { flex: 0 0 auto; width: min(30%, 170px); margin: 12px 0 0; margin-inline-start: 18px; border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
+  .pocket { flex: 1 1 0; width: auto; padding-inline: 16px 10px; align-content: center; border: 0; background: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .preview { transition: none; }
+  .folder:hover .preview, .folder:focus-visible .preview { transform: none; }
+}
