@@ -386,13 +386,13 @@ export default function PdfWorkspace({
     tool: fillTool,
     targetsOf: (pageIndex) => reachTargetsByPage.get(pageIndex) ?? [],
     pageGeometryOf: (pageIndex) => pageSizes[pageIndex],
-    engaged: () => fillKeyOf(document.activeElement) !== null || activeElementId !== null,
+    engaged: () => fillKeyOf(document.activeElement) !== null,
+    selected: () => activeElementId !== null,
     delegate: (event, pageIndex, at, tool) => handlePageClick(event, pageIndex, at, tool),
     dismiss: deactivateAll,
   });
 
-  // One element, drawn exactly as production draws it; fill mode renders text
-  // elements through FillLayer (in reading order) and the rest here.
+  // One element, drawn as production draws it; fill mode draws text through FillLayer, the rest here.
   const renderElement = (el: EditorElement, size: PageGeometry) => (
     <DraggableWrapper
       key={el.id}
@@ -561,13 +561,10 @@ export default function PdfWorkspace({
                       // detected square remains a real toggle target. Fill mode
                       // asks fillTapDecision first (useFillTap).
                       onClickCapture={(e) => (fill.enabled ? fillTap.onClickCapture(e, pageIdx) : handlePageClick(e, pageIdx))}
-                      onMouseDown={(e) => {
-                        if (fill.enabled) fillTap.onMouseDown();
-                        handleOverlayPointerDown(e, pageIdx);
-                      }}
-                      // Capture, not bubble: an element's own touchstart stops
-                      // propagation (makeOnSelect), and fill mode must still see a
-                      // touch that starts on a mark to untick its box at touchend.
+                      // Capture: an element's own press stops propagation (makeOnSelect), and
+                      // fill mode must see one on a mark: a tap unticks its box, a drag does not.
+                      onMouseDownCapture={fill.enabled ? fillTap.onMouseDown : undefined}
+                      onMouseDown={(e) => handleOverlayPointerDown(e, pageIdx)}
                       onTouchStartCapture={fill.enabled ? (e) => fillTap.onTouchStart(e, pageIdx) : undefined}
                       onTouchStart={(e) => handleOverlayPointerDown(e, pageIdx)}
                       onTouchEnd={fill.enabled ? (e) => fillTap.onTouchEnd(e, pageIdx) : undefined}
