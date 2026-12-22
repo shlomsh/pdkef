@@ -1,6 +1,9 @@
 import { useId } from 'preact/hooks';
 import styles from './DraftRetentionHint.module.css';
 
+/** Whether the draft line is about work that is being kept: not while saving fails, or is refused (PDK-195). */
+export const showsRetention = (state: string | undefined) => state !== 'error' && state !== 'conflict' && state !== 'newer';
+
 /** A quiet info affordance next to the "Draft saved" chip: what pdkef's
  * on-device draft cache actually promises (28 days, 6 files), stated once
  * rather than left to the FAQ. Static copy, not personalized to this draft.

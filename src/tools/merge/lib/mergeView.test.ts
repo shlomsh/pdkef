@@ -33,6 +33,7 @@ describe('draftStatusLabelOf', () => {
     expect(draftStatusLabelOf('pending', sm)).toBe(sm.draftSaving);
     expect(draftStatusLabelOf('error', sm)).toBe(sm.draftNotSaved);
     expect(draftStatusLabelOf('conflict', sm)).toBe(sm.draftConflict);
+    expect(draftStatusLabelOf('newer', sm)).toBe(sm.draftNewer);
     expect(draftStatusLabelOf('idle', sm)).toBeNull();
   });
 });

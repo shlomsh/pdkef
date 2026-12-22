@@ -28,6 +28,7 @@ export function draftStatusLabelOf(draftSaveState: MergeDraftSaveState, sm: Shel
     : draftSaveState === 'pending' ? sm.draftSaving
       : draftSaveState === 'error' ? sm.draftNotSaved
         : draftSaveState === 'conflict' ? sm.draftConflict
+          : draftSaveState === 'newer' ? sm.draftNewer
           : null;
 }
 

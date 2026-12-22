@@ -32,24 +32,26 @@ store `workspace`, keyPath `tool`) holding **one memory space**, not a per-tool 
 **entry**, keyed by content hash (`sourceIdForBytes`/`sourceIdForFiles`), carrying its source bytes
 once and a `work` map of what every tool has done to it (`{ sign: {...}, redact: {...} }`), so the
 same PDF signed and then redacted keeps both. **The PDF is written once (`recent:<id>`); a save
-touches only the small `work:<id>` (PDK-167, `draftWork.ts`), never the PDF.** Older entries hold the work in `recent:<id>`. A tool's "current" file is a localStorage pointer
+touches only the small `work:<id>` (PDK-167, `draftWork.ts`), never the PDF.** Older entries keep it in `recent:<id>`. A tool's "current" file is a localStorage pointer
 (`setCurrentEntry`/`readCurrentEntryId`/`hasDraftHint`/`readDraftMeta`), not a fixed slot - opening a
 different file moves the pointer and touches nothing else. Eviction is recency only, six entries,
 regardless of whether an entry carries work; age expiry stays 28 days per entry
-(`draftPolicy.js`, one `savedAt`). No-op when IndexedDB is unavailable. A legacy pre-MEM-01 per-tool
-record is folded into its entry on first access (`migrateLegacyDraft`), once per module lifetime.
+(`draftPolicy.js`, one `savedAt`). No-op without IndexedDB. A pre-MEM-01 per-tool
+record is folded into its entry on first access (`migrateLegacyDraft`).
 
 `useDraftPersistence.js` debounce-saves while `status === 'editing'`, flushes on
 `visibilitychange`/`pagehide`, restores silently on mount by following the pointer (the entry is the
 source of truth; download does not clear it), and "Replace file" now clears only this tool's work on
 the pointed entry - the file, its bytes, and every other tool's work on it stay in recents. Sign and
-Redact share a `loadPdf()` for fresh picks and restore, and call `seedUniqueId()` (in `sign.js`) after
-restore so new ids don't collide. Nothing is uploaded. It is marketed as crash recovery on the sign,
-redact and home pages, with one FAQ entry each mirrored into `<SeoSchema>`.
+Redact share a `loadPdf()` for fresh picks and restore, and call `seedUniqueId()` after
+restore so new ids don't collide. Nothing is uploaded. Marketed as crash recovery on the sign,
+redact and home pages, one FAQ entry each, mirrored into `<SeoSchema>`.
 
-**A person can remove a file (MEM-30).** `draftRemoval.ts` deletes the entry, its row and pointers and every
+**A save never deletes or overwrites a newer version's work (PDK-195)**: `saveDraft` answers `'newer'`.
+
+**A person can remove a file (MEM-30).** `draftRemoval.ts` deletes the entry, row, pointers and every
 hand-off; `draftRemovalWatch.ts` refuses further saves of it and reloads any tab that has it open, for every tool at
-once, because the store sees each load and save. New per-file storage must be removed there, and
+once, as the store sees each load and save. New per-file storage must be removed there, and
 `e2e/home/recent-tile-remove.spec.js` fails if browser storage still names the file.
 
 ## Other tools and `src/lib/`

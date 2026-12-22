@@ -6,6 +6,7 @@ import type { DetailEdits } from '../registry/draftValidation.ts';
 import type { PageTurns } from '../geometry/pageTurn.ts';
 import type { DocumentStyle } from '../model/documentStyle.ts';
 import { deleteDraft, peekHandoff, type HandoffRecord } from '#lib/drafts/draftStore.ts';
+import { DRAFT_SCHEMA_VERSION, isFromNewerVersion } from '#lib/drafts/draftPolicy.js';
 import { markHandoffArrival } from '#lib/handoff/useHandoffIntake.ts';
 import { markArrival } from '#lib/handoff/fileArrival.ts';
 import { settleHandoff } from '#lib/handoff/settleHandoff.ts';
@@ -140,6 +141,15 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
     onRestore: (record: object, source: 'restore' | 'recent') => {
       // A manual pick wins even when its ArrayBuffer or PDF load is still in flight.
       if (loadStartedRef.current) return;
+      // PDK-195: work from a newer version is neither read nor cleared: the file opens fresh, and says so.
+      const stored = record as HandoffRecord & { schemaVersion?: unknown };
+      if (isFromNewerVersion(stored, DRAFT_SCHEMA_VERSION)) {
+        loadStartedRef.current = true;
+        markArrival(source);
+        const opened = fileFrom(stored);
+        loadPdf(opened, stored.fileBytes as ArrayBuffer, { elements: [], actionHistory: [] }, false);
+        return opened;
+      }
       const validated = validateDraftRecord(migrateDraftRecord(record), isElement);
       if (!validated) {
         // `loadDraft` found an entry, but this editor cannot safely render its

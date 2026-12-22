@@ -195,6 +195,33 @@ describe('useDraftSave', () => {
     expect(isExportInFlight()).toBe(false);
   });
 
+  it('a write refused for newer work is not saved, and holds updates until the next revision (PDK-195)', async () => {
+    let calls = 0;
+    const refuse = async () => { calls += 1; return 'newer' as const; };
+    show({ snapshot: ['a'], write: refuse });
+    act(() => { vi.advanceTimersByTime(700); });
+    await settle();
+    expect(save.state).toBe('newer');
+    expect(isUpdateHeld()).toBe(true);
+    expect(isExportInFlight()).toBe(false);
+    // Not marked saved: the flush before a reload tries it again.
+    await act(async () => { await flushBeforeUpdateReload(); });
+    expect(calls).toBe(2);
+    show({ snapshot: ['b'], write: refuse });
+    expect(save.state).toBe('pending');
+    expect(isUpdateHeld()).toBe(false);
+  });
+
+  it('markNewer has nothing to write, shows newer and holds no update (PDK-195)', async () => {
+    show({ snapshot: ['a'] });
+    act(() => { save.markNewer(); });
+    expect(save.state).toBe('newer');
+    expect(isUpdateHeld()).toBe(false);
+    act(() => { vi.advanceTimersByTime(1000); });
+    await settle();
+    expect(writes).toEqual([]);
+  });
+
   it('nothing to build ends idle without writing', async () => {
     show({ snapshot: ['a'], build: () => null });
     act(() => { vi.advanceTimersByTime(700); });

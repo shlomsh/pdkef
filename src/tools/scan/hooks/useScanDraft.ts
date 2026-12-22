@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clearCurrentEntry, hasDraftHint, loadDraft } from '#lib/drafts/draftStore.ts';
+import { isFromNewerVersion } from '#lib/drafts/draftPolicy.js';
 import { useDraftRestore, useDraftSave } from '#lib/drafts/useDraftLifecycle.ts';
 import { markArrival } from '#lib/handoff/fileArrival.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { englishShellMessages as sm } from '#shell/shellMessages.ts';
-import { parseScanDraft, SCAN_DRAFT_TOOL as TOOL, type ScanDraftRestore, type ScanDraftSettings } from '../lib/scanDraft.ts';
+import { parseScanDraft, SCAN_DRAFT_SCHEMA_VERSION, SCAN_DRAFT_TOOL as TOOL, type ScanDraftRestore, type ScanDraftSettings } from '../lib/scanDraft.ts';
 import { recentPreview } from '../lib/recentPreview.ts';
 import { resultKey } from '../lib/scanPages.ts';
 import { ScanDraftSession } from '../state/scanDraftSession.ts';
 import type { PageResult, ScanPage, ScanWork } from '../state/scanWork.ts';
 
-type SaveState = 'idle' | 'pending' | 'saved' | 'error';
+type SaveState = 'idle' | 'pending' | 'saved' | 'error' | 'newer';
 
 interface ScanDraftInput {
   pages: ScanPage[];
@@ -24,12 +25,13 @@ interface ScanDraftInput {
   work: ScanWork;
 }
 
-/** The quiet draft line: saving, saved, or not saved; nothing before the first change. */
+/** The quiet draft line: saving, saved, not saved, or kept from a newer version; nothing before the first change. */
 function statusLine(state: SaveState) {
   return state === 'saved' ? { label: sm.draftSaved, failed: false }
     : state === 'pending' ? { label: sm.draftSaving, failed: false }
       : state === 'error' ? { label: sm.draftNotSaved, failed: true }
-        : null;
+        : state === 'newer' ? { label: sm.draftNewer, failed: false }
+          : null;
 }
 
 /** Page 1's processed thumbnail becomes the scan's picture on its Recents tile. */
@@ -94,7 +96,8 @@ export function useScanDraft({ pages, results, settings, restorePages, work }: S
         markArrival(source);
         latest.current.settings.restoreSettings(restored.settings);
         const pagesBack = latest.current.restorePages(restored);
-        session.restored(record.sourceId, pagesBack, { ...latest.current.chosen, ...restored.settings });
+        const newer = isFromNewerVersion(record, SCAN_DRAFT_SCHEMA_VERSION);
+        session.restored(record.sourceId, pagesBack, { ...latest.current.chosen, ...restored.settings }, newer);
       }
       return true;
     },
@@ -119,7 +122,9 @@ export function useScanDraft({ pages, results, settings, restorePages, work }: S
 
   // A restored scan is what the store already holds: nothing to write until a stored field changes.
   useEffect(() => {
-    if (key !== null && key === session.savedKey) save.markSaved();
+    if (key === null || key !== session.savedKey) return;
+    if (key === session.newerKey) save.markNewer();
+    else save.markSaved();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
@@ -136,7 +141,9 @@ export function useScanDraft({ pages, results, settings, restorePages, work }: S
 
   // A restored scan reads idle from its first render, before the effect above marks it saved.
   const stored = key !== null && key === session.savedKey;
-  const state: SaveState = key === null || save.state === 'conflict' || (stored && save.state === 'pending') ? 'idle' : save.state;
+  const state: SaveState = key === null || save.state === 'conflict' ? 'idle'
+    : stored && key === session.newerKey ? 'newer'
+      : stored && save.state === 'pending' ? 'idle' : save.state;
 
   return { checking, status: statusLine(state) };
 }

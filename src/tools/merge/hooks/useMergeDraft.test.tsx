@@ -367,6 +367,32 @@ describe('useMergeDraft', () => {
     expect((await storedDraft()).files?.map((f) => f.fileName)).toEqual(['new.pdf']);
   });
 
+  it('leaves a record from a newer version alone: starts empty, deletes nothing (PDK-195)', async () => {
+    await saveDraft('merge', {
+      files: [{ fileName: 'a.pdf', fileType: 'application/pdf', fileBytes: new TextEncoder().encode('A').buffer }],
+      plan: [{ key: '0:0', fileId: 0, pageIndex: 0, rotation: 0, skipped: false }],
+      options: {},
+      fileName: 'a.pdf',
+      schemaVersion: MERGE_DRAFT_SCHEMA_VERSION + 1,
+    });
+    const before = await storedDraft();
+    document.documentElement.setAttribute('data-draft-hint', '');
+
+    const onRestore = vi.fn<OnRestore>();
+    const apiRef: Ref<UseMergeDraftResult> = { current: null };
+    await mount(apiRef, baseOptions({ onRestore }), () => !document.documentElement.hasAttribute('data-draft-hint'));
+
+    expect(onRestore).not.toHaveBeenCalled();
+    expect(await storedDraft()).toEqual(before);
+
+    // Clear all is about the files on screen: this work was never shown, so it stays in recents.
+    const id = readCurrentEntryId('merge') as string;
+    await act(async () => { await api(apiRef).clearDraft(); });
+    expect(readCurrentEntryId('merge')).toBeNull();
+    setCurrentEntry('merge', id);
+    expect(await storedDraft()).toEqual(before);
+  });
+
   it('treats a stored record with an out-of-range plan fileId as no draft: nothing restored, the record deleted, the hint attribute cleared', async () => {
     await saveDraft('merge', {
       files: [{ fileName: 'a.pdf', fileType: 'application/pdf', fileBytes: new TextEncoder().encode('A').buffer }],

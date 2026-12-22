@@ -101,7 +101,7 @@ interface BasePdfToolProps {
     cloudDriveHint?: boolean;
   };
   draft?: {
-    saveState?: 'idle' | 'pending' | 'saved' | 'error' | 'conflict' | 'unpersisted';
+    saveState?: 'idle' | 'pending' | 'saved' | 'error' | 'conflict' | 'newer' | 'unpersisted';
     checking?: boolean;
   };
   /** List tools only. Its presence is what puts a Clear all beside Add files. */

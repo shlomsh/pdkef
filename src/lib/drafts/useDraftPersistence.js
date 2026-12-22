@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { saveDraft, loadDraft, attachDraftPreview, cacheRecentFile, isStoragePersisted } from './draftStore.ts';
 import { useDraftRestore, useDraftSave } from './useDraftLifecycle.ts';
-import { DRAFT_SCHEMA_VERSION } from './draftPolicy.js';
+import { DRAFT_SCHEMA_VERSION, isFromNewerVersion } from './draftPolicy.js';
 
 // The unpersisted-warning line is scoped to an installed/home-screen app, not
 // every browser tab. This is a deliberate anti-noise decision, not the
@@ -30,6 +30,23 @@ function isInstalledStandalone() {
 }
 
 export { clearDraftHintAttribute } from './useDraftLifecycle.ts';
+
+/**
+ * The open file whose saved work is from a newer version (PDK-195): shown until another file opens or a save is stored.
+ * @param {File | null} file
+ * @param {string} saveState
+ */
+function useKeptNewer(file, saveState) {
+  const [kept, setKept] = useState(/** @type {File | null} */ (null));
+  useEffect(() => {
+    if (saveState === 'saved') setKept(null);
+  }, [saveState]);
+  return {
+    /** @param {File | void} opened @param {object} record */
+    opened: (opened, record) => { if (opened && isFromNewerVersion(record, DRAFT_SCHEMA_VERSION)) setKept(opened); },
+    shown: kept !== null && file === kept && saveState !== 'saved' && saveState !== 'error',
+  };
+}
 
 /**
  * @typedef {object} EditorSnapshot
@@ -63,10 +80,11 @@ export { clearDraftHintAttribute } from './useDraftLifecycle.ts';
  *   clean baseline; only a real editor operation may make this true.
  * @param {() => Promise<boolean>} [opts.beforeRestore] - runs first on mount; return
  *   true to claim the load (a pending home-page handoff) and skip the draft restore
- * @param {(record: object, source: 'restore' | 'recent') => void} opts.onRestore - rehydrate the tool from a draft;
+ * @param {(record: object, source: 'restore' | 'recent') => File | void} opts.onRestore - rehydrate the tool from a draft,
+ *   returning the File it opened;
  *   `source` says whether a recent tile asked for it (DEBT-58), for the tool to mark if it applies the restore
  * @returns {{ isRestoring: boolean,
- *   draftSaveState: 'idle'|'pending'|'saved'|'error'|'conflict'|'unpersisted', draftSaveRevision: number }}
+ *   draftSaveState: 'idle'|'pending'|'saved'|'error'|'conflict'|'newer'|'unpersisted', draftSaveRevision: number }}
  *   `draftSaveState` describes the current revision only. In particular, a
  *   scheduled or failed write is never reported as saved. `'unpersisted'` is
  *   `'saved'` with one extra fact attached - this browser has not guaranteed
@@ -126,10 +144,9 @@ export function useDraftPersistence({
     canSave,
     build: () => buildRecord(latest.current),
     write: async (record, isCurrent) => {
-      const saved = (await saveDraft(tool, record)) === true;
-      // A preview that finished after the record was built is reattached once saved,
-      // only while this snapshot is live: a late save must not take another file's preview.
-      if (saved && isCurrent() && previewRef.current) attachDraftPreview(tool, previewRef.current);
+      const saved = await saveDraft(tool, record);
+      // A preview finished after the build is attached once saved, and only while this snapshot is the live one.
+      if (saved === true && isCurrent() && previewRef.current) attachDraftPreview(tool, previewRef.current);
       return saved;
     },
     errorStep: 'autosave_draft',
@@ -142,6 +159,7 @@ export function useDraftPersistence({
   const [notPersisted, setNotPersisted] = useState(false);
   const persistenceCheckedRef = useRef(false);
 
+  const keptNewer = useKeptNewer(file, save.state);
   const { checking: isRestoring } = useDraftRestore({
     tool,
     enabled,
@@ -152,7 +170,7 @@ export function useDraftPersistence({
       const record = await loadDraft(tool);
       if (isCancelled()) return true;
       if (record && record.fileBytes) {
-        onRestore(record, source);
+        keptNewer.opened(onRestore(record, source), record);
         return true;
       }
       return false;
@@ -232,7 +250,7 @@ export function useDraftPersistence({
   // `notPersisted` only ever swaps in for a 'saved' - never for
   // 'idle'/'pending' (so the warning cannot appear before a save has
   // succeeded) and never over 'error'/'conflict' (which keep outranking it).
-  const draftSaveState = save.state === 'saved' && notPersisted ? 'unpersisted' : save.state;
+  const draftSaveState = keptNewer.shown ? 'newer' : save.state === 'saved' && notPersisted ? 'unpersisted' : save.state;
 
   return { isRestoring, draftSaveState, draftSaveRevision: save.revision };
 }

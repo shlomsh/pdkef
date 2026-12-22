@@ -100,7 +100,7 @@ export function useDraftRestore({ tool, enabled = true, run, clearHint = 'nothin
   return { checking: hinted && !settled, settled };
 }
 
-type DraftSaveState = 'idle' | 'pending' | 'saved' | 'error' | 'conflict';
+type DraftSaveState = 'idle' | 'pending' | 'saved' | 'error' | 'conflict' | 'newer';
 
 /** @testSeam */
 export interface DraftSaveInput<R> {
@@ -113,10 +113,11 @@ export interface DraftSaveInput<R> {
   /** Called when a write starts, from the latest render. null means nothing to write. */
   build(): R | null | Promise<R | null>;
   /**
-   * Resolves true once the record is stored. A throw counts as false and is reported. `isCurrent()`
+   * Resolves true once the record is stored, or 'newer' when the store kept newer work instead (PDK-195).
+   * A throw counts as false and is reported. `isCurrent()`
    * tells a step after the write (attaching a preview) whether this snapshot is still the live one.
    */
-  write(record: R, isCurrent: () => boolean): Promise<boolean>;
+  write(record: R, isCurrent: () => boolean): Promise<boolean | 'newer'>;
   /** The step label for reportError('drafts', ...). */
   errorStep: string;
   /** Show another tab's write of this tool's work as 'conflict', until this tab's next save starts. */
@@ -135,6 +136,8 @@ export interface DraftSave {
   revision: number;
   /** The stored draft already equals the current snapshot (a clean restore): nothing to write. */
   markSaved(): void;
+  /** Nothing to write either, but the stored work is from a newer version and is kept (PDK-195). */
+  markNewer(): void;
   /** Starts a new revision now, so in-flight completions paint nothing (clearing the draft). */
   invalidate(): void;
 }
@@ -154,7 +157,7 @@ export function useDraftSave<R>(input: DraftSaveInput<R>): DraftSave {
   }
   const revision = revisionRef.current;
 
-  const [saveState, setSaveState] = useState<{ state: DraftSaveState; revision: number }>({ state: 'idle', revision: 0 });
+  const [saveState, setSaveState] = useState<{ state: DraftSaveState; revision: number; refused?: boolean }>({ state: 'idle', revision: 0 });
   const savedRevision = useRef(0);
   const inflight = useRef(new Map<number, Promise<void>>());
 
@@ -164,21 +167,22 @@ export function useDraftSave<R>(input: DraftSaveInput<R>): DraftSave {
     if (running) return running;
     setSaveState({ state: 'pending', revision: rev });
     const run = (async () => {
-      let ok = false;
+      let result: boolean | 'newer' = false;
       let wrote = false;
       try {
         const record = await latest.current.build();
         if (record !== null) {
           wrote = true;
-          ok = await latest.current.write(record, () => rev === revisionRef.current);
+          result = await latest.current.write(record, () => rev === revisionRef.current);
         }
       } catch (err) {
         wrote = true;
         reportError('drafts', err, latest.current.errorStep);
       }
       if (rev !== revisionRef.current) return;
-      if (ok) savedRevision.current = rev;
-      setSaveState({ state: !wrote ? 'idle' : ok ? 'saved' : 'error', revision: rev });
+      if (result === true) savedRevision.current = rev;
+      const painted = result === 'newer' ? result : result ? 'saved' : 'error';
+      setSaveState({ state: wrote ? painted : 'idle', revision: rev, refused: result === 'newer' });
     })().finally(() => inflight.current.delete(rev));
     inflight.current.set(rev, run);
     return run;
@@ -232,15 +236,17 @@ export function useDraftSave<R>(input: DraftSaveInput<R>): DraftSave {
       : canSave && enabled && savedRevision.current !== revision ? 'pending' : 'idle';
 
   // Work whose save failed lives only in memory, so it holds ordinary updates, not forced ones (MEM-10).
-  useHoldUpdate(state === 'error', 'open');
+  useHoldUpdate(state === 'error' || (state === 'newer' && !!saveState.refused), 'open');
 
-  const api = useRef<Pick<DraftSave, 'markSaved' | 'invalidate'>>({
-    markSaved() {
-      savedRevision.current = revisionRef.current;
-      const rev = revisionRef.current;
-      // A conflict another tab raised still stands: the stored draft is theirs now.
-      setSaveState((prev) => (prev.state === 'conflict' ? prev : { state: 'idle', revision: rev }));
-    },
+  const markStored = (shown: 'idle' | 'newer') => {
+    savedRevision.current = revisionRef.current;
+    const rev = revisionRef.current;
+    // A conflict another tab raised still stands: the stored draft is theirs now.
+    setSaveState((prev) => (prev.state === 'conflict' ? prev : { state: shown, revision: rev }));
+  };
+  const api = useRef<Pick<DraftSave, 'markSaved' | 'markNewer' | 'invalidate'>>({
+    markSaved: () => markStored('idle'),
+    markNewer: () => markStored('newer'),
     invalidate() {
       revisionRef.current += 1;
     },

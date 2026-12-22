@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'preact/hooks';
-import { deleteDraft, loadDraft, saveDraft } from '#lib/drafts/draftStore.ts';
+import { clearCurrentEntry, deleteDraft, loadDraft, readCurrentEntryId, saveDraft } from '#lib/drafts/draftStore.ts';
+import { isFromNewerVersion } from '#lib/drafts/draftPolicy.js';
 import { noteDraftTooLarge } from '#lib/drafts/draftTooLarge.ts';
 import { useDraftRestore, useDraftSave } from '#lib/drafts/useDraftLifecycle.ts';
 import { mimeTypeOf } from '#lib/handoff/fileKind.js';
@@ -65,7 +66,7 @@ export interface UseMergeDraftOptions {
   autosaveDebounceMs?: number;
 }
 
-export type MergeDraftSaveState = 'idle' | 'pending' | 'saved' | 'error' | 'conflict';
+export type MergeDraftSaveState = 'idle' | 'pending' | 'saved' | 'error' | 'conflict' | 'newer';
 
 export interface UseMergeDraftResult {
   isRestoring: boolean;
@@ -176,6 +177,8 @@ export function useMergeDraft({
   // only while the live entries are still that set. A restore the island declined or a set that
   // replaced it is a new snapshot with no stored record, so it must save normally.
   const restoredFilesRef = useRef<File[] | null>(null);
+  /** The entry whose Merge work is from a newer version, found on arrival and kept (PDK-195). */
+  const keptEntry = useRef<string | null>(null);
   const isRestoredSet = (list: MergeDraftEntry[]) => (
     restoredFilesRef.current !== null
     && list.length > 0
@@ -230,8 +233,9 @@ export function useMergeDraft({
         return true;
       }
       // A record that loaded but failed this module's validation (an out-of-range fileId, say)
-      // needs deleting by hand: only this module knows the plan is broken.
-      if (record) await deleteDraft(TOOL);
+      // needs deleting by hand: only this module knows the plan is broken. A newer version's record is kept (PDK-195).
+      if (record && isFromNewerVersion(record, MERGE_DRAFT_SCHEMA_VERSION)) keptEntry.current = record.sourceId;
+      else if (record) await deleteDraft(TOOL);
       return false;
     },
   });
@@ -248,7 +252,7 @@ export function useMergeDraft({
     },
     write: (record) => {
       noteDraftTooLarge(TOOL, record.files.map((file) => file.fileBytes.byteLength));
-      return saveDraft(TOOL, record).then((saved) => saved === true);
+      return saveDraft(TOOL, record);
     },
     errorStep: 'autosave_merge_draft',
     watchConflicts: true,
@@ -274,7 +278,9 @@ export function useMergeDraft({
   // at and drops the pointer; the entry and other tools' work stay in recents.
   const clearDraft = useCallback(async () => {
     save.invalidate();
-    return deleteDraft(TOOL);
+    if (keptEntry.current === null || readCurrentEntryId(TOOL) !== keptEntry.current) return deleteDraft(TOOL);
+    clearCurrentEntry(TOOL); // the kept work was never on screen, so clearing the screen does not mean it
+    return true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
