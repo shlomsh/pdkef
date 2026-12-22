@@ -361,6 +361,39 @@ test.describe('fill mode on a desktop', () => {
     await expect(date).toHaveValue('29/10/1990');
     expect(await findInk(page, await boxOf(date), ink), 'and after the field is left').not.toBeNull();
 
+    // A signature picture uploaded with its white paper kept hides what is under it too, as in the file.
+    const paper = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 300;
+      canvas.height = 100;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 300, 100);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await page.getByRole('toolbar', { name: 'PDF annotations' }).getByRole('button', { name: 'Sign', exact: true }).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.locator('[data-editor-dialog-tab="upload"]').click();
+    await dialog.locator('input[type="file"]').setInputFiles({ name: 'signature.png', mimeType: 'image/png', buffer: Buffer.from(paper, 'base64') });
+    await dialog.getByRole('checkbox', { name: 'Remove white background' }).uncheck();
+    await expect(dialog.getByAltText('Uploaded signature preview')).toBeVisible();
+    await dialog.locator('[data-editor-signature-save]').click();
+    const signature = page.locator('[data-editor-element]').filter({ has: page.locator('img') });
+    const digits = await inkBox(page, await boxOf(date), ink);
+    const placed = await signature.boundingBox();
+    await page.mouse.move(placed.x + placed.width / 2, placed.y + placed.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(digits.cx, digits.cy, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-editor-active]')).toHaveCount(0);
+    const over = await signature.boundingBox();
+    expect(over.x < digits.left && over.x + over.width > digits.right && over.y < digits.top && over.y + over.height > digits.bottom,
+      'the picture lies over the whole date').toBe(true);
+    await expect(async () => {
+      expect(await findInk(page, await boxOf(date), ink), 'the picture covers the date typed before it').toBeNull();
+    }).toPass({ timeout: 5000 });
+
     // The stacking never reorders the page: the iPhone's arrows, Tab and VoiceOver follow DOM order.
     const values = await page.locator('[data-fill-input]').evaluateAll((inputs) => inputs.map((input) => input.value));
     expect(values).toEqual(order.map((key) => ({ [FULL_NAME]: 'Ann Lee', [DATE_OF_BIRTH]: '29/10/1990' }[key] ?? '')));

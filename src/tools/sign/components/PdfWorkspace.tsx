@@ -19,7 +19,6 @@ import { useCommentsView } from '#editor-ui/comments/useCommentsView.tsx';
 import { autoColorChanges, followsPage } from '#editor-ui/whiteout/pageColor.ts';
 import { samplePageColor } from '../lib/whiteoutPageColor.ts';
 import type { EditorElement, EditorElementPatch, TextElement, WhiteoutElement } from '#editor/model/editorModel.ts';
-import { orderTypableFields } from '../lib/fieldOrder.ts';
 import { useDocumentStyle, useSignTool } from './SignToolContext.tsx';
 import { chooseStyle } from '../lib/chooseStyle.ts';
 import { resolveCommentBoxes } from '#editor/comments/anchors.ts';
@@ -57,13 +56,13 @@ import { useFill } from './fill/FillContext.tsx';
 import FillLayer from './fill/FillLayer.tsx';
 import FocusProxy from './fill/FocusProxy.tsx';
 import useFillTap from '../hooks/fill/useFillTap.ts';
+import { useFillPages } from '../hooks/fill/useFillPages.ts';
 import { useSlotTyping } from '../hooks/fill/useSlotTyping.ts';
+import { useSolidPictures } from '../hooks/fill/useSolidPictures.ts';
 import { fillToolOf } from '../lib/fill/fillTap.ts';
-import { enterKeyHint } from '../lib/fill/fillOrder.ts';
 import { paintLayers } from '../lib/fill/paintLayers.ts';
-import { boxOf, documentFillItems, fillItemIndex, fillItemsByPage, fillReachTargets, slotFramesShown } from '../lib/fill/fillWorkspace.ts';
+import { slotFramesShown } from '../lib/fill/fillWorkspace.ts';
 import { fillKeyOf, focusNextFillInput } from '../lib/fill/fillDom.ts';
-import type { FillItem, ReachTarget } from '../lib/fill/fillTypes.ts';
 import fillStyles from './fill/fill.module.css';
 import type { PdfWorkspaceProps } from './pdfWorkspaceProps.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
@@ -232,10 +231,6 @@ export default function PdfWorkspace({
   // filled ones; a commit places exactly what a tap would.
   const fill = useFill();
   const fillTool = fillToolOf(selectedTool);
-  const fieldOrder = useMemo(
-    () => (fill.enabled ? orderTypableFields(formRegions.combs, formRegions.cells, directionOfPage) : []),
-    [fill.enabled, formRegions, directionOfPage],
-  );
   const { live, slotElementOf, typeInSlot, leaveSlot } = useSlotTyping({
     elements,
     dispatch,
@@ -247,26 +242,10 @@ export default function PdfWorkspace({
     textArmed: fillTool === 'text',
     messages: t,
   });
-  const fillItems = useMemo<FillItem[]>(() => (fill.enabled ? documentFillItems({
-    order: fieldOrder,
-    textElements: elements.filter((el): el is TextElement => el.type === 'text'),
-    live,
-    freeAt: fill.freeAt,
-    typography: { fontFamily: style.font ?? DEFAULT_FONT_FAMILY, carriedFontSize: style.fontSize ?? null },
-    pageSizeOf,
-    directionOfPage,
-  }) : []), [fill.enabled, fieldOrder, elements, live, fill.freeAt, style.font, style.fontSize, pageSizeOf, directionOfPage]);
-  const fillPages = useMemo(() => fillItemsByPage(fillItems, numPages), [fillItems, numPages]);
-  const reachTargetsByPage = useMemo(() => {
-    const byPage = new Map<number, ReachTarget[]>();
-    if (!fill.enabled) return byPage;
-    const boxOfItem = (item: FillItem) => boxOf(item, fieldOrder, (pageIndex) => pageSizeOf(pageIndex).height);
-    for (const target of fillReachTargets(fillTool, fillItems, formRegions.checkboxes, boxOfItem)) {
-      byPage.set(target.pageIndex, [...(byPage.get(target.pageIndex) ?? []), target]);
-    }
-    return byPage;
-  }, [fill.enabled, fillTool, fillItems, fieldOrder, formRegions.checkboxes, pageSizeOf]);
-  const enterKeyHintOf = (key: string) => enterKeyHint(fillItemIndex(fillItems, key), fillItems.length);
+  const { fillPages, reachTargetsByPage, enterKeyHintOf } = useFillPages({
+    enabled: fill.enabled, tool: fillTool, freeAt: fill.freeAt, live, elements, formRegions, style, numPages, pageSizeOf, directionOfPage,
+  });
+  const solidPictures = useSolidPictures(elements, fill.enabled);
 
   // --- Stable element mutation callbacks (hoisted out of the map loop) ---
   // Hoisted so the map loop does not allocate a closure per element; several
@@ -529,7 +508,7 @@ export default function PdfWorkspace({
               const size = pageSizes[pageIdx] || DEFAULT_PAGE_GEOMETRY;
 
               const pageElements = resolveCommentBoxes(elements).filter((el) => el.pageIndex === pageIdx);
-              const layers = fill.enabled ? paintLayers(pageElements, size.height) : null;
+              const layers = fill.enabled ? paintLayers(pageElements, size.height, solidPictures) : null;
 
               return (
                 <div key={pageIdx} data-editor-page-card className={comments.cardClass}>
