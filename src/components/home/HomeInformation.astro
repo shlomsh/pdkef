@@ -161,14 +161,31 @@ const closingVariantGroups = locale === 'en' ? variantGroups(tools) : [];
       margin: 0;
       padding: 0.5rem 0.75rem;
     }
-    :global(body[data-home-demo-visible]) .card-stack :global(footer p) {
-      font-size: 0.7rem;
-      line-height: 1.35;
-    }
-    :global(body[data-home-cards-visible]) .card-stack :global(footer p) {
-      font-size: 0.7rem;
-      line-height: 1.35;
-    }
+  }
+  /* A phone's credit line is two rows, each a full 44px (2.75rem) tap target: smaller type,
+     no icons beside the words and space instead of bullets. Pinned or not, so its height
+     never changes under the reader. */
+  @media (max-width: 767px) {
+    :global(body[data-home-demo-visible]) .card-stack :global(footer),
+    :global(body[data-home-cards-visible]) .card-stack :global(footer),
+    .card-stack :global(footer) { padding: 0 0.25rem; }
+    .card-stack :global(footer div) { font-size: 0.7rem; line-height: 2.75rem; }
+    .card-stack :global(footer a[target] > svg),
+    .card-stack :global(footer span[aria-hidden]) { display: none; }
+    .card-stack :global(footer div > span) { margin-inline: 0.2rem 0; }
+    /* The name sits inside the sentence, so it gets the height and no side padding. */
+    .card-stack :global(footer div div > a) { display: inline-block; height: 2.75rem; }
+    .card-stack :global(footer div span a:not(.lang-menu-link)),
+    .card-stack :global(footer .lang-menu[data-tone] summary.lang-menu-summary) { display: inline-block; height: 2.75rem; padding-inline: 0.2rem; }
+  }
+  /* Where its name would make a third row, the language is its flag (the control keeps its spoken name):
+     "Bahasa Indonesia" on any phone, every name below 390px. */
+  @media (max-width: 767px) {
+    .card-stack :global(footer summary .lang-menu-name[lang='id']) { display: none; }
+  }
+  @media (max-width: 389px) {
+    .card-stack :global(footer summary .lang-menu-name) { display: none; }
+    .card-stack :global(footer .lang-menu[data-tone] summary.lang-menu-summary) { min-width: 2.75rem; }
   }
 
   /* --- Card parallax --------------------------------------------------
