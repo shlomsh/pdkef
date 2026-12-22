@@ -28,7 +28,7 @@
 
   /* Full screen, the control before Replace, has the one label of two or three words. It breaks between them when one
      line is too long: "Exit full screen" was cut at both ends on a phone, "Layar penuh" a little (PDK-216). It may
-     use the button's side padding, so "Full screen" keeps its one line. */
+     use the button's side padding, so "Full screen" keeps one line on nearly every phone. */
   .bar.bar.bar > button:has(+ [data-replace]) > span:last-child { white-space: normal; text-align: center; margin-inline: -0.125rem; }
 }
 
