@@ -161,7 +161,7 @@ function inkFit(gray, W, H, box) {
 }
 
 async function rasterAndRuns(form) {
-  const { doc, loading, page } = await openPage(form.pdf);
+  const { loading, page } = await openPage(form.pdf);
   try {
     const viewport = page.getViewport({ scale: SCALE });
     const W = Math.ceil(viewport.width);

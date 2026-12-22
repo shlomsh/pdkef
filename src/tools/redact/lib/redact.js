@@ -1,3 +1,4 @@
+// @ts-check
 import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
@@ -22,6 +23,15 @@ import { readColours } from './unreadColour.ts';
 import { withPage } from './withPage.ts';
 
 /** @typedef {import('./documentTraces.js').DetailEdits} DetailEdits */
+/** @typedef {import('pdfjs-dist').PDFPageProxy} PDFPageProxy */
+/** @typedef {import('./redactElements.ts').RedactElement} RedactElement */
+/** @typedef {import('./unreadColour.ts').OnColours} OnColours */
+/** @typedef {ReturnType<typeof strokeInPixels>} StrokeInPixels */
+/** @typedef {{ type: string, pageIndex: number, id?: string, left?: number, top?: number, width?: number, height?: number, color?: string }} PageElement What any element the export is given holds. */
+/** @typedef {import('#editor/model/editorModel.ts').EditorElement} EditorElement */
+/** @typedef {import('#editor/registry/types.ts').ElementDefinition} ElementDefinition */
+/** @typedef {import('#editor/registry/types.ts').SerializeContext} SerializeContext */
+/** @typedef {Extract<ReturnType<ElementDefinition['serialize']>, { kind: string }>} RedactionInstruction */
 
 /**
  * Builds a blurred copy of one box's source region, opaque even where the
@@ -34,6 +44,12 @@ import { withPage } from './withPage.ts';
  * ignore what lies beside them. The temp canvas is filled opaque white before
  * drawing and the blur writes opaque pixels, so nothing of the (unblurred)
  * page underneath shows through the pasted result.
+ * @param {HTMLCanvasElement} original
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ * @param {number} radius
  */
 function buildBoxBlur(original, x, y, w, h, radius) {
   const margin = Math.ceil(3 * radius);
@@ -45,7 +61,7 @@ function buildBoxBlur(original, x, y, w, h, radius) {
   const temp = document.createElement('canvas');
   temp.width = sw;
   temp.height = sh;
-  const tctx = temp.getContext('2d', { willReadFrequently: true });
+  const tctx = /** @type {CanvasRenderingContext2D} */ (temp.getContext('2d', { willReadFrequently: true }));
   tctx.fillStyle = '#ffffff';
   tctx.fillRect(0, 0, sw, sh);
   tctx.drawImage(original, sx, sy, sw, sh, 0, 0, sw, sh);
@@ -57,7 +73,10 @@ function buildBoxBlur(original, x, y, w, h, radius) {
   return { canvas: temp, sx, sy };
 }
 
-/** Gives a canvas's memory back now: an iPhone allows a page only so much, and collects dropped canvases late. */
+/**
+ * Gives a canvas's memory back now: an iPhone allows a page only so much, and collects dropped canvases late.
+ * @param {HTMLCanvasElement} canvas
+ */
 function releaseCanvas(canvas) {
   canvas.width = 0;
   canvas.height = 0;
@@ -69,6 +88,8 @@ function releaseCanvas(canvas) {
  * shift the path, for painting into a piece canvas cut from the page. A
  * stroke of one spot (or every point the same) is a filled disc, so a tap is
  * a dot whatever the canvas implementation does with zero-length lines.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {StrokeInPixels} stroke
  */
 function traceStroke(ctx, stroke, dx = 0, dy = 0) {
   const { points, diameter } = stroke;
@@ -92,6 +113,10 @@ function traceStroke(ctx, stroke, dx = 0, dy = 0) {
  * Builds a stroke's blur: the blurred source clipped to the stroke shape, in
  * a piece canvas the size of the stroke's bbox. The radius is the blur rule
  * applied to the brush diameter, as on screen.
+ * @param {HTMLCanvasElement} source
+ * @param {StrokeInPixels} stroke
+ * @param {unknown} strength
+ * @param {number} scale
  */
 function buildStrokeBlur(source, stroke, strength, scale) {
   const { x, y, w, h } = stroke;
@@ -100,7 +125,7 @@ function buildStrokeBlur(source, stroke, strength, scale) {
   const piece = document.createElement('canvas');
   piece.width = Math.max(1, Math.ceil(w));
   piece.height = Math.max(1, Math.ceil(h));
-  const pctx = piece.getContext('2d');
+  const pctx = /** @type {CanvasRenderingContext2D} */ (piece.getContext('2d'));
   pctx.drawImage(blurred, x - sx, y - sy, w, h, 0, 0, w, h);
   releaseCanvas(blurred);
   // Keep the blurred pixels only where the brush passed.
@@ -114,19 +139,27 @@ function buildStrokeBlur(source, stroke, strength, scale) {
 /**
  * Renders one covered page, paints its boxes, and returns the picture as JPEG
  * bytes with the page's geometry.
+ * @param {PDFPageProxy} pdfjsPage
+ * @param {readonly PageElement[]} pageElements
+ * @param {OnColours} [onColours]
  */
 async function flattenPage(pdfjsPage, pageElements, onColours) {
   return rasterizePageToJpeg(pdfjsPage, {
-    paint: (ctx, viewport, canvas) => paintBoxes(ctx, viewport, canvas, pageElements, onColours),
+    paint: (ctx, viewport, canvas) => paintBoxes(/** @type {CanvasRenderingContext2D} */ (ctx), viewport, canvas, pageElements, onColours),
   });
 }
 
 /**
  * Paints the page's redaction boxes onto its rendered canvas. A whiteout placed before its page was ever drawn has no
  * colour yet (PDK-165): it is read here, before anything covers the page, and passed to `onColours`.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ width: number, height: number, scale: number }} viewport
+ * @param {HTMLCanvasElement} canvas
+ * @param {readonly PageElement[]} pageElements no `delete` elements: callers filter them out
+ * @param {OnColours} [onColours]
  */
 export function paintBoxes(ctx, viewport, canvas, pageElements, onColours) {
-  const colours = readColours(pageElements, (element) => sampleRingColor(canvas, element) ?? '#ffffff');
+  const colours = readColours(/** @type {readonly RedactElement[]} */ (pageElements), (element) => sampleRingColor(canvas, element) ?? '#ffffff');
   if (colours.size > 0) onColours?.(colours);
   // The page may have rendered below RASTER_SCALE (RED-57 canvas cap).
   const scale = viewport.scale;
@@ -134,15 +167,15 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours) {
   // Each type owns the instruction it contributes to this destructive,
   // page-scoped flatten pass. The registry makes the type decision; this
   // module intentionally only owns PDF-wide canvas/raster orchestration.
-  const instructions = pageElements.map((element) =>
-    getElementDefinition(element.type).serialize(colours.has(element.id) ? { ...element, color: colours.get(element.id) } : element, { redaction: true }),
+  const instructions = /** @type {readonly RedactElement[]} */ (pageElements).map((element) =>
+    /** @type {ElementDefinition} */ (getElementDefinition(/** @type {EditorElement['type']} */ (element.type))).serialize(/** @type {EditorElement} */ (colours.has(element.id) ? { ...element, color: colours.get(element.id) } : element), /** @type {SerializeContext} */ ({ redaction: true })),
   );
 
-  const placed = instructions.filter(Boolean).map((instruction) => {
+  const placed = /** @type {RedactionInstruction[]} */ (instructions.filter(Boolean)).map((instruction) => {
     const { element } = instruction;
     // RED-32: a brush stroke carries its points; every other element is a box.
     const stroke = Array.isArray(element.points)
-      ? strokeInPixels(element, viewport.width, viewport.height, scale)
+      ? strokeInPixels(/** @type {Parameters<typeof strokeInPixels>[0]} */ (element), viewport.width, viewport.height, scale)
       : null;
     return {
       instruction,
@@ -182,7 +215,7 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours) {
     const source = document.createElement('canvas');
     source.width = canvas.width;
     source.height = canvas.height;
-    source.getContext('2d').drawImage(canvas, 0, 0);
+    /** @type {CanvasRenderingContext2D} */ (source.getContext('2d')).drawImage(canvas, 0, 0);
     for (const { instruction, stroke, x, y, w, h } of blurs) {
       if (stroke) {
         const piece = buildStrokeBlur(source, stroke, instruction.element.strength, scale);
@@ -234,8 +267,8 @@ export async function assemble(sourceDoc, covered, options = {}) {
  * losslessly.
  *
  * @param {File|Blob|ArrayBuffer} file - The original PDF file, or the bytes the tool read when it was picked (never re-read a File: DEBT-51)
- * @param {Array} elements - Array of redaction box objects { pageIndex, left, top, width, height } in percentages
- * @param {Function} onProgress - Progress callback
+ * @param {PageElement[]} elements - Array of redaction box objects { pageIndex, left, top, width, height } in percentages
+ * @param {(progress: number) => void} [onProgress] - Progress callback
  * @param {{ finish?: (doc: PDFDocument) => void, details?: DetailEdits, trace?: import('./exportTrace.ts').ExportTrace, onColours?: import('./unreadColour.ts').OnColours }} [options] see `assemble`
  * @returns {Promise<{ blob: Blob }>} The processed PDF.
  */
@@ -282,8 +315,8 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
  * attachments); that is by design, since the source cannot be read.
  *
  * @param {File|Blob|ArrayBuffer} file
- * @param {Array} elements
- * @param {Function} [onProgress]
+ * @param {PageElement[]} elements
+ * @param {(progress: number) => void} [onProgress]
  * @param {{ trace?: import('./exportTrace.ts').ExportTrace, onColours?: import('./unreadColour.ts').OnColours }} [options]
  * @returns {Promise<{ blob: Blob }>}
  */

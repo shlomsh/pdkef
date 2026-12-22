@@ -4,7 +4,6 @@
 // (the iTextSharp shape) carry `formPath` from listDeletableObjects through
 // the delete elements useDeleteTool.markObjects builds, into applyPageEdits.
 // Runs the real deleteObjectsFromPdf and (for the cover path) redactPdf.
-import path from 'path';
 import { describe, expect, it, beforeAll } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';

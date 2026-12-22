@@ -96,7 +96,7 @@ describe('a protected PDF in Sign (ENC-07)', () => {
     const parked = await harness.takeHandoff('unlock');
     expect(parked).toEqual(expect.objectContaining({ fileName: 'owner-only.pdf', fileType: 'application/pdf', from: 'sign' }));
     // The bytes are the file's own (read back from IndexedDB, so a different realm's ArrayBuffer).
-    expect((parked?.fileBytes as ArrayBuffer).byteLength).toBe(fixture('owner-only.pdf').size);
+    expect((parked!.fileBytes as ArrayBuffer).byteLength).toBe(fixture('owner-only.pdf').size);
   });
 
   it('a failed save says so quietly and leaves the button usable', async () => {

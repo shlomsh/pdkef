@@ -8,7 +8,6 @@ import useDeletableObjects from './useDeletableObjects.js';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
-import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
 function Harness({ apiRef, file, bytes, onPicturesOnly }) {

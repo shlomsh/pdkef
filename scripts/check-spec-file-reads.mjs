@@ -196,7 +196,7 @@ function importedCandidates(spec, text) {
 }
 
 export function readTargetsOf({ spec, text, resolveExisting }) {
-  const { expr, args } = makeEvaluator(spec, text);
+  const { expr } = makeEvaluator(spec, text);
   const raw = new Set();
   const urlOnly = new Set(); // new URL(..) seen outside a read call: a file reference, or a folder used as a path base
   let unresolved = 0;

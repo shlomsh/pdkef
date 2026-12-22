@@ -1,3 +1,4 @@
+// @ts-check
 import { readPageGlyphs } from './pageGlyphs.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 
@@ -10,11 +11,17 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
  * `isStale` says the caller has moved on (its document was replaced and
  * destroyed); pdf.js then throws a TypeError from inside, which is not ours to
  * report, so a stale read returns null quietly.
+ *
+ * @param {Awaited<ReturnType<typeof import('#lib/pdf/loadPdfjs.js').getPdfjs>>} pdfjs
+ * @param {import('pdfjs-dist').PDFPageProxy} pdfjsPage
+ * @param {{ invisibleText?: boolean }} [options]
+ * @param {() => boolean} [isStale]
+ * @returns {Promise<import('./pageGlyphs.ts').PageGlyph[] | null>}
  */
 export async function readGlyphs(pdfjs, pdfjsPage, options, isStale) {
   try {
     const operatorList = await pdfjsPage.getOperatorList({ annotationMode: pdfjs.AnnotationMode.DISABLE });
-    return readPageGlyphs(operatorList, pdfjs.OPS, (name) => {
+    return readPageGlyphs(operatorList, pdfjs.OPS, (/** @type {string} */ name) => {
       try {
         return pdfjsPage.commonObjs.get(name);
       } catch {

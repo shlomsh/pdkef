@@ -25,7 +25,46 @@ async function openFixture(page, width) {
   await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
 }
 
+/** Phones held sideways: the first two are too narrow for one line of controls, the others are not. */
+const SIDEWAYS = [[568, 320], [640, 360], [667, 375], [844, 390]];
+
+/** Collects every label that leaves its own button, or is too small to read, at each size. */
+async function expectLabelsInside(page, toolbar, where) {
+  for (const [width, height] of [...WIDTHS.map((w) => [w, 844]), ...SIDEWAYS]) {
+    await test.step(`${where} at ${width}x${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      const rows = await toolbar.evaluate((bar) => {
+        const out = [];
+        for (const button of bar.querySelectorAll('button')) {
+          const box = button.getBoundingClientRect();
+          if (box.width === 0) continue;
+          const range = document.createRange();
+          range.selectNodeContents(button);
+          const text = range.getBoundingClientRect();
+          out.push({
+            label: button.textContent.trim() || button.getAttribute('aria-label') || '(icon)',
+            overhang: Math.max(box.left - text.left, text.right - box.right, box.top - text.top, text.bottom - box.bottom),
+            hasText: button.textContent.trim().length > 0,
+            size: parseFloat(getComputedStyle(button.lastElementChild).fontSize),
+          });
+        }
+        return out;
+      });
+      expect(rows.length, 'the toolbar rendered its buttons').toBeGreaterThanOrEqual(10);
+      const names = rows.filter((row) => row.hasText && row.overhang > 0).map((row) => `${row.label} (overhang ${row.overhang.toFixed(1)}px)`);
+      expect.soft(names, `labels that leave their button on ${where} at ${width}x${height}`).toEqual([]);
+      expect.soft(Math.min(...rows.filter((row) => row.hasText).map((row) => row.size)), `the smallest label on ${where} at ${width}x${height}`).toBeGreaterThan(7);
+    });
+  }
+}
+
 test('every Redact toolbar label sits inside its button on phones and tablets', async ({ page }) => {
+  // As on an iPhone: Share is in the row, and with no full screen for a page the tool fills the window itself.
+  await page.addInitScript(() => {
+    navigator.canShare = () => true;
+    navigator.share = async () => {};
+    Element.prototype.requestFullscreen = undefined;
+  });
   await openFixture(page, WIDTHS[0]);
 
   const toolbar = page.getByRole('toolbar', { name: 'PDF redaction' });
@@ -37,33 +76,12 @@ test('every Redact toolbar label sits inside its button on phones and tablets', 
   ]);
   await download.path();
 
-  for (const width of WIDTHS) {
-    await test.step(`at ${width}px`, async () => {
-      await page.setViewportSize({ width, height: 844 });
-      const rows = await toolbar.evaluate((bar) => {
-        const out = [];
-        for (const button of bar.querySelectorAll('button')) {
-          const box = button.getBoundingClientRect();
-          if (box.width === 0) continue;
-          const range = document.createRange();
-          range.selectNodeContents(button);
-          const text = range.getBoundingClientRect();
-          out.push({
-            label: button.textContent.trim() || button.getAttribute('aria-label') || '(icon)',
-            top: Math.round(box.top), width: box.width,
-            left: text.left - box.left, right: box.right - text.right,
-            hasText: button.textContent.trim().length > 0,
-          });
-        }
-        return out;
-      });
-      expect(rows.length, 'the toolbar rendered its buttons').toBeGreaterThanOrEqual(10);
+  await expectLabelsInside(page, toolbar, 'the page');
 
-      const offenders = rows.filter((row) => row.hasText && (row.left < 0 || row.right < 0));
-      const names = offenders.map((row) => `${row.label} (button ${row.width.toFixed(1)}px, overhang ${Math.max(-row.left, -row.right).toFixed(1)}px)`);
-      expect.soft(names, `labels that overflow their button at ${width}px`).toEqual([]);
-    });
-  }
+  // Full screen swaps in a longer word, "Exit full screen", which spilled out of its button on every phone (PDK-216).
+  await toolbar.getByRole('button', { name: 'Full screen', exact: true }).click();
+  await expect(toolbar.getByRole('button', { name: 'Exit full screen', exact: true })).toBeVisible();
+  await expectLabelsInside(page, toolbar, 'full screen');
 });
 
 /** How many controls sit on each line, top to bottom; the Drive arrow is part of Download, so it is named, not counted. */

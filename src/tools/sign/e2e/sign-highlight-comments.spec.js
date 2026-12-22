@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { PDFDocument, PDFName, PDFArray, PDFDict, PDFString, PDFHexString, PDFRef } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName, PDFArray, PDFDict, PDFString, PDFHexString } from '@cantoo/pdf-lib';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { buildHighlightedPdf } from '../../../test/support/highlightedPdf.js';
@@ -82,7 +82,7 @@ async function firstPageAnnots(bytes) {
   const pdf = await PDFDocument.load(bytes);
   const first = pdf.getPage(0);
   const annots = (first.node.lookup(PDFName.of('Annots')) ?? PDFArray.withContext(pdf.context)).asArray().map((r) => pdf.context.lookup(r, PDFDict));
-  return { pdf, first, annots, bySubtype: (s) => annots.filter((a) => name(get(a, 'Subtype')) === `/${s}`) };
+  return { pdf, annots, bySubtype: (s) => annots.filter((a) => name(get(a, 'Subtype')) === `/${s}`) };
 }
 const printed = (a) => ((a.lookup(PDFName.of('F'))?.asNumber?.() ?? 0) & 4) !== 0;
 
@@ -128,7 +128,7 @@ test('a comment on a highlight survives reload, undo and redo, goes with its hig
   await expect(header(page)).toBeVisible();
 
   const bytes = await exportBytes(page);
-  const { pdf, first, bySubtype } = await firstPageAnnots(bytes);
+  const { pdf, bySubtype } = await firstPageAnnots(bytes);
   expect(pdf.getPageCount()).toBe(sourcePages);
 
   const [highlight] = bySubtype('Highlight');

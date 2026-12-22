@@ -461,7 +461,7 @@ async function makeRasterImage({ name, secretLabel, boxCoversAll }) {
   // for the pixel check is the image itself.
   page.drawText(secret, { x: imgX + 4, y: imgY + imgH / 2, size: 10, font, color: rgb(1, 1, 1) });
 
-  const bytes = await save(doc, name);
+  await save(doc, name);
   // The box must track the image's own geometry (not the caption text): it
   // covers either the whole image or exactly its left (secret-colored) half,
   // in PDF space converted to the editor's top-left-origin percent rect.

@@ -16,7 +16,6 @@
 // Without --head it diffs the working tree (untracked css included) against the base;
 // without --base the base is the merge-base with origin/main.
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import { resolveBase } from './change-scope.mjs';
 
 const stripComments = (s) => s.replace(/\/\*.*?\*\//g, '').replace(/\/\*.*$/, '').trim();

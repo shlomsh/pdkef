@@ -3,7 +3,7 @@ import { render } from 'preact';
 import { createRef } from 'preact';
 import { act } from 'preact/test-utils';
 import { PDFArray, PDFDocument, PDFName, PDFRef } from '@cantoo/pdf-lib';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import Sortable from 'sortablejs';
 import { setScreen } from '../support/screen.ts';
 // Asserts the .action class on the save link: a cell action is styled as one of the card's actions.
