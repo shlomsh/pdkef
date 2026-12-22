@@ -308,11 +308,9 @@ test.describe('a field move scrolls once', () => {
       requestAnimationFrame(frame);
     }));
 
-    const trace = await traceScroll(page, () => page.evaluate(() => {
-      document.querySelector(
-        '[data-editor-element][data-editor-active] [data-editor-actions] button[aria-label="Next field"]',
-      ).click();
-    }));
+    // A real press, so a scroll caused by the pointer or by focus moving would show too.
+    const next = activeElement(page).locator('[data-editor-actions] button[aria-label="Next field"]');
+    const trace = await traceScroll(page, () => next.click());
     const viewport = page.viewportSize();
     expect(trace.arrival.top, 'the field is on screen').toBeGreaterThanOrEqual(0);
     expect(trace.arrival.bottom, 'the field is on screen').toBeLessThanOrEqual(viewport.height);

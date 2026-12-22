@@ -54,8 +54,6 @@ for (const tool of tools) {
     // Let the debounced save land, then come back with nothing asked for.
     // Time on purpose: the save indicator text is per language, so the debounce is waited out.
     await page.waitForTimeout(1500);
-    await page.reload();
-    await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
     const restored = page.locator('[role="toolbar"]').first();
     const share = restored.getByRole('button', { name: tool.share, exact: true });
     const restoredDownload = restored.getByRole('button', { name: tool.download, exact: true });
@@ -63,12 +61,11 @@ for (const tool of tools) {
       await test.step(`at ${viewport.width}px`, async () => {
         const at = `at ${viewport.width}px`;
         await page.setViewportSize(viewport);
-        expect(await page.evaluate(() => window.innerWidth), `resized ${at}`).toBe(viewport.width);
+        await page.reload();
+        await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
         await expect(restoredDownload, `Download enabled ${at}`).toBeEnabled();
         await expect(share, `Share enabled ${at}`).toBeEnabled();
         await page.mouse.move(0, 0);
-        // A resize can start a colour transition; read the colours it ends on.
-        await restored.evaluate((el) => Promise.allSettled(el.getAnimations({ subtree: true }).map((a) => a.finished)));
 
         const plain = await colours(restored.getByRole('button', { name: tool.whiteout, exact: true }));
         const shareColours = await colours(share);

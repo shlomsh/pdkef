@@ -9,8 +9,8 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
 test.use({ serviceWorkers: 'block' });
 test.describe.configure({ timeout: 180_000 });
 
-// One save, restored at each size in turn. The wide desktop comes last: its
-// page stays open for the real edit.
+// Each size restores what the one before it saved, then rotates the first page
+// a quarter turn more and saves that. The wide desktop comes last, for its rail status.
 // pickedUpCount: how many "Picked up where you left off" sentences are visible after a restore.
 // Merge switches to its compact workspace before 1024px, so the desktop rail
 // status is absent at the two narrower sizes. Between 768 and 1023px neither
@@ -104,6 +104,31 @@ async function openMergeTool(page, files) {
   await expect(page.locator('ul[class*="grid"] > li[data-key]').first()).toBeVisible({ timeout: 15_000 });
 }
 
+// Below 768px the page's action cluster is not a hover affordance: it is
+// `display: none` until the card is long-pressed (`data-selected`, GRID-11), so
+// a phone-width window rotates through a mouse held still, as the real UI asks.
+async function rotateFirstPage(page, { viewport }) {
+  const card = page.locator('ul[class*="grid"] > li[data-key]').first();
+  const rotate = card.getByRole('button', { name: /^Rotate page/ });
+  await card.hover();
+  if (viewport.width < 768) {
+    await page.mouse.down();
+    await rotate.waitFor();
+    await page.mouse.up();
+    await rotate.click();
+  } else {
+    await rotate.click({ force: true });
+  }
+}
+
+// "Draft saved" can still be showing from the save before the rotation (the
+// grid appears once its fit settles, MERGE-24), so wait for the rotation itself
+// to reach IndexedDB.
+async function savedWithRotation(page, rotation) {
+  await expect.poll(async () => (await readMergeWork(page))?.plan?.[0]?.rotation, { timeout: 15_000 }).toBe(rotation);
+  return readMergeWork(page);
+}
+
 async function restoreAndExpectNoChurn(restored, restoreCase, saved) {
   await restored.setViewportSize(restoreCase.viewport);
   await installRestoreTrace(restored);
@@ -111,7 +136,7 @@ async function restoreAndExpectNoChurn(restored, restoreCase, saved) {
   await waitForIsland(restored);
   await expect(restored.locator('ul[class*="file-list"] > li[class*="file-row"]')).toHaveCount(3, { timeout: 15_000 });
   const restoredFirstCard = restored.locator('ul[class*="grid"] > li[data-key]').first();
-  await expect(restoredFirstCard).toHaveAttribute('data-rotation', '90', { timeout: 15_000 });
+  await expect(restoredFirstCard).toHaveAttribute('data-rotation', String(saved.plan[0].rotation), { timeout: 15_000 });
   await expect(restored.locator('#page-grid-heading')).toContainText('27 pages');
   // The saved revision is authoritative. Neither closing an already-saved
   // tab nor the reopened restore/derived page-count/thumbnail work may
@@ -169,19 +194,11 @@ test('Merge restores a multi-file saved workspace without visual or save churn, 
   })));
   await openMergeTool(page, files);
 
-  const firstCard = page.locator('ul[class*="grid"] > li[data-key]').first();
-  await firstCard.hover();
-  await firstCard.getByRole('button', { name: /^Rotate page/ }).click({ force: true });
-  await expect(firstCard).toHaveAttribute('data-rotation', '90');
+  await rotateFirstPage(page, WIDE);
   const railStatus = page.locator('[class*="draft-status-row"]', { hasText: 'Draft saved' }).filter({ visible: true });
   await expect(railStatus).toHaveCount(1, { timeout: 15_000 });
-  // "Draft saved" can still be showing from the save before the rotation
-  // (the grid now appears once its fit settles, MERGE-24), so wait for the
-  // rotation itself to reach IndexedDB.
-  await expect.poll(async () => (await readMergeWork(page))?.plan?.[0]?.rotation, { timeout: 15_000 }).toBe(90);
-  const beforeRestore = await readMergeWork(page);
-  expect(beforeRestore).toMatchObject({ fileCount: 3, pageCount: 27, revision: expect.any(Number), updatedAt: expect.any(Number) });
-  expect(beforeRestore.plan[0]).toMatchObject({ rotation: 90 });
+  let saved = await savedWithRotation(page, 90);
+  expect(saved).toMatchObject({ fileCount: 3, pageCount: 27, revision: expect.any(Number), updatedAt: expect.any(Number) });
   const nameBefore = await page.locator('#page-grid-heading [class*="name"]').first().innerText();
   // Below 1024px the desktop rail status is not shown.
   for (const { viewport } of [COMPACT, MOBILE]) {
@@ -190,34 +207,37 @@ test('Merge restores a multi-file saved workspace without visual or save churn, 
   }
 
   let open = page;
-  for (const restoreCase of [MOBILE, COMPACT, WIDE]) {
-    await test.step(`restore on ${restoreCase.name}`, async () => {
+  for (const [index, restoreCase] of [MOBILE, COMPACT, WIDE].entries()) {
+    await test.step(`restore, then a real edit, on ${restoreCase.name}`, async () => {
       // The page's pre-paint reader must still arm a valid pointer when the
       // optional recent-files index is corrupt; IndexedDB remains authoritative
-      // for restoring the actual workspace.
-      await open.evaluate(() => localStorage.setItem('pdf-toolkit:workspace:recent-files', '{not valid json'));
+      // for restoring the actual workspace. The phone restores with it intact.
+      if (restoreCase !== MOBILE) {
+        await open.evaluate(() => localStorage.setItem('pdf-toolkit:workspace:recent-files', '{not valid json'));
+      }
       await open.close();
       open = await context.newPage();
-      await restoreAndExpectNoChurn(open, restoreCase, beforeRestore);
+      await restoreAndExpectNoChurn(open, restoreCase, saved);
+      // The same output name comes back with the restored document.
+      await expect(open.locator('#page-grid-heading [class*="name"]').first()).toHaveText(nameBefore);
+
+      // A real edit still drives exactly one normal save.
+      await rotateFirstPage(open, restoreCase);
+      const afterEdit = await savedWithRotation(open, [180, 270, 0][index]);
+      expect(afterEdit.revision).toBe(saved.revision + 1);
+      expect(afterEdit.updatedAt).toBeGreaterThan(saved.updatedAt);
+      saved = afterEdit;
     });
   }
 
-  // The same output name comes back with the restored document.
-  await expect(open.locator('#page-grid-heading [class*="name"]').first()).toHaveText(nameBefore);
-
-  // A real edit still drives exactly one normal save cycle on the desktop rail.
-  const restoredFirstCard = open.locator('ul[class*="grid"] > li[data-key]').first();
-  await restoredFirstCard.hover();
-  await restoredFirstCard.getByRole('button', { name: /^Rotate page/ }).click({ force: true });
-  await expect(restoredFirstCard).toHaveAttribute('data-rotation', '180');
+  // The desktop rail says so while it happens, and leaving the page adds no save.
+  await expect(open.getByText('Draft saved', { exact: true })).toBeVisible();
+  await rotateFirstPage(open, WIDE);
   await expect(open.getByText('Saving draft…', { exact: true })).toBeVisible();
   await expect(open.getByText('Draft saved', { exact: true })).toBeVisible();
-  const afterEdit = await readMergeWork(open);
-  expect(afterEdit.revision).toBe(beforeRestore.revision + 1);
-  expect(afterEdit.updatedAt).toBeGreaterThan(beforeRestore.updatedAt);
-  expect(afterEdit.plan[0]).toMatchObject({ rotation: 180 });
+  saved = await savedWithRotation(open, 90);
   await open.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   // Time on purpose: a negative check after pagehide.
   await open.waitForTimeout(300);
-  expect(await readMergeWork(open)).toEqual(afterEdit);
+  expect(await readMergeWork(open)).toEqual(saved);
 });

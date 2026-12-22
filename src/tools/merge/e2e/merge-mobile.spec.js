@@ -425,7 +425,8 @@ test.describe('Merge on a phone (MERGE-06)', () => {
       { route: '/he/merge/', addName: 'הוספת קבצים', clearName: 'ניקוי כל הקבצים' },
     ]) {
       test(`visible mobile file controls fit in ${route} and leave the desktop controls in place`, async ({ page }) => {
-        await page.setViewportSize({ width: 375, height: 812 });
+        // The narrowest phone first: the sort menu is opened and used here.
+        await page.setViewportSize({ width: 320, height: 812 });
         await page.goto(route);
         await waitForIsland(page);
         await page.locator('input[type="file"]').setInputFiles(await Promise.all(['one.pdf', 'two.pdf'].map(async (name) => ({

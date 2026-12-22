@@ -16,9 +16,8 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
    report for the measured numbers) since the preview on 4173 serves
    whatever was last built, which does not yet include this change. */
 
-// The narrowest phone width regardless of which project's own default
-// viewport runs this (chromium's project default is a 1600px desktop size) -
-// the one-line, labels-fit requirement is specifically about the phone row.
+// The narrowest phone width (the project's default is a 1600px desktop): the
+// one-line, labels-fit requirement is specifically about the phone row.
 test.use({ viewport: { width: 320, height: 720 } });
 
 async function loadReadyRowWithShare(page) {

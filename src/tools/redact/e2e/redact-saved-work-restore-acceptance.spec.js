@@ -148,12 +148,13 @@ test('Redact restores a 77-page draft without visual or save churn, at every wid
   await openRedactTool(page, await makeLongPdfBuffer());
   await drawBlackout(page);
   await expect(page.locator('[data-tool-shell]').getByText('Draft saved', { exact: true })).toBeVisible();
-  const beforeRestore = await readRedactWork(page);
-  expect(beforeRestore).toMatchObject({ revision: expect.any(Number), updatedAt: expect.any(Number), elementCount: 1 });
+  let saved = await readRedactWork(page);
+  expect(saved).toMatchObject({ revision: expect.any(Number), updatedAt: expect.any(Number), elementCount: 1 });
   await page.close();
 
   let restored;
-  for (const { name, viewport, checkPageCount } of RESTORE_CASES) {
+  // Each width ends with a real edit, and the next one restores what it saved.
+  for (const [index, { name, viewport, checkPageCount }] of RESTORE_CASES.entries()) {
     await test.step(name, async () => {
       await restored?.close();
       restored = await context.newPage();
@@ -161,7 +162,7 @@ test('Redact restores a 77-page draft without visual or save churn, at every wid
       await installRestoreTrace(restored);
       await restored.goto('/redact/');
       await waitForIsland(restored);
-      await expect(restored.locator('[class*="redact-box"]')).toHaveCount(1);
+      await expect(restored.locator('[class*="redact-box"]')).toHaveCount(saved.elementCount);
       // The restored page count is in the identity at every width; below 560px
       // SIGN-27 keeps that meta text out of the one-row phone card, so only
       // its presence is asserted there.
@@ -176,7 +177,7 @@ test('Redact restores a 77-page draft without visual or save churn, at every wid
       await restored.waitForTimeout(1_200);
       await expect(restored.getByText('Saving draft…', { exact: true })).toHaveCount(0);
       await expect(restored.getByText('Draft saved', { exact: true })).toHaveCount(0);
-      expect(await readRedactWork(restored)).toEqual(beforeRestore);
+      expect(await readRedactWork(restored)).toEqual(saved);
 
       const trace = await restored.evaluate(() => window.__redactSavedWorkRestoreTrace());
       expect(trace.hero.length).toBeGreaterThan(0);
@@ -204,16 +205,18 @@ test('Redact restores a 77-page draft without visual or save churn, at every wid
         .getByText('Click and drag to draw a blackout box.', { exact: true })).toBeVisible();
       // SIGN-27: the switch reads "Keep on" below 560px, "Keep Blackout on" above.
       await expect(restored.getByRole('switch', { name: /^Keep (Blackout )?on$/ })).toHaveAttribute('aria-checked', 'false');
+
+      // A person making one new blackout has exactly the inverse behavior: one
+      // dirty transition, one completed save, and precisely one revision bump.
+      const top = 0.45 + index * 0.1;
+      await drawBlackout(restored, { x: 0.55, y: top }, { x: 0.72, y: top + 0.06 }, saved.elementCount + 1);
+      await expect(restored.getByText('Saving draft…', { exact: true })).toBeVisible();
+      await expect(restored.getByText('Draft saved', { exact: true })).toBeVisible();
+      const afterEdit = await readRedactWork(restored);
+      expect(afterEdit.revision).toBeGreaterThan(saved.revision);
+      expect(afterEdit.updatedAt).toBeGreaterThan(saved.updatedAt);
+      expect(afterEdit.elementCount).toBe(saved.elementCount + 1);
+      saved = afterEdit;
     });
   }
-
-  // A person making one new blackout has exactly the inverse behavior: one
-  // dirty transition, one completed save, and precisely one revision bump.
-  await drawBlackout(restored, { x: 0.55, y: 0.55 }, { x: 0.72, y: 0.61 }, 2);
-  await expect(restored.getByText('Saving draft…', { exact: true })).toBeVisible();
-  await expect(restored.getByText('Draft saved', { exact: true })).toBeVisible();
-  const afterEdit = await readRedactWork(restored);
-  expect(afterEdit.revision).toBeGreaterThan(beforeRestore.revision);
-  expect(afterEdit.updatedAt).toBeGreaterThan(beforeRestore.updatedAt);
-  expect(afterEdit.elementCount).toBe(2);
 });

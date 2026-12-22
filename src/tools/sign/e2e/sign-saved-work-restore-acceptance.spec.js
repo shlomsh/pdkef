@@ -143,20 +143,22 @@ test('Sign restores a 77-page draft without visual or save churn at three widths
   await addText(page, 'Saved before restoring');
   const savedStatus = page.locator('[data-tool-shell]').getByText('Draft saved', { exact: true });
   await expect(savedStatus).toBeVisible();
-  const beforeRestore = await readSignWork(page);
-  expect(beforeRestore).toMatchObject({ revision: expect.any(Number), updatedAt: expect.any(Number), elementCount: 1 });
+  let saved = await readSignWork(page);
+  expect(saved).toMatchObject({ revision: expect.any(Number), updatedAt: expect.any(Number), elementCount: 1 });
   await page.close();
 
   let restored;
-  for (const restoreCase of RESTORE_CASES) {
-    await test.step(`restores with no shift and no save on ${restoreCase.name}`, async () => {
+  // Each width ends with a real edit, and the next one restores what it saved.
+  for (const [index, restoreCase] of RESTORE_CASES.entries()) {
+    await test.step(`restores with no shift and no save, then saves an edit, on ${restoreCase.name}`, async () => {
       await restored?.close();
       restored = await context.newPage();
       await restored.setViewportSize(restoreCase.viewport);
       await installRestoreTrace(restored);
       await restored.goto('/sign/?next=0');
       await waitForIsland(restored);
-      await expect(restored.locator('[data-editor-text-input]')).toHaveValue('Saved before restoring');
+      await expect(restored.locator('[data-editor-text-input]')).toHaveCount(saved.elementCount);
+      await expect(restored.locator('[data-editor-text-input]').first()).toHaveValue('Saved before restoring');
       // The restored page count is in the identity at every width; below 560px
       // SIGN-27 keeps that meta text out of the one-row phone card, so only
       // its presence is asserted there.
@@ -169,7 +171,7 @@ test('Sign restores a 77-page draft without visual or save churn at three widths
       await restored.waitForTimeout(1_200);
       await expect(restored.getByText('Saving draft…', { exact: true })).toHaveCount(0);
       await expect(restored.getByText('Draft saved', { exact: true })).toHaveCount(0);
-      expect(await readSignWork(restored)).toEqual(beforeRestore);
+      expect(await readSignWork(restored)).toEqual(saved);
 
       const trace = await restored.evaluate(() => window.__signSavedWorkRestoreTrace());
       expect(trace.hero.length).toBeGreaterThan(0);
@@ -185,19 +187,17 @@ test('Sign restores a 77-page draft without visual or save churn at three widths
       expect(visibleFollowups.length).toBeGreaterThan(0);
       expect(new Set(visibleFollowups.map((sample) => sample.top)).size).toBe(1);
       expect(trace.cls).toBeLessThanOrEqual(0.01);
+
+      // A real gesture still schedules and completes a save. This proves the
+      // quiet restored state is intentional, rather than persistence being off.
+      await addText(restored, `One real edit on ${restoreCase.name}`, 0.55, 0.45 + index * 0.1);
+      await expect(restored.getByText('Saving draft…', { exact: true })).toBeVisible();
+      await expect(restored.getByText('Draft saved', { exact: true })).toBeVisible();
+      const afterEdit = await readSignWork(restored);
+      expect(afterEdit.revision).toBeGreaterThan(saved.revision);
+      expect(afterEdit.updatedAt).toBeGreaterThan(saved.updatedAt);
+      expect(afterEdit.elementCount).toBe(saved.elementCount + 1);
+      saved = afterEdit;
     });
   }
-
-  // The edit comes last, so every restore above read the one saved snapshot.
-  await test.step('a real edit after the restore saves', async () => {
-    // A real gesture still schedules and completes a save. This proves the
-    // quiet restored state is intentional, rather than persistence being off.
-    await addText(restored, 'One real edit after restore', 0.55, 0.55);
-    await expect(restored.getByText('Saving draft…', { exact: true })).toBeVisible();
-    await expect(restored.getByText('Draft saved', { exact: true })).toBeVisible();
-    const afterEdit = await readSignWork(restored);
-    expect(afterEdit.revision).toBeGreaterThan(beforeRestore.revision);
-    expect(afterEdit.updatedAt).toBeGreaterThan(beforeRestore.updatedAt);
-    expect(afterEdit.elementCount).toBe(2);
-  });
 });
