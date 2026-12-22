@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * RED-59: what a PDF says about itself and holds hidden, read as one list of
  * trace kinds and edited by detail id (kept as it came, altered or deleted by
@@ -15,6 +16,10 @@ import { parsePdfDate } from './pdfDate.js';
 import { expandDetailEdits } from './detailEdits.js';
 
 /** @typedef {import('@cantoo/pdf-lib').PDFDocument} PDFDocument */
+/** @typedef {import('@cantoo/pdf-lib').PDFContext} PDFContext */
+/** @typedef {import('@cantoo/pdf-lib').PDFObject} PDFObject */
+/** @typedef {import('@cantoo/pdf-lib').PDFRawStream} PDFRawStream */
+/** @typedef {import('@cantoo/pdf-lib').PDFPageLeaf} PDFPageLeaf */
 
 const N = PDFName.of;
 const INFO_KEYS = ['Title', 'Author', 'Subject', 'Keywords', 'Creator', 'Producer'];
@@ -23,12 +28,26 @@ const MAX_FORM_DEPTH = 8;
 /** @typedef {import('./detailEdits.js').DetailEdit} DetailEdit */
 /** @typedef {import('./detailEdits.js').DetailEdits} DetailEdits */
 
+/**
+ * @param {PDFContext} ctx
+ * @param {PDFObject | undefined} o
+ */
 const asDict = (ctx, o) => {
   const v = o instanceof PDFRef ? ctx.lookup(o) : o;
   return v instanceof PDFDict ? v : v instanceof PDFStream ? v.dict : undefined;
 };
+/**
+ * @param {PDFContext} ctx
+ * @param {PDFObject | undefined} o
+ */
 const resolve = (ctx, o) => (o instanceof PDFRef ? ctx.lookup(o) : o);
+/** @param {PDFObject | undefined} o */
 const textOf = (o) => (o instanceof PDFString || o instanceof PDFHexString ? safe(() => o.decodeText()) : null);
+/**
+ * @template T
+ * @param {() => T} fn
+ * @returns {T | null}
+ */
 function safe(fn) {
   try {
     return fn();
@@ -38,16 +57,28 @@ function safe(fn) {
   }
 }
 
+/**
+ * @param {PDFDocument} doc
+ */
 function infoDict(doc) {
   const info = doc.context.trailerInfo.Info;
   return info ? asDict(doc.context, info) : undefined;
 }
 
-/** The streams this page node draws as XObjects, nested form resources to a depth of 8, each once. */
+/**
+ * The streams this page node draws as XObjects, nested form resources to a depth of 8, each once.
+ * @param {PDFDocument} doc
+ * @param {PDFPageLeaf} pageNode
+ */
 function pageXObjects(doc, pageNode) {
   const ctx = doc.context;
+  /** @type {PDFDict[]} */
   const out = [];
   const seen = new Set();
+  /**
+   * @param {PDFDict | undefined} resources
+   * @param {number} depth
+   */
   const visit = (resources, depth) => {
     const xo = resources && asDict(ctx, resources.get(N('XObject')));
     if (!xo) return;
@@ -69,9 +100,15 @@ function pageXObjects(doc, pageNode) {
   return out;
 }
 
+/** @param {PDFDict} dict */
 const hasDetail = (dict) => dict.has(N('Metadata')) || dict.has(N('PieceInfo'));
 
-/** A file specification's name: /UF, then /F, else the given fallback. */
+/**
+ * A file specification's name: /UF, then /F, else the given fallback.
+ * @param {PDFContext} ctx
+ * @param {PDFObject | undefined} spec
+ * @param {string} fallback
+ */
 function fileName(ctx, spec, fallback) {
   const d = asDict(ctx, spec);
   return (d && (textOf(d.get(N('UF'))) ?? textOf(d.get(N('F'))))) || fallback;
@@ -79,6 +116,10 @@ function fileName(ctx, spec, fallback) {
 
 /**
  * Walks an EmbeddedFiles name tree. `visit(node, namesArray, index)` is called for each name/value pair.
+ * @param {PDFContext} ctx
+ * @param {PDFObject | undefined} root
+ * @param {(pairs: PDFArray, index: number) => void} visit
+ * @param {Set<PDFDict>} [seen]
  */
 function walkNameTree(ctx, root, visit, seen = new Set()) {
   const node = asDict(ctx, root);
@@ -92,8 +133,12 @@ function walkNameTree(ctx, root, visit, seen = new Set()) {
   if (kids instanceof PDFArray) for (let i = 0; i < kids.size(); i++) walkNameTree(ctx, kids.get(i), visit, seen);
 }
 
+/**
+ * @param {PDFDocument} doc
+ */
 function fileAttachmentAnnots(doc) {
   const ctx = doc.context;
+  /** @type {Array<{ annots: PDFArray, index: number, pageIndex: number, name: string }>} */
   const found = [];
   doc.getPages().forEach((page, pageIndex) => {
     const annots = resolve(ctx, page.node.get(N('Annots')));
@@ -108,16 +153,23 @@ function fileAttachmentAnnots(doc) {
   return found;
 }
 
+/**
+ * @param {PDFContext} ctx
+ * @param {PDFObject | undefined} o
+ */
 function isJavaScriptAction(ctx, o) {
   const d = asDict(ctx, o);
   return !!d && d.get(N('S')) === N('JavaScript');
 }
 
+/**
+ * @param {PDFDocument} doc
+ */
 function xmpState(doc) {
   const m = resolve(doc.context, doc.catalog.get(N('Metadata')));
   if (!(m instanceof PDFStream)) return { present: false, hasHistory: false };
   const text = safe(() => {
-    const bytes = m.dict.has(N('Filter')) ? decodePDFRawStream(m).decode() : m.getContents();
+    const bytes = m.dict.has(N('Filter')) ? decodePDFRawStream(/** @type {PDFRawStream} */ (m)).decode() : m.getContents();
     return new TextDecoder('latin1').decode(bytes);
   });
   return { present: true, hasHistory: !!text && text.includes('xmpMM:History') };
@@ -158,13 +210,16 @@ function xmpState(doc) {
 export function readDocumentTraces(doc) {
   const ctx = doc.context;
   const info = infoDict(doc);
+  /** @param {string} key */
   const text = (key) => (info ? textOf(resolve(ctx, info.get(N(key)))) : null);
+  /** @param {string} key */
   const date = (key) => parsePdfDate(text(key));
   const standard = new Set([...INFO_KEYS, 'CreationDate', 'ModDate']);
   const otherInfoKeys = info
     ? [...info.keys()].map((k) => k.asString().slice(1)).filter((k) => !standard.has(k))
     : [];
 
+  /** @type {Array<{ name: string, pageIndex?: number }>} */
   const attachments = [];
   const names = asDict(ctx, doc.catalog.get(N('Names')));
   if (names) {
@@ -213,10 +268,15 @@ export function readDocumentTraces(doc) {
   };
 }
 
+/** @param {DetailEdit | undefined} edit */
 const isDelete = (edit) => edit?.action === 'delete';
-const attachmentKey = (pageIndex, name) => `${pageIndex ?? ''}:${name}`;
 
-/** Sets or removes an Info key as an edit says; `alter` needs a string value. */
+/**
+ * Sets or removes an Info key as an edit says; `alter` needs a string value.
+ * @param {PDFDict | undefined} info
+ * @param {string} key
+ * @param {DetailEdit | undefined} edit
+ */
 function editInfoKey(info, key, edit) {
   if (!info || !edit) return;
   if (isDelete(edit)) info.delete(N(key));
@@ -284,7 +344,10 @@ export function applyDetailEdits(doc, edits) {
   stripXmpThumbnails(doc);
 }
 
-/** Removes every `/PieceInfo` (catalog, pages, page XObjects): an application's private data, which can hold the original artwork. */
+/**
+ * Removes every `/PieceInfo` (catalog, pages, page XObjects): an application's private data, which can hold the original artwork.
+ * @param {PDFDocument} doc
+ */
 function dropAppData(doc) {
   doc.catalog.delete(N('PieceInfo'));
   for (const page of doc.getPages()) {
@@ -299,6 +362,8 @@ const THUMBNAIL_TAGS = ['xmp:Thumbnails', 'xap:Thumbnails', 'xmpGImg:image'];
  * Cuts every `<tag>...</tag>` (or `<tag/>`) out of `text` in one linear pass:
  * an open tag with no close tag after it ends the scan, so a packet of
  * thousands of unclosed starts cannot make it slow.
+ * @param {string} text
+ * @param {string} tag
  */
 function removeElements(text, tag) {
   const open = `<${tag}`;
@@ -329,14 +394,20 @@ function removeElements(text, tag) {
   return from === 0 ? text : out + text.slice(from);
 }
 
-/** `text` without its XMP thumbnails (`xmp:Thumbnails`, and `xmpGImg:image` such as in `xmpTPg` page info). */
+/**
+ * `text` without its XMP thumbnails (`xmp:Thumbnails`, and `xmpGImg:image` such as in `xmpTPg` page info).
+ * @param {string} text
+ */
 export function removeXmpThumbnails(text) {
   let result = text;
   for (const tag of THUMBNAIL_TAGS) if (result.includes(`<${tag}`)) result = removeElements(result, tag);
   return result;
 }
 
-/** Decodes an XMP packet: UTF-16 by its byte order mark, otherwise UTF-8. Null when it is neither. */
+/**
+ * Decodes an XMP packet: UTF-16 by its byte order mark, otherwise UTF-8. Null when it is neither.
+ * @param {Uint8Array} bytes
+ */
 function decodeXmp(bytes) {
   const label = bytes[0] === 0xFE && bytes[1] === 0xFF ? 'utf-16be' : bytes[0] === 0xFF && bytes[1] === 0xFE ? 'utf-16le' : 'utf-8';
   return safe(() => new TextDecoder(label, { fatal: true }).decode(bytes));
@@ -345,9 +416,11 @@ function decodeXmp(bytes) {
 /**
  * Cuts the `xmp:Thumbnails` element (pictures of the page as it was) out of
  * every XMP packet that is kept, writing a fresh uncompressed stream.
+ * @param {PDFDocument} doc
  */
 function stripXmpThumbnails(doc) {
   const ctx = doc.context;
+  /** @type {PDFDict[]} */
   const holders = [doc.catalog];
   for (const page of doc.getPages()) {
     holders.push(page.node);
@@ -356,7 +429,7 @@ function stripXmpThumbnails(doc) {
   for (const holder of holders) {
     const stream = resolve(ctx, holder.get(N('Metadata')));
     if (!(stream instanceof PDFStream)) continue;
-    const bytes = safe(() => (stream.dict.has(N('Filter')) ? decodePDFRawStream(stream).decode() : stream.getContents()));
+    const bytes = safe(() => (stream.dict.has(N('Filter')) ? decodePDFRawStream(/** @type {PDFRawStream} */ (stream)).decode() : stream.getContents()));
     const text = bytes && decodeXmp(bytes);
     if (!text || !/Thumbnails|xmpGImg/.test(text)) continue;
     const stripped = removeXmpThumbnails(text);
@@ -366,14 +439,23 @@ function stripXmpThumbnails(doc) {
   }
 }
 
-/** Removes the files whose detail ids are in `dropped` from the name tree, /AF and page comments. */
+/**
+ * Removes the files whose detail ids are in `dropped` from the name tree, /AF and page comments.
+ * @param {PDFDocument} doc
+ * @param {Set<string>} dropped
+ */
 function removeAttachments(doc, dropped) {
   const ctx = doc.context;
+  /**
+   * @param {number | undefined} pageIndex
+   * @param {string} name
+   */
   const goes = (pageIndex, name) => dropped.has(`attachment:${pageIndex ?? ''}:${name}`);
 
   const names = asDict(ctx, doc.catalog.get(N('Names')));
   if (names) {
     const tree = names.get(N('EmbeddedFiles'));
+    /** @type {Array<[PDFArray, number]>} */
     const drops = [];
     walkNameTree(ctx, tree, (pairs, i) => {
       if (goes(undefined, fileName(ctx, pairs.get(i + 1), textOf(pairs.get(i)) ?? 'attachment'))) drops.push([pairs, i]);
@@ -405,6 +487,10 @@ function removeAttachments(doc, dropped) {
  * True when an action is JavaScript and every action it chains to (`/Next`, a
  * dict or an array of dicts) is too. Anything else, a GoTo above all, can
  * reference a page, and a page of the source must never come along.
+ * @param {PDFContext} ctx
+ * @param {PDFObject | undefined} o
+ * @param {Set<PDFDict>} [seen]
+ * @returns {boolean}
  */
 function isJavaScriptOnly(ctx, o, seen = new Set()) {
   const d = asDict(ctx, o);
@@ -424,8 +510,8 @@ function isJavaScriptOnly(ctx, o, seen = new Set()) {
  * page: a `/Type /Page` or `/Pages` dict, an annotation, the catalog, or a
  * page's content stream. Copying such a value would drag the original page,
  * marks and all, into a new document.
- * @param {import('@cantoo/pdf-lib').PDFContext} ctx
- * @param {*} value
+ * @param {PDFContext} ctx
+ * @param {PDFObject | undefined} value
  */
 export function reachesPage(ctx, value) {
   return makePageReach(ctx)(value);
@@ -434,8 +520,8 @@ export function reachesPage(ctx, value) {
 /**
  * The same check as `reachesPage`, with the source's page contents and root
  * worked out once: build it once per document and call it per value.
- * @param {import('@cantoo/pdf-lib').PDFContext} ctx
- * @returns {(value: *) => boolean}
+ * @param {PDFContext} ctx
+ * @returns {(value: PDFObject | undefined) => boolean}
  */
 export function makePageReach(ctx) {
   const root = ctx.trailerInfo.Root && ctx.lookup(ctx.trailerInfo.Root);
@@ -443,7 +529,7 @@ export function makePageReach(ctx) {
   for (const [, o] of ctx.enumerateIndirectObjects()) {
     if (!(o instanceof PDFDict) || o.get(N('Type')) !== N('Page')) continue;
     const c = o.get(N('Contents'));
-    const list = resolve(ctx, c) instanceof PDFArray ? resolve(ctx, c) : null;
+    const list = resolve(ctx, c) instanceof PDFArray ? /** @type {PDFArray} */ (resolve(ctx, c)) : null;
     for (const item of list ? Array.from({ length: list.size() }, (_, i) => list.get(i)) : [c]) {
       const target = resolve(ctx, item);
       if (target) contents.add(target);
@@ -495,15 +581,18 @@ export function copyDocumentDetails(sourceDoc, targetDoc, options = {}) {
   // Everything copied passes here: a value that reaches a page is skipped
   // whole, and a stream is registered so it is set as a reference.
   const reaches = makePageReach(ctx);
+  /** @param {PDFObject | undefined} value */
   const safeToCopy = (value) => resolve(ctx, value) !== undefined && !reaches(value);
+  /** @param {PDFObject | undefined} value */
   const copyValue = (value) => {
-    const copied = copier.copy(resolve(ctx, value));
+    const copied = copier.copy(/** @type {PDFObject} */ (resolve(ctx, value)));
     return copied instanceof PDFStream ? tctx.register(copied) : copied;
   };
 
   const info = infoDict(sourceDoc);
   if (info) {
-    const targetInfo = targetDoc.getInfoDict();
+    // Private in pdf-lib's types only.
+    const targetInfo = /** @type {{ getInfoDict(): PDFDict }} */ (/** @type {unknown} */ (targetDoc)).getInfoDict();
     for (const [key, value] of info.entries()) if (safeToCopy(value)) targetInfo.set(key, copyValue(value));
   }
   // /PieceInfo is never copied: it can hold the app's copy of the original artwork.
@@ -530,6 +619,7 @@ export function copyDocumentDetails(sourceDoc, targetDoc, options = {}) {
     targetDoc.catalog.set(N('Names'), created);
     return created;
   };
+  /** @type {PDFObject[]} */
   const scripts = [];
   if (sourceNames) {
     walkNameTree(ctx, sourceNames.get(N('JavaScript')), (pairs, i) => {
@@ -544,12 +634,15 @@ export function copyDocumentDetails(sourceDoc, targetDoc, options = {}) {
   // File specifications are copied as they are, bytes included. pdf-lib's own
   // `attach()` embeds lazily at save, after the edits would have run.
   // A spec that is missing, not a dict, or reaches a page is skipped (null).
+  /** @param {PDFObject | undefined} spec */
   const copySpec = (spec) => {
     if (!asDict(ctx, spec) || reaches(spec)) return null;
-    const copied = copier.copy(spec);
+    const copied = copier.copy(/** @type {PDFObject} */ (spec));
     return copied instanceof PDFRef ? copied : tctx.register(copied);
   };
+  /** @type {PDFObject[]} */
   const entries = [];
+  /** @type {PDFRef[]} */
   const specs = [];
   if (sourceNames) {
     walkNameTree(ctx, sourceNames.get(N('EmbeddedFiles')), (pairs, i) => {
@@ -568,7 +661,7 @@ export function copyDocumentDetails(sourceDoc, targetDoc, options = {}) {
   if (flattened.size > 0) {
     for (const a of fileAttachmentAnnots(sourceDoc)) {
       if (!flattened.has(a.pageIndex) || isDelete(options.edits?.[`attachment:${a.pageIndex}:${a.name}`])) continue;
-      const annot = asDict(ctx, a.annots.get(a.index));
+      const annot = /** @type {PDFDict} */ (asDict(ctx, a.annots.get(a.index)));
       const spec = copySpec(annot.get(N('FS')));
       if (!spec) continue;
       entries.push(PDFString.of(a.name), spec);

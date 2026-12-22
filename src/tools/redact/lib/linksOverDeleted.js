@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Decides which Link annotations should go with the PDF objects Delete just
  * removed. A tracking footer is often its own image *and* a Link annotation
@@ -25,7 +26,10 @@ function normalizeRect([x1, y1, x2, y2]) {
   };
 }
 
-/** Area of the overlap between two `{x, y, width, height}` boxes, or 0 when they don't touch. */
+/** Area of the overlap between two `{x, y, width, height}` boxes, or 0 when they don't touch.
+ * @param {{x: number, y: number, width: number, height: number}} a
+ * @param {{x: number, y: number, width: number, height: number}} b
+ */
 function overlapArea(a, b) {
   const width = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
   const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
@@ -45,6 +49,7 @@ function overlapArea(a, b) {
  * @returns {number[]} indexes into `linkRects` to drop
  */
 export function linksOverDeleted(linkRects, deletedBoxes) {
+  /** @type {number[]} */
   const dropped = [];
 
   linkRects.forEach((rect, index) => {

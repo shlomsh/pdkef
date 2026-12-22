@@ -1,3 +1,4 @@
+// @ts-check
 import { PDFDocument, PDFName, PDFArray, PDFDict, PDFRef, PDFStream, decodePDFRawStream } from '@cantoo/pdf-lib';
 import { extractPageObjects, getPageContentBytes, ContentStreamDecodeError } from '#editor/adapters/pdf/pdfObjects.js';
 import { tokenize } from '#editor/adapters/pdf/contentStream.js';
@@ -8,6 +9,25 @@ import { linksOverDeleted } from './linksOverDeleted.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { savePace } from '#lib/pdf/pdfLibPace.ts';
+
+/**
+ * @typedef {import('@cantoo/pdf-lib').PDFContext} PDFContext
+ * @typedef {import('@cantoo/pdf-lib').PDFPage} PDFPage
+ * @typedef {import('@cantoo/pdf-lib').PDFObject} PDFObject
+ * @typedef {import('#editor/adapters/pdf/contentStream.js').Box} Box
+ * @typedef {import('#editor/adapters/pdf/contentStreamWalk.js').PageObject} PageObject
+ * @typedef {PageObject & { id: string, rect: NonNullable<PageObject['rect']> }} ListedObject as the page walk returns it
+ */
+
+/** A byte range to cut from a page's content, or from a Form's when it has a `formPath`.
+ * @typedef {{ start: number, end: number, formPath?: string[], imageRef?: string, replacement?: string | Uint8Array, bbox?: Box }} Span
+ */
+/** @typedef {Span & { pageIndex: number }} Deletion */
+
+/** What a nested Form copy is taken from: the page's own resources, or an earlier copy.
+ * @typedef {{ resources: PDFDict, xobjects: PDFDict }} RootLevel
+ * @typedef {{ ref: PDFRef, dict: PDFDict, xobjects: PDFDict, bytes: Uint8Array, spans: Span[] }} CopyLevel
+ */
 
 /**
  * Removes chosen drawing operations from a PDF by rewriting the affected page
@@ -23,7 +43,7 @@ import { savePace } from '#lib/pdf/pdfLibPace.ts';
  * selectable, the file stays small, and nothing is re-encoded.
  *
  * @param {File|Blob|ArrayBuffer|Uint8Array} file source PDF
- * @param {Array<{pageIndex: number, start: number, end: number}>} deletions
+ * @param {Deletion[]} deletions
  *   byte spans as reported by `extractPageObjects` for that same page
  * @param {(progress: number) => void} [onProgress]
  * @param {{ finish?: (doc: PDFDocument) => void, details?: import('./documentTraces.js').DetailEdits, trace?: import('./exportTrace.ts').ExportTrace }} [options]
@@ -41,10 +61,11 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
   // PDK-176: before any page's /Contents is rewritten, since a hidden copy is matched to its page by the streams they share.
   dropHiddenPages(doc);
 
+  /** @type {Map<number, Deletion[]>} */
   const byPage = new Map();
   for (const deletion of deletions) {
     if (!byPage.has(deletion.pageIndex)) byPage.set(deletion.pageIndex, []);
-    byPage.get(deletion.pageIndex).push(deletion);
+    /** @type {Deletion[]} */ (byPage.get(deletion.pageIndex)).push(deletion);
   }
 
   const deletedImageRefs = new Set();
@@ -57,9 +78,11 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
     // splices a stream and its byte offsets stop matching `start`/`end`. A
     // deletion inside a Form XObject only matches an object of the same form
     // path: the same offsets mean something else in the page's own stream.
+    /** @type {Span[]} */
     const spans = [];
+    /** @type {Box[]} */
     const deletedBoxes = [];
-    for (const { found, spans: resolved } of resolveDeletions(page, pageIndex, byPage.get(pageIndex))) {
+    for (const { found, spans: resolved } of resolveDeletions(page, pageIndex, /** @type {Deletion[]} */ (byPage.get(pageIndex)))) {
       const bbox = found?.bbox ?? resolved[0].bbox;
       if (bbox) deletedBoxes.push(bbox);
       if (resolved[0].imageRef) deletedImageRefs.add(resolved[0].imageRef);
@@ -97,14 +120,17 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
  * them stay; a deletion saved when a whole `BT ... ET` was the unit matches a
  * block and is cut whole; anything else passes through as given.
  *
- * @returns {Array<{found?: object, spans: object[]}>} `found` is the matched unit or block
+ * @param {PDFPage} page
+ * @param {number} pageIndex
+ * @param {Span[]} deletions
+ * @returns {Array<{found: { bbox: Box, imageRefs?: string[] } | undefined, spans: Span[]}>} `found` is the matched unit or block
  */
 function resolveDeletions(page, pageIndex, deletions) {
   const { objects, blocks } = extractPageObjects(page, pageIndex);
   const stripped = new Set();
   return deletions.map((deletion) => {
     const key = formPathKey(deletion);
-    const same = (o) => o.start === deletion.start && o.end === deletion.end && formPathKey(o) === key;
+    const same = (/** @type {{ start: number, end: number, formPath?: string[] }} */ o) => o.start === deletion.start && o.end === deletion.end && formPathKey(o) === key;
     const unit = objects.find(same);
     const found = unit ?? blocks.find(same);
     const imageRef = deletion.imageRef ?? unit?.imageRef;
@@ -121,7 +147,10 @@ function resolveDeletions(page, pageIndex, deletions) {
   });
 }
 
-/** The `/XObject` dict of a resources dict, if it has one. */
+/** The `/XObject` dict of a resources dict, if it has one.
+ * @param {PDFContext} context
+ * @param {PDFDict | undefined} resources
+ */
 function xobjectDict(context, resources) {
   const found = context.lookup(resources?.get(PDFName.of('XObject')));
   return found instanceof PDFDict ? found : undefined;
@@ -133,7 +162,7 @@ function xobjectDict(context, resources) {
  * everything the form lists, not only what its content draws, because wrongly
  * keeping an image costs bytes while wrongly deleting one breaks a page.
  *
- * @param {import('@cantoo/pdf-lib').PDFContext} context
+ * @param {PDFContext} context
  * @param {PDFStream} form
  * @param {PDFDict|undefined} fallbackResources the page's, for a form with none
  * @param {Set<string>} drawn image ref tags
@@ -149,10 +178,17 @@ function collectFormImages(context, form, fallbackResources, drawn, seen) {
   for (const [, value] of xobjects.entries()) noteXObject(context, value, resources, drawn, seen);
 }
 
+/**
+ * @param {PDFContext} context
+ * @param {PDFObject} value
+ * @param {PDFDict | undefined} resources
+ * @param {Set<string>} drawn
+ * @param {Set<PDFStream>} seen
+ */
 function noteXObject(context, value, resources, drawn, seen) {
   const target = context.lookup(value);
   if (!(target instanceof PDFStream)) return;
-  const subtype = context.lookup(target.dict.get(PDFName.of('Subtype')))?.asString?.();
+  const subtype = /** @type {PDFName | undefined} */ (context.lookup(target.dict.get(PDFName.of('Subtype'))))?.asString?.();
   if (subtype === '/Image') {
     if (value instanceof PDFRef) drawn.add(value.tag);
   } else if (subtype === '/Form') {
@@ -273,8 +309,8 @@ function removeUndrawnImages(doc, deletedImageRefs) {
  * gone from `/Annots`.
  *
  * @param {PDFDocument} doc
- * @param {import('@cantoo/pdf-lib').PDFPage} page
- * @param {Array<{x: number, y: number, width: number, height: number}>} deletedBoxes
+ * @param {PDFPage} page
+ * @param {Box[]} deletedBoxes
  */
 function removeLinksOverDeleted(doc, page, deletedBoxes) {
   if (deletedBoxes.length === 0) return;
@@ -284,13 +320,14 @@ function removeLinksOverDeleted(doc, page, deletedBoxes) {
   const annots = context.lookup(annotsRef);
   if (!(annots instanceof PDFArray)) return;
 
+  /** @type {Array<{ index: number, rect: [number, number, number, number], ref: PDFObject, annot: PDFDict }>} */
   const links = []; // { index, rect, ref }
   for (let index = 0; index < annots.size(); index += 1) {
     const ref = annots.get(index);
     const annot = context.lookup(ref);
     if (!(annot instanceof PDFDict)) continue;
-    if (context.lookup(annot.get(PDFName.of('Subtype')))?.asString?.() !== '/Link') continue;
-    const rect = context.lookup(annot.get(PDFName.of('Rect')))?.asRectangle?.();
+    if (/** @type {PDFName | undefined} */ (context.lookup(annot.get(PDFName.of('Subtype'))))?.asString?.() !== '/Link') continue;
+    const rect = /** @type {PDFArray | undefined} */ (context.lookup(annot.get(PDFName.of('Rect'))))?.asRectangle?.();
     if (!rect) continue;
     links.push({ index, rect: [rect.x, rect.y, rect.x + rect.width, rect.y + rect.height], ref, annot });
   }
@@ -338,8 +375,8 @@ function removeLinksOverDeleted(doc, page, deletedBoxes) {
  *
  * @param {PDFDocument} doc the document `page` belongs to (owns the context
  *   that the rewritten streams are registered against)
- * @param {import('@cantoo/pdf-lib').PDFPage} page
- * @param {Array<{start: number, end: number, formPath?: string[], imageRef?: string}>} spans
+ * @param {PDFPage} page
+ * @param {Span[]} spans
  * @param {Set<string>} [replacedForms] collects the ref tags of the original
  *   Forms a copy replaced and of the page's old `/Contents` streams, for
  *   `dropUnreachable` (RED-48)
@@ -363,6 +400,10 @@ export function rewritePageContent(doc, page, spans, replacedForms = new Set()) 
  * array, or a direct array of refs) to `candidates`, before the rewrite
  * replaces them: pdf-lib saves every registered object, so an old stream left
  * behind would still carry the deleted text (RED-48).
+ *
+ * @param {PDFContext} context
+ * @param {PDFPage} page
+ * @param {Set<string>} candidates
  */
 function noteOldContents(context, page, candidates) {
   const contents = page.node.get(PDFName.of('Contents'));
@@ -371,14 +412,18 @@ function noteOldContents(context, page, candidates) {
   if (array instanceof PDFArray) collectRefs(array, candidates);
 }
 
-const formPathKey = (item) => (item.formPath ?? []).join('>');
+const formPathKey = (/** @type {{ formPath?: string[] }} */ item) => (item.formPath ?? []).join('>');
 
-function refFromTag(tag) {
+function refFromTag(/** @type {string} */ tag) {
   const [objectNumber, generationNumber] = tag.split(' ').map(Number);
   return PDFRef.of(objectNumber, generationNumber);
 }
 
-/** A direct copy of a dict's entries, so editing it never touches the original. */
+/** A direct copy of a dict's entries, so editing it never touches the original.
+ * @param {PDFContext} context
+ * @param {PDFDict | undefined} dict
+ * @param {string[]} [skip]
+ */
 function cloneDict(context, dict, skip = []) {
   const copy = PDFDict.withContext(context);
   for (const [key, value] of dict?.entries() ?? []) {
@@ -391,6 +436,9 @@ function cloneDict(context, dict, skip = []) {
  * Gives an editing level its own `/Resources` and `/XObject` dicts, cloned
  * from the effective ones: the originals may be inherited from the Pages tree
  * or shared with other pages and forms.
+ *
+ * @param {PDFContext} context
+ * @param {PDFDict | undefined} effective
  */
 function openResources(context, effective) {
   const resources = cloneDict(context, effective);
@@ -404,23 +452,32 @@ function openResources(context, effective) {
  * (RED-29). Never edits a form in place: each form along a path is copied once
  * per page, the parent (the page, or the previous copy) is repointed at the
  * copy, and only the copy's content loses the span.
+ *
+ * @param {PDFDocument} doc
+ * @param {PDFPage} page
+ * @param {Span[]} spans
+ * @param {Set<string>} replacedForms
  */
 function rewriteFormContent(doc, page, spans, replacedForms) {
   const { context } = doc;
   const root = openResources(context, page.node.Resources());
   page.node.set(PDFName.of('Resources'), root.resources);
 
+  /** @type {Map<string, CopyLevel | undefined>} */
   const copies = new Map(); // path prefix -> editing level
+  /** @type {Map<string, Span[]>} */
   const groups = new Map(); // full path -> its spans
   for (const span of spans) {
     const key = formPathKey(span);
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(span);
+    /** @type {Span[]} */ (groups.get(key)).push(span);
   }
 
+  /** @type {Array<{ level: CopyLevel, group: Span[] }>} */
   const owners = [];
   for (const [, group] of groups) {
-    const path = group[0].formPath;
+    const path = /** @type {string[]} */ (group[0].formPath);
+    /** @type {RootLevel | CopyLevel | undefined} */
     let level = root;
     for (let i = 0; i < path.length && level; i += 1) {
       const prefix = path.slice(0, i + 1).join('>');
@@ -428,7 +485,7 @@ function rewriteFormContent(doc, page, spans, replacedForms) {
       level = copies.get(prefix);
     }
     // A path that does not resolve in this document offers nothing to delete.
-    if (level && level !== root) owners.push({ level, group });
+    if (level && level !== root) owners.push({ level: /** @type {CopyLevel} */ (level), group });
   }
 
   for (const { level, group } of owners) {
@@ -449,6 +506,12 @@ function rewriteFormContent(doc, page, spans, replacedForms) {
  * content, the original's dict without its filters) and repoints every name in
  * the parent that held the old ref. Returns undefined when nothing in the
  * parent names that form.
+ *
+ * @param {PDFContext} context
+ * @param {RootLevel | CopyLevel} parent
+ * @param {string} tag
+ * @param {Set<string>} replacedForms
+ * @returns {CopyLevel | undefined}
  */
 function copyForm(context, parent, tag, replacedForms) {
   const names = [];
@@ -461,18 +524,20 @@ function copyForm(context, parent, tag, replacedForms) {
   const dict = cloneDict(context, original.dict, ['/Filter', '/DecodeParms', '/Length', '/Resources']);
   const own = context.lookup(original.dict.get(PDFName.of('Resources')));
   // A form with no resources of its own draws with its parent's.
-  const { resources, xobjects } = openResources(context, own instanceof PDFDict ? own : parent.resources);
+  const { resources, xobjects } = openResources(context, own instanceof PDFDict ? own : /** @type {RootLevel} */ (parent).resources);
   dict.set(PDFName.of('Resources'), resources);
 
   const ref = context.nextRef();
   for (const key of names) parent.xobjects.set(key, ref);
   replacedForms.add(tag);
-  return { ref, dict, xobjects, bytes: decodePDFRawStream(original).decode(), spans: [] };
+  return { ref, dict, xobjects, bytes: decodePDFRawStream(/** @type {import('@cantoo/pdf-lib').PDFRawStream} */ (original)).decode(), spans: [] };
 }
 
 /**
  * Drops from an edited copy the names of images its content no longer draws,
  * so the whole-file sweep for undrawn images (RED-26) sees them as unused.
+ *
+ * @param {CopyLevel} level
  */
 function dropUndrawnNames(level) {
   const imageRefs = new Set(level.spans.map((span) => span.imageRef).filter(Boolean));
@@ -485,7 +550,9 @@ function dropUndrawnNames(level) {
   for (const key of names) level.xobjects.delete(key);
 }
 
-/** The XObject names a content stream draws with `Do`. */
+/** The XObject names a content stream draws with `Do`.
+ * @param {Uint8Array} bytes
+ */
 function drawnNames(bytes) {
   const names = new Set();
   let previous = null;
@@ -500,7 +567,10 @@ function drawnNames(bytes) {
   return names;
 }
 
-/** Every ref reachable from a direct object (dicts, arrays, stream dicts). */
+/** Every ref reachable from a direct object (dicts, arrays, stream dicts).
+ * @param {PDFObject | undefined} object
+ * @param {Set<string>} out
+ */
 function collectRefs(object, out) {
   if (object instanceof PDFRef) out.add(object.tag);
   else if (object instanceof PDFStream) collectRefs(object.dict, out);
@@ -551,6 +621,12 @@ export async function buildDeletePreviewPage(sourceDoc, pageIndex, spans) {
  * rewritten to the copied page's by walking both trees in step, matching forms
  * by the name the parent draws them under. A span whose path does not resolve
  * is dropped.
+ *
+ * @param {PDFDocument} sourceDoc
+ * @param {PDFPage} sourcePage
+ * @param {PDFDocument} previewDoc
+ * @param {PDFPage} copiedPage
+ * @param {Span[]} spans
  */
 function translateFormPaths(sourceDoc, sourcePage, previewDoc, copiedPage, spans) {
   const translated = [];
@@ -572,10 +648,10 @@ function translateFormPaths(sourceDoc, sourcePage, previewDoc, copiedPage, spans
         break;
       }
       path.push(copied.tag);
-      const sourceForm = sourceDoc.context.lookup(sourceXObjects.get(key));
+      const sourceForm = sourceDoc.context.lookup(/** @type {PDFDict} */ (sourceXObjects).get(/** @type {PDFName} */ (key)));
       const previewForm = previewDoc.context.lookup(copied);
-      const sourceOwn = sourceDoc.context.lookup(sourceForm?.dict?.get(PDFName.of('Resources')));
-      const previewOwn = previewDoc.context.lookup(previewForm?.dict?.get(PDFName.of('Resources')));
+      const sourceOwn = sourceDoc.context.lookup(/** @type {PDFStream | undefined} */ (sourceForm)?.dict?.get(PDFName.of('Resources')));
+      const previewOwn = previewDoc.context.lookup(/** @type {PDFStream | undefined} */ (previewForm)?.dict?.get(PDFName.of('Resources')));
       if (sourceOwn instanceof PDFDict) sourceResources = sourceOwn;
       if (previewOwn instanceof PDFDict) previewResources = previewOwn;
     }
@@ -648,15 +724,16 @@ export function spliceOut(bytes, ranges) {
  * of this feature follows.
  *
  * @param {File|Blob|ArrayBuffer|Uint8Array} file
- * @returns {Promise<Array>} objects carrying `rect` in page percentages
+ * @returns {Promise<ListedObject[]>} objects carrying `rect` in page percentages
  */
 export async function listDeletableObjects(file) {
   const { doc } = await openPdfDoc(file, { repair: true, report: false });
+  /** @type {ListedObject[]} */
   const all = [];
   for (let i = 0; i < doc.getPageCount(); i += 1) {
     try {
       const { objects } = extractPageObjects(doc.getPage(i), i);
-      all.push(...objects);
+      all.push(.../** @type {ListedObject[]} */ (objects));
     } catch (err) {
       // expected: a damaged content stream is the person's file, not our bug; the page just offers nothing to click.
       if (err instanceof ContentStreamDecodeError) continue;
