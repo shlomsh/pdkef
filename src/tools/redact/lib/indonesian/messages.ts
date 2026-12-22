@@ -299,6 +299,11 @@ export const indonesianRedactMessages: RedactMessages = {
     remove: 'Hapus juga',
     removeAll: 'Hapus semuanya juga',
   },
+  look: {
+    one: '1 temuan perlu dilihat',
+    many: '{count} temuan perlu dilihat',
+    show: 'Tunjukkan',
+  },
   deleted: {
     summary: '{what} dihapus',
     and: '{head} dan {last}',

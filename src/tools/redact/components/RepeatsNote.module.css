@@ -15,8 +15,8 @@
   overflow-wrap: anywhere;
 }
 
-/* 44px target on touch (docs/ux-design-guidelines.md, 8). */
-.hide {
+/* The message's quiet button, here and beside what the check found (RedactDoneStrip). 44px target on touch (docs/ux-design-guidelines.md, 8). */
+.quiet {
   min-block-size: 2.75rem;
   padding: 0 1.1rem;
   font: inherit;

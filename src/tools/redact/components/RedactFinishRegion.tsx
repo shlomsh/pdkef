@@ -46,7 +46,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
         handoffBusy={exp.handoffBusy}
         handoffFailed={state.finish.handoffFailed}
         picture={exp.picture}
-        rating={finish.showStrip ? null : rating}
+        rating={rating}
         hold={hold}
       >
         {/* Export error - recoverable, so it renders alongside the still-mounted
@@ -56,7 +56,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
             {errorDetail}
           </ErrorMessage>
         )}
-        <SavedFileCheck state={savedCheck.state} onSearch={savedCheck.search} onCover={details.coverFromCheck} onRemove={details.removeFromCheck} removing={state.finish.removing} note={state.finish.removedNote} detailsChanged={changesPieces(rows, state.edits.details, t)} detailsSurvived={savedCheck.detailsSurvived} onReviewDetails={details.openDetails} />
+        <SavedFileCheck state={savedCheck.state} onSearch={savedCheck.search} onCover={details.coverFromCheck} onRemove={details.removeFromCheck} removing={state.finish.removing} note={state.finish.removedNote} detailsChanged={changesPieces(rows, state.edits.details, t)} detailsSurvived={savedCheck.detailsSurvived} onReviewDetails={details.openDetails} sectionRef={finish.checkRef} />
       </RedactFinish>
       <RedactPicturesDialog open={state.finish.picturesOffer !== null} onConfirm={exp.acceptPictures} onCancel={exp.declinePictures} />
     </>

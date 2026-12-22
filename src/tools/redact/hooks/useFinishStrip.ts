@@ -5,10 +5,10 @@ import type { SavedExport } from '../state/redactState.ts';
 /**
  * RED-66: the toolbar Download finishes where the person is looking. It asks
  * for the strip under the sticky toolbar; the strip shows once the save lands,
- * stays up through a re-export (Download again, Remove it) so the rating ask in
- * it is not lost, and goes with the next edit (which ends the 'saved' phase), a
- * failed save or the close button. The toolbar button says "Saved" for a moment
- * after each of its own clicks lands, never after a save started elsewhere.
+ * is back with the new copy after a re-export (Download again, Remove it), and
+ * goes with the next edit (which ends the 'saved' phase), a failed save or the
+ * close button. The toolbar button says "Saved" for a moment after each of its
+ * own clicks lands, never after a save started elsewhere.
  */
 export default function useFinishStrip(finishPhase: FinishPhase, exportedForHandoff: SavedExport | null) {
   const [stripOpen, setStripOpen] = useState(false);
@@ -16,7 +16,7 @@ export default function useFinishStrip(finishPhase: FinishPhase, exportedForHand
   const [downloadConfirmed, setDownloadConfirmed] = useState(false);
   const confirmedSaveRef = useRef(0);
   // PDK-179: a held copy shows its hold in the strip; the wait before it (making, checking) shows the status line.
-  const showStrip = stripOpen && (finishPhase === 'saved' || finishPhase === 'held' || (finishPhase === 'exporting' && exportedForHandoff !== null));
+  const showStrip = stripOpen && (finishPhase === 'saved' || finishPhase === 'held');
   // PDK-179: Fix it edits the document, which closes the strip; the strip follows the fix and comes
   // back with what it ends in, the fixed copy saved or held again.
   const followingFixRef = useRef(false);

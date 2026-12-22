@@ -64,11 +64,20 @@ interface Repeat {
   pages: number[];
 }
 
-/** The repeats to tell about once a copy is saved: none for a held copy, whose hold already lists everything. */
-export function repeatsInSight(checked: CheckOutcome, detailsSurvived: number): Repeat[] {
+/** What the repeats tell about, by word: nothing for a held copy, whose hold already lists everything. */
+function toldResults(checked: CheckOutcome, detailsSurvived: number) {
   if (holdReasons(checked, detailsSurvived).length > 0) return [];
-  return unseenOnly(checked).results.flatMap(({ term, findings }) => {
-    const pages = [...new Set(findings.filter(canCover).map(({ pageIndex }) => pageIndex))].sort((a, b) => a - b);
+  return unseenOnly(checked).results.map(({ term, findings }) => ({ term, findings: findings.filter(canCover) }));
+}
+
+/** PDK-185: the findings themselves, for the line that counts the rest. */
+export const toldFindings = (checked: CheckOutcome, detailsSurvived: number): ReadonlySet<Finding> =>
+  new Set(toldResults(checked, detailsSurvived).flatMap(({ findings }) => findings));
+
+/** The repeats to tell about once a copy is saved. */
+export function repeatsInSight(checked: CheckOutcome, detailsSurvived: number): Repeat[] {
+  return toldResults(checked, detailsSurvived).flatMap(({ term, findings }) => {
+    const pages = [...new Set(findings.map(({ pageIndex }) => pageIndex))].sort((a, b) => a - b);
     return pages.length > 0 ? [{ label: term.label, pages }] : [];
   });
 }

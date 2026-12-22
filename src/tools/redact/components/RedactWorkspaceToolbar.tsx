@@ -19,7 +19,7 @@ import DoneStrip from '#shell/DoneStrip.tsx';
 
 
 /** The toolbar with its find bar, brush controls and (once saved) the done strip slotted in. */
-export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, repeats = null, rating }: {
+export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, repeats = null }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -33,12 +33,13 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   hold?: ComponentChildren;
   /** PDK-204: the saved copy's repeats in plain sight (RepeatsNote), or null. */
   repeats?: ComponentChildren;
-  rating: ComponentChildren;
 }) {
   const t = useRedactMessages();
   const { activeStyle, toolLocked, activeColor, brush, eyedropping } = state.tool;
   const { undoAction } = state.edits;
-  const { showStrip } = finish;
+  const { showStrip, result } = finish;
+  // PDK-185: beside the check it points at, the message has nothing left to say.
+  const showMessage = showStrip && !finish.checkInView;
   // PDK-171: the percent lives outside the reducer; only this toolbar re-renders on it.
   const facts = { ...finish.finishFacts, progress: useExportProgress(exp.progress) };
   const { find, redactMatches } = findKit;
@@ -122,7 +123,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
           <DoneStrip label={t.checkLabel} closeLabel={t.doneStripClose} onClose={finish.closeStrip} data-redact-hold-strip>
             {hold}
           </DoneStrip>
-        ) : showStrip && (
+        ) : showMessage && (
           <RedactDoneStrip
             facts={facts}
             handoffBusy={exp.handoffBusy}
@@ -131,12 +132,12 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
             onClose={finish.closeStrip}
             picture={exp.picture}
             repeats={repeats}
-          >
-            {rating}
-          </RedactDoneStrip>
+            result={result}
+            onShowCheck={finish.showCheck}
+          />
         ),
         // PDK-204: on touch, an armed Blur or Whiteout must not hide what the person has to read.
-        stripFirst: showStrip && Boolean(hold || repeats),
+        stripFirst: hold ? showStrip : showMessage && Boolean(repeats || (result && result.kind !== 'clear')),
       }}
       peek={{ active: arming.peekAll, onChange: arming.setPeekAll }}
     />

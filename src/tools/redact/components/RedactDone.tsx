@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { FileInput, FileSignature, Shrink, type LucideIcon } from 'lucide-preact';
 import ExportHandoffs from '#shell/ExportHandoffs.tsx';
 import { formatFileSize } from '#lib/text/format.js';
@@ -17,8 +18,11 @@ const handoffFace = (t: RedactMessages) => ({
   'image-to-pdf': { label: t.makeItPdf, Icon: FileInput },
 } satisfies Record<RedactHandoffTarget, { label: string; Icon: LucideIcon }>);
 
-/** The saved result: what was saved, then the one line about pictures. Shared by the pinned strip and the bottom row. */
-export function DoneResult({ facts, live = true }: { facts: FinishFacts; live?: boolean }) {
+/**
+ * The saved result: what was saved, then the one line about pictures. Shared by the pinned strip and the bottom row.
+ * The strip puts what the check found between the two (PDK-185), and its own class on the second.
+ */
+export function DoneResult({ facts, live = true, pagesClass, children }: { facts: FinishFacts; live?: boolean; pagesClass?: string; children?: ComponentChildren }) {
   const t = useRedactMessages();
   if (facts.phase !== 'saved') return null;
   const status = finishStatusText(facts, t);
@@ -26,7 +30,8 @@ export function DoneResult({ facts, live = true }: { facts: FinishFacts; live?: 
   return (
     <div class={styles.result} data-redact-done-result>
       {status && <p class={styles.line} role={live ? 'status' : undefined}>{status}</p>}
-      {pages && <p class={styles.line}>{pages}</p>}
+      {children}
+      {pages && <p class={pagesClass ? `${styles.line} ${pagesClass}` : styles.line}>{pages}</p>}
     </div>
   );
 }

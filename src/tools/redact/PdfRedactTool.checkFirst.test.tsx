@@ -129,4 +129,48 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     await settleUntil('the fixed download', () => downloads.length === 1);
     expect(container.querySelector('[data-redact-hold]')).toBeNull();
   });
+
+  const said = () => query(container, '[aria-live="polite"]').textContent;
+  /** A press outside `act`, which would hold every render back to its end: how renders and effects interleave with the save is the subject. */
+  const press = (selector: string) => query(container, selector).click();
+  const inMessage = (selector: string) => query(container, `[data-redact-done-strip] ${selector}`);
+
+  it('a word left partly showing beside the box is one thing to look at, said once, and Show me goes to the check that lists it (PDK-185)', async () => {
+    // Over the start of "Secret" only; no other "Secret" in the file, so there is no repeat to tell about.
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [60, 300] }, 'Blackout', { lines: ['Secret Alpha'] });
+    await act(async () => { toolbarButton('Download')!.click(); });
+    await settleUntil('the download', () => downloads.length === 1);
+    expect(container.querySelector('[data-redact-hold]')).toBeNull();
+    expect(container.querySelector('[data-redact-repeats]')).toBeNull();
+    expect(inMessage('[data-redact-check-result]').textContent).toContain('1 thing to look at');
+    expect(said()).toBe('Saved. Download started. 1 thing to look at');
+
+    const check = query(container, '[data-saved-file-check]');
+    expect(query(check, '[data-check-term="Secret"]').textContent).toContain('Page 1: still visible in the picture.');
+    check.scrollIntoView = () => {};
+    await act(async () => { inMessage('[data-redact-show-check]').click(); });
+    expect(document.activeElement).toBe(check);
+  });
+
+  it('"Download anyway" says how many things the check lists, after the save is said (PDK-185)', async () => {
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', { lines: ['Secret Alpha', 'Secret Alpha'], title: 'Secret Alpha' });
+    await act(async () => { toolbarButton('Download')!.click(); });
+    await settleUntil('the hold', () => container.querySelector('[data-redact-hold]') !== null);
+    press('[data-redact-hold-anyway]');
+    await settleUntil('the message', () => said() === 'Saved. Download started. 2 things to look at');
+    // The title and the second line: the hold told both, and nothing else in the message does now.
+    expect(container.querySelector('[data-redact-repeats]')).toBeNull();
+    expect(inMessage('[data-redact-check-result]').textContent).toContain('2 things to look at');
+  });
+
+  it('Fix it says what it left for the person, after the save is said (PDK-185)', async () => {
+    // The title goes; the end of "Secret" beside the box stays on the person's screen, which Fix it leaves alone.
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [60, 300] }, 'Blackout', { lines: ['Secret Alpha'], title: 'Secret' });
+    await act(async () => { toolbarButton('Download')!.click(); });
+    await settleUntil('the hold', () => container.querySelector('[data-redact-hold]') !== null);
+    press('[data-redact-hold-fix]');
+    await settleUntil('the count, out loud', () => said()!.includes('1 thing to look at'));
+    expect(said()).toBe('Saved. Download started. 1 thing to look at');
+    expect(inMessage('[data-redact-check-result]').textContent).toContain('1 thing to look at');
+  });
 });

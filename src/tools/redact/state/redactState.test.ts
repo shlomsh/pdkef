@@ -501,13 +501,13 @@ describe('PDK-179: the check before the copy leaves', () => {
   });
 
   it('Fix it lets the held copy go, so nothing reads as saved while the fix makes a new one', () => {
-    const s = run(checking(), { type: 'EXPORT_HELD', action: 'download', announcement: 'h' }, { type: 'EXPORT_HOLD_RELEASED', discard: true });
+    const s = run(checking(), { type: 'EXPORT_HELD', action: 'download', announcement: 'h' }, { type: 'EXPORT_HOLD_RELEASED' });
     expect(s.finish).toMatchObject({ held: null, exportedForHandoff: null });
     expect(finishPhaseOf(s)).toBe('ready');
   });
 
   it('"Download anyway" keeps the held copy: it is the one that leaves', () => {
-    const s = run(checking(), { type: 'EXPORT_HELD', action: 'download', announcement: 'h' }, { type: 'EXPORT_HOLD_RELEASED' });
+    const s = run(checking(), { type: 'EXPORT_HELD', action: 'download', announcement: 'h' }, { type: 'EXPORT_DELIVERED', announcement: 'd' });
     expect(s.finish).toMatchObject({ held: null, exportedForHandoff: saved });
   });
 

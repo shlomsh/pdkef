@@ -124,7 +124,8 @@ function useExportHold(state: RedactState, dispatch: (action: RedactAction) => v
   /** The person's answer to a held copy. */
   const answerHold = (decision: HeldDecision) => {
     if (decision.kind === 'anyway' && state.finish.held === 'download') letGoRef.current = kept?.blob ?? null;
-    dispatch({ type: 'EXPORT_HOLD_RELEASED', discard: decision.kind === 'fix' });
+    // PDK-185: a copy let go as it is stays held until it has left (EXPORT_DELIVERED), so it reads as saved once, when the save says so.
+    if (decision.kind === 'fix') dispatch({ type: 'EXPORT_HOLD_RELEASED' });
     checkGate.decide(decision);
   };
   return { checkGate, reusable, downloadedAnyway, alreadyHeldFor, endedAtHoldRef, flaggedRef, answerHold };

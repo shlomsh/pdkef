@@ -21,11 +21,10 @@ describe('RedactDoneStrip', () => {
     document.body.appendChild(container);
     const onHandoff = vi.fn();
     const onClose = vi.fn();
+    const onShowCheck = vi.fn();
     act(() => render(
-      <RedactDoneStrip facts={f} handoffBusy={false} handoffFailed={false} onHandoff={onHandoff} onClose={onClose} {...over}>
-        <span data-rating>rate</span>
-      </RedactDoneStrip>, container));
-    return { onHandoff, onClose };
+      <RedactDoneStrip facts={f} handoffBusy={false} handoffFailed={false} onHandoff={onHandoff} onClose={onClose} onShowCheck={onShowCheck} {...over} />, container));
+    return { onHandoff, onClose, onShowCheck };
   }
   const byText = (t: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes(t))!;
 
@@ -58,10 +57,26 @@ describe('RedactDoneStrip', () => {
     expect(byText('Sign it').textContent).not.toContain('MB');
   });
 
-  it('puts the rating row after the chips', () => {
-    mount(facts());
-    const rating = container.querySelector('[data-rating]')!;
-    expect(byText('Sign it').compareDocumentPosition(rating) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  describe('what the check found (PDK-185)', () => {
+    const lines = () => Array.from(container.querySelectorAll('[data-redact-done-result] p'), (p) => p.textContent);
+
+    it('says it right under the Saved line, with a button that goes to the check', () => {
+      const { onShowCheck } = mount(facts({ picturePages: 1 }), { result: { kind: 'look', text: '2 things to look at' } });
+      expect(lines()).toEqual([expect.stringContaining('Saved redacted_x.pdf'), '2 things to look at', expect.stringContaining('1 of 2 pages')]);
+      act(() => byText('Show me').click());
+      expect(onShowCheck).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['clear', 'unchecked'] as const)('says a %s result with no button, since there is nothing listed to go to', (kind) => {
+      mount(facts({ picturePages: 1 }), { result: { kind, text: 'What the check says.' } });
+      expect(lines()[1]).toBe('What the check says.');
+      expect(byText('Show me')).toBeUndefined();
+    });
+
+    it('leaves the picture line alone when there is no result', () => {
+      mount(facts());
+      expect(lines()).toHaveLength(2);
+    });
   });
 
   it('hands off and closes', () => {
@@ -74,8 +89,9 @@ describe('RedactDoneStrip', () => {
   });
 
   it('does not announce the saved line itself, the bottom row and the tool do', () => {
-    mount(facts());
-    expect(container.querySelector('[data-redact-done-strip] [role="status"]')).toBeNull();
+    mount(facts(), { result: { kind: 'look', text: '1 thing to look at' } });
+    expect(container.querySelector('[data-redact-done-strip]')!.textContent).toContain('1 thing to look at');
+    expect(container.querySelector('[data-redact-done-strip] :is([role="status"], [role="alert"], [aria-live])')).toBeNull();
   });
 
   it('reports a failed hand-off', () => {

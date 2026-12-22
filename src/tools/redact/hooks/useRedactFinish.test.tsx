@@ -11,6 +11,9 @@ import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../../test/support/beaconRecorder.ts';
 import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
+import type { RedactDetails } from './useRedactDetails.ts';
+import type { SavedFileCheckState } from './useSavedFileCheck.ts';
+import type { Finding } from '../lib/check/types.ts';
 
 vi.mock('#lib/telemetry/analyticsSink.ts', { spy: true });
 
@@ -48,13 +51,21 @@ describe('useRedactFinish', () => {
     localStorage.clear();
   });
 
-  function mount(state: RedactState, outputFileName = 'redacted_doc.pdf') {
-    function Probe({ current }: { current: RedactState }) {
-      latest = useRedactFinish({ state: current, handleDownloadPdf, buildForDrive, outputFileName, repeats: null, setAnnouncement: () => {} });
+  /** What was announced, in order. */
+  const said: string[] = [];
+  beforeEach(() => { said.length = 0; });
+
+  type Found = { check?: SavedFileCheckState; repeats?: RedactDetails['repeats'] };
+  function mount(state: RedactState, outputFileName = 'redacted_doc.pdf', first: Found = {}) {
+    function Probe({ current, found: { check = { status: 'idle' }, repeats = null } }: { current: RedactState; found: Found }) {
+      latest = useRedactFinish({
+        state: current, handleDownloadPdf, buildForDrive, outputFileName, repeats,
+        savedCheck: { state: check, detailsSurvived: [] }, setAnnouncement: (message) => { said.push(message); },
+      });
       return null;
     }
-    const show = (current: RedactState) => act(() => render(<Probe current={current} />, root));
-    show(state);
+    const show = (current: RedactState, found: Found = {}) => act(() => render(<Probe current={current} found={found} />, root));
+    show(state, first);
     return show;
   }
 
@@ -103,9 +114,11 @@ describe('useRedactFinish', () => {
 
     show(stateWith([element], (state) => ({ ...saved(state), document: { ...state.document, status: 'redacting' } })));
     expect(latest.finishFacts.phase).toBe('exporting');
-    expect(latest.showStrip).toBe(true);
+    // PDK-185: the status line has the wait, as it does for a first save; the message is back with the new copy.
+    expect(latest.showStrip).toBe(false);
 
     show(stateWith([element], saved));
+    expect(latest.showStrip).toBe(true);
     act(() => latest.closeStrip());
     expect(latest.showStrip).toBe(false);
   });
@@ -150,6 +163,66 @@ describe('useRedactFinish', () => {
       show(stateWith([element]));
       show(stateWith([element], saved));
       expect(latest.showStrip).toBe(false);
+    });
+  });
+
+  describe('PDK-185: what the check found, for the Saved message and out loud', () => {
+    const element = box('a', 0);
+    const saved = (state: RedactState): RedactState => ({ ...state, finish: { ...state.finish, exportedForHandoff: { blob: new Blob(['x']), name: 'out.pdf' } } });
+    const delivered = (state: RedactState): RedactState => ({ ...saved(state), view: { ...state.view, announcement: 'Saved.' } });
+    const exporting = (state: RedactState): RedactState => ({ ...saved(state), document: { ...state.document, status: 'redacting' } });
+    const inTitle: Finding = { kind: 'in-place', place: 'title', text: 'Dana', placeIndex: 0 };
+    const checked = (findings: Finding[], typed: Finding[] = []): SavedFileCheckState => ({
+      status: 'done',
+      typed: typed.map((finding) => ({ term: { label: 'Levi', source: 'typed', finder: () => [] }, findings: [finding] })),
+      outcome: {
+        results: [{ term: { label: 'Dana', source: 'covered', finder: () => [] }, findings }],
+        unsolidPages: [], structure: { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] },
+        context: { original: [], boxes: [], saved: { pages: [{}, {}], places: [], picturePages: [0] } },
+      },
+    } as unknown as SavedFileCheckState);
+    const repeats = { found: [{ label: 'Bakery', pages: [1] }], hide: 'cover' as const };
+
+    it('has a result only once the copy is saved', () => {
+      const show = mount(stateWith([element], exporting), undefined, { check: checked([inTitle]) });
+      expect(latest.result).toBeNull();
+      show(stateWith([element], saved), { check: checked([inTitle]) });
+      expect(latest.result).toEqual({ kind: 'look', text: '1 thing to look at' });
+    });
+
+    it('says it once for each saved copy, after what the save said', () => {
+      const show = mount(stateWith([element], exporting));
+      expect(said).toEqual([]);
+      show(stateWith([element], delivered), { check: checked([inTitle]) });
+      expect(said).toEqual(['Saved. 1 thing to look at']);
+      // Their own search in the check, and closing the message, are not a new copy.
+      show(stateWith([element], delivered), { check: checked([inTitle], [inTitle]) });
+      act(() => latest.closeStrip());
+      expect(said).toHaveLength(1);
+      show(stateWith([element], exporting));
+      show(stateWith([element], delivered), { check: checked([inTitle]) });
+      expect(said).toHaveLength(2);
+    });
+
+    it('is quiet when the check found nothing or did not run: the message and the check say that', () => {
+      const show = mount(stateWith([element], exporting));
+      show(stateWith([element], saved), { check: checked([]) });
+      expect(latest.result?.kind).toBe('clear');
+      show(stateWith([element], exporting));
+      show(stateWith([element], saved), { check: { status: 'failed' } });
+      expect(latest.result?.kind).toBe('unchecked');
+      expect(said).toEqual([]);
+    });
+
+    it('says the repeats and the rest in one go, and only the repeats open the message by themselves', () => {
+      const show = mount(stateWith([element], exporting));
+      show(stateWith([element], saved), { check: checked([inTitle]) });
+      expect(latest.showStrip).toBe(false);
+      show(stateWith([element], exporting));
+      said.length = 0;
+      show(stateWith([element], delivered), { check: checked([inTitle]), repeats });
+      expect(said).toEqual(['Saved. “Bakery” is also on page 2. 1 thing to look at']);
+      expect(latest.showStrip).toBe(true);
     });
   });
 

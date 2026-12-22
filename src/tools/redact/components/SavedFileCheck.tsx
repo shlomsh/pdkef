@@ -14,7 +14,7 @@ import {
   structureNotes,
 } from '../lib/check/checkCopy.ts';
 import type { InPlaceFinding } from '../lib/check/checkCopy.ts';
-import { checkView } from '../lib/check/checkView.ts';
+import { outcomeView } from '../lib/check/checkView.ts';
 import type { CheckTerm } from '../lib/check/types.ts';
 import type { SavedFileCheckState } from '../hooks/useSavedFileCheck.ts';
 
@@ -51,6 +51,7 @@ export default function SavedFileCheck({
   detailsChanged = [],
   detailsSurvived = [],
   onReviewDetails,
+  sectionRef,
 }: {
   state: SavedFileCheckState;
   onSearch: (text: string) => void;
@@ -65,6 +66,8 @@ export default function SavedFileCheck({
   /** RED-59: labels of edited details that are still in the saved file. */
   detailsSurvived?: readonly string[];
   onReviewDetails?: () => void;
+  /** PDK-185: where the Saved message's "Show me" goes, and what it watches to step aside. */
+  sectionRef?: (section: HTMLElement | null) => void;
 }) {
   const t = useRedactMessages();
   const [query, setQuery] = useState('');
@@ -82,22 +85,12 @@ export default function SavedFileCheck({
   }
 
   const { outcome, typed } = state;
-  const { saved, original } = outcome.context;
-  const view = checkView({
-    results: outcome.results,
-    typed,
-    pageCount: saved.pages?.length || original.length,
-    picturePages: saved.picturePages,
-    unsolidPages: outcome.unsolidPages,
-    structure: outcome.structure,
-    detailsSurvived: detailsSurvived.length,
-    hasNote: Boolean(note),
-  }, t);
+  const view = outcomeView(outcome, { typed, detailsSurvived: detailsSurvived.length, hasNote: Boolean(note) }, t);
   const unsolid = unsolidNote(outcome.unsolidPages, t);
   const shape = structureNotes(outcome.structure, t);
 
   return (
-    <section className={styles.check} aria-label={t.checkLabel} data-saved-file-check>
+    <section ref={sectionRef} tabIndex={-1} className={styles.check} aria-label={t.checkLabel} data-saved-file-check>
       {unsolid && <p className={styles.danger} role="alert">{unsolid}</p>}
       {shape.map((line) => <p key={line} className={styles.danger} role="alert" data-check-structure>{line}</p>)}
       {note && <p className={styles.note} role="status" data-check-removed>{note}</p>}

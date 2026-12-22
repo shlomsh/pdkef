@@ -106,7 +106,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={editor.arming}
             editing={editor.editing} findKit={overrideFind ? overrideFind(editor.findKit) : editor.findKit}
-            exp={exp} finish={finish} hold={hold} repeats={repeats} rating={<span data-rating />}
+            exp={exp} finish={finish} hold={hold} repeats={repeats}
           />
         </div>
       );
@@ -447,19 +447,19 @@ describe('RedactWorkspaceToolbar wiring', () => {
   });
 
   describe('done strip', () => {
-    const saved = () => makeFinish({ showStrip: true, finishFacts: staticFacts({ phase: 'saved', fileName: 'strip.pdf', fileSize: 2048 }) });
+    const saved = (over: Record<string, unknown> = {}) => makeFinish({ showStrip: true, finishFacts: staticFacts({ phase: 'saved', fileName: 'strip.pdf', fileSize: 2048 }), ...over });
+    const look = { kind: 'look', text: '1 thing to look at' };
 
     it('is absent until the finish hook shows it', () => {
       mount();
       expect(q('[data-redact-done-strip]')).toBeNull();
     });
 
-    it('carries the saved facts, the rating slot, and closes through the finish hook', () => {
+    it('carries the saved facts, and closes through the finish hook', () => {
       const finish = saved();
       mount({ finish });
       const strip = q('[data-redact-done-strip]')!;
       expect(strip.textContent).toContain('strip.pdf');
-      expect(strip.querySelector('[data-rating]')).not.toBeNull();
       click(strip.querySelector('button[aria-label="Close"]')!);
       expect(finish.closeStrip).toHaveBeenCalledTimes(1);
     });
@@ -510,6 +510,37 @@ describe('RedactWorkspaceToolbar wiring', () => {
       click(toolButton('Blur'));
       expect(q('[data-redact-done-strip]')!.textContent).toContain('also on page 1');
       expect(q('[data-brush-controls]')).toBeNull();
+    });
+
+    it('says what the check found and goes there (PDK-185)', () => {
+      const showCheck = vi.fn();
+      mount({ finish: saved({ result: look, showCheck }) });
+      expect(q('[data-redact-done-strip]')!.textContent).toContain('1 thing to look at');
+      click(Array.from(root.querySelectorAll('[data-redact-done-strip] button')).find((b) => b.textContent === 'Show me')!);
+      expect(showCheck).toHaveBeenCalledTimes(1);
+    });
+
+    it('is gone while the check it points at is on screen, with the status line still silent; a hold stays (PDK-185)', () => {
+      mount({ finish: saved({ result: look, checkInView: true }) });
+      expect(q('[data-redact-done-strip]')).toBeNull();
+      expect(statusText()).not.toContain('strip.pdf');
+      act(() => render(null, root));
+      mount({ finish: makeFinish({ showStrip: true, checkInView: true, finishFacts: staticFacts({ phase: 'held' }) }), hold: <p>held copy</p> });
+      expect(q('[data-redact-hold-strip]')!.textContent).toContain('held copy');
+    });
+
+    it.each([['look', true], ['unchecked', true], ['clear', false]] as const)('a %s result stays over a hung brush row: %s (PDK-185)', (kind, stays) => {
+      mount({ coarse: true, finish: saved({ result: { kind, text: 'What the check says.' } }) });
+      click(toolButton('Blur'));
+      expect(q('[data-redact-done-strip]') !== null).toBe(stays);
+      expect(q('[data-brush-controls]') === null).toBe(stays);
+    });
+
+    it('gives the hung brush row its place back while the check is on screen and the message is not (PDK-185)', () => {
+      mount({ coarse: true, finish: saved({ result: look, checkInView: true }), repeats: <p>repeats</p> });
+      click(toolButton('Blur'));
+      expect(q('[data-redact-done-strip]')).toBeNull();
+      expect(q('[data-brush-controls]')).not.toBeNull();
     });
 
     it('once the strip is closed the brush row is back', () => {

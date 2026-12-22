@@ -83,9 +83,9 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
     state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, handleSavePdf: exp.handleSavePdf,
     checkGate: exp.checkGate, makeChecked: exp.makeChecked,
   });
-  const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, repeats: details.repeats, setAnnouncement });
-  // SEO-46's ask, mounted once: in the strip while it is open, else last in the
-  // bottom row. Two mounted copies would race for the one device-wide ask.
+  const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, repeats: details.repeats, savedCheck: details.savedCheck, setAnnouncement });
+  // SEO-46's ask, mounted once, last in the bottom row: it opens as a dialog over the page wherever the person is,
+  // and the message under the toolbar can come and go without taking it along (PDK-185).
   const rating = <RatingPrompt tool="redact" downloaded={finish.downloaded} />;
   // PDK-179: the copy the check held back, shown in the strip (toolbar Download) and in the finish row.
   const heldNow = heldCopy({ state, exp, details, followFix: finish.followFix });
@@ -131,7 +131,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
         >
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
-            editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} repeats={repeats} rating={rating}
+            editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} repeats={repeats}
           />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} />
           <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} hold={hold} rating={rating} />

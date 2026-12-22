@@ -1,0 +1,52 @@
+/* PDK-185: what Redact's message adds to the shared frame (#shell/DoneStrip.module.css). */
+
+/* What the check found: the words, and Show me beside them where there is room. */
+.found {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+}
+
+/* On top of the lines' own 0.25rem, so the button has the 0.75rem the message keeps between its parts. */
+.found[data-redact-check-result='look'] {
+  margin-block: 0.5rem;
+}
+
+/* Something to look at, in the weight of a repeat (RepeatsNote.module.css). */
+.look {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.said {
+  composes: line from './RedactDone.module.css';
+}
+
+.next {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+/* On a phone the message covers the page it asks the person to look at, so it keeps to the words that matter now. The
+   picture line and the next tools are in the finish row under the pages. The close button sits beside the text, not on
+   a row of its own; the class is doubled to outrank the shared frame whatever order the sheets load in. */
+@media (max-width: 39.99rem) {
+  .message.message {
+    padding-block-start: 0.75rem;
+    padding-inline-end: 3.25rem;
+  }
+
+  .pages,
+  .next {
+    display: none;
+  }
+
+  /* Last of its group here: what follows brings its own gap. */
+  .found[data-redact-check-result='look'] {
+    margin-block-end: 0;
+  }
+}

@@ -1,8 +1,12 @@
+import { useMemo } from 'preact/hooks';
 import { useSaveToDrive } from '#shell/pageWorkspace/useSaveToDrive.ts';
 import { useDownloaded } from '#shell/RatingPrompt.tsx';
 import { finishPhaseOf, type RedactState } from '../state/redactState.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import { checkResult } from '../lib/checkResult.ts';
 import type { FinishFacts, FinishPhase } from '../lib/finishState.ts';
 import { pictureTypeOf } from '../lib/pictureType.ts';
+import useCheckInView from './useCheckInView.ts';
 import useFinishStrip from './useFinishStrip.ts';
 import useTellRepeats from './useTellRepeats.ts';
 import type { RedactDetails } from './useRedactDetails.ts';
@@ -15,14 +19,16 @@ type StaticFinishFacts = Omit<FinishFacts, 'progress'>;
  * already exists. A page with any box is saved as a picture; a page with only
  * deletions keeps its text (applyPageEdits.js).
  */
-export default function useRedactFinish({ state, handleDownloadPdf, buildForDrive, outputFileName, repeats, setAnnouncement }: {
+export default function useRedactFinish({ state, handleDownloadPdf, buildForDrive, outputFileName, repeats, savedCheck, setAnnouncement }: {
   state: RedactState;
   outputFileName: string;
   handleDownloadPdf: () => void;
   repeats: RedactDetails['repeats'];
+  savedCheck: Pick<RedactDetails['savedCheck'], 'state' | 'detailsSurvived'>;
   setAnnouncement: (message: string) => void;
   buildForDrive: () => Promise<{ blob: Blob; fileName: string } | null>;
 }) {
+  const t = useRedactMessages();
   const { elements } = state.edits;
   const { file, numPages } = state.document;
   const { exportedForHandoff } = state.finish;
@@ -40,17 +46,23 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
 
   const finishStrip = useFinishStrip(finishPhase, exportedForHandoff);
   const { showStrip, downloadConfirmed, closeStrip } = finishStrip;
-  useTellRepeats({ repeats, announcement: state.view.announcement, setAnnouncement, openStrip: finishStrip.openStrip });
+  // PDK-185: the check's result for the message, for the copy that is saved and no other.
+  const saved = finishPhase === 'saved';
+  const survived = savedCheck.detailsSurvived.length;
+  const result = useMemo(() => (saved ? checkResult(savedCheck.state, survived, t) : null), [saved, savedCheck.state, survived, t]);
+  const check = useCheckInView();
+  useTellRepeats({ saved, repeats, result, announcement: state.view.announcement, setAnnouncement, openStrip: finishStrip.openStrip });
   const handleToolbarDownload = () => {
     finishStrip.startToolbarSave();
     handleDownloadPdf();
   };
-  // SEO-46's ask is mounted once by the island: in the strip while it is open, else last in the
-  // bottom row. Two mounted copies would race for the one device-wide ask.
   const downloaded = useDownloaded();
   const drive = useSaveToDrive({ tool: 'redact', build: buildForDrive, generation: state.edits.documentRevision, ready: elements.length > 0 && finishPhase !== 'exporting' && finishPhase !== 'checking' && finishPhase !== 'held' });
 
-  return { drive, finishFacts, showStrip, downloadConfirmed, closeStrip, followFix: finishStrip.followFix, handleToolbarDownload, downloaded };
+  return {
+    drive, finishFacts, showStrip, downloadConfirmed, closeStrip, followFix: finishStrip.followFix, handleToolbarDownload, downloaded,
+    result, checkRef: check.ref, checkInView: check.inView, showCheck: check.show,
+  };
 }
 
 export type RedactFinishState = ReturnType<typeof useRedactFinish>;

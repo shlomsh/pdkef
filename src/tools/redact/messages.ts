@@ -175,6 +175,8 @@ export interface RedactMessages {
   /* PDK-179: a copy the check held back before it left the page. */
   hold: HoldMessages;
   repeats: RepeatMessages;
+  /* PDK-185: the Saved message's line about what the check lists (checkResult.ts), and the button that goes there. */
+  look: { one: string; many: string; show: string };
   /* Deleted-object summaries and chips (deleteMarquee.ts, sameImage.ts, useDeleteTool.ts). */
   deleted: DeletedMessages;
   /* Box aria labels (boxKeys.ts). */
@@ -663,6 +665,11 @@ export const englishRedactMessages: RedactMessages = {
     coverAll: 'Cover them too',
     remove: 'Delete it too',
     removeAll: 'Delete them too',
+  },
+  look: {
+    one: '1 thing to look at',
+    many: '{count} things to look at',
+    show: 'Show me',
   },
   deleted: {
     summary: 'Deleted {what}',
