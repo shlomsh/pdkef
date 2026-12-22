@@ -80,9 +80,9 @@ npm run test:e2e:fonts    # the 25 font screening guards, unconditionally; CI na
   a description. Split half-blocked issues. Pre-Linear tickets: `git log -- backlog/tasks/<ID>.md`.
 - **Worktrees are the default, and they get cleaned up.** Do non-trivial work in its own `git worktree`
   on its own branch. Land it on `main` with a direct push, no PR — confirm with the user first, and
-  check `origin/main`'s tip right before pushing since it moves between sessions. After it's pushed,
-  ask the user before deleting anything, then delete the local worktree (`git worktree remove`) and the
-  branch, local and remote.
+  check `origin/main`'s tip right before pushing since it moves between sessions. Then watch that commit's
+  CI until it is green (if our change broke it, fix it) and clean up without asking: this session's dev
+  servers, leftover files, worktree and branch, local and remote. Never delete unpushed work.
 
 ## Architecture
 
