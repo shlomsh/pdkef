@@ -5,7 +5,7 @@ import * as fontkit from 'fontkit';
 import {
   PAGE_SIZE, DOCUMENT_META, TITLE, DATE, OPENING, DETAILS, PAY, NOTE, CLOSING, FOOTER, money,
 } from './practice-letter-content.mjs';
-import { createPracticeDocument, fontPath, renderPreview } from './practice-document-kit.mjs';
+import { createPracticeDocument, embedDrawing, fontPath } from './practice-document-kit.mjs';
 
 /**
  * Draws the practice letter (`practice-letter-content.mjs` says what it is) and its picture for the
@@ -20,9 +20,9 @@ import { createPracticeDocument, fontPath, renderPreview } from './practice-docu
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_PDF = path.resolve(here, '../public/images/redaction-guide/practice-letter.pdf');
-const OUTPUT_PREVIEW = path.resolve(here, '../public/images/redaction-guide/practice-letter-preview.webp');
-const PORTRAIT_PATH = path.resolve(here, './practice-letter-portrait.png');
-const PREVIEW = { width: 400, quality: 0.6 };
+const OUTPUT_PREVIEW = path.resolve(here, '../public/images/redaction-guide/practice-letter-preview.svg');
+/** The home page shows the letter down to its private note; the signature under it is most of the page's bytes. */
+const PICTURE_HEIGHT = 640;
 
 function drawOpening(pen) {
   pen.text(TITLE, pen.left, 128, { size: 22, bold: true });
@@ -79,7 +79,7 @@ function drawClosing(pen) {
   pen.text(CLOSING.role, pen.left, 743, { size: 9.5, role: 'muted' });
 }
 
-/** Builds the practice letter. No side effects. */
+/** Builds the practice letter and its picture. No side effects. */
 export async function buildPracticeLetter() {
   const { pdf, pen } = await createPracticeDocument({
     meta: DOCUMENT_META,
@@ -88,7 +88,7 @@ export async function buildPracticeLetter() {
     pageSize: PAGE_SIZE,
     margin: 52,
   });
-  const portrait = await pdf.embedPng(fs.readFileSync(PORTRAIT_PATH));
+  const portrait = await embedDrawing(pdf, 'practice-letter-portrait');
 
   pen.letterhead(44);
   pen.image(portrait, pen.right - 92, 44, 92, 115);
@@ -98,14 +98,13 @@ export async function buildPracticeLetter() {
   pen.note(NOTE, 550);
   drawClosing(pen);
   pen.footer(FOOTER);
-  return pdf.save({ updateFieldAppearances: false });
+  return { pdfBytes: await pdf.save({ updateFieldAppearances: false }), picture: pen.picture(PICTURE_HEIGHT) };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const pdfBytes = await buildPracticeLetter();
+  const { pdfBytes, picture } = await buildPracticeLetter();
   fs.writeFileSync(OUTPUT_PDF, pdfBytes);
-  const preview = await renderPreview(pdfBytes, PREVIEW);
-  fs.writeFileSync(OUTPUT_PREVIEW, preview);
+  fs.writeFileSync(OUTPUT_PREVIEW, picture);
   console.log(`Wrote ${OUTPUT_PDF} (${pdfBytes.length} bytes)`);
-  console.log(`Wrote ${OUTPUT_PREVIEW} (${preview.length} bytes)`);
+  console.log(`Wrote ${OUTPUT_PREVIEW} (${picture.length} bytes)`);
 }

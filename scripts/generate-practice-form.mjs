@@ -9,7 +9,7 @@ import {
   PAGE_SIZE, DOCUMENT_META, TITLE, SUBTITLE, SECTIONS, PICTURE, DECLARATION_TEXT, NOTE, FOOTER,
   FIELDS, fieldLayout,
 } from './practice-form-content.mjs';
-import { createPracticeDocument, renderPreview } from './practice-document-kit.mjs';
+import { createPracticeDocument, embedDrawing } from './practice-document-kit.mjs';
 
 /**
  * Renders the app's own practice form (SNG-10 v2) from `practice-form-content.mjs`'s layout, and
@@ -29,12 +29,10 @@ import { createPracticeDocument, renderPreview } from './practice-document-kit.m
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT_PDF = path.resolve(here, '../public/images/redaction-guide/sample.pdf');
-const OUTPUT_PREVIEW = path.resolve(here, '../public/images/redaction-guide/sample-preview.webp');
+const OUTPUT_PREVIEW = path.resolve(here, '../public/images/redaction-guide/sample-preview.svg');
 const OUTPUT_TRUTH = path.resolve(
   here, '../src/tools/sign/lib/fields/corpus/scoring/ground-truth/practice-form-page1.json',
 );
-const PICTURE_PATH = path.resolve(here, './practice-form-shopfront.png');
-const PREVIEW = { width: 400, quality: 0.6 };
 
 const round4 = (value) => +value.toFixed(4);
 
@@ -93,6 +91,7 @@ function drawField({ page, palette, pen }, field) {
   const { rect } = field;
   if (field.kind === 'comb') drawComb(page, palette, rect, field.cells);
   else drawInkRect(page, palette, rect);
+  pen.pictureField(rect, field.cells);
   if (field.kind === 'checkbox') pen.text(field.label, rect.x + rect.width + 8, rect.y + rect.height - 2);
   else pen.text(field.label, rect.x, rect.y - 4, label);
 }
@@ -135,7 +134,7 @@ function buildTruth(pdfBytes, pageWidth, pageHeight) {
   };
 }
 
-/** Builds the practice form and its ground truth. No side effects - see the module doc comment. */
+/** Builds the practice form, its ground truth and its picture. No side effects - see the module doc comment. */
 export async function buildPracticeForm() {
   const document = await createPracticeDocument({
     meta: DOCUMENT_META,
@@ -145,29 +144,28 @@ export async function buildPracticeForm() {
     margin: 48,
   });
   const { pdf, pen } = document;
-  const picture = await pdf.embedPng(fs.readFileSync(PICTURE_PATH));
+  const shopfront = await embedDrawing(pdf, 'practice-form-shopfront');
 
   pen.letterhead(36);
   pen.text(TITLE, pen.right, 53, { size: 18, bold: true, end: true });
   pen.text(SUBTITLE, pen.right, 67, { size: 9, role: 'muted', end: true });
   SECTIONS.forEach(({ heading, y }) => pen.sectionHeading(heading, y));
-  pen.image(picture, PICTURE.x, PICTURE.y, PICTURE.width, PICTURE.height);
+  pen.image(shopfront, PICTURE.x, PICTURE.y, PICTURE.width, PICTURE.height);
   FIELDS.forEach((field) => drawField(document, field));
   DECLARATION_TEXT.forEach((line, index) => pen.text(line, pen.left, 566 + index * 14, { size: 10 }));
   pen.note(NOTE, 694);
   pen.footer(FOOTER);
 
   const pdfBytes = await pdf.save({ updateFieldAppearances: false });
-  return { pdfBytes, truth: buildTruth(pdfBytes, ...PAGE_SIZE) };
+  return { pdfBytes, truth: buildTruth(pdfBytes, ...PAGE_SIZE), picture: pen.picture() };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { pdfBytes, truth } = await buildPracticeForm();
+  const { pdfBytes, truth, picture } = await buildPracticeForm();
   fs.writeFileSync(OUTPUT_PDF, pdfBytes);
   fs.writeFileSync(OUTPUT_TRUTH, `${JSON.stringify(truth, null, 1)}\n`);
-  const preview = await renderPreview(pdfBytes, PREVIEW);
-  fs.writeFileSync(OUTPUT_PREVIEW, preview);
+  fs.writeFileSync(OUTPUT_PREVIEW, picture);
   console.log(`Wrote ${OUTPUT_PDF} (${pdfBytes.length} bytes)`);
   console.log(`Wrote ${OUTPUT_TRUTH}`);
-  console.log(`Wrote ${OUTPUT_PREVIEW} (${preview.length} bytes)`);
+  console.log(`Wrote ${OUTPUT_PREVIEW} (${picture.length} bytes)`);
 }

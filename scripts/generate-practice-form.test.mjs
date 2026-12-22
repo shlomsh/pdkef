@@ -28,6 +28,11 @@ describe('generate-practice-form', () => {
     expect(sha256(pdfBytes)).toBe(sha256(committed));
   });
 
+  it('matches the committed picture', async () => {
+    const { picture } = await buildPracticeForm();
+    expect(picture).toBe(fs.readFileSync(path.resolve(path.dirname(SAMPLE_PDF), 'sample-preview.svg'), 'utf8'));
+  });
+
   it('matches the committed ground truth exactly', async () => {
     const { truth } = await buildPracticeForm();
     const committed = JSON.parse(fs.readFileSync(TRUTH_JSON, 'utf8'));

@@ -1,4 +1,3 @@
-import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,29 +76,57 @@ export function resolvePalette(cssText, tokens) {
   );
 }
 
-/** Draws in points from the page's top edge, with colours by role. */
+const escapeXml = (value) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const hexOf = (triple) => `#${triple.map((part) => Math.round(part * 255).toString(16).padStart(2, '0')).join('')}`;
+const short = (value) => +value.toFixed(2);
+
+/**
+ * Draws in points from the page's top edge, with colours by role. Every mark goes on the page and
+ * into `picture(height)`, the page, or its top `height` points, as an SVG for the site: sharp at any
+ * size, a few kilobytes, and never out of step with the document.
+ */
 function createPen(page, fonts, palette, [pageWidth, pageHeight], margin) {
   const left = margin;
   const right = pageWidth - margin;
   const color = (role) => rgb(...palette[role]);
+  const ink = (role) => hexOf(palette[role]);
+  const marks = [];
+  const mark = (top, svg) => marks.push({ top, svg });
   const text = (value, x, y, { size = 10.5, role = 'ink', bold = false, end = false } = {}) => {
     const font = bold ? fonts.bold : fonts.regular;
     page.drawText(value, {
       x: end ? x - font.widthOfTextAtSize(value, size) : x, y: pageHeight - y, size, font, color: color(role),
     });
+    mark(y, `<text x="${short(x)}" y="${short(y)}" font-size="${size}"${bold ? ' font-weight="700"' : ''}${end ? ' text-anchor="end"' : ''} fill="${ink(role)}">${escapeXml(value)}</text>`);
   };
-  const rule = (x0, x1, y, { role = 'rule', thickness = 0.6 } = {}) => page.drawLine({
-    start: { x: x0, y: pageHeight - y }, end: { x: x1, y: pageHeight - y }, thickness, color: color(role),
-  });
-  const box = (x, y, width, height, role) => page.drawRectangle({
-    x, y: pageHeight - y - height, width, height, color: color(role),
-  });
-  const shape = (svgPath, x, y, role, scale = 1) => page.drawSvgPath(svgPath, {
-    x, y: pageHeight - y, scale, color: color(role),
-  });
-  const image = (picture, x, y, width, height) => page.drawImage(picture, {
-    x, y: pageHeight - y - height, width, height,
-  });
+  const rule = (x0, x1, y, { role = 'rule', thickness = 0.6 } = {}) => {
+    page.drawLine({
+      start: { x: x0, y: pageHeight - y }, end: { x: x1, y: pageHeight - y }, thickness, color: color(role),
+    });
+    mark(y, `<path d="M${short(x0)} ${short(y)}H${short(x1)}" stroke="${ink(role)}" stroke-width="${thickness}"/>`);
+  };
+  const box = (x, y, width, height, role) => {
+    page.drawRectangle({ x, y: pageHeight - y - height, width, height, color: color(role) });
+    mark(y, `<path d="M${short(x)} ${short(y)}h${short(width)}v${short(height)}H${short(x)}z" fill="${ink(role)}"/>`);
+  };
+  const shape = (svgPath, x, y, role, scale = 1) => {
+    page.drawSvgPath(svgPath, { x, y: pageHeight - y, scale, color: color(role) });
+    mark(y, `<path transform="translate(${short(x)} ${short(y)}) scale(${+scale.toFixed(4)})" d="${svgPath}" fill="${ink(role)}"/>`);
+  };
+  /** `drawing` is a picture from `embedDrawing`: its PNG goes on the page, its SVG source into `picture()`. */
+  const image = (drawing, x, y, width, height) => {
+    page.drawImage(drawing.png, { x, y: pageHeight - y - height, width, height });
+    mark(y, drawing.svg.replace(/^<svg [^>]*(viewBox="[^"]*")[^>]*>/, `<svg x="${short(x)}" y="${short(y)}" width="${short(width)}" height="${short(height)}" $1>`));
+  };
+  /** An empty box to write in, `cells` wide, in `picture()` only: the form draws its own on the page (see there). */
+  const pictureField = ({ x, y, width, height }, cells = 1) => {
+    const dividers = Array.from({ length: cells - 1 }, (_, cell) => `M${short(x + ((cell + 1) * width) / cells)} ${short(y)}v${short(height)}`);
+    mark(y, `<path d="M${short(x)} ${short(y)}h${short(width)}v${short(height)}H${short(x)}z${dividers.join('')}" fill="${ink('soft')}" stroke="${ink('accent')}" stroke-width=".8"/>`);
+  };
+  const picture = (height = pageHeight) => {
+    const shown = marks.filter(({ top }) => top < height).map(({ svg }) => svg).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${pageWidth}" height="${height}" viewBox="0 0 ${pageWidth} ${height}" font-family="Arimo,Arial,Helvetica,sans-serif"><path d="M0 0h${pageWidth}v${height}H0z" fill="#fff"/>${shown}</svg>\n`;
+  };
   /** The lantern, the bakery's name and its line, 35 points tall from `y`. */
   const letterhead = (y) => {
     shape(LANTERN.body, left, y, 'accent');
@@ -125,7 +152,7 @@ function createPen(page, fonts, palette, [pageWidth, pageHeight], margin) {
     text(disclaimer, left, pageHeight - 27, { size: 8.5, role: 'muted' });
     text(source, right, pageHeight - 27, { size: 8.5, role: 'muted', end: true });
   };
-  return { left, right, text, rule, box, shape, image, letterhead, sectionHeading, note, footer };
+  return { left, right, text, rule, box, shape, image, pictureField, picture, letterhead, sectionHeading, note, footer };
 }
 
 /**
@@ -152,45 +179,11 @@ export async function createPracticeDocument({ meta, producer, date, pageSize, m
   return { pdf, page, palette, pen: createPen(page, fonts, palette, pageSize, margin) };
 }
 
-/**
- * The first page as a WebP `width` pixels wide, drawn by pdf.js in Playwright's Chromium: the same
- * renderer the tools use, and no extra dependency. A throwaway server hands the tab pdf.js and the
- * PDF, because an ES module import needs a real origin.
- */
-export async function renderPreview(pdfBytes, { width, quality }) {
-  const { chromium } = await import('@playwright/test');
-  const pdfjsDir = path.resolve(here, '../node_modules/pdfjs-dist');
-  const types = { '.mjs': 'text/javascript', '.pdf': 'application/pdf', '.html': 'text/html' };
-  const server = http.createServer((req, res) => {
-    const send = (type, body) => { res.writeHead(200, { 'Content-Type': type }); res.end(body); };
-    if (req.url === '/') return send(types['.html'], '<!doctype html><title>preview</title>');
-    if (req.url === '/page.pdf') return send(types['.pdf'], pdfBytes);
-    const file = path.join(pdfjsDir, path.normalize(req.url));
-    if (!file.startsWith(pdfjsDir) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
-    return send(types[path.extname(file)] ?? 'application/octet-stream', fs.readFileSync(file));
-  });
-  await new Promise((resolve) => { server.listen(0, resolve); });
-
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage();
-    await page.goto(`http://localhost:${server.address().port}/`);
-    const base64 = await page.evaluate(async (options) => {
-      const pdfjs = await import('/build/pdf.mjs');
-      pdfjs.GlobalWorkerOptions.workerSrc = '/build/pdf.worker.min.mjs';
-      const data = await (await fetch('/page.pdf')).arrayBuffer();
-      const doc = await pdfjs.getDocument({ data, standardFontDataUrl: '/standard_fonts/' }).promise;
-      const first = await doc.getPage(1);
-      const viewport = first.getViewport({ scale: options.width / first.getViewport({ scale: 1 }).width });
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(viewport.width);
-      canvas.height = Math.round(viewport.height);
-      await first.render({ canvas, viewport }).promise;
-      return canvas.toDataURL('image/webp', options.quality).split(',')[1];
-    }, { width, quality });
-    return Buffer.from(base64, 'base64');
-  } finally {
-    await browser.close();
-    server.close();
-  }
+/** `scripts/<name>.svg`, a drawing of ours, with the PNG made from it, which is what the page carries. */
+export async function embedDrawing(pdf, name) {
+  const read = (extension) => fs.readFileSync(path.resolve(here, `./${name}.${extension}`));
+  return {
+    png: await pdf.embedPng(read('png')),
+    svg: read('svg').toString().replace(/<!--.*?-->/gs, '').replace(/>\s+</g, '><').trim(),
+  };
 }
