@@ -22,7 +22,7 @@ export function sortByName(entries, direction = 'asc') {
 }
 
 // `entries` are { file, pdfCreationDate? } - pdfCreationDate is populated
-// lazily (see resolvePdfCreationDate in merge.js) once a file has been
+// lazily (see inspectPdf in merge.js) once a file has been
 // inspected; until then we fall back to filename / lastModified.
 export function sortByDate(entries, direction = 'asc') {
   const sorted = [...entries].sort((a, b) => {

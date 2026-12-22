@@ -129,22 +129,6 @@ export async function inspectPdf(file, fileIndex = 0) {
   };
 }
 
-// Reads the PDF's internal /CreationDate, if present and parseable. Used as
-// a secondary sort signal (see sort.js); never required. Kept as a thin
-// wrapper over inspectPdf() so the one "how do we read a creation date"
-// rule lives in one place, but this entry point's contract (resolve to
-// null, never reject) predates MergeFileError and several callers still
-// depend on it never throwing.
-export async function resolvePdfCreationDate(file) {
-  try {
-    const { creationDate } = await inspectPdf(file);
-    return creationDate;
-  } catch {
-    // expected: contract is resolve-null, a file with no readable date just sorts without one
-    return null;
-  }
-}
-
 async function yieldToEventLoop() {
   await new Promise((resolve) => setTimeout(resolve, 0));
 }

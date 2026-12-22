@@ -44,32 +44,3 @@ export function stripExif(bytes) {
   out.set(bytes.subarray(from), at);
   return out;
 }
-
-export function exifOrientation(bytes) {
-  const seg = exifSegments(bytes)[0];
-  if (!seg) return null;
-  const t = seg.payload + 6; // TIFF header
-  const end = seg.end;
-  if (t + 8 > end) return null;
-  const little = bytes[t] === 0x49 && bytes[t + 1] === 0x49;
-  if (!little && !(bytes[t] === 0x4d && bytes[t + 1] === 0x4d)) return null;
-  const u16 = (p) => (little ? bytes[p] | (bytes[p + 1] << 8) : (bytes[p] << 8) | bytes[p + 1]);
-  const u32 = (p) =>
-    little
-      ? (bytes[p] | (bytes[p + 1] << 8) | (bytes[p + 2] << 16) | (bytes[p + 3] << 24)) >>> 0
-      : ((bytes[p] << 24) | (bytes[p + 1] << 16) | (bytes[p + 2] << 8) | bytes[p + 3]) >>> 0;
-  if (u16(t + 2) !== 42) return null;
-  const ifd = t + u32(t + 4);
-  if (ifd + 2 > end) return null;
-  const count = u16(ifd);
-  for (let i = 0; i < count; i++) {
-    const e = ifd + 2 + i * 12;
-    if (e + 12 > end) return null;
-    if (u16(e) === 0x0112) {
-      if (u16(e + 2) !== 3 || u32(e + 4) < 1) return null;
-      const v = u16(e + 8);
-      return v >= 1 && v <= 8 ? v : null;
-    }
-  }
-  return null;
-}

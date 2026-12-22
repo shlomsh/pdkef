@@ -3,7 +3,7 @@ import path from 'path';
 import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument, PDFName, PDFString } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { MergeFileError, inspectPdf, mergePdfs, mergedFileName, resolvePdfCreationDate } from './merge.js';
+import { MergeFileError, inspectPdf, mergePdfs, mergedFileName } from './merge.js';
 import { reportableCause } from './reportableCause.ts';
 
 // The DEBT-75 cases (a PNG pdf-lib cannot decode) need the browser's decoder and run in src/test/cross-tool/pngRedraw.browser.test.ts.
@@ -123,7 +123,7 @@ describe('mergePdfs library integration with real fixtures', () => {
     expect(progressValues).toEqual([1 / 3, 2 / 3, 1]);
   });
 
-  it('resolvePdfCreationDate reads back a date the file actually has', async () => {
+  it('inspectPdf reads back a date the file actually has', async () => {
     const knownDate = new Date('2020-01-15T00:00:00.000Z');
     const doc = await PDFDocument.create();
     doc.addPage([100, 100]);
@@ -131,15 +131,8 @@ describe('mergePdfs library integration with real fixtures', () => {
     const bytes = await doc.save();
     const file = new File([bytes], 'dated.pdf', { type: 'application/pdf' });
 
-    const resolved = await resolvePdfCreationDate(file);
-    expect(resolved).toBe(knownDate.getTime());
-  });
-
-  it('resolvePdfCreationDate returns null rather than throwing for a file that is not a PDF at all', async () => {
-    const file = new File(['this is not a pdf'], 'garbage.pdf', { type: 'application/pdf' });
-
-    const resolved = await resolvePdfCreationDate(file);
-    expect(resolved).toBeNull();
+    const { creationDate } = await inspectPdf(file);
+    expect(creationDate).toBe(knownDate.getTime());
   });
 
   describe('MERGE-09 plan support', () => {

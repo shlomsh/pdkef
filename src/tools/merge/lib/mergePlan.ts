@@ -64,9 +64,8 @@ export function fileOrder(plan: PlanEntry[]): number[] {
 // True when every file's pages sit in one contiguous run - i.e. the plan
 // still looks like "file A's pages, then file B's pages, ..." rather than an
 // interleaving produced by dragging individual pages across file
-// boundaries. moveFileBlock (dragging a whole file's thumbnail strip) is
-// only meaningful while this holds; the UI uses it to decide whether
-// "reorder by file" controls still make sense.
+// boundaries. The UI uses it to decide whether "reorder by file" controls
+// still make sense.
 export function isGrouped(plan: PlanEntry[]): boolean {
   const startIndexOfFile = new Map<number, number>();
   const lastFileSeenAt = new Map<number, number>();
@@ -129,25 +128,6 @@ export function regroupPlan(plan: PlanEntry[], fileIds: number[]): PlanEntry[] {
     if (bucket) result.push(...bucket);
   }
   return result;
-}
-
-// Reorders whole file blocks (dragging a file's thumbnail strip among other
-// files), moving fileId's block to sit at file-order position toPosition.
-// Only meaningful when isGrouped(plan) is true; called on an ungrouped plan
-// it still produces a plan grouped by the new file order (each file's
-// entries collapse back into one block), since regroupPlan is what actually
-// does the work.
-export function moveFileBlock(plan: PlanEntry[], fileId: number, toPosition: number): PlanEntry[] {
-  const order = fileOrder(plan);
-  const fromPosition = order.indexOf(fileId);
-  if (fromPosition === -1) return [...plan];
-
-  const reordered = [...order];
-  reordered.splice(fromPosition, 1);
-  const clampedTo = clampIndex(toPosition, reordered.length);
-  reordered.splice(clampedTo, 0, fileId);
-
-  return regroupPlan(plan, reordered);
 }
 
 // Splices a run of new entries (typically a freshly planForFile()'d file)
