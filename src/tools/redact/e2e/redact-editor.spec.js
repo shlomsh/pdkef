@@ -506,13 +506,6 @@ test.describe('per-element touch targets (design-review findings #1 and #2)', ()
   });
 });
 
-// RED-03: "Repeat on every page" - a selected box copied onto every other
-// page at the same percentage position/size, in one undo step, and every
-// copy stays linked: editing one moves/resizes them all as one undo step.
-// repeatGroup.test.ts covers the pure placement/linking logic; this is
-// the one thing it cannot prove - that the rendered boxes on differently-scrolled real
-// pages really land at the same relative spot, and really move together,
-// once the browser lays pages out.
 // RED-02: find and redact. The finders, reading order and box arithmetic are
 // unit-tested under src/tools/redact/lib/find/; this proves what jsdom cannot:
 // pdf.js's real text positions land the highlight on the drawn words, and

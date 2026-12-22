@@ -56,7 +56,7 @@ test('every Redact toolbar label sits inside its button on every phone width', a
 
       const offenders = rows.filter((row) => row.hasText && (row.left < 0 || row.right < 0));
       const names = offenders.map((row) => `${row.label} (button ${row.width.toFixed(1)}px, overhang ${Math.max(-row.left, -row.right).toFixed(1)}px)`);
-      expect(names, `labels that overflow their button at ${width}px`).toEqual([]);
+      expect.soft(names, `labels that overflow their button at ${width}px`).toEqual([]);
     });
   }
 });

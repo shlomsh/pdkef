@@ -192,20 +192,20 @@ test('Redact restores a 77-page draft without visual or save churn, at every wid
       expect(visibleFollowups.length).toBeGreaterThan(0);
       expect(new Set(visibleFollowups.map((sample) => sample.top)).size).toBe(1);
       expect(trace.cls).toBeLessThanOrEqual(0.01);
+
+      // Restored work omits the newcomer tip, but selecting a tool immediately
+      // restores its contextual instruction and repeat-placement control. This
+      // belongs after the no-input trace: its intentional, input-associated row
+      // change is not part of the restore's visual-stability measurement.
+      const blackout = restored.getByRole('toolbar', { name: 'PDF redaction' })
+        .getByRole('button', { name: 'Blackout', exact: true });
+      await blackout.click();
+      await expect(restored.locator('[data-tool-shell] [role="status"]')
+        .getByText('Click and drag to draw a blackout box.', { exact: true })).toBeVisible();
+      // SIGN-27: the switch reads "Keep on" below 560px, "Keep Blackout on" above.
+      await expect(restored.getByRole('switch', { name: /^Keep (Blackout )?on$/ })).toHaveAttribute('aria-checked', 'false');
     });
   }
-
-  // Restored work omits the newcomer tip, but selecting a tool immediately
-  // restores its contextual instruction and repeat-placement control. This
-  // belongs after the no-input trace: its intentional, input-associated row
-  // change is not part of the restore's visual-stability measurement.
-  const blackout = restored.getByRole('toolbar', { name: 'PDF redaction' })
-    .getByRole('button', { name: 'Blackout', exact: true });
-  await blackout.click();
-  await expect(restored.locator('[data-tool-shell] [role="status"]')
-    .getByText('Click and drag to draw a blackout box.', { exact: true })).toBeVisible();
-  // SIGN-27: the switch reads "Keep on" below 560px, "Keep Blackout on" above.
-  await expect(restored.getByRole('switch', { name: /^Keep (Blackout )?on$/ })).toHaveAttribute('aria-checked', 'false');
 
   // A person making one new blackout has exactly the inverse behavior: one
   // dirty transition, one completed save, and precisely one revision bump.

@@ -213,6 +213,8 @@ describe('Redact editor page column', () => {
       pick('[data-editor-delete-scope-trigger]', '[data-editor-delete-find-set]');
 
       expect(els(m).map((el) => el.id)).toEqual(['c']);
+      act(() => { m.editor().editing.undoLast(); });
+      expect(els(m).map((el) => el.id).sort()).toEqual(['a', 'b', 'c']);
     });
 
     it('a picked colour makes the whiteout custom, and is offered as a recent colour', () => {
