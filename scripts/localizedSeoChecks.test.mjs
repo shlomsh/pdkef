@@ -40,15 +40,11 @@ function page({ path, lang = 'he', noindex = false, body = '', tool = true, appT
 
 const distPath = (sitePath) => `dist${sitePath}index.html`;
 
-function check(document, sitePath, { sitemap = [], built = {} } = {}) {
-  const builtCanonicals = new Map(Object.entries(built).map(([path, isNoindex]) => [`${SITE}${path}`, { isNoindex }]));
-  builtCanonicals.set(`${SITE}${sitePath}`, { isNoindex: Boolean(document.querySelector('meta[name="robots"]')) });
+function check(document, sitePath, { sitemap = [] } = {}) {
   return localizedPageProblems({
     relPath: distPath(sitePath),
     document,
     sitemapLocs: new Set(sitemap.map((path) => `${SITE}${path}`)),
-    builtCanonicals,
-    siteBase: SITE,
   });
 }
 

@@ -158,7 +158,10 @@ function bookSheet(rowsLeft: number, rowsRight: number): RgbaImage {
   };
   rows(rowsLeft, 70, 440, 12);
   rows(rowsRight, 560, 930, 0);
-  for (let y = 0; y < h; y += 1) data.fill(0, (y * w + 499) * 4, (y * w + 499) * 4 + 3), data.fill(0, (y * w + 501) * 4, (y * w + 501) * 4 + 3);
+  for (let y = 0; y < h; y += 1) {
+    data.fill(0, (y * w + 499) * 4, (y * w + 499) * 4 + 3);
+    data.fill(0, (y * w + 501) * 4, (y * w + 501) * 4 + 3);
+  }
   return { width: w, height: h, data };
 }
 

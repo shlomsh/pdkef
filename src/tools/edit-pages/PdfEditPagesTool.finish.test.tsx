@@ -100,7 +100,7 @@ describe('PdfEditPagesTool finish', () => {
     expect(share).not.toBeUndefined();
     await s.click(share as HTMLElement);
     await waitUntil(() => expect(installedShare?.share).toHaveBeenCalledTimes(1));
-    const [shared] = installedShare?.share.mock.calls[0] as unknown as [ShareData];
+    const [shared] = installedShare!.share.mock.calls[0] as unknown as [ShareData];
     expect(shared.files?.[0]?.name).toBe('document_modified.pdf');
 
     const stripCompress = Array.from(strip?.querySelectorAll('button') ?? []).find((button) => button.textContent?.includes('Compress'));

@@ -25,7 +25,6 @@ describe('addFileOutline', () => {
 
     const items = [];
     let currentRef = outlines.get(PDFName.of('First'));
-    let prevRef;
     while (currentRef) {
       const item = pdfDoc.context.lookup(currentRef);
       const dest = item.get(PDFName.of('Dest'));
@@ -36,7 +35,6 @@ describe('addFileOutline', () => {
         prev: item.get(PDFName.of('Prev')),
         next: item.get(PDFName.of('Next')),
       });
-      prevRef = currentRef;
       currentRef = item.get(PDFName.of('Next'));
     }
     return {

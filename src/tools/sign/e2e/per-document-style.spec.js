@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
-import { rgb } from '@cantoo/pdf-lib';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 
@@ -29,7 +28,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const PRACTICE_FORM = path.resolve(here, '..', '..', '..', '..', 'public', 'images', 'redaction-guide', 'sample.pdf');
 
 const RED = '#d8342b';
-const CREAM = '#f5f0dc';
 const DEFAULT_BLUE = '#1463ff';
 
 function pad2(n) { return String(n).padStart(2, '0'); }
@@ -114,17 +112,6 @@ async function clickOverlayAt(page, xRatio, yRatio) {
   await overlay.click({ position: { x: box.width * xRatio, y: box.height * yRatio } });
 }
 
-async function dragOverlay(page, startRatio, endRatio) {
-  const overlay = page.locator('[class*="page-overlay"]').first();
-  await overlay.scrollIntoViewIfNeeded();
-  const box = await overlay.boundingBox();
-  if (!box) throw new Error('PDF overlay has no bounding box');
-  await page.mouse.move(box.x + box.width * startRatio.x, box.y + box.height * startRatio.y);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width * endRatio.x, box.y + box.height * endRatio.y, { steps: 5 });
-  await page.mouse.up();
-}
-
 function activeElement(page) {
   return page.locator('[data-editor-element][data-editor-active]');
 }
@@ -182,19 +169,6 @@ async function addMarkAt(page, xRatio, yRatio) {
   return element;
 }
 
-async function addWhiteoutAt(page, startRatio, endRatio) {
-  await armTool(page, 'Whiteout');
-  await dragOverlay(page, startRatio, endRatio);
-  // A new whiteout's own toolbar is what identifies it (its colour control).
-  const element = page.locator('[data-editor-element]').filter({ has: page.getByTitle('Whiteout color', { exact: true }) }).last();
-  await expect(element).toBeVisible();
-  return element;
-}
-
-function whiteoutFill(element) {
-  return element.locator('> div:not([data-editor-actions])');
-}
-
 /** The date field's own format-cycling control (ElementToolbar.tsx): its
  * title always reads "Date format: {current text}. Click to change." */
 function dateFormatButton(element) {
@@ -222,20 +196,6 @@ async function setTextColor(element, hex) {
   await element.locator('button[title="Text color"]').click();
   await swatch(element.page(), hex).click();
 }
-async function setWhiteoutColorPreset(element, hex) {
-  await element.locator('button[title="Whiteout color"]').click();
-  await swatch(element.page(), hex).click();
-}
-/** No cream preset exists in ColorPicker.tsx's PRESET_COLORS (only black, red,
- * blue, green, navy and white) - this reaches through the same popover's native
- * `<input type=color>`, the other half of "the palette" widget, rather than
- * inventing a selector for a swatch that is not there. */
-async function setWhiteoutColorCustom(element, hex) {
-  await element.locator('button[title="Whiteout color"]').click();
-  const input = element.page().locator('[data-editor-color-menu] input[type="color"]');
-  await input.fill(hex);
-}
-
 async function fontSizePx(input) {
   return parseFloat(await input.evaluate((el) => getComputedStyle(el).fontSize));
 }

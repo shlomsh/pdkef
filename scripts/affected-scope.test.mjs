@@ -410,6 +410,7 @@ describe('deriveScope', () => {
       affected: ['tool-split', 'tool-compress'],
       roots: ROOTS,
     });
+    expect(scope.reason).toContain('tool-compress, tool-split');
   });
 
   it('an unowned file wins over a core-project match (rule order: unowned before core)', () => {
