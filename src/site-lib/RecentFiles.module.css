@@ -112,14 +112,15 @@
 }
 /* Someone with files of their own never sees the starter: savedFilesHint.ts has said so before the first
    paint. On a phone, where nothing else reserves the files' rows, their exact height is held instead: a
-   tile's padding and gaps (17px), its four lines of text (3.75rem), its thumbnail, and the gap between two rows. */
+   tile's padding and gaps (17px), its four lines of text (3.75rem) and its thumbnail, never under a tile's own minimum, and the gap
+   between two rows. */
 :global([data-saved-files]) .starting li { visibility: hidden; animation: none; }
 @media (max-width: 767px), (max-height: 560px) {
-  :global([data-saved-files]) .starting .list { --files-row: calc(17px + 3.75rem + clamp(62px, 9svh, 84px)); --starter-floor: var(--files-row); }
+  :global([data-saved-files]) .starting .list { --files-row: max(132px, 17px + 3.75rem + clamp(62px, 9svh, 84px)); --starter-floor: var(--files-row); }
   :global([data-saved-files='2']) .starting .list { --starter-floor: calc(2 * var(--files-row) + 16px); }
 }
 @media (max-height: 560px) {
-  :global([data-saved-files]) .starting .list { --files-row: calc(17px + 3.75rem + clamp(42px, 12svh, 64px)); }
+  :global([data-saved-files]) .starting .list { --files-row: max(100px, 17px + 3.75rem + clamp(42px, 12svh, 64px)); }
   :global([data-saved-files='2']) .starting .list { --starter-floor: calc(2 * var(--files-row) + 10px); }
 }
 @media (max-height: 560px) and (min-width: 700px) {

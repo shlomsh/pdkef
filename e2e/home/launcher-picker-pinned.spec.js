@@ -438,6 +438,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
       await page.route(/\.js(\?|$)/, async (route) => { await sampled; await route.continue(); });
       await page.goto('/', { waitUntil: 'commit' });
       await page.waitForFunction(() => window.__firstRects);
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${rootFont}px`);
       // The letter is for a first visit: shown and then swapped for the files, it read as a bug.
       await expect(page.locator('#home-files li img[src*="practice-letter"]')).toHaveCount(1);
       await expect(page.locator('#home-files li img[src*="practice-letter"]')).toBeHidden();
