@@ -1405,6 +1405,20 @@ describe('PdfWorkspace fill mode: typing in a field reaches the document at once
     type(input, '');
     act(() => { input.blur(); });
     expect(stateRef.current.carried.fontSize).toBeUndefined();
+    type(enter(40), 'Rome');
+    const [city] = stateRef.current.elements as TextElement[];
+    expect(city.fontSize).toBeGreaterThan(0);
+    expect(stateRef.current.carried.fontSize).toBe(city.fontSize);
+  });
+
+  it('so does a first field undone while it is still being typed in', () => {
+    mountForm();
+    const input = enter();
+    type(input, 'Ann');
+    act(() => { dispatchRef.current({ type: 'UNDO' }); });
+    expect(stateRef.current.carried.fontSize).toBeUndefined();
+    act(() => { input.blur(); });
+    expect(stateRef.current.carried.fontSize).toBeUndefined();
   });
 
   it('an Undo that arrives while the field still has focus empties it, and leaving does not bring the text back', () => {
@@ -1600,6 +1614,7 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
     const placed = placeTick();
     mousePress(required(tick().querySelector('[data-editor-resizer]'), 'a resize handle'), { x: 84, y: 104 }, 1);
     expect(marksNow().map((mark) => mark.id)).toEqual([placed.id]);
+    expect(marksNow()[0].width).not.toBe(placed.width);
   });
 
   it('a locked Mark nudged in its box is kept too', () => {

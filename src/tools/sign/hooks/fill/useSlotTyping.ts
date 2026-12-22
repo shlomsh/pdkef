@@ -67,6 +67,12 @@ export function useSlotTyping({ elements, dispatch, baseOf, seedsSize, textArmed
     setLive(null);
   };
 
+  /** The typing came to nothing, so the size it gave the document goes with it. */
+  const takeBack = ({ seeded }: Typing) => {
+    end();
+    if (seeded) dispatch({ type: 'SET_CARRIED', payload: { fontSize: undefined } });
+  };
+
   // The base stays the one the typing started from, so nothing it changes on the way can move the text.
   const slotElementOf = (slot: FillSlot, text: string) =>
     elementForSlot(slot, text, typingIn(slot)?.base ?? baseOf(slot, 'fill-slot-preview'));
@@ -98,9 +104,9 @@ export function useSlotTyping({ elements, dispatch, baseOf, seedsSize, textArmed
     chooseStyle(element, change, dispatch);
   };
 
-  const empty = ({ element, seeded }: Typing) => {
-    end();
-    if (seeded) dispatch({ type: 'SET_CARRIED', payload: { fontSize: undefined } });
+  const empty = (typing: Typing) => {
+    const { element } = typing;
+    takeBack(typing);
     dispatch({ type: 'DELETE_ELEMENT', payload: element.id });
     dispatch({
       type: 'ADD_ACTION_HISTORY',
@@ -132,7 +138,7 @@ export function useSlotTyping({ elements, dispatch, baseOf, seedsSize, textArmed
   useLayoutEffect(() => {
     const typing = typingRef.current;
     if (!typing || !live || elements.some((element) => element.id === typing.element.id)) return;
-    end();
+    takeBack(typing);
     clearFillInput(typing.slotKey);
   }, [elements]);
 

@@ -11,22 +11,31 @@
  * clear ground: they hide nothing, and above a text they would take its clicks, and drop its field
  * from the iPhone's arrows, which skip a field whose centre something else covers.
  *
- * Only elements whose heights on the page meet are compared, so the numbers count what is piled
- * up in one place, not what is on the page.
+ * Only elements that can touch are compared, so the numbers count what is piled up in one place, not
+ * what is on the page. How wide a text is drawn is only known on screen, so a text counts as the whole row.
  */
 import type { EditorElement } from '#editor/model/editorModel.ts';
 import { DEFAULT_FONT_SIZE_PT, TEXT_BOX_LINE_HEIGHT_EM } from '#editor/model/signGeometry.js';
 
-/** The part of the page's height an element takes, in page percent. */
-function rowsOf(element: EditorElement, pageHeightPoints: number): [top: number, bottom: number] {
-  if (element.type === 'line') return [Math.min(element.y1, element.y2), Math.max(element.y1, element.y2)];
+interface Area { left: number; right: number; top: number; bottom: number }
+
+/** The part of the page an element can take, in page percent. */
+function areaOf(element: EditorElement, pageHeightPoints: number): Area {
+  if (element.type === 'line') {
+    const { x1, x2, y1, y2 } = element;
+    return { left: Math.min(x1, x2), right: Math.max(x1, x2), top: Math.min(y1, y2), bottom: Math.max(y1, y2) };
+  }
+  const { top } = element;
   if (element.type === 'text') {
     const lines = element.text.split('\n').length;
     const height = lines * (element.fontSize ?? DEFAULT_FONT_SIZE_PT) * TEXT_BOX_LINE_HEIGHT_EM;
-    return [element.top, element.top + (height / pageHeightPoints) * 100];
+    return { left: 0, right: 100, top, bottom: top + (height / pageHeightPoints) * 100 };
   }
-  return [element.top, element.top + (element.height ?? 100)];
+  return { left: element.left, right: element.left + (element.width ?? 100), top, bottom: top + (element.height ?? 100) };
 }
+
+const touch = (a: Area, b: Area): boolean =>
+  a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
 
 /**
  * Under the comment marker (18), the field being typed in (19) and the site header (20).
@@ -37,18 +46,18 @@ export const MAX_LAYER = 17;
 /** One page's elements, in the order they were made, each with the layer it paints on (1 is the lowest). */
 export function paintLayers(elements: EditorElement[], pageHeightPoints: number): Map<string, number> {
   const layers = new Map<string, number>();
-  const below: { rows: [number, number]; type: EditorElement['type']; layer: number }[] = [];
+  const below: { area: Area; type: EditorElement['type']; layer: number }[] = [];
   for (const element of elements) {
-    const rows = rowsOf(element, pageHeightPoints);
+    const area = areaOf(element, pageHeightPoints);
     let layer = 1;
     for (const under of below) {
-      if (under.rows[0] > rows[1] || under.rows[1] < rows[0]) continue;
+      if (!touch(area, under.area)) continue;
       // Text comes last in the DOM, so on the same layer it is already above everything but text.
       layer = Math.max(layer, under.type === 'text' && element.type === 'whiteout' ? under.layer + 1 : under.layer);
     }
     layer = Math.min(layer, MAX_LAYER);
     layers.set(element.id, layer);
-    below.push({ rows, type: element.type, layer });
+    below.push({ area, type: element.type, layer });
   }
   return layers;
 }

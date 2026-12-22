@@ -291,6 +291,15 @@ describe('FieldSlot component', () => {
 
       expect(onCommit).toHaveBeenCalledTimes(1);
       expect(onCommit).toHaveBeenCalledWith('Shlomi');
+
+      // Still on screen and typed in again: that is a new text to hand over (PDK-208).
+      act(() => {
+        input.focus();
+        input.value = 'Shlomi S';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.blur();
+      });
+      expect(onCommit).toHaveBeenLastCalledWith('Shlomi S');
     });
 
     it('does not call onCommit when the field is left empty', () => {

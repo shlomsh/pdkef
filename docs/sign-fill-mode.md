@@ -21,7 +21,7 @@ contract; change them first, then the pieces.
     typing, so it adds nothing, however often the browser reports it, and it is not an edit: an edit would
     drop a file already prepared for Share. An Undo that takes the element away empties the input too.
   - In a document with no text size yet, the first letter also makes the field's size the document's.
-    Emptying the field takes that back.
+    Emptying the field takes that back, and so does an Undo while it is still being typed in.
   - One field is one undo step: the typing folds into the step that added the element
     (`foldIntoPlacement`, by the element's id as `group`), and emptying the field removes both.
   - What the typing decides goes through `chooseStyle`, as in a text box: the direction of typed letters
@@ -38,7 +38,8 @@ contract; change them first, then the pieces.
   - A whiteout covers the text it was drawn over, as in the file, and text typed later shows over it
     (PDK-208). `paintLayers` gives that whiteout a higher `--element-layer`, which is only its `z-index`;
     the DOM never moves. The slot being typed in is above them all, and the selected element above that.
-    Shapes, lines, marks and signatures stay under the text: they hide nothing, and above it they would
+    Shapes, lines, marks and signatures stay under the text, unless they were drawn on top of such a
+    whiteout: they hide nothing, and above it they would
     take its clicks and drop its field from the iPhone's arrows. Two texts that overlap keep the DOM order.
   - Slots take the remembered font (`lastFont`, `lastFontSize`), not the selected element's, so empty
     fields never re-layout as focus moves. A commit uses the same values, so nothing jumps.
@@ -141,7 +142,7 @@ All new files are in `src/tools/sign/{components,hooks,lib}/fill/`. They are sin
 | `slotElement.ts` | pure | `elementForSlot(slot, text, defaults)`: the `TextElement` a filled slot becomes |
 | `fillReach.ts` | pure | `reachTarget(point, targets, pxPerPercent, options?)` |
 | `fillTap.ts` | pure | `fillTapDecision(input)`, `fillToolOf(selectedTool)` |
-| `elementPress.ts` | pure | `movedPress(press, x, y)`: when a press on an element has become a drag |
+| `elementPress.ts` | pure | `movedPress(press, x, y)`: how far a press on an element got; `pressWasDrag(press, now, holdLimitMs)`: whether it was a drag |
 | `paintLayers.ts` | pure | `paintLayers(elements, pageHeightPoints)`: which element paints over which |
 | `fillWorkspace.ts` | pure | `documentFillItems(input)`, `fillReachTargets(tool, items, checkboxes, boxOf)`, `fillItemsByPage`, `boxOf`, `fillItemIndex` |
 | `FieldSlot.tsx` | component | the slot input: placement style, `enterkeyhint`, Enter, every letter to `onType` |
