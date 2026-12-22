@@ -1,6 +1,6 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockNativeFileShare } from '../../test/support/mockFileShare.js';
 import { usePdfShare } from './usePdfShare.js';
 
@@ -111,5 +111,55 @@ describe('usePdfShare sharePrepared', () => {
       result = await apiRef.current.sharePrepared();
     });
     expect(result).toEqual({ status: 'error', error: denied });
+  });
+});
+
+describe('usePdfShare in Safari on an iPhone', () => {
+  const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+  let container;
+  let apiRef;
+  let nativeShare;
+  let createSpy;
+  let clicked;
+  const onClick = (event) => {
+    clicked.push(event.target.download);
+    event.preventDefault();
+  };
+
+  beforeEach(() => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's user agent is fixed per file, an iPhone one stands for Safari there
+    Object.defineProperty(navigator, 'userAgent', { value: UA, configurable: true });
+    nativeShare = mockNativeFileShare();
+    createSpy = vi.spyOn(URL, 'createObjectURL');
+    clicked = [];
+    document.body.addEventListener('click', onClick);
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    apiRef = { current: null };
+    act(() => {
+      render(<Harness apiRef={apiRef} />, container);
+    });
+  });
+
+  afterEach(() => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: removes the iPhone user agent set above, restoring jsdom's own
+    delete navigator.userAgent;
+    document.body.removeEventListener('click', onClick);
+    createSpy.mockRestore();
+    nativeShare.restore();
+    container.remove();
+  });
+
+  it('downloads a PDF as a plain file under its own name, and still shares it as a PDF', async () => {
+    const blob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+    act(() => {
+      apiRef.current.prepare(blob, 'signed.pdf');
+    });
+    act(() => apiRef.current.download(blob, 'signed.pdf'));
+    expect(clicked).toEqual(['signed.pdf']);
+    const [linked] = createSpy.mock.calls[0];
+    expect([linked.type, linked.size]).toEqual(['application/octet-stream', blob.size]);
+    await act(async () => { await apiRef.current.sharePrepared(); });
+    expect(nativeShare.share.mock.calls[0][0].files[0].type).toBe('application/pdf');
   });
 });

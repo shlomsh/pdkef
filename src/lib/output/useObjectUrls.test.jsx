@@ -46,6 +46,20 @@ describe('useObjectUrls', () => {
     expect(apiRef.current.url).toBe(createSpy.mock.results[0].value);
   });
 
+  it('links a PDF as a plain download in Safari on an iPhone', () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's user agent is fixed per file, an iPhone one stands for Safari there
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1', configurable: true });
+    try {
+      const blob = new Blob(['%PDF-1.4'], { type: 'application/pdf' });
+      act(() => apiRef.current.setBlob(blob));
+      const [linked] = createSpy.mock.calls[0];
+      expect([linked.type, linked.size]).toEqual(['application/octet-stream', blob.size]);
+    } finally {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: removes the iPhone user agent set above, restoring jsdom's own
+      delete navigator.userAgent;
+    }
+  });
+
   it('revokes the previous url when replaced with a new blob', () => {
     act(() => apiRef.current.setBlob(new Blob(['a'])));
     const first = apiRef.current.url;

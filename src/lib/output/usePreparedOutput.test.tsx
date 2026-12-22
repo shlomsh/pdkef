@@ -300,6 +300,21 @@ describe('usePreparedOutput', () => {
       expect(revoked()).toEqual([]);
     });
 
+    it('links a PDF part as a plain download in Safari on an iPhone, and keeps the part a PDF', async () => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's user agent is fixed per file, an iPhone one stands for Safari there
+      Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1', configurable: true });
+      try {
+        const blob = new NodeBlob(['%PDF-1.4'], { type: 'application/pdf' }) as unknown as Blob;
+        await mount({ key: 'a', build: async () => ({ parts: [{ blob, filename: 'a-1.pdf' }], pageCount: 1 }) });
+        await settle();
+        expect((create.mock.calls[0][0] as Blob).type).toBe('application/octet-stream');
+        expect(out().parts?.[0].blob.type).toBe('application/pdf');
+      } finally {
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: removes the iPhone user agent set above, restoring jsdom's own
+        delete (navigator as { userAgent?: string }).userAgent;
+      }
+    });
+
     it('revokes them when the key changes, the key goes null, and on unmount', async () => {
       const builds: number[] = [];
       const build = async () => { builds.push(1); return partsOf(); };

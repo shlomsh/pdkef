@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { downloadableBlob } from './downloadableBlob.ts';
 
 /**
  * Owns exactly one object URL's lifecycle: creating it from a Blob, revoking
@@ -19,7 +20,7 @@ export function useObjectUrls() {
   const setBlob = useCallback((blob) => {
     setUrlState((previous) => {
       if (previous) URL.revokeObjectURL(previous);
-      const next = blob ? URL.createObjectURL(blob) : null;
+      const next = blob ? URL.createObjectURL(downloadableBlob(blob)) : null;
       currentRef.current = next;
       return next;
     });

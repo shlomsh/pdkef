@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { useObjectUrls } from './useObjectUrls.js';
 import { isAbortError } from './abort.js';
+import { downloadableBlob } from './downloadableBlob.ts';
 import { createQuietPreparer, type QuietPolicy } from './quietPrepare.ts';
 import { exportFailed } from '../pdf/fileFailed.ts';
 
@@ -118,7 +119,7 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
         const blob = 'blob' in built ? built.blob : null;
         revokePartUrls();
         const parts = 'parts' in built
-          ? built.parts.map((part) => ({ ...part, url: URL.createObjectURL(part.blob) }))
+          ? built.parts.map((part) => ({ ...part, url: URL.createObjectURL(downloadableBlob(part.blob)) }))
           : null;
         partUrlsRef.current = parts?.map((part) => part.url) ?? [];
         setBlob(blob);

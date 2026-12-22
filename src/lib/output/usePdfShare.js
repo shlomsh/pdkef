@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { isAbortError } from './abort.js';
+import { downloadableBlob } from './downloadableBlob.ts';
 
 function canShareFiles(files) {
   if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return false;
@@ -45,7 +46,7 @@ export function usePdfShare() {
   const clearPrepared = useCallback(() => setPreparedFiles([]), []);
 
   const download = useCallback((blob, filename) => {
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(downloadableBlob(blob));
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;

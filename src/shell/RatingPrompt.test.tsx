@@ -337,7 +337,7 @@ describe('RatingPrompt', () => {
     expect(container.textContent).toBe('true');
   });
 
-  // On iPhone, Download replaces the page with the PDF; Share PDF is how a phone takes the result.
+  // Share PDF is how a phone takes the result; in a page opened inside another app, Download replaces the page with the PDF.
   it('useDownloaded also flips on a completed share', () => {
     function Probe() { return <i>{String(useDownloaded())}</i>; }
     act(() => render(<Probe />, container));

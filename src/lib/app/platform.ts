@@ -39,3 +39,10 @@ export function isIOSDevice(nav: NavigatorPlatformInfo | null | undefined): bool
 export function isAndroidDevice(nav: NavigatorPlatformInfo | null | undefined): boolean {
   return /Android/.test(nav?.userAgent || '');
 }
+
+/** Safari itself on an iPhone or iPad, by the exact end of its user agent. Narrower than isIOSDevice on purpose:
+ * what it guards is Safari's own download behaviour. A page opened inside another app lacks this ending, and a
+ * browser that copies Safari's words (Edge) adds its own name to them. */
+export function isIOSSafari(nav: NavigatorPlatformInfo | null | undefined): boolean {
+  return isIOSDevice(nav) && /Version\/[\d.]+ (?:Mobile\/\w+ )?Safari\/[\d.]+$/.test(nav?.userAgent || '');
+}

@@ -35,8 +35,9 @@ function localStore(): RatingStorage | null {
 
 /**
  * True once the person took the result on this page: a download, or a completed share (tools call
- * `recordAction('share')` only once the share sheet reports it shared). On iPhone, Download replaces
- * the page with the PDF, so Share PDF is the moment the ask can actually be seen there.
+ * `recordAction('share')` only once the share sheet reports it shared). In iPhone Safari the page stays
+ * after Download; in a page opened inside another app the PDF still replaces it, so there Share PDF is
+ * the moment the ask can actually be seen.
  */
 export function useDownloaded(): boolean {
   const [downloaded, setDownloaded] = useState(false);
