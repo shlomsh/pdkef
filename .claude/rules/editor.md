@@ -123,9 +123,9 @@ re-deriving them.
   - Direction comes from typed letters. Until then every new box, free or on a field, starts in the
     document's direction, or for a field on a document with none yet, the page's printed direction.
     Digits and dates render LTR by design and never change the document's direction.
-- **Adding a setting** means one key in `DocumentStyle`, one validator line, one mapping in each of
-  `carriedPatch.ts` and `elementDefaults.ts`, an A/B/A assertion, and a decision whether it is
-  document-only (`DOCUMENT_ONLY_KEYS`). Never a `remember*` function, a
+- **Adding a setting** means one key in `DocumentStyle`, one validator line, one mapping in
+  `carriedPatch.ts`, reading it where the element is created, an A/B/A assertion, and a decision whether
+  it is document-only (`DOCUMENT_ONLY_KEYS`). Never a `remember*` function, a
   context value or a `localStorage` key.
 
 ## Gesture golden rule (drag, resize, and create)
