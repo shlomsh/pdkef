@@ -312,22 +312,23 @@ async function checkUserUnitTwin() {
   expect(meanDiff(plain, doubled, blur)).toBeLessThan(2);
 }
 
-/** Runs one case, naming it in a failure, and lets go of the documents it opened. */
+/** Runs one case, naming it in a failure. */
 async function named(name: string, run: () => Promise<void>) {
   try {
     await run();
   } catch (error) {
     if (error instanceof Error) error.message = `${name}: ${error.message}`;
     throw error;
-  } finally {
-    await Promise.all(openTasks.splice(0).map((task) => task.destroy()));
   }
 }
 
 // One browser test for every case: the browser layer only shrinks (docs/landmines/no-test-doubles.md).
 describe('Redact on unusual page geometry (PDK-175)', () => {
   it('boxes, brush and blur land where they were drawn and nothing under them survives, on every geometry', async () => {
-    for (const g of GEOMETRIES) await named(g.name, () => checkGeometry(g));
-    await named('UserUnit twin', checkUserUnitTwin);
+    // Side by side: one after another they took 12 to 15 s on a CI runner, right at the 15 s limit.
+    await Promise.all([
+      ...GEOMETRIES.map((g) => named(g.name, () => checkGeometry(g))),
+      named('UserUnit twin', checkUserUnitTwin),
+    ]);
   });
 });
