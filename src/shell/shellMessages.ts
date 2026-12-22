@@ -12,6 +12,7 @@ export interface PageGridMessages {
   pageSkipped: string;
   previewClose: string;
   previewLoading: string;
+  previewFailed: string;
   previewNext: string;
   previewPrev: string;
   previewRotateLeft: string;

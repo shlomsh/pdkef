@@ -10,6 +10,7 @@ import { hebrewMergeMessages } from '../messages.ts';
 import { hebrewShellMessages } from '#shell/shellMessages.ts';
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
 import { pagesPdf } from '../../../test/support/mergeFixtures.ts';
+import { MovedLater } from '../../../test/support/movedLater.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { setScreen } from '../../../test/support/screen.ts';
 import '../../../test/support/realPdfjs.ts';
@@ -82,6 +83,35 @@ describe('MergeWorkspace', () => {
     const choose = Array.from(box().querySelectorAll('button')).find((b) => b.textContent === 'Choose files') as HTMLButtonElement;
     act(() => choose.click());
     expect(requestReplace).toHaveBeenCalledTimes(1);
+  });
+
+  // PDK-211: the preview and a file brought back with Undo draw from the bytes Merge read when the file was added.
+  describe('a page opened large after its file went from the disk', () => {
+    const cell = (index: number) => container.querySelectorAll('[data-page-grid] > [data-key]')[index] as HTMLElement;
+    const openLarge = async (index: number) => {
+      await waitUntil(() => cell(index) !== undefined);
+      await act(async () => { cell(index).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+      await waitUntil(() => container.querySelector('dialog img') !== null);
+      return (container.querySelector('dialog img') as HTMLImageElement).src;
+    };
+    const movingPdf = async () => new MovedLater([await (await twoPages('moving.pdf')).arrayBuffer()], 'moving.pdf', { type: 'application/pdf' });
+
+    it('still shows the page', async () => {
+      const moving = await movingPdf();
+      await mount([await twoPages('a.pdf'), moving]);
+      moving.gone = 'NotReadableError';
+      expect(await openLarge(3)).toMatch(/^data:image\/jpeg;base64,/);
+    });
+
+    it('still shows the page once the file was removed and brought back with Undo', async () => {
+      const moving = await movingPdf();
+      await mount([await twoPages('a.pdf'), moving]);
+      await waitUntil(() => cell(3) !== undefined);
+      act(() => view.workspace.onRemove(view.workspace.entries[1].id));
+      moving.gone = 'NotReadableError';
+      act(() => view.workspace.onUndo());
+      expect(await openLarge(3)).toMatch(/^data:image\/jpeg;base64,/);
+    });
   });
 
   // The chips sit above the document column, outside its main area: a tap on

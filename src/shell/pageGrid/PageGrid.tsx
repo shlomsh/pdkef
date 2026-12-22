@@ -11,21 +11,14 @@ import { type PageGridMessages } from '../shellMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { previewActionsFor } from './previewActions.ts';
 import { EyeIcon, HiddenMark } from '../HiddenEye.tsx';
-import type { PreviewTarget, PreviewActions, PreviewMessages } from '../PagePreviewDialog.tsx';
+import type { PreviewTarget, PagePreviewDialogProps } from '../PagePreviewDialog.tsx';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { thumbnailFailure } from './thumbnailFailure.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { CELL_RATIO, MIN_CELL, useStageFit } from './useStageFit.ts';
 import { usePageAspects } from './usePageAspects.ts';
-import { useThumbnailSources } from './useThumbnailSources.ts';
+import { useThumbnailSources, type GridSource, type ReadBytes } from './useThumbnailSources.ts';
 import { FIT_PATIENCE_MS, fitSettled, rasterWidthForItem, type FitItem } from './stageFit.ts';
-
-export interface GridSource {
-  id: number;
-  file: File;
-  pageCount: number | null;
-  error: 'encrypted' | 'unreadable' | 'moved' | null;
-}
 
 /** A fourth control in a cell's cluster: a link that saves something for that one page. */
 export interface CellAction {
@@ -52,6 +45,8 @@ export function cellEdge(cell: Box, grid: Box, rtl = false): 'start' | 'end' | n
 
 export interface PageGridProps {
   sources: GridSource[];
+  /** The bytes the tool holds for a file, so the grid never goes back to the disk for one. Must be stable. */
+  readBytes?: ReadBytes;
   plan: PlanEntry[];
   /** Commits a plan update, exactly once per gesture (drop, key press, tap).
    * An updater over the current plan, not a value, so two commits in one
@@ -194,6 +189,7 @@ function useFitSettled(known: number, total: number, measured: boolean, probing:
 
 export default function PageGrid({
   sources: entries,
+  readBytes,
   plan,
   onPlanChange,
   announce,
@@ -225,7 +221,7 @@ export default function PageGrid({
     };
   }, []);
   const [, bump] = useState(0);
-  const { sources, sourceFor } = useThumbnailSources();
+  const { sources, sourceFor, drawPage } = useThumbnailSources(readBytes);
   const { aspects, reading, forget } = usePageAspects(entries, sourceFor, () => bump((n) => n + 1));
   const thumbnails = useRef(new Map<string, string>());
   // The raster width each cached thumbnail was rendered at, so a page re-renders
@@ -271,10 +267,7 @@ export default function PageGrid({
   const focusKey = useRef<string | null>(null);
   const { selectedKey, letGo, pressProps } = usePageLongPress(gridRef);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-  const [PreviewDialog, setPreviewDialog] = useState<ComponentType<{
-    target: PreviewTarget | null; onClose: () => void; onStep: (delta: 1 | -1) => void;
-    actions?: PreviewActions; messages: PreviewMessages;
-  }> | null>(null);
+  const [PreviewDialog, setPreviewDialog] = useState<ComponentType<PagePreviewDialogProps> | null>(null);
 
   const fileById = (id: number) => entriesRef.current.find((e) => e.id === id);
 
@@ -570,7 +563,7 @@ export default function PageGrid({
     const file = entry ? fileById(entry.fileId) : undefined;
     if (!entry || !file) return null;
     return {
-      file: file.file,
+      source: file,
       pageIndex: entry.pageIndex,
       rotation: entry.rotation,
       title: formatMessage(t.previewTitle, { number: outputPositionAt(previewIndex), total: outputTotal }),
@@ -797,13 +790,14 @@ export default function PageGrid({
       {PreviewDialog && (
         <PreviewDialog
           target={previewTarget}
+          drawPage={drawPage}
           onClose={() => setPreviewIndex(null)}
           onStep={(delta) => setPreviewIndex((current) => (current == null ? null : Math.max(0, Math.min(plan.length - 1, current + delta))))}
           actions={previewTarget && plan[previewIndex as number] ? previewActionsFor(t, plan[previewIndex as number].skipped, outputPositionAt(previewIndex as number), {
             onRotate: (delta) => rotate(plan[previewIndex as number].key, outputPositionAt(previewIndex as number), delta),
             onToggleHidden: () => toggleSkip(plan[previewIndex as number].key, outputPositionAt(previewIndex as number)),
           }) : undefined}
-          messages={{ close: t.previewClose, previous: t.previewPrev, next: t.previewNext, loading: t.previewLoading }}
+          messages={{ close: t.previewClose, previous: t.previewPrev, next: t.previewNext, loading: t.previewLoading, failed: t.previewFailed }}
         />
       )}
     </section>
