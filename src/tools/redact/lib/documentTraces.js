@@ -115,7 +115,7 @@ function fileName(ctx, spec, fallback) {
 }
 
 /**
- * Walks an EmbeddedFiles name tree. `visit(node, namesArray, index)` is called for each name/value pair.
+ * Walks an EmbeddedFiles name tree. `visit` gets the list and the place of each name in it, its value next to it.
  * @param {PDFContext} ctx
  * @param {PDFObject | undefined} root
  * @param {(pairs: PDFArray, index: number) => void} visit

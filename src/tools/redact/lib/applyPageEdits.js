@@ -33,7 +33,7 @@ export async function applyPageEdits(file, elements, onProgress, options = {}) {
   const boxes = elements.filter((el) => el.type !== 'delete');
 
   if (deletions.length === 0) {
-    return redactPdf(file, boxes, /** @type {(progress: number) => void} */ (onProgress), options);
+    return redactPdf(file, boxes, onProgress, options);
   }
 
   const { finish: _finish, ...secondPass } = options;
