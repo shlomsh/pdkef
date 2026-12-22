@@ -83,7 +83,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
     state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, handleSavePdf: exp.handleSavePdf,
     checkGate: exp.checkGate, makeChecked: exp.makeChecked,
   });
-  const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName });
+  const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, repeats: details.repeats, setAnnouncement });
   // SEO-46's ask, mounted once: in the strip while it is open, else last in the
   // bottom row. Two mounted copies would race for the one device-wide ask.
   const rating = <RatingPrompt tool="redact" downloaded={finish.downloaded} />;

@@ -136,7 +136,7 @@ describe('useSavedFileCheck says why it holds, and reports an export of ours tha
 
   it('a word in plain sight is no reason to hold (PDK-204)', async () => {
     const state = await run(exportOf(await buildPdf([{ lines: ['Zebrafish'] }])), undefined, { deletedWords: [word] });
-    expect(state.verdict).toBe('clean');
+    expect(state.verdict).toBe('repeats');
     expect(state).toMatchObject({ outcome: { results: [{ findings: [{ kind: 'in-text', pageIndex: 0 }] }] } });
   });
 

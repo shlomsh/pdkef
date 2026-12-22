@@ -239,6 +239,36 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     expect(await drive).toMatchObject({ blob: made });
   });
 
+  it.each(['download', 'share', 'drive'] as const)('a repeat in plain sight lets the copy go by %s, counted as clean (PDK-204)', async (way) => {
+    const go = { download: () => { api.handleDownloadPdf(); }, share: () => { void api.handleSavePdf('share'); }, drive: () => { void api.buildForDrive(); } }[way];
+    await act(async () => { go(); });
+    await checking();
+    await act(async () => { verdict.resolve('repeats'); });
+    await until(() => finishPhaseOf(state) === 'saved');
+    expect(counted()).toEqual([result({ result: 'clean' })]);
+  });
+
+  it('a chip leaves the page, so a repeat nobody was told about holds it there; "Use it anyway" carries on (PDK-204)', async () => {
+    const handoff = api.requestHandoff('compress');
+    await checking();
+    await act(async () => { verdict.resolve('repeats'); });
+    await until(() => state.finish.held === 'handoff');
+    expect(sendHandoff).not.toHaveBeenCalled();
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    await handoff;
+    expect(sendHandoff).toHaveBeenCalledTimes(1);
+  });
+
+  it('a chip on a copy already saved, its repeat told about, goes on at once (PDK-204)', async () => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve('repeats'); });
+    await until(() => clicks.length === 1);
+    await act(async () => { await api.requestHandoff('compress'); });
+    expect(buildRedactedFile).toHaveBeenCalledTimes(1);
+    expect(sendHandoff).toHaveBeenCalledTimes(1);
+  });
+
   it('pressing Download again on a held copy keeps the same hold: nothing is made or checked again (PDK-204)', async () => {
     await holdDownload();
     await act(async () => { api.handleDownloadPdf(); });

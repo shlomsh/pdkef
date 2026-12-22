@@ -3,12 +3,16 @@
  * PDK-204: a covered or deleted word that is still in the saved file holds it only when the person cannot see it there.
  * The real check on real files, painted: what a page shows is what decides.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { boxAroundLine, buildPdf, openOriginal, type PageSpec } from '../../../../test/support/redactCheckPdfs.test-helper.ts';
 import { deletedTerms } from './deletedTerms.ts';
 import { runSavedFileCheck } from './runCheck.ts';
+import { paintPage } from './renderBoxes.ts';
 import type { CheckBox } from './types.ts';
+
+// Spy-through: pages are really painted; one test makes one paint fail.
+vi.mock('./renderBoxes.ts', { spy: true });
 
 const cover: CheckBox = { pageIndex: 0, type: 'blackout', ...boxAroundLine(0) };
 const FLAT: PageSpec = { blackouts: [cover] };
@@ -42,6 +46,30 @@ describe('a repeat in the saved text, in sight or not (PDK-204)', () => {
   it('text under a drawn black box, the classic failed redaction: it holds', async () => {
     const under: PageSpec = { ...name, blackouts: [boxAroundLine(0)] };
     expect(await findings([name, under], [FLAT, under])).toEqual([{ kind: 'in-text', pageIndex: 1, holds: 'unseen' }]);
+  });
+
+  it.each([[146, 20], [148, 17], [150, 15]])('a bar just tall enough to hide the letters (from y %i, %i high) still hides them', async (y, height) => {
+    const bar = { left: 4, width: 60, top: ((200 - y - height) / 200) * 100, height: (height / 200) * 100 };
+    const under: PageSpec = { lines: ['HIDDEN BETA'], blackouts: [bar] };
+    expect(await findings([{ lines: ['HIDDEN BETA'] }, under], [FLAT, under])).toEqual([{ kind: 'in-text', pageIndex: 1, holds: 'unseen' }]);
+  });
+
+  it('a hidden word holds however many pages another word repeats on', async () => {
+    const running: PageSpec = { lines: ['Dana Levi'] };
+    const hidden: PageSpec = { lines: ['Hidden Beta'], unseen: 'white' };
+    const rest = [...Array.from({ length: 22 }, () => running), hidden];
+    const boxes = [cover, { ...cover, ...boxAroundLine(1) }];
+    const found = await findings([{ lines: ['Dana Levi', 'Hidden Beta'] }, ...rest], [{ blackouts: boxes }, ...rest], { boxes });
+    expect(found.filter((finding) => finding.kind === 'in-text' && finding.holds)).toEqual([{ kind: 'in-text', pageIndex: 23, holds: 'unseen' }]);
+  });
+
+  it('a page that cannot be painted holds: nothing says the word is in sight there', async () => {
+    const consoleError = vi.spyOn(console, 'error');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's canvas never runs out of memory, so the rejection is the one thing it cannot produce.
+    vi.mocked(paintPage).mockRejectedValueOnce(new Error('no canvas memory'));
+    expect(await findings([name, name], [{}, name])).toEqual([{ kind: 'in-text', pageIndex: 1, holds: 'unseen' }]);
+    expect(consoleError).toHaveBeenCalledTimes(1);
+    consoleError.mockRestore();
   });
 
   it('one copy in sight and one hidden on the same page: it holds', async () => {

@@ -50,6 +50,7 @@ export default function useFinishStrip(finishPhase: FinishPhase, exportedForHand
     showStrip,
     downloadConfirmed,
     closeStrip: () => setStripOpen(false),
+    openStrip: () => setStripOpen(true),
     /** Fix it was pressed on a hold: if the strip shows it, the strip comes back with the result. */
     followFix: () => { followingFixRef.current = stripOpen; },
     /** The toolbar Download was pressed: ask for the strip and count the save. */

@@ -61,8 +61,8 @@ function planFixOf(outcome: CheckOutcome, detailsSurvived: number, elements: rea
 }
 
 /**
- * PDK-204: the repeats in plain sight in a copy that went out, and how they can be hidden: in the person's own way, as one
- * edit, after which the file is saved again as Remove it does. A repeat inside a longer deleted line is told about, with
+ * PDK-204: the repeats in plain sight in a copy that went out, and how they can be hidden: in the person's own way,
+ * after which the file is saved again as Remove it does. A repeat inside a longer deleted line is told about, with
  * nothing to press (`hide` is null).
  */
 function savedRepeats({ finish, document }: RedactState, { state: check, detailsSurvived }: ReturnType<typeof useSavedFileCheck>, planFix: () => ReturnType<typeof planFixOf> | null) {
@@ -203,7 +203,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     }, (fresh) => fresh.makeChecked({ removedPlaces: [...[...plan.places].reverse(), ...selectRemovedPlaces(state)] }, heldAs));
   };
 
-  const { repeats, plan: hidePlan } = savedRepeats(state, savedCheck, planFix);
+  const { repeats, plan: hidePlan } = useMemo(() => savedRepeats(state, savedCheck, planFix), [state.finish, state.document.status, elements, savedCheck.state, savedCheck.detailsSurvived, deleteTool.deletableObjects]);
   const hideRepeats = () => reexport(() => {
     redactMatches(hidePlan!.matches, hidePlan!.styleOf);
     deleteTool.markObjects(hidePlan!.pieces);

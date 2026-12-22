@@ -4,7 +4,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { checkSavedFile } from '../lib/check/checkSavedFile.ts';
 import type { CheckOutcome } from '../lib/check/runCheck.ts';
 import type { CheckGate, CheckRun } from '../lib/checkGate.ts';
-import { holdReasons } from '../lib/checkHold.ts';
+import { holdReasons, repeatsInSight } from '../lib/checkHold.ts';
 import { exportFault } from '../lib/exportWentWrong.ts';
 import type { CheckBox, CheckTerm, TermResult } from '../lib/check/types.ts';
 import { termFinder } from '../lib/find/finders.ts';
@@ -143,7 +143,8 @@ export default function useSavedFileCheck({
         const fault = exportFault(outcome, { heldBytes: heldBytes.byteLength, savedBytes: savedBytes.byteLength, picturePages: picturePages.length, detailsSurvived: labels.length });
         if (fault) reportError('redact', fault, 'export_went_wrong');
         const found = holdReasons(outcome, labels.length);
-        return found.length > 0 ? { found } : 'clean';
+        if (found.length > 0) return { found };
+        return repeatsInSight(outcome, labels.length).length > 0 ? 'repeats' : 'clean';
       } catch (error) {
         reportError('redact', error, 'check_saved_file');
         console.error('Redact could not check the saved file', error);

@@ -18,15 +18,22 @@ interface PaintedPage {
 
 /** How far a pixel strays from the area's main colour, on any channel, before it counts as ink. */
 const INK = 24;
-/** The share of the area that must be ink: letters take well over this, a stray rule along the edge does not. */
+/** The share of the area that must be ink: letters take well over this, a stray speck does not. */
 const INK_SHARE = 0.05;
+/** How much is left out on each side, as a share of the letters' height. */
+const EDGE = 0.25;
 
-/** Whether anything is painted in the box, clipped to the page: enough pixels that are not its main colour. */
-function showsInk({ data, width, height }: PaintedPage, box: PercentBox): boolean {
-  const x0 = Math.max(0, Math.floor((box.left / 100) * width));
-  const y0 = Math.max(0, Math.floor((box.top / 100) * height));
-  const x1 = Math.min(width, Math.ceil(((box.left + box.width) / 100) * width));
-  const y1 = Math.min(height, Math.ceil(((box.top + box.height) / 100) * height));
+/** The middle of the letters. A bar that just hides them leaves a margin of paper in their box, which is not ink. */
+function middleOf({ left, top, width, height }: PercentBox, page: PaintedPage) {
+  const [x, y, w, h] = [(left / 100) * page.width, (top / 100) * page.height, (width / 100) * page.width, (height / 100) * page.height];
+  const edge = Math.min(w, h) * EDGE;
+  return { x0: Math.max(0, Math.floor(x + edge)), y0: Math.max(0, Math.floor(y + edge)), x1: Math.min(page.width, Math.ceil(x + w - edge)), y1: Math.min(page.height, Math.ceil(y + h - edge)) };
+}
+
+/** Whether letters show in the box, clipped to the page: enough pixels in its middle that are not the main colour there. */
+function showsInk(page: PaintedPage, box: PercentBox): boolean {
+  const { data, width } = page;
+  const { x0, y0, x1, y1 } = middleOf(box, page);
   const total = (x1 - x0) * (y1 - y0);
   if (x1 <= x0 || y1 <= y0) return false;
   const offsets = function* () { for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) yield (y * width + x) * 4; };

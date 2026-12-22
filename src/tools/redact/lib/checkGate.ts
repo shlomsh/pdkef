@@ -6,8 +6,8 @@
 import type { HoldReason } from '#lib/telemetry/usageEventSchema.ts';
 import type { SavedExport } from '../state/redactState.ts';
 
-/** @testSeam clean: nothing found. found: something needs the person, and why. unchecked: the check could not run, so it never blocks. */
-export type CheckVerdict = 'clean' | 'unchecked' | { found: readonly HoldReason[] };
+/** @testSeam clean: nothing found. repeats: a word is also in plain sight, to tell about (PDK-204). found: something needs the person, and why. unchecked: the check could not run, so it never blocks. */
+export type CheckVerdict = 'clean' | 'repeats' | 'unchecked' | { found: readonly HoldReason[] };
 
 /** What the person chose for a held file; stale when the document moved on before they chose. */
 export type HeldDecision =

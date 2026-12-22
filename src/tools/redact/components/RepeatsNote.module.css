@@ -20,6 +20,7 @@
   min-block-size: 2.75rem;
   padding: 0 1.1rem;
   font: inherit;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--color-primary-text);
   background: var(--color-surface);

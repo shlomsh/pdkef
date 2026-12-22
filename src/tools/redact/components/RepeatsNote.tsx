@@ -16,7 +16,7 @@ export default function RepeatsNote({ repeats, busy, onHide }: { repeats: NonNul
     remove: several ? t.repeats.removeAll : t.repeats.remove,
   };
   return (
-    <div class={styles.repeats} role="status" data-redact-repeats>
+    <div class={styles.repeats} data-redact-repeats>
       {repeatLines(found, t).map((line) => <p key={line} class={styles.line}>{line}</p>)}
       {hide && <button type="button" class={styles.hide} disabled={busy} onClick={onHide} data-redact-repeats-hide>{label[hide]}</button>}
     </div>

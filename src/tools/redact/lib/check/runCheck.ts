@@ -78,22 +78,30 @@ function readStructure(doc: Parameters<typeof readSavedStructure>[0], picturePag
   }
 }
 
-/** Pages painted to see whether a repeat is in sight. A word on more pages than this is running text, judged by these. */
+/** Pages painted per word to see whether it is in sight. A word on more pages than this is running text, judged by these. */
 const SIGHT_PAGES = 20;
 
-/**
- * PDK-204: which words left in the saved pages' text hold the copy. Each page with one is painted once, with its letters
- * read (the invisible ones too) so a word is looked for where it really is.
- */
-async function withHolds(pdfjs: Awaited<ReturnType<typeof getPdfjs>>, savedDoc: PDFDocumentProxy, { original, saved, measure }: CheckContext, results: TermResult[]): Promise<TermResult[]> {
-  const pagesWithText = [...new Set(results.flatMap(({ findings }) => findings.flatMap((finding) => (finding.kind === 'in-text' ? [finding.pageIndex] : []))))].sort((a, b) => a - b);
-  const unseen = new Map<number, Set<CheckTerm>>();
-  for (const pageIndex of pagesWithText.slice(0, SIGHT_PAGES)) {
-    const here = results.filter(({ findings }) => findings.some((finding) => finding.kind === 'in-text' && finding.pageIndex === pageIndex));
-    const [glyphs, painted] = await withPage(savedDoc, pageIndex + 1, async (page) => [await readGlyphs(pdfjs, page, { invisibleText: true }), await paintPage(page, createCanvas)] as const);
-    const page = { ...saved.pages[pageIndex]!, glyphs };
-    unseen.set(pageIndex, new Set(here.map(({ term }) => term).filter((term) => !termInSight(page, painted, term, measure))));
+/** Of `terms`, those the saved page does not show. A page that cannot be painted shows none: that holds the copy. */
+async function unseenOn(pdfjs: Awaited<ReturnType<typeof getPdfjs>>, savedDoc: PDFDocumentProxy, saved: SearchablePage, terms: CheckTerm[], measure?: MeasureText): Promise<Set<CheckTerm>> {
+  try {
+    // The invisible letters too, so a word is looked for where it really is.
+    const [glyphs, painted] = await withPage(savedDoc, saved.text.pageIndex + 1, async (page) => [await readGlyphs(pdfjs, page, { invisibleText: true }), await paintPage(page, createCanvas)] as const);
+    return new Set(terms.filter((term) => !termInSight({ ...saved, glyphs }, painted, term, measure)));
+  } catch (err) {
+    reportError('redact', err, 'paint_saved_page');
+    console.error('Redact could not draw a saved page to check it', err);
+    return new Set(terms);
   }
+}
+
+/** PDK-204: marks which words left in the saved pages' text hold the copy. Each page is painted once for all its words. */
+async function withHolds(pdfjs: Awaited<ReturnType<typeof getPdfjs>>, savedDoc: PDFDocumentProxy, { original, saved, measure }: CheckContext, results: TermResult[]): Promise<TermResult[]> {
+  const termsOn = new Map<number, CheckTerm[]>();
+  for (const { term, findings } of results) {
+    for (const { pageIndex } of findings.filter((finding) => finding.kind === 'in-text').slice(0, SIGHT_PAGES)) termsOn.set(pageIndex!, [...(termsOn.get(pageIndex!) ?? []), term]);
+  }
+  const unseen = new Map<number, Set<CheckTerm>>();
+  for (const [pageIndex, terms] of termsOn) unseen.set(pageIndex, await unseenOn(pdfjs, savedDoc, saved.pages[pageIndex]!, terms, measure));
   return markHolding(results, (term, pageIndex) => {
     if (stillUndeleted(term, original[pageIndex], saved.pages[pageIndex]!)) return 'undeleted';
     return unseen.get(pageIndex)?.has(term) ? 'unseen' : undefined;

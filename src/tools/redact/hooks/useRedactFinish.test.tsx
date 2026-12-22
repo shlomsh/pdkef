@@ -50,7 +50,7 @@ describe('useRedactFinish', () => {
 
   function mount(state: RedactState, outputFileName = 'redacted_doc.pdf') {
     function Probe({ current }: { current: RedactState }) {
-      latest = useRedactFinish({ state: current, handleDownloadPdf, buildForDrive, outputFileName });
+      latest = useRedactFinish({ state: current, handleDownloadPdf, buildForDrive, outputFileName, repeats: null, setAnnouncement: () => {} });
       return null;
     }
     const show = (current: RedactState) => act(() => render(<Probe current={current} />, root));

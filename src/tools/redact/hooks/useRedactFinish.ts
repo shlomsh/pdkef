@@ -4,6 +4,8 @@ import { finishPhaseOf, type RedactState } from '../state/redactState.ts';
 import type { FinishFacts, FinishPhase } from '../lib/finishState.ts';
 import { pictureTypeOf } from '../lib/pictureType.ts';
 import useFinishStrip from './useFinishStrip.ts';
+import useTellRepeats from './useTellRepeats.ts';
+import type { RedactDetails } from './useRedactDetails.ts';
 
 /** PDK-171: the facts state knows; the live percent is added by the two places that show it (useExportProgress). */
 type StaticFinishFacts = Omit<FinishFacts, 'progress'>;
@@ -13,10 +15,12 @@ type StaticFinishFacts = Omit<FinishFacts, 'progress'>;
  * already exists. A page with any box is saved as a picture; a page with only
  * deletions keeps its text (applyPageEdits.js).
  */
-export default function useRedactFinish({ state, handleDownloadPdf, buildForDrive, outputFileName }: {
+export default function useRedactFinish({ state, handleDownloadPdf, buildForDrive, outputFileName, repeats, setAnnouncement }: {
   state: RedactState;
   outputFileName: string;
   handleDownloadPdf: () => void;
+  repeats: RedactDetails['repeats'];
+  setAnnouncement: (message: string) => void;
   buildForDrive: () => Promise<{ blob: Blob; fileName: string } | null>;
 }) {
   const { elements } = state.edits;
@@ -36,6 +40,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
 
   const finishStrip = useFinishStrip(finishPhase, exportedForHandoff);
   const { showStrip, downloadConfirmed, closeStrip } = finishStrip;
+  useTellRepeats({ repeats, announcement: state.view.announcement, setAnnouncement, openStrip: finishStrip.openStrip });
   const handleToolbarDownload = () => {
     finishStrip.startToolbarSave();
     handleDownloadPdf();

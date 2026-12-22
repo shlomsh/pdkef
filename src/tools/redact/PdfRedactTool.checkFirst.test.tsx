@@ -75,6 +75,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     await settleUntil('the download', () => downloads.length === 1);
     expect(container.querySelector('[data-redact-hold]')).toBeNull();
     expect(query(container, '[data-redact-done-strip] [data-redact-repeats]').textContent).toContain('“Secret Alpha” is also on page 1.');
+    expect(query(container, '[aria-live="polite"]').textContent).toContain('“Secret Alpha” is also on page 1.');
 
     await act(async () => { query(container, '[data-redact-repeats-hide]').click(); });
     await settleUntil('the covered copy', () => downloads.length === 2);
@@ -82,6 +83,15 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     expect(container.querySelectorAll('[data-redact-box-id]')).toHaveLength(2);
     expect(container.querySelector('[data-redact-done-strip]')).not.toBeNull();
     expect(container.querySelector('[data-redact-repeats]')).toBeNull();
+  });
+
+  it('the Download under the pages tells about the repeat under the toolbar too, and the message can be closed', async () => {
+    await openAndBox({ from: [10, 120], to: [300, 300] });
+    const below = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).filter((b) => b.textContent?.includes('Download') && !b.closest('[role="toolbar"]'));
+    await act(async () => { below[0]!.click(); });
+    await settleUntil('the message', () => container.querySelector('[data-redact-done-strip] [data-redact-repeats]') !== null);
+    await act(async () => { query(container, '[data-redact-done-strip] button[aria-label="Close"]').click(); });
+    expect(container.querySelector('[data-redact-done-strip]')).toBeNull();
   });
 
   it('covers a repeat the way the person covered it: a Whiteout stays a Whiteout', async () => {
