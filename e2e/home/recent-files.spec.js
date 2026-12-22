@@ -72,6 +72,15 @@ test.describe('home launcher shell', () => {
     await expect(launcher.getByRole('button', { name: /Open bundled sample PDF/ }).locator('img')).toHaveAttribute('src', '/images/redaction-guide/practice-letter-preview.svg');
     await expect(launcher.getByRole('link', { name: 'Open from Google Drive' })).toBeVisible();
   });
+
+  // An iPhone in Safari leaves the tile about 156px, where the sheet stands beside its name. Cropping its
+  // foot is the design; a sheet taller than its own proportions loses its sides instead.
+  test('the starter sheet keeps its sides on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.goto('/');
+    const sheet = await page.locator('#home-files li img').boundingBox();
+    expect(sheet.height).toBeLessThanOrEqual(sheet.width * 640 / 595 + 1);
+  });
 });
 
 test.describe('home recent files', () => {

@@ -24,7 +24,7 @@
       "src/shell/pageGrid/PageGrid.tsx#PageGrid": 617,
       "src/shell/pageGrid/PageGrid.tsx#PageGrid.(anonymous)~25": 194,
       "src/shell/pageWorkspace/useDownloadFlow.ts#useDownloadFlow": 186,
-      "src/site-lib/FileDropzone.tsx#FileDropzone": 324,
+      "src/site-lib/FileDropzone.tsx#FileDropzone": 302,
       "src/site-lib/appUpdate.ts#startAppUpdates": 248,
       "src/tools/compress/hooks/useComparePreviews.ts#useComparePreviews": 177,
       "src/tools/edit-pages/PdfEditPagesTool.tsx#PdfEditPagesTool": 263,
