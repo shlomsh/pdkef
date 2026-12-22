@@ -41,7 +41,8 @@ export interface PlacedItem {
  * A page's text in reading order: items grouped into lines by baseline, each
  * line ordered in its own reading direction (right to left for a line whose
  * letters are mostly right-to-left), lines joined top to bottom with '\n',
- * items on a line joined with ' ' when there is a visible gap between them.
+ * items on a line joined with ' ' when there is a visible gap between them and
+ * with '\t' when that gap is as wide as a column's.
  * Separators belong to no item.
  */
 export interface PageText {

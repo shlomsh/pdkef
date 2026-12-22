@@ -176,8 +176,13 @@ function emailFinder(text: string): TextRange[] {
   return ranges;
 }
 
-/** +country, spaced/dotted/dashed/parenthesised local or international shapes. */
-const PHONE_CANDIDATE_RE = /(?<![\d])(\+?\(?\d[\d\s().-]{4,18}\d)(?![\d])/g;
+/**
+ * +country, spaced/dotted/dashed/parenthesised local or international shapes,
+ * 7-15 digits. Only a country code may stand in front of an opening bracket (a
+ * year may not), and a match never starts or stops in the middle of a dashed or
+ * dotted number.
+ */
+const PHONE_CANDIDATE_RE = /(?<!\d|\d[.-](?=\d))(?:(?:\+[\d\s).-]{1,9}|0{0,2}\d{1,3}[\s.-]{0,3})\(\d(?:[\s).-]{0,4}\d){5,10}|\+?\(?\d(?:[\s).-]{0,4}\d){6,14})(?![.-]?\d)/g;
 
 function isDateLike(raw: string): boolean {
   const match = raw.match(/^(\d{1,4})([/.-])(\d{1,2})\2(\d{1,4})$/);
@@ -202,27 +207,85 @@ function isPhoneShaped(raw: string, groups: number[]): boolean {
   return groups.length === 3 && groups[0] === 3 && groups[1] === 3 && groups[2] === 4;
 }
 
+/** Blocks of four with one kind of separator, perhaps behind an IBAN's two check
+ * digits: how accounts and cards are printed. A trunk 0 in front may be a phone. */
+const ACCOUNT_RE = /^(?!0)(?=\d+([ \t-]))(?:\d{2}\1)?(?:\d{4}\1){2,}\d{2,4}$/;
+/** A local number of two blocks with a year on one side. */
+const BESIDE_YEAR_RE = /^(?:(?:19|20)\d\d\D\d{4}\D\d{4}|\d{4}\D\d{4}\D(?:19|20)\d\d)$/;
+
+/** Under 12 digits, or beside a year, blocks of four can be a local phone number. */
+function isAccountShaped(raw: string): boolean {
+  const printed = raw.replace(/ ?\t ?/g, '\t');
+  return countDigits(raw) >= 12 && ACCOUNT_RE.test(printed) && !BESIDE_YEAR_RE.test(printed);
+}
+
+function countDigits(raw: string): number {
+  return (raw.match(/\d/g) ?? []).length;
+}
+
+/** The part of a number that ends, or starts, at a line break or column gap. */
+const FRONT_RE = /(?:[\d+().-]|[^\S\t\n])*$/;
+const TAIL_RE = /^(?:[\d+().-]|[^\S\t\n])*/;
+const TRAILING_DATE_RE = /\s\d{1,4}([.-])\d{1,2}\1\d{1,4}\s*$/;
+
+/**
+ * Whether one number runs on over the line break or column gap at `at`, rather
+ * than ending there: its country or area code can stand in a box of its own,
+ * and a line can wrap in the middle of it. In doubt it runs on, since a digit
+ * left readable is worse than one covered too many.
+ */
+function carriesOver(text: string, at: number): boolean {
+  const front = (text.slice(Math.max(0, at - 32), at).match(FRONT_RE)?.[0] ?? '').trim();
+  const tail = (text.slice(at + 1, at + 33).match(TAIL_RE)?.[0] ?? '').replace(TRAILING_DATE_RE, '').trim();
+  const frontDigits = countDigits(front);
+  const tailDigits = countDigits(tail);
+  const lineBreak = text[at] === '\n';
+  // A hanging dash, a bracketed area code, or a '+' or trunk 0 and little more.
+  if (/-$|\(\d{1,5}\)$/.test(front) || (/^(?:\+|0\d\d)/.test(front) && frontDigits < 7)) return true;
+  // A year in front, or a tail that opens as a new number does.
+  if (/^(?:19|20)\d\d$/.test(front) || /^[+(]/.test(tail)) return false;
+  // A whole number behind it. One bare run is not: it needs a code in front.
+  if (tailDigits >= 9 && !/^[1-9]\d+$/.test(tail)) return false;
+  if (frontDigits < 7) return true;
+  // The last pair of a number that ends in pairs (0532 123 45 67).
+  if (lineBreak && /\D\d\d$/.test(front) && /^\d\d$/.test(tail)) return true;
+  // Otherwise the front has to be short of a whole number: international with a
+  // '+' or 00, trunk 0, local.
+  if (tailDigits >= 7) return false;
+  if (front.startsWith('+')) return frontDigits < 11;
+  if (front.startsWith('00')) return frontDigits < 13;
+  return frontDigits < (lineBreak || front.startsWith('0') ? 9 : 7);
+}
+
 function phoneFinder(text: string): TextRange[] {
+  // An account is left to the ID number preset only where that preset finds it.
+  const accounts = collectIdCandidates(text).filter((id) => isAccountShaped(text.slice(id.start, id.end)));
+  let next = 0;
+  // Same length as `text`, so a range in one is the same range in the other.
+  const cells = text.replace(/[\t\n]/g, (_gap, at: number) => (carriesOver(text, at) ? ' ' : '|'));
   const ranges: TextRange[] = [];
-  for (const match of text.matchAll(PHONE_CANDIDATE_RE)) {
-    const raw = match[1];
-    const start = (match.index ?? 0) + match[0].indexOf(raw);
-    const digitCount = (raw.match(/\d/g) ?? []).length;
-    if (digitCount < 7 || digitCount > 15) continue;
+  for (const match of cells.matchAll(PHONE_CANDIDATE_RE)) {
+    const start = match.index;
+    const end = start + match[0].length;
+    const raw = text.slice(start, end);
+    if (countDigits(raw) < 7 || countDigits(raw) > 15) continue;
     if (isDateLike(raw)) continue;
     const groups = digitGroupLengths(raw);
     if (isSsnShaped(groups)) continue;
+    while (next < accounts.length && accounts[next].end < end) next += 1;
+    if (next < accounts.length && accounts[next].start <= start) continue;
     // One unbroken run is a phone number only with a trunk '0' or a '+' in
     // front (0541234567, +972541234567); a bare run like 123456782 is an ID.
     if (groups.length === 1 && !/^[+0]/.test(raw)) continue;
-    ranges.push({ start, end: start + raw.length });
+    ranges.push({ start, end });
   }
   return sortAndDedupe(ranges);
 }
 
 /** 8-19 digits, plain or grouped by spaces/dashes (Israeli id, SSN, card, IBAN-free digits). */
 const ID_SOLID_RE = /\d{8,19}/g;
-const ID_GROUPED_RE = /\d{2,4}(?:[ -]\d{2,4}){1,5}/g;
+/** A column gap ('\t', beside at most one space) joins groups as a space does. */
+const ID_GROUPED_RE = /\d{2,4}(?:(?:\t ?| \t?|-)\d{2,4}){1,5}/g;
 
 function collectIdCandidates(text: string): TextRange[] {
   const ranges: TextRange[] = [];
@@ -250,8 +313,9 @@ function collectIdCandidates(text: string): TextRange[] {
  *
  * - `email`: local@domain.tld.
  * - `phone`: `+country` and local shapes with spaces/dots/dashes/parens, 7-15
- *   digits, not part of a longer digit run, excluding plain dates and a 3-2-4
- *   (SSN) grouping.
+ *   digits, not part of a longer digit run, excluding plain dates, a 3-2-4
+ *   (SSN) grouping and an account or card the `idNumber` preset finds. It runs
+ *   over a line break or column gap only for an unfinished number.
  * - `idNumber`: 8-19 digits, solid or grouped by spaces or dashes, not part
  *   of a longer digit or letter run, excluding dates and any shape (3-3-4, or
  *   a leading '+'/'(') the phone preset would claim.

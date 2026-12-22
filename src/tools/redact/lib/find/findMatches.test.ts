@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import { findMatches, isCovered } from './findMatches.ts';
-import { termFinder } from './finders.ts';
+import { PRESET_FINDERS, termFinder } from './finders.ts';
 import { buildPageText } from './pageText.ts';
 import type { FindMatch } from './types.ts';
 
@@ -23,6 +23,19 @@ describe('findMatches', () => {
       ['2:0', 'JANE DOE'],
     ]);
     expect(matches.every((match) => match.boxes.length === 1)).toBe(true);
+  });
+
+  it('boxes a phone number and not the birth date in the column beside it', () => {
+    const row = { text: buildPageText(0, [item('14 July 1992', 60, 700), item('202 555 0142', 300, 700)]), geometry };
+    const [match, ...others] = findMatches([row], PRESET_FINDERS.phone);
+    expect(others).toEqual([]);
+    expect(match.text).toBe('202 555 0142');
+    expect(match.boxes[0].left).toBeGreaterThan(45); // 300 of 600 points, less the padding
+  });
+
+  it('finds a term whose words stand in two columns', () => {
+    const row = { text: buildPageText(0, [item('Jane', 60, 700), item('Doe', 300, 700)]), geometry };
+    expect(findMatches([row], termFinder('jane doe'))).toHaveLength(1);
   });
 
   it('finds nothing for an empty term', () => {

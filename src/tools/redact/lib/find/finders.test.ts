@@ -225,6 +225,138 @@ describe('PRESET_FINDERS.idNumber', () => {
   });
 });
 
+/** The matched text of every phone the preset finds, in order. */
+const phonesIn = (text: string) => PRESET_FINDERS.phone(text).map((r) => text.slice(r.start, r.end));
+
+describe('PRESET_FINDERS.phone next to other values', () => {
+  it.each([
+    // A year is no country code, so a bracket behind it opens a new value.
+    ['14 July 1992 (202) 555-0142', ['(202) 555-0142']],
+    ['(03) 123-4567 (054) 123-4567', ['(03) 123-4567', '(054) 123-4567']],
+    // A match never starts or stops in the middle of a dashed number.
+    ['4111-1111-1111-1111 020 7946 0958', ['020 7946 0958']],
+    ['202-555-0142 202-555-0143', ['202-555-0142', '202-555-0143']],
+    ['03-1234567 054-1234567', ['03-1234567', '054-1234567']],
+    ['14.07.1992 202-555-0142', ['202-555-0142']],
+    // Stacked in a column, or side by side in two ('\t' is a column gap).
+    ['202 555 0142\n202 555 0143', ['202 555 0142', '202 555 0143']],
+    ['01 23 45 67 89\n01 23 45 67 88', ['01 23 45 67 89', '01 23 45 67 88']],
+    ['03 123 4567\t054 123 4567', ['03 123 4567', '054 123 4567']],
+    ['9123 4567\n8123 4567', ['9123 4567', '8123 4567']],
+    ['1992\t202 555 0142', ['202 555 0142']],
+    ['1992\t555-0142', ['555-0142']],
+    ['3\t0541234567', ['0541234567']],
+    ['212 555\n1234 12.03.2024', ['212 555\n1234']],
+    ['(202) 555-0142\t14 July 1992', ['(202) 555-0142']],
+    ['9123 4567\t1992', ['9123 4567']],
+    ['555-0142\t14 July 1992', ['555-0142']],
+    ['3\t202-555-0142\n4\t202-555-0143', ['202-555-0142', '202-555-0143']],
+  ])('keeps the values in %j apart', (text, expected) => {
+    expect(phonesIn(text)).toEqual(expected);
+  });
+
+  it.each([
+    'Account 12 3456 7890 12',
+    'IBAN GB29 NWBK 6016 1331 9268 19',
+    'grouped 1234-5678-9012 code',
+    '2019\t2020\t2021',
+    // A block that reads as a year does not make a card a phone.
+    'card 4111 1111 2019 1111',
+    'card 2019 1111 1111 1111',
+    // A card in four boxes, and one with 19 digits.
+    '4580\t1234\t5678\t9012',
+    '4580 1234 5678 9012 345',
+  ])('finds nothing in %j', (text) => {
+    expect(phonesIn(text)).toEqual([]);
+  });
+
+  it.each([
+    // One number over a line break or a wide gap, its front too short to be a number.
+    'call +1 415\n555 2671 now',
+    'call 415-555-\n2671 now',
+    'call +1 415 555\n2671 now',
+    'call +44 (0)20 7946\n0958 now',
+    'call +55 11 91234-\n5678 now',
+    'call +972-\n54-1234567 now',
+    'call 1300 738\n610 now',
+    'call 9123\n4567 now',
+    'call +1\n(415) 555-2671 now',
+    'area (11)\t91234-5678 now',
+    'area 972\t541234567 now',
+    'area 0044\t2079460958 now',
+    'boxes 9123\t4567 now',
+    'boxes 1800\t555 0199 now',
+    'boxes 020 7946\t0958 now',
+    'boxes +972 54 123\t4567 now',
+    // Written in pairs at the end, so a line can wrap in front of the last one.
+    'call 0532 123 45\n67 now',
+    'call 8 (495) 123-45-\n67 now',
+    'call 0044 7700 900\n123 now',
+    'area (202)\t555-0142 now',
+    'area 054\t123-4567 now',
+    'boxes +972\t54\t1234567 now',
+    // A country code in front of a bracket, with and without a plus.
+    'call 1 (800) 555-0199 now',
+    'call 8 (495) 123-45-67 now',
+    'call 0044 (20) 7946 0958 now',
+    'call +44 (0)20 7946 0958 now',
+    'call +972 54 (123) 4567 now',
+    // No plus and no trunk 0.
+    'call 1-800-555-0199 now',
+    'call 972-54-1234567 now',
+    'call 44 20 7946 0958 now',
+    'call 9876 5432 10 now',
+    'call 138 0013 8000 now',
+    'call 555-0142 now',
+    // Four, four, four behind a trunk 0 is a phone in some countries; an IBAN's
+    // digits can look the same, and the shape alone cannot tell them apart.
+    'call 0755 1234 5678 now',
+  ])('still finds the whole number in %j', (text) => {
+    expect(phonesIn(text)).toEqual([text.replace(/^[a-z]+ | now$/g, '')]);
+  });
+});
+
+describe('PRESET_FINDERS.phone on a number with another value behind it', () => {
+  // Nothing says where the phone ends here, so it stays covered with what follows,
+  // and is never taken for an account number.
+  it.each([
+    ['138 0013 8000 14 July', '138 0013 8000 14'],
+    ['9123 4567\n2019 report', '9123 4567\n2019'],
+    ['9123 4567\n23 July', '9123 4567\n23'],
+    ['25/07/1969 9123 4567', '1969 9123 4567'],
+    ['9123 4567 2019 report', '9123 4567 2019'],
+  ])('covers the whole phone in %j', (text, expected) => {
+    expect(phonesIn(text)).toEqual([expected]);
+  });
+});
+
+describe('account numbers belong to one of the two presets', () => {
+  // The phone preset gives up blocks of four only where the ID preset takes them.
+  it.each([
+    'Account 12 3456 7890 12',
+    'code 1234-5678-9012',
+    'code 1234.5678.9012',
+    'code 1234 - 5678 - 9012',
+    'IBAN IL62 0108 0000 0099',
+  ])('covers the blocks of %j', (text) => {
+    const covered = [...PRESET_FINDERS.phone(text), ...PRESET_FINDERS.idNumber(text)];
+    const blocks = text.search(/\d/);
+    expect(covered).toEqual([{ start: blocks, end: text.length }]);
+  });
+
+  it('covers an account the ID preset drops because of the column beside it', () => {
+    const text = '1234 5678 9012\t054 123 4567';
+    expect(PRESET_FINDERS.idNumber(text)).toEqual([]);
+    expect(phonesIn(text)).toEqual(['1234 5678 9012', '054 123 4567']);
+  });
+});
+
+describe('PRESET_FINDERS.idNumber over a column gap', () => {
+  it.each(['123\t45\t6789', '123 \t45\t 6789', '4111\t1111\t1111\t1111'])('finds %j as it does with plain spaces', (text) => {
+    expect(PRESET_FINDERS.idNumber(text)).toEqual([{ start: 0, end: text.length }]);
+  });
+});
+
 describe('PRESET_FINDERS on a mixed sample', () => {
   const text = 'Phone: +1 (555) 010-7788 Mobile: 054-123-4567\n'
     + 'SSN: 123-45-6789 Card: 4111 1111 1111 1111\n'

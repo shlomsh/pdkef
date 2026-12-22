@@ -35,6 +35,31 @@ describe('buildPageText', () => {
     expect(page.text).toBe('Hello World');
   });
 
+  it('marks a column gap with a tab, also behind an item that brings its own space', () => {
+    const row = (first: string) => buildPageText(0, [
+      item(first, [1, 0, 0, 1, 0, 700], 60),
+      item('(202) 555-0142', [1, 0, 0, 1, 90, 700], 70),
+    ]).text;
+    expect(row('14 July 1992')).toBe('14 July 1992\t(202) 555-0142');
+    expect(row('14 July 1992 ')).toBe('14 July 1992 \t(202) 555-0142');
+  });
+
+  it('marks a column gap on a right-to-left line too', () => {
+    const page = buildPageText(0, [
+      item('שלום', [1, 0, 0, 1, 0, 700], 30),
+      item('עולם', [1, 0, 0, 1, 60, 700], 30),
+    ]);
+    expect(page.text).toBe('עולם\tשלום');
+  });
+
+  it('keeps a stretched word space in a justified line a space', () => {
+    const page = buildPageText(0, [
+      item('Hello', [1, 0, 0, 1, 0, 700], 30),
+      item('World', [1, 0, 0, 1, 41, 700], 30),
+    ]);
+    expect(page.text).toBe('Hello World');
+  });
+
   it('keeps touching runs as one word, with no space between them', () => {
     const page = buildPageText(0, [
       item('Jo', [1, 0, 0, 1, 0, 700], 12, 12),

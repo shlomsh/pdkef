@@ -89,15 +89,20 @@ function readingGap(prev: TextItemLike, cur: TextItemLike, rtl: boolean): number
   return rtl ? prevLeft - curRight : curLeft - prevRight;
 }
 
-/** Whether two adjacent items on a line need an explicit ' ' between them:
- * only when there is a visible gap and neither side brings its own space.
- * Touching items are one word split into runs (kerning, a font change), and
- * a space there would break a search for that word. */
-function needsSeparator(prev: TextItemLike, cur: TextItemLike, rtl: boolean): boolean {
+/** A gap wider than the text is high is a column, not a word space: on real
+ * forms word gaps stay under 0.6 of the height, columns start at about 1. */
+const COLUMN_GAP = 1;
+
+/** What stands between two adjacent items on a line. '\t' for a column gap,
+ * whatever spaces the items bring. ' ' for a smaller visible gap where neither
+ * side brings its own space. Touching items are one word split into runs
+ * (kerning, a font change), and a space there would break a search for it. */
+function separatorBetween(prev: TextItemLike, cur: TextItemLike, rtl: boolean): '' | ' ' | '\t' {
   const gap = readingGap(prev, cur, rtl);
   const height = (prev.height + cur.height) / 2;
+  if (gap > COLUMN_GAP * height) return '\t';
   const alreadyHasSpace = /\s$/.test(prev.str) || /^\s/.test(cur.str);
-  return gap > 0.15 * height && !alreadyHasSpace;
+  return gap > 0.15 * height && !alreadyHasSpace ? ' ' : '';
 }
 
 /** True when `item` repeats `kept` (callers have matched their trimmed text): the same text at nearly the same place and
@@ -152,10 +157,7 @@ export function buildPageText(pageIndex: number, items: TextItemLike[]): PageTex
   lines.forEach((line, lineIndex) => {
     if (lineIndex > 0) text += '\n';
     line.entries.forEach((entry, i) => {
-      if (i > 0) {
-        const prev = line.entries[i - 1].item;
-        text += needsSeparator(prev, entry.item, line.rtl) ? ' ' : '';
-      }
+      if (i > 0) text += separatorBetween(line.entries[i - 1].item, entry.item, line.rtl);
       const start = text.length;
       text += entry.item.str;
       const end = text.length;
