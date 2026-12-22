@@ -149,11 +149,13 @@ const sentences = subhead.split(/(?<=\. )/);
      sign- or redact-toned. The unset-attribute case is every other tool's
      default tone, so it needs no selector of its own. */
   .tool-hero-icon {
+    /* Ink on the mint tile: white read at under 2.2:1 there. */
     background-image: linear-gradient(150deg, var(--color-muted-light), var(--color-border-strong));
-    color: var(--color-surface);
+    color: var(--color-text);
   }
   .tool-hero-icon[data-tone='sign'] {
     background-image: linear-gradient(150deg, var(--color-primary-hover), var(--color-primary));
+    color: var(--color-surface);
   }
   /* Ink tile, like the home dock's flagship: a light tile vanishes on the pale
      hero and the yellow marker stroke needs a dark ground to read. */
