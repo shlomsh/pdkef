@@ -2,7 +2,7 @@ import { render } from 'preact';
 import type { ComponentChildren, ComponentProps } from 'preact';
 import { useReducer } from 'preact/hooks';
 import { act } from 'preact/test-utils';
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setScreen } from '../../../test/support/screen.ts';
 import PdfWorkspace from './PdfWorkspace.tsx';
 import { ToolShellContext } from '#shell/ToolShell.tsx';
@@ -1467,7 +1467,10 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
   let host: HTMLDivElement | null = null;
   let stateRef: { current: SignToolState };
   let dispatchRef: { current: (action: SignToolAction) => void };
+  // How long a press is held is part of what it means, so the clock is the test's own.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); });
   afterEach(() => {
+    vi.useRealTimers();
     if (host) { act(() => { render(null, host!); }); document.body.removeChild(host); host = null; }
   });
 
@@ -1492,10 +1495,11 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
   const tick = () => required(host!.querySelector<HTMLElement>('[data-editor-mark]'), 'the tick');
   const at = (x: number, y: number) => ({ bubbles: true, cancelable: true, clientX: x, clientY: y });
 
-  /** A mouse press on `target`, moved by `dx`, released, and the click the browser then sends. */
-  function mousePress(target: Element, { x, y }: { x: number; y: number }, dx = 0) {
+  /** A mouse press on `target`, moved by `dx`, released, and the click the browser then sends. A quick one unless held. */
+  function mousePress(target: Element, { x, y }: { x: number; y: number }, dx = 0, heldMs = 100) {
     act(() => { target.dispatchEvent(new MouseEvent('mousedown', at(x, y))); });
     if (dx) act(() => { window.dispatchEvent(new MouseEvent('mousemove', at(x + dx, y))); });
+    vi.setSystemTime(Date.now() + heldMs);
     act(() => { window.dispatchEvent(new MouseEvent('mouseup', at(x + dx, y))); });
     act(() => { (target.isConnected ? target : overlay()).dispatchEvent(new MouseEvent('click', at(x + dx, y))); });
   }
@@ -1517,7 +1521,7 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
   };
   const marksNow = () => stateRef.current.elements as MarkElement[];
 
-  for (const [name, press, distances] of [['mouse', mousePress, [1, 3, 6, 12, 30]], ['finger', fingerPress, [12, 30]]] as const) {
+  for (const [name, press, distances] of [['mouse', mousePress, [4, 6, 12, 30]], ['finger', fingerPress, [12, 30]]] as const) {
     it.each(distances)(`a tick moved %ipx with a ${name} is the same tick, moved`, (dx) => {
       mountPage();
       const placed = placeTick();
@@ -1542,10 +1546,32 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
     });
   }
 
+  it.each([1, 2, 3])('a plain mouse click that wobbles %ipx on a ticked box still unticks it', (dx) => {
+    mountPage();
+    placeTick();
+    mousePress(tick(), inBox, dx);
+    expect(marksNow()).toEqual([]);
+  });
+
+  it.each([1, 2, 3])('a tick nudged %ipx with the mouse held down, as a person does it, is the same tick, moved', (dx) => {
+    mountPage();
+    const placed = placeTick();
+    mousePress(tick(), inBox, dx, 600);
+    expect(marksNow().map((mark) => mark.id)).toEqual([placed.id]);
+    expect(marksNow()[0].left).toBeCloseTo(placed.left + dx / 6);
+  });
+
+  it('a mouse resize of 1px is a resize, however quick', () => {
+    mountPage();
+    const placed = placeTick();
+    mousePress(required(tick().querySelector('[data-editor-resizer]'), 'a resize handle'), { x: 84, y: 104 }, 1);
+    expect(marksNow().map((mark) => mark.id)).toEqual([placed.id]);
+  });
+
   it('a locked Mark nudged in its box is kept too', () => {
     mountPage({ selectedTool: 'symbol', toolLocked: true });
     const placed = placeTick();
-    mousePress(tick(), inBox, 3);
+    mousePress(tick(), inBox, 3, 600);
     expect(marksNow().map((mark) => mark.id)).toEqual([placed.id]);
   });
 

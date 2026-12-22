@@ -53,9 +53,10 @@ contract; change them first, then the pieces.
   fill input.
 - **A drag is not a tap** (PDK-208). Moving or resizing an element ends in a click or a `touchend` over
   the box it sits in, and must not toggle that box. A press that began on an element is followed until it
-  is let go (`elementPress.ts`): with a mouse it is a drag from the first pixel; a finger may tremble by 8
-  px, the same slop the drag hook uses, for up to half a second, and is still tapping. Once a drag, it
-  stays one, even back where it began.
+  is let go (`elementPress.ts`): a quick press may wobble and still be a tap, by 3 px with a mouse and by 8 px
+  with a finger, the drag hook's own slop. Held for half a second, any movement is a nudge, and a mouse on
+  a resize handle resizes from the first pixel. The farthest it got counts, so a drag that ends where it
+  began is still a drag.
 - **Taps** (`FillTapDecision`), in this order:
   1. On a fill input: native focus.
   2. On an existing element's own options bar (`[data-editor-actions]`, Delete, colour, font): its

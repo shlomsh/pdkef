@@ -31,8 +31,8 @@ import { clientPointToPagePercent, type PageGeometry } from '#editor/geometry/co
 import { fillTapDecision } from '../../lib/fill/fillTap.ts';
 import { reachTarget } from '../../lib/fill/fillReach.ts';
 import { fillKeyOf, focusFillInput } from '../../lib/fill/fillDom.ts';
-import { movedPress, type ElementPress } from '../../lib/fill/elementPress.ts';
-import { TAP_MOVEMENT_TOLERANCE_PX } from '#editor-ui/hooks/useDraggableElement.js';
+import { MOUSE_WOBBLE_PX, movedPress, pressWasDrag, type ElementPress } from '../../lib/fill/elementPress.ts';
+import { TAP_HOLD_LIMIT_MS, TAP_MOVEMENT_TOLERANCE_PX } from '#editor-ui/hooks/useDraggableElement.js';
 import { classifyTouchTap, readTapSample, type TapGestureSample } from '#lib/gestures/tapOutsideDeselect.ts';
 import { useFill } from '../../components/fill/FillContext.tsx';
 import { FILL_KEY_ATTR, type FillTapDecision, type FillTool, type PagePoint, type ReachTarget } from '../../lib/fill/fillTypes.ts';
@@ -92,6 +92,10 @@ const elementFillKeyOf = (target: Element | null): string | null =>
 // The element's own options bar (Delete, colour, font) always wins over the box-first
 // rule below it in fillTapDecision - see FillTapInput.onElementBar's own comment.
 const onElementBar = (target: Element | null): boolean => target?.closest('[data-editor-actions]') != null;
+
+// A mouse on a handle is resizing from the first pixel: nobody unticks a box by its handle.
+const mouseSlopOn = (target: EventTarget | null): number =>
+  target instanceof Element && target.closest('[data-editor-resizer]') ? 0 : MOUSE_WOBBLE_PX;
 
 const sample = (touch: Touch): TapGestureSample =>
   readTapSample(touch, Date.now(), document.scrollingElement?.scrollTop ?? 0);
@@ -191,18 +195,18 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
   const pressDown = (target: EventTarget | null, x: number, y: number, slop: number) => {
     engagedAtPress.current = engaged();
     selectedAtPress.current = selected();
-    pressRef.current = target instanceof Element && target.closest('[data-editor-element]') ? { x, y, slop, dragged: false } : null;
+    pressRef.current = target instanceof Element && target.closest('[data-editor-element]') ? { x, y, slop, time: Date.now(), moved: 0 } : null;
   };
 
   /** Whether the press ending here moved an element. Asked once: the next press starts afresh. */
   const endsDrag = (x: number, y: number): boolean => {
     const press = movedPress(pressRef.current, x, y);
     pressRef.current = null;
-    return press?.dragged === true;
+    return pressWasDrag(press, Date.now(), TAP_HOLD_LIMIT_MS);
   };
 
   const onMouseDown = (event?: FillMouseEvent) =>
-    pressDown(event?.target ?? null, event?.clientX ?? 0, event?.clientY ?? 0, 0);
+    pressDown(event?.target ?? null, event?.clientX ?? 0, event?.clientY ?? 0, mouseSlopOn(event?.target ?? null));
 
   const onClickCapture = (event: FillMouseEvent, pageIndex: number) => {
     const dragged = endsDrag(event.clientX, event.clientY);
