@@ -81,6 +81,21 @@ test.describe('home launcher shell', () => {
     const sheet = await page.locator('#home-files li img').boundingBox();
     expect(sheet.height).toBeLessThanOrEqual(sheet.width * 640 / 595 + 1);
   });
+
+  test('the starter fills both reserved rows, its top level with the demo phone', async ({ page }) => {
+    const boxOf = (selector) => page.locator(selector).first().boundingBox();
+    for (const [width, height] of [[1440, 900], [820, 1180]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      const area = await boxOf('#home-files [data-home-recents]');
+      const tile = await boxOf('#home-files li button');
+      expect(tile.height, `${width}x${height}: two rows of at least 144px`).toBeGreaterThan(288);
+      expect(area.y + area.height - (tile.y + tile.height), `${width}x${height}: nothing under the tile but the section's own 4px foot`).toBeLessThanOrEqual(4);
+      if (width < 1024) continue;
+      const phone = await boxOf('[data-hero-track="sign"] [class*="_phone_"]');
+      expect(Math.abs(tile.y - phone.y)).toBeLessThanOrEqual(1);
+    }
+  });
 });
 
 test.describe('home recent files', () => {

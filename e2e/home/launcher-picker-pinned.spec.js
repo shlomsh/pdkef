@@ -210,9 +210,12 @@ const SHORT_DESKTOP_VIEWPORTS = [
 // out of the launcher cell.
 const SHORT_DESKTOP_COUNTS = [0, 6];
 const SHORT_DESKTOP_LAST_TILE = { 0: /^(?![\s\S]*recent-\d)/, 6: /recent-5\.pdf/ };
-const PHONE_VIEWPORT = { width: 390, height: 844 };
+const PHONES = [
+  { width: 390, height: 844, count: 5 },
+  // No height to spare and the narrowest tiles: one row of files has to match the letter's own floor.
+  { width: 360, height: 640, count: 3 },
+];
 // Five recents is the two-row case that used to move the picker on desktop.
-const PHONE_RECENTS = makeRecents(5);
 
 test.describe('home launcher picker and recents stay pinned as recents load', () => {
   for (const viewport of DESKTOP_VIEWPORTS) {
@@ -416,21 +419,29 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
 
   // Phones don't reserve two rows (their first screen grows instead), so only
   // the picker's own stability and CLS matter here.
-  test(`picker box is unchanged from first frame to settled layout at ${PHONE_VIEWPORT.width}x${PHONE_VIEWPORT.height}`, async ({ page }, testInfo) => {
-    await page.setViewportSize(PHONE_VIEWPORT);
-    await seedRecentFiles(page, PHONE_RECENTS);
-    await installShiftSampler(page);
-    await page.goto('/');
+  for (const { width, height, count } of PHONES) {
+    test(`picker box is unchanged from first frame to settled layout at ${width}x${height} with ${count} recents`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      await seedRecentFiles(page, makeRecents(count));
+      await installShiftSampler(page);
+      // Hold the scripts until the first sample is in, so it is always the practice document's frame.
+      let letGo;
+      const sampled = new Promise((resolve) => { letGo = resolve; });
+      await page.route(/\.js(\?|$)/, async (route) => { await sampled; await route.continue(); });
+      await page.goto('/', { waitUntil: 'commit' });
+      await page.waitForFunction(() => window.__firstRects);
+      await expect(page.locator('#home-files li img[src*="practice-letter"]')).toHaveCount(1);
+      letGo();
 
-    await expect(page.locator('#home-files li')).toHaveCount(PHONE_RECENTS.length);
-    await settleLayout(page);
+      await expect(page.locator('#home-files li')).toHaveCount(count);
+      await settleLayout(page);
 
-    const result = await readRects(page);
+      const result = await readRects(page);
 
-    testInfo.annotations.push({ type: 'picker-rect', description: JSON.stringify(result) });
+      testInfo.annotations.push({ type: 'picker-rect', description: JSON.stringify(result) });
 
-    expect(result.firstRects).not.toBeNull();
-    expectStableBox(result.settledRects.picker, result.firstRects.picker);
-    expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
-  });
+      expectStableBox(result.settledRects.picker, result.firstRects.picker);
+      expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
+    });
+  }
 });

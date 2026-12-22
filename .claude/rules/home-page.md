@@ -6,6 +6,7 @@ paths:
   - "src/components/HeroDemo/**"
   - "src/site-lib/FileDropzone*"
   - "src/site-lib/RecentFiles*"
+  - "src/site-lib/PracticeTile*"
   - "src/shell/DropzoneEmptyState*"
   - "src/shell/Dropzone.module.css"
   - "src/site-lib/homeWorkspace.ts"
@@ -118,13 +119,14 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   duplicate recent tiles once (`203b204`). Changing either half alone brings it back. Guards with
   checked sabotage controls: `e2e/home/recent-files.spec.js` (shell present with JS disabled) and
   `FileDropzone.test.tsx` (first render shows the starter card and has not called `readRecentFiles`).
-  Recent tiles always arrive after mount, and the swap moves nothing (CLS 0 at 1440x900 and 390x844, 1 and 5
-  recents, up to 6x throttled, PDK-189; DEBT-65's 0.031 on phones went with the old one-tile starter card).
+  Recent tiles always arrive after mount. The swap moves nothing at 768px and up, on a phone with height to spare,
+  or with one to three files. On a short phone (390x664) four or more files need a second row, so the picker moves
+  138px down (CLS 0.07 with the scripts held back, the same before and after PDK-189).
 - **With no files, the practice document fills the reserved rows** (PDK-189): `PracticeTile`, the `starter` of
   `RecentFiles`, sized by the area and never the other way round (`container-type: size`, one row's floor on a
   phone). `PRACTICE_DOCUMENTS` (`sampleDocument.ts`) holds both: the letter opens in Redact from the first screen, the
-  form in Sign from the closing card. The server renders the tile for everyone, so it fades in after 80 ms:
-  someone with files of their own usually sees only those. `npm run generate:practice-letter` / `generate:practice-form` draw each PDF
+  form in Sign from the closing card. The server renders the tile for everyone, so it fades in after
+  80 ms: on a fast load someone with files sees only those, on a slow one the letter first. `npm run generate:practice-letter` / `generate:practice-form` draw each PDF
   and its SVG picture together; change either there, never by hand.
 - **The picker tile's shape is the same on every frame.** `FileDropzone.module.css` once collapsed the
   tile from 180px (132px mobile) to a 76px compact row via `.launcher:has([data-home-recents] li:nth-child(3))`; since
@@ -138,7 +140,8 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   `localStorage` behind one server-rendered placeholder tile; sizing the launcher from its own content
   moved the picker or the tiles a frame later, for any recents count from 0 to 6, on every viewport
   768px and up. `.workspace-launcher` stretches to fill its grid row,
-  `FileDropzone` lays it out as a flex column starting at the top (`justify-content: flex-start`) with
+  `FileDropzone` lays it out as a flex column starting at the top (`justify-content: flex-start`; centred at
+  768-1023px, where the cell is taller than all of it) with
   the two reserved recents rows first and the picker directly under them, and `RecentFiles` reserves two
   grid rows from first paint with each tile's preview scaling to fit the row.
   `.workspace-launcher`'s `padding-top: 10px` lines the first thumbnail's top up with `HeroDemo`'s

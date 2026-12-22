@@ -60,7 +60,7 @@
 .drive { grid-column: 1 / -1; justify-self: center; align-self: center; margin-top: -14px; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: var(--color-muted); font-size: 0.85rem; text-decoration: none; }
 .drive:hover { text-decoration: underline; }
 .drive[hidden] { display: inline-flex; visibility: hidden; }
-.final { width: min(720px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(264px, auto); align-items: stretch; gap: 20px; }
+.final { width: min(720px, 100%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(264px, auto); align-items: stretch; gap: 20px; }
 .final > .tile {
   min-height: 208px;
   width: 100%;

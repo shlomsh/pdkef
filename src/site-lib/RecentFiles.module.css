@@ -95,13 +95,13 @@
   .list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
 /* The starter takes every reserved row. Last, and two classes deep, so no grid above re-divides it.
-   Its floor is one tile's, so nothing under it moves when the first real files take its place.
-   Every visit starts on it, since only the browser knows its files: it fades in late enough that
-   someone with files of their own sees those, not a flash of this. */
+   Its floor is one row of files', so up to three on a phone move nothing when they take its place.
+   Every visit starts on it, since only the browser knows its files: the short wait before it fades in
+   is for people with files of their own, whose tiles are usually there first. */
 .starting { align-self: stretch; }
 .starting li { animation: starter-in 240ms var(--ease-out) 80ms both; }
 @keyframes starter-in { from { opacity: 0; } }
-.starting .list { height: 100%; min-height: 0; grid-template: minmax(var(--starter-floor, 132px), 1fr) / minmax(0, 1fr); }
+.starting .list { height: 100%; min-height: 0; grid-template: minmax(var(--starter-floor, 139px), 1fr) / minmax(0, 1fr); }
 @media (min-width: 768px) and (min-height: 561px) {
   .starting .list { --starter-floor: var(--recent-row-floor); }
 }
