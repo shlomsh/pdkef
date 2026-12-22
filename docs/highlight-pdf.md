@@ -208,7 +208,8 @@ through a picked highlight (R1, R47, R50, R5).
 1. **Long-press and drag on a phone**, the gesture phones already teach for selecting text, instead of
    arming. Clean on a scan (no text layer to select); on a digital PDF it needs a real-iPhone check that it
    does not fight the browser's own selection (READ-07).
-2. **iOS Safari download.** It may open the PDF in the tab instead of saving it; check on a real iPhone.
+2. **iOS Safari download.** Fixed for every tool in PDK-200 (`src/lib/output/downloadableBlob.ts`): Safari asks to save it
+   and the page stays. Seen on the simulated iPhone; still to check on a real one.
 3. **Landscape on a phone.** The capsule touches the page header; look at it and decide.
 4. **The Replace dialog's red "Choose a file".** It is cross-tool, so the fix belongs to every tool.
 

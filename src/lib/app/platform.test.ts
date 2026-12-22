@@ -87,6 +87,14 @@ describe('isIOSSafari', () => {
     expect(isIOSSafari({ platform: 'iPhone', userAgent: ua('Version/17.5 Mobile/15E148 Safari/604.1 Ddg/17.5') })).toBe(false);
   });
 
+  it('is false for Chrome on an iPad asking for the desktop site, which names itself before Safari\'s words', () => {
+    expect(isIOSSafari({ platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_6) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/126 Version/11.1.1 Safari/605.1.15', maxTouchPoints: 5 })).toBe(false);
+  });
+
+  it('is true for Safari on an iPad, which calls itself a Mac', () => {
+    expect(isIOSSafari({ platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15', maxTouchPoints: 5 })).toBe(true);
+  });
+
   it('is false for Safari on a Mac and with no navigator', () => {
     expect(isIOSSafari({ platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh) Version/17.5 Safari/605.1.15', maxTouchPoints: 0 })).toBe(false);
     expect(isIOSSafari(undefined)).toBe(false);

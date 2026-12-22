@@ -15,7 +15,8 @@
   ev('load', { url: location.pathname, ua: navigator.userAgent, screen: [screen.width, screen.height, devicePixelRatio], secure: isSecureContext });
 
   const create = URL.createObjectURL;
-  URL.createObjectURL = function (o) { if (o instanceof Blob && /^(image\/|application\/pdf)/.test(o.type)) up(o, 'blob'); return create.apply(this, arguments); };
+  // A PDF to download in Safari on a phone is typed as plain bytes (src/lib/output/downloadableBlob.ts).
+  URL.createObjectURL = function (o) { if (o instanceof Blob && /^(image\/|application\/(pdf|octet-stream)$)/.test(o.type)) up(o, 'blob'); return create.apply(this, arguments); };
   document.addEventListener('change', (e) => {
     const i = e.target;
     if (i instanceof HTMLInputElement && i.type === 'file') [...(i.files || [])].forEach((f) => up(f, 'input', f.name));

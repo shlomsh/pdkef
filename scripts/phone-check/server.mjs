@@ -16,7 +16,7 @@ const ASTRO = Number(process.env.ASTRO_PORT || 4331);
 const CAPTURES = resolve(process.env.CAPTURES || join(homedir(), '.pdkef-phone-check', 'captures'));
 const send = (res, code, type, body) => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
 const safe = (s) => String(s || 'x').replace(/[^\w-]/g, '').slice(0, 60) || 'x';
-const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'application/pdf': 'pdf' };
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/heic': 'heic', 'application/pdf': 'pdf', 'application/octet-stream': 'pdf' };
 const seq = {};
 
 const certDir = process.env.CERT_DIR;
