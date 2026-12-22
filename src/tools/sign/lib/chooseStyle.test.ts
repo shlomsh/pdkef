@@ -71,4 +71,17 @@ describe('chooseStyle (SIGN-35 dual write)', () => {
     expect(dispatch).not.toHaveBeenCalled();
     expect(remember).not.toHaveBeenCalled();
   });
+
+  // PDK-208: an ID number or a typed date draws left to right, but says nothing about the
+  // language of the form. Only letters do.
+  it('typed letters set the document direction; digits and typed dates never change it', () => {
+    const directionAfter = (text: string) => {
+      const dispatch = vi.fn();
+      chooseStyle(textElement(), { text }, dispatch, vi.fn());
+      return dispatch.mock.calls.map(([action]) => action);
+    };
+    expect(directionAfter('שלום')).toEqual([{ type: 'SET_CARRIED', payload: { direction: 'rtl' } }]);
+    expect(directionAfter('Ann')).toEqual([{ type: 'SET_CARRIED', payload: { direction: 'ltr' } }]);
+    for (const text of ['1', '327-69-8221', '27/05/2008', '+972 (52) 123']) expect(directionAfter(text)).toEqual([]);
+  });
 });

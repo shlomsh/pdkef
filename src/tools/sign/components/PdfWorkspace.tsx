@@ -19,8 +19,6 @@ import { useCommentsView } from '#editor-ui/comments/useCommentsView.tsx';
 import { autoColorChanges, followsPage } from '#editor-ui/whiteout/pageColor.ts';
 import { samplePageColor } from '../lib/whiteoutPageColor.ts';
 import type { EditorElement, EditorElementPatch, TextElement, WhiteoutElement } from '#editor/model/editorModel.ts';
-import { createElementId } from '#editor/model/ids.ts';
-import { orderTypableFields } from '../lib/fieldOrder.ts';
 import { useDocumentStyle, useSignTool } from './SignToolContext.tsx';
 import { chooseStyle } from '../lib/chooseStyle.ts';
 import { resolveCommentBoxes } from '#editor/comments/anchors.ts';
@@ -58,12 +56,13 @@ import { useFill } from './fill/FillContext.tsx';
 import FillLayer from './fill/FillLayer.tsx';
 import FocusProxy from './fill/FocusProxy.tsx';
 import useFillTap from '../hooks/fill/useFillTap.ts';
+import { useFillPages } from '../hooks/fill/useFillPages.ts';
+import { useSlotTyping } from '../hooks/fill/useSlotTyping.ts';
+import { useSolidPictures } from '../hooks/fill/useSolidPictures.ts';
 import { fillToolOf } from '../lib/fill/fillTap.ts';
-import { enterKeyHint } from '../lib/fill/fillOrder.ts';
-import { boxOf, documentFillItems, fillItemIndex, fillItemsByPage, fillReachTargets, slotFramesShown } from '../lib/fill/fillWorkspace.ts';
-import { elementForSlot, type SlotElementBase } from '../lib/fill/slotElement.ts';
+import { paintLayers } from '../lib/fill/paintLayers.ts';
+import { slotFramesShown } from '../lib/fill/fillWorkspace.ts';
 import { fillKeyOf, focusNextFillInput } from '../lib/fill/fillDom.ts';
-import type { FillItem, FillSlot, ReachTarget } from '../lib/fill/fillTypes.ts';
 import fillStyles from './fill/fill.module.css';
 import type { PdfWorkspaceProps } from './pdfWorkspaceProps.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
@@ -232,69 +231,21 @@ export default function PdfWorkspace({
   // filled ones; a commit places exactly what a tap would.
   const fill = useFill();
   const fillTool = fillToolOf(selectedTool);
-  const fieldOrder = useMemo(
-    () => (fill.enabled ? orderTypableFields(formRegions.combs, formRegions.cells, directionOfPage) : []),
-    [fill.enabled, formRegions, directionOfPage],
-  );
-  const fillItems = useMemo<FillItem[]>(() => (fill.enabled ? documentFillItems({
-    order: fieldOrder,
-    textElements: elements.filter((el): el is TextElement => el.type === 'text'),
-    freeAt: fill.freeAt,
-    typography: { fontFamily: style.font ?? DEFAULT_FONT_FAMILY, carriedFontSize: style.fontSize ?? null },
-    pageSizeOf,
-    directionOfPage,
-  }) : []), [fill.enabled, fieldOrder, elements, fill.freeAt, style.font, style.fontSize, pageSizeOf, directionOfPage]);
-  const fillPages = useMemo(() => fillItemsByPage(fillItems, numPages), [fillItems, numPages]);
-  const reachTargetsByPage = useMemo(() => {
-    const byPage = new Map<number, ReachTarget[]>();
-    if (!fill.enabled) return byPage;
-    const boxOfItem = (item: FillItem) => boxOf(item, fieldOrder, (pageIndex) => pageSizeOf(pageIndex).height);
-    for (const target of fillReachTargets(fillTool, fillItems, formRegions.checkboxes, boxOfItem)) {
-      byPage.set(target.pageIndex, [...(byPage.get(target.pageIndex) ?? []), target]);
-    }
-    return byPage;
-  }, [fill.enabled, fillTool, fillItems, fieldOrder, formRegions.checkboxes, pageSizeOf]);
-  const enterKeyHintOf = (key: string) => enterKeyHint(fillItemIndex(fillItems, key), fillItems.length);
-
-  // The base elementForSlot needs beyond the slot and its text - shared by
-  // commitSlot (a real id, for the element that actually gets added) and
-  // slotElementOf (a fixed preview id, for the live comb layout and
-  // direction FieldSlot previews before anything is committed).
-  const slotElementBase = useCallback((slot: FillSlot, id: string): SlotElementBase => {
-    const size = pageSizeOf(slot.pageIndex);
-    return {
-      id,
-      color: style.color ?? DEFAULT_COLOR_BLUE,
-      carried: style,
-      pageDirection: directionOfPage(slot.pageIndex),
-      pageWidthPoints: size.width,
-      pageHeightPoints: size.height,
-    };
-  }, [pageSizeOf, style, directionOfPage]);
-
-  // The element this slot would become with `text` in it, for FieldSlot's
-  // live comb layout and direction preview. A fixed id: it never reaches
-  // ADD_ELEMENT, so nothing needs it to be unique.
-  const slotElementOf = useCallback((slot: FillSlot, text: string) =>
-    elementForSlot(slot, text, slotElementBase(slot, 'fill-slot-preview')),
-  [slotElementBase]);
-
-  // A slot left with text in it becomes a text element: one ADD_ELEMENT, one undo
-  // step, built from exactly what handlePageClick places a tap with. Like a tap,
-  // the first placement seeds only the document's size (SIGN-35: seeding is not
-  // choosing, so the font is never seeded).
-  const commitSlot = useCallback((slot: FillSlot, text: string) => {
-    const element = elementForSlot(slot, text, slotElementBase(slot, createElementId()));
-    if (style.fontSize === undefined) dispatch({ type: 'SET_CARRIED', payload: { fontSize: element.fontSize } });
-    dispatch({ type: 'ADD_ELEMENT', payload: element });
-    // Text places once (SIGN-45): a slot commit is that placement, so an armed
-    // Text disarms like handlePageClick's does (a locked one stays). Nothing
-    // armed means a keyboard fill, which has nothing to disarm. Focus is the
-    // keyboard's, so the Enter hop to the next field is unaffected.
-    if (fillTool === 'text') dispatch({ type: 'DISARM_TOOL' });
-    logAction('add', 'ADD_TEXT', slot.pageIndex, t.addedTextBoxDescription, [captureAddedElement(element, elements.length)]);
-    recordAction('fill_field');
-  }, [slotElementBase, style, dispatch, logAction, t, elements.length, fillTool]);
+  const { live, slotElementOf, typeInSlot, leaveSlot } = useSlotTyping({
+    elements,
+    dispatch,
+    baseOf: (slot, id) => {
+      const { width: pageWidthPoints, height: pageHeightPoints } = pageSizeOf(slot.pageIndex);
+      return { id, color: style.color ?? DEFAULT_COLOR_BLUE, carried: style, pageDirection: directionOfPage(slot.pageIndex), pageWidthPoints, pageHeightPoints };
+    },
+    seedsSize: style.fontSize === undefined,
+    textArmed: fillTool === 'text',
+    messages: t,
+  });
+  const { fillPages, reachTargetsByPage, enterKeyHintOf } = useFillPages({
+    enabled: fill.enabled, tool: fillTool, freeAt: fill.freeAt, live, elements, formRegions, style, numPages, pageSizeOf, directionOfPage,
+  });
+  const solidPictures = useSolidPictures(elements, fill.enabled);
 
   // --- Stable element mutation callbacks (hoisted out of the map loop) ---
   // Hoisted so the map loop does not allocate a closure per element; several
@@ -415,16 +366,17 @@ export default function PdfWorkspace({
     tool: fillTool,
     targetsOf: (pageIndex) => reachTargetsByPage.get(pageIndex) ?? [],
     pageGeometryOf: (pageIndex) => pageSizes[pageIndex],
-    engaged: () => fillKeyOf(document.activeElement) !== null || activeElementId !== null,
+    engaged: () => fillKeyOf(document.activeElement) !== null,
+    selected: () => activeElementId !== null,
     delegate: (event, pageIndex, at, tool) => handlePageClick(event, pageIndex, at, tool),
     dismiss: deactivateAll,
   });
 
-  // One element, drawn exactly as production draws it; fill mode renders text
-  // elements through FillLayer (in reading order) and the rest here.
-  const renderElement = (el: EditorElement, size: PageGeometry) => (
+  // One element, drawn as production draws it; fill mode draws text through FillLayer, the rest here.
+  const renderElement = (el: EditorElement, size: PageGeometry, layer?: number) => (
     <DraggableWrapper
       key={el.id}
+      layer={layer}
       element={el}
       isActive={activeElementId === el.id}
       isEditing={editingElementId === el.id}
@@ -556,6 +508,7 @@ export default function PdfWorkspace({
               const size = pageSizes[pageIdx] || DEFAULT_PAGE_GEOMETRY;
 
               const pageElements = resolveCommentBoxes(elements).filter((el) => el.pageIndex === pageIdx);
+              const layers = fill.enabled ? paintLayers(pageElements, size.height, solidPictures) : null;
 
               return (
                 <div key={pageIdx} data-editor-page-card className={comments.cardClass}>
@@ -590,13 +543,10 @@ export default function PdfWorkspace({
                       // detected square remains a real toggle target. Fill mode
                       // asks fillTapDecision first (useFillTap).
                       onClickCapture={(e) => (fill.enabled ? fillTap.onClickCapture(e, pageIdx) : handlePageClick(e, pageIdx))}
-                      onMouseDown={(e) => {
-                        if (fill.enabled) fillTap.onMouseDown();
-                        handleOverlayPointerDown(e, pageIdx);
-                      }}
-                      // Capture, not bubble: an element's own touchstart stops
-                      // propagation (makeOnSelect), and fill mode must still see a
-                      // touch that starts on a mark to untick its box at touchend.
+                      // Capture: an element's own press stops propagation (makeOnSelect), and
+                      // fill mode must see one on a mark: a tap unticks its box, a drag does not.
+                      onMouseDownCapture={fill.enabled ? fillTap.onMouseDown : undefined}
+                      onMouseDown={(e) => handleOverlayPointerDown(e, pageIdx)}
                       onTouchStartCapture={fill.enabled ? (e) => fillTap.onTouchStart(e, pageIdx) : undefined}
                       onTouchStart={(e) => handleOverlayPointerDown(e, pageIdx)}
                       onTouchEnd={fill.enabled ? (e) => fillTap.onTouchEnd(e, pageIdx) : undefined}
@@ -616,16 +566,17 @@ export default function PdfWorkspace({
                       )}
                       {fill.enabled ? (
                         <>
-                          {pageElements.filter((el) => el.type !== 'text').map((el) => renderElement(el, size))}
-                          {/* After the rest, so typed text sits above a whiteout drawn under it. */}
+                          {pageElements.filter((el) => el.type !== 'text').map((el) => renderElement(el, size, layers?.get(el.id)))}
+                          {/* Last, in reading order; paintLayers puts what was drawn over a text above it. */}
                           <FillLayer
                             items={fillPages[pageIdx] ?? []}
                             pageWidthPoints={size.width}
                             enterKeyHintOf={enterKeyHintOf}
                             slotLabel={t.textButton}
-                            renderText={(el) => renderElement(el, size)}
+                            renderText={(el) => renderElement(el, size, layers?.get(el.id))}
                             onEnter={focusNextFillInput}
-                            onCommitSlot={commitSlot}
+                            onTypeSlot={typeInSlot}
+                            onCommitSlot={leaveSlot}
                             slotElementOf={slotElementOf}
                           />
                         </>

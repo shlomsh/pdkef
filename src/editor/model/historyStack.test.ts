@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EditorElement } from './editorModel.ts';
-import { captureAddedElement, createActionEntry, type ActionHistoryEntry, type UpdateHistoryEntry } from './actionHistory.ts';
+import { captureAddedElement, createActionEntry, isActionHistoryEntry, type ActionHistoryEntry, type UpdateHistoryEntry } from './actionHistory.ts';
 import { MAX_HISTORY_DEPTH, pushCommand, redoStep, revertCommands, undoStep } from './historyStack.ts';
 
 const shape: EditorElement = {
@@ -173,6 +173,54 @@ describe('historyStack', () => {
     expect(past[0].id).toBe('entry-100');
     expect(past[past.length - 1].id).toBe('entry-1');
     expect(past.some((entry) => entry.id === 'entry-0')).toBe(false);
+  });
+});
+
+// PDK-208: Sign's fill mode puts a field's text in the document at its first letter, and the rest
+// of the typing belongs to that same step. `group` names the typing.
+describe('PDK-208: a placement and the typing that made it are one step', () => {
+  const typed: EditorElement = { id: 'typed', type: 'text', pageIndex: 0, left: 10, top: 10, text: 'A' };
+  const other = makeEntry('other');
+  const placed = createActionEntry<EditorElement>({
+    operation: 'add', type: 'ADD_TEXT', pageIndex: 0, description: 'Added', group: 'typing', elements: [captureAddedElement(typed, 0)],
+  });
+  const letters = (group?: string) => createActionEntry<EditorElement>({
+    operation: 'update', type: 'EDIT_TEXT', pageIndex: 0, description: 'Edited', ...(group ? { group } : {}),
+    updates: [{ id: typed.id, before: { text: 'A' }, after: { text: 'Ann', left: 9 } }],
+  });
+  const emptied = (group?: string) => createActionEntry<EditorElement>({
+    operation: 'delete', type: 'DELETE_ELEMENT', pageIndex: 0, description: 'Deleted', ...(group ? { group } : {}), elements: [captureAddedElement(typed, 0)],
+  });
+
+  it('folds the rest of the typing into the placement, so Redo restores all of it', () => {
+    const { past, future } = pushCommand([placed, other], [], letters('typing'));
+    expect(past).toEqual([
+      { ...placed, elements: [{ index: 0, element: { ...typed, text: 'Ann', left: 9 } }] },
+      other,
+    ]);
+    expect(future).toEqual([]);
+  });
+
+  it('drops the step when the typing ends with nothing typed', () => {
+    expect(pushCommand([placed, other], [], emptied('typing'))).toEqual({ past: [other], future: [] });
+  });
+
+  it('keeps any later edit or delete of the placed text as its own step', () => {
+    for (const later of [letters(), letters('another session'), emptied(), emptied('another session')]) {
+      expect(pushCommand([placed, other], [], later).past).toEqual([later, placed, other]);
+    }
+  });
+
+  it('never folds a delete or typing into an ungrouped placement', () => {
+    const plain = makeEntry('plain');
+    expect(pushCommand([plain], [], emptied()).past).toHaveLength(2);
+    expect(pushCommand([plain], [], letters()).past).toHaveLength(2);
+  });
+
+  it('is accepted back from a saved draft, and a malformed group is not', () => {
+    const isElement = (value: unknown): value is EditorElement => (value as EditorElement).id === typed.id;
+    expect(isActionHistoryEntry(JSON.parse(JSON.stringify(placed)), isElement)).toBe(true);
+    expect(isActionHistoryEntry({ ...placed, group: 7 }, isElement)).toBe(false);
   });
 });
 

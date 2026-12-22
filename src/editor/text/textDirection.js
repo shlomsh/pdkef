@@ -17,6 +17,10 @@ export function strongTextDirection(text) {
   return RTL_CHAR.test(firstStrong) ? 'rtl' : 'ltr';
 }
 
+/**
+ * As above, and digits or a date alone read left to right: how a box draws, never what a document remembers.
+ * @testSeam
+ */
 export function detectTextDirection(text) {
   const value = text || '';
   return strongTextDirection(value) || (value && NEUTRAL_ONLY.test(value) ? 'ltr' : null);

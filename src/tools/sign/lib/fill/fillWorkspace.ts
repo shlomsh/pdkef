@@ -16,7 +16,7 @@ import { detectedSlots, freeSlot, placementForField, placementForFree } from './
 import { fillOrder } from './fillOrder.ts';
 import { boxKey } from './fillDom.ts';
 import { textFillKey } from './fillTypes.ts';
-import type { FillItem, FillTool, PagePoint, ReachTarget } from './fillTypes.ts';
+import type { FillItem, FillTool, LiveSlot, PagePoint, ReachTarget } from './fillTypes.ts';
 
 /**
  * A fill item's box in page percent, for `fillOrder.ts`'s reading-order sort
@@ -86,6 +86,8 @@ export interface DocumentFillInput {
   order: TypableField[];
   /** Every text element in the document. */
   textElements: TextElement[];
+  /** The slot being typed into: drawn as the slot it was, so its own element is not. */
+  live?: LiveSlot | null;
   /** Where a tap opened the one free slot (FillContext.freeAt), or null. */
   freeAt: PagePoint | null;
   /** The document's carried font and size (SIGN-33; size null until the first
@@ -101,7 +103,8 @@ export interface DocumentFillInput {
  * still empty as a slot, the free slot, and every text element.
  */
 export function documentFillItems(input: DocumentFillInput): FillItem[] {
-  const { order, textElements, freeAt, typography, pageSizeOf, directionOfPage } = input;
+  const { order, live, freeAt, typography, pageSizeOf, directionOfPage } = input;
+  const textElements = live ? input.textElements.filter((element) => element.id !== live.elementId) : input.textElements;
   const pageContext = (pageIndex: number) => {
     const size = pageSizeOf(pageIndex);
     return { ...typography, pageWidthPoints: size.width, pageHeightPoints: size.height };
@@ -110,6 +113,8 @@ export function documentFillItems(input: DocumentFillInput): FillItem[] {
   const withFree = freeAt
     ? [...slots, freeSlot(freeAt, placementForFree(freeAt, pageContext(freeAt.pageIndex)))]
     : slots;
+  // The slot is gone (its page was turned): nothing else shows the text, so its element does.
+  if (live && !withFree.some((slot) => slot.key === live.slotKey)) return documentFillItems({ ...input, live: null });
   const items: FillItem[] = [
     ...withFree.map((slot) => ({ kind: 'slot' as const, key: slot.key, slot })),
     ...textElements.map((element) => ({ kind: 'text' as const, key: textFillKey(element.id), element })),

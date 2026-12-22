@@ -9,6 +9,7 @@ import { movePlanEntry, rotateEntry, skipAll, updateEntry, type PlanEntry } from
 import { useMergeTool, type PdfMergeToolProps } from './useMergeTool.ts';
 import { mergePdfs, MergeFileError } from '../lib/merge.js';
 import { HeldFile } from '../../../test/support/heldFile.ts';
+import { MovedLater } from '../../../test/support/movedLater.ts';
 import { holdNextCall } from '../../../test/support/heldCall.ts';
 import { pagesPdf } from '../../../test/support/mergeFixtures.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
@@ -46,25 +47,6 @@ const bytesOf = async (name: string, pages = 2) => new Uint8Array(await (await p
 
 const fixtureBytes = (name: string) => fs.readFileSync(path.resolve(__dirname, '../../../lib/__fixtures__', name));
 const photo = (name: string, type: string) => new File([fixtureBytes(type === 'image/png' ? 'photo-2.png' : 'photo-1.jpg')], name, { type });
-
-class MovedLater extends File {
-  gone: 'NotFoundError' | 'NotReadableError' | null = null;
-  /** Other bytes the file holds now, as a file saved over on disk. */
-  nowHolds: ArrayBuffer | null = null;
-
-  override async arrayBuffer(): Promise<ArrayBuffer> {
-    if (this.gone) throw new DOMException('x', this.gone);
-    return this.nowHolds ?? super.arrayBuffer();
-  }
-
-  // A browser refuses a piece of a gone file as it refuses the whole (checked in Chromium and WebKit).
-  override slice(start?: number, end?: number, type?: string): Blob {
-    const { gone } = this;
-    const piece = super.slice(start, end, type);
-    if (gone) piece.arrayBuffer = async () => { throw new DOMException('x', gone); };
-    return piece;
-  }
-}
 
 // A merged output read back with pdf-lib: one `name:page:rotation` per page, and the document title.
 async function readOutput(blob: Blob) {

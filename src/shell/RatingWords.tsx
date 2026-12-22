@@ -1,122 +1,136 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { isMeaningfulComment, type RatingTool, type Stars } from '#lib/telemetry/ratingSchema.ts';
+import type { ComponentChildren } from 'preact';
+import { toolLabel } from '#lib/app/toolIds.ts';
+import { isMeaningfulComment, STARS, type RatingTool, type Stars } from '#lib/telemetry/ratingSchema.ts';
 import { markWordsKept, reportRatingComment, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
+import { noteDay } from '#lib/text/noteDay.ts';
 import type { ShellMessages } from './shellMessages';
 import dialogStyles from './Dialog.module.css';
-import styles from './RatingModal.module.css';
+import modalStyles from './RatingModal.module.css';
+import styles from './RatingWords.module.css';
 
 export type RatingWordsMessages = Pick<
   ShellMessages,
-  | 'ratingWordsLabel' | 'ratingWordsHint' | 'ratingWordsSignature' | 'ratingWordsSigner' | 'ratingWordsPlaceholder' | 'ratingWordsShare'
-  | 'ratingWordsAsk' | 'ratingWordsAskYes' | 'ratingWordsAskNo' | 'ratingCommentSend' | 'ratingCommentThanks' | 'ratingSendFailed' | 'ratingWordsUnclear'
+  | 'ratingWordsLabel' | 'ratingWordsHint' | 'ratingWordsSignature' | 'ratingWordsSigner' | 'ratingWordsPlaceholder' | 'ratingWordsPlace'
+  | 'ratingWordsAsk' | 'ratingWordsSendShow' | 'ratingWordsSendPrivate' | 'ratingWordsClose' | 'ratingWordsNowShown' | 'ratingWordsKeptPrivate'
+  | 'ratingSendFailed' | 'ratingWordsUnclear' | 'ratingDone'
 >;
 
-/** `idle`: not asked yet. `open`: Send was pressed with the box unticked and the question is showing. `answered`: asked once, never again. */
-type Ask = 'idle' | 'open' | 'answered';
+const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
+
+/** As in RatingPrompt: how long a press can still belong to the button that was just there. */
+const SETTLE_MS = 500;
+
+/** The words box as the paper they would be pinned on (PinnedNotes.tsx): what a yes would show is in view before anything is typed. */
+function WordsNote({ tool, words, starsLabel, messages, onWords }: {
+  tool: RatingTool; words: string; starsLabel: string; messages: RatingWordsMessages; onWords: (value: string) => void;
+}) {
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  return (
+    <div class={styles.note} data-rating-note>
+      <textarea
+        id="rating-words"
+        class={styles.words}
+        name="words"
+        rows={2}
+        maxLength={500}
+        value={words}
+        // An empty box follows the page, so its placeholder does too; words follow their own letters.
+        dir={words.trim() ? 'auto' : undefined}
+        aria-describedby="rating-words-hint"
+        placeholder={messages.ratingWordsPlaceholder}
+        onInput={(event) => onWords((event.currentTarget as HTMLTextAreaElement).value)}
+      />
+      <div class={styles.rate}>
+        <svg class={styles.stars} viewBox="0 0 120 24" role="img" aria-label={starsLabel}>
+          {STARS.map((n) => <path key={n} d={STAR_PATH} transform={`translate(${(n - 1) * 24} 0)`} />)}
+        </svg>
+        <time class={styles.when} dateTime={today}>{noteDay(today, document.documentElement.lang || 'en')}</time>
+      </div>
+      <div class={styles.by}>
+        <span dir="ltr">{toolLabel(tool)}</span>
+        <span>{messages.ratingWordsPlace}</span>
+      </div>
+    </div>
+  );
+}
 
 /**
- * Optional words after a high rating (SEO-56). The stars have already gone, so leaving sends nothing more.
- * The words stay private unless the person says yes: a tick in the box, or "Yes, show them" when Send with the box
- * unticked asks once (SEO-65). Only a yes puts `share` on the wire. Leaving while the question is open still sends
- * the words, private, since the person already pressed Send; the words are read-only while it is open.
+ * The body and footer after five stars (SEO-56). The stars have already gone, so leaving sends nothing more.
+ * Words are optional, and nothing about sending shows until there are some. Then one question takes the place of `shareLine`,
+ * and its two answers are the send: both look the same, neither is preselected, and only "Send and show them" puts
+ * `share` on the wire. Done goes with it, since Done over unsent words lost them silently; the way out says it does not send.
  */
-export default function RatingWords({ tool, stars, messages, storage }: { tool: RatingTool; stars: Stars; messages: RatingWordsMessages; storage: RatingStorage | null }) {
+export default function RatingWords({ tool, stars, starsLabel, messages, storage, shareLine, onUnsent, onClose }: {
+  tool: RatingTool;
+  stars: Stars;
+  starsLabel: string;
+  messages: RatingWordsMessages;
+  storage: RatingStorage | null;
+  shareLine: ComponentChildren;
+  /** Told whether typed words are waiting, so a stray press outside the dialog does not lose them. */
+  onUnsent: (unsent: boolean) => void;
+  onClose: () => void;
+}) {
   const [words, setWords] = useState('');
-  const [share, setShare] = useState(false);
-  const [ask, setAsk] = useState<Ask>('idle');
-  const [sent, setSent] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [unclear, setUnclear] = useState(false);
-  // The words waiting on the answer, so an unmount (Done, Escape, the backdrop) can still send them, private.
-  const pending = useRef<string | null>(null);
+  const [sent, setSent] = useState<'shown' | 'private' | null>(null);
+  const [problem, setProblem] = useState<'unclear' | 'failed' | null>(null);
+  const waiting = sent === null && words.trim() !== '';
+  useEffect(() => {
+    if (!sent) return onUnsent(waiting);
+    // Sent: the dialog shrinks, so the second half of a double press lands outside it. Let the closing line be read.
+    const timer = setTimeout(() => onUnsent(false), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, sent]);
 
-  // Words sent private are remembered, so a later visit can offer "Show my words" (PDK-143).
-  const sendWords = (text: string, withShare: boolean): boolean => {
-    const ok = reportRatingComment(tool, stars, text, withShare, voteKey(storage));
-    if (ok && !withShare) markWordsKept(storage);
-    return ok;
+  // The pressed button is gone once the words went: focus lands on what happened, not on the page behind.
+  const sentRef = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => { if (sent) sentRef.current?.focus(); }, [sent]);
+
+  const send = (share: boolean) => {
+    if (!isMeaningfulComment(words)) return setProblem('unclear');
+    if (!reportRatingComment(tool, stars, words, share, voteKey(storage))) return setProblem('failed');
+    // Words sent private are remembered, so a later visit can offer "Show my words" (PDK-143).
+    if (!share) markWordsKept(storage);
+    setSent(share ? 'shown' : 'private');
   };
-
-  useEffect(() => () => {
-    if (pending.current !== null) sendWords(pending.current, false);
-  }, []);
-
-  // Focus the first answer when the question opens, so a keyboard or screen reader lands on it.
-  const yesRef = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => { if (ask === 'open') yesRef.current?.focus(); }, [ask]);
-
-  const deliver = (withShare: boolean) => {
-    // Tried once: whatever happens, leaving later sends nothing more. A failure keeps the words for a plain Send.
-    pending.current = null;
-    const ok = sendWords(words, withShare);
-    setSent(ok);
-    setFailed(!ok);
-  };
-
-  const send = (event: Event) => {
-    event.preventDefault();
-    // Not words: say so and keep the box as it is, before asking anything about showing them.
-    if (!isMeaningfulComment(words)) {
-      setUnclear(true);
-      return;
-    }
-    if (!share && ask === 'idle') {
-      pending.current = words;
-      setAsk('open');
-      return;
-    }
-    deliver(share);
-  };
-
-  const answer = (yes: boolean) => {
-    setShare(yes);
-    setAsk('answered');
-    deliver(yes);
-  };
-
-  if (sent) return <p class={styles.text} role="status">{messages.ratingCommentThanks}</p>;
+  const answerClass = `${dialogStyles.button} ${dialogStyles.secondary} ${styles.answer}`;
 
   return (
-    <form class={styles.form} onSubmit={send}>
-      <label class={styles.label}>
-        {messages.ratingWordsLabel}
-        <span class={styles.sub}>{messages.ratingWordsHint}</span>
-        <textarea
-          class={styles.words}
-          name="words"
-          rows={2}
-          maxLength={500}
-          value={words}
-          readOnly={ask === 'open'}
-          placeholder={messages.ratingWordsPlaceholder}
-          onInput={(event) => {
-            const value = (event.currentTarget as HTMLTextAreaElement).value;
-            setWords(value);
-            setFailed(false);
-            setUnclear(false);
-          }}
-        />
-      </label>
-      <p class={styles.sign}>{messages.ratingWordsSignature} <b>{messages.ratingWordsSigner}</b></p>
-      {ask === 'open' ? (
-        <div class={styles.ask} role="group" aria-labelledby="rating-words-ask">
-          <p id="rating-words-ask" class={styles.askText}>{messages.ratingWordsAsk}</p>
-          <div class={styles.askButtons}>
-            <button ref={yesRef} type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={() => answer(true)}>{messages.ratingWordsAskYes}</button>
-            <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={() => answer(false)}>{messages.ratingWordsAskNo}</button>
+    <>
+      <div class={`${dialogStyles.body} ${modalStyles.body}`}>
+        {sent ? (
+          <p ref={sentRef} tabIndex={-1} class={`${modalStyles.text} ${styles.sent}`} role="status">
+            {sent === 'shown' ? messages.ratingWordsNowShown : messages.ratingWordsKeptPrivate}
+          </p>
+        ) : (
+          <div>
+            <label class={styles.label} for="rating-words">{messages.ratingWordsLabel}</label>
+            <p id="rating-words-hint" class={styles.hint}>{messages.ratingWordsHint}</p>
+            <WordsNote tool={tool} words={words} starsLabel={starsLabel} messages={messages} onWords={(value) => { setWords(value); setProblem(null); }} />
+            <p class={styles.sign}>{messages.ratingWordsSignature} <span class={styles.signer}>{messages.ratingWordsSigner}</span></p>
           </div>
+        )}
+        <div class={sent ? styles.slot : `${styles.slot} ${styles.held}`}>
+          {waiting ? (
+            <div role="group" aria-labelledby="rating-words-ask">
+              <p id="rating-words-ask" class={styles.ask}>{messages.ratingWordsAsk}</p>
+              <div class={styles.answers}>
+                <button type="button" class={answerClass} onClick={() => send(true)}>{messages.ratingWordsSendShow}</button>
+                <button type="button" class={answerClass} onClick={() => send(false)}>{messages.ratingWordsSendPrivate}</button>
+              </div>
+              {problem && <p class={modalStyles.error} role="alert">{problem === 'unclear' ? messages.ratingWordsUnclear : messages.ratingSendFailed}</p>}
+            </div>
+          ) : shareLine}
         </div>
-      ) : (
-        <>
-          <label class={styles.consent}>
-            <input type="checkbox" name="share" checked={share} onChange={(event) => setShare((event.currentTarget as HTMLInputElement).checked)} />
-            <span>{messages.ratingWordsShare}</span>
-          </label>
-          {unclear && <p class={styles.error} role="alert">{messages.ratingWordsUnclear}</p>}
-          {failed && <p class={styles.error} role="alert">{messages.ratingSendFailed}</p>}
-          <button type="submit" class={`${dialogStyles.button} ${dialogStyles.secondary} ${styles.send}`} disabled={words.trim() === ''}>{messages.ratingCommentSend}</button>
-        </>
-      )}
-    </form>
+      </div>
+      <div class={dialogStyles.footer}>
+        {waiting ? (
+          <button type="button" class={modalStyles.leave} onClick={onClose}>{messages.ratingWordsClose}</button>
+        ) : (
+          <button type="button" class={`${dialogStyles.button} ${dialogStyles.secondary}`} onClick={onClose}>{messages.ratingDone}</button>
+        )}
+      </div>
+    </>
   );
 }

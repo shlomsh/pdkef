@@ -51,8 +51,10 @@ export interface FillTapInput {
   elementFillKey: string | null;
   /** The tap landed on an existing mark (`[data-editor-mark]`, e.g. a placed ✓). */
   onMark: boolean;
-  /** A text session is open somewhere on the page. */
+  /** A text session is open somewhere on the page: a fill input has the caret. */
   typing: boolean;
+  /** An element is selected, typed in or not. */
+  selected?: boolean;
   tool: FillTool;
   /** What `fillReach.ts` found near the tap, if anything. */
   reach: ReachTarget | null;
@@ -99,23 +101,25 @@ function boxClaims(input: FillTapInput, target: ReachTarget): boolean {
  * which focuses it instead of selecting the element; then a tap on an existing editor
  * element with no fill input of its own, production's own path; then the rest of the
  * armed tool's reach (Text focuses a fill field, Date is placed by production at
- * its centre); then closing a typing session; then a free slot for Text; and only
- * then production's plain tap path. The order is the behaviour, so it stays a short list
+ * its centre); then closing a typing session, or with nothing armed a selection; then a
+ * free slot for Text; and only then production's plain tap path. A selection never holds up
+ * an armed tool: what was just placed is still selected, and a locked tool would place on
+ * every other tap only (PDK-208). The order is the behaviour, so it stays a short list
  * of guard clauses rather than a lookup table.
  */
 export function fillTapDecision(input: FillTapInput): FillTapDecision {
-  const { onFillInput, onElementBar, onElement, elementFillKey, typing, tool, reach, at } = input;
+  const { onFillInput, onElementBar, onElement, elementFillKey, typing, selected = false, tool, reach, at } = input;
   if (onFillInput) return { type: 'native' };
   // The element's own options bar always wins - Delete, colour, font - even when a
   // detected box in reach would otherwise claim the tap first (see below). Not fill
   // mode's tap: do nothing at all, so the bar's own button click runs untouched.
   if (onElementBar) return { type: 'element' };
-  // With nothing armed, a box tapped while a typing session is open must also end that
-  // session (finishTyping): otherwise the fill input keeps focus while the reducer ends
+  // With nothing armed, a box tapped while a typing session is open or an element is
+  // selected must also end that (finishTyping): otherwise the fill input keeps focus while the reducer ends
   // editing underneath it. Mark armed is a deliberate tool switch already, so it doesn't.
   const box = reach?.kind === 'box' && boxClaims(input, reach) ? reach : null;
   if (tool === 'none' && box) {
-    return { type: 'delegate', at: centreOf(box), tool: 'symbol', ...(typing ? { finishTyping: true } : {}) };
+    return { type: 'delegate', at: centreOf(box), tool: 'symbol', ...(typing || selected ? { finishTyping: true } : {}) };
   }
   if (tool === 'mark' && box) return { type: 'delegate', at: centreOf(box) };
   // A tap landed on the element's own hit overhang, not its textarea, while another fill
@@ -125,7 +129,7 @@ export function fillTapDecision(input: FillTapInput): FillTapDecision {
   if (onElement) return { type: 'delegate' };
   if (tool === 'text' && reach?.kind === 'fill') return { type: 'focus', key: reach.key };
   if (tool === 'date' && reach?.kind === 'fill') return { type: 'delegate', at: centreOf(reach) };
-  if (typing) return { type: 'dismiss' };
+  if (typing || (selected && tool === 'none')) return { type: 'dismiss' };
   if (tool === 'text' && at) return { type: 'freeSlot', at };
   return { type: 'delegate' };
 }

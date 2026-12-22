@@ -2,11 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import * as fontkit from 'fontkit';
 
-const css = readFileSync(new URL('./PinnedNotes.module.css', import.meta.url), 'utf8');
-const blocks = css.match(/@font-face\s*{[^}]*}/g) ?? [];
-const hebrew = blocks.find(
-  (b) => /font-family:\s*'Caveat Note'/.test(b) && b.includes("url('/fonts/GveretLevinDemo-Regular.ttf')"),
-);
+/** The Hebrew 'Caveat Note' face a stylesheet declares: the notes board's, and the rating dialog's note. */
+const hebrewFace = (sheet) =>
+  (readFileSync(new URL(sheet, import.meta.url), 'utf8').match(/@font-face\s*{[^}]*}/g) ?? []).find(
+    (b) => /font-family:\s*'Caveat Note'/.test(b) && b.includes("url('/fonts/GveretLevinDemo-Regular.ttf')"),
+  );
 const font = fontkit.create(readFileSync(new URL('../../public/fonts/GveretLevinDemo-Regular.ttf', import.meta.url)));
 
 /** The unicode-range of the Hebrew face as [from, to] code point pairs. */
@@ -18,7 +18,9 @@ function ranges(block) {
   });
 }
 
-describe('pinned notes font', () => {
+describe.each(['./PinnedNotes.module.css', '../shell/RatingWords.module.css'])('handwritten note font in %s', (sheet) => {
+  const hebrew = hebrewFace(sheet);
+
   it('serves Hebrew in the Caveat Note family from Gveret Levin', () => {
     expect(hebrew).toBeDefined();
     expect(hebrew).toMatch(/unicode-range:[^;]*U\+0590-05FF/);

@@ -5,6 +5,7 @@ import PageWorkspace from '#shell/pageWorkspace/PageWorkspace.tsx';
 import type { PageGridProps } from '#shell/pageGrid/PageGrid.tsx';
 import type { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
 import type { ShellMessages } from '#shell/shellMessages.ts';
+import { readSourceBytes } from '../lib/sourceBytes.ts';
 import type { FileEntry, SortMode } from '../lib/mergeModel.ts';
 import type { PreparedMerge } from '../hooks/usePreparedMerge.ts';
 import type { MergeMessages } from '../messages';
@@ -175,6 +176,7 @@ export default function MergeWorkspace(p: MergeWorkspaceProps) {
           {!p.needsUnlock && PageGrid && plan.length > 0 && (
             <PageGrid
               sources={entries}
+              readBytes={readSourceBytes}
               plan={plan}
               onPlanChange={p.onPlanChange}
               announce={p.announce}

@@ -1,4 +1,4 @@
-import { useRef, useEffect } from 'preact/hooks';
+import { useRef, useEffect, useLayoutEffect } from 'preact/hooks';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import type { SignedExport } from '../lib/exportHandoff.ts';
@@ -38,7 +38,10 @@ export function useExportRun({ file, documentRevision, lifecycleDispatch, clearP
   // A prepared export is only valid for the current annotation state. An edit
   // also revokes a PDF currently being generated: its completion must not make
   // an older version available for download or sharing.
-  useEffect(() => {
+  // A layout effect, so it runs with the render that brought the edit. As a passive
+  // effect it ran after paint: pressing Download while typing commits the field and
+  // starts the export in between, and this then dropped that export (PDK-208).
+  useLayoutEffect(() => {
     clearPrepared();
     preparedExportRef.current = null;
     lifecycleDispatch({ type: 'EXPORT_RETIRED' });
