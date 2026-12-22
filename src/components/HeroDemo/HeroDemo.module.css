@@ -634,6 +634,19 @@
   overflow: hidden;
 }
 
+/* A wrapping column: a date line that does not fit under .doc-main moves to a
+   second column beside the page, outside the clip, so it shows whole or not
+   at all. */
+.slip-body {
+  display: flex;
+  flex-flow: column wrap;
+}
+
+.doc-main,
+.date-line {
+  width: 100%;
+}
+
 .doc-heading {
   padding-block: 12px 4px;
   padding-inline: 14px;
