@@ -614,9 +614,9 @@ export const tools = [
     gridDescription: 'Shrink a JPG or PNG toward a size limit like 100KB, for portals that cap a photo separately, with no daily cap.',
     sitemapPriority: '0.8',
     sitemapChangefreq: 'monthly',
-    seoTitle: 'Compress Image to 100KB Free - Reduce Photo Size | PDkef',
+    seoTitle: 'Compress Image to 100KB Free - JPG Photo, 50KB or 20KB | PDkef',
     seoDescription:
-      "Compress a photo to 100KB or less, free, right in your browser. If it can't hit the target, we say so instead of guessing. No upload, signup, or watermark.",
+      'Compress a JPG or PNG photo to 100KB, 50KB or 20KB for exam forms and job portals. Free, no signup, no watermark, several photos at once. Nothing is uploaded.',
     schemaName: 'PDkef - Compress Image',
     toolName: 'Compress Image',
     h1: 'Compress Image to 100KB Free: Reduce Photo Size',
