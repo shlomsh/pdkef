@@ -76,7 +76,11 @@ async function expectSpareWidthSharedEvenly(handoffButtons) {
   expect(Math.max(...values) - Math.min(...values), JSON.stringify(clearances)).toBeLessThanOrEqual(1);
 }
 
-test('the hand-off row leads with Share, and all three buttons sit on one line', async ({ page }) => {
+// The desktop rail is a fixed 320px, so with Share present each button is
+// about 93px wide. "Compress it" once overflowed its own border there and a
+// desktop-only font shrink papered over it; the labels are short enough now
+// to fit at the row's normal size, and this keeps them that way.
+test('the hand-off row leads with Share on one line at 320px, and every label fits on the desktop rail', async ({ page }) => {
   const handoffButtons = await loadReadyRowWithShare(page);
 
   const first = handoffButtons.nth(0);
@@ -102,17 +106,11 @@ test('the hand-off row leads with Share, and all three buttons sit on one line',
 
   // At the row's own size, with no font shrink, even at 320px.
   await expectEveryLabelInsideItsBorder(handoffButtons);
-});
 
-// The desktop rail is a fixed 320px, so with Share present each button is
-// about 93px wide. "Compress it" once overflowed its own border there and a
-// desktop-only font shrink papered over it; the labels are short enough now
-// to fit at the row's normal size, and this keeps them that way.
-test.describe('on the desktop rail', () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
-
-  test('every hand-off label fits inside its own button, with the spare width shared evenly', async ({ page }) => {
-    const handoffButtons = await loadReadyRowWithShare(page);
+  await test.step('on the desktop rail, the spare width is shared evenly', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator('ul[class*="file-list"]')).toBeVisible();
+    await expect(handoffButtons).toHaveCount(3);
     await expectEveryLabelInsideItsBorder(handoffButtons);
     await expectSpareWidthSharedEvenly(handoffButtons);
   });

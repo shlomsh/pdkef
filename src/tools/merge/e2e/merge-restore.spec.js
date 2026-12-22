@@ -2,68 +2,9 @@ import { test, expect } from '@playwright/test';
 import { makePdfBuffer as buildPdf } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 
-/* MERGE-13: a merge survives a crash. `useMergeDraft.ts` and
-   `MergeDraftPersistence.tsx` were wired into PdfMergeTool.tsx by another
-   lane partway through this same wave (they were not yet imported when this
-   spec was first drafted); re-run against the rebuilt app confirmed the
-   "Draft saved" chip and restore now work, so this is the real guard, not a
-   `test.fixme`. Fetches more than one dynamically-served asset across the
-   reload, so service workers are blocked (docs/troubleshooting.md).
-
-   Direction A (2026-09-13): the page grid is `ul[class*="grid"]` (not
-   `strip`), its cells are `li[data-key]` (unchanged), and there is no
-   `[data-tool-shell]` on Merge any more (`hideIdentity`) - the identity
-   check below reads the document heading instead, which is what survives a
-   restore in its place. */
-test.use({ serviceWorkers: 'block' });
-
+/* The output name in the document heading. MERGE-13's restore guard is
+   merge-saved-work-restore-acceptance.spec.js. */
 const makePdfBuffer = (label) => buildPdf(label, { pages: 2 });
-
-test('a file set and a page rotation survive closing and reopening the tab', async ({ page, context }) => {
-  await page.goto('/merge/');
-  await waitForIsland(page);
-
-  const files = await Promise.all(['one.pdf', 'two.pdf'].map(async (name) => ({
-    name,
-    mimeType: 'application/pdf',
-    buffer: await makePdfBuffer(name),
-  })));
-  await page.locator('input[type="file"]').setInputFiles(files);
-
-  const grid = page.locator('ul[class*="grid"]');
-  const firstCard = grid.locator('> li[data-key]').first();
-  await expect(firstCard).toBeVisible({ timeout: 10_000 });
-  await firstCard.hover();
-  await firstCard.getByRole('button', { name: /^Rotate page/ }).click({ force: true });
-  await expect(firstCard).toHaveAttribute('data-rotation', '90');
-
-  // The rail's draft status line, its own end-aligned row since the
-  // 2026-09-13 rail reorder (previously beside Add files / Clear all in
-  // `.quiet-row`, before that a `.draft-chip`).
-  await expect(page.locator('[class*="draft-status-row"]', { hasText: 'Draft saved' })).toBeVisible({ timeout: 10_000 });
-
-  // MERGE-11 (Shlomi's WYSIWYG rebuild): the heading's name is its own
-  // element now (the editable output file name, class `name` since the
-  // bordered-input rebuild dropped `name-text`/`name-button`), so this
-  // compares that directly rather than slicing the whole heading's innerText
-  // on "·" - the heading is a flex row of several elements now, and
-  // innerText inserts a line break between flex items.
-  const nameBefore = await page.locator('#page-grid-heading [class*="name"]').first().innerText();
-
-  await page.close();
-  const restored = await context.newPage();
-  await restored.goto('/merge/');
-  await waitForIsland(restored);
-
-  await expect(restored.locator('ul[class*="file-list"] > li[class*="file-row"]')).toHaveCount(2);
-  const restoredGrid = restored.locator('ul[class*="grid"]');
-  const restoredFirstCard = restoredGrid.locator('> li[data-key]').first();
-  await expect(restoredFirstCard).toHaveAttribute('data-rotation', '90');
-  // "merged_one" - the same automatic output name, not the rotation-
-  // carrying card count, so this only proves the restore re-mounted the same
-  // shape of document, not that the rotation is unique to it.
-  await expect(restored.locator('#page-grid-heading [class*="name"]').first()).toHaveText(nameBefore);
-});
 
 /* MERGE-11: below 768px the name wraps onto a second line rather than
    truncating with an ellipsis - a real layout fact, jsdom cannot lay out

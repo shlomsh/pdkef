@@ -16,7 +16,7 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
 
 const makePdfBuffer = (label, pageCount = 1) => buildPdf(label, { pages: pageCount });
 
-test('keeps the Merge card full width and spaces the native-share icon', async ({ page }) => {
+test('keeps the Merge card full width, and two taps reach a saved file (MERGE-11)', async ({ page }) => {
   // Native Share is not exposed in every browser context. Supply its supported
   // shape before the island loads so this production-preview guard can verify
   // the post-export control without changing the app's behavior.
@@ -25,91 +25,80 @@ test('keeps the Merge card full width and spaces the native-share icon', async (
     Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} });
   });
 
-  await page.goto('/merge');
-  await waitForIsland(page);
-
-  const app = page.locator('#app');
-  const card = page.locator('#app > astro-island > div');
-  const dropzone = card.locator('> div').first();
-  await expect(card).toBeVisible();
-  await expect(dropzone).toBeVisible();
-
-  const [appBox, cardBox, dropzoneBox] = await Promise.all([
-    app.boundingBox(),
-    card.boundingBox(),
-    dropzone.boundingBox(),
-  ]);
-  if (!appBox || !cardBox || !dropzoneBox) throw new Error('Merge layout boxes are unavailable');
-
-  // E2.5: BasePdfTool's module wrapper must not shrink-wrap its dropzone at
-  // desktop widths. The inner dropzone remains inset by the card padding.
-  expect(Math.abs(cardBox.x - appBox.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(cardBox.width - appBox.width)).toBeLessThanOrEqual(1);
-  // The unloaded card draws no frame at desktop (HERO-02), so the sheet is
-  // the card's full width.
-  expect(dropzoneBox.width).toBeLessThanOrEqual(cardBox.width + 1);
-  expect(dropzoneBox.width).toBeGreaterThan(cardBox.width - 60);
-
-  const files = await Promise.all(['first.pdf', 'second.pdf'].map(async (name) => ({
-    name,
-    mimeType: 'application/pdf',
-    buffer: await makePdfBuffer(name),
-  })));
-  await page.locator('input[type="file"]').setInputFiles(files);
-
-  // Direction A: there is no Merge button at all, loaded or otherwise - the
-  // Download element is the only report on the result.
-  await expect(page.getByRole('button', { name: /^Merge/i })).toHaveCount(0);
-
-  const downloadLink = page.getByRole('link', { name: /Download merged PDF/ });
-  await expect(downloadLink).toBeVisible({ timeout: 10_000 });
-  await expect(downloadLink).toHaveAttribute('href', /^blob:/);
-  await expect(downloadLink).toHaveAttribute('download', 'merged_first.pdf');
-  await expect(downloadLink).toContainText('2 pages');
-
-  // Exactly one Download element node, in the "ready" state - never a
-  // second, stacked done indicator alongside it.
-  await expect(page.locator('[data-state]')).toHaveCount(1);
-  await expect(downloadLink).toHaveAttribute('data-state', 'ready');
-
-  // Share sits in the rail's hand-off row alongside Compress / Sign,
-  // with the row's own button class (PdfShareButton's `className`), so it is
-  // found by name. E2.6's contract holds through that class: a real flex
-  // row with a visible, tokenized gap between the icon and the label.
-  const shareButton = page.getByRole('button', { name: 'Share', exact: true });
-  await expect(shareButton).toBeVisible();
-  await expect(shareButton).toHaveCSS('display', 'flex'); // blockified: a flex item of .handoff-row
-  await expect(shareButton).toHaveCSS('align-items', 'center');
-  await expect(shareButton).toHaveCSS('gap', '4.8px');
-});
-
-test('MERGE-11: two taps from an empty page to a saved file, nothing else touched', async ({ page }) => {
   await page.goto('/merge/');
   await waitForIsland(page);
 
-  const files = await Promise.all(['alpha.pdf', 'beta.pdf'].map(async (name) => ({
-    name,
-    mimeType: 'application/pdf',
-    buffer: await makePdfBuffer(name),
-  })));
-  // Tap 1: pick the files (setInputFiles stands in for the OS picker).
-  await page.locator('input[type="file"]').setInputFiles(files);
+  await test.step('the card fills the width, and the loaded rail reports the result', async () => {
+    const app = page.locator('#app');
+    const card = page.locator('#app > astro-island > div');
+    const dropzone = card.locator('> div').first();
+    await expect(card).toBeVisible();
+    await expect(dropzone).toBeVisible();
 
-  const downloadLink = page.getByRole('link', { name: /Download merged PDF/ });
-  await expect(downloadLink).toBeVisible({ timeout: 10_000 });
+    const [appBox, cardBox, dropzoneBox] = await Promise.all([
+      app.boundingBox(),
+      card.boundingBox(),
+      dropzone.boundingBox(),
+    ]);
+    if (!appBox || !cardBox || !dropzoneBox) throw new Error('Merge layout boxes are unavailable');
+
+    // E2.5: BasePdfTool's module wrapper must not shrink-wrap its dropzone at
+    // desktop widths. The inner dropzone remains inset by the card padding.
+    expect(Math.abs(cardBox.x - appBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(cardBox.width - appBox.width)).toBeLessThanOrEqual(1);
+    // The unloaded card draws no frame at desktop (HERO-02), so the sheet is
+    // the card's full width.
+    expect(dropzoneBox.width).toBeLessThanOrEqual(cardBox.width + 1);
+    expect(dropzoneBox.width).toBeGreaterThan(cardBox.width - 60);
+
+    // Tap 1: pick the files (setInputFiles stands in for the OS picker).
+    const files = await Promise.all(['first.pdf', 'second.pdf'].map(async (name) => ({
+      name,
+      mimeType: 'application/pdf',
+      buffer: await makePdfBuffer(name),
+    })));
+    await page.locator('input[type="file"]').setInputFiles(files);
+
+    // Direction A: there is no Merge button at all, loaded or otherwise - the
+    // Download element is the only report on the result.
+    await expect(page.getByRole('button', { name: /^Merge/i })).toHaveCount(0);
+
+    const downloadLink = page.getByRole('link', { name: /Download merged PDF/ });
+    await expect(downloadLink).toBeVisible({ timeout: 10_000 });
+    await expect(downloadLink).toHaveAttribute('href', /^blob:/);
+    await expect(downloadLink).toHaveAttribute('download', 'merged_first.pdf');
+    await expect(downloadLink).toContainText('2 pages');
+
+    // Exactly one Download element node, in the "ready" state - never a
+    // second, stacked done indicator alongside it.
+    await expect(page.locator('[data-state]')).toHaveCount(1);
+    await expect(downloadLink).toHaveAttribute('data-state', 'ready');
+
+    // Share sits in the rail's hand-off row alongside Compress / Sign,
+    // with the row's own button class (PdfShareButton's `className`), so it is
+    // found by name. E2.6's contract holds through that class: a real flex
+    // row with a visible, tokenized gap between the icon and the label.
+    const shareButton = page.getByRole('button', { name: 'Share', exact: true });
+    await expect(shareButton).toBeVisible();
+    await expect(shareButton).toHaveCSS('display', 'flex'); // blockified: a flex item of .handoff-row
+    await expect(shareButton).toHaveCSS('align-items', 'center');
+    await expect(shareButton).toHaveCSS('gap', '4.8px');
+  });
 
   // Tap 2: Download. Nothing else is touched between the two actions.
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    downloadLink.click(),
-  ]);
+  await test.step('one tap on Download saves the merged file', async () => {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('link', { name: /Download merged PDF/ }).click(),
+    ]);
 
-  expect(download.suggestedFilename()).toBe('merged_alpha.pdf');
-  const savedPath = await download.path();
-  if (!savedPath) throw new Error('Playwright did not retain the downloaded PDF');
-  const bytes = await readFile(savedPath);
-  const merged = await PDFDocument.load(bytes);
-  expect(merged.getPageCount()).toBe(2);
+    expect(download.suggestedFilename()).toBe('merged_first.pdf');
+    const savedPath = await download.path();
+    if (!savedPath) throw new Error('Playwright did not retain the downloaded PDF');
+    const bytes = await readFile(savedPath);
+    const merged = await PDFDocument.load(bytes);
+    expect(merged.getPageCount()).toBe(2);
+  });
 });
 
 /* MERGE-11 (Shlomi's WYSIWYG rebuild, 2026-09-13): the heading's name is a
@@ -314,39 +303,4 @@ test('desktop rail stays inside the viewport and only its file list scrolls', as
   expect(bubbleBox.x + bubbleBox.width).toBeLessThanOrEqual(scrollBox.x + scrollBox.width);
   expect(bubbleBox.y).toBeGreaterThanOrEqual(scrollBox.y);
   expect(bubbleBox.y + bubbleBox.height).toBeLessThanOrEqual(scrollBox.y + scrollBox.height);
-});
-
-/* Review finding (2026-09-14, tablet): between 768 and 1023px the Download
-   element once fell off-screen at the grid's end (rect.top 1392px in an
-   1180px viewport). MERGE-24 (2026-10-23) replaced the bottom sheet with a
-   completion row in the flow under the pages; the guard now is that it sits
-   below the last page and can be scrolled to. The quiet Download in the
-   sticky file row is covered in merge-mobile.spec.js. */
-test('tablet (820x1180): the completion row sits under the last page and scrolls into view', async ({ page }) => {
-  await page.setViewportSize({ width: 820, height: 1180 });
-  await page.goto('/merge/');
-  await waitForIsland(page);
-
-  // Two files, nine pages total - a grid tall enough to need scrolling at
-  // this viewport, and two entries so the hand-off row renders too.
-  const files = await Promise.all([
-    ['first.pdf', 8],
-    ['second.pdf', 1],
-  ].map(async ([name, pageCount]) => ({
-    name,
-    mimeType: 'application/pdf',
-    buffer: await makePdfBuffer(name, pageCount),
-  })));
-  await page.locator('input[type="file"]').setInputFiles(files);
-  await expect(page.locator('li[data-key]')).toHaveCount(9);
-
-  const downloadLink = page.getByRole('link', { name: /Download merged PDF/ });
-  await expect(downloadLink).toBeVisible({ timeout: 10_000 });
-  await downloadLink.scrollIntoViewIfNeeded();
-  const viewport = page.viewportSize();
-  const downloadBox = await downloadLink.boundingBox();
-  const lastCell = await page.locator('li[data-key]').last().boundingBox();
-  if (!downloadBox || !lastCell || !viewport) throw new Error('Download element or viewport unavailable');
-  expect(downloadBox.y).toBeGreaterThanOrEqual(lastCell.y + lastCell.height - 1);
-  expect(downloadBox.y + downloadBox.height).toBeLessThanOrEqual(viewport.height + 1);
 });

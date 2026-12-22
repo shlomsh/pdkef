@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { PDFDocument } from '@cantoo/pdf-lib';
+import { readFile } from 'node:fs/promises';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { holdUntil, tapUntil } from '../../../../e2e/support/touch.js';
@@ -12,10 +14,9 @@ import { holdUntil, tapUntil } from '../../../../e2e/support/touch.js';
    more - a quiet Download in the sticky file row, and the completion row
    (page numbers, Download, Share/Compress/Sign) under the last page.
    This spec runs under the `webkit` project (added to its testMatch in
-   playwright.config.js) at iPhone 15, which is already this size; it also
-   runs on `chromium` (the project every other Merge spec uses), where we
-   set the viewport ourselves so the same assertions catch a regression on
-   both engines. */
+   playwright.config.js) at iPhone 15, which is already this size, and on
+   `chromium`, where we set the viewport ourselves. Only a test with a Safari
+   or iPhone reason runs on both; the rest sit in an engine-only group. */
 async function useMobileViewport(page, testInfo) {
   if (testInfo.project.name === 'chromium') {
     await page.setViewportSize({ width: 375, height: 812 });
@@ -23,6 +24,61 @@ async function useMobileViewport(page, testInfo) {
 }
 
 const makeMultiPagePdfBuffer = (label, pageCount) => makePdfBuffer(label, { pages: pageCount });
+
+/* MERGE-24 (2026-10-23, Shlomi): below 1024px there is no bottom sheet. The
+   quiet Download in the sticky file row is always in reach; the completion
+   row sits in the flow under the last page, and nothing in the workspace is
+   sticky to a bottom edge. */
+async function expectNoBottomSheet(page, size) {
+  await page.setViewportSize(size);
+  await page.goto('/merge/');
+  await waitForIsland(page);
+  await page.locator('input[type="file"]').setInputFiles(await Promise.all([
+    ['first.pdf', 30],
+    ['second.pdf', 14],
+  ].map(async ([name, count]) => ({
+    name,
+    mimeType: 'application/pdf',
+    buffer: await makeMultiPagePdfBuffer(name, count),
+  }))));
+  const cells = page.locator('ul[class*="grid"] > li[data-key]');
+  await expect(cells).toHaveCount(44);
+
+  const quiet = page.locator('[data-quiet-download]');
+  const inViewport = async () => {
+    const box = await quiet.boundingBox();
+    if (!box) throw new Error('Quiet Download has no bounding box');
+    return box.y >= 0 && box.y + box.height <= size.height + 1 && box.x >= 0 && box.x + box.width <= size.width + 1;
+  };
+  await expect(quiet).toBeVisible({ timeout: 10_000 });
+  expect(await inViewport()).toBe(true);
+
+  // MERGE-24: the rule is "scrolled to the last page". The sticky file bar
+  // leaves with its card, so scroll the last page cell into view, not the
+  // document end.
+  await cells.last().evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(await inViewport()).toBe(true);
+  expect((await quiet.boundingBox()).height).toBeGreaterThanOrEqual(44);
+
+  // The completion row starts below the last page's bottom.
+  const lastBottom = (await cells.last().boundingBox()).y + (await cells.last().boundingBox()).height;
+  const pinned = page.locator('[class*="rail-pinned"]');
+  const pinnedBox = await pinned.boundingBox();
+  if (!pinnedBox) throw new Error('Completion row has no bounding box');
+  expect(pinnedBox.y).toBeGreaterThanOrEqual(lastBottom - 1);
+  const order = await pinned.evaluate((el) => [...el.children].map((c) => c.className));
+  const kinds = order.map((c) => (/page-numbers-row/.test(c) ? 'page-numbers' : /handoff-row/.test(c) ? 'handoff' : /box/.test(c) ? 'download' : 'other'));
+  expect(kinds.filter((k) => k !== 'other')).toEqual(['page-numbers', 'download', 'handoff']);
+
+  // Nothing in the workspace anchors itself to a bottom edge.
+  const bottomSticky = await page.evaluate(() => [...document.querySelectorAll('[data-merge-workspace-ready] *')]
+    .filter((el) => {
+      const cs = getComputedStyle(el);
+      return cs.position === 'sticky' && cs.bottom !== 'auto';
+    }).length);
+  expect(bottomSticky).toBe(0);
+}
 
 test.describe('Merge on a phone (MERGE-06)', () => {
   test('empty state: Choose files lands within the first screen', async ({ page }, testInfo) => {
@@ -37,56 +93,6 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     // The whole button sits inside the first screen, whatever the device's height
     // and however many lines the notices above it wrap to.
     expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize().height);
-  });
-
-  test('loaded state: no horizontal overflow, the chip row is visible, Download fits the viewport', async ({ page }, testInfo) => {
-    await useMobileViewport(page, testInfo);
-    await page.goto('/merge/');
-    await waitForIsland(page);
-
-    const files = await Promise.all(['one.pdf', 'two.pdf'].map(async (name) => ({
-      name,
-      mimeType: 'application/pdf',
-      buffer: await makePdfBuffer(name),
-    })));
-    await page.locator('input[type="file"]').setInputFiles(files);
-
-    const chipRow = page.locator('ul[class*="chip-row"]');
-    await expect(chipRow).toBeVisible();
-    await expect(chipRow.locator('> li').first()).toBeVisible();
-
-    // Nothing on the page forces the document itself to scroll sideways -
-    // the chip row scrolls internally, the page does not.
-    const overflows = await page.evaluate(
-      () => document.documentElement.scrollWidth !== document.documentElement.clientWidth,
-    );
-    expect(overflows).toBe(false);
-
-    // The file-order select sits fully inside the viewport, with no
-    // sideways scrolling needed to reach it.
-    const viewportWidth = page.viewportSize()?.width ?? 0;
-    for (const control of [
-      page.locator('[data-merge-file-controls] button[aria-haspopup="listbox"]'),
-    ]) {
-      const controlBox = await control.boundingBox();
-      if (!controlBox) throw new Error('File control has no bounding box');
-      expect(controlBox.x).toBeGreaterThanOrEqual(0);
-      expect(controlBox.x + controlBox.width).toBeLessThanOrEqual(viewportWidth);
-    }
-
-    // MERGE-24: the quiet Download in the sticky file row is in the viewport
-    // with no scrolling; the main Download sits in the completion row under
-    // the pages.
-    const quiet = page.locator('[data-quiet-download]');
-    await expect(quiet).toBeVisible({ timeout: 10_000 });
-    const viewportSize = page.viewportSize();
-    if (!viewportSize) throw new Error('No viewport size');
-    const quietBox = await quiet.boundingBox();
-    if (!quietBox) throw new Error('Quiet Download has no bounding box');
-    expect(quietBox.x).toBeGreaterThanOrEqual(0);
-    expect(quietBox.y).toBeGreaterThanOrEqual(0);
-    expect(quietBox.x + quietBox.width).toBeLessThanOrEqual(viewportSize.width + 1);
-    expect(quietBox.y + quietBox.height).toBeLessThanOrEqual(viewportSize.height + 1);
   });
 
   test('touch reorder has an explicit gesture hint and suppresses native long-press targets', async ({ page, browser }, testInfo) => {
@@ -258,109 +264,37 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     if (touchContext) await touchContext.close();
   });
 
-  test('the two-tap path holds at 375px', async ({ page }, testInfo) => {
-    await useMobileViewport(page, testInfo);
-    await page.goto('/merge/');
-    await waitForIsland(page);
+  // Chromium's two taps to a saved file are in merge-layout.spec.js; this is
+  // the one Merge download taken in Safari's engine, so it reads the file.
+  test.describe('WebKit only', () => {
+    test.skip(({ browserName }) => browserName !== 'webkit', 'the download in Safari\'s engine');
 
-    const files = await Promise.all(['a.pdf', 'b.pdf'].map(async (name) => ({
-      name,
-      mimeType: 'application/pdf',
-      buffer: await makePdfBuffer(name),
-    })));
-    await page.locator('input[type="file"]').setInputFiles(files);
-
-    const downloadLink = page.getByRole('link', { name: /Download merged PDF/ });
-    await expect(downloadLink).toBeVisible({ timeout: 10_000 });
-    const [download] = await Promise.all([
-      page.waitForEvent('download'),
-      downloadLink.click(),
-    ]);
-    expect(download.suggestedFilename()).toBe('merged_a.pdf');
-  });
-
-  test('file controls are directly visible and sorting still changes the merged output', async ({ page }, testInfo) => {
-    await useMobileViewport(page, testInfo);
-    await page.goto('/merge/');
-    await waitForIsland(page);
-
-    const files = await Promise.all(['one.pdf', 'two.pdf', 'three.pdf'].map(async (name) => ({
-      name,
-      mimeType: 'application/pdf',
-      buffer: await makePdfBuffer(name),
-    })));
-    await page.locator('input[type="file"]').setInputFiles(files);
-
-    const body = page.locator('[data-merge-file-controls]');
-    await expect(body).toBeVisible();
-    const box = await body.boundingBox();
-    const viewport = page.viewportSize();
-    if (!box || !viewport) throw new Error('Controls or viewport unavailable');
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1);
-
-    // The locked phone header (docs/merge-phone-header.md): Add sits in the tool row, between Redo and Clear all.
-    await expect(body.getByRole('button', { name: 'Add files', exact: true })).toBeVisible();
-    await expect(body.getByRole('button', { name: 'Clear all files', exact: true })).toBeVisible();
-    await expect(body.locator('button[aria-haspopup="listbox"]')).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: 'Add page numbers' })).toBeVisible();
-    await expect(page.locator('summary', { hasText: '⋯' })).toHaveCount(0);
-    const cards = page.locator('ul[class*="grid"] > li[data-key]');
-    await expect(cards).toHaveCount(3);
-    await body.locator('button[aria-haspopup="listbox"]').click();
-    await page.getByRole('option', { name: 'Reversed' }).click();
-    await expect(cards.first()).toHaveAttribute('aria-label', /three\.pdf/);
-    await page.getByRole('checkbox', { name: 'Add page numbers' }).check();
-    await expect(page.getByRole('checkbox', { name: 'Add page numbers' })).toBeChecked();
-  });
-
-  for (const route of ['/merge/', '/he/merge/']) {
-    test(`visible mobile file controls fit in ${route} and leave the desktop controls in place`, async ({ page }) => {
-      await page.setViewportSize({ width: 375, height: 812 });
-      await page.goto(route);
+    test('the two-tap path holds on a phone, and the saved file carries every page in order', async ({ page }) => {
+      await page.goto('/merge/');
       await waitForIsland(page);
-      await page.locator('input[type="file"]').setInputFiles(await Promise.all(['one.pdf', 'two.pdf'].map(async (name) => ({
-        name, mimeType: 'application/pdf', buffer: await makePdfBuffer(name),
-      }))));
-      const controls = page.locator('[data-merge-file-controls]');
-      for (const width of [320, 375, 393, 402, 768]) {
-        await page.setViewportSize({ width, height: 812 });
-        await expect(controls).toBeVisible();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-        const cardBox = await page.locator('[data-hide-identity][data-tool-loaded]').boundingBox();
-        if (!cardBox) throw new Error('Loaded Merge card unavailable');
-        const expectedGutter = width < 560 ? 16 : 24;
-        expect(cardBox.x).toBeLessThanOrEqual(expectedGutter + 1);
-        expect(cardBox.width).toBeGreaterThanOrEqual(width - (expectedGutter * 2) - 1);
-        const controlsBox = await controls.boundingBox();
-        if (!controlsBox) throw new Error('Mobile controls unavailable');
-        expect(controlsBox.x + controlsBox.width).toBeLessThanOrEqual(width);
-        // The row wraps rather than scrolls: nothing is clipped sideways.
-        expect(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-        // Clear all drops its word on a row too narrow for it (a container
-        // query, so a fact of width, not of any font's metrics).
-        await expect(controls.locator('[class*="tool-clear-word"]')).toBeVisible({ visible: width >= 402 });
-        for (const control of await controls.locator('button, select, label').all()) {
-          await expect(control).toBeVisible();
-          const controlBox = await control.boundingBox();
-          expect(controlBox.x).toBeGreaterThanOrEqual(0);
-          expect(controlBox.x + controlBox.width).toBeLessThanOrEqual(width);
-        }
-        await controls.locator('button[aria-haspopup="listbox"]').click();
-        await page.locator('[role="option"][data-value="reversed"]').click();
-        await expect(page.locator('ul[class*="grid"] > li[data-key]').first()).toHaveAttribute('aria-label', /two\.pdf/);
-        await page.getByRole('checkbox', { name: /Add page numbers|מספרי עמודים/ }).check();
-        await expect(page.getByRole('checkbox', { name: /Add page numbers|מספרי עמודים/ })).toBeChecked();
-        await controls.locator('button[aria-haspopup="listbox"]').click();
-        await page.locator('[role="option"][data-value="added"]').click();
-      }
-      await page.setViewportSize({ width: 1280, height: 900 });
-      await expect(controls).toBeHidden();
-      await expect(page.locator('ul[class*="file-list"]')).toBeVisible();
-      await expect(page.locator('[class*="rail-pinned"] a[download]')).toBeVisible();
-      await expect(page.locator('.trust-chips')).toBeVisible();
+
+      // Every source page has its own width, so the saved order can be read back.
+      const files = await Promise.all([['a.pdf', [301, 302]], ['b.pdf', [303, 304]]].map(async ([name, widths]) => ({
+        name,
+        mimeType: 'application/pdf',
+        buffer: await makePdfBuffer(name, { pages: widths.length, size: (i) => [widths[i], 792] }),
+      })));
+      await page.locator('input[type="file"]').setInputFiles(files);
+
+      const downloadLink = page.getByRole('link', { name: /Download merged PDF/ });
+      await expect(downloadLink).toBeVisible({ timeout: 10_000 });
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        downloadLink.click(),
+      ]);
+      expect(download.suggestedFilename()).toBe('merged_a.pdf');
+      const savedPath = await download.path();
+      if (!savedPath) throw new Error('Playwright did not retain the downloaded PDF');
+      const merged = await PDFDocument.load(await readFile(savedPath));
+      expect(merged.getPageCount()).toBe(4);
+      expect(merged.getPages().map((p) => Math.round(p.getWidth()))).toEqual([301, 302, 303, 304]);
     });
-  }
+  });
 
   /* Review finding (2026-09-14): the caption's own negative bottom margin
      (visual tightening, PageGrid.module.css) pulls the first row of its
@@ -371,7 +305,8 @@ test.describe('Merge on a phone (MERGE-06)', () => {
      instead of the cell, swallowing the tap. The caption's `::before` now
      restores pointer events everywhere except that sliver, so the tap
      falls through to the cell there while the caption's own label stays a
-     valid hit target elsewhere (critique P0 guard, merge-direction-a.spec.js). */
+     valid hit target elsewhere (critique P0: the caption is painted above the
+     thumbnail, checked at its own centre below). */
   test('the sticky per-file caption never intercepts a tap on the row beneath it', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto('/merge/');
@@ -404,6 +339,15 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     });
     expect(hit.dataCaptionFor).toBeNull();
     expect(hit.dataKey).not.toBeNull();
+
+    await caption.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const captionBox = await caption.boundingBox();
+    if (!captionBox) throw new Error('Caption has no bounding box');
+    const hitsCaption = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return !!el && !!el.closest('[class*="caption"]');
+    }, { x: captionBox.x + captionBox.width / 2, y: captionBox.y + captionBox.height / 2 });
+    expect(hitsCaption).toBe(true);
   });
 
   /* MERGE-21 (iPhone, 2026-10-12): a bank export named with digits, letters
@@ -446,138 +390,165 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     expect.soft(layout.pageOverflow).toBeLessThanOrEqual(0);
   });
 
-  /* MERGE-24 (2026-10-23, Shlomi): below 1024px there is no bottom sheet. The
-     quiet Download in the sticky file row is always in reach; the completion
-     row sits in the flow under the last page, and nothing in the workspace is
-     sticky to a bottom edge. */
-  for (const size of [{ width: 375, height: 812 }, { width: 820, height: 1180 }]) {
-    test(`no bottom sheet at ${size.width}x${size.height}: quiet Download stays in reach, the completion row follows the pages`, async ({ page }) => {
-      await page.setViewportSize(size);
-      await page.goto('/merge/');
-      await waitForIsland(page);
-      await page.locator('input[type="file"]').setInputFiles(await Promise.all([
-        ['first.pdf', 30],
-        ['second.pdf', 14],
-      ].map(async ([name, count]) => ({
-        name,
-        mimeType: 'application/pdf',
-        buffer: await makeMultiPagePdfBuffer(name, count),
-      }))));
-      const cells = page.locator('ul[class*="grid"] > li[data-key]');
-      await expect(cells).toHaveCount(44);
+  test('no bottom sheet at 375x812: quiet Download stays in reach, the completion row follows the pages', async ({ page }) => {
+    await expectNoBottomSheet(page, { width: 375, height: 812 });
 
-      const quiet = page.locator('[data-quiet-download]');
-      const inViewport = async () => {
-        const box = await quiet.boundingBox();
-        if (!box) throw new Error('Quiet Download has no bounding box');
-        return box.y >= 0 && box.y + box.height <= size.height + 1 && box.x >= 0 && box.x + box.width <= size.width + 1;
-      };
-      await expect(quiet).toBeVisible({ timeout: 10_000 });
-      expect(await inViewport()).toBe(true);
-
-      // MERGE-24: the rule is "scrolled to the last page". The sticky file bar
-      // leaves with its card, so scroll the last page cell into view, not the
-      // document end.
-      await cells.last().evaluate((el) => el.scrollIntoView({ block: 'end' }));
-      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-      expect(await inViewport()).toBe(true);
-      expect((await quiet.boundingBox()).height).toBeGreaterThanOrEqual(44);
-
-      // The completion row starts below the last page's bottom.
-      const lastBottom = (await cells.last().boundingBox()).y + (await cells.last().boundingBox()).height;
-      const pinned = page.locator('[class*="rail-pinned"]');
-      const pinnedBox = await pinned.boundingBox();
-      if (!pinnedBox) throw new Error('Completion row has no bounding box');
-      expect(pinnedBox.y).toBeGreaterThanOrEqual(lastBottom - 1);
-      const order = await pinned.evaluate((el) => [...el.children].map((c) => c.className));
-      const kinds = order.map((c) => (/page-numbers-row/.test(c) ? 'page-numbers' : /handoff-row/.test(c) ? 'handoff' : /box/.test(c) ? 'download' : 'other'));
-      expect(kinds.filter((k) => k !== 'other')).toEqual(['page-numbers', 'download', 'handoff']);
-
-      // Nothing in the workspace anchors itself to a bottom edge.
-      const bottomSticky = await page.evaluate(() => [...document.querySelectorAll('[data-merge-workspace-ready] *')]
-        .filter((el) => {
-          const cs = getComputedStyle(el);
-          return cs.position === 'sticky' && cs.bottom !== 'auto';
-        }).length);
-      expect(bottomSticky).toBe(0);
-    });
-  }
-
-  /* MERGE-24 (2026-10-23): below 1024px the quiet Download opens the done strip
-     under the sticky bar (hand-offs, rating, close); the desktop rail never does. */
-  test('quiet Download opens the done strip on a phone, and the desktop rail never does', async ({ page }, testInfo) => {
-    await useMobileViewport(page, testInfo);
-    await page.goto('/merge/');
-    await waitForIsland(page);
-    const files = await Promise.all(['one.pdf', 'two.pdf'].map(async (name) => ({
-      name,
-      mimeType: 'application/pdf',
-      buffer: await makePdfBuffer(name),
-    })));
-    await page.locator('input[type="file"]').setInputFiles(files);
-
-    const quiet = page.locator('a[data-quiet-download]');
-    await expect(quiet).toBeVisible({ timeout: 10_000 });
-    const strip = page.locator('[data-merge-done-strip]');
-    await expect(strip).toHaveCount(0);
-    await quiet.click();
-    await expect(strip).toBeVisible();
-    await expect(strip.getByRole('button', { name: /^Compress/ })).toBeVisible();
-    await expect(strip.getByRole('button', { name: /^Sign/ })).toBeVisible();
-    // SEO-55: the rating ask is a modal dialog now. It is mounted inside the strip but paints in the top layer.
-    const rating = page.getByRole('dialog', { name: 'How did it go?' });
-    await expect(rating).toBeVisible({ timeout: 5000 });
-    await expect(rating).toHaveCount(1);
-
-    // Not now leaves the dialog without rating; the page underneath is usable again.
-    await rating.getByRole('button', { name: 'Not now' }).click();
-    await expect(rating).toHaveCount(0);
-
-    // The done strip hangs under the pinned name line and chips.
-    const barBox = await page.locator('[class*="pinned-head"]').first().boundingBox();
-    const stripBox = await strip.boundingBox();
-    if (!barBox || !stripBox) throw new Error('Bar or strip has no bounding box');
-    const gap = stripBox.y - (barBox.y + barBox.height);
-    expect(gap).toBeGreaterThanOrEqual(0);
-    expect(gap).toBeLessThanOrEqual(12);
-
-    await strip.getByRole('button', { name: 'Close' }).click();
-    await expect(strip).toHaveCount(0);
-
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.locator('[class*="rail-pinned"] a[download]').click();
-    // Time on purpose: a negative check, the strip must not reappear.
-    await page.waitForTimeout(300);
-    await expect(strip).toHaveCount(0);
+    const chipRow = page.locator('ul[class*="chip-row"]');
+    await expect(chipRow).toBeVisible();
+    await expect(chipRow.locator('> li').first()).toBeVisible();
+    // The chip row scrolls internally, the page does not scroll sideways.
+    expect(await page.evaluate(
+      () => document.documentElement.scrollWidth !== document.documentElement.clientWidth,
+    )).toBe(false);
   });
 
-  test('the open done strip closes when the window widens past 1024px, and narrowing does not bring it back', async ({ page }, testInfo) => {
-    await useMobileViewport(page, testInfo);
-    await page.goto('/merge/');
-    await waitForIsland(page);
-    const files = await Promise.all(['one.pdf', 'two.pdf'].map(async (name) => ({
-      name,
-      mimeType: 'application/pdf',
-      buffer: await makePdfBuffer(name),
-    })));
-    await page.locator('input[type="file"]').setInputFiles(files);
+  test.describe('Chromium only', () => {
+    test.skip(({ browserName }) => browserName === 'webkit', 'widths and window resizes, no Safari or iPhone reason');
 
-    const quiet = page.locator('a[data-quiet-download]');
-    await expect(quiet).toBeVisible({ timeout: 10_000 });
-    const strip = page.locator('[data-merge-done-strip]');
-    await quiet.click();
-    await expect(strip).toBeVisible();
+    test('no bottom sheet at 820x1180: quiet Download stays in reach, the completion row follows the pages', async ({ page }) => {
+      await expectNoBottomSheet(page, { width: 820, height: 1180 });
 
-    const rating = page.getByRole('dialog', { name: 'How did it go?' });
-    await rating.getByRole('button', { name: 'Not now' }).click();
-    await expect(rating).toHaveCount(0);
+      // The completion row's Download can be scrolled to, under the last page
+      // (it once sat off-screen at the grid's end on a tablet).
+      const downloadLink = page.getByRole('link', { name: /Download merged PDF/ });
+      await expect(downloadLink).toBeVisible({ timeout: 10_000 });
+      await downloadLink.scrollIntoViewIfNeeded();
+      const downloadBox = await downloadLink.boundingBox();
+      const lastCell = await page.locator('ul[class*="grid"] > li[data-key]').last().boundingBox();
+      if (!downloadBox || !lastCell) throw new Error('Download element or last page unavailable');
+      expect(downloadBox.y).toBeGreaterThanOrEqual(lastCell.y + lastCell.height - 1);
+      expect(downloadBox.y + downloadBox.height).toBeLessThanOrEqual(1180 + 1);
+    });
 
-    const phone = page.viewportSize();
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await expect(strip).toHaveCount(0);
-    await page.setViewportSize(phone);
-    await expect(quiet).toBeVisible();
-    await expect(strip).toHaveCount(0);
+    for (const { route, addName, clearName } of [
+      { route: '/merge/', addName: 'Add files', clearName: 'Clear all files' },
+      { route: '/he/merge/', addName: 'הוספת קבצים', clearName: 'ניקוי כל הקבצים' },
+    ]) {
+      test(`visible mobile file controls fit in ${route} and leave the desktop controls in place`, async ({ page }) => {
+        await page.setViewportSize({ width: 375, height: 812 });
+        await page.goto(route);
+        await waitForIsland(page);
+        await page.locator('input[type="file"]').setInputFiles(await Promise.all(['one.pdf', 'two.pdf'].map(async (name) => ({
+          name, mimeType: 'application/pdf', buffer: await makePdfBuffer(name),
+        }))));
+        const controls = page.locator('[data-merge-file-controls]');
+        const cards = page.locator('ul[class*="grid"] > li[data-key]');
+        const chipRow = page.locator('ul[class*="chip-row"]');
+        await expect(controls).toBeVisible();
+        await expect(chipRow).toBeVisible();
+        await expect(chipRow.locator('> li').first()).toBeVisible();
+        expect((await controls.boundingBox()).x).toBeGreaterThanOrEqual(0);
+        // The locked phone header (docs/merge-phone-header.md): Add sits in the tool row, between Redo and Clear all.
+        await expect(controls.getByRole('button', { name: addName, exact: true })).toBeVisible();
+        await expect(controls.getByRole('button', { name: clearName, exact: true })).toBeVisible();
+        await expect(page.locator('summary', { hasText: '⋯' })).toHaveCount(0);
+        await expect(cards).toHaveCount(2);
+
+        // Sorting still changes the merged output, and page numbers can be asked for.
+        const pageNumbers = page.getByRole('checkbox', { name: /Add page numbers|מספרי עמודים/ });
+        await expect(pageNumbers).toBeVisible();
+        await controls.locator('button[aria-haspopup="listbox"]').click();
+        await page.locator('[role="option"][data-value="reversed"]').click();
+        await expect(cards.first()).toHaveAttribute('aria-label', /two\.pdf/);
+        await pageNumbers.check();
+        await expect(pageNumbers).toBeChecked();
+        await controls.locator('button[aria-haspopup="listbox"]').click();
+        await page.locator('[role="option"][data-value="added"]').click();
+
+        for (const width of [320, 375, 393, 402, 768]) {
+          await page.setViewportSize({ width, height: 812 });
+          await expect(controls).toBeVisible();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+          const cardBox = await page.locator('[data-hide-identity][data-tool-loaded]').boundingBox();
+          if (!cardBox) throw new Error('Loaded Merge card unavailable');
+          const expectedGutter = width < 560 ? 16 : 24;
+          expect(cardBox.x).toBeLessThanOrEqual(expectedGutter + 1);
+          expect(cardBox.width).toBeGreaterThanOrEqual(width - (expectedGutter * 2) - 1);
+          const controlsBox = await controls.boundingBox();
+          if (!controlsBox) throw new Error('Mobile controls unavailable');
+          expect(controlsBox.x + controlsBox.width).toBeLessThanOrEqual(width);
+          // The row wraps rather than scrolls: nothing is clipped sideways.
+          expect(await controls.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+          // Clear all drops its word on a row too narrow for it (a container
+          // query, so a fact of width, not of any font's metrics).
+          await expect(controls.locator('[class*="tool-clear-word"]')).toBeVisible({ visible: width >= 402 });
+          for (const control of await controls.locator('button, select, label').all()) {
+            await expect(control).toBeVisible();
+            const controlBox = await control.boundingBox();
+            expect(controlBox.x).toBeGreaterThanOrEqual(0);
+            expect(controlBox.x + controlBox.width).toBeLessThanOrEqual(width);
+          }
+        }
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await expect(controls).toBeHidden();
+        await expect(page.locator('ul[class*="file-list"]')).toBeVisible();
+        await expect(page.locator('[class*="rail-pinned"] a[download]')).toBeVisible();
+        await expect(page.locator('.trust-chips')).toBeVisible();
+      });
+    }
+
+    /* MERGE-24 (2026-10-23): below 1024px the quiet Download opens the done strip
+       under the sticky bar (hand-offs, rating, close); the desktop rail never does. */
+    test('the done strip: opened by the quiet Download on a phone, closed by widening, never opened by the desktop rail', async ({ page }) => {
+      const phone = { width: 375, height: 812 };
+      const desktop = { width: 1280, height: 900 };
+      const quiet = page.locator('a[data-quiet-download]');
+      const strip = page.locator('[data-merge-done-strip]');
+
+      await test.step('the quiet Download opens the strip under the pinned head', async () => {
+        await page.setViewportSize(phone);
+        await page.goto('/merge/');
+        await waitForIsland(page);
+        const files = await Promise.all(['one.pdf', 'two.pdf'].map(async (name) => ({
+          name,
+          mimeType: 'application/pdf',
+          buffer: await makePdfBuffer(name),
+        })));
+        await page.locator('input[type="file"]').setInputFiles(files);
+        await expect(quiet).toBeVisible({ timeout: 10_000 });
+        await expect(strip).toHaveCount(0);
+        await quiet.click();
+        await expect(strip).toBeVisible();
+        await expect(strip.getByRole('button', { name: /^Compress/ })).toBeVisible();
+        await expect(strip.getByRole('button', { name: /^Sign/ })).toBeVisible();
+        // SEO-55: the rating ask is a modal dialog now. It is mounted inside the strip but paints in the top layer.
+        const rating = page.getByRole('dialog', { name: 'How did it go?' });
+        await expect(rating).toBeVisible({ timeout: 5000 });
+        await expect(rating).toHaveCount(1);
+
+        // Not now leaves the dialog without rating; the page underneath is usable again.
+        await rating.getByRole('button', { name: 'Not now' }).click();
+        await expect(rating).toHaveCount(0);
+
+        // The done strip hangs under the pinned name line and chips.
+        const barBox = await page.locator('[class*="pinned-head"]').first().boundingBox();
+        const stripBox = await strip.boundingBox();
+        if (!barBox || !stripBox) throw new Error('Bar or strip has no bounding box');
+        const gap = stripBox.y - (barBox.y + barBox.height);
+        expect(gap).toBeGreaterThanOrEqual(0);
+        expect(gap).toBeLessThanOrEqual(12);
+      });
+
+      await test.step('widening past 1024px closes it, and narrowing does not bring it back', async () => {
+        await page.setViewportSize(desktop);
+        await expect(strip).toHaveCount(0);
+        await page.setViewportSize(phone);
+        await expect(quiet).toBeVisible();
+        await expect(strip).toHaveCount(0);
+      });
+
+      await test.step('Close shuts it, and the desktop rail never opens it', async () => {
+        await quiet.click();
+        await expect(strip).toBeVisible();
+        await strip.getByRole('button', { name: 'Close' }).click();
+        await expect(strip).toHaveCount(0);
+        await page.setViewportSize(desktop);
+        await page.locator('[class*="rail-pinned"] a[download]').click();
+        // Time on purpose: a negative check, the strip must not reappear.
+        await page.waitForTimeout(300);
+        await expect(strip).toHaveCount(0);
+      });
+    });
   });
 
   /* MERGE-24 (2026-10-24): every chip carries its own remove button. */

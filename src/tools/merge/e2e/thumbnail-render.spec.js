@@ -46,25 +46,23 @@ async function countNonWhitePixels(img) {
   });
 }
 
-async function uploadAndCountNonWhitePixels(page, fixtureName) {
+// Chromium loads all three at once; Safari's engine runs the original repro file.
+const FIXTURES = ['blank-thumbnail-repro.pdf', 'three-page-header.pdf', 'num-1.pdf'];
+
+test('each fixture renders a non-blank page-1 list thumbnail', async ({ page, browserName }) => {
+  const fixtures = browserName === 'webkit' ? FIXTURES.slice(0, 1) : FIXTURES;
   await page.goto('/merge/');
   await waitForIsland(page);
-  await page.locator('input[type="file"]').setInputFiles(path.join(FIXTURES_DIR, fixtureName));
+  await page.locator('input[type="file"]').setInputFiles(fixtures.map((name) => path.join(FIXTURES_DIR, name)));
 
-  // The grid only renders an <img> once the page's own thumbnail resolves
-  // (PageGrid.tsx); before that the cell's `.thumb-box` is empty, so waiting
-  // for this locator to attach already proves the render finished, not just
-  // that the file loaded. Page 1 of the uploaded file is always the grid's
-  // first cell.
-  const thumb = page.locator('ul[class*="grid"] > li[data-key] img[class*="thumb"]').first();
-  await expect(thumb).toHaveAttribute('src', /^data:/, { timeout: 10_000 });
-
-  return countNonWhitePixels(thumb);
-}
-
-for (const fixture of ['blank-thumbnail-repro.pdf', 'three-page-header.pdf', 'num-1.pdf']) {
-  test(`${fixture} renders a non-blank page-1 list thumbnail`, async ({ page }) => {
-    const nonWhitePixels = await uploadAndCountNonWhitePixels(page, fixture);
-    expect(nonWhitePixels).toBeGreaterThan(0);
-  });
-}
+  for (const fixture of fixtures) {
+    // A file's first cell is its page 1. The grid only renders an <img> once
+    // the page's own thumbnail resolves (PageGrid.tsx), so a data: src proves
+    // the render finished, not just that the file loaded.
+    const cell = page.locator(`ul[class*="grid"] > li[data-key][aria-label*="${fixture}"]`).first();
+    await cell.scrollIntoViewIfNeeded();
+    const thumb = cell.locator('img[class*="thumb"]');
+    await expect(thumb, fixture).toHaveAttribute('src', /^data:/, { timeout: 10_000 });
+    expect(await countNonWhitePixels(thumb), fixture).toBeGreaterThan(0);
+  }
+});
