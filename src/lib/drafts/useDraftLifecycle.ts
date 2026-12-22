@@ -157,7 +157,9 @@ export function useDraftSave<R>(input: DraftSaveInput<R>): DraftSave {
   }
   const revision = revisionRef.current;
 
+  // `refused`: the last write met newer work (PDK-195). It stays through later edits, until one is stored or there is nothing to save.
   const [saveState, setSaveState] = useState<{ state: DraftSaveState; revision: number; refused?: boolean }>({ state: 'idle', revision: 0 });
+  const paintPending = (rev: number) => setSaveState(({ refused }) => ({ state: refused ? 'newer' : 'pending', revision: rev, refused }));
   const savedRevision = useRef(0);
   const inflight = useRef(new Map<number, Promise<void>>());
 
@@ -165,7 +167,7 @@ export function useDraftSave<R>(input: DraftSaveInput<R>): DraftSave {
     if (savedRevision.current === rev) return undefined;
     const running = inflight.current.get(rev);
     if (running) return running;
-    setSaveState({ state: 'pending', revision: rev });
+    paintPending(rev);
     const run = (async () => {
       let result: boolean | 'newer' = false;
       let wrote = false;
@@ -193,8 +195,9 @@ export function useDraftSave<R>(input: DraftSaveInput<R>): DraftSave {
   };
 
   useEffect(() => {
+    if (!canSave) setSaveState((now) => (now.refused ? { state: 'idle', revision } : now));
     if (!enabled || !canSave || savedRevision.current === revision) return;
-    setSaveState({ state: 'pending', revision });
+    paintPending(revision);
     const timer = setTimeout(() => void writeNow(revisionRef.current), debounceMs);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- writeNow reads refs only
@@ -224,7 +227,7 @@ export function useDraftSave<R>(input: DraftSaveInput<R>): DraftSave {
     return subscribeToDraftChanges(tool, () => {
       const { canSave: can, hasWork = can } = latest.current;
       const onScreen = hasWork || savedRevision.current === revisionRef.current;
-      if (onScreen) setSaveState({ state: 'conflict', revision: revisionRef.current });
+      if (onScreen) setSaveState((now) => (now.refused ? now : { state: 'conflict', revision: revisionRef.current }));
     });
   }, [enabled, watchConflicts, tool]);
 
@@ -233,7 +236,7 @@ export function useDraftSave<R>(input: DraftSaveInput<R>): DraftSave {
     ? 'conflict'
     : saveState.revision === revision
       ? saveState.state
-      : canSave && enabled && savedRevision.current !== revision ? 'pending' : 'idle';
+      : canSave && enabled && savedRevision.current !== revision ? (saveState.refused ? 'newer' : 'pending') : 'idle';
 
   // Work whose save failed lives only in memory, so it holds ordinary updates, not forced ones (MEM-10).
   useHoldUpdate(state === 'error' || (state === 'newer' && !!saveState.refused), 'open');

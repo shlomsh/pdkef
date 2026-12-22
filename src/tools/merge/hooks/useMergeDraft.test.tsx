@@ -653,6 +653,22 @@ describe('useMergeDraft', () => {
     expect(api(apiRef).draftSaveState).toBe('saved');
   });
 
+  it('clearDraft keeps work a newer tab saved over this one while it was open (PDK-195)', async () => {
+    const entry = baseEntry(1, 'a.pdf', 1);
+    const apiRef: Ref<UseMergeDraftResult> = { current: null };
+    await mount(apiRef, baseOptions({ entries: [entry], plan: planForFile(1, 1), autosaveDebounceMs: 40 }));
+    await flushDebounce(40);
+    const { files = [], plan, options } = await storedDraft();
+    await saveDraft('merge', { files, plan, options, fileName: 'a.pdf', schemaVersion: MERGE_DRAFT_SCHEMA_VERSION + 1 });
+    const id = readCurrentEntryId('merge') as string;
+    const before = await storedDraft();
+
+    await act(async () => { await api(apiRef).clearDraft(); });
+    expect(readCurrentEntryId('merge')).toBeNull();
+    setCurrentEntry('merge', id);
+    expect(await storedDraft()).toEqual(before);
+  });
+
   it('clearDraft deletes the pointer (MEM-01: the entry itself stays in recents)', async () => {
     const entry = baseEntry(1, 'a.pdf', 1);
     const apiRef: Ref<UseMergeDraftResult> = { current: null };

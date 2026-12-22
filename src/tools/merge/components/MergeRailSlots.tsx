@@ -1,4 +1,4 @@
-import { showsRetention } from '#shell/DraftRetentionHint.tsx';
+import { draftHintOf } from '#shell/DraftRetentionHint.tsx';
 import type { MergeWorkspaceProps } from './MergeWorkspace.tsx';
 import MergeRailContent from './MergeRailContent.tsx';
 import MergeRailPinned from './MergeRailPinned.tsx';
@@ -21,7 +21,7 @@ export function MergeRailContentSlot({ p, requestReplace, requestClear }: SlotPr
       sortMode={p.sortMode}
       sortOptions={p.sortOptions}
       draftStatusLabel={p.draftStatusLabel}
-      showDraftRetentionHint={!state.draftModuleFailed && showsRetention(state.draftSaveState)}
+      draftHint={state.draftModuleFailed ? null : draftHintOf(state.draftSaveState, sm)}
       showPickedUpSentence={state.showPickedUpSentence}
       isRestoredWorkspace={state.isRestoredWorkspace}
       onRemove={p.onRemove}

@@ -173,7 +173,7 @@ describe('useEditorDraftPersistence - restore migrates and validates', () => {
     await restoreSettled();
     const [file, bytes, initialState, restored] = props.loadPdf.calls[0];
     expect(file.name).toBe('contract.pdf');
-    expect(initialState).toEqual({ elements: [], actionHistory: [] });
+    expect(initialState).toEqual({ elements: [], actionHistory: [], saved: true });
     expect(restored).toBe(false); // nothing came back, so it is not announced as a restored draft
     expect(deleteDraft).not.toHaveBeenCalled();
 

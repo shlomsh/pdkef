@@ -53,7 +53,8 @@ describe('ToolShell editor variant', () => {
       );
     });
     const chip = container.querySelector('[data-draft-status="pending"]');
-    expect(chip?.textContent).toBe(englishShellMessages.draftNewer); // without the hint that says how long it is saved
+    // Short, because the file line never wraps; the reason opens from the info icon.
+    expect(chip?.textContent).toBe(englishShellMessages.draftNewer + englishShellMessages.draftNewerInfo);
     expect(chip?.getAttribute('role')).toBeNull();
   });
 

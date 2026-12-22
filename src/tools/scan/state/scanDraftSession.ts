@@ -110,7 +110,7 @@ export class ScanDraftSession {
       this.newerKey = null;
       this.entryId = null;
       // This session's entry, not whatever the pointer names now. deleteDraft reports its own failure.
-      if (had) await deleteDraft(TOOL, had);
+      if (had) await deleteDraft(TOOL, had, { version: SCAN_DRAFT_SCHEMA_VERSION });
     });
   }
 

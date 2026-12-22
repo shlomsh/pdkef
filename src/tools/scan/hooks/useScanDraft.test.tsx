@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // The real draft store runs on fake-indexeddb; the spy only lets a test see which calls happened and await their results.
 vi.mock('#lib/drafts/draftStore.ts', { spy: true });
 
-import { clearCurrentEntry, deleteDraft, loadDraft, readCurrentEntryId, readRecentFiles, saveDraft } from '#lib/drafts/draftStore.ts';
+import { clearCurrentEntry, deleteDraft, loadDraft, readCurrentEntryId, readRecentFiles, saveDraft, setCurrentEntry } from '#lib/drafts/draftStore.ts';
 import { holdDraftStore } from '#lib/drafts/heldStore.test-helper.ts';
 import { englishShellMessages as sm } from '#shell/shellMessages.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
@@ -193,21 +193,27 @@ describe('useScanDraft', () => {
     await show([]);
     await restoreChecked();
     await show(restoredPages);
-    expect(out.status).toEqual({ label: sm.draftNewer, failed: false });
+    expect(out.status).toEqual({ label: sm.draftNewerInfo, failed: false });
     await advance(2000);
     await act(async () => { await drainPromises(); });
     expect(saveDraft).not.toHaveBeenCalled();
     await show([{ ...restoredPages[0], turns: 1 }]);
     await advance(700);
-    await waitUntil(() => expect(out.status?.label).toBe(sm.draftNewer));
+    await waitUntil(() => expect(out.status?.label).toBe(sm.draftNewerInfo));
     await expect(vi.mocked(saveDraft).mock.results[0].value).resolves.toBe('newer');
     expect(await loadDraft('scan-to-pdf')).toEqual(before);
     // Turned back: what is on screen is the kept entry again.
     await show(restoredPages);
     await advance(2000);
     await act(async () => { await drainPromises(); });
-    expect(out.status?.label).toBe(sm.draftNewer);
+    expect(out.status?.label).toBe(sm.draftNewerInfo);
     expect(saveDraft).toHaveBeenCalledTimes(1);
+    // Clear all ends this scan on screen, and the kept one stays in recents.
+    const id = readCurrentEntryId('scan-to-pdf') as string;
+    await show([]);
+    await waitUntil(() => expect(readCurrentEntryId('scan-to-pdf')).toBeNull());
+    setCurrentEntry('scan-to-pdf', id);
+    expect(await loadDraft('scan-to-pdf')).toEqual(before);
   });
 
   it('adding a photo to a newer scan saves a new entry and keeps the old one (PDK-195)', async () => {
@@ -247,7 +253,7 @@ describe('useScanDraft', () => {
     expect(savedId).not.toBeNull();
     await show([]);
     await waitUntil(() => expect(readCurrentEntryId('scan-to-pdf')).toBeNull());
-    expect(deleteDraft).toHaveBeenCalledWith('scan-to-pdf', savedId);
+    expect(vi.mocked(deleteDraft).mock.calls[0].slice(0, 2)).toEqual(['scan-to-pdf', savedId]);
     expect(readCurrentEntryId('scan-to-pdf')).toBeNull();
     expect(out.status).toBeNull();
   });

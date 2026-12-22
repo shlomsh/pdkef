@@ -5,7 +5,7 @@ import styles from './ToolShell.module.css';
 import FilePreview from './FilePreview.tsx';
 import FileName from './FileName.tsx';
 import OutputName from './OutputName.tsx';
-import DraftRetentionHint, { showsRetention } from './DraftRetentionHint';
+import DraftRetentionHint, { draftHintOf } from './DraftRetentionHint';
 import { englishShellMessages, type ShellMessages } from './shellMessages';
 
 interface FileAction {
@@ -190,6 +190,7 @@ export default function ToolShell({ editor = false, inlineStatus = false, status
         : draftSaveState === 'conflict'
           ? { label: messages.draftConflict, className: styles.error, state: 'error' }
         : null;
+  const draftHint = draftHintOf(draftSaveState, messages);
 
   return (
     <div
@@ -223,7 +224,7 @@ export default function ToolShell({ editor = false, inlineStatus = false, status
                     </svg>
                   )}
                   <span>{draftStatus.label}</span>
-                  {showsRetention(draftSaveState) && <DraftRetentionHint label={messages.draftRetentionInfo} />}
+                  {draftHint && <DraftRetentionHint label={draftHint} />}
                 </span>
               )}
               {!editor && metaExtra}

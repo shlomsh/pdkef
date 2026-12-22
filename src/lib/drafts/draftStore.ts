@@ -701,8 +701,10 @@ export async function loadDraft(tool: string): Promise<DraftRecord | null> {
  *
  * `entryId` (Scan, SCAN-18) names the entry instead of the pointer, for a tool whose pointer another tab
  * may have moved since: only that entry's work goes, and the pointer is dropped only if it still names it.
+ *
+ * `version` is the caller's schemaVersion: work a newer version saved stays, and only the pointer goes (PDK-195).
  */
-export async function deleteDraft(tool: string, entryId?: string): Promise<boolean> {
+export async function deleteDraft(tool: string, entryId?: string, { version = Infinity }: { version?: number } = {}): Promise<boolean> {
   if (!hasIndexedDB()) return false;
   await ensureMigrated();
   const id = entryId ?? readCurrentEntryId(tool);
@@ -716,7 +718,7 @@ export async function deleteDraft(tool: string, entryId?: string): Promise<boole
   try {
     await withStore('readwrite', async (store) => {
       const { record } = await readWork(store, id);
-      if (!record) return;
+      if (!record || isFromNewerVersion(record.work[tool], version)) return;
       // Cleared even when only a tab on the version before saved it, inside the file record (draftWork.ts).
       const { [tool]: removed, ...restWork } = record.work;
       const updatedAt = Math.max(Date.now(), removed?.updatedAt || 0);

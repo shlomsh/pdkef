@@ -1,8 +1,10 @@
 import { useId } from 'preact/hooks';
+import type { ShellMessages } from './shellMessages.ts';
 import styles from './DraftRetentionHint.module.css';
 
-/** Whether the draft line is about work that is being kept: not while saving fails, or is refused (PDK-195). */
-export const showsRetention = (state: string | undefined) => state !== 'error' && state !== 'conflict' && state !== 'newer';
+/** What the info icon beside the draft line says: how long work is kept, or why it is not being saved (PDK-195). */
+export const draftHintOf = (state: string | undefined, messages: ShellMessages): string | null =>
+  state === 'newer' ? messages.draftNewerInfo : state === 'error' || state === 'conflict' ? null : messages.draftRetentionInfo;
 
 /** A quiet info affordance next to the "Draft saved" chip: what pdkef's
  * on-device draft cache actually promises (28 days, 6 files), stated once

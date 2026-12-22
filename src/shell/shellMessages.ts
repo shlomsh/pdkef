@@ -82,8 +82,10 @@ export interface ShellMessages {
   draftSaving: string;
   draftNotSaved: string;
   draftConflict: string;
-  /** PDK-195: the file's saved work is from a newer version; it is kept and this one saves nothing over it. */
+  /** PDK-195: the file's saved work is from a newer version, so this one saves nothing over it. Short: the file line never wraps. */
   draftNewer: string;
+  /** Why, from the info icon beside it (Scan's own line has room and shows it whole). */
+  draftNewerInfo: string;
   /** Persistence follow-up (SIGN-06): shown instead of draftSaved once a save
    * has succeeded but this browser has not guaranteed it will keep the
    * result (see draftStore.js's requestStoragePersistence/isStoragePersisted
@@ -231,7 +233,8 @@ export const englishShellMessages: ShellMessages = {
   draftSaved: 'Draft saved',
   draftSaving: 'Saving draft…',
   draftNotSaved: 'Draft not saved',
-  draftNewer: 'Earlier work on this file was saved by a newer version of PDkef. It is kept, and changes here are not saved.',
+  draftNewer: 'Changes are not saved',
+  draftNewerInfo: 'Earlier work on this file was saved by a newer version of PDkef. It is kept, and changes here are not saved.',
   draftConflict: 'Newer draft in another tab - saving here will replace it',
   draftUnpersisted: 'Draft saved, but this browser might not keep it - download to be safe',
   draftRetentionInfo: 'Saved on this device for up to 28 days, and only for your 6 most recent files.',
@@ -354,7 +357,8 @@ export const hebrewShellMessages: ShellMessages = {
   draftSaved: 'הטיוטה נשמרה',
   draftSaving: 'שומרים טיוטה…',
   draftNotSaved: 'הטיוטה לא נשמרה',
-  draftNewer: 'העבודה הקודמת על הקובץ נשמרה בגרסה חדשה יותר של PDkef. היא נשארת שמורה, והשינויים כאן לא נשמרים.',
+  draftNewer: 'השינויים לא נשמרים',
+  draftNewerInfo: 'העבודה הקודמת על הקובץ נשמרה בגרסה חדשה יותר של PDkef. היא נשארת שמורה, והשינויים כאן לא נשמרים.',
   draftConflict: 'יש טיוטה חדשה יותר בלשונית אחרת. שמירה כאן תחליף אותה',
   draftUnpersisted: 'הטיוטה נשמרה, אבל הדפדפן עלול לא לשמור אותה - כדאי להוריד ליתר ביטחון',
   // TODO(MEM-11): AI draft, not reviewed copy - see hebrewRecentFilesMessages' LOC-09 comment for the convention.
@@ -476,7 +480,8 @@ const indonesianShellMessages: ShellMessages = {
   draftSaved: 'Draf tersimpan',
   draftSaving: 'Menyimpan draf…',
   draftNotSaved: 'Draf tidak tersimpan',
-  draftNewer: 'Pekerjaan sebelumnya pada file ini disimpan oleh versi PDkef yang lebih baru. Pekerjaan itu tetap tersimpan, dan perubahan di sini tidak disimpan.',
+  draftNewer: 'Perubahan tidak disimpan',
+  draftNewerInfo: 'Pekerjaan sebelumnya pada file ini disimpan oleh versi PDkef yang lebih baru. Pekerjaan itu tetap tersimpan, dan perubahan di sini tidak disimpan.',
   draftConflict: 'Ada draf yang lebih baru di tab lain - menyimpan di sini akan menggantinya',
   draftUnpersisted: 'Draf tersimpan, tetapi browser ini mungkin tidak menyimpannya terus - unduh agar aman',
   draftRetentionInfo: 'Disimpan di perangkat ini hingga 28 hari, dan hanya untuk 6 file terbaru Anda.',

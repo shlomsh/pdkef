@@ -147,7 +147,7 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
         loadStartedRef.current = true;
         markArrival(source);
         const opened = fileFrom(stored);
-        loadPdf(opened, stored.fileBytes as ArrayBuffer, { elements: [], actionHistory: [] }, false);
+        loadPdf(opened, stored.fileBytes as ArrayBuffer, { elements: [], actionHistory: [], saved: true }, false);
         return opened;
       }
       const validated = validateDraftRecord(migrateDraftRecord(record), isElement);
