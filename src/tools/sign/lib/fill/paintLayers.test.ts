@@ -10,8 +10,8 @@ const whiteout = (id: string, top: number, height = 3): WhiteoutElement => (
 );
 
 /** What paints over what, from the lowest: by layer, then everything but text, then text. */
-function paintOrder(elements: EditorElement[]): string[] {
-  const layers = paintLayers(elements, 800);
+function paintOrder(elements: EditorElement[], solidPictures?: ReadonlySet<string>): string[] {
+  const layers = paintLayers(elements, 800, solidPictures);
   const dom = [...elements.filter((el) => el.type !== 'text'), ...elements.filter((el) => el.type === 'text').reverse()];
   return dom.sort((a, b) => layers.get(a.id)! - layers.get(b.id)!).map((el) => el.id);
 }
@@ -47,6 +47,14 @@ describe('paintLayers', () => {
 
   it.each([line, mark, ellipse, signature])('but shows over a whiteout made before it: $type', (element) => {
     expect(paintOrder([text('name', 20), whiteout('w', 19), element])).toEqual(['name', 'w', element.id]);
+  });
+
+  // A picture uploaded with its paper kept hides what is under it, as in the file.
+  it('a solid signature picture covers the text it was placed over, and not the text typed after it', () => {
+    const photo = { ...signature, id: 'photo', dataUrl: 'data:image/png;base64,photo' };
+    expect(paintOrder([text('name', 20), photo], new Set([photo.dataUrl]))).toEqual(['name', 'photo']);
+    expect(paintOrder([photo, text('name', 20)], new Set([photo.dataUrl]))).toEqual(['photo', 'name']);
+    expect(paintOrder([text('name', 20), signature], new Set([photo.dataUrl])), 'an ink one beside it does not').toEqual(['signature', 'name']);
   });
 
   it('a whiteout beside it in the same row does not lift it over a text the whiteout never touched', () => {
