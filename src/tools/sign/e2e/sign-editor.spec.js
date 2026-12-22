@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-import { rgb } from '@cantoo/pdf-lib';
 import { makePdfBuffer as buildPdf } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 

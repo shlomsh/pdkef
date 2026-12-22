@@ -236,14 +236,10 @@ for (const page of localizedPages) {
     page.error('Missing "Last updated" <time datetime> - a shallow git clone cannot date this page (src/site-lib/gitLastModified.js)');
   }
 
-  const canonical = page.document.querySelector('link[rel="canonical"]')?.getAttribute('href') ?? '';
-  const siteBase = canonical ? new URL(canonical).origin : '';
   for (const problem of localizedPageProblems({
     relPath: page.relPath,
     document: page.document,
     sitemapLocs,
-    builtCanonicals: pagesByCanonical,
-    siteBase,
   })) {
     page.error(problem);
   }

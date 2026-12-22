@@ -591,11 +591,11 @@ describe('FORM-14: a caption\'s own shape decides label vs heading, not what rep
   });
 
   it('never side-carves a Latin caption whose own text carries a U+FEFF (BOM)', () => {
-    // RTL_RE used to run to ﻿, so a byte-order-mark left behind by a PDF's own text
+    // RTL_RE used to run to \uFEFF, so a byte-order-mark left behind by a PDF's own text
     // extraction (not RTL script) could still register as an RTL character and let a plain
     // English caption side-carve. A BOM that leads the caption's *own joined string* is not a
     // real case here: writableArea trims that string before testing it, and trim() already
-    // treats ﻿ as whitespace, so a genuinely leading/trailing BOM is stripped before RTL_RE
+    // treats \uFEFF as whitespace, so a genuinely leading/trailing BOM is stripped before RTL_RE
     // ever sees it - proven harmless independently of this regex. The real case is a BOM a PDF
     // leaves at the start of one of several text runs making up a caption (a common decoding
     // artefact), which survives the trim because it is not at the joined string's own edge - so

@@ -28,7 +28,7 @@ describe('PdfSplitTool finish', () => {
     typeof payload === 'object' && payload !== null && 'name' in payload && typeof payload.name === 'string' ? payload.name : undefined;
   const beaconNames = () => s.harness.beacons().map((beacon) => nameOf(beacon.payload));
   const sharedFiles = () => {
-    const [shared] = installedShare?.share.mock.calls[0] as unknown as [ShareData];
+    const [shared] = installedShare!.share.mock.calls[0] as unknown as [ShareData];
     return shared.files ?? [];
   };
 

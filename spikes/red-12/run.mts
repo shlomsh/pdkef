@@ -113,7 +113,10 @@ async function exportCase(c: Case) {
     const target = [...c.exactWord].sort().join('');
     const words = groupRuns(glyphs).flatMap((run) => {
       const out: typeof run[] = [[]];
-      for (const g of run) (g.isSpace || !g.unicode.trim() ? out.push([]) : out[out.length - 1].push(g));
+      for (const g of run) {
+        if (g.isSpace || !g.unicode.trim()) out.push([]);
+        else out[out.length - 1].push(g);
+      }
       return out.filter((w) => w.length);
     });
     const word = words.find((w) => [...w.map((g) => g.unicode).join('')].sort().join('') === target);

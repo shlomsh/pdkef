@@ -22,8 +22,6 @@ import { PDFDocument } from '@cantoo/pdf-lib';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { detectPageRegions } from '../../../src/tools/sign/lib/fields/formGrid.js';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-
 function parseArgs(argv) {
   const args = { page: 1 };
   for (let i = 0; i < argv.length; i += 1) {

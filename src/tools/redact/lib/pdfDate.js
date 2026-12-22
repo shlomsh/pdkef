@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Reads a PDF date string (`D:YYYYMMDDHHmmSSOHH'mm'` and its truncations) into
  * the wall time the file recorded and its offset from UTC. Also accepts a plain

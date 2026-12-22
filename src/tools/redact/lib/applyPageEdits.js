@@ -1,3 +1,4 @@
+// @ts-check
 import { redactPdf } from './redact.js';
 import { deleteObjectsFromPdf } from './deleteObjects.js';
 
@@ -16,7 +17,7 @@ import { deleteObjectsFromPdf } from './deleteObjects.js';
  * into a JPEG, which is not a thing byte-offset splicing can do.
  *
  * @param {File|Blob|ArrayBuffer} file source PDF
- * @param {Array} elements Redact tool elements; `type: 'delete'` ones carry
+ * @param {import('./redactElements.ts').RedactElement[]} elements Redact tool elements; `type: 'delete'` ones carry
  *   `start`/`end` from `pdfObjects.js`, everything else is a redaction box
  * @param {(progress: number) => void} [onProgress]
  * @param {{ finish?: (doc: import('@cantoo/pdf-lib').PDFDocument) => void, details?: import('./documentTraces.js').DetailEdits, trace?: import('./exportTrace.ts').ExportTrace, onColours?: import('./unreadColour.ts').OnColours }} [options]
@@ -28,7 +29,7 @@ import { deleteObjectsFromPdf } from './deleteObjects.js';
  * @returns {Promise<{ blob: Blob }>} The processed PDF.
  */
 export async function applyPageEdits(file, elements, onProgress, options = {}) {
-  const deletions = elements.filter((el) => el.type === 'delete');
+  const deletions = /** @type {import('#editor/registry/draftValidation.ts').DeleteElement[]} */ (elements.filter((el) => el.type === 'delete'));
   const boxes = elements.filter((el) => el.type !== 'delete');
 
   if (deletions.length === 0) {
@@ -40,11 +41,11 @@ export async function applyPageEdits(file, elements, onProgress, options = {}) {
   const deleted = await deleteObjectsFromPdf(
     file,
     deletions,
-    hasBoxes ? (p) => onProgress?.(p * 0.4) : onProgress,
+    hasBoxes ? (/** @type {number} */ p) => onProgress?.(p * 0.4) : onProgress,
     options,
   );
 
   if (!hasBoxes) return { blob: deleted };
 
-  return redactPdf(deleted, boxes, (p) => onProgress?.(0.4 + p * 0.6), secondPass);
+  return redactPdf(deleted, boxes, (/** @type {number} */ p) => onProgress?.(0.4 + p * 0.6), secondPass);
 }

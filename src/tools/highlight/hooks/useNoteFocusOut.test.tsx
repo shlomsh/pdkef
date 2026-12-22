@@ -43,7 +43,8 @@ function mount(opts: { enabled?: boolean; field?: boolean; activeId?: string } =
 
 function moveFocus(from: HTMLElement, to: HTMLElement | null) {
   from.focus();
-  to ? to.focus() : from.blur();
+  if (to) to.focus();
+  else from.blur();
   act(() => { vi.runAllTimers(); });
 }
 

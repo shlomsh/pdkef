@@ -1,3 +1,4 @@
+// @ts-check
 import { PDFArray, PDFDict, PDFName, PDFRef, PDFStream } from '@cantoo/pdf-lib';
 
 // RED-49: what a PDF's own structure still reaches. A viewer starts at the
@@ -7,7 +8,11 @@ import { PDFArray, PDFDict, PDFName, PDFRef, PDFStream } from '@cantoo/pdf-lib';
 // replaced (RED-48). The export drops these parts and the saved-file check
 // looks inside them, through this one walk, so the two never disagree.
 
-/** Every reference reachable from `obj`, added to `seen`. */
+/** Every reference reachable from `obj`, added to `seen`.
+ * @param {import('@cantoo/pdf-lib').PDFContext} context
+ * @param {import('@cantoo/pdf-lib').PDFObject} obj
+ * @param {Set<string>} seen
+ */
 function walk(context, obj, seen) {
   const stack = [obj];
   while (stack.length) {
@@ -30,7 +35,9 @@ function walk(context, obj, seen) {
 /** An object stream or cross-reference stream: the file's own packaging,
  * which pdf-lib keeps after a load and rebuilds on every save (verified: a
  * title cleared after loading a file that packs it in an object stream is
- * gone from the next save). Not a part anyone could hide something in. */
+ * gone from the next save). Not a part anyone could hide something in.
+ * @param {import('@cantoo/pdf-lib').PDFObject} obj
+ */
 function isPackaging(obj) {
   if (!(obj instanceof PDFStream)) return false;
   const type = obj.dict.get(PDFName.of('Type'));

@@ -196,7 +196,7 @@ function allDeclarations(scans, file, seen = new Set()) {
   if (!scan) return [];
   return [
     ...scan.exportsOut.map((e) => ({ file, name: e.name })),
-    ...[...scan.reexports.entries()].flatMap(([n, r]) => resolveDeclaration(scans, r.target, r.orig)),
+    ...[...scan.reexports.entries()].flatMap(([_n, r]) => resolveDeclaration(scans, r.target, r.orig)),
     ...scan.stars.flatMap((t) => allDeclarations(scans, t, seen)),
   ];
 }
