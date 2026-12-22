@@ -3,7 +3,7 @@ import { h, render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import useDeleteTool, { type UseDeleteToolResult } from './useDeleteTool.ts';
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 
@@ -21,14 +21,30 @@ async function logoOnEveryPage(draws = 1, pages = 5): Promise<ArrayBuffer> {
   return saved.buffer.slice(saved.byteOffset, saved.byteOffset + saved.byteLength) as ArrayBuffer;
 }
 
+/** The page draws a picture itself, then a Form that draws it in the same place, and that Form again lower down. */
+async function logoUnderRepeatedForm(): Promise<ArrayBuffer> {
+  const doc = await PDFDocument.create();
+  const png = await doc.embedPng(Uint8Array.from(atob(PNG_1X1_BASE64), (c) => c.charCodeAt(0)));
+  const { context } = doc;
+  const draw = 'q 20 0 0 20 10 100 cm /Logo Do Q';
+  const XObject = { Logo: png.ref };
+  const F = context.register(context.stream(draw, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 200, 200], Resources: { XObject } }));
+  const page = doc.addPage([200, 200]);
+  page.node.set(PDFName.of('Resources'), context.obj({ XObject: { ...XObject, F } }));
+  page.node.set(PDFName.of('Contents'), context.register(context.stream(`${draw} /F Do q 1 0 0 1 0 -80 cm /F Do Q`)));
+  const saved = await doc.save();
+  return saved.buffer.slice(saved.byteOffset, saved.byteOffset + saved.byteLength) as ArrayBuffer;
+}
+
 describe('useDeleteTool: the same image on other pages', () => {
   let container: HTMLDivElement;
   afterEach(() => { act(() => { render(null, container); }); container.remove(); });
 
   // Mounts the hook on the real file; resolves once it has found the logo on all five pages.
-  async function mountOnLogoPdf(draws = 1, pages = 5) {
+  const mountOnLogoPdf = async (draws = 1, pages = 5) => mountOn(await logoOnEveryPage(draws, pages), pages * draws);
+
+  async function mountOn(fileBytes: ArrayBuffer, objects: number) {
     container = document.createElement('div');
-    const fileBytes = await logoOnEveryPage(draws, pages);
     const file = new File([fileBytes], 'logo.pdf', { type: 'application/pdf' });
     const pdfDocument = {} as never; // identity only: the logo is a picture, so no page text is read from it
     let tool!: UseDeleteToolResult;
@@ -42,7 +58,7 @@ describe('useDeleteTool: the same image on other pages', () => {
       return null;
     }
     act(() => { render(h(Harness, {}), container); });
-    await waitUntil(() => tool.deletableObjects.length === pages * draws);
+    await waitUntil(() => tool.deletableObjects.length === objects);
     const keep = (next: RedactElement[]) => { elements = next; act(() => { render(h(Harness, {}), container); }); };
     return { get tool() { return tool; }, add, keep };
   }
@@ -98,6 +114,17 @@ describe('useDeleteTool: the same image on other pages', () => {
     const [created, options] = mounted.add.mock.calls[0];
     expect(created).toHaveLength(1);
     expect(options.description).toBe('Deleted an image');
+  });
+
+  it('marks the piece that takes the other with it, whichever was drawn first', async () => {
+    const mounted = await mountOn(await logoUnderRepeatedForm(), 2);
+    const [onPage, inForm] = mounted.tool.deletableObjects;
+    act(() => { mounted.tool.markObjects([onPage, inForm]); });
+    const [created, options] = mounted.add.mock.calls[0];
+    expect(created.map((e: { start: number; formPath: string[] }) => e.formPath)).toEqual([inForm.formPath]);
+    expect(options.description).toBe('Deleted an image');
+    mounted.keep(created);
+    expect([...mounted.tool.markedForDeletionIds].sort()).toEqual([onPage.id, inForm.id].sort());
   });
 
   it('leaves the twins out of Every page, and takes one of each on the other pages', async () => {

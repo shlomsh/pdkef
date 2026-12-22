@@ -88,23 +88,32 @@ describe('deleting one copy of something drawn twice', () => {
     await expectGone(await doc.save({ useObjectStreams: false }), 'Tom');
   });
 
-  /** Form F holds `content` and is drawn as it is and 300 pt lower; the page draws `after` on top. */
-  async function formDrawnTwice(content: string, after = '') {
+  const LOWER = 'q 1 0 0 1 0 -300 cm';
+
+  /** A page that draws `content` with Forms F, G and A; A has no resources of its own, so it uses the page's. */
+  async function pageWithForms(content: string, forms: { F: string; G?: string; A?: string }) {
     const doc = await PDFDocument.create();
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const { context } = doc;
     const Font = { F1: font.ref };
-    const F = context.register(context.stream(content, {
-      Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 612, 792], Resources: { Font },
+    const form = (body: string, own: object) => context.register(context.stream(body, {
+      Type: 'XObject', Subtype: 'Form', BBox: [0, -792, 612, 1584], ...own,
     }));
+    const G = form(forms.G ?? '', { Resources: { Font } });
+    const F = form(forms.F, { Resources: { Font, XObject: { G } } });
+    const A = form(forms.A ?? '', {});
     const page = doc.addPage([612, 792]);
-    page.node.set(PDFName.of('Resources'), context.obj({ Font, XObject: { F } }));
-    page.node.set(PDFName.of('Contents'), context.register(context.stream(`/F Do q 1 0 0 1 0 -300 cm /F Do Q ${after}`)));
+    page.node.set(PDFName.of('Resources'), context.obj({ Font, XObject: { F, A } }));
+    page.node.set(PDFName.of('Contents'), context.register(context.stream(content)));
     return doc.save({ useObjectStreams: false });
   }
 
-  it('a click on page text leaves a Form the page also draws elsewhere', async () => {
-    const source = await formDrawnTwice(line('Tom'), line('Tom'));
+  it.each([
+    ['a Form the page also draws elsewhere', `/F Do ${LOWER} /F Do Q ${line('Tom')}`, { F: line('Tom') }],
+    ['a Form inside one the page also draws elsewhere', `/F Do ${LOWER} /F Do Q ${line('Tom')}`, { F: '/G Do', G: line('Tom') }],
+    ['a Form that one without resources of its own draws elsewhere', `/A Do /F Do ${line('Tom')}`, { F: line('Tom'), A: `${LOWER} /F Do Q` }],
+  ])('a click on page text leaves %s', async (_name, content, forms) => {
+    const source = await pageWithForms(content, forms);
     const shown = async (bytes: Uint8Array) => (await read(bytes)).text.split('Tom').length - 1;
     expect(await shown(source)).toBe(3);
     const clicked = (await listDeletableObjects(source)).find((o) => o.formPath?.length === 0)!;
@@ -112,7 +121,7 @@ describe('deleting one copy of something drawn twice', () => {
   });
 
   it('removes both copies inside a Form the page draws twice', async () => {
-    await expectGone(await formDrawnTwice(`${line('Tom')} ${line('Tom')}`), 'Tom');
+    await expectGone(await pageWithForms(`/F Do ${LOWER} /F Do Q`, { F: `${line('Tom')} ${line('Tom')}` }), 'Tom');
   });
 
   it('removes the same picture drawn twice', async () => {

@@ -97,8 +97,13 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
   const markObjects = (picks: readonly DeletablePdfObject[], options: { summary?: string } = {}) => {
     if (picks.length === 0) return;
     // Each place once: a twin goes with the one marked before it, and the message counts what a person sees.
-    const objects: DeletablePdfObject[] = [];
-    for (const pick of picks) if (!objects.some((object) => isTwin(object, pick))) objects.push(pick);
+    let objects: DeletablePdfObject[] = [];
+    for (const pick of picks) {
+      if (objects.some((object) => isTwin(object, pick))) continue;
+      // A piece of a Form drawn more than once takes the others in its place with it, and never the reverse.
+      if (pick.repeatDepth) objects = objects.filter((object) => !isTwin(pick, object));
+      objects.push(pick);
+    }
     // RED-13: each object lifts off the page once the page is drawn without it.
     const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const newLifts: Lift[] = [];

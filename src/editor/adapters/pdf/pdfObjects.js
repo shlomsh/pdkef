@@ -225,6 +225,10 @@ export function extractPageObjects(page, pageIndex = 0) {
   // The paths walked on this page, and the Forms they reached.
   const walkedPaths = new Set();
   const repeatedPaths = new Set();
+  // The Forms reached more than once by any path, and whether some Form has no resources of its own. Such a Form
+  // uses its parent's names, and a delete points a name at an edited copy, so it can reach a Form by another path.
+  const sharedForms = new Set();
+  let borrowsNames = false;
   const walkedForms = new Set();
   let repeatBudget = REPEAT_BUDGET;
   // The `/PDkef` mark being read (RED-55), shared with nested Forms.
@@ -232,7 +236,7 @@ export function extractPageObjects(page, pageIndex = 0) {
   const env = { context, pageIndex, objects, blocks, mark, walkForm, fontTables: new Map() };
 
   walkContentStream(bytes, resources, IDENTITY, [], env);
-  if (repeatedPaths.size > 0) assignRepeatDepths(objects, repeatedPaths);
+  assignRepeatDepths(objects, (path) => repeatedPaths.has(path.join('>')) || (borrowsNames && sharedForms.has(path.at(-1))));
   assignIdsAndRects(objects, pageIndex, pageSize);
 
   return { objects, bytes, blocks };
@@ -251,6 +255,7 @@ export function extractPageObjects(page, pageIndex = 0) {
     const path = [...parentPath, ref.tag];
     const key = path.join('>');
     const again = walkedForms.has(ref.tag);
+    if (again) sharedForms.add(ref.tag);
     if (walkedPaths.has(key)) {
       repeatedPaths.add(key);
       return;
@@ -261,6 +266,7 @@ export function extractPageObjects(page, pageIndex = 0) {
     const before = objects.length;
     try {
       const ownResources = lookupDict(context, stream.dict.get(PDFName.of('Resources')));
+      if (!ownResources) borrowsNames = true;
       /** @type {Uint8Array} */
       let bytes;
       try {
@@ -290,12 +296,12 @@ export function extractPageObjects(page, pageIndex = 0) {
  * Says of each object inside a Form drawn more than once how far down its path the last such Form is.
  *
  * @param {PageObject[]} objects
- * @param {Set<string>} repeatedPaths the paths reached again, joined with `>`
+ * @param {(path: string[]) => boolean} isRepeated whether the Form at the end of a path is drawn more than once
  */
-function assignRepeatDepths(objects, repeatedPaths) {
+function assignRepeatDepths(objects, isRepeated) {
   for (const object of objects) {
     for (let depth = object.formPath.length; depth > 0; depth -= 1) {
-      if (!repeatedPaths.has(object.formPath.slice(0, depth).join('>'))) continue;
+      if (!isRepeated(object.formPath.slice(0, depth))) continue;
       object.repeatDepth = depth;
       break;
     }
