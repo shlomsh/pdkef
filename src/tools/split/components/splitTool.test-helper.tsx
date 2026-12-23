@@ -125,7 +125,7 @@ export function useSplitTool() {
     readyWith: (text: string) => waitUntil(() => {
       expect(s.downloadElement().dataset.state).toBe('ready');
       expect(s.downloadText()).toContain(text);
-      expect(s.downloadElement().hasAttribute('href') || s.downloadText().includes('each')).toBe(true);
+      expect(s.downloadElement().hasAttribute('href')).toBe(true);
     }),
     /** Waits until Download has delivered `count` files and says so. */
     delivered: (count: number) => waitUntil(() => {

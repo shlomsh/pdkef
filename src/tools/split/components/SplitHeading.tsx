@@ -7,7 +7,8 @@ import type { SplitMessages } from '../messages';
 interface SplitHeadingProps {
   combined: boolean;
   title: string;
-  fileName: string;
+  /** The name One PDF per page gives its files, with N for the page. */
+  pagePattern: string;
   outputCount: number;
   skippedCount: number;
   /** Counts the files of One PDF per page. */
@@ -20,7 +21,7 @@ interface SplitHeadingProps {
 
 /** The document heading: the editable output name, or the fixed per-page file pattern. */
 export default function SplitHeading({
-  combined, title, fileName, outputCount, skippedCount, pdfsLabel,
+  combined, title, pagePattern, outputCount, skippedCount, pdfsLabel,
   onRename, onEditingChange, messages: t, shellMessages: sm,
 }: SplitHeadingProps) {
   return (
@@ -41,7 +42,7 @@ export default function SplitHeading({
         </OutputName>
       ) : (
         <>
-          <bdi dir="ltr">{fileName}</bdi>
+          <bdi dir="ltr">{pagePattern}</bdi>
           <span class={workspaceStyles['doc-heading-count']}>
             {' · '}{pdfsLabel(outputCount)}
             {skippedCount > 0 ? ` · ${skippedLabel(skippedCount, t)}` : ''}

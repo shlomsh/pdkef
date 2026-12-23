@@ -10,7 +10,7 @@ import { openNewerStore } from '#lib/drafts/newerStore.test-helper.ts';
 import { holdDraftStore } from '#lib/drafts/heldStore.test-helper.ts';
 import { setScreen } from '../../test/support/screen.ts';
 import { HeldFile } from '../../test/support/heldFile.ts';
-import { decideDownloadState, deliverParts, useDownloadFlow, type DownloadFlowInput } from './useDownloadFlow.ts';
+import { decideDownloadState, useDownloadFlow, type DownloadFlowInput } from './useDownloadFlow.ts';
 
 vi.mock('#lib/telemetry/productAnalytics.ts', { spy: true });
 // The draft store runs for real on fake-indexeddb; the spy sees the call. A refused save is a real VersionError,
@@ -24,25 +24,8 @@ const pending = (): Prepared => ({ status: 'pending', blob: null, url: null, par
 
 const partBlobs = [new Blob(['a']), new Blob(['b']), new Blob(['c'])];
 const parts = partBlobs.map((partBlob, i) => ({ blob: partBlob, filename: `out-page-${i + 1}.pdf` }));
-const readyParts = (generation = 1): Prepared => ({ status: 'ready', blob: null, url: null, parts: parts.map((p, i) => ({ ...p, url: `blob:part-${i}` })), generation, prepareNow: vi.fn() });
-
-describe('deliverParts', () => {
-  afterEach(() => vi.useRealTimers());
-
-  it('saves the first part at once and the rest 200 ms apart, in order', async () => {
-    vi.useFakeTimers();
-    const download = vi.fn();
-    const done = deliverParts(parts, download);
-    expect(download.mock.calls.map((c) => c[1])).toEqual(['out-page-1.pdf']);
-    await vi.advanceTimersByTimeAsync(199);
-    expect(download).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(download).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(200);
-    await done;
-    expect(download.mock.calls).toEqual(parts.map((p) => [p.blob, p.filename]));
-  });
-});
+const zip = new Blob(['zip'], { type: 'application/zip' });
+const readyParts = (generation = 1): Prepared => ({ status: 'ready', blob: zip, url: 'blob:zip', parts: parts.map((p, i) => ({ ...p, url: `blob:part-${i}` })), generation, prepareNow: vi.fn() });
 
 describe('decideDownloadState', () => {
   it('lets a blocked tool win over everything else', () => {
@@ -110,6 +93,7 @@ describe('useDownloadFlow', () => {
   const mount = (input: DownloadFlowInput) => act(() => render(<Probe {...input} />, container));
 
   beforeEach(() => {
+    document.body.click(); // a new test starts from a new tap (onePerTap.ts)
     container = document.createElement('div');
     document.body.appendChild(container);
     setScreen({ width: 600 }); // a phone
@@ -207,6 +191,7 @@ describe('useDownloadFlow', () => {
     expect(flow.showStrip).toBe(false); // the window widened past the bar that holds the strip
     mount(base(pending()));
     act(() => flow.reset());
+    document.body.click(); // the next tap
     act(() => flow.onQuietPreparingTap());
     mount(base(ready(2)));
     expect(flow.showStrip).toBe(false);
@@ -220,6 +205,17 @@ describe('useDownloadFlow', () => {
     act(() => flow.onRowPreparingTap());
     mount(base(ready(2)));
     expect(flow.downloadState).toBe('saved');
+    expect(flow.showStrip).toBe(false);
+  });
+
+  it('a different output that is ready at once is not called saved: only the one before it was', () => {
+    mount(base(ready(1)));
+    act(() => flow.onQuietDownloadTap());
+    mount(base(ready(1)));
+    expect(flow.downloadState).toBe('saved');
+    // A result kept from before comes back in the commit that asks for it, with no pending in between.
+    mount(base(ready(2)));
+    expect(flow.downloadState).toBe('ready');
     expect(flow.showStrip).toBe(false);
   });
 
@@ -295,40 +291,19 @@ describe('useDownloadFlow', () => {
     expect(await described(sheets[0])).toEqual([{ name: 'a-page-1.png', type: 'image/png', text: 'x' }]);
   });
 
-  it('parts: a tap on an already-ready output delivers every part once, ready to saved without preparing', async () => {
-    vi.useFakeTimers();
-    try {
-      mount(base(readyParts()));
-      const states: string[] = [flow.downloadState];
-      act(() => flow.onRowPreparingTap());
-      states.push(flow.downloadState);
-      expectDownloads([[parts[0].blob, 'out-page-1.pdf']]);
-      await act(async () => { await vi.advanceTimersByTimeAsync(400); });
-      expectDownloads(parts.map((p) => [p.blob, p.filename]));
-      expect(states).toEqual(['ready', 'saved']);
-      expect(flow.downloadState).toBe('saved');
-      expect(flow.tap).toBe('done');
-      expect(onDelivered).toHaveBeenCalledTimes(1);
-      expect(announce).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('parts: tapped again in saved, every part is delivered again', async () => {
-    vi.useFakeTimers();
-    try {
-      mount(base(readyParts()));
-      act(() => flow.onRowPreparingTap());
-      await act(async () => { await vi.advanceTimersByTimeAsync(400); });
-      expectDownloads(parts.map((p) => [p.blob, p.filename]));
-      expect(flow.downloadState).toBe('saved');
-      act(() => flow.onRowPreparingTap());
-      await act(async () => { await vi.advanceTimersByTimeAsync(400); });
-      expectDownloads([...parts, ...parts].map((p) => [p.blob, p.filename]));
-    } finally {
-      vi.useRealTimers();
-    }
+  it('parts: every tap saves the one zip, never a file per part, so a browser has nothing to hold back', () => {
+    mount(base(readyParts()));
+    const states: string[] = [flow.downloadState];
+    act(() => flow.onRowPreparingTap());
+    states.push(flow.downloadState);
+    expectDownloads([[zip, 'out.pdf']]);
+    expect(states).toEqual(['ready', 'saved']);
+    expect(flow.downloadLinkReady).toBe(true);
+    expect(flow.tap).toBe('done');
+    expect(onDelivered).toHaveBeenCalledTimes(1);
+    document.body.click(); // the next tap
+    act(() => flow.onRowPreparingTap());
+    expectDownloads([[zip, 'out.pdf'], [zip, 'out.pdf']]);
   });
 
   it('a failed hand-off message is cleared by reset() and by the output going stale', async () => {
@@ -398,6 +373,7 @@ describe('useDownloadFlow', () => {
   it('parts: requestHandoff does nothing', async () => {
     mount(base(readyParts()));
     await act(async () => { await flow.requestHandoff('compress'); });
+    expect(saveHandoff).not.toHaveBeenCalled();
     expect(flow.handoffBusy).toBe(false);
     expect(flow.handoffFailed).toBe(false);
   });

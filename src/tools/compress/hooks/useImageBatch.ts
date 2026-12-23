@@ -4,6 +4,7 @@ import { DEFAULT_QUIET } from '#lib/output/quietPrepare.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { compressImageToTarget } from '../lib/compressImage.js';
+import { useBatchFile } from './useBatchFile.ts';
 import { usePhotoThumbnails } from './usePhotoThumbnails.ts';
 import { batchCover, batchStrip } from '../lib/batchView.ts';
 import { batchParts, batchReducer, emptyBatch, nextRow, summarizeBatch } from '../state/imageBatch.ts';
@@ -12,7 +13,7 @@ const noop = () => {};
 
 /**
  * COMP-04: runs a set of photos through the single-photo search, one at a time (a canvas per photo is
- * what a phone can spare), and hands the set to the finish flow as a parts output.
+ * what a phone can spare), and hands the set to the finish flow as one file to save (useBatchFile) and its photos to share.
  */
 export function useImageBatch() {
   const [state, dispatch] = useReducer(batchReducer, emptyBatch);
@@ -71,8 +72,10 @@ export function useImageBatch() {
     }
     return url;
   };
+  const summary = summarizeBatch(state);
+  const file = useBatchFile(batchParts(state), state.run, summary.allFinished);
   useEffect(() => {
-    const live = new Set(state.rows.map((r) => r.blob));
+    const live = new Set([...state.rows.map((r) => r.blob), file]);
     for (const [blob, url] of urlsRef.current) {
       if (live.has(blob)) continue;
       URL.revokeObjectURL(url);
@@ -81,19 +84,18 @@ export function useImageBatch() {
   });
   useEffect(() => () => { for (const url of urlsRef.current.values()) URL.revokeObjectURL(url); }, []);
 
-  const summary = summarizeBatch(state);
   // There is no draft behind a set: an update reload would drop every photo and result, so hold it.
   useHoldUpdate(summary.total > 0, 'open');
   useHoldUpdate(summary.total > 0 && !summary.allFinished);
   const parts = batchParts(state).map((part) => ({ ...part, url: urlFor(part.blob) }));
   const thumbnails = usePhotoThumbnails(state.rows.map((row) => row.file), enqueue);
-  const status: PreparedStatus = summary.total === 0 ? 'idle' : !summary.allFinished ? 'pending' : parts.length > 0 ? 'ready' : 'error';
-  // The finish flow's view of the set: ready once every photo has finished. A run is ready at most once,
+  const status: PreparedStatus = summary.total === 0 ? 'idle' : file === undefined ? 'pending' : file ? 'ready' : 'error';
+  // The finish flow's view of the set: ready once every photo has finished and their one file is made. A run is ready at most once,
   // so the run number is the generation.
   const prepared: Pick<PreparedOutput, 'status' | 'blob' | 'url' | 'parts' | 'generation' | 'progress' | 'prepareNow'> = {
     status,
-    blob: null,
-    url: null,
+    blob: file ?? null,
+    url: file ? urlFor(file) : null,
     parts: status === 'ready' ? parts : null,
     generation: state.run,
     progress: summary.total > 0 ? summary.finished / summary.total : 0,

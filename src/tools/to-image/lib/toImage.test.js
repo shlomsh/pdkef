@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument, degrees } from '@cantoo/pdf-lib';
 import '../../../test/support/realPdfjs.ts';
 import { getDocument } from 'pdfjs-dist';
+import { MAX_CANVAS_SIDE } from '#lib/images/canvasLimits.js';
 import { convertPdfToImages } from './toImage.js';
 
 vi.mock('pdfjs-dist', { spy: true });
@@ -138,9 +139,76 @@ describe('convertPdfToImages library integration with real fixtures', () => {
       expect(await sizesOf(await pagedFile(0, 2), { rotations: { 2: 90 } })).toEqual([[100, 200], [200, 100]]);
     });
 
+    it('keeps each page with its own number and turn when one before it is left out', async () => {
+      const doc = await PDFDocument.create();
+      for (const width of [100, 110, 120]) doc.addPage([width, 200]);
+      const file = new File([await doc.save()], 'mixed.pdf', { type: 'application/pdf' });
+      expect(await sizesOf(file, { pages: '1, 3', rotations: { 3: 90 } })).toEqual([[100, 200], [200, 120]]);
+    });
+
     it('stacks the turned sizes into the one tall image', async () => {
       const file = await pagedFile(0, 2);
       expect(await sizesOf(file, { layout: 'concatenated', rotations: { 2: 90 } })).toEqual([[200, 300]]);
+    });
+
+    it('lowers the scale of a tall image that would pass the longest canvas a browser draws', async () => {
+      const doc = await PDFDocument.create();
+      for (let i = 0; i < 2; i += 1) doc.addPage([100, 14_000]);
+      const file = new File([await doc.save()], 'long.pdf', { type: 'application/pdf' });
+      const [[, height]] = await sizesOf(file, { layout: 'concatenated' });
+      expect(height).toBeLessThanOrEqual(MAX_CANVAS_SIDE);
+      expect(height).toBeGreaterThan(MAX_CANVAS_SIDE * 0.99);
+    });
+  });
+
+  describe('what the image shows', () => {
+    /** A picture the shape of a page: one colour, or that colour in the top left quarter only. */
+    async function picture(colour, quarter = false) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 100;
+      canvas.height = 200;
+      const context = canvas.getContext('2d');
+      context.fillStyle = colour;
+      context.fillRect(0, 0, quarter ? 50 : 100, quarter ? 100 : 200);
+      const png = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/png'); });
+      return new Uint8Array(await png.arrayBuffer());
+    }
+
+    async function pictures(...pngs) {
+      const doc = await PDFDocument.create();
+      for (const png of pngs) doc.addPage([100, 200]).drawImage(await doc.embedPng(png), { x: 0, y: 0, width: 100, height: 200 });
+      return new File([await doc.save()], 'pictures.pdf', { type: 'application/pdf' });
+    }
+
+    /** The colour at each point of the one image made, read from its canvas as it is encoded. */
+    async function coloursAt(file, options, points) {
+      const colours = [];
+      const encode = HTMLCanvasElement.prototype.toBlob;
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the canvas is emptied right after it is encoded, so this is the only moment to read it; the real encoder still runs.
+      const spy = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function read(...args) {
+        for (const [x, y] of points) colours.push([...this.getContext('2d').getImageData(x, y, 1, 1).data.slice(0, 3)]);
+        encode.apply(this, args);
+      });
+      try {
+        expect(await convertPdfToImages(file, { scale: 1, format: 'image/jpeg', ...options })).toHaveLength(1);
+      } finally {
+        spy.mockRestore();
+      }
+      return colours;
+    }
+    const RED = [255, 0, 0];
+    const BLUE = [0, 0, 255];
+    const WHITE = [255, 255, 255];
+
+    it('turns a page clockwise, as the grid shows it: the top left corner goes to the top right', async () => {
+      const file = await pictures(await picture('#ff0000', true));
+      expect(await coloursAt(file, {}, [[10, 10], [90, 190]])).toEqual([RED, WHITE]);
+      expect(await coloursAt(file, { rotations: { 1: 90 } }, [[190, 10], [10, 90]])).toEqual([RED, WHITE]);
+    });
+
+    it('draws every page of the tall image, one under the other', async () => {
+      const file = await pictures(await picture('#ff0000'), await picture('#0000ff'));
+      expect(await coloursAt(file, { layout: 'concatenated' }, [[50, 100], [50, 300]])).toEqual([RED, BLUE]);
     });
   });
 });

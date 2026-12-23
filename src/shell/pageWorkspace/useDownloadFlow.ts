@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef } from 'preact/hooks';
-import type { OutputPart, PreparedOutput } from '#lib/output/usePreparedOutput.ts';
+import type { PreparedOutput } from '#lib/output/usePreparedOutput.ts';
 import { usePdfShare } from '#lib/output/usePdfShare.js';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
@@ -55,23 +55,18 @@ export function decideDownloadState(
   return status === 'pending' && !pendingDownload ? 'ready' : 'preparing';
 }
 
-const PART_GAP_MS = 200;
-const sleep = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
-
-/** Saves a multi-file output: the first part at once, the rest `PART_GAP_MS`
- * apart so the browser does not drop the later downloads. */
-export async function deliverParts(
-  parts: OutputPart[],
-  download: (blob: Blob, filename: string) => void,
-  wait: (ms: number) => Promise<void> = sleep,
-): Promise<void> {
-  for (let i = 0; i < parts.length; i += 1) {
-    if (i > 0) await wait(PART_GAP_MS);
-    download(parts[i].blob, parts[i].filename);
-  }
-}
-
 const opensStrip = () => window.matchMedia('(max-width: 1023px)').matches;
+
+/** Once the output is ready, any later edit takes the Download element back through preparing -> ready;
+ * this only has to stop "saved" from standing for a different output. A result kept from before is ready
+ * again in the very commit that asks for it, so a new generation counts as well as a wait. */
+function useStaleOutput({ status, generation }: DownloadFlowInput['prepared'], onStale: () => void) {
+  const generationRef = useRef(generation);
+  useEffect(() => {
+    if (status !== 'ready' || generation !== generationRef.current) onStale();
+    generationRef.current = generation;
+  }, [status, generation]);
+}
 
 /** The finish flow both page tools share: Download (prepared in the
  * background), the phone's done strip, hand-offs to Compress/Sign, Share. */
@@ -94,14 +89,7 @@ export function useDownloadFlow(input: DownloadFlowInput) {
   // DEBT-19: reset() (a new file was picked) bumps this so a hand-off still saving never navigates.
   const handoffRunRef = useRef(0);
 
-  // Once the output is ready, any subsequent edit takes the Download element
-  // back through preparing -> ready; this only has to stop pretending a stale
-  // "saved" still applies to the new blob.
-  useEffect(() => {
-    if (prepared.status !== 'ready') {
-      dispatch({ type: 'OUTPUT_STALE' });
-    }
-  }, [prepared.status]);
+  useStaleOutput(prepared, () => dispatch({ type: 'OUTPUT_STALE' }));
 
   // A fresh blob is what Share hands out; an invalidated one is cleared so
   // the sheet never offers a stale order.
@@ -115,13 +103,12 @@ export function useDownloadFlow(input: DownloadFlowInput) {
   // Whichever way the file reached the person, it counts as a download (the rating ask waits on this).
   const delivered = () => { onDelivered?.(); announce(messages.ready); recordAction('download'); };
 
-  // The tap arrived while the background build was still running: deliver the blob
-  // (or every part) the moment it exists, through the same download path Share uses.
+  // The tap arrived while the background build was still running: deliver the blob the moment it
+  // exists. One file per tap, always: a browser may hold back a second download (zipParts.ts).
   useEffect(() => {
-    if (!pendingDownload || prepared.status !== 'ready' || !(prepared.blob || prepared.parts)) return;
+    if (!pendingDownload || prepared.status !== 'ready' || !prepared.blob) return;
     dispatch({ type: 'OUTPUT_DELIVERED' });
-    if (prepared.parts) void deliverParts(prepared.parts, download); // reason: deliverParts only waits on a timer between plain downloads
-    else if (prepared.blob) download(prepared.blob, fileName);
+    download(prepared.blob, fileName);
     delivered();
   }, [pendingDownload, prepared.status, prepared.generation]);
 
@@ -146,7 +133,7 @@ export function useDownloadFlow(input: DownloadFlowInput) {
   // previously pointed at, and its work, is untouched. Nothing here needs to
   // discard anything, so there is nothing left to confirm.
   const performHandoff = useCallback(async (tool: HandoffTool) => {
-    if (!prepared.blob) return;
+    if (!prepared.blob || prepared.parts) return; // a zip is not a document another tool can open
     const run = ++handoffRunRef.current;
     setHandoffBusy(true);
     dispatch({ type: 'HANDOFF_STARTED' });
@@ -164,12 +151,12 @@ export function useDownloadFlow(input: DownloadFlowInput) {
         setHandoffBusy(false);
       }
     }
-  }, [prepared.blob, fileName, from, hrefs, navigate]);
+  }, [prepared.blob, prepared.parts, fileName, from, hrefs, navigate]);
 
   const requestHandoff = useCallback(async (tool: HandoffTool) => {
-    if (handoffBusy || !prepared.blob) return;
+    if (handoffBusy) return;
     await performHandoff(tool);
-  }, [handoffBusy, prepared.blob, performHandoff]);
+  }, [handoffBusy, performHandoff]);
 
   const downloadTapped = useCallback((openStrip: boolean) => {
     dispatch({ type: 'DOWNLOAD_TAPPED', openStrip });

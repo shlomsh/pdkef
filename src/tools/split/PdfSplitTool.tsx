@@ -31,7 +31,7 @@ import { useLazyPageGrid } from '#shell/pageWorkspace/useLazyPageGrid.ts';
 import SplitVerb from './verb/SplitVerb.tsx';
 import OptionRow, { type Option } from '#shell/pageWorkspace/OptionRow.tsx';
 import PageRangeField from '#shell/pageWorkspace/PageRangeField.tsx';
-import { buildSplit, type SplitMode } from './lib/splitOutput.ts';
+import { buildSplit, separateFileName, type SplitMode } from './lib/splitOutput.ts';
 import SplitHeading from './components/SplitHeading.tsx';
 import { outputBaseName, extractedTitle } from './lib/split.js';
 
@@ -101,7 +101,7 @@ export default withIslandBoundary(function PdfSplitTool({
   const baseName = file ? outputBaseName(file.name) : '';
   const title = customName ?? extractedTitle(baseName);
   const combined = mode === 'combined';
-  const fileName = combined ? `${title}.pdf` : `${baseName}-page-N.pdf`;
+  const fileName = combined ? `${title}.pdf` : separateFileName(file?.name ?? '', plan);
 
   // The output name is not in the key: renaming never rebuilds.
   const key = file && workingFile && loadStatus === 'idle' && !needsUnlock && outputCount > 0
@@ -238,7 +238,7 @@ export default withIslandBoundary(function PdfSplitTool({
             <SplitHeading
               combined={combined}
               title={title}
-              fileName={fileName}
+              pagePattern={`${baseName}-page-N.pdf`}
               outputCount={outputCount}
               skippedCount={skippedCount}
               pdfsLabel={pdfsLabel}

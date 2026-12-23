@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { isAbortError } from './abort.js';
 import { downloadableBlob } from './downloadableBlob.ts';
+import { downloadOnThisTap } from './onePerTap.ts';
 
 function canShareFiles(files) {
   if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return false;
@@ -51,7 +52,7 @@ export function usePdfShare() {
     link.href = url;
     link.download = filename;
     document.body.appendChild(link);
-    link.click();
+    downloadOnThisTap(() => link.click());
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   }, []);

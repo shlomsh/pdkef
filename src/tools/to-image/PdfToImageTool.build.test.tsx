@@ -57,12 +57,12 @@ describe('PdfToImageTool builds', () => {
       }
     });
 
-    it('the done strip names the pattern for several images and the real name for one', async () => {
+    it('the done strip names the file that was saved: the zip for several images, the image for one', async () => {
     setScreen({ width: 390, height: 844 }); // a phone, where a tap on Download opens the done strip
       const stripName = () => s.container.querySelector('section[aria-label] p')?.textContent ?? '';
       await s.open(3);
-      await s.saveAll(s.quietDownload(), 3);
-      await waitUntil(() => expect(stripName()).toContain('report-page-N.png'));
+      await s.click(s.quietDownload());
+      await waitUntil(() => expect(stripName()).toContain('report.zip'));
       await s.click(s.radio('One tall image'));
       await waitUntil(() => {
         expect(lastOptions()?.layout).toBe('concatenated');
@@ -70,7 +70,7 @@ describe('PdfToImageTool builds', () => {
       });
       await s.click(s.quietDownload());
       await waitUntil(() => expect(stripName()).toContain('report.png'));
-      expect(stripName()).not.toContain('page-N');
+      expect(stripName()).not.toContain('.zip');
     });
   });
 
@@ -96,7 +96,7 @@ describe('PdfToImageTool builds', () => {
     it('reports no start for the background build, only for the Download tap', async () => {
       await s.open();
       expect(await s.events('tool_operation_started')).toBe(0);
-      await s.saveAll(s.downloadElement(), 5);
+      await s.click(s.downloadElement());
       await waitUntil(() => expect(state()).toBe('saved'));
       expect(await s.events('tool_result_ready')).toBe(1);
       expect(await s.events('tool_operation_started')).toBe(1);
@@ -128,6 +128,26 @@ describe('PdfToImageTool builds', () => {
   });
 
   describe('saving one page', () => {
+    /** Each link hands out the very image the converter made for its page, never the zip of them all. */
+    const expectOwnImages = async () => {
+      const images = await vi.mocked(convertPdfToImages).mock.results.at(-1)!.value;
+      expect(linkNames()).toEqual(images.map((image: { filename: string }) => image.filename));
+      s.saveLinks().forEach((link, i) => expect(s.harness.blobForUrl(link.getAttribute('href'))).toBe(images[i].blob));
+    };
+
+    it('a new quality remakes the images at that size', async () => {
+      await s.open(2);
+      const widthOf = async () => new DataView(await s.harness.blobForUrl(s.saveLinks()[0].getAttribute('href'))!.arrayBuffer()).getUint32(16);
+      expect(await widthOf()).toBe(400);
+      const before = conversions();
+      await s.click(s.radio('Maximum'));
+      await waitUntil(() => {
+        expect(conversions()).toBe(before + 1);
+        expect(s.saveLinks()).toHaveLength(2);
+      });
+      expect(await widthOf()).toBe(600);
+    });
+
     it('appears on each included page only once the images are built, and is not there for a skipped page', async () => {
       s.mount({ quietPolicy: LONG_QUIET });
       await s.pick(await pdf('report.pdf', 3));
@@ -136,12 +156,13 @@ describe('PdfToImageTool builds', () => {
       await waitUntil(() => expect(s.saveLinks()).toHaveLength(3));
       expect(linkLabels()).toEqual(['Download page 1', 'Download page 2', 'Download page 3']);
       expect(linkNames()).toEqual(['report-page-1.png', 'report-page-2.png', 'report-page-3.png']);
-      expect(s.saveLinks()[1].getAttribute('href')).toMatch(/^blob:/);
+      await expectOwnImages();
       await s.click(s.skipButton(2));
       expect(s.saveLinks()).toHaveLength(0);
       await s.press();
       await waitUntil(() => expect(s.saveLinks()).toHaveLength(2));
       expect(linkNames()).toEqual(['report-page-1.png', 'report-page-3.png']);
+      await expectOwnImages();
       expect(linkLabels()).toEqual(['Download page 1', 'Download page 2']);
     });
 

@@ -114,6 +114,30 @@ describe('usePdfShare sharePrepared', () => {
   });
 });
 
+describe('usePdfShare download', () => {
+  it('fails a loop that starts one download per file, and allows one per tap', () => {
+    const container = document.createElement('div');
+    const apiRef = { current: null };
+    act(() => { render(<Harness apiRef={apiRef} />, container); });
+    const names = [];
+    const record = (event) => { if (event.target.download) { names.push(event.target.download); event.preventDefault(); } };
+    document.addEventListener('click', record);
+    try {
+      const blob = new Blob(['x']);
+      document.body.click();
+      apiRef.current.download(blob, 'page-1.png');
+      expect(() => apiRef.current.download(blob, 'page-2.png')).toThrow('second download');
+      document.body.click();
+      apiRef.current.download(blob, 'again.png');
+      expect(names).toEqual(['page-1.png', 'again.png']);
+    } finally {
+      document.removeEventListener('click', record);
+      document.body.click();
+      act(() => { render(null, container); });
+    }
+  });
+});
+
 describe('usePdfShare in Safari on an iPhone', () => {
   const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
   let container;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { batchParts, batchReducer, emptyBatch, type BatchEvent, type BatchState } from '../state/imageBatch.ts';
 import { englishCompressMessages } from '../messages';
-import { batchCover, batchName, batchStrip } from './batchView.ts';
+import { batchCover, batchFileName, batchName, batchStrip } from './batchView.ts';
 
 const photo = (name: string, size = 1000) => new File(['x'.repeat(size)], name, { type: 'image/jpeg' });
 const blob = (size: number) => new Blob(['y'.repeat(size)], { type: 'image/jpeg' });
@@ -13,6 +13,23 @@ describe('batchName', () => {
   it('names the set by how many photos it holds', () => {
     expect(batchName(englishCompressMessages.batchLabel, 2)).toBe('2 photos');
     expect(batchName(englishCompressMessages.batchLabel, 12)).toBe('12 photos');
+  });
+});
+
+describe('batchFileName', () => {
+  const nameOf = (state: BatchState, ready: boolean) => batchFileName(englishCompressMessages.batchLabel, state.rows.length, ready ? batchParts(state) : null);
+  const files = [photo('a.jpg'), photo('b.jpg'), photo('c.jpg')];
+
+  it('names the zip by the photos in it, so one that failed is not counted', () => {
+    const picked = build({ type: 'filesChosen', files, targetKB: 100 });
+    expect(nameOf(picked, false)).toBe('3 photos.zip');
+    const state = build({ type: 'filesChosen', files, targetKB: 100 }, done(0, 300), { type: 'rowFailed', id: 1, run: 1 }, done(2, 300));
+    expect(nameOf(state, true)).toBe('2 photos.zip');
+  });
+
+  it('is the photo itself when only one worked', () => {
+    const state = build({ type: 'filesChosen', files, targetKB: 100 }, done(0, 300), { type: 'rowFailed', id: 1, run: 1 }, { type: 'rowFailed', id: 2, run: 1 });
+    expect(nameOf(state, true)).toBe(batchParts(state)[0].filename);
   });
 });
 

@@ -80,6 +80,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   const heldFor = () => (state.save.at === 'held' ? state.save.action : null);
 
   beforeEach(() => {
+    document.body.click(); // a new test starts from a new tap (onePerTap.ts)
     vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
     vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
     resetUsageEventsForTests();
@@ -355,6 +356,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await holdDownload();
     await act(async () => { api.answerHold({ kind: 'anyway' }); });
     await until(() => clicks.length === 1);
+    document.body.click(); // the next tap
     await act(async () => { api.handleDownloadPdf(); });
     await until(() => clicks.length === 2);
     expect(buildRedactedFile).toHaveBeenCalledTimes(1);

@@ -1,6 +1,7 @@
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { useSaveToDrive } from '#shell/pageWorkspace/useSaveToDrive.ts';
 import { usePdfShare } from '#lib/output/usePdfShare.js';
+import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { useDownloadDone } from '../components/DownloadDone.tsx';
 import { buildHandler, downloadHandler, shareHandler, type BuildInput } from '../lib/export/download.ts';
@@ -11,6 +12,7 @@ import { useHighlightShare } from './useHighlightShare.ts';
 export function useHighlightOutput(file: File | null, revision: number, source: Omit<BuildInput, 'outputName'>, setAnnouncement: (message: string) => void) {
   const { parts, identityRename } = useOutputNameOverride(file, { prefix: 'highlighted_' });
   const share = usePdfShare();
+  const latest = useLatestRun();
   const done = useDownloadDone(file, revision);
   const input = { ...source, outputName: file ? parts.fileName : undefined };
   // PDK-168: a download, share or Drive save still being made after a minute is reported.
@@ -31,5 +33,5 @@ export function useHighlightOutput(file: File | null, revision: number, source: 
     setAnnouncement,
   });
   const drive = useSaveToDrive({ tool: 'highlight-pdf', build: watched(buildHandler(input)), generation: revision, ready: !!file });
-  return { parts, identityRename, done, download: watched(downloadHandler({ ...input, save: share.download })), shareProps, drive };
+  return { parts, identityRename, done, download: watched(downloadHandler({ ...input, save: share.download, latest })), shareProps, drive };
 }

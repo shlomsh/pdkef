@@ -69,7 +69,7 @@ describe('PdfToImageTool on the real canvas', () => {
     await harness.flush();
   }
 
-  it('lets go of its own document, saves every image once, and shares each as a native PNG file', async () => {
+  it('lets go of its own document, saves the images as one zip, and shares each as a native PNG file', async () => {
     await open();
 
     // The tool's own document is let go; the grid keeps the one it read the page sizes from until it unmounts.
@@ -91,7 +91,7 @@ describe('PdfToImageTool on the real canvas', () => {
 
     await act(async () => { downloadElement().click(); });
     await waitUntil(() => {
-      expect(saved).toEqual(NAMES);
+      expect(saved).toEqual(['report.zip']);
       expect(downloadElement().dataset.state).toBe('saved');
     });
     expect(downloadElement().textContent).toContain('Saved 3 PNGs');

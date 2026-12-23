@@ -93,6 +93,7 @@ describe('Sign export funnel events', () => {
   let share: { current: Share };
   let preparedExportRef: { current: SignedExport | null };
   beforeEach(() => {
+    document.body.click(); // a new test starts from a new tap (onePerTap.ts)
     localStorage.clear();
     indexedDB = new IDBFactory();
     vi.mocked(sendHandoff).mockClear();
@@ -151,6 +152,7 @@ describe('Sign export funnel events', () => {
     const first = nextDownloadServed();
     await act(() => api.current.handleDownloadPdf());
     await act(async () => { await first; });
+    document.body.click(); // the next tap
     const second = nextDownloadServed();
     await act(() => api.current.handleDownloadPdf());
     await act(async () => { await second; });

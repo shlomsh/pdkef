@@ -29,7 +29,7 @@ const idle = { status: 'idle' as const, blob: null, url: null, generation: 0, pr
 
 function Workspace({ apiRef }: { apiRef: { current: Api | null } }) {
   const compare = useComparePreviews({ runTokenRef: useRef(0) });
-  const { flow, batch, batchName } = useCompressFinish({ t, kind: 'image', prepared: idle, fileName: '', setAnnouncement: () => {}, analyticsTool: 'compress-image' });
+  const { flow, batch } = useCompressFinish({ t, kind: 'image', prepared: idle, fileName: '', setAnnouncement: () => {}, analyticsTool: 'compress-image' });
   apiRef.current = batch;
   // As in the island: the field's own value, which the batch's target trails while a typed one settles.
   const [targetKB, setTargetKB] = useState(100);
@@ -40,7 +40,6 @@ function Workspace({ apiRef }: { apiRef: { current: Api | null } }) {
       compare={compare}
       flow={flow}
       notes={(className) => <IntakeNotes t={t} rejected={[]} leftOutPdfs={batch.leftOutPdfs} className={className} />}
-      name={batchName}
       targetKB={targetKB}
       presets={[50, 100, 200]}
       onTargetKBChange={setTargetKB}
