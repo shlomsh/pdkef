@@ -65,8 +65,8 @@ export const ORACLE_FILES = new Set(['scripts/unit-scope.mjs', 'scripts/change-s
 export const WIDEN_RULES = [
   {
     id: 'pinned-notes-hebrew-font',
-    reason: 'pinnedNotesFont.test.js reads the notes and rating note stylesheets and the Gveret Levin file it serves Hebrew from',
-    match: (f) => f === 'src/site-lib/PinnedNotes.module.css' || f === 'src/shell/RatingWords.module.css' || f === 'public/fonts/GveretLevinDemo-Regular.ttf',
+    reason: 'pinnedNotesFont.test.js reads the notes and rating note stylesheets and the two handwriting files they name',
+    match: (f) => f === 'src/site-lib/PinnedNotes.module.css' || f === 'src/shell/RatingWords.module.css' || f === 'public/fonts/GveretLevinDemo-Regular.ttf' || f === 'public/fonts/Caveat-Regular.ttf',
     tests: ['src/site-lib/pinnedNotesFont.test.js'],
   },
   {

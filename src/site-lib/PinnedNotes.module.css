@@ -1,5 +1,6 @@
 /* SEO-57: handwritten paper notes, each a little turned. Fetched only when notes exist, so is the font.
-   Hebrew letters come from Gveret Levin, the face of the Hebrew hero caption, so punctuation stays in Caveat. */
+   Hebrew letters come from Gveret Levin, the face of the Hebrew hero caption, so punctuation stays in Caveat. It draws
+   larger and heavier than Caveat, so it is set at three quarters of the size. */
 @font-face {
   font-family: 'Caveat Note';
   src: url('/fonts/Caveat-Regular.ttf') format('truetype');
@@ -9,6 +10,7 @@
   font-family: 'Caveat Note';
   src: url('/fonts/GveretLevinDemo-Regular.ttf') format('truetype');
   unicode-range: U+0590-05FF;
+  size-adjust: 75%;
   font-display: swap;
 }
 
