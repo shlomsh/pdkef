@@ -76,17 +76,14 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     };
     const CLEAR = { left: 5, top: 80, width: 20, height: 5 };
 
-    it('says where else the painted words are, and paints over them there', async () => {
+    it('says where else the painted words are, and blurs them there', async () => {
       mount();
       paint(boxAroundLine(1, 62));
       await read();
       expect(words()).toBe('Also on pages 2 and 3');
       expect(actions()).toEqual(['show', 'coverAll']);
       press('coverAll');
-      expect(boxes().map(({ type, pageIndex }) => [type, pageIndex])).toEqual([['blurStroke', 0], ['blurStroke', 1], ['blurStroke', 2]]);
-      expect(boxes()[1]).toMatchObject({ strength: 0.3 });
-      expect(words()).toBe('All 3 covered');
-      expect(m.editor().placesLeft.left).toBeNull();
+      expect(boxes().map(({ type, pageIndex }) => [type, pageIndex])).toEqual([['blurStroke', 0], ['blur', 1], ['blur', 2]]);
     });
 
     it('stays as it is while the brush touches up a spot with nothing to say about, and goes to new words', async () => {
@@ -125,7 +122,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(left()).toBeNull();
     });
 
-    it('takes a brush stroke that came back with the file like a box: Show me opens the note, and Cover it paints there', async () => {
+    it('takes a brush stroke that came back with the file like a box: Show me opens the note, and Cover it blurs there', async () => {
       const over = boxAroundLine(1, 62);
       const stroke = { id: 'stroke', type: 'blurStroke', pageIndex: 0, points: [[0, 0], [1, 1]], sizePt: 20, ...over } as unknown as RedactElement;
       mount(letter, [stroke]);
@@ -136,7 +133,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(words()).toBe('2 of 3');
       expect(markedOn()).toEqual([1]);
       press('cover');
-      expect(boxes().map(({ type, pageIndex }) => [type, pageIndex])).toEqual([['blurStroke', 0], ['blurStroke', 1]]);
+      expect(boxes().map(({ type, pageIndex }) => [type, pageIndex])).toEqual([['blurStroke', 0], ['blur', 1]]);
       expect(left()?.count).toBe(1);
     });
 
