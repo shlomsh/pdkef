@@ -170,8 +170,10 @@ complete.
   down, the Open source O was painted at the old height's landing spot, over its "p", while
   `getBoundingClientRect` and the computed `translate`/`scale` were right. A scripted jump, or a screenshot
   taken on the way down, paints it correctly. `TheO.astro`'s script starts the ring's, the flight's and the
-  clouds' animations again after every resize of the stage. Guard: `e2e/home/the-o-resize.spec.js`, which
-  scrolls with the wheel and reads the painted pixels, since every number on the page looks right.
+  clouds' animations again after every resize of the stage. The wipes (`clip-path`) and the shade follow a
+  resize without it: a resized page was painted like a fresh one through every wipe, the shade and the
+  flight. Guard: `e2e/home/the-o-resize.spec.js`, which scrolls with the wheel and reads the painted
+  pixels, since every number on the page looks right. It only grows the window: shrinking never showed it.
 
 ## Measured
 
@@ -179,5 +181,5 @@ Chromium and WebKit at 1440x900, 559x845, 390x844, 820x1180 and 852x393: no hori
 console errors, every beat's resting pose, the flight and the landing checked frame by frame. Not yet
 checked: Firefox (no scroll timelines there, so it gets the still version; its `text-box` fallback
 margins need a real look) and RTL, which no page renders yet (DEMO-11). The toolbar gap and the
-`tan(atan2())` hazard above were found on a real iPhone; neither reproduces in Chromium or desktop WebKit, so both were diagnosed from
-the device's own numbers.
+`tan(atan2())` hazard above were found on a real iPhone; neither reproduces in Chromium or desktop
+WebKit, so both were diagnosed from the device's own numbers.

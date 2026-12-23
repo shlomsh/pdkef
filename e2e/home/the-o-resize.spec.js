@@ -3,8 +3,8 @@ import { test, expect } from '@playwright/test';
 // PDK-218: once the window had changed height, Chrome kept drawing the O of "Open source" from the
 // old height, over its "p", while every number the page reports was right. So this looks at the
 // pixels, and scrolls with the wheel: a scripted jump draws it correctly.
-const TALL = { width: 1512, height: 861 };
-const SHORT = { width: 1512, height: 761 };
+const LOADED = { width: 1512, height: 761 };
+const GROWN = { width: 1512, height: 861 };
 
 // How far down "Open source" stands lit and still, as a share of the story's pin (theOTimeline.ts).
 const OPEN_SOURCE = 0.4;
@@ -51,17 +51,15 @@ async function drawnO(page, due) {
   }, { base64: png.toString('base64'), clip });
 }
 
-test('the O lands in "Open source" after the window has changed height', async ({ page }) => {
-  await page.setViewportSize(SHORT);
+test('the O lands in "Open source" after the window has grown taller', async ({ page }) => {
+  await page.setViewportSize(LOADED);
   await page.goto('/');
-  await page.waitForLoadState('networkidle');
-  for (const [name, size] of [['grown', TALL], ['shrunk', SHORT]]) {
-    await page.setViewportSize(size);
-    await wheelToOpenSource(page);
-    const due = await dueO(page);
-    const drawn = await drawnO(page, due);
-    for (const edge of ['left', 'top', 'bottom']) {
-      expect.soft(Math.abs(drawn[edge] - due[edge]), `${name}: the O's ${edge} is drawn at ${drawn[edge]}, due at ${due[edge]}`).toBeLessThanOrEqual(1.5);
-    }
+  await expect(page.locator('.the-o'), 'the story\'s script has run').toHaveAttribute('data-sky');
+  await page.setViewportSize(GROWN);
+  await wheelToOpenSource(page);
+  const due = await dueO(page);
+  const drawn = await drawnO(page, due);
+  for (const edge of ['left', 'top', 'bottom']) {
+    expect.soft(Math.abs(drawn[edge] - due[edge]), `the O's ${edge} is drawn at ${drawn[edge]}, due at ${due[edge]}`).toBeLessThanOrEqual(1.5);
   }
 });
