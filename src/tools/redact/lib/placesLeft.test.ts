@@ -44,6 +44,17 @@ describe('placesLeft: what nobody has decided on, over everything covered or del
     expect(look([])).toEqual([]);
   });
 
+  it('forgives a brush stroke whose round end reached the word next to the name, and takes a box as it was drawn', () => {
+    const numbered = [page(0, { str: `${NAME} 1` }), page(1, { str: `${NAME} 2` })];
+    const past = stroke('a', 0, 14);
+    // The middle of the brush went from the first letter to the last one of the name.
+    const painted = { ...past, points: [[103 / 6, 13], [166 / 6, 13]] } as unknown as RedactElement;
+    expect(ids(look([painted], { pages: numbered }))).toEqual(['1:0-12']);
+    expect(look([box('b', 0, 14)], { pages: numbered })).toEqual([]);
+    // Where all of it is somewhere else too, all of it is what was meant.
+    expect(ids(look([painted], { pages: [...numbered, page(2, { str: `${NAME} 1` })] }))).toEqual(['2:0-14']);
+  });
+
   it('is every other place of a covered name, with the box it was asked at', () => {
     const found = look([box('a', 0, 12)]);
     expect(ids(found)).toEqual(['1:8-20', '3:0-12']);

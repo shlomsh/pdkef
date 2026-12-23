@@ -11,7 +11,7 @@ import { isCovered, phraseSearch, type PhraseSearch, type SearchablePage } from 
 import type { MeasureText } from './find/matchBoxes.ts';
 import { otherPlaces } from './find/otherPlaces.ts';
 import type { FindMatch } from './find/types.ts';
-import { isCover, isDeleteElement, type RedactCoverElement, type RedactElement } from './redactElements.ts';
+import { isCover, isDeleteElement, isStroke, type RedactCoverElement, type RedactElement, type RedactStrokeElement } from './redactElements.ts';
 import { holdsText, settledPlaces } from './settledPlaces.ts';
 
 /** What was read for one set of pages. An edit changes one box, so the rest is not read again. */
@@ -20,13 +20,21 @@ export interface PlaceLookup {
   around: (cover: RedactCoverElement) => ReturnType<typeof otherPlaces>;
 }
 
+/** The stretch the middle of the brush went over: its round ends often reach the word next to the one that was meant. */
+function withoutEnds(stroke: RedactStrokeElement): RedactStrokeElement {
+  const xs = stroke.points.map(([x]) => x);
+  const left = Math.min(...xs);
+  return { ...stroke, left, width: Math.max(...xs) - left };
+}
+
 export function placeLookup(pages: readonly SearchablePage[], measure?: MeasureText): PlaceLookup {
   const search = phraseSearch(pages, measure);
   const known = new WeakMap<RedactCoverElement, ReturnType<typeof otherPlaces>>();
+  const read = (cover: RedactCoverElement) => otherPlaces(cover, pages, measure, search);
   return {
     search,
     around: (cover) => {
-      if (!known.has(cover)) known.set(cover, otherPlaces(cover, pages, measure, search));
+      if (!known.has(cover)) known.set(cover, read(cover) ?? (isStroke(cover) ? read(withoutEnds(cover)) : null));
       return known.get(cover)!;
     },
   };
