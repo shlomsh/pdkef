@@ -2,7 +2,7 @@ import { uniqueId } from '#editor/model/ids.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
-import type { FindMatch } from '../lib/find/types.ts';
+import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import type { CoverStyle } from '../lib/checkHold.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
@@ -27,14 +27,18 @@ export default function useRedactFind({ state, setAnnouncement, commands, readTe
   const find = useFind(pdfDocument, numPages, elements, readText);
 
   // PDK-179: `styleOf` gives a match its own cover (Fix it copies the person's mark); otherwise the find bar's style.
-  // `undoChip: false` is for a caller with an Undo of its own beside the box (PDK-227). Returns the boxes it added.
-  const redactMatches = (matches: FindMatch[], styleOf?: (match: FindMatch) => CoverStyle | undefined, { undoChip = true } = {}): RedactElement[] => {
+  // `undoChip: false` is for a caller with an Undo of its own beside the box (PDK-227), and `paint` for one that puts
+  // something else than a box there, where it can. Returns what it added.
+  const redactMatches = (matches: FindMatch[], styleOf?: (match: FindMatch) => CoverStyle | undefined, { undoChip = true, paint }: {
+    undoChip?: boolean;
+    paint?: (match: FindMatch, box: PercentBox) => RedactElement | null;
+  } = {}): RedactElement[] => {
     if (matches.length === 0) return [];
     const type = find.redactStyle;
     const findBarStyle: CoverStyle = type === 'blur' ? { type, strength: activeBlurStrength } : { type, color: '#000000' };
     const additions: RedactElement[] = matches.flatMap((match) => {
       const style = styleOf?.(match) ?? findBarStyle;
-      return match.boxes.map((box) => ({ id: uniqueId(), pageIndex: match.pageIndex, ...box, ...style }) as RedactElement);
+      return match.boxes.map((box) => paint?.(match, box) ?? ({ id: uniqueId(), pageIndex: match.pageIndex, ...box, ...style }) as RedactElement);
     });
     // RED-11: two or more boxes from this action share a findSetId, so they
     // can be removed together and share blur strength later; a single box

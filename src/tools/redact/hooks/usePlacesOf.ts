@@ -1,4 +1,5 @@
 import { useMemo } from 'preact/hooks';
+import { uniqueId } from '#editor/model/ids.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { coverStyleOf, type CoverStyle } from '../lib/checkHold.ts';
 import { overlapShare } from '../lib/deleteMarquee.ts';
@@ -8,15 +9,16 @@ import { hasWordsUnder, overlaps, type PlacesAround } from '../lib/find/otherPla
 import { picturePlaces, readsPictures } from '../lib/find/picturePlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import type { PlaceLookup } from '../lib/placesLeft.ts';
-import { isCover, isDeleteElement, type RedactCoverElement } from '../lib/redactElements.ts';
+import { isCover, isDeleteElement, isStroke, type RedactCoverElement } from '../lib/redactElements.ts';
 import { settledPlaces } from '../lib/settledPlaces.ts';
+import { isSlanted, strokeOver } from '../lib/strokeOver.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import usePictures from './usePictures.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
 import type { RedactFind } from './useRedactFind.ts';
 
-/** The places the note goes through, and what doing the same there is: a box like the first one, or a deletion. */
+/** The places the note goes through, and what doing the same there is: a box or a brush stroke like the first one, or a deletion. */
 interface PlacesOf {
   places: FindMatch[];
   ownId: string;
@@ -143,6 +145,11 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
   }
   if (!found || !box) return { reading: markId !== null && (pages === null || (askPictures && pictures === null)), found: null };
   const { places, ownId, everyPage } = found;
+  // A logo is no line of words: a stroke would leave its corners.
+  const paint = isStroke(box) && !picture ? (match: FindMatch, rect: PercentBox) => {
+    const page = pages?.find(({ text: { pageIndex } }) => pageIndex === match.pageIndex);
+    return page ? strokeOver(box, { id: uniqueId(), pageIndex: match.pageIndex, box: rect, page: page.geometry, slanted: isSlanted(page.text, match) }) : null;
+  } : undefined;
   return { reading: false, found: {
     places, ownId, everyPage,
     doneIds: coveredIds,
@@ -150,7 +157,7 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
     around: (place) => elements.filter(isCover).filter((el) => el.pageIndex === place.pageIndex && place.boxes.some((part) => overlaps(part, el))),
     going: () => [],
     apply: (chosen) => {
-      const made = redactMatches(picture ? chosen.map(withEdge) : chosen, () => styleElsewhere(box), { undoChip: false });
+      const made = redactMatches(picture ? chosen.map(withEdge) : chosen, () => styleElsewhere(box), { undoChip: false, paint });
       return chosen.length === 1 ? made[0] ?? null : null;
     },
   } };
