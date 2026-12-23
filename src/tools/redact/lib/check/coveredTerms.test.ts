@@ -39,6 +39,13 @@ describe('coveredTerms', () => {
     expect(terms[0]).toMatchObject({ label: 'secret info here', source: 'covered' });
   });
 
+  it('looks for a name without the comma beside it, so it finds the name everywhere', () => {
+    const glyphs = makeLine('Nomvar, Dana (Nomvar)');
+    const terms = coveredTerms([{ glyphs, geometry, boxes: [box(0, 30, 390, 405), box(65, 105, 390, 405)] }]);
+    expect(terms.map(({ label }) => label)).toEqual(['Nomvar']);
+    expect(terms[0]!.finder('Signed by Nomvar')).toHaveLength(1);
+  });
+
   it('drops a phrase shorter than MIN_COVERED_CHARS non-space characters', () => {
     const glyphs = makeLine('a b');
     const boxes = [box(0, 100, 390, 405)];

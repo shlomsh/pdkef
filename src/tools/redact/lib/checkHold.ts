@@ -13,6 +13,7 @@ import { uncoveredMatches, type SearchablePage } from './find/findMatches.ts';
 import type { FindMatch, PercentBox } from './find/types.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { wordsUnderBoxes } from './textLayer.ts';
+import { barePhrase } from './check/coveredTerms.ts';
 import type { RedactElement, ColorMode } from './redactElements.ts';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
 
@@ -156,7 +157,7 @@ export function markOwners<M extends PercentBox & { pageIndex: number; type: str
     const onPage = marks.filter((mark) => mark.pageIndex === page.text.pageIndex && COVERING.has(mark.type));
     if (onPage.length === 0) continue;
     wordsUnderBoxes(page.glyphs as PageGlyph[], page.geometry, onPage).forEach((words, index) => {
-      const phrase = words.join(' ');
+      const phrase = barePhrase(words.join(' '));
       if (phrase && !owners.has(phrase)) owners.set(phrase, onPage[index]!);
     });
   }

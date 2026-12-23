@@ -71,6 +71,13 @@ describe('otherPlaces', () => {
     expect(otherPlaces(mark(0, 100, 226), pages)?.phrase).toBe('5550148');
   });
 
+  it('takes a name beside a comma as its own place without the comma', () => {
+    const pages = [page(0, { str: 'Dear Nomvar,' }), page(1, { str: 'Signed by Nomvar.' })];
+    const result = otherPlaces(mark(0, 130, 166), pages);
+    expect(result).toMatchObject({ phrase: 'Nomvar', ownId: '0:5-11' });
+    expect(ids(result)).toEqual(['0:5-11', '1:10-16']);
+  });
+
   it('is null when the words are nowhere else', () => {
     expect(otherPlaces(mark(0, 100, 172), [page(0, { str: 'Dana Example' }), page(1, nobody)])).toBeNull();
   });
@@ -131,7 +138,7 @@ describe('the words it looks for', () => {
   it.each([
     ['Name of patient: Dana Example Phone: 555 0148', 'Dana Example'],
     ['Name of patient: Dana Example Phone: 555 0148', '555 0148'],
-    ['Patient:', 'Patient:'],
+    ['Patient:', 'Patient'],
     ['at 10:30', 'at 10:30'],
     ['ID: 42', 'ID: 42'],
   ])('in "%s": "%s"', (str, phrase) => {
@@ -140,6 +147,27 @@ describe('the words it looks for', () => {
 
   it('leaves out a Hebrew label, its colon the wide one', () => {
     expect(looksFor('שם： דנה לוי', 'דנה לוי', true)).toBe('דנה לוי');
+  });
+
+  // The comma, bracket or full stop beside a name is the sentence's, not the name's: the other places rarely have it.
+  it.each([
+    ['Nomvar,', 'Nomvar'],
+    ['Nomvar.', 'Nomvar'],
+    ['(Nomvar,', 'Nomvar'],
+    ['“Dana Example”', 'Dana Example'],
+    ['Dana Example –', 'Dana Example'],
+    ['Nomvar’s', 'Nomvar'],
+    ['Nomvar:', 'Nomvar'],
+    ['Dan,', 'Dan,'],
+    ['#4021', '#4021'],
+    ['5550-148', '5550-148'],
+    ['dana@example.com.', 'dana@example.com'],
+  ])('for "%s": "%s"', (str, phrase) => {
+    expect(looksFor(str, phrase)).toBe(phrase);
+  });
+
+  it('a Hebrew name without its bracket and comma', () => {
+    expect(looksFor('(כהן לוי,', 'כהן לוי', true)).toBe('כהן לוי');
   });
 
   it('nothing under four letters', () => {

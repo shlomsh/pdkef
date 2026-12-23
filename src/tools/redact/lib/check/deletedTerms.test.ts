@@ -25,6 +25,10 @@ describe('deletedTerms', () => {
     ]).map((term) => term.label)).toEqual(['Haifa']);
   });
 
+  it('looks for a name without the comma beside it', () => {
+    expect(deletedTerms([{ type: 'delete', kind: 'text', preview: 'Nomvar,' }]).map((term) => term.label)).toEqual(['Nomvar']);
+  });
+
   it('looks for the text of a deleted Sign mark too (RED-55)', () => {
     expect(deletedTerms([
       { type: 'delete', kind: 'mark', preview: 'Dana Levi' },

@@ -152,6 +152,11 @@ describe('markOwners (PDK-179: Fix it copies the person\'s own mark)', () => {
     expect(owners.get('Haifa office')).toBe(white);
   });
 
+  it('reads a name beside a comma as the check labels it', () => {
+    const blur = mark('b', 'blur', 0, 0, 55, 390, 405);
+    expect([...markOwners([page(0, line('Dana Levi,', 400))], [blur]).keys()]).toEqual(['Dana Levi']);
+  });
+
   it('the first mark to cover a phrase owns it, as the check\'s own term does', () => {
     const first = mark('a', 'whiteout', 0, 0, 50, 390, 405);
     const second = mark('c', 'blur', 1, 0, 50, 390, 405);

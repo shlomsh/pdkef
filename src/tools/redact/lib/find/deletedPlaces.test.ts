@@ -54,6 +54,12 @@ describe('deletedPlaces', () => {
     expect(file([labelled], [labelled]).elsewhere('0-0')?.whole).toEqual(['0:0-21', '1:0-21']);
   });
 
+  it('finds a name whatever stands beside it, and still knows a piece that is the name alone', () => {
+    const comma = { str: 'Dana Example,' };
+    const { elsewhere } = file([comma], [comma], [NAME], [{ str: 'Seen by Dana Example.' }]);
+    expect(elsewhere('0-0')).toMatchObject({ own: '0:0-12', goes: { '1:0-12': ['1-0'], '2:0-12': ['2-0'], '3:8-20': ['3-0'] }, whole: ['0:0-12', '1:0-12', '2:0-12'] });
+  });
+
   it('never stops inside another word or number', () => {
     expect(file([{ str: 'Holiday' }], [{ str: 'Holidays in May' }]).elsewhere('0-0')).toBeNull();
     expect(file([{ str: '12345' }], [{ str: 'Account 9912345' }]).elsewhere('0-0')).toBeNull();
