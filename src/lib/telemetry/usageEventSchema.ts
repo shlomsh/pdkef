@@ -89,7 +89,7 @@ const FILE_SIZE_EVENT = 'tool_file_size';
  * changed the document themselves, asked again or left the editor; a closed tab sends no answer at all). Both say why it was held,
  * each reason a flag that is only ever the literal true: `why_word` (a covered or deleted word appears elsewhere),
  * `why_box` (a box is not solid), `why_structure` (the file's page structure is wrong), `why_detail` (a file detail
- * survived). Never the word, a page or a count. Analytics address only, never `/api/report`.
+ * survived). A result also carries `ms`, the time the check took (PDK-226). Never the word, a page or a count. Analytics address only, never `/api/report`.
  */
 const CHECK_RESULT_EVENT = 'tool_check_result';
 const HOLD_ANSWER_EVENT = 'tool_hold_answer';
@@ -169,7 +169,7 @@ export type ToolCount = (typeof TOOL_COUNTS)[number];
  * `tool_page_viewed`: `net` and `local` count this page's own requests (reached the network / answered
  * on the device), `lcp` is the largest contentful paint and `ready` (tool pages only) is the time to the
  * tool island's mount. On `tool_file_accepted` and `tool_result_ready`: `ms`, the time to open a file and
- * the time an operation took. A measure the browser cannot give is left out, never guessed.
+ * the time an operation took, without a person's wait on a held copy (PDK-226). A measure the browser cannot give is left out, never guessed.
  * @testSeam
  */
 export const COUNT_BUCKETS = ['0', '1', '2-5', '6-15', '16-30', '31-50', '51+'] as const;
@@ -279,7 +279,7 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   if (on('local') && (!viewed || !has(COUNT_BUCKETS, p.local))) return null;
   if (on('lcp') && (!viewed || !has(TIME_BUCKETS, p.lcp))) return null;
   if (on('ready') && (!viewed || p.tool === 'home' || !has(TIME_BUCKETS, p.ready))) return null;
-  if (on('ms') && ((name !== 'tool_file_accepted' && name !== 'tool_result_ready') || !has(TIME_BUCKETS, p.ms))) return null;
+  if (on('ms') && ((name !== 'tool_file_accepted' && name !== 'tool_result_ready' && !checked) || !has(TIME_BUCKETS, p.ms))) return null;
   return Object.freeze({
     name: name as UsageEventName,
     properties: Object.freeze({

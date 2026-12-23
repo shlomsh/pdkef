@@ -84,17 +84,19 @@ async function checkBeforeLeaving({ made, checkable, leavesPage, gate, progress,
 }): Promise<SavedExport | null> {
   dispatch({ type: 'EXPORT_CHECK_STARTED' });
   progress.reset();
+  const checkStarted = performance.now();
   const seen = await gate.verify(made.blob, (fraction) => { if (isCurrent()) progress.set(fraction); });
+  const tookMs = performance.now() - checkStarted;
   // PDK-204: a chip leaves this page, so what the Saved message would tell about is asked first, as a hold.
   const verdict: CheckVerdict = seen === 'repeats' ? (leavesPage ? { found: ['word'] } : 'clean') : seen;
   if (!isCurrent()) return null;
   settle();
   // PDK-181: counted only here, past the isCurrent gate, so a run the document moved on from never counts.
   if (typeof verdict === 'string') {
-    if (checkable) reportCheckResult('redact', verdict);
+    if (checkable) reportCheckResult('redact', verdict, { tookMs });
     return made;
   }
-  reportCheckResult('redact', 'held', verdict.found);
+  reportCheckResult('redact', 'held', { reasons: verdict.found, tookMs });
   onHeld(made.blob);
   const answer = gate.hold();
   dispatch({ type: 'EXPORT_HELD', action: heldAs, announcement: heldLine });

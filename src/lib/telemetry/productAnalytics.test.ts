@@ -726,7 +726,7 @@ describe('the check of the saved copy (PDK-181)', () => {
 
   it('sends the result, the reasons and the answer to the analytics address only', () => {
     reportCheckResult('redact', 'clean');
-    reportCheckResult('redact', 'held', ['word', 'structure']);
+    reportCheckResult('redact', 'held', { reasons: ['word', 'structure'] });
     reportHoldAnswer('redact', 'anyway', ['word', 'structure']);
     expect(sunk()).toEqual([
       { name: 'tool_check_result', properties: { tool: 'redact', first: true, result: 'clean' } },
@@ -740,7 +740,7 @@ describe('the check of the saved copy (PDK-181)', () => {
     markArrival('pick');
     reportToolLifecycleEvent('tool_file_accepted', 'redact');
     vi.mocked(sendToSink).mockClear();
-    reportCheckResult('redact', 'held', ['word']);
+    reportCheckResult('redact', 'held', { reasons: ['word'] });
     markArrival('replace');
     reportToolLifecycleEvent('tool_file_accepted', 'redact');
     reportHoldAnswer('redact', 'neither', ['word']);
@@ -751,9 +751,53 @@ describe('the check of the saved copy (PDK-181)', () => {
   });
 
   it('text that reaches a reason by mistake stops the whole event', () => {
-    reportCheckResult('redact', 'held', ['Zebrafish' as never]);
+    reportCheckResult('redact', 'held', { reasons: ['Zebrafish' as never] });
     reportCheckResult('redact', 'Zebrafish' as never);
     expect(sunk()).toEqual([]);
+  });
+
+  it('a result says how long its check took, as a band (PDK-226)', () => {
+    reportCheckResult('redact', 'clean', { tookMs: 3210 });
+    reportCheckResult('redact', 'held', { reasons: ['word'], tookMs: 6543 });
+    expect(sunk().map((e) => e.properties.ms)).toEqual(['le4s', 'gt4s']);
+    expect(JSON.stringify(sunk())).not.toMatch(/3210|6543/);
+  });
+
+  describe('the wait on a held copy (PDK-226)', () => {
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+    const readyMs = async () => (await sentEvents()).filter((e) => e.name === 'tool_result_ready').map((e) => e.properties.ms);
+    /** 700 ms of work, then a hold the person thinks about for 9 seconds. */
+    const heldThenThinking = () => {
+      reportToolLifecycleEvent('tool_operation_started', 'redact');
+      vi.advanceTimersByTime(700);
+      reportCheckResult('redact', 'held', { reasons: ['word'] });
+      vi.advanceTimersByTime(9000);
+    };
+
+    it('is left out of the result\'s time', async () => {
+      heldThenThinking();
+      reportHoldAnswer('redact', 'anyway', ['word']);
+      reportToolLifecycleEvent('tool_result_ready', 'redact');
+      expect(await readyMs()).toEqual(['le1s']);
+    });
+
+    it('is left out with no analytics address too, since our own counts carry the time', async () => {
+      vi.unstubAllEnvs();
+      heldThenThinking();
+      reportHoldAnswer('redact', 'anyway', ['word']);
+      reportToolLifecycleEvent('tool_result_ready', 'redact');
+      expect(await readyMs()).toEqual(['le1s']);
+    });
+
+    it('does not shorten a new export that let the held one go: its own work counts in full', async () => {
+      heldThenThinking();
+      reportToolLifecycleEvent('tool_operation_started', 'redact');
+      reportHoldAnswer('redact', 'neither', ['word']);
+      vi.advanceTimersByTime(3000);
+      reportToolLifecycleEvent('tool_result_ready', 'redact');
+      expect(await readyMs()).toEqual(['le4s']);
+    });
   });
 
   it('sends nothing without an analytics address, and a sink that throws stops nothing', () => {

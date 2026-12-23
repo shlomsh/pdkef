@@ -12,7 +12,9 @@ import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts'
 import { finishPhaseOf } from '../state/redactState.ts';
 import type { CheckVerdict } from '../lib/checkGate.ts';
 import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
+import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
+import { installBeaconRecorder } from '../../../test/support/beaconRecorder.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 
 vi.mock('../lib/buildRedactedFile.ts', { spy: true });
@@ -49,7 +51,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   /** PDK-181: the check's result and the person's answer, as the analytics address got them. */
   const counted = () => vi.mocked(sendToSink).mock.calls.map(([event]) => event as { name: string; properties: Record<string, unknown> })
     .filter(({ name }) => name === 'tool_check_result' || name === 'tool_hold_answer')
-    .map(({ name, properties: { build: _build, first: _first, source: _source, ...rest } }) => [name, rest]);
+    .map(({ name, properties: { build: _build, first: _first, source: _source, ms: _ms, ...rest } }) => [name, rest]);
   const result = (rest: object) => ['tool_check_result', { tool: 'redact', ...rest }];
   const answer = (value: string) => ['tool_hold_answer', { tool: 'redact', answer: value, why_word: true, why_box: true }];
   const heldResult = result({ result: 'held', why_word: true, why_box: true });
@@ -114,6 +116,26 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await until(() => clicks.length === 1);
     expect(clicks).toEqual(['redacted_secret.pdf']);
     expect(finishPhaseOf(state)).toBe('saved');
+  });
+
+  it('the check\'s own time goes with its result, and the wait on a hold is not in the download\'s (PDK-226)', async () => {
+    const beacons = installBeaconRecorder();
+    setReportingEnabledForTests(true);
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const bands = () => vi.mocked(sendToSink).mock.calls.map(([event]) => event as { name: string; properties: Record<string, unknown> })
+      .filter(({ name }) => name === 'tool_check_result' || name === 'tool_result_ready').map(({ name, properties }) => [name, properties.ms]);
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    vi.advanceTimersByTime(2000);
+    await act(async () => { verdict.resolve({ found: ['word'] }); });
+    await until(() => finishPhaseOf(state) === 'held');
+    vi.advanceTimersByTime(60_000);
+    await act(async () => { api.answerHold({ kind: 'anyway' }); });
+    await until(() => clicks.length === 1);
+    expect(bands()).toEqual([['tool_check_result', 'le2.5s'], ['tool_result_ready', 'le2.5s']]);
+    vi.useRealTimers();
+    setReportingEnabledForTests(false);
+    beacons.restore();
   });
 
   it('a check that could not run never blocks the download', async () => {

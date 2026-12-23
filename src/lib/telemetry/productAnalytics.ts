@@ -41,6 +41,8 @@ let accepted = false;
 let editSent = false;
 // MEM-45: when the operation in progress started (performance.now), for `tool_result_ready`'s ms.
 let startedAt: number | undefined;
+// PDK-226: when the check held that operation's copy. The person's time to answer is not the operation's.
+let heldAt: number | undefined;
 // The visit and since buckets, read and stamped once per page load.
 let visit: { value: { visit: Visit; since: Since } | undefined } | null = null;
 // MEM-45: the tools-opened props for this page load's tool, prepared once and stamped when the view is handed off.
@@ -55,6 +57,7 @@ export function resetUsageEventsForTests(): void {
   accepted = false;
   editSent = false;
   startedAt = undefined;
+  heldAt = undefined;
   visit = null;
   history = null;
   watching = false;
@@ -103,7 +106,10 @@ const MAX_MARK_AGE_MS = 60_000;
 
 /** A file's time to be accepted (from its arrival mark) or an operation's time to be ready (from its start). */
 function timingBucket(event: UsageEventName, arrival?: { source?: string; at?: number }) {
-  if (event === 'tool_operation_started') startedAt = now();
+  if (event === 'tool_operation_started') {
+    startedAt = now();
+    heldAt = undefined; // a new operation has no wait of the old one's to leave out
+  }
   if (event === 'tool_file_accepted') {
     const end = now();
     if (!arrival?.source || !TIMED_SOURCES.includes(arrival.source) || arrival.at === undefined || end === undefined) return undefined;
@@ -243,13 +249,26 @@ export function reportFileSize(tool: AnalyticsTool, file: { bytes: number; pages
 
 const whyFlags = (reasons: readonly HoldReason[]) => Object.fromEntries(reasons.map((reason) => [`why_${reason}`, true]));
 
-/** PDK-181: how one check of the saved copy ended, and on a hold why, as categories only. Analytics address only. */
-export function reportCheckResult(tool: AnalyticsTool, result: CheckResult, reasons: readonly HoldReason[] = []): void {
-  sinkFileEvent('tool_check_result', tool, { ...arrivalProps('tool_operation_started', current), result, ...whyFlags(reasons) });
+/**
+ * PDK-181: how one check of the saved copy ended, on a hold why (as categories only), and how long it took (as a
+ * band). Analytics address only. A hold starts the wait that `reportHoldAnswer` ends.
+ */
+export function reportCheckResult(tool: AnalyticsTool, result: CheckResult, { reasons = [], tookMs }: { reasons?: readonly HoldReason[]; tookMs?: number } = {}): void {
+  if (result === 'held') heldAt = now();
+  const ms = timeBucket(tookMs);
+  sinkFileEvent('tool_check_result', tool, { ...arrivalProps('tool_operation_started', current), result, ...whyFlags(reasons), ...(ms ? { ms } : {}) });
+}
+
+/** PDK-226: moves the operation's start past the wait on its held copy, so the result's time is only our work. */
+function leaveOutHoldWait(): void {
+  const end = now();
+  if (startedAt !== undefined && heldAt !== undefined && end !== undefined) startedAt += end - heldAt;
+  heldAt = undefined;
 }
 
 /** PDK-181: what the person did about a held copy, with why it was held. No source: opening another file is itself an answer. Analytics address only. */
 export function reportHoldAnswer(tool: AnalyticsTool, answer: HoldAnswer, reasons: readonly HoldReason[]): void {
+  leaveOutHoldWait();
   sinkFileEvent('tool_hold_answer', tool, { answer, ...whyFlags(reasons) });
 }
 
