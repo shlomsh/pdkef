@@ -12,7 +12,7 @@ import { exportFailed } from '../pdf/fileFailed.ts';
    only if the person taps before the blob lands. Built blobs are cached by
    state key, so an undo back to a built state is ready with no build. */
 
-/** One file of a multi-file output (Split's one PDF per page). */
+/** One file of a multi-file output (Split's one PDF per page), for Share and the per-page save links. */
 export interface OutputPart { blob: Blob; filename: string; /** The 1-based source page an image came from. */ pageNumber?: number }
 
 /** A part of a ready output, with the object URL a download link points at. */
@@ -50,12 +50,12 @@ interface PreparedOutputInput<M = unknown> {
 
 export interface PreparedOutput<M = unknown> {
   status: PreparedStatus;
-  /** Null for a parts output. */
+  /** The one file Download saves: the output itself, or the zip of a multi-file one. */
   blob: Blob | null;
   url: string | null;
-  /** The files of a multi-file output; null for a single blob. */
+  /** The files inside a multi-file output's zip; null for a single file. */
   parts: PreparedPart[] | null;
-  /** Output pages of the blob that `url` points at (or of all parts), and its size. */
+  /** Output pages of the blob that `url` points at, and its size. */
   pageCount: number;
   size: number;
   /** What the build returned beside the blob (Compress's sizes and flags); null until ready. */
@@ -70,8 +70,9 @@ export interface PreparedOutput<M = unknown> {
   prepareNow: () => void;
 }
 
-/** A build resolves one blob or several parts, never both, and may carry a `meta` value the caller reads back. */
-export type Built<M = unknown> = ({ blob: Blob; pageCount: number } | { parts: OutputPart[]; pageCount: number }) & { meta?: M };
+/** A build resolves the one file Download saves. A multi-file output's `blob` is the zip of its `parts` (zipParts.ts).
+ * `meta` is a value the caller reads back. */
+export type Built<M = unknown> = { blob: Blob; parts?: OutputPart[]; pageCount: number; meta?: M };
 
 /** Revokes every object URL in `urls` and empties it. */
 function revokeAll(urls: { current: string[] }): void {
@@ -116,14 +117,11 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
       onReady: (readyKey, built) => {
         if (readyKey !== keyRef.current) return;
         callbacksRef.current.onReady?.(built);
-        const blob = 'blob' in built ? built.blob : null;
         revokePartUrls();
-        const parts = 'parts' in built
-          ? built.parts.map((part) => ({ ...part, url: URL.createObjectURL(downloadableBlob(part.blob)) }))
-          : null;
+        const parts = built.parts?.map((part) => ({ ...part, url: URL.createObjectURL(downloadableBlob(part.blob)) })) ?? null;
         partUrlsRef.current = parts?.map((part) => part.url) ?? [];
-        setBlob(blob);
-        setState((current) => ({ status: 'ready', blob, parts, pageCount: built.pageCount, meta: built.meta ?? null, error: null, generation: current.generation + 1 }));
+        setBlob(built.blob);
+        setState((current) => ({ status: 'ready', blob: built.blob, parts, pageCount: built.pageCount, meta: built.meta ?? null, error: null, generation: current.generation + 1 }));
       },
       onError: (errorKey, error) => {
         if (errorKey !== keyRef.current) return;
@@ -223,7 +221,7 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
     parts: state.parts,
     pageCount: state.pageCount,
     meta: state.meta,
-    size: state.blob?.size ?? state.parts?.reduce((total, part) => total + part.blob.size, 0) ?? 0,
+    size: state.blob?.size ?? 0,
     progress,
     error: state.error,
     generation: state.generation,

@@ -91,7 +91,9 @@ describe('usePreparedOutput', () => {
     expect(builds).toHaveLength(2);
   });
 
+  const zipBlob = () => new NodeBlob(['zipped'], { type: 'application/zip' }) as unknown as Blob;
   const builtParts = () => ({
+    blob: zipBlob(),
     parts: [
       { blob: new NodeBlob(['aa']) as unknown as Blob, filename: 'a-page-1.pdf' },
       { blob: new NodeBlob(['bbb']) as unknown as Blob, filename: 'a-page-2.pdf' },
@@ -99,14 +101,14 @@ describe('usePreparedOutput', () => {
     pageCount: 2,
   });
 
-  it('exposes a parts result with no blob or url, the summed size, and parts null for a blob', async () => {
+  it('exposes a parts result with the zip as its one file and that file\'s size, and parts null for a single file', async () => {
     await mount({ key: 'a', build: async () => builtParts() });
     await settle();
     expect(out().status).toBe('ready');
-    expect(out().blob).toBeNull();
-    expect(out().url).toBeNull();
+    expect(out().blob?.type).toBe('application/zip');
+    expect(out().url).toMatch(/^blob:/);
     expect(out().parts?.map((p) => p.filename)).toEqual(['a-page-1.pdf', 'a-page-2.pdf']);
-    expect(out().size).toBe(5);
+    expect(out().size).toBe('zipped'.length);
     expect(out().pageCount).toBe(2);
     expect(out().generation).toBe(1);
     await mount({ key: 'b', build: async () => built() });
@@ -284,6 +286,7 @@ describe('usePreparedOutput', () => {
   describe('part urls', () => {
     const made = () => create.mock.results.map((r) => String(r.value));
     const partsOf = () => ({
+      blob: zipBlob(),
       parts: [
         { blob: new NodeBlob(['aa']) as unknown as Blob, filename: 'a-1.png', pageNumber: 1 },
         { blob: new NodeBlob(['bb']) as unknown as Blob, filename: 'a-2.png', pageNumber: 2 },
@@ -295,7 +298,7 @@ describe('usePreparedOutput', () => {
     it('gives each part an object url and carries its page number', async () => {
       await mount({ key: 'a', build: async () => partsOf() });
       await settle();
-      expect(out().parts?.map((p) => p.url)).toEqual(made());
+      expect([...(out().parts ?? []).map((p) => p.url), out().url].sort()).toEqual(made().sort());
       expect(out().parts?.map((p) => p.pageNumber)).toEqual([1, 2]);
       expect(revoked()).toEqual([]);
     });
@@ -305,7 +308,7 @@ describe('usePreparedOutput', () => {
       Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1', configurable: true });
       try {
         const blob = new NodeBlob(['%PDF-1.4'], { type: 'application/pdf' }) as unknown as Blob;
-        await mount({ key: 'a', build: async () => ({ parts: [{ blob, filename: 'a-1.pdf' }], pageCount: 1 }) });
+        await mount({ key: 'a', build: async () => ({ blob: zipBlob(), parts: [{ blob, filename: 'a-1.pdf' }], pageCount: 1 }) });
         await settle();
         expect((create.mock.calls[0][0] as Blob).type).toBe('application/octet-stream');
         expect(out().parts?.[0].blob.type).toBe('application/pdf');

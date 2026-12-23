@@ -91,8 +91,8 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
   const extension = imageExtension(format);
   const formatLabel = formatName(format);
   const singleImage = imageCount <= 1;
-  const fileName = imageFileName(baseName, extension);
-  // What the output is called to the person: the pattern when it is several images.
+  // What Download saves (the image, or the zip of several), then what the heading calls it (the pattern for several).
+  const fileName = imageFileName(baseName, singleImage ? extension : 'zip');
   const outputName = singleImage ? fileName : imageFileName(baseName, extension, 'N');
   const singlePage = pageCount === 1;
 
@@ -200,7 +200,7 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
               <PhoneFinish
                 flow={downloadFlow}
                 prepared={prepared}
-                fileName={outputName}
+                fileName={fileName}
                 detail={detail}
                 handoffs={[]}
                 labels={{ download: t.downloadShort, ready: t.readyAnnouncement, closeStrip: t.closeStrip, handoffFailed: '', nothing: t.allSkipped }}

@@ -390,7 +390,7 @@ export const tools = [
     ariaLabel: 'PDF to Image tool',
     aboutHeading: 'How to convert PDF to JPG or PNG online for free',
     aboutLead:
-      'Turn a PDF into images for a slideshow, a social post, or a page you need to paste into an email - right in your browser, with a resolution you pick yourself. A multi-page PDF downloads as separate image files rather than one zip, so each one lands on its own.',
+      'Turn a PDF into images for a slideshow, a social post, or a page you need to paste into an email - right in your browser, with a resolution you pick yourself. A multi-page PDF downloads as one zip with an image for every page, and you can save any page on its own.',
     freeNoteLead:
       "Convert as many PDFs to JPG or PNG as you like, at the resolution you pick and with no watermark. Because conversion runs on your device, there's nothing to upload and no server cost to pass on to you.",
     aboutSketch: 'arcs',
@@ -405,7 +405,7 @@ export const tools = [
       { question: 'Does PDkef add a watermark to converted images?', answer: 'No. JPG and PNG exports here have no watermark, and every quality level is free to use. Because the conversion runs on your device, there is no server cost to recoup by limiting quality.' },
       { question: 'Are my files uploaded to a server?', answer: 'No. Nothing is uploaded. The tool runs on your device, in your browser, and your PDF never leaves it. There is no processing server. For offline use, install PDkef and let its required assets load while connected.' },
       { question: 'What is the difference between PNG and JPG?', answer: 'PNG keeps a transparent background and is lossless, which is best for text-heavy or graphic pages. JPG uses a white background and smaller file sizes, which works well for photos and scans.' },
-      { question: 'What happens with a multi-page PDF?', answer: 'Each page becomes its own image file by default. Download saves them one at a time rather than as a zip, so your browser may ask to allow multiple downloads the first time. Choose "One tall image" to stack every page into a single image instead.' },
+      { question: 'What happens with a multi-page PDF?', answer: 'Each page becomes its own image file by default. Download saves them together in one zip file, and the save button on a page saves just that image. Choose "One tall image" to stack every page into a single image instead.' },
       { question: 'Can I turn a scanned worksheet or slide deck into images?', answer: 'Yes. Open the PDF, choose JPG or PNG, and each page - a scanned worksheet, presentation slide, or contract page - becomes its own image file ready to share or embed.' },
       { question: 'Can I convert just a few pages instead of the whole PDF?', answer: 'Yes. Skip the pages you do not want with the eye button on each page (or Include all, Skip all and Invert for the whole document), or type the pages you want in the Pages field, for example 1-3, 5, or 8- for page 8 to the end. Rotate turns a page the right way up before it is converted. Useful for pulling one diagram or photo out of a long scanned document without converting the rest.' },
       { question: 'What resolution do the images come out at?', answer: 'Pick Standard (about 72 DPI, the smallest files, fine for screens), High (about 144 DPI, sharp for most printing, and the default) or Maximum (about 216 DPI, best for zooming in or large prints). The setting controls how many pixels each page is rendered at, so a higher one gives you a sharper and larger image.' },
@@ -483,7 +483,7 @@ export const tools = [
     aboutIconPos: 'tr',
     steps: [
       { title: 'Open your PDF', text: 'Select the PDF file you want to split or drag-and-drop it into the tool.' },
-      { title: 'Choose one file or one per page', text: 'One PDF, already selected, puts the pages you keep into a single file. One PDF per page saves each page as its own PDF.' },
+      { title: 'Choose one file or one per page', text: 'One PDF, already selected, puts the pages you keep into a single file. One PDF per page saves each page as its own PDF, together in one zip.' },
       { title: 'Select pages', text: 'Type page numbers and ranges (e.g., 1-3, 5, 8-), or skip the pages you do not want with the eye button on each page. Include all, Skip all and Invert work on the whole document, and Rotate turns any page the right way up.' },
       { title: 'Download', text: 'Tap Download 1 PDF, or Download N PDFs for one file per page. The files are prepared while you choose, so they are ready when you are.' },
     ],
@@ -536,7 +536,7 @@ export const tools = [
       { question: 'Are my PDF files uploaded to a server?', answer: 'No. Nothing is uploaded. The tool runs on your device, in your browser, and your file never leaves it, which is a comfort when the pages are a contract, a medical letter or an ID. There is no processing server. For offline use, install PDkef and let its required assets load while connected.' },
       { question: 'How do I write which pages to extract?', answer: 'Separate pages with commas and use a dash for a range: 3 is one page, 2-4 is pages 2 to 4, and 1-3, 5, 8- is pages 1 to 3, page 5, and page 8 to the end. A range with nothing before the dash, like -4, means the first page to page 4. Pages always come out in their original order, and a page number past the end of the document shows a message under the box instead of guessing.' },
       { question: 'Does extracting change my original PDF?', answer: 'No. The tool reads your file and builds a new one from the pages you picked, so the original is untouched. The new file is named extracted_ followed by the original name, and you can click the name above the pages to change it before you download.' },
-      { question: 'Can I save each extracted page as its own file?', answer: 'Yes. Choose One PDF per page instead of One PDF, and each page you picked becomes a separate file named after the original with the page number added, like report-page-3.pdf. You get one download per page.' },
+      { question: 'Can I save each extracted page as its own file?', answer: 'Yes. Choose One PDF per page instead of One PDF, and each page you picked becomes a separate file named after the original with the page number added, like report-page-3.pdf. They download together in one zip file.' },
       { question: 'Can I rotate or look at a page before I extract it?', answer: 'Yes. Every page can be opened larger, and each one has a Rotate button for pages that came out sideways. The rotation is saved into the extracted file. Undo and Redo are there if you change your mind about a pick.' },
       { question: 'Can I compress or sign the pages I extracted?', answer: 'Yes. With One PDF chosen, the Compress and Sign buttons open the extracted pages in those tools on your device, with nothing to open again. That is handy when a portal wants a smaller file or a form page needs your signature.' },
       { question: 'What if my PDF has a password?', answer: 'A protected PDF shows an Unlock button instead of its pages. Unlock takes the protection off on your device, and then you can pick your pages.' },

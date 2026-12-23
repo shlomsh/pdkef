@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
+import { unzipSync } from 'fflate';
 import '../../../test/support/realPdfjs.ts';
 import { planForFile, rotateEntry, withIncludedPages } from '#lib/pages/pagePlan.ts';
 import { englishToImageMessages } from '../messages';
@@ -41,11 +42,13 @@ describe('buildImages', () => {
   it('several images come back as parts that remember their source page', async () => {
     const built = await buildImages(await reportOf(5), withIncludedPages(planForFile(0, 5), [2, 4]), { format: 'image/png', scale: 1, layout: 'separate' });
     expect(built).toMatchObject({ pageCount: 2, parts: [{ filename: 'report-page-2.png', pageNumber: 2 }, { filename: 'report-page-4.png', pageNumber: 4 }] });
+    expect(Object.keys(unzipSync(new Uint8Array(await built.blob.arrayBuffer())))).toEqual(['report-page-2.png', 'report-page-4.png']);
   });
 
   it('one image comes back as a blob, whether one page or the tall image', async () => {
     const built = await buildImages(await reportOf(3), planForFile(0, 3), { format: 'image/png', scale: 1, layout: 'concatenated' });
-    expect('blob' in built).toBe(true);
+    expect(built.blob.type).toBe('image/png');
+    expect(built.parts).toBeUndefined();
     expect(built.pageCount).toBe(3);
   });
 });

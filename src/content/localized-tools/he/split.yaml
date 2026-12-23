@@ -18,7 +18,8 @@ reviewNotes: >-
   2026-10-25: select step follows the page grid; Shlomi approved it.
   2026-10-26: SEO-47, the page tool is now הסרת עמודי PDF; awaiting Shlomi.
 # 2026-12-08: English step 2 became "Choose one file or one per page" (names One PDF, One PDF per page); the Hebrew title follows as "בחרו קובץ אחד או קובץ לכל עמוד" (its text already named both); Shlomi approved it. Hash refreshed mechanically.
-sourceHash: 'fnv1a64:09824ea3a33bbbf2'
+# 2026-12-23: step 2 says the per-page files come in one zip; awaiting Shlomi.
+sourceHash: 'fnv1a64:10cd67f0c3b55c6e'
 seoTitle: 'פיצול PDF בחינם - חילוץ עמודים ישירות בדפדפן, בלי העלאה | PDkef'
 seoDescription: >-
   פצלו קובץ PDF או חלצו ממנו עמודים מסוימים, בחינם ובלי הגבלה. הכול קורה
@@ -46,7 +47,7 @@ steps:
   - title: 'בחרו קובץ אחד או קובץ לכל עמוד'
     text: >-
       בחרו "PDF אחד" כדי לשמור את העמודים שבחרתם יחד בקובץ אחד, או "PDF לכל
-      עמוד" כדי לקבל כל עמוד בקובץ נפרד.
+      עמוד" כדי לקבל כל עמוד בקובץ נפרד, יחד בקובץ zip אחד.
   - title: 'בחרו עמודים'
     text: >-
       הקלידו מספרי עמודים וטווחים (למשל 1-3, 5, 8-), או דלגו על עמודים

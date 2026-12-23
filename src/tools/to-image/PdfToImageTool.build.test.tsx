@@ -57,12 +57,12 @@ describe('PdfToImageTool builds', () => {
       }
     });
 
-    it('the done strip names the pattern for several images and the real name for one', async () => {
+    it('the done strip names the file that was saved: the zip for several images, the image for one', async () => {
     setScreen({ width: 390, height: 844 }); // a phone, where a tap on Download opens the done strip
       const stripName = () => s.container.querySelector('section[aria-label] p')?.textContent ?? '';
       await s.open(3);
-      await s.saveAll(s.quietDownload(), 3);
-      await waitUntil(() => expect(stripName()).toContain('report-page-N.png'));
+      await s.click(s.quietDownload());
+      await waitUntil(() => expect(stripName()).toContain('report.zip'));
       await s.click(s.radio('One tall image'));
       await waitUntil(() => {
         expect(lastOptions()?.layout).toBe('concatenated');
@@ -70,7 +70,7 @@ describe('PdfToImageTool builds', () => {
       });
       await s.click(s.quietDownload());
       await waitUntil(() => expect(stripName()).toContain('report.png'));
-      expect(stripName()).not.toContain('page-N');
+      expect(stripName()).not.toContain('.zip');
     });
   });
 
@@ -96,7 +96,7 @@ describe('PdfToImageTool builds', () => {
     it('reports no start for the background build, only for the Download tap', async () => {
       await s.open();
       expect(await s.events('tool_operation_started')).toBe(0);
-      await s.saveAll(s.downloadElement(), 5);
+      await s.click(s.downloadElement());
       await waitUntil(() => expect(state()).toBe('saved'));
       expect(await s.events('tool_result_ready')).toBe(1);
       expect(await s.events('tool_operation_started')).toBe(1);

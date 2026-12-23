@@ -1,6 +1,7 @@
 import { includedPageNumbers, rotationsOf, type PlanEntry } from '#lib/pages/pagePlan.ts';
 import { pageNumbersToRangeString } from '#lib/pages/pageSelector.js';
 import type { Built } from '#lib/output/usePreparedOutput.ts';
+import { zipParts } from '#lib/output/zipParts.ts';
 import { type ToImageMessages } from '../messages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { convertPdfToImages } from './toImage.js';
@@ -36,7 +37,7 @@ export function imageLabels(
     };
 }
 
-/** What the prepared output holds for a plan: one blob (one image, or the tall one) or a part per page. */
+/** What the prepared output holds for a plan: one image (a lone page, or the tall one), or a zip of one per page. */
 export async function buildImages(
   file: File,
   plan: PlanEntry[],
@@ -53,5 +54,5 @@ export async function buildImages(
     signal,
   });
   if (images.length === 1) return { blob: images[0].blob, pageCount: pageNumbers.length };
-  return { parts: images.map(({ blob, filename, pageNumber }) => ({ blob, filename, pageNumber })), pageCount: pageNumbers.length };
+  return { blob: await zipParts(images, signal), parts: images, pageCount: pageNumbers.length };
 }

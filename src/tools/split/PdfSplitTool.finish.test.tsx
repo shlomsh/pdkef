@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'preact/test-utils';
+import { unzipSync } from 'fflate';
 import { mockNativeFileShare } from '../../test/support/mockFileShare.js';
 import { HeldFile } from '../../test/support/heldFile.ts';
 import { hideEncryption } from '../../test/support/hideEncryption.ts';
@@ -33,7 +34,10 @@ describe('PdfSplitTool finish', () => {
     return shared.files ?? [];
   };
 
-  it('One PDF per page builds and saves one named, one-page file for each kept page only', async () => {
+  /** The files inside the zip a tap saved. */
+  const unpacked = async (blob: Blob | undefined) => Object.entries(unzipSync(new Uint8Array(await (blob as Blob).arrayBuffer())));
+
+  it('One PDF per page saves one zip with a named, one-page file for each kept page only', async () => {
     await s.open();
     await s.type('2, 4');
     await s.click(s.radio('One PDF per page'));
@@ -42,19 +46,33 @@ describe('PdfSplitTool finish', () => {
     expect(s.downloadText()).toContain('Download 2 PDFs');
 
     await s.click(s.downloadElement());
-    await s.delivered(2);
-    expect(s.saved.map((part) => part.name)).toEqual(['open-page-2.pdf', 'open-page-4.pdf']);
-    expect(await Promise.all(s.saved.map(async (part) => (await pagesOf(part.blob as Blob)).count))).toEqual([1, 1]);
+    await s.delivered(1);
+    expect(s.saved[0].name).toBe('open.zip');
+    const files = await unpacked(s.saved[0].blob);
+    expect(files.map(([name]) => name)).toEqual(['open-page-2.pdf', 'open-page-4.pdf']);
+    expect(await Promise.all(files.map(async ([, bytes]) => (await pagesOf(new Blob([bytes as BlobPart]))).count))).toEqual([1, 1]);
   });
 
-  it('Download in One PDF per page saves every part, once each', async () => {
+  it('One PDF per page with a single page kept saves that PDF under its own name, not a zip', async () => {
+    await s.open();
+    await s.type('3');
+    await s.click(s.radio('One PDF per page'));
+    await s.readyWith('Download 1 PDF');
+    await s.click(s.downloadElement());
+    await s.delivered(1);
+    expect(s.saved[0].name).toBe('open-page-3.pdf');
+    expect(await pagesOf(s.saved[0].blob as Blob)).toMatchObject({ count: 1, widths: [220] });
+  });
+
+  it('a second tap in One PDF per page saves every page again', async () => {
     await s.open();
     await s.click(s.radio('One PDF per page'));
     await s.readyWith('Download 5 PDFs');
     await s.click(s.downloadElement());
-    await s.delivered(5);
-    expect(s.saved.map((part) => part.name)).toEqual(FIVE_NAMES);
-    expect(s.downloadElement().dataset.state).toBe('saved');
+    await s.delivered(1);
+    await s.click(s.downloadElement());
+    await s.delivered(2);
+    expect((await unpacked(s.saved[1].blob)).map(([name]) => name)).toEqual(FIVE_NAMES);
   });
 
   it('shares every part as native files in One PDF per page, and offers Share only', async () => {
