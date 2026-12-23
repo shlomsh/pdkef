@@ -5,6 +5,7 @@ import useRedactFinish, { type RedactFinishState } from './useRedactFinish.ts';
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import { redactReducer, type RedactAction, type RedactState } from '../state/redactState.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
+import type { SaveStep } from '../lib/saveStep.ts';
 import { DRIVE_TOKEN_KEY } from '#lib/handoff/driveSaveLink.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
@@ -30,6 +31,10 @@ function stateWith(elements: RedactElement[], patch: (state: RedactState) => Red
   } as RedactAction);
   return patch(redactReducer(redactReducer(withFile, { type: 'DOCUMENT_READY', pdfDocument: null as never, numPages: 3 }), { type: 'FILE_LOADED' }));
 }
+
+const withSave = (save: SaveStep) => (state: RedactState): RedactState => ({ ...state, save });
+/** The person's next edit: what the document was saved as is about the last one. */
+const edited = (state: RedactState): RedactState => ({ ...state, edits: { ...state.edits, documentRevision: state.edits.documentRevision + 1 } });
 
 describe('useRedactFinish', () => {
   let root: HTMLElement;
@@ -75,15 +80,12 @@ describe('useRedactFinish', () => {
 
   it('reads the phase, saved name and size from state', () => {
     const blob = new Blob([new Uint8Array(1234)]);
-    mount(stateWith([box('a', 0)], (state) => ({
-      ...state,
-      finish: { ...state.finish, exportedForHandoff: { blob, name: 'saved_as.pdf' } },
-    })));
+    mount(stateWith([box('a', 0)], withSave({ at: 'saved', copy: { blob, name: 'saved_as.pdf' }, anyway: null })));
     expect(latest.finishFacts).toMatchObject({ phase: 'saved', fileName: 'saved_as.pdf', fileSize: 1234 });
   });
 
   it('asks how it went only while the file just taken is the one on screen', () => {
-    const saved = stateWith([box('a', 0)], (state) => ({ ...state, finish: { ...state.finish, exportedForHandoff: { blob: new Blob(), name: 'saved_as.pdf' } } }));
+    const saved = stateWith([box('a', 0)], withSave({ at: 'saved', copy: { blob: new Blob(), name: 'saved_as.pdf' }, anyway: null }));
     const show = mount(saved);
     expect(latest.askHow).toBe(false);
     act(() => recordAction('download'));
@@ -103,7 +105,7 @@ describe('useRedactFinish', () => {
 
   it('shows no strip until the toolbar Download, then confirms it once the save lands, and closes on request', () => {
     const element = box('a', 0);
-    const saved = (state: RedactState): RedactState => ({ ...state, finish: { ...state.finish, exportedForHandoff: { blob: new Blob(['x']), name: 'out.pdf' } } });
+    const saved = withSave({ at: 'saved', copy: { blob: new Blob(['x']), name: 'out.pdf' }, anyway: null });
     const show = mount(stateWith([element]));
     expect(latest.showStrip).toBe(false);
     expect(latest.downloadConfirmed).toBe(false);
@@ -116,7 +118,7 @@ describe('useRedactFinish', () => {
     expect(latest.showStrip).toBe(true);
     expect(latest.downloadConfirmed).toBe(true);
 
-    show(stateWith([element], (state) => ({ ...saved(state), document: { ...state.document, status: 'redacting' } })));
+    show(stateWith([element], withSave({ at: 'making' })));
     expect(latest.finishFacts.phase).toBe('exporting');
     // PDK-185: the status line has the wait, as it does for a first save; the message is back with the new copy.
     expect(latest.showStrip).toBe(false);
@@ -130,9 +132,9 @@ describe('useRedactFinish', () => {
   describe('PDK-179: a hold in the strip and Fix it', () => {
     const element = box('a', 0);
     const copy = { blob: new Blob(['x']), name: 'out.pdf' };
-    const held = (state: RedactState): RedactState => ({ ...state, finish: { ...state.finish, exportedForHandoff: copy, held: 'download' } });
-    const making = (state: RedactState): RedactState => ({ ...state, document: { ...state.document, status: 'redacting' }, finish: { ...state.finish, checking: true } });
-    const saved = (state: RedactState): RedactState => ({ ...state, finish: { ...state.finish, exportedForHandoff: copy } });
+    const held = withSave({ at: 'held', copy, action: 'download' });
+    const checking = withSave({ at: 'checking', copy });
+    const saved = withSave({ at: 'saved', copy, anyway: null });
 
     function holdInStrip() {
       const show = mount(stateWith([element]));
@@ -146,10 +148,10 @@ describe('useRedactFinish', () => {
     it('the strip follows Fix it and comes back with the fixed copy, confirming that save', () => {
       const show = holdInStrip();
       act(() => latest.followFix());
-      show(stateWith([element]));
-      show(stateWith([element], making));
+      show(stateWith([element], edited));
+      show(stateWith([element], (state) => checking(edited(state))));
       expect(latest.showStrip).toBe(false);
-      show(stateWith([element], saved));
+      show(stateWith([element], (state) => saved(edited(state))));
       expect(latest.showStrip).toBe(true);
       expect(latest.downloadConfirmed).toBe(true);
     });
@@ -157,21 +159,21 @@ describe('useRedactFinish', () => {
     it('the strip comes back with the hold when the fixed copy is held again', () => {
       const show = holdInStrip();
       act(() => latest.followFix());
-      show(stateWith([element]));
-      show(stateWith([element], held));
+      show(stateWith([element], edited));
+      show(stateWith([element], (state) => held(edited(state))));
       expect(latest.showStrip).toBe(true);
     });
 
     it('an edit of the person\'s own still closes the strip for good', () => {
       const show = holdInStrip();
-      show(stateWith([element]));
-      show(stateWith([element], saved));
+      show(stateWith([element], edited));
+      show(stateWith([element], (state) => saved(edited(state))));
       expect(latest.showStrip).toBe(false);
     });
   });
 
   it('reads as ready while a copy is held over words alone, and as held when the copy came out wrong', () => {
-    const state = stateWith([box('a', 0)], (base) => ({ ...base, finish: { ...base.finish, exportedForHandoff: { blob: new Blob(['x']), name: 'out.pdf' }, held: 'download' } }));
+    const state = stateWith([box('a', 0)], withSave({ at: 'held', copy: { blob: new Blob(['x']), name: 'out.pdf' }, action: 'download' }));
     const show = mount(state, undefined, { held: { wrong: false } as RedactDetails['held'] });
     expect(latest.finishFacts.phase).toBe('ready');
     show(state, { held: { wrong: true } as RedactDetails['held'] });
@@ -214,7 +216,7 @@ describe('useRedactFinish', () => {
       expect(latest.drive.available).toBe(false);
       mount(stateWith([box('a', 0)]));
       expect(latest.drive.available).toBe(true);
-      mount(stateWith([box('a', 0)], (state) => ({ ...state, document: { ...state.document, status: 'redacting' } })));
+      mount(stateWith([box('a', 0)], withSave({ at: 'making' })));
       expect(latest.drive.available).toBe(false);
     });
 

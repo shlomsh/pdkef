@@ -8,6 +8,7 @@ import { resolveBrush } from '../components/BrushControls.tsx';
 import { resolveWhiteoutColor, resolveRedactBlurStrength } from '../lib/redactStyle.ts';
 import { isDirty, type RedactAction, type RedactState } from '../state/redactState.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
+import { isSaving } from '../lib/saveStep.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { redactSessionMessages, type SessionShellLines } from '../lib/sessionMessages.ts';
 
@@ -37,7 +38,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
   shellLines: SessionShellLines;
 }) {
   const t = useRedactMessages();
-  const { file, pdfDocument, status } = state.document;
+  const { file, pdfDocument } = state.document;
   // The size of the file being opened, kept for onDocument, which is not handed the file.
   const openingBytes = useRef(0);
   // The skips the file opened with: any other array is a skip made since, which the draft has to keep (PDK-186).
@@ -50,7 +51,8 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
     tool: 'redact',
     file,
     pdfDocument,
-    status,
+    // The draft waits while a copy is made: nothing changes meanwhile.
+    status: isSaving(state.save) ? 'saving' : state.document.status,
     setLoadStatus,
     setAnnouncement,
     opensImages: true,

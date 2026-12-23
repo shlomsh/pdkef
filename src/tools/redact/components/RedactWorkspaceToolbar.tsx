@@ -4,6 +4,7 @@ import type { ComponentChildren } from 'preact';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { canRedo as canRedoOf, restoredNoteVisible, type RedactAction, type RedactState } from '../state/redactState.ts';
 import { finishStatusText } from '../lib/finishState.ts';
+import { isSaving } from '../lib/saveStep.ts';
 import type { RedactArming } from '../hooks/useRedactArming.ts';
 import type { RedactEditing } from '../hooks/useRedactEditing.ts';
 import type { RedactPages } from '../hooks/useRedactPages.ts';
@@ -58,7 +59,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
         share: exp.handleSharePdf,
         canShare: exp.canSharePdf,
         shareReady: exp.shareReady,
-        exporting: state.document.status === 'redacting',
+        exporting: isSaving(state.save),
         downloadConfirmed: finish.downloadConfirmed,
         // A new menu when the question comes: the open one would hang over it.
         downloadMenu: <DriveSaveMenu key={String(state.asking !== null)} drive={{ ...drive, save: first({ action: 'handoff', at: 'toolbar' }, drive.save) }} />,
@@ -132,7 +133,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
           <RedactDoneStrip
             facts={facts}
             handoffBusy={exp.handoffBusy}
-            handoffFailed={state.finish.handoffFailed}
+            handoffFailed={state.handoffFailed}
             onHandoff={(tool) => { void exp.requestHandoff(tool); /* reason: requestHandoff catches its own failure and shows the hand-off error */ }}
             onClose={finish.closeStrip}
             picture={exp.picture}

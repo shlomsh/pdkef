@@ -1,0 +1,83 @@
+/**
+ * PDK-233: where a save is, one step at a time: made, checked before it leaves the page, held when the check found
+ * something, saved. Every part that shows a save reads this one step, so no two of them can disagree. Pure.
+ */
+
+/** What the person asked for. */
+export type HeldAction = 'download' | 'share' | 'handoff';
+
+export interface SavedExport {
+  blob: Blob;
+  name: string;
+  /** Redact took file details that had the covered words out of this copy by itself (cleanDetails.ts). */
+  cleaned?: 'title' | 'details';
+}
+
+export type SaveStep =
+  /** Nothing made for the document as it is. */
+  | { at: 'idle' }
+  | { at: 'making' }
+  | { at: 'checking'; copy: SavedExport }
+  /** The check found something: the copy waits for the person's answer. */
+  | { at: 'held'; copy: SavedExport; action: HeldAction }
+  /** `anyway`: what a copy the check had stopped was let go for. Any other use of it makes and checks a new one. */
+  | { at: 'saved'; copy: SavedExport; anyway: HeldAction | null }
+  /** The document changed while a copy was being made or checked. */
+  | { at: 'cancelled' }
+  /** The person can try again; `detail` is empty where something else on screen says what happened. */
+  | { at: 'failed'; detail: string }
+  /** pdf-lib cannot read this PDF: what to do again, as pictures, once the person agrees. */
+  | { at: 'pictures'; action: 'download' | 'share' };
+
+export type SaveAction =
+  | { type: 'EXPORT_STARTED'; announcement: string }
+  /** The copy is made, and its check starts. */
+  | { type: 'EXPORT_MADE'; copy: SavedExport }
+  | { type: 'EXPORT_HELD'; copy: SavedExport; action: HeldAction; announcement: string }
+  /** The person chose a fix, or to leave it: that copy goes nowhere. */
+  | { type: 'EXPORT_HOLD_RELEASED' }
+  /** The copy left the page, or is ready for whoever asked for it. */
+  | { type: 'EXPORT_DELIVERED'; announcement: string }
+  | { type: 'EXPORT_FAILED'; detail: string; announcement: string }
+  | { type: 'EXPORT_ERROR_CLEARED' }
+  /** The document, or the name to save it under, is not the one the last copy was made from. Announced only when that stopped a save. */
+  | { type: 'EXPORT_OUTDATED'; announcement: string }
+  | { type: 'EXPORT_PICTURES_OFFERED'; action: 'download' | 'share'; announcement: string }
+  | { type: 'EXPORT_PICTURES_DECLINED' };
+
+export const NOTHING_SAVED: SaveStep = { at: 'idle' };
+
+/** Made or checked right now: the pages wait. */
+export const isSaving = ({ at }: SaveStep) => at === 'making' || at === 'checking';
+
+/** The copy of the document as it is, from the moment it is made. */
+export const copyOf = (step: SaveStep): SavedExport | null => ('copy' in step ? step.copy : null);
+
+const leave = (step: SaveStep, at: SaveStep['at']) => (step.at === at ? NOTHING_SAVED : step);
+
+export function saveAfter(step: SaveStep, action: SaveAction): SaveStep {
+  switch (action.type) {
+    case 'EXPORT_STARTED':
+      return { at: 'making' };
+    case 'EXPORT_MADE':
+      return { at: 'checking', copy: action.copy };
+    case 'EXPORT_HELD':
+      return { at: 'held', copy: action.copy, action: action.action };
+    case 'EXPORT_HOLD_RELEASED':
+      return leave(step, 'held');
+    case 'EXPORT_DELIVERED':
+      if (step.at === 'checking') return { at: 'saved', copy: step.copy, anyway: null };
+      return step.at === 'held' ? { at: 'saved', copy: step.copy, anyway: step.action } : step;
+    case 'EXPORT_FAILED':
+      return { at: 'failed', detail: action.detail };
+    case 'EXPORT_ERROR_CLEARED':
+      return leave(step, 'failed');
+    case 'EXPORT_OUTDATED':
+      if (isSaving(step)) return { at: 'cancelled' };
+      return copyOf(step) ? NOTHING_SAVED : step;
+    case 'EXPORT_PICTURES_OFFERED':
+      return { at: 'pictures', action: action.action };
+    case 'EXPORT_PICTURES_DECLINED':
+      return leave(step, 'pictures');
+  }
+}

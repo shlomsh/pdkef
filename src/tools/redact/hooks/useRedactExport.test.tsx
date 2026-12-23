@@ -191,7 +191,7 @@ describe('useRedactExport hand-offs of a PDF', () => {
   function Probe() {
     const [state, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
     dispatchAction = dispatch;
-    handoffFailed = state.finish.handoffFailed;
+    handoffFailed = state.handoffFailed;
     api = useRedactExport({ state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => sourceBytes });
     return null;
   }
@@ -283,7 +283,7 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     dispatchAction = dispatch;
     currentState = state;
     api = useRedactExport({ state, dispatch, setAnnouncement: () => {}, setNeedsUnlock: () => {}, getFileBytes: () => getBytes() });
-    return <RedactPicturesDialog open={state.finish.picturesOffer !== null} onConfirm={api.acceptPictures} onCancel={api.declinePictures} />;
+    return <RedactPicturesDialog open={state.save.at === 'pictures'} onConfirm={api.acceptPictures} onCancel={api.declinePictures} />;
   }
 
   let clicks: string[];
@@ -307,8 +307,8 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
 
   // The real export awaits its lazy chunks, so the outcome lands a few ticks after the click.
   const until = (condition: () => unknown) => vi.waitFor(() => expect(condition()).toBeTruthy(), { timeout: 5000 });
-  const offered = () => until(() => currentState.finish.picturesOffer === 'download');
-  const failed = () => until(() => currentState.document.errorDetail === t.exportFailed);
+  const offered = () => until(() => currentState.save.at === 'pictures');
+  const failed = () => until(() => currentState.save.at === 'failed');
 
   const buttons = () => Array.from(container.querySelectorAll('dialog button')).map((b) => b.textContent?.trim());
   const press = (label: string) => act(() => { (Array.from(container.querySelectorAll('dialog button')).find((b) => b.textContent?.trim() === label) as HTMLElement).click(); });
@@ -339,8 +339,7 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     expect(container.querySelector('dialog')?.textContent).toContain("This PDF can't be saved with its text");
     expect(container.querySelector('dialog')?.textContent).toContain("We can save your redacted pages as pictures instead. What you covered is gone for good, but the text can't be selected or searched.");
     expect(buttons()).toContain('Save as pictures');
-    expect(currentState.finish.picturesOffer).toBe('download');
-    expect(currentState.document).toMatchObject({ errorDetail: null, status: 'editing' });
+    expect(currentState.save).toEqual({ at: 'pictures', action: 'download' });
   });
 
   it('Save as pictures builds again with pictures: true and downloads the file', async () => {
@@ -351,7 +350,7 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     await until(() => clicks.length);
     expect(vi.mocked(buildRedactedFile).mock.calls[1]![0]).toMatchObject({ pictures: true });
     expect(clicks).toEqual(['redacted_secret.pdf']);
-    expect(currentState.finish.picturesOffer).toBeNull();
+    expect(currentState.save.at).toBe('saved');
     expect(container.querySelector('dialog')?.hasAttribute('open') ?? false).toBe(false);
   });
 
@@ -360,8 +359,7 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     await act(async () => { api.handleDownloadPdf(); });
     await offered();
     await act(async () => { press('Cancel'); });
-    expect(currentState.finish.picturesOffer).toBeNull();
-    expect(currentState.document.errorDetail).toBeNull();
+    expect(currentState.save).toEqual({ at: 'idle' });
     expect(buildRedactedFile).toHaveBeenCalledTimes(1);
     expect(clicks).toEqual([]);
   });
@@ -375,16 +373,14 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     await act(async () => { press('Save as pictures'); });
     await failed();
     expect(buildRedactedFile).toHaveBeenCalledTimes(2);
-    expect(currentState.finish.picturesOffer).toBeNull();
-    expect(currentState.document.errorDetail).toBe(t.exportFailed);
+    expect(currentState.save).toEqual({ at: 'failed', detail: t.exportFailed });
   });
 
   it('a run with a delete element keeps today\'s failure', async () => {
     openPdf([box, deleteElement]);
     await act(async () => { api.handleDownloadPdf(); });
     await failed();
-    expect(currentState.finish.picturesOffer).toBeNull();
-    expect(currentState.document.errorDetail).toBe(t.exportFailed);
+    expect(currentState.save).toEqual({ at: 'failed', detail: t.exportFailed });
   });
 
   it('any other error keeps today\'s failure', async () => {
@@ -393,16 +389,14 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     openPdf();
     await act(async () => { api.handleDownloadPdf(); });
     await failed();
-    expect(currentState.finish.picturesOffer).toBeNull();
-    expect(currentState.document.errorDetail).toBe(t.exportFailed);
+    expect(currentState.save).toEqual({ at: 'failed', detail: t.exportFailed });
   });
 
   it('a hand-off keeps today\'s failure', async () => {
     openPdf();
     await act(async () => { await api.requestHandoff('compress'); });
     await failed();
-    expect(currentState.finish.picturesOffer).toBeNull();
-    expect(currentState.document.errorDetail).toBe(t.exportFailed);
+    expect(currentState.save).toEqual({ at: 'failed', detail: t.exportFailed });
   });
 
   it('a file already known to be pictures-only builds with pictures: true on the first try, with no offer', async () => {
@@ -413,8 +407,7 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     expect(buildRedactedFile).toHaveBeenCalledTimes(1);
     expect(vi.mocked(buildRedactedFile).mock.calls[0]![0]).toMatchObject({ pictures: true });
     expect(clicks).toEqual(['redacted_secret.pdf']);
-    expect(currentState.finish.picturesOffer).toBeNull();
-    expect(currentState.document.errorDetail).toBeNull();
+    expect(currentState.save.at).toBe('saved');
   });
 
   it('a pictures-only file with a delete element never builds pictures, which cannot apply a deletion', async () => {
@@ -424,8 +417,7 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     await failed();
     expect(buildRedactedFile).toHaveBeenCalledTimes(1);
     expect(vi.mocked(buildRedactedFile).mock.calls[0]![0].pictures).toBeFalsy();
-    expect(currentState.finish.picturesOffer).toBeNull();
-    expect(currentState.document.errorDetail).toBe(t.exportFailed);
+    expect(currentState.save).toEqual({ at: 'failed', detail: t.exportFailed });
     expect(clicks).toEqual([]);
   });
 
@@ -434,7 +426,7 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     act(() => dispatchAction({ type: 'PICTURES_ONLY_DETECTED' }));
     await act(async () => { await api.requestHandoff('compress'); });
     expect(vi.mocked(buildRedactedFile).mock.calls[0]![0]).toMatchObject({ pictures: true });
-    expect(currentState.document.errorDetail).toBeNull();
+    expect(currentState.save.at).toBe('saved');
   });
 });
 

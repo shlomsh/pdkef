@@ -212,7 +212,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
       click(downloadButton());
       expect(finish.handleToolbarDownload).toHaveBeenCalledTimes(1);
       act(() => render(null, root));
-      mount({ finish, elements: [box('a')], patch: (state) => ({ ...state, document: { ...state.document, status: 'redacting' } }) });
+      mount({ finish, elements: [box('a')], patch: (state) => ({ ...state, save: { at: 'making' } }) });
       expect(downloadButton().disabled).toBe(true);
       expect(downloadButton().title).toBe('Download the redacted PDF');
     });
@@ -244,7 +244,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
       expect(shareButton().disabled).toBe(true);
       expect(shareButton().title).toBe('Draw a box or delete something first');
       act(() => render(null, root));
-      mount({ exp: makeExp({ canSharePdf: true }), elements: [box('a')], patch: (state) => ({ ...state, document: { ...state.document, status: 'redacting' } }) });
+      mount({ exp: makeExp({ canSharePdf: true }), elements: [box('a')], patch: (state) => ({ ...state, save: { at: 'making' } }) });
       expect(shareButton().disabled).toBe(true);
     });
 
@@ -520,7 +520,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
 
       mount({
         exp: makeExp({ handoffBusy: true }), finish: saved(),
-        patch: (state) => ({ ...state, finish: { ...state.finish, handoffFailed: true } }),
+        patch: (state) => ({ ...state, handoffFailed: true }),
       });
       expect(handoff('Compress it').disabled).toBe(true);
       expect(root.querySelector('[data-redact-done-strip]')!.textContent).toContain(t.handoffFailed);

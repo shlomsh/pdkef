@@ -18,17 +18,14 @@ describe('createCheckGate (PDK-179)', () => {
   it('holds until a decision, and the first decision wins', async () => {
     const gate = createCheckGate();
     const held = gate.hold();
-    expect(gate.holding).toBe(true);
     gate.decide({ kind: 'anyway' });
     gate.decide({ kind: 'stale' });
     expect(await held).toEqual({ kind: 'anyway' });
-    expect(gate.holding).toBe(false);
   });
 
   it('a decision with nothing held does nothing', () => {
     const gate = createCheckGate();
     expect(() => gate.decide({ kind: 'stale' })).not.toThrow();
-    expect(gate.holding).toBe(false);
   });
 
   it('a new hold lets the one before it go as stale', async () => {

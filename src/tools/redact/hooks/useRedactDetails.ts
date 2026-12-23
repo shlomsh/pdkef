@@ -6,13 +6,14 @@ import { checkBoxesFromElements } from '../lib/check/checkBoxes.ts';
 import { removedMessage } from '../lib/check/checkCopy.ts';
 import { deletedTerms } from '../lib/check/deletedTerms.ts';
 import type { SavedPlace } from '../lib/check/types.ts';
-import type { CheckGate } from '../lib/checkGate.ts';
+import type { CheckGate, ExportResult } from '../lib/checkGate.ts';
 import { cameOutWrong, holdReasons, type Uncounted } from '../lib/checkHold.ts';
 import { planFix } from '../lib/planFix.ts';
 import type { UseDeleteToolResult } from './useDeleteTool.ts';
 import { describeDetails } from '../lib/details/describeDetails.ts';
 import type { DetailEdits } from '../lib/detailEdits.js';
-import { selectRemovedPlaces, type HeldAction, type RedactAction, type RedactState, type SavedExport } from '../state/redactState.ts';
+import { copyOf, type HeldAction } from '../lib/saveStep.ts';
+import { selectRemovedPlaces, type RedactAction, type RedactState } from '../state/redactState.ts';
 import { useDocumentDetails } from './details/useDocumentDetails.ts';
 import useSavedFileCheck, { traceLocale } from './useSavedFileCheck.ts';
 import type { ExportOverrides } from './useRedactExport.ts';
@@ -33,16 +34,16 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   deleteTool: Pick<UseDeleteToolResult, 'deletableObjects' | 'markedForDeletionIds' | 'markObjects'>;
   /** PDK-186: the places in plain sight that had no question before the copy was made (usePlacesLeft.ts). */
   uncounted: Uncounted;
-  handleSavePdf: (mode: 'download' | 'share', overrides?: ExportOverrides) => Promise<boolean>;
+  handleSavePdf: (mode: 'download' | 'share', overrides?: ExportOverrides) => Promise<unknown>;
   /** PDK-179: the export asks the check through this before the copy leaves the page. */
   checkGate: CheckGate;
   /** PDK-179: Fix it's export: made and checked, delivered by the export that was held. */
-  makeChecked: (overrides: ExportOverrides, heldAs: HeldAction) => Promise<SavedExport | null>;
+  makeChecked: (overrides: ExportOverrides, heldAs: HeldAction) => Promise<ExportResult>;
 }) {
   const t = useRedactMessages();
   const { elements, documentRevision } = state.edits;
   const { pdfDocument } = state.document;
-  const { exportedForHandoff } = state.finish;
+  const copy = copyOf(state.save);
   const { find, redactMatches } = findKit;
 
   // RED-17: the check of each saved export. Every page with a box is saved
@@ -62,7 +63,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     announce: setAnnouncement,
     detailEdits: state.edits.details,
     detailRows: rows,
-    saved: exportedForHandoff?.blob ?? null,
+    saved: copy?.blob ?? null,
     boxes: checkBoxes,
     deletedWords: deletedTerms(elements),
     picturePages: [...new Set(checkBoxes.map((box) => box.pageIndex))].sort((a, b) => a - b),
@@ -107,7 +108,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     outcome: check.outcome, detailsSurvived: survived, elements, skipped: state.skippedPlaces, file: deleteTool.deletableObjects, deletedIds: deleteTool.markedForDeletionIds,
   }) : null);
   /** Does the plan as one edit, then makes and checks the file again; the export that was held delivers the result. */
-  const fixHeld = (heldAs: HeldAction): Promise<SavedExport | null> => {
+  const fixHeld = (heldAs: HeldAction): Promise<ExportResult> => {
     const plan = plannedFix();
     if (!plan || (plan.matches.length === 0 && plan.places.length === 0 && plan.pieces.length === 0)) return Promise.resolve(null);
     return afterEdit(() => {
@@ -119,11 +120,10 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
 
   /** The copy the check stopped before it left the page: what for, and what Fix it can do about it. Null when none is. */
   const heldCopy = () => {
-    const { held } = state.finish;
-    if (held === null || check.status !== 'done') return null;
+    if (state.save.at !== 'held' || check.status !== 'done') return null;
     const { matches, places, pieces, otherGaps, pointAt } = plannedFix()!;
     return {
-      action: held, outcome: check.outcome, survived: savedCheck.detailsSurvived,
+      action: state.save.action, outcome: check.outcome, survived: savedCheck.detailsSurvived,
       /** The copy itself came out wrong: a warning (RedactHold), where words left somewhere are a question (useSaveAsk). */
       wrong: cameOutWrong(holdReasons(check.outcome, survived)),
       fix: { counts: { places: places.length, covers: matches.length, pieces: pieces.length }, otherGaps, pointAt },
@@ -136,7 +136,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     setDetailsOpen(false);
     if (JSON.stringify(state.edits.details) === JSON.stringify(detailsAtOpenRef.current)) return;
     const commit = () => dispatch({ type: 'DETAILS_COMMITTED' });
-    if (check.status !== 'done' || !exportedForHandoff) { commit(); return; }
+    if (check.status !== 'done' || !copy) { commit(); return; }
     return afterEdit(commit, (fresh) => fresh.handleSavePdf('download', { details: state.edits.details }));
   };
 

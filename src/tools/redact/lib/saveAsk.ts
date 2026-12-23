@@ -5,9 +5,9 @@
  */
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages, type RedactMessages } from '../messages.ts';
-import type { HeldAction } from '../state/redactState.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
 import type { Finding } from './check/types.ts';
+import type { HeldAction } from './saveStep.ts';
 
 /** Which save is waiting for the answer, and which of the two Download rows it was pressed in. */
 export interface SaveAsking {

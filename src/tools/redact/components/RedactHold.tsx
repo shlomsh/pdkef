@@ -1,7 +1,7 @@
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import styles from './RedactHold.module.css';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
-import type { HeldAction } from '../state/redactState.ts';
+import type { HeldAction } from '../lib/saveStep.ts';
 import type { RedactDetails } from '../hooks/useRedactDetails.ts';
 import type useRedactExport from '../hooks/useRedactExport.ts';
 import { holdLines, pointAtLines } from '../lib/checkHold.ts';

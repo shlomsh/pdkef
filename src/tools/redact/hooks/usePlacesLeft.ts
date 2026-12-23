@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'preact/hooks';
 import { placeLookup, placesLeft, type PlaceLookup } from '../lib/placesLeft.ts';
 import type { Uncounted } from '../lib/checkHold.ts';
+import { copyOf, isSaving } from '../lib/saveStep.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
 import type { RedactFind } from './useRedactFind.ts';
@@ -43,7 +44,7 @@ export default function usePlacesLeft({ state, dispatch, editing, findKit: { fin
   const next = open?.[0];
   // Words read only once the copy was being made were not told about in time.
   const uncounted = useRef<Uncounted>('all');
-  if (state.document.status !== 'redacting' && state.finish.exportedForHandoff === null) uncounted.current = found?.uncounted ?? 'all';
+  if (!isSaving(state.save) && copyOf(state.save) === null) uncounted.current = found?.uncounted ?? 'all';
   return {
     uncounted: uncounted.current,
     left: open && next ? {

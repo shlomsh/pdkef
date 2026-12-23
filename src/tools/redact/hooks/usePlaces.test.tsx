@@ -164,7 +164,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
 
     const uncounted = () => m.editor().placesLeft.uncounted;
     const keepCopy = () => {
-      m.dispatch({ type: 'EXPORT_SAVED', saved: { blob: new Blob(['copy']), name: 'redacted_doc.pdf' } });
+      m.dispatch({ type: 'EXPORT_MADE', copy: { blob: new Blob(['copy']), name: 'redacted_doc.pdf' } });
       m.dispatch({ type: 'EXPORT_DELIVERED', announcement: '' });
     };
 
@@ -178,7 +178,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       keepCopy();
       expect(uncounted()).toBe('all');
       expect(left()?.count).toBe(2);
-      m.dispatch({ type: 'SAVED_EXPORT_DISCARDED' });
+      m.dispatch({ type: 'EXPORT_OUTDATED', announcement: '' });
       expect(uncounted()).toEqual([]);
     });
 

@@ -32,6 +32,7 @@ import useSaveAsk from './hooks/useSaveAsk.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import { describeFile } from '#lib/text/format.js';
 import { pictureTypeOf } from './lib/pictureType.ts';
+import { isSaving } from './lib/saveStep.ts';
 import { englishRedactMessages, type RedactMessages } from './messages.ts';
 import { RedactMessagesProvider, useRedactMessages } from './state/redactMessagesContext.tsx';
 
@@ -63,7 +64,8 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   const { announcement, isPseudoFullscreen } = state.view;
   const { file, numPages, pdfDocument, status } = state.document;
   const setAnnouncement = (message: string) => dispatch({ type: 'ANNOUNCED', message });
-  useHoldUpdate(status === 'redacting'); // finishPhase 'exporting' is this same state
+  const saving = isSaving(state.save);
+  useHoldUpdate(saving);
 
   const pages = useRedactPages({ state, dispatch });
   const { workspaceRef, needsUnlock, setNeedsUnlock, isFullscreenActive, currentPage } = pages;
@@ -123,14 +125,14 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
 
       {needsUnlock && <NeedsUnlock kind={needsUnlock} file={file} bytes={fileBytesRef.current} from="redact" toolName="Redact" verb="redact" />}
 
-      {!needsUnlock && (status === 'editing' || status === 'redacting') && pdfDocument && (
+      {!needsUnlock && status === 'editing' && pdfDocument && (
         <div
-          className={`${workspaceStyles.workspace}${isPseudoFullscreen ? ` ${workspaceStyles['pseudo-fullscreen']}` : ''}${status === 'redacting' ? ` ${workspaceStyles['is-processing']}` : ''}`}
+          className={`${workspaceStyles.workspace}${isPseudoFullscreen ? ` ${workspaceStyles['pseudo-fullscreen']}` : ''}${saving ? ` ${workspaceStyles['is-processing']}` : ''}`}
           ref={workspaceRef}
           data-workspace
-          data-processing={status === 'redacting' || undefined}
+          data-processing={saving || undefined}
           data-pseudo-fullscreen={isPseudoFullscreen || undefined}
-          aria-busy={status === 'redacting'}
+          aria-busy={saving}
           data-redact-workspace-ready={numPages > 0 && pages.pageSizesPt.length === numPages ? 'true' : 'false'}
         >
           <RedactWorkspaceToolbar

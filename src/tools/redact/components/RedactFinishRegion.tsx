@@ -28,7 +28,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
 }) {
   const t = useRedactMessages();
   const { rows } = details;
-  const { errorDetail } = state.document;
+  const { save } = state;
   // PDK-171: the percent lives outside the reducer; only this region re-renders on it.
   const facts = { ...finish.finishFacts, progress: useExportProgress(exp.progress) };
   return (
@@ -47,7 +47,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
         onShare={exp.handleSharePdf}
         onHandoff={first({ action: 'handoff', at: 'page' }, (tool: RedactHandoffTarget) => void exp.requestHandoff(tool) /* reason: requestHandoff catches its own failure and shows the hand-off error */)}
         handoffBusy={exp.handoffBusy}
-        handoffFailed={state.finish.handoffFailed}
+        handoffFailed={state.handoffFailed}
         picture={exp.picture}
         rating={rating}
         hold={hold}
@@ -55,13 +55,13 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
       >
         {/* Export error - recoverable, so it renders alongside the still-mounted
             workspace instead of replacing it (see handleSavePdf's catch). */}
-        {errorDetail && (
+        {save.at === 'failed' && save.detail && (
           <ErrorMessage title={t.downloadStopped} fullWidth>
-            {errorDetail}
+            {save.detail}
           </ErrorMessage>
         )}
       </RedactFinish>
-      <RedactPicturesDialog open={state.finish.picturesOffer !== null} onConfirm={exp.acceptPictures} onCancel={exp.declinePictures} />
+      <RedactPicturesDialog open={save.at === 'pictures'} onConfirm={exp.acceptPictures} onCancel={exp.declinePictures} />
     </>
   );
 }
