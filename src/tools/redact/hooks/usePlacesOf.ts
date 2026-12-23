@@ -5,11 +5,13 @@ import { overlapShare } from '../lib/deleteMarquee.ts';
 import { deletedPlaces, phrasePlaces } from '../lib/find/deletedPlaces.ts';
 import { termFinder } from '../lib/find/finders.ts';
 import { coveredMatchIds } from '../lib/find/findMatches.ts';
-import { otherPlaces, overlaps } from '../lib/find/otherPlaces.ts';
+import { otherPlaces, overlaps, type PlacesAround } from '../lib/find/otherPlaces.ts';
+import { picturePlaces } from '../lib/find/picturePlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import { isDeleteElement, type RedactBoxElement, type RedactElement } from '../lib/redactElements.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import usePictures from './usePictures.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
 import type { RedactFind } from './useRedactFind.ts';
 
@@ -34,6 +36,9 @@ interface PlacesOf {
 
 export const isBox = (el: RedactElement): el is RedactBoxElement => el.type === 'blackout' || el.type === 'blur' || el.type === 'whiteout';
 
+/** A picture is covered when no more than a hairline of its edge shows. */
+const HIDDEN = 0.98;
+
 /** The drawn box's own look. A Whiteout that follows its page takes each other page's colour, not the first one's (unreadColour.ts). */
 function styleElsewhere(mark: RedactBoxElement): CoverStyle | undefined {
   const style = coverStyleOf(mark);
@@ -47,13 +52,19 @@ function without<T extends { places: FindMatch[]; ownId: string }>(found: T | nu
   return places.length > 1 && places.some(({ id }) => id === found.ownId) ? { ...found, places } : null;
 }
 
-/** Null when what the mark `markId` is over is nowhere else, or the pages are still being read. */
-export default function usePlacesOf({ markId, state, editing, findKit: { find: { pages, measure }, redactMatches } }: {
+/** Reading a longer file takes long enough that the note would come after the person has moved on. One Find has read already is ready at once. */
+export const MAX_PAGES = 50;
+/** Reading the pictures loads the whole file a second time while it works, which a phone has no room for in a big one. */
+const MAX_PICTURE_BYTES = 20 * 1024 * 1024;
+
+/** `found` is null when what the mark `markId` is over is nowhere else, or, while `reading`, not known yet. */
+export default function usePlacesOf({ markId, state, fileBytes, editing, findKit: { find: { pages, measure }, redactMatches } }: {
   markId: string | null;
   state: RedactState;
+  fileBytes: ArrayBuffer | null;
   editing: Pick<RedactEditing, 'deleteTool'>;
   findKit: RedactFind;
-}): PlacesOf | null {
+}): { found: PlacesOf | null; reading: boolean } {
   const t = useRedactMessages();
   const { elements, history } = state.edits;
   const { deletableObjects, markedForDeletionIds, markObjects } = editing.deleteTool;
@@ -61,18 +72,24 @@ export default function usePlacesOf({ markId, state, editing, findKit: { find: {
   const box = mark && isBox(mark) ? mark : undefined;
   const deletion = mark && isDeleteElement(mark) ? mark : undefined;
 
+  const text = useMemo(() => (box && pages ? otherPlaces(box, pages, measure) : null), [box, pages, measure]);
+  // With no words to look for, it may be a logo. The same words go first: a letterhead's cover takes its logo along.
+  const { file, numPages } = state.document;
+  const askPictures = box !== undefined && pages !== null && !text && fileBytes !== null && numPages > 1 && numPages <= MAX_PAGES && fileBytes.byteLength <= MAX_PICTURE_BYTES;
+  const pictures = usePictures(file, fileBytes, askPictures);
+  const picture = useMemo(() => (askPictures && box && pages && pictures ? picturePlaces(box, pictures, pages) : null), [askPictures, box, pages, pictures]);
   const found = useMemo(() => {
-    if (!box || !pages) return null;
     const deleted = elements.filter(isDeleteElement);
-    const other = otherPlaces(box, pages, measure);
-    return without(other, (place) => place.boxes.every((part) => (
+    return without<PlacesAround>(text ?? picture, (place) => place.boxes.every((part) => (
       deleted.reduce((sum, el) => sum + (el.pageIndex === place.pageIndex ? overlapShare(part, el) : 0), 0) >= 0.5
     )));
-  }, [box, pages, elements, measure]);
-  const coveredIds = useMemo(
-    () => (found && pages ? coveredMatchIds(pages, termFinder(found.phrase), elements.filter(isBox), measure) : new Set<string>()),
-    [found, pages, elements, measure],
-  );
+  }, [text, picture, elements]);
+  const coveredIds = useMemo((): ReadonlySet<string> => {
+    const boxes = elements.filter(isBox);
+    if (text && pages) return coveredMatchIds(pages, termFinder(text.phrase), boxes, measure);
+    const hidden = ({ pageIndex, boxes: [rect] }: FindMatch) => boxes.some((el) => el.pageIndex === pageIndex && overlapShare(rect!, el) >= HIDDEN);
+    return new Set((picture?.places ?? []).filter(hidden).map(({ id }) => id));
+  }, [text, picture, pages, elements, measure]);
 
   // Dragging across several pieces is one deletion, and one phrase.
   const step = deletion && history.past.find((entry) => entry.operation === 'add' && entry.elements.some(({ element }) => element.id === deletion.id));
@@ -94,7 +111,7 @@ export default function usePlacesOf({ markId, state, editing, findKit: { find: {
   if (left) {
     const { places, ownId, everyPage, pieces, going, alone } = left;
     const waiting = (place: FindMatch) => pieces.get(place.id)!.filter(({ id }) => !markedForDeletionIds.has(id));
-    return {
+    return { reading: false, found: {
       places, ownId, everyPage, alone,
       doneIds: new Set(places.filter((place) => place.id === ownId || waiting(place).length === 0).map(({ id }) => id)),
       tool: t.toolCopy.delete.button,
@@ -105,11 +122,11 @@ export default function usePlacesOf({ markId, state, editing, findKit: { find: {
         recordAction('delete_mark');
         return null;
       },
-    };
+    } };
   }
-  if (!found || !box) return null;
+  if (!found || !box) return { reading: markId !== null && (pages === null || (askPictures && pictures === null)), found: null };
   const { places, ownId, everyPage } = found;
-  return {
+  return { reading: false, found: {
     places, ownId, everyPage,
     doneIds: coveredIds,
     tool: t.toolCopy[box.type].button,
@@ -119,5 +136,5 @@ export default function usePlacesOf({ markId, state, editing, findKit: { find: {
       const made = redactMatches(chosen, () => styleElsewhere(box), { undoChip: false });
       return chosen.length === 1 ? made[0] ?? null : null;
     },
-  };
+  } };
 }

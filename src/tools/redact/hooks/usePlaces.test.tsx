@@ -30,7 +30,10 @@ const panel = await open([{ lines: ['Dana Example', 'Room 4', 'Dana Example'], p
 // Each line is a piece of its own in the file, which is what Delete takes out.
 const pieces = await open([{ lines: ['Dana Example', 'Room 4'] }, { lines: ['Nothing here', 'Dana Example'] }, { lines: ['Seen by Dana Example'] }]);
 const cells = await open([{ lines: ['Dana Example'] }, { lines: ['Dana Example'] }, { lines: ['', 'Dana Example'] }]);
-afterAll(() => Promise.all([letter, plain, twice, tinted, panel, pieces, cells].map(({ task }) => task.destroy())));
+const LOGO = { left: 4, top: 4, width: 20, height: 20, which: 0 };
+const logos = await open([{ lines: ['', 'First'], pictures: [LOGO] }, { lines: ['', 'Second'], pictures: [{ ...LOGO, top: 60 }] }, { lines: ['', 'Third'], pictures: [LOGO, { ...LOGO, left: 60, which: 1 }] }]);
+const letterhead = await open([1, 2, 3].map(() => ({ pictures: [LOGO] })));
+afterAll(() => Promise.all([logos, letterhead, letter, plain, twice, tinted, panel, pieces, cells].map(({ task }) => task.destroy())));
 
 describe('PDK-227: the note about the same words elsewhere', () => {
   let m: MountedRedactEditor;
@@ -372,6 +375,56 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     await drawAndRead();
     act(() => { note()!.querySelector('span')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     expect(words()).toBe('Also on pages 2 and 3');
+  });
+
+  describe('over a picture', () => {
+    const overLogo = { left: 3, top: 3, width: 22, height: 22 };
+    const cover = async (file: typeof logos, type: 'blackout' | 'whiteout' = 'blackout', box = overLogo) => {
+      mount(file);
+      act(() => m.editor().editing.commitDrawn(0, type, box));
+      await vi.waitFor(async () => { await act(async () => {}); expect(m.editor().findKit.find.pages).not.toBeNull(); });
+    };
+    const isSaid = (text: string) => vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe(text); });
+
+    it('says where else the same picture is, and covers it there', async () => {
+      await cover(logos, 'whiteout');
+      await isSaid('Also on pages 2 and 3');
+      expect(note()!.querySelector('[data-places-action="coverAll"]')!.textContent).toBe('Whiteout both');
+      press('show');
+      expect(words()).toBe('2 of 3');
+      expect(markedOn()).toEqual([1]);
+      press('cover');
+      expect(words()).toBe('2 of 3, covered');
+      expect(boxes()[1]).toMatchObject({ type: 'whiteout', pageIndex: 1 });
+      expect(boxes()[1]!.top).toBeCloseTo(60, 0);
+      press('next');
+      press('cover');
+      expect(words()).toBe('All 3 covered');
+    });
+
+    it('copies the box to every page where it is a letterhead', async () => {
+      await cover(letterhead);
+      await isSaid('On every page, in the same spot');
+      press('repeat');
+      expect(words()).toBe('All 3 covered');
+      expect(boxes().map((box) => box.pageIndex)).toEqual([0, 1, 2]);
+    });
+
+    it('goes when the box is over nothing', async () => {
+      await cover(logos, 'blackout', { left: 60, top: 3, width: 22, height: 22 });
+      await vi.waitFor(async () => { await act(async () => {}); expect(m.state().places).toBeNull(); });
+    });
+
+    it('leaves out a picture that was deleted', async () => {
+      await cover(logos);
+      await isSaid('Also on pages 2 and 3');
+      act(() => m.editor().arming.setTool('delete'));
+      const objects = () => m.editor().editing.deleteTool.deletableObjects;
+      await vi.waitFor(async () => { await act(async () => {}); expect(objects()).not.toHaveLength(0); });
+      act(() => m.editor().editing.deleteTool.markObject(objects().find(({ kind, pageIndex }) => kind === 'image' && pageIndex === 1)!));
+      m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+      expect(words()).toBe('1 of 2, covered');
+    });
   });
 
   describe('after a deletion', () => {

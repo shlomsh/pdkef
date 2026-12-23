@@ -32,7 +32,7 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
     samplePage: pages.samplePage, arming, onDrawn,
   });
   const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
-  const places = usePlaces({ state, dispatch, setAnnouncement, editing, findKit });
+  const places = usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit });
 
   const resetForNewFile = () => {
     editing.deleteTool.clearLifts();

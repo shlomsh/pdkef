@@ -7,12 +7,9 @@ import { isSettled, nextStop, waitingPlaces, type WalkedPlaces } from '../lib/pl
 import type { RedactElement } from '../lib/redactElements.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
-import usePlacesOf, { isBox } from './usePlacesOf.ts';
+import usePlacesOf, { MAX_PAGES, isBox } from './usePlacesOf.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
 import type { RedactFind } from './useRedactFind.ts';
-
-/** Reading a longer file takes long enough that the note would come after the person has moved on. One Find has read already is ready at once. */
-const MAX_PAGES = 50;
 
 /** The words the note is asking about and, after a deletion, everything that would go with them. */
 export type MarkedPlace = Pick<FindMatch, 'pageIndex' | 'boxes'> & { going: PercentBox[] };
@@ -63,10 +60,11 @@ function anchorOf(place: FindMatch, over: readonly PercentBox[]): PlacesNoteStat
  * and picked up again at any box over words that are in more than one place. After a deletion it is the same note, about the
  * same phrase to delete (usePlacesOf.ts). Advice only (placesWalk.ts says what ends it).
  */
-export default function usePlaces({ state, dispatch, setAnnouncement, editing, findKit }: {
+export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
+  fileBytes: ArrayBuffer | null;
   editing: Pick<RedactEditing, 'repeatOnEveryPage' | 'undoLast' | 'deleteTool'>;
   findKit: RedactFind;
 }): PlacesNoteState | null {
@@ -76,7 +74,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, editing, f
   const { find } = findKit;
 
   const mark = walk ? elements.find((el) => el.id === walk.markId) : undefined;
-  const found = usePlacesOf({ markId: walk?.markId ?? null, state, editing, findKit });
+  const { found, reading } = usePlacesOf({ markId: walk?.markId ?? null, state, fileBytes, editing, findKit });
 
   const here = walk?.currentId ?? found?.ownId;
   const place = found?.places.find(({ id }) => id === here);
@@ -86,7 +84,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, editing, f
   );
   // Find is the other way to do the same thing; with it open there is one list of matches, not two. The box can also have
   // been moved off its words, or be over words that are nowhere else.
-  const over = walk !== null && (find.open || !mark || (find.pages !== null && !found));
+  const over = walk !== null && (find.open || !mark || (!reading && !found));
   // Another box was picked: the note goes on from there.
   const pickedId = !over && found !== null && selected !== undefined && !isHere(selected) ? selected.id : null;
   const walked: WalkedPlaces | null = walk && found ? { places: found.places, ownId: found.ownId, coveredIds: found.doneIds, walk } : null;

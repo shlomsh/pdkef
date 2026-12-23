@@ -4,11 +4,13 @@
  */
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from './realPdfjs.ts';
-import { PDFDocument, StandardFonts, TextRenderingMode, rgb, setTextRenderingMode } from '@cantoo/pdf-lib';
+import { PDFDocument, type PDFImage, StandardFonts, TextRenderingMode, rgb, setTextRenderingMode } from '@cantoo/pdf-lib';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 /** A box in page percent, as the Redact check takes them (structurally its PercentBox). */
 type PercentBox = { left: number; top: number; width: number; height: number };
+
+const ONE_PIXEL = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 export const PAGE_WIDTH = 400;
 export const PAGE_HEIGHT = 200;
@@ -24,6 +26,8 @@ export interface PageSpec {
   paper?: [number, number, number];
   /** Coloured panels behind the text, 0 to 1 each. */
   panels?: (PercentBox & { color: [number, number, number] })[];
+  /** Images; the same `which` is one picture the file holds once and draws again. */
+  pictures?: (PercentBox & { which: number })[];
   /** Text a reader cannot see: white on the white page, or shown with the invisible render mode. */
   unseen?: 'white' | 'invisible';
 }
@@ -38,6 +42,10 @@ export async function buildPdf(pages: PageSpec[], options: { title?: string; use
   const doc = await PDFDocument.create({ updateMetadata: false });
   if (options.title) doc.setTitle(options.title);
   const font = await doc.embedFont(StandardFonts.Helvetica);
+  const pictures = new Map<number, PDFImage>();
+  for (const { which } of pages.flatMap((spec) => spec.pictures ?? [])) {
+    if (!pictures.has(which)) pictures.set(which, await doc.embedPng(ONE_PIXEL));
+  }
   for (const spec of pages) {
     const page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     if (spec.unseen === 'invisible') page.pushOperators(setTextRenderingMode(TextRenderingMode.Invisible));
@@ -46,6 +54,11 @@ export async function buildPdf(pages: PageSpec[], options: { title?: string; use
       page.drawRectangle({
         x: (left / 100) * PAGE_WIDTH, y: PAGE_HEIGHT * (1 - (top + height) / 100),
         width: (width / 100) * PAGE_WIDTH, height: (height / 100) * PAGE_HEIGHT, color: rgb(...fill),
+      });
+    }
+    for (const { left, top, width, height, which } of spec.pictures ?? []) {
+      page.drawImage(pictures.get(which)!, {
+        x: (left / 100) * PAGE_WIDTH, y: PAGE_HEIGHT * (1 - (top + height) / 100), width: (width / 100) * PAGE_WIDTH, height: (height / 100) * PAGE_HEIGHT,
       });
     }
     const color = spec.unseen === 'white' ? rgb(1, 1, 1) : rgb(0, 0, 0);
