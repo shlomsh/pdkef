@@ -228,7 +228,7 @@ export const WIDEN_RULES = [
     id: 'hero-demo-css-text-read',
     reason: 'read via fs.readFileSync for a text assertion; nothing imports this CSS Module in production',
     match: (f) => f === 'public/hero-demo-noscript.css' || f === 'src/components/HeroDemo/HeroDemo.module.css',
-    tests: ['src/components/HeroDemo/heroDemoStageDefaults.test.js'],
+    tests: ['src/components/HeroDemo/heroDemoStageDefaults.test.js', 'src/components/HeroDemo/signatures.test.ts'],
   },
   {
     id: 'e2e-projects-guard',
