@@ -219,6 +219,46 @@ describe('extractPageObjects', () => {
   });
 });
 
+describe('extractPageObjects: the box Delete outlines', () => {
+  /** A TrueType font whose A is 500 wide, with `Descent` as given. */
+  const plainFont = (Descent) => (document) => ({
+    F: document.context.obj({
+      Type: 'Font', Subtype: 'TrueType', BaseFont: 'Some', FirstChar: 65, Widths: [PDFNumber.of(500)],
+      FontDescriptor: document.context.register(document.context.obj({ Type: 'FontDescriptor', Ascent: 800, Descent })),
+    }),
+  });
+
+  it('measures a line by its own letter spacing, not by one an earlier q ... Q set (Word squeezes a page number this way)', async () => {
+    const page = await pageWith(
+      'q BT /F 10 Tf -2 Tc 1 0 0 1 10 20 Tm (AA) Tj ET Q q BT /F 10 Tf 1 0 0 1 100 200 Tm (AAAA) Tj ET Q',
+      plainFont(-200),
+    );
+    const { objects } = extractPageObjects(page, 0);
+    expect(objects.map(({ bbox }) => rounded(bbox))).toEqual([
+      { x: 10, y: 18, width: 8, height: 10 },
+      { x: 100, y: 198, width: 20, height: 10 },
+    ]);
+    // What stands in for the deleted words moves the cursor by exactly their width.
+    expect(objects[1].replacement).toBe('[-2000] TJ');
+  });
+
+  it('brings back every text setting Q restores, and leaves them alone when a Q has no q', async () => {
+    const page = await pageWith(
+      'BT /F 10 Tf ET q BT 20 Tf 3 Tc 50 Tz 4 Ts ET Q BT 1 0 0 1 100 200 Tm (AA) Tj ET Q BT 1 0 0 1 100 300 Tm (AA) Tj ET',
+      plainFont(-200),
+    );
+    expect(extractPageObjects(page, 0).objects.map(({ bbox }) => rounded(bbox))).toEqual([
+      { x: 100, y: 198, width: 10, height: 10 },
+      { x: 100, y: 298, width: 10, height: 10 },
+    ]);
+  });
+
+  it('reaches below the baseline when a file writes its Descent without the minus (Chrome and Google Docs do)', async () => {
+    const page = await pageWith('BT /F 10 Tf 1 0 0 1 100 200 Tm (AA) Tj ET', plainFont(200));
+    expect(rounded(extractPageObjects(page, 0).objects[0].bbox)).toEqual({ x: 100, y: 198, width: 10, height: 10 });
+  });
+});
+
 describe('PDkef marks (RED-55)', () => {
   it('reports one mark for a PDkef sequence, absorbing the text inside its own BDC', async () => {
     const page = await pageWith(

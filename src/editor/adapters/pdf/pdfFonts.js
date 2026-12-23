@@ -342,7 +342,8 @@ function readFont(context, fontDict) {
     isZapfDingbats: /ZapfDingbats/i.test(baseFont),
     symbolFamily: symbolFontFamily(baseFont),
     ascent: ascent !== undefined && Number.isFinite(ascent) ? ascent / 1000 : FALLBACK_ASCENT,
-    descent: descent !== undefined && Number.isFinite(descent) ? descent / 1000 : FALLBACK_DESCENT,
+    // Below the baseline whichever sign it carries: Chrome and Google Docs write it without the minus.
+    descent: descent !== undefined && Number.isFinite(descent) ? -Math.abs(descent) / 1000 : FALLBACK_DESCENT,
   };
 }
 
