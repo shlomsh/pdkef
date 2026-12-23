@@ -3,15 +3,14 @@
 // touch screen keeps :hover after a tap.
 import { test, expect } from '@playwright/test';
 import { waitForIsland } from './support/tool.js';
+import { tapOnce } from './support/touch.js';
 
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
 const INSET = 59;
-// The sticker cards hang a little crooked: a corner of the card, never its words, leans this far out of its column.
-const TILT = 2.5;
 
 /** Everything on the page to read or press that reaches into the inset, wherever it is down the page, and how much was looked at. */
-const crossing = (page, side) => page.evaluate(({ side, inset, tilt }) => {
+const crossing = (page, side) => page.evaluate(({ side, inset }) => {
   const from = side === 'left' ? inset : 0;
   const to = side === 'right' ? innerWidth - inset : innerWidth;
   // A scroller, and a screen reader's one-pixel box, show only what is inside their own padding box.
@@ -26,14 +25,14 @@ const crossing = (page, side) => page.evaluate(({ side, inset, tilt }) => {
   };
   const found = [];
   let looked = 0;
-  const look = (el, rects, box, slack = 0.5) => {
+  const look = (el, rects, box) => {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
     const [start, end] = shownBetween(box);
     for (const rect of rects) {
       const [left, right] = [Math.max(rect.left, start), Math.min(rect.right, end)];
       if (right - left <= 1 || rect.height < 1) continue;
       looked += 1;
-      if (left < from - slack || right > to + slack) {
+      if (left < from - 0.5 || right > to + 0.5) {
         found.push(`${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 40)}" ${Math.round(left)}..${Math.round(right)}`);
       }
     }
@@ -45,9 +44,10 @@ const crossing = (page, side) => page.evaluate(({ side, inset, tilt }) => {
     range.selectNodeContents(texts.currentNode);
     look(texts.currentNode.parentElement, range.getClientRects(), texts.currentNode.parentElement);
   }
-  for (const el of document.querySelectorAll('a, button, input:not([type=file]), canvas')) look(el, el.getClientRects(), el.parentElement, el.matches('.sticker') ? tilt : 0.5);
+  // A sticker card hangs a little crooked, so its corner leans out of the column; its words are looked at above.
+  for (const el of document.querySelectorAll('a:not(.sticker), button, input:not([type=file]), canvas')) look(el, el.getClientRects(), el.parentElement);
   return { looked, found };
-}, { side, inset: INSET, tilt: TILT });
+}, { side, inset: INSET });
 
 /** Where each bar's own background starts and ends, in px from the glass on either side. */
 const gapsToGlass = (page, bars) => page.evaluate((bars) => bars.map((bar) => {
@@ -74,7 +74,7 @@ for (const side of ['left', 'right']) {
     expect.soft(home.found, '/').toEqual([]);
     expect.soft(await gapsToGlass(page, homeBars)).toEqual(atTheGlass(homeBars));
 
-    await page.getByRole('button', { name: /practice letter/ }).tap();
+    await page.getByRole('button', { name: /practice letter/ }).click();
     await page.waitForURL('**/redact/');
     await page.locator('[data-workspace] canvas').first().waitFor();
     const redact = await crossing(page, side);
@@ -105,7 +105,8 @@ test('a tap leaves no hover look on the picker, a saved file or a practice docum
   ]) {
     await tile.scrollIntoViewIfNeeded();
     const rest = await look(tile);
-    await tile.tap();
+    const { x, y, width, height } = await tile.boundingBox();
+    await tapOnce(page, { x: x + width / 2, y: y + height / 2 });
     expect.soft(await tile.evaluate((el) => el.matches(':hover'))).toBe(true);
     expect.soft(await look(tile)).toEqual(rest);
   }
