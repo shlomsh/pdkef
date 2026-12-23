@@ -20,6 +20,7 @@ import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import HistoryButtons from '#shell/HistoryButtons.tsx';
 import pdfToolStyles from '#shell/PdfTool.module.css';
+import PageBulkRow from '#shell/pageWorkspace/PageBulkRow.tsx';
 import FinishRow from '#shell/pageWorkspace/FinishRow.tsx';
 import SkippedFilesNote from '#shell/pageWorkspace/SkippedFilesNote.tsx';
 import ReplaceFileLine from '#shell/pageWorkspace/ReplaceFileLine.tsx';
@@ -35,7 +36,6 @@ import OptionRow, { type Option } from '#shell/pageWorkspace/OptionRow.tsx';
 import PageRangeField from '#shell/pageWorkspace/PageRangeField.tsx';
 import { buildSplit, type SplitMode } from './lib/splitOutput.ts';
 import SplitHeading from './components/SplitHeading.tsx';
-import SplitBulkRow from './components/SplitBulkRow.tsx';
 import { outputBaseName, extractedTitle } from './lib/split.js';
 
 
@@ -179,7 +179,7 @@ export default withIslandBoundary(function PdfSplitTool({
     ]
     : [];
 
-  const bulkRow = <SplitBulkRow onIncludeAll={onIncludeAll} onSkipAll={onSkipAll} onInvert={onInvert} messages={t} />;
+  const bulkRow = <PageBulkRow onIncludeAll={onIncludeAll} onSkipAll={onSkipAll} onInvert={onInvert} messages={t} />;
 
   // The phone row shares its line with the bulk buttons, so it takes the shell's short label.
   const replaceRow = (requestReplace: () => void) => (

@@ -18,6 +18,7 @@ import ErrorMessage from '#shell/ErrorMessage.tsx';
 import HistoryButtons from '#shell/HistoryButtons.tsx';
 import OutputName from '#shell/OutputName.tsx';
 import pdfToolStyles from '#shell/PdfTool.module.css';
+import PageBulkRow from '#shell/pageWorkspace/PageBulkRow.tsx';
 import FinishRow from '#shell/pageWorkspace/FinishRow.tsx';
 import SkippedFilesNote from '#shell/pageWorkspace/SkippedFilesNote.tsx';
 import ReplaceFileLine from '#shell/pageWorkspace/ReplaceFileLine.tsx';
@@ -139,13 +140,7 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
     { tool: 'sign' as HandoffTool, label: t.handoffSign, Icon: FileSignature },
   ];
 
-  const bulkRow = (
-    <div class={workspaceStyles['quiet-row']}>
-      <button type="button" class={workspaceStyles['quiet-button']} onClick={onIncludeAll}>{t.includeAll}</button>
-      <button type="button" class={workspaceStyles['quiet-button']} onClick={onSkipAll}>{t.skipAll}</button>
-      <button type="button" class={workspaceStyles['quiet-button']} onClick={onInvert}>{t.invertPages}</button>
-    </div>
-  );
+  const bulkRow = <PageBulkRow onIncludeAll={onIncludeAll} onSkipAll={onSkipAll} onInvert={onInvert} messages={t} />;
 
   const replaceRow = (requestReplace: () => void) => (
     <div class={workspaceStyles['quiet-row']}>

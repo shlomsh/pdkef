@@ -1,15 +1,15 @@
-import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
-import type { SplitMessages } from '../messages';
+import { workspaceStyles } from './PageWorkspace.tsx';
+import type { PageToolMessages } from './pageToolMessages.ts';
 
-interface SplitBulkRowProps {
+interface PageBulkRowProps {
   onIncludeAll: () => void;
   onSkipAll: () => void;
   onInvert: () => void;
-  messages: SplitMessages;
+  messages: Pick<PageToolMessages, 'includeAll' | 'skipAll'> & { invertPages: string };
 }
 
 /** Include all, skip all and invert: the quiet row of bulk page actions. */
-export default function SplitBulkRow({ onIncludeAll, onSkipAll, onInvert, messages: t }: SplitBulkRowProps) {
+export default function PageBulkRow({ onIncludeAll, onSkipAll, onInvert, messages: t }: PageBulkRowProps) {
   return (
     <div class={workspaceStyles['quiet-row']}>
       <button type="button" class={workspaceStyles['quiet-button']} onClick={onIncludeAll}>{t.includeAll}</button>

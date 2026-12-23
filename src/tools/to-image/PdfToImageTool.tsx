@@ -16,6 +16,7 @@ import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import HistoryButtons from '#shell/HistoryButtons.tsx';
 import pdfToolStyles from '#shell/PdfTool.module.css';
+import PageBulkRow from '#shell/pageWorkspace/PageBulkRow.tsx';
 import FinishRow from '#shell/pageWorkspace/FinishRow.tsx';
 import SkippedFilesNote from '#shell/pageWorkspace/SkippedFilesNote.tsx';
 import ReplaceFileLine from '#shell/pageWorkspace/ReplaceFileLine.tsx';
@@ -163,13 +164,7 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
     };
   };
 
-  const bulkRow = singlePage ? null : (
-    <div class={workspaceStyles['quiet-row']}>
-      <button type="button" class={workspaceStyles['quiet-button']} onClick={onIncludeAll}>{t.includeAll}</button>
-      <button type="button" class={workspaceStyles['quiet-button']} onClick={onSkipAll}>{t.skipAll}</button>
-      <button type="button" class={workspaceStyles['quiet-button']} onClick={onInvert}>{t.invertPages}</button>
-    </div>
-  );
+  const bulkRow = singlePage ? null : <PageBulkRow onIncludeAll={onIncludeAll} onSkipAll={onSkipAll} onInvert={onInvert} messages={t} />;
 
   // The phone row shares its line with the bulk buttons, so it takes the shell's short label.
   const replaceRow = (requestReplace: () => void) => (
