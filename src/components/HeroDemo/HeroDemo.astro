@@ -8,6 +8,8 @@
 import ScrollDriver from './ScrollDriver';
 import PaperSlip from './PaperSlip.astro';
 import PaperBill from './PaperBill.astro';
+// The real tool bars' icons, rendered at build time: no client directive, no script.
+import { WhiteoutIcon, BlurToolIcon, BlackoutToolIcon, EraserIcon } from '#editor-ui/toolIcons.tsx';
 import ToolGlyph from './ToolGlyph.astro';
 import PdfIcon from './PdfIcon.astro';
 import { signatureFor } from './signatures.ts';
@@ -155,7 +157,7 @@ const signature = signatureFor(locale);
                 <span class={`${styles.tool} ${styles['tool-text']}`}><ToolGlyph name="text" /><span>{t.signToolChipText}</span></span>
                 <span class={styles.tool}><ToolGlyph name="date" /><span>{t.signToolChipDate}</span></span>
                 <span class={`${styles.tool} ${styles['tool-mark']}`}><ToolGlyph name="mark" /><span>{t.signToolChipMark}</span></span>
-                <span class={styles.tool}><ToolGlyph name="whiteout" /><span>{t.signToolChipWhiteout}</span></span>
+                <span class={styles.tool}><WhiteoutIcon strokeWidth={2.5} /><span>{t.signToolChipWhiteout}</span></span>
                 <span class={`${styles.tool} ${styles['tool-sign']}`}><ToolGlyph name="sign" /><span>{t.signToolChipSign}</span></span>
               </div>
               <div class={styles['doc-body']}>
@@ -370,10 +372,10 @@ const signature = signatureFor(locale);
             <div class={`${styles.layer} ${styles['bill-layer']}`}>
               <div class={styles['panel-head']}><bdi dir={fileNameDir}>{t.blurBillFileName}</bdi></div>
               <div class={styles.toolbar}>
-                <span class={`${styles.tool} ${styles['tool-blur']}`}><ToolGlyph name="blur" /><span>{t.blurToolChipBlur}</span></span>
-                <span class={`${styles.tool} ${styles['tool-blackout']}`}><ToolGlyph name="blackout" /><span>{t.blurToolChipBlackout}</span></span>
-                <span class={`${styles.tool} ${styles['tool-whiteout']}`}><ToolGlyph name="whiteout" /><span>{t.blurToolChipWhiteout}</span></span>
-                <span class={`${styles.tool} ${styles['tool-delete']}`}><ToolGlyph name="delete" /><span>{t.blurToolChipDelete}</span></span>
+                <span class={`${styles.tool} ${styles['tool-blur']}`}><BlurToolIcon /><span>{t.blurToolChipBlur}</span></span>
+                <span class={`${styles.tool} ${styles['tool-blackout']}`}><BlackoutToolIcon /><span>{t.blurToolChipBlackout}</span></span>
+                <span class={`${styles.tool} ${styles['tool-whiteout']}`}><WhiteoutIcon /><span>{t.blurToolChipWhiteout}</span></span>
+                <span class={`${styles.tool} ${styles['tool-delete']}`}><EraserIcon /><span>{t.blurToolChipDelete}</span></span>
               </div>
               <div class={`${styles['doc-body']} ${styles['bill-body']}`}>
                 <div class={styles['doc-line']}><span>{t.blurBillAccountHolderLabel}</span><span>{t.blurBillAccountHolderValue}</span></div>
