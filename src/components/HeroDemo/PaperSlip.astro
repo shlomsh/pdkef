@@ -1,8 +1,9 @@
 ---
-/** MOCK-UP: the permission slip as a small page, blank or filled and signed. */
+/** The permission slip as a small page in the chat, blank or filled and signed. */
 import styles from './HeroDemo.module.css';
-interface Props { heading: string; signed?: boolean }
-const { heading, signed = false } = Astro.props;
+import type { Signature } from './signatures.ts';
+interface Props { heading: string; signature?: Signature }
+const { heading, signature } = Astro.props;
 const rows = [0, 1, 2, 3];
 const label = [34, 40, 46, 38];
 const value = [44, 50, 58, 40];
@@ -21,11 +22,14 @@ const value = [44, 50, 58, 40];
       <path d="M0 113.5H200"></path>
     </g>
     <g class={styles['paper-print']}><path d="M14 73H104M14 84H112"></path></g>
-    {signed && (
+    {signature && (
       <g>
         <g class={styles['paper-ink']}>{rows.map(i => <path d={`M69 ${27 + i * 11}h${value[i]}`}></path>)}</g>
         <g class={styles['paper-tick']}><path d="M2.4 73.2l1.6 1.7 3.4-4.4M2.4 84.2l1.6 1.7 3.4-4.4"></path></g>
-        <path class={styles['paper-sign']} transform="translate(56 86) scale(.62)" d="M34,16 C26,8 10,12 12,22 C13,29 22,30 28,29 C16,30 6,38 9,48 C13,58 32,54 42,42 C50,32 58,14 54,10 C49,8 44,30 45,42 C46,50 54,48 59,41 C63,34 71,31 71,37 C70,42 62,42 62,43 C62,50 72,49 78,42 C82,37 84,34 86,34 C85,40 83,46 84,47 C88,40 94,33 98,35 C101,38 96,46 101,47 C107,47 111,34 119,34 C125,35 120,46 112,46 C108,45 110,37 116,34 M122,34 C120,42 121,47 126,46 C142,40 168,34 206,24"></path>
+        <g class={styles['paper-sign']}>
+          <path d={signature.stroke}></path>
+          {signature.fill && <path class={styles['paper-sign-fill']} d={signature.fill}></path>}
+        </g>
       </g>
     )}
   </svg>

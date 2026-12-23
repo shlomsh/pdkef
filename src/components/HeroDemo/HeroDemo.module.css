@@ -273,6 +273,9 @@
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+  /* What the pages inside are sized and compacted against. */
+  container: demo-screen / size;
+  line-height: 1.4;
   background: var(--color-surface);
   border-radius: 28px;
   overflow: hidden;
@@ -310,6 +313,8 @@
 }
 
 .layers {
+  /* One type unit from the screen's own height, so a page fills whichever phone it is on. */
+  --u: clamp(11.2px, 2.45cqh, 15.5px);
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
@@ -383,32 +388,30 @@
   letter-spacing: 0.02em;
 }
 
-/* Track one (sign): chat crossfades to the form as the story reaches
-   "open", the form crossfades to the share sheet as it reaches "share",
-   then back to chat (now showing "sent") once it reaches "send". Every
-   beat that gates one of these formulas keeps rising to 1 and then holds
-   there once its own window passes (ScrollDriver clamps each beat's local
-   progress to its own [start, end] window), so each layer's visible window
-   is exactly "after the beat that reveals it, before the beat that
-   replaces it" - see ScrollDriver.tsx's TRACKS map for the windows
-   themselves. */
+/* Track one (sign): the slip is pushed in over the chat, the share sheet rises
+   over the slip, and after sending the sheet drops and the slip slides away,
+   uncovering the chat. A screen that covers or uncovers another is always
+   solid, so two are never printed over each other; each switches on or off only
+   when it is (almost) off screen. --close is the slip leaving, after the sheet
+   has started down. Exactly one layer is visible at both ends. */
 .chat-layer {
-  /* Visible before the slip is opened, and again once it has been sent back.
-     The return is deliberately front-loaded: min() takes this to full opacity
-     within the first quarter of `send`, while the share sheet above is still
-     mostly opaque, so the sheet's own fade *reveals* a chat that is already
-     fully painted. Fading both at the same rate left the pair at half each in
-     the middle, and since these layers are opaque now (see below) that read as
-     two screens blended together rather than one replacing the other. */
-  opacity: calc(1 - var(--p-open, 1) + min(1, var(--p-send, 1) * 4));
+  opacity: calc(1 - max(0, (var(--p-open, 1) - 0.98) * 50) + min(1, var(--p-send, 1) * 50));
+}
+
+.form-layer,
+.share-layer {
+  --close: clamp(0, (var(--p-send, 1) - 0.3) * 1.43, 1);
 }
 
 .form-layer {
-  opacity: calc(var(--p-open, 1) - var(--p-share, 1));
+  opacity: calc(min(1, var(--p-open, 1) * 50) - max(0, (var(--close) - 0.98) * 50));
+  transform: translateX(calc(var(--hero-dir) * ((1 - var(--p-open, 1)) + var(--close)) * 100%));
+  box-shadow: calc(var(--hero-dir) * -10px) 0 26px -14px var(--phone-shadow-color);
 }
 
 .share-layer {
-  opacity: calc(var(--p-share, 1) - var(--p-send, 1));
+  opacity: calc(min(1, var(--p-share, 1) * 50) - max(0, (var(--close) - 0.98) * 50));
+  transform: translateX(calc(var(--hero-dir) * var(--close) * 100%));
 }
 
 /* Track two (blur): the inbox is pushed back and the bill is pushed in over
@@ -503,11 +506,6 @@
   opacity: var(--p-arrive, 1);
 }
 
-.anim-send {
-  opacity: var(--p-send, 1);
-  transform: translateY(calc((1 - var(--p-send, 1)) * 10px));
-}
-
 .anim-sent {
   opacity: var(--p-sent, 1);
 }
@@ -515,12 +513,22 @@
 /* ---------- chat (story one) ---------- */
 
 .chat {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+/* The reply holds its place from the start, unseen. Once it is sent the thread
+   scrolls up by however much no longer fits. */
+.chat-thread {
+  --arrive: min(1, var(--p-sent, 1) * 1.6);
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px;
-  overflow: hidden;
+  padding-block: 14px 12px;
+  padding-inline: 14px;
+  transform: translateY(calc(var(--arrive) * min(0px, 100cqh - 100%)));
 }
 
 .bubble {
@@ -529,7 +537,7 @@
   padding-block: 10px;
   padding-inline: 12px;
   border-radius: 14px;
-  font-size: 0.8rem;
+  font-size: var(--u);
   line-height: 1.4;
   box-shadow: var(--shadow-xs);
 }
@@ -559,9 +567,24 @@
 
 .bubble-file {
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 256px;
+  max-width: 84%;
+  padding: 7px;
+  position: relative;
+}
+
+.file-row {
+  display: flex;
   align-items: center;
   gap: 8px;
-  position: relative;
+  padding-block: 8px 2px;
+  padding-inline: 4px;
+}
+
+.anim-reply {
+  opacity: var(--arrive);
 }
 
 .tap-ring {
@@ -581,19 +604,18 @@
 }
 
 .file-name {
+  font-size: 0.9em;
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
 }
 
 .file-size {
-  font-size: 0.68rem;
+  font-size: calc(var(--u) * 0.85);
   opacity: 0.75;
 }
 
 .file-status {
-  font-size: 0.68rem;
+  font-size: calc(var(--u) * 0.85);
   opacity: 0.9;
 }
 
@@ -626,31 +648,68 @@
   font-family: var(--font-mono);
 }
 
+/* The paper itself, as a small page. */
+.paper {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+
+.bubble-out .paper { border-color: transparent; }
+.paper-heading { font-size: 9px; line-height: 1.2; font-weight: 700; margin-block-end: 6px; color: var(--color-text); }
+.paper-art { display: block; width: 100%; height: auto; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.paper-print { stroke: color-mix(in srgb, var(--color-muted) 30%, var(--color-surface)); stroke-width: 3; }
+.paper-rule { stroke: var(--color-border-strong); stroke-width: 1; }
+.paper-hair { stroke: var(--color-border); stroke-width: 1; }
+.paper-ink { stroke: var(--color-text); stroke-width: 3; }
+.paper-tick { stroke: var(--color-success); stroke-width: 1.6; }
+.paper-sign { stroke: var(--color-primary); stroke-width: 3; transform: translate(56px, 86px) scale(0.62); }
+.paper-sign-fill { fill: var(--color-primary); stroke: none; }
+.paper-bar { fill: var(--color-text); stroke: none; }
+:global(html[dir="rtl"]) .paper-art { transform: scaleX(-1); }
+/* The page is mirrored for Hebrew; the pen is not. */
+:global(html[dir="rtl"]) .paper-sign { transform: translate(196px, 86px) scale(-0.62, 0.62); }
+
+.composer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 14px;
+  border-block-start: 1px solid var(--color-border);
+}
+
+.composer svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--color-muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.composer-field { flex: 1 1 auto; height: 28px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg); }
+
 /* ---------- form fields (story one) ---------- */
 
 .doc-body {
   flex: 1 1 auto;
-  padding-block: 4px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-block: 4px clamp(6px, 2.4cqh, 16px);
   overflow: hidden;
 }
 
-/* A wrapping column: a date line that does not fit under .doc-main moves to a
-   second column beside the page, outside the clip, so it shows whole or not
-   at all. */
-.slip-body {
+/* The slack between a page's parts is shared out, so nothing is cut off and
+   nothing is left half empty. */
+.doc-main {
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
-  flex-flow: column wrap;
-}
-
-.doc-main,
-.date-line {
-  width: 100%;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .doc-heading {
-  padding-block: 12px 4px;
+  padding-block: 0.3em 0;
   padding-inline: 14px;
-  font-size: 0.88rem;
+  font-size: calc(var(--u) * 1.08);
   font-weight: 700;
   color: var(--color-text);
 }
@@ -662,10 +721,10 @@
    more; the parent's own fields are the block below. */
 .trip-sentence {
   margin: 0;
-  padding-block: 8px 10px;
   padding-inline: 14px;
-  font-size: 0.82rem;
-  line-height: 1.55;
+  font-size: calc(var(--u) * 0.97);
+  line-height: 1.42;
+  text-wrap: pretty;
   color: var(--color-text);
 }
 
@@ -696,13 +755,14 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
   column-gap: 12px;
-  padding-block: 4px 9px;
+  row-gap: clamp(0px, 0.7cqh, 7px);
+  padding-block: 0 clamp(5px, 1.8cqh, 14px);
   padding-inline: 14px;
   /* Was on the last row, which is no longer a box of its own. Same line,
      same place: the four rows are one visual block, divided from the
      checkboxes below it. */
   border-block-end: 1px solid var(--color-border);
-  font-size: 0.78rem;
+  font-size: calc(var(--u) * 0.96);
 }
 
 .field-row {
@@ -711,7 +771,7 @@
 
 .field-label {
   color: var(--color-muted);
-  padding-block: 3px;
+  padding-block: 0.15em;
 }
 
 /* A printed rule, so it is drawn like one: hairline, and in the ordinary
@@ -719,19 +779,16 @@
    these read as heavy coloured bars competing with the text above them,
    which is not what a rule on a photocopied form looks like. */
 .blank-wrap {
-  position: relative;
-  height: 1.2em;
   border-block-end: 1px solid var(--color-border-strong);
 }
 
+/* In flow, so each answer shares its label's baseline. The wipe clips it and
+   never changes its box: a PDF page cannot reflow. */
 .blank-value {
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block-end: 1px;
+  display: block;
   white-space: nowrap;
-  font-size: 0.82rem;
-  font-weight: 400;
-  line-height: 1;
+  font-size: var(--u);
+  line-height: 1.2;
   color: var(--color-text);
 }
 
@@ -776,31 +833,29 @@
    or animated, same as the heading and both sentences above it. */
 .confirm-line {
   margin: 0;
-  padding-block: 6px 2px;
   padding-inline: 14px;
-  font-size: 0.78rem;
+  font-size: calc(var(--u) * 0.95);
   color: var(--color-muted);
 }
 
 .checks {
   display: flex;
   flex-direction: column;
-  padding-block: 2px;
+  gap: clamp(2px, 1.1cqh, 10px);
 }
 
 .check {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding-block: 8px;
   padding-inline: 14px;
-  font-size: 0.82rem;
+  font-size: var(--u);
 }
 
 .check-box-base {
   box-sizing: border-box;
-  width: 20px;
-  height: 20px;
+  width: calc(var(--u) * 1.5);
+  height: calc(var(--u) * 1.5);
   border-radius: 5px;
   border: 2px solid var(--color-border-strong);
   background: var(--color-surface);
@@ -854,25 +909,26 @@
 }
 
 .sig-line {
-  padding-block: 14px 16px;
+  padding-block: 0 0.3em;
   padding-inline: 14px;
   border-block-end: 2px solid var(--color-border-strong);
 }
 
 .sig-label {
   display: block;
-  font-size: 0.68rem;
+  font-size: calc(var(--u) * 0.86);
   color: var(--color-muted);
-  margin-block-end: 4px;
 }
 
 .sig {
   width: 100%;
-  height: 42px;
+  height: clamp(2.6 * var(--u), 9cqh, 5 * var(--u));
   display: block;
 }
 
-.sig path {
+/* The gap is longer than the line and the start sits past it, so no round cap
+   shows as a dot before the pen touches. */
+.sig-stroke {
   fill: none;
   stroke: var(--color-primary);
   stroke-width: 2.4;
@@ -882,13 +938,21 @@
   stroke-dashoffset: calc(1.04 - var(--p-sign, 1) * 1.04);
 }
 
+/* Lettering with outlines (Hebrew) is wiped in from the right as it is written. */
+.sig-fill {
+  fill: var(--color-primary);
+  clip-path: inset(0 0 0 calc(100% - min(1, var(--p-sign, 1) * 2) * 100%));
+}
+
 .date-line {
+  flex: none;
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding-block: 10px 4px;
+  padding-block: 0.4em 0;
   padding-inline: 14px;
-  font-size: 0.78rem;
+  font-size: calc(var(--u) * 0.95);
+  line-height: 1.2;
 }
 
 .date-line-label {
@@ -924,7 +988,7 @@
   position: absolute;
   inset: 0;
   background: var(--color-text);
-  opacity: 0.32;
+  opacity: calc(0.32 * (var(--p-share, 1) - min(1, var(--p-send, 1) * 3)));
 }
 
 .share-sheet {
@@ -938,7 +1002,7 @@
   background: var(--color-surface);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   box-shadow: var(--shadow-lg);
-  transform: translateY(calc((1 - var(--p-share, 1)) * 100%));
+  transform: translateY(calc((1 - var(--p-share, 1) + min(1, var(--p-send, 1) * 3)) * 100%));
 }
 
 .share-handle {
@@ -1007,6 +1071,11 @@
 
 .email-row-muted .email-from {
   font-weight: 600;
+}
+
+/* Kept in a read row too, so both pictures share one edge. */
+.email-row-muted .unread-dot {
+  visibility: hidden;
 }
 
 /* The message being tapped. A press flash plus a ripple centred on the row:
@@ -1079,6 +1148,8 @@
   color: var(--color-surface);
   font-size: 0.58rem;
   font-weight: 700;
+  /* Counts the message that has arrived, not the one already read. */
+  opacity: var(--p-arrive, 1);
 }
 
 /* Sender and time on one line, as every mail client puts them. */
@@ -1112,6 +1183,7 @@
 
 .email-meta {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -1144,28 +1216,8 @@
   white-space: nowrap;
 }
 
-/* tool-chips reserves a fixed-height row under a panel head and stacks its
-   labels in the same grid cell (same technique as the .layers crossfade
-   above, at a much smaller scale) rather than absolutely positioning them -
-   that sidesteps ever needing transform/filter on an ancestor here, which
-   matters given the sticky hazard documented on .share-sheet above.
-   Reserving the row's height even while every chip is opacity 0 (the
-   resting/no-JS state - see each .tool-chip-* formula) avoids a layout jump
-   when the first one fades in. Shared by both stories: the bill's four
-   redaction tools below, and story one's Text/Mark/Sign/Share row (see
-   the form-fields section above and .share-sheet below), naming the app's
-   real toolbar vocabulary as each one is used - the same component so the
-   two stories visibly read as one product. */
-.tool-chips {
-  display: grid;
-  justify-items: start;
-  padding-block-start: 6px;
-  padding-inline: 14px;
-}
-
-.tool-chip {
-  grid-column: 1;
-  grid-row: 1;
+.share-title {
+  align-self: flex-start;
   background: var(--color-primary-soft);
   color: var(--color-primary-text);
   padding-block: 2px;
@@ -1175,60 +1227,58 @@
   font-weight: 700;
 }
 
-/* Each chip is visible only for the span between the beat that names it
-   and the next beat starting - not just "from its own beat onward", since
-   every beat holds at 1 once its window passes (see the .chat-layer
-   comment above for why). Mirrors the three-layer crossfade formula at
-   chip scale. All four resolve to 0 at rest, matching "all four
-   redactions already applied, no tool actively highlighted" in the
-   finished/no-JS still. */
-.tool-chip-blur {
-  opacity: calc(var(--p-blur, 1) - var(--p-blackout, 1));
+/* The tools' own bar, the tool in use filled like an armed one. */
+.toolbar {
+  flex: none;
+  display: grid;
+  grid-auto-flow: column;
+  /* Equal slots, and a long name (Indonesian "Tanda tangan") takes what it needs. */
+  grid-auto-columns: minmax(max-content, 1fr);
+  gap: 2px;
+  padding: 6px 8px;
+  border-block-end: 1px solid var(--color-border);
 }
 
-.tool-chip-blackout {
-  opacity: calc(var(--p-blackout, 1) - var(--p-whiteout, 1));
+.tool {
+  --on: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 2px 5px;
+  border-radius: 9px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-text), var(--color-surface) calc(var(--on) * 100%));
+  background: color-mix(in srgb, transparent, var(--color-primary) calc(var(--on) * 100%));
 }
 
-.tool-chip-whiteout {
-  opacity: calc(var(--p-whiteout, 1) - var(--p-delete, 1));
-}
+.tool, .tool svg { transition: color 140ms ease-out, background-color 140ms ease-out; }
+.tool svg { width: 19px; height: 19px; }
 
-.tool-chip-delete {
-  opacity: calc(var(--p-delete, 1) - var(--p-send, 1));
-}
-
-/* Story one's own four chips, same span-between-beats formula. "Text"
-   spans all four fill-in beats as one block (from the first blank's own
-   beat to check-1 starting), matching how a visitor would actually read
-   it: one tool active across every blank, not four flickers. */
-.tool-chip-text {
-  opacity: calc(var(--p-fill-name, 1) - var(--p-check-1, 1));
-}
-
-.tool-chip-mark {
-  opacity: calc(var(--p-check-1, 1) - var(--p-sign, 1));
-}
-
-.tool-chip-sign {
-  opacity: calc(var(--p-sign, 1) - var(--p-share, 1));
-}
-
-/* Lives in .share-layer rather than this row - the share sheet is a
-   separate crossfade layer, not a beat inside the form - so it is just its
-   own chip, opacity tied straight to --p-share rather than a span formula. */
-.tool-chip-share {
-  opacity: var(--p-share, 1);
-}
+/* Scroll sets the cue, a short fade runs it, so no tool is ever left half lit.
+   The tool lights first, then the paper changes; it lets go when the next one
+   is picked up. Text stays lit for as long as anything is being typed. */
+.tool-text { --on: calc(clamp(0, (var(--p-open, 1) - 0.8) * 90, 1) - min(1, var(--p-check-1, 1) * 90)); }
+.tool-mark { --on: calc(min(1, var(--p-check-1, 1) * 90) - min(1, var(--p-sign, 1) * 90)); }
+.tool-sign { --on: calc(min(1, var(--p-sign, 1) * 90) - min(1, var(--p-share, 1) * 90)); }
+.tool-blur { --on: calc(clamp(0, (var(--p-open, 1) - 0.8) * 90, 1) - min(1, var(--p-blackout, 1) * 90)); }
+.tool-blackout { --on: calc(min(1, var(--p-blackout, 1) * 90) - min(1, var(--p-whiteout, 1) * 90)); }
+.tool-whiteout { --on: calc(min(1, var(--p-whiteout, 1) * 90) - min(1, var(--p-delete, 1) * 90)); }
+.tool-delete { --on: calc(min(1, var(--p-delete, 1) * 90) - min(1, var(--p-send, 1) * 90)); }
 
 .doc-line {
   display: flex;
   justify-content: space-between;
+  flex: 1 1 auto;
+  align-items: center;
   gap: 10px;
-  padding-block: 9px;
   padding-inline: 14px;
   border-block-end: 1px solid var(--color-border);
-  font-size: 0.76rem;
+  font-size: calc(var(--u) * 0.94);
+  line-height: 1.25;
 }
 
 .doc-line span:first-child {
@@ -1343,40 +1393,39 @@
   clip-path: inset(0 0 0 calc(100% - (var(--p-whiteout, 1) * 100%)));
 }
 
-.reply-body {
+/* The answered question, the reply under it, and the cleaned page inside it. */
+.thread {
+  --gone: clamp(0, (var(--p-sent, 1) - 0.3) * 2, 1);
   flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
   padding: 14px;
 }
 
+.question { display: flex; gap: 10px; }
+.question-meta { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.question-text { font-size: 0.76rem; line-height: 1.4; color: var(--color-muted); }
+/* Closes as the reply is sent, so it moves up to the question it answers. */
+.thread-gap { flex: calc(1 - var(--gone)) 1 14px; min-height: 14px; }
+
+.reply-card {
+  box-sizing: border-box;
+  align-self: flex-end;
+  width: 100%;
+  max-width: 290px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--color-border), var(--color-primary-tint) calc(var(--gone) * 100%));
+  background: color-mix(in srgb, var(--color-surface), var(--color-primary-tint) calc(var(--gone) * 100%));
+}
+
 .reply-text {
-  margin: 0;
+  margin: 0 0 8px;
   font-size: 0.82rem;
 }
 
-.attach-chip {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-block: 8px;
-  padding-inline: 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  font-size: 0.72rem;
-}
-
-.blur-dot {
-  width: 15px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--color-muted);
-  filter: blur(2px);
-  opacity: 0.6;
-  flex: 0 0 auto;
-}
+.reply-card .file-row { font-size: 0.72rem; }
 
 .attach-name {
   overflow: hidden;
@@ -1386,7 +1435,7 @@
 
 .attach-tag {
   margin-inline-start: auto;
-  background: var(--color-primary-soft);
+  background: var(--color-surface);
   color: var(--color-primary-text);
   padding-block: 2px;
   padding-inline: 8px;
@@ -1398,7 +1447,6 @@
 
 .send-btn {
   box-sizing: border-box;
-  align-self: flex-end;
   background: var(--color-primary);
   color: var(--color-surface);
   padding-block: 8px;
@@ -1408,33 +1456,34 @@
   font-weight: 600;
 }
 
-/* The reply is actually sent, rather than a Send button quietly swapping for
-   the word "Sent". Three things happen in order across the `sent` beat:
-     - the button visibly presses and releases,
-     - the composed reply then flies up and out (.reply-outgoing),
-     - the confirmation lands once it has gone (.sent-confirm).
-   `scale` rather than a transform, because .anim-send already owns transform
-   on this element for its entrance - they are separate properties and compose
-   without either having to know about the other. */
+/* The reply is sent rather than relabelled: the button presses and releases,
+   gives way to the confirmation, and the card settles up under the question. */
+.reply-foot {
+  display: grid;
+  justify-items: end;
+  align-items: center;
+  padding-block-start: 10px;
+}
+
+.reply-foot > * { grid-area: 1 / 1; }
+
 .send-press {
   --send-press-progress: clamp(0, min(var(--p-sent, 1) * 7, (0.32 - var(--p-sent, 1)) * 7), 1);
   filter: brightness(calc(1 - var(--send-press-progress) * 0.2));
   scale: calc(1 - var(--send-press-progress) * 0.12);
+  opacity: calc(1 - clamp(0, (var(--p-sent, 1) - 0.3) * 8, 1));
 }
-
 
 .sent-confirm {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  padding-block: 0 14px;
-  padding-inline: 14px;
+  padding-inline: 2px;
   color: var(--color-success);
   font-weight: 700;
   font-size: 0.76rem;
-  /* Held back until the reply has actually left: the confirmation is the
-     answer to the flight, so it must not be on screen during it. */
+  /* Held back until the button has gone. */
   opacity: clamp(0, calc((var(--p-sent, 1) - 0.75) * 4), 1);
   scale: calc(0.9 + clamp(0, calc((var(--p-sent, 1) - 0.75) * 4), 1) * 0.1);
 }
@@ -1609,150 +1658,3 @@
   }
   .phone { height: 100%; }
 }
-
-/* ---------- MOCK-UP 1: the paper itself, in the first frame and the last ---------- */
-.paper {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 10px 12px 8px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-}
-.paper-heading { font-size: 9px; line-height: 1.2; font-weight: 700; margin-block-end: 6px; color: var(--color-text); }
-.paper-art { display: block; width: 100%; height: auto; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-:global(html[dir="rtl"]) .paper-art { transform: scaleX(-1); }
-:global(html[dir="rtl"]) .paper-sign { transform: translate(196px, 86px) scale(-.62, .62); }
-.paper-print { stroke: color-mix(in srgb, var(--color-muted) 30%, var(--color-surface)); stroke-width: 3; }
-.paper-rule { stroke: var(--color-border-strong); stroke-width: 1; }
-.paper-hair { stroke: var(--color-border); stroke-width: 1; }
-.paper-ink { stroke: var(--color-text); stroke-width: 3; }
-.paper-tick { stroke: var(--color-success); stroke-width: 1.6; }
-.paper-sign { stroke: var(--color-primary); stroke-width: 3; }
-.paper-bar { fill: var(--color-text); stroke: none; }
-
-.chat { justify-content: flex-end; padding-block-end: 12px; }
-.chat > :last-child { margin-block-end: auto; }
-.bubble { flex: none; }
-.bubble-file { width: 256px; max-width: 82%; padding: 7px; flex-direction: column; align-items: stretch; gap: 0; }
-.file-row { display: flex; align-items: center; gap: 8px; padding-block: 8px 2px; padding-inline: 4px; }
-.bubble-out .paper { border-color: transparent; }
-/* The reply takes no room until it is sent, then the thread scrolls up for it. */
-.reply-slot {
-  --slip-bubble-height: 222px;
-  flex: none;
-  display: flex;
-  --arrive: min(1, var(--p-sent, 1) * 1.6);
-  height: calc(var(--arrive) * var(--slip-bubble-height));
-  margin-block-start: calc((1 - var(--arrive)) * -10px);
-}
-.reply-slot .anim-send { opacity: var(--arrive); transform: translateY(calc((1 - var(--arrive)) * 10px)); }
-.reply-slot > * { height: max-content; }
-.composer {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px 14px;
-  border-block-start: 1px solid var(--color-border);
-}
-.composer svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--color-muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.composer-field { flex: 1 1 auto; height: 28px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg); }
-
-.thread { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 14px; --gone: clamp(0, (var(--p-sent, 1) - 0.3) * 2, 1); }
-.question { display: flex; gap: 10px; }
-.question-meta { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.question-text { font-size: 0.76rem; line-height: 1.4; color: var(--color-muted); }
-.thread-gap { flex: calc(1 - var(--gone)) 1 14px; min-height: 14px; }
-.reply-card {
-  box-sizing: border-box;
-  align-self: flex-end;
-  width: 100%;
-  max-width: 290px;
-  padding: 10px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--color-border), var(--color-primary-tint) calc(var(--gone) * 100%));
-  background: color-mix(in srgb, var(--color-surface), var(--color-primary-tint) calc(var(--gone) * 100%));
-}
-.reply-card .reply-text { margin-block-end: 8px; }
-.reply-card .file-row { font-size: 0.72rem; }
-.reply-card .attach-tag { background: var(--color-surface); }
-.reply-foot { display: grid; justify-items: end; align-items: center; padding-block-start: 10px; }
-.reply-foot > * { grid-area: 1 / 1; }
-.send-gone { opacity: calc(1 - clamp(0, (var(--p-sent, 1) - 0.3) * 8, 1)); }
-.reply-foot .sent-confirm { padding: 0 2px; }
-/* ---------- MOCK-UP 2: the real toolbar, the tool in use filled like an armed tool ---------- */
-.toolbar {
-  flex: none;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 2px;
-  padding: 6px 8px;
-  border-block-end: 1px solid var(--color-border);
-}
-.tool {
-  --on: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  padding: 6px 0 5px;
-  border-radius: 9px;
-  font-size: 0.66rem;
-  font-weight: 600;
-  line-height: 1.15;
-  color: color-mix(in srgb, var(--color-text), var(--color-surface) calc(var(--on) * 100%));
-  background: color-mix(in srgb, transparent, var(--color-primary) calc(var(--on) * 100%));
-}
-.tool, .tool svg { transition: color 140ms ease-out, background-color 140ms ease-out; }
-.tool svg { width: 19px; height: 19px; }
-/* Scroll sets the cue, a short fade runs it, so no tool is ever left half lit.
-   The tool lights first, then the paper changes; it lets go when the next one is picked up. */
-.tool-text { --on: calc(clamp(0, (var(--p-open, 1) - 0.8) * 90, 1) - min(1, var(--p-check-1, 1) * 90)); }
-.tool-mark { --on: calc(min(1, var(--p-check-1, 1) * 90) - min(1, var(--p-sign, 1) * 90)); }
-.tool-sign { --on: calc(min(1, var(--p-sign, 1) * 90) - min(1, var(--p-share, 1) * 90)); }
-.tool-blur { --on: calc(clamp(0, (var(--p-open, 1) - 0.8) * 90, 1) - min(1, var(--p-blackout, 1) * 90)); }
-.tool-blackout { --on: calc(min(1, var(--p-blackout, 1) * 90) - min(1, var(--p-whiteout, 1) * 90)); }
-.tool-whiteout { --on: calc(min(1, var(--p-whiteout, 1) * 90) - min(1, var(--p-delete, 1) * 90)); }
-.tool-delete { --on: calc(min(1, var(--p-delete, 1) * 90) - min(1, var(--p-send, 1) * 90)); }
-/* The room the bar takes, given back by the paper's own spacing. */
-@media (min-height: 851px) {
-  .doc-heading { padding-block: 6px 2px; }
-  .trip-sentence { padding-block: 4px 6px; font-size: 0.78rem; line-height: 1.45; text-wrap: pretty; }
-  .check { padding-block: 5px; }
-  .sig-line { padding-block: 6px 8px; }
-  .doc-line { padding-block: 5px; }
-}
-/* ---------- MOCK-UP 3: the paper is sized by the phone it is on, so it always fills it ---------- */
-.screen { container-type: size; }
-.layers {
-  /* One type unit from the screen's own height. The slack between the rows is
-     shared out by flex, so nothing is cut off and nothing is left half empty. */
-  --u: clamp(11.2px, 2.45cqh, 15.5px);
-}
-.doc-body { display: flex; flex-direction: column; padding-block: 4px clamp(6px, 2.4cqh, 16px); }
-.slip-body { flex-flow: column nowrap; }
-.doc-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; }
-.date-line { flex: none; }
-.doc-heading { padding-block: 0.3em 0; font-size: calc(var(--u) * 1.08); }
-.trip-sentence { padding-block: 0; font-size: var(--u); line-height: 1.42; text-wrap: pretty; }
-.parent-fields { padding-block: 0 clamp(5px, 1.8cqh, 14px); row-gap: clamp(0px, 0.7cqh, 7px); font-size: calc(var(--u) * 0.96); }
-.blank-value { font-size: var(--u); }
-.field-label { padding-block: 0.15em; }
-.checks { padding-block: 0; gap: clamp(2px, 1.1cqh, 10px); }
-.check { padding-block: 0; font-size: var(--u); }
-.check-box-1, .check-box-2 { width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); }
-.confirm-line { padding-block: 0; font-size: calc(var(--u) * 0.95); }
-.sig-line { padding-block: 0 0.3em; }
-.sig-label { font-size: calc(var(--u) * 0.86); margin: 0; }
-.sig { height: clamp(3.1 * var(--u), 11cqh, 5 * var(--u)); }
-.date-line { padding-block: 0.4em 0; line-height: 1.2; font-size: calc(var(--u) * 0.95); }
-.tool-chips { padding-block: 5px; }
-.doc-line { flex: 1 1 auto; align-items: center; padding-block: 0; line-height: 1.25; font-size: calc(var(--u) * 0.94); }
-.bubble { font-size: var(--u); }
-.file-size, .file-status { font-size: calc(var(--u) * 0.85); }
-/* together */
-.sig { height: clamp(2.6 * var(--u), 9cqh, 5 * var(--u)); }
-.trip-sentence { font-size: calc(var(--u) * .97); }
-.doc-line { padding-block: 0; }

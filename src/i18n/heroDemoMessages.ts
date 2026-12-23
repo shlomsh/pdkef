@@ -75,7 +75,9 @@ export interface HeroDemoMessages {
   signDateLabel: string;
   signDateValue: string;
   signToolChipText: string;
+  signToolChipDate: string;
   signToolChipMark: string;
+  signToolChipWhiteout: string;
   signToolChipSign: string;
   signToolChipShare: string;
   /** The share sheet's file row, once signed. */
@@ -174,7 +176,9 @@ export const englishHeroDemoMessages: HeroDemoMessages = {
   signDateLabel: 'Date',
   signDateValue: '05/14',
   signToolChipText: 'Text',
+  signToolChipDate: 'Date',
   signToolChipMark: 'Mark',
+  signToolChipWhiteout: 'Whiteout',
   signToolChipSign: 'Sign',
   signToolChipShare: 'Share',
   signFileSizeSigned: 'Signed - 248 KB',
@@ -273,7 +277,9 @@ export const hebrewHeroDemoMessages: HeroDemoMessages = {
   signDateLabel: 'תאריך',
   signDateValue: '14/05',
   signToolChipText: 'טקסט',
+  signToolChipDate: 'תאריך',
   signToolChipMark: 'סימון',
+  signToolChipWhiteout: 'טיפקס',
   signToolChipSign: 'חתימה',
   signToolChipShare: 'שיתוף',
   signFileSizeSigned: 'חתום - 248 ק״ב',
@@ -367,7 +373,9 @@ export const indonesianHeroDemoMessages: HeroDemoMessages = {
   signDateLabel: 'Tanggal',
   signDateValue: '14/05',
   signToolChipText: 'Teks',
-  signToolChipMark: 'Tanda',
+  signToolChipDate: 'Tanggal',
+  signToolChipMark: 'Centang',
+  signToolChipWhiteout: 'Tipe-X',
   signToolChipSign: 'Tanda tangan',
   signToolChipShare: 'Bagikan',
   signFileSizeSigned: 'Bertanda tangan - 248 KB',

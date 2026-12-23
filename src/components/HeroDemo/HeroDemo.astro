@@ -9,6 +9,8 @@ import ScrollDriver from './ScrollDriver';
 import PaperSlip from './PaperSlip.astro';
 import PaperBill from './PaperBill.astro';
 import ToolGlyph from './ToolGlyph.astro';
+import PdfIcon from './PdfIcon.astro';
+import { signatureFor } from './signatures.ts';
 import styles from './HeroDemo.module.css';
 import { getHeroDemoMessages } from '../../i18n/heroDemoMessages';
 
@@ -49,6 +51,7 @@ const fileNameDir = isRtl ? 'ltr' : undefined;
 const signCaption = t.signCaption;
 const blurCaption = t.blurCaption;
 const scrollHint = t.scrollHint;
+const signature = signatureFor(locale);
 ---
 
 <section class={styles.root} data-home-demo aria-label={t.ariaLabel}>
@@ -110,41 +113,31 @@ const scrollHint = t.scrollHint;
             <div class={`${styles.layer} ${styles['chat-layer']} ${styles['layer-final']}`}>
               <div class={styles['panel-head']}>{t.signChatHead}</div>
               <div class={styles.chat}>
-                <div class={`${styles.bubble} ${styles['bubble-in']} ${styles['anim-msg']}`}>
-                  <p class={styles['bubble-text']}>{t.signChatMessage}</p>
-                </div>
-                <div class={`${styles.bubble} ${styles['bubble-in']} ${styles['bubble-file']} ${styles['anim-msg']}`}>
-                  <span class={styles['tap-ring']} aria-hidden="true"></span>
-                  <PaperSlip heading={t.signFormHeading} />
-                  <div class={styles['file-row']}>
-                  <svg class={styles['pdf-icon']} viewBox="0 0 24 28" focusable="false">
-                    <path class={styles['pdf-body']} d="M3 1h13l5 5v20a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" />
-                    <path class={styles['pdf-fold']} d="M16 1v5h5" />
-                    <rect class={styles['pdf-tag']} x="3" y="16" width="15" height="7" rx="1.5" />
-                    <text class={styles['pdf-tag-text']} x="10.5" y="21.2" text-anchor="middle">PDF</text>
-                  </svg>
-                  <span class={styles['file-meta']}>
-                    <span class={styles['file-name']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></span>
-                    <span class={styles['file-size']}>{t.signFileSize}</span>
-                  </span>
+                <div class={styles['chat-thread']}>
+                  <div class={`${styles.bubble} ${styles['bubble-in']} ${styles['anim-msg']}`}>
+                    <p class={styles['bubble-text']}>{t.signChatMessage}</p>
                   </div>
-                </div>
-                <div class={styles['reply-slot']}>
-                <div class={`${styles.bubble} ${styles['bubble-out']} ${styles['bubble-file']} ${styles['anim-send']}`}>
-                  <PaperSlip heading={t.signFormHeading} signed />
-                  <div class={styles['file-row']}>
-                  <svg class={styles['pdf-icon']} viewBox="0 0 24 28" focusable="false">
-                    <path class={styles['pdf-body']} d="M3 1h13l5 5v20a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" />
-                    <path class={styles['pdf-fold']} d="M16 1v5h5" />
-                    <rect class={styles['pdf-tag']} x="3" y="16" width="15" height="7" rx="1.5" />
-                    <text class={styles['pdf-tag-text']} x="10.5" y="21.2" text-anchor="middle">PDF</text>
-                  </svg>
-                  <span class={styles['file-meta']}>
-                    <span class={styles['file-name']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></span>
-                    <span class={`${styles['file-status']} ${styles['anim-sent']}`} data-hero-sent>{t.signSentLabel}</span>
-                  </span>
+                  <div class={`${styles.bubble} ${styles['bubble-in']} ${styles['bubble-file']} ${styles['anim-msg']}`}>
+                    <span class={styles['tap-ring']} aria-hidden="true"></span>
+                    <PaperSlip heading={t.signFormHeading} />
+                    <div class={styles['file-row']}>
+                      <PdfIcon />
+                      <span class={styles['file-meta']}>
+                        <span class={styles['file-name']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></span>
+                        <span class={styles['file-size']}>{t.signFileSize}</span>
+                      </span>
+                    </div>
                   </div>
-                </div>
+                  <div class={`${styles.bubble} ${styles['bubble-out']} ${styles['bubble-file']} ${styles['anim-reply']}`}>
+                    <PaperSlip heading={t.signFormHeading} signature={signature} />
+                    <div class={styles['file-row']}>
+                      <PdfIcon />
+                      <span class={styles['file-meta']}>
+                        <span class={styles['file-name']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></span>
+                        <span class={`${styles['file-status']} ${styles['anim-sent']}`} data-hero-sent>{t.signSentLabel}</span>
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
               <div class={styles.composer} aria-hidden="true">
@@ -158,14 +151,12 @@ const scrollHint = t.scrollHint;
               <div class={styles['panel-head']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></div>
               <div class={styles.toolbar}>
                 <span class={`${styles.tool} ${styles['tool-text']}`}><ToolGlyph name="text" /><span>{t.signToolChipText}</span></span>
-                <span class={styles.tool}><ToolGlyph name="date" /><span>{t.signDateLabel}</span></span>
+                <span class={styles.tool}><ToolGlyph name="date" /><span>{t.signToolChipDate}</span></span>
                 <span class={`${styles.tool} ${styles['tool-mark']}`}><ToolGlyph name="mark" /><span>{t.signToolChipMark}</span></span>
-                <span class={styles.tool}><ToolGlyph name="whiteout" /><span>{t.blurToolChipWhiteout}</span></span>
+                <span class={styles.tool}><ToolGlyph name="whiteout" /><span>{t.signToolChipWhiteout}</span></span>
                 <span class={`${styles.tool} ${styles['tool-sign']}`}><ToolGlyph name="sign" /><span>{t.signToolChipSign}</span></span>
               </div>
-              <div class={`${styles['doc-body']} ${styles['slip-body']}`}>
-                {/* Two flex items, so a date line that does not fit whole wraps out of
-                    sight instead of being sliced by the phone's edge (see .slip-body). */}
+              <div class={styles['doc-body']}>
                 <div class={styles['doc-main']}>
                   <div class={styles['doc-heading']}>{t.signFormHeading}</div>
                   <p class={styles['trip-sentence']}>
@@ -221,11 +212,9 @@ const scrollHint = t.scrollHint;
                   <p class={styles['confirm-line']}>{t.signConfirmLine}</p>
                   <div class={styles['sig-line']}>
                     <span class={styles['sig-label']}>{t.signSigLabel}</span>
-                    <svg class={styles.sig} viewBox="0 4 216 54" preserveAspectRatio="xMinYMax meet" focusable="false">
-                      <path
-                        pathLength="1"
-                        d="M34,16 C26,8 10,12 12,22 C13,29 22,30 28,29 C16,30 6,38 9,48 C13,58 32,54 42,42 C50,32 58,14 54,10 C49,8 44,30 45,42 C46,50 54,48 59,41 C63,34 71,31 71,37 C70,42 62,42 62,43 C62,50 72,49 78,42 C82,37 84,34 86,34 C85,40 83,46 84,47 C88,40 94,33 98,35 C101,38 96,46 101,47 C107,47 111,34 119,34 C125,35 120,46 112,46 C108,45 110,37 116,34 M122,34 C120,42 121,47 126,46 C142,40 168,34 206,24"
-                      ></path>
+                    <svg class={styles.sig} viewBox={signature.viewBox} preserveAspectRatio={isRtl ? 'xMaxYMax meet' : 'xMinYMax meet'} focusable="false">
+                      <path class={styles['sig-stroke']} pathLength="1" d={signature.stroke}></path>
+                      {signature.fill && <path class={styles['sig-fill']} d={signature.fill}></path>}
                     </svg>
                   </div>
                 </div>
@@ -240,16 +229,9 @@ const scrollHint = t.scrollHint;
               <div class={styles['share-scrim']} aria-hidden="true"></div>
               <div class={styles['share-sheet']}>
                 <div class={styles['share-handle']} aria-hidden="true"></div>
-                <div class={styles['tool-chips']} aria-hidden="true">
-                  <span class={`${styles['tool-chip']} ${styles['tool-chip-share']}`}>{t.signToolChipShare}</span>
-                </div>
+                <span class={styles['share-title']}>{t.signToolChipShare}</span>
                 <div class={styles['share-file-row']}>
-                  <svg class={styles['pdf-icon']} viewBox="0 0 24 28" focusable="false">
-                    <path class={styles['pdf-body']} d="M3 1h13l5 5v20a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" />
-                    <path class={styles['pdf-fold']} d="M16 1v5h5" />
-                    <rect class={styles['pdf-tag']} x="3" y="16" width="15" height="7" rx="1.5" />
-                    <text class={styles['pdf-tag-text']} x="10.5" y="21.2" text-anchor="middle">PDF</text>
-                  </svg>
+                  <PdfIcon />
                   <span class={styles['file-meta']}>
                     <span class={styles['file-name']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></span>
                     <span class={styles['file-size']}>{t.signFileSizeSigned}</span>
@@ -345,7 +327,7 @@ const scrollHint = t.scrollHint;
             <div class={`${styles.layer} ${styles['email-layer']}`}>
               <div class={styles['mail-head']}>
                 <span class={styles['mail-title']}>{t.blurMailHead}</span>
-                <span class={styles['mail-count']}>2</span>
+                <span class={styles['mail-count']}>1</span>
               </div>
               {/* The new message occupies no height until it arrives, so the
                   message already in the inbox is pushed down by it rather than
@@ -371,6 +353,7 @@ const scrollHint = t.scrollHint;
                 </div>
               </div>
               <div class={styles['email-row-muted']}>
+                <span class={styles['unread-dot']} aria-hidden="true"></span>
                 <span class={styles.avatar}>{t.blurAvatarTeam}</span>
                 <span class={styles['email-meta']}>
                   <span class={styles['email-line']}>
@@ -443,18 +426,14 @@ const scrollHint = t.scrollHint;
                   <p class={styles['reply-text']}>{t.blurReplyText}</p>
                   <PaperBill />
                   <div class={styles['file-row']}>
-                  <svg class={styles['pdf-icon']} viewBox="0 0 24 28" focusable="false">
-                    <path class={styles['pdf-body']} d="M3 1h13l5 5v20a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" />
-                    <path class={styles['pdf-fold']} d="M16 1v5h5" />
-                    <rect class={styles['pdf-tag']} x="3" y="16" width="15" height="7" rx="1.5" />
-                    <text class={styles['pdf-tag-text']} x="10.5" y="21.2" text-anchor="middle">PDF</text>
-                  </svg>
+                    <PdfIcon />
                     <span class={styles['attach-name']}><bdi dir={fileNameDir}>{t.blurBillFileName}</bdi></span>
                     <span class={styles['attach-tag']}>{t.blurAttachTag}</span>
                   </div>
                 </div>
+                {/* See .send-press and .sent-confirm for the order. */}
                 <div class={styles['reply-foot']}>
-                  <div class={`${styles['send-btn']} ${styles['send-press']} ${styles['send-gone']}`}>{t.blurSendButton}</div>
+                  <div class={`${styles['send-btn']} ${styles['send-press']}`}>{t.blurSendButton}</div>
                   <div class={styles['sent-confirm']} data-hero-sent>
                     <svg class={styles['sent-check']} viewBox="0 0 16 16" aria-hidden="true">
                       <path d="M2.5 8.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />

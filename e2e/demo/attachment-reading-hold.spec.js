@@ -32,3 +32,22 @@ test('the completed permission-slip attachment holds before the PDF opens', asyn
   await expect(chat).toHaveCSS('opacity', '0');
   await expect(form).toHaveCSS('opacity', '1');
 });
+
+// A screen that opens or closes over another one stays solid, so two screens are
+// never printed over each other and the signed page never fades behind the sheet.
+test('screens slide over each other, never showing through', async ({ page }) => {
+  await page.goto('/');
+  const stage = stageLocator(page, 'sign');
+  await expect.poll(() => stage.evaluate((el) => el.style.getPropertyValue('--p-track'))).not.toBe('');
+  const chat = stage.locator('[class*="chat-layer_"]');
+  const form = stage.locator('[class*="form-layer_"]');
+
+  // Halfway through the slip opening.
+  await scrollStory(page, 'sign', 0.162);
+  await expect(chat).toHaveCSS('opacity', '1');
+  await expect(form).toHaveCSS('opacity', '1');
+
+  // Halfway up with the share sheet.
+  await scrollStory(page, 'sign', 0.843);
+  await expect(form).toHaveCSS('opacity', '1');
+});
