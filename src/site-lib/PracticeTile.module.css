@@ -1,6 +1,5 @@
-/* The stand takes the size it is given, never its content's, so the reserved rows on the home page
-   stay reserved (MOBI-35). The folder inside answers to that size. */
-.stand { container: practice / size; box-sizing: border-box; width: 100%; height: 100%; min-height: inherit; }
+/* The standing sheet takes the size it is given, never its content's. */
+.stand { contain: size; box-sizing: border-box; width: 100%; height: 100%; min-height: inherit; }
 .folder {
   position: relative;
   box-sizing: border-box;
@@ -53,16 +52,16 @@
 .folder:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .folder:hover .preview, .folder:focus-visible .preview { transform: translateY(-6px); }
 .folder:disabled { cursor: wait; opacity: 0.72; }
-/* The home page's slim row: the whole sheet as a small thumbnail at the start, its name beside it. */
-@container practice (max-height: 90px) {
-  .folder { flex-direction: row; align-items: center; padding: 0; border-radius: 14px; text-align: start; }
-  .preview { flex: 0 0 auto; width: 46px; height: 56px; margin: 0; margin-inline-start: 14px; object-fit: contain; border-radius: 4px; box-shadow: 0 4px 8px -4px color-mix(in srgb, var(--color-text) 45%, transparent); }
-  .pocket { flex: 1 1 0; width: auto; align-content: center; padding-block: 0; padding-inline: 14px 8px; border: 0; background: none; }
-  .pocket strong { font-size: 0.88rem; }
-  /* The start edge of the row, in Hebrew too: Chromium drops the match-parent above. */
-  .pocket > * { justify-self: start; }
-  .folder:hover .preview, .folder:focus-visible .preview { transform: translateY(-2px); }
-}
+/* The home page's slim row: the whole sheet as a small thumbnail at the start, its name beside it. Its
+   height is its text's, so larger text is never cut. `:where` keeps these as weak as the rules above. */
+.slim { contain: none; height: auto; }
+:where(.slim) .folder { flex-direction: row; height: auto; min-height: 76px; padding: 0.25rem 0; border-radius: 14px; text-align: start; }
+:where(.slim) .preview { flex: 0 0 auto; width: 46px; height: 56px; margin: 0; margin-inline-start: 14px; object-fit: contain; border-radius: 4px; box-shadow: 0 4px 8px -4px color-mix(in srgb, var(--color-text) 45%, transparent); }
+:where(.slim) .pocket { flex: 1 1 0; width: auto; align-content: center; padding-block: 0; padding-inline: 14px 8px; border: 0; background: none; }
+:where(.slim) .pocket strong { font-size: 0.88rem; }
+/* The start edge of the row, in Hebrew too: Chromium drops the match-parent above. */
+:where(.slim) .pocket > * { justify-self: start; }
+:where(.slim) .folder:hover .preview, :where(.slim) .folder:focus-visible .preview { transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) {
   .preview { transition: none; }
   .folder:hover .preview, .folder:focus-visible .preview { transform: none; }

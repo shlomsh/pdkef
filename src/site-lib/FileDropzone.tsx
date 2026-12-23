@@ -392,7 +392,7 @@ function FileDropzone({
     document={practice}
     caption={formatMessage(messages.practiceDocumentCaption, { tool: practiceTool })}
     label={final ? undefined : formatMessage(recentMessages.openSampleAriaLabel, { name: practice.fileName })}
-    lazy={final}
+    lazy={final} slim={!final}
     busy={busy}
     onOpen={openPractice}
   />;
