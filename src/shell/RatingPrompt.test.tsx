@@ -169,7 +169,7 @@ describe('RatingPrompt', () => {
   });
 
   describe('never in the middle of something', () => {
-    const press = (type: string) => act(() => { window.dispatchEvent(new Event(type)); });
+    const press = (type: string, pointerId = 1) => act(() => { window.dispatchEvent(Object.assign(new Event(type), { pointerId })); });
     const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
     const shown = () => container.innerHTML !== '';
 
@@ -185,7 +185,21 @@ describe('RatingPrompt', () => {
       expect(shown()).toBe(true);
     });
 
-    it.each(['keydown', 'pointercancel'])('starts waiting again after a %s', (type) => {
+    it('waits while one finger is still down, whatever a key or another finger does', () => {
+      mount(true);
+      press('pointerdown', 1);
+      press('keydown');
+      press('pointerdown', 2);
+      press('pointerup', 2);
+      wait(10_000);
+      expect(shown()).toBe(false);
+      press('pointerup', 1);
+      wait(1500);
+      expect(shown()).toBe(true);
+    });
+
+    // A finger that starts to scroll is reported as cancelled while it is still down; only the scrolling says it goes on.
+    it.each(['keydown', 'pointercancel', 'scroll'])('starts waiting again after a %s', (type) => {
       mount(true);
       wait(1000);
       press(type);

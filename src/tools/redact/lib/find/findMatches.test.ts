@@ -76,3 +76,14 @@ describe('coveredMatchIds', () => {
     expect(coveredMatchIds(pages, termFinder('jane doe'), []).size).toBe(0);
   });
 });
+
+describe('isCovered by a copy with round ends', () => {
+  const word = { id: '0:0-4', pageIndex: 0, start: 0, end: 4, boxes: [{ left: 20, top: 10, width: 10, height: 2 }] } as FindMatch;
+  const copy = (left: number) => ({ pageIndex: 0, left, top: 10, width: 14, height: 2, roundEnds: [2 / 14, 2 / 14] as const });
+
+  it('counts its straight part only, so one pushed aside no longer covers the word', () => {
+    expect(isCovered(word, [copy(18)])).toBe(true);
+    expect(isCovered(word, [copy(19)])).toBe(false);
+    expect(isCovered(word, [{ ...copy(19), roundEnds: undefined }])).toBe(true);
+  });
+});

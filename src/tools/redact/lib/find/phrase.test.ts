@@ -18,12 +18,11 @@ describe('barePhrase', () => {
     expect(barePhrase(phrase)).toBe(bare);
   });
 
-  it.each([['dashes', ' -'], ['dots', '.'], ['brackets', ' )']])('stays quick on a long run of %s', (_name, run) => {
-    const long = run.repeat(20_000);
-    const from = performance.now();
-    expect(barePhrase(`Name${long}x`)).toBe(`Name${long}x`);
+  // A pattern anchored at the end takes minutes on these, which ends in the time limit of the test.
+  it.each([['dashes', ' -'], ['dots', '.'], ['brackets', ' )']])('takes a long run of %s in its stride', (_name, run) => {
+    const long = run.repeat(200_000);
+    expect(barePhrase(`Name${long}x`) === `Name${long}x`).toBe(true);
     expect(barePhrase(`Name${long}`)).toBe('Name');
-    expect(performance.now() - from).toBeLessThan(1000);
   });
 });
 

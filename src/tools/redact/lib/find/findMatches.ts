@@ -1,5 +1,7 @@
 import type { PageGlyph } from '../pageGlyphs.ts';
 import type { PageGeometry } from '#editor/geometry/coords.ts';
+import type { RoundEnds } from '#editor/model/editorModel.ts';
+import { solidPart } from '../brushEnds.ts';
 import { matchBoxes, type MatchBoxShape, type MeasureText } from './matchBoxes.ts';
 import { foldForSearch } from './finders.ts';
 import { phraseFinder } from './phrase.ts';
@@ -65,9 +67,9 @@ function contains(outer: PercentBox, inner: PercentBox, slack = 0.2): boolean {
  * so the find panel can show it as done instead of proposing it again. */
 export function isCovered(
   match: FindMatch,
-  covers: readonly ({ pageIndex: number } & PercentBox)[],
+  covers: readonly ({ pageIndex: number; roundEnds?: RoundEnds } & PercentBox)[],
 ): boolean {
-  return match.boxes.every((box) => covers.some((cover) => cover.pageIndex === match.pageIndex && contains(cover, box)));
+  return match.boxes.every((box) => covers.some((cover) => cover.pageIndex === match.pageIndex && contains(solidPart(cover), box)));
 }
 
 /** The ids of the matches a box already hides, judged on the letters' own

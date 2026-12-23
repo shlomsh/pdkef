@@ -49,7 +49,7 @@ export function useTaken(): 'download' | 'share' | null {
 
 export const useDownloaded = (): boolean => useTaken() !== null;
 
-/** Runs `then` once nothing was pressed for a moment, so a dialog never opens in the middle of a drag or a word. Returns the way to call it off. */
+/** Runs `then` once nothing was pressed or scrolled for a moment, so a dialog never opens in the middle of a drag or a word. Returns the way to call it off. */
 function onceQuiet(then: () => void): () => void {
   const listening = new AbortController();
   const stop = () => {
@@ -60,14 +60,17 @@ function onceQuiet(then: () => void): () => void {
     stop();
     then();
   };
+  const down = new Set<number>();
   let timer = setTimeout(run, SHOW_DELAY_MS);
   const again = () => {
     clearTimeout(timer);
-    timer = setTimeout(run, SHOW_DELAY_MS);
+    if (down.size === 0) timer = setTimeout(run, SHOW_DELAY_MS);
   };
   const options = { capture: true, signal: listening.signal };
-  window.addEventListener('pointerdown', () => clearTimeout(timer), options);
-  for (const type of ['pointerup', 'pointercancel', 'keydown']) window.addEventListener(type, again, options);
+  window.addEventListener('pointerdown', ({ pointerId }) => { down.add(pointerId); again(); }, options);
+  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, ({ pointerId }) => { down.delete(pointerId); again(); }, options);
+  // A finger that scrolls is reported as cancelled while still down; the scrolling itself says it goes on.
+  for (const type of ['keydown', 'scroll']) window.addEventListener(type, again, options);
   return stop;
 }
 

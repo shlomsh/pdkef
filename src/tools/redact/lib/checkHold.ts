@@ -210,7 +210,7 @@ export function deleteRepeats<P extends { id: string; pageIndex: number; kind: s
     if (entry.term.source !== 'deleted') { boxed.push(entry); continue; }
     const want = foldLabel(entry.term.label);
     const own = pieces.filter((piece) => piece.pageIndex === entry.pageIndex && piece.kind !== 'image'
-      && !marked.has(piece.id) && foldLabel(piece.preview ?? '') === want);
+      && !marked.has(piece.id) && foldLabel(barePhrase(piece.preview ?? '')) === want);
     if (own.length === 0) pointAt.push({ label: entry.term.label, pageIndex: entry.pageIndex });
     for (const piece of own) chosen.set(piece.id, piece);
   }

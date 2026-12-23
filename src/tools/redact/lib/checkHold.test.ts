@@ -285,6 +285,13 @@ describe('deleteRepeats (PDK-179, Shlomi 2026-12-21: a Delete repeat is deleted,
     expect(result.pointAt).toEqual([]);
   });
 
+  it('deletes a repeat whatever stands beside the name, which the label leaves out', () => {
+    const own = [piece('p2', 1, 'Nomvar,'), piece('p3', 1, '(nomvar)')];
+    const result = deleteRepeats([cover('Nomvar', 1)], [...own, piece('longer', 1, 'Dear Nomvar,')], new Set());
+    expect(result.pieces).toEqual(own);
+    expect(result.pointAt).toEqual([]);
+  });
+
   it('points at a repeat inside a longer line, and at one whose piece is already marked', () => {
     const longer = piece('p3', 2, 'Signed by Dana Levi');
     const marked = piece('p4', 3, 'Dana Levi');
