@@ -99,6 +99,10 @@ for (const [path, width, height] of [
         const lowest = Math.max(...[...body.querySelectorAll('span, p, div, svg')].map(el => el.getBoundingClientRect().bottom));
         if (lowest > floor + 1) out.push(`document cut by ${Math.round(lowest - floor)}px`);
       }
+      // The reply rests at the foot of its room, so one too tall spills upward.
+      const room = demo.querySelector('[class*="_reply-room_"]');
+      const spill = room.getBoundingClientRect().top - room.firstElementChild.getBoundingClientRect().top;
+      if (spill > 1) out.push(`reply over the question by ${Math.round(spill)}px`);
       const bars = [...demo.querySelectorAll('[class*="_toolbar_"]')];
       if (bars.length !== 2) out.push(`expected two tool bars, found ${bars.length}`);
       for (const bar of bars) {
