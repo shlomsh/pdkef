@@ -9,8 +9,10 @@ describe('the demo signature', () => {
     const { lines } = signatureFor('he');
     // A path with two pen lines in it would draw both at once.
     for (const line of lines) expect(line.match(/M/g)).toHaveLength(1);
-    const turns = [...css.matchAll(/\.sig-letters path:nth-child\((\d+)\)/g)].map(([, n]) => Number(n));
-    expect(turns).toEqual(lines.slice(1).map((_, i) => i + 2));
+    // Eight strokes take turns 0 to 7 of twelve; the last writes from two thirds to the end.
+    const turns = [...css.matchAll(/\.sig-letters path:nth-child\((\d+)\) \{ --turn: (\d+); \}/g)].map(([, n, turn]) => [Number(n), Number(turn)]);
+    expect(turns).toEqual(lines.slice(1, -1).map((_, i) => [i + 2, i + 1]));
+    expect(css).toContain(`.sig-letters path:nth-child(${lines.length}) { --written: calc(var(--p-sign, 1) * 3 - 2); }`);
   });
 
   it('is one pen line in the editions that sign Elena', () => {
