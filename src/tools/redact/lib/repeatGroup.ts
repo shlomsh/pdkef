@@ -1,6 +1,6 @@
 /**
  * RED-03: boxes repeated on every page stay linked. Pure logic only:
- * PdfRedactTool.tsx owns ids, history and announcements.
+ * useLinkedBoxes.ts owns ids, history and announcements.
  *
  * A box's group is its `repeatGroupId`, or its own id when it has none, so
  * every box is a group of one until it is repeated, and a draft saved before
@@ -111,8 +111,8 @@ export function duplicateGroup<T extends GroupableElement>(
 
 /**
  * The group keys shared by two or more boxes, in one pass. PDK-171: asking
- * isRepeated per box scans every element each time, which is quadratic on
- * the thousands of boxes Find's "Cover all" makes.
+ * per box scans every element each time, which is quadratic on the thousands
+ * of boxes Find's "Cover all" makes.
  */
 export function repeatedKeys(elements: readonly GroupableElement[]): Set<string> {
   const seen = new Set<string>();
@@ -123,9 +123,4 @@ export function repeatedKeys(elements: readonly GroupableElement[]): Set<string>
     else seen.add(key);
   }
   return repeated;
-}
-
-/** Whether a box belongs to a linked set of two or more. */
-export function isRepeated<T extends GroupableElement>(elements: readonly T[], element: T): boolean {
-  return repeatedKeys(elements).has(groupKey(element));
 }

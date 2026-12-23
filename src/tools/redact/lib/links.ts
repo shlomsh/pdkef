@@ -1,11 +1,7 @@
 /**
  * RED-14: a box's edit can fan out along two independent link kinds - its
  * repeat group (repeatGroup.ts) and its find set (findSet.ts). Pure logic
- * only: PdfRedactTool.tsx owns ids, history and announcements.
- *
- * `linkedChanges` is the merge PdfRedactTool.tsx used to do itself
- * (`mergeChangesById(groupChanges(...), findSetChanges(...))`), moved here so
- * it can be tested and reused without dragging in the component.
+ * only: useLinkedBoxes.ts owns ids, history and announcements.
  */
 
 import { groupChanges, groupMembers, type GroupableElement } from './repeatGroup.ts';

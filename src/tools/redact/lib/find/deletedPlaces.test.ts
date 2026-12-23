@@ -1,31 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { createPageGeometry } from '#editor/geometry/coords.ts';
-import type { PageGlyph } from '../pageGlyphs.ts';
+import { glyphPage } from '../glyphPages.test-helper.ts';
 import { deletedPlaces, phrasePlaces } from './deletedPlaces.ts';
-import type { SearchablePage } from './findMatches.ts';
-import { buildPageText } from './pageText.ts';
-
-const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
 
 interface Line { str: string; x?: number; y?: number; kind?: string; unread?: true }
 interface Piece { id: string; pageIndex: number; kind: string; preview?: string; start: number; end: number; bbox: { x: number; y: number; width: number; height: number }; rect: { left: number; top: number; width: number; height: number } }
 
 /** Pages whose every line is one piece of the file: 12-point letters, 6 points apart. */
 function file(...pages: Line[][]) {
-  const pieces: Piece[] = [];
-  const searchable = pages.map((lines, pageIndex): SearchablePage => {
-    const glyphs: PageGlyph[] = [];
-    const items = lines.map(({ str, x = 100, y = 700, kind = 'text', unread }, row) => {
-      [...str].forEach((ch, i) => glyphs.push({ unicode: ch, isSpace: ch === ' ', matrix: [12, 0, 0, 12, x + i * 6, y], width: 0.5 }));
-      pieces.push({
-        id: `${pageIndex}-${row}`, pageIndex, kind, ...(unread ? {} : { preview: str }), start: row, end: row + 1,
-        bbox: { x, y: y - 4, width: str.length * 6, height: 14 },
-        rect: { left: (x / 600) * 100, top: ((800 - y - 10) / 800) * 100, width: ((str.length * 6) / 600) * 100, height: (14 / 800) * 100 },
-      });
-      return { str, transform: [12, 0, 0, 12, x, y], width: str.length * 6, height: 12 };
-    });
-    return { text: buildPageText(pageIndex, items), geometry, glyphs };
-  });
+  const searchable = pages.map((lines, pageIndex) => glyphPage(pageIndex, ...lines));
+  const pieces = pages.flatMap((lines, pageIndex) => lines.map(({ str, x = 100, y = 700, kind = 'text', unread }, row): Piece => ({
+    id: `${pageIndex}-${row}`, pageIndex, kind, ...(unread ? {} : { preview: str }), start: row, end: row + 1,
+    bbox: { x, y: y - 4, width: str.length * 6, height: 14 },
+    rect: { left: (x / 600) * 100, top: ((800 - y - 10) / 800) * 100, width: ((str.length * 6) / 600) * 100, height: (14 / 800) * 100 },
+  })));
   const elsewhere = (...ids: string[]) => {
     const marks = pieces.filter(({ id }) => ids.includes(id)).map(({ rect, pageIndex, kind, preview }) => ({ pageIndex, kind, preview, ...rect }));
     const said = phrasePlaces(marks, searchable);

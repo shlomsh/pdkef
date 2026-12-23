@@ -215,8 +215,8 @@ Create is a gesture too (click-place or drag-draw), not an exception.
   `Math.min(index, restored.length)`.
 - **Undo covers add, delete and update** (`HistoryOperation`, UNDO-04), so redo does too. An
   `update` entry carries only the changed fields, `{ id, before, after }`, and is reverted in place.
-  It is logged at each tool's one choke point (`updateElement` in Sign's `PdfWorkspace.tsx` and in
-  `PdfRedactTool.tsx`) through `createUpdateEntry` (`src/editor/model/updateKind.ts`), never in
+  It is logged at each tool's one choke point (`updateElement` in Sign's `PdfWorkspace.tsx`,
+  `useRedactCommands.ts` in Redact) through `createUpdateEntry` (`src/editor/model/updateKind.ts`), never in
   gesture code: the gesture controller already commits once per gesture, so one gesture is one step.
   Typing is one step per text edit session (`group`), and the textarea's native undo still owns
   Cmd/Ctrl+Z while it is focused. `pushCommand` folds same-element changes of one kind within 500ms

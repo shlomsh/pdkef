@@ -15,17 +15,13 @@ import { isTwin } from '../lib/twins.ts';
 import { spanKey } from '../lib/spanKey.ts';
 import { pageCanvas } from '../lib/pageCanvas.ts';
 
-// See redactElements.ts's own comment on RedactElement for why the
-// island's element type, not RedactElement, is what this hook takes.
-type RedactElementLike = RedactElement;
-
 export interface UseDeleteToolDeps {
-  elements: readonly RedactElementLike[];
+  elements: readonly RedactElement[];
   file: File | null;
   fileBytes: ArrayBuffer | null;
   pdfDocument: PDFDocumentProxy | null;
   pageWrapperRefs: { current: (HTMLDivElement | null)[] };
-  add: RedactCommands<RedactElementLike>['add'];
+  add: RedactCommands<RedactElement>['add'];
   announce: (message: string) => void;
   disarmTool: () => void;
   /** pdf-lib cannot parse the file, so there is nothing to list. */
@@ -56,9 +52,8 @@ export interface UseDeleteToolResult {
 /**
  * RED-14: the Delete tool's own state - what it can offer to click on, what's
  * already queued, the "what you see is what you save" previews (RED-13), and
- * the lift-off animation for the object just marked. Moved out of the island
- * wholesale; PdfRedactTool.tsx still renders DeleteLift/DeletableObjectOverlay,
- * reading everything else from here.
+ * the lift-off animation for the object just marked. RedactPage.tsx draws
+ * them.
  */
 export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolResult {
   const { elements, file, fileBytes, pdfDocument, pageWrapperRefs, add, announce, disarmTool, onPicturesOnly, deleteArmed = false, onDeleted } = deps;
@@ -115,7 +110,7 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
     // RED-13: each object lifts off the page once the page is drawn without it.
     const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const newLifts: Lift[] = [];
-    const created: RedactElementLike[] = objects.map((object) => {
+    const created: RedactElement[] = objects.map((object) => {
       const id = uniqueId();
       const image = reducedMotion ? null : snapshotRect(pageCanvas(pageWrapperRefs.current[object.pageIndex]), object.rect);
       if (image) {

@@ -11,12 +11,13 @@ import type { RedactCoverElement, RedactElement } from './redactElements.ts';
 const [WIDTH, HEIGHT] = [600, 800];
 const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
 
-interface Line { str: string; x?: number; y?: number }
+/** `rtl`: drawn in visual order, as a PDF draws Hebrew. */
+interface Line { str: string; x?: number; y?: number; rtl?: boolean }
 type Spot = { x?: number; y?: number };
 
 /** @testSeam A page with these lines, each from `x` (100 points in) on the baseline `y` (700 points up). */
 export function glyphPage(pageIndex: number, ...lines: Line[]): SearchablePage {
-  const glyphs: PageGlyph[] = lines.flatMap(({ str, x = 100, y = 700 }) => [...str].map((ch, i) => (
+  const glyphs: PageGlyph[] = lines.flatMap(({ str, x = 100, y = 700, rtl }) => (rtl ? [...str].reverse() : [...str]).map((ch, i) => (
     { unicode: ch, isSpace: ch === ' ', matrix: [12, 0, 0, 12, x + i * 6, y], width: 0.5 } as PageGlyph
   )));
   const items = lines.map(({ str, x = 100, y = 700 }) => ({ str, transform: [12, 0, 0, 12, x, y], width: str.length * 6, height: 12 }));

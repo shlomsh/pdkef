@@ -45,10 +45,9 @@ export interface UseLinkedBoxesResult<T> {
 
 /**
  * RED-14: every edit that can fan out to a linked box's siblings - its repeat
- * group (repeatGroup.ts) or its find set (findSet.ts) - moved out of the
- * island wholesale. changeElementColor/changeBlurStrength stay in
- * PdfRedactTool.tsx (they also remember preferences) and call
- * `updateElement` from here.
+ * group (repeatGroup.ts) or its find set (findSet.ts). The colour and the
+ * blur strength are changed in useRedactEditing.ts (which also remembers them)
+ * through `updateElement` from here.
  */
 export default function useLinkedBoxes<T extends LinkedElement>(
   deps: UseLinkedBoxesDeps<T>,

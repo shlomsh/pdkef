@@ -1,26 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createPageGeometry } from '#editor/geometry/coords.ts';
-import type { PageGlyph } from '../pageGlyphs.ts';
-import type { SearchablePage } from './findMatches.ts';
+import { glyphPage as page } from '../glyphPages.test-helper.ts';
 import { otherPlaces } from './otherPlaces.ts';
-import { buildPageText } from './pageText.ts';
-
-const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
-
-interface Line { str: string; x?: number; y?: number; rtl?: boolean }
-
-/** A page whose text items and glyphs sit in the same places: 12-point letters,
- * 6 points apart, Hebrew drawn in visual order. */
-function page(pageIndex: number, ...lines: Line[]): SearchablePage {
-  const glyphs: PageGlyph[] = [];
-  const items = lines.map(({ str, x = 100, y = 700, rtl }) => {
-    (rtl ? [...str].reverse() : [...str]).forEach((ch, i) => {
-      glyphs.push({ unicode: ch, isSpace: ch === ' ', matrix: [12, 0, 0, 12, x + i * 6, y], width: 0.5 });
-    });
-    return { str, transform: [12, 0, 0, 12, x, y], width: str.length * 6, height: 12 };
-  });
-  return { text: buildPageText(pageIndex, items), geometry, glyphs };
-}
 
 /** A mark from `x0` to `x1` around the letters on the baseline `y`. */
 const mark = (pageIndex: number, x0: number, x1: number, y = 700) => ({
