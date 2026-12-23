@@ -1,7 +1,9 @@
 import { render, type ComponentProps } from 'preact';
 import { act } from 'preact/test-utils';
-import { describe, expect, it, vi, afterEach } from 'vitest';
+import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import RecentFiles, { retentionNotice } from './RecentFiles.tsx';
+import { setScreen } from '../test/support/screen.ts';
+import { LONG_PRESS_MS } from '#shell/useLongPress.ts';
 import { englishRecentFilesMessages } from './recentFilesMessages';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -212,6 +214,126 @@ describe('RecentFiles', () => {
     it('disables remove while busy', () => {
       mount([a, b], { busy: true });
       expect(removeButtons().every((x) => x.disabled)).toBe(true);
+    });
+  });
+
+  // PDK-222: a phone has no hover, so the X is hidden until its file is pressed and held.
+  describe('press and hold on a phone', () => {
+    const a = { cacheId: 'sha256:a', tool: 'sign', fileName: 'a.pdf', savedAt: Date.now() };
+    const b = { cacheId: 'sha256:b', tool: 'sign', fileName: 'b.pdf', savedAt: Date.now() };
+    const onOpenRecent = vi.fn();
+
+    beforeEach(() => {
+      setScreen({ width: 390, height: 844, pointer: 'coarse', hover: 'none' });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      onOpenRecent.mockClear();
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    const tiles = () => Array.from(container!.querySelectorAll('li'));
+    const open = (i: number) => tiles()[i].querySelector<HTMLButtonElement>('button[aria-label^="Open recent file"]')!;
+    const remove = (i: number) => tiles()[i].querySelector<HTMLButtonElement>('button[aria-label^="Remove "]')!;
+    const held = () => tiles().map((li) => li.hasAttribute('data-held'));
+    const pointer = (type: string, target: Element, { pointerType = 'touch', x = 10, y = 10 } = {}) => {
+      const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+      Object.defineProperty(event, 'pointerType', { value: pointerType });
+      act(() => { target.dispatchEvent(event); });
+    };
+    const wait = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+    const click = (target: HTMLElement) => act(() => target.click());
+    const tap = (target: HTMLElement) => { pointer('pointerdown', target); pointer('pointerup', target); click(target); };
+    const hold = async (target: HTMLElement, pointerType = 'touch') => {
+      pointer('pointerdown', target, { pointerType });
+      await wait(LONG_PRESS_MS);
+      pointer('pointerup', target, { pointerType });
+    };
+
+    it('a tap opens the file', () => {
+      mount([a, b], { onOpenRecent });
+      tap(open(1));
+      expect(onOpenRecent).toHaveBeenCalledWith(b);
+      expect(held()).toEqual([false, false]);
+    });
+
+    it('a hold shows the X on that file only, and lifting the finger does not open it', async () => {
+      mount([a, b], { onOpenRecent });
+      pointer('pointerdown', open(1));
+      await wait(LONG_PRESS_MS - 1);
+      expect(held()).toEqual([false, false]);
+      await wait(1);
+      expect(held()).toEqual([false, true]);
+      pointer('pointerup', open(1));
+      click(open(1));
+      expect(onOpenRecent).not.toHaveBeenCalled();
+      expect(held()).toEqual([false, true]);
+    });
+
+    it('a finger that moves, or lifts early, is not a hold', async () => {
+      mount([a, b], { onOpenRecent });
+      pointer('pointerdown', open(0));
+      pointer('pointermove', open(0), { x: 21, y: 10 });
+      await wait(LONG_PRESS_MS);
+      expect(held()).toEqual([false, false]);
+      pointer('pointerdown', open(0));
+      await wait(LONG_PRESS_MS - 100);
+      pointer('pointerup', open(0));
+      await wait(200);
+      expect(held()).toEqual([false, false]);
+    });
+
+    it('while the X shows, a tap on any file only puts it away', async () => {
+      mount([a, b], { onOpenRecent });
+      for (const target of [0, 1]) {
+        await hold(open(0));
+        click(open(0));
+        tap(open(target));
+        expect(held()).toEqual([false, false]);
+        expect(onOpenRecent).not.toHaveBeenCalled();
+      }
+      tap(open(1));
+      expect(onOpenRecent).toHaveBeenCalledWith(b);
+    });
+
+    it('a press outside the files puts the X away', async () => {
+      mount([a, b], { onOpenRecent });
+      await hold(open(0));
+      expect(held()).toEqual([true, false]);
+      pointer('pointerdown', document.body);
+      expect(held()).toEqual([false, false]);
+    });
+
+    it("the shown X opens the confirmation, however long it is pressed", async () => {
+      mount([a, b], { onOpenRecent, onRemoveRecent: vi.fn() });
+      await hold(open(0));
+      click(open(0));
+      await hold(remove(0));
+      click(remove(0));
+      expect(container!.querySelector('dialog')!.textContent).toContain('a.pdf');
+      expect(onOpenRecent).not.toHaveBeenCalled();
+    });
+
+    it('on a computer, a mouse held down stays a slow click even in a narrow window', async () => {
+      setScreen({ pointer: 'fine', hover: 'hover' });
+      mount([a, b], { onOpenRecent });
+      await hold(open(0), 'mouse');
+      click(open(0));
+      expect(held()).toEqual([false, false]);
+      expect(onOpenRecent).toHaveBeenCalledWith(a);
+    });
+
+    it('a held picture is not dragged away from under the finger', () => {
+      mount([{ ...a, preview: 'data:image/png;base64,AA==' }]);
+      expect(container!.querySelector('img')!.getAttribute('draggable')).toBe('false');
+    });
+
+    it('the practice document has no long press', async () => {
+      const onPractice = vi.fn();
+      mount([], { starter: <button type="button" onClick={onPractice}>Practice</button> });
+      const practice = container!.querySelector('button')!;
+      await hold(practice);
+      click(practice);
+      expect(onPractice).toHaveBeenCalled();
+      expect(held()).toEqual([false]);
     });
   });
 });

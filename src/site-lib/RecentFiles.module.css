@@ -16,8 +16,8 @@
 .remove:hover { color: var(--color-danger-ink); }
 .remove:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .remove:disabled { cursor: wait; opacity: 0.72; }
-/* Quiet on a pointer device, still focusable (opacity, never display or visibility).
-   It waits a moment on hover, so a pointer passing over the tiles shows nothing;
+/* Quiet until asked for, and still focusable (opacity, never display or visibility). With a pointer it
+   shows on hover, after a moment, so a pointer passing over the tiles shows nothing;
    keyboard focus shows it at once. */
 @media (hover: hover) {
   .remove { opacity: 0; transition: opacity 120ms ease; }
@@ -29,6 +29,14 @@
 .document:focus-visible { background: var(--color-primary-tint); }
 .document:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .document:disabled { cursor: wait; opacity: 0.72; }
+/* PDK-222: a phone has no hover. The X is hidden, and out of a tap's way, until its file is pressed and held
+   (useLongPress.ts); a screen reader still finds it, and focus shows it. The long selector also keeps a disabled
+   X hidden. The hold selects no text and lifts no picture, and scrolling is left alone. */
+@media (hover: none) {
+  .list > li:not([data-held]) > .remove:not(:focus-visible) { opacity: 0; pointer-events: none; }
+  .list > li[data-held] > .document { background: var(--color-primary-tint); }
+  .document { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+}
 .preview { box-sizing: border-box; width: 64px; height: 84px; object-fit: cover; border: 1px solid var(--color-border); background: var(--color-surface); box-shadow: 0 5px 9px -5px var(--color-primary-ring), inset 0 1px 0 var(--color-surface); }
 /* Keep long filenames to two lines; the title attribute preserves the full name. */
 .name {

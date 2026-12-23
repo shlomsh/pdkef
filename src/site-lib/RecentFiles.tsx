@@ -1,7 +1,8 @@
 import { pageForToolId } from '../data/tools.js';
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import ConfirmDialog from '#shell/ConfirmDialog.tsx';
+import { useLongPress } from '#shell/useLongPress.ts';
 import { isRtlPage } from '#shell/pageDirection.ts';
 import styles from './RecentFiles.module.css';
 import { englishRecentFilesMessages, type RecentFilesMessages } from './recentFilesMessages';
@@ -44,6 +45,9 @@ export default function RecentFiles({
   // Hooks run before the empty early return. Null on the server and on the
   // first client render, so no dialog is ever part of the hydrated markup.
   const [confirming, setConfirming] = useState<RecentFileItem | null>(null);
+  // PDK-222: with no hover, a file's X shows after a press and hold on the file.
+  const listRef = useRef<HTMLUListElement>(null);
+  const { selectedKey, pressProps } = useLongPress(listRef, '[data-remove]');
   if (!files.length && !starter) return null;
 
   const confirm = () => {
@@ -55,7 +59,7 @@ export default function RecentFiles({
   return (
     <section data-home-recents class={files.length ? styles.card : `${styles.card} ${styles.starting}`} aria-labelledby="recent-files-heading">
       <h2 class="sr-only" id="recent-files-heading">{messages.heading}</h2>
-      <ul class={styles.list}>
+      <ul class={styles.list} ref={listRef}>
         {!files.length && <li>{starter}</li>}
         {files.map((file, index) => {
           const meta = pageForToolId(file.tool);
@@ -70,12 +74,21 @@ export default function RecentFiles({
                 alt=""
                 width="64"
                 height="84"
+                draggable={false}
               />
             : <svg class={styles.preview} viewBox="0 0 64 84" aria-hidden="true"><path d="M8 2h32l16 16v64H8zM40 2v18h16" fill="var(--color-surface)" stroke="var(--color-border-strong)"/><text x="32" y="54" text-anchor="middle" fill="var(--color-primary)" font-size="14">PDF</text></svg>;
           // FileName.tsx's direction rule, on a name that wraps.
           const rtlPage = isRtlPage();
           const [, stem = file.fileName, extension = ''] = STEM_AND_EXTENSION.exec(file.fileName) ?? [];
-          return <li key={file.cacheId || `${file.tool}:${file.fileName}`}>
+          const key = file.cacheId || `${file.tool}:${file.fileName}`;
+          const { onClick, onPointerDown, ...press } = pressProps(key, () => onOpenRecent?.(file));
+          return <li
+            key={key}
+            data-held={selectedKey === key || undefined}
+            {...press}
+            // Only where the CSS hides the X: on a computer a held mouse stays a slow click.
+            onPointerDown={(event) => { if (matchMedia('(hover: none)').matches) onPointerDown(event); }}
+          >
             {/* MEM-03: every recent entry, Merge's file set included, opens through this one button:
                 the tool it belongs to already has its own work on it (draftStore.ts's one memory
                 space), so there is no per-tool draft it could collide with. See openRecent in
@@ -85,7 +98,7 @@ export default function RecentFiles({
               class={styles.document}
               aria-label={formatMessage(messages.openRecentAriaLabel, { name: file.fileName })}
               disabled={busy}
-              onClick={() => onOpenRecent?.(file)}
+              onClick={onClick}
             >
               {preview}
               <span class={styles.name} dir={rtlPage ? 'auto' : 'ltr'} title={file.fileName}>
@@ -113,6 +126,7 @@ export default function RecentFiles({
             <button
               type="button"
               class={styles.remove}
+              data-remove
               aria-label={formatMessage(messages.removeAriaLabel, { name: file.fileName })}
               disabled={busy}
               onClick={() => setConfirming(file)}
