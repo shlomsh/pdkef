@@ -47,12 +47,14 @@ export default function RecentFiles({
   const [confirming, setConfirming] = useState<RecentFileItem | null>(null);
   // PDK-222: with no hover, a file's X shows after a press and hold on the file.
   const listRef = useRef<HTMLUListElement>(null);
-  const { selectedKey, pressProps } = useLongPress(listRef, '[data-remove]');
+  const { selectedKey, letGo, pressProps } = useLongPress(listRef, '[data-remove]');
   if (!files.length && !starter) return null;
 
   const confirm = () => {
     const file = confirming;
     setConfirming(null);
+    // By keyboard or screen reader no press follows to let the removed file go.
+    letGo();
     if (file) onRemoveRecent?.(file);
   };
 

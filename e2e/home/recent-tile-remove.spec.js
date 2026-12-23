@@ -75,6 +75,36 @@ test('going Back to the tool after removing its file shows it empty', async ({ p
   await expect(page.locator('[class*="redact-box"]')).toHaveCount(0);
 });
 
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('the X is hidden and out of the way until its file is pressed and held', async ({ page }) => {
+    await page.addInitScript((name) => localStorage.setItem('pdf-toolkit:workspace:recent-files',
+      JSON.stringify([{ id: 'sha256:held', tool: 'redact', fileName: name, savedAt: Date.now() }])), FILE_NAME);
+    await page.goto('/');
+    await waitForIsland(page);
+    const open = page.getByRole('button', { name: `Open recent file, ${FILE_NAME}` });
+    const remove = page.getByRole('button', { name: `Remove ${FILE_NAME} from recent files` });
+    await expect(remove).toHaveCSS('opacity', '0');
+    // Where the X sits, a tap lands on the file: asked rather than tapped, which would leave the page.
+    const box = await remove.boundingBox();
+    const at = { x: box.x + box.width - 14, y: box.y + 14 };
+    const hitsRemove = () => remove.evaluate((button, p) => button.contains(document.elementFromPoint(p.x, p.y)), at);
+    expect(await hitsRemove()).toBe(false);
+
+    const tile = await open.boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 }] });
+    await expect(page.locator('[data-home-recents] li')).toHaveAttribute('data-held', 'true');
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(remove).toHaveCSS('opacity', '1');
+    expect(await hitsRemove()).toBe(true);
+
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(page.getByRole('dialog', { name: 'Remove this file?' })).toBeVisible();
+  });
+});
+
 test('removing a file from its tile takes it and its work off the device', async ({ page }) => {
   await openWithWork(page);
   // The content hash, so the sweep below can look for the file's id as well as its name.

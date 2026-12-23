@@ -326,6 +326,37 @@ describe('RecentFiles', () => {
       expect(container!.querySelector('img')!.getAttribute('draggable')).toBe('false');
     });
 
+    it('after the held file is removed without a press, the next tap opens', async () => {
+      mount([a, b], { onOpenRecent, onRemoveRecent: vi.fn() });
+      await hold(open(0));
+      click(open(0));
+      click(remove(0));
+      click(Array.from(container!.querySelectorAll<HTMLButtonElement>('dialog button')).find((x) => x.textContent === 'Remove')!);
+      act(() => { render(<RecentFiles files={[b]} onOpenRecent={onOpenRecent} />, container!); });
+      tap(open(0));
+      expect(onOpenRecent).toHaveBeenCalledWith(b);
+    });
+
+    it('a press on blank space inside the list puts the X away', async () => {
+      mount([a], { onOpenRecent });
+      await hold(open(0));
+      expect(held()).toEqual([true]);
+      pointer('pointerdown', container!.querySelector('ul')!);
+      expect(held()).toEqual([false]);
+    });
+
+    it('a hold the browser cancels does not swallow the next activation', async () => {
+      mount([a, b], { onOpenRecent, onRemoveRecent: vi.fn() });
+      pointer('pointerdown', open(0));
+      await wait(LONG_PRESS_MS);
+      const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      act(() => { open(0).dispatchEvent(menu); });
+      expect(menu.defaultPrevented).toBe(true);
+      pointer('pointercancel', open(0));
+      click(remove(0));
+      expect(container!.querySelector('dialog')).not.toBeNull();
+    });
+
     it('the practice document has no long press', async () => {
       const onPractice = vi.fn();
       mount([], { starter: <button type="button" onClick={onPractice}>Practice</button> });
