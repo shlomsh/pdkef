@@ -150,7 +150,6 @@ describe('PinnedNotes: going through the notes', () => {
   /** A strip that records where each scroll heads and stays put until `at` moves it, as one still moving does. */
   const strip = (list: HTMLElement, sign = 1) => {
     let left = 0;
-    const goals: number[] = [];
     list.style.padding = '0';
     list.style.columnGap = '20px';
     Object.defineProperties(list, {
@@ -159,10 +158,11 @@ describe('PinnedNotes: going through the notes', () => {
       scrollLeft: { configurable: true, get: () => left },
     });
     Object.defineProperty(list.children[0]!, 'offsetWidth', { configurable: true, value: 214 });
-    list.scrollTo = vi.fn((to?: ScrollToOptions | number) => { goals.push((to as ScrollToOptions).left!); }) as typeof list.scrollTo;
-    list.scrollBy = vi.fn((by?: ScrollToOptions | number) => { goals.push(left + (by as ScrollToOptions).left!); }) as typeof list.scrollBy;
+    const scrollTo = vi.fn();
+    list.scrollTo = scrollTo;
     const at = (gone: number) => { left = sign * gone; act(() => { list.dispatchEvent(new Event('scroll')); }); };
     at(0);
+    const goals = () => scrollTo.mock.calls.map(([to]) => (to as ScrollToOptions).left);
     return { goals, at };
   };
 
@@ -198,14 +198,12 @@ describe('PinnedNotes: going through the notes', () => {
   it('keeps an arrow at its end focusable, and a press on it does nothing', () => {
     mount(many(27));
     const list = container!.querySelector('ul')!;
-    list.scrollBy = vi.fn();
     list.scrollTo = vi.fn();
     size(list, 0);
     // A disabled button drops the focus to the body.
     expect(button('Previous notes')!.disabled).toBe(false);
     expect(off('Previous notes')).toBe(true);
     act(() => button('Previous notes')!.click());
-    expect(list.scrollBy).not.toHaveBeenCalled();
     expect(list.scrollTo).not.toHaveBeenCalled();
   });
 
@@ -241,13 +239,13 @@ describe('PinnedNotes: going through the notes', () => {
     const matches = cover.matches.bind(cover);
     cover.matches = ((s: string) => s !== ':focus-visible' && matches(s)) as typeof cover.matches;
     act(() => { cover.focus(); });
-    expect(goals).toEqual([]);
+    expect(goals()).toEqual([]);
     cover.matches = matches;
     act(() => { cover.blur(); cover.focus(); });
-    expect(goals).toEqual([234]);
+    expect(goals()).toEqual([234]);
     // Enter straight after, while it is still on its way: no second scroll.
     act(() => cover.click());
-    expect(goals).toEqual([234]);
+    expect(goals()).toEqual([234]);
     expect(peeking.getAttribute('data-side')).toBe('right');
   });
 
@@ -260,7 +258,7 @@ describe('PinnedNotes: going through the notes', () => {
     // A keyboard opens it and presses Next: no pointer press outside, so the note stays open.
     act(() => list.querySelector('button')!.click());
     act(() => button('Next notes')!.click());
-    expect(goals).toEqual([702]);
+    expect(goals()).toEqual([702]);
   });
 
   it('moves by the width in view, toward the end of the line in either direction', () => {
@@ -274,7 +272,7 @@ describe('PinnedNotes: going through the notes', () => {
       at(1400);
       act(() => button('Previous notes')!.click());
       // Three 234px columns fit the 700 in view: from 700 on six columns, held at the end, and three back.
-      expect(goals).toEqual([sign * 1400, sign * 702]);
+      expect(goals()).toEqual([sign * 1400, sign * 702]);
       act(() => render(null, container!));
       container!.remove();
     }
@@ -289,7 +287,7 @@ describe('PinnedNotes: going through the notes', () => {
       act(() => button('Next notes')!.click());
       at(40);
       act(() => button('Next notes')!.click());
-      expect(goals).toEqual([sign * 702, sign * 1400]);
+      expect(goals()).toEqual([sign * 702, sign * 1400]);
       act(() => render(null, container!));
       container!.remove();
     }
@@ -310,7 +308,7 @@ describe('PinnedNotes: going through the notes', () => {
       act(() => moved(list, at));
       at(234);
       act(() => button('Next notes')!.click());
-      expect([name, goals.at(-1)]).toEqual([name, 936]);
+      expect([name, goals().at(-1)]).toEqual([name, 936]);
       act(() => render(null, container!));
       container!.remove();
     }

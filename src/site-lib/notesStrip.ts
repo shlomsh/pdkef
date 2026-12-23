@@ -7,18 +7,15 @@ export function stripEnds(scrollLeft: number, clientWidth: number, scrollWidth: 
 }
 
 /**
- * How far an arrow moves: the whole columns in view, onto a column start. `gone` is how far the strip is from its
- * start, `onward` 1 or -1. Not left to scroll snapping, which WebKit does not apply to a `scrollBy`.
+ * Where an arrow press heads, `from` being how far from its start the strip stands or is already heading: on by the
+ * whole columns in view, onto a column start, never past either end. Not left to scroll snapping, which WebKit does
+ * not apply to a scripted scroll.
  */
-export function stripStep(gone: number, width: number, pitch: number, onward: 1 | -1): number {
-  if (!pitch) return onward * width;
-  const columns = Math.max(1, Math.floor(width / pitch));
-  return Math.max(0, Math.round(gone / pitch) + onward * columns) * pitch - gone;
-}
-
-/** Where an arrow press heads, from where the strip stands or is already heading: never past either end. */
 export function stripAim(from: number, strip: { width: number; pitch: number; max: number }, onward: 1 | -1): number {
-  return Math.min(strip.max, Math.max(0, from + stripStep(from, strip.width, strip.pitch, onward)));
+  const { width, pitch, max } = strip;
+  const columns = Math.max(1, Math.floor(width / pitch));
+  const to = pitch ? (Math.round(from / pitch) + onward * columns) * pitch : from + onward * width;
+  return Math.min(max, Math.max(0, to));
 }
 
 /** A tilted paper reaches a few pixels past its column; that is not a note out of view. */

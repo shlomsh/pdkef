@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openPlace, stripAim, stripEnds, stripStep } from './notesStrip';
+import { openPlace, stripAim, stripEnds } from './notesStrip';
 
 describe('stripEnds', () => {
   it('knows both ends from a scroll position that runs negative right to left', () => {
@@ -28,27 +28,23 @@ describe('openPlace', () => {
   });
 });
 
-describe('stripStep', () => {
+describe('stripAim', () => {
   // Three 205px columns and their 16px gaps in view, and a sliver: a page is three columns of 221.
+  const strip = { width: 678, pitch: 221, max: 1292 };
   it('moves by the whole columns in view, so every stop is a column start', () => {
-    expect(stripStep(0, 678, 221, 1)).toBe(663);
-    expect(stripStep(663, 678, 221, -1)).toBe(-663);
+    expect(stripAim(0, strip, 1)).toBe(663);
+    expect(stripAim(663, strip, -1)).toBe(0);
   });
   it('lands on a column start from the far end, which is not one', () => {
-    expect(1292 + stripStep(1292, 678, 221, -1)).toBe(663);
+    expect(stripAim(1292, strip, -1)).toBe(663);
   });
-  it('moves at least one column, and by the width in view where there are no columns to measure', () => {
-    expect(stripStep(0, 150, 221, 1)).toBe(221);
-    expect(stripStep(0, 678, 0, 1)).toBe(678);
-  });
-});
-
-describe('stripAim', () => {
-  const strip = { width: 678, pitch: 221, max: 1292 };
-  it('is where a press heads, held inside the strip, so a second press can step from it', () => {
-    expect(stripAim(0, strip, 1)).toBe(663);
+  it('is held inside the strip, so a second press can step from where the first is heading', () => {
     expect(stripAim(663, strip, 1)).toBe(1292);
     expect(stripAim(1292, strip, 1)).toBe(1292);
     expect(stripAim(0, strip, -1)).toBe(0);
+  });
+  it('moves at least one column, and by the width in view where there are no columns to measure', () => {
+    expect(stripAim(0, { ...strip, width: 150 }, 1)).toBe(221);
+    expect(stripAim(0, { ...strip, pitch: 0 }, 1)).toBe(678);
   });
 });
