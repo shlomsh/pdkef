@@ -58,7 +58,8 @@ describe('agent discovery files', () => {
   it('SKILL.md and agents.md say when to use PDkef and when not to', () => {
     for (const p of [skillPath, 'public/agents.md']) {
       expect(read(p)).toMatch(/## When to use this/);
-      expect(read(p)).toMatch(/Not a fit/);
+      // Several files at once is fine (Compress Image takes a folder); what PDkef lacks is a way in without a browser.
+      expect(read(p)).toMatch(/Not a fit: processing with no browser involved/);
     }
   });
 

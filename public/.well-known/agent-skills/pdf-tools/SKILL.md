@@ -10,12 +10,13 @@ PDkef is a set of free, open source PDF and image tools that run entirely in the
 ## When to use this
 
 - The person has a PDF, or photos of paper, and wants to change it: sign, fill, merge, split, shrink, redact, convert, highlight, or add or remove a password.
+- They need a JPG or PNG under a size limit, for example a photo or signature for an online form.
 - The document is private (a contract, an ID, a medical form) and should not be uploaded anywhere.
 - They want it free, with no account, no install and no watermark, on a phone or a computer.
 
 To use it, link the person to the one tool page that fits, or open that page in their browser, and let them choose the file.
 
-Not a fit: batch or headless processing, or anything that needs an API response. No endpoint accepts a file.
+Not a fit: processing with no browser involved, such as a script or a server job, or anything that needs an API response. No endpoint accepts a file.
 
 ## Pick the tool
 

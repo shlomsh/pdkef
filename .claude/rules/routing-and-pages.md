@@ -127,7 +127,7 @@ Middleware, which is unrelated to Astro's own (SSR-only, inactive here) middlewa
   sibling twin; `NO_MARKDOWN_TWIN` in `scripts/localizedSeoChecks.mjs` is the allowlist (`/licenses/`).
 - Every indexed page advertises its twin (`<link rel="alternate" type="text/markdown">` in `BaseLayout`), and
   `verify-seo.js` fails a missing, wrong or dead one. The home page also sends a `Link` header (`vercel.json`).
-- **Agent files say only what exists** (PDK-225): no A2A card, MCP server entry, API catalog or address, because
+- **Agent files say only what exists** (PDK-225): no A2A card, MCP server entry, API catalog or postal address, because
   PDkef has none, whatever a readiness scanner asks for. The two WebMCP tools (`src/site-lib/webMcp.ts`) register
   on `document.modelContext` with literals at the call, since scanners read the bundle without running it.
 - `middleware.ts` (project root, Edge runtime) decides with the unit-tested `acceptQuality()` and
