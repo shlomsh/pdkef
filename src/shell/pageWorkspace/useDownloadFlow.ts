@@ -57,6 +57,17 @@ export function decideDownloadState(
 
 const opensStrip = () => window.matchMedia('(max-width: 1023px)').matches;
 
+/** Once the output is ready, any later edit takes the Download element back through preparing -> ready;
+ * this only has to stop "saved" from standing for a different output. A result kept from before is ready
+ * again in the very commit that asks for it, so a new generation counts as well as a wait. */
+function useStaleOutput({ status, generation }: DownloadFlowInput['prepared'], onStale: () => void) {
+  const generationRef = useRef(generation);
+  useEffect(() => {
+    if (status !== 'ready' || generation !== generationRef.current) onStale();
+    generationRef.current = generation;
+  }, [status, generation]);
+}
+
 /** The finish flow both page tools share: Download (prepared in the
  * background), the phone's done strip, hand-offs to Compress/Sign, Share. */
 export function useDownloadFlow(input: DownloadFlowInput) {
@@ -78,17 +89,7 @@ export function useDownloadFlow(input: DownloadFlowInput) {
   // DEBT-19: reset() (a new file was picked) bumps this so a hand-off still saving never navigates.
   const handoffRunRef = useRef(0);
 
-  // Once the output is ready, any subsequent edit takes the Download element
-  // back through preparing -> ready; this only has to stop pretending a stale
-  // "saved" still applies to the new blob. A result kept from before is ready
-  // again in the commit that asks for it, so a new generation counts too.
-  const generationRef = useRef(prepared.generation);
-  useEffect(() => {
-    if (prepared.status !== 'ready' || prepared.generation !== generationRef.current) {
-      dispatch({ type: 'OUTPUT_STALE' });
-    }
-    generationRef.current = prepared.generation;
-  }, [prepared.status, prepared.generation]);
+  useStaleOutput(prepared, () => dispatch({ type: 'OUTPUT_STALE' }));
 
   // A fresh blob is what Share hands out; an invalidated one is cleared so
   // the sheet never offers a stale order.
