@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import styles from './RatingPrompt.module.css';
 import { onAction } from '#lib/telemetry/actionTrail.ts';
@@ -35,16 +36,18 @@ function localStore(): RatingStorage | null {
 }
 
 /**
- * True once the person took the result on this page: a download, or a completed share (tools call
+ * How the person last took the result on this page, or null: a download, or a completed share (tools call
  * `recordAction('share')` only once the share sheet reports it shared). In iPhone Safari the page stays
  * after Download; in a page opened inside another app the PDF still replaces it, so there Share PDF is
  * the moment the ask can actually be seen.
  */
-export function useDownloaded(): boolean {
-  const [downloaded, setDownloaded] = useState(false);
-  useEffect(() => onAction((name) => { if (name === 'download' || name === 'share') setDownloaded(true); }), []);
-  return downloaded;
+export function useTaken(): 'download' | 'share' | null {
+  const [taken, setTaken] = useState<'download' | 'share' | null>(null);
+  useEffect(() => onAction((name) => { if (name === 'download' || name === 'share') setTaken(name); }), []);
+  return taken;
 }
+
+export const useDownloaded = (): boolean => useTaken() !== null;
 
 function pageUrl(): string {
   const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href');
@@ -98,7 +101,13 @@ function CommentForm({ tool, stars, messages, settling, onSent }: {
  * on a device not asked in the last 14 days; one tap sends `{tool, stars}`, remembers it, and
  * swaps the content inside the same fixed-height row. Never modal, never takes focus.
  */
-export default function RatingPrompt({ tool, downloaded, messages = englishShellMessages }: { tool: RatingTool; downloaded: boolean; messages?: RatingMessages }) {
+export default function RatingPrompt({ tool, downloaded, messages = englishShellMessages, lead }: {
+  tool: RatingTool;
+  downloaded: boolean;
+  messages?: RatingMessages;
+  /** What the tool says above the question, in the dialog only. */
+  lead?: ComponentChildren;
+}) {
   const [phase, setPhaseState] = useState<Phase>(() => (downloaded ? livePhase.get(tool) : undefined) ?? 'hidden');
   const setPhase = (next: Phase) => {
     livePhase.set(tool, next);
@@ -173,6 +182,7 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
       shareLink={pageUrl()}
       onClose={onClose}
       change={change}
+      lead={change ? undefined : lead}
     />
   );
 

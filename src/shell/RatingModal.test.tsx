@@ -69,6 +69,39 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     expect(dialog()!.querySelectorAll('button[data-filled]')).toHaveLength(3);
   });
 
+  describe('words of the tool above the question', () => {
+    const wrapper = () => dialog()!.querySelector('[data-rating-lead]');
+    const open = (lead?: string) => act(() => render(
+      <RatingModal tool="redact" messages={hebrewShellMessages} storage={localStorage} githubUrl="" onShare={() => {}} shareState="idle" shareLink="" onClose={() => {}} lead={lead} />,
+      container,
+    ));
+    const heStar = (n: number) => [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === hebrewShellMessages.ratingStarOther.replace('{count}', String(n)))!;
+
+    it('shows them above the title and describes the dialog with them, the question still naming it', () => {
+      open('Saved to your device.');
+      expect(wrapper()!.textContent).toBe('Saved to your device.');
+      expect(Boolean(wrapper()!.compareDocumentPosition(dialog()!.querySelector('#rating-modal-title')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+      expect(dialog()!.getAttribute('aria-labelledby')).toBe('rating-modal-title');
+      expect(wrapper()!.id).toBeTruthy();
+      expect(dialog()!.getAttribute('aria-describedby')).toBe(wrapper()!.id);
+    });
+
+    it.each([2, 5])('are gone once %i stars are pressed', (n) => {
+      open('Saved to your device.');
+      expect(wrapper()).not.toBeNull();
+      act(() => heStar(n).click());
+      expect(wrapper()).toBeNull();
+      expect(dialog()!.textContent).not.toContain('Saved to your device.');
+      expect(dialog()!.hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('leaves no wrapper and no description without them', () => {
+      open();
+      expect(wrapper()).toBeNull();
+      expect(dialog()!.hasAttribute('aria-describedby')).toBe(false);
+    });
+  });
+
   it('asks in the dialog on Scan too', () => {
     mount('scan-to-pdf');
     act(() => { vi.advanceTimersByTime(1500); });

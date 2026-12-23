@@ -149,6 +149,25 @@ describe('RatingPrompt', () => {
     });
   });
 
+  describe('words of the tool above the question', () => {
+    const withLead = (tool: 'redact' | 'compress') => {
+      act(() => render(<RatingPrompt tool={tool} downloaded={true} lead="Saved to your device." />, container));
+      act(() => { vi.advanceTimersByTime(1500); });
+    };
+
+    it('a dialog tool passes them into the dialog', () => {
+      withLead('redact');
+      expect(container.querySelector('dialog [data-rating-lead]')!.textContent).toBe('Saved to your device.');
+    });
+
+    it('the inline row does not show them', () => {
+      withLead('compress');
+      expect(container.querySelector('[role="group"]')).not.toBeNull();
+      expect(container.querySelector('[data-rating-lead]')).toBeNull();
+      expect(container.textContent).not.toContain('Saved to your device.');
+    });
+  });
+
   it('clears the timer on unmount', () => {
     mount(true);
     act(() => render(null, container));

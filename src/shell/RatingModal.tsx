@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { RatingTool, Stars, VoteKey } from '#lib/telemetry/ratingSchema.ts';
 import { isMeaningfulComment, STARS } from '#lib/telemetry/ratingSchema.ts';
@@ -111,6 +112,7 @@ function ReasonHelp({ githubUrl, messages }: { githubUrl: string; messages: Rati
  * one to four stars ask what happened first and send the rating and the words together, so a low vote
  * always arrives with its reason. On the reason step the picked stars stay in view and can be changed, and five goes straight to the five-star thanks. Not now, Escape and the backdrop all leave without sending anything.
  * With `change` it changes that earlier vote instead: the pick step shows the current stars, a different pick sends one change and goes straight to the thanks (no reason step).
+ * `lead` is the tool's own words above the question, on the first step only, and describes the dialog there.
  * `showModal()` through useModalDialog, so it also shows over a fullscreen editor.
  */
 export default function RatingModal({
@@ -123,6 +125,7 @@ export default function RatingModal({
   shareLink,
   onClose,
   change,
+  lead,
 }: {
   tool: RatingTool;
   messages: RatingModalMessages;
@@ -133,6 +136,7 @@ export default function RatingModal({
   shareLink: string;
   onClose: () => void;
   change?: RatingChange;
+  lead?: ComponentChildren;
 }) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [step, setStep] = useState<Step>('pick');
@@ -197,6 +201,7 @@ export default function RatingModal({
 
   const longEnough = words.trim().length >= MIN_REASON_LENGTH;
   const title = step === 'pick' ? messages.ratingModalTitle : step === 'explain' ? messages.ratingExplainTitle : stars === 5 ? messages.ratingThanksHighModal : messages.ratingThanksTitle;
+  const showLead = step === 'pick' && !!lead;
   const starLabel = (n: number) => (n === 1 ? messages.ratingStarOne : formatMessage(messages.ratingStarOther, { count: String(n) }));
 
   return (
@@ -204,9 +209,11 @@ export default function RatingModal({
       ref={dialogRef}
       class={`${dialogStyles.dialog} ${dialogStyles.narrow} ${styles.modal}`}
       aria-labelledby="rating-modal-title"
+      aria-describedby={showLead ? 'rating-modal-lead' : undefined}
       onClose={onClose}
       onClick={(event) => { if (event.target === event.currentTarget && !unsent.current) onClose(); }}
     >
+      {showLead && <div id="rating-modal-lead" class={styles.lead} data-rating-lead>{lead}</div>}
       <div class={dialogStyles.header}>
         {/* showModal() focuses the first focusable element: the heading takes it, so no star looks picked. */}
         <h3 ref={titleRef} id="rating-modal-title" class={styles.title} tabIndex={-1} autofocus>{title}</h3>
