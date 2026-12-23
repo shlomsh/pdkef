@@ -2,7 +2,7 @@ import { useMemo } from 'preact/hooks';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { coverStyleOf, type CoverStyle } from '../lib/checkHold.ts';
 import { overlapShare } from '../lib/deleteMarquee.ts';
-import { deletedPlaces } from '../lib/find/deletedPlaces.ts';
+import { deletedPlaces, phrasePlaces } from '../lib/find/deletedPlaces.ts';
 import { termFinder } from '../lib/find/finders.ts';
 import { coveredMatchIds } from '../lib/find/findMatches.ts';
 import { otherPlaces, overlaps } from '../lib/find/otherPlaces.ts';
@@ -26,6 +26,8 @@ interface PlacesOf {
   alone?: ReadonlySet<string>;
   /** What is on the page over a place: the boxes there, or the pieces a deletion takes out. */
   around: (place: FindMatch) => PercentBox[];
+  /** Everything a deletion at a place would take off its page. */
+  going: (place: FindMatch) => PercentBox[];
   /** Does the same at `places`, as one step. A box made at a single place comes back, to be nudged. */
   apply: (places: FindMatch[]) => { id: string } | null;
 }
@@ -72,13 +74,15 @@ export default function usePlacesOf({ markId, state, editing, findKit: { find: {
     [found, pages, elements, measure],
   );
 
-  const took = useMemo(() => {
+  // Dragging across several pieces is one deletion, and one phrase.
+  const step = deletion && history.past.find((entry) => entry.operation === 'add' && entry.elements.some(({ element }) => element.id === deletion.id));
+  // Searching a long file takes a moment, so it is done once, not again for each edit or page of words read.
+  const said = useMemo(() => {
     if (!deletion || !pages) return null;
-    // Dragging across several pieces is one deletion, and one phrase.
-    const step = history.past.find((entry) => entry.operation === 'add' && entry.elements.some(({ element }) => element.id === deletion.id));
     const together = step?.operation === 'add' ? step.elements.flatMap(({ element }) => (isDeleteElement(element) ? [element] : [])) : [deletion];
-    return deletedPlaces(together, pages, deletableObjects, measure);
-  }, [deletion, pages, deletableObjects, measure, history.past]);
+    return phrasePlaces(together, pages, measure);
+  }, [deletion, step, pages, measure]);
+  const took = useMemo(() => said && pages && deletedPlaces(said, pages, deletableObjects), [said, pages, deletableObjects]);
   const left = useMemo(() => {
     if (!took) return null;
     const boxes = elements.filter(isBox);
@@ -88,13 +92,14 @@ export default function usePlacesOf({ markId, state, editing, findKit: { find: {
   }, [took, elements]);
 
   if (left) {
-    const { places, ownId, everyPage, pieces, alone } = left;
+    const { places, ownId, everyPage, pieces, going, alone } = left;
     const waiting = (place: FindMatch) => pieces.get(place.id)!.filter(({ id }) => !markedForDeletionIds.has(id));
     return {
       places, ownId, everyPage, alone,
       doneIds: new Set(places.filter((place) => place.id === ownId || waiting(place).length === 0).map(({ id }) => id)),
       tool: t.toolCopy.delete.button,
       around: (place) => pieces.get(place.id)!.map(({ rect }) => rect),
+      going: (place) => going.get(place.id)!.map(({ rect }) => rect),
       apply: (chosen) => {
         markObjects([...new Set(chosen.flatMap(waiting))], { fromNote: true });
         recordAction('delete_mark');
@@ -109,6 +114,7 @@ export default function usePlacesOf({ markId, state, editing, findKit: { find: {
     doneIds: coveredIds,
     tool: t.toolCopy[box.type].button,
     around: (place) => elements.filter(isBox).filter((el) => el.pageIndex === place.pageIndex && place.boxes.some((part) => overlaps(part, el))),
+    going: () => [],
     apply: (chosen) => {
       const made = redactMatches(chosen, () => styleElsewhere(box), { undoChip: false });
       return chosen.length === 1 ? made[0] ?? null : null;

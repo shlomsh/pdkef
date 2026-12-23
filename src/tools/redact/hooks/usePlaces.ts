@@ -97,8 +97,11 @@ export default function usePlaces({ state, dispatch, setAnnouncement, editing, f
     else if (walk && walk.settled !== settled) dispatch({ type: 'PLACES_SETTLED', settled });
   }, [over, pickedId, walk?.settled, settled]);
 
-  const last = history.past[0]?.type;
-  const canUndo = walk?.currentId != null && !walk.checking && (last === 'FIND_AND_REDACT' || last === 'REPEAT_ON_EVERY_PAGE' || last === 'ADD_DELETE');
+  const [step] = history.past;
+  const last = step?.type;
+  // The mark's own step is the person's, not the note's: for a deletion both are the same kind.
+  const isOwn = step?.operation === 'add' && step.elements.some(({ element }) => element.id === walk?.markId);
+  const canUndo = walk?.currentId != null && !walk.checking && !isOwn && (last === 'FIND_AND_REDACT' || last === 'REPEAT_ON_EVERY_PAGE' || last === 'ADD_DELETE');
   const view = walked && found && !over ? placesNoteView({ ...walked, everyPage: found.everyPage, canUndo, tool: found.tool, alone: found.alone }, t) : null;
   useEffect(() => {
     if (view) setAnnouncement(`${view.text}.`);
@@ -133,11 +136,10 @@ export default function usePlaces({ state, dispatch, setAnnouncement, editing, f
     }
   };
 
-  const around = found.around(place);
   return {
     ...view,
-    anchor: here === found.ownId ? mark : anchorOf(place, around),
-    marked: walk?.currentId == null || found.doneIds.has(here) ? null : { pageIndex: place.pageIndex, boxes: place.boxes, going: found.alone ? around : [] },
+    anchor: here === found.ownId ? mark : anchorOf(place, found.around(place)),
+    marked: walk?.currentId == null || found.doneIds.has(here) ? null : { pageIndex: place.pageIndex, boxes: place.boxes, going: found.going(place) },
     // The drawn box's own stop, whichever words it is moved over.
     stop: here === found.ownId ? mark.id : here,
     arrives: walk?.currentId == null,

@@ -433,7 +433,27 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(note()).toBeNull();
     });
 
-    it('a box drawn next does not count the deleted place, and a deletion does not count a covered one', async () => {
+    it('its Undo takes back what the note did, never the deletion that opened it', async () => {
+      mount(cells);
+      await deleteText('Dana Example');
+      press('coverAll');
+      press('undo');
+      expect(deletedOn()).toEqual([0]);
+      expect(words()).toBe('1 of 3, deleted');
+      expect(actions()).not.toContain('undo');
+    });
+
+    it('is about the deletion, not the box that was selected before it', async () => {
+      mount(pieces);
+      act(() => m.editor().editing.commitDrawn(0, 'blackout', boxAroundLine(1, 62)));
+      m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+      await deleteText('Dana Example');
+      m.dispatch({ type: 'BOX_HOVERED', id: boxes()[0]!.id });
+      expect(words()).toBe('Also on pages 2 and 3');
+      expect(m.state().selection.selectedBoxId).toBeNull();
+    });
+
+    it('a box drawn next does not count the deleted place', async () => {
       mount(cells);
       await deleteText('Dana Example');
       act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
@@ -441,6 +461,13 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('Also on page 3'); });
       act(() => m.editor().editing.undoLast());
       expect(note()).toBeNull();
+    });
+
+    it('a deletion does not count a covered place', async () => {
+      mount(cells);
+      act(() => m.editor().editing.commitDrawn(1, 'blackout', boxAroundLine(0, 62)));
+      await deleteText('Dana Example');
+      expect(words()).toBe('Also on page 3');
     });
   });
 

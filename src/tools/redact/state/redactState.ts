@@ -531,7 +531,10 @@ function selectionReducer(state: RedactState, action: Extract<RedactAction, { ty
     // Moving on to the next place lets go of the box at this one.
     case 'SELECTION_CLEARED': case 'PLACE_REACHED':
       return selectionCleared(state);
-    case 'PLACES_OFFERED': case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED':
+    // The note is about what was just drawn or deleted, so a box selected before that is let go.
+    case 'PLACES_OFFERED':
+      return state.selection.selectedBoxId === action.markId ? state : selectionCleared(state);
+    case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED':
       return state;
     case 'ESCAPED':
       // Disarms (even a locked tool) and drops the selection.

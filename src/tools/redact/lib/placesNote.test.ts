@@ -41,8 +41,10 @@ describe('placesNoteView, the note', () => {
   it('offers to cover them all in one spot when the words are on every page', () => {
     expect(view({ places: places([1, 2]), everyPage: true })).toEqual({
       text: 'On every page, in the same spot',
-      actions: [{ id: 'repeat', label: 'Blackout all 2', primary: true }, { id: 'show', label: 'Show me' }],
+      actions: [{ id: 'repeat', label: 'Blackout both', primary: true }, { id: 'show', label: 'Show me' }],
     });
+    expect(view({ places: places([1, 2, 3]), everyPage: true })!.actions[0]!.label).toBe('Blackout all 3');
+    expect(view({ places: places([1, 2]), everyPage: true, coveredIds: new Set(['own', 'p1']) })!.actions[0]!.label).toBe('Blackout');
   });
 
   it('names the one other page', () => {

@@ -35,7 +35,7 @@ function offer(input: PlacesNoteInput, open: WalkedPlaces['places'], messages: R
   const m = messages.places;
   // A repeat copies the box as it is, so only one that hides its own words.
   if (input.everyPage && !input.alone && input.coveredIds.has(input.ownId)) {
-    return { text: m.everyPage, actions: [{ id: 'repeat', label: formatMessage(m.all, { tool: input.tool, count: open.length }), primary: true }, { id: 'show', label: m.showMe }] };
+    return { text: m.everyPage, actions: [{ id: 'repeat', label: allLabel(open.length, input.tool, m), primary: true }, { id: 'show', label: m.showMe }] };
   }
   return {
     text: input.everyPage && input.alone ? m.everyPage : whereText(input, open, messages),
