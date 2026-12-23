@@ -1,8 +1,6 @@
 /**
  * RED-17: every sentence the saved-file check shows. Pure, so the one rule
- * that matters is testable: nothing here says a term is absent from the
- * file. "No match" is always "in the text I could read", and the lead line
- * always says pictures can't be searched and the person decides.
+ * that matters is testable: nothing here says a term is absent from the file.
  *
  * ARCH-35: the words live in `messages.ts` (`check`, `details`). Each function takes the
  * messages as its last argument, so a second edition needs no change here.
@@ -56,7 +54,7 @@ function truncated(text: string, max = 40): string {
   return one.length > max ? `${one.slice(0, max - 1).trimEnd()}…` : one;
 }
 
-/** What the panel says after a place was removed and the file saved again. */
+/** A place taken out of the file, as the undo step says it. */
 export function removedMessage(place: Pick<SavedPlace, 'kind' | 'text'>, messages: RedactMessages = englishRedactMessages): string {
   const m = messages.check;
   const removed: Record<SavedPlace['kind'], string> = {
@@ -72,18 +70,7 @@ export function removedMessage(place: Pick<SavedPlace, 'kind' | 'text'>, message
     metadata: m.removedMetadata,
     unused: m.removedUnused,
   };
-  return `${removed[place.kind]} ${m.removedDone}`;
-}
-
-export function picturePagesNote(pages: readonly number[], messages: RedactMessages = englishRedactMessages): string | null {
-  if (pages.length === 0) return null;
-  return formatMessage(pages.length === 1 ? messages.check.picturePageOne : messages.check.picturePagesMany, { pages: pageList(pages, messages) });
-}
-
-/** The caller passes how many attachments the *saved* file still has (`saved.attachments.length`). */
-export function attachmentsNote(count: number, messages: RedactMessages = englishRedactMessages): string | null {
-  if (count <= 0) return null;
-  return count === 1 ? messages.check.attachmentOne : formatMessage(messages.check.attachmentMany, { count });
+  return removed[place.kind];
 }
 
 export function unsolidNote(pages: readonly number[], messages: RedactMessages = englishRedactMessages): string | null {
@@ -108,8 +95,6 @@ export const hasStructureFinding = (structure: SavedStructure): boolean =>
   structure.hiddenPages > 0 || structure.notOnlyPicture.length > 0 || structure.undrawnParts.length > 0 || structure.unshownFormParts.length > 0;
 
 /** RED-59: the file's details are the person's to keep, alter or delete. These four take a summary or labels. */
-export const detailsChangedText = (summary: string, messages: RedactMessages = englishRedactMessages) => formatMessage(messages.details.changed, { summary });
-
 export const detailsSurvivedText = (labels: string, messages: RedactMessages = englishRedactMessages) => formatMessage(messages.details.survived, { labels });
 
 export const detailsChangedAnnouncement = (summary: string, messages: RedactMessages = englishRedactMessages) => formatMessage(messages.details.changedAnnouncement, { summary });

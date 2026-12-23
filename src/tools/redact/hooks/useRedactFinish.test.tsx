@@ -13,7 +13,6 @@ import { installBeaconRecorder, type BeaconRecorder } from '../../../test/suppor
 import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import type { RedactDetails } from './useRedactDetails.ts';
 import type { SavedFileCheckState } from './useSavedFileCheck.ts';
-import type { Finding } from '../lib/check/types.ts';
 
 vi.mock('#lib/telemetry/analyticsSink.ts', { spy: true });
 
@@ -51,17 +50,10 @@ describe('useRedactFinish', () => {
     localStorage.clear();
   });
 
-  /** What was announced, in order. */
-  const said: string[] = [];
-  beforeEach(() => { said.length = 0; });
-
-  type Found = { check?: SavedFileCheckState; repeats?: RedactDetails['repeats'] };
+  type Found = { check?: SavedFileCheckState; held?: RedactDetails['held'] };
   function mount(state: RedactState, outputFileName = 'redacted_doc.pdf', first: Found = {}) {
-    function Probe({ current, found: { check = { status: 'idle' }, repeats = null } }: { current: RedactState; found: Found }) {
-      latest = useRedactFinish({
-        state: current, handleDownloadPdf, buildForDrive, outputFileName, repeats,
-        savedCheck: { state: check, detailsSurvived: [] }, seen: [], setAnnouncement: (message) => { said.push(message); },
-      });
+    function Probe({ current, found: { check = { status: 'idle' }, held = null } }: { current: RedactState; found: Found }) {
+      latest = useRedactFinish({ state: current, handleDownloadPdf, buildForDrive, outputFileName, savedCheck: { state: check }, held });
       return null;
     }
     const show = (current: RedactState, found: Found = {}) => act(() => render(<Probe current={current} found={found} />, root));
@@ -69,9 +61,9 @@ describe('useRedactFinish', () => {
     return show;
   }
 
-  it('counts boxes apart from deletions, and the pages that become pictures', () => {
+  it('counts boxes apart from deletions', () => {
     mount(stateWith([box('a', 0), box('b', 0), box('c', 2), deletion('d', 1), deletion('e', 1)]));
-    expect(latest.finishFacts).toMatchObject({ boxCount: 3, deletionCount: 2, picturePages: 2, pageCount: 3 });
+    expect(latest.finishFacts).toMatchObject({ boxCount: 3, deletionCount: 2, pageCount: 3 });
   });
 
   it('names the output file while a file is open, and nothing before one', () => {
@@ -166,96 +158,33 @@ describe('useRedactFinish', () => {
     });
   });
 
-  describe('PDK-185: what the check found, for the Saved message and out loud', () => {
-    const element = box('a', 0);
-    const saved = (state: RedactState): RedactState => ({ ...state, finish: { ...state.finish, exportedForHandoff: { blob: new Blob(['x']), name: 'out.pdf' } } });
-    const delivered = (state: RedactState): RedactState => ({ ...saved(state), view: { ...state.view, announcement: 'Saved.' } });
-    const exporting = (state: RedactState): RedactState => ({ ...saved(state), document: { ...state.document, status: 'redacting' } });
-    const inTitle: Finding = { kind: 'in-place', place: 'title', text: 'Dana', placeIndex: 0 };
-    const checked = (findings: Finding[], typed: Finding[] = []): SavedFileCheckState => ({
-      status: 'done',
-      typed: typed.map((finding) => ({ term: { label: 'Levi', source: 'typed', finder: () => [] }, findings: [finding] })),
-      outcome: {
-        results: [{ term: { label: 'Dana', source: 'covered', finder: () => [] }, findings }],
-        unsolidPages: [], structure: { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] },
-        context: { original: [], boxes: [], saved: { pages: [{}, {}], places: [], picturePages: [0] } },
-      },
-    } as unknown as SavedFileCheckState);
-    const repeats = { found: [{ label: 'Bakery', pages: [1] }], hide: 'cover' as const };
-
-    it('has a result only once the copy is saved', () => {
-      const show = mount(stateWith([element], exporting), undefined, { check: checked([inTitle]) });
-      expect(latest.result).toBeNull();
-      show(stateWith([element], saved), { check: checked([inTitle]) });
-      expect(latest.result).toEqual({ kind: 'look', text: '1 thing to look at' });
-    });
-
-    it('lets the rating question wait through what the person does about it, until a copy has nothing to say or the message is closed (PDK-186)', () => {
-      const inSight: Finding = { kind: 'in-text', pageIndex: 1 };
-      const other = [element, box('b', 1)];
-      const afterMessage = () => {
-        const show = mount(stateWith([element], exporting));
-        act(() => { latest.handleToolbarDownload(); recordAction('download'); });
-        show(stateWith([element], delivered), { check: checked([inSight]), repeats });
-        expect(latest.showStrip).toBe(true);
-        expect(latest.askRating).toBe(false);
-        return show;
-      };
-      const show = afterMessage();
-      // A second box, the copy with it being made, and that copy held: the message is gone, what it said is not done with.
-      for (const doing of [(state: RedactState) => state, exporting, (state: RedactState): RedactState => ({ ...saved(state), finish: { ...saved(state).finish, held: 'download' } })]) {
-        show(stateWith(other, doing));
-        expect(latest.askRating).toBe(false);
-      }
-      show(stateWith(other, delivered), { check: checked([]) });
-      expect(latest.askRating).toBe(true);
-
-      afterMessage();
-      act(() => latest.closeStrip());
-      expect(latest.askRating).toBe(true);
-    });
-
-    it('says it once for each saved copy, after what the save said', () => {
-      const show = mount(stateWith([element], exporting));
-      expect(said).toEqual([]);
-      show(stateWith([element], delivered), { check: checked([inTitle]) });
-      expect(said).toEqual(['Saved. 1 thing to look at']);
-      // Their own search in the check, and closing the message, are not a new copy.
-      show(stateWith([element], delivered), { check: checked([inTitle], [inTitle]) });
-      act(() => latest.closeStrip());
-      expect(said).toHaveLength(1);
-      show(stateWith([element], exporting));
-      show(stateWith([element], delivered), { check: checked([inTitle]) });
-      expect(said).toHaveLength(2);
-    });
-
-    it('is quiet when the check found nothing or did not run: the message and the check say that', () => {
-      const show = mount(stateWith([element], exporting));
-      show(stateWith([element], saved), { check: checked([]) });
-      expect(latest.result?.kind).toBe('clear');
-      show(stateWith([element], exporting));
-      show(stateWith([element], saved), { check: { status: 'failed' } });
-      expect(latest.result?.kind).toBe('unchecked');
-      expect(said).toEqual([]);
-    });
-
-    it('says the repeats and the rest in one go, and only the repeats open the message by themselves', () => {
-      const show = mount(stateWith([element], exporting));
-      show(stateWith([element], saved), { check: checked([inTitle]) });
-      expect(latest.showStrip).toBe(false);
-      show(stateWith([element], exporting));
-      said.length = 0;
-      show(stateWith([element], delivered), { check: checked([inTitle]), repeats });
-      expect(said).toEqual(['Saved. “Bakery” is also on page 2. 1 thing to look at']);
-      expect(latest.showStrip).toBe(true);
-    });
+  it('reads as ready while a copy is held over words alone, and as held when the copy came out wrong', () => {
+    const state = stateWith([box('a', 0)], (base) => ({ ...base, finish: { ...base.finish, exportedForHandoff: { blob: new Blob(['x']), name: 'out.pdf' }, held: 'download' } }));
+    const show = mount(state, undefined, { held: { wrong: false } as RedactDetails['held'] });
+    expect(latest.finishFacts.phase).toBe('ready');
+    show(state, { held: { wrong: true } as RedactDetails['held'] });
+    expect(latest.finishFacts.phase).toBe('held');
   });
 
-  it('learns of a download or a share, for the rating ask', () => {
+  it('says why a copy was not checked, and nothing otherwise', () => {
+    const state = stateWith([box('a', 0)]);
+    const show = mount(state);
+    expect(latest.finishFacts.unchecked).toBeUndefined();
+    for (const status of ['failed', 'updated'] as const) {
+      show(state, { check: { status } });
+      expect(latest.finishFacts.unchecked).toBe(status);
+    }
+    show(state, { check: { status: 'checking' } });
+    expect(latest.finishFacts.unchecked).toBeUndefined();
+  });
+
+  it('says how the copy was taken: not yet, downloaded, shared', () => {
     mount(stateWith([box('a', 0)]));
-    expect(latest.askRating).toBe(false);
+    expect(latest.taken).toBeNull();
     act(() => recordAction('download'));
-    expect(latest.askRating).toBe(true);
+    expect(latest.taken).toBe('download');
+    act(() => recordAction('share'));
+    expect(latest.taken).toBe('share');
   });
 
   describe('Save to Drive', () => {

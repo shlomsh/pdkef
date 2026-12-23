@@ -24,6 +24,8 @@ export interface PlacesNoteState extends PlacesNoteView {
   stop: string;
   /** The person came to this box on their own, so the note comes to it and the page stays still. */
   arrives: boolean;
+  /** New each time the note is asked for from outside it, so it travels there even if it did not move. */
+  summons?: object;
   close: () => void;
   run: (action: PlacesAction) => void;
 }
@@ -144,6 +146,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
     // The drawn box's own stop, whichever words it is moved over.
     stop: here === found.ownId ? mark.id : here,
     arrives: walk?.currentId == null,
+    summons: walk?.summons,
     close: () => {
       dispatch({ type: 'PLACES_CLOSED' });
       // The next press anywhere on the box, handles and all, is then the one that picks it up again.

@@ -97,7 +97,7 @@ const within = (scroller: Element, distance: number) => (
 );
 
 /** The hung note stays where it was on the screen: the document moves under it. */
-function travelUnder(el: HTMLElement, page: HTMLElement, before: DOMRect, anchor: Anchor): () => void {
+function travelUnder(el: HTMLElement, page: HTMLElement, before: Pick<DOMRect, 'top' | 'left'>, anchor: Anchor): () => void {
   const scroller = scrollerOf(page);
   const hung = el.getBoundingClientRect();
   const words = wordsAt(page, anchor);
@@ -125,6 +125,19 @@ function bringWords(el: HTMLElement, page: HTMLElement, lastBottom: number | nul
   return Math.abs(distance) < 1 ? () => {} : glide(scroller, distance, () => {}, () => {});
 }
 
+/** Where a called-up hung note sets off from: where it was if that was on the screen, else mid-window. */
+function departure(el: HTMLElement, was: DOMRect | null): Pick<DOMRect, 'top' | 'left'> {
+  const seen = was && was.top >= (getStickyToolShellRect()?.bottom ?? 0) && was.top <= window.innerHeight;
+  return seen ? was : { top: window.innerHeight / 2, left: el.getBoundingClientRect().left };
+}
+
+/** Where a called-up docked note brings the words: they stay if already in view, else to mid-window. */
+function landingBottom(el: HTMLElement, page: HTMLElement, anchor: Anchor): number {
+  const words = wordsAt(page, anchor);
+  const seen = words.top >= (getStickyToolShellRect()?.bottom ?? 0) && words.bottom <= el.getBoundingClientRect().top;
+  return seen ? words.bottom : window.innerHeight / 2;
+}
+
 /**
  * PDK-227: with a mouse the note hangs under its words, and when it goes to another place the document moves rather than
  * the note, so the buttons stay by the pointer. On touch it is docked to the bottom of the screen (PlacesNote.module.css)
@@ -133,10 +146,10 @@ function bringWords(el: HTMLElement, page: HTMLElement, lastBottom: number | nul
 export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pageIndex: number) => HTMLElement | null, dock: HTMLElement | null) {
   const ref = useRef<HTMLDivElement | null>(null);
   const docked = dock !== null;
-  const last = useRef<{ stop: string; anchor: Anchor } | null>(null);
+  const last = useRef<{ stop: string; anchor: Anchor; summons?: object } | null>(null);
   const travelled = useRef(false);
   const stopMoving = useRef(() => {});
-  const { anchor, stop, text, arrives } = note;
+  const { anchor, stop, text, arrives, summons } = note;
 
   const rehang = useRef(() => {});
   rehang.current = () => {
@@ -164,20 +177,22 @@ export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pa
     const lastPage = from && getPageWrapper(from.anchor.pageIndex);
     const lastBottom = from && lastPage ? wordsAt(lastPage, from.anchor).bottom : null;
     // Still on the way when its words change (Cover pressed early): it carries on from where it is.
-    const goes = el.style.position === 'fixed' || from?.stop !== stop;
-    last.current = { stop, anchor };
+    const calledUp = summons !== undefined && summons !== from?.summons;
+    const goes = calledUp || el.style.position === 'fixed' || from?.stop !== stop;
+    last.current = { stop, anchor, summons };
     if (goes) stopMoving.current();
     const first = from === null;
-    travelled.current = !arrives && (travelled.current || (goes && !first));
+    travelled.current = !arrives && (travelled.current || calledUp || (goes && !first));
     rehang.current();
-    if (!goes || first) return;
+    if (!goes || (first && !calledUp)) return;
     if (arrives) {
       if (docked) clearBar.current();
       return;
     }
     if (currentScale() > 1.01) revealZoomed(page, anchor);
-    else stopMoving.current = docked ? bringWords(el, page, lastBottom, anchor) : travelUnder(el, page, before, anchor);
-  }, [docked, stop, text, anchor.pageIndex, anchor.left, anchor.top, anchor.width, anchor.height]);
+    else if (docked) stopMoving.current = bringWords(el, page, calledUp ? landingBottom(el, page, anchor) : lastBottom, anchor);
+    else stopMoving.current = travelUnder(el, page, calledUp ? departure(el, from && before) : before, anchor);
+  }, [docked, stop, summons, text, anchor.pageIndex, anchor.left, anchor.top, anchor.width, anchor.height]);
 
   useLayoutEffect(() => {
     const resized = new ResizeObserver(() => (docked ? clearBar : rehang).current());

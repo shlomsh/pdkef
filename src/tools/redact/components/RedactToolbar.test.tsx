@@ -23,7 +23,7 @@ describe('RedactToolbar returning-work status', () => {
   });
 
   function mount({ left = null, activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
-    left?: { count: number; show: () => void } | null;
+    left?: { count: number; ids: string[]; show: () => void } | null;
     picturesOnly?: boolean;
     picture?: boolean;
     elementsCount?: number;
@@ -61,10 +61,10 @@ describe('RedactToolbar returning-work status', () => {
 
   it('PDK-186: Download carries how many places are left, and what that means', () => {
     const download = () => container.querySelector('[role="toolbar"] [data-export-badge]')?.parentElement;
-    mount({ elementsCount: 1, left: { count: 3, show: vi.fn() } });
+    mount({ elementsCount: 1, left: { count: 3, ids: [], show: vi.fn() } });
     expect(download()?.querySelector('[data-export-badge]')?.textContent).toBe('3 left');
     expect(download()?.getAttribute('aria-description')).toBe('3 other places have the same words');
-    mount({ elementsCount: 1, left: { count: 1, show: vi.fn() } });
+    mount({ elementsCount: 1, left: { count: 1, ids: [], show: vi.fn() } });
     expect(download()?.getAttribute('aria-description')).toBe('1 other place has the same words');
     mount({ elementsCount: 1 });
     expect(container.querySelector('[data-export-badge]')).toBeNull();

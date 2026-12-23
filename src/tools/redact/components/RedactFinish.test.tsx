@@ -6,7 +6,7 @@ import RedactFinish from './RedactFinish.tsx';
 import type { FinishFacts } from '../lib/finishState.ts';
 
 const facts = (o: Partial<FinishFacts> = {}): FinishFacts => ({
-  phase: 'ready', progress: 0, fileName: 'redacted_x.pdf', pageCount: 2, picturePages: 1, boxCount: 3, deletionCount: 1, fileSize: null, ...o,
+  phase: 'ready', progress: 0, fileName: 'redacted_x.pdf', pageCount: 2, boxCount: 3, deletionCount: 1, fileSize: null, ...o,
 });
 
 describe('RedactFinish', () => {
@@ -51,23 +51,12 @@ describe('RedactFinish', () => {
     expect(t.picture.emptyFinish).not.toBe(t.emptyFinish);
   });
 
-  it('PDK-186: under the actions, one line says how many places are left and shows them', () => {
-    const show = vi.fn();
-    const line = () => container.querySelector('[data-redact-places-left]');
-    for (const phase of ['ready', 'cancelled', 'saved'] as const) {
-      mount(facts({ phase }), { left: { count: 3, show } });
-      expect(line()?.textContent).toBe('3 other places have the same words Show me');
-    }
-    act(() => line()!.querySelector('button')!.click());
-    expect(show).toHaveBeenCalledOnce();
-    mount(facts(), { left: { count: 1, show } });
-    expect(line()?.textContent).toBe('1 other place has the same words Show me');
-    for (const phase of ['empty', 'exporting', 'checking', 'held'] as const) {
-      mount(facts({ phase }), { left: { count: 3, show } });
-      expect(line()).toBeNull();
-    }
-    mount(facts(), { left: null });
-    expect(line()).toBeNull();
+  it('PDK-186: puts the question before a save under the actions, ahead of the hand-offs', () => {
+    mount(facts(), { ask: <p data-ask>ask first</p> });
+    const ask = container.querySelector('[data-ask]')!;
+    const button = (label: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.trim() === label)!;
+    expect(button('Download').compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ask.compareDocumentPosition(button('Compress it')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('shows a sentence, not a button, when empty', () => {
@@ -107,10 +96,10 @@ describe('RedactFinish', () => {
     expect(container.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
   });
 
-  it('shows the saved line, pages line, and hand-offs; children last', () => {
+  it('shows the saved line, the look-it-over line and hand-offs', () => {
     const { onHandoff } = mount(facts({ phase: 'saved' }));
     expect(container.textContent).toContain('Saved redacted_x.pdf · 2 pages');
-    expect(container.textContent).toContain('1 of 2 pages is saved as a picture');
+    expect(container.textContent).toContain(t.finish.lookOver);
     const compress = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes('Compress it'))!;
     const sign = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes('Sign it'))!;
     act(() => compress.click());

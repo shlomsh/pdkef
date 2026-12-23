@@ -15,17 +15,19 @@ export interface PlacesWalk {
   checking: boolean;
   /** No place is left to decide on, so a click on the page takes the note away. Until then it stays. */
   settled: boolean;
+  /** Asked for again from outside the note: a new object each time, so the same place counts too. */
+  summons?: object;
 }
 
 export type PlacesWalkAction =
   | { type: 'PLACES_OFFERED'; markId: string }
   | { type: 'PLACES_RESUMED'; markId: string }
   | { type: 'PLACES_SETTLED'; settled: boolean }
-  | { type: 'PLACE_REACHED'; id: string; skipped?: string; checking?: boolean }
+  | { type: 'PLACE_REACHED'; id: string; skipped?: string; checking?: boolean; summons?: object }
   | { type: 'PLACES_CLOSED' };
 
 /** The other things a person does next. Each says they moved on, so the note goes. */
-const MOVED_ON = new Set(['PLACES_CLOSED', 'FILE_INITIALIZED', 'TOOL_ARMED', 'DRAW_STARTED', 'ESCAPED', 'EXPORT_STARTED']);
+const MOVED_ON = new Set(['PLACES_CLOSED', 'FILE_INITIALIZED', 'TOOL_ARMED', 'DRAW_STARTED', 'ESCAPED', 'EXPORT_STARTED', 'SAVE_ASKED']);
 
 const walkFrom = (markId: string, offering: boolean, skipped: readonly string[]): PlacesWalk => ({ markId, offering, currentId: null, skipped, checking: false, settled: false });
 
@@ -43,7 +45,7 @@ export function placesAfter(walk: PlacesWalk | null, action: WalkedAction, eleme
   if (action.type === 'PLACES_SETTLED' && 'settled' in action) return { ...walk, settled: action.settled };
   if (action.type !== 'PLACE_REACHED' || !('id' in action)) return walk;
   const skipped = action.skipped === undefined ? walk.skipped : [...walk.skipped, action.skipped];
-  return { ...walk, offering: false, currentId: action.id, skipped, checking: action.checking ?? walk.checking };
+  return { ...walk, offering: false, currentId: action.id, skipped, checking: action.checking ?? walk.checking, ...(action.summons && { summons: action.summons }) };
 }
 
 export interface WalkedPlaces {

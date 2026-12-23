@@ -18,8 +18,10 @@ import type { DetailEdits } from '../lib/detailEdits.js';
 import { exportsAsPictures, picturesOfferFor } from '../lib/picturesOffer.ts';
 import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
 import { createExportProgress, type ExportProgress } from '../lib/exportProgress.ts';
-import { createCheckGate, type CheckGate, type CheckVerdict, type HeldDecision } from '../lib/checkGate.ts';
+import { createCheckGate, type CheckGate, type HeldDecision } from '../lib/checkGate.ts';
+import { cameOutWrong } from '../lib/checkHold.ts';
 import { cleanedKind } from '../lib/cleanDetails.ts';
+import { finishCleanedText } from '../lib/finishState.ts';
 import type { SavedPlace } from '../lib/check/types.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
@@ -76,12 +78,10 @@ function picturesAnswers(offer: RedactState['finish']['picturesOffer'], dispatch
  * and a document that moved on (an edit, another file, another export) lets nothing go. When only the file's own
  * details hold it, `remake` makes it again without them and that run answers instead.
  */
-async function checkBeforeLeaving({ made, checkable, leavesPage, gate, progress, isCurrent, settle, dispatch, heldAs, heldLine, onHeld, remake }: {
+async function checkBeforeLeaving({ made, checkable, gate, progress, isCurrent, settle, dispatch, heldAs, heldLine, onHeld, remake }: {
   made: SavedExport;
   /** False for a picture (RED-77): it has no check to run, so none is counted. */
   checkable: boolean;
-  /** The copy goes to the next tool, with nothing shown here after it. */
-  leavesPage: boolean;
   gate: CheckGate;
   progress: ExportProgress;
   isCurrent: () => boolean;
@@ -96,10 +96,8 @@ async function checkBeforeLeaving({ made, checkable, leavesPage, gate, progress,
   dispatch({ type: 'EXPORT_CHECK_STARTED' });
   progress.reset();
   const checkStarted = performance.now();
-  const seen = await gate.verify(made.blob, (fraction) => { if (isCurrent()) progress.set(fraction); });
+  const verdict = await gate.verify(made.blob, (fraction) => { if (isCurrent()) progress.set(fraction); });
   const tookMs = performance.now() - checkStarted;
-  // PDK-204: a chip leaves this page, so what the Saved message would tell about is asked first, as a hold.
-  const verdict: CheckVerdict = seen === 'repeats' ? (leavesPage ? { found: ['word'] } : 'clean') : seen;
   if (!isCurrent()) return null;
   settle();
   // PDK-181: counted only here, past the isCurrent gate, so a run the document moved on from never counts.
@@ -110,12 +108,13 @@ async function checkBeforeLeaving({ made, checkable, leavesPage, gate, progress,
   if (verdict.clean && remake) return remake(verdict.clean);
   reportCheckResult('redact', 'held', { reasons: verdict.found, tookMs });
   // A copy made without its details that still shows a word outside its pages claims no removal.
-  const unclaimed = made.cleaned !== undefined && typeof seen !== 'string' && verdict.found.some((reason) => reason === 'word' || reason === 'detail');
+  const unclaimed = made.cleaned !== undefined && verdict.found.some((reason) => reason === 'word' || reason === 'detail');
   const copy = unclaimed ? { blob: made.blob, name: made.name } : made;
   if (unclaimed) dispatch({ type: 'EXPORT_SAVED', saved: copy });
   onHeld(made.blob);
   const answer = gate.hold();
-  dispatch({ type: 'EXPORT_HELD', action: heldAs, announcement: heldLine });
+  // Words left somewhere are a question, which speaks for itself (useSaveAsk.ts).
+  dispatch({ type: 'EXPORT_HELD', action: heldAs, announcement: cameOutWrong(verdict.found) ? heldLine : '' });
   const decision = await answer;
   reportHoldAnswer('redact', decision.kind === 'stale' ? 'neither' : decision.kind, verdict.found);
   if (decision.kind === 'anyway') return copy;
@@ -143,7 +142,7 @@ function useExportHold(state: RedactState, dispatch: (action: RedactAction) => v
   const answerHold = (decision: HeldDecision) => {
     if (decision.kind === 'anyway' && state.finish.held === 'download') letGoRef.current = kept?.blob ?? null;
     // PDK-185: a copy let go as it is stays held until it has left (EXPORT_DELIVERED), so it reads as saved once, when the save says so.
-    if (decision.kind === 'fix') dispatch({ type: 'EXPORT_HOLD_RELEASED' });
+    if (decision.kind !== 'anyway') dispatch({ type: 'EXPORT_HOLD_RELEASED' });
     checkGate.decide(decision);
   };
   return { checkGate, reusable, downloadedAnyway, alreadyHeldFor, endedAtHoldRef, flaggedRef, answerHold };
@@ -167,7 +166,8 @@ function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: Sa
   } else {
     recordAction('download');
     download(saved.blob, saved.name);
-    dispatch({ type: 'EXPORT_DELIVERED', announcement: t.savedStarted });
+    const cleaned = finishCleanedText({ phase: 'saved', cleaned: saved.cleaned }, t);
+    dispatch({ type: 'EXPORT_DELIVERED', announcement: cleaned ? `${t.savedStarted} ${cleaned}` : t.savedStarted });
   }
   reportToolLifecycleEvent('tool_result_ready', 'redact');
 }
@@ -305,7 +305,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     // revision for the same reason (PdfSignTool.tsx).
   }, [file, documentRevision, clearPrepared, exportRun, outputFileName]);
 
-  const exportRedacted = async (exportAction: 'download' | 'share' | 'handoff' = 'download', overrides: ExportOverrides = {}, heldAs: HeldAction = exportAction, leavesPage = false): Promise<SavedExport | null> => {
+  const exportRedacted = async (exportAction: 'download' | 'share' | 'handoff' = 'download', overrides: ExportOverrides = {}, heldAs: HeldAction = exportAction): Promise<SavedExport | null> => {
     if (!file) return null;
     // A new export answers any hold still open: that copy is no longer the one being made.
     checkGate.decide({ kind: 'stale' });
@@ -340,9 +340,9 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       // Finding #4: a successful export is what unlocks the "Compress" hand-off below. PDK-179: once checked.
       const made: SavedExport = { blob: redactedBlob, name: outputFileName, ...(overrides.cleaned ? { cleaned: overrides.cleaned } : {}) };
       dispatch({ type: 'EXPORT_SAVED', saved: made });
-      const saved = await checkBeforeLeaving({ made, checkable: picture === null, leavesPage, gate: checkGate, progress, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
+      const saved = await checkBeforeLeaving({ made, checkable: picture === null, gate: checkGate, progress, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
         heldLine: formatMessage(t.finish.held, { name: made.name }), onHeld: (blob) => { endedAtHoldRef.current = true; flaggedRef.current = blob; },
-        remake: overrides.cleaned ? null : (clean) => { flaggedRef.current = made.blob; return exportRedacted('handoff', withoutDetails(clean, overrides, state), heldAs, leavesPage); } });
+        remake: overrides.cleaned ? null : (clean) => { flaggedRef.current = made.blob; return exportRedacted('handoff', withoutDetails(clean, overrides, state), heldAs); } });
       if (saved) deliverExport(exportAction, saved, { dispatch, prepare, download, t, words });
       return saved;
     } catch (err) {
@@ -416,7 +416,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     endedAtHoldRef.current = false;
     dispatch({ type: 'HANDOFF_STARTED' });
     try {
-      const exported = reusable ?? await exportRedacted('handoff', {}, 'handoff', true);
+      const exported = reusable ?? await exportRedacted('handoff');
       if (!exported && endedAtHoldRef.current) { setHandoffBusy(false); return; }
       if (!exported) throw new Error('export');
       await handOnExport(tool, exported, picture !== null);

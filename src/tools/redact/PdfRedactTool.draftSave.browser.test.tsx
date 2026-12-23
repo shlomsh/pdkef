@@ -1,7 +1,6 @@
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PdfRedactTool from './PdfRedactTool.tsx';
-import { englishRedactMessages } from './messages.ts';
 import { startGesture } from '#lib/gestures/controller.ts';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 import { installBrowserToolHarness } from '../../test/harness/browserToolHarness.ts';
@@ -17,7 +16,6 @@ const { startGesture: realStartGesture } = await vi.importActual<typeof import('
 describe('PdfRedactTool when the device refuses to store the draft', () => {
   const { s, loadFileAndGetDrawArea, drawBox } = useRedactSuite({
     Tool: PdfRedactTool,
-    checking: englishRedactMessages.check.checking,
     gestureEntry: { spy: startGesture, real: realStartGesture },
     installToolHarness: installBrowserToolHarness,
     waitUntil,

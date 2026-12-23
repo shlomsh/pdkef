@@ -37,14 +37,7 @@ interface PlaceLeft {
   place: FindMatch;
 }
 
-interface PlacesLeftView {
-  /** In page then reading order. */
-  left: PlaceLeft[];
-  /** Every place the person was told about, decided on or not. */
-  seen: FindMatch[];
-}
-
-export const sharesText = (a: Pick<FindMatch, 'pageIndex' | 'start' | 'end'>, b: Pick<FindMatch, 'pageIndex' | 'start' | 'end'>) =>
+const sharesText = (a: Pick<FindMatch, 'pageIndex' | 'start' | 'end'>, b: Pick<FindMatch, 'pageIndex' | 'start' | 'end'>) =>
   a.pageIndex === b.pageIndex && a.start < b.end && b.start < a.end;
 
 const holdsText = (outer: FindMatch, inner: FindMatch) => outer.pageIndex === inner.pageIndex && outer.start <= inner.start && inner.end <= outer.end;
@@ -62,6 +55,7 @@ function deletionsTogether(deletions: readonly DeleteElement[], past: readonly A
   return [...together.values()];
 }
 
+/** In page then reading order. */
 export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pieces, deletedIds, lookup: { search, around }, measure }: {
   elements: readonly RedactElement[];
   past: readonly ActionHistoryEntry<RedactElement>[];
@@ -73,7 +67,7 @@ export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pi
   deletedIds: ReadonlySet<string>;
   lookup: PlaceLookup;
   measure?: MeasureText;
-}): PlacesLeftView {
+}): PlaceLeft[] {
   const boxes = elements.filter(isBox);
   const deletions = elements.filter(isDeleteElement).filter(({ kind }) => kind !== 'image');
 
@@ -82,13 +76,11 @@ export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pi
   ));
   const hiddenIn = (phrase: string) => new Set(search(phrase, 'core').filter((match) => isCovered(match, boxes)).map(({ id }) => id));
 
-  const seen = new Map<string, FindMatch>();
   const open: PlaceLeft[] = [];
   // The words under a mark are never still to decide on, also when another mark's phrase finds them; a longer phrase there is.
   const own: FindMatch[] = [];
   const add = (markId: string, places: readonly FindMatch[], ownId: string, isDone: (place: FindMatch) => boolean) => {
     for (const place of places) {
-      seen.set(place.id, place);
       if (place.id === ownId) own.push(place);
       else if (!isDone(place)) open.push({ markId, place });
     }
@@ -117,5 +109,5 @@ export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pi
     const known = skipped.includes(one.place.id) || own.some((place) => holdsText(place, one.place)) || left.some(({ place }) => sharesText(place, one.place));
     if (!known) left.push(one);
   }
-  return { left, seen: [...seen.values()].sort(inOrder) };
+  return left;
 }

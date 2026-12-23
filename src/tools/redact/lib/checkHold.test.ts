@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverStyleOf, deleteRepeats, fixPlan, holdLines, holdReasons, markOwners, pointAtLines, repeatLines, repeatsInSight, withoutSeen } from './checkHold.ts';
+import { cameOutWrong, coverStyleOf, deleteRepeats, fixPlan, holdLines, holdReasons, markOwners, pointAtLines, undecided } from './checkHold.ts';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { buildPageText } from './find/pageText.ts';
@@ -27,8 +27,6 @@ describe('holdReasons (PDK-179, PDK-181)', () => {
     ['a clean copy', outcome([['Haifa', []]]), 0, []],
     ['a word left where nobody sees it', outcome([['Haifa', [word]]]), 0, ['word']],
     ['a deletion that did not come out', outcome([['Haifa', [{ kind: 'in-text', pageIndex: 2, holds: 'undeleted' }]]]), 0, ['word']],
-    ['a word repeated in plain sight (PDK-204)', outcome([['Haifa', [{ kind: 'in-text', pageIndex: 2 }]]]), 0, []],
-    ['a word in plain sight in a picture (PDK-204)', outcome([['Haifa', [{ kind: 'visible-in-picture', pageIndex: 0 }]]]), 0, []],
     ['a word in a bookmark', outcome([['Haifa', [{ kind: 'in-place', place: 'bookmark', text: 'Haifa office', placeIndex: 0 }]]]), 0, ['word']],
     ['a box not solid', outcome([], { unsolidPages: [1] }), 0, ['box']],
     ['a hidden page', outcome([], { structure: { ...structure, hiddenPages: 1 } }), 0, ['structure']],
@@ -39,6 +37,30 @@ describe('holdReasons (PDK-179, PDK-181)', () => {
     ['all of them, each once', outcome([['Haifa', [word, word]], ['Dana', [word]]], { unsolidPages: [1, 2], structure: { ...structure, hiddenPages: 1 } }), 1, ['word', 'box', 'structure', 'detail']],
   ] as const)('%s', (_label, result, survived, reasons) => {
     expect(holdReasons(result, survived)).toEqual(reasons);
+  });
+});
+
+describe('cameOutWrong (PDK-186)', () => {
+  it.each([
+    [[], false],
+    [['word'], false],
+    [['box'], true],
+    [['structure'], true],
+    [['detail'], true],
+    [['word', 'box'], true],
+  ] as const)('%j is %s', (reasons, wrong) => {
+    expect(cameOutWrong(reasons)).toBe(wrong);
+  });
+});
+
+describe('undecided, once the places were counted (PDK-186)', () => {
+  it('keeps only what nobody sees', () => {
+    const bookmarked: Finding = { kind: 'in-place', place: 'bookmark', text: 'Haifa office', placeIndex: 0 };
+    const unseen: Finding = { kind: 'in-text', pageIndex: 1, holds: 'unseen' };
+    const undeleted: Finding = { kind: 'in-text', pageIndex: 2, holds: 'undeleted' };
+    const inSight: Finding[] = [{ kind: 'visible-in-picture', pageIndex: 0 }, { kind: 'in-text', pageIndex: 3 }];
+    const left = undecided(outcome([['Haifa', [bookmarked, unseen, ...inSight, undeleted]]]), true);
+    expect(left.results.map(({ term: { label }, findings }) => [label, findings])).toEqual([['Haifa', [bookmarked, unseen, undeleted]]]);
   });
 });
 
@@ -102,42 +124,10 @@ describe('holdLines (PDK-179)', () => {
     expect(lines).toHaveLength(4);
     expect(more).toBe(2);
   });
-});
 
-describe('repeats in plain sight (PDK-204)', () => {
-  const at = (...pages: number[]): Finding[] => pages.map((pageIndex) => ({ kind: 'in-text', pageIndex }));
-
-  it('names each word once with its pages, and nothing when the copy is held: the hold lists it all', () => {
-    const seen = outcome([['Bakery', at(0, 2)], ['Haifa', []]]);
-    expect(repeatsInSight(seen, 0)).toEqual([{ label: 'Bakery', pages: [0, 2] }]);
-    expect(repeatsInSight(seen, 1)).toEqual([]);
-    expect(repeatsInSight(outcome([['Bakery', at(0)], ['Haifa', [{ kind: 'in-text', pageIndex: 1, holds: 'unseen' }]]]), 0)).toEqual([]);
-  });
-
-  it('says one page, several pages, and counts past the third word', () => {
-    expect(repeatLines([{ label: 'Bakery', pages: [0] }, { label: 'Paid', pages: [0, 2] }], t)).toEqual(['“Bakery” is also on page 1.', '“Paid” is also on pages 1 and 3.']);
-    expect(repeatLines(['a', 'b', 'c', 'd', 'e'].map((label) => ({ label, pages: [0] })), t)).toEqual([
-      '“a” is also on page 1.', '“b” is also on page 1.', '“c” is also on page 1.', 'And 2 more, listed in the check under the pages.',
-    ]);
-  });
-
-  it('is quiet about a place the person was already told about while covering, and only that one (PDK-186)', () => {
-    const pages = ['Bakery here, Bakery there', 'Bakery', 'Bakery'].map((str, pageIndex) => ({
-      text: buildPageText(pageIndex, [{ str, transform: [12, 0, 0, 12, 100, 700], width: str.length * 6, height: 12 }]),
-      geometry: createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } }),
-    }));
-    const bakery = { ...term('Bakery'), finder: termFinder('Bakery') };
-    const seen = outcome([], { results: [{ term: bakery, findings: at(0, 1, 2) }], context: { original: pages, boxes: [], saved: { places: [], picturePages: [] } } as unknown as CheckOutcome['context'] });
-    const place = (pageIndex: number, start: number) => ({ pageIndex, start, end: start + 6 });
-    expect(repeatsInSight(withoutSeen(seen, [place(1, 0)]), 0)).toEqual([{ label: 'Bakery', pages: [0, 2] }]);
-    // One of the two on page 1 was never mentioned.
-    expect(repeatsInSight(withoutSeen(seen, [place(0, 0), place(1, 0), place(2, 0)]), 0)).toEqual([{ label: 'Bakery', pages: [0] }]);
-    expect(repeatsInSight(withoutSeen(seen, [place(0, 0), place(0, 13), place(1, 0), place(2, 0)]), 0)).toEqual([]);
-    expect(withoutSeen(seen, [])).toBe(seen);
-  });
-
-  it('a hold lists what holds it before the words in plain sight', () => {
-    const { lines } = holdLines(outcome([['Bakery', at(0, 1, 2, 3)], ['Haifa', [{ kind: 'in-text', pageIndex: 5, holds: 'unseen' }]]]), [], t);
+  it('lists what nobody sees before the words in plain sight', () => {
+    const inSight: Finding[] = [0, 1, 2, 3].map((pageIndex) => ({ kind: 'in-text', pageIndex }));
+    const { lines } = holdLines(outcome([['Bakery', inSight], ['Haifa', [{ kind: 'in-text', pageIndex: 5, holds: 'unseen' }]]]), [], t);
     expect(lines[0]).toContain('“Haifa”');
   });
 });
@@ -189,7 +179,7 @@ describe('coverStyleOf (PDK-179)', () => {
   });
 });
 
-describe('what the person can see beside their own box does not hold (PDK-179, Shlomi 2026-12-21)', () => {
+describe('undecided, places not counted: what the person sees beside their own box (PDK-179, Shlomi 2026-12-21)', () => {
   const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
   const item = (str: string, x: number, y: number) => ({ str, transform: [12, 0, 0, 12, x, y], width: str.length * 6, height: 12 });
   const original = [{ text: buildPageText(0, [item('Salary: 18,000', 100, 700), item('Dana Levi', 100, 600)]), geometry }];
@@ -202,16 +192,27 @@ describe('what the person can see beside their own box does not hold (PDK-179, S
   });
 
   it('a word only partly under the person\'s box is on their screen: no hold, nothing for Fix it to do', () => {
-    expect(holdReasons(seen('Salary:'), 0)).toEqual([]);
-    expect(fixPlan(seen('Salary:'), 0).cover).toEqual([]);
-    expect(holdLines(seen('Salary:'), []).lines).toEqual([]);
+    const left = undecided(seen('Salary:'), false);
+    expect(holdReasons(left, 0)).toEqual([]);
+    expect(fixPlan(left, 0).cover).toEqual([]);
+    expect(holdLines(left, []).lines).toEqual([]);
   });
 
-  it('the same word away from any box does not hold either, and is the one worth telling about (PDK-204)', () => {
-    expect(holdReasons(seen('Dana Levi'), 0)).toEqual([]);
-    expect(fixPlan(seen('Dana Levi'), 0).cover).toHaveLength(1);
-    expect(repeatsInSight(seen('Dana Levi'), 0)).toEqual([{ label: 'Dana Levi', pages: [0] }]);
-    expect(repeatsInSight(seen('Salary:'), 0)).toEqual([]);
+  it('keeps the same word away from any box, and a repeat in a page\'s text', () => {
+    const left = undecided(seen('Dana Levi'), false);
+    expect(holdReasons(left, 0)).toEqual(['word']);
+    expect(fixPlan(left, 0).cover).toHaveLength(1);
+    const inText: Finding = { kind: 'in-text', pageIndex: 0 };
+    expect(undecided(outcome([['Salary:', [inText]]]), false).results[0]!.findings).toEqual([inText]);
+  });
+
+  it('counted, leaves out words nobody sees that the person let go, and no others (PDK-186)', () => {
+    const hidden: Finding = { kind: 'in-text', pageIndex: 0, holds: 'unseen' };
+    const found = { ...seen('Dana Levi'), results: [{ ...seen('Dana Levi').results[0]!, findings: [hidden] }] };
+    const [place] = found.results[0]!.term.finder(original[0]!.text.text);
+    const id = `0:${place!.start}-${place!.end}`;
+    expect(undecided(found, true, [id]).results[0]!.findings).toEqual([]);
+    expect(undecided(found, true, ['0:0-3']).results[0]!.findings).toEqual([hidden]);
   });
 });
 

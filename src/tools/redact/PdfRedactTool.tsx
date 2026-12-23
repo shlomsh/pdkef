@@ -17,8 +17,9 @@ import { DetailsSheet } from './components/details/DetailsSheet.tsx';
 import RedactWorkspaceToolbar from './components/RedactWorkspaceToolbar.tsx';
 import RedactPages from './components/RedactPages.tsx';
 import RedactFinishRegion from './components/RedactFinishRegion.tsx';
-import { HeldCopy, heldCopy } from './components/RedactHold.tsx';
-import RepeatsNote from './components/RepeatsNote.tsx';
+import { HeldCopy } from './components/RedactHold.tsx';
+import { SavedLead } from './components/RedactDone.tsx';
+import SaveNote from './components/SaveNote.tsx';
 import useRedactPages from './hooks/useRedactPages.ts';
 import useRedactExport from './hooks/useRedactExport.ts';
 import useRedactFileSession from './hooks/useRedactFileSession.ts';
@@ -26,6 +27,7 @@ import useRedactEditor from './hooks/useRedactEditor.ts';
 import PicturesOnlyNotice from '#editor-ui/PicturesOnlyNotice.tsx';
 import useRedactDetails from './hooks/useRedactDetails.ts';
 import useRedactFinish from './hooks/useRedactFinish.ts';
+import useSaveAsk from './hooks/useSaveAsk.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import { describeFile } from '#lib/text/format.js';
 import { pictureTypeOf } from './lib/pictureType.ts';
@@ -78,19 +80,20 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   const isPicture = pictureTypeOf(file) !== null;
   const textBytes = isPicture ? null : fileBytesRef.current;
   const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: textBytes, pages });
-  const { arming, editing, findKit, places, placesLeft: { left, seen } } = editor;
+  const { arming, editing, findKit, places, placesLeft: { left, counted } } = editor;
   const details = useRedactDetails({
-    state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, seen, handleSavePdf: exp.handleSavePdf,
+    state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, counted, handleSavePdf: exp.handleSavePdf,
     checkGate: exp.checkGate, makeChecked: exp.makeChecked,
   });
-  const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, repeats: details.repeats, savedCheck: details.savedCheck, seen, setAnnouncement });
-  // SEO-46's ask, mounted once, last in the bottom row: it opens as a dialog over the page wherever the person is,
-  // and the message under the toolbar can come and go without taking it along (PDK-185).
-  const rating = <RatingPrompt tool="redact" downloaded={finish.askRating} messages={shell} />;
-  // PDK-179: the copy the check held back, shown in the strip (toolbar Download) and in the finish row.
-  const heldNow = heldCopy({ state, exp, details, followFix: finish.followFix });
-  const hold = heldNow && <HeldCopy copy={heldNow} />;
-  const repeats = details.repeats && <RepeatsNote repeats={details.repeats} busy={state.finish.removing} onHide={() => { finish.followFix(); void details.hideRepeats(); /* reason: the export catches and reports its own failure */ }} />;
+  const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, savedCheck: details.savedCheck, held: details.held });
+  const { ask, first } = useSaveAsk({ state, dispatch, setAnnouncement, left, exp, finish, details });
+  const note = ask && <SaveNote ask={ask} />;
+  // SEO-46's ask, mounted once, last in the bottom row: it opens as a dialog over the page wherever the person is.
+  // PDK-186: it covers the Saved message, so after a download it says it too.
+  const lead = finish.taken === 'download' ? <SavedLead facts={{ ...finish.finishFacts, progress: 1 }} /> : undefined;
+  const rating = <RatingPrompt tool="redact" downloaded={finish.taken !== null} lead={lead} messages={shell} />;
+  // PDK-179: a copy that came out wrong, shown in the strip (toolbar Download) and in the finish row.
+  const hold = details.held?.wrong && <HeldCopy held={details.held} exp={exp} fixHeld={details.fixHeld} followFix={finish.followFix} />;
 
   return (
     <BasePdfTool
@@ -131,10 +134,10 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
         >
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
-            editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} repeats={repeats} left={left}
+            editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
           />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />
-          <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} hold={hold} rating={rating} left={left} />
+          <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} hold={hold} rating={rating} ask={ask?.at === 'page' ? note : null} first={first} />
         </div>
       )}
 

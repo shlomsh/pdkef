@@ -40,6 +40,8 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
   const { file, pdfDocument, status } = state.document;
   // The size of the file being opened, kept for onDocument, which is not handed the file.
   const openingBytes = useRef(0);
+  // The skips the file opened with: any other array is a skip made since, which the draft has to keep (PDK-186).
+  const openedSkips = useRef(state.skippedPlaces);
   // loadPdf.ts reports a coarse status; each one is its own transition here.
   const setLoadStatus = (next: 'loading' | 'editing' | 'error') =>
     dispatch({ type: next === 'loading' ? 'FILE_LOAD_STARTED' : next === 'editing' ? 'FILE_LOADED' : 'FILE_LOAD_FAILED' });
@@ -64,10 +66,12 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
       const brush = resolveBrush(preset.carried, getAppStyle());
       const color = resolveWhiteoutColor(preset.carried, getAppStyle(), getEditorPreference('lastWhiteoutColor'));
       const strength = resolveRedactBlurStrength(preset.carried, getAppStyle(), getEditorPreference('lastBlurStrength'));
+      const skipped = preset.skipped ?? [];
+      openedSkips.current = skipped;
       // A restored draft has no redoable future - future is never persisted.
       dispatch({
         type: 'FILE_INITIALIZED', file: selected, restored, elements: preset.elements || [], past: preset.actionHistory,
-        carried: preset.carried, details: preset.details ?? {}, brush, activeColor: color, activeBlurStrength: strength,
+        carried: preset.carried, details: preset.details ?? {}, skipped, brush, activeColor: color, activeBlurStrength: strength,
       });
     },
     onDocument: (doc, isCurrent) => {
@@ -80,7 +84,8 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
       actionHistory: state.edits.history.past,
       carried: state.tool.carried,
       details: state.edits.details,
-      isDirty: isDirty(state),
+      skipped: state.skippedPlaces,
+      isDirty: isDirty(state) || state.skippedPlaces !== openedSkips.current,
       isElement: isRedactElement,
     },
   });

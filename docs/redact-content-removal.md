@@ -82,9 +82,12 @@ positions.
 - Hidden content nobody boxed stays, like an old fake black bar drawn by someone else. It behaves like
   the original, as he asked.
 - OCR is out.
-- The check of the saved file never claims a secret is absent. It reports what it found and where, names
-  the picture pages to look at by eye, and leaves the decision that the file is safe to share with the
-  person.
+- The check of the saved file never claims a secret is absent. It leaves the decision that the file is safe
+  to share with the person. Since PDK-186 it speaks only in one small question before the save: where the
+  words still are, what takes them out, and Download anyway, whose answer is final. A copy that came out
+  wrong (a box not solid, a page of the wrong shape, a detail left) is a warning instead. The list of
+  findings and the search of the saved copy under the pages are gone; after a save there is one line,
+  "Look it over before you share. I can't read words inside pictures."
 - A chosen light blur is trusted. The default is medium.
 
 | Ticket | What | Depends on |

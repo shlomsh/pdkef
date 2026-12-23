@@ -34,18 +34,17 @@ const pages = [
 const look = (elements: RedactElement[], more: Partial<Parameters<typeof placesLeft>[0]> = {}) => placesLeft({
   elements, past: [], pages, skipped: [], pieces: [], lookup: placeLookup(more.pages ?? pages), deletedIds: new Set(elements.flatMap((el) => ('sourceObjectId' in el ? [String(el.sourceObjectId)] : []))), ...more,
 });
-const ids = ({ left }: ReturnType<typeof look>) => left.map(({ place }) => place.id);
+const ids = (left: ReturnType<typeof look>) => left.map(({ place }) => place.id);
 
 describe('placesLeft: what nobody has decided on, over everything covered or deleted', () => {
   it('is nothing before anything is covered', () => {
-    expect(look([])).toEqual({ left: [], seen: [] });
+    expect(look([])).toEqual([]);
   });
 
   it('is every other place of a covered name, with the box it was asked at', () => {
     const found = look([box('a', 0, 12)]);
     expect(ids(found)).toEqual(['1:8-20', '3:0-12']);
-    expect(found.left.map(({ markId }) => markId)).toEqual(['a', 'a']);
-    expect(found.seen.map(({ id }) => id)).toEqual(['0:0-12', '1:8-20', '3:0-12']);
+    expect(found.map(({ markId }) => markId)).toEqual(['a', 'a']);
   });
 
   it('leaves out what is covered and what was skipped', () => {
@@ -99,7 +98,7 @@ describe('placesLeft: what nobody has decided on, over everything covered or del
     });
 
     it('is nothing where no piece of the file can go', () => {
-      expect(look([deletion(file[0]!)], { pieces: [file[0]!] })).toEqual({ left: [], seen: [] });
+      expect(look([deletion(file[0]!)], { pieces: [file[0]!] })).toEqual([]);
     });
   });
 });

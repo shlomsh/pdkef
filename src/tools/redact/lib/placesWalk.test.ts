@@ -40,6 +40,14 @@ describe('placesAfter', () => {
     expect(run(null, { type: 'BOX_SELECTED', id: '' })).toBeNull();
   });
 
+  it('knows when it was asked for from elsewhere, also at the place it is already at, until it is picked up at a box', () => {
+    const [first, again] = [{}, {}];
+    const called = run(offered, { type: 'PLACE_REACHED', id: 'b', summons: first });
+    expect(called?.summons).toBe(first);
+    expect(run(called, { type: 'PLACES_RESUMED', markId: 'mark' }, { type: 'PLACE_REACHED', id: 'b', summons: again })?.summons).toBe(again);
+    expect(run(called, { type: 'PLACES_RESUMED', markId: 'mark' })?.summons).toBeUndefined();
+  });
+
   it('is picked up at another box when told to', () => {
     expect(run({ ...offered, currentId: 'b', skipped: ['a'] }, { type: 'PLACES_RESUMED', markId: 'mark' })).toEqual({ ...offered, offering: false, skipped: ['a'] });
   });

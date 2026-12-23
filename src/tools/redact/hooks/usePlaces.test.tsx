@@ -94,19 +94,34 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(markedOn()).toEqual([1]);
     });
 
-    it('has told about nothing when the words were not read before the copy was asked for', async () => {
+    const counted = () => m.editor().placesLeft.counted;
+    const keepCopy = () => {
+      m.dispatch({ type: 'EXPORT_SAVED', saved: { blob: new Blob(['copy']), name: 'redacted_doc.pdf' } });
+      m.dispatch({ type: 'EXPORT_DELIVERED', announcement: '' });
+    };
+
+    it('has counted nothing when the words were not read before the copy was asked for', async () => {
       mount();
       draw();
       m.dispatch({ type: 'EXPORT_STARTED', announcement: '' });
       await read();
-      expect(m.editor().placesLeft.seen).toEqual([]);
-      // Still so while the message about the saved copy is there; the next edit starts over.
-      m.dispatch({ type: 'EXPORT_SAVED', saved: { blob: new Blob(['copy']), name: 'redacted_doc.pdf' } });
-      m.dispatch({ type: 'EXPORT_DELIVERED', announcement: '' });
-      expect(m.editor().placesLeft.seen).toEqual([]);
+      expect(counted()).toBe(false);
+      // Still so while the copy is kept; the next edit starts over.
+      keepCopy();
+      expect(counted()).toBe(false);
       expect(left()?.count).toBe(2);
       m.dispatch({ type: 'SAVED_EXPORT_DISCARDED' });
-      expect(m.editor().placesLeft.seen).toHaveLength(3);
+      expect(counted()).toBe(true);
+    });
+
+    it('has counted when the words were read before the copy was asked for, all through the save', async () => {
+      mount();
+      await drawAndRead();
+      expect(counted()).toBe(true);
+      m.dispatch({ type: 'EXPORT_STARTED', announcement: '' });
+      expect(counted()).toBe(true);
+      keepCopy();
+      expect(counted()).toBe(true);
     });
 
     it('is there again when the file comes back with its boxes, before anything is touched', async () => {

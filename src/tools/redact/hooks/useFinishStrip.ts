@@ -5,9 +5,8 @@ import type { SavedExport } from '../state/redactState.ts';
 /**
  * RED-66: the toolbar Download finishes where the person is looking. It asks
  * for the strip under the sticky toolbar; the strip shows once the save lands,
- * is back with the new copy after Download again, Fix it or Cover it too, and
- * goes with the next edit (which ends the 'saved' phase, and Remove it is one),
- * a failed save or the close button. The toolbar button says "Saved" for a moment after each of its
+ * is back with the new copy after Download again or Fix it, and goes with the
+ * next edit (which ends the 'saved' phase), a failed save or the close button. The toolbar button says "Saved" for a moment after each of its
  * own clicks lands, never after a save started elsewhere.
  */
 export default function useFinishStrip(finishPhase: FinishPhase, exportedForHandoff: SavedExport | null) {
@@ -29,8 +28,8 @@ export default function useFinishStrip(finishPhase: FinishPhase, exportedForHand
     }
     if (finishPhase === 'empty' || finishPhase === 'ready' || finishPhase === 'cancelled') setStripOpen(false);
   }, [finishPhase]);
-  // An edit discards the saved export (and a Remove it re-export starts from
-  // there): that is the next edit, so the strip goes even if a save follows.
+  // An edit discards the saved export (and a Fix it starts from there): that is
+  // the next edit, so the strip goes even if a save follows.
   const hadExportRef = useRef(false);
   useEffect(() => {
     if (hadExportRef.current && exportedForHandoff === null) setStripOpen(false);
@@ -50,7 +49,6 @@ export default function useFinishStrip(finishPhase: FinishPhase, exportedForHand
     showStrip,
     downloadConfirmed,
     closeStrip: () => setStripOpen(false),
-    openStrip: () => setStripOpen(true),
     /** Fix it was pressed on a hold: if the strip shows it, the strip comes back with the result. */
     followFix: () => { followingFixRef.current = stripOpen; },
     /** The toolbar Download was pressed: ask for the strip and count the save. */

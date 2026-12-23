@@ -33,6 +33,10 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
     if (pressed.current && !ref.current?.contains(document.activeElement)) ref.current?.querySelector<HTMLElement>('[data-places-action]')?.focus({ preventScroll: true });
     pressed.current = false;
   }, [note.text, note.stop]);
+  // Called up from a Download's question (SaveNote), which is gone by now: the keyboard carries on here.
+  useLayoutEffect(() => {
+    if (note.summons) ref.current?.querySelector<HTMLElement>('[data-places-action]')?.focus({ preventScroll: true });
+  }, [note.summons]);
 
   const bar = (
     <div ref={ref} className={dock ? `${styles.note} ${styles.docked}` : styles.note} role="group" aria-label={t.places.groupLabel} data-redact-places data-editor-actions

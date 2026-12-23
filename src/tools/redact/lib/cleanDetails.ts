@@ -5,16 +5,16 @@
 import { canRemove } from './check/checkCopy.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
 import type { PlaceKind, SavedPlace } from './check/types.ts';
-import { holdReasons, holdsCopy } from './checkHold.ts';
+import { holdReasons } from './checkHold.ts';
 
 const DETAILS: ReadonlySet<PlaceKind> = new Set(['title', 'author', 'subject', 'keywords', 'metadata']);
 
-/** The details to take out, or null when anything else holds the copy (or nothing does). */
+/** The details to take out, or null when anything else is undecided (or nothing is). Takes what `undecided` (checkHold.ts) leaves. */
 export function detailsToClean(outcome: CheckOutcome, detailsSurvived: number): SavedPlace[] | null {
   const reasons = holdReasons(outcome, detailsSurvived);
   if (reasons.length !== 1 || reasons[0] !== 'word') return null;
   const indexes = new Set<number>();
-  for (const finding of outcome.results.flatMap(({ findings }) => findings).filter(holdsCopy)) {
+  for (const finding of outcome.results.flatMap(({ findings }) => findings)) {
     if (finding.kind !== 'in-place' || !DETAILS.has(finding.place) || !canRemove(finding)) return null;
     indexes.add(finding.placeIndex);
   }

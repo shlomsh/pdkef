@@ -12,7 +12,6 @@ export interface FinishFacts {
   progress: number;
   fileName: string;
   pageCount: number;
-  picturePages: number;
   boxCount: number;
   deletionCount: number;
   /** Bytes of the saved file; null until saved. */
@@ -21,6 +20,8 @@ export interface FinishFacts {
   picture?: boolean;
   /** Redact took file details that had the covered words out of the saved copy (cleanDetails.ts). */
   cleaned?: 'title' | 'details';
+  /** The check of the copy could not run: it failed, or PDkef was updated while the page was open. */
+  unchecked?: 'failed' | 'updated' | undefined;
 }
 
 
@@ -57,13 +58,10 @@ export function finishCountText(f: FinishFacts, messages: RedactMessages = engli
   return formatMessage(m.savesWith, { parts: parts.length === 2 ? formatMessage(m.and, { head: parts[0], last: parts[1] }) : parts[0] });
 }
 
-export function finishPagesText(f: FinishFacts, messages: RedactMessages = englishRedactMessages): string | null {
-  const m = messages.finish;
-  if (f.phase !== 'saved' || f.picture) return null;
-  if (f.picturePages <= 0) return m.everyPageText;
-  if (f.picturePages >= f.pageCount) return m.everyPagePicture;
-  const n = f.picturePages;
-  return formatMessage(n === 1 ? m.somePicturesOne : m.somePicturesMany, { count: n, total: f.pageCount });
+/** What to do with the saved copy: look, always, for the check reads text only. */
+export function finishLookText(f: Pick<FinishFacts, 'phase' | 'unchecked'>, messages: RedactMessages = englishRedactMessages): string | null {
+  if (f.phase !== 'saved') return null;
+  return f.unchecked ? messages.check[f.unchecked] : messages.finish.lookOver;
 }
 
 export function finishCleanedText(f: Pick<FinishFacts, 'phase' | 'cleaned'>, messages: RedactMessages = englishRedactMessages): string | null {

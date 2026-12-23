@@ -1,5 +1,4 @@
-import type { ComponentChildren } from 'preact';
-import { FileInput, FileSignature, Shrink, type LucideIcon } from 'lucide-preact';
+import { Check, FileInput, FileSignature, Shrink, type LucideIcon } from 'lucide-preact';
 import ExportHandoffs from '#shell/ExportHandoffs.tsx';
 import { formatFileSize } from '#lib/text/format.js';
 import pdfToolStyles from '#shell/PdfTool.module.css';
@@ -8,7 +7,7 @@ import type { RedactMessages } from '../messages.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { PictureType } from '../lib/pictureType.ts';
-import { finishCleanedText, finishPagesText, finishStatusText, type FinishFacts } from '../lib/finishState.ts';
+import { finishCleanedText, finishLookText, finishStatusText, type FinishFacts } from '../lib/finishState.ts';
 import { finishHandoffs } from '../lib/finishHandoffs.ts';
 
 /** Each target's words and icon: the icon is the one the target tool carries in `src/data/tools.js` (`redactHandoffIcons.test.tsx`). */
@@ -18,22 +17,38 @@ const handoffFace = (t: RedactMessages) => ({
   'image-to-pdf': { label: t.makeItPdf, Icon: FileInput },
 } satisfies Record<RedactHandoffTarget, { label: string; Icon: LucideIcon }>);
 
-/**
- * The saved result: what was saved, then the one line about pictures. Shared by the pinned strip and the bottom row.
- * The strip puts what the check found between the two (PDK-185), and its own class on the second.
- */
-export function DoneResult({ facts, live = true, pagesClass, children }: { facts: FinishFacts; live?: boolean; pagesClass?: string; children?: ComponentChildren }) {
+/** What to know about the saved copy: any file detail that went with the words, and to look it over. */
+function DoneNotes({ facts }: { facts: FinishFacts }) {
+  const t = useRedactMessages();
+  const cleaned = finishCleanedText(facts, t);
+  const look = finishLookText(facts, t);
+  return (
+    <>
+      {cleaned && <p class={styles.line} data-redact-cleaned>{cleaned}</p>}
+      {look && <p class={styles.line} data-redact-look={facts.unchecked ?? 'over'}>{look}</p>}
+    </>
+  );
+}
+
+/** The saved result, in the pinned strip and in the row under the pages. */
+export function DoneResult({ facts, live = true }: { facts: FinishFacts; live?: boolean }) {
   const t = useRedactMessages();
   if (facts.phase !== 'saved') return null;
-  const status = finishStatusText(facts, t);
-  const cleaned = finishCleanedText(facts, t);
-  const pages = finishPagesText(facts, t);
   return (
     <div class={styles.result} data-redact-done-result>
-      {status && <p class={styles.line} role={live ? 'status' : undefined}>{status}</p>}
-      {cleaned && <p class={styles.line} data-redact-cleaned>{cleaned}</p>}
-      {children}
-      {pages && <p class={pagesClass ? `${styles.line} ${pagesClass}` : styles.line}>{pages}</p>}
+      <p class={styles.line} role={live ? 'status' : undefined}>{finishStatusText(facts, t)}</p>
+      <DoneNotes facts={facts} />
+    </div>
+  );
+}
+
+/** PDK-186: the same over the question that follows a download, which covers the strip: saved, look it over, how did we do. */
+export function SavedLead({ facts }: { facts: FinishFacts }) {
+  const t = useRedactMessages();
+  return (
+    <div class={styles.result}>
+      <p class={styles.saved}><Check size={18} stroke-width={2.5} aria-hidden="true" />{t.finish.savedToDevice}</p>
+      <DoneNotes facts={facts} />
     </div>
   );
 }

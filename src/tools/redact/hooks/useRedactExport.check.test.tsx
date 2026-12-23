@@ -11,6 +11,8 @@ import { redactReducer, type RedactAction, type RedactState } from '../state/red
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import { finishPhaseOf } from '../state/redactState.ts';
 import type { CheckVerdict } from '../lib/checkGate.ts';
+import { formatMessage } from '#lib/text/formatMessage.ts';
+import { englishRedactMessages } from '../messages.ts';
 import { sendToSink } from '#lib/telemetry/analyticsSink.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
@@ -111,6 +113,14 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     expect(state.document.status).toBe('redacting');
   });
 
+  it.each(['share', 'drive'] as const)('a clean check lets the copy go by %s, counted as clean', async (way) => {
+    await act(async () => { if (way === 'share') void api.handleSavePdf('share'); else void api.buildForDrive(); });
+    await checking();
+    await act(async () => { verdict.resolve('clean'); });
+    await until(() => finishPhaseOf(state) === 'saved');
+    expect(counted()).toEqual([result({ result: 'clean' })]);
+  });
+
   it('a clean check downloads with no extra click', async () => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
@@ -157,6 +167,26 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await act(async () => { api.answerHold({ kind: 'anyway' }); });
     await until(() => clicks.length === 1);
     expect(finishPhaseOf(state)).toBe('saved');
+  });
+
+  it('a hold answered as stale, the note closed, is released with nothing downloaded and no error', async () => {
+    await holdDownload();
+    await act(async () => { api.answerHold({ kind: 'stale' }); });
+    await act(async () => { await drainPromises(); });
+    expect(state.finish.held).toBeNull();
+    expect(clicks).toEqual([]);
+    expect(state.document.errorDetail).toBeNull();
+  });
+
+  it.each([
+    { over: 'words alone', found: ['word'] as const, line: '' },
+    { over: 'a box not solid', found: ['word', 'box'] as const, line: formatMessage(englishRedactMessages.finish.held, { name: 'redacted_secret.pdf' }) },
+  ])('announces the held line only for more than words: $over', async ({ found, line }) => {
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve({ found }); });
+    await until(() => finishPhaseOf(state) === 'held');
+    expect(state.view.announcement).toBe(line);
   });
 
   it('Fix it downloads the fixed copy, not the held one', async () => {
@@ -261,19 +291,10 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     expect(await drive).toMatchObject({ blob: made });
   });
 
-  it.each(['download', 'share', 'drive'] as const)('a repeat in plain sight lets the copy go by %s, counted as clean (PDK-204)', async (way) => {
-    const go = { download: () => { api.handleDownloadPdf(); }, share: () => { void api.handleSavePdf('share'); }, drive: () => { void api.buildForDrive(); } }[way];
-    await act(async () => { go(); });
-    await checking();
-    await act(async () => { verdict.resolve('repeats'); });
-    await until(() => finishPhaseOf(state) === 'saved');
-    expect(counted()).toEqual([result({ result: 'clean' })]);
-  });
-
-  it('a chip leaves the page, so a repeat nobody was told about holds it there; "Use it anyway" carries on (PDK-204)', async () => {
+  it('a chip held over a word carries on with "Use it anyway" (PDK-204)', async () => {
     const handoff = api.requestHandoff('compress');
     await checking();
-    await act(async () => { verdict.resolve('repeats'); });
+    await act(async () => { verdict.resolve({ found: ['word'] }); });
     await until(() => state.finish.held === 'handoff');
     expect(sendHandoff).not.toHaveBeenCalled();
     await act(async () => { api.answerHold({ kind: 'anyway' }); });
@@ -284,22 +305,22 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   it('pressing Download while a chip is held drops the chip quietly, with no hand-off error (PDK-204)', async () => {
     const handoff = api.requestHandoff('compress');
     await checking();
-    await act(async () => { verdict.resolve('repeats'); });
+    await act(async () => { verdict.resolve({ found: ['word'] }); });
     await until(() => state.finish.held === 'handoff');
     verdict = deferred<CheckVerdict>();
     await act(async () => { api.handleDownloadPdf(); });
     await act(async () => { await handoff; });
     await checking();
-    await act(async () => { verdict.resolve('repeats'); });
+    await act(async () => { verdict.resolve('clean'); });
     await until(() => clicks.length === 1);
     expect(state.finish.handoffFailed).toBe(false);
     expect(sendHandoff).not.toHaveBeenCalled();
   });
 
-  it('a chip on a copy already saved, its repeat told about, goes on at once (PDK-204)', async () => {
+  it('a chip on a copy already saved goes on at once (PDK-204)', async () => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
-    await act(async () => { verdict.resolve('repeats'); });
+    await act(async () => { verdict.resolve('clean'); });
     await until(() => clicks.length === 1);
     await act(async () => { await api.requestHandoff('compress'); });
     expect(buildRedactedFile).toHaveBeenCalledTimes(1);

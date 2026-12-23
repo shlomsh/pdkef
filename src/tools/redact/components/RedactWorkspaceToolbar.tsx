@@ -12,6 +12,7 @@ import type { RedactFinishState } from '../hooks/useRedactFinish.ts';
 import type useRedactExport from '../hooks/useRedactExport.ts';
 import useExportProgress from '../hooks/useExportProgress.ts';
 import type { PlacesLeft } from '../hooks/usePlacesLeft.ts';
+import type { SaveAskState } from '../hooks/useSaveAsk.ts';
 import RedactToolbar from './RedactToolbar.tsx';
 import FindBar from './FindBar.tsx';
 import BrushControls from './BrushControls.tsx';
@@ -20,7 +21,7 @@ import DoneStrip from '#shell/DoneStrip.tsx';
 
 
 /** The toolbar with its find bar, brush controls and (once saved) the done strip slotted in. */
-export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, repeats = null, left = null }: {
+export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, ask = null, first, left = null }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -32,17 +33,16 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   finish: RedactFinishState;
   /** PDK-179: the copy the check held back (RedactHold's HeldCopy), or null. */
   hold?: ComponentChildren;
-  /** PDK-204: the saved copy's repeats in plain sight (RepeatsNote), or null. */
-  repeats?: ComponentChildren;
+  /** PDK-186: the question before a save pressed here (SaveNote), or null; `first` asks it. */
+  ask?: ComponentChildren;
+  first: SaveAskState['first'];
   /** PDK-186: places with the same words still undecided (usePlacesLeft). */
   left?: PlacesLeft | null;
 }) {
   const t = useRedactMessages();
   const { activeStyle, toolLocked, activeColor, brush, eyedropping } = state.tool;
   const { undoAction } = state.edits;
-  const { showStrip, result } = finish;
-  // PDK-185: beside the check it points at, the message has nothing left to say, unless it tells of repeats: only it does.
-  const showMessage = showStrip && (!finish.checkInView || Boolean(repeats));
+  const { showStrip, drive } = finish;
   // PDK-171: the percent lives outside the reducer; only this toolbar re-renders on it.
   const facts = { ...finish.finishFacts, progress: useExportProgress(exp.progress) };
   const { find, redactMatches } = findKit;
@@ -53,14 +53,15 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
       announce={setAnnouncement}
       fullscreen={{ active: pages.isFullscreenActive, toggle: pages.toggleFullscreen }}
       output={{
-        download: finish.handleToolbarDownload,
-        prepareShare: () => exp.handleSavePdf('share'),
+        download: first({ action: 'download', at: 'toolbar' }, finish.handleToolbarDownload),
+        prepareShare: first({ action: 'share', at: 'toolbar' }, () => void exp.handleSavePdf('share') /* reason: exportRedacted catches and reports its own failure */),
         share: exp.handleSharePdf,
         canShare: exp.canSharePdf,
         shareReady: exp.shareReady,
         exporting: state.document.status === 'redacting',
         downloadConfirmed: finish.downloadConfirmed,
-        downloadMenu: <DriveSaveMenu drive={finish.drive} />,
+        // A new menu when the question comes: the open one would hang over it.
+        downloadMenu: <DriveSaveMenu key={String(state.asking !== null)} drive={{ ...drive, save: first({ action: 'handoff', at: 'toolbar' }, drive.save) }} />,
         left,
       }}
       history={{ entries: state.edits.history.past, undo: editing.undoLast, redo: editing.redoLast, canRedo: canRedoOf(state) }}
@@ -123,11 +124,11 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
           />
         ),
         // PDK-179: a toolbar Download the check held shows the hold where the person is looking.
-        doneStrip: showStrip && hold ? (
+        doneStrip: ask ?? (showStrip && hold ? (
           <DoneStrip label={t.checkLabel} closeLabel={t.doneStripClose} onClose={finish.closeStrip} data-redact-hold-strip>
             {hold}
           </DoneStrip>
-        ) : showMessage && (
+        ) : showStrip && facts.phase === 'saved' && (
           <RedactDoneStrip
             facts={facts}
             handoffBusy={exp.handoffBusy}
@@ -135,13 +136,10 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
             onHandoff={(tool) => { void exp.requestHandoff(tool); /* reason: requestHandoff catches its own failure and shows the hand-off error */ }}
             onClose={finish.closeStrip}
             picture={exp.picture}
-            repeats={repeats}
-            result={result}
-            onShowCheck={finish.showCheck}
           />
-        ),
+        )),
         // PDK-204: on touch, an armed Blur or Whiteout must not hide what the person has to read.
-        stripFirst: hold ? showStrip : showMessage && Boolean(repeats || (result && result.kind !== 'clear')),
+        stripFirst: Boolean(ask) || (showStrip && Boolean(hold || facts.unchecked || facts.cleaned)),
       }}
       peek={{ active: arming.peekAll, onChange: arming.setPeekAll }}
     />

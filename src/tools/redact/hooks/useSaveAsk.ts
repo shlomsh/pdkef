@@ -1,0 +1,83 @@
+import { useEffect, useRef } from 'preact/hooks';
+import { heldAskView, stillInText, type SaveAsking } from '../lib/saveAsk.ts';
+import type { RedactAction, RedactState } from '../state/redactState.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import type { PlacesLeft } from './usePlacesLeft.ts';
+import type { RedactDetails } from './useRedactDetails.ts';
+import type useRedactExport from './useRedactExport.ts';
+import type { RedactFinishState } from './useRedactFinish.ts';
+
+interface AskButton {
+  label: string;
+  press: () => void;
+}
+
+/** The one question before a save goes ahead: where the words still are, what helps, and the way on. */
+export interface SaveAsk {
+  text: string;
+  /** Which of the two Download rows it hangs under. */
+  at: SaveAsking['at'];
+  /** Show me, or what takes the words out; null where nothing here can. */
+  help: AskButton | null;
+  anyway: AskButton;
+  close: () => void;
+}
+
+/**
+ * PDK-186: a save pressed with places nobody has decided on asks once, before anything is made; going ahead decides on
+ * them all. A copy the check stopped over words nobody sees asks the same way. Closing the question saves nothing.
+ */
+export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp, finish, details: { held, fixHeld } }: {
+  state: RedactState;
+  dispatch: (action: RedactAction) => void;
+  setAnnouncement: (message: string) => void;
+  left: PlacesLeft | null;
+  exp: Pick<ReturnType<typeof useRedactExport>, 'answerHold'>;
+  finish: Pick<RedactFinishState, 'showStrip' | 'followFix'>;
+  details: Pick<RedactDetails, 'held' | 'fixHeld'>;
+}) {
+  const t = useRedactMessages();
+  const { asking } = state;
+  const goOn = useRef(() => {});
+
+  /** The save as it is pressed, or the question first. */
+  const first = <A extends unknown[]>(asked: SaveAsking, save: (...args: A) => void) => (...args: A) => {
+    if (!left) { save(...args); return; }
+    goOn.current = () => save(...args);
+    dispatch({ type: 'SAVE_ASKED', asking: asked });
+  };
+
+  const aboutLeft = (): SaveAsk | null => asking && left && {
+    text: stillInText(left.count, t),
+    at: asking.at,
+    help: { label: t.places.showMe, press: left.show },
+    anyway: {
+      label: t.hold.anyway[asking.action],
+      press: () => { dispatch({ type: 'PLACES_LET_GO', ids: left.ids }); goOn.current(); },
+    },
+    close: () => dispatch({ type: 'SAVE_ASK_CLOSED' }),
+  };
+
+  const aboutHeld = (): SaveAsk | null => {
+    if (!held || held.wrong) return null;
+    const { text, help } = heldAskView(held.outcome, held.fix.counts, t);
+    return {
+      text,
+      at: finish.showStrip ? 'toolbar' : 'page',
+      help: help === null ? null : {
+        label: help,
+        press: () => { finish.followFix(); exp.answerHold({ kind: 'fix', result: fixHeld(held.action) }); },
+      },
+      anyway: { label: t.hold.anyway[held.action], press: () => exp.answerHold({ kind: 'anyway' }) },
+      close: () => exp.answerHold({ kind: 'stale' }),
+    };
+  };
+
+  const ask = aboutLeft() ?? aboutHeld();
+  useEffect(() => {
+    if (ask) setAnnouncement(`${ask.text}.`);
+  }, [ask?.text]);
+  return { ask, first };
+}
+
+export type SaveAskState = ReturnType<typeof useSaveAsk>;

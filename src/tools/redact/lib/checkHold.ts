@@ -10,8 +10,7 @@ import type { CheckOutcome } from './check/runCheck.ts';
 import { foldLabel } from './check/deletedTerms.ts';
 import type { CheckTerm, Finding, SavedPlace } from './check/types.ts';
 import { uncoveredMatches, type SearchablePage } from './find/findMatches.ts';
-import type { FindMatch, PercentBox } from './find/types.ts';
-import { sharesText } from './placesLeft.ts';
+import type { PercentBox } from './find/types.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { wordsUnderBoxes } from './textLayer.ts';
 import type { RedactElement, ColorMode } from './redactElements.ts';
@@ -20,18 +19,22 @@ import type { BlurStrength } from '#editor/model/blurStrength.ts';
 const touches = (a: PercentBox, b: PercentBox) =>
   a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
 
+/** Where on the page the word is under no box. */
+const openOn = ({ original, boxes, measure }: CheckOutcome['context'], term: CheckTerm, pageIndex: number) =>
+  uncoveredMatches(original.filter((page) => page.text.pageIndex === pageIndex), term.finder, boxes, measure);
+
 /**
  * Shlomi, 2026-12-21: the hold is for what the person cannot see. A word left partly showing beside one of their
  * own boxes (Find boxed "Salary", the colon after it shows) is on their screen, so it does not hold and Fix it
- * leaves it; the check under the pages still lists it. A finding is dropped only when every open match of its
+ * leaves it. A finding is dropped only when every open match of its
  * word on that page touches one of their boxes; none found is kept, so an unread page never hides a finding.
  */
 function unseenOnly(outcome: CheckOutcome): CheckOutcome {
-  const { original, boxes, measure } = outcome.context;
+  const { boxes } = outcome.context;
   const besideOwnBox = (term: CheckTerm, pageIndex: number) => {
     const onPage = boxes.filter((box) => box.pageIndex === pageIndex);
     if (onPage.length === 0) return false;
-    const open = uncoveredMatches(original.filter((page) => page.text.pageIndex === pageIndex), term.finder, boxes, measure);
+    const open = openOn(outcome.context, term, pageIndex);
     return open.length > 0 && open.every((match) => match.boxes.some((part) => onPage.some((box) => touches(part, box))));
   };
   const results = outcome.results.map((result) => ({
@@ -41,87 +44,48 @@ function unseenOnly(outcome: CheckOutcome): CheckOutcome {
   return { ...outcome, results };
 }
 
+/** A word nobody sees: outside the pages (a bookmark, a file detail), hidden in a page's text, or a deletion that did not come out. */
+const isUnseen = (finding: Finding): boolean => finding.kind === 'in-place' || (finding.kind === 'in-text' && finding.holds !== undefined);
+
 /**
- * PDK-204 (Shlomi, 2026-12-22): a repeat in plain sight on a page does not hold the copy; the Saved message tells about
- * it. What holds is what the person cannot see: a word outside the pages (a bookmark, a file detail), one hidden in a
- * page's text, or a deletion that did not come out.
+ * PDK-186: what of the check's outcome the person has not decided on. Once the places with the same words were counted
+ * (`counted`, usePlacesLeft.ts) every one in plain sight has had its question, so only what nobody sees is left, and
+ * not the places among it that were let go (`skipped`).
  */
-export const holdsCopy = (finding: Finding): boolean => finding.kind === 'in-place' || (finding.kind === 'in-text' && finding.holds !== undefined);
+export function undecided(outcome: CheckOutcome, counted: boolean, skipped: readonly string[] = []): CheckOutcome {
+  if (!counted) return unseenOnly(outcome);
+  const letGo = (term: CheckTerm, pageIndex: number) => {
+    const open = openOn(outcome.context, term, pageIndex);
+    return open.length > 0 && open.every(({ id }) => skipped.includes(id));
+  };
+  const asks = (term: CheckTerm, finding: Finding) => isUnseen(finding)
+    && !(finding.kind === 'in-text' && finding.holds === 'unseen' && letGo(term, finding.pageIndex));
+  return { ...outcome, results: outcome.results.map(({ term, findings }) => ({ term, findings: findings.filter((finding) => asks(term, finding)) })) };
+}
 
 /** Why the copy is held, as categories only (PDK-181): a word found, a box not solid, a page of the wrong shape, a detail left. */
-export function holdReasons(checked: CheckOutcome, detailsSurvived: number): HoldReason[] {
-  const { results, unsolidPages, structure } = checked;
+export function holdReasons({ results, unsolidPages, structure }: CheckOutcome, detailsSurvived: number): HoldReason[] {
   const reasons: HoldReason[] = [];
-  if (results.some(({ findings }) => findings.some(holdsCopy))) reasons.push('word');
+  if (results.some(({ findings }) => findings.length > 0)) reasons.push('word');
   if (unsolidPages.length > 0) reasons.push('box');
   if (hasStructureFinding(structure)) reasons.push('structure');
   if (detailsSurvived > 0) reasons.push('detail');
   return reasons;
 }
 
-export type SeenPlaces = readonly Pick<FindMatch, 'pageIndex' | 'start' | 'end'>[];
-
-/**
- * PDK-186: the outcome without the repeats the note already told about while the person covered: `seen` is every place it
- * could speak of, covered, skipped or left. A page stays when any open place on it was not among them.
- */
-export function withoutSeen(checked: CheckOutcome, seen: SeenPlaces): CheckOutcome {
-  if (seen.length === 0) return checked;
-  const { original, boxes, measure } = checked.context;
-  const wasTold = (term: CheckTerm, pageIndex: number) => {
-    const open = uncoveredMatches(original.filter((page) => page.text.pageIndex === pageIndex), term.finder, boxes, measure);
-    return open.length > 0 && open.every((match) => seen.some((place) => sharesText(place, match)));
-  };
-  const results = checked.results.map((result) => ({
-    ...result,
-    findings: result.findings.filter((finding) => !canCover(finding) || holdsCopy(finding) || !wasTold(result.term, finding.pageIndex)),
-  }));
-  return { ...checked, results };
-}
-
-/** A word the saved copy still shows elsewhere, with its pages, zero-based and sorted. */
-interface Repeat {
-  label: string;
-  pages: number[];
-}
-
-/** What the repeats tell about, by word: nothing for a held copy, whose hold already lists everything. */
-function toldResults(checked: CheckOutcome, detailsSurvived: number) {
-  if (holdReasons(checked, detailsSurvived).length > 0) return [];
-  return unseenOnly(checked).results.map(({ term, findings }) => ({ term, findings: findings.filter(canCover) }));
-}
-
-/** PDK-185: the findings themselves, for the line that counts the rest. */
-export const toldFindings = (checked: CheckOutcome, detailsSurvived: number): ReadonlySet<Finding> =>
-  new Set(toldResults(checked, detailsSurvived).flatMap(({ findings }) => findings));
-
-/** The repeats to tell about once a copy is saved. */
-export function repeatsInSight(checked: CheckOutcome, detailsSurvived: number): Repeat[] {
-  return toldResults(checked, detailsSurvived).flatMap(({ term, findings }) => {
-    const pages = [...new Set(findings.map(({ pageIndex }) => pageIndex))].sort((a, b) => a - b);
-    return pages.length > 0 ? [{ label: term.label, pages }] : [];
-  });
-}
-
-const TOLD = 3;
-
-export function repeatLines(repeats: readonly Repeat[], messages: RedactMessages = englishRedactMessages): string[] {
-  const m = messages.repeats;
-  const lines = repeats.slice(0, TOLD).map(({ label, pages }) => formatMessage(pages.length === 1 ? m.one : m.many, { term: label, pages: pageList(pages, messages) }));
-  return repeats.length > TOLD ? [...lines, formatMessage(m.more, { count: repeats.length - TOLD })] : lines;
-}
+/** The copy itself came out wrong, which is a warning; a word left somewhere is only a question (saveAsk.ts). */
+export const cameOutWrong = (reasons: readonly HoldReason[]) => reasons.some((reason) => reason !== 'word');
 
 interface FixPlan {
-  /** Each word to box on its page, as "Add a box over it" does. */
+  /** Each word to box on its page. */
   cover: Array<{ term: CheckTerm; pageIndex: number }>;
-  /** Each place to take out, as "Remove it" does; one place found under two words is taken out once. */
+  /** Each place to take out; one place found under two words is taken out once. */
   places: SavedPlace[];
   /** Whether doing the plan answers every finding; when false the hold says what Fix it can't do. */
   complete: boolean;
 }
 
-export function fixPlan(checked: CheckOutcome, detailsSurvived: number): FixPlan {
-  const outcome = unseenOnly(checked);
+export function fixPlan(outcome: CheckOutcome, detailsSurvived: number): FixPlan {
   const cover: FixPlan['cover'] = [];
   const placeIndexes = new Set<number>();
   let complete = outcome.unsolidPages.length === 0
@@ -141,14 +105,13 @@ export function fixPlan(checked: CheckOutcome, detailsSurvived: number): FixPlan
 const SHOWN = 4;
 
 /** The hold's list: what is wrong with the whole file first, then each word where it was found; the rest counted. */
-export function holdLines(checked: CheckOutcome, detailsSurvived: readonly string[], messages: RedactMessages = englishRedactMessages): { lines: string[]; more: number } {
-  const outcome = unseenOnly(checked);
+export function holdLines(outcome: CheckOutcome, detailsSurvived: readonly string[], messages: RedactMessages = englishRedactMessages): { lines: string[]; more: number } {
   const all = [
     unsolidNote(outcome.unsolidPages, messages),
     ...structureNotes(outcome.structure, messages),
     detailsSurvived.length > 0 ? detailsSurvivedText(detailsSurvived.join(', '), messages) : null,
-    // What holds the copy leads; the words in plain sight follow.
-    ...[true, false].flatMap((holds) => outcome.results.flatMap(({ term, findings }) => findings.filter((finding) => holdsCopy(finding) === holds)
+    // What nobody sees leads; the words in plain sight follow.
+    ...[true, false].flatMap((unseen) => outcome.results.flatMap(({ term, findings }) => findings.filter((finding) => isUnseen(finding) === unseen)
       .map((finding) => formatMessage(messages.hold.termLine, { term: term.label, finding: findingText(finding, messages) })))),
   ].filter((line): line is string => line !== null);
   return { lines: all.slice(0, SHOWN), more: Math.max(0, all.length - SHOWN) };

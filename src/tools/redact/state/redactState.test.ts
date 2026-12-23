@@ -407,10 +407,9 @@ describe('selection', () => {
 describe('exporting', () => {
   it('EXPORT_STARTED enters the redacting status with a clean slate and announces', () => {
     let s = redactReducer(fresh(), { type: 'EXPORT_FAILED', detail: 'bad', announcement: 'x' });
-    s = run(s, { type: 'EXPORT_CANCELLED', announcement: 'c' }, { type: 'REMOVE_STARTED' }, { type: 'REMOVAL_NOTED', note: 'gone' });
+    s = run(s, { type: 'EXPORT_CANCELLED', announcement: 'c' });
     s = redactReducer(s, { type: 'EXPORT_STARTED', announcement: 'Saving…' });
     expect(s.document).toMatchObject({ status: 'redacting', errorDetail: null, exportCancelled: false });
-    expect(s.finish.removedNote).toBeNull();
     expect(s.view.announcement).toBe('Saving…');
   });
 
@@ -493,9 +492,9 @@ describe('PDK-179: the check before the copy leaves', () => {
   });
 
   it('EXPORT_HELD hands the editor back, keeps the copy for Fix it, and says why', () => {
-    const s = run(checking(), { type: 'REMOVE_STARTED' }, { type: 'EXPORT_HELD', action: 'share', announcement: 'held' });
+    const s = run(checking(), { type: 'EXPORT_HELD', action: 'share', announcement: 'held' });
     expect(s.document.status).toBe('editing');
-    expect(s.finish).toMatchObject({ held: 'share', checking: false, exportedForHandoff: saved, removing: false });
+    expect(s.finish).toMatchObject({ held: 'share', checking: false, exportedForHandoff: saved });
     expect(finishPhaseOf(s)).toBe('held');
     expect(s.view.announcement).toBe('held');
   });
@@ -531,19 +530,13 @@ describe('PDK-179: the check before the copy leaves', () => {
   });
 });
 
-describe('the hand-off, Find terms and Remove it', () => {
+describe('the hand-off and Find terms', () => {
   it('HANDOFF_FAILED flags it and HANDOFF_STARTED clears it', () => {
     const failed = redactReducer(fresh(), { type: 'HANDOFF_FAILED' });
     expect(failed.finish.handoffFailed).toBe(true);
     expect(redactReducer(failed, { type: 'HANDOFF_STARTED' }).finish.handoffFailed).toBe(false);
     const s = fresh();
     expect(redactReducer(s, { type: 'HANDOFF_STARTED' })).toBe(s);
-  });
-
-  it('REMOVE_STARTED / REMOVE_SETTLED bracket a removal', () => {
-    const started = redactReducer(fresh(), { type: 'REMOVE_STARTED' });
-    expect(started.finish.removing).toBe(true);
-    expect(redactReducer(started, { type: 'REMOVE_SETTLED' }).finish.removing).toBe(false);
   });
 
   it('EXPORT_SAVED also replaces the saved file after a removal', () => {
@@ -553,31 +546,56 @@ describe('the hand-off, Find terms and Remove it', () => {
     expect(s.finish.exportedForHandoff).toBe(next);
   });
 
-  it('REMOVAL_NOTED shows the note and announces the same words', () => {
-    const s = run(fresh(), { type: 'REMOVE_STARTED' }, { type: 'REMOVAL_NOTED', note: 'Removed it.' });
-    expect(s.finish.removedNote).toBe('Removed it.');
-    expect(s.view.announcement).toBe('Removed it.');
-  });
-
-  it('REMOVAL_NOTED outside a removal is ignored, so a late note from the previous file cannot land (RED-72)', () => {
-    const s = fresh();
-    expect(redactReducer(s, { type: 'REMOVAL_NOTED', note: 'late' })).toBe(s);
-  });
-
   it('FILE_INITIALIZED resets the finish slice but keeps the saved export for the island to discard (RED-72)', () => {
     const saved = { blob, name: 'n.pdf' };
-    let s = run(fresh(), { type: 'EXPORT_SAVED', saved }, { type: 'HANDOFF_FAILED' }, { type: 'REMOVE_STARTED' }, { type: 'REMOVAL_NOTED', note: 'x' });
-    expect(s.finish).toMatchObject({ handoffFailed: true, removing: true, removedNote: 'x' });
+    let s = run(fresh(), { type: 'EXPORT_SAVED', saved }, { type: 'HANDOFF_FAILED' });
+    expect(s.finish).toMatchObject({ handoffFailed: true });
     s = load(s);
-    expect(s.finish).toEqual({ exportedForHandoff: saved, handoffFailed: false, removing: false, removedNote: null, picturesOffer: null, checking: false, held: null });
-    expect(redactReducer(s, { type: 'REMOVAL_NOTED', note: 'late' })).toBe(s);
-    expect(redactReducer(s, { type: 'REMOVE_SETTLED' })).toBe(s);
+    expect(s.finish).toEqual({ exportedForHandoff: saved, handoffFailed: false, picturesOffer: null, checking: false, held: null });
   });
 
-  it('REMOVE_FAILED clears the note and announces why', () => {
-    const s = run(fresh(), { type: 'REMOVE_STARTED' }, { type: 'REMOVAL_NOTED', note: 'x' }, { type: 'REMOVE_FAILED', announcement: "I couldn't remove that." });
-    expect(s.finish.removedNote).toBeNull();
-    expect(s.view.announcement).toBe("I couldn't remove that.");
+});
+
+describe('PDK-186: the question before a save', () => {
+  const asking = { action: 'download', at: 'toolbar' } as const;
+  const ask: RedactAction = { type: 'SAVE_ASKED', asking };
+  const withSelected = () => run(fresh(), addCommit([box('a')]), { type: 'BOX_SELECTED', id: 'a' });
+
+  it('SAVE_ASKED sets the question, lets go of the selected box and closes the places note', () => {
+    const before = withSelected();
+    expect(before.selection.selectedBoxId).toBe('a');
+    expect(before.places).not.toBeNull();
+    const s = run(before, ask);
+    expect(s.asking).toEqual(asking);
+    expect(s.selection).toEqual({ activeBoxId: null, selectedBoxId: null });
+    expect(s.places).toBeNull();
+  });
+
+  it('SAVE_ASK_CLOSED clears the question and changes nothing else', () => {
+    const asked = run(withSelected(), ask);
+    expect(run(asked, { type: 'SAVE_ASK_CLOSED' })).toEqual({ ...asked, asking: null });
+  });
+
+  it('PLACES_LET_GO adds the places after those already skipped, clears the question and is not an edit', () => {
+    const asked = run(load(fresh(), { skipped: ['1:8-20'] }), ask);
+    const s = run(asked, { type: 'PLACES_LET_GO', ids: ['3:0-12', '3:13-19'] });
+    expect(s.skippedPlaces).toEqual(['1:8-20', '3:0-12', '3:13-19']);
+    expect(s.asking).toBeNull();
+    expect(s.edits.documentRevision).toBe(asked.edits.documentRevision);
+  });
+
+  it.each<[string, RedactAction]>([
+    ['an undo', { type: 'UNDO' }],
+    ['a box added', addCommit([box('b')], 1)],
+  ])('%s clears the question', (_label, edit) => {
+    const asked = run(withSelected(), ask);
+    const s = run(asked, edit);
+    expect(s.edits.documentRevision).toBeGreaterThan(asked.edits.documentRevision);
+    expect(s.asking).toBeNull();
+  });
+
+  it('FILE_INITIALIZED clears the question', () => {
+    expect(load(run(withSelected(), ask)).asking).toBeNull();
   });
 });
 
@@ -663,7 +681,9 @@ describe('reducer purity', () => {
     ['TOOL_ARMED', fresh, { type: 'TOOL_ARMED', tool: 'blur', locked: true }],
     ['BOX_SELECTED', withBox, { type: 'BOX_SELECTED', id: 'a' }],
     ['EXPORT_STARTED', withBox, { type: 'EXPORT_STARTED', announcement: 'Saving' }],
-    ['REMOVE_STARTED', fresh, { type: 'REMOVE_STARTED' }],
+    ['SAVE_ASKED', withBox, { type: 'SAVE_ASKED', asking: { action: 'download', at: 'page' } }],
+    ['SAVE_ASK_CLOSED', () => run(withBox(), { type: 'SAVE_ASKED', asking: { action: 'download', at: 'page' } }), { type: 'SAVE_ASK_CLOSED' }],
+    ['PLACES_LET_GO', withBox, { type: 'PLACES_LET_GO', ids: ['1:8-20'] }],
   ];
 
   it.each(cases)('%s neither throws on a deep-frozen state (so mutates nothing), and returns a new object', (_name, make, action) => {
@@ -774,6 +794,11 @@ describe('RED-60: Remove it is an undoable edit', () => {
     const done = run(s, { type: 'DETAILS_COMMITTED' });
     expect(done.edits.documentRevision).toBe(s.edits.documentRevision + 1);
     expect(done.edits.details).toEqual(s.edits.details);
+  });
+
+  it('FILE_INITIALIZED takes the places skipped before, else starts with none (PDK-186)', () => {
+    expect(load(fresh(), { skipped: ['1:8-20'] }).skippedPlaces).toEqual(['1:8-20']);
+    expect(load(fresh()).skippedPlaces).toEqual([]);
   });
 
   it('FILE_INITIALIZED takes a details preset, else starts empty', () => {
