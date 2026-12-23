@@ -115,28 +115,17 @@ export function detailsSummary(rows: DetailRow[], edits: DetailEdits, messages: 
   return pieces;
 }
 
-/** One change in words: the UI puts only `name` in a `<bdi>`, the verb stays in the sentence's own direction. */
-export interface ChangePiece {
-  name: string;
-  verb: 'deleted' | 'altered';
-}
-
 /** What the person changed, in row order, one piece each. Only explicit edits (the implied Hidden row is not one). */
-export function changesPieces(rows: DetailRow[], edits: DetailEdits, messages: RedactMessages = englishRedactMessages): ChangePiece[] {
-  const parts: ChangePiece[] = [];
+export function changesSummary(rows: DetailRow[], edits: DetailEdits, messages: RedactMessages = englishRedactMessages): string {
+  const parts: string[] = [];
   for (const row of rows) {
     const edit = edits[row.id];
     if (!edit) continue;
-    const verb = edit.action === 'delete' ? 'deleted' : 'altered';
     const name = row.id.startsWith('attachment:') ? row.text : row.id === 'made' ? messages.details.appName : row.label.toLowerCase();
-    parts.push({ name, verb });
+    parts.push(`${name} ${messages.details.verbs[edit.action === 'delete' ? 'deleted' : 'altered']}`);
   }
-  return parts;
+  return parts.join(', ');
 }
-
-export const changesSummary = (rows: DetailRow[], edits: DetailEdits, messages: RedactMessages = englishRedactMessages): string => (
-  changesPieces(rows, edits, messages).map((piece) => `${piece.name} ${messages.details.verbs[piece.verb]}`).join(', ')
-);
 
 const isText = (id: string): id is (typeof TEXT_ROWS)[number] => (TEXT_ROWS as readonly string[]).includes(id);
 

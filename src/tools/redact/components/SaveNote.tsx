@@ -19,7 +19,7 @@ export default function SaveNote({ ask: { text, at, help, anyway, close } }: { a
   // Closed, the keyboard is back at the Download it came from.
   const opener = useRef(document.activeElement);
   const note = (
-    <div className={`${noteStyles.note} ${dock ? noteStyles.docked : styles[at]}`} role="group" aria-label={text} data-redact-save-ask={at}>
+    <div className={`${noteStyles.note} ${dock ? noteStyles.docked : at === 'toolbar' ? styles.toolbar : styles.page}`} role="group" aria-label={text} data-redact-save-ask={at}>
       <div className={noteStyles.head}><span className={noteStyles.text}>{text}</span></div>
       <span className={noteStyles.actions}>
         {help && <button type="button" className={`${noteStyles.action} ${noteStyles.primary}`} onClick={help.press} data-redact-ask="help">{help.label}</button>}

@@ -42,7 +42,7 @@ export function canCover(finding: Finding): finding is Extract<Finding, { pageIn
   return finding.kind === 'visible-in-picture' || finding.kind === 'in-text';
 }
 
-export type InPlaceFinding = Extract<Finding, { kind: 'in-place' }>;
+type InPlaceFinding = Extract<Finding, { kind: 'in-place' }>;
 
 /** Whether Remove it can take this finding out of the saved file. */
 export function canRemove(finding: Finding): finding is InPlaceFinding {

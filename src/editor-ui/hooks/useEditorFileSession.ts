@@ -279,17 +279,10 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     tool,
     file,
     fileBytes: fileBytesRef.current,
-    elements: draft.elements,
-    actionHistory: draft.actionHistory,
-    carried: draft.carried,
-    details: draft.details,
-    skipped: draft.skipped,
-    pageTurns: draft.pageTurns,
+    ...draft,
     status,
-    isDirty: draft.isDirty,
     loadStartedRef,
     loadPdf,
-    isElement: draft.isElement,
   });
 
   // File Handling API (manifest.webmanifest's file_handlers, DEMO-03): an installed PDkef launched

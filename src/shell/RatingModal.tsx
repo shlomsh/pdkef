@@ -107,6 +107,12 @@ function ReasonHelp({ githubUrl, messages }: { githubUrl: string; messages: Rati
   );
 }
 
+function titleOf(step: Step, stars: Stars | null, messages: RatingModalMessages): string {
+  if (step === 'pick') return messages.ratingModalTitle;
+  if (step === 'explain') return messages.ratingExplainTitle;
+  return stars === 5 ? messages.ratingThanksHighModal : messages.ratingThanksTitle;
+}
+
 /**
  * The rating ask as a modal, opened by RatingPrompt after a finished download. Five stars send at once, then may leave words;
  * one to four stars ask what happened first and send the rating and the words together, so a low vote
@@ -200,10 +206,8 @@ export default function RatingModal({
   useEffect(() => { if (step !== 'pick') titleRef.current?.focus(); }, [step]);
 
   const longEnough = words.trim().length >= MIN_REASON_LENGTH;
-  const title = step === 'pick' ? messages.ratingModalTitle : step === 'explain' ? messages.ratingExplainTitle : stars === 5 ? messages.ratingThanksHighModal : messages.ratingThanksTitle;
   const showLead = step === 'pick' && !!lead;
   const starLabel = (n: number) => (n === 1 ? messages.ratingStarOne : formatMessage(messages.ratingStarOther, { count: String(n) }));
-
   return (
     <dialog
       ref={dialogRef}
@@ -216,7 +220,7 @@ export default function RatingModal({
       {showLead && <div id="rating-modal-lead" class={styles.lead} data-rating-lead>{lead}</div>}
       <div class={dialogStyles.header}>
         {/* showModal() focuses the first focusable element: the heading takes it, so no star looks picked. */}
-        <h3 ref={titleRef} id="rating-modal-title" class={styles.title} tabIndex={-1} autofocus>{title}</h3>
+        <h3 ref={titleRef} id="rating-modal-title" class={styles.title} tabIndex={-1} autofocus>{titleOf(step, stars, messages)}</h3>
       </div>
       {step === 'thanks' && stars === 5 ? (
         <RatingWords

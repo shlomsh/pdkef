@@ -98,7 +98,7 @@ function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessage
 }
 
 /** PDK-186: how many places are left, over everything covered (placesLeft.ts). */
-export const placesLeftText = (count: number, { places }: RedactMessages) => (count === 1 ? places.leftOne : formatMessage(places.leftMany, { count }));
+const placesLeftText = (count: number, { places }: RedactMessages) => (count === 1 ? places.leftOne : formatMessage(places.leftMany, { count }));
 
 /** What Download says about them. */
 export const placesLeftBadge = (count: number | undefined, t: RedactMessages) => (count ? { badge: formatMessage(t.places.left, { count }), badgeDescription: placesLeftText(count, t) } : {});

@@ -41,7 +41,7 @@ function spotText(finding: Finding, { ask }: RedactMessages): string {
 }
 
 /** What the fix would do, in counts: places taken out of the file, words covered and pieces deleted on their pages. */
-export interface FixCounts {
+interface FixCounts {
   places: number;
   covers: number;
   pieces: number;

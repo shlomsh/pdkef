@@ -19,6 +19,7 @@ import RedactPages from './components/RedactPages.tsx';
 import RedactFinishRegion from './components/RedactFinishRegion.tsx';
 import { HeldCopy } from './components/RedactHold.tsx';
 import { SavedLead } from './components/RedactDone.tsx';
+import LoadErrorBody from './components/LoadErrorBody.tsx';
 import SaveNote from './components/SaveNote.tsx';
 import useRedactPages from './hooks/useRedactPages.ts';
 import useRedactExport from './hooks/useRedactExport.ts';
@@ -176,19 +177,5 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
       )}
 
     </BasePdfTool>
-  );
-}
-
-// RED-39: a failed load used to leave no way out on a phone - the file is
-// already set, so no dropzone shows, and Replace lives in the toolbar that
-// never mounted. It renders inside BasePdfTool, so the shell's own Replace
-// (FileActions, through useToolShell().requestReplace) is in reach.
-function LoadErrorBody() {
-  const t = useRedactMessages();
-  return (
-    <>
-      {t.loadErrorLead} <a href="/unlock/">{t.loadErrorUnlock}</a> {t.loadErrorTail}
-      <FileActions />
-    </>
   );
 }

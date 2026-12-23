@@ -519,7 +519,7 @@ function toolReducer(state: RedactState, action: Extract<RedactAction, { type: '
 }
 
 /** Which box is under the pointer and which is selected. What an action means for the note under a box is placesWalk.ts's. */
-function selectionReducer(state: RedactState, action: Extract<RedactAction, { type: 'BOX_HOVERED' | 'BOX_UNHOVERED' | 'BOX_SELECTED' | 'SELECTION_CLEARED' | 'PLACE_REACHED' | 'PLACES_OFFERED' | 'PLACES_RESUMED' | 'PLACES_SETTLED' | 'PLACES_CLOSED' | 'ESCAPED' }>): RedactState {
+function selectionReducer(state: RedactState, action: Extract<RedactAction, { type: 'BOX_HOVERED' | 'BOX_UNHOVERED' | 'BOX_SELECTED' | 'SELECTION_CLEARED' | 'PLACE_REACHED' | 'PLACES_OFFERED' | 'PLACES_RESUMED' | 'PLACES_SETTLED' | 'PLACES_CLOSED' | 'SAVE_ASKED' | 'SAVE_ASK_CLOSED' | 'PLACES_LET_GO' | 'ESCAPED' }>): RedactState {
   switch (action.type) {
     case 'BOX_HOVERED':
       return state.selection.activeBoxId === action.id ? state : { ...state, selection: { ...state.selection, activeBoxId: action.id } };
@@ -528,14 +528,16 @@ function selectionReducer(state: RedactState, action: Extract<RedactAction, { ty
     case 'BOX_SELECTED':
       if (state.selection.activeBoxId === action.id && state.selection.selectedBoxId === action.id) return state;
       return { ...state, selection: { activeBoxId: action.id, selectedBoxId: action.id } };
-    // Moving on to the next place lets go of the box at this one.
-    case 'SELECTION_CLEARED': case 'PLACE_REACHED':
+    // Moving on to the next place lets go of the box at this one, and so does the question before a save.
+    case 'SELECTION_CLEARED': case 'PLACE_REACHED': case 'SAVE_ASKED':
       return selectionCleared(state);
     // The note is about what was just drawn or deleted, so a box selected before that is let go.
     case 'PLACES_OFFERED':
       return state.selection.selectedBoxId === action.markId ? state : selectionCleared(state);
-    case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED':
+    case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED': case 'SAVE_ASK_CLOSED':
       return state;
+    case 'PLACES_LET_GO':
+      return { ...state, skippedPlaces: [...state.skippedPlaces, ...action.ids] };
     case 'ESCAPED':
       // Disarms (even a locked tool) and drops the selection.
       return selectionCleared(disarmed(state));
@@ -720,18 +722,12 @@ function reduceAction(state: RedactState, action: RedactAction): RedactState {
 
     case 'BOX_HOVERED': case 'BOX_UNHOVERED': case 'BOX_SELECTED': case 'SELECTION_CLEARED': case 'PLACE_REACHED':
     case 'PLACES_OFFERED': case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED': case 'ESCAPED':
+    case 'SAVE_ASKED': case 'SAVE_ASK_CLOSED': case 'PLACES_LET_GO':
       return selectionReducer(state, action);
 
     case 'EXPORT_STARTED': case 'EXPORT_SAVED': case 'EXPORT_FAILED': case 'EXPORT_CANCELLED':
     case 'EXPORT_ERROR_CLEARED': case 'SAVED_EXPORT_DISCARDED': case 'HANDOFF_STARTED': case 'HANDOFF_FAILED':
       return finishReducer(state, action);
-    // The question takes the note's place, and the selected box's controls with it.
-    case 'SAVE_ASKED':
-      return selectionCleared(state);
-    case 'SAVE_ASK_CLOSED':
-      return state;
-    case 'PLACES_LET_GO':
-      return { ...state, skippedPlaces: [...state.skippedPlaces, ...action.ids] };
     case 'EXPORT_CHECK_STARTED': case 'EXPORT_HELD': case 'EXPORT_HOLD_RELEASED': case 'EXPORT_DELIVERED':
       return checkReducer(state, action);
     case 'PICTURES_ONLY_DETECTED': case 'PICTURES_ONLY_ACCEPTED': case 'EXPORT_PICTURES_OFFERED': case 'EXPORT_PICTURES_DECLINED':
