@@ -11,7 +11,6 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { englishShellMessages as sm } from '#shell/shellMessages.ts';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
-import ToolShellBridge from '#shell/ToolShellBridge.tsx';
 import DownloadElement from '#shell/DownloadElement.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
@@ -19,6 +18,7 @@ import HistoryButtons from '#shell/HistoryButtons.tsx';
 import OutputName from '#shell/OutputName.tsx';
 import pdfToolStyles from '#shell/PdfTool.module.css';
 import PageBulkRow from '#shell/pageWorkspace/PageBulkRow.tsx';
+import PageLoadStatus from '#shell/pageWorkspace/PageLoadStatus.tsx';
 import FinishRow from '#shell/pageWorkspace/FinishRow.tsx';
 import SkippedFilesNote from '#shell/pageWorkspace/SkippedFilesNote.tsx';
 import ReplaceFileLine from '#shell/pageWorkspace/ReplaceFileLine.tsx';
@@ -134,12 +134,6 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
 
   const bulkRow = <PageBulkRow onIncludeAll={onIncludeAll} onSkipAll={onSkipAll} onInvert={onInvert} messages={t} />;
 
-  const replaceRow = (requestReplace: () => void) => (
-    <div class={workspaceStyles['quiet-row']}>
-      <button type="button" class={workspaceStyles['quiet-button']} onClick={requestReplace}>{sm.replaceLabel}</button>
-    </div>
-  );
-
   const failure = (
     <ErrorMessage title={loadFailure ? '' : undefined}>
       {loadFailure ? sm.offlineNotReady : <>{t.failureLead} <a href="/unlock/">{t.failureUnlock}</a> {t.failureTail}</>}
@@ -157,21 +151,8 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
     >
       <SkippedFilesNote names={rejectedFiles} messages={t} dir="ltr" />
 
-      {file && loadStatus === 'loading-file' && (
-        <div class={pdfToolStyles['status-block']}>
-          <p class={pdfToolStyles['status-text-muted']}>{t.loadingStructure}</p>
-        </div>
-      )}
-
-      {file && loadStatus === 'error' && (
-        <ToolShellBridge>
-          {({ requestReplace }) => (
-            <>
-              {failure}
-              {replaceRow(requestReplace)}
-            </>
-          )}
-        </ToolShellBridge>
+      {file && (
+        <PageLoadStatus status={loadStatus} loadingText={t.loadingStructure} failure={failure} />
       )}
 
       {file && needsUnlock && (

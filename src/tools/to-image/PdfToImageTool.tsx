@@ -10,13 +10,12 @@ import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.t
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
-import ToolShellBridge from '#shell/ToolShellBridge.tsx';
 import DownloadElement from '#shell/DownloadElement.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import HistoryButtons from '#shell/HistoryButtons.tsx';
-import pdfToolStyles from '#shell/PdfTool.module.css';
 import PageBulkRow from '#shell/pageWorkspace/PageBulkRow.tsx';
+import PageLoadStatus from '#shell/pageWorkspace/PageLoadStatus.tsx';
 import FinishRow from '#shell/pageWorkspace/FinishRow.tsx';
 import SkippedFilesNote from '#shell/pageWorkspace/SkippedFilesNote.tsx';
 import ReplaceFileLine from '#shell/pageWorkspace/ReplaceFileLine.tsx';
@@ -158,13 +157,6 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
 
   const bulkRow = singlePage ? null : <PageBulkRow onIncludeAll={onIncludeAll} onSkipAll={onSkipAll} onInvert={onInvert} messages={t} />;
 
-  // The phone row shares its line with the bulk buttons, so it takes the shell's short label.
-  const replaceRow = (requestReplace: () => void) => (
-    <div class={workspaceStyles['quiet-row']}>
-      <button type="button" class={workspaceStyles['quiet-button']} onClick={requestReplace} title={sm.replaceTitle}>{sm.replaceLabel}</button>
-    </div>
-  );
-
   const rangeField = (id?: string) => (singlePage ? null : (
     <PageRangeField plan={plan} pageCount={pageCount} onSelect={onSelectPages} messages={t} id={id} />
   ));
@@ -182,21 +174,8 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
     >
       <SkippedFilesNote names={rejectedFiles} messages={t} dir={t.dir} />
 
-      {file && loadStatus === 'loading-file' && (
-        <div class={pdfToolStyles['status-block']}>
-          <p class={pdfToolStyles['status-text-muted']}>{t.loadingPages}</p>
-        </div>
-      )}
-
-      {file && loadStatus === 'error' && (
-        <ToolShellBridge>
-          {({ requestReplace }) => (
-            <>
-              <ErrorMessage title={loadFailure ? '' : undefined}>{loadFailure ? sm.offlineNotReady : t.convertFailed}</ErrorMessage>
-              {replaceRow(requestReplace)}
-            </>
-          )}
-        </ToolShellBridge>
+      {file && (
+        <PageLoadStatus status={loadStatus} loadingText={t.loadingPages} failure={<ErrorMessage title={loadFailure ? '' : undefined}>{loadFailure ? sm.offlineNotReady : t.convertFailed}</ErrorMessage>} />
       )}
 
       {file && needsUnlock && (
