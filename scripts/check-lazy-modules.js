@@ -192,13 +192,20 @@ export function signalsErrors(view) {
 
 /**
  * PDK-37: /drive/ once downloaded all of the tools' shared file (78 KB brotli) for two small modules it shares with
- * them, which astro.config.mjs now puts in `ui` (UI_DRIVE_SHARED). No budget covers /drive/, so this is its guard.
+ * them, which astro.config.mjs now puts in `ui` (UI_DRIVE_SHARED). test:weight lists /drive/, but its limit is far
+ * too loose to notice, so this is its guard. The same holds for the editors' code and any one tool's.
  */
+const TOOL_CODE = /^(?:tools-common|editor-core|[\w-]+-tool)\.js$/;
+
 export function driveBundleErrors(view) {
   const html = view.files.get('drive/index.html');
   if (html === undefined) return ['dist/drive/index.html is missing - the /drive/ check looked at nothing.'];
-  if (!names(staticClosure(view, pageEntries(html))).has('tools-common.js')) return [];
-  return ['/drive/ loads tools-common.js on first paint (PDK-37). The Drive panel now imports a module the tools share: add it to UI_DRIVE_SHARED in astro.config.mjs, or import() it where it is used.'];
+  if (!view.paths.includes('shared/tools-common.js')) {
+    return ['No dist/shared/tools-common.js (the tools\' shared file). It was renamed or dropped, so the /drive/ check looked at nothing.'];
+  }
+  const tool = [...names(staticClosure(view, pageEntries(html)))].filter((file) => TOOL_CODE.test(file));
+  if (tool.length === 0) return [];
+  return [`/drive/ loads ${tool.join(', ')} on first paint (PDK-37). The Drive panel now imports a module the tools share: add it to UI_DRIVE_SHARED in astro.config.mjs, or import() it where it is used.`];
 }
 
 /** Dist as the pure closure functions see it: every text file, plus the list of all paths. */
@@ -240,7 +247,7 @@ const EDITOR_TOOL_BUNDLES = ['sign-tool.js', 'redact-tool.js', 'highlight-tool.j
 const ENHANCE_TOOL_BUNDLES = ['scan-tool.js', 'highlight-tool.js'];
 const ENGINE = /^(?:pdf|pdf-lib)\.js$|[Ww]orker/;
 // Set to the measured counts. Budgets only go down. A page with no entry is not an island page and has 1.
-// MEM-48: signals and sha256 are in ui.js, eager, so each page lost those two.
+// MEM-48: sha256 is in ui.js, eager, and there is no signals file (PDK-37 leaves the library out), so each page lost those two.
 const LAZY_FILE_BUDGET = { '': 0, he: 0, sign: 3, 'he/sign': 3, 'id/sign': 3, redact: 2, 'highlight-pdf': 3, merge: 1, 'he/merge': 1, compress: 1, 'he/compress': 1, 'id/compress': 1, 'id/redact': 2, id: 0, 'compress-image': 1, 'scan-to-pdf': 2, split: 0, unlock: 0, 'image-to-pdf': 0, 'organize-pdf': 0, 'rotate-pdf': 0, 'remove-pages': 0, 'add-page-numbers-to-pdf': 0, 'extract-pdf-pages': 0, 'pdf-to-image': 0, 'he/split': 0, 'he/image-to-pdf': 0, 'he/pdf-to-image': 0 };
 
 /** Runs the whole check; `io.dist` overrides dist/ for tests. Returns the exit code. */

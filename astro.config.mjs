@@ -172,14 +172,16 @@ const inUi = (id, ctx) => UI_LIBRARIES.test(id) || UI_DRAFT_HASH.test(id) || UI_
 // PDK-37: the island renderer's lazy `import('@preact/signals')` put 2.5 KB brotli of a library no island uses
 // into `ui`, which every island page loads. The client build resolves it to an empty module, folded into `ui` so
 // that lazy import costs no file of its own. check-lazy-modules.js fails if the library returns, or if a page
-// hands an island a signal.
+// hands an island a signal. Only the renderer's own import is replaced: one from `src/` gets the real library, so
+// that check fails the build rather than the page failing in production.
 const NO_SIGNALS = fileURLToPath(new URL('./scripts/noSignals.js', import.meta.url));
+const ISLAND_RENDERER = /[\\/]node_modules[\\/]@astrojs[\\/]preact-renderer[\\/]dist[\\/]client\.js$/;
 const noSignals = {
   name: 'pdkef:no-signals',
   apply: 'build',
   enforce: 'pre',
   applyToEnvironment: (environment) => environment.name === 'client',
-  resolveId: (source) => (source === '@preact/signals' ? NO_SIGNALS : null),
+  resolveId: (source, importer) => (source === '@preact/signals' && ISLAND_RENDERER.test(importer ?? '') ? NO_SIGNALS : null),
 };
 
 const clientCodeSplitting = {

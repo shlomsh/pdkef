@@ -36,10 +36,9 @@ export const BUILD_ONLY_CLOSURES = new Set(['astro', '@astrojs/preact', '@vercel
 
 // The complete browser-code closure of the roots above. New transitive code
 // must be added explicitly after review, rather than inheriting approval from
-// its parent package. The two signal packages are emitted by Astro's client.
+// its parent package.
 export const RUNTIME_PACKAGE_NAMES = [
   ...RUNTIME_ROOT_PACKAGES,
-  '@preact/signals', '@preact/signals-core',
   '@floating-ui/core', '@floating-ui/react-dom', '@floating-ui/utils', 'culori', 'fflate', 'base64-js', 'brotli', 'dfa', 'restructure', 'unicode-properties', 'unicode-trie',
   'hachure-fill', 'html-entities', 'node-html-better-parser', 'path-data-parser', 'points-on-curve',
   'points-on-path', 'require-from-string', 'tabbable', 'tslib',

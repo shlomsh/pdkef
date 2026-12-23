@@ -76,8 +76,6 @@ function runtimeDependencyClosure() {
     for (const dependency of Object.keys(readPackage(name).dependencies ?? {})) visit(dependency);
   };
   RUNTIME_ROOT_PACKAGES.forEach(visit);
-  seen.add('@preact/signals');
-  seen.add('@preact/signals-core');
   return [...seen].sort((a, b) => a.localeCompare(b));
 }
 

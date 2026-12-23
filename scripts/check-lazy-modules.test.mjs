@@ -75,13 +75,15 @@ describe('signalsErrors (PDK-37: no island is passed a signal, so @preact/signal
 });
 
 describe('driveBundleErrors (PDK-37: /drive/ downloads no tool code on first paint)', () => {
-  const view = (driveImports) => {
+  const view = (driveImports, extra = {}) => {
     const files = new Map([
       ['drive/index.html', page('/site/DriveOpen.js')],
       ['site/DriveOpen.js', driveImports],
       ['shared/ui.js', ''],
       ['shared/tools-common.js', ''],
+      ...Object.entries(extra),
     ]);
+    for (const [name, value] of [...files]) if (value === null) files.delete(name);
     return { files, paths: [...files.keys()] };
   };
 
@@ -91,6 +93,18 @@ describe('driveBundleErrors (PDK-37: /drive/ downloads no tool code on first pai
 
   it('fails when it statically imports the tools\' shared file', () => {
     expect(driveBundleErrors(view('import{a}from"../shared/tools-common.js";')).join()).toContain('tools-common.js');
+  });
+
+  it('fails when it statically imports the editors\' code or one tool\'s', () => {
+    for (const name of ['editor-core.js', 'sign-tool.js']) {
+      expect(driveBundleErrors(view(`import"../shared/${name}";`, { [`shared/${name}`]: '' })).join()).toContain(name);
+    }
+    // /open/'s island, which /drive/ shows too: "tools", not a tool.
+    expect(driveBundleErrors(view('import"../shared/open-tools.js";', { 'shared/open-tools.js': '' }))).toEqual([]);
+  });
+
+  it('fails when the tools\' shared file is not built under that name, instead of passing blind', () => {
+    expect(driveBundleErrors(view('import"../shared/ui.js";', { 'shared/tools-common.js': null })).join()).toMatch(/No dist\/shared\/tools-common\.js/);
   });
 
   it('fails when there is no /drive/ page to look at', () => {
