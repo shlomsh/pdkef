@@ -94,27 +94,22 @@
 @media (max-height: 560px) and (min-width: 700px) {
   .list { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
-/* The starter takes every reserved row. Last, and two classes deep, so no grid above re-divides it.
-   Its floor is about one row of files'. */
+/* The starter, the home page's practice document, is a slim row under the picker (PDK-219). Last, and two
+   classes deep, so no grid above re-divides it. */
 .starting { align-self: stretch; }
 .starting li { animation: starter-in 240ms var(--ease-out) both; }
 @keyframes starter-in { from { opacity: 0; } }
-.starting .list { height: 100%; min-height: 0; grid-template: minmax(var(--starter-floor, 139px), 1fr) / minmax(0, 1fr); }
-@media (min-width: 768px) and (min-height: 561px) {
-  .starting .list { --starter-floor: var(--recent-row-floor); }
-}
-/* Its top edge lines up with the demo phone's, as the first thumbnail's does (MOBI-37). */
-@media (min-width: 1024px) and (min-height: 561px) {
-  .starting li { box-sizing: border-box; padding-top: 6px; }
-}
-@media (max-height: 560px) {
-  .starting .list { --starter-floor: 100px; }
-}
+.starting .list { min-height: 0; grid-template: 76px / minmax(0, 1fr); }
 /* Someone with files of their own never sees the starter: savedFilesHint.ts has said so before the first
-   paint. On a phone, where nothing else reserves the files' rows, their exact height is held instead: a
+   paint. It stands, unseen, in the files' place until they are read: every reserved row on a tablet or desktop,
+   and on a phone, where nothing else reserves them, their exact height: a
    tile's padding and gaps (17px), its four lines of text (3.75rem) and its thumbnail, never under a tile's own minimum, and the gap
    between two rows. */
 :global([data-saved-files]) .starting li { visibility: hidden; animation: none; }
+:global([data-saved-files]) .starting .list { height: 100%; grid-template-rows: minmax(var(--starter-floor), 1fr); }
+@media (min-width: 768px) and (min-height: 561px) {
+  :global([data-saved-files]) .starting .list { --starter-floor: var(--recent-row-floor); }
+}
 @media (max-width: 767px), (max-height: 560px) {
   :global([data-saved-files]) .starting .list { --files-row: max(132px, 17px + 3.75rem + clamp(62px, 9svh, 84px)); --starter-floor: var(--files-row); }
   :global([data-saved-files='2']) .starting .list { --starter-floor: calc(2 * var(--files-row) + 16px); }

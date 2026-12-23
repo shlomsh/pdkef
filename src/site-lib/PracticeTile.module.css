@@ -53,12 +53,15 @@
 .folder:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 .folder:hover .preview, .folder:focus-visible .preview { transform: translateY(-6px); }
 .folder:disabled { cursor: wait; opacity: 0.72; }
-/* Too low for a sheet above its name: the sheet stands beside it, never narrower than the picture's
-   own 595 to 640, or the crop would take its sides instead of its foot. */
-@container practice (max-height: 210px) {
-  .folder { flex-direction: row; align-items: stretch; padding: 0; text-align: start; }
-  .preview { flex: 0 0 auto; width: max(min(30%, 170px), calc((100cqh - 12px) * 595 / 640)); margin: 12px 0 0; margin-inline-start: 14px; border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
-  .pocket { flex: 1 1 0; width: auto; padding-inline: 14px 8px; align-content: center; border: 0; background: none; }
+/* The home page's slim row: the whole sheet as a small thumbnail at the start, its name beside it. */
+@container practice (max-height: 90px) {
+  .folder { flex-direction: row; align-items: center; padding: 0; border-radius: 14px; text-align: start; }
+  .preview { flex: 0 0 auto; width: 46px; height: 56px; margin: 0; margin-inline-start: 14px; object-fit: contain; border-radius: 4px; box-shadow: 0 4px 8px -4px color-mix(in srgb, var(--color-text) 45%, transparent); }
+  .pocket { flex: 1 1 0; width: auto; align-content: center; padding-block: 0; padding-inline: 14px 8px; border: 0; background: none; }
+  .pocket strong { font-size: 0.88rem; }
+  /* The start edge of the row, in Hebrew too: Chromium drops the match-parent above. */
+  .pocket > * { justify-self: start; }
+  .folder:hover .preview, .folder:focus-visible .preview { transform: translateY(-2px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .preview { transition: none; }

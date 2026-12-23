@@ -73,27 +73,24 @@ test.describe('home launcher shell', () => {
     await expect(launcher.getByRole('link', { name: 'Open from Google Drive' })).toBeVisible();
   });
 
-  // An iPhone in Safari leaves the tile about 156px, where the sheet stands beside its name. Cropping its
-  // foot is the design; a sheet taller than its own proportions loses its sides instead.
-  test('the starter sheet keeps its sides on a phone', async ({ page }) => {
+  // PDK-219: the row's thumbnail holds the whole sheet, never cropped.
+  test('the starter sheet is a small whole thumbnail on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 664 });
     await page.goto('/');
-    const sheet = await page.locator('#home-files li img').boundingBox();
-    expect(sheet.height).toBeLessThanOrEqual(sheet.width * 640 / 595 + 1);
+    const sheet = page.locator('#home-files li img');
+    expect(await sheet.boundingBox()).toMatchObject({ width: 46, height: 56 });
+    await expect(sheet).toHaveCSS('object-fit', 'contain');
   });
 
-  test('the starter fills both reserved rows, its top level with the demo phone', async ({ page }) => {
+  test('the starter is a slim row directly under the picker', async ({ page }) => {
     const boxOf = (selector) => page.locator(selector).first().boundingBox();
     for (const [width, height] of [[1440, 900], [820, 1180]]) {
       await page.setViewportSize({ width, height });
       await page.goto('/');
-      const area = await boxOf('#home-files [data-home-recents]');
+      const picker = await boxOf('#home-files [data-home-picker]');
       const tile = await boxOf('#home-files li button');
-      expect(tile.height, `${width}x${height}: two rows of at least 144px`).toBeGreaterThan(288);
-      expect(area.y + area.height - (tile.y + tile.height), `${width}x${height}: nothing under the tile but the section's own 4px foot`).toBeLessThanOrEqual(4);
-      if (width < 1024) continue;
-      const phone = await boxOf('[data-hero-track="sign"] [class*="_phone_"]');
-      expect(Math.abs(tile.y - phone.y)).toBeLessThanOrEqual(1);
+      expect(tile.height, `${width}x${height}`).toBe(76);
+      expect(tile.y - (picker.y + picker.height), `${width}x${height}`).toBeCloseTo(20, 0);
     }
   });
 });

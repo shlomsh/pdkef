@@ -258,6 +258,26 @@ describe('FileDropzone', () => {
       expect(container.querySelector('button[aria-label^="Open bundled sample PDF"]')).not.toBeNull();
     });
 
+    // PDK-219: CSS chooses the first screen's layout from the hint, so it has to follow the files both ways.
+    it('keeps the hint in step when files appear on a restore and when the last one goes', async () => {
+      const rows = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `sha256:${i}`, tool: 'sign', fileName: `file-${i}.pdf`, savedAt: Date.now() - i }));
+      const hint = () => document.documentElement.getAttribute(SAVED_FILES_HINT);
+      document.documentElement.removeAttribute(SAVED_FILES_HINT);
+      mount();
+      await act(async () => { await Promise.resolve(); });
+      expect(hint()).toBeNull();
+
+      for (const [count, expected] of [[1, '1'], [3, '1'], [4, '2']] as const) {
+        seedRecents(rows(count));
+        await act(async () => { window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true })); });
+        expect(hint(), `${count} files`).toBe(expected);
+      }
+
+      seedRecents([]);
+      await act(async () => { window.dispatchEvent(new Event('storage')); });
+      expect(hint()).toBeNull();
+    });
+
     it('renders the starter document before it reads browser storage', async () => {
       // The homepage server-renders this island, and the server has no
       // localStorage. Reading it during the first client render would produce

@@ -103,3 +103,41 @@ test('a Back from a tool picked in the toolbar finds the launcher at rest', asyn
   await expect(tile).toBeEnabled();
   await expect(tile).toContainText('Choose files');
 });
+
+// PDK-219: a first visit is restored in the no-files layout, and `pageshow` then finds a file. The
+// hint and the tiles have to change before the first frame drawn after the restore, or it jumps.
+test('a Back to a first visit that now has a file draws the files layout from the first frame', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#home-files li button')).toBeVisible();
+  await page.evaluate(() => {
+    window.__restoreProbe = 'first-visit';
+    window.__framesDone = new Promise((resolve) => {
+      window.addEventListener('pageshow', () => {
+        const frames = [];
+        const record = () => {
+          const { x, y, width, height } = document.querySelector('#home-files [data-home-picker]').getBoundingClientRect();
+          const practice = document.querySelector('#home-files img[src*="practice-letter"]');
+          frames.push({
+            picker: { x, y, width, height },
+            practiceShown: practice?.checkVisibility({ visibilityProperty: true }) ?? false,
+            hint: document.documentElement.getAttribute('data-saved-files'),
+          });
+          if (frames.length < 20) requestAnimationFrame(record); else resolve(frames);
+        };
+        requestAnimationFrame(record);
+      }, { once: true });
+    });
+  });
+
+  await page.goto('/sign/');
+  await page.evaluate((key) => {
+    localStorage.setItem(key, JSON.stringify([{ id: 'sha256:later', tool: 'sign', fileName: 'later.pdf', savedAt: Date.now() }]));
+  }, RECENTS_KEY);
+  await page.goBack({ waitUntil: 'commit' });
+  expect(await page.evaluate(() => window.__restoreProbe)).toBe('first-visit');
+
+  const frames = await page.evaluate(() => window.__framesDone);
+  expect(frames.filter((frame) => frame.practiceShown)).toEqual([]);
+  expect(frames.map((frame) => frame.hint)).toEqual(frames.map(() => '1'));
+  for (const frame of frames) expect(frame.picker).toEqual(frames[0].picker);
+});

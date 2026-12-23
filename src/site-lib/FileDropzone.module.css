@@ -199,3 +199,60 @@
 @media (max-height: 560px) and (min-width: 700px) {
   .launcher { max-width: none; }
 }
+
+/* PDK-219: a first visit offers your own files first, large, with the practice document as a slim row under
+   it. savedFilesHint.ts has said which layout before the first paint, so neither is swapped for the other
+   while loading. Last, and scoped to the root, to outrank every shape above. The DOM order stays. */
+:global(html:not([data-saved-files])) .launcher {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: safe center;
+  row-gap: 20px;
+  reading-flow: flex-visual;
+}
+@media (min-width: 1024px) {
+  :global(html:not([data-saved-files])) .launcher { height: 100%; }
+}
+/* The cell has 10px above and 24px below there (MOBI-37, for the files): even it, so the group is centred. */
+@media (min-width: 1024px) and (min-height: 561px) {
+  :global(html:not([data-saved-files])) .launcher { box-sizing: border-box; padding-top: 14px; }
+}
+:global(html:not([data-saved-files])) .launcher > [data-home-recents] { flex: none; min-height: 0; overflow: visible; margin: 0; padding: 0; }
+:global(html:not([data-saved-files])) .launcher > .tile { order: -1; flex: none; }
+/* A short screen has no height for the column: the picker keeps its compact row there. */
+@media (min-height: 561px) {
+  :global(html:not([data-saved-files])) .launcher > .tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    /* Gives height back on a small phone, so the whole dock stays on the first screen. */
+    min-height: clamp(96px, 44svh - 160px, 190px);
+    text-align: center;
+  }
+  :global(html:not([data-saved-files])) .launcher > .tile > svg:not(.arrow) { width: 40px; height: 48px; }
+  :global(html:not([data-saved-files])) .launcher > .tile strong { max-width: 100%; font-size: 1.1rem; }
+  /* Both sides, so the name stays centred while a tool is awaited. */
+  :global(html:not([data-saved-files])) .launcher > .tile[data-picking] { padding-inline: 52px; }
+}
+/* The row keeps its space while a chosen file waits for a tool, so nothing moves. */
+:global(html:not([data-saved-files])) .launcher:has(> .tile[data-picking]) > [data-home-recents] { visibility: hidden; }
+:global(html:not([data-saved-files])) .launcher > .drive { margin: 0; }
+@media (max-width: 767px), (max-height: 560px) {
+  :global(html:not([data-saved-files])) .launcher { row-gap: 14px; }
+}
+/* A phone held sideways has width and no height: the picker and the practice row share one line. */
+@media (max-height: 560px) and (min-width: 700px) and (max-width: 1023px) {
+  :global(html:not([data-saved-files])) .launcher {
+    display: grid;
+    grid-template: auto auto / repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    align-content: safe center;
+    reading-flow: grid-rows;
+  }
+  :global(html:not([data-saved-files])) .launcher > .tile { grid-area: 1 / 1; }
+  :global(html:not([data-saved-files])) .launcher > [data-home-recents] { grid-area: 1 / 2; }
+  :global(html:not([data-saved-files])) .launcher > .drive { grid-row: 2; }
+}

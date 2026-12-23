@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { readRecentFiles, removeRecentEntry } from '#lib/drafts/draftStore.ts';
 import type { RecentFileItem } from './RecentFiles.tsx';
-import { SAVED_FILES_HINT } from './savedFilesHint.ts';
+import { SAVED_FILES_HINT, savedFilesRows } from './savedFilesHint.ts';
 
 /* MEM-03: every entry in the recency index - Sign/Redact source PDFs and a
    Merge file set alike - is an ordinary row now that work lives on the entry
@@ -12,8 +12,10 @@ import { SAVED_FILES_HINT } from './savedFilesHint.ts';
    logic. */
 function readHomeRecents(): RecentFileItem[] {
   const files = readRecentFiles().map((entry: any) => ({ ...entry, cacheId: entry.id })).slice(0, 6);
-  // The hint hides the practice document, which is what to show when there are no files.
-  if (!files.length) document.documentElement.removeAttribute(SAVED_FILES_HINT);
+  // The hint picks the launcher's layout, so it changes here, before the state does: both land in one paint,
+  // including the first one after a back/forward restore.
+  if (files.length) document.documentElement.setAttribute(SAVED_FILES_HINT, savedFilesRows(files.length));
+  else document.documentElement.removeAttribute(SAVED_FILES_HINT);
   return files;
 }
 

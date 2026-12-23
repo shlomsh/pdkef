@@ -122,23 +122,23 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   `FileDropzone.test.tsx` (first render shows the starter card and has not called `readRecentFiles`).
   Recent tiles always arrive after mount, and nothing moves when they do: a phone holds back the exact height of
   the one or two rows on their way (`RecentFiles.module.css`, from the hint below), 768px and up reserves two anyway.
-- **With no files, the practice document fills the reserved rows** (PDK-189): `PracticeTile`, the `starter` of
-  `RecentFiles`, sized by the area and never the other way round (`container-type: size`, one row's floor on a
-  phone). `PRACTICE_DOCUMENTS` (`sampleDocument.ts`) holds both: the letter opens in Redact from the first screen, the
-  form in Sign from the closing card. The server renders the tile for everyone, so an inline script in the
-  `<head>` (`savedFilesHint.ts`) puts `data-saved-files` on `<html>` before the first paint and someone with files
-  never sees it (PDK-205): shown for 0.3 to 1 s and then swapped for their files, it read as a bug. `useHomeRecents` removes
-  the hint when there are none. Guard: the phone cases of `launcher-picker-pinned.spec.js`. `npm run generate:practice-letter` / `generate:practice-form` draw each PDF
+- **With no files, the picker leads and the practice document is a slim row under it** (beside it on a sideways phone) (PDK-219): `PracticeTile`,
+  the `starter` of `RecentFiles`, sized by its area (`container-type: size`). `PRACTICE_DOCUMENTS`
+  (`sampleDocument.ts`): the letter opens in Redact from the first screen, the form in Sign from the closing card. The
+  server renders the tile for everyone, so an inline script in the `<head>` (`savedFilesHint.ts`) puts
+  `data-saved-files` on `<html>` before the first paint (PDK-205). CSS picks the layout from it, and
+  `useHomeRecents` keeps it in step before the files change, or a Back to a first visit jumps. Guards:
+  `launcher-picker-pinned.spec.js`, `back-navigation.spec.js`. `npm run generate:practice-letter` / `generate:practice-form` draw each PDF
   and its SVG picture together; change either there, never by hand.
-- **The picker tile's shape is the same on every frame.** `FileDropzone.module.css` once collapsed the
+- **The picker tile's shape is the same on every frame** (one with files, one without). `FileDropzone.module.css` once collapsed the
   tile from 180px (132px mobile) to a 76px compact row via `.launcher:has([data-home-recents] li:nth-child(3))`; since
   the first frame always renders one fallback item, three or more real recents flipped it a frame later
-  (CLS 0.0487 at 3, 0.0785 at 4-6). The compact shape is now unconditional: the tall one was only ever
-  reachable by the pre-hydration frame. Measured 0.0000-0.0004 at 0-3 recents after
+  (CLS 0.0487 at 3, 0.0785 at 4-6). With files the compact shape is unconditional: the tall one was only ever
+  reachable before hydration. Measured 0.0000-0.0004 at 0-3 recents after
   (`PerformanceObserver({type:'layout-shift'})`, seeding `pdf-toolkit:workspace:recent-files` via
   `page.addInitScript`).
-- **The launcher reserves two recents rows instead of sizing to content, on tablet and desktop alike
-  (MOBI-35, MOBI-36), top-aligned with the demo (MOBI-37).** Recents load after mount from
+- **With files, the launcher reserves two recents rows instead of sizing to content, on tablet and desktop
+  alike (MOBI-35, MOBI-36), top-aligned with the demo (MOBI-37).** Recents load after mount from
   `localStorage` behind one server-rendered placeholder tile; sizing the launcher from its own content
   moved the picker or the tiles a frame later, for any recents count from 0 to 6, on every viewport
   768px and up. `.workspace-launcher` stretches to fill its grid row,

@@ -420,6 +420,45 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
     }
   });
 
+  // PDK-219: with no files the picker leads and the practice document is a slim row under it. The
+  // layout is CSS alone, so it has to be that way from the first frame, before any script has run.
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 640 }, { width: 390, height: 844 }]) {
+    test(`with no files the picker leads a slim practice row from the first frame at ${viewport.width}x${viewport.height}`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport);
+      await installShiftSampler(page);
+      let letGo;
+      const sampled = new Promise((resolve) => { letGo = resolve; });
+      await page.route(/\.js(\?|$)/, async (route) => { await sampled; await route.continue(); });
+      await page.goto('/', { waitUntil: 'commit' });
+      await page.waitForFunction(() => window.__firstRects);
+      letGo();
+      await page.waitForLoadState('load');
+      await expect(page.locator('#home-files li')).toHaveCount(1);
+      await settleLayout(page);
+
+      const result = await readRects(page);
+      testInfo.annotations.push({ type: 'first-visit-rects', description: JSON.stringify(result) });
+
+      expectStableBox(result.settledRects.picker, result.firstRects.picker);
+      expectStableBox(result.settledRects.list, result.firstRects.list);
+      expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
+
+      const { picker, tile: row } = result.settledRects;
+      expect(picker.y + picker.height).toBeLessThanOrEqual(row.y);
+      expect(picker.height).toBeGreaterThanOrEqual(row.height * 1.2);
+      for (const selector of ['#home-files [data-home-picker]', '#home-files li button']) {
+        const hit = await page.locator(selector).evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const own = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          return { hit: el.contains(own), top: rect.top, bottom: rect.bottom, innerHeight };
+        });
+        expect(hit.hit, selector).toBe(true);
+        expect(hit.top, selector).toBeGreaterThanOrEqual(0);
+        expect(hit.bottom, selector).toBeLessThanOrEqual(hit.innerHeight);
+      }
+    });
+  }
+
   // Phones don't reserve two rows (their first screen grows instead), so only
   // the picker's own stability and CLS matter here.
   for (const { width, height, count, rootFont = 16 } of PHONES) {
