@@ -122,7 +122,8 @@
   padding-inline-start: 0.65rem;
 }
 
-.docked .text { padding-inline-start: 0; }
+/* Alone on its line, over a first box's longer row of controls, the text keeps clear of the bar's round edge. */
+.docked .text { padding-inline-start: 0; line-height: 2.25rem; }
 
 /* A 44px target for a finger (docs/ux-design-guidelines.md, 8). */
 .docked .action {
