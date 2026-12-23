@@ -1,0 +1,117 @@
+import { useMemo } from 'preact/hooks';
+import { recordAction } from '#lib/telemetry/actionTrail.ts';
+import { coverStyleOf, type CoverStyle } from '../lib/checkHold.ts';
+import { overlapShare } from '../lib/deleteMarquee.ts';
+import { deletedPlaces } from '../lib/find/deletedPlaces.ts';
+import { termFinder } from '../lib/find/finders.ts';
+import { coveredMatchIds } from '../lib/find/findMatches.ts';
+import { otherPlaces, overlaps } from '../lib/find/otherPlaces.ts';
+import type { FindMatch, PercentBox } from '../lib/find/types.ts';
+import { isDeleteElement, type RedactBoxElement, type RedactElement } from '../lib/redactElements.ts';
+import type { RedactState } from '../state/redactState.ts';
+import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import type { RedactEditing } from './useRedactEditing.ts';
+import type { RedactFind } from './useRedactFind.ts';
+
+/** The places the note goes through, and what doing the same there is: a box like the first one, or a deletion. */
+export interface PlacesOf {
+  places: FindMatch[];
+  ownId: string;
+  everyPage: boolean;
+  /** Covered, or deleted: what the walk is about. */
+  doneIds: ReadonlySet<string>;
+  /** The toolbar's name for it. */
+  tool: string;
+  /** Only after a deletion (placesNote.ts). */
+  alone?: ReadonlySet<string>;
+  /** What is on the page over a place: the boxes there, or the pieces a deletion takes out. */
+  around: (place: FindMatch) => PercentBox[];
+  /** Does the same at `places`, as one step. A box made at a single place comes back, to be nudged. */
+  apply: (places: FindMatch[]) => { id: string } | null;
+}
+
+export const isBox = (el: RedactElement): el is RedactBoxElement => el.type === 'blackout' || el.type === 'blur' || el.type === 'whiteout';
+
+/** The drawn box's own look. A Whiteout that follows its page takes each other page's colour, not the first one's (unreadColour.ts). */
+function styleElsewhere(mark: RedactBoxElement): CoverStyle | undefined {
+  const style = coverStyleOf(mark);
+  return style?.type === 'whiteout' && style.colorMode === 'auto' ? { type: 'whiteout', colorMode: 'auto' } : style ?? undefined;
+}
+
+/** Without the places already dealt with the other way: words that are deleted need no box, and covered ones no deletion. */
+function without<T extends { places: FindMatch[]; ownId: string }>(found: T | null, gone: (place: FindMatch) => boolean): T | null {
+  if (!found) return null;
+  const places = found.places.filter((place) => !gone(place));
+  return places.length > 1 && places.some(({ id }) => id === found.ownId) ? { ...found, places } : null;
+}
+
+/** Null when what the mark `markId` is over is nowhere else, or the pages are still being read. */
+export default function usePlacesOf({ markId, state, editing, findKit: { find: { pages, measure }, redactMatches } }: {
+  markId: string | null;
+  state: RedactState;
+  editing: Pick<RedactEditing, 'deleteTool'>;
+  findKit: RedactFind;
+}): PlacesOf | null {
+  const t = useRedactMessages();
+  const { elements, history } = state.edits;
+  const { deletableObjects, markedForDeletionIds, markObjects } = editing.deleteTool;
+  const mark = markId === null ? undefined : elements.find((el) => el.id === markId);
+  const box = mark && isBox(mark) ? mark : undefined;
+  const deletion = mark && isDeleteElement(mark) ? mark : undefined;
+
+  const found = useMemo(() => {
+    if (!box || !pages) return null;
+    const deleted = elements.filter(isDeleteElement);
+    const other = otherPlaces(box, pages, measure);
+    return without(other, (place) => place.boxes.every((part) => (
+      deleted.reduce((sum, el) => sum + (el.pageIndex === place.pageIndex ? overlapShare(part, el) : 0), 0) >= 0.5
+    )));
+  }, [box, pages, elements, measure]);
+  const coveredIds = useMemo(
+    () => (found && pages ? coveredMatchIds(pages, termFinder(found.phrase), elements.filter(isBox), measure) : new Set<string>()),
+    [found, pages, elements, measure],
+  );
+
+  const took = useMemo(() => {
+    if (!deletion || !pages) return null;
+    // Dragging across several pieces is one deletion, and one phrase.
+    const step = history.past.find((entry) => entry.operation === 'add' && entry.elements.some(({ element }) => element.id === deletion.id));
+    const together = step?.operation === 'add' ? step.elements.flatMap(({ element }) => (isDeleteElement(element) ? [element] : [])) : [deletion];
+    return deletedPlaces(together, pages, deletableObjects, measure);
+  }, [deletion, pages, deletableObjects, measure, history.past]);
+  const left = useMemo(() => {
+    if (!took) return null;
+    const boxes = elements.filter(isBox);
+    return without(took, (place) => place.id !== took.ownId && place.boxes.every((part) => (
+      boxes.some((el) => el.pageIndex === place.pageIndex && overlapShare(part, el) >= 0.5)
+    )));
+  }, [took, elements]);
+
+  if (left) {
+    const { places, ownId, everyPage, pieces, alone } = left;
+    const waiting = (place: FindMatch) => pieces.get(place.id)!.filter(({ id }) => !markedForDeletionIds.has(id));
+    return {
+      places, ownId, everyPage, alone,
+      doneIds: new Set(places.filter((place) => place.id === ownId || waiting(place).length === 0).map(({ id }) => id)),
+      tool: t.toolCopy.delete.button,
+      around: (place) => pieces.get(place.id)!.map(({ rect }) => rect),
+      apply: (chosen) => {
+        markObjects([...new Set(chosen.flatMap(waiting))], { fromNote: true });
+        recordAction('delete_mark');
+        return null;
+      },
+    };
+  }
+  if (!found || !box) return null;
+  const { places, ownId, everyPage } = found;
+  return {
+    places, ownId, everyPage,
+    doneIds: coveredIds,
+    tool: t.toolCopy[box.type].button,
+    around: (place) => elements.filter(isBox).filter((el) => el.pageIndex === place.pageIndex && place.boxes.some((part) => overlaps(part, el))),
+    apply: (chosen) => {
+      const made = redactMatches(chosen, () => styleElsewhere(box), { undoChip: false });
+      return chosen.length === 1 ? made[0] ?? null : null;
+    },
+  };
+}

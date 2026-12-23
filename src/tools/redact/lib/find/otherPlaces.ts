@@ -10,15 +10,18 @@ import { termFinder } from './finders.ts';
 import type { MeasureText } from './matchBoxes.ts';
 import type { FindMatch, PercentBox } from './types.ts';
 
-interface OtherPlaces {
-  /** The words looked for. Never announced, logged or sent anywhere. */
-  phrase: string;
+export interface PlacesAround {
   /** Every place the phrase is, the mark's own included, in page then reading order. */
   places: FindMatch[];
-  /** The place the mark itself covers. */
+  /** The place the mark itself is over. */
   ownId: string;
   /** The places are one on each page, in the same spot (a header, footer or stamp). */
   everyPage: boolean;
+}
+
+interface OtherPlaces extends PlacesAround {
+  /** The words looked for. Never announced, logged or sent anywhere. */
+  phrase: string;
 }
 
 /** How far apart, in percent of the page, two places still count as the same spot. */
@@ -33,7 +36,7 @@ export const overlaps = (a: PercentBox, b: PercentBox) => shared(a, b) > 0;
 
 const endsLabel = (word: string) => /[:：]$/.test(word);
 
-const longEnough = (phrase: string) => phrase.replace(/\s+/g, '').length >= MIN_COVERED_CHARS;
+export const longEnough = (phrase: string) => phrase.replace(/\s+/g, '').length >= MIN_COVERED_CHARS;
 
 /**
  * The words a box covers, as the phrases worth looking for: the value in
@@ -60,6 +63,24 @@ function phrasesOf(words: readonly string[]): string[] {
   return longEnough(whole) ? [whole] : [];
 }
 
+/** The places with the one under `marks` told apart; null when none is under them, or there is no other. */
+export function placesAround(places: FindMatch[], marks: readonly ({ pageIndex: number } & PercentBox)[], pages: readonly SearchablePage[]): PlacesAround | null {
+  // A box over one line often touches the same words on the line above: the place it covers most of is its own.
+  const markedArea = (place: FindMatch) => marks.reduce((sum, mark) => (
+    place.pageIndex === mark.pageIndex ? place.boxes.reduce((area, box) => area + shared(box, mark), sum) : sum
+  ), 0);
+  const own = places.reduce<FindMatch | null>((best, place) => (
+    markedArea(place) > (best ? markedArea(best) : 0) ? place : best
+  ), null);
+  if (!own || places.length < 2) return null;
+  const spot = own.boxes[0]!;
+  const inSpot = ({ boxes: [box] }: FindMatch) =>
+    Math.abs(box!.left - spot.left) <= SAME_SPOT && Math.abs(box!.top - spot.top) <= SAME_SPOT;
+  const everyPage = pages.length >= 3 && places.length === pages.length && pages.every(({ text }) =>
+    text.pageIndex === own.pageIndex || places.some((place) => place.pageIndex === text.pageIndex && inSpot(place)));
+  return { places, ownId: own.id, everyPage };
+}
+
 export function otherPlaces(
   mark: { pageIndex: number } & PercentBox,
   pages: readonly SearchablePage[],
@@ -68,23 +89,9 @@ export function otherPlaces(
   const page = pages.find(({ text }) => text.pageIndex === mark.pageIndex);
   if (!page?.glyphs) return null;
   const words = wordsUnderBoxes(page.glyphs as PageGlyph[], page.geometry, [mark], 'most')[0]!;
-  // A box over one line often touches the same words on the line above: the place it covers most of is its own.
-  const coveredArea = (place: FindMatch) => (
-    place.pageIndex === mark.pageIndex ? place.boxes.reduce((sum, box) => sum + shared(box, mark), 0) : 0
-  );
-
   for (const phrase of phrasesOf(words)) {
-    const places = findMatches(pages, termFinder(phrase), measure);
-    const own = places.reduce<FindMatch | null>((best, place) => (
-      coveredArea(place) > (best ? coveredArea(best) : 0) ? place : best
-    ), null);
-    if (!own || places.length < 2) continue;
-    const spot = own.boxes[0]!;
-    const inSpot = ({ boxes: [box] }: FindMatch) =>
-      Math.abs(box!.left - spot.left) <= SAME_SPOT && Math.abs(box!.top - spot.top) <= SAME_SPOT;
-    const everyPage = pages.length >= 3 && places.length === pages.length && pages.every(({ text }) =>
-      text.pageIndex === mark.pageIndex || places.some((place) => place.pageIndex === text.pageIndex && inSpot(place)));
-    return { phrase, places, ownId: own.id, everyPage };
+    const around = placesAround(findMatches(pages, termFinder(phrase), measure), [mark], pages);
+    if (around) return { phrase, ...around };
   }
   return null;
 }

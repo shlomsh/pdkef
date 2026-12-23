@@ -2,10 +2,9 @@ import { createPortal } from 'preact/compat';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { X } from 'lucide-preact';
 import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
-import type { FindMatch } from '../lib/find/types.ts';
 import useNoteTravel from '../hooks/useNoteTravel.ts';
 import useOverlayHost from '../hooks/useOverlayHost.ts';
-import type { PlacesNoteState } from '../hooks/usePlaces.ts';
+import type { MarkedPlace, PlacesNoteState } from '../hooks/usePlaces.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import PeekButton from './PeekButton.tsx';
 import styles from './PlacesNote.module.css';
@@ -71,10 +70,19 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
   return dock ? createPortal(bar, dock) : bar;
 }
 
-/** The words the note is asking about, marked on their page until a box hides them. */
-export function PlaceMark({ place }: { place: FindMatch }) {
+/** The words the note is asking about, marked on their page until they are covered or gone. */
+export function PlaceMark({ place }: { place: MarkedPlace }) {
   return (
     <>
+      {place.going.map((box, i) => (
+        <div
+          key={`going-${i}`}
+          className={styles.going}
+          style={{ left: `${box.left}%`, top: `${box.top}%`, width: `${box.width}%`, height: `${box.height}%` }}
+          data-redact-place-going
+          aria-hidden="true"
+        />
+      ))}
       {place.boxes.map((box, i) => (
         <div
           key={i}

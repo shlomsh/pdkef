@@ -136,6 +136,17 @@
   block-size: 2.75rem;
 }
 
+/* What a deletion here takes out, in the look Delete's own targets have. */
+.going {
+  position: absolute;
+  z-index: 14;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--color-danger);
+  border-radius: 3px;
+  background: var(--color-danger-wash);
+  pointer-events: none;
+}
+
 /* The same mark Find puts on its current match. */
 .mark {
   position: absolute;

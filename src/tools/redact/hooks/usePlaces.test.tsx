@@ -11,8 +11,9 @@ import { mountRedactEditor, type MountedRedactEditor } from './redactEditor.test
 
 const pdfjs = await getPdfjs();
 const open = async (pages: PageSpec[]) => {
-  const task = pdfjs.getDocument({ data: await buildPdf(pages), wasmUrl: PDFJS_WASM_URL });
-  return { document: await task.promise, task };
+  const bytes = await buildPdf(pages);
+  const task = pdfjs.getDocument({ data: bytes.slice(), wasmUrl: PDFJS_WASM_URL });
+  return { document: await task.promise, task, bytes: bytes.buffer as ArrayBuffer };
 };
 // One name on every page, in a different spot each; the letterhead is in the same one.
 const HEAD = 'Sampletown Family Clinic';
@@ -26,13 +27,16 @@ const twice = await open([{ lines: ['Dana Example', 'Room 4', 'Dana Example'] },
 const tinted = await open([{ lines: ['Dana Example'], paper: [1, 1, 0] }, { lines: ['', 'Dana Example'] }]);
 // The name on white paper, and again on a tinted panel of the same page.
 const panel = await open([{ lines: ['Dana Example', 'Room 4', 'Dana Example'], panels: [{ left: 0, top: 55, width: 100, height: 40, color: [1, 0.8, 0.6] }] }]);
-afterAll(() => Promise.all([letter, plain, twice, tinted, panel].map(({ task }) => task.destroy())));
+// Each line is a piece of its own in the file, which is what Delete takes out.
+const pieces = await open([{ lines: ['Dana Example', 'Room 4'] }, { lines: ['Nothing here', 'Dana Example'] }, { lines: ['Seen by Dana Example'] }]);
+const cells = await open([{ lines: ['Dana Example'] }, { lines: ['Dana Example'] }, { lines: ['', 'Dana Example'] }]);
+afterAll(() => Promise.all([letter, plain, twice, tinted, panel, pieces, cells].map(({ task }) => task.destroy())));
 
 describe('PDK-227: the note about the same words elsewhere', () => {
   let m: MountedRedactEditor;
   afterEach(() => m.unmount());
 
-  const mount = (file = letter) => { m = mountRedactEditor({ numPages: file.document.numPages, pdfDocument: file.document, render: true }); };
+  const mount = (file = letter) => { m = mountRedactEditor({ numPages: file.document.numPages, pdfDocument: file.document, fileBytes: file.bytes, render: true }); };
   const note = () => document.querySelector<HTMLElement>('[data-redact-places]');
   const says = () => note()?.textContent ?? null;
   const words = () => note()?.querySelector('span')?.textContent ?? null;
@@ -334,6 +338,76 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     await drawAndRead();
     act(() => { note()!.querySelector('span')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     expect(words()).toBe('Also on pages 2 and 3');
+  });
+
+  describe('after a deletion', () => {
+    const tool = () => m.editor().editing.deleteTool;
+    const goingOn = () => [...m.root.querySelectorAll('[data-redact-place-going]')].map((el) => (
+      [...m.root.querySelectorAll('[data-page-wrapper]')].indexOf(el.closest('[data-page-wrapper]')!)
+    ));
+    const deletedOn = () => boxes().filter((el) => el.type === 'delete').map((el) => el.pageIndex);
+    /** Picks Delete, waits until the file's pieces are read, and presses the one that says `text` on the first page. */
+    const deleteText = async (text: string) => {
+      act(() => m.editor().arming.setTool('delete'));
+      await vi.waitFor(async () => { await act(async () => {}); expect(tool().deletableObjects.filter((piece) => piece.kind === 'text').every((piece) => piece.preview)).toBe(true); expect(tool().deletableObjects).not.toHaveLength(0); });
+      const piece = tool().deletableObjects.find(({ pageIndex, preview }) => pageIndex === 0 && preview === text)!;
+      act(() => { m.root.querySelector<HTMLElement>(`[data-delete-id="${piece.id}"]`)!.click(); });
+      await vi.waitFor(async () => { await act(async () => {}); expect(m.editor().findKit.find.pages).not.toBeNull(); });
+    };
+
+    it('says where the same phrase is, and goes there, showing what would go', async () => {
+      mount(pieces);
+      await deleteText('Dana Example');
+      expect(words()).toBe('Also on pages 2 and 3');
+      // The third is in a longer line, so nothing is deleted there unseen.
+      expect(actions()).toEqual(['show']);
+
+      press('show');
+      expect(words()).toBe('2 of 3');
+      expect(goingOn()).toEqual([1]);
+      expect(note()!.querySelector('[data-places-action="cover"]')!.textContent).toBe('Delete');
+      press('cover');
+      expect(words()).toBe('2 of 3, deleted');
+      expect(deletedOn()).toEqual([0, 1]);
+      expect(goingOn()).toEqual([]);
+
+      press('next');
+      expect(words()).toBe('3 of 3, takes the whole line');
+      expect(goingOn()).toEqual([2]);
+      press('cover');
+      expect(words()).toBe('All 3 deleted');
+      expect(actions()).toEqual(['back', 'peek', 'undo']);
+      press('undo');
+      expect(words()).toBe('3 of 3, takes the whole line');
+      expect(deletedOn()).toEqual([0, 1]);
+    });
+
+    it('deletes them all in one step where each is a piece of its own', async () => {
+      mount(cells);
+      await deleteText('Dana Example');
+      press('coverAll');
+      expect(deletedOn()).toEqual([0, 1, 2]);
+      expect(words()).toBe('All 3 deleted');
+      act(() => m.editor().editing.undoLast());
+      expect(deletedOn()).toEqual([0]);
+    });
+
+    it('says nothing about a phrase that is nowhere else', async () => {
+      mount(pieces);
+      await deleteText('Room 4');
+      await vi.waitFor(async () => { await act(async () => {}); expect(m.state().places).toBeNull(); });
+      expect(note()).toBeNull();
+    });
+
+    it('a box drawn next does not count the deleted place, and a deletion does not count a covered one', async () => {
+      mount(cells);
+      await deleteText('Dana Example');
+      act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+      act(() => m.editor().editing.commitDrawn(1, 'blackout', boxAroundLine(0, 62)));
+      await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('Also on page 3'); });
+      act(() => m.editor().editing.undoLast());
+      expect(note()).toBeNull();
+    });
   });
 
   describe('on touch', () => {

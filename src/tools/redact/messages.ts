@@ -316,6 +316,15 @@ export interface FinishMessages {
   held: string;
 }
 
+/** What the note says of places that are covered, or deleted. */
+interface PlacesDoneMessages {
+  position: string;
+  both: string;
+  all: string;
+  /** Gone through, with some left as they are. */
+  some: string;
+}
+
 interface PlacesMessages {
   groupLabel: string;
   onPage: string;
@@ -330,14 +339,13 @@ interface PlacesMessages {
   all: string;
   /** Where the person is while going through the places. */
   position: string;
-  positionCovered: string;
+  /** Where deleting takes out more than the phrase: the longer line it is in. */
+  positionInLine: string;
   skip: string;
   next: string;
   undo: string;
-  bothCovered: string;
-  allCovered: string;
-  /** Gone through, with some left as they are. */
-  someCovered: string;
+  covered: PlacesDoneMessages;
+  deleted: PlacesDoneMessages;
   backToPage: string;
   close: string;
 }
@@ -435,13 +443,12 @@ export const englishRedactMessages: RedactMessages = {
     both: '{tool} both',
     all: '{tool} all {count}',
     position: '{n} of {total}',
-    positionCovered: '{n} of {total}, covered',
+    positionInLine: '{n} of {total}, takes the whole line',
     skip: 'Skip',
     next: 'Next',
     undo: 'Undo',
-    bothCovered: 'Both covered',
-    allCovered: 'All {total} covered',
-    someCovered: '{n} of {total} covered',
+    covered: { position: '{n} of {total}, covered', both: 'Both covered', all: 'All {total} covered', some: '{n} of {total} covered' },
+    deleted: { position: '{n} of {total}, deleted', both: 'Both deleted', all: 'All {total} deleted', some: '{n} of {total} deleted' },
     backToPage: 'Back to page {page}',
     close: 'Close',
   },

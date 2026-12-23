@@ -13,6 +13,8 @@ interface PlacesNoteInput extends WalkedPlaces {
   canUndo: boolean;
   /** The name of the tool the box was drawn with: the buttons that do the same elsewhere carry it. */
   tool: string;
+  /** After a deletion: the places where the phrase is a piece of its own. Elsewhere the longer line it is in goes with it. */
+  alone?: ReadonlySet<string>;
 }
 
 /** What the note says and offers; null when there is nothing to say. */
@@ -26,15 +28,21 @@ function allLabel(count: number, tool: string, m: RedactMessages['places']): str
   return count === 1 ? tool : formatMessage(count === 2 ? m.both : m.all, { tool, count });
 }
 
+/** All of them at once, only where nothing but the phrase goes: a longer line is looked at first. */
+const allAtOnce = ({ alone }: PlacesNoteInput, open: WalkedPlaces['places']) => !alone || open.every(({ id }) => alone.has(id));
+
 function offer(input: PlacesNoteInput, open: WalkedPlaces['places'], messages: RedactMessages): PlacesNoteView {
   const m = messages.places;
   // A repeat copies the box as it is, so only one that hides its own words.
-  if (input.everyPage && input.coveredIds.has(input.ownId)) {
+  if (input.everyPage && !input.alone && input.coveredIds.has(input.ownId)) {
     return { text: m.everyPage, actions: [{ id: 'repeat', label: formatMessage(m.all, { tool: input.tool, count: open.length }), primary: true }, { id: 'show', label: m.showMe }] };
   }
   return {
-    text: whereText(input, open, messages),
-    actions: [{ id: 'show', label: m.showMe, primary: true }, { id: 'coverAll', label: allLabel(open.length, input.tool, m) }],
+    text: input.everyPage && input.alone ? m.everyPage : whereText(input, open, messages),
+    actions: [
+      { id: 'show', label: m.showMe, primary: true },
+      ...(allAtOnce(input, open) ? [{ id: 'coverAll' as const, label: allLabel(open.length, input.tool, m) }] : []),
+    ],
   };
 }
 
@@ -49,8 +57,9 @@ function whereText({ places, ownId }: PlacesNoteInput, open: WalkedPlaces['place
 }
 
 function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessages): PlacesNoteView | null {
-  const { places, ownId, coveredIds, walk, canUndo, tool } = input;
+  const { places, ownId, coveredIds, walk, canUndo, tool, alone } = input;
   const m = messages.places;
+  const done = alone ? m.deleted : m.covered;
   const index = places.findIndex((place) => place.id === currentId);
   if (index < 0) return null;
   const waiting = waitingPlaces(input);
@@ -67,17 +76,17 @@ function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessage
     const onward: NoteAction = currentId !== ownId ? { id: 'back', label: formatMessage(m.backToPage, { page: ownPage + 1 }), primary: true }
       : coveredIds.has(ownId) ? next : cover;
     return {
-      text: covered < total ? formatMessage(m.someCovered, { n: covered, total }) : total === 2 ? m.bothCovered : formatMessage(m.allCovered, { total }),
+      text: covered < total ? formatMessage(done.some, { n: covered, total }) : total === 2 ? done.both : formatMessage(done.all, { total }),
       actions: [onward, ...here],
     };
   }
-  if (coveredIds.has(currentId)) return { text: formatMessage(m.positionCovered, { n: index + 1, total }), actions: [next, ...here] };
+  if (coveredIds.has(currentId)) return { text: formatMessage(done.position, { n: index + 1, total }), actions: [next, ...here] };
   return {
-    text: formatMessage(m.position, { n: index + 1, total }),
+    text: formatMessage(alone && !alone.has(currentId) ? m.positionInLine : m.position, { n: index + 1, total }),
     actions: [
       cover,
       { id: 'skip', label: m.skip },
-      ...(waiting.length > 1 ? [{ id: 'coverAll' as const, label: formatMessage(m.all, { tool, count: waiting.length }) }] : []),
+      ...(waiting.length > 1 && allAtOnce(input, waiting) ? [{ id: 'coverAll' as const, label: formatMessage(m.all, { tool, count: waiting.length }) }] : []),
     ],
   };
 }

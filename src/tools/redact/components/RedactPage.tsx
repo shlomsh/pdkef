@@ -20,7 +20,7 @@ import PagePaper from './PagePaper.tsx';
 import FindHighlights from './FindHighlights.tsx';
 import BrushLayer from './BrushLayer.tsx';
 import { PlaceMark } from './PlacesNote.tsx';
-import type { FindMatch } from '../lib/find/types.ts';
+import type { MarkedPlace } from '../hooks/usePlaces.ts';
 
 /** One page card: its header, the page canvas, and every layer drawn over it. */
 export default function RedactPage({ index: i, state, dispatch, pages, drawing, arming, editing, findKit, marked }: {
@@ -33,7 +33,7 @@ export default function RedactPage({ index: i, state, dispatch, pages, drawing, 
   editing: RedactEditing;
   findKit: RedactFind;
   /** The words the note under the last box is asking about, when they are on this page. */
-  marked: FindMatch | null;
+  marked: MarkedPlace | null;
 }) {
   const { elements } = state.edits;
   const { pdfDocument } = state.document;

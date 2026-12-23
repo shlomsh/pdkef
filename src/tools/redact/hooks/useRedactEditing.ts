@@ -77,6 +77,7 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
     announce: setAnnouncement,
     disarmTool,
     deleteArmed: state.tool.activeStyle === 'delete',
+    onDeleted: onDrawn,
     onPicturesOnly: () => dispatch({ type: 'PICTURES_ONLY_DETECTED' }),
   });
 

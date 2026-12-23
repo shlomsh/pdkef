@@ -159,3 +159,33 @@ describe('placesNoteView, going through them', () => {
     });
   });
 });
+
+describe('placesNoteView, after a deletion', () => {
+  const all = new Set(['own', 'p1', 'p2']);
+  const deleted = { tool: 'Delete', alone: all };
+
+  it('offers to delete the same phrase elsewhere', () => {
+    expect(view({ places: places([1]), ...deleted })).toEqual({ text: 'Also on page 2', actions: [show, { id: 'coverAll', label: 'Delete' }] });
+    expect(view({ places: places([1, 2]), ...deleted })!.actions[1]!.label).toBe('Delete both');
+  });
+
+  it('deletes them all at once on every page too, never as a box in one spot', () => {
+    expect(view({ places: places([1, 2]), everyPage: true, ...deleted })).toEqual({
+      text: 'On every page, in the same spot', actions: [show, { id: 'coverAll', label: 'Delete both' }],
+    });
+  });
+
+  it('does not offer all of them when one would take more than the phrase with it', () => {
+    const some = { tool: 'Delete', alone: new Set(['own', 'p1']) };
+    expect(view({ places: places([1, 2]), ...some })!.actions).toEqual([show]);
+    expect(at('p1', [1, 2], [], some)).toEqual({ text: '2 of 3', actions: [{ id: 'cover', label: 'Delete', primary: true }, { id: 'skip', label: 'Skip' }] });
+    expect(at('p2', [1, 2], [], some)!.text).toBe('3 of 3, takes the whole line');
+  });
+
+  it('says deleted, not covered', () => {
+    expect(at('p1', [1, 2], ['p1'], deleted)!.text).toBe('2 of 3, deleted');
+    expect(at('p2', [1, 2], ['p1', 'p2'], deleted)!.text).toBe('All 3 deleted');
+    expect(at('p1', [1], ['p1'], deleted)!.text).toBe('Both deleted');
+    expect(at('p2', [1, 2], ['p2'], { ...deleted, walk: { skipped: ['p1'] } })!.text).toBe('2 of 3 deleted');
+  });
+});

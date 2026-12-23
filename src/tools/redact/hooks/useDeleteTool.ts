@@ -9,7 +9,7 @@ import { snapshotRect, type Lift } from '../components/DeleteLift.tsx';
 import type { RedactCommands } from './useRedactCommands.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { deletedSummary } from '../lib/deleteMarquee.ts';
-import type { RedactElement } from '../lib/redactElements.ts';
+import { isDeleteElement, type RedactElement } from '../lib/redactElements.ts';
 import { restOfImage, sharedImageMessage } from '../lib/sameImage.ts';
 import { isTwin } from '../lib/twins.ts';
 import { spanKey } from '../lib/spanKey.ts';
@@ -32,6 +32,14 @@ export interface UseDeleteToolDeps {
   onPicturesOnly?: () => void;
   /** True while Delete is the armed tool; the first time it is, the scan and the text read begin. */
   deleteArmed?: boolean;
+  /** Told the first mark of a deletion that took out text, for the note about the same phrase elsewhere (PDK-227). */
+  onDeleted?: (id: string) => void;
+}
+
+interface MarkOptions {
+  summary?: string;
+  /** From the note, which has its own Undo and is already open. */
+  fromNote?: boolean;
 }
 
 export interface UseDeleteToolResult {
@@ -42,7 +50,7 @@ export interface UseDeleteToolResult {
   finishLift: (id: string) => void;
   clearLifts: () => void;
   markObject: (object: DeletablePdfObject) => void;
-  markObjects: (objects: readonly DeletablePdfObject[], options?: { summary?: string }) => void;
+  markObjects: (objects: readonly DeletablePdfObject[], options?: MarkOptions) => void;
 }
 
 /**
@@ -53,7 +61,7 @@ export interface UseDeleteToolResult {
  * reading everything else from here.
  */
 export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolResult {
-  const { elements, file, fileBytes, pdfDocument, pageWrapperRefs, add, announce, disarmTool, onPicturesOnly, deleteArmed = false } = deps;
+  const { elements, file, fileBytes, pdfDocument, pageWrapperRefs, add, announce, disarmTool, onPicturesOnly, deleteArmed = false, onDeleted } = deps;
   const t = useRedactMessages();
 
   // ENC-02: both pdf-lib readers wait for pdf.js to have opened the document, so a protected file
@@ -94,7 +102,7 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
   // recording the byte span pdfObjects.js found for it. A marked object
   // renders no hover target of its own (DeletableObjectOverlay filters it
   // out), so this is only ever reached for an object not yet queued.
-  const markObjects = (picks: readonly DeletablePdfObject[], options: { summary?: string } = {}) => {
+  const markObjects = (picks: readonly DeletablePdfObject[], options: MarkOptions = {}) => {
     if (picks.length === 0) return;
     // Each place once: a twin goes with the one marked before it, and the message counts what a person sees.
     let objects: DeletablePdfObject[] = [];
@@ -149,10 +157,12 @@ export default function useDeleteTool(deps: UseDeleteToolDeps): UseDeleteToolRes
         undoExtra = { label: t.deleted.everyPageLabel, onSelect: () => latest.current(rest, { summary: t.deleted.everyPageMessage }) };
       }
     }
-    add(created, { type: 'ADD_DELETE', description: summary, undoChip: true, undoExtra, chipMessage });
+    add(created, { type: 'ADD_DELETE', description: summary, undoChip: !options.fromNote, undoExtra, chipMessage });
     announce(`${chipMessage ?? summary}.`);
     // Marking is this tool's placement, so it spends the arming.
     disarmTool();
+    const words = created.find((el) => isDeleteElement(el) && el.kind !== 'image' && el.preview);
+    if (words && !options.fromNote) onDeleted?.(words.id);
   };
   const latest = useRef(markObjects);
   latest.current = markObjects;
