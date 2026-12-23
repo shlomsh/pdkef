@@ -429,7 +429,8 @@ function noteBox(walk, box) {
 function showString(walk, bytesOfString) {
   const { font, fontSize, rise } = walk.ts;
   const ascent = (font?.ascent ?? FALLBACK_ASCENT) * fontSize + rise;
-  const descent = (font?.descent ?? FALLBACK_DESCENT) * fontSize + rise;
+  // Below the baseline whichever sign it carries: Chrome and Google Docs write it without the minus.
+  const descent = -Math.abs(font?.descent ?? FALLBACK_DESCENT) * fontSize + rise;
 
   for (const code of decodeCodes(bytesOfString, font)) {
     const width = glyphWidth(walk.ts, code);

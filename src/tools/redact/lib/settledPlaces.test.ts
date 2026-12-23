@@ -34,6 +34,14 @@ describe('settledPlaces', () => {
     expect(over(at, 'b')).toBe(false);
   });
 
+  it('is never a logo, which holds no words, because of a box over the first words on its page', () => {
+    const logo = { ...place(1, 0, 0), id: 'picture' };
+    const name = place(1, 0, 12);
+    expect(settledPlaces({
+      covers: [box('b', 1, 12)], past: [], around: () => ({ places: [place(0, 0, 12), name], ownId: name.id, everyPage: false }),
+    })(logo)).toBe(false);
+  });
+
   it('is never one on another page', () => {
     expect(settledPlaces({ covers: [box('b', 0, 20)], past: changed('b', { width: 20 }), around: nowhere })(at)).toBe(false);
   });

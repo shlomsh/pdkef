@@ -8,7 +8,8 @@ import type { PlacesAround } from './find/otherPlaces.ts';
 import type { FindMatch } from './find/types.ts';
 import type { RedactCoverElement, RedactElement } from './redactElements.ts';
 
-export const holdsText = (outer: FindMatch, inner: FindMatch) => outer.pageIndex === inner.pageIndex && outer.start <= inner.start && inner.end <= outer.end;
+/** False for a picture, which holds no text: every one of them starts and ends at 0 (picturePlaces.ts). */
+export const holdsText = (outer: FindMatch, inner: FindMatch) => inner.end > inner.start && outer.pageIndex === inner.pageIndex && outer.start <= inner.start && inner.end <= outer.end;
 
 const SIZE = ['left', 'top', 'width', 'height'] as const;
 

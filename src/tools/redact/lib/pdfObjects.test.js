@@ -40,12 +40,16 @@ describe('collectCheckboxGlyphs', () => {
     ]);
   });
 
-  it('keeps the advance-by-ascent box for a ☐ in any other font', async () => {
+  // Sign finds a form's checkboxes by it, so the Descent counts as the file wrote it, minus or not.
+  it.each([
+    [-200, { x: 100, y: 198, width: 7, height: 10 }],
+    [200, { x: 100, y: 202, width: 7, height: 6 }],
+  ])('keeps the advance-by-ascent box for a ☐ in any other font, Descent %i', async (Descent, box) => {
     const page = await pageWith('BT /U 10 Tf 1 0 0 1 100 200 Tm (A) Tj ET', (document) => {
       const toUnicode = document.context.register(document.context.flateStream(
         'begincmap 1 beginbfchar <41> <2610> endbfchar endcmap',
       ));
-      const descriptor = document.context.obj({ Type: 'FontDescriptor', Ascent: 800, Descent: -200 });
+      const descriptor = document.context.obj({ Type: 'FontDescriptor', Ascent: 800, Descent });
       return {
         U: document.context.obj({
           Type: 'Font',
@@ -58,7 +62,7 @@ describe('collectCheckboxGlyphs', () => {
         }),
       };
     });
-    expect(collectCheckboxGlyphs(page).map(rounded)).toEqual([{ x: 100, y: 198, width: 7, height: 10 }]);
+    expect(collectCheckboxGlyphs(page).map(rounded)).toEqual([box]);
   });
 });
 
