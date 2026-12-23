@@ -239,7 +239,15 @@ const stars = [
       if (ring.offsetWidth) theO.style.setProperty('--o-k4', String(px(word) / ring.offsetWidth));
       if (flight.offsetWidth) theO.style.setProperty('--o-f-land', String((px(last) * 0.62) / flight.offsetWidth));
     };
-    new ResizeObserver(measure).observe(ring.closest('.o-beat')!);
+    // Chrome goes on drawing a scroll-driven move from the lengths it had when the move started, so
+    // after a resize the O landed over the "p" (PDK-218). Starting the moves again reads them anew;
+    // it happens within one frame, so nothing is seen of it.
+    const restart = () => {
+      theO.toggleAttribute('data-restart', true);
+      void theO.offsetWidth;
+      theO.removeAttribute('data-restart');
+    };
+    new ResizeObserver(() => { measure(); restart(); }).observe(ring.closest('.o-beat')!);
     measure();
   }
 </script>

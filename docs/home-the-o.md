@@ -165,12 +165,19 @@ complete.
   `--f-land`) and sets `--o-k4`/`--o-f-land`, re-measured on resize; the trig stays as the no-JS
   fallback. Guarded by hand: forcing the fallback to 1.46 reproduces the device's numbers to three
   decimals, and the measured value restores the O.
+- **Chrome keeps drawing a scroll-driven move from the lengths it had when the move started** (PDK-218,
+  Chrome 156 and 159). After the window changed height, by going full screen for example, and a wheel scroll
+  down, the Open source O was painted at the old height's landing spot, over its "p", while
+  `getBoundingClientRect` and the computed `translate`/`scale` were right. A scripted jump, or a screenshot
+  taken on the way down, paints it correctly. `TheO.astro`'s script starts the ring's, the flight's and the
+  clouds' animations again after every resize of the stage. Guard: `e2e/home/the-o-resize.spec.js`, which
+  scrolls with the wheel and reads the painted pixels, since every number on the page looks right.
 
 ## Measured
 
 Chromium and WebKit at 1440x900, 559x845, 390x844, 820x1180 and 852x393: no horizontal overflow, no
 console errors, every beat's resting pose, the flight and the landing checked frame by frame. Not yet
 checked: Firefox (no scroll timelines there, so it gets the still version; its `text-box` fallback
-margins need a real look) and RTL, which no page renders yet (DEMO-11). The last two hazards above were
-found on a real iPhone; neither reproduces in Chromium or desktop WebKit, so both were diagnosed from
+margins need a real look) and RTL, which no page renders yet (DEMO-11). The toolbar gap and the
+`tan(atan2())` hazard above were found on a real iPhone; neither reproduces in Chromium or desktop WebKit, so both were diagnosed from
 the device's own numbers.
