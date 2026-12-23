@@ -96,7 +96,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
     else if (over) dispatch({ type: 'PLACES_CLOSED' });
     else if (pickedId) dispatch({ type: 'PLACES_RESUMED', markId: pickedId });
     else if (walk && walk.settled !== settled) dispatch({ type: 'PLACES_SETTLED', settled });
-  }, [over, pickedId, walk?.settled, settled]);
+  }, [over, pickedId, walk?.markId, walk?.settled, settled]);
 
   const [step] = history.past;
   const last = step?.type;

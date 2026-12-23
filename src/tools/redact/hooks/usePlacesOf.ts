@@ -84,10 +84,15 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
     [box, pages, fileBytes, numPages],
   );
   const pictures = usePictures(file, fileBytes, askPictures);
-  const picture = useMemo(() => (askPictures && box && pages && pictures ? picturePlaces(box, pictures, pages) : null), [askPictures, box, pages, pictures]);
+  const picture = useMemo(
+    () => (askPictures && box && pages && pictures ? picturePlaces(box, pictures.filter(({ id }) => !markedForDeletionIds.has(id)), pages) : null),
+    [askPictures, box, pages, pictures, markedForDeletionIds],
+  );
   const found = useMemo(() => {
-    const deleted = elements.filter(isDeleteElement);
-    return without<PlacesAround>(text ?? picture, (place) => place.boxes.every((part) => (
+    if (!text) return picture;
+    // A picture that was deleted takes no words with it, even from on top of it.
+    const deleted = elements.filter(isDeleteElement).filter(({ kind }) => kind !== 'image');
+    return without<PlacesAround>(text, (place) => place.boxes.every((part) => (
       deleted.reduce((sum, el) => sum + (el.pageIndex === place.pageIndex ? overlapShare(part, el) : 0), 0) >= 0.5
     )));
   }, [text, picture, elements]);

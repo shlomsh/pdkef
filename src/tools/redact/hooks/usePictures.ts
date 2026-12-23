@@ -22,7 +22,7 @@ export default function usePictures(file: File | null, fileBytes: ArrayBuffer | 
     listedObjects(file, fileBytes)
       .then((found) => done(found.flatMap(({ kind, imageRef, ...rest }) => (kind === 'image' && imageRef ? [{ ...rest, imageRef }] : []))))
       .catch((err) => {
-        // expected: a file pdf-lib cannot parse is reported once, by the details read (useDeletableObjects).
+        // expected: a file pdf-lib cannot parse is reported once, by the details read (useDocumentDetails).
         if (!(err instanceof PdfParseFailed)) reportError('redact', readFailed(err, { bytes: fileBytes.byteLength }), 'list_pictures');
         done([]);
       });

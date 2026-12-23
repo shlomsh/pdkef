@@ -5,6 +5,7 @@ import {
   degrees,
   rgb,
   PDFName,
+  PDFNumber,
   PDFDict,
   PDFString,
   PDFStream,
@@ -131,6 +132,8 @@ describe('extractPageObjects', () => {
     };
     expect(await imageOn((page) => page.setRotation(degrees(90)))).toEqual([20, 75, 25, 13]);
     expect(await imageOn((page) => page.setCropBox(100, 0, 300, 200))).toEqual([67, 55, 17, 25]);
+    // Not a quarter turn: pdf.js shows the page upright, and Delete still works on it.
+    expect(await imageOn((page) => page.node.set(PDFName.of('Rotate'), PDFNumber.of(45)))).toEqual([75, 55, 13, 25]);
   });
 
   it('gives every object a stable id', async () => {

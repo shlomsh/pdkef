@@ -19,9 +19,11 @@ export function pageUserUnit(page: PDFPage): number {
 }
 
 export function pageGeometryFromPdfLibPage(page: PDFPage) {
+  const { angle } = page.getRotation();
   return createPageGeometry({
     cropBox: visiblePageBox(page.getMediaBox(), page.getCropBox()),
-    rotation: page.getRotation().angle,
+    // Not a quarter turn: pdf.js shows the page upright.
+    rotation: angle % 90 === 0 ? angle : 0,
     userUnit: pageUserUnit(page),
   });
 }

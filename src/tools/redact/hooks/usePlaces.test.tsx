@@ -32,8 +32,13 @@ const pieces = await open([{ lines: ['Dana Example', 'Room 4'] }, { lines: ['Not
 const cells = await open([{ lines: ['Dana Example'] }, { lines: ['Dana Example'] }, { lines: ['', 'Dana Example'] }]);
 const LOGO = { left: 4, top: 4, width: 20, height: 20, which: 0 };
 const logos = await open([{ lines: ['', 'First'], pictures: [LOGO] }, { lines: ['', 'Second'], pictures: [{ ...LOGO, top: 60 }] }, { lines: ['', 'Third'], pictures: [LOGO, { ...LOGO, left: 60, which: 1 }] }]);
+// A scan-like picture fills the second page, under the logo and the words.
+const FULL = { left: 0, top: 0, width: 100, height: 100, which: 1 };
+const backed = await open([{ lines: ['', 'Dana Example'], pictures: [LOGO] }, { lines: ['', 'Dana Example'], pictures: [FULL, LOGO] }, { lines: ['', 'Dana Example'], pictures: [LOGO] }]);
+// Words that are nowhere else, on a logo that is.
+const captioned = await open([{ lines: ['Hall'], pictures: [LOGO] }, { pictures: [LOGO] }]);
 const letterhead = await open([1, 2, 3].map(() => ({ pictures: [LOGO] })));
-afterAll(() => Promise.all([logos, letterhead, letter, plain, twice, tinted, panel, pieces, cells].map(({ task }) => task.destroy())));
+afterAll(() => Promise.all([logos, backed, captioned, letterhead, letter, plain, twice, tinted, panel, pieces, cells].map(({ task }) => task.destroy())));
 
 describe('PDK-227: the note about the same words elsewhere', () => {
   let m: MountedRedactEditor;
@@ -418,6 +423,46 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       act(() => m.editor().editing.commitDrawn(0, 'blackout', { left: 60, top: 80, width: 10, height: 10 }));
       m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
       await isSaid('1 of 3, covered');
+    });
+
+    it('closes after two boxes over nothing, and comes back at the one over the name', async () => {
+      mount(letter);
+      act(() => m.editor().editing.commitDrawn(0, 'blackout', boxAroundLine(1, 62)));
+      for (const left of [60, 75]) act(() => m.editor().editing.commitDrawn(0, 'blackout', { left, top: 80, width: 10, height: 10 }));
+      m.dispatch({ type: 'BOX_SELECTED', id: boxes()[1]!.id });
+      await vi.waitFor(async () => { await act(async () => {}); expect(m.state().places).toBeNull(); });
+      m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+      await isSaid('1 of 3, covered');
+    });
+
+    it('still counts what is on a background that was deleted, a logo or a name', async () => {
+      await cover(backed);
+      await isSaid('On every page, in the same spot');
+      act(() => m.editor().editing.commitDrawn(0, 'blackout', boxAroundLine(1, 62)));
+      await isSaid('On every page, in the same spot');
+      act(() => m.editor().arming.setTool('delete'));
+      const objects = () => m.editor().editing.deleteTool.deletableObjects;
+      await vi.waitFor(async () => { await act(async () => {}); expect(objects()).not.toHaveLength(0); });
+      act(() => m.editor().editing.deleteTool.markObject(objects().find(({ rect }) => rect.width > 99)!));
+      for (const { id } of boxes().slice(0, 2)) {
+        m.dispatch({ type: 'BOX_SELECTED', id });
+        await isSaid('1 of 3, covered');
+      }
+    });
+
+    it('does not call a logo covered while part of it shows', async () => {
+      await cover(logos);
+      await isSaid('Also on pages 2 and 3');
+      act(() => m.editor().editing.commitDrawn(1, 'blackout', { left: 3, top: 59, width: 19, height: 22 }));
+      m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+      await isSaid('1 of 3, covered');
+      press('next');
+      expect(words()).toBe('2 of 3');
+    });
+
+    it('is about the words, not the picture under them, when a box is over both', async () => {
+      await cover(captioned, 'blackout', overLogo);
+      await vi.waitFor(async () => { await act(async () => {}); expect(m.state().places).toBeNull(); });
     });
 
     it('goes when the box is over nothing', async () => {
