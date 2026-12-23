@@ -9,8 +9,8 @@ function formatShare(share: number, lessThanOnePercent = englishCompressMessages
   return share < 0.01 ? lessThanOnePercent : `${Math.round(share * 100)}%`;
 }
 
-/** What the strip's note line says: nothing, a bold title, or a plain sentence. */
-type StripNote = { kind: 'none'; text: '' } | { kind: 'title' | 'text'; text: string };
+/** What the strip's note line says: nothing, or a plain sentence. */
+type StripNote = { kind: 'none'; text: '' } | { kind: 'text'; text: string };
 
 export function stripNote(
   kind: 'pdf' | 'image' | null,
@@ -19,7 +19,8 @@ export function stripNote(
   t: CompressMessages,
 ): StripNote {
   if (kind === 'pdf' && analysis) {
-    if (analysis.images.length === 0) return { kind: 'title', text: t.noImagesTitle };
+    // The result says a PDF has no images; the strip does not say it a second time.
+    if (analysis.images.length === 0) return { kind: 'none', text: '' };
     if (!flatten) {
       return {
         kind: 'text',

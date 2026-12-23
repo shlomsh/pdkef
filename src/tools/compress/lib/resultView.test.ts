@@ -171,7 +171,6 @@ describe('deriveResultView when the input comes back', () => {
   const back = { passthrough: true, unchanged: true, compressedSize: 1000 };
 
   it.each([
-    ['no-images', 'There are no images in this PDF', 'Already as small as it gets'],
     ['no-gain', 'already compact, so making them smaller saved nothing', 'Already as small as it gets'],
     ['encrypted', "This PDF is locked, so its images can't be recompressed here", 'This PDF is locked'],
     ['unsupported', "stored in a way I can't recompress, so nothing was changed", 'Left as it was'],
@@ -181,6 +180,14 @@ describe('deriveResultView when the input comes back', () => {
     expect(v.resultTitle).toBe(title);
     expect(v.closestWarning).toBeNull();
     expect(v.slightGain).toBe(false);
+    expect(v.showFigures).toBe(true);
+  });
+
+  it('reason no-images is the notice alone, with no title and no figures', () => {
+    const v = deriveResultView({ ...base, ...back, imageReason: 'no-images' });
+    expect(v.resultNotice).toBe(t.imagesNoImagesNotice);
+    expect(v.resultTitle).toBe('');
+    expect(v.showFigures).toBe(false);
   });
 
   it('reason under-target shows the untouched notice and is not "already as small as it gets"', () => {

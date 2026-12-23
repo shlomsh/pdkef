@@ -440,7 +440,7 @@ describe('createCompressCallbacks on real PDFs', () => {
   });
 
   describe.each([
-    ['no-images', 'textOnly', t.alreadySmallComplete],
+    ['no-images', 'textOnly', t.imagesNoImagesNotice],
     ['encrypted', 'locked', t.lockedTitle],
     ['unsupported', 'pictures', t.unsupportedTitle],
   ] as const)('reason %s', (reason, shape, announced) => {
