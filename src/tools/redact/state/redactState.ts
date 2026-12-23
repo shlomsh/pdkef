@@ -521,6 +521,11 @@ function toolReducer(state: RedactState, action: Extract<RedactAction, { type: '
   }
 }
 
+/** The one record of the places left as they are. */
+const withSkipped = (state: RedactState, ids: readonly string[]): RedactState => (
+  { ...state, skippedPlaces: [...new Set([...state.skippedPlaces, ...ids])] }
+);
+
 /** Which box is under the pointer and which is selected. What an action means for the note under a box is placesWalk.ts's. */
 function selectionReducer(state: RedactState, action: Extract<RedactAction, { type: 'BOX_HOVERED' | 'BOX_UNHOVERED' | 'BOX_SELECTED' | 'SELECTION_CLEARED' | 'PLACE_REACHED' | 'PLACES_OFFERED' | 'PLACES_RESUMED' | 'PLACES_SETTLED' | 'PLACES_CLOSED' | 'SAVE_ASKED' | 'SAVE_ASK_CLOSED' | 'PLACES_LET_GO' | 'ESCAPED' }>): RedactState {
   switch (action.type) {
@@ -532,15 +537,17 @@ function selectionReducer(state: RedactState, action: Extract<RedactAction, { ty
       if (state.selection.activeBoxId === action.id && state.selection.selectedBoxId === action.id) return state;
       return { ...state, selection: { activeBoxId: action.id, selectedBoxId: action.id } };
     // Moving on to the next place lets go of the box at this one, and so does the question before a save.
-    case 'SELECTION_CLEARED': case 'PLACE_REACHED': case 'SAVE_ASKED':
+    case 'SELECTION_CLEARED': case 'SAVE_ASKED':
       return selectionCleared(state);
+    case 'PLACE_REACHED':
+      return selectionCleared(action.skipped === undefined ? state : withSkipped(state, [action.skipped]));
     // The note is about what was just drawn or deleted, so a box selected before that is let go.
     case 'PLACES_OFFERED':
       return state.selection.selectedBoxId === action.markId ? state : selectionCleared(state);
     case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED': case 'SAVE_ASK_CLOSED':
       return state;
     case 'PLACES_LET_GO':
-      return { ...state, skippedPlaces: [...state.skippedPlaces, ...action.ids] };
+      return withSkipped(state, action.ids);
     case 'ESCAPED':
       // Disarms (even a locked tool) and drops the selection.
       return selectionCleared(disarmed(state));
@@ -593,10 +600,8 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
   const asking = askAfter(state.asking, action, changed.edits.documentRevision !== state.edits.documentRevision);
   const quietPlaces = quietAfter(state.quietPlaces, action);
   const next = asking === changed.asking && quietPlaces === changed.quietPlaces ? changed : { ...changed, asking, quietPlaces };
-  const places = placesAfter(state.places, action, next.edits.elements, next.skippedPlaces, quietPlaces);
-  const newly = places?.skipped.filter((id) => !next.skippedPlaces.includes(id)) ?? [];
-  if (places === next.places && newly.length === 0) return next;
-  return { ...next, places, skippedPlaces: newly.length > 0 ? [...next.skippedPlaces, ...newly] : next.skippedPlaces };
+  const places = placesAfter(state.places, action, next.edits.elements, quietPlaces);
+  return places === next.places ? next : { ...next, places };
 }
 
 function reduceAction(state: RedactState, action: RedactAction): RedactState {

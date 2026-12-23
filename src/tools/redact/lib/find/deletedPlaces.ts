@@ -4,7 +4,10 @@
  * A deletion takes out whole pieces, as the file stores them. So each place says what those are, and whether they are the
  * phrase alone or a longer line it sits in.
  */
+import type { ActionHistoryEntry } from '#editor/model/actionHistory.ts';
+import type { DeleteElement } from '#editor/registry/draftValidation.ts';
 import type { PageGlyph } from '../pageGlyphs.ts';
+import type { RedactElement } from '../redactElements.ts';
 import { overlapShare } from '../deleteMarquee.ts';
 import { previewTexts, type PreviewObject } from '../deletePreviews.ts';
 import { wordsUnderBoxes } from '../textLayer.ts';
@@ -51,6 +54,17 @@ function phraseOf(marks: readonly DeletedMark[], pages: readonly SearchablePage[
     height: Math.max(...marks.map((mark) => mark.top + mark.height)) - top,
   };
   return wordsUnderBoxes(page.glyphs as PageGlyph[], page.geometry, [around], 'most')[0]!.join(' ');
+}
+
+/** Dragging across several pieces is one deletion, and one phrase; on another page it is another one. */
+export function deletionsTogether(deletions: readonly DeleteElement[], past: readonly ActionHistoryEntry<RedactElement>[]): DeleteElement[][] {
+  const together = new Map<string, DeleteElement[]>();
+  for (const el of deletions) {
+    const step = past.find((entry) => entry.operation === 'add' && entry.elements.some(({ element }) => element.id === el.id));
+    const key = `${step?.id ?? el.id}:${el.pageIndex}`;
+    together.set(key, [...(together.get(key) ?? []), el]);
+  }
+  return [...together.values()];
 }
 
 interface PhrasePlaces { phrase: string; marks: readonly DeletedMark[]; places: FindMatch[] }

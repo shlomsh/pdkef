@@ -1,28 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createPageGeometry } from '#editor/geometry/coords.ts';
-import type { SearchablePage } from './find/findMatches.ts';
-import { buildPageText } from './find/pageText.ts';
-import type { PageGlyph } from './pageGlyphs.ts';
+import { boxOver as box, deletionOf as deletion, glyphPage as page, pieceAt as piece, strokeOver as stroke } from './glyphPages.test-helper.ts';
 import { placeLookup, placesLeft } from './placesLeft.ts';
 import type { RedactElement } from './redactElements.ts';
-
-const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
-
-interface Line { str: string; y?: number }
-/** 12-point letters, 6 points apart, from 100 points in. */
-function page(pageIndex: number, ...lines: Line[]): SearchablePage {
-  const glyphs: PageGlyph[] = lines.flatMap(({ str, y = 700 }) => [...str].map((ch, i) => (
-    { unicode: ch, isSpace: ch === ' ', matrix: [12, 0, 0, 12, 100 + i * 6, y], width: 0.5 } as PageGlyph
-  )));
-  const items = lines.map(({ str, y = 700 }) => ({ str, transform: [12, 0, 0, 12, 100, y], width: str.length * 6, height: 12 }));
-  return { text: buildPageText(pageIndex, items), geometry, glyphs };
-}
-
-/** Around `letters` letters of the line on the baseline `y`. */
-const rect = (letters: number, y = 700) => ({ left: (97 / 600) * 100, top: ((800 - y - 12) / 800) * 100, width: ((letters * 6 + 6) / 600) * 100, height: (18 / 800) * 100 });
-const box = (id: string, pageIndex: number, letters: number, y?: number) => ({ id, type: 'blackout', color: '#000000', pageIndex, ...rect(letters, y) }) as RedactElement;
-const piece = (id: string, pageIndex: number, preview: string, y?: number) => ({ id, pageIndex, kind: 'text', preview, rect: rect(preview.length, y) });
-const deletion = ({ id, pageIndex, kind, preview, rect: at }: ReturnType<typeof piece>) => ({ id: `deletion-${id}`, sourceObjectId: id, type: 'delete', pageIndex, kind, preview, ...at }) as unknown as RedactElement;
 
 const NAME = 'Dana Example';
 const pages = [
@@ -35,8 +14,6 @@ const look = (elements: RedactElement[], more: Partial<Parameters<typeof placesL
 const all = (elements: RedactElement[], more: Partial<Parameters<typeof placesLeft>[0]> = {}) => placesLeft({
   elements, past: [], pages, skipped: [], pieces: [], lookup: placeLookup(more.pages ?? pages), deletedIds: new Set(elements.flatMap((el) => ('sourceObjectId' in el ? [String(el.sourceObjectId)] : []))), ...more,
 });
-/** A brush stroke round the same letters. */
-const stroke = (id: string, pageIndex: number, letters: number, y?: number) => ({ id, type: 'blurStroke', points: [], sizePt: 12, pageIndex, ...rect(letters, y) }) as unknown as RedactElement;
 const ids = (left: ReturnType<typeof look>) => left.map(({ place }) => place.id);
 
 describe('placesLeft: what nobody has decided on, over everything covered or deleted', () => {

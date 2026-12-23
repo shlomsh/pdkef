@@ -1,19 +1,13 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { countPagesWithoutText } from '../lib/find/countPagesWithoutText.ts';
-import { findMatches, isCovered } from '../lib/find/findMatches.ts';
+import { findMatches, hiddenBy } from '../lib/find/findMatches.ts';
 import { PRESET_FINDERS, termFinder } from '../lib/find/finders.ts';
-import type { FindMatch, PercentBox, PresetKey } from '../lib/find/types.ts';
+import type { FindMatch, PresetKey } from '../lib/find/types.ts';
 import type { MeasureText } from '../lib/find/matchBoxes.ts';
+import { isCover, type RedactElement } from '../lib/redactElements.ts';
 import usePageTexts from './usePageTexts.ts';
 import type { FindSummary } from '../components/FindBar.tsx';
-
-type Cover = { pageIndex: number; type: string; left?: number; top?: number; width?: number; height?: number };
-
-const isBox = (cover: Cover): cover is Cover & PercentBox => (
-  cover.type !== 'delete'
-  && [cover.left, cover.top, cover.width, cover.height].every((value) => typeof value === 'number')
-);
 
 const NO_MATCHES: FindMatch[] = [];
 
@@ -40,10 +34,10 @@ function createMeasure(): MeasureText | undefined {
 /**
  * RED-02: the find panel's state. Text is read only once the panel first
  * opens, or once `readText` asks for it (the note under a new box, PDK-227).
- * `covers` are the document's redaction boxes, so a match already
- * under one shows as done and "Redact all" skips it.
+ * A match that a box or brush stroke among `elements` hides shows as done, and "Redact all" skips it. One that still
+ * shows in part stays on the list, also where the note under a box takes that box as the answer (placeState.ts).
  */
-export default function useFind(pdfDocument: PDFDocumentProxy | null, numPages: number, covers: readonly Cover[], readText = false) {
+export default function useFind(pdfDocument: PDFDocumentProxy | null, numPages: number, elements: readonly RedactElement[], readText = false) {
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState('');
   const [preset, setPreset] = useState<PresetKey | null>(null);
@@ -57,10 +51,11 @@ export default function useFind(pdfDocument: PDFDocumentProxy | null, numPages: 
     [open, texts.pages, finder, measure],
   );
   const pagesWithoutText = useMemo(() => countPagesWithoutText(texts.pages), [texts.pages]);
+  const isHidden = useMemo(() => hiddenBy(texts.pages, measure), [texts.pages, measure]);
   const coveredIds = useMemo(() => {
-    const boxes = covers.filter(isBox);
-    return new Set(matches.filter((match) => isCovered(match, boxes)).map((match) => match.id));
-  }, [matches, covers]);
+    const covers = elements.filter(isCover);
+    return new Set(matches.filter((match) => isHidden(match, covers)).map((match) => match.id));
+  }, [matches, elements, isHidden]);
 
   const currentIndex = Math.max(0, matches.findIndex((match) => match.id === currentId));
   const current = matches[currentIndex] ?? null;

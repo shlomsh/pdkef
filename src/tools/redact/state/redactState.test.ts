@@ -576,6 +576,11 @@ describe('PDK-186: the question before a save', () => {
     expect(run(asked, { type: 'SAVE_ASK_CLOSED' })).toEqual({ ...asked, asking: null });
   });
 
+  it('PLACE_REACHED records the place that was skipped on the way, once, where the count reads it too (PDK-233)', () => {
+    const walked = run(load(fresh()), { type: 'PLACE_REACHED', id: 'c', skipped: 'b' }, { type: 'PLACE_REACHED', id: 'c', skipped: 'b' }, { type: 'PLACE_REACHED', id: 'd' });
+    expect(walked.skippedPlaces).toEqual(['b']);
+  });
+
   it('PLACES_LET_GO adds the places after those already skipped, clears the question and is not an edit', () => {
     const asked = run(load(fresh(), { skipped: ['1:8-20'] }), ask);
     const s = run(asked, { type: 'PLACES_LET_GO', ids: ['3:0-12', '3:13-19'] });

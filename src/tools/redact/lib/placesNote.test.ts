@@ -11,7 +11,7 @@ const places = (others: number[], ownPage = 0) => [
 type PlacesNoteInput = Parameters<typeof placesNoteView>[0];
 interface Case extends Partial<Omit<PlacesNoteInput, 'walk'>> { places: PlacesNoteInput['places']; walk?: Partial<PlacesNoteInput['walk']> }
 const view = ({ walk = {}, ...input }: Case) => placesNoteView(
-  { ownId: 'own', coveredIds: new Set(['own']), everyPage: false, canUndo: false, tool: 'Blackout', ...input, walk: { markId: 'mark', offering: true, currentId: null, skipped: [], checking: false, settled: false, ...walk } },
+  { ownId: 'own', coveredIds: new Set(['own']), skippedIds: new Set(), everyPage: false, canUndo: false, tool: 'Blackout', ...input, walk: { markId: 'mark', offering: true, currentId: null, checking: false, settled: false, ...walk } },
   englishRedactMessages,
 );
 const at = (currentId: string, others: number[], covered: string[] = [], more: Partial<Case> = {}) => (
@@ -118,7 +118,7 @@ describe('placesNoteView, going through them', () => {
   });
 
   it('counts a skipped place out of the rest', () => {
-    expect(at('p2', [1, 2], [], { walk: { skipped: ['p1'] } })!.actions.map((a) => a.id)).toEqual(['cover', 'skip']);
+    expect(at('p2', [1, 2], [], { skippedIds: new Set(['p1']) })!.actions.map((a) => a.id)).toEqual(['cover', 'skip']);
   });
 
   it('on a covered place with others waiting offers the next one and a look under the box', () => {
@@ -139,7 +139,7 @@ describe('placesNoteView, going through them', () => {
   });
 
   it('says how many are covered when some were skipped, with no Peek where nothing is covered', () => {
-    expect(at('p2', [1, 2], ['p1'], { walk: { skipped: ['p2'] } })).toEqual({
+    expect(at('p2', [1, 2], ['p1'], { skippedIds: new Set(['p2']) })).toEqual({
       text: '2 of 3 covered',
       actions: [{ id: 'back', label: 'Back to page 1', primary: true }],
     });
@@ -155,14 +155,14 @@ describe('placesNoteView, going through them', () => {
   });
 
   it('says a place met again was skipped, and still offers to cover it', () => {
-    expect(at('p2', [1, 2], ['p1'], { walk: { checking: true, skipped: ['p2'] } })).toEqual({
+    expect(at('p2', [1, 2], ['p1'], { walk: { checking: true }, skippedIds: new Set(['p2']) })).toEqual({
       text: '3 of 3, skipped', actions: [{ id: 'cover', label: 'Blackout', primary: true }, { id: 'next', label: 'Next' }],
     });
-    expect(at('p2', [1, 2], ['p1', 'p2'], { walk: { checking: true, skipped: ['p2'] } })!.text).toBe('3 of 3, covered');
+    expect(at('p2', [1, 2], ['p1', 'p2'], { walk: { checking: true }, skippedIds: new Set(['p2']) })!.text).toBe('3 of 3, covered');
   });
 
   it('picked up at a covered box with the rest skipped, says which place it is', () => {
-    expect(at('own', [1, 2], ['p1'], { walk: { currentId: null, skipped: ['p2'] } })).toEqual({ text: '1 of 3, covered', actions: [next, peek] });
+    expect(at('own', [1, 2], ['p1'], { walk: { currentId: null }, skippedIds: new Set(['p2']) })).toEqual({ text: '1 of 3, covered', actions: [next, peek] });
   });
 
   describe('when the drawn box leaves part of its own words showing', () => {
@@ -181,9 +181,9 @@ describe('placesNoteView, going through them', () => {
 });
 
 describe('noteEnding', () => {
-  const ending = (others: number[], walk: Partial<PlacesNoteInput['walk']> = {}, covered: string[] = []) => noteEnding({
-    places: places(others), ownId: 'own', coveredIds: new Set(['own', ...covered]),
-    walk: { markId: 'mark', offering: true, currentId: null, skipped: [], checking: false, settled: false, ...walk },
+  const ending = (others: number[], walk: Partial<PlacesNoteInput['walk']> = {}, covered: string[] = [], skipped: string[] = []) => noteEnding({
+    places: places(others), ownId: 'own', coveredIds: new Set(['own', ...covered]), skippedIds: new Set(skipped),
+    walk: { markId: 'mark', offering: true, currentId: null, checking: false, settled: false, ...walk },
   }, englishRedactMessages);
 
   it('says in words that the places still waiting are left as they are', () => {
@@ -198,7 +198,7 @@ describe('noteEnding', () => {
 
   it('is a plain close once nothing is waiting', () => {
     expect(ending([1, 2], { offering: false, currentId: 'p2' }, ['p1', 'p2'])).toBe('close');
-    expect(ending([1, 2], { offering: false, currentId: 'p2', skipped: ['p2'] }, ['p1'])).toBe('close');
+    expect(ending([1, 2], { offering: false, currentId: 'p2' }, ['p1'], ['p2'])).toBe('close');
   });
 });
 
@@ -228,6 +228,6 @@ describe('placesNoteView, after a deletion', () => {
     expect(at('p1', [1, 2], ['p1'], deleted)!.text).toBe('2 of 3, deleted');
     expect(at('p2', [1, 2], ['p1', 'p2'], deleted)!.text).toBe('All 3 deleted');
     expect(at('p1', [1], ['p1'], deleted)!.text).toBe('Both deleted');
-    expect(at('p2', [1, 2], ['p2'], { ...deleted, walk: { skipped: ['p1'] } })!.text).toBe('2 of 3 deleted');
+    expect(at('p2', [1, 2], ['p2'], { ...deleted, skippedIds: new Set(['p1']) })!.text).toBe('2 of 3 deleted');
   });
 });

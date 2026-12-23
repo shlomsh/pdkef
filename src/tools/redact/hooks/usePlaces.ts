@@ -99,7 +99,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
   const over = walk !== null && (find.open || !mark || (!reading && !found));
   // Another box was picked: the note goes on from there.
   const pickedId = !over && found !== null && selected !== undefined && !isHere(selected) ? selected.id : null;
-  const walked: WalkedPlaces | null = walk && found ? { places: found.places, ownId: found.ownId, coveredIds: found.doneIds, walk } : null;
+  const walked: WalkedPlaces | null = walk && found ? { places: found.places, ownId: found.ownId, coveredIds: found.doneIds, skippedIds: found.skippedIds, walk } : null;
   const settled = walked !== null && isSettled(walked);
   useEffect(() => {
     const resumeAt = (markId: string) => dispatch(quietPlaces.includes(markId) ? { type: 'PLACES_CLOSED' } : { type: 'PLACES_RESUMED', markId });

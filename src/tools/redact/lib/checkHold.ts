@@ -14,14 +14,12 @@ import type { FindMatch, PercentBox } from './find/types.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { wordsUnderBoxes } from './textLayer.ts';
 import { barePhrase } from './find/phrase.ts';
-import type { RedactElement, ColorMode } from './redactElements.ts';
-import type { BlurStrength } from '#editor/model/blurStrength.ts';
 
 const touches = (a: PercentBox, b: PercentBox) =>
   a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
 
 /** Where on the page the word is under no box. */
-const openOn = ({ original, boxes, measure }: CheckOutcome['context'], term: CheckTerm, pageIndex: number) =>
+export const openOn = ({ original, boxes, measure }: CheckOutcome['context'], term: CheckTerm, pageIndex: number) =>
   uncoveredMatches(original.filter((page) => page.text.pageIndex === pageIndex), term.finder, boxes, measure);
 
 /**
@@ -57,6 +55,8 @@ const isAmong = (ids: readonly string[], match: FindMatch) => ids.some((id) => {
   return page === match.pageIndex && start! < match.end && match.start < end!;
 });
 
+export const notSkipped = (open: readonly FindMatch[], skipped: readonly string[]) => open.filter((match) => !isAmong(skipped, match));
+
 /** A finding that is not about words in the open on a page: outside the pages, or a deletion that did not come out. */
 const isOffPage = (finding: Finding) => finding.kind === 'in-place' || (finding.kind === 'in-text' && finding.holds === 'undeleted');
 
@@ -80,7 +80,7 @@ export function undecided(outcome: CheckOutcome, uncounted: Uncounted, skipped: 
     if (skipped.includes(findingId(term, finding))) return false;
     if (isOffPage(finding)) return true;
     const open = openOn(outcome.context, term, finding.pageIndex!);
-    const waiting = open.filter((match) => !isAmong(skipped, match));
+    const waiting = notSkipped(open, skipped);
     if (open.length > 0 && waiting.length === 0) return false;
     return isUnseen(finding) || uncounted === 'all' || waiting.some((match) => isAmong(uncounted, match));
   };
@@ -142,8 +142,6 @@ export function holdLines(outcome: CheckOutcome, detailsSurvived: readonly strin
   return { lines: all.slice(0, SHOWN), more: Math.max(0, all.length - SHOWN) };
 }
 
-const COVERING = new Set(['blur', 'blackout', 'whiteout', 'blurStroke', 'whiteoutStroke']);
-
 /**
  * Which of the person's marks covered each phrase, keyed by the phrase as the check labels it: the words a
  * mark touches, read the way the check's covered terms read them (`coveredTerms`), the first mark in page order
@@ -154,7 +152,7 @@ export function markOwners<M extends PercentBox & { pageIndex: number; type: str
   const owners = new Map<string, M>();
   for (const page of pages) {
     if (!page.glyphs) continue;
-    const onPage = marks.filter((mark) => mark.pageIndex === page.text.pageIndex && COVERING.has(mark.type));
+    const onPage = marks.filter((mark) => mark.pageIndex === page.text.pageIndex && mark.type !== 'delete');
     if (onPage.length === 0) continue;
     wordsUnderBoxes(page.glyphs as PageGlyph[], page.geometry, onPage).forEach((words, index) => {
       const phrase = barePhrase(words.join(' '));
@@ -162,34 +160,6 @@ export function markOwners<M extends PercentBox & { pageIndex: number; type: str
     });
   }
   return owners;
-}
-
-/** How a repeat is covered: the kind of mark, with the strength or colour that made it. `brushed` is the look of a brush stroke (brushEnds.ts). */
-export type CoverStyle = { brushed?: true } & (
-  | { type: 'blur'; strength?: BlurStrength }
-  | { type: 'blackout'; color: string }
-  | { type: 'whiteout'; color?: string; colorMode?: ColorMode }
-);
-
-/** The cover a mark makes, a stroke as a box of its kind that looks like one; null for a Delete, which covers nothing. */
-export function coverStyleOf(mark: RedactElement): CoverStyle | null {
-  const style = boxStyleOf(mark);
-  return style && (('points' in mark) || ('roundEnds' in mark && mark.roundEnds)) ? { ...style, brushed: true } : style;
-}
-
-function boxStyleOf(mark: RedactElement): CoverStyle | null {
-  switch (mark.type) {
-    case 'blur': case 'blurStroke':
-      return mark.strength === undefined ? { type: 'blur' } : { type: 'blur', strength: mark.strength };
-    case 'blackout':
-      return { type: 'blackout', color: mark.color ?? '#000000' };
-    case 'whiteout':
-      return mark.colorMode === undefined ? { type: 'whiteout', color: mark.color ?? '#ffffff' } : { type: 'whiteout', color: mark.color ?? '#ffffff', colorMode: mark.colorMode };
-    case 'whiteoutStroke':
-      return { type: 'whiteout', color: mark.color ?? '#ffffff' };
-    default:
-      return null;
-  }
 }
 
 /**

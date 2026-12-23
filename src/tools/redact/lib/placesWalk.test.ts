@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { nextStop, placesAfter, quietAfter, waitingPlaces, type PlacesWalk } from './placesWalk.ts';
 
 const elements = [{ id: 'mark' }];
-const offered: PlacesWalk = { markId: 'mark', offering: true, currentId: null, skipped: [], checking: false, settled: false };
+const offered: PlacesWalk = { markId: 'mark', offering: true, currentId: null, checking: false, settled: false };
 const run = (walk: PlacesWalk | null, ...actions: Parameters<typeof placesAfter>[1][]) => (
   actions.reduce<PlacesWalk | null>((at, action) => placesAfter(at, action, elements), walk)
 );
@@ -49,19 +49,14 @@ describe('placesAfter', () => {
   });
 
   it('is picked up at another box when told to', () => {
-    expect(run({ ...offered, currentId: 'b', skipped: ['a'] }, { type: 'PLACES_RESUMED', markId: 'mark' })).toEqual({ ...offered, offering: false, skipped: ['a'] });
-  });
-
-  it('picked up after it was closed, still knows what was skipped; a new box starts with nothing skipped', () => {
-    expect(placesAfter(null, { type: 'BOX_SELECTED', id: 'mark' }, elements, ['a'])).toEqual({ ...offered, offering: false, skipped: ['a'] });
-    expect(placesAfter(null, { type: 'PLACES_OFFERED', markId: 'mark' }, elements, ['a'])).toEqual(offered);
+    expect(run({ ...offered, currentId: 'b' }, { type: 'PLACES_RESUMED', markId: 'mark' })).toEqual({ ...offered, offering: false });
   });
 
   it('is not picked up at a box it was closed at, until it is asked for again', () => {
     const quiet = quietAfter([], { type: 'PLACES_CLOSED', at: ['mark'] });
     expect(quiet).toEqual(['mark']);
-    expect(placesAfter(null, { type: 'BOX_SELECTED', id: 'mark' }, elements, [], quiet)).toBeNull();
-    expect(placesAfter(null, { type: 'PLACES_RESUMED', markId: 'mark' }, elements, [], quiet)).toEqual({ ...offered, offering: false });
+    expect(placesAfter(null, { type: 'BOX_SELECTED', id: 'mark' }, elements, quiet)).toBeNull();
+    expect(placesAfter(null, { type: 'PLACES_RESUMED', markId: 'mark' }, elements, quiet)).toEqual({ ...offered, offering: false });
     // Moving on, or a step of the way round, changes nothing; Show me from outside and another file do.
     for (const type of ['PLACES_CLOSED', 'PLACE_REACHED', 'BOX_SELECTED']) expect(quietAfter(quiet, { type })).toBe(quiet);
     expect(quietAfter(quiet, { type: 'PLACE_REACHED', id: 'b', summons: {} })).toEqual([]);
@@ -72,10 +67,10 @@ describe('placesAfter', () => {
     expect(placesAfter(offered, { type: 'UNDO' }, [])).toBeNull();
   });
 
-  it('remembers what was skipped, also when it goes round again', () => {
-    const skipped = run(offered, { type: 'PLACE_REACHED', id: 'b' }, { type: 'PLACE_REACHED', id: 'c', skipped: 'b' });
-    expect(skipped).toEqual({ ...offered, offering: false, currentId: 'c', skipped: ['b'] });
-    expect(run(skipped, { type: 'PLACE_REACHED', id: 'a', checking: true })).toEqual({ ...offered, offering: false, currentId: 'a', skipped: ['b'], checking: true });
+  it('goes to the next place, and round again', () => {
+    const next = run(offered, { type: 'PLACE_REACHED', id: 'b' }, { type: 'PLACE_REACHED', id: 'c', skipped: 'b' });
+    expect(next).toEqual({ ...offered, offering: false, currentId: 'c' });
+    expect(run(next, { type: 'PLACE_REACHED', id: 'a', checking: true })).toEqual({ ...offered, offering: false, currentId: 'a', checking: true });
   });
 
   it('a step with no note on screen does nothing', () => {
@@ -86,7 +81,7 @@ describe('placesAfter', () => {
 describe('nextStop', () => {
   // The drawn box is the middle one, so the way round passes the end of the document.
   const places = ['a', 'own', 'b', 'c'].map((id, pageIndex) => ({ id, pageIndex }));
-  const from = (walk: Partial<PlacesWalk>, covered: string[] = []) => ({ places, ownId: 'own', coveredIds: new Set(covered), walk: { ...offered, ...walk } });
+  const from = (walk: Partial<PlacesWalk>, covered: string[] = [], skipped: string[] = []) => ({ places, ownId: 'own', coveredIds: new Set(covered), skippedIds: new Set(skipped), walk: { ...offered, ...walk } });
 
   it('goes on from the drawn box, then round to the pages before it', () => {
     expect(nextStop(from({}))).toBe('b');
@@ -94,7 +89,7 @@ describe('nextStop', () => {
   });
 
   it('passes what is covered or skipped, and never stops at the drawn box', () => {
-    expect(nextStop(from({ currentId: 'b', skipped: ['c'] }, ['b']))).toBe('a');
+    expect(nextStop(from({ currentId: 'b' }, ['b'], ['c']))).toBe('a');
     expect(nextStop(from({ currentId: 'b' }, ['a', 'b', 'c']))).toBeNull();
   });
 
@@ -108,6 +103,6 @@ describe('nextStop', () => {
   });
 
   it('counts only what is still to decide on', () => {
-    expect(waitingPlaces(from({ skipped: ['a'] }, ['b'])).map(({ id }) => id)).toEqual(['c']);
+    expect(waitingPlaces(from({}, ['b'], ['a'])).map(({ id }) => id)).toEqual(['c']);
   });
 });

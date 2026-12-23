@@ -318,7 +318,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     press('show');
     press('skip');
     act(() => { note()!.querySelector('[data-places-action="skip"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })); });
-    expect(m.state().places?.skipped).toHaveLength(2);
+    expect(m.state().skippedPlaces).toHaveLength(2);
   });
 
   it('a double click covers one place, and a press a moment later the next', async () => {
@@ -520,9 +520,12 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     m.dispatch({ type: 'BOX_SELECTED', id: first });
     expect(note()).toBeNull();
     expect(deleteButtons()).toHaveLength(1);
-    // The same words covered somewhere else are a new question.
+    // The same words covered again: what was left as it is stays so, for the note as for Download, and Next still goes there.
     draw('blackout', 1);
-    await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('Also on pages 2 and 3'); });
+    await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('1 of 3 covered'); });
+    expect(m.editor().placesLeft.left).toBeNull();
+    press('next');
+    expect(words()).toBe('2 of 3, skipped');
   });
 
   it('Skip all at a place with no box on it holds at the first box too', async () => {
@@ -878,7 +881,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     it('a box drawn next does not count the deleted place', async () => {
       mount(cells);
       await deleteText('Dana Example');
-      act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+      m.dispatch({ type: 'ESCAPED' });
       act(() => m.editor().editing.commitDrawn(1, 'blackout', boxAroundLine(0, 62)));
       await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('Also on page 3'); });
       act(() => m.editor().editing.undoLast());

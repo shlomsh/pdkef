@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-preact';
 import ToolbarMenu from '#editor-ui/ToolbarMenu.tsx';
 import type { PresetKey } from '../lib/find/types.ts';
-import type { CoverStyle } from '../lib/checkHold.ts';
+import type { CoverStyle } from '../lib/lastCover.ts';
 import { coverAllQueueStep } from '../lib/find/coverAllQueue.ts';
 import styles from './FindBar.module.css';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';

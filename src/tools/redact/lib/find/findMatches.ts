@@ -42,15 +42,14 @@ export function findMatches(pages: readonly SearchablePage[], finder: Finder, me
 }
 
 /** Where a phrase is in the pages. */
-export type PhraseSearch = (phrase: string, shape?: MatchBoxShape) => FindMatch[];
+export type PhraseSearch = (phrase: string) => FindMatch[];
 
 /** Many boxes over the same words ask once. */
 export function phraseSearch(pages: readonly SearchablePage[], measure?: MeasureText): PhraseSearch {
   const found = new Map<string, FindMatch[]>();
-  return (phrase, shape) => {
-    const key = `${shape ?? ''}:${phrase}`;
-    const known = found.get(key) ?? findMatches(pages, phraseFinder(phrase), measure, shape);
-    found.set(key, known);
+  return (phrase) => {
+    const known = found.get(phrase) ?? findMatches(pages, phraseFinder(phrase), measure);
+    found.set(phrase, known);
     return known;
   };
 }
@@ -63,38 +62,39 @@ function contains(outer: PercentBox, inner: PercentBox, slack = 0.2): boolean {
     && inner.top + inner.height <= outer.top + outer.height + slack;
 }
 
-/** Whether every box of `match` already sits under one of `covers` on its page,
- * so the find panel can show it as done instead of proposing it again. */
-export function isCovered(
-  match: FindMatch,
-  covers: readonly ({ pageIndex: number; roundEnds?: RoundEnds } & PercentBox)[],
-): boolean {
-  return match.boxes.every((box) => covers.some((cover) => cover.pageIndex === match.pageIndex && contains(solidPart(cover), box)));
-}
+type Cover = { pageIndex: number; roundEnds?: RoundEnds } & PercentBox;
 
-/** The ids of the matches a box already hides, judged on the letters' own
- * extent (`core`), so a tightly drawn box counts.
- * @testSeam */
-export function coveredMatchIds(
-  pages: readonly SearchablePage[],
-  finder: Finder,
-  covers: readonly ({ pageIndex: number } & PercentBox)[],
-  measure?: MeasureText,
-): Set<string> {
-  return new Set(findMatches(pages, finder, measure, 'core').filter((match) => isCovered(match, covers)).map((match) => match.id));
-}
+/** Whether `covers` hide all the words of a place. */
+export type HiddenBy = (place: Pick<FindMatch, 'id' | 'pageIndex' | 'start' | 'end'>, covers: readonly Cover[]) => boolean;
 
 /**
- * RED-17: the matches no box hides yet, each with its generous cover boxes.
- * Hidden is `coveredMatchIds`' call; a match only partly hidden is still
- * open.
+ * Judged on the letters' own extent (`core`), not on the taller box a place is covered with, so one drawn just as tall
+ * as the letters counts. Each place is measured once.
  */
+export function hiddenBy(pages: readonly SearchablePage[], measure?: MeasureText): HiddenBy {
+  const pageAt = new Map(pages.map((page) => [page.text.pageIndex, page]));
+  const known = new Map<string, PercentBox[]>();
+  const letters = ({ id, pageIndex, start, end }: Parameters<HiddenBy>[0]) => {
+    const page = pageAt.get(pageIndex);
+    const boxes = known.get(id) ?? (page ? matchBoxes(page.text, { start, end }, page.geometry, measure, 'core', page.glyphs) : []);
+    known.set(id, boxes);
+    return boxes;
+  };
+  return (place, covers) => {
+    const onPage = covers.filter(({ pageIndex }) => pageIndex === place.pageIndex).map(solidPart);
+    if (onPage.length === 0) return false;
+    const boxes = letters(place);
+    return boxes.length > 0 && boxes.every((box) => onPage.some((cover) => contains(cover, box)));
+  };
+}
+
+/** RED-17: the matches no box hides yet, each with its generous cover boxes. A match only partly hidden is still open. */
 export function uncoveredMatches(
   pages: readonly SearchablePage[],
   finder: Finder,
-  covers: readonly ({ pageIndex: number } & PercentBox)[],
+  covers: readonly Cover[],
   measure?: MeasureText,
 ): FindMatch[] {
-  const hidden = coveredMatchIds(pages, finder, covers, measure);
-  return findMatches(pages, finder, measure).filter((match) => !hidden.has(match.id));
+  const isHidden = hiddenBy(pages, measure);
+  return findMatches(pages, finder, measure).filter((match) => !isHidden(match, covers));
 }

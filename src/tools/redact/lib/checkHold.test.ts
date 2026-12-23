@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameOutWrong, coverStyleOf, deleteRepeats, fixPlan, holdLines, holdReasons, letGoIds, markOwners, pointAtLines, undecided } from './checkHold.ts';
+import { cameOutWrong, deleteRepeats, fixPlan, holdLines, holdReasons, letGoIds, markOwners, pointAtLines, undecided } from './checkHold.ts';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { buildPageText } from './find/pageText.ts';
@@ -168,20 +168,6 @@ describe('markOwners (PDK-179: Fix it copies the person\'s own mark)', () => {
     const unread = mark('u', 'blackout', 0, 0, 50, 390, 405);
     expect(markOwners(pages, [deletion]).size).toBe(0);
     expect(markOwners([page(0, null)], [unread]).size).toBe(0);
-  });
-});
-
-describe('coverStyleOf (PDK-179)', () => {
-  const at = { id: 'x', pageIndex: 0, left: 1, top: 1, width: 1, height: 1 };
-  it.each([
-    ['a blur box', { ...at, type: 'blur', strength: 0.8 }, { type: 'blur', strength: 0.8 }],
-    ['a blur stroke, as a brushed blur box', { ...at, type: 'blurStroke', strength: 0.3, points: [], sizePt: 4 }, { type: 'blur', strength: 0.3, brushed: true }],
-    ['a brushed blur box', { ...at, type: 'blur', strength: 0.3, roundEnds: [0.1, 0] }, { type: 'blur', strength: 0.3, brushed: true }],
-    ['a blackout in its colour', { ...at, type: 'blackout', color: '#112233' }, { type: 'blackout', color: '#112233' }],
-    ['a whiteout following the page', { ...at, type: 'whiteout', color: '#fafafa', colorMode: 'auto' }, { type: 'whiteout', color: '#fafafa', colorMode: 'auto' }],
-    ['a whiteout stroke, as a brushed whiteout box', { ...at, type: 'whiteoutStroke', color: '#eeeeee', points: [], sizePt: 4 }, { type: 'whiteout', color: '#eeeeee', brushed: true }],
-  ] as const)('copies %s', (_label, mark, style) => {
-    expect(coverStyleOf(mark as never)).toEqual(style);
   });
 });
 

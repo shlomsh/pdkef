@@ -71,7 +71,7 @@ function whereText({ places, ownId }: PlacesNoteInput, open: WalkedPlaces['place
 }
 
 function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessages): PlacesNoteView | null {
-  const { places, ownId, coveredIds, walk, canUndo, tool, alone } = input;
+  const { places, ownId, coveredIds, skippedIds, walk, canUndo, tool, alone } = input;
   const m = messages.places;
   const done = alone ? m.deleted : m.covered;
   const index = places.findIndex((place) => place.id === currentId);
@@ -97,7 +97,7 @@ function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessage
     };
   }
   if (coveredIds.has(currentId)) return { text: formatMessage(done.position, { n: index + 1, total }), actions: [next, ...here] };
-  if (walk.skipped.includes(currentId)) return { text: formatMessage(m.positionSkipped, { n: index + 1, total }), actions: [cover, { id: 'next', label: m.next }] };
+  if (skippedIds.has(currentId)) return { text: formatMessage(m.positionSkipped, { n: index + 1, total }), actions: [cover, { id: 'next', label: m.next }] };
   return {
     text: formatMessage(alone && !alone.has(currentId) ? m.positionInLine : m.position, { n: index + 1, total }),
     actions: [

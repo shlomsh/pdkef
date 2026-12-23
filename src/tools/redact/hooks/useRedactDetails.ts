@@ -5,16 +5,11 @@ import type { PlaceHistoryEntry } from '#editor/model/actionHistory.ts';
 import { checkBoxesFromElements } from '../lib/check/checkBoxes.ts';
 import { removedMessage } from '../lib/check/checkCopy.ts';
 import { deletedTerms } from '../lib/check/deletedTerms.ts';
-import { uncoveredMatches } from '../lib/find/findMatches.ts';
-import type { CheckTerm, SavedPlace } from '../lib/check/types.ts';
+import type { SavedPlace } from '../lib/check/types.ts';
 import type { CheckGate } from '../lib/checkGate.ts';
-import { cameOutWrong, coverStyleOf, deleteRepeats, fixPlan, holdReasons, markOwners, type CoverStyle, type Uncounted } from '../lib/checkHold.ts';
+import { cameOutWrong, holdReasons, type Uncounted } from '../lib/checkHold.ts';
+import { planFix } from '../lib/planFix.ts';
 import type { UseDeleteToolResult } from './useDeleteTool.ts';
-import type { SearchablePage } from '../lib/find/findMatches.ts';
-import type { MeasureText } from '../lib/find/matchBoxes.ts';
-import type { CheckOutcome } from '../lib/check/runCheck.ts';
-import type { RedactElement } from '../lib/redactElements.ts';
-import type { FindMatch } from '../lib/find/types.ts';
 import { describeDetails } from '../lib/details/describeDetails.ts';
 import type { DetailEdits } from '../lib/detailEdits.js';
 import { selectRemovedPlaces, type HeldAction, type RedactAction, type RedactState, type SavedExport } from '../state/redactState.ts';
@@ -22,42 +17,6 @@ import { useDocumentDetails } from './details/useDocumentDetails.ts';
 import useSavedFileCheck, { traceLocale } from './useSavedFileCheck.ts';
 import type { ExportOverrides } from './useRedactExport.ts';
 import type { RedactFind } from './useRedactFind.ts';
-
-/** PDK-179: the person's own cover for a phrase (Blur, Blackout or Whiteout), or none for the find bar's. */
-function ownCoverFor(original: SearchablePage[], elements: readonly RedactElement[]) {
-  const owners = markOwners(original, elements);
-  return (term: CheckTerm) => {
-    const owner = owners.get(term.label);
-    return owner ? coverStyleOf(owner) ?? undefined : undefined;
-  };
-}
-
-/**
- * PDK-179: Fix it, worked out from the check of the copy: a box over each word on its page, in the person's own cover
- * for that phrase, and each place taken out.
- */
-function planFixOf(outcome: CheckOutcome, detailsSurvived: number, elements: readonly RedactElement[], measure: MeasureText | undefined, deleteTool: FixDeleteTool) {
-  const plan = fixPlan(outcome, detailsSurvived);
-  const { original } = outcome.context;
-  const coverFor = ownCoverFor(original, elements);
-  const checkBoxes = checkBoxesFromElements(elements);
-  // A Delete repeat is deleted the same way where the file stores it as its own piece; the rest is pointed at.
-  const { pieces, pointAt, boxed } = deleteRepeats(plan.cover, deleteTool.deletableObjects, deleteTool.markedForDeletionIds);
-  const styles = new Map<FindMatch, CoverStyle | undefined>();
-  for (const { term, pageIndex } of boxed) {
-    const style = coverFor(term);
-    for (const match of uncoveredMatches(original.filter((page) => page.text.pageIndex === pageIndex), term.finder, checkBoxes, measure)) styles.set(match, style);
-  }
-  const matches = [...styles.keys()];
-  const answered = plan.complete && matches.length >= boxed.length;
-  return {
-    matches, styleOf: (match: FindMatch) => styles.get(match), places: plan.places, pieces, pointAt,
-    /** Part of what was found is something no box, removal or deletion answers (a box not solid, a page of the wrong shape, a detail left). */
-    otherGaps: !answered,
-  };
-}
-
-type FixDeleteTool = Pick<UseDeleteToolResult, 'deletableObjects' | 'markedForDeletionIds' | 'markObjects'>;
 
 /**
  * What the file says about itself (RED-59) with the sheet that edits it, the check
@@ -71,7 +30,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   fileBytes: ArrayBuffer | null;
   findKit: RedactFind;
   /** PDK-179: Fix it deletes a Delete repeat the way the person did. */
-  deleteTool: FixDeleteTool;
+  deleteTool: Pick<UseDeleteToolResult, 'deletableObjects' | 'markedForDeletionIds' | 'markObjects'>;
   /** PDK-186: the places in plain sight that had no question before the copy was made (usePlacesLeft.ts). */
   uncounted: Uncounted;
   handleSavePdf: (mode: 'download' | 'share', overrides?: ExportOverrides) => Promise<boolean>;
@@ -144,10 +103,12 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
 
   const check = savedCheck.state;
   const survived = savedCheck.detailsSurvived.length;
-  const planFix = () => (check.status === 'done' ? planFixOf(check.outcome, survived, elements, find.measure, deleteTool) : null);
+  const plannedFix = () => (check.status === 'done' ? planFix({
+    outcome: check.outcome, detailsSurvived: survived, elements, skipped: state.skippedPlaces, file: deleteTool.deletableObjects, deletedIds: deleteTool.markedForDeletionIds,
+  }) : null);
   /** Does the plan as one edit, then makes and checks the file again; the export that was held delivers the result. */
   const fixHeld = (heldAs: HeldAction): Promise<SavedExport | null> => {
-    const plan = planFix();
+    const plan = plannedFix();
     if (!plan || (plan.matches.length === 0 && plan.places.length === 0 && plan.pieces.length === 0)) return Promise.resolve(null);
     return afterEdit(() => {
       redactMatches(plan.matches, plan.styleOf);
@@ -160,7 +121,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   const heldCopy = () => {
     const { held } = state.finish;
     if (held === null || check.status !== 'done') return null;
-    const { matches, places, pieces, otherGaps, pointAt } = planFix()!;
+    const { matches, places, pieces, otherGaps, pointAt } = plannedFix()!;
     return {
       action: held, outcome: check.outcome, survived: savedCheck.detailsSurvived,
       /** The copy itself came out wrong: a warning (RedactHold), where words left somewhere are a question (useSaveAsk). */
