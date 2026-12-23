@@ -524,13 +524,28 @@
    scrolls up by however much no longer fits. */
 .chat-thread {
   --arrive: min(1, var(--p-sent, 1) * 1.6);
+  --thread-pad: 14px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding-block: 14px 12px;
+  padding-block: var(--thread-pad) 12px;
   padding-inline: 14px;
   transform: translateY(calc(var(--arrive) * min(0px, 100cqh - 100%)));
 }
+
+/* The message and the blank slip are whole before the thread scrolls: the
+   drawing gives up height when the screen is short. */
+.chat-first,
+.chat-first .paper {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat-first { gap: 10px; max-height: calc(100cqh - var(--thread-pad)); }
+.chat-first .bubble-file,
+.chat-first .paper,
+.chat-first .paper-art { flex: 0 1 auto; min-height: 0; }
 
 .bubble {
   box-sizing: border-box;
@@ -671,6 +686,8 @@
 .paper-sign-fill { fill: var(--color-primary); stroke: none; }
 .paper-bar { fill: var(--color-text); stroke: none; }
 :global(html[dir="rtl"]) .paper-art { transform: scaleX(-1); }
+/* A check mark reads the same way in either direction. */
+:global(html[dir="rtl"]) .paper-tick { transform: translateX(8px) scaleX(-1); }
 /* The page is mirrored for Hebrew; the pen is not. */
 :global(html[dir="rtl"]) .paper-sign { transform: translate(196px, 86px) scale(-0.62, 0.62); }
 
@@ -697,11 +714,11 @@
   overflow: hidden;
 }
 
-/* The slack between a page's parts is shared out, so nothing is cut off and
-   nothing is left half empty. */
+/* The slack between a page's parts is shared out, so nothing is left half
+   empty. It never shrinks, so a page too tall runs off its foot instead of
+   printing over the date. */
 .doc-main {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1422,11 +1439,15 @@
   margin-block-start: 14px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
 }
+
+/* The drawing gives up height before the reply runs out of room. */
+.reply-card .paper-art { max-height: max(0px, 100cqh - 100px); }
 
 .reply-stack {
   flex: none;
+  /* An auto margin, so a reply too tall runs down, never over the question. */
+  margin-block-start: auto;
   display: flex;
   flex-direction: column;
   transform: translateY(calc(var(--gone) * min(0px, 100% - 100cqh)));
@@ -1700,7 +1721,7 @@
   .reply-room { margin-block-start: 6px; }
   .reply-card { max-width: 230px; padding: 6px; }
   .reply-text { margin-block-end: 4px; font-size: 0.74rem; }
-  .reply-card .paper-art { max-height: 52px; }
+  .reply-card .paper-art { max-height: min(52px, max(0px, 100cqh - 96px)); }
   .reply-foot { padding-block-start: 4px; }
 }
 
@@ -1727,7 +1748,8 @@
 
   .bubble { padding-block: 5px; }
   .bubble-file { width: 190px; padding: 5px; }
-  .chat-thread { gap: 6px; padding-block: 6px; }
+  .chat-thread { --thread-pad: 6px; gap: 6px; padding-block-end: 6px; }
+  .chat-first { gap: 6px; }
   .paper { padding: 5px 8px 4px; }
   .paper-heading { margin-block-end: 3px; }
   .paper-art { max-height: 56px; }
@@ -1747,7 +1769,7 @@
   .reply-room { margin-block-start: 6px; }
   .reply-card { max-width: 220px; padding: 6px; }
   .reply-text { margin-block-end: 4px; font-size: 0.72rem; }
-  .reply-card .paper-art { max-height: 44px; }
+  .reply-card .paper-art { max-height: min(44px, max(0px, 100cqh - 96px)); }
   .reply-foot { padding-block-start: 4px; }
   .send-btn { padding-block: 3px; font-size: 0.7rem; }
 }
@@ -1774,15 +1796,53 @@
   }
 }
 
+/* Two narrow columns (a small tablet or large phone sideways): the printed
+   sentences give their room. */
+@container demo-screen (max-height: 340px) and (min-width: 420px) and (max-width: 519px) {
+  .trip-sentence, .confirm-line { display: none; }
+  .doc-main { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .parent-fields { grid-row: 2 / -1; }
+}
+
 /* Short and narrow (a low desktop window): one column, so the printed "sign
    below" line, which the signature line's own label repeats, gives its room. */
 @container demo-screen (max-height: 340px) and (max-width: 419px) {
-  .confirm-line { display: none; }
+  .confirm-line, .trip-sentence, .doc-line-extra { display: none; }
   .layers { --u: 10px; }
   .blank-value { line-height: 1.05; }
   .checks { gap: 0; }
-  .sig { height: 12px; }
-  .trip-sentence { line-height: 1.15; }
+  .sig { height: 16px; }
   .doc-heading { font-size: 11px; }
-  .trip-sentence { line-height: 1.25; }
+}
+
+/* A small phone held sideways: show less, never smaller. The printed sentences
+   and the plain bill lines go, and the chat and reply lay their drawing beside
+   the file. */
+@container demo-screen (max-height: 180px) {
+  .doc-heading, .trip-sentence, .confirm-line, .composer, .paper-heading, .doc-line-extra { display: none; }
+  .bill-body { grid-template-rows: repeat(4, minmax(max-content, 1fr)); }
+  .doc-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+  .parent-fields { grid-row: 1 / -1; }
+  .blank-value { line-height: 1.05; }
+  .doc-body { padding-block: 0 2px; }
+
+  .chat-thread { --thread-pad: 4px; gap: 4px; }
+  .chat-first { gap: 4px; }
+  .bubble { padding-block: 3px; }
+  .bubble-file { flex-direction: row; align-items: center; gap: 8px; width: auto; max-width: 90%; padding: 3px 8px 3px 3px; }
+  .paper { flex: none; width: 58px; padding: 3px 5px; }
+  .file-row { padding-block: 0; }
+
+  .thread { padding-block: 4px; }
+  .reply-room { margin-block-start: 4px; }
+  .reply-stack { flex-direction: row; align-items: flex-end; justify-content: flex-end; gap: 8px; }
+  .reply-card { display: grid; grid-template-columns: 58px auto; align-items: center; column-gap: 6px; width: auto; max-width: 75%; padding: 4px; }
+  .reply-card .paper { grid-row: 1 / span 2; }
+  .reply-card .paper-art { max-height: 40px; }
+  .reply-text { grid-column: 2; margin: 0; }
+}
+
+/* The smallest: the screen's own title bar and the tool bar give their room. */
+@container demo-screen (max-height: 120px) {
+  .panel-head, .toolbar, .share-targets { display: none; }
 }

@@ -114,18 +114,20 @@ const signature = signatureFor(locale);
               <div class={styles['panel-head']}>{t.signChatHead}</div>
               <div class={styles.chat}>
                 <div class={styles['chat-thread']}>
-                  <div class={`${styles.bubble} ${styles['bubble-in']} ${styles['anim-msg']}`}>
-                    <p class={styles['bubble-text']}>{t.signChatMessage}</p>
-                  </div>
-                  <div class={`${styles.bubble} ${styles['bubble-in']} ${styles['bubble-file']} ${styles['anim-msg']}`}>
-                    <span class={styles['tap-ring']} aria-hidden="true"></span>
-                    <PaperSlip heading={t.signFormHeading} />
-                    <div class={styles['file-row']}>
-                      <PdfIcon />
-                      <span class={styles['file-meta']}>
-                        <span class={styles['file-name']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></span>
-                        <span class={styles['file-size']}>{t.signFileSize}</span>
-                      </span>
+                  <div class={styles['chat-first']}>
+                    <div class={`${styles.bubble} ${styles['bubble-in']} ${styles['anim-msg']}`}>
+                      <p class={styles['bubble-text']}>{t.signChatMessage}</p>
+                    </div>
+                    <div class={`${styles.bubble} ${styles['bubble-in']} ${styles['bubble-file']} ${styles['anim-msg']}`}>
+                      <span class={styles['tap-ring']} aria-hidden="true"></span>
+                      <PaperSlip heading={t.signFormHeading} />
+                      <div class={styles['file-row']}>
+                        <PdfIcon />
+                        <span class={styles['file-meta']}>
+                          <span class={styles['file-name']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></span>
+                          <span class={styles['file-size']}>{t.signFileSize}</span>
+                        </span>
+                      </div>
                     </div>
                   </div>
                   <div class={`${styles.bubble} ${styles['bubble-out']} ${styles['bubble-file']} ${styles['anim-reply']}`}>
@@ -376,7 +378,7 @@ const signature = signatureFor(locale);
               <div class={`${styles['doc-body']} ${styles['bill-body']}`}>
                 <div class={styles['doc-line']}><span>{t.blurBillAccountHolderLabel}</span><span>{t.blurBillAccountHolderValue}</span></div>
                 <div class={styles['doc-line']}><span>{t.blurBillServiceAddressLabel}</span><span>{t.blurBillServiceAddressValue}</span></div>
-                <div class={styles['doc-line']}><span>{t.blurBillPeriodLabel}</span><span>{t.blurBillPeriodValue}</span></div>
+                <div class={`${styles['doc-line']} ${styles['doc-line-extra']}`}><span>{t.blurBillPeriodLabel}</span><span>{t.blurBillPeriodValue}</span></div>
                 <div class={styles['doc-line']}>
                   <span>{t.blurBillCustomerIdLabel}</span>
                   <span class={styles['blur-value']}>{t.blurBillCustomerIdValue}</span>
@@ -388,7 +390,7 @@ const signature = signatureFor(locale);
                     <span class={styles['blackout-bar']} aria-hidden="true"></span>
                   </span>
                 </div>
-                <div class={styles['doc-line']}><span>{t.blurBillRatePlanLabel}</span><span>{t.blurBillRatePlanValue}</span></div>
+                <div class={`${styles['doc-line']} ${styles['doc-line-extra']}`}><span>{t.blurBillRatePlanLabel}</span><span>{t.blurBillRatePlanValue}</span></div>
                 <div class={styles['doc-line']}>
                   <span>{t.blurBillMeterSerialLabel}</span>
                   <span class={styles['redact-wrap']}>
@@ -396,9 +398,9 @@ const signature = signatureFor(locale);
                     <span class={styles['whiteout-bar']} aria-hidden="true"></span>
                   </span>
                 </div>
-                <div class={styles['doc-line']}><span>{t.blurBillMeterPriorLabel}</span><span>{t.blurBillMeterPriorValue}</span></div>
-                <div class={styles['doc-line']}><span>{t.blurBillMeterCurrentLabel}</span><span>{t.blurBillMeterCurrentValue}</span></div>
-                <div class={styles['doc-line']}><span>{t.blurBillUsageLabel}</span><span>{t.blurBillUsageValue}</span></div>
+                <div class={`${styles['doc-line']} ${styles['doc-line-extra']}`}><span>{t.blurBillMeterPriorLabel}</span><span>{t.blurBillMeterPriorValue}</span></div>
+                <div class={`${styles['doc-line']} ${styles['doc-line-extra']}`}><span>{t.blurBillMeterCurrentLabel}</span><span>{t.blurBillMeterCurrentValue}</span></div>
+                <div class={`${styles['doc-line']} ${styles['doc-line-extra']}`}><span>{t.blurBillUsageLabel}</span><span>{t.blurBillUsageValue}</span></div>
                 <div class={styles['doc-line']}>
                   <span class={styles['delete-row-text']}>{t.blurBillLateFeeLabel}</span>
                   <span class={styles['delete-row-text']}>{t.blurBillLateFeeValue}</span>

@@ -81,11 +81,12 @@ test('the demo is legible and overflow-free at 390px', async ({ page }) => {
   }
 });
 
-// Both documents and the reply end inside their phone, and the tool bar holds every
-// tool. The sizes are one for each way the screen compacts; Indonesian has the
-// longest names and the tallest bill.
+// Both documents and the reply end inside their phone, the tool bar holds every
+// tool, and the paper in the chat is whole before the thread scrolls. The sizes
+// are one for each way the screen compacts; Indonesian has the longest names and
+// the tallest bill.
 for (const [path, width, height] of [
-  ['/', 844, 390], ['/', 1280, 600], ['/', 360, 640], ['/', 390, 844], ['/id/', 1280, 720], ['/id/', 1512, 861],
+  ['/', 844, 390], ['/', 667, 375], ['/id/', 1024, 600], ['/id/', 1280, 720], ['/id/', 1512, 861],
 ]) {
   test(`${path} at ${width}x${height} cuts no document and no tool`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -103,6 +104,10 @@ for (const [path, width, height] of [
       const room = demo.querySelector('[class*="_reply-room_"]');
       const spill = room.getBoundingClientRect().top - room.firstElementChild.getBoundingClientRect().top;
       if (spill > 1) out.push(`reply over the question by ${Math.round(spill)}px`);
+      const chat = demo.querySelector('[class*="_chat_"]');
+      const paper = chat.querySelector('[class*="_bubble-file_"]').getBoundingClientRect().bottom;
+      const over = paper - chat.firstElementChild.getBoundingClientRect().top - chat.clientHeight;
+      if (over > 1) out.push(`paper in the chat cut by ${Math.round(over)}px`);
       const bars = [...demo.querySelectorAll('[class*="_toolbar_"]')];
       if (bars.length !== 2) out.push(`expected two tool bars, found ${bars.length}`);
       for (const bar of bars) {
