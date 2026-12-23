@@ -22,6 +22,8 @@ export interface PageSpec {
   blackouts?: PercentBox[];
   /** The sheet's colour, 0 to 1 each; white without one. */
   paper?: [number, number, number];
+  /** Coloured panels behind the text, 0 to 1 each. */
+  panels?: (PercentBox & { color: [number, number, number] })[];
   /** Text a reader cannot see: white on the white page, or shown with the invisible render mode. */
   unseen?: 'white' | 'invisible';
 }
@@ -40,6 +42,12 @@ export async function buildPdf(pages: PageSpec[], options: { title?: string; use
     const page = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     if (spec.unseen === 'invisible') page.pushOperators(setTextRenderingMode(TextRenderingMode.Invisible));
     if (spec.paper) page.drawRectangle({ x: 0, y: 0, width: PAGE_WIDTH, height: PAGE_HEIGHT, color: rgb(...spec.paper) });
+    for (const { left, top, width, height, color: fill } of spec.panels ?? []) {
+      page.drawRectangle({
+        x: (left / 100) * PAGE_WIDTH, y: PAGE_HEIGHT * (1 - (top + height) / 100),
+        width: (width / 100) * PAGE_WIDTH, height: (height / 100) * PAGE_HEIGHT, color: rgb(...fill),
+      });
+    }
     const color = spec.unseen === 'white' ? rgb(1, 1, 1) : rgb(0, 0, 0);
     (spec.lines ?? []).forEach((line, row) => page.drawText(line, { x: 20, y: 150 - row * 40, size: 20, font, color }));
     if (spec.glyphRun) page.drawText('A'.repeat(spec.glyphRun), { x: 0, y: -50, size: 1, font });

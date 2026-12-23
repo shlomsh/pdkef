@@ -24,7 +24,9 @@ const letter = await open([
 const plain = await open([{ lines: ['Dana Example'] }, { lines: ['Nothing here'] }]);
 const twice = await open([{ lines: ['Dana Example', 'Room 4', 'Dana Example'] }, { lines: ['For Dana Example only'] }]);
 const tinted = await open([{ lines: ['Dana Example'], paper: [1, 1, 0] }, { lines: ['', 'Dana Example'] }]);
-afterAll(() => Promise.all([letter, plain, twice, tinted].map(({ task }) => task.destroy())));
+// The name on white paper, and again on a tinted panel of the same page.
+const panel = await open([{ lines: ['Dana Example', 'Room 4', 'Dana Example'], panels: [{ left: 0, top: 55, width: 100, height: 40, color: [1, 0.8, 0.6] }] }]);
+afterAll(() => Promise.all([letter, plain, twice, tinted, panel].map(({ task }) => task.destroy())));
 
 describe('PDK-227: the note about the same words elsewhere', () => {
   let m: MountedRedactEditor;
@@ -129,6 +131,16 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     press('next');
     press('cover');
     expect(boxes()[1]).toMatchObject({ color: '#abcdef' });
+  });
+
+  it.each([['one', 'show', 'cover'], ['all', 'coverAll', null]] as const)('a Whiteout takes the colour behind each place, a tinted panel\'s too: %s', async (_how, first, second) => {
+    mount(panel);
+    await drawAndRead('whiteout', 0);
+    press(first);
+    if (second) press(second);
+    expect(boxes()).toHaveLength(2);
+    await vi.waitFor(async () => { await act(async () => {}); expect(boxes().map((box) => 'color' in box && box.color)).toEqual(['#ffffff', '#ffcc99']); });
+    for (const box of boxes()) expect(box).toMatchObject({ type: 'whiteout', colorMode: 'auto' });
   });
 
   it('the second click of a double one does not land on the button that took the first one\'s place', async () => {
