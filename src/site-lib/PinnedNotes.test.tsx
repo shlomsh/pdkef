@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { answerNetwork } from '../test/support/network.ts';
+import { setScreen } from '../test/support/screen.ts';
 import PinnedNotes from './PinnedNotes.tsx';
 import { notesOnBoards, notesToShow, type PinnedNote } from './pinnedNote';
 
@@ -313,6 +314,106 @@ describe('PinnedNotes: going through the notes', () => {
       act(() => render(null, container!));
       container!.remove();
     }
+  });
+});
+
+describe('PinnedNotes: a column slides in while someone looks (PDK-223)', () => {
+  const REST = 4000;
+  let sight: Element | null = null;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    setScreen({ reducedMotion: false });
+    // jsdom has no layout, so no element at a point either.
+    document.elementFromPoint = () => sight;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    sight = null;
+    delete (document as Partial<Document>).elementFromPoint;
+  });
+
+  /** A board of 27 with its strip in sight; `rest` passes that many rests, the strip arriving where it was sent. */
+  const watched = (sign = 1) => {
+    mount(Array.from({ length: 27 }, (_, i) => note('redact', `n${i}`)));
+    const list = container!.querySelector('ul')!;
+    let left = 0;
+    const goals: number[] = [];
+    list.style.padding = '0';
+    list.style.columnGap = '20px';
+    list.style.direction = sign < 0 ? 'rtl' : 'ltr';
+    Object.defineProperties(list, { clientWidth: { value: 700 }, scrollWidth: { value: 1400 }, scrollLeft: { get: () => left } });
+    Object.defineProperty(list.children[0]!, 'offsetWidth', { value: 214 });
+    Object.defineProperty(list.children[1]!, 'offsetWidth', { value: 214 });
+    list.scrollTo = ((to: ScrollToOptions) => { goals.push(to.left!); left = to.left!; }) as typeof list.scrollTo;
+    sight = list;
+    const rest = (times: number) => {
+      for (let i = 0; i < times; i++) {
+        act(() => { vi.advanceTimersByTime(REST); });
+        act(() => { list.dispatchEvent(new Event('scroll')); });
+      }
+    };
+    return { list, goals, rest, moveTo: (to: number) => { left = to; } };
+  };
+
+  it('slides on one column at a time, in either direction, and ends at the last', () => {
+    for (const sign of [1, -1]) {
+      const { goals, rest } = watched(sign);
+      rest(10);
+      expect(goals).toEqual([sign * 234, sign * 468, sign * 700]);
+      act(() => render(null, container!));
+      container!.remove();
+    }
+  });
+
+  it('waits until the board has been in sight for a whole rest, and while something covers it', () => {
+    const { list, goals, rest } = watched();
+    sight = document.body;
+    rest(5);
+    expect(goals).toEqual([]);
+    sight = list.children[4]!;
+    rest(1);
+    expect(goals).toEqual([]);
+    rest(1);
+    expect(goals).toEqual([234]);
+  });
+
+  it('waits while a pointer moves over the notes, a keyboard is on the board, or a note is open', () => {
+    const { list, goals, rest } = watched();
+    rest(1);
+    for (let i = 0; i < 4; i++) {
+      list.dispatchEvent(new Event('pointermove'));
+      rest(1);
+    }
+    expect(goals).toEqual([]);
+    const next = container!.querySelector<HTMLButtonElement>('button[aria-label="Next notes"]')!;
+    act(() => next.focus());
+    rest(3);
+    expect(goals).toEqual([]);
+    act(() => next.blur());
+    act(() => list.querySelector('button')!.click());
+    rest(3);
+    expect(goals).toEqual([]);
+    act(() => list.querySelector('button')!.click());
+    rest(2);
+    expect(goals).toEqual([234]);
+  });
+
+  it('ends for good once the person has moved the notes themselves', () => {
+    const { goals, rest, moveTo } = watched();
+    rest(2);
+    expect(goals).toEqual([234]);
+    moveTo(468);
+    rest(1);
+    moveTo(234);
+    rest(5);
+    expect(goals).toEqual([234]);
+  });
+
+  it('never moves for someone who asked for less motion', () => {
+    setScreen({ reducedMotion: true });
+    const { goals, rest } = watched();
+    rest(5);
+    expect(goals).toEqual([]);
   });
 });
 

@@ -199,6 +199,44 @@ function useStripAim(list: { current: HTMLUListElement | null }) {
   return { gone, headFor, arrive };
 }
 
+/** How long the notes rest before another column slides in. */
+const REST_MS = 4000;
+
+/** Whether the middle of the strip is on screen with nothing over it, such as the home page's next card. */
+const inSight = (list: Element) => {
+  const { left, top, width, height } = list.getBoundingClientRect();
+  return list.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+};
+
+/**
+ * While someone only looks at the board, `slideOn` brings the next column in after each rest, and returns how far
+ * from the start the strip is then heading. It waits for a pointer moving over the notes, a keyboard on the board
+ * and an open note. It ends for good at the last column, or once the person has moved the notes themselves.
+ */
+function useSlideOnward(list: { current: HTMLUListElement | null }, slideOn: (el: HTMLUListElement) => number) {
+  useEffect(() => {
+    const el = list.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let left = 0;
+    // In sight and left alone at the last look too, so the notes never move the moment they are reached.
+    let watched = false;
+    const busy = () => { watched = false; };
+    const timer = setInterval(() => {
+      const gone = Math.abs(el.scrollLeft);
+      // Within a tilt: scroll snapping rests on a turned paper's box, some pixels off its column.
+      if (Math.abs(gone - left) > 16 || stripEnds(gone, el.clientWidth, el.scrollWidth).end) return clearInterval(timer);
+      const free = !document.hidden && inSight(el) && !el.parentElement!.contains(document.activeElement) && !el.querySelector('[aria-expanded="true"]');
+      if (free && watched) left = slideOn(el);
+      watched = free;
+    }, REST_MS);
+    el.addEventListener('pointermove', busy, { passive: true });
+    return () => {
+      clearInterval(timer);
+      el.removeEventListener('pointermove', busy);
+    };
+  }, []);
+}
+
 /** The strip's room around the papers, and a column with its gap. */
 function stripSize(list: HTMLUListElement, column: HTMLElement) {
   const css = getComputedStyle(list);
@@ -263,6 +301,12 @@ function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en',
     const strip = { width: el.clientWidth - left - right + gap, pitch, max: el.scrollWidth - el.clientWidth };
     headFor(el, stripAim(gone(el), strip, onward));
   };
+  useSlideOnward(list, (el) => {
+    const { pitch } = stripSize(el, el.children[0] as HTMLElement);
+    const to = stripAim(gone(el), { width: pitch, pitch, max: el.scrollWidth - el.clientWidth }, 1);
+    headFor(el, to);
+    return to;
+  });
   if (notes.length === 0) return null;
   return (
     <>
