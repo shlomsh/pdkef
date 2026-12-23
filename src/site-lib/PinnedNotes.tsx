@@ -210,30 +210,51 @@ const inSight = (list: Element) => {
 
 /**
  * While someone only looks at the board, `slideOn` brings the next column in after each rest, and returns how far
- * from the start the strip is then heading. It waits for a pointer moving over the notes, a keyboard on the board
- * and an open note. It ends for good at the last column, or once the person has moved the notes themselves.
+ * from the start the strip is then heading. It waits for a pointer moving over the board, a finger or a keyboard on
+ * it, and an open note. It ends for good at the last column, or once the person has moved the notes themselves.
  */
 function useSlideOnward(list: { current: HTMLUListElement | null }, slideOn: (el: HTMLUListElement) => number) {
   useEffect(() => {
     const el = list.current;
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // The arrows and the notes.
+    const board = el.parentElement!;
     let left = 0;
+    // Our own scroll is under way, or the window has a new size: a strip that is elsewhere was not moved by them.
+    let settling = false;
     // In sight and left alone at the last look too, so the notes never move the moment they are reached.
     let watched = false;
-    const busy = () => { watched = false; };
+    let held = false;
+    // Within a tilt: scroll snapping rests on a turned paper's box, some pixels off its column.
+    const moved = () => Math.abs(Math.abs(el.scrollLeft) - left) > 16;
+    const over = new AbortController();
+    const on = (target: EventTarget, types: string[], does: () => void) => {
+      for (const type of types) target.addEventListener(type, does, { passive: true, signal: over.signal });
+    };
+    on(board, ['pointermove', 'pointerdown'], () => { watched = false; });
+    on(board, ['touchstart'], () => { held = true; });
+    on(board, ['touchend', 'touchcancel'], () => { held = watched = false; });
+    on(window, ['resize'], () => { settling = true; });
+    on(el, ['scroll'], () => {
+      if (!moved()) settling = false;
+      else if (!settling) over.abort();
+    });
     const timer = setInterval(() => {
-      const gone = Math.abs(el.scrollLeft);
-      // Within a tilt: scroll snapping rests on a turned paper's box, some pixels off its column.
-      if (Math.abs(gone - left) > 16 || stripEnds(gone, el.clientWidth, el.scrollWidth).end) return clearInterval(timer);
-      const free = !document.hidden && inSight(el) && !el.parentElement!.contains(document.activeElement) && !el.querySelector('[aria-expanded="true"]');
-      if (free && watched) left = slideOn(el);
+      if (stripEnds(el.scrollLeft, el.clientWidth, el.scrollWidth).end) return over.abort();
+      if (settling && moved()) {
+        left = Math.abs(el.scrollLeft);
+        watched = false;
+      }
+      settling = false;
+      const free = !held && !document.hidden && inSight(el) && !board.contains(document.activeElement) && !el.querySelector('[aria-expanded="true"]');
+      if (free && watched) {
+        left = slideOn(el);
+        settling = true;
+      }
       watched = free;
     }, REST_MS);
-    el.addEventListener('pointermove', busy, { passive: true });
-    return () => {
-      clearInterval(timer);
-      el.removeEventListener('pointermove', busy);
-    };
+    over.signal.addEventListener('abort', () => clearInterval(timer));
+    return () => over.abort();
   }, []);
 }
 

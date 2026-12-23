@@ -10,7 +10,7 @@ const TIMEOUT_MS = 5000;
 const none: readonly PinnedNote[] = [];
 
 /**
- * The notes a board shows: approved ones and recent votes, mixed (`notesMix.ts`).
+ * The notes the boards choose from: approved ones, then recent votes.
  * @testSeam
  */
 export async function loadNotes(

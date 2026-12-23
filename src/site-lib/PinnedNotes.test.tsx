@@ -346,13 +346,14 @@ describe('PinnedNotes: a column slides in while someone looks (PDK-223)', () => 
     Object.defineProperty(list.children[1]!, 'offsetWidth', { value: 214 });
     list.scrollTo = ((to: ScrollToOptions) => { goals.push(to.left!); left = to.left!; }) as typeof list.scrollTo;
     sight = list;
+    const scrolled = (to: number) => { left = to; act(() => { list.dispatchEvent(new Event('scroll')); }); };
     const rest = (times: number) => {
       for (let i = 0; i < times; i++) {
         act(() => { vi.advanceTimersByTime(REST); });
         act(() => { list.dispatchEvent(new Event('scroll')); });
       }
     };
-    return { list, goals, rest, moveTo: (to: number) => { left = to; } };
+    return { list, goals, rest, scrolled };
   };
 
   it('slides on one column at a time, in either direction, and ends at the last', () => {
@@ -381,7 +382,7 @@ describe('PinnedNotes: a column slides in while someone looks (PDK-223)', () => 
     const { list, goals, rest } = watched();
     rest(1);
     for (let i = 0; i < 4; i++) {
-      list.dispatchEvent(new Event('pointermove'));
+      list.dispatchEvent(new Event('pointermove', { bubbles: true }));
       rest(1);
     }
     expect(goals).toEqual([]);
@@ -398,15 +399,46 @@ describe('PinnedNotes: a column slides in while someone looks (PDK-223)', () => 
     expect(goals).toEqual([234]);
   });
 
-  it('ends for good once the person has moved the notes themselves', () => {
-    const { goals, rest, moveTo } = watched();
+  it('ends for good once the person moves the notes, even out and back between two looks', () => {
+    const { goals, rest, scrolled } = watched();
     rest(2);
     expect(goals).toEqual([234]);
-    moveTo(468);
-    rest(1);
-    moveTo(234);
+    scrolled(400);
+    scrolled(234);
     rest(5);
     expect(goals).toEqual([234]);
+  });
+
+  it('leaves an arrow just pressed alone', () => {
+    const { goals, rest } = watched();
+    rest(1);
+    const next = container!.querySelector<HTMLButtonElement>('button[aria-label="Next notes"]')!;
+    // Safari does not focus a pressed button, and the strip has hardly moved when the next look comes.
+    next.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    rest(1);
+    expect(goals).toEqual([]);
+  });
+
+  it('waits under a finger, however still, and for a rest after it lifts', () => {
+    const { list, goals, rest } = watched();
+    rest(1);
+    list.children[2]!.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    rest(4);
+    expect(goals).toEqual([]);
+    list.children[2]!.dispatchEvent(new Event('touchend', { bubbles: true }));
+    rest(1);
+    expect(goals).toEqual([]);
+    rest(1);
+    expect(goals).toEqual([234]);
+  });
+
+  it('goes on from where a new window size leaves the strip', () => {
+    const { goals, rest, scrolled } = watched();
+    rest(2);
+    act(() => { window.dispatchEvent(new Event('resize')); });
+    scrolled(190);
+    rest(2);
+    expect(goals).toEqual([234, 468]);
   });
 
   it('never moves for someone who asked for less motion', () => {
@@ -418,25 +450,28 @@ describe('PinnedNotes: a column slides in while someone looks (PDK-223)', () => 
 });
 
 describe('notesToShow', () => {
-  const all = [note('sign', 'a'), note('redact', 'b'), note('sign', 'c'), note('redact', 'd'), note('redact', 'e'), note('redact', 'f'), note('redact', 'g')];
+  const all = [note('sign', 'a'), note('redact', 'b'), note('sign', 'c'), note('redact', 'd'), note('redact', 'e')];
+  const said = (notes: readonly PinnedNote[]) => notes.map((n) => n.comment).sort();
   it('shows every tool\'s notes on a tool page while the filter is off', () => {
-    expect(notesToShow(all, 'sign' as never).map((n) => n.comment)).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    expect(said(notesToShow(all, 'sign' as never))).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
-  it('filters by tool and keeps order when the filter is on', () => {
-    expect(notesToShow(all, 'sign' as never, true).map((n) => n.comment)).toEqual(['a', 'c']);
+  it('filters by tool when the filter is on', () => {
+    expect(said(notesToShow(all, 'sign' as never, true))).toEqual(['a', 'c']);
   });
-  it('caps at 45, five screens of three by three, keeping the order', () => {
-    const many = Array.from({ length: 60 }, (_, i) => note('redact', `n${i}`));
-    expect(notesToShow(many, 'redact' as never, true)).toHaveLength(45);
-    expect(notesToShow(many, 'redact' as never)).toHaveLength(45);
-    expect(notesToShow(many).map((n) => n.comment)).toEqual(many.slice(0, 45).map((n) => n.comment));
+  it('is mixed, and at most 45: five screens of three by three', () => {
+    const votes = Array.from({ length: 60 }, (_, i) => ({ tool: 'redact', stars: 5, country: `A${String.fromCharCode(65 + (i % 26))}` }) as PinnedNote);
+    const shown = notesToShow([...votes, note('merge', 'Lovely')]);
+    expect(shown).toHaveLength(45);
+    expect(shown[0]!.comment).toBe('Lovely');
+    expect(notesToShow(votes, 'redact' as never, true)).toHaveLength(45);
   });
 });
 
 describe('notesOnBoards', () => {
   const many = Array.from({ length: 60 }, (_, i) => note(i < 55 ? 'redact' : 'merge', `n${i}`));
   it('is the notes some board shows, so the flag file carries no flag nobody sees', () => {
-    expect(notesOnBoards(many).map((n) => n.comment)).toEqual(many.slice(0, 45).map((n) => n.comment));
+    expect(new Set(notesOnBoards(many))).toEqual(new Set(notesToShow(many)));
+    expect(notesOnBoards(many)).toHaveLength(45);
   });
   it('is every tool\'s board together when boards are filtered', () => {
     expect(notesOnBoards(many, true)).toHaveLength(45 + 5);

@@ -2,6 +2,7 @@
 // (`notesAtBuild.ts`), shown by the island, written by `scripts/ratings-approve.mjs`. Words appear only after Shlomi
 // approved a comment a person agreed to show; anyone can post to the rating endpoint. Most ratings have no words,
 // so a recent vote is a note too (SEO-58): its tool, its stars and its place, none of it free text.
+import { mixNotes } from './notesMix.js';
 import { RATING_TOOLS, MAX_COMMENT_LENGTH, type RatingTool, type Stars, STARS } from '../lib/telemetry/ratingSchema.js';
 
 export interface PinnedNote {
@@ -66,13 +67,13 @@ function parseUndated(value: Record<string, unknown>): PinnedNote | null {
  */
 const FILTER_NOTES_BY_TOOL = false;
 
-/** The notes for that tool when filtering is on, otherwise all, in the order they arrive. */
+/** What a board shows, mixed: that tool's notes when filtering is on, otherwise any tool's. */
 export function notesToShow(
   notes: readonly PinnedNote[],
   tool?: RatingTool,
   filterByTool: boolean = FILTER_NOTES_BY_TOOL,
 ): readonly PinnedNote[] {
-  return (tool && filterByTool ? notes.filter((n) => n.tool === tool) : notes).slice(0, NOTES_PER_BOARD);
+  return mixNotes(tool && filterByTool ? notes.filter((n) => n.tool === tool) : notes, NOTES_PER_BOARD);
 }
 
 /** Every note some board shows: what the one flag file every board names has to carry (MEM-42). */

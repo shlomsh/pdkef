@@ -165,12 +165,6 @@ describe('ratingStore', () => {
       expect(notesFromResults({ result: [words] }, undefined, names)).toEqual([]);
     });
 
-    it('gives the board its notes mixed, not in the order they came', () => {
-      const words = JSON.stringify({ tool: 'sign', stars: 5, comment: 'Lovely', place: 'Haifa, Israel' });
-      const entries = [vote('sign', 'KE'), vote('redact', 'KE'), vote('merge', 'AU'), vote('merge', 'JO'), vote('merge', 'DE')];
-      const notes = notesFromResults({ result: [words] }, { result: entries }, names);
-      expect(notes.slice(0, 4).map((n) => n.comment ?? n.tool)).toEqual(['Lovely', 'merge', 'redact', 'merge']);
-    });
   });
   describe('vote keys (PDK-143)', () => {
     const KEY = 'a'.repeat(32);

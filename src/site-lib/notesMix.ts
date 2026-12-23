@@ -21,19 +21,24 @@ function takeNext(from: PinnedNote[], screen: readonly PinnedNote[]): PinnedNote
 }
 
 /**
- * Every note, a screen of nine at a time: each screen shows as many countries and tools as it can, with the notes
- * in words spread along the whole strip and lying among the votes. The first screen has the most words.
+ * At most `most` notes, a screen of nine at a time: each screen shows as many countries and tools as it can, with
+ * the notes in words spread along the whole strip and lying among the votes. The first screen has the most words.
+ * A note in words is never left out for a vote.
  */
-export function mixNotes(notes: readonly PinnedNote[]): readonly PinnedNote[] {
-  const words = notes.filter((n) => n.comment).sort(newestFirst);
+export function mixNotes(notes: readonly PinnedNote[], most: number): readonly PinnedNote[] {
+  const words = notes.filter((n) => n.comment).sort(newestFirst).slice(0, most);
   const votes = notes.filter((n) => !n.comment).sort(newestFirst);
+  const total = Math.min(most, words.length + votes.length);
   const mixed: PinnedNote[] = [];
-  while (words.length + votes.length > 0) {
-    const size = Math.min(IN_VIEW, words.length + votes.length);
-    const screensLeft = Math.ceil((words.length + votes.length) / IN_VIEW);
-    const share = mixed.length === 0 ? WORDS_FIRST : Math.ceil(words.length / screensLeft);
-    // Votes that run out leave their places to words, and words that run out to votes.
-    const wordCount = Math.min(words.length, Math.max(share, size - votes.length));
+  while (mixed.length < total) {
+    const left = total - mixed.length;
+    const size = Math.min(IN_VIEW, left);
+    // The first screen has a country's words once: votes from elsewhere come before its second note.
+    const share = mixed.length === 0
+      ? Math.min(WORDS_FIRST, new Set(words.map((n) => n.country)).size)
+      : Math.ceil(words.length / Math.ceil(left / IN_VIEW));
+    // More than its share where votes run out, or where the screens to come could not hold the rest.
+    const wordCount = Math.min(words.length, size, Math.max(share, size - votes.length, words.length - (left - size)));
     const picked: PinnedNote[] = [];
     const take = (from: PinnedNote[], count: number) => Array.from({ length: count }, () => {
       const note = takeNext(from, picked)!;

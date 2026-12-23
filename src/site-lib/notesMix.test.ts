@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { mixNotes } from './notesMix';
+import { mixNotes as mix } from './notesMix';
 import { IN_VIEW } from './notesStrip';
 import type { PinnedNote } from './pinnedNote';
 
+const mixNotes = (notes: readonly PinnedNote[], most = 100) => mix(notes, most);
 const vote = (tool: string, country: string, day = '2026-12-10') => ({ tool, stars: 5, country, day }) as PinnedNote;
 const words = (tool: string, country: string, day = '2026-12-10') =>
   ({ tool, stars: 5, comment: `${country} ${day}`, place: country, country, day }) as PinnedNote;
@@ -31,6 +32,27 @@ describe('mixNotes', () => {
     ];
     const first = mixNotes(all).slice(0, IN_VIEW).map((n) => n.country);
     expect(new Set(first).size).toBe(IN_VIEW);
+  });
+
+  it('has fewer words on the first screen rather than one country twice', () => {
+    const all = [...['IL', 'IL', 'IL', 'IL', 'US', 'AE', 'KE'].map((c) => words('redact', c)), ...COUNTRIES.map((c) => vote('redact', c))];
+    const first = mixNotes(all).slice(0, IN_VIEW);
+    expect(new Set(first.map((n) => n.country)).size).toBe(IN_VIEW);
+    expect(worded(first)).toBe(4);
+  });
+
+  it('never leaves a note in words out while a vote is on the board', () => {
+    for (const [inWords, inVotes] of [[30, 100], [30, 40], [15, 60], [45, 10], [10, 0], [1, 60], [7, 3], [44, 44]] as const) {
+      const all = [...Array.from({ length: inWords }, (_, i) => words('redact', COUNTRIES[i % 21]!)), ...Array.from({ length: inVotes }, (_, i) => vote('sign', COUNTRIES[i % 21]!))];
+      const board = mixNotes(all, 45);
+      expect([inWords, inVotes, board.length, worded(board)]).toEqual([inWords, inVotes, Math.min(45, inWords + inVotes), inWords]);
+      expect(new Set(board).size).toBe(board.length);
+    }
+  });
+
+  it('keeps a quiet tool on a board too small for every vote', () => {
+    const all = [...COUNTRIES.map((c) => vote('redact', c, '2026-12-22')), vote('split', 'AT', '2026-01-02')];
+    expect(mixNotes(all, 9).map((n) => n.tool)).toContain('split');
   });
 
   it('gives the first screen the tools a busy one would crowd out', () => {

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 // A build reads the pinned notes from the store only when it has the token, so CI builds a board with the
-// stars alone while production builds one with 27 papers, far taller. The home card must fit the laptop
+// stars alone while production builds one with up to 45 papers, far taller. The home card must fit the laptop
 // band either way, so this gives the board papers of its own: the island's props are rewritten in the page's
 // HTML, the same data the build would have baked in.
 

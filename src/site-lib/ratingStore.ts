@@ -3,7 +3,6 @@
 // `rating:<tool>`, a count per star value, never given an expiry. Only the day's cap total expires.
 import type { RatingChangeEvent, RatingCommentEvent, RatingEvent } from '../lib/telemetry/ratingSchema.js';
 import type { Command } from './errorReportStore.js';
-import { mixNotes } from './notesMix.js';
 import { NOTES_KEY, NOTES_MAX, parseNote, type PinnedNote } from './pinnedNote.js';
 
 /** Ratings counted per UTC day, apart from the other caps. A rating costs 1 command (2 on the day's first). */
@@ -198,7 +197,7 @@ function voteNotes(reply: { result?: unknown } | undefined, regionName: RegionNa
   return notes;
 }
 
-/** The approved notes and the recent votes, in the order the board shows them. Invalid rows are dropped. */
+/** Approved notes, newest first, then recent votes, newest first. Invalid rows are dropped. */
 export function notesFromResults(
   approved: { result?: unknown } | undefined,
   entries: { result?: unknown } | undefined,
@@ -218,5 +217,5 @@ export function notesFromResults(
   const shown = words.slice(-NOTES_MAX).reverse();
   // A person whose words are pinned is not pinned again by their vote.
   const taken = shown.map((n) => `${n.tool}:${n.country}`);
-  return mixNotes([...shown, ...voteNotes(entries, regionName, taken)]);
+  return [...shown, ...voteNotes(entries, regionName, taken)];
 }

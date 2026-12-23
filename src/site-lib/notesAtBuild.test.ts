@@ -55,14 +55,14 @@ describe('loadNotes', () => {
     expect((await loadNotes(env)).map((n) => n.comment)).toEqual(['ok']);
   });
 
-  it('keeps every written note it reads, mixed with the votes', async () => {
+  it('keeps every written note it reads, newest first, then the votes', async () => {
     const written = Array.from({ length: 11 }, (_, i) => note(`n${i}`));
     const vote = (i: number) => JSON.stringify({ tool: 'merge', stars: 5, country: `A${String.fromCharCode(65 + i)}` });
     store(ok([{ result: written }, { result: Array.from({ length: 26 }, (_, i) => vote(i)) }]));
     const notes = await loadNotes(env);
     expect(notes).toHaveLength(37);
-    expect(notes.flatMap((n) => n.comment ?? [])).toEqual(Array.from({ length: 11 }, (_, i) => `n${10 - i}`));
-    expect(notes.slice(0, 9).some((n) => n.comment === undefined)).toBe(true);
+    expect(notes.slice(0, 11).map((n) => n.comment)).toEqual(Array.from({ length: 11 }, (_, i) => `n${10 - i}`));
+    expect(notes[11]!.country).toBe('AZ');
   });
 
   it('never shows words that were not approved, however much room the board has', async () => {
