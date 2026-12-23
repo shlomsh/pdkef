@@ -26,10 +26,7 @@ const value = [44, 50, 58, 40];
       <g>
         <g class={styles['paper-ink']}>{rows.map(i => <path d={`M69 ${27 + i * 11}h${value[i]}`}></path>)}</g>
         <g class={styles['paper-tick']}><path d="M2.4 73.2l1.6 1.7 3.4-4.4M2.4 84.2l1.6 1.7 3.4-4.4"></path></g>
-        <g class={styles['paper-sign']}>
-          <path d={signature.stroke}></path>
-          {signature.fill && <path class={styles['paper-sign-fill']} d={signature.fill}></path>}
-        </g>
+        <g class={styles['paper-sign']}>{signature.lines.map((line) => <path d={line}></path>)}</g>
       </g>
     )}
   </svg>

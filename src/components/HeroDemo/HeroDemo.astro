@@ -216,9 +216,8 @@ const signature = signatureFor(locale);
                   <p class={styles['confirm-line']}>{t.signConfirmLine}</p>
                   <div class={styles['sig-line']}>
                     <span class={styles['sig-label']}>{t.signSigLabel}</span>
-                    <svg class={styles.sig} viewBox={signature.viewBox} preserveAspectRatio={isRtl ? 'xMaxYMax meet' : 'xMinYMax meet'} focusable="false">
-                      <path class={signature.fill ? styles['sig-tail'] : styles['sig-stroke']} pathLength="1" d={signature.stroke}></path>
-                      {signature.fill && <path class={styles['sig-fill']} d={signature.fill}></path>}
+                    <svg class:list={[styles.sig, signature.lines.length > 1 && styles['sig-letters']]} viewBox={signature.viewBox} preserveAspectRatio={isRtl ? 'xMaxYMax meet' : 'xMinYMax meet'} focusable="false">
+                      {signature.lines.map((line) => <path pathLength="1" d={line}></path>)}
                     </svg>
                   </div>
                 </div>

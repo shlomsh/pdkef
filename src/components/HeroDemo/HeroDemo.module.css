@@ -685,13 +685,12 @@
 .paper-ink { stroke: var(--color-text); stroke-width: 3; }
 .paper-tick { stroke: var(--color-success); stroke-width: 1.6; }
 .paper-sign { stroke: var(--color-primary); stroke-width: 3; transform: translate(56px, 86px) scale(0.62); }
-.paper-sign-fill { fill: var(--color-primary); stroke: none; }
 .paper-bar { fill: var(--color-text); stroke: none; }
 :global(html[dir="rtl"]) .paper-art { transform: scaleX(-1); }
 /* A check mark reads the same way in either direction. */
 :global(html[dir="rtl"]) .paper-tick { transform: translateX(8px) scaleX(-1); }
 /* The page is mirrored for Hebrew; the pen is not. */
-:global(html[dir="rtl"]) .paper-sign { transform: translate(196px, 86px) scale(-0.62, 0.62); }
+:global(html[dir="rtl"]) .paper-sign { transform: translate(184px, 89px) scale(-0.55, 0.55); }
 
 .composer {
   flex: none;
@@ -948,26 +947,28 @@
 
 /* The gap is longer than the line and the start sits past it, so no round cap
    shows as a dot before the pen touches. */
-.sig-stroke,
-.sig-tail {
+.sig path {
+  --written: var(--p-sign, 1);
   fill: none;
   stroke: var(--color-primary);
   stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 1 1.2;
-  stroke-dashoffset: calc(1.04 - var(--p-sign, 1) * 1.04);
+  stroke-dashoffset: calc(1.04 - clamp(0, var(--written), 1) * 1.04);
 }
 
-/* Outlined lettering (Hebrew) is wiped in from the right, then its tail drawn. */
-.sig-tail {
-  stroke-dashoffset: calc(1.04 - clamp(0, var(--p-sign, 1) * 2 - 1, 1) * 1.04);
-}
-
-.sig-fill {
-  fill: var(--color-primary);
-  clip-path: inset(0 0 0 calc(100% - min(1, var(--p-sign, 1) * 2) * 100%));
-}
+/* Hebrew letters are not joined: eight strokes take a turn each, and the last,
+   which runs back under the name, takes four. */
+.sig-letters path { --written: calc(var(--p-sign, 1) * 12 - var(--turn, 0)); }
+.sig-letters path:nth-child(2) { --turn: 1; }
+.sig-letters path:nth-child(3) { --turn: 2; }
+.sig-letters path:nth-child(4) { --turn: 3; }
+.sig-letters path:nth-child(5) { --turn: 4; }
+.sig-letters path:nth-child(6) { --turn: 5; }
+.sig-letters path:nth-child(7) { --turn: 6; }
+.sig-letters path:nth-child(8) { --turn: 7; }
+.sig-letters path:nth-child(9) { --written: calc(var(--p-sign, 1) * 3 - 2); }
 
 .date-line {
   flex: none;
