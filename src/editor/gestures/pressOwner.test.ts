@@ -48,6 +48,14 @@ describe('neighbourUnderPress', () => {
     expect(owner(170, 97, box(100, 84, 140, 16))).toBeNull();
   });
 
+  // Redact sets a small box's dots just outside it, where the next line's box is.
+  it('gives a press on a handle that stands clear of its element to the neighbour it sits over', () => {
+    const clear = [box(166, 114, 8, 8)];
+    const press = (rects: PressRect[]) => neighbourUnderPress({ point: { x: 170, y: 118 }, own, handles: clear, neighbours: rects.map((rect) => ({ rect })) });
+    expect(press([box(100, 113, 140, 8)])).not.toBeNull();
+    expect(press([])).toBeNull();
+  });
+
   it('gives a press where two neighbours overlap to the topmost', () => {
     expect(owner(170, 85, box(100, 74, 140, 16), box(100, 70, 140, 20))).toBe(0);
   });

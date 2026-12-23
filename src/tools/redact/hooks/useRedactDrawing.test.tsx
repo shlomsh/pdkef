@@ -3,6 +3,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import useRedactDrawing from './useRedactDrawing.ts';
 import type { RedactState } from '../state/redactState.ts';
+import styles from '../PdfRedactTool.module.css';
 
 // Native scrolling has to be cancelled by the page's own touchmove, and
 // Chrome ignores preventDefault() from a passive listener, so both halves of
@@ -54,6 +55,24 @@ describe('useRedactDrawing - touch drag-draw', () => {
     window.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [] }));
 
     expect(move.defaultPrevented).toBe(true);
+  });
+
+  it('starts a box beside one that is there, though the browser gives it a press that only came close', () => {
+    const page = document.createElement('div');
+    page.innerHTML = `<div class="${styles['redact-box']}"></div>`;
+    const box = page.firstElementChild as HTMLElement;
+    box.getBoundingClientRect = () => ({ left: 50, top: 50, width: 100, height: 10, right: 150, bottom: 60, x: 50, y: 50 } as DOMRect);
+    const draws = (y: number) => {
+      const start = new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [touchAt(box, 60, y)] as never });
+      page.addEventListener('touchstart', (event) => handlePointerDown(event as never, 0), { once: true });
+      box.dispatchEvent(start);
+      window.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [] }));
+      return start.defaultPrevented;
+    };
+    expect(draws(65)).toBe(true);
+    expect(draws(55)).toBe(false);
+    box.toggleAttribute('data-selected', true);
+    expect(draws(65), 'the dots around a selected box').toBe(false);
   });
 
   it('registers the touchmove listener as non-passive, or the browser would ignore that cancel', () => {
