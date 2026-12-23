@@ -23,8 +23,8 @@ export interface PinnedNote {
 export const NOTES_KEY = 'rating:notes';
 /** How many approved notes are read, newest first. */
 export const NOTES_MAX = 30;
-/** What a board shows, three boards of three by three, and so the most one tool need carry. */
-export const NOTES_PER_BOARD = 27;
+/** The most a board shows: five screens of three by three. */
+export const NOTES_PER_BOARD = 45;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_PLACE_LENGTH = 60;
 
@@ -66,7 +66,7 @@ function parseUndated(value: Record<string, unknown>): PinnedNote | null {
  */
 const FILTER_NOTES_BY_TOOL = false;
 
-/** The notes for that tool when filtering is on, otherwise all; they arrive newest first. */
+/** The notes for that tool when filtering is on, otherwise all, in the order they arrive. */
 export function notesToShow(
   notes: readonly PinnedNote[],
   tool?: RatingTool,

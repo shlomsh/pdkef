@@ -10,7 +10,7 @@ const TIMEOUT_MS = 5000;
 const none: readonly PinnedNote[] = [];
 
 /**
- * The notes a board shows: approved ones newest first, then recent votes, spread across the tools.
+ * The notes a board shows: approved ones and recent votes, mixed (`notesMix.ts`).
  * @testSeam
  */
 export async function loadNotes(

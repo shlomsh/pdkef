@@ -3,7 +3,8 @@
 // `rating:<tool>`, a count per star value, never given an expiry. Only the day's cap total expires.
 import type { RatingChangeEvent, RatingCommentEvent, RatingEvent } from '../lib/telemetry/ratingSchema.js';
 import type { Command } from './errorReportStore.js';
-import { NOTES_KEY, NOTES_MAX, NOTES_PER_BOARD, parseNote, type PinnedNote } from './pinnedNote.js';
+import { mixNotes } from './notesMix.js';
+import { NOTES_KEY, NOTES_MAX, parseNote, type PinnedNote } from './pinnedNote.js';
 
 /** Ratings counted per UTC day, apart from the other caps. A rating costs 1 command (2 on the day's first). */
 export const RATING_DAILY_CAP = 300;
@@ -197,21 +198,7 @@ function voteNotes(reply: { result?: unknown } | undefined, regionName: RegionNa
   return notes;
 }
 
-/** The first NOTES_PER_BOARD of each tool, words first, then one from each tool in turn, so no tool fills the board. */
-function spread(notes: readonly PinnedNote[]): readonly PinnedNote[] {
-  const seen = new Map<string, number>();
-  const ranked = notes.map((note) => {
-    const rank = seen.get(note.tool) ?? 0;
-    seen.set(note.tool, rank + 1);
-    return { note, rank };
-  });
-  return ranked
-    .filter(({ rank }) => rank < NOTES_PER_BOARD)
-    .sort((a, b) => Number(!a.note.comment) - Number(!b.note.comment) || a.rank - b.rank)
-    .map(({ note }) => note);
-}
-
-/** Approved notes, newest first, then recent votes, spread across the tools. Invalid rows are dropped. */
+/** The approved notes and the recent votes, in the order the board shows them. Invalid rows are dropped. */
 export function notesFromResults(
   approved: { result?: unknown } | undefined,
   entries: { result?: unknown } | undefined,
@@ -231,5 +218,5 @@ export function notesFromResults(
   const shown = words.slice(-NOTES_MAX).reverse();
   // A person whose words are pinned is not pinned again by their vote.
   const taken = shown.map((n) => `${n.tool}:${n.country}`);
-  return spread([...shown, ...voteNotes(entries, regionName, taken)]);
+  return mixNotes([...shown, ...voteNotes(entries, regionName, taken)]);
 }

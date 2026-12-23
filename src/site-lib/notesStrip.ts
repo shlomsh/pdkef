@@ -1,5 +1,8 @@
 // The arithmetic of the board's sideways strip of notes (PinnedNotes.tsx): pure, so it is tested without a layout.
 
+/** One wide screen of notes, three by three. With more, the board gets its arrows. */
+export const IN_VIEW = 9;
+
 /** Whether there is nothing more before or after what is in view. `scrollLeft` runs negative right to left. */
 export function stripEnds(scrollLeft: number, clientWidth: number, scrollWidth: number): { start: boolean; end: boolean } {
   const gone = Math.abs(scrollLeft);

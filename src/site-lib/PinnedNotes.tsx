@@ -7,7 +7,7 @@ import { toolLabel } from '#lib/app/toolIds.ts';
 import { noteDay } from '#lib/text/noteDay.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import type { PinnedNote } from './pinnedNote';
-import { openPlace, stripAim, stripEnds } from './notesStrip';
+import { IN_VIEW, openPlace, stripAim, stripEnds } from './notesStrip';
 import styles from './PinnedNotes.module.css';
 
 const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
@@ -35,7 +35,7 @@ const directionOf = (text: string) => {
 };
 
 interface Props {
-  /** Already the notes for this page's tool, newest first. */
+  /** Already the notes for this page's tool, mixed. */
   notes: readonly PinnedNote[];
   byLine: string;
   /** A note's button, closed and open. */
@@ -53,8 +53,6 @@ interface Props {
 
 type Side = ReturnType<typeof openPlace>['side'];
 
-/** More notes than one wide screen shows, three by three, and the board gets its arrows. */
-const IN_VIEW = 9;
 /** A comment longer than this opens two columns wide on a wide screen: one column would outgrow the strip. */
 const LONG_COMMENT = 240;
 

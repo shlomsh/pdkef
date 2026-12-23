@@ -141,13 +141,6 @@ describe('ratingStore', () => {
       expect(notes).toEqual([{ tool: 'merge', stars: 5, country: 'TW', day: '2026-11-06' }]);
     });
 
-    const countries = (n: number) => Array.from({ length: n }, (_, i) => `A${String.fromCharCode(65 + (i % 26))}`);
-
-    it('carries at most a full board of 27 per tool, however many votes there are', () => {
-      const entries = Array.from({ length: 40 }, (_, i) => vote('merge', `A${String.fromCharCode(65 + (i % 26))}`, i < 26 ? {} : { country: `B${String.fromCharCode(65 + i - 26)}` }));
-      expect(notesFromResults(undefined, { result: entries }, names)).toHaveLength(27);
-    });
-
     it('dates an approved note by its comment when the note was approved without a day', () => {
       const words = JSON.stringify({ tool: 'redact', stars: 5, comment: 'Lovely', place: 'Jharkhand, India' });
       const entries = [vote('redact', 'IN', { comment: 'Lovely', day: '2026-11-11' })];
@@ -172,20 +165,11 @@ describe('ratingStore', () => {
       expect(notesFromResults({ result: [words] }, undefined, names)).toEqual([]);
     });
 
-    it('leaves a quiet tool its notes when another tool has every recent vote', () => {
-      const entries = [vote('redact', 'KE'), ...countries(26).map((c) => vote('merge', c))];
-      expect(notesFromResults(undefined, { result: entries }, names).filter((n) => n.tool === 'redact')).toHaveLength(1);
-    });
-
-    it('opens with one note from each tool, so a busy tool does not fill the first four', () => {
-      const entries = [vote('sign', 'KE'), vote('redact', 'KE'), ...countries(5).map((c) => vote('merge', c))];
-      expect(notesFromResults(undefined, { result: entries }, names).slice(0, 3).map((n) => n.tool)).toEqual(['merge', 'redact', 'sign']);
-    });
-
-    it('puts every note with words ahead of the votes', () => {
+    it('gives the board its notes mixed, not in the order they came', () => {
       const words = JSON.stringify({ tool: 'sign', stars: 5, comment: 'Lovely', place: 'Haifa, Israel' });
-      const notes = notesFromResults({ result: [words] }, { result: [vote('merge', 'KE'), vote('redact', 'AU')] }, names);
-      expect(notes[0]!.comment).toBe('Lovely');
+      const entries = [vote('sign', 'KE'), vote('redact', 'KE'), vote('merge', 'AU'), vote('merge', 'JO'), vote('merge', 'DE')];
+      const notes = notesFromResults({ result: [words] }, { result: entries }, names);
+      expect(notes.slice(0, 4).map((n) => n.comment ?? n.tool)).toEqual(['Lovely', 'merge', 'redact', 'merge']);
     });
   });
   describe('vote keys (PDK-143)', () => {

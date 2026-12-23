@@ -324,20 +324,20 @@ describe('notesToShow', () => {
   it('filters by tool and keeps order when the filter is on', () => {
     expect(notesToShow(all, 'sign' as never, true).map((n) => n.comment)).toEqual(['a', 'c']);
   });
-  it('caps at 27, three boards of three by three, keeping the order', () => {
-    const many = Array.from({ length: 40 }, (_, i) => note('redact', `n${i}`));
-    expect(notesToShow(many, 'redact' as never, true)).toHaveLength(27);
-    expect(notesToShow(many, 'redact' as never)).toHaveLength(27);
-    expect(notesToShow(many).map((n) => n.comment)).toEqual(many.slice(0, 27).map((n) => n.comment));
+  it('caps at 45, five screens of three by three, keeping the order', () => {
+    const many = Array.from({ length: 60 }, (_, i) => note('redact', `n${i}`));
+    expect(notesToShow(many, 'redact' as never, true)).toHaveLength(45);
+    expect(notesToShow(many, 'redact' as never)).toHaveLength(45);
+    expect(notesToShow(many).map((n) => n.comment)).toEqual(many.slice(0, 45).map((n) => n.comment));
   });
 });
 
 describe('notesOnBoards', () => {
-  const many = Array.from({ length: 40 }, (_, i) => note(i < 35 ? 'redact' : 'merge', `n${i}`));
+  const many = Array.from({ length: 60 }, (_, i) => note(i < 55 ? 'redact' : 'merge', `n${i}`));
   it('is the notes some board shows, so the flag file carries no flag nobody sees', () => {
-    expect(notesOnBoards(many).map((n) => n.comment)).toEqual(many.slice(0, 27).map((n) => n.comment));
+    expect(notesOnBoards(many).map((n) => n.comment)).toEqual(many.slice(0, 45).map((n) => n.comment));
   });
   it('is every tool\'s board together when boards are filtered', () => {
-    expect(notesOnBoards(many, true)).toHaveLength(27 + 5);
+    expect(notesOnBoards(many, true)).toHaveLength(45 + 5);
   });
 });
