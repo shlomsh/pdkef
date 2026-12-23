@@ -370,6 +370,8 @@ describe('RedactWorkspaceToolbar wiring', () => {
       mount();
       click(toggle());
       expect(segment('Blackout').getAttribute('aria-pressed')).toBe('true');
+      // Every cover there is, in the toolbar's own order.
+      expect([...segment('Blur').parentElement!.children].map((button) => button.textContent)).toEqual(['Blur', 'Blackout', 'Whiteout']);
       click(segment('Blur'));
       expect(current.editor.findKit.find.redactStyle).toBe('blur');
       expect(segment('Blur').getAttribute('aria-pressed')).toBe('true');

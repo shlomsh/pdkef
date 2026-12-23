@@ -6,7 +6,7 @@ import { PRESET_FINDERS, termFinder } from '../lib/find/finders.ts';
 import type { FindMatch, PercentBox, PresetKey } from '../lib/find/types.ts';
 import type { MeasureText } from '../lib/find/matchBoxes.ts';
 import usePageTexts from './usePageTexts.ts';
-import type { FindRedactStyle, FindSummary } from '../components/FindBar.tsx';
+import type { FindSummary } from '../components/FindBar.tsx';
 
 type Cover = { pageIndex: number; type: string; left?: number; top?: number; width?: number; height?: number };
 
@@ -48,7 +48,6 @@ export default function useFind(pdfDocument: PDFDocumentProxy | null, numPages: 
   const [term, setTerm] = useState('');
   const [preset, setPreset] = useState<PresetKey | null>(null);
   const [currentId, setCurrentId] = useState<string | null>(null);
-  const [redactStyle, setRedactStyle] = useState<FindRedactStyle>('blackout');
   const texts = usePageTexts(pdfDocument, numPages, open || readText);
 
   const measure = useMemo(createMeasure, []);
@@ -103,8 +102,6 @@ export default function useFind(pdfDocument: PDFDocumentProxy | null, numPages: 
     setTerm: (next: string) => { setTerm(next); setCurrentId(null); },
     preset,
     setPreset: (next: PresetKey | null) => { setPreset(next); setCurrentId(null); },
-    redactStyle,
-    setRedactStyle,
     current,
     currentId: current?.id ?? null,
     setCurrentId,

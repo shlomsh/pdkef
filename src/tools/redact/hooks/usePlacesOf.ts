@@ -1,6 +1,7 @@
 import { useMemo } from 'preact/hooks';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
-import { coverStyleOf, type CoverStyle } from '../lib/checkHold.ts';
+import { coverStyleOf } from '../lib/checkHold.ts';
+import { styleElsewhere } from '../lib/lastCover.ts';
 import { overlapShare } from '../lib/deleteMarquee.ts';
 import { deletedPlaces, phrasePlaces } from '../lib/find/deletedPlaces.ts';
 import { isCovered } from '../lib/find/findMatches.ts';
@@ -8,7 +9,7 @@ import { hasWordsUnder, overlaps, type PlacesAround } from '../lib/find/otherPla
 import { picturePlaces, readsPictures } from '../lib/find/picturePlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import type { PlaceLookup } from '../lib/placesLeft.ts';
-import { isCover, isDeleteElement, type RedactCoverElement } from '../lib/redactElements.ts';
+import { isCover, isDeleteElement } from '../lib/redactElements.ts';
 import { settledPlaces } from '../lib/settledPlaces.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
@@ -31,8 +32,8 @@ interface PlacesOf {
   around: (place: FindMatch) => PercentBox[];
   /** Everything a deletion at a place would take off its page. */
   going: (place: FindMatch) => PercentBox[];
-  /** Does the same at `places`, as one step. A box made at a single place comes back, to be nudged. */
-  apply: (places: FindMatch[]) => { id: string } | null;
+  /** Does the same at `places`, as one step. */
+  apply: (places: FindMatch[]) => void;
 }
 
 /** A picture is covered when no more than a hairline of its edge shows. */
@@ -46,12 +47,6 @@ const withEdge = (place: FindMatch): FindMatch => ({
     return { left: x, top: y, width: Math.min(100, left + width + EDGE) - x, height: Math.min(100, top + height + EDGE) - y };
   }),
 });
-
-/** The look of the box, or of the brush stroke, that was drawn: always as a box. A stroke's round ends either show some of the last letter or hide some of the next word. A Whiteout that follows its page takes each other page's colour, not the first one's (unreadColour.ts). */
-function styleElsewhere(mark: RedactCoverElement): CoverStyle | undefined {
-  const style = coverStyleOf(mark);
-  return style?.type === 'whiteout' && style.colorMode === 'auto' ? { type: 'whiteout', colorMode: 'auto' } : style ?? undefined;
-}
 
 /** Without the places already dealt with the other way: words that are deleted need no box, and covered ones no deletion. */
 function without<T extends { places: FindMatch[]; ownId: string }>(found: T | null, gone: (place: FindMatch) => boolean): T | null {
@@ -137,7 +132,6 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
       apply: (chosen) => {
         markObjects([...new Set(chosen.flatMap(waiting))], { fromNote: true });
         recordAction('delete_mark');
-        return null;
       },
     } };
   }
@@ -150,8 +144,7 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
     around: (place) => elements.filter(isCover).filter((el) => el.pageIndex === place.pageIndex && place.boxes.some((part) => overlaps(part, el))),
     going: () => [],
     apply: (chosen) => {
-      const made = redactMatches(picture ? chosen.map(withEdge) : chosen, () => styleElsewhere(box), { undoChip: false });
-      return chosen.length === 1 ? made[0] ?? null : null;
+      redactMatches(picture ? chosen.map(withEdge) : chosen, () => styleElsewhere(box), { undoChip: false });
     },
   } };
 }
