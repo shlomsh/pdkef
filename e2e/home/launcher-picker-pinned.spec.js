@@ -443,7 +443,10 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
       expectStableBox(result.settledRects.list, result.firstRects.list);
       expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
 
-      const { picker, tile: row } = result.settledRects;
+      const { picker } = result.settledRects;
+      const row = await page.locator('#home-files li button').boundingBox();
+      expect(row.height).toBe(76);
+      expect(row.y - (picker.y + picker.height)).toBeCloseTo(viewport.width < 768 ? 14 : 20, 0);
       expect(picker.y + picker.height).toBeLessThanOrEqual(row.y);
       expect(picker.height).toBeGreaterThanOrEqual(row.height * 1.2);
       for (const selector of ['#home-files [data-home-picker]', '#home-files li button']) {
@@ -458,6 +461,56 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
       }
     });
   }
+
+  // PDK-219: the row's height comes from its text, so larger text is never cut.
+  test('with no files the practice row keeps its name and caption whole at 390x844, text at 24px', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('html { font-size: 24px; }');
+      document.adoptedStyleSheets = [sheet];
+    });
+    await page.goto('/');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('24px');
+    await page.evaluate(() => document.fonts.ready);
+
+    const overflows = await page.locator('#home-files li button').evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return [...button.querySelectorAll('strong, strong + span')].map((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        const over = Math.max(box.top - text.top, box.left - text.left, text.bottom - box.bottom, text.right - box.right);
+        return { text: el.textContent, outside: Math.max(0, Math.round(over - 1)) };
+      });
+    });
+    expect(overflows).toHaveLength(2);
+    expect(overflows.filter((o) => o.outside > 0), 'text outside the practice row, px').toEqual([]);
+  });
+
+  // PDK-219: a phone on its side has width and no height, so the two share one line. A chosen file
+  // waits for a tool without moving the picker, the practice row keeping its place unseen.
+  test('with no files a sideways phone puts the picker and the practice row on one line at 844x390', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.goto('/');
+    await page.waitForLoadState('load');
+    await settleLayout(page);
+    const picker = page.locator('#home-files [data-home-picker]');
+    const row = page.locator('#home-files li button');
+    const before = { picker: await picker.boundingBox(), row: await row.boundingBox() };
+    expect(Math.abs(before.picker.y - before.row.y)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(before.picker.width - before.row.width)).toBeLessThanOrEqual(0.5);
+    expect(before.picker.x + before.picker.width).toBeLessThanOrEqual(before.row.x);
+    const dock = await page.locator('nav.home-dock').boundingBox();
+    expect(dock.y + dock.height).toBeLessThanOrEqual(390);
+
+    await expect(page.locator('#home-files astro-island[ssr]')).toHaveCount(0); // hydrated
+    await page.locator('#home-files input[type=file]').setInputFiles({ name: 'chosen.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
+    await expect(picker).toHaveAttribute('data-picking', '');
+    await expect(row).toHaveCSS('visibility', 'hidden');
+    expectStableBox(await picker.boundingBox(), before.picker);
+    expectStableBox(await row.boundingBox(), before.row);
+  });
 
   // Phones don't reserve two rows (their first screen grows instead), so only
   // the picker's own stability and CLS matter here.

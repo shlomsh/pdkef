@@ -99,7 +99,7 @@
 .starting { align-self: stretch; }
 .starting li { animation: starter-in 240ms var(--ease-out) both; }
 @keyframes starter-in { from { opacity: 0; } }
-.starting .list { min-height: 0; grid-template: 76px / minmax(0, 1fr); }
+.starting .list { min-height: 0; grid-template: auto / minmax(0, 1fr); }
 /* Someone with files of their own never sees the starter: savedFilesHint.ts has said so before the first
    paint. It stands, unseen, in the files' place until they are read: every reserved row on a tablet or desktop,
    and on a phone, where nothing else reserves them, their exact height: a

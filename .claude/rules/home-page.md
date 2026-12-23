@@ -123,7 +123,7 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   Recent tiles always arrive after mount, and nothing moves when they do: a phone holds back the exact height of
   the one or two rows on their way (`RecentFiles.module.css`, from the hint below), 768px and up reserves two anyway.
 - **With no files, the picker leads and the practice document is a slim row under it** (beside it on a sideways phone) (PDK-219): `PracticeTile`,
-  the `starter` of `RecentFiles`, sized by its area (`container-type: size`). `PRACTICE_DOCUMENTS`
+  the `starter` of `RecentFiles`, as tall as its text (76px or more). `PRACTICE_DOCUMENTS`
   (`sampleDocument.ts`): the letter opens in Redact from the first screen, the form in Sign from the closing card. The
   server renders the tile for everyone, so an inline script in the `<head>` (`savedFilesHint.ts`) puts
   `data-saved-files` on `<html>` before the first paint (PDK-205). CSS picks the layout from it, and

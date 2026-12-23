@@ -98,22 +98,9 @@
   .launcher { grid-template-rows: 1fr auto auto; }
 }
 
-/* The picker is always this compact, separate action beneath the recent
-   documents, never the tall dropzone `.tile` renders as in `.final` mode.
-   This used to switch in only once real recent files filled a row
-   (`.launcher:has([data-home-recents] li:nth-child(3))`), which matched the
-   tall shape only while `recents` was still `null` (server render, and the
-   client's first render before the mount effect reads localStorage - see
-   FileDropzone.tsx). Real recents almost always land on the very next frame
-   at a different count, and 3+ of them flipped this selector, so the tile
-   visibly collapsed from 180px/132px to 76px right after first paint -
-   measured CLS 0.05-0.08 on '/'. The bundled-sample fallback (FileDropzone.tsx)
-   guarantees at least one list item whenever this component isn't in `final`
-   mode, so the conditional was already unconditionally true by the time a
-   real visitor could see it - the only reachable "tall" frame was the one
-   this component itself renders before it has read storage. Removing the
-   conditional makes the picker's shape identical across every frame from
-   first paint through settled state, for every recents count from 0 to 6. */
+/* The picker's compact shape beside saved files. It never depends on how many files there are: it
+   once did, and the tile collapsed right after the first paint (CLS 0.05 to 0.08). A first visit's
+   large shape is at the end of the file and is chosen before the first paint. */
 .launcher > .tile {
   grid-column: 1 / -1;
   min-height: 76px;
@@ -228,8 +215,8 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    /* Gives height back on a small phone, so the whole dock stays on the first screen. */
-    min-height: clamp(96px, 44svh - 160px, 190px);
+    /* A small phone gets a shorter picker, so more of the dock shows. */
+    min-height: min(44svh - 160px, 190px);
     text-align: center;
   }
   :global(html:not([data-saved-files])) .launcher > .tile > svg:not(.arrow) { width: 40px; height: 48px; }

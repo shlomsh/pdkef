@@ -81,18 +81,6 @@ test.describe('home launcher shell', () => {
     expect(await sheet.boundingBox()).toMatchObject({ width: 46, height: 56 });
     await expect(sheet).toHaveCSS('object-fit', 'contain');
   });
-
-  test('the starter is a slim row directly under the picker', async ({ page }) => {
-    const boxOf = (selector) => page.locator(selector).first().boundingBox();
-    for (const [width, height] of [[1440, 900], [820, 1180]]) {
-      await page.setViewportSize({ width, height });
-      await page.goto('/');
-      const picker = await boxOf('#home-files [data-home-picker]');
-      const tile = await boxOf('#home-files li button');
-      expect(tile.height, `${width}x${height}`).toBe(76);
-      expect(tile.y - (picker.y + picker.height), `${width}x${height}`).toBeCloseTo(20, 0);
-    }
-  });
 });
 
 test.describe('home recent files', () => {
