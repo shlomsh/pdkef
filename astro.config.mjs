@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import preact from '@astrojs/preact';
 import tailwindcss from '@tailwindcss/vite';
@@ -21,8 +22,8 @@ import { entryFileName, chunkFileName, assetFileName, cssAssetKeys, cssModuleCla
 //                               group: what only it reaches stays in dist/site/client.js (0.7 KB). Folding it into `ui`
 //                               would need a default export appended to ui.js after the build, which the owner declined
 //                               (2026-11-12): one request is the price of not editing built output
-//   ui (MEM-48)                 the glue every page with an island loads, in one file, /shared/ui.js: Preact, its hooks
-//                               and signals, the code only `widgets` reach (the pinned notes, offline proof and video poster scripts), `home-tools` and
+//   ui (MEM-48)                 the glue every page with an island loads, in one file, /shared/ui.js: Preact, its hooks,
+//                               the code only `widgets` reach (the pinned notes, offline proof and video poster scripts), `home-tools` and
 //                               `islands-tools` (what the home page's or any island and a tool share) and
 //                               src/lib/drafts/sha256.ts, a lazy import the glue now loads eagerly. It was seven files,
 //                               each a billed request. Pages with no island load none of it (check-lazy-modules.js).
@@ -155,13 +156,27 @@ const foldedBundle = (name, priority, fold) => ({
   priority,
 });
 
-// MEM-48: the UI glue is one group, `ui`: Preact's runtime, hooks and signals, the draft hash, and the modules only
+// MEM-48: the UI glue is one group, `ui`: Preact's runtime and hooks, the draft hash, and the modules only
 // the page widgets reach (not the island client, see the header) or that `islands-tools` and `home-tools` would hold. It has no `$initial`
 // tag, so it recognises an initial module itself (isReachedStatically); only the libraries and the hash join lazy.
 const UI_BUNDLES = new Set(['widgets', 'islands-tools', 'home-tools']);
 const UI_LIBRARIES = /node_modules[\\/](?:preact[\\/](?:dist|src|jsx-runtime|hooks)|@preact)[\\/]/;
 const UI_DRAFT_HASH = /[\\/]src[\\/]lib[\\/]drafts[\\/]sha256\.ts$/;
-const inUi = (id, ctx) => UI_LIBRARIES.test(id) || UI_DRAFT_HASH.test(id) || (UI_BUNDLES.has(bundleOf(id, ctx)) && isReachedStatically(id, ctx));
+const UI_NO_SIGNALS = /[\\/]scripts[\\/]noSignals\.js$/;
+const inUi = (id, ctx) => UI_LIBRARIES.test(id) || UI_DRAFT_HASH.test(id) || UI_NO_SIGNALS.test(id) || (UI_BUNDLES.has(bundleOf(id, ctx)) && isReachedStatically(id, ctx));
+
+// PDK-37: the island renderer's lazy `import('@preact/signals')` put 2.5 KB brotli of a library no island uses
+// into `ui`, which every island page loads. The client build resolves it to an empty module, folded into `ui` so
+// that lazy import costs no file of its own. check-lazy-modules.js fails if the library returns, or if a page
+// hands an island a signal.
+const NO_SIGNALS = fileURLToPath(new URL('./scripts/noSignals.js', import.meta.url));
+const noSignals = {
+  name: 'pdkef:no-signals',
+  apply: 'build',
+  enforce: 'pre',
+  applyToEnvironment: (environment) => environment.name === 'client',
+  resolveId: (source) => (source === '@preact/signals' ? NO_SIGNALS : null),
+};
 
 const clientCodeSplitting = {
   groups: [
@@ -255,7 +270,7 @@ export default defineConfig({
     // Utilities are available now but nothing in src/**/*.astro consumes
     // them yet — that migration is a separate ticket (E3.2), scoped to the
     // static/marketing surface only, per ARCHITECTURE.md §3.1.
-    plugins: [tailwindcss(), lucideDeepImports(), cssAssetKeys, stableChunkNames, chunkInterfaceGuard],
+    plugins: [tailwindcss(), lucideDeepImports(), noSignals, cssAssetKeys, stableChunkNames, chunkInterfaceGuard],
     // The pdf.js worker wrapper (src/lib/pdf/pdfjsWorker.js) is a module worker with a dynamic
     // import inside pdf.js, which the default iife worker format cannot code-split (DEBT-42).
     worker: { format: 'es' },
