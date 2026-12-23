@@ -25,8 +25,6 @@ interface BatchWorkspaceProps {
   flow: ReturnType<typeof useDownloadFlow>;
   /** What the pick left out, drawn with the class it is given. */
   notes: (className: string) => ComponentChildren;
-  /** "12 photos": the set's name, which its zip is called too. */
-  name: string;
   targetKB: number;
   /** The single photo's presets. */
   presets: number[];
@@ -36,7 +34,7 @@ interface BatchWorkspaceProps {
 }
 
 /** COMP-04: the loaded state for several photos, on the single photo's grid: strip, target, rows, Download. */
-export default function BatchWorkspace({ t, batch, compare, flow, notes, name, targetKB, presets, onTargetKBChange, arrow }: BatchWorkspaceProps) {
+export default function BatchWorkspace({ t, batch, compare, flow, notes, targetKB, presets, onTargetKBChange, arrow }: BatchWorkspaceProps) {
   const { prepared } = batch;
   const { openedRow, returnTo, open, back } = useOpenedPhoto(batch.state.rows);
   const onTargetChange: OnTargetChange = (kb, options) => {
@@ -44,7 +42,7 @@ export default function BatchWorkspace({ t, batch, compare, flow, notes, name, t
     batch.setTarget(kb, options);
   };
   const detail = prepared.parts ? formatBytes(prepared.parts.reduce((total, part) => total + part.blob.size, 0)) : undefined;
-  const fileName = batchFileName(name, prepared.parts);
+  const fileName = batchFileName(t.batchLabel, batch.summary.total, prepared.parts);
   return (
     <div class={layoutStyles['finish-frame']}>
       <div class={workspaceStyles['chip-bar']}>

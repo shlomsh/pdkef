@@ -26,7 +26,7 @@ export function useCompressFinish({ t, kind, prepared, fileName, setAnnouncement
   const flow = useDownloadFlow({
     from: analyticsTool,
     prepared: batch.active ? batch.prepared : { status: prepared.status, blob: prepared.passthrough ? null : prepared.blob, url: prepared.url, parts: null, generation: prepared.generation, prepareNow: prepared.prepareNow },
-    fileName: batch.active ? batchFileName(batchName, batch.prepared.parts) : fileName,
+    fileName: batch.active ? batchFileName(t.batchLabel, batch.summary.total, batch.prepared.parts) : fileName,
     blocked: (batch.active ? batch.prepared.status : prepared.status) === 'error' ? 'error' : null,
     announce: (message) => { if (message) setAnnouncement(message); },
     messages: {

@@ -22,5 +22,7 @@ export function batchStrip(rows: BatchRow[], parts: OutputPart[], ready: boolean
   return { before, compressedSize: after, showResult: ready, savingsPercent: before > 0 && after > 0 ? Math.round((1 - after / before) * 100) : 0 };
 }
 
-/** What a set saves as: "12 photos.zip", or the photo's own name when only one worked. */
-export const batchFileName = (name: string, parts: OutputPart[] | null) => (parts?.length === 1 ? parts[0].filename : `${name}.zip`);
+/** What a set saves as: "12 photos.zip", counting only the photos in it, or the photo's own name when only one worked. */
+export const batchFileName = (label: string, picked: number, parts: OutputPart[] | null) => (
+  parts?.length === 1 ? parts[0].filename : `${batchName(label, parts?.length ?? picked)}.zip`
+);

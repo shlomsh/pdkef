@@ -88,6 +88,18 @@ describe('useImageBatch', () => {
     expect(api.current!.prepared.blob).toBe(api.current!.prepared.parts![0].blob);
   });
 
+  it('a zip that could not be made is a failed set, and trying again makes it', async () => {
+    const unreadable = Object.assign(result().blob, { arrayBuffer: () => Promise.reject(new Error('unreadable')) });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: one result's bytes cannot be read back, which no real photo does on demand.
+    vi.mocked(compressImageToTarget).mockImplementationOnce(() => Promise.resolve({ ...result(), blob: unreadable }));
+    act(() => api.current!.choose([photo('a.jpg'), photo('b.jpg')], 50));
+    await waitUntil(() => expect(api.current!.prepared.status).toBe('error'));
+    expect(api.current!.prepared.blob).toBeNull();
+    act(() => api.current!.retry());
+    await waitUntil(() => expect(api.current!.prepared.status).toBe('ready'));
+    expect(api.current!.prepared.blob?.type).toBe('application/zip');
+  });
+
   it('holds an app update while a set is open, and lets go when it closes', async () => {
     expect(isUpdateHeld()).toBe(false);
     act(() => api.current!.choose([photo('a.jpg'), photo('b.jpg')], 50));

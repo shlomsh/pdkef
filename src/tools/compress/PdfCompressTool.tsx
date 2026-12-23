@@ -55,7 +55,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
           messages={needsUnlockMessages(t)}
         />
       ) : batch.active ? (
-        <BatchWorkspace t={t} batch={batch} compare={compare} flow={flow} notes={intakeNotes} name={batchName} targetKB={targetKB} presets={IMAGE_TARGET_SIZE_PRESETS_KB} onTargetKBChange={handleTargetKBChange} arrow={arrow} />
+        <BatchWorkspace t={t} batch={batch} compare={compare} flow={flow} notes={intakeNotes} targetKB={targetKB} presets={IMAGE_TARGET_SIZE_PRESETS_KB} onTargetKBChange={handleTargetKBChange} arrow={arrow} />
       ) : hasFiles && file ? (
         <div class={layoutStyles['finish-frame']}>
           {/* ARCH-41: the phone's sticky bar spans the whole loaded state (the frame), not one grid cell. */}
