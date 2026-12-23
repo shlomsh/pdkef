@@ -130,10 +130,11 @@ function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, sid
   );
 }
 
-/** A small round button drawn with a chevron that points back, turned for the forward one. */
+/** A small round button drawn with a chevron that points back, turned for the forward one. At its end it is
+ *  `aria-disabled` rather than `disabled`, which would drop a keyboard's focus to the body. */
 function Arrow({ label, forward, disabled, onClick }: { label: string; forward?: boolean; disabled: boolean; onClick: () => void }) {
   return (
-    <button type="button" class={forward ? `${styles.arrow} ${styles.forward}` : styles.arrow} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+    <button type="button" class={forward ? `${styles.arrow} ${styles.forward}` : styles.arrow} aria-label={label} title={label} aria-disabled={disabled} onClick={disabled ? undefined : onClick}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M14.5 6 8.5 12l6 6" />
       </svg>

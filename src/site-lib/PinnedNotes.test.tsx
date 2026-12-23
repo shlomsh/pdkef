@@ -157,21 +157,37 @@ describe('PinnedNotes: going through the notes', () => {
     mount(many(27));
     expect(container!.querySelectorAll('ul')).toHaveLength(1);
     expect(container!.querySelectorAll('li')).toHaveLength(27);
-    expect(button('Previous notes')!.disabled).toBe(true);
-    expect(button('Next notes')!.disabled).toBe(false);
+    expect(off('Previous notes')).toBe(true);
+    expect(off('Next notes')).toBe(false);
   });
+
+  const off = (label: string) => button(label)!.getAttribute('aria-disabled') === 'true';
 
   it('disables the arrow that has nowhere to go, left to right and right to left', () => {
     mount(many(27));
     const list = container!.querySelector('ul')!;
     for (const sign of [1, -1]) {
       size(list, sign * 700);
-      expect([button('Previous notes')!.disabled, button('Next notes')!.disabled]).toEqual([false, false]);
+      expect([off('Previous notes'), off('Next notes')]).toEqual([false, false]);
       size(list, sign * 1400);
-      expect([button('Previous notes')!.disabled, button('Next notes')!.disabled]).toEqual([false, true]);
+      expect([off('Previous notes'), off('Next notes')]).toEqual([false, true]);
       size(list, 0);
-      expect([button('Previous notes')!.disabled, button('Next notes')!.disabled]).toEqual([true, false]);
+      expect([off('Previous notes'), off('Next notes')]).toEqual([true, false]);
     }
+  });
+
+  it('keeps an arrow at its end focusable, and a press on it does nothing', () => {
+    mount(many(27));
+    const list = container!.querySelector('ul')!;
+    list.scrollBy = vi.fn();
+    list.scrollTo = vi.fn();
+    size(list, 0);
+    // A disabled button drops the focus to the body.
+    expect(button('Previous notes')!.disabled).toBe(false);
+    expect(off('Previous notes')).toBe(true);
+    act(() => button('Previous notes')!.click());
+    expect(list.scrollBy).not.toHaveBeenCalled();
+    expect(list.scrollTo).not.toHaveBeenCalled();
   });
 
   it('brings a peeking note in by its column before it opens, read from layout and not from its tilt', () => {
