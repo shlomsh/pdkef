@@ -84,6 +84,20 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(actions()).toEqual(['show', 'coverAll']);
       press('coverAll');
       expect(boxes().map(({ type, pageIndex }) => [type, pageIndex])).toEqual([['blurStroke', 0], ['blur', 1], ['blur', 2]]);
+      // The name starts the line on page 2, with words after it; on page 3 it has words on both sides.
+      const ends = boxes().map((el) => ((el.type === 'blur' && el.roundEnds) || null));
+      expect(ends[0]).toBeNull();
+      const [[start, next], [before, after]] = [ends[1]!, ends[2]!];
+      expect(start).toBeGreaterThan(next * 2);
+      for (const end of [next, before, after]) expect(end).toBeGreaterThan(0);
+    });
+
+    it('a box that was drawn has square copies', async () => {
+      mount();
+      await drawAndRead('blur');
+      press('coverAll');
+      expect(boxes()).toHaveLength(3);
+      expect(boxes().some((el) => 'roundEnds' in el)).toBe(false);
     });
 
     it('stays as it is while the brush touches up a spot with nothing to say about, and goes to new words', async () => {

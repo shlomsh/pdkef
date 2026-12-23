@@ -5,6 +5,7 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import type { FindMatch } from '../lib/find/types.ts';
 import type { CoverStyle } from '../lib/checkHold.ts';
+import { withBrushEnds } from '../lib/brushEnds.ts';
 import { coverInUse, coverStyleFor, pickCover, type PickedCover } from '../lib/lastCover.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
@@ -40,8 +41,9 @@ export default function useRedactFind({ state, setAnnouncement, commands, readTe
     if (matches.length === 0) return;
     const findBarStyle = coverStyleFor(find.redactStyle, elements, activeBlurStrength);
     const additions: RedactElement[] = matches.flatMap((match) => {
-      const style = styleOf?.(match) ?? findBarStyle;
-      return match.boxes.map((box) => ({ id: uniqueId(), pageIndex: match.pageIndex, ...box, ...style }) as RedactElement);
+      const { brushed, ...look } = styleOf?.(match) ?? findBarStyle;
+      const page = brushed && find.pages?.find(({ text }) => text.pageIndex === match.pageIndex);
+      return match.boxes.map((box) => ({ id: uniqueId(), pageIndex: match.pageIndex, ...(brushed ? withBrushEnds(box, page) : box), ...look }) as RedactElement);
     });
     // RED-11: two or more boxes from this action share a findSetId, so they
     // can be removed together and share blur strength later; a single box

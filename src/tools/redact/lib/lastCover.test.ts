@@ -34,9 +34,11 @@ describe('coverStyleFor', () => {
     expect(coverStyleFor('whiteout', [white, box('beige', { type: 'whiteout', color: '#ffeecc' })], 0.3)).toEqual({ type: 'whiteout', color: '#ffeecc' });
   });
 
-  it('follows the page after a brush stroke, whose white is the brush\'s own', () => {
+  it('looks like the brush after a brush stroke, and follows the page: its white is the brush\'s own', () => {
     const stroke = { id: 'stroke', pageIndex: 0, type: 'whiteoutStroke', left: 1, top: 1, width: 5, height: 2, color: '#ffffff', sizePt: 4, points: [[1, 1], [6, 3]] } as RedactElement;
-    expect(coverStyleFor('whiteout', [white, stroke], 0.3)).toEqual({ type: 'whiteout', colorMode: 'auto' });
+    expect(coverStyleFor('whiteout', [white, stroke], 0.3)).toEqual({ type: 'whiteout', colorMode: 'auto', brushed: true });
+    expect(coverStyleFor('whiteout', [stroke, white], 0.3)).toEqual({ type: 'whiteout', colorMode: 'auto' });
+    expect(coverStyleFor('blur', [{ ...stroke, type: 'blurStroke' } as RedactElement, white], 0.3)).toEqual({ type: 'blur', strength: 0.3, brushed: true });
   });
 
   it('is black for Blackout, and as strong as the strength in use for Blur', () => {

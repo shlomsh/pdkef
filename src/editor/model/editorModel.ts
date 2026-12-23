@@ -241,8 +241,14 @@ export interface SignatureElement extends ElementBase, BoxGeometry {
 /** Where a whiteout's colour comes from: 'auto' follows the page around the box, 'custom' keeps the chosen colour; absent means custom. */
 export type ColorMode = 'auto' | 'custom';
 
+/** The share of a box's width that is round at its left and at its right end. */
+export type RoundEnds = readonly [number, number];
+
+/** Redact's copy of a brush stroke is a box that looks like one: round ends, no outline (brushEnds.ts). Absent on a box that was drawn. */
+interface BrushLook { roundEnds?: RoundEnds; }
+
 /** An opaque fill box that covers underlying content (Redact reuses this). */
-export interface WhiteoutElement extends ElementBase, BoxGeometry {
+export interface WhiteoutElement extends ElementBase, BoxGeometry, BrushLook {
   type: 'whiteout';
   /** 'auto' follows the page colour around the box; absent or 'custom' keeps the chosen colour. */
   colorMode?: ColorMode;
@@ -253,7 +259,7 @@ export interface BlackoutElement extends ElementBase, BoxGeometry { type: 'black
 
 /** Blurred destructive-redaction box, flattened by redact.js on export.
  * `strength` picks the blur level (blurStrength.ts); absent means the default (0.4); a draft saved before RED-30 may still hold light|medium|strong, which blurStrength.ts resolves. */
-export interface BlurElement extends ElementBase, BoxGeometry { type: 'blur'; strength?: BlurStrength; }
+export interface BlurElement extends ElementBase, BoxGeometry, BrushLook { type: 'blur'; strength?: BlurStrength; }
 
 /**
  * RED-32: a brush stroke's own geometry. `points` are page percents (0..100,

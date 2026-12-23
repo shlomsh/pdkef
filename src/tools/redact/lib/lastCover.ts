@@ -3,14 +3,12 @@ import type { BlurStrength } from '#editor/model/blurStrength.ts';
 import { coverStyleOf, type CoverStyle } from './checkHold.ts';
 import { isCover, type RedactCoverElement, type RedactElement } from './redactElements.ts';
 
-/**
- * The look of the box, or of the brush stroke, that was drawn: always as a box. A stroke's round ends either show some
- * of the last letter or hide some of the next word. A Whiteout that follows its page takes each other page's colour, not
- * the first one's (unreadColour.ts).
- */
+/** The look of the box, or of the brush stroke, that was drawn. A Whiteout that follows its page takes each other page's colour, not the first one's (unreadColour.ts). */
 export function styleElsewhere(mark: RedactCoverElement): CoverStyle | undefined {
   const style = coverStyleOf(mark);
-  return style?.type === 'whiteout' && style.colorMode === 'auto' ? { type: 'whiteout', colorMode: 'auto' } : style ?? undefined;
+  if (style?.type !== 'whiteout' || style.colorMode !== 'auto') return style ?? undefined;
+  const { color: _here, ...followsPage } = style;
+  return followsPage;
 }
 
 /** The kind of cover picked in the Find bar, and what was there then: a cover made since is the newer choice. */
@@ -27,10 +25,12 @@ export function coverInUse(elements: readonly RedactElement[], picked: PickedCov
   return (last && coverStyleOf(last)?.type) ?? 'blackout';
 }
 
-/** Its look: a Whiteout as the last box was, colour and all, or following the page after a stroke, whose white is only the brush's own; a Blur at the strength in use. */
+/** Its look, a brush's after the brush: a Whiteout as the last box was, colour and all, or following the page after a stroke, whose white is only the brush's own; a Blur at the strength in use. */
 export function coverStyleFor(type: CoverStyle['type'], elements: readonly RedactElement[], strength: BlurStrength): CoverStyle {
-  if (type === 'blur') return { type, strength };
   if (type === 'blackout') return { type, color: '#000000' };
-  const last = lastCover(elements.filter((el) => el.type === 'whiteout' || el.type === 'whiteoutStroke'));
-  return (last?.type === 'whiteout' && styleElsewhere(last)) || { type, colorMode: 'auto' };
+  const last = lastCover(elements.filter((el) => el.type === type || el.type === `${type}Stroke`));
+  const look = last && styleElsewhere(last);
+  const brushed = look?.brushed && { brushed: look.brushed };
+  if (type === 'blur') return { type, strength, ...brushed };
+  return (last?.type === 'whiteout' && look) || { type, colorMode: 'auto', ...brushed };
 }

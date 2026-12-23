@@ -6,6 +6,8 @@
  * solid colour, which a stroke's bbox is not, even when the stroke is a solid
  * whiteout. Pure, so the island and the tests share it.
  */
+import type { RoundEnds } from '#editor/model/editorModel.ts';
+import { solidPart } from '../brushEnds.ts';
 import type { CheckBox } from './types.ts';
 
 interface ElementLike {
@@ -18,6 +20,7 @@ interface ElementLike {
   color?: string;
   points?: readonly (readonly [number, number])[];
   sizePt?: number;
+  roundEnds?: RoundEnds;
 }
 
 export function checkBoxesFromElements(elements: readonly ElementLike[]): CheckBox[] {
@@ -28,10 +31,7 @@ export function checkBoxesFromElements(elements: readonly ElementLike[]): CheckB
     if (!isBox && !isStroke) continue;
     boxes.push({
       pageIndex: el.pageIndex,
-      left: el.left ?? 0,
-      top: el.top ?? 0,
-      width: el.width ?? 0,
-      height: el.height ?? 0,
+      ...solidPart({ left: el.left ?? 0, top: el.top ?? 0, width: el.width ?? 0, height: el.height ?? 0, roundEnds: el.roundEnds }),
       type: isStroke ? 'blur' : (el.type as CheckBox['type']),
       color: isStroke ? undefined : el.color,
       ...(el.type === 'whiteoutStroke' && el.points && el.sizePt ? { stroke: { color: el.color ?? '#ffffff', points: el.points, sizePt: el.sizePt } } : {}),

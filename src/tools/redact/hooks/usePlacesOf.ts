@@ -137,6 +137,7 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
   }
   if (!found || !box) return { reading: markId !== null && (pages === null || (askPictures && pictures === null)), found: null };
   const { places, ownId, everyPage } = found;
+  const style = styleElsewhere(box);
   return { reading: false, found: {
     places, ownId, everyPage,
     doneIds: coveredIds,
@@ -144,7 +145,9 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
     around: (place) => elements.filter(isCover).filter((el) => el.pageIndex === place.pageIndex && place.boxes.some((part) => overlaps(part, el))),
     going: () => [],
     apply: (chosen) => {
-      redactMatches(picture ? chosen.map(withEdge) : chosen, () => styleElsewhere(box), { undoChip: false });
+      // A logo is no line of words, so its box has no round ends.
+      if (picture) redactMatches(chosen.map(withEdge), () => style && { ...style, brushed: undefined }, { undoChip: false });
+      else redactMatches(chosen, () => style, { undoChip: false });
     },
   } };
 }

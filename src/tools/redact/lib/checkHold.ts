@@ -163,14 +163,20 @@ export function markOwners<M extends PercentBox & { pageIndex: number; type: str
   return owners;
 }
 
-/** How Fix it covers a repeat: the kind of mark, with the strength or colour that made it. */
-export type CoverStyle =
+/** How a repeat is covered: the kind of mark, with the strength or colour that made it. `brushed` is the look of a brush stroke (brushEnds.ts). */
+export type CoverStyle = { brushed?: true } & (
   | { type: 'blur'; strength?: BlurStrength }
   | { type: 'blackout'; color: string }
-  | { type: 'whiteout'; color?: string; colorMode?: ColorMode };
+  | { type: 'whiteout'; color?: string; colorMode?: ColorMode }
+);
 
-/** The cover a mark makes, a stroke as the box of its kind; null for a Delete, which covers nothing. */
+/** The cover a mark makes, a stroke as a box of its kind that looks like one; null for a Delete, which covers nothing. */
 export function coverStyleOf(mark: RedactElement): CoverStyle | null {
+  const style = boxStyleOf(mark);
+  return style && (('points' in mark) || ('roundEnds' in mark && mark.roundEnds)) ? { ...style, brushed: true } : style;
+}
+
+function boxStyleOf(mark: RedactElement): CoverStyle | null {
   switch (mark.type) {
     case 'blur': case 'blurStroke':
       return mark.strength === undefined ? { type: 'blur' } : { type: 'blur', strength: mark.strength };

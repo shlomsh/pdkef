@@ -15,6 +15,12 @@ describe('checkBoxesFromElements', () => {
     expect(boxes).toEqual([{ ...geometry, type: 'blackout', color: '#000000' }]);
   });
 
+  it('takes a brushed box without its round ends, which the page shows around', () => {
+    expect(checkBoxesFromElements([{ type: 'whiteout', color: '#ffffff', ...geometry, roundEnds: [0.1, 0.2] }])).toEqual([
+      { pageIndex: 1, left: 13, top: 20, width: expect.closeTo(21), height: 5, type: 'whiteout', color: '#ffffff' },
+    ]);
+  });
+
   it('counts a stroke as covering its bbox and never as a solid to verify', () => {
     const boxes = checkBoxesFromElements([
       { type: 'whiteoutStroke', color: '#dddddd', points: [[12, 22], [38, 23]], sizePt: 8, ...geometry },

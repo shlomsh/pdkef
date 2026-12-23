@@ -1,7 +1,7 @@
 import { h } from 'preact';
 import { blurFraction, type BlurStrength } from '../model/blurStrength.ts';
 import { strokeSvgInPoints } from '../model/strokeGeometry.ts';
-import type { BlurStrokeElement, WhiteoutStrokeElement } from '../model/editorModel.ts';
+import type { BlurStrokeElement, RoundEnds, WhiteoutStrokeElement } from '../model/editorModel.ts';
 
 /**
  * Visual interior for a Redact box. Geometry, handles, and toolbars stay in
@@ -82,13 +82,20 @@ function blurLayer(strength?: BlurStrength, boxHeightPt?: number) {
       position: 'absolute',
       inset: 0,
       pointerEvents: 'none',
+      borderRadius: 'inherit',
       backdropFilter: filter,
       WebkitBackdropFilter: filter,
     },
   });
 }
 
-export function renderRedactionSurface(kind: 'blackout' | 'blur' | 'whiteout', color?: string, strength?: BlurStrength, boxHeightPt?: number) {
+/** A copy of a brush stroke: round at its ends, with no outline. redact.js traces the same shape on the export canvas. */
+function brushLook([left, right]: RoundEnds) {
+  const [l, r] = [`${left * 100}%`, `${right * 100}%`];
+  return { border: 'none', borderRadius: `${l} ${r} ${r} ${l} / 50%` };
+}
+
+export function renderRedactionSurface(kind: 'blackout' | 'blur' | 'whiteout', color?: string, strength?: BlurStrength, boxHeightPt?: number, roundEnds?: RoundEnds) {
   const isBlur = kind === 'blur';
   const isWhiteout = kind === 'whiteout';
   return h('div', {
@@ -102,6 +109,7 @@ export function renderRedactionSurface(kind: 'blackout' | 'blur' | 'whiteout', c
       backdropFilter: 'none',
       WebkitBackdropFilter: 'none',
       border: isBlur ? '1px solid rgba(0,0,0,0.2)' : (isWhiteout ? 'none' : '1px solid #333'),
+      ...(roundEnds && brushLook(roundEnds)),
     },
   }, isBlur ? blurLayer(strength, boxHeightPt) : null);
 }

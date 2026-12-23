@@ -62,7 +62,7 @@ export function createElementRenderers(
     symbol: ({ element, messages }) => h(requireComponent('symbol'), { element, messages, isActive: false, onResizeStart: () => {} }),
     signature: ({ element, messages }) => h(requireComponent('signature'), { element, messages, isActive: false, onResizeStart: () => {} }),
     whiteout: ({ element, renderTarget, messages }) => renderTarget === 'redact'
-      ? renderRedactionSurface('whiteout', element.color)
+      ? renderRedactionSurface('whiteout', element.color, undefined, undefined, element.roundEnds)
       : h(requireComponent('whiteout'), { element, messages, isActive: false, onResizeStart: () => {} }),
     blackout: ({ element }) => renderRedactionSurface('blackout', element.color),
     // RED-24: the on-screen blur depends on the box's own height in points
@@ -72,7 +72,7 @@ export function createElementRenderers(
       const boxHeightPt = typeof pageHeightPoints === 'number'
         ? (element.height / 100) * pageHeightPoints
         : undefined;
-      return renderRedactionSurface('blur', undefined, element.strength, boxHeightPt);
+      return renderRedactionSurface('blur', undefined, element.strength, boxHeightPt, element.roundEnds);
     },
     // RED-32: brush strokes are core-only surfaces like blur and blackout.
     blurStroke: ({ element, pageWidthPoints, pageHeightPoints }) => renderStrokeSurface(element, pageWidthPoints, pageHeightPoints),
