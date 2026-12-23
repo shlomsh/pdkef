@@ -188,6 +188,6 @@ describe("wordsUnderBoxes with reach 'most'", () => {
     const half = box(0, 27, 390, 405);
     expect(wordsUnderBoxes(glyphs, geometry, [half])[0]).toEqual(['aaa', 'bbbb']);
     expect(wordsUnderBoxes(glyphs, geometry, [half], 'most')[0]).toEqual(['aaa']);
-    expect(wordsUnderBoxes(glyphs, geometry, [box(0, 32, 390, 405)], 'most')[0]).toEqual(['aaa', 'bbbb']);
+    expect(wordsUnderBoxes(glyphs, geometry, [box(0, 34, 390, 405)], 'most')[0]).toEqual(['aaa', 'bbbb']);
   });
 });

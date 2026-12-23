@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { getStickyToolShellRect, visibleViewportOrigin } from '#editor-ui/hooks/visualViewportClamp.ts';
 import useVisualViewportScale, { currentScale } from '#editor-ui/hooks/useVisualViewportScale.ts';
-import { eased, restTop, travelMs } from '../lib/noteTravel.ts';
+import { eased, restTop, travelMs, underBar } from '../lib/noteTravel.ts';
 import type { PlacesNoteState } from './usePlaces.ts';
 
 /** Between the words and the note under them. */
@@ -143,6 +143,16 @@ export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pa
     if (docked || !ref.current || !page || ref.current.style.position === 'fixed') return;
     hang(ref.current, page, anchor, !travelled.current);
   };
+  /** The bar has come, or grown a row for a Whiteout's colours. */
+  const clearBar = useRef(() => {});
+  clearBar.current = () => {
+    const el = ref.current;
+    const page = getPageWrapper(anchor.pageIndex);
+    if (!el || !page || currentScale() > 1.01) return;
+    if (!underBar(wordsAt(page, anchor), el.getBoundingClientRect().top, window.innerHeight)) return;
+    stopMoving.current();
+    stopMoving.current = bringWords(el, page, null, anchor);
+  };
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -156,24 +166,18 @@ export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pa
     const goes = el.style.position === 'fixed' || from?.stop !== stop;
     last.current = { stop, anchor };
     if (goes) stopMoving.current();
-    if (docked) {
-      if (!goes) return;
-      if (currentScale() > 1.01) { if (from) revealZoomed(page, anchor); return; }
-      stopMoving.current = bringWords(el, page, lastBottom, anchor);
-      return;
-    }
     const first = from === null;
     travelled.current ||= goes && !first;
     rehang.current();
     if (!goes || first) return;
     if (currentScale() > 1.01) revealZoomed(page, anchor);
-    else stopMoving.current = travelUnder(el, page, before, anchor);
+    else stopMoving.current = docked ? bringWords(el, page, lastBottom, anchor) : travelUnder(el, page, before, anchor);
   }, [docked, stop, text, anchor.pageIndex, anchor.left, anchor.top, anchor.width, anchor.height]);
 
   useLayoutEffect(() => {
-    const column = ref.current?.offsetParent;
-    const resized = new ResizeObserver(() => rehang.current());
-    if (column && !docked) resized.observe(column);
+    const resized = new ResizeObserver(() => (docked ? clearBar : rehang).current());
+    const watched = docked ? ref.current : ref.current?.offsetParent;
+    if (watched) resized.observe(watched);
     return () => { resized.disconnect(); stopMoving.current(); };
   }, [docked]);
   useVisualViewportScale(() => rehang.current());

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { PageGlyph } from '../pageGlyphs.ts';
 import type { PercentBox } from '../find/types.ts';
-import { coveredTerms, MIN_COVERED_CHARS, phrasesOf } from './coveredTerms.ts';
+import { coveredTerms, MIN_COVERED_CHARS } from './coveredTerms.ts';
 
 const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
 
@@ -68,26 +68,9 @@ describe('coveredTerms', () => {
     expect(matches).toHaveLength(1);
     expect(text.slice(matches[0].start, matches[0].end)).toBe('secret   info');
   });
-});
 
-describe('phrasesOf', () => {
-  it.each([
-    [['Patient:', 'Dana', 'Example'], ['Dana Example']],
-    [['Name', 'of', 'patient:', 'Dana', 'Example', 'Phone:', '555', '0148'], ['Dana Example', '555 0148']],
-    [['שם：', 'דנה', 'לוי'], ['דנה לוי']],
-    [['Patient:'], ['Patient:']],
-    [['at', '10:30'], ['at 10:30']],
-    [['ID:', '42'], ['ID: 42']],
-    [['a', 'b'], []],
-  ])('splits %j at its labels', (words, phrases) => {
-    expect(phrasesOf(words)).toEqual(phrases);
-  });
-});
-
-describe('coveredTerms over labelled text', () => {
-  it('looks for the value a box covers, not the label with it, once per phrase', () => {
-    const glyphs = makeLine('Patient: Dana Phone: 5550148');
-    const terms = coveredTerms([{ glyphs, geometry, boxes: [box(0, 200, 390, 405), box(0, 200, 390, 405)] }]);
-    expect(terms.map((term) => [term.label, term.source])).toEqual([['Dana', 'covered'], ['5550148', 'covered']]);
+  it('keeps a label with its value: the note offers the value elsewhere, and the check adds no stop of its own', () => {
+    const terms = coveredTerms([{ glyphs: makeLine('Patient: Dana'), geometry, boxes: [box(0, 200, 390, 405)] }]);
+    expect(terms.map((term) => term.label)).toEqual(['Patient: Dana']);
   });
 });

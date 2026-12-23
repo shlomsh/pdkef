@@ -28,13 +28,17 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
 
   // A pressed button is often gone from the next set; the keyboard carries on from the new first one.
   const pressed = useRef(false);
+  const lastRun = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (pressed.current && !ref.current?.contains(document.activeElement)) ref.current?.querySelector<HTMLElement>('[data-places-action]')?.focus({ preventScroll: true });
     pressed.current = false;
   }, [note.text, note.stop]);
 
   const bar = (
-    <div ref={ref} className={docked ? `${styles.note} ${styles.docked}` : styles.note} role="group" aria-label={t.places.groupLabel} data-redact-places data-editor-actions>
+    <div ref={ref} className={docked ? `${styles.note} ${styles.docked}` : styles.note} role="group" aria-label={t.places.groupLabel} data-redact-places data-editor-actions
+      // Held down, Enter would press the button that takes the pressed one's place, and the next, to the end.
+      onKeyDown={(e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); }}
+    >
       <div className={styles.head}>
         <span className={styles.text}>{note.text}</span>
         {docked && <div ref={controlsRef} />}
@@ -48,8 +52,9 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
             type="button"
             className={`${styles.action}${primary ? ` ${styles.primary}` : ''}`}
             onClick={(e) => {
-              // The next set of buttons is already there for the second click of a double one.
-              if (e.detail > 1) return;
+              // For the second click of a double one another button may already be in the first one's place.
+              if (e.detail > 1 && lastRun.current !== id) return;
+              lastRun.current = id;
               pressed.current = true;
               note.run(id);
             }}

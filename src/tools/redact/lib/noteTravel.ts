@@ -24,3 +24,8 @@ export function travelMs(distance: number): number {
 
 /** Slow at both ends. */
 export const eased = (t: number): number => t * t * (3 - 2 * t);
+
+/** Whether words on the screen are under the bar at its bottom. Words scrolled out of view are where the person put them. */
+export const underBar = (words: { top: number; bottom: number }, barTop: number, viewBottom: number): boolean => (
+  words.bottom > barTop && words.top < viewBottom
+);

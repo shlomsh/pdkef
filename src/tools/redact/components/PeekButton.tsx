@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes } from 'preact';
+import { useEffect, useRef } from 'preact/hooks';
 import styles from '../PdfRedactTool.module.css';
 
 /** iOS starts a text selection from a long press on the label; `selectstart`
@@ -13,15 +14,19 @@ export default function PeekButton({ active, onChange, className, children, ...r
   onChange: (on: boolean) => void;
   className: string;
 }) {
+  // The note's button can go while it is held (Escape), and then no release ever reaches it.
+  const held = useRef(false);
+  const peek = (on: boolean) => { held.current = on; onChange(on); };
+  useEffect(() => () => { if (held.current) onChange(false); }, []);
   return (
     <button
       type="button"
       {...rest}
       className={`${className} ${styles['peek-button']}`}
-      onPointerDown={(e) => { e.preventDefault(); onChange(true); }}
-      onPointerUp={() => onChange(false)}
-      onPointerCancel={() => onChange(false)}
-      onPointerLeave={() => onChange(false)}
+      onPointerDown={(e) => { e.preventDefault(); peek(true); }}
+      onPointerUp={() => peek(false)}
+      onPointerCancel={() => peek(false)}
+      onPointerLeave={() => peek(false)}
       onContextMenu={(e) => e.preventDefault()}
       onTouchStart={(e) => e.preventDefault()}
       ref={blockSelection}

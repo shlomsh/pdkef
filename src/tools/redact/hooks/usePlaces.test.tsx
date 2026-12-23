@@ -139,6 +139,23 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     expect(words()).toBe('2 of 3');
   });
 
+  it('a quick second press on the same button counts', async () => {
+    mount();
+    await drawAndRead();
+    press('show');
+    press('skip');
+    act(() => { note()!.querySelector('[data-places-action="skip"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })); });
+    expect(m.state().places?.skipped).toHaveLength(2);
+  });
+
+  it('Enter held down does not run on through the buttons', async () => {
+    mount();
+    await drawAndRead();
+    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+    act(() => { note()!.querySelector('[data-places-action="show"]')!.dispatchEvent(held); });
+    expect(held.defaultPrevented).toBe(true);
+  });
+
   it('Cover both is one step, and its Undo is in the note, not in the toolbar as well', async () => {
     mount();
     await drawAndRead();
@@ -194,6 +211,30 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     expect(says()).not.toBeNull();
     act(() => { next(); });
     expect(note()).toBeNull();
+  });
+
+  it.each([
+    ['moving the box off the words', () => m.editor().editing.updateElement(boxes()[0]!.id, { top: 90 })],
+    ['selecting a box that is not the one it is at', () => m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id })],
+  ])('ends on the way round with %s, and the box has all its controls', async (_what, next) => {
+    mount();
+    await drawAndRead();
+    press('show');
+    act(() => { next(); });
+    expect(note()).toBeNull();
+    act(() => m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id }));
+    // Drawn after the render the walk's end asked for from an effect, which `act` leaves for later.
+    await vi.waitFor(async () => { await act(async () => {}); expect(m.root.querySelector('[data-editor-repeat-every-page]')).not.toBeNull(); });
+  });
+
+  it('Peek lets go when the note goes while it is held', async () => {
+    mount();
+    await drawAndRead();
+    press('coverAll');
+    act(() => { note()!.querySelector('[data-places-action="peek"]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(note()).toBeNull();
+    expect(m.editor().arming.peekAll).toBe(false);
   });
 
   it('stays for a press on the note itself', async () => {

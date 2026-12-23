@@ -97,10 +97,52 @@ describe('otherPlaces', () => {
     expect(otherPlaces(mark(0, 100, 172), pages)?.everyPage).toBe(false);
   });
 
+  it('takes the copy the box covers as its own, not one on the line above that it only touches', () => {
+    const rows = page(0, { str: 'Dana Example' }, { str: 'Dana Example', y: 686 });
+    // On the lower row, tall enough to reach the feet of the upper one.
+    const lower = { ...mark(0, 100, 172, 686), top: (99 / 800) * 100, height: (20 / 800) * 100 };
+    const result = otherPlaces(lower, [rows, page(1, { str: 'Dana Example' })]);
+    expect(ids(result)).toEqual(['0:0', '0:13', '1:0']);
+    expect(result?.ownId).toBe('0:13');
+    expect(otherPlaces(lower, [rows, page(1, nobody)])?.ownId).toBe('0:13');
+  });
+
+  it('does not say every page when a page also has it in its text', () => {
+    const pages = [0, 1, 2].map((i) => page(i, { str: 'Dana Example' }, i === 1 ? { str: 'Dana Example', y: 500 } : nobody));
+    const result = otherPlaces(mark(0, 100, 172), pages);
+    expect(result?.everyPage).toBe(false);
+    expect(ids(result)).toHaveLength(4);
+  });
+
   it('finds a Hebrew name', () => {
     const pages = [page(0, { str: 'דנה לוי', rtl: true }), page(1, { str: 'דנה לוי', y: 500, rtl: true })];
     const result = otherPlaces(mark(0, 100, 142), pages);
     expect(result?.phrase).toBe('דנה לוי');
     expect(ids(result)).toEqual(['0:0', '1:0']);
+  });
+});
+
+describe('the words it looks for', () => {
+  /** What is looked for with a box over the whole of `str`, when `elsewhere` is on another page. */
+  const looksFor = (str: string, elsewhere: string, rtl = false) => (
+    otherPlaces(mark(0, 100, 100 + str.length * 6), [page(0, { str, rtl }), page(1, { str: elsewhere, rtl })])?.phrase
+  );
+
+  it.each([
+    ['Name of patient: Dana Example Phone: 555 0148', 'Dana Example'],
+    ['Name of patient: Dana Example Phone: 555 0148', '555 0148'],
+    ['Patient:', 'Patient:'],
+    ['at 10:30', 'at 10:30'],
+    ['ID: 42', 'ID: 42'],
+  ])('in "%s": "%s"', (str, phrase) => {
+    expect(looksFor(str, phrase)).toBe(phrase);
+  });
+
+  it('leaves out a Hebrew label, its colon the wide one', () => {
+    expect(looksFor('שם： דנה לוי', 'דנה לוי', true)).toBe('דנה לוי');
+  });
+
+  it('nothing under four letters', () => {
+    expect(looksFor('a b', 'a b')).toBeUndefined();
   });
 });

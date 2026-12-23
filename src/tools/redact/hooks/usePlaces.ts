@@ -3,7 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { coverStyleOf, type CoverStyle } from '../lib/checkHold.ts';
 import { termFinder } from '../lib/find/finders.ts';
 import { coveredMatchIds } from '../lib/find/findMatches.ts';
-import { otherPlaces } from '../lib/find/otherPlaces.ts';
+import { otherPlaces, overlaps } from '../lib/find/otherPlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import { placesNoteView, type PlacesAction, type PlacesNoteView } from '../lib/placesNote.ts';
 import { nextStop, waitingPlaces, type WalkedPlaces } from '../lib/placesWalk.ts';
@@ -13,7 +13,7 @@ import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { RedactEditing } from './useRedactEditing.ts';
 import type { RedactFind } from './useRedactFind.ts';
 
-/** Reading a longer file takes long enough that the note would come after the person has moved on. */
+/** Reading a longer file takes long enough that the note would come after the person has moved on. One Find has read already is ready at once. */
 const MAX_PAGES = 50;
 
 export interface PlacesNoteState extends PlacesNoteView {
@@ -43,9 +43,6 @@ export function useOfferPlaces(dispatch: (action: RedactAction) => void) {
 }
 
 const isBox = (el: RedactElement): el is RedactBoxElement => el.type === 'blackout' || el.type === 'blur' || el.type === 'whiteout';
-const overlaps = (a: PercentBox, b: PercentBox) => (
-  a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
-);
 
 /** The drawn box's own look. A Whiteout that follows its page takes each other page's colour, not the first one's (unreadColour.ts). */
 function styleElsewhere(mark: RedactBoxElement): CoverStyle | undefined {
@@ -90,23 +87,29 @@ export default function usePlaces({ state, dispatch, setAnnouncement, editing, f
     [found, pages, elements, measure],
   );
 
-  // Find is the other way to do the same thing; with it open there is one list of matches, not two.
+  const here = walk?.currentId ?? found?.ownId;
+  const place = found?.places.find(({ id }) => id === here);
+  const selected = elements.filter(isBox).find((el) => el.id === state.selection.selectedBoxId);
+  const isHere = (box: RedactBoxElement) => (
+    (box === mark && here === found?.ownId) || (box.pageIndex === place?.pageIndex && place.boxes.some((part) => overlaps(part, box)))
+  );
+  // Find is the other way to do the same thing; with it open there is one list of matches, not two. The box can also have
+  // been moved off its words, or another one picked, whose own controls are wanted then.
+  const over = walk !== null && (find.open || (pages !== null && !found) || (found !== null && selected !== undefined && !isHere(selected)));
   useEffect(() => {
-    if (find.open && walk) dispatch({ type: 'PLACES_CLOSED' });
-  }, [find.open, walk]);
+    if (over) dispatch({ type: 'PLACES_CLOSED' });
+  }, [over]);
 
   const walked: WalkedPlaces | null = walk && found ? { places: found.places, ownId: found.ownId, coveredIds, walk } : null;
   const last = history.past[0]?.type;
   const canUndo = walk?.currentId != null && !walk.checking && (last === 'FIND_AND_REDACT' || last === 'REPEAT_ON_EVERY_PAGE');
-  const view = walked && found && !find.open ? placesNoteView({ ...walked, everyPage: found.everyPage, canUndo }, t) : null;
+  const view = walked && found && !over ? placesNoteView({ ...walked, everyPage: found.everyPage, canUndo }, t) : null;
   useEffect(() => {
     if (view) setAnnouncement(`${view.text}.`);
   }, [view?.text, walk?.markId, walk?.currentId]);
-  if (!view || !walked || !found || !mark) return null;
+  if (!view || !walked || !found || !mark || !place || !here) return null;
 
-  const placeAt = (id: string) => found.places.find((place) => place.id === id);
   const reach = (id: string, more: { skipped?: string; checking?: boolean } = {}) => dispatch({ type: 'PLACE_REACHED', id, ...more });
-  const here = walked.walk.currentId ?? found.ownId;
   const coverWaiting = () => {
     const waiting = new Set(waitingPlaces(walked).map(({ id }) => id));
     cover(found.places.filter(({ id }) => waiting.has(id)));
@@ -124,7 +127,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, editing, f
       case 'skip': return reach(nextStop(walked, here) ?? here, { skipped: here });
       case 'cover': {
         // Selected, so its handles and controls are there if it needs a nudge.
-        const [box] = cover([placeAt(here)!]);
+        const [box] = cover([place]);
         return box && dispatch({ type: 'BOX_SELECTED', id: box.id });
       }
       case 'coverAll': coverWaiting(); return reach(here);
@@ -135,7 +138,6 @@ export default function usePlaces({ state, dispatch, setAnnouncement, editing, f
     }
   };
 
-  const place = placeAt(here)!;
   const boxes = elements.filter(isBox);
   return {
     ...view,

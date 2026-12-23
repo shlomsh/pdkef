@@ -81,12 +81,18 @@ function touches(a: Box, b: Box): boolean {
   return a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0;
 }
 
-/** How much of a word a box must reach: any glyph's core, or more than half of them. */
+/** How much of a word a box must reach: any glyph's core, or the middle of more than half of them, which a box over one
+ * line that only touches the feet of the line above does not. */
 type Reach = 'touch' | 'most';
 
 function reachesWord(geometry: PageGeometry, word: PageGlyph[], cover: Box, reach: Reach): boolean {
-  const under = (glyph: PageGlyph) => touches(glyphCore(geometry, glyph), cover);
-  return reach === 'touch' ? word.some(under) : word.filter(under).length * 2 > word.length;
+  if (reach === 'touch') return word.some((glyph) => touches(glyphCore(geometry, glyph), cover));
+  const middleUnder = word.filter((glyph) => {
+    const { x0, y0, x1, y1 } = glyphCore(geometry, glyph);
+    const [x, y] = [(x0 + x1) / 2, (y0 + y1) / 2];
+    return touches({ x0: x, y0: y, x1: x, y1: y }, cover);
+  });
+  return middleUnder.length * 2 > word.length;
 }
 
 function sameShape(a: AffineTransform, b: AffineTransform): boolean {
@@ -265,7 +271,7 @@ export function textInReadingOrder(glyphs: PageGlyph[], geometry: PageGeometry):
 
 /**
  * RED-17: for each of `boxes` (same index), the words a box reaches (any
- * glyph core touching it, or with `reach` 'most' more than half of them), as
+ * glyph core touching it, or with `reach` 'most' over the middle of more than half of them), as
  * text in logical reading order. Words are built
  * from glyph positions, not storage order, so a Hebrew line reads the same
  * however its bytes are stored. A box's words on one line read in the
