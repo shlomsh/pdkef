@@ -11,17 +11,14 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { englishShellMessages as sm } from '#shell/shellMessages.ts';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
-import DownloadElement from '#shell/DownloadElement.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import HistoryButtons from '#shell/HistoryButtons.tsx';
 import OutputName from '#shell/OutputName.tsx';
-import pdfToolStyles from '#shell/PdfTool.module.css';
 import PageBulkRow from '#shell/pageWorkspace/PageBulkRow.tsx';
 import PageLoadStatus from '#shell/pageWorkspace/PageLoadStatus.tsx';
-import FinishRow from '#shell/pageWorkspace/FinishRow.tsx';
+import PageRailFinish from '#shell/pageWorkspace/PageRailFinish.tsx';
 import SkippedFilesNote from '#shell/pageWorkspace/SkippedFilesNote.tsx';
-import ReplaceFileLine from '#shell/pageWorkspace/ReplaceFileLine.tsx';
 import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
 import PageNumbersRow from '#shell/pageWorkspace/PageNumbersRow.tsx';
 import { downloadDetail, pagesLabel, skippedLabel } from '#shell/pageWorkspace/pageCounts.ts';
@@ -108,10 +105,7 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
     announce: setAnnouncement,
     messages: { ready: t.readyAnnouncement, shared: t.sharedSuccessfully, canceled: t.sharingCanceled, shareError: t.shareError },
   });
-  const {
-    tap, downloadState, shareReady, handoffBusy, handoffFailed, requestHandoff,
-    onDownloadTap, onRowPreparingTap, handleShare, reset: resetDownloadFlow,
-  } = downloadFlow;
+  const { tap, reset: resetDownloadFlow } = downloadFlow;
 
   resetDownloadFlowRef.current = resetDownloadFlow;
 
@@ -212,41 +206,18 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
             </>
           )}
           railPinned={(
-            <>
-              <DownloadElement
-                state={downloadState}
-                href={prepared.status === 'ready' ? prepared.url : null}
-                fileName={fileName}
-                detail={detail}
-                renderedCount={renderedCount}
-                totalCount={plan.length}
-                pageCount={outputCount}
-                progress={prepared.progress}
-                errorMessage={t.buildFailed}
-                messages={t}
-                onPreparingTap={onRowPreparingTap}
-                onWarm={prepared.prepareNow}
-                onDownloadClick={onDownloadTap}
-                isOutputNameBeingRenamed={isRenamingOutputName}
-              />
-
-              <FinishRow
-                ready={prepared.status === 'ready'}
-                shareReady={shareReady}
-                onShare={handleShare}
-                busy={handoffBusy}
-                onHandoff={(tool) => { void requestHandoff(tool); /* reason: requestHandoff catches its own failure and shows the hand-off error */ }}
-                onWarm={prepared.prepareNow}
-                labels={{ share: t.shareLabel, compress: t.handoffCompress, sign: t.handoffSign }}
-              />
-
-              {handoffFailed && (
-                <p class={`${pdfToolStyles['hint-message']} ${pdfToolStyles.danger}`} role="status">{t.handoffFailed}</p>
-              )}
-
-              {/* Starting over with another file ends the rail, at every width (UX guideline 20). */}
-              <ReplaceFileLine />
-            </>
+            <PageRailFinish
+              flow={downloadFlow}
+              prepared={prepared}
+              fileName={fileName}
+              detail={detail}
+              renderedCount={renderedCount}
+              totalCount={plan.length}
+              pageCount={outputCount}
+              messages={t}
+              isOutputNameBeingRenamed={isRenamingOutputName}
+              handoffs={{ compress: t.handoffCompress, sign: t.handoffSign, failed: t.handoffFailed }}
+            />
           )}
         >
           {prepared.status === 'error' && failure}

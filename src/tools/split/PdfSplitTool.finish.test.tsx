@@ -5,6 +5,7 @@ import { HeldFile } from '../../test/support/heldFile.ts';
 import { hideEncryption } from '../../test/support/hideEncryption.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
+import { openNewerStore } from '#lib/drafts/newerStore.test-helper.ts';
 import { buildSplit } from './lib/splitOutput.ts';
 import { fivePages, fixtureFile, pagesOf, pdf, waitUntil, useSplitTool } from './components/splitTool.test-helper.tsx';
 
@@ -112,6 +113,18 @@ describe('PdfSplitTool finish', () => {
       expect(handoff?.fileName).toBe('extracted_open.pdf');
       expect((await pagesOf(new Blob([handoff?.fileBytes ?? new ArrayBuffer(0)]))).count).toBe(4);
       expect(navigate).toHaveBeenCalledWith(href);
+    });
+
+    it('a hand-off the store refuses is said on the rail, and goes nowhere', async () => {
+      const navigate = vi.fn();
+      await s.open({ navigate });
+      await s.harness.flush();
+      // The next save meets a database from a newer build, so the store refuses it.
+      await openNewerStore();
+      await s.click(s.button('Compress'));
+      await waitUntil(() => expect(Array.from(s.container.querySelectorAll('[role="status"]'), (line) => line.textContent))
+        .toContain('Could not hand the file over. Download it instead.'));
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 

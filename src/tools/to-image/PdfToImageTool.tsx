@@ -10,15 +10,13 @@ import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.t
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
-import DownloadElement from '#shell/DownloadElement.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import HistoryButtons from '#shell/HistoryButtons.tsx';
 import PageBulkRow from '#shell/pageWorkspace/PageBulkRow.tsx';
 import PageLoadStatus from '#shell/pageWorkspace/PageLoadStatus.tsx';
-import FinishRow from '#shell/pageWorkspace/FinishRow.tsx';
+import PageRailFinish from '#shell/pageWorkspace/PageRailFinish.tsx';
 import SkippedFilesNote from '#shell/pageWorkspace/SkippedFilesNote.tsx';
-import ReplaceFileLine from '#shell/pageWorkspace/ReplaceFileLine.tsx';
 import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
 import { skippedLabel } from '#shell/pageWorkspace/pageCounts.ts';
 import PageWorkspace, { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
@@ -124,9 +122,7 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
     announce: setAnnouncement,
     messages: { ready: t.readyAnnouncement, shared: t.sharedSuccessfully, canceled: t.sharingCanceled, shareError: t.shareError },
   });
-  const {
-    tap, downloadState, shareReady, onDownloadTap, onPartSaved, onRowPreparingTap, handleShare, reset: resetDownloadFlow,
-  } = downloadFlow;
+  const { tap, onPartSaved, reset: resetDownloadFlow } = downloadFlow;
   resetDownloadFlowRef.current = resetDownloadFlow;
 
   const { formatRow, qualityRow, layoutRow } = imageOptionRows(t, { format, scale, layout, setFormat, setScale, setLayout });
@@ -244,34 +240,16 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
             </>
           )}
           railPinned={(
-            <>
-              <DownloadElement
-                state={downloadState}
-                href={prepared.status === 'ready' ? prepared.url : null}
-                fileName={fileName}
-                detail={detail}
-                renderedCount={renderedCount}
-                totalCount={plan.length}
-                pageCount={includedCount}
-                progress={prepared.progress}
-                errorMessage={t.buildFailed}
-                messages={downloadMessages}
-                onPreparingTap={onRowPreparingTap}
-                onWarm={prepared.prepareNow}
-                onDownloadClick={onDownloadTap}
-              />
-
-              <FinishRow
-                ready={prepared.status === 'ready'}
-                shareReady={shareReady}
-                onShare={handleShare}
-                onWarm={prepared.prepareNow}
-                labels={{ share: t.shareLabel }}
-              />
-
-              {/* Starting over with another file ends the rail, at every width (UX guideline 20). */}
-              <ReplaceFileLine />
-            </>
+            <PageRailFinish
+              flow={downloadFlow}
+              prepared={prepared}
+              fileName={fileName}
+              detail={detail}
+              renderedCount={renderedCount}
+              totalCount={plan.length}
+              pageCount={includedCount}
+              messages={downloadMessages}
+            />
           )}
         >
           {PageGrid && plan.length > 0 && (
