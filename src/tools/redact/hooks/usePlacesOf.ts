@@ -14,7 +14,7 @@ import type { RedactEditing } from './useRedactEditing.ts';
 import type { RedactFind } from './useRedactFind.ts';
 
 /** The places the note goes through, and what doing the same there is: a box like the first one, or a deletion. */
-export interface PlacesOf {
+interface PlacesOf {
   places: FindMatch[];
   ownId: string;
   everyPage: boolean;

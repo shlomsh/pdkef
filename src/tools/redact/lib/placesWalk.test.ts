@@ -36,6 +36,10 @@ describe('placesAfter', () => {
     expect(run(null, { type: 'BOX_SELECTED', id: 'mark' })).toEqual({ ...offered, offering: false });
   });
 
+  it('is not picked up when the keyboard lets go of a box, which selects none', () => {
+    expect(run(null, { type: 'BOX_SELECTED', id: '' })).toBeNull();
+  });
+
   it('is picked up at another box when told to', () => {
     expect(run({ ...offered, currentId: 'b', skipped: ['a'] }, { type: 'PLACES_RESUMED', markId: 'mark' })).toEqual({ ...offered, offering: false });
   });

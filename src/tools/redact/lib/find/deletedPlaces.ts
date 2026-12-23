@@ -16,7 +16,7 @@ import type { FindMatch, PercentBox } from './types.ts';
 interface Piece { id: string; pageIndex: number; kind: string; preview?: string; rect: PercentBox }
 type DeletedMark = { pageIndex: number; kind: string; preview?: string } & PercentBox;
 
-export interface DeletedPlaces<P> extends PlacesAround {
+interface DeletedPlaces<P> extends PlacesAround {
   /** What a deletion takes out at each place. */
   pieces: ReadonlyMap<string, P[]>;
   /** The places where that is the phrase and nothing else. */

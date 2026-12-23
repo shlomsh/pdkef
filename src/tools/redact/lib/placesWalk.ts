@@ -34,8 +34,9 @@ type WalkedAction = PlacesWalkAction | { type: 'BOX_SELECTED'; id: string } | { 
 export function placesAfter(walk: PlacesWalk | null, action: WalkedAction, elements: readonly { id: string }[]): PlacesWalk | null {
   if ((action.type === 'PLACES_OFFERED' || action.type === 'PLACES_RESUMED') && 'markId' in action) return walkFrom(action.markId, action.type === 'PLACES_OFFERED');
   // Selecting a box picks it up again there. With the note open, usePlaces knows whether the box is the one it is at.
-  if (walk === null) return action.type === 'BOX_SELECTED' && 'id' in action ? walkFrom(action.id, false) : null;
-  if (MOVED_ON.has(action.type) || (walk.settled && action.type === 'SELECTION_CLEARED') || !elements.some(({ id }) => id === walk.markId)) return null;
+  const has = (markId: string) => elements.some(({ id }) => id === markId);
+  if (walk === null) return action.type === 'BOX_SELECTED' && 'id' in action && has(action.id) ? walkFrom(action.id, false) : null;
+  if (MOVED_ON.has(action.type) || (walk.settled && action.type === 'SELECTION_CLEARED') || !has(walk.markId)) return null;
   if (action.type === 'PLACES_SETTLED' && 'settled' in action) return { ...walk, settled: action.settled };
   if (action.type !== 'PLACE_REACHED' || !('id' in action)) return walk;
   const checking = action.checking ?? walk.checking;
