@@ -1,5 +1,6 @@
 import type { EditorElement } from '#editor/model/editorModel.ts';
 import type { PageTurns } from '#editor/geometry/pageTurn.ts';
+import type { LatestRun } from '#lib/hooks/useLatestRun.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
@@ -37,13 +38,14 @@ export function buildHandler({ outputName, bytes, pages, elements, pageTurns }: 
   };
 }
 
-/** Download: the built file, saved to the device. */
-export function downloadHandler({ save, ...input }: BuildInput & { save(blob: Blob, name: string): void }) {
+/** Download: the built file, saved to the device. A tap while an earlier one is still being made takes its place (`latest`). */
+export function downloadHandler({ save, latest, ...input }: BuildInput & { save(blob: Blob, name: string): void; latest?: LatestRun }) {
   const build = buildHandler(input);
   /** The saved file name, or null when nothing was saved. */
   return async (): Promise<string | null> => {
+    const ticket = latest?.begin();
     const built = await build();
-    if (!built) return null;
+    if (!built || ticket?.isCurrent() === false) return null;
     recordAction('download');
     save(built.blob, built.fileName);
     reportToolLifecycleEvent('tool_result_ready', 'highlight-pdf');
