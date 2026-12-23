@@ -3,8 +3,6 @@
 // page already passes to <SeoSchema faq={...} />, so the visible FAQ and the
 // FAQPage JSON-LD are always the same source - no separate copy to drift.
 import FeatureCard from './FeatureCard.astro';
-import CardDecor from './CardDecor.astro';
-import { HelpCircle } from 'lucide-preact';
 
 interface FaqItem {
   question: string;
@@ -13,28 +11,17 @@ interface FaqItem {
 
 interface Props {
   faq: FaqItem[];
-  icon?: any;
   tag?: string;
   heading?: string;
-  sketch?: 'arcs' | 'waves' | 'rings' | 'grid';
-  iconPos?: 'tr' | 'tl' | 'br' | 'bl' | 'cr' | 'cl';
   labels?: { tag?: string; heading?: string };
 }
 
-const {
-  faq,
-  icon = HelpCircle,
-  tag,
-  heading,
-  sketch = 'rings',
-  iconPos = 'br',
-} = Astro.props;
+const { faq, tag, heading } = Astro.props;
 const faqTag = tag ?? Astro.props.labels?.tag ?? 'Got questions?';
 const faqHeading = heading ?? Astro.props.labels?.heading ?? 'Questions about these free PDF tools';
 ---
 
 <FeatureCard class="relative isolate mb-16 overflow-hidden min-[768px]:mb-24">
-  <CardDecor sketch={sketch} icon={icon} iconPos={iconPos} iconSize={240} />
   <div class="space-heading-content text-center">
     <span class="mb-2 inline-block text-[0.72rem] font-bold uppercase text-[var(--color-primary-text)]">{faqTag}</span>
     <h2 class="type-section m-0 text-[var(--color-text)]">{faqHeading}</h2>

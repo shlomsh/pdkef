@@ -25,8 +25,6 @@ export const highlightPdfEntry = {
     'Highlight as many pages as you like, with no account and no watermark. Highlights and comments are saved as standard PDF annotations, so they open in other PDF viewers too.',
   aboutSketch: 'grid',
   aboutIconPos: 'tl',
-  faqSketch: 'rings',
-  faqIconPos: 'br',
   steps: [
     { title: 'Open your PDF', text: 'Drop in a paper, a chapter or a scanned page, on a computer or an iPad. A yellow marker is already in your hand.' },
     { title: 'Drag along a line', text: 'The highlight follows the line and stops at the end of its column. Double-click marks a word, and a third click its sentence, or its line on a scanned page.' },

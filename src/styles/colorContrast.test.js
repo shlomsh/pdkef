@@ -103,4 +103,8 @@ describe('Mint and paper contrast contracts', () => {
   it('keeps body text AA-readable on the toolbar hover fill', () => {
     expect(contrast(root('--color-text'), root('--color-primary-soft'))).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('keeps the tool hero icon at non-text contrast on the darker end of its tile', () => {
+    expect(contrast(root('--color-text'), root('--color-border-strong'))).toBeGreaterThanOrEqual(3);
+  });
 });

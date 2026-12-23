@@ -145,67 +145,71 @@ const scrollHint = t.scrollHint;
                 <span class={`${styles['tool-chip']} ${styles['tool-chip-mark']}`}>{t.signToolChipMark}</span>
                 <span class={`${styles['tool-chip']} ${styles['tool-chip-sign']}`}>{t.signToolChipSign}</span>
               </div>
-              <div class={styles['doc-body']}>
-                <div class={styles['doc-heading']}>{t.signFormHeading}</div>
-                <p class={styles['trip-sentence']}>
-                  {t.signTripSentence}
-                </p>
-                <div class={styles['parent-fields']}>
-                  <div class={styles['field-row']}>
-                    <span class={styles['field-label']}>{t.signFieldStudentLabel}</span>
-                    <span class={styles['blank-wrap']}
-                      ><span class={`${styles['blank-value']} ${styles['blank-value-name']}`}>{t.signFieldStudentValue}</span></span
-                    >
+              <div class={`${styles['doc-body']} ${styles['slip-body']}`}>
+                {/* Two flex items, so a date line that does not fit whole wraps out of
+                    sight instead of being sliced by the phone's edge (see .slip-body). */}
+                <div class={styles['doc-main']}>
+                  <div class={styles['doc-heading']}>{t.signFormHeading}</div>
+                  <p class={styles['trip-sentence']}>
+                    {t.signTripSentence}
+                  </p>
+                  <div class={styles['parent-fields']}>
+                    <div class={styles['field-row']}>
+                      <span class={styles['field-label']}>{t.signFieldStudentLabel}</span>
+                      <span class={styles['blank-wrap']}
+                        ><span class={`${styles['blank-value']} ${styles['blank-value-name']}`}>{t.signFieldStudentValue}</span></span
+                      >
+                    </div>
+                    <div class={styles['field-row']}>
+                      <span class={styles['field-label']}>{t.signFieldParentLabel}</span>
+                      <span class={styles['blank-wrap']}
+                        ><span class={`${styles['blank-value']} ${styles['blank-value-guardian']}`}>{t.signFieldParentValue}</span
+                        ></span
+                      >
+                    </div>
+                    <div class={styles['field-row']}>
+                      <span class={styles['field-label']}>{t.signFieldEmergencyLabel}</span>
+                      <span class={styles['blank-wrap']}
+                        ><span class={`${styles['blank-value']} ${styles['blank-value-phone']}`}>{t.signFieldEmergencyValue}</span
+                        ></span
+                      >
+                    </div>
+                    <div class={styles['field-row']}>
+                      <span class={styles['field-label']}>{t.signFieldAllergiesLabel}</span>
+                      <span class={styles['blank-wrap']}
+                        ><span class={`${styles['blank-value']} ${styles['blank-value-allergies']}`}>{t.signFieldAllergiesValue}</span
+                        ></span
+                      >
+                    </div>
                   </div>
-                  <div class={styles['field-row']}>
-                    <span class={styles['field-label']}>{t.signFieldParentLabel}</span>
-                    <span class={styles['blank-wrap']}
-                      ><span class={`${styles['blank-value']} ${styles['blank-value-guardian']}`}>{t.signFieldParentValue}</span
-                      ></span
-                    >
+                  <div class={styles.checks}>
+                    <div class={styles.check}>
+                      <span class={styles['check-box-1']}
+                        ><svg class={styles['check-mark-1']} viewBox="0 0 18 18" focusable="false"
+                          ><path pathLength="1" d="M3 9 L7.5 13.5 L15 4.5"></path></svg
+                        ></span
+                      >
+                      <span class={styles['check-label']}>{t.signCheckAttendLabel}</span>
+                    </div>
+                    <div class={styles.check}>
+                      <span class={styles['check-box-2']}
+                        ><svg class={styles['check-mark-2']} viewBox="0 0 18 18" focusable="false"
+                          ><path pathLength="1" d="M3 9 L7.5 13.5 L15 4.5"></path></svg
+                        ></span
+                      >
+                      <span class={styles['check-label']}>{t.signCheckPhotoLabel}</span>
+                    </div>
                   </div>
-                  <div class={styles['field-row']}>
-                    <span class={styles['field-label']}>{t.signFieldEmergencyLabel}</span>
-                    <span class={styles['blank-wrap']}
-                      ><span class={`${styles['blank-value']} ${styles['blank-value-phone']}`}>{t.signFieldEmergencyValue}</span
-                      ></span
-                    >
+                  <p class={styles['confirm-line']}>{t.signConfirmLine}</p>
+                  <div class={styles['sig-line']}>
+                    <span class={styles['sig-label']}>{t.signSigLabel}</span>
+                    <svg class={styles.sig} viewBox="0 0 220 70" preserveAspectRatio="none" focusable="false">
+                      <path
+                        pathLength="1"
+                        d="M8,50 C14,20 20,15 26,35 C30,50 34,55 38,40 C40,25 46,18 50,30 C54,45 55,52 60,45 L66,20 C70,10 74,10 76,20 L80,45 C84,55 90,55 92,40 C96,20 100,15 104,25 C108,38 112,45 118,35 C124,22 130,18 136,28 C142,42 148,48 156,38 C162,30 168,26 176,32 C184,40 192,44 204,30"
+                      ></path>
+                    </svg>
                   </div>
-                  <div class={styles['field-row']}>
-                    <span class={styles['field-label']}>{t.signFieldAllergiesLabel}</span>
-                    <span class={styles['blank-wrap']}
-                      ><span class={`${styles['blank-value']} ${styles['blank-value-allergies']}`}>{t.signFieldAllergiesValue}</span
-                      ></span
-                    >
-                  </div>
-                </div>
-                <div class={styles.checks}>
-                  <div class={styles.check}>
-                    <span class={styles['check-box-1']}
-                      ><svg class={styles['check-mark-1']} viewBox="0 0 18 18" focusable="false"
-                        ><path pathLength="1" d="M3 9 L7.5 13.5 L15 4.5"></path></svg
-                      ></span
-                    >
-                    <span class={styles['check-label']}>{t.signCheckAttendLabel}</span>
-                  </div>
-                  <div class={styles.check}>
-                    <span class={styles['check-box-2']}
-                      ><svg class={styles['check-mark-2']} viewBox="0 0 18 18" focusable="false"
-                        ><path pathLength="1" d="M3 9 L7.5 13.5 L15 4.5"></path></svg
-                      ></span
-                    >
-                    <span class={styles['check-label']}>{t.signCheckPhotoLabel}</span>
-                  </div>
-                </div>
-                <p class={styles['confirm-line']}>{t.signConfirmLine}</p>
-                <div class={styles['sig-line']}>
-                  <span class={styles['sig-label']}>{t.signSigLabel}</span>
-                  <svg class={styles.sig} viewBox="0 0 220 70" preserveAspectRatio="none" focusable="false">
-                    <path
-                      pathLength="1"
-                      d="M8,50 C14,20 20,15 26,35 C30,50 34,55 38,40 C40,25 46,18 50,30 C54,45 55,52 60,45 L66,20 C70,10 74,10 76,20 L80,45 C84,55 90,55 92,40 C96,20 100,15 104,25 C108,38 112,45 118,35 C124,22 130,18 136,28 C142,42 148,48 156,38 C162,30 168,26 176,32 C184,40 192,44 204,30"
-                    ></path>
-                  </svg>
                 </div>
                 <div class={styles['date-line']}>
                   <span class={styles['date-line-label']}>{t.signDateLabel}</span>

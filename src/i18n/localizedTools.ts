@@ -30,7 +30,7 @@ export type LocalizedToolStatus = 'draft' | 'published';
 
 /**
  * Everything a crawler reads on a tool page, and nothing else (icon, slug,
- * href, sitemap priority, and the aboutSketch/faqSketch decoration are
+ * href, sitemap priority, and the aboutSketch decoration are
  * visual/structural, not text, and stay English-object-derived on every
  * locale - see mergeLocalizedTool). Keep this list in sync with the
  * toolFields schema in content.config.ts; that schema is what a localized

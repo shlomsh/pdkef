@@ -26,8 +26,6 @@ export const redactEntry = {
     'Blur or black out PDFs for free, with no signup, watermark, or daily cap. Your file and saved draft stay on your device. For examples and the trade-offs, see <a class="font-medium text-[var(--color-primary-text)]" href="/blur-vs-blackout-vs-delete-pdf/">Blur, Blackout or Delete: the visual guide</a>. Want to work offline? <a class="font-medium text-[var(--color-primary-text)]" href="/install-pdf-app/">Install PDkef</a> and let its required assets load before disconnecting.',
   aboutSketch: 'grid',
   aboutIconPos: 'tr',
-  faqSketch: 'rings',
-  faqIconPos: 'bl',
   steps: [
     { title: 'Open your PDF or picture', text: 'Choose a PDF, or a PNG or JPG screenshot or photo, from your device or drag it into the tool. It opens in your browser without being uploaded.' },
     { title: 'Choose the result', text: 'Use Blur, Blackout or Whiteout to drag a box over what you want to cover. Use Delete to click highlighted text or an image and delete it. You can mix the tools in the same PDF.' },
