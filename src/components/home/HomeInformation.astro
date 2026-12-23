@@ -72,6 +72,8 @@ const closingVariantGroups = locale === 'en' ? variantGroups(tools) : [];
     width: min(1080px, 100%);
     /* The notes' strip runs to the card's frame across this padding (PinnedNotes.module.css). */
     --board-bleed: 2.5rem;
+    /* The card's frame cuts the notes' strip: no fade there (PinnedNotes.module.css). */
+    --board-fade: 0px;
     padding-inline: var(--board-bleed);
     background: var(--color-bg);
     border: 1px solid var(--color-border);

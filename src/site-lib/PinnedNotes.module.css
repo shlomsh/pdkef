@@ -51,15 +51,23 @@
   scroll-padding-inline: var(--start) var(--end);
   scrollbar-width: none;
   view-timeline: --board-notes block;
+  /* Where no frame cuts the strip, its papers fade out instead of being sliced in mid-air: over the strip's own
+     room, so a paper at rest is as it was. A framed board sets `--board-fade` to keep the frame's edge hard. */
+  --fade-start: var(--board-fade, var(--start));
+  --fade-end: var(--board-fade, var(--end));
+  --to-end: to right;
+  -webkit-mask-image: linear-gradient(var(--to-end), transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
+  mask-image: linear-gradient(var(--to-end), transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
 }
+:global(html[dir="rtl"]) .list { --to-end: to left; }
 .list::-webkit-scrollbar { display: none; }
 @media (min-width: 20rem) { .list { --cols: 2; } }
 @media (min-width: 48rem) {
-  .list { --cols: 3; --col-gap: 1rem; --peek: 1rem; grid-template-rows: repeat(3, var(--note-h)); }
+  .list { --cols: 3; --col-gap: 1rem; --peek: 1rem; --end: var(--board-bleed, 2rem); grid-template-rows: repeat(3, var(--note-h)); }
 }
 
 /* Beside the panel there is no frame at the start of the strip, only the panel. */
-@media (min-width: 60rem) { .list { --start: var(--room); } }
+@media (min-width: 60rem) { .list { --start: var(--room); --fade-start: var(--start); } }
 
 /* The arrows are for a mouse; a finger swipes. */
 .nav { display: none; gap: 0.75rem; position: relative; z-index: 2; }
@@ -138,6 +146,8 @@
   .note.open.long[data-side='right'] { justify-self: right; }
 }
 .lifted .note:not(.open) { filter: opacity(0.45); }
+/* An opened note is never faded, wherever it sits. */
+.list.lifted { -webkit-mask-image: none; mask-image: none; }
 
 .note::before { content: ''; position: absolute; }
 .note:nth-child(odd)::before {
@@ -213,7 +223,7 @@
 .when { font-size: 0.7rem; line-height: 1; color: var(--color-muted); white-space: nowrap; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .note { transition: rotate 0.25s ease, scale 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.25s ease, box-shadow 0.3s ease; }
+  .note { transition: rotate 0.25s ease, scale 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.25s ease; }
   .note:hover:not(.open) { rotate: 1.2deg; }
 
   /* The strip is a scroller, so a note's own view() would watch it and not the page: the notes follow the
