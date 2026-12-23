@@ -510,3 +510,12 @@ describe('Redact\'s check of the saved copy (PDK-181)', () => {
     expect(parseUsageEvent(event)).toBeNull();
   });
 });
+
+describe('the rating ask', () => {
+  it('accepts it for every tool', () => {
+    for (const tool of ANALYTICS_TOOLS) expect(parseUsageEvent(ev('rating_asked', tool))).toEqual(ev('rating_asked', tool));
+  });
+  it('rejects the home page', () => {
+    expect(parseUsageEvent(ev('rating_asked', 'home'))).toBeNull();
+  });
+});

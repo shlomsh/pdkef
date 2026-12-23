@@ -313,3 +313,8 @@ export function reportResult(tool: AnalyticsTool): void {
 export function reportHandedOn(tool: AnalyticsTool): void {
   if (!seen.has(`tool_result_ready|${tool}`)) reportResult(tool);
 }
+
+/** The ask for a rating opened on screen. Carries only the tool; never throws. */
+export function reportRatingAsked(tool: AnalyticsTool): void {
+  report('rating_asked', tool);
+}

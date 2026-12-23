@@ -64,7 +64,7 @@ test('toolbar Download opens the done strip on screen, on a desktop and on a pho
   await expect(strip).toBeVisible();
   await expect(toolbar.getByRole('button', { name: 'Download', exact: true })).toContainText('Saved');
   await expect(strip.locator('[data-redact-done-result]')).toContainText('Saved');
-  const rating = page.getByRole('dialog', { name: 'How did it go?' });
+  const rating = page.getByRole('dialog', { name: 'How did we do?' });
   await expect(rating).toBeVisible({ timeout: 5000 });
 
   // On a phone the message keeps to what was saved and what the check found; the next tools are under the pages (PDK-185).
@@ -80,7 +80,7 @@ test('toolbar Download opens the done strip on screen, on a desktop and on a pho
     });
   }
   // One ask on the page. It is mounted in the bottom row and paints in the top layer.
-  await expect(page.getByRole('dialog', { name: 'How did it go?' })).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'How did we do?' })).toHaveCount(1);
   // The bottom row has no before-download caption once saved.
   await expect(page.locator('[data-redact-count]')).toHaveCount(0);
 

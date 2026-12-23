@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { englishShellMessages, hebrewShellMessages } from './shellMessages';
+import { englishShellMessages, getShellMessages, hebrewShellMessages } from './shellMessages';
 
 describe('shell messages', () => {
   it('declare their direction, which describeFile uses to isolate the file size', () => {
@@ -10,6 +10,16 @@ describe('shell messages', () => {
   it('say the approved offline line in English and Hebrew (MEM-44)', () => {
     expect(englishShellMessages.offlineNotReady).toBe("You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.");
     expect(hebrewShellMessages.offlineNotReady).toBe('אין חיבור לאינטרנט, והכלי עוד לא סיים להתכונן לעבודה בלי רשת. התחברו פעם נוספת ופתחו את הקובץ שוב.');
+  });
+
+  it.each([
+    ['en', 'How did we do?', 'Stars help other people find PDkef. A few words help make it better.'],
+    ['he', 'איך היינו?', 'כוכבים עוזרים לאנשים אחרים למצוא את PDkef. כמה מילים עוזרות לשפר אותו.'],
+    ['id', 'Bagaimana hasilnya?', 'Bintang membantu orang lain menemukan PDkef. Beberapa kata membantu membuatnya lebih baik.'],
+  ] as const)('ask for a rating in the approved words (%s)', (locale, title, intro) => {
+    const messages = locale === 'en' ? englishShellMessages : getShellMessages(locale)!;
+    expect(messages.ratingModalTitle).toBe(title);
+    expect(messages.ratingModalIntro).toBe(intro);
   });
 
   it('say the approved line for a reader that did not load (PDK-177)', () => {

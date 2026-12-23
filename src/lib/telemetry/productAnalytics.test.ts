@@ -20,6 +20,7 @@ import {
   reportHandedOn,
   reportHoldAnswer,
   reportHomePageView,
+  reportRatingAsked,
   reportResult,
   reportToolLifecycleEvent,
   resetUsageEventsForTests,
@@ -580,6 +581,16 @@ describe('reportResult and reportHandedOn', () => {
     freshBeacon();
     reportHandedOn('merge');
     expect(rec.calls).toHaveLength(0);
+  });
+});
+
+describe('reportRatingAsked', () => {
+  it('sends the ask with the tool and nothing from the file', async () => {
+    markArrival('pick');
+    reportToolLifecycleEvent('tool_file_accepted', 'redact');
+    freshBeacon();
+    reportRatingAsked('redact');
+    expect(await sentEvents()).toEqual([{ name: 'rating_asked', properties: { tool: 'redact', first: true } }]);
   });
 });
 

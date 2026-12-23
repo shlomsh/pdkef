@@ -6,6 +6,7 @@ import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
 import RatingPrompt, { resetRatingPromptForTests, useDownloaded } from './RatingPrompt.tsx';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
+import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 
 describe('RatingPrompt', () => {
   let container: HTMLElement;
@@ -14,6 +15,7 @@ describe('RatingPrompt', () => {
     vi.useFakeTimers();
     localStorage.clear();
     resetRatingPromptForTests();
+    resetUsageEventsForTests();
     setReportingEnabledForTests(true);
     rec = installBeaconRecorder();
     container = document.createElement('div');
@@ -45,6 +47,31 @@ describe('RatingPrompt', () => {
     expect(container.textContent).toContain("You're one of PDkef's early users. It's new, free and open source, and a rating helps more people find it.");
     expect(stars().map((b) => b.getAttribute('aria-label'))).toEqual(['1 star', '2 stars', '3 stars', '4 stars', '5 stars']);
     expect(Number(localStorage.getItem('pdkef:rating-asked-at'))).toBeGreaterThan(0);
+  });
+
+  describe('counting the ask', () => {
+    const asked = async () => (await rec.bodies()).filter((e) => (e as { name: string }).name === 'rating_asked');
+
+    it.each(['compress', 'redact'] as const)('sends one event when the ask opens (%s)', async (tool) => {
+      const prompt = () => act(() => render(<RatingPrompt tool={tool} downloaded={true} />, container));
+      prompt();
+      expect(await asked()).toHaveLength(0);
+      act(() => { vi.advanceTimersByTime(1500); });
+      expect(await asked()).toEqual([{ name: 'rating_asked', properties: { tool, first: true } }]);
+      act(() => render(null, container));
+      prompt();
+      act(() => { vi.advanceTimersByTime(5000); });
+      expect(await asked()).toHaveLength(1);
+    });
+
+    it.each([
+      ['already rated', 'pdkef:my-stars', '5'],
+      ['asked recently', 'pdkef:rating-asked-at', String(Date.now())],
+    ])('sends nothing when the person was %s', async (_label, key, value) => {
+      localStorage.setItem(key, value);
+      showAfterDelay();
+      expect(await asked()).toHaveLength(0);
+    });
   });
 
   describe('already rated on this device', () => {

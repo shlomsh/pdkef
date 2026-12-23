@@ -72,7 +72,7 @@ test('a file longer than the device has room for works on every page', async ({ 
     }
     // A download on a fresh device asks how it went. It opens when the download is done, which on a slow machine is
     // after the steps below have started, and then holds every click: answer it here, as a person would.
-    const rating = page.getByRole('dialog', { name: 'How did it go?' });
+    const rating = page.getByRole('dialog', { name: 'How did we do?' });
     await rating.getByRole('button', { name: 'Not now' }).click();
     await expect(rating).toHaveCount(0);
     await page.keyboard.press('Escape');
