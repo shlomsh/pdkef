@@ -875,11 +875,11 @@
 .sig path {
   fill: none;
   stroke: var(--color-primary);
-  stroke-width: 3.2;
+  stroke-width: 2.4;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: calc(1 - var(--p-sign, 1));
+  stroke-dasharray: 1 1.2;
+  stroke-dashoffset: calc(1.04 - var(--p-sign, 1) * 1.04);
 }
 
 .date-line {
@@ -1422,11 +1422,6 @@
   scale: calc(1 - var(--send-press-progress) * 0.12);
 }
 
-.reply-outgoing {
-  /* The message waits for the depressed button to release before it moves. */
-  transform: translateY(calc(clamp(0, (var(--p-sent, 1) - 0.32) * 1.48, 1) * -20px));
-  opacity: calc(1 - clamp(0, (var(--p-sent, 1) - 0.32) * 1.48, 1));
-}
 
 .sent-confirm {
   display: flex;
@@ -1581,23 +1576,6 @@
 
   .phone { width: clamp(300px, calc((100cqh - 32px) * 9 / 19), 360px); height: calc(100cqh - 32px); aspect-ratio: auto; }
 }
-@media (max-height: 850px) {
-  .panel-head { padding-block: 6px; }
-  .doc-body { padding-block: 4px; }
-  .doc-heading { padding-block: 2px; }
-  .trip-sentence { padding-block: 2px; font-size: 0.72rem; line-height: 1.4; }
-  .parent-fields { padding-block: 2px 5px; column-gap: 8px; font-size: 0.7rem; }
-  .blank-value { font-size: 0.72rem; }
-  .field-label { padding-block: 2px; }
-  .checks { padding-block: 0; }
-  .check { padding-block: 1px; font-size: 0.72rem; }
-  .confirm-line { padding-block: 3px 0; font-size: 0.7rem; }
-  .sig-line { margin-block: 0; padding-block: 2px; }
-  .sig { height: 22px; }
-  .date-line { padding-block: 1px; line-height: 1.2; }
-  .tool-chips { padding-block: 4px; }
-  .doc-line { padding-block: 2px; font-size: 0.7rem; }
-}
 
 .screen { line-height: 1.4; }
 
@@ -1631,3 +1609,150 @@
   }
   .phone { height: 100%; }
 }
+
+/* ---------- MOCK-UP 1: the paper itself, in the first frame and the last ---------- */
+.paper {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px 8px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.paper-heading { font-size: 9px; line-height: 1.2; font-weight: 700; margin-block-end: 6px; color: var(--color-text); }
+.paper-art { display: block; width: 100%; height: auto; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+:global(html[dir="rtl"]) .paper-art { transform: scaleX(-1); }
+:global(html[dir="rtl"]) .paper-sign { transform: translate(196px, 86px) scale(-.62, .62); }
+.paper-print { stroke: color-mix(in srgb, var(--color-muted) 30%, var(--color-surface)); stroke-width: 3; }
+.paper-rule { stroke: var(--color-border-strong); stroke-width: 1; }
+.paper-hair { stroke: var(--color-border); stroke-width: 1; }
+.paper-ink { stroke: var(--color-text); stroke-width: 3; }
+.paper-tick { stroke: var(--color-success); stroke-width: 1.6; }
+.paper-sign { stroke: var(--color-primary); stroke-width: 3; }
+.paper-bar { fill: var(--color-text); stroke: none; }
+
+.chat { justify-content: flex-end; padding-block-end: 12px; }
+.chat > :last-child { margin-block-end: auto; }
+.bubble { flex: none; }
+.bubble-file { width: 256px; max-width: 82%; padding: 7px; flex-direction: column; align-items: stretch; gap: 0; }
+.file-row { display: flex; align-items: center; gap: 8px; padding-block: 8px 2px; padding-inline: 4px; }
+.bubble-out .paper { border-color: transparent; }
+/* The reply takes no room until it is sent, then the thread scrolls up for it. */
+.reply-slot {
+  --slip-bubble-height: 222px;
+  flex: none;
+  display: flex;
+  --arrive: min(1, var(--p-sent, 1) * 1.6);
+  height: calc(var(--arrive) * var(--slip-bubble-height));
+  margin-block-start: calc((1 - var(--arrive)) * -10px);
+}
+.reply-slot .anim-send { opacity: var(--arrive); transform: translateY(calc((1 - var(--arrive)) * 10px)); }
+.reply-slot > * { height: max-content; }
+.composer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 14px;
+  border-block-start: 1px solid var(--color-border);
+}
+.composer svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--color-muted); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.composer-field { flex: 1 1 auto; height: 28px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg); }
+
+.thread { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 14px; --gone: clamp(0, (var(--p-sent, 1) - 0.3) * 2, 1); }
+.question { display: flex; gap: 10px; }
+.question-meta { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.question-text { font-size: 0.76rem; line-height: 1.4; color: var(--color-muted); }
+.thread-gap { flex: calc(1 - var(--gone)) 1 14px; min-height: 14px; }
+.reply-card {
+  box-sizing: border-box;
+  align-self: flex-end;
+  width: 100%;
+  max-width: 290px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--color-border), var(--color-primary-tint) calc(var(--gone) * 100%));
+  background: color-mix(in srgb, var(--color-surface), var(--color-primary-tint) calc(var(--gone) * 100%));
+}
+.reply-card .reply-text { margin-block-end: 8px; }
+.reply-card .file-row { font-size: 0.72rem; }
+.reply-card .attach-tag { background: var(--color-surface); }
+.reply-foot { display: grid; justify-items: end; align-items: center; padding-block-start: 10px; }
+.reply-foot > * { grid-area: 1 / 1; }
+.send-gone { opacity: calc(1 - clamp(0, (var(--p-sent, 1) - 0.3) * 8, 1)); }
+.reply-foot .sent-confirm { padding: 0 2px; }
+/* ---------- MOCK-UP 2: the real toolbar, the tool in use filled like an armed tool ---------- */
+.toolbar {
+  flex: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 6px 8px;
+  border-block-end: 1px solid var(--color-border);
+}
+.tool {
+  --on: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 0 5px;
+  border-radius: 9px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1.15;
+  color: color-mix(in srgb, var(--color-text), var(--color-surface) calc(var(--on) * 100%));
+  background: color-mix(in srgb, transparent, var(--color-primary) calc(var(--on) * 100%));
+}
+.tool, .tool svg { transition: color 140ms ease-out, background-color 140ms ease-out; }
+.tool svg { width: 19px; height: 19px; }
+/* Scroll sets the cue, a short fade runs it, so no tool is ever left half lit.
+   The tool lights first, then the paper changes; it lets go when the next one is picked up. */
+.tool-text { --on: calc(clamp(0, (var(--p-open, 1) - 0.8) * 90, 1) - min(1, var(--p-check-1, 1) * 90)); }
+.tool-mark { --on: calc(min(1, var(--p-check-1, 1) * 90) - min(1, var(--p-sign, 1) * 90)); }
+.tool-sign { --on: calc(min(1, var(--p-sign, 1) * 90) - min(1, var(--p-share, 1) * 90)); }
+.tool-blur { --on: calc(clamp(0, (var(--p-open, 1) - 0.8) * 90, 1) - min(1, var(--p-blackout, 1) * 90)); }
+.tool-blackout { --on: calc(min(1, var(--p-blackout, 1) * 90) - min(1, var(--p-whiteout, 1) * 90)); }
+.tool-whiteout { --on: calc(min(1, var(--p-whiteout, 1) * 90) - min(1, var(--p-delete, 1) * 90)); }
+.tool-delete { --on: calc(min(1, var(--p-delete, 1) * 90) - min(1, var(--p-send, 1) * 90)); }
+/* The room the bar takes, given back by the paper's own spacing. */
+@media (min-height: 851px) {
+  .doc-heading { padding-block: 6px 2px; }
+  .trip-sentence { padding-block: 4px 6px; font-size: 0.78rem; line-height: 1.45; text-wrap: pretty; }
+  .check { padding-block: 5px; }
+  .sig-line { padding-block: 6px 8px; }
+  .doc-line { padding-block: 5px; }
+}
+/* ---------- MOCK-UP 3: the paper is sized by the phone it is on, so it always fills it ---------- */
+.screen { container-type: size; }
+.layers {
+  /* One type unit from the screen's own height. The slack between the rows is
+     shared out by flex, so nothing is cut off and nothing is left half empty. */
+  --u: clamp(11.2px, 2.45cqh, 15.5px);
+}
+.doc-body { display: flex; flex-direction: column; padding-block: 4px clamp(6px, 2.4cqh, 16px); }
+.slip-body { flex-flow: column nowrap; }
+.doc-main { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.date-line { flex: none; }
+.doc-heading { padding-block: 0.3em 0; font-size: calc(var(--u) * 1.08); }
+.trip-sentence { padding-block: 0; font-size: var(--u); line-height: 1.42; text-wrap: pretty; }
+.parent-fields { padding-block: 0 clamp(5px, 1.8cqh, 14px); row-gap: clamp(0px, 0.7cqh, 7px); font-size: calc(var(--u) * 0.96); }
+.blank-value { font-size: var(--u); }
+.field-label { padding-block: 0.15em; }
+.checks { padding-block: 0; gap: clamp(2px, 1.1cqh, 10px); }
+.check { padding-block: 0; font-size: var(--u); }
+.check-box-1, .check-box-2 { width: calc(var(--u) * 1.5); height: calc(var(--u) * 1.5); }
+.confirm-line { padding-block: 0; font-size: calc(var(--u) * 0.95); }
+.sig-line { padding-block: 0 0.3em; }
+.sig-label { font-size: calc(var(--u) * 0.86); margin: 0; }
+.sig { height: clamp(3.1 * var(--u), 11cqh, 5 * var(--u)); }
+.date-line { padding-block: 0.4em 0; line-height: 1.2; font-size: calc(var(--u) * 0.95); }
+.tool-chips { padding-block: 5px; }
+.doc-line { flex: 1 1 auto; align-items: center; padding-block: 0; line-height: 1.25; font-size: calc(var(--u) * 0.94); }
+.bubble { font-size: var(--u); }
+.file-size, .file-status { font-size: calc(var(--u) * 0.85); }
+/* together */
+.sig { height: clamp(2.6 * var(--u), 9cqh, 5 * var(--u)); }
+.trip-sentence { font-size: calc(var(--u) * .97); }
+.doc-line { padding-block: 0; }

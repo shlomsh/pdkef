@@ -6,6 +6,9 @@
  * still.
  */
 import ScrollDriver from './ScrollDriver';
+import PaperSlip from './PaperSlip.astro';
+import PaperBill from './PaperBill.astro';
+import ToolGlyph from './ToolGlyph.astro';
 import styles from './HeroDemo.module.css';
 import { getHeroDemoMessages } from '../../i18n/heroDemoMessages';
 
@@ -112,6 +115,8 @@ const scrollHint = t.scrollHint;
                 </div>
                 <div class={`${styles.bubble} ${styles['bubble-in']} ${styles['bubble-file']} ${styles['anim-msg']}`}>
                   <span class={styles['tap-ring']} aria-hidden="true"></span>
+                  <PaperSlip heading={t.signFormHeading} />
+                  <div class={styles['file-row']}>
                   <svg class={styles['pdf-icon']} viewBox="0 0 24 28" focusable="false">
                     <path class={styles['pdf-body']} d="M3 1h13l5 5v20a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" />
                     <path class={styles['pdf-fold']} d="M16 1v5h5" />
@@ -122,8 +127,12 @@ const scrollHint = t.scrollHint;
                     <span class={styles['file-name']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></span>
                     <span class={styles['file-size']}>{t.signFileSize}</span>
                   </span>
+                  </div>
                 </div>
-                <div class={`${styles.bubble} ${styles['bubble-out']} ${styles['anim-send']}`}>
+                <div class={styles['reply-slot']}>
+                <div class={`${styles.bubble} ${styles['bubble-out']} ${styles['bubble-file']} ${styles['anim-send']}`}>
+                  <PaperSlip heading={t.signFormHeading} signed />
+                  <div class={styles['file-row']}>
                   <svg class={styles['pdf-icon']} viewBox="0 0 24 28" focusable="false">
                     <path class={styles['pdf-body']} d="M3 1h13l5 5v20a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" />
                     <path class={styles['pdf-fold']} d="M16 1v5h5" />
@@ -134,16 +143,25 @@ const scrollHint = t.scrollHint;
                     <span class={styles['file-name']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></span>
                     <span class={`${styles['file-status']} ${styles['anim-sent']}`} data-hero-sent>{t.signSentLabel}</span>
                   </span>
+                  </div>
                 </div>
+                </div>
+              </div>
+              <div class={styles.composer} aria-hidden="true">
+                <svg viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14"></path></svg>
+                <span class={styles['composer-field']}></span>
+                <svg viewBox="0 0 24 24" focusable="false"><path d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"></path></svg>
               </div>
             </div>
 
             <div class={`${styles.layer} ${styles['form-layer']}`}>
               <div class={styles['panel-head']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></div>
-              <div class={styles['tool-chips']} aria-hidden="true">
-                <span class={`${styles['tool-chip']} ${styles['tool-chip-text']}`}>{t.signToolChipText}</span>
-                <span class={`${styles['tool-chip']} ${styles['tool-chip-mark']}`}>{t.signToolChipMark}</span>
-                <span class={`${styles['tool-chip']} ${styles['tool-chip-sign']}`}>{t.signToolChipSign}</span>
+              <div class={styles.toolbar}>
+                <span class={`${styles.tool} ${styles['tool-text']}`}><ToolGlyph name="text" /><span>{t.signToolChipText}</span></span>
+                <span class={styles.tool}><ToolGlyph name="date" /><span>{t.signDateLabel}</span></span>
+                <span class={`${styles.tool} ${styles['tool-mark']}`}><ToolGlyph name="mark" /><span>{t.signToolChipMark}</span></span>
+                <span class={styles.tool}><ToolGlyph name="whiteout" /><span>{t.blurToolChipWhiteout}</span></span>
+                <span class={`${styles.tool} ${styles['tool-sign']}`}><ToolGlyph name="sign" /><span>{t.signToolChipSign}</span></span>
               </div>
               <div class={`${styles['doc-body']} ${styles['slip-body']}`}>
                 {/* Two flex items, so a date line that does not fit whole wraps out of
@@ -203,10 +221,10 @@ const scrollHint = t.scrollHint;
                   <p class={styles['confirm-line']}>{t.signConfirmLine}</p>
                   <div class={styles['sig-line']}>
                     <span class={styles['sig-label']}>{t.signSigLabel}</span>
-                    <svg class={styles.sig} viewBox="0 0 220 70" preserveAspectRatio="none" focusable="false">
+                    <svg class={styles.sig} viewBox="0 4 216 54" preserveAspectRatio="xMinYMax meet" focusable="false">
                       <path
                         pathLength="1"
-                        d="M8,50 C14,20 20,15 26,35 C30,50 34,55 38,40 C40,25 46,18 50,30 C54,45 55,52 60,45 L66,20 C70,10 74,10 76,20 L80,45 C84,55 90,55 92,40 C96,20 100,15 104,25 C108,38 112,45 118,35 C124,22 130,18 136,28 C142,42 148,48 156,38 C162,30 168,26 176,32 C184,40 192,44 204,30"
+                        d="M34,16 C26,8 10,12 12,22 C13,29 22,30 28,29 C16,30 6,38 9,48 C13,58 32,54 42,42 C50,32 58,14 54,10 C49,8 44,30 45,42 C46,50 54,48 59,41 C63,34 71,31 71,37 C70,42 62,42 62,43 C62,50 72,49 78,42 C82,37 84,34 86,34 C85,40 83,46 84,47 C88,40 94,33 98,35 C101,38 96,46 101,47 C107,47 111,34 119,34 C125,35 120,46 112,46 C108,45 110,37 116,34 M122,34 C120,42 121,47 126,46 C142,40 168,34 206,24"
                       ></path>
                     </svg>
                   </div>
@@ -366,11 +384,11 @@ const scrollHint = t.scrollHint;
 
             <div class={`${styles.layer} ${styles['bill-layer']}`}>
               <div class={styles['panel-head']}><bdi dir={fileNameDir}>{t.blurBillFileName}</bdi></div>
-              <div class={styles['tool-chips']} aria-hidden="true">
-                <span class={`${styles['tool-chip']} ${styles['tool-chip-blur']}`}>{t.blurToolChipBlur}</span>
-                <span class={`${styles['tool-chip']} ${styles['tool-chip-blackout']}`}>{t.blurToolChipBlackout}</span>
-                <span class={`${styles['tool-chip']} ${styles['tool-chip-whiteout']}`}>{t.blurToolChipWhiteout}</span>
-                <span class={`${styles['tool-chip']} ${styles['tool-chip-delete']}`}>{t.blurToolChipDelete}</span>
+              <div class={styles.toolbar}>
+                <span class={`${styles.tool} ${styles['tool-blur']}`}><ToolGlyph name="blur" /><span>{t.blurToolChipBlur}</span></span>
+                <span class={`${styles.tool} ${styles['tool-blackout']}`}><ToolGlyph name="blackout" /><span>{t.blurToolChipBlackout}</span></span>
+                <span class={`${styles.tool} ${styles['tool-whiteout']}`}><ToolGlyph name="whiteout" /><span>{t.blurToolChipWhiteout}</span></span>
+                <span class={`${styles.tool} ${styles['tool-delete']}`}><ToolGlyph name="delete" /><span>{t.blurToolChipDelete}</span></span>
               </div>
               <div class={styles['doc-body']}>
                 <div class={styles['doc-line']}><span>{t.blurBillAccountHolderLabel}</span><span>{t.blurBillAccountHolderValue}</span></div>
@@ -409,24 +427,41 @@ const scrollHint = t.scrollHint;
 
             <div class={`${styles.layer} ${styles['reply-layer']} ${styles['layer-final']}`}>
               <div class={styles['panel-head']}>{t.blurReplyHead}</div>
-              <div class={`${styles['reply-body']} ${styles['reply-outgoing']}`}>
-                <p class={styles['reply-text']}>{t.blurReplyText}</p>
-                <div class={styles['attach-chip']}>
-                  <span class={styles['blur-dot']} aria-hidden="true"></span>
-                  <span class={styles['attach-name']}><bdi dir={fileNameDir}>{t.blurBillFileName}</bdi></span>
-                  <span class={styles['attach-tag']}>{t.blurAttachTag}</span>
+              <div class={styles.thread}>
+                <div class={styles.question}>
+                  <span class={styles.avatar}>{t.blurAvatarFrontDesk}</span>
+                  <span class={styles['question-meta']}>
+                    <span class={styles['email-line']}>
+                      <span class={styles['email-from']}>{t.blurEmailFromUnread}</span>
+                      <span class={styles['email-time']}>{t.blurEmailTimeUnread}</span>
+                    </span>
+                    <span class={styles['question-text']}>{t.blurEmailPreviewUnread}</span>
+                  </span>
                 </div>
-                <div class={`${styles['send-btn']} ${styles['anim-send']} ${styles['send-press']}`}>{t.blurSendButton}</div>
-              </div>
-              {/* The reply is sent rather than relabelled: the button presses,
-                  the composed message flies up and out, and the confirmation
-                  lands after it has gone. See .send-press / .reply-outgoing /
-                  .sent-confirm for the ordering. */}
-              <div class={styles['sent-confirm']} data-hero-sent>
-                <svg class={styles['sent-check']} viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M2.5 8.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                {t.blurSentLabel}
+                <div class={styles['thread-gap']}></div>
+                <div class={styles['reply-card']}>
+                  <p class={styles['reply-text']}>{t.blurReplyText}</p>
+                  <PaperBill />
+                  <div class={styles['file-row']}>
+                  <svg class={styles['pdf-icon']} viewBox="0 0 24 28" focusable="false">
+                    <path class={styles['pdf-body']} d="M3 1h13l5 5v20a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1z" />
+                    <path class={styles['pdf-fold']} d="M16 1v5h5" />
+                    <rect class={styles['pdf-tag']} x="3" y="16" width="15" height="7" rx="1.5" />
+                    <text class={styles['pdf-tag-text']} x="10.5" y="21.2" text-anchor="middle">PDF</text>
+                  </svg>
+                    <span class={styles['attach-name']}><bdi dir={fileNameDir}>{t.blurBillFileName}</bdi></span>
+                    <span class={styles['attach-tag']}>{t.blurAttachTag}</span>
+                  </div>
+                </div>
+                <div class={styles['reply-foot']}>
+                  <div class={`${styles['send-btn']} ${styles['send-press']} ${styles['send-gone']}`}>{t.blurSendButton}</div>
+                  <div class={styles['sent-confirm']} data-hero-sent>
+                    <svg class={styles['sent-check']} viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M2.5 8.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    {t.blurSentLabel}
+                  </div>
+                </div>
               </div>
             </div>
           </div>

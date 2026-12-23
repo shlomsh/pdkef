@@ -1,0 +1,20 @@
+---
+/** MOCK-UP: the cleaned bill as a small page: one value blurred, one blacked out, one erased, one line gone. */
+import styles from './HeroDemo.module.css';
+const label = [40, 46, 38, 32, 32, 28, 34, 48, 54, 18, 0, 34];
+const value = [34, 48, 50, 0, 0, 66, 0, 20, 20, 26, 0, 28];
+---
+<div class={styles.paper}>
+  <svg class={styles['paper-art']} viewBox="0 0 230 130" focusable="false">
+    <defs><filter id="paper-blur" x="-20%" y="-150%" width="140%" height="400%"><feGaussianBlur stdDeviation="2"></feGaussianBlur></filter></defs>
+    {label.map((w, i) => (
+      <g>
+        {w > 0 && <path class={styles['paper-print']} d={`M0 ${5 + i * 11}H${w}`}></path>}
+        {value[i] > 0 && <path class={styles['paper-ink']} d={`M${230 - value[i]} ${5 + i * 11}H230`}></path>}
+        <path class={styles['paper-hair']} d={`M0 ${10.5 + i * 11}H230`}></path>
+      </g>
+    ))}
+    <rect class={styles['paper-bar']} filter="url(#paper-blur)" x="178" y="35" width="50" height="6" rx="2" opacity=".75"></rect>
+    <rect class={styles['paper-bar']} x="176" y="44.6" width="54" height="8" rx="1"></rect>
+  </svg>
+</div>
