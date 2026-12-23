@@ -62,7 +62,7 @@ function phraseOf(marks: readonly DeletedMark[], pages: readonly SearchablePage[
   return wordsUnderBoxes(page.glyphs as PageGlyph[], page.geometry, [around], 'most')[0]!.join(' ');
 }
 
-export interface PhrasePlaces { phrase: string; marks: readonly DeletedMark[]; places: FindMatch[] }
+interface PhrasePlaces { phrase: string; marks: readonly DeletedMark[]; places: FindMatch[] }
 
 /** Where the phrase that `marks`, one deletion, took out is, as whole words. Null when it is nowhere else, or too short to look for. */
 export function phrasePlaces(marks: readonly DeletedMark[], pages: readonly SearchablePage[], measure?: MeasureText): PhrasePlaces | null {
