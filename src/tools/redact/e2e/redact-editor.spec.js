@@ -504,21 +504,26 @@ test.describe('per-element touch targets (design-review findings #1 and #2)', ()
     expect(blackoutDeleteRect.width).toBeGreaterThanOrEqual(44);
     expect(blackoutDeleteRect.height).toBeGreaterThanOrEqual(44);
 
-    // A finger inside a box over one word moves it: the handles' 44px reach used to cover all of it. They take over past its edge.
+    // A finger inside a box over one word moves it: the handles' 44px reach used to cover all of it. Each dot still answers where it is seen.
     await page.keyboard.press('Escape');
     const word = await drawRedaction(page, 'Whiteout', { x: 0.2, y: 0.32 }, { x: 0.34, y: 0.35 });
     await selectRedaction(word);
     const under = await word.evaluate((el) => {
-      const { left, right, top, bottom, width, height } = el.getBoundingClientRect();
-      const takes = (x, y) => document.elementFromPoint(x, y)?.closest('[data-editor-resizer]')?.getAttribute('data-editor-resizer') ?? 'move';
-      const [midX, midY] = [left + width / 2, top + height / 2];
+      const { left, top, width, height } = el.getBoundingClientRect();
+      const takes = (x, y) => {
+        const hit = document.elementFromPoint(x, y);
+        return hit?.closest('[data-editor-resizer]')?.getAttribute('data-editor-resizer') ?? (hit?.closest('[data-redact-box-id]') === el ? 'move' : 'page');
+      };
       return {
         inside: [0.1, 0.3, 0.5, 0.7, 0.9].flatMap((x) => [0.1, 0.5, 0.9].map((y) => takes(left + width * x, top + height * y))),
-        past: [takes(midX, top - 15), takes(midX, bottom + 15), takes(left - 15, midY), takes(right + 15, midY)],
+        dots: Array.from(el.querySelectorAll('[data-editor-resizer]'), (dot) => {
+          const seen = dot.getBoundingClientRect();
+          return takes(seen.left + seen.width / 2, seen.top + seen.height / 2) === 'move' ? dot.getAttribute('data-editor-resizer') : null;
+        }).filter(Boolean),
       };
     });
     expect(new Set(under.inside)).toEqual(new Set(['move']));
-    expect(under.past).not.toContain('move');
+    expect(under.dots, 'dots that move the box').toEqual([]);
   });
 });
 

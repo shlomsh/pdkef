@@ -151,8 +151,11 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
     rememberBlurStrength(strength);
   };
 
+  // With Delete on already, its button turns it off, as ever.
+  const removeSelected = selectedEl && state.tool.activeStyle !== 'delete' ? () => deleteElement(selectedEl.id) : undefined;
+
   return {
-    commands, deleteTool, handlePointerDown, commitDrawn, addStroke, drawingPreviewRef, deleteElement, updateElement,
+    removeSelected, commands, deleteTool, handlePointerDown, commitDrawn, addStroke, drawingPreviewRef, deleteElement, updateElement,
     duplicateElement, repeatOnEveryPage, removeLinked, clearPage, keepOnlyThis, unlinkFromGroup, clearPageOptions,
     undoLast, redoLast, runUndoChip, clearUndoChip, pickColor, pickBrushColor, matchPage, changeBlurStrength,
   };

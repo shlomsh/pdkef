@@ -46,7 +46,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
 
   return (
     <RedactToolbar
-      tool={{ active: activeStyle, locked: toolLocked, set: arming.setTool, brushMode: arming.brushKind !== null }}
+      tool={{ active: activeStyle, locked: toolLocked, set: arming.setTool, brushMode: arming.brushKind !== null, removeSelected: editing.removeSelected }}
       announce={setAnnouncement}
       fullscreen={{ active: pages.isFullscreenActive, toggle: pages.toggleFullscreen }}
       output={{

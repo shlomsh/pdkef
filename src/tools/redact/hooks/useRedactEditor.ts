@@ -34,13 +34,6 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
   const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
   const places = usePlaces({ state, dispatch, setAnnouncement, editing, findKit });
 
-  // The toolbar's Delete means the box that is selected, when one is; a double-click still keeps the tool on.
-  const setTool: typeof arming.setTool = (tool, locked = false) => {
-    const selected = state.edits.elements.find(({ id }) => id === state.selection.selectedBoxId);
-    if (tool === 'delete' && !locked && selected) editing.deleteElement(selected.id);
-    else arming.setTool(tool, locked);
-  };
-
   const resetForNewFile = () => {
     editing.deleteTool.clearLifts();
     findKit.find.setOpen(false);
@@ -48,7 +41,7 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
     findKit.find.setPreset(null);
   };
 
-  return { arming: { ...arming, setTool }, editing, findKit, places, resetForNewFile };
+  return { arming, editing, findKit, places, resetForNewFile };
 }
 
 export type RedactEditor = ReturnType<typeof useRedactEditor>;

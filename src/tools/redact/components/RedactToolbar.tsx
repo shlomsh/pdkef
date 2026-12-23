@@ -8,6 +8,7 @@ import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
 import EditorExportActions from '#editor-ui/EditorExportActions.tsx';
 import ToolShell, { FILE_ACTIONS, useToolShell } from '#shell/ToolShell.tsx';
 import { useArmTool, useAutoArmHint } from '#editor-ui/hooks/toolArming.js';
+import useDeletePress from '../hooks/useDeletePress.ts';
 import { WhiteoutIcon, EraserIcon, BlurToolIcon, BlackoutToolIcon } from '#editor-ui/toolIcons.tsx';
 import type { ActionHistoryEntry } from '#editor/model/actionHistory.ts';
 import type { RedactToolType } from '#editor/model/editorModel.ts';
@@ -52,6 +53,8 @@ interface RedactToolbarProps {
     set: (tool: RedactToolType | null, locked?: boolean) => void;
     /** Blur or Whiteout is armed as a brush: the status line says how to paint. */
     brushMode?: boolean;
+    /** Present while a box is selected: Delete removes it. */
+    removeSelected?: () => void;
   };
   announce: (msg: string) => void;
   fullscreen: { active: boolean; toggle: () => void };
@@ -174,7 +177,7 @@ export default function RedactToolbar({
   // a style stayed selected forever, which on a phone meant every drag on the
   // document drew a box and the page could not be scrolled at all.
   const { autoShowTool, noteArmed } = useAutoArmHint();
-  const armTool = useArmTool({
+  const armTool = useDeletePress(tool.removeSelected, useArmTool({
     selectedTool: activeStyle,
     arm: (next: string | null) => {
       if (next !== null && !isRedactToolType(next, TOOL_COPY)) return;
@@ -187,7 +190,7 @@ export default function RedactToolbar({
     lock: (tool: string) => {
       if (isRedactToolType(tool, TOOL_COPY)) lockTool(tool);
     },
-  });
+  }));
   const lockTool = (tool: RedactToolType) => {
     setTool(tool, true);
     setAnnouncement(formatMessage(t.toolStaysOn, { tool: TOOL_COPY[tool].button }));

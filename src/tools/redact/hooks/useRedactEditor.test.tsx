@@ -528,8 +528,15 @@ describe('useRedactEditor over the real reducer', () => {
       m = mountRedactEditor({ render: true, elements: [box('a'), box('b', { top: 60 })] });
       m.dispatch({ type: 'BOX_SELECTED', id: 'a' });
 
-      click(toolButton('Delete'));
+      const press = (detail: number, timeStamp: number) => act(() => {
+        toolButton('Delete').dispatchEvent(Object.defineProperty(new MouseEvent('click', { bubbles: true, detail }), 'timeStamp', { value: timeStamp }));
+      });
+      press(1, 1000);
       expect(elements().map(({ id }) => id)).toEqual(['b']);
+      expect(m.state().view.announcement).toBe('Removed the whiteout box.');
+      // The second click of a double-click, and iOS's second tap, which counts as a first.
+      press(2, 1200);
+      press(1, 1300);
       expect(m.state().tool.activeStyle).toBeNull();
       undoKey();
       expect(elements().map(({ id }) => id)).toEqual(['a', 'b']);

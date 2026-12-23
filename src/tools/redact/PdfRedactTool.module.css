@@ -83,18 +83,26 @@
   background: color-mix(in srgb, var(--color-danger) 8%, transparent);
 }
 
+/* The middle of a selected box, over the handles' 44px reach: a finger there moves the box. That reach used to cover all of a
+   box over one line of text, so every press resized it. 44px where there is room, 6px past the edge of a thin box, and never
+   nearer than 22px to the edge of a big one. A small box's dots sit just outside it, so each still answers where it is seen.
+   A mouse has no such reach, and nothing here. */
+@media (pointer: coarse) {
+  .redact-box.selected[data-editor-shape]::after {
+    content: '';
+    position: absolute;
+    z-index: 6;
+    inset: clamp(-6px, 50% - 22px, 22px);
+  }
+  .redact-box.selected > [data-editor-resizer^='top'][data-editor-resizer] { top: clamp(-14px, 50% - 30px, -4px); }
+  .redact-box.selected > [data-editor-resizer^='bottom'][data-editor-resizer] { bottom: clamp(-14px, 50% - 30px, -4px); }
+  .redact-box.selected > [data-editor-resizer$='left'][data-editor-resizer] { left: clamp(-14px, 50% - 30px, -4px); }
+  .redact-box.selected > [data-editor-resizer$='right'][data-editor-resizer] { right: clamp(-14px, 50% - 30px, -4px); }
+}
+
 /* RED-35: no hover on touch, so with Delete armed every target wears a
    lighter version of the hover outline, which makes "Tap outlined text or an
    image" true. */
-/* The middle of a selected box, over the handles' 44px reach: a finger there moves the box. That reach used to cover all of a
-   box over one line of text, so every press resized it. 44px where there is room, 10px past the edge of a thin box, and never
-   nearer than 22px to the edge of a big one; from there outwards the handles have it. A mouse has no such reach and no grip. */
-.move-grip {
-  position: absolute;
-  z-index: 6;
-  inset: clamp(-10px, 50% - 22px, 22px);
-}
-
 @media (hover: none), (pointer: coarse) {
   .delete-candidate {
     background: color-mix(in srgb, var(--color-danger) 5%, transparent);
