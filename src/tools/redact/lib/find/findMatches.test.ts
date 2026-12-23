@@ -3,7 +3,7 @@ import { createPageGeometry } from '#editor/geometry/coords.ts';
 import { coveredMatchIds, findMatches, isCovered } from './findMatches.ts';
 import { PRESET_FINDERS, termFinder } from './finders.ts';
 import { buildPageText } from './pageText.ts';
-import type { FindMatch } from './types.ts';
+import type { FindMatch, Finder } from './types.ts';
 
 const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 }, rotation: 0, userUnit: 1 });
 const item = (str: string, x: number, y: number) => ({ str, transform: [12, 0, 0, 12, x, y], width: str.length * 6, height: 12 });
@@ -14,13 +14,25 @@ const pages = [
   { text: buildPageText(2, [item('JANE DOE', 100, 700)]), geometry },
 ];
 
+describe('the fold of a page', () => {
+  it('prepares a page once, whatever is searched for in it', () => {
+    const folds: unknown[] = [];
+    const finder: Finder = (_text, fold) => { folds.push(fold?.()); return []; };
+    findMatches(pages, finder);
+    findMatches(pages, finder);
+    expect(folds[0]).toBeDefined();
+    expect(folds.slice(pages.length)).toEqual(folds.slice(0, pages.length));
+    expect(folds[pages.length]).toBe(folds[0]);
+  });
+});
+
 describe('findMatches', () => {
   it('finds every match in page then reading order, with an id, the text and a box', () => {
     const matches = findMatches(pages, termFinder('jane doe'));
     expect(matches.map((match) => [match.id, match.text])).toEqual([
-      ['0:0', 'Jane Doe'],
-      ['0:9', 'Jane Doe'],
-      ['2:0', 'JANE DOE'],
+      ['0:0-8', 'Jane Doe'],
+      ['0:9-17', 'Jane Doe'],
+      ['2:0-8', 'JANE DOE'],
     ]);
     expect(matches.every((match) => match.boxes.length === 1)).toBe(true);
   });
@@ -60,7 +72,7 @@ describe('coveredMatchIds', () => {
   it('names the matches whose letters a box hides', () => {
     const [first] = findMatches(pages, termFinder('jane doe'), undefined, 'core');
     const covers = first.boxes.map((part) => ({ ...part, pageIndex: first.pageIndex }));
-    expect([...coveredMatchIds(pages, termFinder('jane doe'), covers)]).toEqual(['0:0']);
+    expect([...coveredMatchIds(pages, termFinder('jane doe'), covers)]).toEqual(['0:0-8']);
     expect(coveredMatchIds(pages, termFinder('jane doe'), []).size).toBe(0);
   });
 });

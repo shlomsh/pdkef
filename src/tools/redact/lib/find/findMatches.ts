@@ -1,8 +1,8 @@
 import type { PageGlyph } from '../pageGlyphs.ts';
 import type { PageGeometry } from '#editor/geometry/coords.ts';
 import { matchBoxes, type MatchBoxShape, type MeasureText } from './matchBoxes.ts';
-import { termFinder } from './finders.ts';
-import type { FindMatch, Finder, PageText, PercentBox } from './types.ts';
+import { foldForSearch, termFinder } from './finders.ts';
+import type { FindMatch, Finder, FoldedText, PageText, PercentBox } from './types.ts';
 
 export interface SearchablePage {
   text: PageText;
@@ -13,14 +13,22 @@ export interface SearchablePage {
   glyphs?: readonly PageGlyph[] | null;
 }
 
+// Folding is nearly all the work of a search, and the same for every phrase looked for in a page.
+const folds = new WeakMap<PageText, FoldedText>();
+function foldOf(page: PageText): FoldedText {
+  const known = folds.get(page) ?? foldForSearch(page.text);
+  folds.set(page, known);
+  return known;
+}
+
 /** Every range `finder` proposes on every page, in page then reading order,
  * each with its boxes. A range that yields no box (only separators) is dropped. */
 export function findMatches(pages: readonly SearchablePage[], finder: Finder, measure?: MeasureText, shape?: MatchBoxShape): FindMatch[] {
-  return pages.flatMap(({ text, geometry, glyphs }) => finder(text.text).flatMap((range) => {
+  return pages.flatMap(({ text, geometry, glyphs }) => finder(text.text, () => foldOf(text)).flatMap((range) => {
     const boxes = matchBoxes(text, range, geometry, measure, shape, glyphs);
     if (boxes.length === 0) return [];
     return [{
-      id: `${text.pageIndex}:${range.start}`,
+      id: `${text.pageIndex}:${range.start}-${range.end}`,
       pageIndex: text.pageIndex,
       start: range.start,
       end: range.end,
@@ -33,7 +41,7 @@ export function findMatches(pages: readonly SearchablePage[], finder: Finder, me
 /** Where a phrase is in the pages. */
 export type PhraseSearch = (phrase: string, shape?: MatchBoxShape) => FindMatch[];
 
-/** Searching a long file takes a moment, so many boxes over the same words ask once. */
+/** Many boxes over the same words ask once. */
 export function phraseSearch(pages: readonly SearchablePage[], measure?: MeasureText): PhraseSearch {
   const found = new Map<string, FindMatch[]>();
   return (phrase, shape) => {

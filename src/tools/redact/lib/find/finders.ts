@@ -9,7 +9,7 @@
  * match.
  */
 
-import type { Finder, TextRange } from './types.ts';
+import type { Finder, FoldedText, TextRange } from './types.ts';
 
 /** Hebrew points and cantillation, except the four that are punctuation. */
 function isHebrewMark(code: number): boolean {
@@ -57,7 +57,7 @@ function isSpaceChar(ch: string): boolean {
  * raw index where `folded[i]` started, and `toRaw[folded.length]` is
  * `text.length`, so any folded `[start, end)` maps back to a raw range.
  */
-export function foldForSearch(text: string): { folded: string; toRaw: number[] } {
+export function foldForSearch(text: string): FoldedText {
   let folded = '';
   const toRaw: number[] = [];
   const len = text.length;
@@ -121,8 +121,8 @@ export function termFinder(term: string): Finder {
   const foldedTerm = foldForSearch(term).folded.trim();
   if (!foldedTerm) return () => [];
 
-  return (text: string): TextRange[] => {
-    const { folded, toRaw } = foldForSearch(text);
+  return (text, fold = () => foldForSearch(text)): TextRange[] => {
+    const { folded, toRaw } = fold();
     const ranges: TextRange[] = [];
     let from = 0;
 

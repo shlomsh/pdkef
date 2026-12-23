@@ -45,19 +45,19 @@ const NAME = { str: 'Dana Example' };
 describe('deletedPlaces', () => {
   it('finds the same phrase as a piece of its own, and inside a longer line', () => {
     const { elsewhere } = file([NAME], [{ str: 'Seen by Dana Example today' }], [{ str: 'dana  example', y: 300 }]);
-    expect(elsewhere('0-0')).toMatchObject({ own: '0:0', goes: { '0:0': ['0-0'], '1:8': ['1-0'], '2:0': ['2-0'] }, whole: ['0:0', '2:0'] });
+    expect(elsewhere('0-0')).toMatchObject({ own: '0:0-12', goes: { '0:0-12': ['0-0'], '1:8-20': ['1-0'], '2:0-13': ['2-0'] }, whole: ['0:0-12', '2:0-13'] });
   });
 
   it('looks for the phrase as it was, label and all', () => {
     const labelled = { str: 'Patient: Dana Example' };
     expect(file([labelled], [NAME]).elsewhere('0-0')).toBeNull();
-    expect(file([labelled], [labelled]).elsewhere('0-0')?.whole).toEqual(['0:0', '1:0']);
+    expect(file([labelled], [labelled]).elsewhere('0-0')?.whole).toEqual(['0:0-21', '1:0-21']);
   });
 
   it('never stops inside another word or number', () => {
     expect(file([{ str: 'Holiday' }], [{ str: 'Holidays in May' }]).elsewhere('0-0')).toBeNull();
     expect(file([{ str: '12345' }], [{ str: 'Account 9912345' }]).elsewhere('0-0')).toBeNull();
-    expect(file([{ str: 'Holiday' }], [{ str: '(Holiday)' }]).elsewhere('0-0')?.goes['1:1']).toEqual(['1-0']);
+    expect(file([{ str: 'Holiday' }], [{ str: '(Holiday)' }]).elsewhere('0-0')?.goes['1:1-8']).toEqual(['1-0']);
   });
 
   it('says nothing for a phrase under four letters, an image, or a phrase that is nowhere else', () => {
@@ -67,30 +67,30 @@ describe('deletedPlaces', () => {
   });
 
   it('leaves out a place the file has no piece for, which cannot be deleted', () => {
-    expect(file([NAME], [{ ...NAME, kind: 'image' }], [NAME]).elsewhere('0-0')?.goes).toEqual({ '0:0': ['0-0'], '2:0': ['2-0'] });
+    expect(file([NAME], [{ ...NAME, kind: 'image' }], [NAME]).elsewhere('0-0')?.goes).toEqual({ '0:0-12': ['0-0'], '2:0-12': ['2-0'] });
   });
 
   it('reads pieces that were deleted together as one phrase, and takes every piece of it elsewhere', () => {
     const split = [{ str: 'Dana' }, { str: 'Example', x: 130 }];
     expect(file(split, [{ str: 'Nothing' }], split).elsewhere('0-0', '0-1')).toMatchObject({
-      own: '0:0', goes: { '0:0': ['0-0', '0-1'], '2:0': ['2-0', '2-1'] }, whole: ['0:0', '2:0'],
+      own: '0:0-12', goes: { '0:0-12': ['0-0', '0-1'], '2:0-12': ['2-0', '2-1'] }, whole: ['0:0-12', '2:0-12'],
     });
   });
 
   it('reads pointed Hebrew as whole words too', () => {
     const word = { str: 'אבגד' };
     for (const longer of ['אבגדְה', 'הַאבגד']) expect(file([word], [{ str: longer }]).elsewhere('0-0')).toBeNull();
-    expect(file([word], [{ str: 'אבגדְ לבן' }]).elsewhere('0-0')?.goes).toMatchObject({ '1:0': ['1-0'] });
+    expect(file([word], [{ str: 'אבגדְ לבן' }]).elsewhere('0-0')?.goes).toMatchObject({ '1:0-5': ['1-0'] });
   });
 
   it('reads the words of a piece the Delete tool has not read yet', () => {
     const found = file([NAME], [{ ...NAME, unread: true }], [{ str: 'Seen by Dana Example', unread: true }]).elsewhere('0-0');
-    expect(found?.whole).toEqual(['0:0', '1:0']);
+    expect(found?.whole).toEqual(['0:0-12', '1:0-12']);
     expect(found?.previews).toEqual(['Dana Example', 'Dana Example', 'Seen by Dana Example']);
   });
 
   it('does not take the line above or below along', () => {
     const { elsewhere } = file([NAME], [{ str: 'Room 4 upstairs', y: 712 }, NAME, { str: 'Room 5 upstairs', y: 688 }]);
-    expect(elsewhere('0-0')?.goes).toMatchObject({ '1:16': ['1-1'] });
+    expect(elsewhere('0-0')?.goes).toMatchObject({ '1:16-28': ['1-1'] });
   });
 });

@@ -3,7 +3,7 @@ import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { SearchablePage } from './find/findMatches.ts';
 import { buildPageText } from './find/pageText.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
-import { placesLeft } from './placesLeft.ts';
+import { placeLookup, placesLeft } from './placesLeft.ts';
 import type { RedactElement } from './redactElements.ts';
 
 const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
@@ -32,7 +32,7 @@ const pages = [
   page(3, { str: NAME }, { str: 'Room 4', y: 600 }),
 ];
 const look = (elements: RedactElement[], more: Partial<Parameters<typeof placesLeft>[0]> = {}) => placesLeft({
-  elements, past: [], pages, skipped: [], pieces: [], deletedIds: new Set(elements.flatMap((el) => ('sourceObjectId' in el ? [String(el.sourceObjectId)] : []))), ...more,
+  elements, past: [], pages, skipped: [], pieces: [], lookup: placeLookup(more.pages ?? pages), deletedIds: new Set(elements.flatMap((el) => ('sourceObjectId' in el ? [String(el.sourceObjectId)] : []))), ...more,
 });
 const ids = ({ left }: ReturnType<typeof look>) => left.map(({ place }) => place.id);
 
@@ -43,25 +43,45 @@ describe('placesLeft: what nobody has decided on, over everything covered or del
 
   it('is every other place of a covered name, with the box it was asked at', () => {
     const found = look([box('a', 0, 12)]);
-    expect(ids(found)).toEqual(['1:8', '3:0']);
+    expect(ids(found)).toEqual(['1:8-20', '3:0-12']);
     expect(found.left.map(({ markId }) => markId)).toEqual(['a', 'a']);
-    expect(found.seen.map(({ id }) => id)).toEqual(['0:0', '1:8', '3:0']);
+    expect(found.seen.map(({ id }) => id)).toEqual(['0:0-12', '1:8-20', '3:0-12']);
   });
 
   it('leaves out what is covered and what was skipped', () => {
-    expect(ids(look([box('a', 0, 12), box('b', 3, 12)]))).toEqual(['1:8']);
-    expect(ids(look([box('a', 0, 12)], { skipped: ['3:0'] }))).toEqual(['1:8']);
-    expect(ids(look([box('a', 0, 12), box('b', 3, 12)], { skipped: ['1:8'] }))).toEqual([]);
+    expect(ids(look([box('a', 0, 12), box('b', 3, 12)]))).toEqual(['1:8-20']);
+    expect(ids(look([box('a', 0, 12)], { skipped: ['3:0-12'] }))).toEqual(['1:8-20']);
+    expect(ids(look([box('a', 0, 12), box('b', 3, 12)], { skipped: ['1:8-20'] }))).toEqual([]);
   });
 
   it('adds up several names, in page order, and counts no place twice', () => {
-    expect(ids(look([box('b', 0, 6, 600), box('a', 0, 12)]))).toEqual(['1:8', '3:0', '3:13']);
-    // "Dana" on its own page as well: its places are inside the whole name's.
-    expect(ids(look([box('a', 0, 12), box('d', 3, 4)]))).toEqual(['1:8']);
+    expect(ids(look([box('b', 0, 6, 600), box('a', 0, 12)]))).toEqual(['1:8-20', '3:0-12', '3:13-19']);
+    // "Dana" at the end of the first page as well: its places are inside the whole name's.
+    const more = [...pages, page(4, { str: 'Dana' })];
+    expect(ids(look([box('a', 0, 12), box('d', 4, 4)], { pages: more }))).toEqual(['1:8-20', '3:0-12']);
   });
 
-  it('never counts the words under a box as a place of another one, however little of them it hides', () => {
-    expect(ids(look([box('a', 0, 12), box('b', 3, 10)]))).toEqual(['1:8']);
+  it('takes a box drawn over most of the words as the answer there, and one over a part of them as not', () => {
+    expect(ids(look([box('a', 0, 12), box('b', 3, 10)]))).toEqual(['1:8-20']);
+    // Only "Dana" is under it: "Example" can still be read.
+    expect(ids(look([box('a', 0, 12), box('b', 3, 4)]))).toEqual(['1:8-20', '3:0-12']);
+  });
+
+  it('a shorter phrase skipped at the same spot says nothing about the longer one', () => {
+    expect(ids(look([box('a', 0, 12)], { skipped: ['3:0-4'] }))).toEqual(['1:8-20', '3:0-12']);
+  });
+
+  it('an edit reads only the box it changed', () => {
+    const reads: number[] = [];
+    const watched = pages.map((it) => ({ ...it, get glyphs() { reads.push(it.text.pageIndex); return it.glyphs; } }));
+    const lookup = placeLookup(watched);
+    const [first, second] = [box('a', 0, 12), box('c', 1, 12)];
+    look([first], { pages: watched, lookup });
+    reads.length = 0;
+    look([first], { pages: watched, lookup });
+    expect(reads).toEqual([]);
+    look([first, second], { pages: watched, lookup });
+    expect(reads.length).toBeGreaterThan(0);
   });
 
   describe('after a deletion', () => {
@@ -69,13 +89,13 @@ describe('placesLeft: what nobody has decided on, over everything covered or del
 
     it('is where the same words can still be deleted', () => {
       const found = look([deletion(file[0]!)], { pieces: file });
-      expect(ids(found)).toEqual(['1:8', '3:0']);
-      expect(ids(look([deletion(file[0]!), deletion(file[2]!)], { pieces: file }))).toEqual(['1:8']);
+      expect(ids(found)).toEqual(['1:8-20', '3:0-12']);
+      expect(ids(look([deletion(file[0]!), deletion(file[2]!)], { pieces: file }))).toEqual(['1:8-20']);
     });
 
     it('takes a box over the words as an answer too, and a deletion under a box as one', () => {
-      expect(ids(look([deletion(file[0]!), box('b', 3, 12)], { pieces: file }))).toEqual(['1:8']);
-      expect(ids(look([box('a', 0, 12), deletion(file[2]!)], { pieces: file }))).toEqual(['1:8']);
+      expect(ids(look([deletion(file[0]!), box('b', 3, 12)], { pieces: file }))).toEqual(['1:8-20']);
+      expect(ids(look([box('a', 0, 12), deletion(file[2]!)], { pieces: file }))).toEqual(['1:8-20']);
     });
 
     it('is nothing where no piece of the file can go', () => {

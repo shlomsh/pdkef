@@ -1,6 +1,6 @@
-import { useMemo } from 'preact/hooks';
+import { useMemo, useRef } from 'preact/hooks';
 import type { FindMatch } from '../lib/find/types.ts';
-import { placesLeft } from '../lib/placesLeft.ts';
+import { placeLookup, placesLeft } from '../lib/placesLeft.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
 import type { RedactFind } from './useRedactFind.ts';
@@ -28,13 +28,17 @@ export default function usePlacesLeft({ state, dispatch, editing, findKit: { fin
   const { pages, measure } = find;
   const { deletableObjects, markedForDeletionIds } = editing.deleteTool;
   const { skippedPlaces } = state;
+  const lookup = useMemo(() => pages && placeLookup(pages, measure), [pages, measure]);
   const view = useMemo(
-    () => pages && placesLeft({ elements, past, pages, skipped: skippedPlaces, pieces: deletableObjects, deletedIds: markedForDeletionIds, measure }),
-    [elements, past, pages, skippedPlaces, deletableObjects, markedForDeletionIds, measure],
+    () => pages && lookup && placesLeft({ elements, past, pages, skipped: skippedPlaces, pieces: deletableObjects, deletedIds: markedForDeletionIds, lookup, measure }),
+    [elements, past, pages, skippedPlaces, deletableObjects, markedForDeletionIds, lookup, measure],
   );
   const next = view?.left[0];
+  // Words read only once the copy was being made were not told about in time.
+  const seen = useRef(NONE);
+  if (state.document.status !== 'redacting' && state.finish.exportedForHandoff === null) seen.current = view?.seen ?? NONE;
   return {
-    seen: view?.seen ?? NONE,
+    seen: seen.current,
     left: view && next ? {
       count: view.left.length,
       show: () => {

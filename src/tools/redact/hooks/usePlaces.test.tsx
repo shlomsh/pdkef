@@ -6,6 +6,7 @@ import '../../../test/support/realPdfjs.ts';
 import { setScreen } from '../../../test/support/screen.ts';
 import { boxAroundLine, buildPdf, type PageSpec } from '../../../test/support/redactCheckPdfs.test-helper.ts';
 import type { PlacesAction } from '../lib/placesNote.ts';
+import type { RedactElement } from '../lib/redactElements.ts';
 import { groupMembers } from '../lib/repeatGroup.ts';
 import { mountRedactEditor, type MountedRedactEditor } from './redactEditor.test-helper.tsx';
 
@@ -44,7 +45,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
   let m: MountedRedactEditor;
   afterEach(() => m.unmount());
 
-  const mount = (file = letter) => { m = mountRedactEditor({ numPages: file.document.numPages, pdfDocument: file.document, fileBytes: file.bytes, render: true }); };
+  const mount = (file = letter, elements?: RedactElement[]) => { m = mountRedactEditor({ numPages: file.document.numPages, pdfDocument: file.document, fileBytes: file.bytes, render: true, elements }); };
   const note = () => document.querySelector<HTMLElement>('[data-redact-places]');
   const says = () => note()?.textContent ?? null;
   const words = () => note()?.querySelector('span')?.textContent ?? null;
@@ -58,10 +59,11 @@ describe('PDK-227: the note about the same words elsewhere', () => {
   const draw = (type: 'blackout' | 'blur' | 'whiteout' = 'blackout', row = 1) => {
     act(() => m.editor().editing.commitDrawn(0, type, boxAroundLine(row, 62)));
   };
+  const read = () => vi.waitFor(async () => { await act(async () => {}); expect(m.editor().findKit.find.pages).not.toBeNull(); });
   /** The pages are read after the first box is drawn. */
   const drawAndRead = async (type?: 'blackout' | 'blur' | 'whiteout', row?: number) => {
     draw(type, row);
-    await vi.waitFor(async () => { await act(async () => {}); expect(m.editor().findKit.find.pages).not.toBeNull(); });
+    await read();
   };
 
   describe('what is left, over everything covered (PDK-186)', () => {
@@ -90,6 +92,32 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       act(() => left()!.show());
       expect(words()).toBe('2 of 3');
       expect(markedOn()).toEqual([1]);
+    });
+
+    it('has told about nothing when the words were not read before the copy was asked for', async () => {
+      mount();
+      draw();
+      m.dispatch({ type: 'EXPORT_STARTED', announcement: '' });
+      await read();
+      expect(m.editor().placesLeft.seen).toEqual([]);
+      // Still so while the message about the saved copy is there; the next edit starts over.
+      m.dispatch({ type: 'EXPORT_SAVED', saved: { blob: new Blob(['copy']), name: 'redacted_doc.pdf' } });
+      m.dispatch({ type: 'EXPORT_DELIVERED', announcement: '' });
+      expect(m.editor().placesLeft.seen).toEqual([]);
+      expect(left()?.count).toBe(2);
+      m.dispatch({ type: 'SAVED_EXPORT_DISCARDED' });
+      expect(m.editor().placesLeft.seen).toHaveLength(3);
+    });
+
+    it('is there again when the file comes back with its boxes, before anything is touched', async () => {
+      mount();
+      draw();
+      const kept = boxes();
+      m.unmount();
+      mount(letter, kept);
+      await read();
+      expect(left()?.count).toBe(2);
+      expect(note()).toBeNull();
     });
 
     it('comes back when the box that answered a place is taken away', async () => {

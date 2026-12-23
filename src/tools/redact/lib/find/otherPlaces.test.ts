@@ -45,19 +45,19 @@ describe('otherPlaces', () => {
 
   it('lists every place of the covered name, its own included', () => {
     const result = otherPlaces(mark(0, 100, 172), named);
-    expect(result).toMatchObject({ phrase: 'Dana Example', ownId: '0:0', everyPage: false });
-    expect(ids(result)).toEqual(['0:0', '2:0', '4:0']);
+    expect(result).toMatchObject({ phrase: 'Dana Example', ownId: '0:0-12', everyPage: false });
+    expect(ids(result)).toEqual(['0:0-12', '2:0-12', '4:0-12']);
   });
 
   it('looks the mark\'s page up by its page number', () => {
-    expect(otherPlaces(mark(2, 100, 172, 500), [...named].reverse())?.ownId).toBe('2:0');
+    expect(otherPlaces(mark(2, 100, 172, 500), [...named].reverse())?.ownId).toBe('2:0-12');
   });
 
   it('leaves the label out when the box takes it in too', () => {
     const pages = [page(0, { str: 'Patient: Dana Example' }), page(1, { str: 'Dana Example' })];
     const result = otherPlaces(mark(0, 100, 226), pages);
     expect(result?.phrase).toBe('Dana Example');
-    expect(ids(result)).toEqual(['0:9', '1:0']);
+    expect(ids(result)).toEqual(['0:9-21', '1:0-12']);
   });
 
   it('does not take a neighbouring word the box only clips', () => {
@@ -84,7 +84,7 @@ describe('otherPlaces', () => {
     const pages = [0, 1, 2].map((i) => page(i, { str: 'Dana Example' }, nobody));
     const result = otherPlaces(mark(0, 100, 172), pages);
     expect(result?.everyPage).toBe(true);
-    expect(ids(result)).toEqual(['0:0', '1:0', '2:0']);
+    expect(ids(result)).toEqual(['0:0-12', '1:0-12', '2:0-12']);
   });
 
   it('does not say every page when one page has it elsewhere', () => {
@@ -102,9 +102,9 @@ describe('otherPlaces', () => {
     // On the lower row, tall enough to reach the feet of the upper one.
     const lower = { ...mark(0, 100, 172, 686), top: (99 / 800) * 100, height: (20 / 800) * 100 };
     const result = otherPlaces(lower, [rows, page(1, { str: 'Dana Example' })]);
-    expect(ids(result)).toEqual(['0:0', '0:13', '1:0']);
-    expect(result?.ownId).toBe('0:13');
-    expect(otherPlaces(lower, [rows, page(1, nobody)])?.ownId).toBe('0:13');
+    expect(ids(result)).toEqual(['0:0-12', '0:13-25', '1:0-12']);
+    expect(result?.ownId).toBe('0:13-25');
+    expect(otherPlaces(lower, [rows, page(1, nobody)])?.ownId).toBe('0:13-25');
   });
 
   it('does not say every page when a page also has it in its text', () => {
@@ -118,7 +118,7 @@ describe('otherPlaces', () => {
     const pages = [page(0, { str: 'דנה לוי', rtl: true }), page(1, { str: 'דנה לוי', y: 500, rtl: true })];
     const result = otherPlaces(mark(0, 100, 142), pages);
     expect(result?.phrase).toBe('דנה לוי');
-    expect(ids(result)).toEqual(['0:0', '1:0']);
+    expect(ids(result)).toEqual(['0:0-7', '1:0-7']);
   });
 });
 

@@ -57,8 +57,14 @@ export interface TextRange {
   end: number;
 }
 
-/** Proposes ranges in a page's text. Pure; the same text gives the same ranges. */
-export type Finder = (text: string) => TextRange[];
+/** A page's text made ready to search (finders.ts, `foldForSearch`). */
+export interface FoldedText {
+  folded: string;
+  toRaw: number[];
+}
+
+/** Proposes ranges in a page's text. Pure; the same text gives the same ranges. `fold` is that text's fold, for one kept from before. */
+export type Finder = (text: string, fold?: () => FoldedText) => TextRange[];
 
 /** Page-percent box, top-left origin: the units every Redact element stores. */
 export interface PercentBox {

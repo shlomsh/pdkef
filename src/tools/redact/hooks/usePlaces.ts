@@ -28,10 +28,10 @@ export interface PlacesNoteState extends PlacesNoteView {
   run: (action: PlacesAction) => void;
 }
 
-/** Whether the pages' text is wanted for the note: from the first box drawn in a document, and then kept. */
-export function useReadForPlaces({ places, document: { pdfDocument, numPages } }: RedactState): boolean {
+/** Whether the pages' text is wanted for the note: from the first box in a document, drawn or brought back, and then kept. */
+export function useReadForPlaces({ places, edits: { elements }, document: { pdfDocument, numPages } }: RedactState): boolean {
   const wantedFor = useRef<PDFDocumentProxy | null>(null);
-  if (places && numPages <= MAX_PAGES) wantedFor.current = pdfDocument;
+  if ((places || elements.length > 0) && numPages <= MAX_PAGES) wantedFor.current = pdfDocument;
   return pdfDocument !== null && wantedFor.current === pdfDocument;
 }
 
