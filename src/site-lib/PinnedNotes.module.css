@@ -24,6 +24,8 @@
   /* Room around the papers for their tilt, tape and shadow, which a scrolling box would cut; taken back outside. */
   --room: 1rem;
   --room-block: 1.5rem;
+  /* The bottom row's shadow falls further than the top one's. */
+  --room-foot: 2.5rem;
   /* Inside a framed board the strip runs on to the frame (`--board-bleed` is the board's side padding), so the
      frame is what cuts the peeking column. The columns keep their place and width: the padding grows with it. */
   --start: var(--board-bleed, var(--room));
@@ -37,9 +39,9 @@
   list-style: none;
   min-width: 0;
   flex-shrink: 0;
-  margin-block: calc(0.5rem - var(--room-block)) calc(-1 * var(--room-block));
+  margin-block: calc(0.5rem - var(--room-block)) calc(-1 * var(--room-foot));
   margin-inline: calc(-1 * var(--start)) calc(-1 * var(--end));
-  padding-block: var(--room-block);
+  padding-block: var(--room-block) var(--room-foot);
   padding-inline: var(--start) var(--end);
   overflow-x: auto;
   /* Never a scroller up and down: the wheel and the finger go to the page. */
@@ -215,19 +217,29 @@
   .note:hover:not(.open) { rotate: 1.2deg; }
 
   /* The strip is a scroller, so a note's own view() would watch it and not the page: the notes follow the
-     strip's place on the page instead, a row at a time. */
+     strip's place on the page instead, each row from where its own top comes into view. */
   @supports (animation-timeline: view()) {
     .note {
+      --row: 0;
+      --row-h: 11rem;
       animation-name: settle;
       animation-duration: auto;
       animation-timing-function: linear;
       animation-fill-mode: both;
       animation-timeline: --board-notes;
-      animation-range: entry 0% entry 35%;
+      animation-range: cover calc(var(--row) * var(--row-h)) cover calc(var(--row) * var(--row-h) + 6rem);
     }
     .note.open { animation: none; }
-    .note:nth-child(3n + 2) { animation-range: entry 25% entry 60%; }
-    .note:nth-child(3n) { animation-range: entry 50% entry 85%; }
+    @media (max-width: 47.99rem) {
+      .note:nth-child(4n + 2) { --row: 1; }
+      .note:nth-child(4n + 3) { --row: 2; }
+      .note:nth-child(4n) { --row: 3; }
+    }
+    @media (min-width: 48rem) {
+      .note { --row-h: calc(var(--note-h) + 1.25rem); }
+      .note:nth-child(3n + 2) { --row: 1; }
+      .note:nth-child(3n) { --row: 2; }
+    }
   }
   .list { scroll-behavior: smooth; }
 }

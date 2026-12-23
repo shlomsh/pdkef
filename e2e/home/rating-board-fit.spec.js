@@ -103,4 +103,11 @@ test('the papers go sideways inside the board, with the next column peeking', as
   });
   expect(rate.star).toBeGreaterThanOrEqual(11);
   expect(rate.under).toBe(true);
+
+  // A paper wholly on screen has settled: none waits, faded, for more of the strip to scroll in.
+  await strip.evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 250, behavior: 'instant' }));
+  await expect.poll(() => strip.evaluate((el) => [...el.children]
+    .filter((li) => li.offsetLeft - el.offsetLeft < el.clientWidth / 2 && li.getBoundingClientRect().bottom < innerHeight)
+    .map((li) => Number(getComputedStyle(li).opacity))
+    .reduce((least, o) => Math.min(least, o), 2))).toBe(1);
 });
