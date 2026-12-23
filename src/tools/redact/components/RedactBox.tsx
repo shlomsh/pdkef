@@ -1,7 +1,6 @@
 import { useRef } from 'preact/hooks';
 import { useRedactEditorMessages, useRedactMessages } from '../state/redactMessagesContext.tsx';
-import RedactBoxBar from './RedactBoxBar.tsx';
-import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
+import RedactBoxBar, { useInBar } from './RedactBoxBar.tsx';
 import { useFloating, offset, flip, shift, autoUpdate } from '@floating-ui/react';
 import { TOOLBAR_FLOATING_OFFSET } from '#editor/model/signGeometry.js';
 import RedactBoxToolbar from './RedactBoxToolbar.tsx';
@@ -137,7 +136,7 @@ export default function RedactBox({
   } = repeatGroup;
   const { size: findSetSize, onRemove: onRemoveFindSet } = findSet;
   const elementRef = useRef<HTMLDivElement | null>(null);
-  const coarsePointer = useCoarsePointer();
+  const inBar = useInBar();
   const { refs, floatingStyles, placement, update } = useFloating({
     placement: 'top-start',
     whileElementsMounted: autoUpdate,
@@ -341,12 +340,12 @@ export default function RedactBox({
           onResizeStart={(e: EditorPointerEvent, handle?: ResizeHandle) => handleResizeStart(e, handle)}
         />
       )}
-      {isSelected && coarsePointer && (
+      {isSelected && inBar && (
         <RedactBoxBar boxRef={elementRef}>
           {toolbar}
         </RedactBoxBar>
       )}
-      {isSelected && !coarsePointer && (
+      {isSelected && !inBar && (
         <div
           ref={refs.setFloating}
           className={`${toolbarStyles.pill} ${toolbarStyles.floating}`}

@@ -14,14 +14,14 @@ const DOUBLE_CLICK_MS = 300;
 
 /**
  * PDK-227: the note under a box just drawn: where else the same words are, and the way through them. One element for
- * the whole way round, so the buttons stay by the pointer while the document moves (useNoteTravel). On touch it is one bar
- * at the bottom of the screen with the selected box's own controls, where Highlight's notes open too.
+ * the whole way round, so the buttons stay by the pointer while the document moves (useNoteTravel). The selected box's own
+ * controls are in it too, on a line of their own; on touch it is one bar at the bottom of the screen, where Highlight's notes open.
  */
 export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: {
   note: PlacesNoteState;
   peek: { active: boolean; onChange: (on: boolean) => void };
   getPageWrapper: (pageIndex: number) => HTMLElement | null;
-  /** Told the docked bar's place for the selected box's controls (RedactBoxBar's BoxControlsSlot). */
+  /** Told the note's place for the selected box's controls (RedactBoxBar's BoxControlsSlot). */
   controlsRef: (slot: HTMLElement | null) => void;
 }) {
   const t = useRedactMessages();
@@ -46,10 +46,8 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
       // Held down, Enter would press the button that takes the pressed one's place, and the next, to the end.
       onKeyDown={(e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); }}
     >
-      <div className={styles.head}>
-        <span className={styles.text}>{note.text}</span>
-        {dock && <div ref={controlsRef} />}
-      </div>
+      <div ref={controlsRef} className={styles.controls} />
+      <div className={styles.head}><span className={styles.text} data-places-text>{note.text}</span></div>
       <span className={styles.actions}>
         {note.actions.map(({ id, label, primary }) => (id === 'peek' ? (
           <PeekButton key={id} className={styles.action} active={peek.active} onChange={peek.onChange} title={t.peekTitle} data-places-action={id}>{label}</PeekButton>

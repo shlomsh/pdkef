@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextStop, placesAfter, waitingPlaces, type PlacesWalk } from './placesWalk.ts';
+import { nextStop, placesAfter, quietAfter, waitingPlaces, type PlacesWalk } from './placesWalk.ts';
 
 const elements = [{ id: 'mark' }];
 const offered: PlacesWalk = { markId: 'mark', offering: true, currentId: null, skipped: [], checking: false, settled: false };
@@ -55,6 +55,17 @@ describe('placesAfter', () => {
   it('picked up after it was closed, still knows what was skipped; a new box starts with nothing skipped', () => {
     expect(placesAfter(null, { type: 'BOX_SELECTED', id: 'mark' }, elements, ['a'])).toEqual({ ...offered, offering: false, skipped: ['a'] });
     expect(placesAfter(null, { type: 'PLACES_OFFERED', markId: 'mark' }, elements, ['a'])).toEqual(offered);
+  });
+
+  it('is not picked up at a box it was closed at, until it is asked for again', () => {
+    const quiet = quietAfter([], { type: 'PLACES_CLOSED', at: ['mark'] });
+    expect(quiet).toEqual(['mark']);
+    expect(placesAfter(null, { type: 'BOX_SELECTED', id: 'mark' }, elements, [], quiet)).toBeNull();
+    expect(placesAfter(null, { type: 'PLACES_RESUMED', markId: 'mark' }, elements, [], quiet)).toEqual({ ...offered, offering: false });
+    // Moving on, or a step of the way round, changes nothing; Show me from outside and another file do.
+    for (const type of ['PLACES_CLOSED', 'PLACE_REACHED', 'BOX_SELECTED']) expect(quietAfter(quiet, { type })).toBe(quiet);
+    expect(quietAfter(quiet, { type: 'PLACE_REACHED', id: 'b', summons: {} })).toEqual([]);
+    expect(quietAfter(quiet, { type: 'FILE_INITIALIZED' })).toEqual([]);
   });
 
   it('ends once the drawn box is gone', () => {

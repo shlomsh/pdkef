@@ -11,10 +11,9 @@
   width: fit-content;
 }
 
-/* In the note's bar (PDK-227), beside its words: the bar is the note's. */
+/* On a line of its own in the note's menu (PDK-227), which is the note's to draw. */
 .inNote {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
 }

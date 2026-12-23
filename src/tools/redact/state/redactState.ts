@@ -35,7 +35,7 @@ import type { FinishPhase } from '../lib/finishState.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { hasUnreadColour } from '../lib/unreadColour.ts';
 import type { DetailEdit, DetailEdits } from '../lib/documentTraces.js';
-import { placesAfter, type PlacesWalk, type PlacesWalkAction } from '../lib/placesWalk.ts';
+import { placesAfter, quietAfter, type PlacesWalk, type PlacesWalkAction } from '../lib/placesWalk.ts';
 import { askAfter, type SaveAsking } from '../lib/saveAsk.ts';
 
 export type RedactStatus = 'idle' | 'loading' | 'editing' | 'redacting' | 'error';
@@ -119,6 +119,8 @@ export interface RedactState {
   places: PlacesWalk | null;
   /** The places left as they are in this file, for when the note is picked up again. */
   skippedPlaces: readonly string[];
+  /** The boxes the note was closed at, which do not bring it back. */
+  quietPlaces: readonly string[];
   /** PDK-186: the save waiting for the person's word about the places left; null when none is. */
   asking: SaveAsking | null;
   finish: {
@@ -181,6 +183,7 @@ export function initialRedactState(init: RedactInitialValues): RedactState {
     selection: { activeBoxId: null, selectedBoxId: null },
     places: null,
     skippedPlaces: [],
+    quietPlaces: [],
     asking: null,
     finish: { exportedForHandoff: null, ...NO_FINISH },
     view: { isFullscreen: false, isPseudoFullscreen: false, announcement: '' },
@@ -588,8 +591,9 @@ function finishReducer(state: RedactState, action: Extract<RedactAction, { type:
 export function redactReducer(state: RedactState, action: RedactAction): RedactState {
   const changed = reduceAction(state, action);
   const asking = askAfter(state.asking, action, changed.edits.documentRevision !== state.edits.documentRevision);
-  const next = asking === changed.asking ? changed : { ...changed, asking };
-  const places = placesAfter(state.places, action, next.edits.elements, next.skippedPlaces);
+  const quietPlaces = quietAfter(state.quietPlaces, action);
+  const next = asking === changed.asking && quietPlaces === changed.quietPlaces ? changed : { ...changed, asking, quietPlaces };
+  const places = placesAfter(state.places, action, next.edits.elements, next.skippedPlaces, quietPlaces);
   const newly = places?.skipped.filter((id) => !next.skippedPlaces.includes(id)) ?? [];
   if (places === next.places && newly.length === 0) return next;
   return { ...next, places, skippedPlaces: newly.length > 0 ? [...next.skippedPlaces, ...newly] : next.skippedPlaces };
@@ -618,6 +622,7 @@ function reduceAction(state: RedactState, action: RedactAction): RedactState {
         selection: NO_SELECTION,
         places: null,
         skippedPlaces: action.skipped ?? [],
+        quietPlaces: [],
         asking: null,
         finish: { exportedForHandoff: afterTool.finish.exportedForHandoff, ...NO_FINISH },
         view: afterTool.view,

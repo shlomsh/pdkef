@@ -50,7 +50,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
   const mount = (file = letter, elements?: RedactElement[]) => { m = mountRedactEditor({ numPages: file.document.numPages, pdfDocument: file.document, fileBytes: file.bytes, render: true, elements }); };
   const note = () => document.querySelector<HTMLElement>('[data-redact-places]');
   const says = () => note()?.textContent ?? null;
-  const words = () => note()?.querySelector('span')?.textContent ?? null;
+  const words = () => note()?.querySelector('[data-places-text]')?.textContent ?? null;
   const actions = () => [...note()!.querySelectorAll<HTMLElement>('[data-places-action]')].map((button) => button.dataset.placesAction);
   const press = (action: PlacesAction) => act(() => { note()!.querySelector<HTMLElement>(`[data-places-action="${action}"]`)!.click(); });
   const boxes = () => m.state().edits.elements;
@@ -239,10 +239,11 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     press('cover');
     expect(words()).toBe('All 3 covered');
     expect(markedOn()).toEqual([]);
-    // Nowhere to go on to: selected, to nudge it, and with nothing there that makes more boxes.
-    expect(m.state().selection.selectedBoxId).toBe(boxes()[2]!.id);
-    expect(m.root.querySelector('[data-editor-repeat-every-page]')).toBeNull();
+    expect(m.state().selection.selectedBoxId).toBeNull();
     expect(actions()).toEqual(['back', 'peek', 'undo']);
+    // Clicked, to nudge it, there is nothing there that makes more boxes.
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[2]!.id });
+    expect(m.root.querySelector('[data-editor-repeat-every-page]')).toBeNull();
 
     press('back');
     expect(words()).toBe('1 of 3, covered');
@@ -460,8 +461,6 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     press('cover');
     act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
     expect(note()).toBeNull();
-    // Let go of too: a small selected box is all handles, and pressing one does not pick the box.
-    expect(m.state().selection.selectedBoxId).toBeNull();
 
     m.dispatch({ type: 'BOX_SELECTED', id: boxes()[1]!.id });
     expect(words()).toBe('2 of 3, covered');
@@ -473,6 +472,54 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     expect(actions()).toEqual(['next', 'peek']);
   });
 
+  const deleteButtons = () => [...document.querySelectorAll('button[title="Delete"]')].filter((button) => button.closest('[data-redact-box-bar], [data-redact-box-id]'));
+
+  it('with a mouse it is one menu with the selected box: its controls on the first line, the other places on the second', async () => {
+    mount();
+    await drawAndRead('whiteout');
+    expect(deleteButtons()).toHaveLength(0);
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+    expect(words()).toBe('Also on pages 2 and 3');
+    expect(deleteButtons()).toHaveLength(1);
+    const controls = note()!.querySelector('[data-redact-box-bar]')!;
+    expect(controls.contains(deleteButtons()[0]!)).toBe(true);
+    expect(controls.compareDocumentPosition(note()!.querySelector('[data-places-action]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // A colour picked first is the one the other places get.
+    act(() => m.editor().editing.pickColor(boxes()[0]!.id, '#ffeecc'));
+    press('coverAll');
+    expect(boxes().map((box) => (box as { color?: string }).color)).toEqual(['#ffeecc', '#ffeecc', '#ffeecc']);
+  });
+
+  it('closed, it stays closed at that box, whose controls stay; another covered place and Download bring it back', async () => {
+    mount();
+    await drawAndRead();
+    press('coverAll');
+    const [first, second] = boxes();
+    m.dispatch({ type: 'BOX_SELECTED', id: first!.id });
+    act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+    expect(note()).toBeNull();
+    expect(m.state().selection.selectedBoxId).toBe(first!.id);
+    expect(deleteButtons()).toHaveLength(1);
+    m.dispatch({ type: 'SELECTION_CLEARED' });
+    m.dispatch({ type: 'BOX_SELECTED', id: first!.id });
+    expect(note()).toBeNull();
+    m.dispatch({ type: 'BOX_SELECTED', id: second!.id });
+    expect(words()).toBe('All 3 covered');
+    // With the note open elsewhere, going back to that box closes it rather than bring it along.
+    m.dispatch({ type: 'BOX_SELECTED', id: first!.id });
+    await vi.waitFor(async () => { await act(async () => {}); expect(note()).toBeNull(); });
+  });
+
+  it('leaves the last box it makes alone: its controls would open under a pointer that is still pressing', async () => {
+    mount(plainPair);
+    await drawAndRead('blackout', 0);
+    press('show');
+    press('cover');
+    expect(words()).toBe('Both covered');
+    expect(m.state().selection.selectedBoxId).toBeNull();
+    expect(deleteButtons()).toHaveLength(0);
+  });
+
   it('comes back as it was left: what was skipped is still skipped, and can be covered after all', async () => {
     mount();
     await drawAndRead();
@@ -480,7 +527,8 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     press('skip');
     press('cover');
     expect(words()).toBe('2 of 3 covered');
-    act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+    clickPage();
+    expect(note()).toBeNull();
 
     m.dispatch({ type: 'BOX_SELECTED', id: boxes()[1]!.id });
     expect(words()).toBe('3 of 3, covered');
@@ -524,7 +572,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     expect(actions()).not.toContain('cover');
     expect(markedOn()).toEqual([]);
     // And so it is when that box is the one picked up.
-    act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+    clickPage();
     m.dispatch({ type: 'BOX_SELECTED', id });
     expect(words()).toBe('Both covered');
     expect(actions()).not.toContain('cover');
@@ -795,9 +843,9 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(boxControls()).toBeNull();
       press('cover');
       expect(words()).toBe('All 3 covered');
-      expect(note()!.contains(boxControls())).toBe(true);
-      // The keyboard carries on along the way round, never onto the bin beside it.
       expect(document.activeElement?.getAttribute('data-places-action')).toBe('back');
+      m.dispatch({ type: 'BOX_SELECTED', id: boxes()[2]!.id });
+      expect(note()!.contains(boxControls())).toBe(true);
       press('back');
       expect(boxControls()).toBeNull();
     });

@@ -81,7 +81,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
   lookup: PlaceLookup | null;
 }): PlacesNoteState | null {
   const t = useRedactMessages();
-  const { places: walk } = state;
+  const { places: walk, quietPlaces } = state;
   const { elements, history } = state.edits;
   const { find } = findKit;
 
@@ -102,10 +102,11 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
   const walked: WalkedPlaces | null = walk && found ? { places: found.places, ownId: found.ownId, coveredIds: found.doneIds, walk } : null;
   const settled = walked !== null && isSettled(walked);
   useEffect(() => {
+    const resumeAt = (markId: string) => dispatch(quietPlaces.includes(markId) ? { type: 'PLACES_CLOSED' } : { type: 'PLACES_RESUMED', markId });
     // Nothing to say about the last box, but one was selected while its page was being read.
-    if (over && !find.open && selected && selected !== mark && isCover(selected)) dispatch({ type: 'PLACES_RESUMED', markId: selected.id });
+    if (over && !find.open && selected && selected !== mark && isCover(selected)) resumeAt(selected.id);
     else if (over) dispatch({ type: 'PLACES_CLOSED' });
-    else if (pickedId) dispatch({ type: 'PLACES_RESUMED', markId: pickedId });
+    else if (pickedId) resumeAt(pickedId);
     else if (walk && walk.settled !== settled) dispatch({ type: 'PLACES_SETTLED', settled });
   }, [over, pickedId, walk?.markId, walk?.settled, settled]);
 
@@ -136,12 +137,10 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
       }
       case 'skip': return reach(nextStop(walked, here) ?? here, { skipped: here });
       case 'cover': {
-        const box = found.apply([place]);
-        // One press a place: on to the next one waiting. Clicking a box comes back to it.
+        found.apply([place]);
+        // One press a place: on to the next one waiting. Clicking a box comes back to it, to nudge it.
         const onward = walked.walk.checking ? null : nextStop(walked, here);
-        if (onward) return reach(onward);
-        // At the last one it is selected, so its handles and controls are there if it needs a nudge.
-        return box && dispatch({ type: 'BOX_SELECTED', id: box.id });
+        return onward ? reach(onward) : undefined;
       }
       case 'coverAll': coverWaiting(); return reach(here);
       case 'repeat': editing.repeatOnEveryPage(mark.id); return reach(here);
@@ -159,11 +158,8 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
     stop: here === found.ownId ? mark.id : here,
     arrives: walk?.currentId == null,
     summons: walk?.summons,
-    close: () => {
-      dispatch({ type: 'PLACES_CLOSED' });
-      // The next press anywhere on the box, handles and all, is then the one that picks it up again.
-      dispatch({ type: 'SELECTION_CLEARED' });
-    },
+    // Only the note goes: a selected box keeps its controls, and does not bring the note back.
+    close: () => dispatch({ type: 'PLACES_CLOSED', at: elements.filter(isHere).map(({ id }) => id) }),
     run,
   };
 }

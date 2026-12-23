@@ -24,7 +24,8 @@ export type PlacesWalkAction =
   | { type: 'PLACES_RESUMED'; markId: string }
   | { type: 'PLACES_SETTLED'; settled: boolean }
   | { type: 'PLACE_REACHED'; id: string; skipped?: string; checking?: boolean; summons?: object }
-  | { type: 'PLACES_CLOSED' };
+  /** `at`: the boxes the person closed it at. */
+  | { type: 'PLACES_CLOSED'; at?: readonly string[] };
 
 /** The other things a person does next. Each says they moved on, so the note goes. */
 const MOVED_ON = new Set(['PLACES_CLOSED', 'FILE_INITIALIZED', 'TOOL_ARMED', 'DRAW_STARTED', 'ESCAPED', 'EXPORT_STARTED', 'SAVE_ASKED']);
@@ -33,14 +34,24 @@ const walkFrom = (markId: string, offering: boolean, skipped: readonly string[])
 
 type WalkedAction = PlacesWalkAction | { type: 'BOX_SELECTED'; id: string } | { type: string };
 
+/** The boxes the note was closed at. Selecting one is then about the box alone, until the places are asked for from outside. */
+export function quietAfter(quiet: readonly string[], action: WalkedAction): readonly string[] {
+  if (action.type === 'PLACES_CLOSED' && 'at' in action && action.at) return [...quiet, ...action.at];
+  const isAsked = action.type === 'FILE_INITIALIZED' || (action.type === 'PLACE_REACHED' && 'summons' in action && action.summons !== undefined);
+  return isAsked && quiet.length > 0 ? [] : quiet;
+}
+
 /** The walk after one of the island's actions: gone too once the drawn box is. */
-export function placesAfter(walk: PlacesWalk | null, action: WalkedAction, elements: readonly { id: string }[], skippedBefore: readonly string[] = []): PlacesWalk | null {
+export function placesAfter(walk: PlacesWalk | null, action: WalkedAction, elements: readonly { id: string }[], skippedBefore: readonly string[] = [], quiet: readonly string[] = []): PlacesWalk | null {
   if ((action.type === 'PLACES_OFFERED' || action.type === 'PLACES_RESUMED') && 'markId' in action) {
     return action.type === 'PLACES_OFFERED' ? walkFrom(action.markId, true, []) : walkFrom(action.markId, false, walk?.skipped ?? skippedBefore);
   }
   // Selecting a box picks it up again there. With the note open, usePlaces knows whether the box is the one it is at.
   const has = (markId: string) => elements.some(({ id }) => id === markId);
-  if (walk === null) return action.type === 'BOX_SELECTED' && 'id' in action && has(action.id) ? walkFrom(action.id, false, skippedBefore) : null;
+  if (walk === null) {
+    const picksUp = action.type === 'BOX_SELECTED' && 'id' in action && has(action.id) && !quiet.includes(action.id);
+    return picksUp ? walkFrom(action.id, false, skippedBefore) : null;
+  }
   if (MOVED_ON.has(action.type) || (walk.settled && action.type === 'SELECTION_CLEARED') || !has(walk.markId)) return null;
   if (action.type === 'PLACES_SETTLED' && 'settled' in action) return { ...walk, settled: action.settled };
   if (action.type !== 'PLACE_REACHED' || !('id' in action)) return walk;
