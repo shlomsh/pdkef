@@ -1,0 +1,85 @@
+// PDK-220: a phone held sideways. The page runs to the glass on both sides (viewport-fit=cover), so the camera
+// covers whatever sits in the side safe area. Only a real engine lays out env(safe-area-inset-*).
+import { test, expect } from '@playwright/test';
+import { waitForIsland } from './support/tool.js';
+
+test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+
+const INSET = 59;
+// The sticker cards hang a little crooked: a corner of the card, never its words, leans this far out of its column.
+const TILT = 2.5;
+
+/** Everything on the page to read or press that reaches into the inset, wherever it is down the page, and how much was looked at. */
+const crossing = (page, side) => page.evaluate(({ side, inset, tilt }) => {
+  const from = side === 'left' ? inset : 0;
+  const to = side === 'right' ? innerWidth - inset : innerWidth;
+  // A scroller, and a screen reader's one-pixel box, show only what is inside their own padding box.
+  const shownBetween = (box) => {
+    let [start, end] = [0, innerWidth];
+    for (let p = box; p && p !== document.body; p = p.parentElement) {
+      if (getComputedStyle(p).overflowX === 'visible') continue;
+      const left = p.getBoundingClientRect().left + p.clientLeft;
+      [start, end] = [Math.max(start, left), Math.min(end, left + p.clientWidth)];
+    }
+    return [start, end];
+  };
+  const found = [];
+  let looked = 0;
+  const look = (el, rects, box, slack = 0.5) => {
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
+    const [start, end] = shownBetween(box);
+    for (const rect of rects) {
+      const [left, right] = [Math.max(rect.left, start), Math.min(rect.right, end)];
+      if (right - left <= 1 || rect.height < 1) continue;
+      looked += 1;
+      if (left < from - slack || right > to + slack) {
+        found.push(`${el.tagName.toLowerCase()} "${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 40)}" ${Math.round(left)}..${Math.round(right)}`);
+      }
+    }
+  };
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, (node) => (
+    node.data.trim() && !node.parentElement.closest('script, style, noscript') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT));
+  while (texts.nextNode()) {
+    const range = document.createRange();
+    range.selectNodeContents(texts.currentNode);
+    look(texts.currentNode.parentElement, range.getClientRects(), texts.currentNode.parentElement);
+  }
+  for (const el of document.querySelectorAll('a, button, input:not([type=file]), canvas')) look(el, el.getClientRects(), el.parentElement, el.matches('.sticker') ? tilt : 0.5);
+  return { looked, found };
+}, { side, inset: INSET, tilt: TILT });
+
+/** Where each bar's own background starts and ends, in px from the glass on either side. */
+const gapsToGlass = (page, bars) => page.evaluate((bars) => bars.map((bar) => {
+  const el = document.querySelector(bar);
+  const { left, right } = el.getBoundingClientRect();
+  const { backgroundColor, backgroundImage } = getComputedStyle(el);
+  const painted = backgroundImage !== 'none' || backgroundColor !== 'rgba(0, 0, 0, 0)';
+  return { bar, painted, left, right: innerWidth - right };
+}), bars);
+
+const atTheGlass = (bars) => bars.map((bar) => ({ bar, painted: true, left: 0, right: 0 }));
+
+for (const side of ['left', 'right']) {
+  test(`with the camera on the ${side}, home and Redact keep what is read or pressed clear of it and their bars reach the glass`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { [side]: INSET, [`${side}Max`]: INSET } });
+
+    await page.goto('/');
+    await waitForIsland(page);
+    const home = await crossing(page, side);
+    const homeBars = ['[data-home-bar]', '.home-hero', '#home-dock', '.o-art', 'footer'];
+    expect.soft(home.looked).toBeGreaterThan(100);
+    expect.soft(home.found, '/').toEqual([]);
+    expect.soft(await gapsToGlass(page, homeBars)).toEqual(atTheGlass(homeBars));
+
+    await page.getByRole('button', { name: /practice letter/ }).tap();
+    await page.waitForURL('**/redact/');
+    await page.locator('[data-workspace] canvas').first().waitFor();
+    const redact = await crossing(page, side);
+    const redactBars = ['body > .sticky', '.tool-stage', 'footer'];
+    expect.soft(redact.looked).toBeGreaterThan(100);
+    expect.soft(redact.found, '/redact/').toEqual([]);
+    expect.soft(await gapsToGlass(page, redactBars)).toEqual(atTheGlass(redactBars));
+  });
+}
