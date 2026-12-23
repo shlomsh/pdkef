@@ -98,6 +98,7 @@ async function buildPdfImages({ activeFile, targetKB, level, onProgress, isCurre
       dimensions: null,
       announcement: result.reason === 'encrypted' ? t.lockedTitle
         : result.reason === 'unsupported' ? t.unsupportedTitle
+          : result.reason === 'no-images' ? t.imagesNoImagesNotice
           : isUnchanged ? t.alreadySmallComplete : t.complete,
     },
   };

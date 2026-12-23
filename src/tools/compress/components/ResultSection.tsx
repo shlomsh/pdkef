@@ -90,7 +90,7 @@ interface ResultSectionProps {
 export default function ResultSection(props: ResultSectionProps) {
   const { t, compare, file, lastBlob, status, kind, arrow, isDone, showCompare, passthrough, unchanged, rasterBytes,
     dimensions, compressedSize, compareCaption, view, header, offlineNotReady } = props;
-  const { savingsPercent, resultTitle, resultNotice } = view;
+  const { savingsPercent, resultTitle, resultNotice, showFigures } = view;
   // The page's width over height, measured from the first image of this file to load: the column sizes the
   // preview to its real shape. Until then the image and its caption stay hidden, so the stage never paints them
   // at a guessed size and then moves them (a layout shift on a slow device).
@@ -207,7 +207,7 @@ export default function ResultSection(props: ResultSectionProps) {
       )}
       {showCompare && compare.fullscreen.open && <CompareFullscreen t={t} compare={compare} caption={compareCaption} fit={kind === 'image'} />}
 
-      {isDone && passthrough && (
+      {isDone && passthrough && showFigures && (
         <StatsGrid t={t} file={file} kind={kind} unchanged={unchanged} rasterBytes={rasterBytes} dimensions={dimensions} savingsPercent={savingsPercent} />
       )}
 

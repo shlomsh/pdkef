@@ -271,7 +271,6 @@ describe('ResultSection', () => {
     });
 
     it.each([
-      ['no-images', 'There are no images in this PDF', 'Already as small as it gets'],
       ['no-gain', 'already compact, so making them smaller saved nothing', 'Already as small as it gets'],
       ['encrypted', "This PDF is locked, so its images can't be recompressed here", 'This PDF is locked'],
       ['unsupported', "stored in a way I can't recompress, so nothing was changed", 'Left as it was'],
@@ -285,6 +284,15 @@ describe('ResultSection', () => {
       expect(result().textContent).toContain('Original Size');
       expect(result().querySelector('[data-honest-note]')).not.toBeNull();
       expect(fullScreenButton()).toBeUndefined();
+      expect(notes()).toBeNull();
+    });
+
+    it('reason no-images shows its notice alone, with no title and no figures', () => {
+      const pdf = pdfFile('same.pdf', 40_000);
+      mountStage({ file: pdf, kind: 'pdf', status: 'done', passthrough: true, unchanged: true, imageReason: 'no-images', compressedSize: pdf.size });
+      expect(result().querySelector('[data-honest-note]')!.textContent).toBe(englishCompressMessages.imagesNoImagesNotice);
+      expect(result().querySelector('[data-stats-title]')).toBeNull();
+      expect(result().querySelector('[data-stats-grid]')).toBeNull();
       expect(notes()).toBeNull();
     });
 

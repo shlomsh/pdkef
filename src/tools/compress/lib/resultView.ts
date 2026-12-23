@@ -36,6 +36,8 @@ export interface ResultView {
   downloadDetail: string | undefined;
   resultNotice: string;
   resultTitle: string;
+  /** False when the note alone says it: a PDF with no images has no title and no numbers to add. */
+  showFigures: boolean;
   slightGain: boolean;
   showFlatten: boolean;
   closestWarning: string | null;
@@ -108,8 +110,10 @@ export function deriveResultView(input: ResultViewInput): ResultView {
       ? imageNotices[imageReason as keyof typeof imageNotices]
       : unchanged ? unchangedNotice : passthrough ? t.passthroughNotice : kind === 'image' ? t.formatNotice : t.rasterizeNotice;
 
+  const noImages = imageReason === 'no-images';
+
   // The non-success headline of a finished run. A success has none: the strip carries the sizes.
-  const resultTitle = !isDone ? ''
+  const resultTitle = !isDone || noImages ? ''
     : imageReason === 'encrypted' ? t.lockedTitle
       : imageReason === 'unsupported' ? t.unsupportedTitle
         : unchanged ? t.alreadySmallTitle
@@ -131,5 +135,5 @@ export function deriveResultView(input: ResultViewInput): ResultView {
     ? formatMessage(t.imagesTargetMissedNotice, { size: sizeText(compressedSize as number), target: sizeText(kbToBytes(targetKB)) })
     : null;
 
-  return { savingsPercent, downloadDetail, resultNotice, resultTitle, slightGain, showFlatten, closestWarning, targetMissedNotice };
+  return { savingsPercent, downloadDetail, resultNotice, resultTitle, showFigures: !noImages, slightGain, showFlatten, closestWarning, targetMissedNotice };
 }

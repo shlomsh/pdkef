@@ -46,10 +46,15 @@ describe('PdfCompressTool strip', () => {
     await waitUntil(() => note() === 'Images are 90% of this PDF, the part that gets smaller.');
   });
 
-  it('shows the title when the PDF has no images', async () => {
+  it('says once that a PDF has no images to make smaller', async () => {
     await pickPdf('textOnly');
-    await waitUntil(() => note() === englishCompressMessages.noImagesTitle);
-    expect(container!.querySelector('[data-compress-note] strong')?.textContent).toBe(englishCompressMessages.noImagesTitle);
+    await waitUntil(() => container!.querySelector('[data-honest-note]') !== null);
+    const shown = container!.cloneNode(true) as HTMLElement;
+    shown.querySelector('[role="status"].sr-only')!.remove();
+    expect(shown.textContent!.split(englishCompressMessages.imagesNoImagesNotice)).toHaveLength(2);
+    expect(note()).toBe('');
+    expect(container!.querySelector('[data-stats-title]')).toBeNull();
+    expect(container!.querySelector('[data-stats-grid]')).toBeNull();
   });
 
   it('shows the original size in the strip', async () => {
@@ -68,8 +73,8 @@ describe('PdfCompressTool build', () => {
 
   it('tells a screen reader how the build ended', async () => {
     await pickPdf('textOnly');
-    await waitUntil(() => container!.querySelector('[data-stats-title]') !== null);
-    expect(live()).toBe(englishCompressMessages.alreadySmallComplete);
+    await waitUntil(() => container!.querySelector('[data-honest-note]') !== null);
+    expect(live()).toBe(englishCompressMessages.imagesNoImagesNotice);
   });
 
   it('a press on Download starts the build at once, without waiting for the quiet time', async () => {
@@ -89,7 +94,7 @@ describe('PdfCompressTool build', () => {
     await act(async () => { await drainPromises(); });
     expect(compressPdfImages).toHaveBeenCalledTimes(2);
     held.release();
-    await waitUntil(() => container!.querySelector('[data-stats-title]') !== null);
+    await waitUntil(() => container!.querySelector('[data-honest-note]') !== null);
   });
 });
 

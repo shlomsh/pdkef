@@ -46,12 +46,8 @@ describe('the strip note', () => {
     expect(stripNote('pdf', analysis, false, t).text).toContain('Images are 90% of this PDF');
   });
 
-  it('a PDF with no images says only that there is nothing here to shrink', async () => {
-    expect(stripNote('pdf', await analysisOf('textOnly'), false, t)).toEqual({ kind: 'title', text: 'Nothing here to shrink.' });
-  });
-
-  it('shows no nothing-to-shrink note when the PDF has an image', async () => {
-    expect(stripNote('pdf', await analysisOf('pictures'), false, t).text).not.toContain('Nothing here to shrink.');
+  it('a PDF with no images has no note, the result says it', async () => {
+    expect(stripNote('pdf', await analysisOf('textOnly'), false, t)).toEqual({ kind: 'none', text: '' });
   });
 
   it('an image has no note, and a PDF not yet read has none', async () => {

@@ -60,7 +60,6 @@ export interface CompressMessages {
   imageUnderTargetTitle: string;
   alreadySmallNotice: string;
   alreadySmallTargetNotice: string;
-  noImagesTitle: string;
   lessThanOnePercent: string;
   asImagesSize: string;
   keptOriginal: string;
@@ -205,7 +204,6 @@ export const englishCompressMessages: CompressMessages = {
   imageUnderTargetTitle: 'Already under your target',
   alreadySmallNotice: "Turned into images, this PDF came to {raster}, more than the {original} it is now, so there was nothing to gain. I've kept your original as it is, text and links included.",
   alreadySmallTargetNotice: "Turned into images, this PDF came to {raster}, more than the {original} it is now, so {target} can't be reached this way. I've kept your original as it is, text and links included.",
-  noImagesTitle: 'Nothing here to shrink.',
   lessThanOnePercent: 'less than 1%',
   asImagesSize: 'As images',
   keptOriginal: 'None, original kept',
@@ -344,7 +342,6 @@ export const hebrewCompressMessages: CompressMessages = {
   imageUnderTargetTitle: 'כבר מתחת ליעד שלכם',
   alreadySmallNotice: 'כשהפכנו את העמודים לתמונות, ה-PDF יצא {raster}, יותר מה-{original} שלו עכשיו, אז לא היה מה להרוויח. השארנו את הקובץ המקורי כמו שהוא, כולל טקסט וקישורים.',
   alreadySmallTargetNotice: 'כשהפכנו את העמודים לתמונות, ה-PDF יצא {raster}, יותר מה-{original} שלו עכשיו, אז אי אפשר להגיע ל-{target} בדרך הזו. השארנו את הקובץ המקורי כמו שהוא, כולל טקסט וקישורים.',
-  noImagesTitle: 'אין כאן מה לכווץ.',
   lessThanOnePercent: 'פחות מ-1%',
   asImagesSize: 'כתמונות',
   keptOriginal: 'אין, המקור נשמר',
@@ -481,7 +478,6 @@ const indonesianCompressMessages: CompressMessages = {
   imageUnderTargetTitle: 'Sudah di bawah target Anda',
   alreadySmallNotice: 'Setelah diubah menjadi gambar, PDF ini menjadi {raster}, lebih besar dari {original} yang sekarang, jadi tidak ada yang bisa dihemat. File asli Anda saya pertahankan apa adanya, termasuk teks dan tautan.',
   alreadySmallTargetNotice: 'Setelah diubah menjadi gambar, PDF ini menjadi {raster}, lebih besar dari {original} yang sekarang, jadi {target} tidak bisa dicapai dengan cara ini. File asli Anda saya pertahankan apa adanya, termasuk teks dan tautan.',
-  noImagesTitle: 'Tidak ada yang bisa diperkecil.',
   lessThanOnePercent: 'kurang dari 1%',
   asImagesSize: 'Sebagai gambar',
   keptOriginal: 'Tidak ada, file asli dipertahankan',
