@@ -100,7 +100,7 @@ describe('placesNoteView, going through them', () => {
       actions: [
         { id: 'cover', label: 'Blackout', primary: true },
         { id: 'skip', label: 'Skip' },
-        { id: 'coverAll', label: 'Blackout all 2' },
+        { id: 'coverAll', label: 'Blackout both' },
       ],
     });
     expect(at('p1', [1])!.actions.map((a) => a.id)).toEqual(['cover', 'skip']);

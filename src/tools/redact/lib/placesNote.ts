@@ -89,7 +89,7 @@ function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessage
     actions: [
       cover,
       { id: 'skip', label: m.skip },
-      ...(waiting.length > 1 && allAtOnce(input, waiting) ? [{ id: 'coverAll' as const, label: formatMessage(m.all, { tool, count: waiting.length }) }] : []),
+      ...(waiting.length > 1 && allAtOnce(input, waiting) ? [{ id: 'coverAll' as const, label: allLabel(waiting.length, tool, m) }] : []),
     ],
   };
 }
