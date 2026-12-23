@@ -6,7 +6,7 @@ import { coveredMatchIds } from '../lib/find/findMatches.ts';
 import { otherPlaces, overlaps } from '../lib/find/otherPlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import { placesNoteView, type PlacesAction, type PlacesNoteView } from '../lib/placesNote.ts';
-import { nextStop, waitingPlaces, type WalkedPlaces } from '../lib/placesWalk.ts';
+import { isSettled, nextStop, waitingPlaces, type WalkedPlaces } from '../lib/placesWalk.ts';
 import type { RedactBoxElement, RedactElement } from '../lib/redactElements.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
@@ -23,6 +23,9 @@ export interface PlacesNoteState extends PlacesNoteView {
   marked: FindMatch | null;
   /** Changes when the note goes to another place. */
   stop: string;
+  /** The person came to this box on their own, so the note comes to it and the page stays still. */
+  arrives: boolean;
+  close: () => void;
   run: (action: PlacesAction) => void;
 }
 
@@ -64,8 +67,8 @@ function anchorOf(place: FindMatch, boxes: readonly RedactBoxElement[]): PlacesN
 }
 
 /**
- * PDK-227: the note under a box just drawn, about the same words elsewhere, and the way through them. Advice only:
- * whatever else the person does next takes it away (placesWalk.ts).
+ * PDK-227: the note under a box, about the same words elsewhere, and the way through them. Offered when the box is drawn,
+ * and picked up again at any box over words that are in more than one place. Advice only (placesWalk.ts says what ends it).
  */
 export default function usePlaces({ state, dispatch, setAnnouncement, editing, findKit }: {
   state: RedactState;
@@ -94,16 +97,21 @@ export default function usePlaces({ state, dispatch, setAnnouncement, editing, f
     (box === mark && here === found?.ownId) || (box.pageIndex === place?.pageIndex && place.boxes.some((part) => overlaps(part, box)))
   );
   // Find is the other way to do the same thing; with it open there is one list of matches, not two. The box can also have
-  // been moved off its words, or another one picked, whose own controls are wanted then.
-  const over = walk !== null && (find.open || (pages !== null && !found) || (found !== null && selected !== undefined && !isHere(selected)));
+  // been moved off its words, or be over words that are nowhere else.
+  const over = walk !== null && (find.open || !mark || (pages !== null && !found));
+  // Another box was picked: the note goes on from there.
+  const pickedId = !over && found !== null && selected !== undefined && !isHere(selected) ? selected.id : null;
+  const walked: WalkedPlaces | null = walk && found ? { places: found.places, ownId: found.ownId, coveredIds, walk } : null;
+  const settled = walked !== null && isSettled(walked);
   useEffect(() => {
     if (over) dispatch({ type: 'PLACES_CLOSED' });
-  }, [over]);
+    else if (pickedId) dispatch({ type: 'PLACES_RESUMED', markId: pickedId });
+    else if (walk && walk.settled !== settled) dispatch({ type: 'PLACES_SETTLED', settled });
+  }, [over, pickedId, walk?.settled, settled]);
 
-  const walked: WalkedPlaces | null = walk && found ? { places: found.places, ownId: found.ownId, coveredIds, walk } : null;
   const last = history.past[0]?.type;
   const canUndo = walk?.currentId != null && !walk.checking && (last === 'FIND_AND_REDACT' || last === 'REPEAT_ON_EVERY_PAGE');
-  const view = walked && found && !over ? placesNoteView({ ...walked, everyPage: found.everyPage, canUndo }, t) : null;
+  const view = walked && found && !over ? placesNoteView({ ...walked, everyPage: found.everyPage, canUndo, tool: t.toolCopy[mark!.type].button }, t) : null;
   useEffect(() => {
     if (view) setAnnouncement(`${view.text}.`);
   }, [view?.text, walk?.markId, walk?.currentId]);
@@ -142,9 +150,15 @@ export default function usePlaces({ state, dispatch, setAnnouncement, editing, f
   return {
     ...view,
     anchor: here === found.ownId ? mark : anchorOf(place, boxes),
-    marked: walked.walk.currentId === null || coveredIds.has(here) ? null : place,
+    marked: walk?.currentId == null || coveredIds.has(here) ? null : place,
     // The drawn box's own stop, whichever words it is moved over.
     stop: here === found.ownId ? mark.id : here,
+    arrives: walk?.currentId == null,
+    close: () => {
+      dispatch({ type: 'PLACES_CLOSED' });
+      // The next press anywhere on the box, handles and all, is then the one that picks it up again.
+      dispatch({ type: 'SELECTION_CLEARED' });
+    },
     run,
   };
 }

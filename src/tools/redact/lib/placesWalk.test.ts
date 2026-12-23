@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { nextStop, placesAfter, waitingPlaces, type PlacesWalk, type PlacesWalkAction } from './placesWalk.ts';
+import { nextStop, placesAfter, waitingPlaces, type PlacesWalk } from './placesWalk.ts';
 
 const elements = [{ id: 'mark' }];
-const offered: PlacesWalk = { markId: 'mark', currentId: null, skipped: [], checking: false };
-const run = (walk: PlacesWalk | null, ...actions: ({ type: string } | PlacesWalkAction)[]) => (
+const offered: PlacesWalk = { markId: 'mark', offering: true, currentId: null, skipped: [], checking: false, settled: false };
+const run = (walk: PlacesWalk | null, ...actions: Parameters<typeof placesAfter>[1][]) => (
   actions.reduce<PlacesWalk | null>((at, action) => placesAfter(at, action, elements), walk)
 );
 
@@ -17,12 +17,27 @@ describe('placesAfter', () => {
     expect(second).toEqual({ ...offered, markId: 'other' });
   });
 
-  it.each(['PLACES_CLOSED', 'FILE_INITIALIZED', 'TOOL_ARMED', 'DRAW_STARTED', 'SELECTION_CLEARED', 'ESCAPED', 'EXPORT_STARTED'])('%s ends it', (type) => {
+  it.each(['PLACES_CLOSED', 'FILE_INITIALIZED', 'TOOL_ARMED', 'DRAW_STARTED', 'ESCAPED', 'EXPORT_STARTED'])('%s ends it', (type) => {
     expect(run(offered, { type })).toBeNull();
   });
 
-  it.each(['EDIT_COMMITTED', 'BOX_SELECTED', 'ANNOUNCED', 'FULLSCREEN_CHANGED', 'UNDO'])('%s leaves it as it is', (type) => {
+  it.each(['EDIT_COMMITTED', 'BOX_SELECTED', 'SELECTION_CLEARED', 'ANNOUNCED', 'FULLSCREEN_CHANGED', 'UNDO'])('%s leaves it as it is', (type) => {
     expect(run(offered, { type })).toBe(offered);
+  });
+
+  it('ends with a click on the page only once nothing is left to decide', () => {
+    const settled = run(offered, { type: 'PLACES_SETTLED', settled: true });
+    expect(settled).toEqual({ ...offered, settled: true });
+    expect(run(settled, { type: 'SELECTION_CLEARED' })).toBeNull();
+    expect(run(settled, { type: 'PLACES_SETTLED', settled: false }, { type: 'SELECTION_CLEARED' })).toEqual(offered);
+  });
+
+  it('is picked up at a box that is selected when there is no note', () => {
+    expect(run(null, { type: 'BOX_SELECTED', id: 'mark' })).toEqual({ ...offered, offering: false });
+  });
+
+  it('is picked up at another box when told to', () => {
+    expect(run({ ...offered, currentId: 'b', skipped: ['a'] }, { type: 'PLACES_RESUMED', markId: 'mark' })).toEqual({ ...offered, offering: false });
   });
 
   it('ends once the drawn box is gone', () => {
@@ -31,8 +46,8 @@ describe('placesAfter', () => {
 
   it('remembers what was skipped, until it goes round again', () => {
     const skipped = run(offered, { type: 'PLACE_REACHED', id: 'b' }, { type: 'PLACE_REACHED', id: 'c', skipped: 'b' });
-    expect(skipped).toEqual({ ...offered, currentId: 'c', skipped: ['b'] });
-    expect(run(skipped, { type: 'PLACE_REACHED', id: 'a', checking: true })).toEqual({ ...offered, currentId: 'a', checking: true });
+    expect(skipped).toEqual({ ...offered, offering: false, currentId: 'c', skipped: ['b'] });
+    expect(run(skipped, { type: 'PLACE_REACHED', id: 'a', checking: true })).toEqual({ ...offered, offering: false, currentId: 'a', checking: true });
   });
 
   it('a step with no note on screen does nothing', () => {

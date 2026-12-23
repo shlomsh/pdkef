@@ -516,7 +516,7 @@ function toolReducer(state: RedactState, action: Extract<RedactAction, { type: '
 }
 
 /** Which box is under the pointer and which is selected. What an action means for the note under a box is placesWalk.ts's. */
-function selectionReducer(state: RedactState, action: Extract<RedactAction, { type: 'BOX_HOVERED' | 'BOX_UNHOVERED' | 'BOX_SELECTED' | 'SELECTION_CLEARED' | 'PLACE_REACHED' | 'PLACES_OFFERED' | 'PLACES_CLOSED' | 'ESCAPED' }>): RedactState {
+function selectionReducer(state: RedactState, action: Extract<RedactAction, { type: 'BOX_HOVERED' | 'BOX_UNHOVERED' | 'BOX_SELECTED' | 'SELECTION_CLEARED' | 'PLACE_REACHED' | 'PLACES_OFFERED' | 'PLACES_RESUMED' | 'PLACES_SETTLED' | 'PLACES_CLOSED' | 'ESCAPED' }>): RedactState {
   switch (action.type) {
     case 'BOX_HOVERED':
       return state.selection.activeBoxId === action.id ? state : { ...state, selection: { ...state.selection, activeBoxId: action.id } };
@@ -528,7 +528,7 @@ function selectionReducer(state: RedactState, action: Extract<RedactAction, { ty
     // Moving on to the next place lets go of the box at this one.
     case 'SELECTION_CLEARED': case 'PLACE_REACHED':
       return selectionCleared(state);
-    case 'PLACES_OFFERED': case 'PLACES_CLOSED':
+    case 'PLACES_OFFERED': case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED':
       return state;
     case 'ESCAPED':
       // Disarms (even a locked tool) and drops the selection.
@@ -719,7 +719,7 @@ function reduceAction(state: RedactState, action: RedactAction): RedactState {
       return toolReducer(state, action);
 
     case 'BOX_HOVERED': case 'BOX_UNHOVERED': case 'BOX_SELECTED': case 'SELECTION_CLEARED': case 'PLACE_REACHED':
-    case 'PLACES_OFFERED': case 'PLACES_CLOSED': case 'ESCAPED':
+    case 'PLACES_OFFERED': case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED': case 'ESCAPED':
       return selectionReducer(state, action);
 
     case 'EXPORT_STARTED': case 'EXPORT_SAVED': case 'EXPORT_FAILED': case 'EXPORT_CANCELLED':

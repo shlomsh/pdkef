@@ -136,7 +136,7 @@ export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pa
   const last = useRef<{ stop: string; anchor: Anchor } | null>(null);
   const travelled = useRef(false);
   const stopMoving = useRef(() => {});
-  const { anchor, stop, text } = note;
+  const { anchor, stop, text, arrives } = note;
 
   const rehang = useRef(() => {});
   rehang.current = () => {
@@ -168,9 +168,13 @@ export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pa
     last.current = { stop, anchor };
     if (goes) stopMoving.current();
     const first = from === null;
-    travelled.current ||= goes && !first;
+    travelled.current = !arrives && (travelled.current || (goes && !first));
     rehang.current();
     if (!goes || first) return;
+    if (arrives) {
+      if (docked) clearBar.current();
+      return;
+    }
     if (currentScale() > 1.01) revealZoomed(page, anchor);
     else stopMoving.current = docked ? bringWords(el, page, lastBottom, anchor) : travelUnder(el, page, before, anchor);
   }, [docked, stop, text, anchor.pageIndex, anchor.left, anchor.top, anchor.width, anchor.height]);

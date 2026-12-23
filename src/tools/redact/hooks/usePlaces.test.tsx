@@ -224,7 +224,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
 
   it.each([
     ['Escape', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))],
-    ['a click on the empty page', () => m.root.querySelector('.redact-draw-area')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))],
+    ['its own close button', () => note()!.querySelector<HTMLElement>('[data-places-close]')!.click()],
     ['picking a tool', () => m.editor().arming.setTool('blur')],
     ['opening Find', () => m.editor().findKit.find.setOpen(true)],
     ['undoing the box', () => m.editor().editing.undoLast()],
@@ -237,21 +237,74 @@ describe('PDK-227: the note about the same words elsewhere', () => {
   });
 
   it.each([
-    ['moving the box off the words', () => m.editor().editing.updateElement(boxes()[0]!.id, { top: 90 })],
-    ['selecting a box that is not the one it is at', () => m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id })],
     ['selecting a painted stroke', () => {
       m.editor().editing.addStroke({ id: 'painted', type: 'blurStroke', pageIndex: 0, left: 5, top: 80, width: 20, height: 5, strength: 0.3, sizePt: 4, points: [[5, 80], [25, 85]] });
       m.dispatch({ type: 'BOX_SELECTED', id: 'painted' });
     }],
-  ])('ends on the way round with %s, and the box has all its controls', async (_what, next) => {
+  ])('ends on the way round with %s', async (_what, next) => {
     mount();
     await drawAndRead();
     press('show');
     act(() => { next(); });
+    await vi.waitFor(async () => { await act(async () => {}); expect(note()).toBeNull(); });
+  });
+
+  it('ends when a box over words that are nowhere else is picked', async () => {
+    mount();
+    act(() => m.editor().editing.commitDrawn(1, 'blur', boxAroundLine(1, 62)));
+    await drawAndRead();
+    press('show');
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+    await vi.waitFor(async () => { await act(async () => {}); expect(note()).toBeNull(); });
+  });
+
+  it('ends when its box is moved off the words', async () => {
+    mount();
+    await drawAndRead();
+    act(() => { m.editor().editing.updateElement(boxes()[0]!.id, { top: 90 }); });
+    await vi.waitFor(async () => { await act(async () => {}); expect(note()).toBeNull(); });
+  });
+
+  const clickPage = () => act(() => { m.root.querySelector('.redact-draw-area')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+
+  it('stays through a click on the page until every place is decided, then goes with one', async () => {
+    mount();
+    await drawAndRead();
+    press('show');
+    clickPage();
+    expect(words()).toBe('2 of 3');
+    press('coverAll');
+    expect(words()).toBe('All 3 covered');
+    clickPage();
     expect(note()).toBeNull();
-    act(() => m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id }));
-    // Drawn after the render the walk's end asked for from an effect, which `act` leaves for later.
-    await vi.waitFor(async () => { await act(async () => {}); expect(m.root.querySelector('[data-editor-repeat-every-page]')).not.toBeNull(); });
+  });
+
+  it('comes back at a covered place that is clicked, and goes on to the next from there', async () => {
+    mount();
+    await drawAndRead();
+    press('show');
+    press('cover');
+    act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+    expect(note()).toBeNull();
+    // Let go of too: a small selected box is all handles, and pressing one does not pick the box.
+    expect(m.state().selection.selectedBoxId).toBeNull();
+
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[1]!.id });
+    expect(words()).toBe('2 of 3, covered');
+    press('next');
+    expect(words()).toBe('3 of 3');
+    // And from another covered place while it is open.
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+    await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('1 of 3, covered'); });
+    expect(actions()).toEqual(['next', 'peek']);
+  });
+
+  it.each([['blur', 'Blur'], ['blackout', 'Blackout'], ['whiteout', 'Whiteout']] as const)('its buttons carry the name of the tool that was used: %s', async (type, name) => {
+    mount();
+    await drawAndRead(type);
+    expect(note()!.querySelector('[data-places-action="coverAll"]')!.textContent).toBe(`${name} both`);
+    press('show');
+    expect(note()!.querySelector('[data-places-action="cover"]')!.textContent).toBe(name);
   });
 
   it('Peek lets go when the note goes while it is held', async () => {

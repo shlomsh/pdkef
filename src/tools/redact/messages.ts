@@ -325,14 +325,12 @@ interface PlacesMessages {
   /** When the words sit at the same spot on every page, which one repeated box can hide. */
   everyPage: string;
   showMe: string;
-  coverIt: string;
-  coverBoth: string;
-  coverAll: string;
-  coverThemAll: string;
+  /** The same thing in both, or all, of the other places. `{tool}` is the toolbar's own name for it. */
+  both: string;
+  all: string;
   /** Where the person is while going through the places. */
   position: string;
   positionCovered: string;
-  cover: string;
   skip: string;
   next: string;
   undo: string;
@@ -341,6 +339,7 @@ interface PlacesMessages {
   /** Gone through, with some left as they are. */
   someCovered: string;
   backToPage: string;
+  close: string;
 }
 
 interface HoldMessages {
@@ -433,13 +432,10 @@ export const englishRedactMessages: RedactMessages = {
     inPlaces: 'Also in {count} other places',
     everyPage: 'On every page, in the same spot',
     showMe: 'Show me',
-    coverIt: 'Cover it',
-    coverBoth: 'Cover both',
-    coverAll: 'Cover all {count}',
-    coverThemAll: 'Cover them all',
+    both: '{tool} both',
+    all: '{tool} all {count}',
     position: '{n} of {total}',
     positionCovered: '{n} of {total}, covered',
-    cover: 'Cover',
     skip: 'Skip',
     next: 'Next',
     undo: 'Undo',
@@ -447,6 +443,7 @@ export const englishRedactMessages: RedactMessages = {
     allCovered: 'All {total} covered',
     someCovered: '{n} of {total} covered',
     backToPage: 'Back to page {page}',
+    close: 'Close',
   },
   deleteImage: 'Click to delete this image',
   deleteText: 'Click to delete: "{preview}"',

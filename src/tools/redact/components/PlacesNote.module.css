@@ -28,6 +28,7 @@
 }
 
 .head {
+  grid-area: head;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -39,6 +40,7 @@
 }
 
 .actions {
+  grid-area: actions;
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -68,12 +70,30 @@
 
 .primary:hover { background: var(--color-primary-hover); }
 
+.close {
+  grid-area: close;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.close:hover { background: var(--color-primary-soft); color: var(--color-text); }
+
 /* In a narrow window the words get a line of their own over the buttons, at every step, so the note keeps its height. */
 @media (max-width: 480px) {
   .note {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 0.5rem 0.3rem 0.3rem;
+    display: grid;
+    grid-template: 'head close' 'actions actions' / 1fr auto;
+    padding: 0.3rem;
   }
   .text { padding-inline-start: 0.65rem; }
 }
@@ -86,8 +106,8 @@
   top: auto;
   bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
   z-index: 91;
-  flex-direction: column;
-  align-items: stretch;
+  display: grid;
+  grid-template: 'head close' 'actions actions' / 1fr auto;
   width: auto;
   max-width: 28rem;
   margin-inline: auto;
@@ -108,6 +128,12 @@
 .docked .action {
   flex: 1 1 auto;
   min-block-size: 2.75rem;
+}
+
+.docked .close {
+  align-self: start;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
 }
 
 /* The same mark Find puts on its current match. */

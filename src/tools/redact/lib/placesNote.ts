@@ -11,25 +11,30 @@ interface PlacesNoteInput extends WalkedPlaces {
   everyPage: boolean;
   /** The last thing done was a cover from this note. */
   canUndo: boolean;
+  /** The name of the tool the box was drawn with: the buttons that do the same elsewhere carry it. */
+  tool: string;
 }
 
 /** What the note says and offers; null when there is nothing to say. */
 export function placesNoteView(input: PlacesNoteInput, messages: RedactMessages): PlacesNoteView | null {
-  return input.walk.currentId === null ? offer(input, messages) : stop(input, input.walk.currentId, messages);
+  if (input.places.length < 2) return null;
+  const open = waitingPlaces(input);
+  return input.walk.offering && open.length > 0 ? offer(input, open, messages) : stop(input, input.walk.currentId ?? input.ownId, messages);
 }
 
-function offer(input: PlacesNoteInput, messages: RedactMessages): PlacesNoteView | null {
+function allLabel(count: number, tool: string, m: RedactMessages['places']): string {
+  return count === 1 ? tool : formatMessage(count === 2 ? m.both : m.all, { tool, count });
+}
+
+function offer(input: PlacesNoteInput, open: WalkedPlaces['places'], messages: RedactMessages): PlacesNoteView {
   const m = messages.places;
-  const open = waitingPlaces(input);
-  if (open.length === 0) return null;
   // A repeat copies the box as it is, so only one that hides its own words.
   if (input.everyPage && input.coveredIds.has(input.ownId)) {
-    return { text: m.everyPage, actions: [{ id: 'repeat', label: m.coverThemAll, primary: true }, { id: 'show', label: m.showMe }] };
+    return { text: m.everyPage, actions: [{ id: 'repeat', label: formatMessage(m.all, { tool: input.tool, count: open.length }), primary: true }, { id: 'show', label: m.showMe }] };
   }
-  const cover = open.length === 1 ? m.coverIt : open.length === 2 ? m.coverBoth : formatMessage(m.coverAll, { count: open.length });
   return {
     text: whereText(input, open, messages),
-    actions: [{ id: 'show', label: m.showMe, primary: true }, { id: 'coverAll', label: cover }],
+    actions: [{ id: 'show', label: m.showMe, primary: true }, { id: 'coverAll', label: allLabel(open.length, input.tool, m) }],
   };
 }
 
@@ -44,14 +49,14 @@ function whereText({ places, ownId }: PlacesNoteInput, open: WalkedPlaces['place
 }
 
 function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessages): PlacesNoteView | null {
-  const { places, ownId, coveredIds, walk, canUndo } = input;
+  const { places, ownId, coveredIds, walk, canUndo, tool } = input;
   const m = messages.places;
   const index = places.findIndex((place) => place.id === currentId);
   if (index < 0) return null;
   const waiting = waitingPlaces(input);
   const total = places.length;
   const next: NoteAction = { id: 'next', label: m.next, primary: true };
-  const cover: NoteAction = { id: 'cover', label: m.cover, primary: true };
+  const cover: NoteAction = { id: 'cover', label: tool, primary: true };
   const here: NoteAction[] = coveredIds.has(currentId)
     ? [{ id: 'peek', label: messages.peek }, ...(canUndo ? [{ id: 'undo' as const, label: m.undo }] : [])]
     : [];
@@ -72,7 +77,7 @@ function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessage
     actions: [
       cover,
       { id: 'skip', label: m.skip },
-      ...(waiting.length > 1 ? [{ id: 'coverAll' as const, label: formatMessage(m.coverAll, { count: waiting.length }) }] : []),
+      ...(waiting.length > 1 ? [{ id: 'coverAll' as const, label: formatMessage(m.all, { tool, count: waiting.length }) }] : []),
     ],
   };
 }

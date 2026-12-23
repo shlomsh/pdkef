@@ -1,5 +1,6 @@
 import { createPortal } from 'preact/compat';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { X } from 'lucide-preact';
 import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
 import type { FindMatch } from '../lib/find/types.ts';
 import useNoteTravel from '../hooks/useNoteTravel.ts';
@@ -64,6 +65,7 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
           </button>
         )))}
       </span>
+      <button type="button" className={styles.close} onClick={note.close} title={t.places.close} aria-label={t.places.close} data-places-close><X size={16} aria-hidden="true" /></button>
     </div>
   );
   return dock ? createPortal(bar, dock) : bar;
