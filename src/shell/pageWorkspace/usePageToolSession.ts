@@ -6,7 +6,7 @@
  * What is an island's own (its option state, the download flow reset) goes in through
  * `onPick`, which runs first on a new pick, before the history is reset to empty.
  */
-import { useCallback, useEffect } from 'preact/hooks';
+import { useCallback, useEffect, useMemo } from 'preact/hooks';
 import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { isPdfFile } from '#lib/handoff/fileKind.js';
 import { includeAll, invert, planForFile, skipAll, withIncludedPages, type PlanEntry } from '#lib/pages/pagePlan.ts';
@@ -14,6 +14,7 @@ import { useDocumentHistory } from '#lib/history/useDocumentHistory.ts';
 import { useHandoffIntake } from '#lib/handoff/useHandoffIntake.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import type { AnalyticsTool } from '#lib/telemetry/usageEventSchema.ts';
+import type { PageGridProps } from '../pageGrid/PageGrid.tsx';
 import type { NeedsUnlockKind } from '../NeedsUnlock.tsx';
 import { useOpenPageDocument, type OpenPageDocument, type PageDocumentLoader } from './useOpenPageDocument.ts';
 
@@ -53,6 +54,8 @@ export interface PageToolSessionOptions {
 }
 
 export type PageToolSession = ReturnType<typeof useDocumentHistory<PageDocument>> & OpenPageDocument & {
+  /** What the page grid draws from: the working file, as a list that changes only with it. */
+  sources: PageGridProps['sources'];
   /** One PDF opens: the first of the added files. */
   handleFilesAdded: (files: FileList | File[]) => Promise<void>;
   onIncludeAll: () => void;
@@ -94,6 +97,12 @@ export function usePageToolSession({
   });
   const { open } = document;
 
+  // The grid releases and reloads by this array's identity.
+  const sources = useMemo(
+    () => (document.workingFile ? [{ id: FILE_ID, file: document.workingFile, pageCount: document.pageCount, error: null }] : []),
+    [document.workingFile, document.pageCount],
+  );
+
   // PDK-158: the open file is not on the device yet; a reload (a failed chunk, an update) parks it as this
   // tool's hand-off and the reloaded page opens it through the intake below.
   useEffect(() => (document.file ? carryOnReload(tool, document.file) : undefined), [tool, document.file]);
@@ -125,6 +134,7 @@ export function usePageToolSession({
   return {
     ...history,
     ...document,
+    sources,
     handleFilesAdded,
     onIncludeAll: bulk(includeAll, messages.allIncluded),
     onSkipAll: bulk(skipAll, messages.allSkipped),

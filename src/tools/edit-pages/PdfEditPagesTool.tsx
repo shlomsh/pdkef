@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useRef, useState } from 'preact/hooks';
 import { FileSignature, Shrink } from 'lucide-preact';
 import { editPages } from './lib/editPages.js';
 import { editOptionsFromPlan } from './lib/editPlan.ts';
@@ -41,9 +41,6 @@ type PageJob = 'organize' | 'rotate' | 'remove' | 'numbers';
 const VERBS = { organize: EditPagesVerb, rotate: RotatePagesVerb, remove: RemovePagesVerb, numbers: PageNumbersVerb };
 
 
-// The one file has one source in the shared plan.
-const FILE_ID = 0;
-
 export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }: { job?: PageJob }) {
   const Verb = VERBS[job];
   // The download flow is made after this callback, so it reaches its reset through a ref.
@@ -61,7 +58,7 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
   // pdf-lib stays lazy: the loader imports it on the first pick.
   const {
     present, canUndo, canRedo, onPlanChange, handleUndo, handleRedo,
-    file, workingFile, pageCount, loadId, loadStatus, loadFailure, needsUnlock,
+    file, workingFile, pageCount, sources, loadId, loadStatus, loadFailure, needsUnlock,
     handleFilesAdded, onIncludeAll, onSkipAll, onInvert,
   } = usePageToolSession({
     tool: 'edit-pdf',
@@ -80,11 +77,6 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
   const { plan } = present;
   useHoldUpdate(file !== null, 'open');
   const PageGrid = useLazyPageGrid(file !== null);
-
-  const sources = useMemo(
-    () => (workingFile ? [{ id: FILE_ID, file: workingFile, pageCount, error: null }] : []),
-    [workingFile, pageCount],
-  );
 
   const outputCount = outputPageCount(plan);
   const skippedCount = plan.length - outputCount;

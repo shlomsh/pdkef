@@ -73,6 +73,14 @@ afterEach(async () => {
 });
 
 describe('usePageToolSession', () => {
+  it('hands the grid the same sources until the file or its page count changes', async () => {
+    await openThree();
+    const before = current.sources;
+    expect(before).toMatchObject([{ file: current.workingFile, pageCount: 3 }]);
+    act(() => current.onSkipAll());
+    expect(current.sources).toBe(before);
+  });
+
   it('a non-PDF is reported rejected and the first PDF opens', async () => {
     const first = pdf('a.pdf');
     await act(async () => { current.handleFilesAdded([new File(['x'], 'notes.txt', { type: 'text/plain' }), first, pdf('b.pdf')]); });

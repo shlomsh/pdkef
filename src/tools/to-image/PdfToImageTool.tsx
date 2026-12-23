@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { includedPageNumbers, planKey, type PlanEntry } from '#lib/pages/pagePlan.ts';
 import { usePreparedOutput } from '#lib/output/usePreparedOutput.ts';
 import { buildFailureReport } from '#lib/output/buildFailureReport.ts';
@@ -40,9 +40,6 @@ import styles from './PdfToImageTool.module.css';
 
 // Nothing is handed off from here (Share only), but the shared flow's contract names the targets.
 
-// The one file has one source in the shared plan.
-const FILE_ID = 0;
-
 export interface PdfToImageToolProps {
   /** Server-rendered by its src/pages/[locale]/<tool>.astro route for a localized
    * edition; every key not overridden keeps the English default. */
@@ -70,7 +67,7 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
   // an owner-restricted file renders and converts as it is.
   const {
     present, canUndo, canRedo, onPlanChange, handleUndo, handleRedo,
-    file, pageCount, loadId, loadStatus, loadFailure, needsUnlock,
+    file, pageCount, sources, loadId, loadStatus, loadFailure, needsUnlock,
     handleFilesAdded, onIncludeAll, onSkipAll, onInvert, onSelectPages,
   } = usePageToolSession({
     tool: 'pdf-to-image',
@@ -88,11 +85,6 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
   const { plan } = present;
   useHoldUpdate(file !== null, 'open');
   const PageGrid = useLazyPageGrid(file !== null);
-
-  const sources = useMemo(
-    () => (file ? [{ id: FILE_ID, file, pageCount, error: null }] : []),
-    [file, pageCount],
-  );
 
   const included = includedPageNumbers(plan);
   const includedCount = included.length;

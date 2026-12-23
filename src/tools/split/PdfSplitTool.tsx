@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { FileSignature, Shrink } from 'lucide-preact';
 import { outputPageCount, planKey } from '#lib/pages/pagePlan.ts';
@@ -38,9 +38,6 @@ import { buildSplit, type SplitMode } from './lib/splitOutput.ts';
 import SplitHeading from './components/SplitHeading.tsx';
 import { outputBaseName, extractedTitle } from './lib/split.js';
 
-
-// The one file has one source in the shared plan.
-const FILE_ID = 0;
 
 /** Fills a sentence that holds one non-text node (a link) at `{slot}`. */
 function withSlot(template: string, slot: string, node: ComponentChildren) {
@@ -82,7 +79,7 @@ export default withIslandBoundary(function PdfSplitTool({
   // open path, PDF filtering, hand-off intake and the bulk actions. What is Split's own is reset in onPick.
   const {
     present, canUndo, canRedo, onPlanChange, handleUndo, handleRedo,
-    file, workingFile, pageCount, loadId, loadStatus, loadFailure, needsUnlock,
+    file, workingFile, pageCount, sources, loadId, loadStatus, loadFailure, needsUnlock,
     handleFilesAdded, onIncludeAll, onSkipAll, onInvert, onSelectPages,
   } = usePageToolSession({
     tool: 'split',
@@ -101,11 +98,6 @@ export default withIslandBoundary(function PdfSplitTool({
   const { plan } = present;
   useHoldUpdate(file !== null, 'open');
   const PageGrid = useLazyPageGrid(file !== null);
-
-  const sources = useMemo(
-    () => (workingFile ? [{ id: FILE_ID, file: workingFile, pageCount, error: null }] : []),
-    [workingFile, pageCount],
-  );
 
   const outputCount = outputPageCount(plan);
   const skippedCount = plan.length - outputCount;
