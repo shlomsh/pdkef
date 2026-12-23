@@ -130,6 +130,22 @@ describe('RedactBox touch behaviour', () => {
       expect(box.hasAttribute('data-peeking')).toBe(false);
     });
 
+    // Chrome gives an unselected box a finger that rests just beside it, where the next box is about to be drawn.
+    it('a finger resting beside an unselected box does not peek it, one on it does', () => {
+      const { box } = mount(false);
+      box.getBoundingClientRect = () => new DOMRect(50, 50, 100, 10);
+      vi.useFakeTimers();
+      const peeksAt = (y: number) => {
+        act(() => { box.dispatchEvent(touch('touchstart', 60, y)); });
+        act(() => { vi.advanceTimersByTime(300); });
+        const peeking = box.hasAttribute('data-peeking');
+        act(() => { document.dispatchEvent(touch('touchend', 60, y)); });
+        return peeking;
+      };
+      expect(peeksAt(63)).toBe(false);
+      expect(peeksAt(55)).toBe(true);
+    });
+
     it('moving 8px before 250ms is a normal move, not a peek', () => {
       const { box } = mount(true);
       vi.useFakeTimers();

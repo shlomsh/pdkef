@@ -137,11 +137,11 @@ describe('ElementResizers gives a press inside a neighbour to the neighbour', ()
     node.getBoundingClientRect = () => new DOMRect(left, top, width, height);
   };
 
-  function mount({ type = 'blackout', own = OWN, neighbour = null as Box | null } = {}) {
+  function mount({ type = 'blackout', own = OWN, neighbour = null as Box | null, redact = false } = {}) {
     const page = document.createElement('div');
     document.body.appendChild(page);
     const ownNode = document.createElement('div');
-    ownNode.dataset.editorElement = '';
+    ownNode.dataset[redact ? 'redactBoxId' : 'editorElement'] = 'own';
     lay(ownNode, own);
     page.appendChild(ownNode);
     const onResizeStart = vi.fn();
@@ -214,6 +214,14 @@ describe('ElementResizers gives a press inside a neighbour to the neighbour', ()
     touch(handle('top'), 'touchstart', x, y);
     expect(onResizeStart).toHaveBeenCalledTimes(1);
     expect(heard).toEqual([]);
+  });
+
+  it.each([[true, 0], [false, 1]])('on a dot that stands clear of its box, over the neighbour (Redact: %s)', (redact, resizes) => {
+    const { onResizeStart, heard, handle } = mount({ redact, neighbour: [100, 118, 140, 16] });
+    lay(handle('bottom'), [166, 117, 8, 8]);
+    touch(handle('bottom'), 'touchstart', 170, 121);
+    expect(onResizeStart).toHaveBeenCalledTimes(resizes);
+    expect(heard).toHaveLength(1 - resizes);
   });
 
   it('leaves a mouse press alone', () => {

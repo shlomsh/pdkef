@@ -16,6 +16,7 @@ import useVisualViewportScale from '#editor-ui/hooks/useVisualViewportScale.ts';
 import visualViewportClamp, { toolbarScaleOriginCss, getStickyToolShellRect } from '#editor-ui/hooks/visualViewportClamp.ts';
 import elementStyles from '#editor-ui/EditorElement.module.css';
 import styles from '../PdfRedactTool.module.css';
+import { pressOnBox } from '../lib/pressOnBox.ts';
 import { boxKeyIntent, boxMovePatch, boxAriaLabel } from '../lib/boxKeys.ts';
 import type { RedactElement, RedactBoxElement, RedactStrokeElement } from '../lib/redactElements.ts';
 import type { EditorPointerEvent } from '#editor-ui/nodeResizeTypes.ts';
@@ -206,7 +207,7 @@ export default function RedactBox({
     onPeekChange: (on) => elementRef.current?.toggleAttribute('data-peeking', on),
   });
   const handlePress = (e: MouseEvent | TouchEvent) => {
-    onPressStart(e);
+    if (pressOnBox(e.currentTarget as Element, e)) onPressStart(e);
     handleDragPointerDown(e);
   };
   const { handleResizeStart } = useElementResize({

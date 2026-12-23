@@ -2,13 +2,12 @@ import { useRef, useEffect } from 'preact/hooks';
 import { uniqueId } from '#editor/model/ids.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { startGesture } from '#lib/gestures/controller.ts';
-import { getPointerCoords } from '#editor/gestures/pointer.ts';
-import { holds } from '#editor/gestures/pressOwner.ts';
 import usePdfCoordinates from '#editor-ui/hooks/usePdfCoordinates.ts';
 import type { PercentBox } from '#editor-ui/whiteout/pageColor.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { CommittedStroke } from '../components/BrushLayer.tsx';
 import type { RedactElement } from '../lib/redactElements.ts';
+import { pressOnBox } from '../lib/pressOnBox.ts';
 import { BLACKOUT_COLOR, drawnBoxElement, type DrawnBoxType } from '../lib/drawnBox.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactCommands } from './useRedactCommands.ts';
@@ -64,10 +63,9 @@ export default function useRedactDrawing({ state, dispatch, setAnnouncement, dis
     // A brush paints through BrushLayer, which owns the press.
     if (brushKind) return;
 
-    // Ignore a press on an existing box or its floating toolbar. Chrome also gives a box a finger that only came close to it,
-    // and that is where the next line's box starts.
+    // Ignore a press on an existing box or its floating toolbar.
     const box = (e.target as Element | null)?.closest(`.${styles['redact-box']}`);
-    if (box && (box.hasAttribute('data-selected') || holds(box.getBoundingClientRect(), getPointerCoords(e)))) return;
+    if (box && pressOnBox(box, e)) return;
 
     e.preventDefault();
     const container = e.currentTarget;

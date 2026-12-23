@@ -1,5 +1,5 @@
-// PDK-183: gives a finger's press on a selected element's invisible halo to the
-// neighbour it is really on. The rule is `neighbourUnderPress`; this file asks
+// PDK-183: gives a finger's press on a selected element's halo, or on a dot that
+// stands clear of a Redact box, to the neighbour it is really on. The rule is `neighbourUnderPress`; this file asks
 // the browser what is under the finger, once, at press time, and re-sends the
 // press to it, so the neighbour's own handlers decide what a press there means.
 import { getPointerCoords } from '#editor/gestures/pointer.ts';
@@ -23,7 +23,9 @@ function neighbourTarget(own: HTMLElement, point: { x: number; y: number }): Ele
     .map((node) => ({ node, rect: node.getBoundingClientRect() }));
   if (neighbours.length === 0) return null;
   const handles = Array.from(own.querySelectorAll('[data-editor-resizer]'), (node) => node.getBoundingClientRect());
-  const owner = neighbourUnderPress({ point, own: own.getBoundingClientRect(), handles, neighbours })?.node;
+  // Redact sets a small box's dots clear of it, where the next line's box is.
+  const clearHandlesYield = own.matches('[data-redact-box-id]');
+  const owner = neighbourUnderPress({ point, own: own.getBoundingClientRect(), handles, neighbours, clearHandlesYield })?.node;
   // The deepest node there, as the browser would target: a fill input, not its wrapper.
   return owner ? stack.find((node) => owner.contains(node)) ?? owner : null;
 }

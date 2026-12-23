@@ -85,7 +85,8 @@
 
 /* The middle of a selected box, over the handles' 44px reach: a finger there moves the box. That reach used to cover all of a
    box over one line of text, so every press resized it. 44px where there is room, 6px past the edge of a thin box, and never
-   nearer than 22px to the edge of a big one. A small box's dots sit just outside it, so each still answers where it is seen.
+   nearer than 22px to the edge of a big one. A small box's dots sit just outside it, so each still answers where it is seen, unless
+   another box lies under it, which then gets the press (pressOwner.ts).
    A mouse has no such reach, and nothing here. */
 @media (pointer: coarse) {
   .redact-box.selected[data-editor-shape]::after {
