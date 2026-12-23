@@ -14,10 +14,12 @@ const PHONE_WIDTH = '(max-width: 767px)';
 /**
  * GRID-11 (Shlomi, 2026-12-17), like a photo library: a tap opens an item; a
  * touch held still for LONG_PRESS_MS selects that one item, whose controls the
- * CSS then shows. Another item's long press, a tap, or a press outside `areaRef`
- * lets go; a tap that lets go opens nothing, so a finger that misses a control
- * is safe. A mouse held still counts only in a phone-width window; at desktop
- * width a slow click must still open the item. `controls` matches the item's own
+ * CSS then shows. Another item's long press, a tap, a press outside `areaRef` or
+ * on its own blank space lets go; a tap that lets go opens nothing, so a finger
+ * that misses a control is safe. A mouse held still counts only in a phone-width
+ * window; at desktop width a slow click must still open the item. A caller may
+ * pass presses on only where there is no hover, as the saved files do, so on a
+ * computer they never count a held mouse. `controls` matches the item's own
  * buttons, whose presses and clicks stay theirs.
  *
  * The hold lives in refs: a pointermove only compares numbers here and never
@@ -42,7 +44,7 @@ export function useLongPress(areaRef: RefObject<HTMLElement>, controls: string) 
     if (!selectedKey) return undefined;
     const area = areaRef.current;
     const onPointerDown = (event: PointerEvent) => {
-      if (area && !area.contains(event.target as Node)) setSelectedKey(null);
+      if (area && (event.target === area || !area.contains(event.target as Node))) setSelectedKey(null);
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
@@ -76,7 +78,11 @@ export function useLongPress(areaRef: RefObject<HTMLElement>, controls: string) 
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > LONG_PRESS_SLOP_PX) cancelHold();
     },
     onPointerUp: cancelHold,
-    onPointerCancel: cancelHold,
+    onPointerCancel() {
+      // No click follows a cancelled press, so none is left to swallow.
+      cancelHold();
+      holdFired.current = false;
+    },
     onContextMenu(event: MouseEvent) {
       // Android raises its own long-press menu at about the same moment.
       if (holdTimer.current || holdFired.current) event.preventDefault();
