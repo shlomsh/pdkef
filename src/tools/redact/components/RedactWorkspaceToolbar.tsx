@@ -11,6 +11,7 @@ import type { RedactFind } from '../hooks/useRedactFind.ts';
 import type { RedactFinishState } from '../hooks/useRedactFinish.ts';
 import type useRedactExport from '../hooks/useRedactExport.ts';
 import useExportProgress from '../hooks/useExportProgress.ts';
+import type { PlacesLeft } from '../hooks/usePlacesLeft.ts';
 import RedactToolbar from './RedactToolbar.tsx';
 import FindBar from './FindBar.tsx';
 import BrushControls from './BrushControls.tsx';
@@ -19,7 +20,7 @@ import DoneStrip from '#shell/DoneStrip.tsx';
 
 
 /** The toolbar with its find bar, brush controls and (once saved) the done strip slotted in. */
-export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, repeats = null }: {
+export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncement, pages, arming, editing, findKit, exp, finish, hold = null, repeats = null, left = null }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -33,6 +34,8 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
   hold?: ComponentChildren;
   /** PDK-204: the saved copy's repeats in plain sight (RepeatsNote), or null. */
   repeats?: ComponentChildren;
+  /** PDK-186: places with the same words still undecided (usePlacesLeft). */
+  left?: PlacesLeft | null;
 }) {
   const t = useRedactMessages();
   const { activeStyle, toolLocked, activeColor, brush, eyedropping } = state.tool;
@@ -58,6 +61,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
         exporting: state.document.status === 'redacting',
         downloadConfirmed: finish.downloadConfirmed,
         downloadMenu: <DriveSaveMenu drive={finish.drive} />,
+        left,
       }}
       history={{ entries: state.edits.history.past, undo: editing.undoLast, redo: editing.redoLast, canRedo: canRedoOf(state) }}
       undoChip={{

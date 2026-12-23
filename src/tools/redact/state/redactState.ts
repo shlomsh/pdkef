@@ -64,6 +64,8 @@ export type HeldAction = 'download' | 'share' | 'handoff';
 export interface SavedExport {
   blob: Blob;
   name: string;
+  /** Redact took file details that had the covered words out of this copy by itself (cleanDetails.ts). */
+  cleaned?: 'title' | 'details';
 }
 
 export interface RedactState {

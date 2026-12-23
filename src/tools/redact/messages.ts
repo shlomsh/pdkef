@@ -297,6 +297,9 @@ export interface FinishMessages {
   saving: string;
   saved: string;
   savedPicture: string;
+  /** The covered words were also in the file's own details, which are gone from the copy (cleanDetails.ts). */
+  cleanedTitle: string;
+  cleanedDetails: string;
   cancelled: string;
   pageOne: string;
   pageMany: string;
@@ -349,6 +352,10 @@ interface PlacesMessages {
   covered: PlacesDoneMessages;
   deleted: PlacesDoneMessages;
   backToPage: string;
+  /** On the Download button: how many places nobody has decided on (usePlacesLeft.ts). */
+  left: string;
+  leftOne: string;
+  leftMany: string;
   close: string;
 }
 
@@ -453,6 +460,9 @@ export const englishRedactMessages: RedactMessages = {
     covered: { position: '{n} of {total}, covered', both: 'Both covered', all: 'All {total} covered', some: '{n} of {total} covered' },
     deleted: { position: '{n} of {total}, deleted', both: 'Both deleted', all: 'All {total} deleted', some: '{n} of {total} deleted' },
     backToPage: 'Back to page {page}',
+    left: '{count} left',
+    leftOne: '1 other place has the same words',
+    leftMany: '{count} other places have the same words',
     close: 'Close',
   },
   deleteImage: 'Click to delete this image',
@@ -694,6 +704,8 @@ export const englishRedactMessages: RedactMessages = {
     saving: 'Saving {name}… {pct}%',
     saved: 'Saved {name} · {pages}',
     savedPicture: 'Saved {name}',
+    cleanedTitle: "I also removed the file's title. It had the same words in it.",
+    cleanedDetails: 'I also removed the file details that had the same words in them.',
     cancelled: 'You changed something, so that download stopped. Download again when ready.',
     pageOne: '1 page',
     pageMany: '{count} pages',

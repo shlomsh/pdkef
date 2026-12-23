@@ -37,11 +37,14 @@ function offer(input: PlacesNoteInput, open: WalkedPlaces['places'], messages: R
   if (input.everyPage && !input.alone && input.coveredIds.has(input.ownId)) {
     return { text: m.everyPage, actions: [{ id: 'repeat', label: allLabel(open.length, input.tool, m), primary: true }, { id: 'show', label: m.showMe }] };
   }
+  const deletedEveryPage = input.everyPage && Boolean(input.alone);
+  // With more places than this to look at, they are shown first; all at once waits at the first stop (`stop`).
+  const offersAll = (deletedEveryPage || open.length <= 3) && allAtOnce(input, open);
   return {
-    text: input.everyPage && input.alone ? m.everyPage : whereText(input, open, messages),
+    text: deletedEveryPage ? m.everyPage : whereText(input, open, messages),
     actions: [
       { id: 'show', label: m.showMe, primary: true },
-      ...(allAtOnce(input, open) ? [{ id: 'coverAll' as const, label: allLabel(open.length, input.tool, m) }] : []),
+      ...(offersAll ? [{ id: 'coverAll' as const, label: allLabel(open.length, input.tool, m) }] : []),
     ],
   };
 }
@@ -93,3 +96,9 @@ function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessage
     ],
   };
 }
+
+/** PDK-186: how many places are left, over everything covered (placesLeft.ts). */
+export const placesLeftText = (count: number, { places }: RedactMessages) => (count === 1 ? places.leftOne : formatMessage(places.leftMany, { count }));
+
+/** What Download says about them. */
+export const placesLeftBadge = (count: number | undefined, t: RedactMessages) => (count ? { badge: formatMessage(t.places.left, { count }), badgeDescription: placesLeftText(count, t) } : {});

@@ -7,7 +7,7 @@ import type { SavedFileCheckState } from '../hooks/useSavedFileCheck.ts';
 import { englishRedactMessages, type RedactMessages } from '../messages.ts';
 import { structureNotes } from './check/checkCopy.ts';
 import { outcomeView } from './check/checkView.ts';
-import { holdReasons, toldFindings } from './checkHold.ts';
+import { holdReasons, toldFindings, withoutSeen, type SeenPlaces } from './checkHold.ts';
 
 export interface CheckResult {
   /** look: something is listed in the check that nothing else in the message tells. unchecked: the check did not get to say. clear: it found nothing. */
@@ -35,10 +35,13 @@ export function checkResult(state: SavedFileCheckState, detailsSurvived: number,
 
 /**
  * Whether the Saved message says something about this copy that the person has not been asked about. A copy with a
- * reason to hold it went out only because they were asked, and chose "Download anyway" or "Share anyway".
+ * reason to hold it went out only because they were asked, and chose "Download anyway" or "Share anyway". A place in `seen`
+ * the note under the box told about while they covered, and the message does not say it again.
  */
-export function leftToTell(state: SavedFileCheckState, detailsSurvived: number): boolean {
+export function leftToTell(state: SavedFileCheckState, detailsSurvived: number, cleaned: boolean, seen: SeenPlaces = []): boolean {
+  // That Redact took file details out is said by the message alone.
+  if (cleaned) return true;
   if (state.status !== 'done') return state.status !== 'idle';
   if (holdReasons(state.outcome, detailsSurvived).length > 0) return false;
-  return state.outcome.results.some(({ findings }) => findings.length > 0);
+  return withoutSeen(state.outcome, seen).results.some(({ findings }) => findings.length > 0);
 }

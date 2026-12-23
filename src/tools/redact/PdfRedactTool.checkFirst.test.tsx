@@ -44,8 +44,9 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   });
 
   /** Opens a one-page file with the same words on two lines, and draws one Blackout box in the 500 x 1000 frame. */
-  async function openAndBox(box: { from: [number, number]; to: [number, number] }, tool = 'Blackout', { lines = ['Secret Alpha', 'Secret Alpha'], title, shellMessages }: { lines?: string[]; title?: string; shellMessages?: ShellMessages } = {}) {
-    const bytes = await buildPdf([{ lines }], { title }) as Uint8Array<ArrayBuffer>;
+  async function openAndBox(box: { from: [number, number]; to: [number, number] }, tool = 'Blackout', { lines = ['Secret Alpha', 'Secret Alpha'], blankPages = 0, title, hidden, shellMessages }: { lines?: string[]; blankPages?: number; title?: string; /** Words on a second page that no reader can see. */ hidden?: string; shellMessages?: ShellMessages } = {}) {
+    const unseen = hidden ? [{ lines: [hidden], unseen: 'invisible' as const }] : [];
+    const bytes = await buildPdf([{ lines }, ...unseen, ...Array.from({ length: blankPages }, () => ({}))], { title }) as Uint8Array<ArrayBuffer>;
     container = document.createElement('div');
     document.body.appendChild(container);
     act(() => { render(<PdfRedactTool shellMessages={shellMessages} />, container); });
@@ -63,6 +64,9 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     return toolbarButton;
   }
 
+  /** Past the length whose words are read while covering, so only the check of the copy finds the other line. */
+  const LONG = { blankPages: 50 };
+
   it('a clean copy downloads with no extra click, and nothing is held', async () => {
     const toolbarButton = await openAndBox({ from: [2, 2], to: [498, 998] });
     await act(async () => { toolbarButton('Download')!.click(); });
@@ -79,7 +83,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
       const toolbarButton = await openAndBox({ from: [2, 2], to: [498, 998] }, 'Blackout', { shellMessages: hebrewShellMessages });
       await act(async () => { toolbarButton('Download')!.click(); });
       await settleUntil('the rating ask', () => container.querySelector('#rating-modal-title') !== null);
-      expect(query(container, '#rating-modal-title').textContent).toBe('איך היה?');
+      expect(query(container, '#rating-modal-title').textContent).toBe('איך היינו?');
     } finally {
       beacons.restore();
       setReportingEnabledForTests(false);
@@ -87,9 +91,30 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     }
   });
 
+  /** The note under the box, once the page's words are read: it tells about the other line. */
+  const note = () => container.querySelector('[data-redact-places]');
+  const noteThere = () => settleUntil('the note', () => note() !== null);
+
+  it('says before saving what is left, and says it once: the Saved message does not repeat it (PDK-186)', async () => {
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] });
+    await noteThere();
+    expect(query(container, '[data-export-badge]').textContent).toBe('1 left');
+    expect(query(container, '[data-redact-places-left]').textContent).toContain('1 other place has the same words');
+    await act(async () => { query(container, '[data-places-close]').click(); });
+    await act(async () => { toolbarButton('Download')!.click(); });
+    await settleUntil('the download', () => downloads.length === 1);
+    await settleUntil('the message', () => container.querySelector('[data-redact-done-strip]') !== null);
+    expect(container.querySelector('[data-redact-hold]')).toBeNull();
+    expect(container.querySelector('[data-redact-repeats]')).toBeNull();
+    // Still in the check under the pages, and still a press away.
+    expect(container.querySelector('[data-saved-file-check] [data-check-term="Secret Alpha"]')).not.toBeNull();
+    await act(async () => { query(container, '[data-redact-places-left] button').click(); });
+    expect(query(container, '[data-redact-places]').textContent).toContain('2 of 2');
+  });
+
   it('a covered word in plain sight elsewhere downloads, and the Saved message offers to cover it too (PDK-204)', async () => {
     // Covers the first line only (24 to 60 pt from the top); the second "Secret Alpha" (70 to 95 pt) stays in sight.
-    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] });
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', LONG);
     expect(container.querySelectorAll('[data-redact-box-id]')).toHaveLength(1);
     await act(async () => { toolbarButton('Download')!.click(); });
     await settleUntil('the download', () => downloads.length === 1);
@@ -106,7 +131,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   });
 
   it('the Download under the pages tells about the repeat under the toolbar too, and the message can be closed', async () => {
-    await openAndBox({ from: [10, 120], to: [300, 300] });
+    await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', LONG);
     const below = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).filter((b) => b.textContent?.includes('Download') && !b.closest('[role="toolbar"]'));
     await act(async () => { below[0]!.click(); });
     await settleUntil('the message', () => container.querySelector('[data-redact-done-strip] [data-redact-repeats]') !== null);
@@ -115,7 +140,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   });
 
   it('"Add a box over it" in the saved-file check covers the one place it names, with nothing more downloaded', async () => {
-    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] });
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', LONG);
     await act(async () => { toolbarButton('Download')!.click(); });
     await settleUntil('the check', () => container.querySelector('[data-saved-file-check] [data-check-term="Secret Alpha"]') !== null);
     const term = query(container, '[data-saved-file-check] [data-check-term="Secret Alpha"]');
@@ -128,7 +153,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   });
 
   it('covers a repeat the way the person covered it: a Whiteout stays a Whiteout', async () => {
-    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Whiteout');
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Whiteout', LONG);
     await act(async () => { toolbarButton('Download')!.click(); });
     await settleUntil('the download', () => downloads.length === 1);
     const kinds = () => Array.from(container.querySelectorAll('[data-redact-box-id]'), (el) => el.getAttribute('aria-label'));
@@ -139,15 +164,21 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     expect(kinds()).toEqual([drawn, drawn]);
   });
 
-  it('a covered word left in the file\'s title holds the copy; Fix it takes it out, checks again and downloads (PDK-179)', async () => {
+  it('a covered word left in the file\'s title is taken out by itself: one download, no hold, and the message says so', async () => {
     const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', { lines: ['Secret Alpha'], title: 'Secret Alpha' });
     await act(async () => { toolbarButton('Download')!.click(); });
-    await settleUntil('the hold', () => container.querySelector('[data-redact-hold]') !== null);
-    expect(downloads).toEqual([]);
-    expect(query(container, '[data-redact-hold]').textContent).toContain('“Secret Alpha”');
-    await act(async () => { query(container, '[data-redact-hold-fix]').click(); });
-    await settleUntil('the fixed download', () => downloads.length === 1);
+    await settleUntil('the download', () => downloads.length === 1);
+    const line = "I also removed the file's title. It had the same words in it.";
+    await settleUntil('the message', () => container.querySelector('[data-redact-done-strip] [data-redact-cleaned]') !== null);
+    expect(inMessage('[data-redact-cleaned]').textContent).toBe(line);
+    await settleUntil('the words, out loud', () => said()!.includes(line));
+    expect(said()).toBe(`Saved. Download started. ${line}`);
     expect(container.querySelector('[data-redact-hold]')).toBeNull();
+    // The check of the copy that downloaded: the title is not in it, so nothing is listed.
+    const check = query(container, '[data-saved-file-check]');
+    expect(check.querySelector('[data-check-term] li')).toBeNull();
+    expect(check.textContent).not.toContain('title');
+    expect(downloads).toHaveLength(1);
   });
 
   describe('and asks how it went (PDK-186)', () => {
@@ -166,8 +197,16 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     /** Longer than the question takes to open after a download. */
     const aWhile = () => act(() => new Promise<void>((resolve) => { setTimeout(resolve, 1900); }));
 
-    it('only once the message about a word still in sight is closed', async () => {
+    it('without waiting, when the place left was already told about while covering', async () => {
       const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] });
+      await noteThere();
+      await act(async () => { toolbarButton('Download')!.click(); });
+      await settleUntil('the rating ask', asked);
+      expect(query(container, '#rating-modal-title').textContent).toBe('How did we do?');
+    });
+
+    it('only once the message about a word still in sight is closed', async () => {
+      const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', LONG);
       await act(async () => { toolbarButton('Download')!.click(); });
       await settleUntil('the message', () => container.querySelector('[data-redact-done-strip] [data-redact-repeats]') !== null);
       await aWhile();
@@ -177,7 +216,7 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     });
 
     it('as before after "Download anyway", which was the answer already', async () => {
-      const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', { title: 'Secret Alpha' });
+      const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', { hidden: 'Secret Alpha' });
       await act(async () => { toolbarButton('Download')!.click(); });
       await settleUntil('the hold', () => container.querySelector('[data-redact-hold]') !== null);
       await act(async () => { query(container, '[data-redact-hold-anyway]').click(); });
@@ -209,19 +248,19 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   });
 
   it('"Download anyway" says how many things the check lists, after the save is said (PDK-185)', async () => {
-    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', { lines: ['Secret Alpha', 'Secret Alpha'], title: 'Secret Alpha' });
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', { lines: ['Secret Alpha', 'Secret Alpha'], hidden: 'Secret Alpha' });
     await act(async () => { toolbarButton('Download')!.click(); });
     await settleUntil('the hold', () => container.querySelector('[data-redact-hold]') !== null);
     press('[data-redact-hold-anyway]');
     await settleUntil('the message', () => said() === 'Saved. Download started. 2 things to look at');
-    // The title and the second line: the hold told both, and nothing else in the message does now.
+    // The hidden words and the second line: the hold told both, and nothing else in the message does now.
     expect(container.querySelector('[data-redact-repeats]')).toBeNull();
     expect(inMessage('[data-redact-check-result]').textContent).toContain('2 things to look at');
   });
 
   it('Fix it says what it left for the person, after the save is said (PDK-185)', async () => {
-    // The title goes; the end of "Secret" beside the box stays on the person's screen, which Fix it leaves alone.
-    const toolbarButton = await openAndBox({ from: [10, 120], to: [60, 300] }, 'Blackout', { lines: ['Secret Alpha'], title: 'Secret' });
+    // The hidden words are covered; the end of "Secret" beside the box stays on the person's screen, which Fix it leaves alone.
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [60, 300] }, 'Blackout', { lines: ['Secret Alpha'], hidden: 'Secret' });
     await act(async () => { toolbarButton('Download')!.click(); });
     await settleUntil('the hold', () => container.querySelector('[data-redact-hold]') !== null);
     press('[data-redact-hold-fix]');

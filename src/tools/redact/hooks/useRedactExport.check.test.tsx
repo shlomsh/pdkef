@@ -38,6 +38,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
   let dispatchAction: (action: RedactAction) => void = () => {};
   let clicks: string[];
   let verdict: ReturnType<typeof deferred<CheckVerdict>>;
+  let revisionAtOpen = 0;
   const onClick = (event: Event) => { const a = event.target as HTMLAnchorElement; if (a.download) clicks.push(a.download); };
 
   function Probe() {
@@ -90,6 +91,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     vi.mocked(sendHandoff).mockImplementation(async () => true);
     api.checkGate.check = async (_blob, onProgress) => { onProgress(0.5); return verdict.promise; };
     open();
+    revisionAtOpen = state.edits.documentRevision;
   });
   afterEach(() => {
     document.removeEventListener('click', onClick, { capture: true });
@@ -418,4 +420,92 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await until(() => clicks.length === 1);
     expect(counted()).toEqual([]);
   });
+
+  describe('file details that are the only reason to hold are taken out by themselves', () => {
+    const title = { kind: 'title' as const, text: 'Secret' };
+    const dirty: CheckVerdict = { found: ['word'], clean: [title] };
+    const cleanedBlob = new Blob(['%PDF-cleaned'], { type: 'application/pdf' });
+    let verdicts: CheckVerdict[];
+
+    beforeEach(() => {
+      verdicts = [dirty, 'clean'];
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the ordering is the subject; the real build is tested in buildRedactedFile.test.ts
+      vi.mocked(buildRedactedFile).mockImplementationOnce(async () => made).mockImplementationOnce(async () => cleanedBlob);
+      api.checkGate.check = async () => verdicts.shift()!;
+    });
+
+    it('makes the copy again without them, checks it and lets it go, with no hold and no undo step', async () => {
+      const createUrl = vi.spyOn(URL, 'createObjectURL');
+      await act(async () => { api.handleDownloadPdf(); });
+      await until(() => clicks.length === 1);
+      expect(buildRedactedFile).toHaveBeenCalledTimes(2);
+      expect(vi.mocked(buildRedactedFile).mock.calls[1]![0].removedPlaces).toEqual([title]);
+      expect(createUrl.mock.calls.map(([blob]) => blob)).toEqual([cleanedBlob]);
+      expect(finishPhaseOf(state)).toBe('saved');
+      expect(state.finish.exportedForHandoff).toMatchObject({ blob: cleanedBlob, cleaned: 'title' });
+      expect(state.edits.history.past).toEqual([]);
+      expect(state.edits.documentRevision).toBe(revisionAtOpen);
+      expect(counted()).toEqual([result({ result: 'clean' })]);
+      createUrl.mockRestore();
+    });
+
+    it('counts one press once', async () => {
+      const beacons = installBeaconRecorder();
+      onTestFinished(() => { setReportingEnabledForTests(false); beacons.restore(); });
+      setReportingEnabledForTests(true);
+      await act(async () => { api.handleDownloadPdf(); });
+      await until(() => clicks.length === 1);
+      const names = vi.mocked(sendToSink).mock.calls.map(([event]) => (event as { name: string }).name);
+      expect(names.filter((name) => name === 'tool_operation_started')).toHaveLength(1);
+      expect(names.filter((name) => name === 'tool_result_ready')).toHaveLength(1);
+    });
+
+    it('does not do it twice: a second copy that still has the word there is held, and claims no removal', async () => {
+      verdicts = [dirty, dirty];
+      await act(async () => { api.handleDownloadPdf(); });
+      await until(() => finishPhaseOf(state) === 'held');
+      expect(buildRedactedFile).toHaveBeenCalledTimes(2);
+      expect(clicks).toEqual([]);
+      expect(state.finish.exportedForHandoff?.cleaned).toBeUndefined();
+      await act(async () => { api.answerHold({ kind: 'anyway' }); });
+      await until(() => clicks.length === 1);
+      expect(buildRedactedFile).toHaveBeenCalledTimes(2);
+    });
+
+    it('delivers nothing when the document changed while the second copy was made', async () => {
+      const second = deferred<Blob>();
+      vi.mocked(buildRedactedFile).mockReset();
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the edit has to land while the second build runs
+      vi.mocked(buildRedactedFile).mockImplementationOnce(async () => made).mockImplementationOnce(() => second.promise);
+      await act(async () => { api.handleDownloadPdf(); });
+      await until(() => vi.mocked(buildRedactedFile).mock.calls.length === 2);
+      open('other.pdf');
+      await act(async () => { second.resolve(cleanedBlob); await drainPromises(); });
+      expect(clicks).toEqual([]);
+      expect(state.finish.exportedForHandoff).toBeNull();
+    });
+
+    it('never passes the copy with the details in it to a hand-off while the second one is made', async () => {
+      const second = deferred<Blob>();
+      vi.mocked(buildRedactedFile).mockReset();
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the hand-off has to be asked while the second build runs
+      vi.mocked(buildRedactedFile).mockImplementationOnce(async () => made).mockImplementationOnce(() => second.promise).mockImplementation(async () => cleanedBlob);
+      verdicts = [dirty, 'clean'];
+      await act(async () => { api.handleDownloadPdf(); });
+      await until(() => vi.mocked(buildRedactedFile).mock.calls.length === 2);
+      const drive = api.buildForDrive();
+      await act(async () => { await drainPromises(); });
+      expect(buildRedactedFile).toHaveBeenCalledTimes(3);
+      await act(async () => { second.resolve(cleanedBlob); });
+      await act(async () => { await drive; });
+    });
+
+    it('a hand-off is cleaned the same way and goes on', async () => {
+      await act(async () => { await api.requestHandoff('compress'); });
+      expect(sendHandoff).toHaveBeenCalledTimes(1);
+      expect(buildRedactedFile).toHaveBeenCalledTimes(2);
+      expect(state.finish.handoffFailed).toBe(false);
+    });
+  });
 });
+

@@ -64,6 +64,44 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     await vi.waitFor(async () => { await act(async () => {}); expect(m.editor().findKit.find.pages).not.toBeNull(); });
   };
 
+  describe('what is left, over everything covered (PDK-186)', () => {
+    const left = () => m.editor().placesLeft.left;
+
+    it('counts down as places are covered or skipped, and is gone when all are decided on', async () => {
+      mount();
+      expect(left()).toBeNull();
+      await drawAndRead();
+      expect(left()?.count).toBe(2);
+      press('show');
+      expect(left()?.count).toBe(2);
+      press('cover');
+      expect(left()?.count).toBe(1);
+      press('next');
+      press('skip');
+      expect(left()).toBeNull();
+    });
+
+    it('is still there when the note was closed or left behind, and leads back to the next place', async () => {
+      mount();
+      await drawAndRead();
+      act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+      expect(note()).toBeNull();
+      expect(left()?.count).toBe(2);
+      act(() => left()!.show());
+      expect(words()).toBe('2 of 3');
+      expect(markedOn()).toEqual([1]);
+    });
+
+    it('comes back when the box that answered a place is taken away', async () => {
+      mount();
+      await drawAndRead();
+      press('coverAll');
+      expect(left()).toBeNull();
+      act(() => m.editor().editing.undoLast());
+      expect(left()?.count).toBe(2);
+    });
+  });
+
   it('says where else the name is, though the box took in the label before it', async () => {
     mount();
     await drawAndRead();
@@ -571,6 +609,14 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(note()).toBeNull();
     });
 
+    it('what is left counts a deleted phrase the same way (PDK-186)', async () => {
+      mount(pieces);
+      await deleteText('Dana Example');
+      expect(m.editor().placesLeft.left?.count).toBe(2);
+      press('show');
+      press('cover');
+      expect(m.editor().placesLeft.left?.count).toBe(1);
+    });
     it('a deletion does not count a covered place', async () => {
       mount(cells);
       act(() => m.editor().editing.commitDrawn(1, 'blackout', boxAroundLine(0, 62)));

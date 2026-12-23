@@ -9,11 +9,12 @@ import RedactPicturesDialog from './RedactPicturesDialog.tsx';
 import useExportProgress from '../hooks/useExportProgress.ts';
 import RedactFinish from './RedactFinish.tsx';
 import SavedFileCheck from './SavedFileCheck.tsx';
+import type { PlacesLeft } from '../hooks/usePlacesLeft.ts';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 
 /** Under the pages: the document details footer and the one finish row with the export error and saved-file check. */
-export default function RedactFinishRegion({ state, exp, finish, details, hold = null, rating }: {
+export default function RedactFinishRegion({ state, exp, finish, details, hold = null, rating, left = null }: {
   state: RedactState;
   exp: ReturnType<typeof useRedactExport>;
   finish: RedactFinishState;
@@ -21,6 +22,8 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
   /** PDK-179: the copy the check held back (RedactHold's HeldCopy), or null. */
   hold?: ComponentChildren;
   rating: ComponentChildren;
+  /** PDK-186: places with the same words still undecided (usePlacesLeft). */
+  left?: PlacesLeft | null;
 }) {
   const t = useRedactMessages();
   const { rows, savedCheck } = details;
@@ -48,6 +51,7 @@ export default function RedactFinishRegion({ state, exp, finish, details, hold =
         picture={exp.picture}
         rating={rating}
         hold={hold}
+        left={left}
       >
         {/* Export error - recoverable, so it renders alongside the still-mounted
             workspace instead of replacing it (see handleSavePdf's catch). */}

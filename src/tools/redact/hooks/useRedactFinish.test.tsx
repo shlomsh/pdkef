@@ -60,7 +60,7 @@ describe('useRedactFinish', () => {
     function Probe({ current, found: { check = { status: 'idle' }, repeats = null } }: { current: RedactState; found: Found }) {
       latest = useRedactFinish({
         state: current, handleDownloadPdf, buildForDrive, outputFileName, repeats,
-        savedCheck: { state: check, detailsSurvived: [] }, setAnnouncement: (message) => { said.push(message); },
+        savedCheck: { state: check, detailsSurvived: [] }, seen: [], setAnnouncement: (message) => { said.push(message); },
       });
       return null;
     }

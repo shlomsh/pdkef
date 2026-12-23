@@ -78,14 +78,27 @@ describe('checkResult (PDK-185: the one line the Saved message says about the ch
 describe('leftToTell (PDK-186: whether the Saved message says something nobody has asked the person about)', () => {
   const beside: Finding = { kind: 'visible-in-picture', pageIndex: 0 } as Finding;
   it('is so for a word still in sight, and for a copy that went out unchecked', () => {
-    expect(leftToTell(done([row('Haifa', [inText(1)])]), 0)).toBe(true);
-    expect(leftToTell(done([row('Haifa', [beside])]), 0)).toBe(true);
-    for (const status of ['checking', 'failed', 'updated'] as const) expect(leftToTell({ status }, 0)).toBe(true);
+    expect(leftToTell(done([row('Haifa', [inText(1)])]), 0, false)).toBe(true);
+    expect(leftToTell(done([row('Haifa', [beside])]), 0, false)).toBe(true);
+    for (const status of ['checking', 'failed', 'updated'] as const) expect(leftToTell({ status }, 0, false)).toBe(true);
   });
   it('is not for a copy with nothing found, a picture, which has no check, or one the check held until the person sent it anyway', () => {
-    expect(leftToTell(done([row('Haifa')]), 0)).toBe(false);
-    expect(leftToTell({ status: 'idle' }, 0)).toBe(false);
-    expect(leftToTell(done([row('Haifa', [inTitle, inText(1)])]), 0)).toBe(false);
-    expect(leftToTell(done([row('Haifa', [inText(1)])]), 1)).toBe(false);
+    expect(leftToTell(done([row('Haifa')]), 0, false)).toBe(false);
+    expect(leftToTell({ status: 'idle' }, 0, false)).toBe(false);
+    expect(leftToTell(done([row('Haifa', [inTitle, inText(1)])]), 0, false)).toBe(false);
+    expect(leftToTell(done([row('Haifa', [inText(1)])]), 1, false)).toBe(false);
+  });
+  it('is not for a word whose every place the note told about while they covered', () => {
+    const pages = [0, 1].map((pageIndex) => ({ text: buildPageText(pageIndex, [{ str: 'Haifa', transform: [12, 0, 0, 12, 100, 700], width: 30, height: 12 }]), geometry: createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } }) }));
+    const found = done([row('Haifa', [inText(1)])]);
+    if (found.status === 'done') {
+      found.outcome.results[0]!.term.finder = termFinder('Haifa');
+      Object.assign(found.outcome.context, { original: pages, boxes: [] });
+    }
+    expect(leftToTell(found, 0, false, [{ pageIndex: 1, start: 0, end: 5 }])).toBe(false);
+    expect(leftToTell(found, 0, false, [{ pageIndex: 0, start: 0, end: 5 }])).toBe(true);
+  });
+  it('is so whenever Redact took file details out, which only the message says', () => {
+    expect(leftToTell(done([row('Haifa')]), 0, true)).toBe(true);
   });
 });

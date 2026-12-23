@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverStyleOf, deleteRepeats, fixPlan, holdLines, holdReasons, markOwners, pointAtLines, repeatLines, repeatsInSight } from './checkHold.ts';
+import { coverStyleOf, deleteRepeats, fixPlan, holdLines, holdReasons, markOwners, pointAtLines, repeatLines, repeatsInSight, withoutSeen } from './checkHold.ts';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { buildPageText } from './find/pageText.ts';
@@ -119,6 +119,21 @@ describe('repeats in plain sight (PDK-204)', () => {
     expect(repeatLines(['a', 'b', 'c', 'd', 'e'].map((label) => ({ label, pages: [0] })), t)).toEqual([
       '“a” is also on page 1.', '“b” is also on page 1.', '“c” is also on page 1.', 'And 2 more, listed in the check under the pages.',
     ]);
+  });
+
+  it('is quiet about a place the person was already told about while covering, and only that one (PDK-186)', () => {
+    const pages = ['Bakery here, Bakery there', 'Bakery', 'Bakery'].map((str, pageIndex) => ({
+      text: buildPageText(pageIndex, [{ str, transform: [12, 0, 0, 12, 100, 700], width: str.length * 6, height: 12 }]),
+      geometry: createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } }),
+    }));
+    const bakery = { ...term('Bakery'), finder: termFinder('Bakery') };
+    const seen = outcome([], { results: [{ term: bakery, findings: at(0, 1, 2) }], context: { original: pages, boxes: [], saved: { places: [], picturePages: [] } } as unknown as CheckOutcome['context'] });
+    const place = (pageIndex: number, start: number) => ({ pageIndex, start, end: start + 6 });
+    expect(repeatsInSight(withoutSeen(seen, [place(1, 0)]), 0)).toEqual([{ label: 'Bakery', pages: [0, 2] }]);
+    // One of the two on page 1 was never mentioned.
+    expect(repeatsInSight(withoutSeen(seen, [place(0, 0), place(1, 0), place(2, 0)]), 0)).toEqual([{ label: 'Bakery', pages: [0] }]);
+    expect(repeatsInSight(withoutSeen(seen, [place(0, 0), place(0, 13), place(1, 0), place(2, 0)]), 0)).toEqual([]);
+    expect(withoutSeen(seen, [])).toBe(seen);
   });
 
   it('a hold lists what holds it before the words in plain sight', () => {

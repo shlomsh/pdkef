@@ -19,6 +19,8 @@ export interface FinishFacts {
   fileSize: number | null;
   /** RED-77: the saved file is a picture, so the lines say nothing about pages. */
   picture?: boolean;
+  /** Redact took file details that had the covered words out of the saved copy (cleanDetails.ts). */
+  cleaned?: 'title' | 'details';
 }
 
 
@@ -62,4 +64,9 @@ export function finishPagesText(f: FinishFacts, messages: RedactMessages = engli
   if (f.picturePages >= f.pageCount) return m.everyPagePicture;
   const n = f.picturePages;
   return formatMessage(n === 1 ? m.somePicturesOne : m.somePicturesMany, { count: n, total: f.pageCount });
+}
+
+export function finishCleanedText(f: Pick<FinishFacts, 'phase' | 'cleaned'>, messages: RedactMessages = englishRedactMessages): string | null {
+  if (f.phase !== 'saved' || !f.cleaned) return null;
+  return f.cleaned === 'title' ? messages.finish.cleanedTitle : messages.finish.cleanedDetails;
 }

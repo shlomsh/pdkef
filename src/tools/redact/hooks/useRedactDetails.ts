@@ -8,7 +8,7 @@ import { deletedTerms } from '../lib/check/deletedTerms.ts';
 import { uncoveredMatches } from '../lib/find/findMatches.ts';
 import type { CheckTerm, SavedPlace } from '../lib/check/types.ts';
 import type { CheckGate } from '../lib/checkGate.ts';
-import { coverStyleOf, deleteRepeats, fixPlan, markOwners, repeatsInSight, type CoverStyle } from '../lib/checkHold.ts';
+import { coverStyleOf, deleteRepeats, fixPlan, markOwners, repeatsInSight, withoutSeen, type CoverStyle } from '../lib/checkHold.ts';
 import type { UseDeleteToolResult } from './useDeleteTool.ts';
 import type { SearchablePage } from '../lib/find/findMatches.ts';
 import type { MeasureText } from '../lib/find/matchBoxes.ts';
@@ -63,14 +63,15 @@ function planFixOf(outcome: CheckOutcome, detailsSurvived: number, elements: rea
 /**
  * PDK-204: the repeats in plain sight in a copy that went out, and how they can be hidden: in the person's own way,
  * after which the file is saved again as Remove it does. A repeat inside a longer deleted line is told about, with
- * nothing to press (`hide` is null).
+ * nothing to press (`hide` is null). One the note could tell about while they covered (`seen`) is not said again (PDK-186).
  */
-function savedRepeats({ finish, document }: RedactState, { state: check, detailsSurvived }: ReturnType<typeof useSavedFileCheck>, planFix: () => ReturnType<typeof planFixOf> | null) {
+function savedRepeats({ finish, document }: RedactState, { state: check, detailsSurvived }: ReturnType<typeof useSavedFileCheck>, seen: readonly FindMatch[], planFix: (outcome: CheckOutcome) => ReturnType<typeof planFixOf>) {
   const saved = finish.exportedForHandoff !== null && !finish.held && document.status === 'editing';
-  const found = saved && check.status === 'done' ? repeatsInSight(check.outcome, detailsSurvived.length) : [];
-  if (found.length === 0) return { repeats: null, plan: null };
-  const plan = planFix();
-  const hide = plan?.matches.length ? 'cover' as const : plan?.pieces.length ? 'remove' as const : null;
+  const outcome = saved && check.status === 'done' ? withoutSeen(check.outcome, seen) : null;
+  const found = outcome ? repeatsInSight(outcome, detailsSurvived.length) : [];
+  if (!outcome || found.length === 0) return { repeats: null, plan: null };
+  const plan = planFix(outcome);
+  const hide = plan.matches.length ? 'cover' as const : plan.pieces.length ? 'remove' as const : null;
   return { repeats: { found, hide }, plan };
 }
 
@@ -81,7 +82,7 @@ type FixDeleteTool = Pick<UseDeleteToolResult, 'deletableObjects' | 'markedForDe
  * of each saved export (RED-17), and the re-save that Remove it and closing the
  * sheet run through the normal export (RED-60, RED-25).
  */
-export default function useRedactDetails({ state, dispatch, setAnnouncement, fileBytes, findKit, deleteTool, handleSavePdf, checkGate, makeChecked }: {
+export default function useRedactDetails({ state, dispatch, setAnnouncement, fileBytes, findKit, deleteTool, seen, handleSavePdf, checkGate, makeChecked }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -89,6 +90,8 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   findKit: RedactFind;
   /** PDK-179: Fix it deletes a Delete repeat the way the person did. */
   deleteTool: FixDeleteTool;
+  /** PDK-186: the places the note could tell about (usePlacesLeft.ts). */
+  seen: readonly FindMatch[];
   handleSavePdf: (mode: 'download' | 'share', overrides?: ExportOverrides) => Promise<boolean>;
   /** PDK-179: the export asks the check through this before the copy leaves the page. */
   checkGate: CheckGate;
@@ -188,9 +191,8 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     );
   };
 
-  const planFix = () => (savedCheck.state.status === 'done'
-    ? planFixOf(savedCheck.state.outcome, savedCheck.detailsSurvived.length, elements, find.measure, deleteTool)
-    : null);
+  const planFor = (outcome: CheckOutcome) => planFixOf(outcome, savedCheck.detailsSurvived.length, elements, find.measure, deleteTool);
+  const planFix = () => (savedCheck.state.status === 'done' ? planFor(savedCheck.state.outcome) : null);
   const fixable = savedCheck.state.status === 'done' && state.finish.held !== null ? planFix() : null;
   /** Does the plan as one edit, then makes and checks the file again; the export that was held delivers the result. */
   const fixHeld = (heldAs: HeldAction): Promise<SavedExport | null> => {
@@ -203,7 +205,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     }, (fresh) => fresh.makeChecked({ removedPlaces: [...[...plan.places].reverse(), ...selectRemovedPlaces(state)] }, heldAs));
   };
 
-  const { repeats, plan: hidePlan } = useMemo(() => savedRepeats(state, savedCheck, planFix), [state.finish, state.document.status, elements, savedCheck.state, savedCheck.detailsSurvived, deleteTool.deletableObjects]);
+  const { repeats, plan: hidePlan } = useMemo(() => savedRepeats(state, savedCheck, seen, planFor), [seen, state.finish, state.document.status, elements, savedCheck.state, savedCheck.detailsSurvived, deleteTool.deletableObjects]);
   const hideRepeats = () => reexport(() => {
     redactMatches(hidePlan!.matches, hidePlan!.styleOf);
     deleteTool.markObjects(hidePlan!.pieces);

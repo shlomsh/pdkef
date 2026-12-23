@@ -51,6 +51,25 @@ describe('RedactFinish', () => {
     expect(t.picture.emptyFinish).not.toBe(t.emptyFinish);
   });
 
+  it('PDK-186: under the actions, one line says how many places are left and shows them', () => {
+    const show = vi.fn();
+    const line = () => container.querySelector('[data-redact-places-left]');
+    for (const phase of ['ready', 'cancelled', 'saved'] as const) {
+      mount(facts({ phase }), { left: { count: 3, show } });
+      expect(line()?.textContent).toBe('3 other places have the same words Show me');
+    }
+    act(() => line()!.querySelector('button')!.click());
+    expect(show).toHaveBeenCalledOnce();
+    mount(facts(), { left: { count: 1, show } });
+    expect(line()?.textContent).toBe('1 other place has the same words Show me');
+    for (const phase of ['empty', 'exporting', 'checking', 'held'] as const) {
+      mount(facts({ phase }), { left: { count: 3, show } });
+      expect(line()).toBeNull();
+    }
+    mount(facts(), { left: null });
+    expect(line()).toBeNull();
+  });
+
   it('shows a sentence, not a button, when empty', () => {
     mount(facts({ phase: 'empty', boxCount: 0, deletionCount: 0 }));
     expect(container.textContent).toContain('Draw a box or delete something, then download it here.');

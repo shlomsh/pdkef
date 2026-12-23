@@ -8,7 +8,7 @@ import type { RedactMessages } from '../messages.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { PictureType } from '../lib/pictureType.ts';
-import { finishPagesText, finishStatusText, type FinishFacts } from '../lib/finishState.ts';
+import { finishCleanedText, finishPagesText, finishStatusText, type FinishFacts } from '../lib/finishState.ts';
 import { finishHandoffs } from '../lib/finishHandoffs.ts';
 
 /** Each target's words and icon: the icon is the one the target tool carries in `src/data/tools.js` (`redactHandoffIcons.test.tsx`). */
@@ -26,10 +26,12 @@ export function DoneResult({ facts, live = true, pagesClass, children }: { facts
   const t = useRedactMessages();
   if (facts.phase !== 'saved') return null;
   const status = finishStatusText(facts, t);
+  const cleaned = finishCleanedText(facts, t);
   const pages = finishPagesText(facts, t);
   return (
     <div class={styles.result} data-redact-done-result>
       {status && <p class={styles.line} role={live ? 'status' : undefined}>{status}</p>}
+      {cleaned && <p class={styles.line} data-redact-cleaned>{cleaned}</p>}
       {children}
       {pages && <p class={pagesClass ? `${styles.line} ${pagesClass}` : styles.line}>{pages}</p>}
     </div>

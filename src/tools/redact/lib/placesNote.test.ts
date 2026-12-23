@@ -75,6 +75,17 @@ describe('placesNoteView, the note', () => {
     });
   });
 
+  it('with more than three places open, offers only to show them', () => {
+    expect(view({ places: places([1, 2, 3, 4]) })!.actions).toEqual([show]);
+    expect(view({ places: places([1, 2, 3, 4]), coveredIds: new Set(['own', 'p1']) })!.actions.map((a) => a.id)).toEqual(['show', 'coverAll']);
+  });
+
+  it('keeps the offers for words on every page, however many there are', () => {
+    const many = places([1, 2, 3, 4]);
+    expect(view({ places: many, everyPage: true })!.actions.map((a) => a.id)).toEqual(['repeat', 'show']);
+    expect(view({ places: many, everyPage: true, tool: 'Delete', alone: new Set(many.map((p) => p.id)) })!.actions.map((a) => a.id)).toEqual(['show', 'coverAll']);
+  });
+
   it('counts only the open places', () => {
     expect(view({ places: places([1, 2]), coveredIds: new Set(['own', 'p1']) })!.text).toBe('Also on page 3');
   });

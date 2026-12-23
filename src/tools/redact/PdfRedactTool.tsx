@@ -78,12 +78,12 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   const isPicture = pictureTypeOf(file) !== null;
   const textBytes = isPicture ? null : fileBytesRef.current;
   const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: textBytes, pages });
-  const { arming, editing, findKit, places } = editor;
+  const { arming, editing, findKit, places, placesLeft: { left, seen } } = editor;
   const details = useRedactDetails({
-    state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, handleSavePdf: exp.handleSavePdf,
+    state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, seen, handleSavePdf: exp.handleSavePdf,
     checkGate: exp.checkGate, makeChecked: exp.makeChecked,
   });
-  const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, repeats: details.repeats, savedCheck: details.savedCheck, setAnnouncement });
+  const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, repeats: details.repeats, savedCheck: details.savedCheck, seen, setAnnouncement });
   // SEO-46's ask, mounted once, last in the bottom row: it opens as a dialog over the page wherever the person is,
   // and the message under the toolbar can come and go without taking it along (PDK-185).
   const rating = <RatingPrompt tool="redact" downloaded={finish.askRating} messages={shell} />;
@@ -131,10 +131,10 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
         >
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
-            editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} repeats={repeats}
+            editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} repeats={repeats} left={left}
           />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />
-          <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} hold={hold} rating={rating} />
+          <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} hold={hold} rating={rating} left={left} />
         </div>
       )}
 

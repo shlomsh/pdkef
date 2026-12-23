@@ -10,7 +10,8 @@ import type { CheckOutcome } from './check/runCheck.ts';
 import { foldLabel } from './check/deletedTerms.ts';
 import type { CheckTerm, Finding, SavedPlace } from './check/types.ts';
 import { uncoveredMatches, type SearchablePage } from './find/findMatches.ts';
-import type { PercentBox } from './find/types.ts';
+import type { FindMatch, PercentBox } from './find/types.ts';
+import { sharesText } from './placesLeft.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { wordsUnderBoxes } from './textLayer.ts';
 import type { RedactElement, ColorMode } from './redactElements.ts';
@@ -45,7 +46,7 @@ function unseenOnly(outcome: CheckOutcome): CheckOutcome {
  * it. What holds is what the person cannot see: a word outside the pages (a bookmark, a file detail), one hidden in a
  * page's text, or a deletion that did not come out.
  */
-const holdsCopy = (finding: Finding): boolean => finding.kind === 'in-place' || (finding.kind === 'in-text' && finding.holds !== undefined);
+export const holdsCopy = (finding: Finding): boolean => finding.kind === 'in-place' || (finding.kind === 'in-text' && finding.holds !== undefined);
 
 /** Why the copy is held, as categories only (PDK-181): a word found, a box not solid, a page of the wrong shape, a detail left. */
 export function holdReasons(checked: CheckOutcome, detailsSurvived: number): HoldReason[] {
@@ -56,6 +57,26 @@ export function holdReasons(checked: CheckOutcome, detailsSurvived: number): Hol
   if (hasStructureFinding(structure)) reasons.push('structure');
   if (detailsSurvived > 0) reasons.push('detail');
   return reasons;
+}
+
+export type SeenPlaces = readonly Pick<FindMatch, 'pageIndex' | 'start' | 'end'>[];
+
+/**
+ * PDK-186: the outcome without the repeats the note already told about while the person covered: `seen` is every place it
+ * could speak of, covered, skipped or left. A page stays when any open place on it was not among them.
+ */
+export function withoutSeen(checked: CheckOutcome, seen: SeenPlaces): CheckOutcome {
+  if (seen.length === 0) return checked;
+  const { original, boxes, measure } = checked.context;
+  const wasTold = (term: CheckTerm, pageIndex: number) => {
+    const open = uncoveredMatches(original.filter((page) => page.text.pageIndex === pageIndex), term.finder, boxes, measure);
+    return open.length > 0 && open.every((match) => seen.some((place) => sharesText(place, match)));
+  };
+  const results = checked.results.map((result) => ({
+    ...result,
+    findings: result.findings.filter((finding) => !canCover(finding) || holdsCopy(finding) || !wasTold(result.term, finding.pageIndex)),
+  }));
+  return { ...checked, results };
 }
 
 /** A word the saved copy still shows elsewhere, with its pages, zero-based and sorted. */

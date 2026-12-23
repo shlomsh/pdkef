@@ -8,7 +8,7 @@ import { coveredMatchIds } from '../lib/find/findMatches.ts';
 import { hasWordsUnder, otherPlaces, overlaps, type PlacesAround } from '../lib/find/otherPlaces.ts';
 import { picturePlaces, readsPictures } from '../lib/find/picturePlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
-import { isDeleteElement, type RedactBoxElement, type RedactElement } from '../lib/redactElements.ts';
+import { isBox, isDeleteElement, type RedactBoxElement } from '../lib/redactElements.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import usePictures from './usePictures.ts';
@@ -33,8 +33,6 @@ interface PlacesOf {
   /** Does the same at `places`, as one step. A box made at a single place comes back, to be nudged. */
   apply: (places: FindMatch[]) => { id: string } | null;
 }
-
-export const isBox = (el: RedactElement): el is RedactBoxElement => el.type === 'blackout' || el.type === 'blur' || el.type === 'whiteout';
 
 /** A picture is covered when no more than a hairline of its edge shows. */
 const HIDDEN = 0.98;

@@ -22,7 +22,8 @@ describe('RedactToolbar returning-work status', () => {
     container = document.createElement('div');
   });
 
-  function mount({ activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
+  function mount({ left = null, activeStyle = null, brushMode = false, restoredNote = false, showWelcomeTip = true, undoAction = null, statusMessage, findOpen = false, peeking = false, picture = false, elementsCount = 0, shareReady = false, picturesOnly = false }: {
+    left?: { count: number; show: () => void } | null;
     picturesOnly?: boolean;
     picture?: boolean;
     elementsCount?: number;
@@ -43,7 +44,7 @@ describe('RedactToolbar returning-work status', () => {
           tool={{ active: activeStyle, locked: false, set: vi.fn(), brushMode }}
           announce={vi.fn()}
           fullscreen={{ active: false, toggle: vi.fn() }}
-          output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn(), shareReady, canShare: true }}
+          output={{ download: vi.fn(), prepareShare: vi.fn(), share: vi.fn(), shareReady, canShare: true, left }}
           history={{ entries: [], undo: vi.fn(), redo: vi.fn(), canRedo: false }}
           undoChip={{ action: undoAction }}
           elementsCount={elementsCount}
@@ -57,6 +58,17 @@ describe('RedactToolbar returning-work status', () => {
       );
     });
   }
+
+  it('PDK-186: Download carries how many places are left, and what that means', () => {
+    const download = () => container.querySelector('[role="toolbar"] [data-export-badge]')?.parentElement;
+    mount({ elementsCount: 1, left: { count: 3, show: vi.fn() } });
+    expect(download()?.querySelector('[data-export-badge]')?.textContent).toBe('3 left');
+    expect(download()?.getAttribute('aria-description')).toBe('3 other places have the same words');
+    mount({ elementsCount: 1, left: { count: 1, show: vi.fn() } });
+    expect(download()?.getAttribute('aria-description')).toBe('1 other place has the same words');
+    mount({ elementsCount: 1 });
+    expect(container.querySelector('[data-export-badge]')).toBeNull();
+  });
 
   it('Replace is a plain toolbar button, not the row highlight', () => {
     mount();

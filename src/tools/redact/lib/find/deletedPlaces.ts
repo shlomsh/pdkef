@@ -8,13 +8,13 @@ import type { PageGlyph } from '../pageGlyphs.ts';
 import { overlapShare } from '../deleteMarquee.ts';
 import { previewTexts, type PreviewObject } from '../deletePreviews.ts';
 import { wordsUnderBoxes } from '../textLayer.ts';
-import { findMatches, type SearchablePage } from './findMatches.ts';
-import { foldForSearch, termFinder } from './finders.ts';
+import { phraseSearch, type PhraseSearch, type SearchablePage } from './findMatches.ts';
+import { foldForSearch } from './finders.ts';
 import type { MeasureText } from './matchBoxes.ts';
 import { longEnough, placesAround, type PlacesAround } from './otherPlaces.ts';
 import type { FindMatch, PercentBox } from './types.ts';
 
-interface Piece extends PreviewObject { pageIndex: number; preview?: string; rect: PercentBox }
+export interface Piece extends PreviewObject { pageIndex: number; preview?: string; rect: PercentBox }
 type DeletedMark = { pageIndex: number; kind: string; preview?: string } & PercentBox;
 
 interface DeletedPlaces<P> extends PlacesAround {
@@ -62,12 +62,12 @@ function phraseOf(marks: readonly DeletedMark[], pages: readonly SearchablePage[
 interface PhrasePlaces { phrase: string; marks: readonly DeletedMark[]; places: FindMatch[] }
 
 /** Where the phrase that `marks`, one deletion, took out is, as whole words. Null when it is nowhere else, or too short to look for. */
-export function phrasePlaces(marks: readonly DeletedMark[], pages: readonly SearchablePage[], measure?: MeasureText): PhrasePlaces | null {
+export function phrasePlaces(marks: readonly DeletedMark[], pages: readonly SearchablePage[], measure?: MeasureText, search: PhraseSearch = phraseSearch(pages, measure)): PhrasePlaces | null {
   const words = marks.filter(({ kind }) => kind !== 'image');
   const phrase = phraseOf(words, pages);
   if (!longEnough(phrase)) return null;
   const textOf = new Map(pages.map(({ text }) => [text.pageIndex, text.text]));
-  const places = findMatches(pages, termFinder(phrase), measure).filter(({ pageIndex, start, end }) => {
+  const places = search(phrase).filter(({ pageIndex, start, end }) => {
     const text = textOf.get(pageIndex)!;
     return !(inWord(text, start, -1) && inWord(text, start, 1)) && !(inWord(text, end, 1) && inWord(text, end, -1));
   });

@@ -1,6 +1,7 @@
 import type { PageGlyph } from '../pageGlyphs.ts';
 import type { PageGeometry } from '#editor/geometry/coords.ts';
 import { matchBoxes, type MatchBoxShape, type MeasureText } from './matchBoxes.ts';
+import { termFinder } from './finders.ts';
 import type { FindMatch, Finder, PageText, PercentBox } from './types.ts';
 
 export interface SearchablePage {
@@ -27,6 +28,20 @@ export function findMatches(pages: readonly SearchablePage[], finder: Finder, me
       boxes,
     }];
   }));
+}
+
+/** Where a phrase is in the pages. */
+export type PhraseSearch = (phrase: string, shape?: MatchBoxShape) => FindMatch[];
+
+/** Searching a long file takes a moment, so many boxes over the same words ask once. */
+export function phraseSearch(pages: readonly SearchablePage[], measure?: MeasureText): PhraseSearch {
+  const found = new Map<string, FindMatch[]>();
+  return (phrase, shape) => {
+    const key = `${shape ?? ''}:${phrase}`;
+    const known = found.get(key) ?? findMatches(pages, termFinder(phrase), measure, shape);
+    found.set(key, known);
+    return known;
+  };
 }
 
 /** Whether `inner` lies inside `outer`, with a small tolerance in percent. */

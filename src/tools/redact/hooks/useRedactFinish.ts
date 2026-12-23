@@ -4,7 +4,8 @@ import { useDownloaded } from '#shell/RatingPrompt.tsx';
 import { finishPhaseOf, type RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { checkResult, leftToTell } from '../lib/checkResult.ts';
-import type { FinishFacts, FinishPhase } from '../lib/finishState.ts';
+import { finishCleanedText, type FinishFacts, type FinishPhase } from '../lib/finishState.ts';
+import type { SeenPlaces } from '../lib/checkHold.ts';
 import { pictureTypeOf } from '../lib/pictureType.ts';
 import useCheckInView from './useCheckInView.ts';
 import useFinishStrip from './useFinishStrip.ts';
@@ -19,12 +20,14 @@ type StaticFinishFacts = Omit<FinishFacts, 'progress'>;
  * already exists. A page with any box is saved as a picture; a page with only
  * deletions keeps its text (applyPageEdits.js).
  */
-export default function useRedactFinish({ state, handleDownloadPdf, buildForDrive, outputFileName, repeats, savedCheck, setAnnouncement }: {
+export default function useRedactFinish({ state, handleDownloadPdf, buildForDrive, outputFileName, repeats, savedCheck, seen, setAnnouncement }: {
   state: RedactState;
   outputFileName: string;
   handleDownloadPdf: () => void;
   repeats: RedactDetails['repeats'];
   savedCheck: Pick<RedactDetails['savedCheck'], 'state' | 'detailsSurvived'>;
+  /** PDK-186: the places the note could tell about (usePlacesLeft.ts). */
+  seen: SeenPlaces;
   setAnnouncement: (message: string) => void;
   buildForDrive: () => Promise<{ blob: Blob; fileName: string } | null>;
 }) {
@@ -42,6 +45,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
     deletionCount: elements.filter((el) => el.type === 'delete').length,
     fileSize: exportedForHandoff?.blob.size ?? null,
     picture: pictureTypeOf(file) !== null,
+    cleaned: exportedForHandoff?.cleaned,
   };
 
   const finishStrip = useFinishStrip(finishPhase, exportedForHandoff);
@@ -51,14 +55,16 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   const survived = savedCheck.detailsSurvived.length;
   const result = useMemo(() => (saved ? checkResult(savedCheck.state, survived, t) : null), [saved, savedCheck.state, survived, t]);
   const check = useCheckInView();
-  useTellRepeats({ saved, repeats, result, announcement: state.view.announcement, setAnnouncement, openStrip: finishStrip.openStrip });
+  useTellRepeats({ saved, cleaned: finishCleanedText(finishFacts, t), repeats, result, announcement: state.view.announcement, setAnnouncement, openStrip: finishStrip.openStrip });
   const handleToolbarDownload = () => {
     finishStrip.startToolbarSave();
     handleDownloadPdf();
   };
-  // PDK-186: "How did it go?" opens over the page, so it waits while the message has something left to say. An edit
+  // PDK-186: "How did we do?" opens over the page, so it waits while the message has something left to say. An edit
   // closes the message too, but then the person is acting on it: what comes next is the word of the next saved copy.
-  const telling = showStrip && leftToTell(savedCheck.state, survived);
+  const cleaned = finishFacts.cleaned !== undefined;
+  const hasMore = useMemo(() => leftToTell(savedCheck.state, survived, cleaned, seen), [savedCheck.state, survived, cleaned, seen]);
+  const telling = showStrip && hasMore;
   const [unread, setUnread] = useState(false);
   useEffect(() => { if (saved) setUnread(telling); }, [saved, telling]);
   const askRating = useDownloaded() && !unread;

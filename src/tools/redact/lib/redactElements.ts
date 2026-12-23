@@ -25,6 +25,8 @@ export type RedactStrokeElement = (BlurStrokeElement | (WhiteoutStrokeElement & 
 
 export type RedactElement = RedactBoxElement | RedactStrokeElement | DeleteElement;
 
+export const isBox = (el: RedactElement): el is RedactBoxElement => el.type === 'blackout' || el.type === 'blur' || el.type === 'whiteout';
+
 export function isDeleteElement(el: RedactElement): el is DeleteElement {
   return el.type === 'delete';
 }

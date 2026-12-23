@@ -7,8 +7,11 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
 // card at a desktop and a phone width, whatever tool is armed on touch, and that a real page render tells a word in
 // plain sight from a hidden one.
 
-/** Two pages naming Dana Levi; with `titled`, the file's own title names her too, which no page shows. */
-const pagesNamingDana = (titled) => makePdfBuffer('Dana Levi', { title: titled, pages: 2, lines: (i) => [{ text: 'Dana Levi' }, { text: `Page ${i + 1} of the letter`, y: 600 }] });
+/** Dana Levi on the first two pages; `unseen` writes the second in white, which no reader sees. */
+const pagesNamingDana = ({ pages = 2, unseen = false } = {}) => makePdfBuffer('Letter', { pages, lines: (i) => [
+  ...(i < 2 ? [{ text: 'Dana Levi', gray: unseen && i === 1 ? 1 : 0.1 }] : []),
+  { text: `Page ${i + 1} of the letter`, y: 600 },
+] });
 
 async function expectInViewport(page, locator, what) {
   const box = await locator.boundingBox();
@@ -44,7 +47,8 @@ async function coverFirstName(page, buffer) {
 
 test('a repeat in plain sight downloads, and the Saved message offers to cover it, on a desktop and a phone', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const toolbar = await coverFirstName(page, await pagesNamingDana(false));
+  // Longer than the files whose words are read while covering, so nothing told the person before (PDK-186).
+  const toolbar = await coverFirstName(page, await pagesNamingDana({ pages: 51 }));
   const saved = page.waitForEvent('download');
   await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
   expect((await saved).suggestedFilename()).toBe('redacted_letter.pdf');
@@ -71,7 +75,15 @@ test.describe('on touch, with Blur armed', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('a word nobody sees holds the download, on screen, until Fix it', async ({ page }) => {
-    const toolbar = await coverFirstName(page, await pagesNamingDana(true));
+    const toolbar = await coverFirstName(page, await pagesNamingDana({ unseen: true }));
+    // PDK-186: Download says a place is left, on screen, clear of its own label, and is no bigger for it.
+    const download = toolbar.getByRole('button', { name: 'Download', exact: true });
+    const badge = download.locator('[data-export-badge]');
+    await expect(badge).toHaveText('1 left');
+    await expectInViewport(page, badge, 'the count on Download');
+    const [pill, label, button] = await Promise.all([badge, download.locator('span').last(), download].map((part) => part.boundingBox()));
+    expect(pill.y + pill.height).toBeLessThanOrEqual(label.y);
+    expect(button.height).toBe((await toolbar.getByRole('button', { name: 'Undo', exact: true }).boundingBox()).height);
     await toolbar.getByRole('button', { name: 'Blur', exact: true }).tap();
     await expect(page.locator('[data-brush-controls]')).toBeVisible();
 

@@ -4,11 +4,11 @@ import { overlaps } from '../lib/find/otherPlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import { placesNoteView, type PlacesAction, type PlacesNoteView } from '../lib/placesNote.ts';
 import { isSettled, nextStop, waitingPlaces, type WalkedPlaces } from '../lib/placesWalk.ts';
-import type { RedactElement } from '../lib/redactElements.ts';
+import { isBox, type RedactElement } from '../lib/redactElements.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { MAX_PAGES } from '../lib/find/picturePlaces.ts';
-import usePlacesOf, { isBox } from './usePlacesOf.ts';
+import usePlacesOf from './usePlacesOf.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
 import type { RedactFind } from './useRedactFind.ts';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { finishCountText, finishPagesText, finishStatusText, type FinishFacts } from './finishState.ts';
+import { finishCleanedText, finishCountText, finishPagesText, finishStatusText, type FinishFacts } from './finishState.ts';
 
 const base: FinishFacts = {
   phase: 'ready', progress: 0, fileName: 'redacted_x.pdf', pageCount: 2, picturePages: 0, boxCount: 0, deletionCount: 0, fileSize: null,
@@ -75,5 +75,16 @@ describe('finishPagesText', () => {
       .toBe('1 of 5 pages is saved as a picture, so nothing hides under a box. The rest keep their text.');
     expect(finishPagesText(f({ phase: 'saved', pageCount: 5, picturePages: 2 })))
       .toBe('2 of 5 pages are saved as pictures, so nothing hides under a box. The rest keep their text.');
+  });
+});
+
+describe('finishCleanedText', () => {
+  it('says which file details Redact took out, once saved', () => {
+    expect(finishCleanedText(f({ phase: 'saved', cleaned: 'title' }))).toBe("I also removed the file's title. It had the same words in it.");
+    expect(finishCleanedText(f({ phase: 'saved', cleaned: 'details' }))).toBe('I also removed the file details that had the same words in them.');
+  });
+  it('says nothing when none were taken out, or before the save', () => {
+    expect(finishCleanedText(f({ phase: 'saved' }))).toBeNull();
+    expect(finishCleanedText(f({ phase: 'held', cleaned: 'title' }))).toBeNull();
   });
 });

@@ -19,6 +19,8 @@ import { exportsAsPictures, picturesOfferFor } from '../lib/picturesOffer.ts';
 import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
 import { createExportProgress, type ExportProgress } from '../lib/exportProgress.ts';
 import { createCheckGate, type CheckGate, type CheckVerdict, type HeldDecision } from '../lib/checkGate.ts';
+import { cleanedKind } from '../lib/cleanDetails.ts';
+import type { SavedPlace } from '../lib/check/types.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
@@ -52,7 +54,13 @@ function useExportStall() {
 }
 
 /** A call right after a dispatch passes the fresh values the closure has not seen yet (removedPlaces newest first). */
-export type ExportOverrides = { removedPlaces?: HistoryPlace[]; details?: DetailEdits; pictures?: boolean };
+export type ExportOverrides = {
+  removedPlaces?: HistoryPlace[];
+  details?: DetailEdits;
+  pictures?: boolean;
+  /** Set on the run that makes the copy again without its file details: part of the same press, and never repeated. */
+  cleaned?: SavedExport['cleaned'];
+};
 
 /** The two answers to the pictures offer: accepting redoes the export that failed, as pictures. */
 function picturesAnswers(offer: RedactState['finish']['picturesOffer'], dispatch: (action: RedactAction) => void, exportRedacted: (action: 'download' | 'share', overrides: ExportOverrides) => Promise<unknown>) {
@@ -65,9 +73,10 @@ function picturesAnswers(offer: RedactState['finish']['picturesOffer'], dispatch
 /**
  * PDK-179: the made copy is checked before it leaves the page. A clean check (or one that could not run) lets it go;
  * a finding holds it until the person answers: the way on lets this copy go, Fix it waits for the fixed copy,
- * and a document that moved on (an edit, another file, another export) lets nothing go.
+ * and a document that moved on (an edit, another file, another export) lets nothing go. When only the file's own
+ * details hold it, `remake` makes it again without them and that run answers instead.
  */
-async function checkBeforeLeaving({ made, checkable, leavesPage, gate, progress, isCurrent, settle, dispatch, heldAs, heldLine, onHeld }: {
+async function checkBeforeLeaving({ made, checkable, leavesPage, gate, progress, isCurrent, settle, dispatch, heldAs, heldLine, onHeld, remake }: {
   made: SavedExport;
   /** False for a picture (RED-77): it has no check to run, so none is counted. */
   checkable: boolean;
@@ -81,6 +90,8 @@ async function checkBeforeLeaving({ made, checkable, leavesPage, gate, progress,
   heldAs: HeldAction;
   heldLine: string;
   onHeld: (blob: Blob) => void;
+  /** Makes, checks and answers for the copy without these details, while the one with them is never passed on; null on a run that already did. */
+  remake: ((places: readonly SavedPlace[]) => Promise<SavedExport | null>) | null;
 }): Promise<SavedExport | null> {
   dispatch({ type: 'EXPORT_CHECK_STARTED' });
   progress.reset();
@@ -96,13 +107,18 @@ async function checkBeforeLeaving({ made, checkable, leavesPage, gate, progress,
     if (checkable) reportCheckResult('redact', verdict, { tookMs });
     return made;
   }
+  if (verdict.clean && remake) return remake(verdict.clean);
   reportCheckResult('redact', 'held', { reasons: verdict.found, tookMs });
+  // A copy made without its details that still shows a word outside its pages claims no removal.
+  const unclaimed = made.cleaned !== undefined && typeof seen !== 'string' && verdict.found.some((reason) => reason === 'word' || reason === 'detail');
+  const copy = unclaimed ? { blob: made.blob, name: made.name } : made;
+  if (unclaimed) dispatch({ type: 'EXPORT_SAVED', saved: copy });
   onHeld(made.blob);
   const answer = gate.hold();
   dispatch({ type: 'EXPORT_HELD', action: heldAs, announcement: heldLine });
   const decision = await answer;
   reportHoldAnswer('redact', decision.kind === 'stale' ? 'neither' : decision.kind, verdict.found);
-  if (decision.kind === 'anyway') return made;
+  if (decision.kind === 'anyway') return copy;
   if (decision.kind === 'fix') return decision.result;
   return null;
 }
@@ -181,6 +197,18 @@ function downloadAction({ dispatch, downloadPrepared, again, onStarted, deliver,
     deliver(again);
   };
 }
+
+/** The copy made again without its file details is the same press, so it is counted once. */
+function countPress({ cleaned }: ExportOverrides) {
+  if (cleaned) return;
+  recordAction('export');
+  reportToolLifecycleEvent('tool_operation_started', 'redact');
+}
+
+/** The same export without `details`. Not an edit: no history entry and no new revision, so Undo is untouched and each later export cleans again. */
+const withoutDetails = (details: readonly SavedPlace[], overrides: ExportOverrides, state: RedactState): ExportOverrides => ({
+  ...overrides, removedPlaces: [...details, ...(overrides.removedPlaces ?? selectRemovedPlaces(state))], cleaned: cleanedKind(details),
+});
 
 /** Hands the made file to the next tool. RED-77: the result keeps its input's kind; a picture's Compress lands on Compress Image (same key). */
 async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, isPicture: boolean) {
@@ -289,8 +317,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       announcement: hasBoxes ? words.exportSaving : t.exportDeleting,
     });
     progress.reset();
-    recordAction('export');
-    reportToolLifecycleEvent('tool_operation_started', 'redact');
+    countPress(overrides);
     // DEBT-18: everything this run is an export *of*, captured before the first await;
     // `sourceFile` keeps a newer file's name off the result.
     const run = exportRun.begin();
@@ -311,10 +338,11 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       if (!run.isCurrent()) return null;
       releaseStall(); // The build is done; the check has its own deadlines, and a long one is no export stall.
       // Finding #4: a successful export is what unlocks the "Compress" hand-off below. PDK-179: once checked.
-      const made = { blob: redactedBlob, name: outputFileName };
+      const made: SavedExport = { blob: redactedBlob, name: outputFileName, ...(overrides.cleaned ? { cleaned: overrides.cleaned } : {}) };
       dispatch({ type: 'EXPORT_SAVED', saved: made });
       const saved = await checkBeforeLeaving({ made, checkable: picture === null, leavesPage, gate: checkGate, progress, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
-        heldLine: formatMessage(t.finish.held, { name: made.name }), onHeld: (blob) => { endedAtHoldRef.current = true; flaggedRef.current = blob; } });
+        heldLine: formatMessage(t.finish.held, { name: made.name }), onHeld: (blob) => { endedAtHoldRef.current = true; flaggedRef.current = blob; },
+        remake: overrides.cleaned ? null : (clean) => { flaggedRef.current = made.blob; return exportRedacted('handoff', withoutDetails(clean, overrides, state), heldAs, leavesPage); } });
       if (saved) deliverExport(exportAction, saved, { dispatch, prepare, download, t, words });
       return saved;
     } catch (err) {
