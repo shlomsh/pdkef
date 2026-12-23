@@ -160,6 +160,19 @@ describe('NotePane', () => {
     anchor.remove();
   });
 
+  it('after a new note is dropped, the next note opened still gets its passage centred', () => {
+    const anchor = document.createElement('div');
+    anchor.setAttribute('data-editor-element-id', 'm1');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no scrollIntoView and no layout
+    anchor.scrollIntoView = vi.fn();
+    document.body.appendChild(anchor);
+    const { draw } = mount('c1', { writing: true });
+    draw({ writing: false, activeElementId: null });
+    draw({ writing: false, activeElementId: 'c1' });
+    expect(anchor.scrollIntoView).toHaveBeenCalledOnce();
+    anchor.remove();
+  });
+
   it('offers unsaved words back, also when no note is open', () => {
     const onRewrite = vi.fn();
     const { root, click } = mount(null, { unsaved: true, onRewrite });

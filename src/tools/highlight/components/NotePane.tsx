@@ -69,7 +69,7 @@ export default function NotePane({ elements, activeElementId, messages, labels, 
 
   // The pane follows the active note: the track slides to its card and the page brings its passage above the pane.
   useEffect(() => {
-    if (!open) { wasOpen.current = false; return; }
+    if (!open) { wasOpen.current = false; wrote.current = false; return; }
     const behavior: ScrollBehavior = !wasOpen.current || writing || reducedMotion() ? 'auto' : 'smooth';
     wasOpen.current = true;
     // While a note is written the sheet keeps its passage in view (useNoteWriter), so taking over from it moves the page only if

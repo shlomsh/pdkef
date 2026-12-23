@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { RefObject } from 'preact';
 import { visibleViewportOrigin } from '#editor-ui/hooks/visualViewportClamp.ts';
 import { sheetFrame, type NoteTarget } from '../lib/notes/noteWriter.ts';
-import { glideBack, glideToPassage } from '../lib/notes/revealPassage.ts';
+import { findColumn, glideBack, glideToPassage } from '../lib/notes/revealPassage.ts';
 
 export interface NoteWriterController {
   dialog: RefObject<HTMLDialogElement>;
@@ -41,10 +41,14 @@ export function useNoteWriter(passageOf: (id: string) => HTMLElement | null): No
     };
     // The keyboard, and a phone turned, move the visible slice and with it the room for the passage.
     const follow = () => { place(); reveal.current(); };
+    // The page is fitted to a turned screen after the screen's own event, and the field grows as it fills.
+    const resized = new ResizeObserver(() => reveal.current());
+    for (const node of [findColumn(), sheet.current]) if (node) resized.observe(node);
     viewport.addEventListener('resize', follow);
     viewport.addEventListener('scroll', follow);
     window.addEventListener('scroll', place);
     unpin.current = () => {
+      resized.disconnect();
       viewport.removeEventListener('resize', follow);
       viewport.removeEventListener('scroll', follow);
       window.removeEventListener('scroll', place);

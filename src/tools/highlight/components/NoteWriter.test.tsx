@@ -94,34 +94,43 @@ describe('NoteWriter', () => {
     vi.stubGlobal('visualViewport', viewport);
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom does not scroll
     const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
-    const board = document.createElement('div');
-    board.setAttribute('data-fullscreen-part', 'board');
+    // The page is fitted to a turned screen, and the field grows, after the screen's own event.
+    let resized = () => {};
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no ResizeObserver that reports
+    vi.stubGlobal('ResizeObserver', class { constructor(report: () => void) { resized = report; } observe() {} disconnect() { resized = () => {}; } });
+    const column = document.createElement('div');
+    column.setAttribute('data-page-column', '');
     passage = document.createElement('div');
-    board.append(passage);
-    document.body.append(board);
+    column.append(passage);
+    document.body.append(column);
     const { dialog, open } = mount({ id: 'a', comment: '', isNew: true });
-    // An iPhone 17: the passage at 343 shows over the sheet at the foot, and not over the sheet on the keyboard. It moves with the board.
+    // An iPhone 17: the passage at 343 shows over the sheet at the foot, and not over the sheet on the keycolumn. It moves with the column.
     let sheetTop = 579;
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom never lays out
     vi.spyOn(passage, 'getBoundingClientRect').mockImplementation(() => {
-      const moved = parseFloat(board.style.translate.split(' ')[1] ?? '') || 0;
+      const moved = parseFloat(column.style.translate.split(' ')[1] ?? '') || 0;
       return { top: 343 + moved, bottom: 354 + moved, left: 60, right: 235 } as DOMRect;
     });
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom never lays out
     vi.spyOn(dialog.firstElementChild!, 'getBoundingClientRect').mockImplementation(() => ({ top: sheetTop }) as DOMRect);
     act(() => open.click());
-    expect(board.style.translate).toBe('');
+    expect(column.style.translate).toBe('');
     sheetTop = 276;
     viewport.dispatchEvent(new Event('resize'));
     // To the middle of the free band, 0 to 276: the tool row and the site's bar are put away while a note is written.
-    expect(board.style.translate).toBe('0px -210.5px');
+    expect(column.style.translate).toBe('0px -210.5px');
     // Another step of the keyboard finds it in place.
     viewport.dispatchEvent(new Event('scroll'));
-    expect(board.style.translate).toBe('0px -210.5px');
+    expect(column.style.translate).toBe('0px -210.5px');
+    sheetTop = 208;
+    resized();
+    expect(column.style.translate).toBe('0px -244.5px');
     act(() => byText('Cancel').click());
-    expect(board.style.translate).toBe('');
+    expect(column.style.translate).toBe('');
+    resized();
+    expect(column.style.translate).toBe('');
     expect(scrollBy).not.toHaveBeenCalled();
-    board.remove();
+    column.remove();
   });
 
   it('a tap back into the field, with the keyboard down, takes focus without the scroll iOS adds to its own', () => {

@@ -1,5 +1,5 @@
 import { useEffect } from 'preact/hooks';
-import { boardMoved, findBoard } from '../lib/marker/boardGlide.ts';
+import { movedBy, findBoard } from '../lib/marker/boardGlide.ts';
 import { glideFor } from '../lib/marker/glide.ts';
 
 /** Glides the page down just enough that the picked mark stays in view under the panel and its open menu. */
@@ -16,7 +16,7 @@ export function useMarkGlide(markId: string | null, menu: 'more' | 'look' | null
         const panel = panelRef.current;
         if (!mark || !panel) return;
         // Count a move still in flight, so the answer does not grow.
-        const moved = boardMoved(board).y;
+        const moved = movedBy(board).y;
         let cover = panel.getBoundingClientRect().bottom;
         if (menu) {
           const pop = document.querySelector('[data-editor-popover]');

@@ -159,13 +159,16 @@ test.describe('the phone note sheet, writing', () => {
     await page.evaluate(() => { delete Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = undefined; });
     await enterFullscreen(page);
     await expect(page.locator('[data-pseudo-fullscreen]')).toHaveCount(1);
+    // A low screen, as a keyboard leaves it: at rest the sheet covers this passage.
+    await page.setViewportSize({ width: 402, height: 640 });
     const mark = await highlight(page, 120);
+    const rest = await mark.boundingBox();
     await commentOn(page, mark);
     await expect(page.locator('[data-note-writer-input]')).toBeFocused();
     await expect.poll(async () => {
       const sheet = await page.locator('[data-note-writer] > div').boundingBox();
       const m = await mark.boundingBox();
-      return !!sheet && !!m && sheet.width === 402 && Math.abs(sheet.y + sheet.height - 874) <= 2 && m.y >= 0 && m.y + m.height <= sheet.y;
+      return !!sheet && !!m && sheet.width === 402 && Math.abs(sheet.y + sheet.height - 640) <= 2 && rest.y > sheet.y && m.y >= 0 && m.y + m.height <= sheet.y;
     }).toBe(true);
   });
 });

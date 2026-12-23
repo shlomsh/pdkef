@@ -1,12 +1,15 @@
 import { getStickyToolShellRect, visibleViewportOrigin } from '#editor-ui/hooks/visualViewportClamp.ts';
-import { boardMoved, findBoard } from '../marker/boardGlide.ts';
+import { movedBy } from '../marker/boardGlide.ts';
 import { passageScroll } from './noteWriter.ts';
 
-/** Where the passage is once the board is back in its place, client px. */
+/** The pages, inside the board: useMarkGlide moves the board for a mark's panel, so the two moves never write over each other. */
+export const findColumn = () => document.querySelector<HTMLElement>('[data-page-column]');
+
+/** Where the passage is once the column is back in its place, client px. */
 function atRest(passage: HTMLElement) {
   const at = passage.getBoundingClientRect();
-  const board = findBoard();
-  const { x, y } = board ? boardMoved(board) : { x: 0, y: 0 };
+  const column = findColumn();
+  const { x, y } = column ? movedBy(column) : { x: 0, y: 0 };
   return { across: { start: at.left - x, end: at.right - x }, down: { start: at.top - y, end: at.bottom - y } };
 }
 
@@ -15,19 +18,19 @@ function atRest(passage: HTMLElement) {
  * one by panning the whole screen, which carries fixed elements off and cuts the sheet's paper short (iOS 27 Simulator).
  */
 export function glideToPassage(passage: HTMLElement | null, sheetTop: number) {
-  const board = findBoard();
-  if (!passage || !board) return;
+  const column = findColumn();
+  if (!passage || !column) return;
   const { across, down } = atRest(passage);
   const viewport = window.visualViewport;
   const y = passageScroll(down, { start: viewport ? visibleViewportOrigin(viewport).top : 0, end: sheetTop });
   const x = passageScroll(across, { start: 0, end: window.innerWidth });
-  board.style.translate = x || y ? `${-x}px ${-y}px` : '';
+  column.style.translate = x || y ? `${-x}px ${-y}px` : '';
 }
 
 /** Lets the page glide back to where the person left it. */
 export function glideBack() {
-  const board = findBoard();
-  if (board) board.style.translate = '';
+  const column = findColumn();
+  if (column) column.style.translate = '';
 }
 
 /** Scrolls whatever holds the page (the window, or the board in full screen) until the passage shows above `paneTop`, client px. */

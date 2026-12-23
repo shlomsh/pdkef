@@ -189,7 +189,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
       {print.sheets}
       <div className={fullscreen ? `${styles.board} ${styles.fullscreenBoard}` : styles.board} data-fullscreen-part="board" style={{ width: `${fullscreen ? zoom.board.boardWidth : columnW}px` }}>
       <div
-        className={styles.column} ref={columnRef}
+        className={styles.column} ref={columnRef} data-page-column
         style={{ width: `${columnW}px`, marginLeft: `${zoom.board.slack}px`, ...(zoom.chrome !== 1 ? { '--chrome': zoom.chrome } : {}) }}
         onPointerDown={() => pagePressEvents.emit()}
       >
