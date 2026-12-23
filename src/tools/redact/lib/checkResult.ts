@@ -32,3 +32,8 @@ export function checkResult(state: SavedFileCheckState, detailsSurvived: number,
   if (count > 0) return { kind: 'look', text: count === 1 ? messages.look.one : formatMessage(messages.look.many, { count }) };
   return nothingFound === null ? null : { kind: 'clear', text: nothingFound };
 }
+
+/** Whether the Saved message says something about this copy that the person has not been asked about: "Download anyway" was their answer. */
+export function leftToTell({ result, repeats, sentAnyway }: { result: CheckResult | null; repeats: boolean; sentAnyway: boolean }): boolean {
+  return !sentAnyway && (repeats || (result !== null && result.kind !== 'clear'));
+}

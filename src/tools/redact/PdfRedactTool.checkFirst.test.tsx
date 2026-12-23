@@ -150,6 +150,42 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     expect(container.querySelector('[data-redact-hold]')).toBeNull();
   });
 
+  describe('and asks how it went (PDK-186)', () => {
+    let beacons: ReturnType<typeof installBeaconRecorder>;
+    beforeEach(() => {
+      resetRatingPromptForTests();
+      setReportingEnabledForTests(true);
+      beacons = installBeaconRecorder();
+    });
+    afterEach(() => {
+      beacons.restore();
+      setReportingEnabledForTests(false);
+      resetRatingPromptForTests();
+    });
+    const asked = () => container.querySelector('#rating-modal-title') !== null;
+    /** Longer than the question takes to open after a download. */
+    const aWhile = () => act(() => new Promise<void>((resolve) => { setTimeout(resolve, 1900); }));
+
+    it('only once the message about a word still in sight is closed', async () => {
+      const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] });
+      await act(async () => { toolbarButton('Download')!.click(); });
+      await settleUntil('the message', () => container.querySelector('[data-redact-done-strip] [data-redact-repeats]') !== null);
+      await aWhile();
+      expect(asked()).toBe(false);
+      await act(async () => { query(container, '[data-redact-done-strip] button[aria-label="Close"]').click(); });
+      await settleUntil('the rating ask', asked);
+    });
+
+    it('as before after "Download anyway", which was the answer already', async () => {
+      const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', { title: 'Secret Alpha' });
+      await act(async () => { toolbarButton('Download')!.click(); });
+      await settleUntil('the hold', () => container.querySelector('[data-redact-hold]') !== null);
+      await act(async () => { query(container, '[data-redact-hold-anyway]').click(); });
+      await settleUntil('the rating ask', asked);
+      expect(container.querySelector('[data-redact-done-strip]')).not.toBeNull();
+    });
+  });
+
   const said = () => query(container, '[aria-live="polite"]').textContent;
   /** A press outside `act`, which would hold every render back to its end: how renders and effects interleave with the save is the subject. */
   const press = (selector: string) => query(container, selector).click();

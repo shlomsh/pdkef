@@ -59,7 +59,7 @@ describe('useRedactFinish', () => {
   function mount(state: RedactState, outputFileName = 'redacted_doc.pdf', first: Found = {}) {
     function Probe({ current, found: { check = { status: 'idle' }, repeats = null } }: { current: RedactState; found: Found }) {
       latest = useRedactFinish({
-        state: current, handleDownloadPdf, buildForDrive, outputFileName, repeats,
+        state: current, handleDownloadPdf, buildForDrive, outputFileName, sentAnyway: false, repeats,
         savedCheck: { state: check, detailsSurvived: [] }, setAnnouncement: (message) => { said.push(message); },
       });
       return null;
@@ -228,9 +228,9 @@ describe('useRedactFinish', () => {
 
   it('learns of a download or a share, for the rating ask', () => {
     mount(stateWith([box('a', 0)]));
-    expect(latest.downloaded).toBe(false);
+    expect(latest.askRating).toBe(false);
     act(() => recordAction('download'));
-    expect(latest.downloaded).toBe(true);
+    expect(latest.askRating).toBe(true);
   });
 
   describe('Save to Drive', () => {

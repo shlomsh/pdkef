@@ -403,5 +403,5 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   /** PDK-179: Fix it's own export: made and checked like any other, delivered by the export that was held. */
   const makeChecked = (overrides: ExportOverrides, heldAs: HeldAction) => exportRedacted('handoff', overrides, heldAs);
 
-  return { checkGate, answerHold, makeChecked, ...picturesAnswers(state.finish.picturesOffer, dispatch, exportRedacted), canSharePdf, shareReady, handoffBusy, handleSavePdf, progress, handleDownloadPdf, handleSharePdf, requestHandoff, buildForDrive, outputFileName, identityRename, picture };
+  return { checkGate, answerHold, sentAnyway: downloadedAnyway !== null, makeChecked, ...picturesAnswers(state.finish.picturesOffer, dispatch, exportRedacted), canSharePdf, shareReady, handoffBusy, handleSavePdf, progress, handleDownloadPdf, handleSharePdf, requestHandoff, buildForDrive, outputFileName, identityRename, picture };
 }

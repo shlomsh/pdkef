@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkResult } from './checkResult.ts';
+import { checkResult, leftToTell } from './checkResult.ts';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { buildPageText } from './find/pageText.ts';
@@ -72,5 +72,19 @@ describe('checkResult (PDK-185: the one line the Saved message says about the ch
 
   it('is about what the person covered and deleted, so their own searches in the check do not change it', () => {
     expect(checkResult(done([row('Haifa')], {}, [row('the', [inText(1)])]), 0, t)).toEqual({ kind: 'clear', text: t.check.allClear });
+  });
+});
+
+describe('leftToTell (PDK-186: whether the Saved message says something nobody has asked the person about)', () => {
+  const clear = { kind: 'clear', text: '' } as const;
+  it('is so for a word still in sight elsewhere, a thing to look at, and a copy that went out unchecked', () => {
+    expect(leftToTell({ result: clear, repeats: true, sentAnyway: false })).toBe(true);
+    expect(leftToTell({ result: { kind: 'look', text: '' }, repeats: false, sentAnyway: false })).toBe(true);
+    expect(leftToTell({ result: { kind: 'unchecked', text: '' }, repeats: false, sentAnyway: false })).toBe(true);
+  });
+  it('is not for a copy with nothing found, a picture, which has no check, or one sent with "Download anyway"', () => {
+    expect(leftToTell({ result: clear, repeats: false, sentAnyway: false })).toBe(false);
+    expect(leftToTell({ result: null, repeats: false, sentAnyway: false })).toBe(false);
+    expect(leftToTell({ result: { kind: 'look', text: '' }, repeats: false, sentAnyway: true })).toBe(false);
   });
 });
