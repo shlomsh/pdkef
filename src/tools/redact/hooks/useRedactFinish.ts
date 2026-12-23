@@ -1,4 +1,4 @@
-import { useMemo } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { useSaveToDrive } from '#shell/pageWorkspace/useSaveToDrive.ts';
 import { useDownloaded } from '#shell/RatingPrompt.tsx';
 import { finishPhaseOf, type RedactState } from '../state/redactState.ts';
@@ -19,12 +19,10 @@ type StaticFinishFacts = Omit<FinishFacts, 'progress'>;
  * already exists. A page with any box is saved as a picture; a page with only
  * deletions keeps its text (applyPageEdits.js).
  */
-export default function useRedactFinish({ state, handleDownloadPdf, buildForDrive, outputFileName, sentAnyway, repeats, savedCheck, setAnnouncement }: {
+export default function useRedactFinish({ state, handleDownloadPdf, buildForDrive, outputFileName, repeats, savedCheck, setAnnouncement }: {
   state: RedactState;
   outputFileName: string;
   handleDownloadPdf: () => void;
-  /** The saved copy is one the person let go with "Download anyway". */
-  sentAnyway: boolean;
   repeats: RedactDetails['repeats'];
   savedCheck: Pick<RedactDetails['savedCheck'], 'state' | 'detailsSurvived'>;
   setAnnouncement: (message: string) => void;
@@ -58,9 +56,12 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
     finishStrip.startToolbarSave();
     handleDownloadPdf();
   };
-  // PDK-186: "How did it go?" opens over the page, so it waits while the message has something left to say.
-  const telling = showStrip && leftToTell({ result, repeats: repeats !== null, sentAnyway });
-  const askRating = useDownloaded() && !telling;
+  // PDK-186: "How did it go?" opens over the page, so it waits while the message has something left to say. An edit
+  // closes the message too, but then the person is acting on it: what comes next is the word of the next saved copy.
+  const telling = showStrip && leftToTell(savedCheck.state, survived);
+  const [unread, setUnread] = useState(false);
+  useEffect(() => { if (saved) setUnread(telling); }, [saved, telling]);
+  const askRating = useDownloaded() && !unread;
   const drive = useSaveToDrive({ tool: 'redact', build: buildForDrive, generation: state.edits.documentRevision, ready: elements.length > 0 && finishPhase !== 'exporting' && finishPhase !== 'checking' && finishPhase !== 'held' });
 
   return {

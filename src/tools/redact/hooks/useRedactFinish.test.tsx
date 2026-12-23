@@ -59,7 +59,7 @@ describe('useRedactFinish', () => {
   function mount(state: RedactState, outputFileName = 'redacted_doc.pdf', first: Found = {}) {
     function Probe({ current, found: { check = { status: 'idle' }, repeats = null } }: { current: RedactState; found: Found }) {
       latest = useRedactFinish({
-        state: current, handleDownloadPdf, buildForDrive, outputFileName, sentAnyway: false, repeats,
+        state: current, handleDownloadPdf, buildForDrive, outputFileName, repeats,
         savedCheck: { state: check, detailsSurvived: [] }, setAnnouncement: (message) => { said.push(message); },
       });
       return null;
@@ -188,6 +188,31 @@ describe('useRedactFinish', () => {
       expect(latest.result).toBeNull();
       show(stateWith([element], saved), { check: checked([inTitle]) });
       expect(latest.result).toEqual({ kind: 'look', text: '1 thing to look at' });
+    });
+
+    it('lets the rating question wait through what the person does about it, until a copy has nothing to say or the message is closed (PDK-186)', () => {
+      const inSight: Finding = { kind: 'in-text', pageIndex: 1 };
+      const other = [element, box('b', 1)];
+      const afterMessage = () => {
+        const show = mount(stateWith([element], exporting));
+        act(() => { latest.handleToolbarDownload(); recordAction('download'); });
+        show(stateWith([element], delivered), { check: checked([inSight]), repeats });
+        expect(latest.showStrip).toBe(true);
+        expect(latest.askRating).toBe(false);
+        return show;
+      };
+      const show = afterMessage();
+      // A second box, the copy with it being made, and that copy held: the message is gone, what it said is not done with.
+      for (const doing of [(state: RedactState) => state, exporting, (state: RedactState): RedactState => ({ ...saved(state), finish: { ...saved(state).finish, held: 'download' } })]) {
+        show(stateWith(other, doing));
+        expect(latest.askRating).toBe(false);
+      }
+      show(stateWith(other, delivered), { check: checked([]) });
+      expect(latest.askRating).toBe(true);
+
+      afterMessage();
+      act(() => latest.closeStrip());
+      expect(latest.askRating).toBe(true);
     });
 
     it('says it once for each saved copy, after what the save said', () => {

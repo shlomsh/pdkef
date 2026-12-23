@@ -76,15 +76,16 @@ describe('checkResult (PDK-185: the one line the Saved message says about the ch
 });
 
 describe('leftToTell (PDK-186: whether the Saved message says something nobody has asked the person about)', () => {
-  const clear = { kind: 'clear', text: '' } as const;
-  it('is so for a word still in sight elsewhere, a thing to look at, and a copy that went out unchecked', () => {
-    expect(leftToTell({ result: clear, repeats: true, sentAnyway: false })).toBe(true);
-    expect(leftToTell({ result: { kind: 'look', text: '' }, repeats: false, sentAnyway: false })).toBe(true);
-    expect(leftToTell({ result: { kind: 'unchecked', text: '' }, repeats: false, sentAnyway: false })).toBe(true);
+  const beside: Finding = { kind: 'visible-in-picture', pageIndex: 0 } as Finding;
+  it('is so for a word still in sight, and for a copy that went out unchecked', () => {
+    expect(leftToTell(done([row('Haifa', [inText(1)])]), 0)).toBe(true);
+    expect(leftToTell(done([row('Haifa', [beside])]), 0)).toBe(true);
+    for (const status of ['checking', 'failed', 'updated'] as const) expect(leftToTell({ status }, 0)).toBe(true);
   });
-  it('is not for a copy with nothing found, a picture, which has no check, or one sent with "Download anyway"', () => {
-    expect(leftToTell({ result: clear, repeats: false, sentAnyway: false })).toBe(false);
-    expect(leftToTell({ result: null, repeats: false, sentAnyway: false })).toBe(false);
-    expect(leftToTell({ result: { kind: 'look', text: '' }, repeats: false, sentAnyway: true })).toBe(false);
+  it('is not for a copy with nothing found, a picture, which has no check, or one the check held until the person sent it anyway', () => {
+    expect(leftToTell(done([row('Haifa')]), 0)).toBe(false);
+    expect(leftToTell({ status: 'idle' }, 0)).toBe(false);
+    expect(leftToTell(done([row('Haifa', [inTitle, inText(1)])]), 0)).toBe(false);
+    expect(leftToTell(done([row('Haifa', [inText(1)])]), 1)).toBe(false);
   });
 });

@@ -7,7 +7,7 @@ import type { SavedFileCheckState } from '../hooks/useSavedFileCheck.ts';
 import { englishRedactMessages, type RedactMessages } from '../messages.ts';
 import { structureNotes } from './check/checkCopy.ts';
 import { outcomeView } from './check/checkView.ts';
-import { toldFindings } from './checkHold.ts';
+import { holdReasons, toldFindings } from './checkHold.ts';
 
 export interface CheckResult {
   /** look: something is listed in the check that nothing else in the message tells. unchecked: the check did not get to say. clear: it found nothing. */
@@ -33,7 +33,12 @@ export function checkResult(state: SavedFileCheckState, detailsSurvived: number,
   return nothingFound === null ? null : { kind: 'clear', text: nothingFound };
 }
 
-/** Whether the Saved message says something about this copy that the person has not been asked about: "Download anyway" was their answer. */
-export function leftToTell({ result, repeats, sentAnyway }: { result: CheckResult | null; repeats: boolean; sentAnyway: boolean }): boolean {
-  return !sentAnyway && (repeats || (result !== null && result.kind !== 'clear'));
+/**
+ * Whether the Saved message says something about this copy that the person has not been asked about. A copy with a
+ * reason to hold it went out only because they were asked, and chose "Download anyway" or "Share anyway".
+ */
+export function leftToTell(state: SavedFileCheckState, detailsSurvived: number): boolean {
+  if (state.status !== 'done') return state.status !== 'idle';
+  if (holdReasons(state.outcome, detailsSurvived).length > 0) return false;
+  return state.outcome.results.some(({ findings }) => findings.length > 0);
 }

@@ -83,7 +83,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
     state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, handleSavePdf: exp.handleSavePdf,
     checkGate: exp.checkGate, makeChecked: exp.makeChecked,
   });
-  const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, sentAnyway: exp.sentAnyway, repeats: details.repeats, savedCheck: details.savedCheck, setAnnouncement });
+  const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, repeats: details.repeats, savedCheck: details.savedCheck, setAnnouncement });
   // SEO-46's ask, mounted once, last in the bottom row: it opens as a dialog over the page wherever the person is,
   // and the message under the toolbar can come and go without taking it along (PDK-185).
   const rating = <RatingPrompt tool="redact" downloaded={finish.askRating} messages={shell} />;
