@@ -23,9 +23,16 @@ describe('summarize', () => {
     expect(summarize({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 9 })).toBeNull();
     expect(summarize({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 10 })).toEqual({ average: 5, count: 10 });
   });
-  it('rounds the average to two decimals', () => {
+  it('cuts the average to two decimals, down, so it is never overstated', () => {
+    expect(summarize({ 1: 0, 2: 0, 3: 0, 4: 1, 5: 207 })).toEqual({ average: 4.99, count: 208 });
     expect(summarize({ 1: 0, 2: 0, 3: 0, 4: 1, 5: 21 }, 1)).toEqual({ average: 4.95, count: 22 });
-    expect(summarize({ 1: 1, 2: 0, 3: 0, 4: 0, 5: 2 }, 1)).toEqual({ average: 3.67, count: 3 });
+    expect(summarize({ 1: 1, 2: 0, 3: 0, 4: 0, 5: 2 }, 1)).toEqual({ average: 3.66, count: 3 });
+  });
+  it('keeps an exact two-decimal average exact, and a true five a five', () => {
+    // 4.6 and 4.35 are not exact in floating point: cutting must not lose a hundredth.
+    expect(summarize({ 1: 0, 2: 0, 3: 0, 4: 2, 5: 3 }, 1)?.average).toBe(4.6);
+    expect(summarize({ 1: 0, 2: 0, 3: 0, 4: 13, 5: 7 }, 1)?.average).toBe(4.35);
+    expect(summarize({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 208 })?.average).toBe(5);
   });
   it('never reports an empty tool', () => {
     expect(summarize({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, 0)).toBeNull();

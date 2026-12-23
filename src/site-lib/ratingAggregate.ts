@@ -22,7 +22,7 @@ interface AppRating extends RatingSummary {
 type StarCounts = Record<1 | 2 | 3 | 4 | 5, number>;
 
 /**
- * Average to two decimals and the vote count, or null under `min` votes.
+ * Average cut (not rounded) to two decimals, so it is never overstated, and the vote count; null under `min` votes.
  * @testSeam
  */
 export function summarize(counts: StarCounts, min: number = RATING_MIN_VOTES): RatingSummary | null {
@@ -34,7 +34,8 @@ export function summarize(counts: StarCounts, min: number = RATING_MIN_VOTES): R
     sum += n * s;
   }
   if (count < min || count === 0) return null;
-  return { average: Math.round((sum / count) * 100) / 100, count };
+  // Whole hundredths first: `sum * 100` is an integer, so the division cannot lose one to floating point.
+  return { average: Math.floor((sum * 100) / count) / 100, count };
 }
 
 const emptyCounts = (): StarCounts => ({ 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 });
