@@ -1,5 +1,6 @@
 // PDK-220: a phone held sideways. The page runs to the glass on both sides (viewport-fit=cover), so the camera
-// covers whatever sits in the side safe area. Only a real engine lays out env(safe-area-inset-*).
+// covers whatever sits in the side safe area. Only a real engine lays out env(safe-area-inset-*), and only a
+// touch screen keeps :hover after a tap.
 import { test, expect } from '@playwright/test';
 import { waitForIsland } from './support/tool.js';
 
@@ -83,3 +84,29 @@ for (const side of ['left', 'right']) {
     expect.soft(await gapsToGlass(page, redactBars)).toEqual(atTheGlass(redactBars));
   });
 }
+
+test('a tap leaves no hover look on the picker, a saved file or a practice document', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    localStorage.setItem('pdf-toolkit:workspace:recent-files', JSON.stringify([{ id: 'sha256:saved', tool: 'merge', fileName: 'saved', savedAt: Date.now() }]));
+    // The look is the subject: the press itself opens nothing.
+    addEventListener('click', (event) => { event.preventDefault(); event.stopImmediatePropagation(); }, true);
+  });
+  await page.goto('/');
+  await waitForIsland(page);
+  const look = (tile) => tile.evaluate((el) => [el, ...el.querySelectorAll('*')].map((part) => {
+    const { backgroundColor, backgroundImage, borderColor, transform } = getComputedStyle(part);
+    return { backgroundColor, backgroundImage, borderColor, transform };
+  }));
+  for (const tile of [
+    page.getByRole('button', { name: /Choose files/ }).first(),
+    page.locator('#home-files li').getByRole('button', { name: /saved/ }).first(),
+    page.getByRole('button', { name: /practice form/ }),
+  ]) {
+    await tile.scrollIntoViewIfNeeded();
+    const rest = await look(tile);
+    await tile.tap();
+    expect.soft(await tile.evaluate((el) => el.matches(':hover'))).toBe(true);
+    expect.soft(await look(tile)).toEqual(rest);
+  }
+});

@@ -42,14 +42,16 @@
   pointer-events: none;
 }
 .launcher > .tile > * { position: relative; z-index: 1; }
-.launcher > .tile:hover,
-.launcher > .tile:focus-visible {
-  border-color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-paper));
-  box-shadow: inset 0 1px 0 var(--color-surface), 0 10px 18px -10px var(--color-primary-ring);
-  transform: translateY(-1px);
+/* Only for a pointer that hovers: a phone keeps :hover after a tap, and the button would stay lit. */
+@media (hover: hover) {
+  .launcher > .tile:hover {
+    border-color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 8%, var(--color-paper));
+    box-shadow: inset 0 1px 0 var(--color-surface), 0 10px 18px -10px var(--color-primary-ring);
+    transform: translateY(-1px);
+  }
 }
-.launcher > .tile:focus-visible { outline: none; box-shadow: var(--shadow-focus), inset 0 1px 0 var(--color-surface), 0 10px 18px -10px var(--color-primary-ring); }
+.launcher > .tile:focus-visible { outline: none; border-color: var(--color-primary); background: color-mix(in srgb, var(--color-primary) 8%, var(--color-paper)); transform: translateY(-1px); box-shadow: var(--shadow-focus), inset 0 1px 0 var(--color-surface), 0 10px 18px -10px var(--color-primary-ring); }
 /* The closing call to action is two affordances of equal weight, side by
    side: a document you can open, and a place to drop your own. It used to be
    a heading, a sentence explaining the two options, a 230px dropzone and a

@@ -48,9 +48,11 @@
 /* match-parent: an English name lines up with a Hebrew caption's edge, not its own. */
 .pocket strong { font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; text-align: match-parent; }
 .pocket span { font-size: 0.78rem; color: var(--color-muted); text-wrap: balance; }
-.folder:hover, .folder:focus-visible { border-color: var(--color-primary); }
+@media (hover: hover) { .folder:hover { border-color: var(--color-primary); } }
+.folder:focus-visible { border-color: var(--color-primary); }
 .folder:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
-.folder:hover .preview, .folder:focus-visible .preview { transform: translateY(-6px); }
+@media (hover: hover) { .folder:hover .preview { transform: translateY(-6px); } }
+.folder:focus-visible .preview { transform: translateY(-6px); }
 .folder:disabled { cursor: wait; opacity: 0.72; }
 /* The home page's slim row: the whole sheet as a small thumbnail at the start, its name beside it. Its
    height is its text's, so larger text is never cut. `:where` keeps these as weak as the rules above. */
@@ -61,7 +63,8 @@
 :where(.slim) .pocket strong { font-size: 0.88rem; }
 /* The start edge of the row, in Hebrew too: Chromium drops the match-parent above. */
 :where(.slim) .pocket > * { justify-self: start; }
-:where(.slim) .folder:hover .preview, :where(.slim) .folder:focus-visible .preview { transform: translateY(-2px); }
+@media (hover: hover) { :where(.slim) .folder:hover .preview { transform: translateY(-2px); } }
+:where(.slim) .folder:focus-visible .preview { transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) {
   .preview { transition: none; }
   .folder:hover .preview, .folder:focus-visible .preview { transform: none; }
