@@ -279,6 +279,8 @@
   background: var(--color-surface);
   border-radius: 28px;
   overflow: hidden;
+  /* Not a scroller: in Hebrew a screen sliding in from the left would widen one, which counts as a layout shift. */
+  overflow: clip;
   display: flex;
   flex-direction: column;
 }

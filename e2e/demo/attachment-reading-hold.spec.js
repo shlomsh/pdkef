@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { stageLocator, scrollStory } from './heroDemoHelpers.js';
+import { TRACKS, stageLocator, scrollStory } from './heroDemoHelpers.js';
 
 // The incoming chat is the story's handoff: it needs to remain readable
 // after the message animation completes, before the attachment opens into
@@ -50,4 +50,21 @@ test('screens slide over each other, never showing through', async ({ page }) =>
   // Halfway up with the share sheet.
   await scrollStory(page, 'sign', 0.843);
   await expect(form).toHaveCSS('opacity', '1');
+});
+
+// In Hebrew a screen slides in from the left, which made its clipping box a wider scroller: Chromium counted
+// 0.26 and 0.12 of layout shift, though nothing a person sees had jumped.
+test('the Hebrew story scrolls without a layout shift', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    window.__shift = 0;
+    new PerformanceObserver((list) => { for (const entry of list.getEntries()) window.__shift += entry.value; })
+      .observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.goto('/he/');
+  for (const story of TRACKS) {
+    await expect.poll(() => stageLocator(page, story).evaluate((el) => el.style.getPropertyValue('--p-track'))).not.toBe('');
+    for (let progress = 0; progress <= 1; progress += 0.04) await scrollStory(page, story, progress);
+  }
+  expect(await page.evaluate(() => window.__shift)).toBeLessThan(0.05);
 });
