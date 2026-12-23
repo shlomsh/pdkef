@@ -22,8 +22,9 @@ const letter = await open([
   { lines: [HEAD, 'For Dana Example only'] },
 ]);
 const plain = await open([{ lines: ['Dana Example'] }, { lines: ['Nothing here'] }]);
+const twice = await open([{ lines: ['Dana Example', 'Room 4', 'Dana Example'] }, { lines: ['For Dana Example only'] }]);
 const tinted = await open([{ lines: ['Dana Example'], paper: [1, 1, 0] }, { lines: ['', 'Dana Example'] }]);
-afterAll(() => Promise.all([letter, plain, tinted].map(({ task }) => task.destroy())));
+afterAll(() => Promise.all([letter, plain, twice, tinted].map(({ task }) => task.destroy())));
 
 describe('PDK-227: the note about the same words elsewhere', () => {
   let m: MountedRedactEditor;
@@ -167,6 +168,28 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     expect(words()).toBe('1 of 3, covered');
   });
 
+  it('does not say all are covered while the end of the first name sticks out of its box, and covers it on the way', async () => {
+    mount();
+    // From "Patient:" to the middle of "Example".
+    act(() => { m.editor().editing.commitDrawn(0, 'blackout', boxAroundLine(1, 47)); });
+    await vi.waitFor(async () => { await act(async () => {}); expect(m.editor().findKit.find.pages).not.toBeNull(); });
+    press('coverAll');
+    expect(words()).toBe('2 of 3 covered');
+    expect(markedOn()).toEqual([0]);
+    press('cover');
+    expect(words()).toBe('All 3 covered');
+    expect(boxes()).toHaveLength(4);
+  });
+
+  it('stays at the same stop when its box is moved to the same words lower down: the page does not travel after a drag', async () => {
+    mount(twice);
+    await drawAndRead('blackout', 0);
+    const { stop } = m.editor().places!;
+    act(() => m.editor().editing.updateElement(boxes()[0]!.id, { top: boxAroundLine(2, 62).top }));
+    expect(words()).toBe('Also in 2 other places');
+    expect(m.editor().places!.stop).toBe(stop);
+  });
+
   it('a skipped place is left as it is, and counted', async () => {
     mount();
     await drawAndRead();
@@ -216,6 +239,10 @@ describe('PDK-227: the note about the same words elsewhere', () => {
   it.each([
     ['moving the box off the words', () => m.editor().editing.updateElement(boxes()[0]!.id, { top: 90 })],
     ['selecting a box that is not the one it is at', () => m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id })],
+    ['selecting a painted stroke', () => {
+      m.editor().editing.addStroke({ id: 'painted', type: 'blurStroke', pageIndex: 0, left: 5, top: 80, width: 20, height: 5, strength: 0.3, sizePt: 4, points: [[5, 80], [25, 85]] });
+      m.dispatch({ type: 'BOX_SELECTED', id: 'painted' });
+    }],
   ])('ends on the way round with %s, and the box has all its controls', async (_what, next) => {
     mount();
     await drawAndRead();

@@ -11,11 +11,11 @@ const places = (others: number[], ownPage = 0) => [
 type PlacesNoteInput = Parameters<typeof placesNoteView>[0];
 interface Case extends Partial<Omit<PlacesNoteInput, 'walk'>> { places: PlacesNoteInput['places']; walk?: Partial<PlacesNoteInput['walk']> }
 const view = ({ walk = {}, ...input }: Case) => placesNoteView(
-  { ownId: 'own', coveredIds: new Set(), everyPage: false, canUndo: false, ...input, walk: { markId: 'mark', currentId: null, skipped: [], checking: false, ...walk } },
+  { ownId: 'own', coveredIds: new Set(['own']), everyPage: false, canUndo: false, ...input, walk: { markId: 'mark', currentId: null, skipped: [], checking: false, ...walk } },
   englishRedactMessages,
 );
 const at = (currentId: string, others: number[], covered: string[] = [], more: Partial<Case> = {}) => (
-  view({ places: places(others), coveredIds: new Set(covered), ...more, walk: { currentId, ...more.walk } })
+  view({ places: places(others), coveredIds: new Set(['own', ...covered]), ...more, walk: { currentId, ...more.walk } })
 );
 
 const show = { id: 'show', label: 'Show me', primary: true };
@@ -24,7 +24,7 @@ const peek = { id: 'peek', label: 'Peek' };
 describe('placesNoteView, the note', () => {
   it('says nothing when nothing is open, even for words on every page', () => {
     expect(view({ places: places([]) })).toBeNull();
-    expect(view({ places: places([1]), coveredIds: new Set(['p1']), everyPage: true })).toBeNull();
+    expect(view({ places: places([1]), coveredIds: new Set(['own', 'p1']), everyPage: true })).toBeNull();
   });
 
   it('offers to cover them all in one spot when the words are on every page', () => {
@@ -63,7 +63,7 @@ describe('placesNoteView, the note', () => {
   });
 
   it('counts only the open places', () => {
-    expect(view({ places: places([1, 2]), coveredIds: new Set(['p1']) })!.text).toBe('Also on page 3');
+    expect(view({ places: places([1, 2]), coveredIds: new Set(['own', 'p1']) })!.text).toBe('Also on page 3');
   });
 });
 
@@ -126,5 +126,19 @@ describe('placesNoteView, going through them', () => {
 
   it('offers to cover a skipped place met again', () => {
     expect(at('p2', [1, 2], ['p1'], { walk: { checking: true } })!.actions.map((a) => a.id)).toEqual(['cover', 'skip']);
+  });
+
+  describe('when the drawn box leaves part of its own words showing', () => {
+    const others = new Set(['p1', 'p2']);
+
+    it('never says all are covered, and offers to cover those too', () => {
+      expect(at('p2', [1, 2], [], { coveredIds: others })).toMatchObject({ text: '2 of 3 covered', actions: [{ id: 'back' }, peek] });
+      expect(at('own', [1, 2], [], { coveredIds: others })).toEqual({ text: '2 of 3 covered', actions: [{ id: 'cover', label: 'Cover', primary: true }] });
+      expect(at('own', [1, 2], [], { coveredIds: others, walk: { checking: true } })).toMatchObject({ text: '1 of 3', actions: [{ id: 'cover' }, { id: 'skip' }] });
+    });
+
+    it('does not repeat that box on every page', () => {
+      expect(view({ places: places([1, 2]), everyPage: true, coveredIds: new Set() })!.actions.map((a) => a.id)).toEqual(['show', 'coverAll']);
+    });
   });
 });

@@ -89,8 +89,8 @@ export default function usePlaces({ state, dispatch, setAnnouncement, editing, f
 
   const here = walk?.currentId ?? found?.ownId;
   const place = found?.places.find(({ id }) => id === here);
-  const selected = elements.filter(isBox).find((el) => el.id === state.selection.selectedBoxId);
-  const isHere = (box: RedactBoxElement) => (
+  const selected = elements.find((el) => el.id === state.selection.selectedBoxId);
+  const isHere = (box: RedactElement) => isBox(box) && (
     (box === mark && here === found?.ownId) || (box.pageIndex === place?.pageIndex && place.boxes.some((part) => overlaps(part, box)))
   );
   // Find is the other way to do the same thing; with it open there is one list of matches, not two. The box can also have
@@ -142,8 +142,9 @@ export default function usePlaces({ state, dispatch, setAnnouncement, editing, f
   return {
     ...view,
     anchor: here === found.ownId ? mark : anchorOf(place, boxes),
-    marked: here === found.ownId || coveredIds.has(here) ? null : place,
-    stop: here,
+    marked: walked.walk.currentId === null || coveredIds.has(here) ? null : place,
+    // The drawn box's own stop, whichever words it is moved over.
+    stop: here === found.ownId ? mark.id : here,
     run,
   };
 }

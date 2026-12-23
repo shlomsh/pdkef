@@ -130,8 +130,9 @@ function bringWords(el: HTMLElement, page: HTMLElement, lastBottom: number | nul
  * the note, so the buttons stay by the pointer. On touch it is docked to the bottom of the screen (PlacesNote.module.css)
  * and only the document moves. Written straight to the DOM, like every other moving thing in the editor.
  */
-export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pageIndex: number) => HTMLElement | null, docked: boolean) {
+export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pageIndex: number) => HTMLElement | null, dock: HTMLElement | null) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const docked = dock !== null;
   const last = useRef<{ stop: string; anchor: Anchor } | null>(null);
   const travelled = useRef(false);
   const stopMoving = useRef(() => {});
@@ -179,7 +180,8 @@ export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pa
     const watched = docked ? ref.current : ref.current?.offsetParent;
     if (watched) resized.observe(watched);
     return () => { resized.disconnect(); stopMoving.current(); };
-  }, [docked]);
+    // In and out of full screen the dock is another element, and the bar in it a new one.
+  }, [dock]);
   useVisualViewportScale(() => rehang.current());
 
   return ref;

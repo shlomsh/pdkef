@@ -34,12 +34,12 @@ export interface WalkedPlaces {
   /** Every place in page then reading order, the drawn box's own included. */
   places: readonly { id: string; pageIndex: number }[];
   ownId: string;
-  /** The places a box hides. The own place counts as covered, listed or not. */
+  /** The places a box hides. The own place is one only when the drawn box hides all of its words. */
   coveredIds: ReadonlySet<string>;
   walk: PlacesWalk;
 }
 
-/** The places still to decide on. */
+/** The places still to decide on: never the own one, which the person has already dealt with. */
 export function waitingPlaces({ places, ownId, coveredIds, walk }: WalkedPlaces) {
   return places.filter(({ id }) => id !== ownId && !coveredIds.has(id) && !walk.skipped.includes(id));
 }

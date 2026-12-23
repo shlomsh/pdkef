@@ -22,7 +22,8 @@ function offer(input: PlacesNoteInput, messages: RedactMessages): PlacesNoteView
   const m = messages.places;
   const open = waitingPlaces(input);
   if (open.length === 0) return null;
-  if (input.everyPage) {
+  // A repeat copies the box as it is, so only one that hides its own words.
+  if (input.everyPage && input.coveredIds.has(input.ownId)) {
     return { text: m.everyPage, actions: [{ id: 'repeat', label: m.coverThemAll, primary: true }, { id: 'show', label: m.showMe }] };
   }
   const cover = open.length === 1 ? m.coverIt : open.length === 2 ? m.coverBoth : formatMessage(m.coverAll, { count: open.length });
@@ -47,27 +48,29 @@ function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessage
   const m = messages.places;
   const index = places.findIndex((place) => place.id === currentId);
   if (index < 0) return null;
-  const hidden = (id: string) => id === ownId || coveredIds.has(id);
   const waiting = waitingPlaces(input);
   const total = places.length;
   const next: NoteAction = { id: 'next', label: m.next, primary: true };
-  const here: NoteAction[] = hidden(currentId)
+  const cover: NoteAction = { id: 'cover', label: m.cover, primary: true };
+  const here: NoteAction[] = coveredIds.has(currentId)
     ? [{ id: 'peek', label: messages.peek }, ...(canUndo ? [{ id: 'undo' as const, label: m.undo }] : [])]
     : [];
 
   if (waiting.length === 0 && !walk.checking) {
-    const covered = places.filter(({ id }) => hidden(id)).length;
+    const covered = places.filter(({ id }) => coveredIds.has(id)).length;
     const ownPage = places.find((place) => place.id === ownId)?.pageIndex ?? 0;
+    const onward: NoteAction = currentId !== ownId ? { id: 'back', label: formatMessage(m.backToPage, { page: ownPage + 1 }), primary: true }
+      : coveredIds.has(ownId) ? next : cover;
     return {
       text: covered < total ? formatMessage(m.someCovered, { n: covered, total }) : total === 2 ? m.bothCovered : formatMessage(m.allCovered, { total }),
-      actions: [currentId === ownId ? next : { id: 'back', label: formatMessage(m.backToPage, { page: ownPage + 1 }), primary: true }, ...here],
+      actions: [onward, ...here],
     };
   }
-  if (hidden(currentId)) return { text: formatMessage(m.positionCovered, { n: index + 1, total }), actions: [next, ...here] };
+  if (coveredIds.has(currentId)) return { text: formatMessage(m.positionCovered, { n: index + 1, total }), actions: [next, ...here] };
   return {
     text: formatMessage(m.position, { n: index + 1, total }),
     actions: [
-      { id: 'cover', label: m.cover, primary: true },
+      cover,
       { id: 'skip', label: m.skip },
       ...(waiting.length > 1 ? [{ id: 'coverAll' as const, label: formatMessage(m.coverAll, { count: waiting.length }) }] : []),
     ],

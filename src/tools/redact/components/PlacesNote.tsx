@@ -22,9 +22,9 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
   controlsRef: (slot: HTMLElement | null) => void;
 }) {
   const t = useRedactMessages();
-  const docked = useCoarsePointer();
   const host = useOverlayHost();
-  const ref = useNoteTravel(note, getPageWrapper, docked);
+  const dock = useCoarsePointer() ? host : null;
+  const ref = useNoteTravel(note, getPageWrapper, dock);
 
   // A pressed button is often gone from the next set; the keyboard carries on from the new first one.
   const pressed = useRef(false);
@@ -35,13 +35,13 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
   }, [note.text, note.stop]);
 
   const bar = (
-    <div ref={ref} className={docked ? `${styles.note} ${styles.docked}` : styles.note} role="group" aria-label={t.places.groupLabel} data-redact-places data-editor-actions
+    <div ref={ref} className={dock ? `${styles.note} ${styles.docked}` : styles.note} role="group" aria-label={t.places.groupLabel} data-redact-places data-editor-actions
       // Held down, Enter would press the button that takes the pressed one's place, and the next, to the end.
       onKeyDown={(e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); }}
     >
       <div className={styles.head}>
         <span className={styles.text}>{note.text}</span>
-        {docked && <div ref={controlsRef} />}
+        {dock && <div ref={controlsRef} />}
       </div>
       <span className={styles.actions}>
         {note.actions.map(({ id, label, primary }) => (id === 'peek' ? (
@@ -66,7 +66,7 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
       </span>
     </div>
   );
-  return docked ? createPortal(bar, host) : bar;
+  return dock ? createPortal(bar, dock) : bar;
 }
 
 /** The words the note is asking about, marked on their page until a box hides them. */
