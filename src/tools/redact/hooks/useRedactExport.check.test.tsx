@@ -3,7 +3,7 @@
 import { render } from 'preact';
 import { useReducer } from 'preact/hooks';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import useRedactExport from './useRedactExport.ts';
 import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
@@ -120,6 +120,7 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
 
   it('the check\'s own time goes with its result, and the wait on a hold is not in the download\'s (PDK-226)', async () => {
     const beacons = installBeaconRecorder();
+    onTestFinished(() => { vi.useRealTimers(); setReportingEnabledForTests(false); beacons.restore(); });
     setReportingEnabledForTests(true);
     vi.useFakeTimers({ toFake: ['performance'] });
     const bands = () => vi.mocked(sendToSink).mock.calls.map(([event]) => event as { name: string; properties: Record<string, unknown> })
@@ -133,9 +134,6 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await act(async () => { api.answerHold({ kind: 'anyway' }); });
     await until(() => clicks.length === 1);
     expect(bands()).toEqual([['tool_check_result', 'le2.5s'], ['tool_result_ready', 'le2.5s']]);
-    vi.useRealTimers();
-    setReportingEnabledForTests(false);
-    beacons.restore();
   });
 
   it('a check that could not run never blocks the download', async () => {
