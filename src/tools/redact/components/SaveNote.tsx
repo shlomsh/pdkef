@@ -16,21 +16,23 @@ export default function SaveNote({ ask: { text, at, help, anyway, close } }: { a
   const t = useRedactMessages();
   const host = useOverlayHost();
   const dock = useCoarsePointer() ? host : null;
-  // Closed, the keyboard is back at the Download it came from.
   const opener = useRef(document.activeElement);
+  /** Answered, the keyboard is back at the button it came from; Drive's is in a menu that has closed by then. */
+  const answer = (press: () => void) => () => {
+    press();
+    const back = opener.current?.isConnected ? opener.current : document.querySelector('[data-drive-arrow]');
+    if (back instanceof HTMLElement) back.focus({ preventScroll: true });
+  };
   const note = (
     <div className={`${noteStyles.note} ${dock ? noteStyles.docked : at === 'toolbar' ? styles.toolbar : styles.page}`} role="group" aria-label={text} data-redact-save-ask={at}>
       <div className={noteStyles.head}><span className={noteStyles.text}>{text}</span></div>
       <span className={noteStyles.actions}>
-        {help && <button type="button" className={`${noteStyles.action} ${noteStyles.primary}`} onClick={help.press} data-redact-ask="help">{help.label}</button>}
-        <button type="button" className={noteStyles.action} onClick={anyway.press} data-redact-ask="anyway">{anyway.label}</button>
+        {help && <button type="button" className={`${noteStyles.action} ${noteStyles.primary}`} onClick={answer(help.press)} data-redact-ask="help">{help.label}</button>}
+        <button type="button" className={noteStyles.action} onClick={answer(anyway.press)} data-redact-ask="anyway">{anyway.label}</button>
       </span>
       <button
         type="button" className={noteStyles.close} title={t.places.close} aria-label={t.places.close} data-redact-ask="close"
-        onClick={() => {
-          close();
-          if (opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true });
-        }}
+        onClick={answer(close)}
       >
         <X size={16} aria-hidden="true" />
       </button>

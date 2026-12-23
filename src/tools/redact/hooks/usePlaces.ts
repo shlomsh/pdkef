@@ -4,7 +4,7 @@ import { overlaps } from '../lib/find/otherPlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import { placesNoteView, type PlacesAction, type PlacesNoteView } from '../lib/placesNote.ts';
 import { isSettled, nextStop, waitingPlaces, type WalkedPlaces } from '../lib/placesWalk.ts';
-import { isBox, type RedactElement } from '../lib/redactElements.ts';
+import { isCover, type RedactElement } from '../lib/redactElements.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { MAX_PAGES } from '../lib/find/picturePlaces.ts';
@@ -82,7 +82,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
   const here = walk?.currentId ?? found?.ownId;
   const place = found?.places.find(({ id }) => id === here);
   const selected = elements.find((el) => el.id === state.selection.selectedBoxId);
-  const isHere = (box: RedactElement) => isBox(box) && (
+  const isHere = (box: RedactElement) => isCover(box) && (
     (box === mark && here === found?.ownId) || (box.pageIndex === place?.pageIndex && place.boxes.some((part) => overlaps(part, box)))
   );
   // Find is the other way to do the same thing; with it open there is one list of matches, not two. The box can also have
@@ -94,7 +94,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
   const settled = walked !== null && isSettled(walked);
   useEffect(() => {
     // Nothing to say about the last box, but one was selected while its page was being read.
-    if (over && !find.open && selected && selected !== mark && isBox(selected)) dispatch({ type: 'PLACES_RESUMED', markId: selected.id });
+    if (over && !find.open && selected && selected !== mark && isCover(selected)) dispatch({ type: 'PLACES_RESUMED', markId: selected.id });
     else if (over) dispatch({ type: 'PLACES_CLOSED' });
     else if (pickedId) dispatch({ type: 'PLACES_RESUMED', markId: pickedId });
     else if (walk && walk.settled !== settled) dispatch({ type: 'PLACES_SETTLED', settled });

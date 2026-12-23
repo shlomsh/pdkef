@@ -4,7 +4,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { CheckOutcome } from '../lib/check/runCheck.ts';
 import type { CheckGate, CheckRun } from '../lib/checkGate.ts';
 import { detailsToClean } from '../lib/cleanDetails.ts';
-import { holdReasons, undecided } from '../lib/checkHold.ts';
+import { holdReasons, undecided, type Uncounted } from '../lib/checkHold.ts';
 import { exportFault } from '../lib/exportWentWrong.ts';
 import type { CheckBox, CheckTerm } from '../lib/check/types.ts';
 import type { MeasureText } from '../lib/find/matchBoxes.ts';
@@ -53,7 +53,7 @@ export default function useSavedFileCheck({
   announce,
   detailEdits,
   detailRows,
-  counted,
+  uncounted,
   skipped,
 }: {
   /** PDK-179: where the export asks for the check. */
@@ -73,8 +73,8 @@ export default function useSavedFileCheck({
   /** RED-59: what the person edited; read back against the saved file. */
   detailEdits: DetailEdits;
   detailRows: DetailRow[];
-  /** PDK-186: the person was asked about every place in plain sight before the copy was made (usePlacesLeft.ts). */
-  counted: boolean;
+  /** PDK-186: the places in plain sight the person was not asked about before the copy was made (usePlacesLeft.ts). */
+  uncounted: Uncounted;
   /** The places left as they are, by id. */
   skipped: readonly string[];
 }) {
@@ -82,8 +82,8 @@ export default function useSavedFileCheck({
   const [state, setState] = useState<SavedFileCheckState>({ status: 'idle' });
   const [detailsSurvived, setDetailsSurvived] = useState<string[]>([]);
   // The check reads what the export was made from when it is asked; any edit discards the export (and its run) first.
-  const latest = useRef({ pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure, announce, detailEdits, detailRows, counted, skipped, t });
-  latest.current = { pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure, announce, detailEdits, detailRows, counted, skipped, t };
+  const latest = useRef({ pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure, announce, detailEdits, detailRows, uncounted, skipped, t });
+  latest.current = { pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure, announce, detailEdits, detailRows, uncounted, skipped, t };
   // Each check's ticket: a newer check, or the export going stale, makes an older one's result unwanted.
   const runRef = useRef(0);
   // The copy the latest check read, and the last copy kept.
@@ -102,7 +102,7 @@ export default function useSavedFileCheck({
 
   useEffect(() => {
     const check: CheckRun = async (blob, onProgress) => {
-      const { pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure, counted, skipped } = latest.current;
+      const { pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure, uncounted, skipped } = latest.current;
       if (!pdfDocument || !heldBytes) return 'unchecked';
       const mine = ++runRef.current;
       checkedRef.current = blob;
@@ -130,7 +130,7 @@ export default function useSavedFileCheck({
         const { runSavedFileCheck } = await import('../lib/check/runCheck.ts');
         const outcome = await runSavedFileCheck({ originalDoc: pdfDocument, savedBytes, originalBytes, boxes, extraTerms: deletedWords, picturePages, measure, onProgress });
         if (!current()) return 'unchecked';
-        const asks = undecided(outcome, counted, skipped);
+        const asks = undecided(outcome, uncounted, skipped);
         setState({ status: 'done', outcome: asks });
         const { detailEdits, detailRows, announce, t } = latest.current;
         const survivedIds = survivedDetails(detailEdits, outcome.traces.saved);

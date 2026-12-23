@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'preact/hooks';
 import { placeLookup, placesLeft } from '../lib/placesLeft.ts';
+import type { Uncounted } from '../lib/checkHold.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
 import type { RedactFind } from './useRedactFind.ts';
@@ -14,30 +15,32 @@ export interface PlacesLeft {
 
 /**
  * PDK-186: what is left, for the Download button and the question it asks. Only once the pages' text is there, which is
- * when the note under a box can speak too. `counted` says whether it was there when the last copy was asked for: if so
- * the person has decided on every repeat, and the check of the copy says nothing about them.
+ * when the note under a box can speak too. `uncounted` is what the last copy was asked for without a question about: all
+ * of it where the text was not there yet, and otherwise the few places no note can go to. The check of the copy says
+ * nothing about the rest.
  */
 export default function usePlacesLeft({ state, dispatch, editing, findKit: { find } }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   editing: Pick<RedactEditing, 'deleteTool'>;
   findKit: RedactFind;
-}): { left: PlacesLeft | null; counted: boolean } {
+}): { left: PlacesLeft | null; uncounted: Uncounted } {
   const { elements, history: { past } } = state.edits;
   const { pages, measure } = find;
   const { deletableObjects, markedForDeletionIds } = editing.deleteTool;
   const { skippedPlaces } = state;
   const lookup = useMemo(() => pages && placeLookup(pages, measure), [pages, measure]);
-  const open = useMemo(
+  const found = useMemo(
     () => pages && lookup && placesLeft({ elements, past, pages, skipped: skippedPlaces, pieces: deletableObjects, deletedIds: markedForDeletionIds, lookup, measure }),
     [elements, past, pages, skippedPlaces, deletableObjects, markedForDeletionIds, lookup, measure],
   );
+  const open = found?.left;
   const next = open?.[0];
   // Words read only once the copy was being made were not told about in time.
-  const counted = useRef(false);
-  if (state.document.status !== 'redacting' && state.finish.exportedForHandoff === null) counted.current = open !== null;
+  const uncounted = useRef<Uncounted>('all');
+  if (state.document.status !== 'redacting' && state.finish.exportedForHandoff === null) uncounted.current = found?.uncounted ?? 'all';
   return {
-    counted: counted.current,
+    uncounted: uncounted.current,
     left: open && next ? {
       count: open.length,
       ids: open.map(({ place }) => place.id),

@@ -25,7 +25,7 @@ describe('detailsToClean: the file details Redact takes out by itself', () => {
   it('takes a place found under two words once, with the repeats in plain sight already set aside', () => {
     const places = [place('title'), place('metadata')];
     const results = [row([inPlace(places, 0), { kind: 'in-text', pageIndex: 1 }]), row([inPlace(places, 0), inPlace(places, 1), { kind: 'visible-in-picture', pageIndex: 0 }])];
-    expect(detailsToClean(undecided(outcome(places, results), true), 0)).toEqual(places);
+    expect(detailsToClean(undecided(outcome(places, results), []), 0)).toEqual(places);
   });
 
   it.each(['bookmark', 'field', 'comment', 'link', 'attachment', 'unused'] as const)('leaves the hold as it is when the word is also in a %s', (kind) => {
@@ -48,7 +48,7 @@ describe('detailsToClean: the file details Redact takes out by itself', () => {
   });
 
   it('has nothing to clean in a copy nothing holds', () => {
-    expect(detailsToClean(undecided(outcome([], [row([{ kind: 'in-text', pageIndex: 0 }])]), true), 0)).toBeNull();
+    expect(detailsToClean(undecided(outcome([], [row([{ kind: 'in-text', pageIndex: 0 }])]), []), 0)).toBeNull();
     expect(detailsToClean(outcome([], []), 0)).toBeNull();
   });
 });

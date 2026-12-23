@@ -10,7 +10,7 @@ import type { CheckOutcome } from './check/runCheck.ts';
 import { foldLabel } from './check/deletedTerms.ts';
 import type { CheckTerm, Finding, SavedPlace } from './check/types.ts';
 import { uncoveredMatches, type SearchablePage } from './find/findMatches.ts';
-import type { PercentBox } from './find/types.ts';
+import type { FindMatch, PercentBox } from './find/types.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { wordsUnderBoxes } from './textLayer.ts';
 import type { RedactElement, ColorMode } from './redactElements.ts';
@@ -47,20 +47,37 @@ function unseenOnly(outcome: CheckOutcome): CheckOutcome {
 /** A word nobody sees: outside the pages (a bookmark, a file detail), hidden in a page's text, or a deletion that did not come out. */
 const isUnseen = (finding: Finding): boolean => finding.kind === 'in-place' || (finding.kind === 'in-text' && finding.holds !== undefined);
 
+/** The places with the same words the person was not asked about before the copy was made, by id (usePlacesLeft.ts). */
+export type Uncounted = 'all' | readonly string[];
+
+/** Whether the words at `match` are at one of `ids`: the note looks for a value, the check for all the words under the box. */
+const isAmong = (ids: readonly string[], match: FindMatch) => ids.some((id) => {
+  const [page, start, end] = id.split(/[:-]/).map(Number);
+  return page === match.pageIndex && start! < match.end && match.start < end!;
+});
+
+/** Outside the pages a place has no id of its own: what it is and says stands in. Kept with the work on the device, like the words themselves. */
+const placeId = ({ place, pageIndex, text }: Extract<Finding, { kind: 'in-place' }>) => `${place} ${pageIndex ?? ''} ${text}`;
+
+/** Everything `outcome` still asks about, by id, for the person who goes ahead anyway. */
+export const letGoIds = ({ results, context }: CheckOutcome): string[] => results.flatMap(({ term, findings }) => (
+  findings.flatMap((finding) => (finding.kind === 'in-place' ? [placeId(finding)] : openOn(context, term, finding.pageIndex).map(({ id }) => id)))
+));
+
 /**
- * PDK-186: what of the check's outcome the person has not decided on. Once the places with the same words were counted
- * (`counted`, usePlacesLeft.ts) every one in plain sight has had its question, so only what nobody sees is left, and
- * not the places among it that were let go (`skipped`).
+ * PDK-186: what of the check's outcome the person has not decided on. A word in plain sight had its question before the
+ * copy was made, unless it is `uncounted`; one nobody sees did not. A place that was let go (`skipped`) is decided.
  */
-export function undecided(outcome: CheckOutcome, counted: boolean, skipped: readonly string[] = []): CheckOutcome {
-  if (!counted) return unseenOnly(outcome);
-  const letGo = (term: CheckTerm, pageIndex: number) => {
-    const open = openOn(outcome.context, term, pageIndex);
-    return open.length > 0 && open.every(({ id }) => skipped.includes(id));
+export function undecided(outcome: CheckOutcome, uncounted: Uncounted, skipped: readonly string[] = []): CheckOutcome {
+  const asks = (term: CheckTerm, finding: Finding) => {
+    if (finding.kind === 'in-place') return !skipped.includes(placeId(finding));
+    const open = openOn(outcome.context, term, finding.pageIndex);
+    const waiting = open.filter((match) => !isAmong(skipped, match));
+    if (open.length > 0 && waiting.length === 0) return false;
+    return isUnseen(finding) || uncounted === 'all' || waiting.some((match) => isAmong(uncounted, match));
   };
-  const asks = (term: CheckTerm, finding: Finding) => isUnseen(finding)
-    && !(finding.kind === 'in-text' && finding.holds === 'unseen' && letGo(term, finding.pageIndex));
-  return { ...outcome, results: outcome.results.map(({ term, findings }) => ({ term, findings: findings.filter((finding) => asks(term, finding)) })) };
+  const { results, ...rest } = unseenOnly(outcome);
+  return { ...rest, results: results.map(({ term, findings }) => ({ term, findings: findings.filter((finding) => asks(term, finding)) })) };
 }
 
 /** Why the copy is held, as categories only (PDK-181): a word found, a box not solid, a page of the wrong shape, a detail left. */

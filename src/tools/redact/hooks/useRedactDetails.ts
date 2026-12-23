@@ -8,7 +8,7 @@ import { deletedTerms } from '../lib/check/deletedTerms.ts';
 import { uncoveredMatches } from '../lib/find/findMatches.ts';
 import type { CheckTerm, SavedPlace } from '../lib/check/types.ts';
 import type { CheckGate } from '../lib/checkGate.ts';
-import { cameOutWrong, coverStyleOf, deleteRepeats, fixPlan, holdReasons, markOwners, type CoverStyle } from '../lib/checkHold.ts';
+import { cameOutWrong, coverStyleOf, deleteRepeats, fixPlan, holdReasons, markOwners, type CoverStyle, type Uncounted } from '../lib/checkHold.ts';
 import type { UseDeleteToolResult } from './useDeleteTool.ts';
 import type { SearchablePage } from '../lib/find/findMatches.ts';
 import type { MeasureText } from '../lib/find/matchBoxes.ts';
@@ -64,7 +64,7 @@ type FixDeleteTool = Pick<UseDeleteToolResult, 'deletableObjects' | 'markedForDe
  * of each saved export (RED-17), and the re-save that Fix it and closing the
  * sheet run through the normal export (RED-60).
  */
-export default function useRedactDetails({ state, dispatch, setAnnouncement, fileBytes, findKit, deleteTool, counted, handleSavePdf, checkGate, makeChecked }: {
+export default function useRedactDetails({ state, dispatch, setAnnouncement, fileBytes, findKit, deleteTool, uncounted, handleSavePdf, checkGate, makeChecked }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -72,8 +72,8 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
   findKit: RedactFind;
   /** PDK-179: Fix it deletes a Delete repeat the way the person did. */
   deleteTool: FixDeleteTool;
-  /** PDK-186: every place in plain sight had its question before the copy was made (usePlacesLeft.ts). */
-  counted: boolean;
+  /** PDK-186: the places in plain sight that had no question before the copy was made (usePlacesLeft.ts). */
+  uncounted: Uncounted;
   handleSavePdf: (mode: 'download' | 'share', overrides?: ExportOverrides) => Promise<boolean>;
   /** PDK-179: the export asks the check through this before the copy leaves the page. */
   checkGate: CheckGate;
@@ -108,7 +108,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     deletedWords: deletedTerms(elements),
     picturePages: [...new Set(checkBoxes.map((box) => box.pageIndex))].sort((a, b) => a - b),
     measure: find.measure,
-    counted,
+    uncounted,
     skipped: state.skippedPlaces,
   });
   // RED-60: a change that takes something out of the saved file is a history

@@ -11,22 +11,22 @@ import { isCovered, phraseSearch, type PhraseSearch, type SearchablePage } from 
 import type { MeasureText } from './find/matchBoxes.ts';
 import { otherPlaces } from './find/otherPlaces.ts';
 import type { FindMatch } from './find/types.ts';
-import { isBox, isDeleteElement, type RedactBoxElement, type RedactElement } from './redactElements.ts';
+import { isCover, isDeleteElement, type RedactCoverElement, type RedactElement } from './redactElements.ts';
 
 /** What was read for one set of pages. An edit changes one box, so the rest is not read again. */
 interface PlaceLookup {
   search: PhraseSearch;
-  around: (box: RedactBoxElement) => ReturnType<typeof otherPlaces>;
+  around: (cover: RedactCoverElement) => ReturnType<typeof otherPlaces>;
 }
 
 export function placeLookup(pages: readonly SearchablePage[], measure?: MeasureText): PlaceLookup {
   const search = phraseSearch(pages, measure);
-  const known = new WeakMap<RedactBoxElement, ReturnType<typeof otherPlaces>>();
+  const known = new WeakMap<RedactCoverElement, ReturnType<typeof otherPlaces>>();
   return {
     search,
-    around: (box) => {
-      if (!known.has(box)) known.set(box, otherPlaces(box, pages, measure, search));
-      return known.get(box)!;
+    around: (cover) => {
+      if (!known.has(cover)) known.set(cover, otherPlaces(cover, pages, measure, search));
+      return known.get(cover)!;
     },
   };
 }
@@ -55,7 +55,10 @@ function deletionsTogether(deletions: readonly DeleteElement[], past: readonly A
   return [...together.values()];
 }
 
-/** In page then reading order. */
+/**
+ * `left` is in page then reading order. `uncounted` are the places of a deleted phrase that nothing can be deleted at, or
+ * not yet: no note can go there, so the check of the copy is what speaks about them.
+ */
 export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pieces, deletedIds, lookup: { search, around }, measure }: {
   elements: readonly RedactElement[];
   past: readonly ActionHistoryEntry<RedactElement>[];
@@ -67,14 +70,14 @@ export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pi
   deletedIds: ReadonlySet<string>;
   lookup: PlaceLookup;
   measure?: MeasureText;
-}): PlaceLeft[] {
-  const boxes = elements.filter(isBox);
+}): { left: PlaceLeft[]; uncounted: string[] } {
+  const covers = elements.filter(isCover);
   const deletions = elements.filter(isDeleteElement).filter(({ kind }) => kind !== 'image');
 
   const isDeleted = (place: FindMatch) => place.boxes.every((part) => (
     deletions.reduce((sum, el) => sum + (el.pageIndex === place.pageIndex ? overlapShare(part, el) : 0), 0) >= 0.5
   ));
-  const hiddenIn = (phrase: string) => new Set(search(phrase, 'core').filter((match) => isCovered(match, boxes)).map(({ id }) => id));
+  const hiddenIn = (phrase: string) => new Set(search(phrase, 'core').filter((match) => isCovered(match, covers)).map(({ id }) => id));
 
   const open: PlaceLeft[] = [];
   // The words under a mark are never still to decide on, also when another mark's phrase finds them; a longer phrase there is.
@@ -86,21 +89,25 @@ export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pi
     }
   };
 
-  for (const box of boxes) {
-    const found = around(box);
+  for (const cover of covers) {
+    const found = around(cover);
     if (!found) continue;
     const hidden = hiddenIn(found.phrase);
-    add(box.id, found.places, found.ownId, (place) => hidden.has(place.id) || isDeleted(place));
+    add(cover.id, found.places, found.ownId, (place) => hidden.has(place.id) || isDeleted(place));
   }
   // What goes at each place takes a while to work out, and is the same for every deletion of a phrase.
   const asked = new Set<string>();
+  const uncounted: string[] = [];
   for (const together of deletionsTogether(deletions, past)) {
     const said = phrasePlaces(together, pages, measure, search);
     if (!said || asked.has(said.phrase)) continue;
     asked.add(said.phrase);
     const found = deletedPlaces(said, pages, pieces);
-    if (!found) continue;
     const hidden = hiddenIn(said.phrase);
+    for (const place of said.places) {
+      if (!found?.pieces.get(place.id)!.length && !hidden.has(place.id) && !isDeleted(place)) uncounted.push(place.id);
+    }
+    if (!found) continue;
     add(together[0]!.id, found.places, found.ownId, (place) => hidden.has(place.id) || found.pieces.get(place.id)!.every(({ id }) => deletedIds.has(id)));
   }
 
@@ -109,5 +116,5 @@ export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pi
     const known = skipped.includes(one.place.id) || own.some((place) => holdsText(place, one.place)) || left.some(({ place }) => sharesText(place, one.place));
     if (!known) left.push(one);
   }
-  return left;
+  return { left, uncounted };
 }

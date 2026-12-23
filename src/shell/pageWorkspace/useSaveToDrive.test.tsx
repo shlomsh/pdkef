@@ -240,6 +240,20 @@ describe('useSaveToDrive', () => {
     listener.close();
   });
 
+  it('a save the person stopped closes the Drive tab and is no failure', async () => {
+    const posts: unknown[] = [];
+    const listener = new BroadcastChannel(DRIVE_SAVE_CHANNEL);
+    listener.onmessage = (event) => { posts.push(event.data); };
+    mount({ build: async () => 'stopped' as const });
+    act(() => latest.save());
+    expect(latest.state).toBe('saving');
+    await waitUntil(() => expect(latest.state).toBe('idle'));
+    await waitUntil(() => expect(posts).toEqual([expect.objectContaining({ status: 'cancelled' })]));
+    expect(events()).not.toContain('tool_drive_failed');
+    expect(vi.mocked(saveHandoff)).not.toHaveBeenCalled();
+    listener.close();
+  });
+
   it('ignores a generation change while saving, and resets on one after', async () => {
     let release: (v: { blob: Blob; fileName: string }) => void = () => {};
     const pendingBuild = () => new Promise<{ blob: Blob; fileName: string }>((resolve) => { release = resolve; });

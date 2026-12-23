@@ -16,7 +16,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   handleDownloadPdf: () => void;
   savedCheck: Pick<RedactDetails['savedCheck'], 'state'>;
   held: RedactDetails['held'];
-  buildForDrive: () => Promise<{ blob: Blob; fileName: string } | null>;
+  buildForDrive: () => Promise<{ blob: Blob; fileName: string } | 'stopped' | null>;
 }) {
   const { elements } = state.edits;
   const { file, numPages } = state.document;

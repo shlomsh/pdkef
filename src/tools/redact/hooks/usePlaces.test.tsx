@@ -83,6 +83,21 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(left()).toBeNull();
     });
 
+    it('takes a brush stroke like a box, without a note of its own: Show me opens it, and Cover it blurs there', async () => {
+      const over = boxAroundLine(1, 62);
+      const stroke = { id: 'stroke', type: 'blurStroke', pageIndex: 0, points: [[0, 0], [1, 1]], sizePt: 20, ...over } as unknown as RedactElement;
+      mount(letter, [stroke]);
+      await read();
+      expect(left()?.count).toBe(2);
+      expect(note()).toBeNull();
+      act(() => left()!.show());
+      expect(words()).toBe('2 of 3');
+      expect(markedOn()).toEqual([1]);
+      press('cover');
+      expect(boxes().map(({ type, pageIndex }) => [type, pageIndex])).toEqual([['blurStroke', 0], ['blur', 1]]);
+      expect(left()?.count).toBe(1);
+    });
+
     it('is still there when the note was closed or left behind, and leads back to the next place', async () => {
       mount();
       await drawAndRead();
@@ -94,7 +109,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(markedOn()).toEqual([1]);
     });
 
-    const counted = () => m.editor().placesLeft.counted;
+    const uncounted = () => m.editor().placesLeft.uncounted;
     const keepCopy = () => {
       m.dispatch({ type: 'EXPORT_SAVED', saved: { blob: new Blob(['copy']), name: 'redacted_doc.pdf' } });
       m.dispatch({ type: 'EXPORT_DELIVERED', announcement: '' });
@@ -105,23 +120,23 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       draw();
       m.dispatch({ type: 'EXPORT_STARTED', announcement: '' });
       await read();
-      expect(counted()).toBe(false);
+      expect(uncounted()).toBe('all');
       // Still so while the copy is kept; the next edit starts over.
       keepCopy();
-      expect(counted()).toBe(false);
+      expect(uncounted()).toBe('all');
       expect(left()?.count).toBe(2);
       m.dispatch({ type: 'SAVED_EXPORT_DISCARDED' });
-      expect(counted()).toBe(true);
+      expect(uncounted()).toEqual([]);
     });
 
     it('has counted when the words were read before the copy was asked for, all through the save', async () => {
       mount();
       await drawAndRead();
-      expect(counted()).toBe(true);
+      expect(uncounted()).toEqual([]);
       m.dispatch({ type: 'EXPORT_STARTED', announcement: '' });
-      expect(counted()).toBe(true);
+      expect(uncounted()).toEqual([]);
       keepCopy();
-      expect(counted()).toBe(true);
+      expect(uncounted()).toEqual([]);
     });
 
     it('is there again when the file comes back with its boxes, before anything is touched', async () => {

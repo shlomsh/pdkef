@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
+import { letGoIds } from '../lib/checkHold.ts';
 import { heldAskView, stillInText, type SaveAsking } from '../lib/saveAsk.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
@@ -25,7 +26,8 @@ export interface SaveAsk {
 
 /**
  * PDK-186: a save pressed with places nobody has decided on asks once, before anything is made; going ahead decides on
- * them all. A copy the check stopped over words nobody sees asks the same way. Closing the question saves nothing.
+ * them all. A copy the check stopped over words nobody sees asks the same way. Closing the question saves nothing, and
+ * empties the status line, so the same question is read out when it is asked again.
  */
 export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp, finish, details: { held, fixHeld } }: {
   state: RedactState;
@@ -33,15 +35,18 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp
   setAnnouncement: (message: string) => void;
   left: PlacesLeft | null;
   exp: Pick<ReturnType<typeof useRedactExport>, 'answerHold'>;
-  finish: Pick<RedactFinishState, 'showStrip' | 'followFix'>;
+  finish: Pick<RedactFinishState, 'followFix'>;
   details: Pick<RedactDetails, 'held' | 'fixHeld'>;
 }) {
   const t = useRedactMessages();
   const { asking } = state;
   const goOn = useRef(() => {});
+  /** The row the last save was pressed in, so a copy stopped by the check asks there. */
+  const pressedAt = useRef<SaveAsking['at']>('page');
 
   /** The save as it is pressed, or the question first. */
   const first = <A extends unknown[]>(asked: SaveAsking, save: (...args: A) => void) => (...args: A) => {
+    pressedAt.current = asked.at;
     if (!left) { save(...args); return; }
     goOn.current = () => save(...args);
     dispatch({ type: 'SAVE_ASKED', asking: asked });
@@ -55,7 +60,7 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp
       label: t.hold.anyway[asking.action],
       press: () => { dispatch({ type: 'PLACES_LET_GO', ids: left.ids }); goOn.current(); },
     },
-    close: () => dispatch({ type: 'SAVE_ASK_CLOSED' }),
+    close: () => { dispatch({ type: 'SAVE_ASK_CLOSED' }); setAnnouncement(''); },
   };
 
   const aboutHeld = (): SaveAsk | null => {
@@ -63,13 +68,16 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp
     const { text, help } = heldAskView(held.outcome, held.fix.counts, t);
     return {
       text,
-      at: finish.showStrip ? 'toolbar' : 'page',
+      at: pressedAt.current,
       help: help === null ? null : {
         label: help,
         press: () => { finish.followFix(); exp.answerHold({ kind: 'fix', result: fixHeld(held.action) }); },
       },
-      anyway: { label: t.hold.anyway[held.action], press: () => exp.answerHold({ kind: 'anyway' }) },
-      close: () => exp.answerHold({ kind: 'stale' }),
+      anyway: {
+        label: t.hold.anyway[held.action],
+        press: () => { dispatch({ type: 'PLACES_LET_GO', ids: letGoIds(held.outcome) }); exp.answerHold({ kind: 'anyway' }); },
+      },
+      close: () => { exp.answerHold({ kind: 'stale' }); setAnnouncement(''); },
     };
   };
 

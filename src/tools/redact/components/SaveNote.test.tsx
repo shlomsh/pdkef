@@ -48,16 +48,28 @@ describe('SaveNote', () => {
     expect(ask.close).not.toHaveBeenCalled();
   });
 
-  it('closes and gives focus back to where it was before the note came', () => {
+  it.each(['anyway', 'close'] as const)('gives focus back to where it was before the note came, on %s', (name) => {
     const opener = document.body.appendChild(document.createElement('button'));
     opener.focus();
     const ask = makeAsk();
     mount(ask);
-    part('anyway')!.focus();
-    act(() => part('close')!.click());
-    expect(ask.close).toHaveBeenCalledOnce();
+    part(name)!.focus();
+    act(() => part(name)!.click());
+    expect(name === 'close' ? ask.close : ask.anyway.press).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+
+  it('gives focus to the Drive arrow when the menu item it came from is gone', () => {
+    const arrow = document.body.appendChild(document.createElement('button'));
+    arrow.setAttribute('data-drive-arrow', '');
+    const item = document.body.appendChild(document.createElement('button'));
+    item.focus();
+    mount(makeAsk());
+    item.remove();
+    act(() => part('close')!.click());
+    expect(document.activeElement).toBe(arrow);
+    arrow.remove();
   });
 
   it('stays in place with a mouse, and goes to the overlay host on touch', () => {

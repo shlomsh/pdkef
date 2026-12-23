@@ -8,7 +8,7 @@ import { coveredMatchIds } from '../lib/find/findMatches.ts';
 import { hasWordsUnder, otherPlaces, overlaps, type PlacesAround } from '../lib/find/otherPlaces.ts';
 import { picturePlaces, readsPictures } from '../lib/find/picturePlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
-import { isBox, isDeleteElement, type RedactBoxElement } from '../lib/redactElements.ts';
+import { isCover, isDeleteElement, type RedactCoverElement } from '../lib/redactElements.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import usePictures from './usePictures.ts';
@@ -46,8 +46,8 @@ const withEdge = (place: FindMatch): FindMatch => ({
   }),
 });
 
-/** The drawn box's own look. A Whiteout that follows its page takes each other page's colour, not the first one's (unreadColour.ts). */
-function styleElsewhere(mark: RedactBoxElement): CoverStyle | undefined {
+/** The look of the box, or of the brush stroke, that was drawn. A Whiteout that follows its page takes each other page's colour, not the first one's (unreadColour.ts). */
+function styleElsewhere(mark: RedactCoverElement): CoverStyle | undefined {
   const style = coverStyleOf(mark);
   return style?.type === 'whiteout' && style.colorMode === 'auto' ? { type: 'whiteout', colorMode: 'auto' } : style ?? undefined;
 }
@@ -71,7 +71,7 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
   const { elements, history } = state.edits;
   const { deletableObjects, markedForDeletionIds, markObjects } = editing.deleteTool;
   const mark = markId === null ? undefined : elements.find((el) => el.id === markId);
-  const box = mark && isBox(mark) ? mark : undefined;
+  const box = mark && isCover(mark) ? mark : undefined;
   const deletion = mark && isDeleteElement(mark) ? mark : undefined;
 
   const text = useMemo(() => (box && pages ? otherPlaces(box, pages, measure) : null), [box, pages, measure]);
@@ -95,7 +95,7 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
     )));
   }, [text, picture, elements]);
   const coveredIds = useMemo((): ReadonlySet<string> => {
-    const boxes = elements.filter(isBox);
+    const boxes = elements.filter(isCover);
     if (text && pages) return coveredMatchIds(pages, termFinder(text.phrase), boxes, measure);
     const hidden = ({ pageIndex, boxes: [rect] }: FindMatch) => boxes.some((el) => el.pageIndex === pageIndex && overlapShare(rect!, el) >= HIDDEN);
     return new Set((picture?.places ?? []).filter(hidden).map(({ id }) => id));
@@ -112,7 +112,7 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
   const took = useMemo(() => said && pages && deletedPlaces(said, pages, deletableObjects), [said, pages, deletableObjects]);
   const left = useMemo(() => {
     if (!took) return null;
-    const boxes = elements.filter(isBox);
+    const boxes = elements.filter(isCover);
     return without(took, (place) => place.id !== took.ownId && place.boxes.every((part) => (
       boxes.some((el) => el.pageIndex === place.pageIndex && overlapShare(part, el) >= 0.5)
     )));
@@ -139,8 +139,8 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
   return { reading: false, found: {
     places, ownId, everyPage,
     doneIds: coveredIds,
-    tool: t.toolCopy[box.type].button,
-    around: (place) => elements.filter(isBox).filter((el) => el.pageIndex === place.pageIndex && place.boxes.some((part) => overlaps(part, el))),
+    tool: t.toolCopy[coverStyleOf(box)!.type].button,
+    around: (place) => elements.filter(isCover).filter((el) => el.pageIndex === place.pageIndex && place.boxes.some((part) => overlaps(part, el))),
     going: () => [],
     apply: (chosen) => {
       const made = redactMatches(picture ? chosen.map(withEdge) : chosen, () => styleElsewhere(box), { undoChip: false });

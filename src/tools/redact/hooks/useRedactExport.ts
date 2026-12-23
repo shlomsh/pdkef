@@ -395,20 +395,18 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
   // Save to Drive: the same export Download runs (kept when it still matches the document), delivered nowhere.
   const buildForDrive = async () => {
     dispatch({ type: 'EXPORT_ERROR_CLEARED' });
+    endedAtHoldRef.current = false;
     const exported = reusable ?? await exportRedacted('handoff');
-    return exported ? { blob: exported.blob, fileName: exported.name } : null;
+    if (exported) return { blob: exported.blob, fileName: exported.name };
+    return endedAtHoldRef.current ? 'stopped' : null;
   };
 
   const handleSharePdf = async () => announceShareResult(await sharePrepared(), setAnnouncement, words, t);
 
-  // Finding #4: hands the redacted bytes to the next tool (RED-79's list) without
-  // re-picking, the same one-shot baton Merge's own hand-off uses
-  // (draftStore.js's saveHandoff/takeHandoff, consumed on the other end by
-  // useHandoffIntake.ts) - reused here rather than copied, since Redact is
-  // a tool and cannot import another tool's PdfMergeTool.tsx (module
-  // boundaries). The chips show whenever Download is enabled: an export that
-  // still matches the document (any edit drops it) is handed on as is, else
-  // the same export Download runs is made first, without saving it to the device.
+  // Hands the redacted bytes to the next tool (RED-79's list) without re-picking, the same one-shot baton Merge's own
+  // hand-off uses (sendHandoff.ts, taken by useHandoffIntake.ts). The chips show whenever Download is enabled: an export
+  // that still matches the document (any edit drops it) is handed on as is, else the same export Download runs is made
+  // first, without saving it to the device.
   const requestHandoff = async (tool: RedactHandoffTarget) => {
     // The finish rows offer only this list: any other target is a caller's mistake and makes no export.
     if (handoffBusy || !finishHandoffs(picture !== null).includes(tool)) return;

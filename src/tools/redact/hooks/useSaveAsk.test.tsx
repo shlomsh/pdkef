@@ -33,12 +33,12 @@ describe('useSaveAsk (PDK-186)', () => {
     root.remove();
   });
 
-  function mount({ places = null, held = null, showStrip = false }: { places?: PlacesLeft | null; held?: RedactDetails['held']; showStrip?: boolean } = {}) {
+  function mount(given: { places?: PlacesLeft | null; held?: RedactDetails['held'] } = {}) {
     function Probe() {
       const [current, dispatch] = useReducer(redactReducer, undefined, initialRedactStateFromPreferences);
       state = current;
       dispatchAction = dispatch;
-      latest = useSaveAsk({ state: current, dispatch, setAnnouncement, left: places, exp: { answerHold }, finish: { showStrip, followFix }, details: { held, fixHeld } });
+      latest = useSaveAsk({ state: current, dispatch, setAnnouncement, left: given.places ?? null, exp: { answerHold }, finish: { followFix }, details: { held: given.held ?? null, fixHeld } });
       return null;
     }
     act(() => render(<Probe />, root));
@@ -121,9 +121,30 @@ describe('useSaveAsk (PDK-186)', () => {
     expect(answerHold.mock.calls).toEqual([[{ kind: 'fix', result: fixed }], [{ kind: 'anyway' }], [{ kind: 'stale' }]]);
   });
 
-  it('asks under the toolbar while the strip is there', () => {
-    mount({ held: heldOverBookmark(), showStrip: true });
+  it('asks about a held copy where the save was pressed, whichever save it was', () => {
+    const places = { held: null as RedactDetails['held'] };
+    mount(places);
+    act(() => latest.first({ action: 'share', at: 'toolbar' }, vi.fn())());
+    places.held = heldOverBookmark();
+    act(() => dispatchAction({ type: 'ANNOUNCED', message: 'held' }));
     expect(latest.ask?.at).toBe('toolbar');
+  });
+
+  it('going ahead over a held copy lets its places go for good', () => {
+    mount({ held: heldOverBookmark() });
+    act(() => latest.ask!.anyway.press());
+    expect(state.skippedPlaces).toHaveLength(1);
+    act(() => latest.ask!.close());
+    expect(state.skippedPlaces).toHaveLength(1);
+  });
+
+  it('says the question again when it is asked again after being closed', () => {
+    mount({ places: left(3) });
+    press(vi.fn());
+    act(() => latest.ask!.close());
+    press(vi.fn());
+    // An unchanged status line is not read out, so closing empties it.
+    expect(setAnnouncement.mock.calls).toEqual([['Still in 3 other places.'], [''], ['Still in 3 other places.']]);
   });
 
   it('asks nothing about a copy that came out wrong', () => {

@@ -81,9 +81,9 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   const isPicture = pictureTypeOf(file) !== null;
   const textBytes = isPicture ? null : fileBytesRef.current;
   const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: textBytes, pages });
-  const { arming, editing, findKit, places, placesLeft: { left, counted } } = editor;
+  const { arming, editing, findKit, places, placesLeft: { left, uncounted } } = editor;
   const details = useRedactDetails({
-    state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, counted, handleSavePdf: exp.handleSavePdf,
+    state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, uncounted, handleSavePdf: exp.handleSavePdf,
     checkGate: exp.checkGate, makeChecked: exp.makeChecked,
   });
   const finish = useRedactFinish({ state, handleDownloadPdf: exp.handleDownloadPdf, buildForDrive: exp.buildForDrive, outputFileName: exp.outputFileName, savedCheck: details.savedCheck, held: details.held });
