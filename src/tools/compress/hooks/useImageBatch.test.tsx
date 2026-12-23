@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import type { MockInstance } from 'vitest';
+import { unzipSync } from 'fflate';
 import { isUpdateHeld } from '#lib/appUpdate/updateHolds.ts';
 import { compressImageToTarget } from '../lib/compressImage.js';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
@@ -55,7 +56,7 @@ describe('useImageBatch', () => {
     const a = photo('a.jpg');
     const b = photo('b.jpg');
     act(() => api.current!.choose([a, b], 100));
-    await waitUntil(() => expect(api.current!.summary.allFinished).toBe(true));
+    await waitUntil(() => expect(api.current!.phase).toBe('done'));
     const calls = vi.mocked(compressImageToTarget).mock.calls;
     expect(calls).toHaveLength(2);
     expect(calls[0][0]).toBe(a);
@@ -63,7 +64,28 @@ describe('useImageBatch', () => {
     expect(calls[0][1]).toEqual(expect.objectContaining({ targetKB: 100 }));
     expect(calls[1][1]).toEqual(expect.objectContaining({ targetKB: 100 }));
     expect(api.current!.state.rows.map((row) => row.metTarget)).toEqual([true, true]);
-    expect(api.current!.phase).toBe('done');
+  });
+
+  it('is ready with one zip of every photo, since a browser may hold back a second download', async () => {
+    act(() => api.current!.choose([photo('a.jpg'), photo('a.jpg')], 50));
+    await waitUntil(() => expect(api.current!.prepared.status).toBe('ready'));
+    const { blob, url, parts } = api.current!.prepared;
+    const names = parts!.map((part) => part.filename);
+    expect(new Set(names).size).toBe(2);
+    expect(Object.keys(unzipSync(new Uint8Array(await blob!.arrayBuffer())))).toEqual(names);
+    expect(urls()).toContain(url);
+    act(() => api.current!.setTarget(20, { immediate: true }));
+    expect(api.current!.prepared.blob).toBeNull();
+    await flush();
+    expect(revokeUrl).toHaveBeenCalledWith(url);
+  });
+
+  it('a set where one photo worked saves that photo as it is', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the first photo's compress fails on purpose, and the real decode cannot run here.
+    vi.mocked(compressImageToTarget).mockImplementationOnce(() => Promise.reject(new Error('broken photo')));
+    act(() => api.current!.choose([photo('a.jpg'), photo('b.jpg')], 50));
+    await waitUntil(() => expect(api.current!.prepared.status).toBe('ready'));
+    expect(api.current!.prepared.blob).toBe(api.current!.prepared.parts![0].blob);
   });
 
   it('holds an app update while a set is open, and lets go when it closes', async () => {

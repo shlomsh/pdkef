@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { unzipSync } from 'fflate';
 import fs from 'fs';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 
@@ -115,16 +116,18 @@ test.describe('compress image - batch', () => {
     await bar.locator('[data-batch-back]').click();
     await expect(tiles).toHaveCount(3);
 
-    const suggested = [];
-    const allThree = new Promise((resolve) => {
-      page.on('download', (d) => {
-        suggested.push(d.suggestedFilename());
-        if (suggested.length === 3) resolve();
-      });
-    });
-    await page.getByRole('button', { name: /^Download\b/ }).click();
-    await test.step('all three downloads arrive', async () => { await allThree; });
-    expect([...suggested].sort()).toEqual([...names].sort());
+    // The whole set is one download: a browser may hold back a second one from the same tap.
+    const arrived = [];
+    page.on('download', (d) => arrived.push(d));
+    const zipPromise = page.waitForEvent('download');
+    await page.locator('[data-result-action] a[data-state]').click();
+    const zip = await zipPromise;
+    expect(zip.suggestedFilename()).toBe('3 photos.zip');
+    const saved = unzipSync(fs.readFileSync(await zip.path()));
+    expect(Object.keys(saved).sort()).toEqual([...names].sort());
+    expect(Object.values(saved).map((bytes) => [...bytes.slice(0, 3)])).toEqual(names.map(() => [0xff, 0xd8, 0xff]));
+    await expect(page.locator('[data-result-action] a[data-state]')).toHaveAttribute('data-state', 'saved');
+    expect(arrived).toHaveLength(1);
   });
 
   // Reported 2026-11-03 with twelve photos: a set longer than the desktop stage squeezed every row
@@ -152,7 +155,7 @@ test.describe('compress image - batch', () => {
       }).length,
     }));
     expect(layout).toEqual({ gridScrolls: true, brokenTiles: 0 });
-    const download = await page.getByRole('button', { name: /^Download\b/ }).boundingBox();
+    const download = await page.locator('[data-result-action] a[data-state]').boundingBox();
     expect(download.y + download.height).toBeLessThanOrEqual(900);
   });
 });
