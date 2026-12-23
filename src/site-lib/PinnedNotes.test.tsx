@@ -211,6 +211,21 @@ describe('PinnedNotes: going through the notes', () => {
     expect(first.hasAttribute('data-side')).toBe(false);
   });
 
+  it('moves by columns measured on a closed note, not on a long one open two columns wide', () => {
+    mount(Array.from({ length: 27 }, (_, i) => note('redact', i ? `n${i}` : 'a long story '.repeat(30))));
+    const list = container!.querySelector('ul')!;
+    list.style.padding = '0';
+    list.style.columnGap = '20px';
+    list.scrollBy = vi.fn();
+    Object.defineProperty(list.children[0]!, 'offsetWidth', { value: 448 });
+    Object.defineProperty(list.children[1]!, 'offsetWidth', { value: 214 });
+    size(list, 0);
+    // A keyboard opens it and presses Next: no pointer press outside, so the note stays open.
+    act(() => list.querySelector('button')!.click());
+    act(() => button('Next notes')!.click());
+    expect(vi.mocked(list.scrollBy).mock.calls).toEqual([[{ left: 702 }]]);
+  });
+
   it('moves by the width in view, toward the end of the line in either direction', () => {
     for (const [dir, sign] of [['ltr', 1], ['rtl', -1]] as const) {
       mount(many(27));

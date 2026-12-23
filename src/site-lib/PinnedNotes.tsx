@@ -214,8 +214,9 @@ function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en',
     const el = list.current;
     if (!el) return;
     const sign = inlineSign(el);
-    // The first paper is a full column wide (every fourth is a little narrower).
-    const { left, right, gap, pitch } = stripSize(el, el.children[0] as HTMLElement);
+    // The first two papers are a full column wide (every fourth is narrower); one of them is always closed,
+    // and an open long note is two columns wide.
+    const { left, right, gap, pitch } = stripSize(el, el.children[openAt === 0 ? 1 : 0] as HTMLElement);
     el.scrollBy({ left: sign * stripStep(sign * el.scrollLeft, el.clientWidth - left - right + gap, pitch, onward) });
   };
   if (notes.length === 0) return null;
