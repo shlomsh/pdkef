@@ -432,6 +432,15 @@ describe('PinnedNotes: a column slides in while someone looks (PDK-223)', () => 
     expect(goals).toEqual([234]);
   });
 
+  it('is not held back by the notes sliding under a pointer that lies still', () => {
+    const { list, goals, rest } = watched();
+    rest(1);
+    // Safari sends this on its own after each slide.
+    list.dispatchEvent(Object.assign(new Event('pointermove', { bubbles: true }), { movementX: 0, movementY: 0 }));
+    rest(1);
+    expect(goals).toEqual([234]);
+  });
+
   it('goes on from where a new window size leaves the strip', () => {
     const { goals, rest, scrolled } = watched();
     rest(2);

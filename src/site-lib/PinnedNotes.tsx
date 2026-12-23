@@ -228,10 +228,14 @@ function useSlideOnward(list: { current: HTMLUListElement | null }, slideOn: (el
     // Within a tilt: scroll snapping rests on a turned paper's box, some pixels off its column.
     const moved = () => Math.abs(Math.abs(el.scrollLeft) - left) > 16;
     const over = new AbortController();
-    const on = (target: EventTarget, types: string[], does: () => void) => {
+    const on = (target: EventTarget, types: string[], does: (e: Event) => void) => {
       for (const type of types) target.addEventListener(type, does, { passive: true, signal: over.signal });
     };
-    on(board, ['pointermove', 'pointerdown'], () => { watched = false; });
+    on(board, ['pointermove', 'pointerdown'], (e) => {
+      // Safari sends a move of nothing when the notes slide under a pointer that lies still.
+      const { type, movementX, movementY } = e as PointerEvent;
+      if (type === 'pointerdown' || movementX !== 0 || movementY !== 0) watched = false;
+    });
     on(board, ['touchstart'], () => { held = true; });
     on(board, ['touchend', 'touchcancel'], () => { held = watched = false; });
     on(window, ['resize'], () => { settling = true; });
