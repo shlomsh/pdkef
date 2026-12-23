@@ -7,7 +7,7 @@ import { toolLabel } from '#lib/app/toolIds.ts';
 import { noteDay } from '#lib/text/noteDay.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import type { PinnedNote } from './pinnedNote';
-import { openPlace, stripEnds } from './notesStrip';
+import { openPlace, stripEnds, stripStep } from './notesStrip';
 import styles from './PinnedNotes.module.css';
 
 const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
@@ -161,15 +161,21 @@ function useStripEnds(list: { current: HTMLUListElement | null }) {
   return { ends, measure };
 }
 
+/** The strip's room around the papers, and a column with its gap. */
+function stripSize(list: HTMLUListElement, column: HTMLElement) {
+  const css = getComputedStyle(list);
+  const gap = parseFloat(css.columnGap) || 0;
+  return { pad: parseFloat(css.paddingLeft) || 0, gap, pitch: column.offsetWidth + gap };
+}
+
 /** How far to scroll to show all of a note about to open, and the side it will sit on. Layout positions
  *  (`offsetLeft`), so a paper's tilt or drop-in does not count as being out of view. */
 function placeOpening(list: HTMLUListElement, note: HTMLElement) {
-  const css = getComputedStyle(list);
-  const pad = parseFloat(css.paddingLeft) || 0;
+  const { pad, pitch } = stripSize(list, note);
   const left = note.offsetLeft - list.offsetLeft - list.scrollLeft;
   return openPlace(
     { left, right: left + note.offsetWidth },
-    { left: pad, right: list.clientWidth - pad, pitch: note.offsetWidth + (parseFloat(css.columnGap) || 0) },
+    { left: pad, right: list.clientWidth - pad, pitch },
   );
 }
 
@@ -206,7 +212,10 @@ function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en',
   const move = (onward: 1 | -1) => {
     const el = list.current;
     if (!el) return;
-    el.scrollBy({ left: inlineSign(el) * onward * el.clientWidth });
+    const sign = inlineSign(el);
+    // The first paper is a full column wide (every fourth is a little narrower).
+    const { pad, gap, pitch } = stripSize(el, el.children[0] as HTMLElement);
+    el.scrollBy({ left: sign * stripStep(sign * el.scrollLeft, el.clientWidth - 2 * pad + gap, pitch, onward) });
   };
   if (notes.length === 0) return null;
   return (

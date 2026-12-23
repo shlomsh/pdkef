@@ -6,6 +6,16 @@ export function stripEnds(scrollLeft: number, clientWidth: number, scrollWidth: 
   return { start: gone < 2, end: gone + clientWidth >= scrollWidth - 2 };
 }
 
+/**
+ * How far an arrow moves: the whole columns in view, onto a column start. `gone` is how far the strip is from its
+ * start, `onward` 1 or -1. Not left to scroll snapping, which WebKit does not apply to a `scrollBy`.
+ */
+export function stripStep(gone: number, width: number, pitch: number, onward: 1 | -1): number {
+  if (!pitch) return onward * width;
+  const columns = Math.max(1, Math.floor(width / pitch));
+  return Math.max(0, Math.round(gone / pitch) + onward * columns) * pitch - gone;
+}
+
 /** A tilted paper reaches a few pixels past its column; that is not a note out of view. */
 const TILT = 8;
 
@@ -22,7 +32,7 @@ export function openPlace(note: Span, view: Span & { pitch: number }): { shift: 
   const past = note.right - view.right;
   const short = view.left - note.left;
   const columns = (by: number) => (by > TILT && view.pitch > 0 ? Math.ceil((by - TILT) / view.pitch) * view.pitch : 0);
-  const shift = past > TILT ? columns(past) : -columns(short) || 0;
+  const shift = columns(past) || -columns(short) || 0;
   const near = view.pitch / 2;
   const side = note.left - shift - view.left < near ? 'left' : view.right - (note.right - shift) < near ? 'right' : 'center';
   return { shift, side };

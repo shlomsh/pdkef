@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openPlace, stripEnds } from './notesStrip';
+import { openPlace, stripEnds, stripStep } from './notesStrip';
 
 describe('stripEnds', () => {
   it('knows both ends from a scroll position that runs negative right to left', () => {
@@ -25,5 +25,20 @@ describe('openPlace', () => {
   });
   it('leaves a note a tilt pushes a few pixels out where it is', () => {
     expect(openPlace({ left: 97, right: 303 }, view).shift).toBe(0);
+  });
+});
+
+describe('stripStep', () => {
+  // Three 205px columns and their 16px gaps in view, and a sliver: a page is three columns of 221.
+  it('moves by the whole columns in view, so every stop is a column start', () => {
+    expect(stripStep(0, 678, 221, 1)).toBe(663);
+    expect(stripStep(663, 678, 221, -1)).toBe(-663);
+  });
+  it('lands on a column start from the far end, which is not one', () => {
+    expect(1292 + stripStep(1292, 678, 221, -1)).toBe(663);
+  });
+  it('moves at least one column, and by the width in view where there are no columns to measure', () => {
+    expect(stripStep(0, 150, 221, 1)).toBe(221);
+    expect(stripStep(0, 678, 0, 1)).toBe(678);
   });
 });

@@ -200,11 +200,15 @@ describe('PinnedNotes: going through the notes', () => {
       mount(many(27));
       const list = container!.querySelector('ul')!;
       list.style.direction = dir;
+      list.style.padding = '0';
+      list.style.columnGap = '20px';
+      Object.defineProperty(list.children[0]!, 'offsetWidth', { value: 214 });
       list.scrollBy = vi.fn();
       size(list, sign * 700);
       act(() => button('Next notes')!.click());
       act(() => button('Previous notes')!.click());
-      expect(vi.mocked(list.scrollBy).mock.calls).toEqual([[{ left: sign * 700 }], [{ left: sign * -700 }]]);
+      // Three 234px columns fit the 700 in view: from 700, on to 1404 (six), back to 0.
+      expect(vi.mocked(list.scrollBy).mock.calls).toEqual([[{ left: sign * 704 }], [{ left: sign * -700 }]]);
       act(() => render(null, container!));
       container!.remove();
     }
