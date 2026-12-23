@@ -80,12 +80,15 @@ export function useDownloadFlow(input: DownloadFlowInput) {
 
   // Once the output is ready, any subsequent edit takes the Download element
   // back through preparing -> ready; this only has to stop pretending a stale
-  // "saved" still applies to the new blob.
+  // "saved" still applies to the new blob. A result kept from before is ready
+  // again in the commit that asks for it, so a new generation counts too.
+  const generationRef = useRef(prepared.generation);
   useEffect(() => {
-    if (prepared.status !== 'ready') {
+    if (prepared.status !== 'ready' || prepared.generation !== generationRef.current) {
       dispatch({ type: 'OUTPUT_STALE' });
     }
-  }, [prepared.status]);
+    generationRef.current = prepared.generation;
+  }, [prepared.status, prepared.generation]);
 
   // A fresh blob is what Share hands out; an invalidated one is cleared so
   // the sheet never offers a stale order.

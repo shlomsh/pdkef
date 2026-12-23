@@ -208,6 +208,17 @@ describe('useDownloadFlow', () => {
     expect(flow.showStrip).toBe(false);
   });
 
+  it('a different output that is ready at once is not called saved: only the one before it was', () => {
+    mount(base(ready(1)));
+    act(() => flow.onQuietDownloadTap());
+    mount(base(ready(1)));
+    expect(flow.downloadState).toBe('saved');
+    // A result kept from before comes back in the commit that asks for it, with no pending in between.
+    mount(base(ready(2)));
+    expect(flow.downloadState).toBe('ready');
+    expect(flow.showStrip).toBe(false);
+  });
+
   it('closes the strip when anything changes after saved', () => {
     mount(base(ready()));
     act(() => flow.onQuietDownloadTap());
