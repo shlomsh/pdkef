@@ -44,6 +44,14 @@ export interface ResultView {
   targetMissedNotice: string | null;
 }
 
+/** What a screen reader hears when the image pass ends. */
+export function imageRunAnnouncement(reason: string, unchanged: boolean, t: CompressMessages): string {
+  if (reason === 'encrypted') return t.lockedTitle;
+  if (reason === 'unsupported') return t.unsupportedTitle;
+  if (reason === 'no-images') return t.imagesNoImagesNotice;
+  return unchanged ? t.alreadySmallComplete : t.complete;
+}
+
 /** Every sentence and flag the result and its Download button derive from one finished run. */
 export function deriveResultView(input: ResultViewInput): ResultView {
   const { t, file, kind, level, targetKB, flatten, isDone, compressedSize, passthrough, unchanged, metTarget, rasterBytes, imageReason, keptBytes, resultImageBytes } = input;

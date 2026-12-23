@@ -52,7 +52,6 @@ describe('PdfCompressTool strip', () => {
     const shown = container!.cloneNode(true) as HTMLElement;
     shown.querySelector('[role="status"].sr-only')!.remove();
     expect(shown.textContent!.split(englishCompressMessages.imagesNoImagesNotice)).toHaveLength(2);
-    expect(note()).toBe('');
     expect(container!.querySelector('[data-stats-title]')).toBeNull();
     expect(container!.querySelector('[data-stats-grid]')).toBeNull();
   });
