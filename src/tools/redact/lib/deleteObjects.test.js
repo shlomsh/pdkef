@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   PDFDocument,
   StandardFonts,
+  degrees,
   rgb,
   PDFName,
   PDFDict,
@@ -119,6 +120,17 @@ describe('extractPageObjects', () => {
     // PDF y=40..90 on a 200-tall page is 110..160 from the top.
     expect(image.rect.top).toBeCloseTo(55);
     expect(image.rect.height).toBeCloseTo(25);
+  });
+
+  it('reports it where the page shows it: turned by /Rotate, and from the corner of a /CropBox', async () => {
+    const imageOn = async (change) => {
+      const doc = await PDFDocument.load(await buildSample());
+      change(doc.getPage(0));
+      const { rect } = (await listDeletableObjects(await doc.save())).find((o) => o.kind === 'image');
+      return Object.values(rect).map(Math.round);
+    };
+    expect(await imageOn((page) => page.setRotation(degrees(90)))).toEqual([20, 75, 25, 13]);
+    expect(await imageOn((page) => page.setCropBox(100, 0, 300, 200))).toEqual([67, 55, 17, 25]);
   });
 
   it('gives every object a stable id', async () => {

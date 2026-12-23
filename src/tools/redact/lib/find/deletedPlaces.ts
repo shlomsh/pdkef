@@ -7,7 +7,6 @@
 import type { PageGlyph } from '../pageGlyphs.ts';
 import { overlapShare } from '../deleteMarquee.ts';
 import { previewTexts, type PreviewObject } from '../deletePreviews.ts';
-import { spanKey } from '../spanKey.ts';
 import { wordsUnderBoxes } from '../textLayer.ts';
 import { findMatches, type SearchablePage } from './findMatches.ts';
 import { foldForSearch, termFinder } from './finders.ts';
@@ -15,14 +14,12 @@ import type { MeasureText } from './matchBoxes.ts';
 import { longEnough, placesAround, type PlacesAround } from './otherPlaces.ts';
 import type { FindMatch, PercentBox } from './types.ts';
 
-interface Piece extends PreviewObject { pageIndex: number; preview?: string; rect: PercentBox; start: number; end: number; formPath?: readonly string[] }
+interface Piece extends PreviewObject { pageIndex: number; preview?: string; rect: PercentBox }
 type DeletedMark = { pageIndex: number; kind: string; preview?: string } & PercentBox;
 
 interface DeletedPlaces<P> extends PlacesAround {
   /** What a deletion takes out at each place. */
   pieces: ReadonlyMap<string, P[]>;
-  /** Everything on the page that leaves with it: a Form drawn twice there goes from both spots. */
-  going: ReadonlyMap<string, P[]>;
   /** The places where that is the phrase and nothing else. */
   alone: ReadonlySet<string>;
 }
@@ -81,17 +78,14 @@ export function phrasePlaces(marks: readonly DeletedMark[], pages: readonly Sear
 export function deletedPlaces<P extends Piece>({ phrase, marks, places }: PhrasePlaces, pages: readonly SearchablePage[], file: readonly P[]): DeletedPlaces<P> | null {
   const onPage = new Map([...new Set(places.map(({ pageIndex }) => pageIndex))].map((page) => [page, withWords(file.filter(({ pageIndex }) => pageIndex === page), pages)]));
   const pieces = new Map<string, P[]>();
-  const going = new Map<string, P[]>();
   const alone = new Set<string>();
   const deletable = places.filter((place) => {
     const here = onPage.get(place.pageIndex)!;
     const goes = here.filter((piece) => piece.kind !== 'image' && place.boxes.some((box) => holds(piece.rect, box)));
-    const spans = new Set(goes.map(spanKey));
     pieces.set(place.id, goes);
-    going.set(place.id, here.filter((piece) => spans.has(spanKey(piece))));
     if (goes.every(({ preview }) => preview && letters(phrase).includes(letters(preview)))) alone.add(place.id);
     return goes.length > 0;
   });
   const around = placesAround(deletable, marks, pages);
-  return around && { ...around, pieces, going, alone };
+  return around && { ...around, pieces, alone };
 }

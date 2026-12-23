@@ -81,6 +81,11 @@ export function placesAround(places: FindMatch[], marks: readonly ({ pageIndex: 
   return { places, ownId: own.id, everyPage };
 }
 
+export function hasWordsUnder(mark: { pageIndex: number } & PercentBox, pages: readonly SearchablePage[]): boolean {
+  const page = pages.find(({ text }) => text.pageIndex === mark.pageIndex);
+  return !!page?.glyphs && wordsUnderBoxes(page.glyphs as PageGlyph[], page.geometry, [mark], 'most')[0]!.length > 0;
+}
+
 export function otherPlaces(
   mark: { pageIndex: number } & PercentBox,
   pages: readonly SearchablePage[],

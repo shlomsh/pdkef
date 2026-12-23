@@ -27,7 +27,7 @@ export const indonesianRedactMessages: RedactMessages = {
   sameSpotLabel: 'Posisi sama di semua halaman',
   sameSpotTitle: 'Pasang kotak ini di posisi yang sama di semua halaman, tetap selaras',
   places: {
-    groupLabel: 'Teks yang sama di tempat lain',
+    groupLabel: 'Hal yang sama di tempat lain',
     onPage: 'Ada juga di halaman {page}',
     onPages: 'Ada juga di halaman {pages}',
     inOnePlace: 'Ada juga di 1 tempat lain',

@@ -435,7 +435,7 @@ export const englishRedactMessages: RedactMessages = {
   sameSpotLabel: 'Same spot on all pages',
   sameSpotTitle: 'Put this box in the same spot on all pages, kept in sync',
   places: {
-    groupLabel: 'The same text elsewhere',
+    groupLabel: 'The same elsewhere in the file',
     onPage: 'Also on page {page}',
     onPages: 'Also on pages {pages}',
     inOnePlace: 'Also in 1 other place',

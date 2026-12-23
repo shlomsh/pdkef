@@ -1,4 +1,6 @@
 // @ts-check
+import { toPagePercentBox } from '../../geometry/coords.ts';
+import { pageGeometryFromPdfLibPage } from './pdfLibGeometry.ts';
 import {
   PDFName,
   PDFArray,
@@ -217,7 +219,7 @@ export function extractPageObjects(page, pageIndex = 0) {
   const bytes = getPageContentBytes(page);
   const resources = lookupDict(context, page.node.get(PDFName.of('Resources')));
   // Read before the walk, as it always was: a page whose size read throws stops here.
-  const pageSize = page.getSize();
+  const geometry = pageGeometryFromPdfLibPage(page);
   /** @type {PageObject[]} */
   const objects = [];
   /** @type {TextBlock[]} */
@@ -237,7 +239,7 @@ export function extractPageObjects(page, pageIndex = 0) {
 
   walkContentStream(bytes, resources, IDENTITY, [], env);
   assignRepeatDepths(objects, (path) => repeatedPaths.has(path.join('>')) || (borrowsNames && sharedForms.has(path.at(-1))));
-  assignIdsAndRects(objects, pageIndex, pageSize);
+  assignIdsAndRects(objects, pageIndex, geometry);
 
   return { objects, bytes, blocks };
 
@@ -309,24 +311,20 @@ function assignRepeatDepths(objects, isRepeated) {
 }
 
 /**
- * Adds an id and page-relative percentages with a top-left origin, matching how the editor stores
- * every other element so the UI needs no second convention.
+ * Adds an id and page-relative percentages with a top-left origin, as the page is shown (`/Rotate`, `/CropBox`), matching how
+ * the editor stores every other element so the UI needs no second convention.
  *
  * @param {PageObject[]} objects
  * @param {number} pageIndex
- * @param {{ width: number, height: number }} pageSize
+ * @param {import('../../geometry/coords.ts').PageGeometry} geometry
  */
-function assignIdsAndRects(objects, pageIndex, { width: pageWidth, height: pageHeight }) {
+function assignIdsAndRects(objects, pageIndex, geometry) {
   for (const [index, object] of objects.entries()) {
     const owner = object.formPath.length
       ? `${object.formPath.map((tag) => tag.replace(/ /g, '_')).join('>')}-`
       : '';
     object.id = `obj-${pageIndex}-${owner}${index}`;
-    object.rect = {
-      left: (object.bbox.x / pageWidth) * 100,
-      top: ((pageHeight - object.bbox.y - object.bbox.height) / pageHeight) * 100,
-      width: (object.bbox.width / pageWidth) * 100,
-      height: (object.bbox.height / pageHeight) * 100,
-    };
+    const { x, y, width, height } = object.bbox;
+    object.rect = toPagePercentBox(geometry, { x0: x, y0: y, x1: x + width, y1: y + height });
   }
 }

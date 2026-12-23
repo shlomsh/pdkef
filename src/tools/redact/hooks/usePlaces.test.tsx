@@ -397,6 +397,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(words()).toBe('2 of 3, covered');
       expect(boxes()[1]).toMatchObject({ type: 'whiteout', pageIndex: 1 });
       expect(boxes()[1]!.top).toBeCloseTo(60, 0);
+      expect(boxes()[1]!.left).toBeLessThan(LOGO.left);
       press('next');
       press('cover');
       expect(words()).toBe('All 3 covered');
@@ -408,6 +409,15 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       press('repeat');
       expect(words()).toBe('All 3 covered');
       expect(boxes().map((box) => box.pageIndex)).toEqual([0, 1, 2]);
+    });
+
+    it('goes to the box that was selected while the pictures were being read', async () => {
+      mount(letter);
+      act(() => m.editor().editing.commitDrawn(0, 'blackout', boxAroundLine(1, 62)));
+      await isSaid('Also on pages 2 and 3');
+      act(() => m.editor().editing.commitDrawn(0, 'blackout', { left: 60, top: 80, width: 10, height: 10 }));
+      m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+      await isSaid('1 of 3, covered');
     });
 
     it('goes when the box is over nothing', async () => {

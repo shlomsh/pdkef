@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { readFailed } from '#lib/pdf/fileFailed.ts';
+import { listedObjects } from '../lib/listedObjects.ts';
 
 /**
  * Finds the images and text runs the Delete tool can offer to remove, for the
@@ -39,8 +40,7 @@ export default function useDeletableObjects(file, fileBytes, onPicturesOnly, ena
       return undefined;
     }
 
-    import('../lib/deleteObjects.js')
-      .then(({ listDeletableObjects }) => listDeletableObjects(fileBytes))
+    listedObjects(file, fileBytes)
       .then((found) => {
         if (!cancelled) setObjects(found);
       })

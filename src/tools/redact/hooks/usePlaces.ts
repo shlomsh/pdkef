@@ -7,7 +7,8 @@ import { isSettled, nextStop, waitingPlaces, type WalkedPlaces } from '../lib/pl
 import type { RedactElement } from '../lib/redactElements.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
-import usePlacesOf, { MAX_PAGES, isBox } from './usePlacesOf.ts';
+import { MAX_PAGES } from '../lib/find/picturePlaces.ts';
+import usePlacesOf, { isBox } from './usePlacesOf.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
 import type { RedactFind } from './useRedactFind.ts';
 
@@ -90,7 +91,9 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
   const walked: WalkedPlaces | null = walk && found ? { places: found.places, ownId: found.ownId, coveredIds: found.doneIds, walk } : null;
   const settled = walked !== null && isSettled(walked);
   useEffect(() => {
-    if (over) dispatch({ type: 'PLACES_CLOSED' });
+    // Nothing to say about the last box, but one was selected while its page was being read.
+    if (over && !find.open && selected && selected !== mark && isBox(selected)) dispatch({ type: 'PLACES_RESUMED', markId: selected.id });
+    else if (over) dispatch({ type: 'PLACES_CLOSED' });
     else if (pickedId) dispatch({ type: 'PLACES_RESUMED', markId: pickedId });
     else if (walk && walk.settled !== settled) dispatch({ type: 'PLACES_SETTLED', settled });
   }, [over, pickedId, walk?.settled, settled]);

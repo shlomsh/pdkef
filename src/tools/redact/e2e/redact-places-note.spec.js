@@ -26,7 +26,7 @@ test.describe('the note about the same words elsewhere (PDK-227)', () => {
     await page.mouse.move(...at(170, 250), { steps: 6 });
     await page.mouse.up();
 
-    const note = page.getByRole('group', { name: 'The same text elsewhere' });
+    const note = page.getByRole('group', { name: 'The same elsewhere in the file' });
     await expect(note).toContainText('Also on page 3');
     // Every frame of the way, not only where it ends.
     await note.evaluate((el) => {

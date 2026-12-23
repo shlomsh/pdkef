@@ -7,7 +7,7 @@ import { buildPageText } from './pageText.ts';
 
 const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
 
-interface Line { str: string; x?: number; y?: number; kind?: string; unread?: true; start?: number }
+interface Line { str: string; x?: number; y?: number; kind?: string; unread?: true }
 interface Piece { id: string; pageIndex: number; kind: string; preview?: string; start: number; end: number; bbox: { x: number; y: number; width: number; height: number }; rect: { left: number; top: number; width: number; height: number } }
 
 /** Pages whose every line is one piece of the file: 12-point letters, 6 points apart. */
@@ -15,10 +15,10 @@ function file(...pages: Line[][]) {
   const pieces: Piece[] = [];
   const searchable = pages.map((lines, pageIndex): SearchablePage => {
     const glyphs: PageGlyph[] = [];
-    const items = lines.map(({ str, x = 100, y = 700, kind = 'text', unread, start }, row) => {
+    const items = lines.map(({ str, x = 100, y = 700, kind = 'text', unread }, row) => {
       [...str].forEach((ch, i) => glyphs.push({ unicode: ch, isSpace: ch === ' ', matrix: [12, 0, 0, 12, x + i * 6, y], width: 0.5 }));
       pieces.push({
-        id: `${pageIndex}-${row}`, pageIndex, kind, ...(unread ? {} : { preview: str }), start: start ?? row, end: (start ?? row) + 1,
+        id: `${pageIndex}-${row}`, pageIndex, kind, ...(unread ? {} : { preview: str }), start: row, end: row + 1,
         bbox: { x, y: y - 4, width: str.length * 6, height: 14 },
         rect: { left: (x / 600) * 100, top: ((800 - y - 10) / 800) * 100, width: ((str.length * 6) / 600) * 100, height: (14 / 800) * 100 },
       });
@@ -35,7 +35,6 @@ function file(...pages: Line[][]) {
       goes: Object.fromEntries(found.places.map(({ id }) => [id, found.pieces.get(id)!.map((piece) => piece.id)])),
       whole: [...found.alone],
       previews: found.places.flatMap(({ id }) => found.pieces.get(id)!.map((piece) => piece.preview)),
-      going: Object.fromEntries(found.places.map(({ id }) => [id, found.going.get(id)!.map((piece) => piece.id)])),
     };
   };
   return { elsewhere };
@@ -88,11 +87,6 @@ describe('deletedPlaces', () => {
     const found = file([NAME], [{ ...NAME, unread: true }], [{ str: 'Seen by Dana Example', unread: true }]).elsewhere('0-0');
     expect(found?.whole).toEqual(['0:0', '1:0']);
     expect(found?.previews).toEqual(['Dana Example', 'Dana Example', 'Seen by Dana Example']);
-  });
-
-  it('shows everything that goes with it: a Form drawn twice on a page goes from both spots', () => {
-    const { elsewhere } = file([NAME], [{ ...NAME, start: 7 }, { str: 'Room 4', y: 500 }, { ...NAME, y: 300, start: 7 }]);
-    expect(elsewhere('0-0')).toMatchObject({ goes: { '1:0': ['1-0'] }, going: { '1:0': ['1-0', '1-2'] } });
   });
 
   it('does not take the line above or below along', () => {
