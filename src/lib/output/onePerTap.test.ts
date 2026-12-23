@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+vi.mock('../telemetry/errorReport.ts', { spy: true });
 
 /** A fresh module, since the guard remembers the last download for the life of the page. */
 async function load(production: boolean) {
   vi.resetModules();
   vi.stubEnv('PROD', production);
-  const { reportError } = await import('#lib/telemetry/errorReport.ts');
+  const { reportError } = await import('../telemetry/errorReport.ts');
   vi.mocked(reportError).mockClear();
   return { ...(await import('./onePerTap.ts')), reportError: vi.mocked(reportError) };
 }

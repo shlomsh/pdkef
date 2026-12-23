@@ -1,4 +1,4 @@
-import { reportError } from '#lib/telemetry/errorReport.ts';
+import { reportError } from '../telemetry/errorReport.ts';
 
 /* A browser lets a page start one download per tap. Chrome holds the next one back and never says so, so on
    2026-12-23 PDF to Image saved page 1 of 2 while the button said both were saved, and no report could show it.
