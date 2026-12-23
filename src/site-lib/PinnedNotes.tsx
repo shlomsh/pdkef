@@ -208,58 +208,51 @@ const inSight = (list: Element) => {
   return list.contains(document.elementFromPoint(left + width / 2, top + height / 2));
 };
 
+/** A sideways swipe or wheel moves the notes; an up-and-down one is only on its way past them. */
+const sideways = (x: number, y: number) => Math.abs(x) > 8 && Math.abs(x) > Math.abs(y);
+
 /**
- * While someone only looks at the board, `slideOn` brings the next column in after each rest, and returns how far
- * from the start the strip is then heading. It waits for a pointer moving over the board, a finger or a keyboard on
- * it, and an open note. It ends for good at the last column, or once the person has moved the notes themselves.
+ * While someone only looks at the board, `slideOn` brings the next column in after each rest. It waits for a pointer
+ * moving over the board, a finger or a keyboard on it, and an open note. It ends for good at the last column, or
+ * once the person moves the notes: by a swipe or a wheel, seen here, or by an arrow, which calls what this returns.
+ * It goes by what they do, never by where the strip is: its own scroll, snapping and a new window size move that too.
  */
-function useSlideOnward(list: { current: HTMLUListElement | null }, slideOn: (el: HTMLUListElement) => number) {
+function useSlideOnward(list: { current: HTMLUListElement | null }, slideOn: (el: HTMLUListElement) => void) {
+  const over = useRef<AbortController | null>(null);
+  const end = () => over.current?.abort();
   useEffect(() => {
     const el = list.current;
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     // The arrows and the notes.
     const board = el.parentElement!;
-    let left = 0;
-    // Our own scroll is under way, or the window has a new size: a strip that is elsewhere was not moved by them.
-    let settling = false;
     // In sight and left alone at the last look too, so the notes never move the moment they are reached.
     let watched = false;
-    let held = false;
-    // Within a tilt: scroll snapping rests on a turned paper's box, some pixels off its column.
-    const moved = () => Math.abs(Math.abs(el.scrollLeft) - left) > 16;
-    const over = new AbortController();
-    const on = (target: EventTarget, types: string[], does: (e: Event) => void) => {
-      for (const type of types) target.addEventListener(type, does, { passive: true, signal: over.signal });
-    };
-    on(board, ['pointermove', 'pointerdown'], (e) => {
-      // Safari sends a move of nothing when the notes slide under a pointer that lies still.
-      const { type, movementX, movementY } = e as PointerEvent;
-      if (type === 'pointerdown' || movementX !== 0 || movementY !== 0) watched = false;
+    let finger: { x: number; y: number } | null = null;
+    const { signal } = (over.current = new AbortController());
+    const on = <K extends keyof HTMLElementEventMap>(type: K, does: (e: HTMLElementEventMap[K]) => void) =>
+      board.addEventListener(type, does, { passive: true, signal });
+    // Safari sends a move of nothing when the notes slide under a pointer that lies still.
+    on('pointermove', (e) => { if (e.movementX !== 0 || e.movementY !== 0) watched = false; });
+    on('wheel', (e) => { if (sideways(e.deltaX, e.deltaY)) end(); });
+    const at = (e: TouchEvent) => ({ x: e.changedTouches[0]!.clientX, y: e.changedTouches[0]!.clientY });
+    on('touchstart', (e) => { finger = at(e); });
+    on('touchmove', (e) => {
+      const { x, y } = at(e);
+      if (finger && sideways(x - finger.x, y - finger.y)) end();
     });
-    on(board, ['touchstart'], () => { held = true; });
-    on(board, ['touchend', 'touchcancel'], () => { held = watched = false; });
-    on(window, ['resize'], () => { settling = true; });
-    on(el, ['scroll'], () => {
-      if (!moved()) settling = false;
-      else if (!settling) over.abort();
-    });
+    const lift = () => { finger = null; watched = false; };
+    on('touchend', lift);
+    on('touchcancel', lift);
     const timer = setInterval(() => {
-      if (stripEnds(el.scrollLeft, el.clientWidth, el.scrollWidth).end) return over.abort();
-      if (settling && moved()) {
-        left = Math.abs(el.scrollLeft);
-        watched = false;
-      }
-      settling = false;
-      const free = !held && !document.hidden && inSight(el) && !board.contains(document.activeElement) && !el.querySelector('[aria-expanded="true"]');
-      if (free && watched) {
-        left = slideOn(el);
-        settling = true;
-      }
+      if (stripEnds(el.scrollLeft, el.clientWidth, el.scrollWidth).end) return end();
+      const free = !finger && !document.hidden && inSight(el) && !board.contains(document.activeElement) && !el.querySelector('[aria-expanded="true"]');
+      if (free && watched) slideOn(el);
       watched = free;
     }, REST_MS);
-    over.signal.addEventListener('abort', () => clearInterval(timer));
-    return () => over.abort();
+    signal.addEventListener('abort', () => clearInterval(timer));
+    return end;
   }, []);
+  return end;
 }
 
 /** The strip's room around the papers, and a column with its gap. */
@@ -318,6 +311,7 @@ function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en',
     setOpenAt(i);
   };
   const move = (onward: 1 | -1) => {
+    endSlide();
     const el = list.current;
     if (!el) return;
     // The first two papers are a full column wide (every fourth is narrower); one of them is always closed,
@@ -326,11 +320,9 @@ function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en',
     const strip = { width: el.clientWidth - left - right + gap, pitch, max: el.scrollWidth - el.clientWidth };
     headFor(el, stripAim(gone(el), strip, onward));
   };
-  useSlideOnward(list, (el) => {
+  const endSlide = useSlideOnward(list, (el) => {
     const { pitch } = stripSize(el, el.children[0] as HTMLElement);
-    const to = stripAim(gone(el), { width: pitch, pitch, max: el.scrollWidth - el.clientWidth }, 1);
-    headFor(el, to);
-    return to;
+    headFor(el, stripAim(gone(el), { width: pitch, pitch, max: el.scrollWidth - el.clientWidth }, 1));
   });
   if (notes.length === 0) return null;
   return (

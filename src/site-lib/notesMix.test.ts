@@ -41,6 +41,17 @@ describe('mixNotes', () => {
     expect(worded(first)).toBe(4);
   });
 
+  it('fills the first screen with words when the votes all come from one country', () => {
+    const all = [...COUNTRIES.slice(0, 9).map((c) => words('redact', c)), ...Array.from({ length: 40 }, () => vote('redact', 'DE'))];
+    const first = mixNotes(all).slice(0, IN_VIEW).map((n) => n.country);
+    expect(new Set(first).size).toBe(IN_VIEW);
+  });
+
+  it('does not take notes whose country is unknown for one country', () => {
+    const unknown = Array.from({ length: 10 }, () => ({ tool: 'redact', stars: 5, comment: 'Lovely', place: 'Somewhere' }) as PinnedNote);
+    expect(worded(mixNotes([...unknown, ...COUNTRIES.map((c) => vote('redact', c))]).slice(0, IN_VIEW))).toBe(6);
+  });
+
   it('never leaves a note in words out while a vote is on the board', () => {
     for (const [inWords, inVotes] of [[30, 100], [30, 40], [15, 60], [45, 10], [10, 0], [1, 60], [7, 3], [44, 44]] as const) {
       const all = [...Array.from({ length: inWords }, (_, i) => words('redact', COUNTRIES[i % 21]!)), ...Array.from({ length: inVotes }, (_, i) => vote('sign', COUNTRIES[i % 21]!))];

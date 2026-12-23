@@ -11,18 +11,20 @@ const wordPlaces = (screen: number) => WORD_PLACES.map((_, i) => WORD_PLACES[(i 
 
 const newestFirst = (a: PinnedNote, b: PinnedNote) => (b.day ?? '').localeCompare(a.day ?? '');
 
+/** Whether the screen already has someone from there. Two people of unknown country are not one country. */
+const seen = (n: PinnedNote, screen: readonly PinnedNote[]) => !!n.country && screen.some((s) => s.country === n.country);
+
 /** Takes the next note out of `from`: a country this screen lacks, then a tool it lacks, then the newest. */
-function takeNext(from: PinnedNote[], screen: readonly PinnedNote[]): PinnedNote | undefined {
-  const cost = (n: PinnedNote) =>
-    (screen.some((s) => s.country === n.country) ? 2 : 0) + (screen.some((s) => s.tool === n.tool) ? 1 : 0);
+function takeNext(from: PinnedNote[], screen: readonly PinnedNote[]): PinnedNote {
+  const cost = (n: PinnedNote) => (seen(n, screen) ? 2 : 0) + (screen.some((s) => s.tool === n.tool) ? 1 : 0);
   let best = 0;
   from.forEach((n, i) => { if (cost(n) < cost(from[best]!)) best = i; });
-  return from.splice(best, 1)[0];
+  return from.splice(best, 1)[0]!;
 }
 
 /**
  * At most `most` notes, a screen of nine at a time: each screen shows as many countries and tools as it can, with
- * the notes in words spread along the whole strip and lying among the votes. The first screen has the most words.
+ * the notes in words spread along the whole strip and lying among the votes, up to six of them on the first screen.
  * A note in words is never left out for a vote.
  */
 export function mixNotes(notes: readonly PinnedNote[], most: number): readonly PinnedNote[] {
@@ -35,19 +37,19 @@ export function mixNotes(notes: readonly PinnedNote[], most: number): readonly P
     const size = Math.min(IN_VIEW, left);
     // The first screen has a country's words once: votes from elsewhere come before its second note.
     const share = mixed.length === 0
-      ? Math.min(WORDS_FIRST, new Set(words.map((n) => n.country)).size)
+      ? Math.min(WORDS_FIRST, new Set(words.map((n) => n.country ?? n)).size)
       : Math.ceil(words.length / Math.ceil(left / IN_VIEW));
     // More than its share where votes run out, or where the screens to come could not hold the rest.
     const wordCount = Math.min(words.length, size, Math.max(share, size - votes.length, words.length - (left - size)));
     const picked: PinnedNote[] = [];
-    const take = (from: PinnedNote[], count: number) => Array.from({ length: count }, () => {
-      const note = takeNext(from, picked)!;
-      picked.push(note);
-      return note;
-    });
-    const inWords = take(words, wordCount);
-    const inVotes = take(votes, size - wordCount);
-    const places = new Set(wordPlaces(mixed.length / IN_VIEW).filter((p) => p < size).slice(0, wordCount));
+    while (picked.length < size) {
+      const isNew = (n: PinnedNote) => !seen(n, picked);
+      const inWords = picked.length < wordCount || (!votes.some(isNew) && words.some(isNew));
+      picked.push(takeNext(inWords ? words : votes, picked));
+    }
+    const inWords = picked.filter((n) => n.comment);
+    const inVotes = picked.filter((n) => !n.comment);
+    const places = new Set(wordPlaces(mixed.length / IN_VIEW).filter((p) => p < size).slice(0, inWords.length));
     for (let p = 0; p < size; p++) mixed.push((places.has(p) ? inWords : inVotes).shift()!);
   }
   return mixed;

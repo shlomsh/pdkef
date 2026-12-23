@@ -399,33 +399,47 @@ describe('PinnedNotes: a column slides in while someone looks (PDK-223)', () => 
     expect(goals).toEqual([234]);
   });
 
-  it('ends for good once the person moves the notes, even out and back between two looks', () => {
-    const { goals, rest, scrolled } = watched();
-    rest(2);
-    expect(goals).toEqual([234]);
-    scrolled(400);
-    scrolled(234);
-    rest(5);
-    expect(goals).toEqual([234]);
+  const swipe = (on: Element, by: [number, number]) => {
+    const at = (type: string, x: number, y: number) =>
+      on.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { changedTouches: [{ clientX: x, clientY: y }] }));
+    at('touchstart', 200, 300);
+    at('touchmove', 200 + by[0], 300 + by[1]);
+    at('touchend', 200, 300);
+  };
+  const wheel = (on: Element, deltaX: number, deltaY: number) => on.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaX, deltaY }));
+
+  it('ends for good once the person moves the notes, even out and back or while a column is on its way', () => {
+    const press = () => act(() => container!.querySelector<HTMLButtonElement>('button[aria-label="Next notes"]')!.click());
+    const theirs: ((list: Element) => void)[] = [press, (list) => swipe(list.children[2]!, [-60, 12]), (list) => wheel(list.children[2]!, 40, 6)];
+    for (const move of theirs) {
+      const { list, goals, rest } = watched();
+      // The second look sends the strip on; no scroll event has said that it arrived.
+      act(() => { vi.advanceTimersByTime(2 * REST); });
+      expect(goals).toEqual([234]);
+      move(list);
+      const after = [...goals];
+      rest(5);
+      expect(goals).toEqual(after);
+      act(() => render(null, container!));
+      container!.remove();
+    }
   });
 
-  it('leaves an arrow just pressed alone', () => {
-    const { goals, rest } = watched();
-    rest(1);
-    const next = container!.querySelector<HTMLButtonElement>('button[aria-label="Next notes"]')!;
-    // Safari does not focus a pressed button, and the strip has hardly moved when the next look comes.
-    next.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    rest(1);
-    expect(goals).toEqual([]);
+  it('goes on when the page is scrolled past with a finger or a wheel on the notes', () => {
+    const { list, goals, rest } = watched();
+    swipe(list.children[2]!, [9, -140]);
+    wheel(list.children[2]!, 2, 90);
+    rest(2);
+    expect(goals).toEqual([234]);
   });
 
   it('waits under a finger, however still, and for a rest after it lifts', () => {
     const { list, goals, rest } = watched();
     rest(1);
-    list.children[2]!.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    list.children[2]!.dispatchEvent(Object.assign(new Event('touchstart', { bubbles: true }), { changedTouches: [{ clientX: 1, clientY: 1 }] }));
     rest(4);
     expect(goals).toEqual([]);
-    list.children[2]!.dispatchEvent(new Event('touchend', { bubbles: true }));
+    list.children[2]!.dispatchEvent(Object.assign(new Event('touchend', { bubbles: true }), { changedTouches: [{ clientX: 1, clientY: 1 }] }));
     rest(1);
     expect(goals).toEqual([]);
     rest(1);
@@ -446,7 +460,7 @@ describe('PinnedNotes: a column slides in while someone looks (PDK-223)', () => 
     rest(2);
     act(() => { window.dispatchEvent(new Event('resize')); });
     scrolled(190);
-    rest(2);
+    rest(1);
     expect(goals).toEqual([234, 468]);
   });
 
