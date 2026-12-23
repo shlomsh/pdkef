@@ -295,7 +295,8 @@ describe('PinnedNotes: going through the notes', () => {
 
   it('forgets where it was heading once it arrives, or the person moves the strip themselves', () => {
     const moves: [string, (list: HTMLElement, at: (gone: number) => void) => void][] = [
-      ['arrival', (_, at) => at(702)],
+      // Scroll snapping rests on a tilted paper's box, some pixels off the column.
+      ['arrival', (_, at) => at(693)],
       ['wheel', (list) => list.dispatchEvent(new Event('wheel'))],
       ['touch', (list) => list.dispatchEvent(new Event('touchstart'))],
       ['focus', (list) => list.querySelector('button')!.dispatchEvent(new FocusEvent('focus'))],

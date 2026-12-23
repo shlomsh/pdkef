@@ -30,6 +30,7 @@
      frame is what cuts the peeking column. The columns keep their place and width: the padding grows with it. */
   --start: var(--board-bleed, var(--room));
   --end: var(--board-bleed, var(--room));
+  --pad-end: var(--end);
   display: grid;
   grid-auto-flow: column;
   /* A phone's rows are as tall as their words need: a narrow paper wraps its place to three lines. */
@@ -42,19 +43,19 @@
   margin-block: calc(0.5rem - var(--room-block)) calc(-1 * var(--room-foot));
   margin-inline: calc(-1 * var(--start)) calc(-1 * var(--end));
   padding-block: var(--room-block) var(--room-foot);
-  padding-inline: var(--start) var(--end);
+  padding-inline: var(--start) var(--pad-end);
   overflow-x: auto;
   /* Never a scroller up and down: the wheel and the finger go to the page. */
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  scroll-padding-inline: var(--start) var(--end);
+  scroll-padding-inline: var(--start) var(--pad-end);
   scrollbar-width: none;
   view-timeline: --board-notes block;
   /* Where no frame cuts the strip, its papers fade out instead of being sliced in mid-air: over the strip's own
      room, so a paper at rest is as it was. A framed board sets `--board-fade` to keep the frame's edge hard. */
   --fade-start: var(--board-fade, var(--start));
-  --fade-end: var(--board-fade, var(--end));
+  --fade-end: var(--board-fade, var(--pad-end));
   --to-end: to right;
   -webkit-mask-image: linear-gradient(var(--to-end), transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
   mask-image: linear-gradient(var(--to-end), transparent, black var(--fade-start), black calc(100% - var(--fade-end)), transparent);
@@ -63,7 +64,7 @@
 .list::-webkit-scrollbar { display: none; }
 @media (min-width: 20rem) { .list { --cols: 2; } }
 @media (min-width: 48rem) {
-  .list { --cols: 3; --col-gap: 1rem; --peek: 1rem; --end: var(--board-bleed, 2rem); grid-template-rows: repeat(3, var(--note-h)); }
+  .list { --cols: 3; --col-gap: 1rem; --peek: 1rem; --pad-end: var(--board-bleed, 2rem); grid-template-rows: repeat(3, var(--note-h)); }
 }
 
 /* Beside the panel there is no frame at the start of the strip, only the panel. */

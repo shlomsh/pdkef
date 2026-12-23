@@ -195,7 +195,8 @@ function useStripAim(list: { current: HTMLUListElement | null }) {
   };
   const arrive = () => {
     const el = list.current;
-    if (el && aim.current !== null && Math.abs(Math.abs(el.scrollLeft) - aim.current) < 2) aim.current = null;
+    // Within a tilt: scroll snapping rests on a turned paper's box, some pixels off its column.
+    if (el && aim.current !== null && Math.abs(Math.abs(el.scrollLeft) - aim.current) < 16) aim.current = null;
   };
   return { gone, headFor, arrive };
 }
