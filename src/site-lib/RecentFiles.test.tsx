@@ -321,6 +321,11 @@ describe('RecentFiles', () => {
       expect(onOpenRecent).toHaveBeenCalledWith(a);
     });
 
+    it('a held picture is not dragged away from under the finger', () => {
+      mount([{ ...a, preview: 'data:image/png;base64,AA==' }]);
+      expect(container!.querySelector('img')!.getAttribute('draggable')).toBe('false');
+    });
+
     it('the practice document has no long press', async () => {
       const onPractice = vi.fn();
       mount([], { starter: <button type="button" onClick={onPractice}>Practice</button> });

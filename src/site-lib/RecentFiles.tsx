@@ -74,6 +74,7 @@ export default function RecentFiles({
                 alt=""
                 width="64"
                 height="84"
+                draggable={false}
               />
             : <svg class={styles.preview} viewBox="0 0 64 84" aria-hidden="true"><path d="M8 2h32l16 16v64H8zM40 2v18h16" fill="var(--color-surface)" stroke="var(--color-border-strong)"/><text x="32" y="54" text-anchor="middle" fill="var(--color-primary)" font-size="14">PDF</text></svg>;
           // FileName.tsx's direction rule, on a name that wraps.
