@@ -147,7 +147,7 @@ const closingVariantGroups = locale === 'en' ? variantGroups(tools) : [];
       width: 100%;
       box-sizing: border-box;
       margin: 0;
-      padding: 0.5rem 0.75rem;
+      padding: 0.5rem max(0.75rem, var(--safe-right)) 0.5rem max(0.75rem, var(--safe-left));
     }
     :global(body[data-home-cards-visible]) .card-stack {
       padding-bottom: var(--home-footer-height);
@@ -159,7 +159,7 @@ const closingVariantGroups = locale === 'en' ? variantGroups(tools) : [];
       width: 100%;
       box-sizing: border-box;
       margin: 0;
-      padding: 0.5rem 0.75rem;
+      padding: 0.5rem max(0.75rem, var(--safe-right)) 0.5rem max(0.75rem, var(--safe-left));
     }
   }
   /* A phone's credit line is pinned over the page, so it is slim: 26px rows, smaller type, no link icons

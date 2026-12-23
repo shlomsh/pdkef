@@ -397,11 +397,11 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
     /* Match the live demo heading's top rhythm, so the homepage promise and
        both demo titles begin at the same distance below the app bar. */
     header.hero-header.hero-header {
-      padding: calc(var(--space-4) + var(--space-3)) max(16px, var(--safe-right)) var(--space-3) max(16px, var(--safe-left));
+      padding: calc(var(--space-4) + var(--space-3)) 16px var(--space-3);
     }
     .hero-header h1 { font-size: 1.6rem; }
     .hero-header p { font-size: 0.85rem; }
-    .home-workspace { box-sizing: border-box; flex: 1 0 auto; min-height: 13rem; max-width: none; margin-inline: 0; padding: 24px max(24px, var(--safe-right)) 24px max(24px, var(--safe-left)); display: flex; align-items: stretch; justify-content: center; }
+    .home-workspace { box-sizing: border-box; flex: 1 0 auto; min-height: 13rem; max-width: none; margin-inline: 0; padding: 24px; display: flex; align-items: stretch; justify-content: center; }
     .home-tour { height: auto; }
     /* Both stretch here, undoing the desktop centring: the launcher has to
        fill the 1fr row that makes up the rest of the first screen, and the
@@ -465,7 +465,7 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
     }
   }
   @media (max-width: 767px) {
-    .home-workspace { padding: 16px max(16px, var(--safe-right)) 24px max(16px, var(--safe-left)); display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+    .home-workspace { padding: 16px 16px 24px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; }
   }
   @media (max-width: 720px) {
     .home-header :global([data-home-bar] > div) {
@@ -607,7 +607,7 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
      own base rule is) sets at the same specificity, and a media query adds
      none, so source order is what decides it. */
   @media (max-height: 560px) {
-    header.hero-header.hero-header { padding: 8px 16px 6px; }
+    header.hero-header.hero-header { padding: 8px max(16px, var(--safe-right)) 6px max(16px, var(--safe-left)); }
     .hero-header h1 { font-size: 1.2rem; }
     .hero-header p { font-size: 0.78rem; }
     /* The 13rem floor exists to stop first paint from moving the dock while
