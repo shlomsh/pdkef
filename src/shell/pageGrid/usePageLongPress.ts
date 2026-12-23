@@ -1,6 +1,7 @@
 import type { RefObject } from 'preact';
-import { LONG_PRESS_MS, useLongPress } from '#shell/useLongPress.ts';
+import { LONG_PRESS_MS, useLongPress } from '../useLongPress.ts';
 
+/** @testSeam */
 export { LONG_PRESS_MS };
 
 /** GRID-11: a long press on a page shows that page's Rotate and Hide, and only
