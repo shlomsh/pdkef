@@ -86,6 +86,15 @@
 /* RED-35: no hover on touch, so with Delete armed every target wears a
    lighter version of the hover outline, which makes "Tap outlined text or an
    image" true. */
+/* The middle of a selected box, over the handles' 44px reach: a finger there moves the box. That reach used to cover all of a
+   box over one line of text, so every press resized it. 44px where there is room, 10px past the edge of a thin box, and never
+   nearer than 22px to the edge of a big one; from there outwards the handles have it. A mouse has no such reach and no grip. */
+.move-grip {
+  position: absolute;
+  z-index: 6;
+  inset: clamp(-10px, 50% - 22px, 22px);
+}
+
 @media (hover: none), (pointer: coarse) {
   .delete-candidate {
     background: color-mix(in srgb, var(--color-danger) 5%, transparent);

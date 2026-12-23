@@ -340,6 +340,7 @@ export default function RedactBox({
           onResizeStart={(e: EditorPointerEvent, handle?: ResizeHandle) => handleResizeStart(e, handle)}
         />
       )}
+      {isSelected && coarsePointer && !isStroke && <div className={styles['move-grip']} />}
       {isSelected && coarsePointer && (
         <RedactBoxBar boxRef={elementRef}>
           {toolbar}

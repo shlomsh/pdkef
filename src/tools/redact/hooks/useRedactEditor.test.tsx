@@ -523,6 +523,22 @@ describe('useRedactEditor over the real reducer', () => {
       expect(boxEl().hasAttribute('data-selected')).toBe(false);
       expect(toolbarShown()).toBe(false);
     });
+
+    it('the toolbar Delete removes the selected box, and with none selected turns the tool on', () => {
+      m = mountRedactEditor({ render: true, elements: [box('a'), box('b', { top: 60 })] });
+      m.dispatch({ type: 'BOX_SELECTED', id: 'a' });
+
+      click(toolButton('Delete'));
+      expect(elements().map(({ id }) => id)).toEqual(['b']);
+      expect(m.state().tool.activeStyle).toBeNull();
+      undoKey();
+      expect(elements().map(({ id }) => id)).toEqual(['a', 'b']);
+
+      m.dispatch({ type: 'SELECTION_CLEARED' });
+      click(toolButton('Delete'));
+      expect(elements()).toHaveLength(2);
+      expect(m.state().tool.activeStyle).toBe('delete');
+    });
   });
   describe('PDK-165: a page shown by its soft copy while it is drawn again', () => {
     it('lifts a deleted object off the page itself, never off the copy', async () => {

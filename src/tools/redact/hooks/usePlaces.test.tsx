@@ -381,8 +381,9 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     ));
     const deletedOn = () => boxes().filter((el) => el.type === 'delete').map((el) => el.pageIndex);
     /** Picks Delete, waits until the file's pieces are read, and presses the one that says `text` on the first page. */
-    const deleteText = async (text: string) => {
+    const deleteText = async (text: string, onceOn = () => {}) => {
       act(() => m.editor().arming.setTool('delete'));
+      onceOn();
       await vi.waitFor(async () => { await act(async () => {}); expect(tool().deletableObjects.filter((piece) => piece.kind === 'text').every((piece) => piece.preview)).toBe(true); expect(tool().deletableObjects).not.toHaveLength(0); });
       const piece = tool().deletableObjects.find(({ pageIndex, preview }) => pageIndex === 0 && preview === text)!;
       act(() => { m.root.querySelector<HTMLElement>(`[data-delete-id="${piece.id}"]`)!.click(); });
@@ -446,8 +447,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     it('is about the deletion, not the box that was selected before it', async () => {
       mount(pieces);
       act(() => m.editor().editing.commitDrawn(0, 'blackout', boxAroundLine(1, 62)));
-      m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
-      await deleteText('Dana Example');
+      await deleteText('Dana Example', () => m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id }));
       m.dispatch({ type: 'BOX_HOVERED', id: boxes()[0]!.id });
       expect(words()).toBe('Also on pages 2 and 3');
       expect(m.state().selection.selectedBoxId).toBeNull();
