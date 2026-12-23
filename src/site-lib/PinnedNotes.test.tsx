@@ -230,6 +230,27 @@ describe('PinnedNotes: going through the notes', () => {
     expect(first.hasAttribute('data-side')).toBe(false);
   });
 
+  it('brings a note the keyboard reaches into view, once, and leaves a press to the press', () => {
+    mount(many(27));
+    const list = container!.querySelector('ul')!;
+    const { goals } = strip(list);
+    const peeking = list.children[9] as HTMLElement;
+    Object.defineProperties(peeking, { offsetLeft: { value: 700 }, offsetWidth: { value: 214 } });
+    const cover = peeking.querySelector('button')!;
+    // A mouse or finger press focuses without `:focus-visible` (jsdom always says it has it).
+    const matches = cover.matches.bind(cover);
+    cover.matches = ((s: string) => s !== ':focus-visible' && matches(s)) as typeof cover.matches;
+    act(() => { cover.focus(); });
+    expect(goals).toEqual([]);
+    cover.matches = matches;
+    act(() => { cover.blur(); cover.focus(); });
+    expect(goals).toEqual([234]);
+    // Enter straight after, while it is still on its way: no second scroll.
+    act(() => cover.click());
+    expect(goals).toEqual([234]);
+    expect(peeking.getAttribute('data-side')).toBe('right');
+  });
+
   it('moves by columns measured on a closed note, not on a long one open two columns wide', () => {
     mount(Array.from({ length: 27 }, (_, i) => note('redact', i ? `n${i}` : 'a long story '.repeat(30))));
     const list = container!.querySelector('ul')!;

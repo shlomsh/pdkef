@@ -70,11 +70,13 @@ interface NoteProps {
   /** The side of the view an open note sits on; it grows away from it. */
   side: Side;
   onToggle: () => void;
+  /** A keyboard has reached the note. */
+  onReach: () => void;
 }
 
 /** One paper. The whole paper is a button that lifts it over the board, larger: the handwriting is small, so every
  *  note opens, not only one whose words are cut. */
-function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, side, onToggle }: NoteProps) {
+function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, side, onToggle, onReach }: NoteProps) {
   const [before, after = ''] = byLine.split('{place}');
   const long = open && (n.comment?.length ?? 0) > LONG_COMMENT;
   const classes = [styles.note, n.comment ? styles.worded : '', open ? styles.open : '', long ? styles.long : ''].filter(Boolean).join(' ');
@@ -125,7 +127,15 @@ function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, sid
           {formatMessage(after, { tool: toolLabel(n.tool) })}
         </p>
       </div>
-      <button type="button" class={styles.cover} aria-expanded={open} aria-label={open ? less : more} onClick={onToggle} />
+      <button
+        type="button"
+        class={styles.cover}
+        aria-expanded={open}
+        aria-label={open ? less : more}
+        onClick={onToggle}
+        // A press does not match `:focus-visible`, and scrolls (if at all) when it opens.
+        onFocus={(e) => { if (!open && e.currentTarget.matches(':focus-visible')) onReach(); }}
+      />
     </li>
   );
 }
@@ -277,6 +287,7 @@ function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en',
           open={openAt === i}
           side={side}
           onToggle={() => toggle(i)}
+          onReach={() => bringIn(list.current!, list.current!.children[i] as HTMLElement)}
         />
       ))}
     </ul>
