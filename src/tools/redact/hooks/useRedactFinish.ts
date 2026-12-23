@@ -45,7 +45,10 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   const taken = useTaken();
   const drive = useSaveToDrive({ tool: 'redact', build: buildForDrive, generation: state.edits.documentRevision, ready: elements.length > 0 && finishPhase !== 'exporting' && finishPhase !== 'checking' && finishPhase !== 'held' });
 
-  return { drive, finishFacts, showStrip, downloadConfirmed, closeStrip, followFix: finishStrip.followFix, handleToolbarDownload, taken };
+  // The closing question is about the file just taken: whoever goes on covering is asked after the next one.
+  const askHow = taken !== null && finishPhase === 'saved';
+
+  return { drive, finishFacts, showStrip, downloadConfirmed, closeStrip, followFix: finishStrip.followFix, handleToolbarDownload, taken, askHow };
 }
 
 export type RedactFinishState = ReturnType<typeof useRedactFinish>;

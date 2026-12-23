@@ -168,6 +168,34 @@ describe('RatingPrompt', () => {
     });
   });
 
+  describe('never in the middle of something', () => {
+    const press = (type: string) => act(() => { window.dispatchEvent(new Event(type)); });
+    const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+    const shown = () => container.innerHTML !== '';
+
+    it('waits for a drag to end, and then for a quiet moment', () => {
+      mount(true);
+      press('pointerdown');
+      wait(10_000);
+      expect(shown()).toBe(false);
+      press('pointerup');
+      wait(1499);
+      expect(shown()).toBe(false);
+      wait(1);
+      expect(shown()).toBe(true);
+    });
+
+    it.each(['keydown', 'pointercancel'])('starts waiting again after a %s', (type) => {
+      mount(true);
+      wait(1000);
+      press(type);
+      wait(1000);
+      expect(shown()).toBe(false);
+      wait(500);
+      expect(shown()).toBe(true);
+    });
+  });
+
   it('clears the timer on unmount', () => {
     mount(true);
     act(() => render(null, container));

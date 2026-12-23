@@ -49,6 +49,28 @@ export function useTaken(): 'download' | 'share' | null {
 
 export const useDownloaded = (): boolean => useTaken() !== null;
 
+/** Runs `then` once nothing was pressed for a moment, so a dialog never opens in the middle of a drag or a word. Returns the way to call it off. */
+function onceQuiet(then: () => void): () => void {
+  const listening = new AbortController();
+  const stop = () => {
+    clearTimeout(timer);
+    listening.abort();
+  };
+  const run = () => {
+    stop();
+    then();
+  };
+  let timer = setTimeout(run, SHOW_DELAY_MS);
+  const again = () => {
+    clearTimeout(timer);
+    timer = setTimeout(run, SHOW_DELAY_MS);
+  };
+  const options = { capture: true, signal: listening.signal };
+  window.addEventListener('pointerdown', () => clearTimeout(timer), options);
+  for (const type of ['pointerup', 'pointercancel', 'keydown']) window.addEventListener(type, again, options);
+  return stop;
+}
+
 function pageUrl(): string {
   const canonical = document.querySelector('link[rel="canonical"]')?.getAttribute('href');
   return canonical || location.origin + location.pathname;
@@ -126,7 +148,7 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
   };
   useEffect(() => {
     if (!downloaded || phase !== 'hidden') return;
-    const timer = setTimeout(() => {
+    return onceQuiet(() => {
       const store = localStore();
       const now = Date.now();
       if (hasRated(store)) {
@@ -137,8 +159,7 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
       markAsked(store, now);
       setPhase('asking');
       reportRatingAsked(tool);
-    }, SHOW_DELAY_MS);
-    return () => clearTimeout(timer);
+    });
   }, [downloaded, tool]);
 
   if (phase === 'hidden' || phase === 'closed') return null;

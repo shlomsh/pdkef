@@ -82,6 +82,18 @@ describe('useRedactFinish', () => {
     expect(latest.finishFacts).toMatchObject({ phase: 'saved', fileName: 'saved_as.pdf', fileSize: 1234 });
   });
 
+  it('asks how it went only while the file just taken is the one on screen', () => {
+    const saved = stateWith([box('a', 0)], (state) => ({ ...state, finish: { ...state.finish, exportedForHandoff: { blob: new Blob(), name: 'saved_as.pdf' } } }));
+    const show = mount(saved);
+    expect(latest.askHow).toBe(false);
+    act(() => recordAction('download'));
+    expect(latest.askHow).toBe(true);
+    show(stateWith([box('a', 0), box('b', 0)]));
+    expect(latest.askHow).toBe(false);
+    show(saved);
+    expect(latest.askHow).toBe(true);
+  });
+
   it('has no file size before a save, and is ready with a box and empty without one', () => {
     mount(stateWith([box('a', 0)]));
     expect(latest.finishFacts).toMatchObject({ phase: 'ready', fileSize: null });
