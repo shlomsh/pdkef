@@ -10,6 +10,8 @@ import { CommentCardBody } from '#editor-ui/comments/CommentCardBody.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { HighlightMessages } from '../messages.ts';
 import { paneIndex, paneNotes, snapIndex } from '../lib/notes/notePane.ts';
+import { scrollToPassage } from '../lib/notes/revealPassage.ts';
+import NoteMeta from './NoteMeta.tsx';
 import styles from './NotePane.module.css';
 
 const stop = (event: Event) => event.stopPropagation();
@@ -27,8 +29,15 @@ const Chevron = ({ flip }: { flip?: boolean }) => (
   <svg class={flip ? styles.forward : styles.back} aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
 );
 
+const Chip = ({ text, undo, onUndo }: { text: string; undo: string; onUndo: () => void }) => (
+  <div class={styles.chip} role="status">
+    <span>{text}</span>
+    <button type="button" class={styles.undo} onClick={onUndo}>{undo}</button>
+  </div>
+);
+
 /** READ-15: on a phone the notes sit in a bottom pane, one at a time; swipe sideways to read the next in page order. */
-export default function NotePane({ elements, activeElementId, messages, labels, onSelect, onSave, onDelete, onDiscard, onUndo, onEdit, onReturnFocus }: {
+export default function NotePane({ elements, activeElementId, messages, labels, onSelect, onSave, onDelete, onDiscard, onUndo, onEdit, onReturnFocus, writing = false, unsaved = false, onRewrite }: {
   elements: readonly EditorElement[];
   activeElementId: string | null;
   messages: SignMessages;
@@ -40,6 +49,11 @@ export default function NotePane({ elements, activeElementId, messages, labels, 
   onUndo: () => void;
   onEdit: (id: string) => void;
   onReturnFocus?: (id: string) => void;
+  /** PDK-229: the sheet is writing a note, so the pane waits unseen in its place. */
+  writing?: boolean;
+  /** A Cancel left words unsaved: the chip offers them back through `onRewrite`. */
+  unsaved?: boolean;
+  onRewrite?: () => void;
 }) {
   const notes = paneNotes(elements, activeElementId);
   const idx = paneIndex(notes, activeElementId);
@@ -48,6 +62,7 @@ export default function NotePane({ elements, activeElementId, messages, labels, 
   const track = useRef<HTMLDivElement>(null);
   const steering = useRef<number | null>(null);
   const wasOpen = useRef(false);
+  const wrote = useRef(false);
   const [deleted, setDeleted] = useState<string | null>(null);
   const undoWindow = useUndoWindow(() => setDeleted(null));
   const rtl = messages.dir === 'rtl';
@@ -55,9 +70,14 @@ export default function NotePane({ elements, activeElementId, messages, labels, 
   // The pane follows the active note: the track slides to its card and the page brings its passage above the pane.
   useEffect(() => {
     if (!open) { wasOpen.current = false; return; }
-    const behavior: ScrollBehavior = !wasOpen.current || reducedMotion() ? 'auto' : 'smooth';
+    const behavior: ScrollBehavior = !wasOpen.current || writing || reducedMotion() ? 'auto' : 'smooth';
     wasOpen.current = true;
-    const node = anchorNode(elements, activeElementId!);
+    // While a note is written the sheet keeps its passage in view (useNoteWriter), so taking over from it moves the page only if
+    // this pane would cover the passage; the cards line up at once, unseen.
+    const passage = anchorNode(elements, activeElementId!);
+    if (!writing && wrote.current && section.current) scrollToPassage(passage, section.current.getBoundingClientRect().top);
+    const node = writing || wrote.current ? null : passage;
+    wrote.current = writing;
     // The margin makes block: 'center' centre the passage in the band above the pane, not in the whole viewport; it is cleared right after, since the scroll target is computed at call time.
     if (node) node.style.scrollMarginBottom = `${section.current?.offsetHeight ?? 0}px`;
     node?.scrollIntoView({ block: 'center', behavior });
@@ -68,16 +88,16 @@ export default function NotePane({ elements, activeElementId, messages, labels, 
     el.scrollTo({ left: (rtl ? -1 : 1) * idx * cardStep(el), behavior });
     const timer = setTimeout(() => { steering.current = null; }, STEER_MS);
     return () => clearTimeout(timer);
-  }, [activeElementId, open]);
+  }, [activeElementId, open, writing]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || writing) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onSelect(null); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [open, onSelect]);
+  }, [open, writing, onSelect]);
 
-  if (!open && !deleted) return null;
+  if (!open && !deleted && !unsaved) return null;
 
   const onScroll = () => {
     const el = track.current;
@@ -106,14 +126,10 @@ export default function NotePane({ elements, activeElementId, messages, labels, 
   const close = () => { setDeleted(null); undoWindow.stop(); onSelect(null); };
 
   return (
-    <section ref={section} class={styles.pane} data-note-pane aria-label={labels.region} dir={messages.dir}
+    <section ref={section} class={`${styles.surface} ${styles.pane}`} data-note-pane data-writing={writing || undefined} aria-label={labels.region} dir={messages.dir}
       onClick={stop} onMouseDown={stop} onTouchStart={stop} onPointerDown={stop}>
-      {deleted && (
-        <div class={styles.chip} role="status">
-          <span>{labels.deleted}</span>
-          <button type="button" class={styles.undo} onClick={undo}>{labels.undo}</button>
-        </div>
-      )}
+      {unsaved && <Chip text={labels.notSaved} undo={labels.undo} onUndo={() => onRewrite?.()} />}
+      {deleted && <Chip text={labels.deleted} undo={labels.undo} onUndo={undo} />}
       {open && (
         <>
           <div class={styles.header}>
@@ -130,10 +146,7 @@ export default function NotePane({ elements, activeElementId, messages, labels, 
               if (!card) return null;
               return (
                 <div key={note.id} class={styles.card} data-note-card={note.id} data-active={note.id === activeElementId || undefined}>
-                  <div class={styles.meta}>
-                    {note.color && <span class={styles.swatch} style={{ background: note.color }} />}
-                    {formatMessage(labels.page, { number: note.pageIndex + 1 })}
-                  </div>
+                  <NoteMeta note={note} labels={labels} />
                   {/* Keyed by note: its draft is local state, so a neighbour must not open with this one's text. */}
                   <CommentCardBody
                     key={note.id}

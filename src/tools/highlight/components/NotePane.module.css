@@ -2,10 +2,14 @@
 .pane {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; box-sizing: border-box;
   padding-bottom: env(safe-area-inset-bottom);
-  background: var(--color-surface); border-top: 1px solid var(--color-border);
-  border-radius: 20px 20px 0 0; box-shadow: var(--shadow-sheet-lift);
   animation: rise 0.18s ease-out;
 }
+/* The sheet's paper, the same while a note is read and while it is written (NoteWriter). */
+.surface {
+  background: var(--color-surface); border-top: 1px solid var(--color-border);
+  border-radius: 20px 20px 0 0; box-shadow: var(--shadow-sheet-lift);
+}
+.pane[data-writing] { visibility: hidden; }
 .header { display: flex; align-items: center; gap: 4px; min-height: 48px; padding-inline: 8px; }
 .count { color: var(--color-muted); font-size: 14px; }
 .close { margin-inline-start: auto; }

@@ -16,6 +16,10 @@
 @keyframes fullscreen-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .floating, .site[data-fullscreen-returned] > * { animation: none; } }
 
+/* PDK-229: while a note is written on a phone, everything over the page is put away: none of it can be used then, and the
+   keyboard leaves too little room to share. The board glides the passage up into it (glideToPassage). */
+.site:has(~ .workspace [data-note-writer][open]) > *, .workspace:has([data-note-writer][open]) > .floating, :global(body:has([data-note-writer][open]) [data-app-bar]) { opacity: 0; }
+
 /* READ-04: the tool row is six controls in one row (Full screen is the chip at the end of the file line, READ-29). Sign's phone label size reads --controls-per-row, which falls back to 4 below nine children. The doubled class with the attribute outranks the :has() count rules. */
 .toolRow.toolRow[data-editor-toolbar] { --controls-per-row: 6; }
 /* Share is a seventh tile where the browser has it, and Download keeps its place beside it. Feedback is not counted:
@@ -45,6 +49,8 @@
 /* The phone's note pane covers the foot of full screen, so while it is open the board leaves room for it under the last
    page and a note on the last lines can still scroll above it: the pane's 1px top border, 48px header, its card (at most 40vh) and 12px under the track. */
 .workspace[data-fullscreen]:has([data-note-pane]) .fullscreenBoard { padding-bottom: calc(40vh + 61px + env(safe-area-inset-bottom)); }
+/* Writing, the board glides up by as much as a screen: with this room under it full screen never runs out of content and scrolls back. */
+.workspace[data-fullscreen]:has([data-note-writer][open]) .fullscreenBoard { padding-bottom: 100vh; }
 /* On a phone the capsule spans the page header row, so at the top of the document the board starts below it:
    the capsule ends 80 px down (two 12 px offsets and its 56 px height), plus an 8 px gap. */
 @media (max-width: 640px) {

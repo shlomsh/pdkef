@@ -69,7 +69,7 @@ export default function HighlightPage({ pdfDocument, pageIndex, widthPx, chrome 
   pageTurns?: PageTurns;
   /** READ-24: a mark was deleted from its row; `at` is where the row stood, for its Undo. */
   onRemoved?: (at: { x: number; y: number }) => void;
-  /** READ-19, the workspace's Comment, which opens the phone's writing page on a narrow workspace. */
+  /** READ-19, the workspace's Comment, which opens the phone's note sheet for writing on a narrow workspace. */
   onComment?: (mark: HighlightElement) => void;
   /** One quarter turn, handed the page as it is shown now (the turn's starting point). */
   onRotate: (geometry: PageGeometry) => void;

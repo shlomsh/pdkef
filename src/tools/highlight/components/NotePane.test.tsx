@@ -22,9 +22,11 @@ function mount(activeElementId: string | null, over: Partial<Parameters<typeof N
   const props = { onSelect: vi.fn(), onSave: vi.fn(), onDelete: vi.fn(), onDiscard: vi.fn(), onUndo: vi.fn(), onEdit: vi.fn() };
   host = document.createElement('div');
   document.body.appendChild(host);
-  act(() => render(<NotePane elements={elements} activeElementId={activeElementId} messages={englishSignMessages} labels={t.notes} {...props} {...over} />, host!));
+  const draw = (now: Partial<Parameters<typeof NotePane>[0]> = {}) => act(() => render(<NotePane elements={elements} activeElementId={activeElementId} messages={englishSignMessages} labels={t.notes} {...props} {...over} {...now} />, host!));
+  draw();
   return {
     ...props,
+    draw,
     root: () => host!.querySelector<HTMLElement>('[data-note-pane]'),
     button: (label: string) => host!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!,
     click: (el: Element) => act(() => { (el as HTMLElement).click(); }),
@@ -97,7 +99,7 @@ describe('NotePane', () => {
     expect(onSelect).toHaveBeenCalledWith('c2');
   });
 
-  it('sets no inline bottom: it has no keyboard to ride above', () => {
+  it('sets no inline bottom: reading has no keyboard to ride above', () => {
     expect(mount('c1').root()!.style.bottom).toBe('');
   });
 
@@ -116,6 +118,55 @@ describe('NotePane', () => {
     expect(anchor.scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' });
     height.mockRestore();
     anchor.remove();
+  });
+
+  it('steps aside while its note is being written: out of sight, Escape left to the sheet, the page not moved', () => {
+    const anchor = document.createElement('div');
+    anchor.setAttribute('data-editor-element-id', 'm1');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no scrollIntoView
+    anchor.scrollIntoView = vi.fn();
+    document.body.appendChild(anchor);
+    const { root, onSelect } = mount('c1', { writing: true });
+    expect(root()!.hasAttribute('data-writing')).toBe(true);
+    act(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(anchor.scrollIntoView).not.toHaveBeenCalled();
+    anchor.remove();
+  });
+
+  it('takes over from the sheet without moving a passage that still shows above it, even with the keyboard on its way down', () => {
+    const anchor = document.createElement('div');
+    anchor.setAttribute('data-editor-element-id', 'm1');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no scrollIntoView and no layout
+    anchor.scrollIntoView = vi.fn();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no scrollIntoView and no layout
+    anchor.getBoundingClientRect = () => ({ top: 177, bottom: 188, left: 60, right: 235 }) as DOMRect;
+    document.body.appendChild(anchor);
+    const { root, draw } = mount('c1', { writing: true });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no layout, so the pane is given its place
+    root()!.getBoundingClientRect = () => ({ top: 400 }) as DOMRect;
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom does not scroll
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    draw({ writing: false });
+    expect(anchor.scrollIntoView).not.toHaveBeenCalled();
+    expect(scrollBy).not.toHaveBeenCalled();
+    // Under the pane it does come up.
+    draw({ writing: true });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no layout
+    anchor.getBoundingClientRect = () => ({ top: 500, bottom: 520, left: 60, right: 235 }) as DOMRect;
+    draw({ writing: false });
+    expect(scrollBy).toHaveBeenCalledWith({ top: 310, left: 0 });
+    scrollBy.mockRestore();
+    anchor.remove();
+  });
+
+  it('offers unsaved words back, also when no note is open', () => {
+    const onRewrite = vi.fn();
+    const { root, click } = mount(null, { unsaved: true, onRewrite });
+    const chip = root()!.querySelector('[role="status"]')!;
+    expect(chip.textContent).toContain(t.notes.notSaved);
+    click(chip.querySelector('button')!);
+    expect(onRewrite).toHaveBeenCalledTimes(1);
   });
 
   it('Edit in a card asks the workspace to write that note', () => {

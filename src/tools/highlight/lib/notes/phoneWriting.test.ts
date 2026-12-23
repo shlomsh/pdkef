@@ -62,4 +62,22 @@ describe('withPhoneWriting', () => {
     commands.editNote('c1');
     expect(writer.open).toHaveBeenCalledWith({ id: 'c1', comment: ' ', isNew: true });
   });
+
+  it('Undo after a Cancel writes an old note again, with the words that were not saved', () => {
+    const { writer, commands } = setup(false);
+    commands.rewrite({ noteId: 'c1', markId: 'h1', isNew: false, words: 'Check this twice' });
+    expect(writer.open).toHaveBeenCalledWith({ id: 'c1', comment: 'Check this', isNew: false }, 'Check this twice');
+  });
+
+  it('Undo after a Cancel on a new note, which is gone, opens a new one on the same highlight with its words', () => {
+    const { writer, commands } = setup(false);
+    commands.rewrite({ noteId: 'gone', markId: 'h1', isNew: true, words: 'half a thought' });
+    expect(writer.open).toHaveBeenCalledWith({ id: expect.any(String), comment: '', isNew: true }, 'half a thought');
+  });
+
+  it('Undo does nothing once the highlight itself is gone', () => {
+    const { writer, commands } = setup(false);
+    commands.rewrite({ noteId: 'gone', markId: 'also-gone', isNew: true, words: 'x' });
+    expect(writer.open).not.toHaveBeenCalled();
+  });
 });

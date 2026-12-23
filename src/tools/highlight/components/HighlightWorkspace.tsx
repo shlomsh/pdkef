@@ -206,7 +206,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
       </div>
       </div>
       {removal.removed && <UndoChip message={t.markRemoved} undoLabel={t.capsule.undo} onUndo={undo} style={chipAt(removal.removed.at)} />}
-      <PhoneNotes wide={comments.wide} elements={marks.state.elements} activeElementId={marks.state.activeElementId} messages={englishSignMessages} labels={t.notes} writer={comments.writer} onEdit={commands.editNote}
+      <PhoneNotes wide={comments.wide} elements={marks.state.elements} activeElementId={marks.state.activeElementId} messages={englishSignMessages} labels={t.notes} writer={comments.writer} onEdit={commands.editNote} onRewrite={commands.rewrite}
           onSelect={(id) => dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: id })} {...comments.actions} onUndo={undo} onReturnFocus={comments.returnFocus} />
     </div>
     </>

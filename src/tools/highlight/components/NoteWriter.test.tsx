@@ -9,27 +9,31 @@ import NoteWriter from './NoteWriter.tsx';
 const onSave = vi.fn();
 const onDiscard = vi.fn();
 const onReturnFocus = vi.fn();
+const onUnsaved = vi.fn();
 let container: HTMLElement;
 
-function Harness({ target }: { target: { id: string; comment: string; isNew: boolean } }) {
-  const writer = useNoteWriter();
+interface Target { id: string; comment: string; isNew: boolean }
+let passage: HTMLElement | null = null;
+function Harness({ target, words }: { target: Target; words?: string }) {
+  const writer = useNoteWriter(() => passage);
   return (
     <div>
-      <button type="button" data-open onClick={() => writer.open(target)}>open</button>
+      <button type="button" data-open onClick={() => writer.open(target, words)}>open</button>
       <NoteWriter writer={writer} messages={englishSignMessages} labels={englishHighlightMessages.notes}
-        onSave={onSave} onDiscard={onDiscard} onReturnFocus={onReturnFocus} />
+        note={{ color: '#FFF34D', pageIndex: 2 }} onSave={onSave} onDiscard={onDiscard} onUnsaved={onUnsaved} onReturnFocus={onReturnFocus} />
     </div>
   );
 }
 
-function mount(target: { id: string; comment: string; isNew: boolean }) {
-  act(() => render(<Harness target={target} />, container));
+function mount(target: Target, words?: string) {
+  act(() => render(<Harness target={target} words={words} />, container));
   const dialog = container.querySelector('dialog') as HTMLDialogElement;
   const field = container.querySelector('textarea') as HTMLTextAreaElement;
   const open = container.querySelector('[data-open]') as HTMLButtonElement;
   return { dialog, field, open };
 }
 const buttons = () => Array.from(container.querySelectorAll('dialog button')) as HTMLButtonElement[];
+const type = (field: HTMLTextAreaElement, text: string) => act(() => { field.value = text; field.dispatchEvent(new Event('input', { bubbles: true })); });
 const byText = (text: string) => buttons().find((b) => b.textContent === text)!;
 
 beforeEach(() => {
@@ -37,11 +41,11 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) { this.open = true; });
   // oxlint-disable-next-line landmines/no-test-doubles -- Forced: this jsdom has no showModal or close on a dialog
   HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) { this.open = false; });
-  onSave.mockClear(); onDiscard.mockClear(); onReturnFocus.mockClear();
+  onSave.mockClear(); onDiscard.mockClear(); onReturnFocus.mockClear(); onUnsaved.mockClear();
   container = document.createElement('div');
   document.body.appendChild(container);
 });
-afterEach(() => { act(() => render(null, container)); container.remove(); vi.unstubAllGlobals(); });
+afterEach(() => { act(() => render(null, container)); container.remove(); passage = null; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('NoteWriter', () => {
   it('focuses the field and opens the dialog synchronously inside the tap', () => {
@@ -53,40 +57,90 @@ describe('NoteWriter', () => {
     expect(field.selectionStart).toBe(5);
   });
 
-  it('focuses without scrolling, so iOS keeps the header on screen with the keyboard up', () => {
+  it('focuses without scrolling, so iOS leaves the page where the passage shows', () => {
     const { field, open } = mount({ id: 'a', comment: '', isNew: true });
     const focus = vi.spyOn(field, 'focus');
     open.click();
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
-  it('keeps the page on the visible slice while open, as the iOS keyboard scrolls under it, and lets go on close', () => {
-    const viewport = Object.assign(new EventTarget(), { height: 699, pageTop: 0 });
+  it('rests on the keyboard: it covers the visible slice as iOS shrinks and scrolls it, and lets go on close', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 714, pageTop: 0 });
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no visualViewport and never lays out
     vi.stubGlobal('visualViewport', viewport);
     const { dialog, open } = mount({ id: 'a', comment: '', isNew: true });
-    let rectTop = 0;
+    let rectTop = -10;
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no visualViewport and never lays out
-    vi.spyOn(dialog, 'getBoundingClientRect').mockImplementation(() => ({ top: rectTop }) as DOMRect);
+    vi.spyOn(dialog, 'getBoundingClientRect').mockImplementation(() => ({ top: rectTop + (parseFloat(dialog.style.top) || 0) }) as DOMRect);
     act(() => open.click());
-    // The keyboard rises: the slice shrinks and iOS scrolls the fixed page 41px up out of it.
-    viewport.height = 369;
+    // Placed on open, before any viewport event.
+    expect([dialog.style.top, dialog.style.height]).toEqual(['10px', '714px']);
+    // The keyboard rises: the slice shrinks and iOS carries the fixed box 41px up out of it.
+    viewport.height = 411;
     rectTop = -41;
     viewport.dispatchEvent(new Event('resize'));
-    // Only the top moves: the page keeps its full height, so nothing shows through the keyboard's glass below it.
-    expect([dialog.style.top, dialog.style.height]).toEqual(['41px', '']);
+    expect([dialog.style.top, dialog.style.height]).toEqual(['41px', '411px']);
+    // A page scroll sends no viewport event; the sheet must not ride up with it (READ-18).
+    rectTop = -90;
+    window.dispatchEvent(new Event('scroll'));
+    expect(dialog.style.top).toBe('90px');
     act(() => byText('Cancel').click());
     expect([dialog.style.top, dialog.style.height]).toEqual(['', '']);
   });
 
-  it('places the page on open, before any viewport event, when the slice is already offset', () => {
+  it('glides the page, never scrolls it, until the passage shows above the sheet, and back when the sheet closes', () => {
+    const viewport = Object.assign(new EventTarget(), { height: 714, pageTop: 0 });
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no visualViewport and never lays out
-    vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { height: 369, pageTop: 0 }));
+    vi.stubGlobal('visualViewport', viewport);
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom does not scroll
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+    const board = document.createElement('div');
+    board.setAttribute('data-fullscreen-part', 'board');
+    passage = document.createElement('div');
+    board.append(passage);
+    document.body.append(board);
     const { dialog, open } = mount({ id: 'a', comment: '', isNew: true });
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no visualViewport and never lays out
-    vi.spyOn(dialog, 'getBoundingClientRect').mockImplementation(() => ({ top: -41 }) as DOMRect);
+    // An iPhone 17: the passage at 343 shows over the sheet at the foot, and not over the sheet on the keyboard. It moves with the board.
+    let sheetTop = 579;
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom never lays out
+    vi.spyOn(passage, 'getBoundingClientRect').mockImplementation(() => {
+      const moved = parseFloat(board.style.translate.split(' ')[1] ?? '') || 0;
+      return { top: 343 + moved, bottom: 354 + moved, left: 60, right: 235 } as DOMRect;
+    });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom never lays out
+    vi.spyOn(dialog.firstElementChild!, 'getBoundingClientRect').mockImplementation(() => ({ top: sheetTop }) as DOMRect);
     act(() => open.click());
-    expect([dialog.style.top, dialog.style.height]).toEqual(['41px', '']);
+    expect(board.style.translate).toBe('');
+    sheetTop = 276;
+    viewport.dispatchEvent(new Event('resize'));
+    // To the middle of the free band, 0 to 276: the tool row and the site's bar are put away while a note is written.
+    expect(board.style.translate).toBe('0px -210.5px');
+    // Another step of the keyboard finds it in place.
+    viewport.dispatchEvent(new Event('scroll'));
+    expect(board.style.translate).toBe('0px -210.5px');
+    act(() => byText('Cancel').click());
+    expect(board.style.translate).toBe('');
+    expect(scrollBy).not.toHaveBeenCalled();
+    board.remove();
+  });
+
+  it('a tap back into the field, with the keyboard down, takes focus without the scroll iOS adds to its own', () => {
+    const { field, open } = mount({ id: 'a', comment: 'hello', isNew: false });
+    act(() => open.click());
+    const tap = () => { const event = new Event('touchend', { bubbles: true, cancelable: true }); act(() => { field.dispatchEvent(event); }); return event.defaultPrevented; };
+    // Typing: the tap is iOS's, which moves the caret.
+    expect(tap()).toBe(false);
+    field.blur();
+    const focus = vi.spyOn(field, 'focus');
+    expect(tap()).toBe(true);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('shows the mark\'s colour and page beside the buttons', () => {
+    const { dialog, open } = mount({ id: 'a', comment: '', isNew: true });
+    act(() => open.click());
+    expect(dialog.textContent).toContain('Page 3');
   });
 
   it('saves an edited old note and closes', () => {
@@ -131,5 +185,52 @@ describe('NoteWriter', () => {
     expect(onSave).not.toHaveBeenCalled();
     expect(onDiscard).not.toHaveBeenCalled();
     expect(onReturnFocus).toHaveBeenCalledWith('a');
+  });
+
+  it('hands back the words a Cancel leaves unsaved, on a new note and on an old one', () => {
+    const fresh = { id: 'b', comment: '', isNew: true };
+    const { field, open } = mount(fresh);
+    act(() => open.click());
+    type(field, 'half a thought');
+    act(() => byText(englishSignMessages.commentCancel).click());
+    expect(onUnsaved).toHaveBeenCalledWith(fresh, 'half a thought');
+    act(() => render(null, container));
+    const old = { id: 'a', comment: 'hello', isNew: false };
+    const again = mount(old);
+    act(() => again.open.click());
+    type(again.field, 'hello there');
+    act(() => byText(englishSignMessages.commentCancel).click());
+    expect(onUnsaved).toHaveBeenLastCalledWith(old, 'hello there');
+    expect(onUnsaved).toHaveBeenCalledTimes(2);
+  });
+
+  it('a Cancel with nothing typed hands back nothing', () => {
+    const { open } = mount({ id: 'a', comment: 'hello', isNew: false });
+    act(() => open.click());
+    act(() => byText(englishSignMessages.commentCancel).click());
+    expect(onUnsaved).not.toHaveBeenCalled();
+  });
+
+  it('opens on words that were not saved, ready to save', () => {
+    const { field, open } = mount({ id: 'a', comment: 'hello', isNew: false }, 'hello there');
+    act(() => open.click());
+    expect(field.value).toBe('hello there');
+    act(() => byText(englishSignMessages.commentSave).click());
+    expect(onSave).toHaveBeenCalledWith('a', { comment: 'hello there', commentedAt: expect.any(Number) });
+  });
+
+  it('a tap outside keeps a sheet with unsaved words open, and closes one without', () => {
+    const { dialog, field, open } = mount({ id: 'b', comment: '', isNew: true });
+    act(() => open.click());
+    type(field, 'half a thought');
+    act(() => dialog.click());
+    expect(dialog.open).toBe(true);
+    expect(field.value).toBe('half a thought');
+    type(field, '');
+    act(() => field.click());
+    expect(dialog.open).toBe(true);
+    act(() => dialog.click());
+    expect(dialog.open).toBe(false);
+    expect(onDiscard).toHaveBeenCalledWith('b');
   });
 });

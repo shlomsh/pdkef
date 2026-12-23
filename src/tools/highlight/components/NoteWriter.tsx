@@ -1,71 +1,82 @@
 import { useEffect, useState } from 'preact/hooks';
-import type { ComponentChildren } from 'preact';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import type { CommentPatch } from '#editor/highlight/commentCommit.ts';
 import type { HighlightMessages } from '../messages.ts';
 import type { NoteWriterController } from '../hooks/useNoteWriter.ts';
-import { writerCancel, writerSave } from '../lib/notes/noteWriter.ts';
+import type { PaneNote } from '../lib/notes/notePane.ts';
+import { unsavedWords, writerSave, type NoteTarget } from '../lib/notes/noteWriter.ts';
+import NoteMeta from './NoteMeta.tsx';
+import pane from './NotePane.module.css';
 import styles from './NoteWriter.module.css';
 
-const TITLE_ID = 'note-writer-title';
-
-/** READ-19: a phone's full-screen page for writing one note. The hook opens it inside the tap; this only draws it and decides Save and Cancel. */
-export default function NoteWriter({ writer, messages, labels, passage, onSave, onDiscard, onReturnFocus }: {
+/** PDK-229: the phone's note sheet while a comment is written, new or old: the field, and Cancel and Save under it, right above the keyboard. */
+export default function NoteWriter({ writer, messages, labels, note, onSave, onDiscard, onUnsaved, onReturnFocus }: {
   writer: NoteWriterController;
   messages: SignMessages;
   labels: HighlightMessages['notes'];
-  passage?: ComponentChildren;
+  note?: Pick<PaneNote, 'color' | 'pageIndex'>;
   onSave(id: string, patch: CommentPatch): void;
   onDiscard(id: string): void;
+  /** The sheet closed on words that were not saved; called before a new note is dropped. */
+  onUnsaved(target: NoteTarget, words: string): void;
   onReturnFocus?(id: string): void;
 }) {
-  const { target } = writer;
-  const [blank, setBlank] = useState(!target?.comment.trim());
-  useEffect(() => { setBlank(!target?.comment.trim()); }, [target]);
+  const { target, field } = writer;
+  const [blank, setBlank] = useState(true);
+  useEffect(() => { setBlank(!field.current?.value.trim()); }, [target]);
 
   const finish = (id: string) => { writer.close(); onReturnFocus?.(id); };
   const save = () => {
-    const field = writer.field.current;
-    if (!target || !field) return;
-    const result = writerSave(target, field.value, Date.now());
+    if (!target || !field.current) return;
+    const result = writerSave(target, field.current.value, Date.now());
     if (result.kind === 'blocked') return;
     if (result.kind === 'save') onSave(target.id, result.patch);
     else if (result.kind === 'discard') onDiscard(target.id);
     finish(target.id);
   };
   const cancel = () => {
-    if (!target) return;
-    if (writerCancel(target) === 'discard') onDiscard(target.id);
+    if (!target || !field.current) return;
+    const words = unsavedWords(target, field.current.value);
+    if (words !== null) onUnsaved(target, words);
+    if (target.isNew) onDiscard(target.id);
     finish(target.id);
   };
+  // A tap beside the sheet closes it, but never on words: those wait for Save or Cancel.
+  const outside = () => { if (target && field.current && unsavedWords(target, field.current.value) === null) cancel(); };
 
   return (
-    <dialog ref={writer.dialog} class={styles.dialog} data-note-writer dir={messages.dir} aria-labelledby={TITLE_ID}
+    <dialog ref={writer.dialog} class={styles.frame} data-note-writer dir={messages.dir} aria-label={messages.highlightCommentLabel}
+      onClick={(event) => { if (event.target === event.currentTarget) outside(); }}
       onCancel={(event) => { event.preventDefault(); cancel(); }}>
-      <div class={styles.header}>
-        <button type="button" class={styles.cancel} onClick={cancel}>{messages.commentCancel}</button>
-        <h2 id={TITLE_ID} class={styles.title}>{labels.writerTitle}</h2>
-        <button type="button" class={styles.save} disabled={blank} onClick={save}>
-          {target?.isNew ? messages.highlightCommentLabel : messages.commentSave}
-        </button>
-      </div>
-      <div class={styles.content}>
-        {passage}
+      <div ref={writer.sheet} class={`${pane.surface} ${styles.sheet}`}>
         <textarea
-          ref={writer.field}
+          ref={field}
           data-note-writer-input
           class={styles.input}
           dir="auto"
-          rows={6}
+          rows={2}
           aria-label={messages.highlightCommentLabel}
           placeholder={messages.highlightCommentPlaceholder}
-          onInput={(event) => setBlank(!(event.currentTarget as HTMLTextAreaElement).value.trim())}
+          onTouchEnd={(event) => {
+            // The keyboard is down and this tap brings it back: iOS's own focus would scroll the passage away.
+            if (document.activeElement === event.currentTarget) return;
+            event.preventDefault();
+            event.currentTarget.focus({ preventScroll: true });
+          }}
+          onInput={(event) => setBlank(!event.currentTarget.value.trim())}
           onKeyDown={(event) => {
             event.stopPropagation();
             if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); save(); }
           }}
           onKeyUp={(event) => event.stopPropagation()}
         />
+        <div class={styles.actions}>
+          {note && <NoteMeta note={note} labels={labels} />}
+          <button type="button" class={styles.cancel} onClick={cancel}>{messages.commentCancel}</button>
+          <button type="button" class={styles.save} disabled={blank} onClick={save}>
+            {target?.isNew ? messages.highlightCommentLabel : messages.commentSave}
+          </button>
+        </div>
       </div>
     </dialog>
   );

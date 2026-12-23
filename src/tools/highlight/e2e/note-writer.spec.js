@@ -4,7 +4,7 @@ import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { enterFullscreen } from './fullscreen.js';
 import { tapUntil } from '../../../../e2e/support/touch.js';
 
-/* READ-19: on a phone a note is read in the bottom pane and typed only on the full-screen writing page. Focus after a
+/* PDK-229: on a phone a note is read, written and edited in one sheet at the foot of the screen. Focus after a
    real tap, rendered rects and the top layer inside full screen need a real browser. */
 
 test.use({ viewport: { width: 402, height: 874 }, hasTouch: true, serviceWorkers: 'block' });
@@ -53,7 +53,7 @@ async function commentOn(page, mark) {
   await page.getByRole('button', { name: 'Comment' }).first().click();
 }
 
-test.describe('the phone writing page', () => {
+test.describe('the phone note sheet, writing', () => {
   test('Comment opens the writer with its field focused, and the pane has no field', async ({ page }) => {
     await open(page);
     await commentOn(page, await highlight(page, 700));
@@ -154,16 +154,18 @@ test.describe('the phone writing page', () => {
     expect(m.y + m.height).toBeLessThanOrEqual(p.y - 4);
   });
 
-  test('in full screen the writer covers the screen and takes focus', async ({ page }) => {
+  test('in full screen the sheet sits at the foot of the screen, under the passage, and takes focus', async ({ page }) => {
     await open(page);
     await page.evaluate(() => { delete Element.prototype.requestFullscreen; Element.prototype.requestFullscreen = undefined; });
     await enterFullscreen(page);
     await expect(page.locator('[data-pseudo-fullscreen]')).toHaveCount(1);
-    await commentOn(page, await highlight(page, 700));
+    const mark = await highlight(page, 120);
+    await commentOn(page, mark);
     await expect(page.locator('[data-note-writer-input]')).toBeFocused();
     await expect.poll(async () => {
-      const b = await page.locator('[data-note-writer]').boundingBox();
-      return !!b && b.x === 0 && b.y === 0 && b.width === 402 && Math.abs(b.height - 874) <= 2;
+      const sheet = await page.locator('[data-note-writer] > div').boundingBox();
+      const m = await mark.boundingBox();
+      return !!sheet && !!m && sheet.width === 402 && Math.abs(sheet.y + sheet.height - 874) <= 2 && m.y >= 0 && m.y + m.height <= sheet.y;
     }).toBe(true);
   });
 });

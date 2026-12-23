@@ -1,52 +1,64 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { RefObject } from 'preact';
 import { visibleViewportOrigin } from '#editor-ui/hooks/visualViewportClamp.ts';
-import { writerFrame, type NoteTarget } from '../lib/notes/noteWriter.ts';
+import { sheetFrame, type NoteTarget } from '../lib/notes/noteWriter.ts';
+import { glideBack, glideToPassage } from '../lib/notes/revealPassage.ts';
 
 export interface NoteWriterController {
   dialog: RefObject<HTMLDialogElement>;
+  sheet: RefObject<HTMLDivElement>;
   field: RefObject<HTMLTextAreaElement>;
   target: NoteTarget | null;
-  open(target: NoteTarget): void;
+  /** `words` is what the field starts with when it is not the saved comment: words a Cancel left unsaved. */
+  open(target: NoteTarget, words?: string): void;
   close(): void;
 }
 
 /**
- * READ-19: the phone's writing page. `open` runs inside the tap and focuses the field synchronously, or iOS raises no keyboard.
- * The focus never scrolls, and while open the page follows the visible slice: iOS still scrolls the page under it as the
- * keyboard rises, which would carry the fixed header, with its Comment button, off the top (READ-15, iOS 27 Simulator).
+ * PDK-229: writing in the phone's note sheet. `open` runs inside the tap and focuses the field synchronously, or iOS raises
+ * no keyboard. The dialog is a clear box over the visible slice of the screen with the sheet at its foot, so the sheet rests on
+ * the keyboard. iOS scrolls the page under fixed elements, with no viewport event when the page itself scrolls (READ-18), so
+ * the box is placed by measuring, on every viewport event and page scroll.
  */
-export function useNoteWriter(): NoteWriterController {
+export function useNoteWriter(passageOf: (id: string) => HTMLElement | null): NoteWriterController {
   const dialog = useRef<HTMLDialogElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const [target, setTarget] = useState<NoteTarget | null>(null);
+  const reveal = useRef(() => {});
+  reveal.current = () => { if (target && sheet.current) glideToPassage(passageOf(target.id), sheet.current.getBoundingClientRect().top); };
   const unpin = useRef<() => void>(() => {});
   useEffect(() => () => unpin.current(), []);
+  useEffect(() => { reveal.current(); }, [target]);
   const pin = (box: HTMLDialogElement) => {
     const viewport = window.visualViewport;
     if (!viewport) return;
     const place = () => {
-      const top = writerFrame({ rectTop: box.getBoundingClientRect().top, styleTop: parseFloat(box.style.top) || 0,
-        originTop: visibleViewportOrigin(viewport).top });
+      const { top, height } = sheetFrame({ rectTop: box.getBoundingClientRect().top, styleTop: parseFloat(box.style.top) || 0,
+        originTop: visibleViewportOrigin(viewport).top, height: viewport.height, room: window.innerHeight });
       box.style.top = `${top}px`;
+      box.style.height = `${height}px`;
     };
-    viewport.addEventListener('resize', place);
-    viewport.addEventListener('scroll', place);
+    // The keyboard, and a phone turned, move the visible slice and with it the room for the passage.
+    const follow = () => { place(); reveal.current(); };
+    viewport.addEventListener('resize', follow);
+    viewport.addEventListener('scroll', follow);
     window.addEventListener('scroll', place);
     unpin.current = () => {
-      viewport.removeEventListener('resize', place);
-      viewport.removeEventListener('scroll', place);
+      viewport.removeEventListener('resize', follow);
+      viewport.removeEventListener('scroll', follow);
       window.removeEventListener('scroll', place);
       box.style.top = '';
+      box.style.height = '';
       unpin.current = () => {};
     };
     place();
   };
-  const open = (next: NoteTarget) => {
+  const open = (next: NoteTarget, words = next.comment) => {
     const box = dialog.current;
     const input = field.current;
     if (!box || !input) return;
-    input.value = next.comment;
+    input.value = words;
     if (!box.open) { box.showModal(); pin(box); }
     input.focus({ preventScroll: true });
     input.setSelectionRange(input.value.length, input.value.length);
@@ -54,8 +66,9 @@ export function useNoteWriter(): NoteWriterController {
   };
   const close = () => {
     unpin.current();
+    glideBack();
     if (dialog.current?.open) dialog.current.close();
     setTarget(null);
   };
-  return { dialog, field, target, open, close };
+  return { dialog, sheet, field, target, open, close };
 }

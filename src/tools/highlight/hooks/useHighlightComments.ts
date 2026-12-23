@@ -6,6 +6,7 @@ import { createUpdateEntry } from '#editor/model/updateKind.ts';
 import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { signUpdateDescription } from '#editor/registry/signLabels.ts';
 import type { ElementAction } from '#editor-ui/elementActions.ts';
+import { anchorNode } from '#editor-ui/comments/anchorNode.ts';
 import { useCommentActions } from '#editor-ui/comments/useCommentActions.ts';
 import { useCommentsView } from '#editor-ui/comments/useCommentsView.tsx';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
@@ -54,7 +55,7 @@ export function useHighlightComments({ state, dispatch, logAction, announce }: {
     rootRef: root, elements, activeElementId, enabled: view.wide,
     onClose: () => dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: null }),
   });
-  // READ-19: the phone's writing page, opened by Comment and Edit on a narrow workspace.
-  const writer = useNoteWriter();
+  // The phone's note sheet while writing, opened by Comment and Edit on a narrow workspace.
+  const writer = useNoteWriter((id) => anchorNode(elements, id));
   return { ...view, containerRef, actions, writer };
 }
