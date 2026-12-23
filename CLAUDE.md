@@ -179,7 +179,7 @@ to raise a limit.** Page-weight budgets are budgets, not ratchets.
 
 | Rule file (`.claude/rules/`) | Loads when you read | Headline |
 | --- | --- | --- |
-| `editor.md`, `redact.md` | `src/editor/**`, `src/editor-ui/**`, `src/tools/sign/**`, `src/tools/redact/**` | design standard, arming/selection model, editor hazards |
+| `editor.md`; `redact.md` for Redact | `src/editor/**`, `src/editor-ui/**`, `src/tools/sign/**`, `src/tools/redact/**` | design standard, arming/selection model, editor hazards |
 | `editor-toolbar.md` | `SignToolbar.module.css`, the toolbar components, `e2e/tool-toolbars/**` | main toolbar row: touch targets, wrapping, label fit |
 | `tools-and-shell.md` | `src/tools/**`, `src/shell/**`, `src/lib/**`, `docs/ux-design-guidelines.md` | draft persistence, other tools, cross-tool hand-offs, UX guideline |
 | `tests.md` | `src/test/**`, any e2e spec, `vitest.config.js`, `playwright.config.js` | test-first, DOM test scope, per-platform text width, cross-tool test folder |

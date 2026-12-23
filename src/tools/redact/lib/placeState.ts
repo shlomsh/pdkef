@@ -1,7 +1,8 @@
 /**
- * PDK-233: what has been done about one place, decided here and nowhere else. The note beside a box, the count on
- * Download, Find, the check of the copy and Fix it all read it, so they never say two things about one place. Each of
- * them only says which states it takes as an answer. Pure; no DOM.
+ * PDK-233: what has been done about one place, decided here and nowhere else. The note beside a box and the count on
+ * Download both read it, and only say which states they take as an answer, so they never say two things about one place.
+ * Find, the check of the copy and Fix it ask less, whether the words can still be read: `hiddenBy` (findMatches.ts),
+ * which is what `hidden` means here too. Pure; no DOM.
  */
 import type { ActionHistoryEntry } from '#editor/model/actionHistory.ts';
 import type { DeleteElement } from '#editor/registry/draftValidation.ts';

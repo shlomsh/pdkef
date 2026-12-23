@@ -4,14 +4,17 @@ import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import '../../../test/support/realPdfjs.ts';
 import { boxAroundLine, buildPdf } from '../../../test/support/redactCheckPdfs.test-helper.ts';
+import type { CheckOutcome } from '../lib/check/runCheck.ts';
+import { termFinder } from '../lib/find/finders.ts';
 import type { PlacesAction } from '../lib/placesNote.ts';
-import type { RedactElement } from '../lib/redactElements.ts';
+import { planFix } from '../lib/planFix.ts';
+import { isCover, type RedactElement } from '../lib/redactElements.ts';
 import { mountRedactEditor, type MountedRedactEditor } from './redactEditor.test-helper.tsx';
 
 /**
  * PDK-233: every way to deal with a place, against everyone who says whether it is dealt with: the note under the box,
- * the count on Download, and Find. The name is once on each of three pages; the first is covered, and each row does
- * something about the second. A new kind of cover is a new row.
+ * the count on Download, Find, and Fix it. The name is once on each of three pages; the first is covered or deleted, and
+ * each row does something about the second. A new kind of cover is a new row.
  */
 const bytes = await buildPdf([{ lines: ['Dana Example'] }, { lines: ['Dana Example'] }, { lines: ['', 'Dana Example'] }]);
 const task = (await getPdfjs()).getDocument({ data: bytes.slice(), wasmUrl: PDFJS_WASM_URL });
@@ -26,6 +29,8 @@ const WHOLE = boxAroundLine(0, 40);
 const TIGHT = { ...WHOLE, top: 17, height: 9.5 };
 /** The end of "Example" sticks out. */
 const MOST = boxAroundLine(0, 30);
+/** "Example" and not "Dana": more than half of the line, and the name can still be read. */
+const LAST_WORD = { ...boxAroundLine(0, 21), left: 18 };
 const SECOND = '1:0-12';
 const THIRD = '2:0-12';
 
@@ -39,11 +44,11 @@ describe('PDK-233: one answer about a place, whoever is asked', () => {
   const read = () => settle(() => expect(m.editor().findKit.find.pages).not.toBeNull());
   const note = () => document.querySelector('[data-redact-places]');
   const press = (action: PlacesAction) => act(() => { note()!.querySelector<HTMLElement>(`[data-places-action="${action}"]`)!.click(); });
-  const draw = (pageIndex: number, over = WHOLE) => act(() => editing().commitDrawn(pageIndex, 'blackout', over));
+  const draw = (pageIndex: number, over = WHOLE, type: 'blackout' | 'blur' | 'whiteout' = 'blackout') => act(() => editing().commitDrawn(pageIndex, type, over));
 
-  const mount = async (elements?: RedactElement[]) => {
+  const mount = async (elements?: RedactElement[], first: () => void | Promise<void> = () => draw(0)) => {
     m = mountRedactEditor({ numPages: 3, pdfDocument, fileBytes: bytes.buffer as ArrayBuffer, render: true, elements });
-    if (!elements) draw(0);
+    if (!elements) await first();
     await read();
   };
 
@@ -73,33 +78,64 @@ describe('PDK-233: one answer about a place, whoever is asked', () => {
     return find().openMatches.map(({ id }) => id);
   };
 
-  const deleteSecond = async () => {
+  /** What Fix it covers, for a check that found the name on every page of the copy. */
+  const fixSays = () => {
+    const { edits: { elements }, skippedPlaces } = m.state();
+    const { pages, measure } = find();
+    return planFix({
+      outcome: {
+        results: [{ term: { label: 'Dana Example', source: 'covered', finder: termFinder('Dana Example') }, findings: [0, 1, 2].map((pageIndex) => ({ kind: 'in-text', pageIndex })) }],
+        unsolidPages: [], structure: { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] }, traces: {},
+        context: { original: pages, boxes: elements.filter(isCover), saved: { places: [], picturePages: [] }, measure },
+      } as unknown as CheckOutcome,
+      detailsSurvived: 0, elements, skipped: skippedPlaces, file: [], deletedIds: new Set<string>(),
+    }).matches.map(({ id }) => id);
+  };
+
+  const remove = async (page: number) => {
     act(() => m.editor().arming.setTool('delete'));
     await settle(() => expect(editing().deleteTool.deletableObjects.filter(({ preview }) => preview)).toHaveLength(3));
-    act(() => editing().deleteTool.markObject(editing().deleteTool.deletableObjects.find(({ pageIndex }) => pageIndex === 1)!));
+    act(() => editing().deleteTool.markObject(editing().deleteTool.deletableObjects.find(({ pageIndex }) => pageIndex === page)!));
   };
-  const stroke = (over: typeof WHOLE) => act(() => editing().addStroke({
-    id: 'painted', type: 'blurStroke', pageIndex: 1, strength: 0.3, sizePt: 20, points: [[over.left, over.top], [over.left + over.width, over.top]], ...over,
+  const stroke = (over: typeof WHOLE, look: { type: 'blurStroke'; strength: number } | { type: 'whiteoutStroke'; color: string } = { type: 'blurStroke', strength: 0.3 }) => act(() => editing().addStroke({
+    id: 'painted', pageIndex: 1, sizePt: 20, points: [[over.left, over.top], [over.left + over.width, over.top]], ...look, ...over,
   }));
   /** Goes to the second place in the note. */
   const atSecond = () => { m.dispatch({ type: 'PLACES_OFFERED', markId: boxes()[0]!.id }); press('show'); };
 
-  // `find`: what Find still offers, where it differs from the rest on purpose: it lists what can still be read.
-  it.each<{ made: string; how: () => void | Promise<void>; left: string[]; find?: string[] }>([
+  // `find`: what Find still offers, where it differs from the rest on purpose: it lists what can still be read. So does
+  // `fix`, but for a place that was skipped: it only does what the check of the copy found readable.
+  it.each<{ made: string; how: () => void | Promise<void>; left: string[]; find?: string[]; fix?: string[] }>([
     { made: 'nothing', how: () => {}, left: [SECOND, THIRD] },
     { made: 'a box over all of it', how: () => draw(1), left: [THIRD] },
     { made: 'a box just as tall as the letters', how: () => draw(1, TIGHT), left: [THIRD] },
-    { made: 'a brush stroke', how: () => stroke(WHOLE), left: [THIRD] },
+    { made: 'a Blur box', how: () => draw(1, WHOLE, 'blur'), left: [THIRD] },
+    { made: 'a Whiteout box', how: () => draw(1, WHOLE, 'whiteout'), left: [THIRD] },
+    { made: 'a Blur brush stroke', how: () => stroke(WHOLE), left: [THIRD] },
+    { made: 'a Whiteout brush stroke', how: () => stroke(WHOLE, { type: 'whiteoutStroke', color: '#ffffff' }), left: [THIRD] },
     { made: 'a copy from the note', how: () => { atSecond(); press('cover'); }, left: [THIRD] },
     { made: 'Find', how: async () => { await openFind(); act(() => m.editor().findKit.redactMatches(find().openMatches.filter(({ id }) => id === SECOND))); act(() => find().setOpen(false)); }, left: [THIRD] },
     { made: 'a box over most of it', how: () => draw(1, MOST), left: [THIRD], find: [SECOND, THIRD] },
+    { made: 'a box over its last word', how: () => draw(1, LAST_WORD), left: [SECOND, THIRD] },
     { made: 'a box made smaller by hand', how: () => { draw(1); act(() => editing().updateElement(boxes().at(-1)!.id, { width: 20 })); }, left: [THIRD], find: [SECOND, THIRD] },
-    { made: 'a deletion', how: deleteSecond, left: [THIRD], find: [SECOND, THIRD] },
-    { made: 'Skip', how: () => { atSecond(); press('skip'); }, left: [THIRD], find: [SECOND, THIRD] },
-  ])('$made on the second page', async ({ how, left, find: offered = left }) => {
+    { made: 'a deletion', how: () => remove(1), left: [THIRD], find: [SECOND, THIRD] },
+    { made: 'Skip', how: () => { atSecond(); press('skip'); }, left: [THIRD], find: [SECOND, THIRD], fix: [THIRD] },
+  ])('$made on the second page', async ({ how, left, find: offered = left, fix = offered }) => {
     await mount();
     await how();
-    expect({ download: downloadSays(), note: noteSays(), find: await findSays() }).toEqual({ download: left, note: left, find: offered });
+    expect({ download: downloadSays(), note: noteSays(), fix: fixSays(), find: await findSays() }).toEqual({ download: left, note: left, fix, find: offered });
+  });
+
+  it.each<{ made: string; how: () => void | Promise<void>; left: string[] }>([
+    { made: 'nothing', how: () => {}, left: [SECOND, THIRD] },
+    { made: 'another deletion', how: () => remove(1), left: [THIRD] },
+    { made: 'a box over all of it', how: () => draw(1), left: [THIRD] },
+    { made: 'a box over most of it', how: () => draw(1, MOST), left: [THIRD] },
+    { made: 'a box over its last word', how: () => draw(1, LAST_WORD), left: [SECOND, THIRD] },
+  ])('$made on the second page, when the first was deleted', async ({ how, left }) => {
+    await mount(undefined, () => remove(0));
+    await how();
+    expect({ download: downloadSays(), note: noteSays() }).toEqual({ download: left, note: left });
   });
 
   it('boxes that came back with the file', async () => {

@@ -42,6 +42,14 @@ describe('placeStates: what has been done about a place (PDK-233)', () => {
     expect(stateOf([most], { past: sized('b', { width: 11 }) })(second, { markId: 'b' })).toBe('sized');
   });
 
+  it('is mostly covered by a box whose own words are more than the place', () => {
+    const longer = `${NAME} Street`;
+    const pages = placeLookup([glyphPage(0, { str: longer }), glyphPage(1, { str: longer })]);
+    const name = pages.search(NAME).find(({ pageIndex }) => pageIndex === 1)!;
+    const states = placeStates({ elements: [boxOver('a', 0, 19), boxOver('b', 1, 17)], past: [], skipped: [], deletedIds: new Set(), isHidden: () => false, around: pages.around });
+    expect(states(name)).toBe('mostly');
+  });
+
   it('is deleted once everything a deletion would take out there is', () => {
     const [name, more] = [pieceAt('p', 1, 'Dana Exam'), pieceAt('q', 1, 'ple')];
     const at = (...deletedIds: string[]) => stateOf([deletionOf(name)], { deletedIds: new Set(deletedIds) })(second, { pieces: [name, more] });
