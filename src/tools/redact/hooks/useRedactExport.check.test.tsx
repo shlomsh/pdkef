@@ -416,6 +416,19 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     expect(counted()).toEqual([heldResult, answer('fix')]);
   });
 
+  it.each([
+    ['closed the question', { kind: 'stale' }, 'stopped'],
+    ['asked for a fix that then failed', { kind: 'fix', result: Promise.resolve(null) }, null],
+  ] as const)('a save to Drive is stopped only when the person %s', async (_what, decision, ends) => {
+    let ended: unknown = 'still going';
+    void api.buildForDrive().then((made) => { ended = made; });
+    await checking();
+    await act(async () => { verdict.resolve({ found: ['word'] }); });
+    await until(() => finishPhaseOf(state) === 'held');
+    await act(async () => { api.answerHold(decision); await drainPromises(); });
+    expect(ended).toBe(ends);
+  });
+
   it('counts a hold the person moved on from as neither (PDK-181)', async () => {
     await holdDownload();
     open('other.pdf');

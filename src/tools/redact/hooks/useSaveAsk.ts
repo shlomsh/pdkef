@@ -26,8 +26,8 @@ export interface SaveAsk {
 
 /**
  * PDK-186: a save pressed with places nobody has decided on asks once, before anything is made; going ahead decides on
- * them all. A copy the check stopped over words nobody sees asks the same way. Closing the question saves nothing, and
- * empties the status line, so the same question is read out when it is asked again.
+ * them all. A copy the check stopped over words nobody sees asks the same way. Closing the question saves nothing. The
+ * status line is emptied when it goes, so the same question is read out when it is asked again.
  */
 export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp, finish, details: { held, fixHeld } }: {
   state: RedactState;
@@ -60,7 +60,7 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp
       label: t.hold.anyway[asking.action],
       press: () => { dispatch({ type: 'PLACES_LET_GO', ids: left.ids }); goOn.current(); },
     },
-    close: () => { dispatch({ type: 'SAVE_ASK_CLOSED' }); setAnnouncement(''); },
+    close: () => dispatch({ type: 'SAVE_ASK_CLOSED' }),
   };
 
   const aboutHeld = (): SaveAsk | null => {
@@ -77,13 +77,15 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp
         label: t.hold.anyway[held.action],
         press: () => { dispatch({ type: 'PLACES_LET_GO', ids: letGoIds(held.outcome) }); exp.answerHold({ kind: 'anyway' }); },
       },
-      close: () => { exp.answerHold({ kind: 'stale' }); setAnnouncement(''); },
+      close: () => exp.answerHold({ kind: 'stale' }),
     };
   };
 
   const ask = aboutLeft() ?? aboutHeld();
+  const said = useRef<string | null>(null);
   useEffect(() => {
-    if (ask) setAnnouncement(`${ask.text}.`);
+    if (ask) setAnnouncement(said.current = `${ask.text}.`);
+    else if (said.current === state.view.announcement) setAnnouncement('');
   }, [ask?.text]);
   return { ask, first };
 }

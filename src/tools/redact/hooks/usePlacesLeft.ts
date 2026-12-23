@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'preact/hooks';
-import { placeLookup, placesLeft } from '../lib/placesLeft.ts';
+import { placeLookup, placesLeft, type PlaceLookup } from '../lib/placesLeft.ts';
 import type { Uncounted } from '../lib/checkHold.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
@@ -13,23 +13,28 @@ export interface PlacesLeft {
   show: () => void;
 }
 
+/** What the count and the note read about the words, read once for both. */
+export function usePlaceLookup({ find: { pages, measure } }: RedactFind): PlaceLookup | null {
+  return useMemo(() => pages && placeLookup(pages, measure), [pages, measure]);
+}
+
 /**
  * PDK-186: what is left, for the Download button and the question it asks. Only once the pages' text is there, which is
  * when the note under a box can speak too. `uncounted` is what the last copy was asked for without a question about: all
  * of it where the text was not there yet, and otherwise the few places no note can go to. The check of the copy says
  * nothing about the rest.
  */
-export default function usePlacesLeft({ state, dispatch, editing, findKit: { find } }: {
+export default function usePlacesLeft({ state, dispatch, editing, findKit: { find }, lookup }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   editing: Pick<RedactEditing, 'deleteTool'>;
   findKit: RedactFind;
+  lookup: PlaceLookup | null;
 }): { left: PlacesLeft | null; uncounted: Uncounted } {
   const { elements, history: { past } } = state.edits;
   const { pages, measure } = find;
   const { deletableObjects, markedForDeletionIds } = editing.deleteTool;
   const { skippedPlaces } = state;
-  const lookup = useMemo(() => pages && placeLookup(pages, measure), [pages, measure]);
   const found = useMemo(
     () => pages && lookup && placesLeft({ elements, past, pages, skipped: skippedPlaces, pieces: deletableObjects, deletedIds: markedForDeletionIds, lookup, measure }),
     [elements, past, pages, skippedPlaces, deletableObjects, markedForDeletionIds, lookup, measure],

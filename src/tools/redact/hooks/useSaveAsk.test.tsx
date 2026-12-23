@@ -13,7 +13,8 @@ describe('useSaveAsk (PDK-186)', () => {
   let latest: SaveAskState;
   let state: RedactState;
   let dispatchAction: (action: RedactAction) => void;
-  const setAnnouncement = vi.fn<(message: string) => void>();
+  const said: string[] = [];
+  const setAnnouncement = (message: string) => { said.push(message); dispatchAction({ type: 'ANNOUNCED', message }); };
   const show = vi.fn();
   const answerHold = vi.fn();
   const followFix = vi.fn();
@@ -27,6 +28,7 @@ describe('useSaveAsk (PDK-186)', () => {
     document.body.appendChild(root);
     vi.clearAllMocks();
     fixedFor.length = 0;
+    said.length = 0;
   });
   afterEach(() => {
     act(() => render(null, root));
@@ -50,7 +52,7 @@ describe('useSaveAsk (PDK-186)', () => {
   /** A copy the check stopped over a bookmark. */
   const heldOverBookmark = (wrong = false) => ({
     action: 'download', wrong,
-    outcome: { results: [{ findings: [{ kind: 'in-place', place: 'bookmark', text: 'Dana', placeIndex: 0 }] }] },
+    outcome: { results: [{ term: { label: 'Dana' }, findings: [{ kind: 'in-place', place: 'bookmark', text: 'Dana', placeIndex: 0 }] }] },
     fix: { counts: { places: 1, covers: 0, pieces: 0 } },
   }) as unknown as RedactDetails['held'];
 
@@ -71,7 +73,7 @@ describe('useSaveAsk (PDK-186)', () => {
     expect(state.asking).toEqual({ action: 'download', at: 'toolbar' });
     expect(latest.ask).toMatchObject({ text: 'Still in 3 other places', at: 'toolbar', help: { label: 'Show me' }, anyway: { label: 'Download anyway' } });
     act(() => dispatchAction({ type: 'ANNOUNCED', message: 'other' }));
-    expect(setAnnouncement.mock.calls).toEqual([['Still in 3 other places.']]);
+    expect(said).toEqual(['Still in 3 other places.']);
   });
 
   it.each([['share', 'Share anyway'], ['handoff', 'Use it anyway']] as const)('names the way on for %s, and counts one place as one', (action, label) => {
@@ -112,7 +114,7 @@ describe('useSaveAsk (PDK-186)', () => {
   it('asks about a copy held over a bookmark, and each button answers the hold', () => {
     mount({ held: heldOverBookmark() });
     expect(latest.ask).toMatchObject({ text: 'Still in a bookmark', at: 'page', help: { label: 'Remove it' }, anyway: { label: 'Download anyway' } });
-    expect(setAnnouncement.mock.calls).toEqual([['Still in a bookmark.']]);
+    expect(said).toEqual(['Still in a bookmark.']);
     act(() => latest.ask!.help!.press());
     expect(followFix).toHaveBeenCalledTimes(1);
     expect(fixedFor).toEqual(['download']);
@@ -138,18 +140,28 @@ describe('useSaveAsk (PDK-186)', () => {
     expect(state.skippedPlaces).toHaveLength(1);
   });
 
-  it('says the question again when it is asked again after being closed', () => {
+  it.each([
+    ['its ×', () => latest.ask!.close()],
+    ['Escape', () => dispatchAction({ type: 'ESCAPED' })],
+  ] as const)('says the question again when it is asked again after %s', (_way, leave) => {
     mount({ places: left(3) });
     press(vi.fn());
-    act(() => latest.ask!.close());
+    act(leave);
     press(vi.fn());
-    // An unchanged status line is not read out, so closing empties it.
-    expect(setAnnouncement.mock.calls).toEqual([['Still in 3 other places.'], [''], ['Still in 3 other places.']]);
+    // An unchanged status line is not read out, so it is emptied when the question goes.
+    expect(said).toEqual(['Still in 3 other places.', '', 'Still in 3 other places.']);
+  });
+
+  it('leaves what was said since the question alone', () => {
+    mount({ places: left(3) });
+    press(vi.fn());
+    act(() => { dispatchAction({ type: 'ANNOUNCED', message: 'Saving' }); dispatchAction({ type: 'ESCAPED' }); });
+    expect(state.view.announcement).toBe('Saving');
   });
 
   it('asks nothing about a copy that came out wrong', () => {
     mount({ held: heldOverBookmark(true) });
     expect(latest.ask).toBeNull();
-    expect(setAnnouncement).not.toHaveBeenCalled();
+    expect(said).toEqual([]);
   });
 });

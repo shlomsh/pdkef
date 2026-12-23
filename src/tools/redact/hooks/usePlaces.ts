@@ -4,6 +4,7 @@ import { overlaps } from '../lib/find/otherPlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import { placesNoteView, type PlacesAction, type PlacesNoteView } from '../lib/placesNote.ts';
 import { isSettled, nextStop, waitingPlaces, type WalkedPlaces } from '../lib/placesWalk.ts';
+import type { PlaceLookup } from '../lib/placesLeft.ts';
 import { isCover, type RedactElement } from '../lib/redactElements.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
@@ -63,13 +64,14 @@ function anchorOf(place: FindMatch, over: readonly PercentBox[]): PlacesNoteStat
  * and picked up again at any box over words that are in more than one place. After a deletion it is the same note, about the
  * same phrase to delete (usePlacesOf.ts). Advice only (placesWalk.ts says what ends it).
  */
-export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit }: {
+export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit, lookup }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   fileBytes: ArrayBuffer | null;
   editing: Pick<RedactEditing, 'repeatOnEveryPage' | 'undoLast' | 'deleteTool'>;
   findKit: RedactFind;
+  lookup: PlaceLookup | null;
 }): PlacesNoteState | null {
   const t = useRedactMessages();
   const { places: walk } = state;
@@ -77,7 +79,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
   const { find } = findKit;
 
   const mark = walk ? elements.find((el) => el.id === walk.markId) : undefined;
-  const { found, reading } = usePlacesOf({ markId: walk?.markId ?? null, state, fileBytes, editing, findKit });
+  const { found, reading } = usePlacesOf({ markId: walk?.markId ?? null, state, fileBytes, editing, findKit, lookup });
 
   const here = walk?.currentId ?? found?.ownId;
   const place = found?.places.find(({ id }) => id === here);
@@ -127,8 +129,11 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
       }
       case 'skip': return reach(nextStop(walked, here) ?? here, { skipped: here });
       case 'cover': {
-        // Selected, so its handles and controls are there if it needs a nudge.
         const box = found.apply([place]);
+        // One press a place: on to the next one waiting. Clicking a box comes back to it.
+        const onward = walked.walk.checking ? null : nextStop(walked, here);
+        if (onward) return reach(onward);
+        // At the last one it is selected, so its handles and controls are there if it needs a nudge.
         return box && dispatch({ type: 'BOX_SELECTED', id: box.id });
       }
       case 'coverAll': coverWaiting(); return reach(here);

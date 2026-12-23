@@ -241,6 +241,28 @@ describe('undecided, places not counted: what the person sees beside their own b
     const again = undecided(outcome([['Haifa', [inBookmark('Haifa office'), inBookmark('Haifa road')]]]), [], letGo);
     expect(again.results[0]!.findings).toEqual([inBookmark('Haifa road')]);
   });
+
+  it('another word in a bookmark let go is asked about', () => {
+    const inBookmark: Finding = { kind: 'in-place', place: 'bookmark', text: 'Haifa office, Dana Levi', placeIndex: 0 };
+    const letGo = letGoIds(outcome([['Haifa', [inBookmark]]]));
+    const again = undecided(outcome([['Haifa', [inBookmark]], ['Dana Levi', [inBookmark]]]), [], letGo);
+    expect(again.results.map(({ findings }) => findings)).toEqual([[], [inBookmark]]);
+  });
+
+  it('a deletion that did not come out is asked about where the words had been left as they are, until it is let go itself', () => {
+    const undeleted: Finding = { kind: 'in-text', pageIndex: 0, holds: 'undeleted' };
+    const found = { ...seen('Dana Levi'), results: [{ ...seen('Dana Levi').results[0]!, findings: [undeleted] }] };
+    const { start, end } = found.results[0]!.term.finder(original[0]!.text.text)[0]!;
+    expect(undecided(found, [], [`0:${start}-${end}`]).results[0]!.findings).toEqual([undeleted]);
+    expect(undecided(found, [], letGoIds(found)).results[0]!.findings).toEqual([]);
+  });
+
+  it('words found where the original has none in the open can be let go too', () => {
+    const hidden: Finding = { kind: 'in-text', pageIndex: 3, holds: 'unseen' };
+    const found = { ...seen('Dana Levi'), results: [{ ...seen('Dana Levi').results[0]!, findings: [hidden] }] };
+    expect(undecided(found, []).results[0]!.findings).toEqual([hidden]);
+    expect(undecided(found, [], letGoIds(found)).results[0]!.findings).toEqual([]);
+  });
 });
 
 describe('deleteRepeats (PDK-179, Shlomi 2026-12-21: a Delete repeat is deleted, else pointed at)', () => {

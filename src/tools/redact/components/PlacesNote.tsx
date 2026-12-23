@@ -9,6 +9,9 @@ import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import PeekButton from './PeekButton.tsx';
 import styles from './PlacesNote.module.css';
 
+/** The same button covers the next place, which the second click of a double one has not seen. A press later than this has. */
+const DOUBLE_CLICK_MS = 300;
+
 /**
  * PDK-227: the note under a box just drawn: where else the same words are, and the way through them. One element for
  * the whole way round, so the buttons stay by the pointer while the document moves (useNoteTravel). On touch it is one bar
@@ -28,7 +31,7 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
 
   // A pressed button is often gone from the next set; the keyboard carries on from the new first one.
   const pressed = useRef(false);
-  const lastRun = useRef<string | null>(null);
+  const lastRun = useRef<{ id: string; at: number } | null>(null);
   useLayoutEffect(() => {
     if (pressed.current && !ref.current?.contains(document.activeElement)) ref.current?.querySelector<HTMLElement>('[data-places-action]')?.focus({ preventScroll: true });
     pressed.current = false;
@@ -57,8 +60,9 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
             className={`${styles.action}${primary ? ` ${styles.primary}` : ''}`}
             onClick={(e) => {
               // For the second click of a double one another button may already be in the first one's place.
-              if (e.detail > 1 && lastRun.current !== id) return;
-              lastRun.current = id;
+              const last = lastRun.current;
+              if (e.detail > 1 && last && (last.id !== id || (id === 'cover' && e.timeStamp - last.at < DOUBLE_CLICK_MS))) return;
+              lastRun.current = { id, at: e.timeStamp };
               pressed.current = true;
               note.run(id);
             }}

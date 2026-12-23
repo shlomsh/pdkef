@@ -56,13 +56,19 @@ const isAmong = (ids: readonly string[], match: FindMatch) => ids.some((id) => {
   return page === match.pageIndex && start! < match.end && match.start < end!;
 });
 
-/** Outside the pages a place has no id of its own: what it is and says stands in. Kept with the work on the device, like the words themselves. */
-const placeId = ({ place, pageIndex, text }: Extract<Finding, { kind: 'in-place' }>) => `${place} ${pageIndex ?? ''} ${text}`;
+/** A finding that is not about words in the open on a page: outside the pages, or a deletion that did not come out. */
+const isOffPage = (finding: Finding) => finding.kind === 'in-place' || (finding.kind === 'in-text' && finding.holds === 'undeleted');
+
+/** What was looked for and where it was found, for a finding with no place id. Kept with the work on the device, like the words themselves. */
+const findingId = ({ label }: CheckTerm, finding: Finding) => (
+  finding.kind === 'in-place' ? [finding.place, finding.pageIndex ?? '', label, finding.text] : ['page', finding.pageIndex, label]
+).join('\n');
 
 /** Everything `outcome` still asks about, by id, for the person who goes ahead anyway. */
-export const letGoIds = ({ results, context }: CheckOutcome): string[] => results.flatMap(({ term, findings }) => (
-  findings.flatMap((finding) => (finding.kind === 'in-place' ? [placeId(finding)] : openOn(context, term, finding.pageIndex).map(({ id }) => id)))
-));
+export const letGoIds = ({ results, context }: CheckOutcome): string[] => results.flatMap(({ term, findings }) => findings.flatMap((finding) => {
+  const open = isOffPage(finding) ? [] : openOn(context, term, finding.pageIndex!);
+  return open.length > 0 ? open.map(({ id }) => id) : [findingId(term, finding)];
+}));
 
 /**
  * PDK-186: what of the check's outcome the person has not decided on. A word in plain sight had its question before the
@@ -70,8 +76,9 @@ export const letGoIds = ({ results, context }: CheckOutcome): string[] => result
  */
 export function undecided(outcome: CheckOutcome, uncounted: Uncounted, skipped: readonly string[] = []): CheckOutcome {
   const asks = (term: CheckTerm, finding: Finding) => {
-    if (finding.kind === 'in-place') return !skipped.includes(placeId(finding));
-    const open = openOn(outcome.context, term, finding.pageIndex);
+    if (skipped.includes(findingId(term, finding))) return false;
+    if (isOffPage(finding)) return true;
+    const open = openOn(outcome.context, term, finding.pageIndex!);
     const waiting = open.filter((match) => !isAmong(skipped, match));
     if (open.length > 0 && waiting.length === 0) return false;
     return isUnseen(finding) || uncounted === 'all' || waiting.some((match) => isAmong(uncounted, match));

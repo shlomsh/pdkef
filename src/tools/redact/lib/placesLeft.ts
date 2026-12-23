@@ -12,9 +12,10 @@ import type { MeasureText } from './find/matchBoxes.ts';
 import { otherPlaces } from './find/otherPlaces.ts';
 import type { FindMatch } from './find/types.ts';
 import { isCover, isDeleteElement, type RedactCoverElement, type RedactElement } from './redactElements.ts';
+import { holdsText, settledPlaces } from './settledPlaces.ts';
 
 /** What was read for one set of pages. An edit changes one box, so the rest is not read again. */
-interface PlaceLookup {
+export interface PlaceLookup {
   search: PhraseSearch;
   around: (cover: RedactCoverElement) => ReturnType<typeof otherPlaces>;
 }
@@ -39,8 +40,6 @@ interface PlaceLeft {
 
 const sharesText = (a: Pick<FindMatch, 'pageIndex' | 'start' | 'end'>, b: Pick<FindMatch, 'pageIndex' | 'start' | 'end'>) =>
   a.pageIndex === b.pageIndex && a.start < b.end && b.start < a.end;
-
-const holdsText = (outer: FindMatch, inner: FindMatch) => outer.pageIndex === inner.pageIndex && outer.start <= inner.start && inner.end <= outer.end;
 
 const inOrder = (a: FindMatch, b: FindMatch) => a.pageIndex - b.pageIndex || a.start - b.start;
 
@@ -79,13 +78,15 @@ export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pi
   ));
   const hiddenIn = (phrase: string) => new Set(search(phrase, 'core').filter((match) => isCovered(match, covers)).map(({ id }) => id));
 
+  const isSettled = settledPlaces({ covers, past, around });
+
   const open: PlaceLeft[] = [];
   // The words under a mark are never still to decide on, also when another mark's phrase finds them; a longer phrase there is.
   const own: FindMatch[] = [];
   const add = (markId: string, places: readonly FindMatch[], ownId: string, isDone: (place: FindMatch) => boolean) => {
     for (const place of places) {
       if (place.id === ownId) own.push(place);
-      else if (!isDone(place)) open.push({ markId, place });
+      else if (!isDone(place) && !isSettled(place)) open.push({ markId, place });
     }
   };
 
@@ -105,7 +106,7 @@ export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pi
     const found = deletedPlaces(said, pages, pieces);
     const hidden = hiddenIn(said.phrase);
     for (const place of said.places) {
-      if (!found?.pieces.get(place.id)!.length && !hidden.has(place.id) && !isDeleted(place)) uncounted.push(place.id);
+      if (!found?.pieces.get(place.id)!.length && !hidden.has(place.id) && !isDeleted(place) && !isSettled(place)) uncounted.push(place.id);
     }
     if (!found) continue;
     add(together[0]!.id, found.places, found.ownId, (place) => hidden.has(place.id) || found.pieces.get(place.id)!.every(({ id }) => deletedIds.has(id)));

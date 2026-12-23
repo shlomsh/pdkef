@@ -17,10 +17,11 @@ export default function SaveNote({ ask: { text, at, help, anyway, close } }: { a
   const host = useOverlayHost();
   const dock = useCoarsePointer() ? host : null;
   const opener = useRef(document.activeElement);
-  /** Answered, the keyboard is back at the button it came from; Drive's is in a menu that has closed by then. */
+  /** Answered, the keyboard is back at the button it came from. One in a menu, or off while the copy was made, has let go of it by then: Download has it instead. */
   const answer = (press: () => void) => () => {
     press();
-    const back = opener.current?.isConnected ? opener.current : document.querySelector('[data-drive-arrow]');
+    const isThere = opener.current?.isConnected && opener.current !== document.body;
+    const back = isThere ? opener.current : document.querySelector(`[data-export-download="${at}"]`);
     if (back instanceof HTMLElement) back.focus({ preventScroll: true });
   };
   const note = (

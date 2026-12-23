@@ -3,7 +3,7 @@ import useRedactArming from './useRedactArming.ts';
 import useRedactEditing from './useRedactEditing.ts';
 import useRedactFind from './useRedactFind.ts';
 import usePlaces, { useOfferPlaces, useReadForPlaces } from './usePlaces.ts';
-import usePlacesLeft from './usePlacesLeft.ts';
+import usePlacesLeft, { usePlaceLookup } from './usePlacesLeft.ts';
 import type { RedactPages } from './useRedactPages.ts';
 
 /**
@@ -33,8 +33,9 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
     samplePage: pages.samplePage, arming, onDrawn,
   });
   const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
-  const places = usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit });
-  const placesLeft = usePlacesLeft({ state, dispatch, editing, findKit });
+  const lookup = usePlaceLookup(findKit);
+  const places = usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit, lookup });
+  const placesLeft = usePlacesLeft({ state, dispatch, editing, findKit, lookup });
 
   const resetForNewFile = () => {
     editing.deleteTool.clearLifts();

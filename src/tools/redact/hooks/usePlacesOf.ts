@@ -3,12 +3,13 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { coverStyleOf, type CoverStyle } from '../lib/checkHold.ts';
 import { overlapShare } from '../lib/deleteMarquee.ts';
 import { deletedPlaces, phrasePlaces } from '../lib/find/deletedPlaces.ts';
-import { termFinder } from '../lib/find/finders.ts';
-import { coveredMatchIds } from '../lib/find/findMatches.ts';
-import { hasWordsUnder, otherPlaces, overlaps, type PlacesAround } from '../lib/find/otherPlaces.ts';
+import { isCovered } from '../lib/find/findMatches.ts';
+import { hasWordsUnder, overlaps, type PlacesAround } from '../lib/find/otherPlaces.ts';
 import { picturePlaces, readsPictures } from '../lib/find/picturePlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
+import type { PlaceLookup } from '../lib/placesLeft.ts';
 import { isCover, isDeleteElement, type RedactCoverElement } from '../lib/redactElements.ts';
+import { settledPlaces } from '../lib/settledPlaces.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import usePictures from './usePictures.ts';
@@ -60,12 +61,13 @@ function without<T extends { places: FindMatch[]; ownId: string }>(found: T | nu
 }
 
 /** `found` is null when what the mark `markId` is over is nowhere else, or, while `reading`, not known yet. */
-export default function usePlacesOf({ markId, state, fileBytes, editing, findKit: { find: { pages, measure }, redactMatches } }: {
+export default function usePlacesOf({ markId, state, fileBytes, editing, findKit: { find: { pages, measure }, redactMatches }, lookup }: {
   markId: string | null;
   state: RedactState;
   fileBytes: ArrayBuffer | null;
   editing: Pick<RedactEditing, 'deleteTool'>;
   findKit: RedactFind;
+  lookup: PlaceLookup | null;
 }): { found: PlacesOf | null; reading: boolean } {
   const t = useRedactMessages();
   const { elements, history } = state.edits;
@@ -74,7 +76,7 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
   const box = mark && isCover(mark) ? mark : undefined;
   const deletion = mark && isDeleteElement(mark) ? mark : undefined;
 
-  const text = useMemo(() => (box && pages ? otherPlaces(box, pages, measure) : null), [box, pages, measure]);
+  const text = box && lookup ? lookup.around(box) : null;
   // Over no words at all, it may be a logo.
   const { file, numPages } = state.document;
   const askPictures = useMemo(
@@ -95,11 +97,16 @@ export default function usePlacesOf({ markId, state, fileBytes, editing, findKit
     )));
   }, [text, picture, elements]);
   const coveredIds = useMemo((): ReadonlySet<string> => {
-    const boxes = elements.filter(isCover);
-    if (text && pages) return coveredMatchIds(pages, termFinder(text.phrase), boxes, measure);
-    const hidden = ({ pageIndex, boxes: [rect] }: FindMatch) => boxes.some((el) => el.pageIndex === pageIndex && overlapShare(rect!, el) >= HIDDEN);
-    return new Set((picture?.places ?? []).filter(hidden).map(({ id }) => id));
-  }, [text, picture, pages, elements, measure]);
+    const covers = elements.filter(isCover);
+    const places = (text ?? picture)?.places;
+    if (!places || !lookup) return new Set();
+    const words = text && new Set(lookup.search(text.phrase, 'core').filter((match) => isCovered(match, covers)).map(({ id }) => id));
+    const isHidden = ({ id, pageIndex, boxes: [rect] }: FindMatch) => (
+      words ? words.has(id) : covers.some((el) => el.pageIndex === pageIndex && overlapShare(rect!, el) >= HIDDEN)
+    );
+    const isSettled = settledPlaces({ covers, past: history.past, around: lookup.around, markId: box?.id });
+    return new Set(places.filter((place) => isHidden(place) || isSettled(place)).map(({ id }) => id));
+  }, [text, picture, box, elements, history.past, lookup]);
 
   // Dragging across several pieces is one deletion, and one phrase.
   const step = deletion && history.past.find((entry) => entry.operation === 'add' && entry.elements.some(({ element }) => element.id === deletion.id));

@@ -70,7 +70,8 @@ export function isCovered(
 }
 
 /** The ids of the matches a box already hides, judged on the letters' own
- * extent (`core`), so a tightly drawn box counts. */
+ * extent (`core`), so a tightly drawn box counts.
+ * @testSeam */
 export function coveredMatchIds(
   pages: readonly SearchablePage[],
   finder: Finder,

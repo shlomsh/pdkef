@@ -60,16 +60,20 @@ describe('SaveNote', () => {
     opener.remove();
   });
 
-  it('gives focus to the Drive arrow when the menu item it came from is gone', () => {
-    const arrow = document.body.appendChild(document.createElement('button'));
-    arrow.setAttribute('data-drive-arrow', '');
-    const item = document.body.appendChild(document.createElement('button'));
-    item.focus();
-    mount(makeAsk());
-    item.remove();
+  it.each(['toolbar', 'page'] as const)('gives focus to the Download it hangs under when the button it came from is gone: %s', (at) => {
+    const download = (where: string) => {
+      const button = document.body.appendChild(document.createElement('button'));
+      button.setAttribute('data-export-download', where);
+      return button;
+    };
+    const buttons = { toolbar: download('toolbar'), page: download('page') };
+    // A menu item takes the focus with it when its menu closes, which is before the note comes.
+    expect(document.activeElement).toBe(document.body);
+    mount(makeAsk({ at }));
     act(() => part('close')!.click());
-    expect(document.activeElement).toBe(arrow);
-    arrow.remove();
+    expect(document.activeElement).toBe(buttons[at]);
+    buttons.toolbar.remove();
+    buttons.page.remove();
   });
 
   it('stays in place with a mouse, and goes to the overlay host on touch', () => {

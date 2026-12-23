@@ -52,7 +52,7 @@ export interface WalkedPlaces {
   /** Every place in page then reading order, the drawn box's own included. */
   places: readonly { id: string; pageIndex: number }[];
   ownId: string;
-  /** The places a box hides. The own place is one only when the drawn box hides all of its words. */
+  /** The places a box hides or settles (settledPlaces.ts). The own place is one only when the drawn box hides all of its words, or was sized by hand. */
   coveredIds: ReadonlySet<string>;
   walk: PlacesWalk;
 }

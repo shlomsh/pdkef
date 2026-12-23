@@ -176,6 +176,7 @@ export default function EditorExportActions({
       title={description ? [downloadTitle?.replace(/\.$/, ''), description].filter(Boolean).join('. ') : downloadTitle}
       aria-description={description}
       aria-label={isToolbar && confirmed ? (downloadLabel ?? 'Download') : undefined}
+      data-export-download={isToolbar ? 'toolbar' : 'page'}
       aria-describedby={describedBy}
       dir={isToolbar ? dir : undefined}
       lang={isToolbar ? lang : undefined}
