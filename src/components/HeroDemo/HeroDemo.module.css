@@ -929,7 +929,8 @@
 
 /* The gap is longer than the line and the start sits past it, so no round cap
    shows as a dot before the pen touches. */
-.sig-stroke {
+.sig-stroke,
+.sig-tail {
   fill: none;
   stroke: var(--color-primary);
   stroke-width: 2.4;
@@ -939,7 +940,11 @@
   stroke-dashoffset: calc(1.04 - var(--p-sign, 1) * 1.04);
 }
 
-/* Lettering with outlines (Hebrew) is wiped in from the right as it is written. */
+/* Outlined lettering (Hebrew) is wiped in from the right, then its tail drawn. */
+.sig-tail {
+  stroke-dashoffset: calc(1.04 - clamp(0, var(--p-sign, 1) * 2 - 1, 1) * 1.04);
+}
+
 .sig-fill {
   fill: var(--color-primary);
   clip-path: inset(0 0 0 calc(100% - min(1, var(--p-sign, 1) * 2) * 100%));

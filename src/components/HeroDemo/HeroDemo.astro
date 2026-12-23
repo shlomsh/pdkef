@@ -213,7 +213,7 @@ const signature = signatureFor(locale);
                   <div class={styles['sig-line']}>
                     <span class={styles['sig-label']}>{t.signSigLabel}</span>
                     <svg class={styles.sig} viewBox={signature.viewBox} preserveAspectRatio={isRtl ? 'xMaxYMax meet' : 'xMinYMax meet'} focusable="false">
-                      <path class={styles['sig-stroke']} pathLength="1" d={signature.stroke}></path>
+                      <path class={signature.fill ? styles['sig-tail'] : styles['sig-stroke']} pathLength="1" d={signature.stroke}></path>
                       {signature.fill && <path class={styles['sig-fill']} d={signature.fill}></path>}
                     </svg>
                   </div>

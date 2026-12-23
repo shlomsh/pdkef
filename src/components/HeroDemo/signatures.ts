@@ -4,7 +4,7 @@
  */
 export interface Signature {
   viewBox: string;
-  /** Pen lines: drawn along their length on the form. */
+  /** The pen line, drawn along its length on the form. One subpath: dashes restart at each, which would draw the pieces at once. */
   stroke: string;
   /** Filled letter outlines, wiped in with the lines. */
   fill?: string;
@@ -13,7 +13,7 @@ export interface Signature {
 /** "Elena", for every edition that names her in Latin letters. */
 const elena: Signature = {
   viewBox: '0 4 216 54',
-  stroke: 'M34,16 C26,8 10,12 12,22 C13,29 22,30 28,29 C16,30 6,38 9,48 C13,58 32,54 42,42 C50,32 58,14 54,10 C49,8 44,30 45,42 C46,50 54,48 59,41 C63,34 71,31 71,37 C70,42 62,42 62,43 C62,50 72,49 78,42 C82,37 84,34 86,34 C85,40 83,46 84,47 C88,40 94,33 98,35 C101,38 96,46 101,47 C107,47 111,34 119,34 C125,35 120,46 112,46 C108,45 110,37 116,34 M122,34 C120,42 121,47 126,46 C142,40 168,34 206,24',
+  stroke: 'M34,16 C26,8 10,12 12,22 C13,29 22,30 28,29 C16,30 6,38 9,48 C13,58 32,54 42,42 C50,32 58,14 54,10 C49,8 44,30 45,42 C46,50 54,48 59,41 C63,34 71,31 71,37 C70,42 62,42 62,43 C62,50 72,49 78,42 C82,37 84,34 86,34 C85,40 83,46 84,47 C88,40 94,33 98,35 C101,38 96,46 101,47 C107,47 111,34 119,34 C125,35 120,46 112,46 C108,45 110,37 116,34 L122,34 C120,42 121,47 126,46 C142,40 168,34 206,24',
 };
 
 /** "אלה", the Hebrew edition's parent: outlines of Gveret Levin (OFL, `public/fonts/`). */
