@@ -1,7 +1,9 @@
 // MEM-41: the home-bundle guard of check-lazy-modules.js must prove it looked: the chunk exists, the home pages
 // are derived from the layout's marker, and each of them loads the chunk on first paint.
 import { describe, expect, it } from 'vitest';
-import { homeBundleErrors, homePagesOf } from './check-lazy-modules.js';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import { driveBundleErrors, homeBundleErrors, homePagesOf, SIGNALS_MARK, signalsErrors } from './check-lazy-modules.js';
 
 const MARK = '<main id="home-content"></main>';
 const page = (script, body = '') => `<html><body>${body}<script type="module" src="${script}"></script></body></html>`;
@@ -45,5 +47,53 @@ describe('homeBundleErrors', () => {
 
   it('keeps the old rule: a page without the marker that loads the bundle fails', () => {
     expect(errorsOf(dist({ 'sign/index.html': page('/shared/home.js') }))).toMatch(/\/sign\/ loads home\.js/);
+  });
+});
+
+describe('signalsErrors (PDK-37: no island is passed a signal, so @preact/signals stays out of the client files)', () => {
+  const view = (entries) => ({ files: new Map(entries), paths: entries.map(([name]) => name) });
+
+  it('passes on client files and pages without signals code', () => {
+    // The island renderer reads `dataset.preactSignals` whether or not the library is there.
+    expect(signalsErrors(view([['site/client.js', 'e.dataset.preactSignals'], ['sign/index.html', '<astro-island></astro-island>']]))).toEqual([]);
+  });
+
+  it('fails when a client file carries the library, wherever it was emitted', () => {
+    for (const name of ['shared/ui.js', 'site/client.js', '_astro/worker-abc.js']) {
+      expect(signalsErrors(view([[name, 'var i=Symbol.for(`preact-signals`);']])).join()).toContain(name);
+    }
+  });
+
+  it('fails when a page hands an island a signal, which the build can no longer hydrate', () => {
+    expect(signalsErrors(view([['sign/index.html', '<astro-island data-preact-signals="{}"></astro-island>']])).join()).toContain('sign/index.html');
+  });
+
+  it('looks for a mark the installed library really carries', () => {
+    const entry = createRequire(import.meta.url).resolve('@preact/signals-core');
+    expect(fs.readFileSync(entry, 'utf8')).toContain(SIGNALS_MARK);
+  });
+});
+
+describe('driveBundleErrors (PDK-37: /drive/ downloads no tool code on first paint)', () => {
+  const view = (driveImports) => {
+    const files = new Map([
+      ['drive/index.html', page('/site/DriveOpen.js')],
+      ['site/DriveOpen.js', driveImports],
+      ['shared/ui.js', ''],
+      ['shared/tools-common.js', ''],
+    ]);
+    return { files, paths: [...files.keys()] };
+  };
+
+  it('passes when the Drive panel imports only the UI glue', () => {
+    expect(driveBundleErrors(view('import"../shared/ui.js";'))).toEqual([]);
+  });
+
+  it('fails when it statically imports the tools\' shared file', () => {
+    expect(driveBundleErrors(view('import{a}from"../shared/tools-common.js";')).join()).toContain('tools-common.js');
+  });
+
+  it('fails when there is no /drive/ page to look at', () => {
+    expect(driveBundleErrors({ files: new Map(), paths: [] }).join()).toMatch(/drive\/index\.html is missing/);
   });
 });

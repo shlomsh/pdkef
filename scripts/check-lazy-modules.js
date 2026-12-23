@@ -161,7 +161,7 @@ export function homeBundleErrors(view, homeChunk = HOME_CHUNK) {
 }
 
 /**
- * MEM-37, MEM-48: the UI glue (`ui.js`: Preact, its hooks and signals, the code the home page, /open/
+ * MEM-37, MEM-48: the UI glue (`ui.js`: Preact, its hooks, the code the home page, /open/
  * and the tools share, the draft hash, the pinned-notes widget) is for pages that have an island. The island client entry
  * once counted as site-wide and folded into site.js, which hauled Preact onto every static content page.
  */
@@ -170,6 +170,36 @@ const ISLAND_RUNTIME = /^ui\./;
 const MERGED_INTO_UI = ['preact', 'preact-hooks', 'signals', 'islands-tools', 'home-tools', 'sha256'];
 // Pages that must carry `ui.js` on first paint, the proof that the merge landed where the island pages load it.
 const UI_PAGES = ['', 'redact', 'sign'];
+
+/**
+ * PDK-37: no island is passed a signal, yet the renderer's lazy `import('@preact/signals')` put the library in the
+ * UI glue every island page loads. astro.config.mjs (noSignals) swaps it for an empty module in the client build.
+ */
+export const SIGNALS_MARK = 'preact-signals';
+
+export function signalsErrors(view) {
+  const errors = [];
+  for (const [relative, text] of view.files) {
+    if (relative.endsWith('.js') && text.includes(SIGNALS_MARK)) {
+      errors.push(`dist/${relative} carries @preact/signals (PDK-37). noSignals in astro.config.mjs keeps it out of the client build; something imports it by another name, or the plugin was dropped.`);
+    }
+    if (relative.endsWith('.html') && text.includes(`data-${SIGNALS_MARK}=`)) {
+      errors.push(`dist/${relative} hands an island a signal, and the client build has no signals library (PDK-37, astro.config.mjs noSignals). Pass a plain value, or drop that plugin and this check together.`);
+    }
+  }
+  return errors;
+}
+
+/**
+ * PDK-37: /drive/ once downloaded all of the tools' shared file (78 KB brotli) for two small modules it shares with
+ * them, which astro.config.mjs now puts in `ui` (UI_DRIVE_SHARED). No budget covers /drive/, so this is its guard.
+ */
+export function driveBundleErrors(view) {
+  const html = view.files.get('drive/index.html');
+  if (html === undefined) return ['dist/drive/index.html is missing - the /drive/ check looked at nothing.'];
+  if (!names(staticClosure(view, pageEntries(html))).has('tools-common.js')) return [];
+  return ['/drive/ loads tools-common.js on first paint (PDK-37). The Drive panel now imports a module the tools share: add it to UI_DRIVE_SHARED in astro.config.mjs, or import() it where it is used.'];
+}
 
 /** Dist as the pure closure functions see it: every text file, plus the list of all paths. */
 function readDist(dist) {
@@ -240,6 +270,8 @@ export function main(argv = [], io = {}) {
   }
 
   errors.push(...homeBundleErrors(view));
+  errors.push(...signalsErrors(view));
+  errors.push(...driveBundleErrors(view));
 
   for (const page of PAGES) {
     const html = view.files.get(path.posix.join(page, 'index.html'));
