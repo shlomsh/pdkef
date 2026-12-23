@@ -9,13 +9,15 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DRIVER = 'xcuitest@12.13.2';
+const DRIVER = 'xcuitest@13.9.1';
 const SHELL_QUOTE_RANGE = '^1.11.0';
 const root = path.resolve(import.meta.dirname, '../..');
 const appiumHome = path.join(root, 'node_modules/.cache/appium');
 const env = { ...process.env, APPIUM_HOME: appiumHome };
 const run = (bin, args, cwd = root) => execFileSync(bin, args, { cwd, env, stdio: 'inherit' });
 
+// `driver install` refuses when a driver is already there, so a changed pin starts clean.
+fs.rmSync(appiumHome, { recursive: true, force: true });
 run(path.join(root, 'node_modules/.bin/appium'), ['driver', 'install', DRIVER]);
 
 const manifestPath = path.join(appiumHome, 'package.json');

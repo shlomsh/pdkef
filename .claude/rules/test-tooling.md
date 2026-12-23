@@ -176,7 +176,8 @@ iOS's zoom on focus. `scripts/ios-gate/` drives a booted iPhone simulator throug
 driver and prints PASS / FAIL per scenario: tap a field (focus, keyboard up, no zoom out),
 type, the keyboard's Next, tap outside, and pinch then Next (zoom kept). Screenshots go to
 `$TMPDIR/pdkef-ios-gate/`.
-- Needs Xcode, a booted iPhone simulator, the preview on 4173 (`npm run build && npm run preview`), and
+- Needs Node 22.22.2+ or 24.15+ (Appium 4's own range), Xcode, a booted iPhone simulator,
+  the preview on 4173 (`npm run build && npm run preview`), and
   the driver once: `node scripts/ios-gate/install-driver.mjs` (it installs xcuitest into `node_modules/.cache/appium`
   and pins that cache's `shell-quote` to a patched release; the cache sits outside the lockfile, so the repo's
   override and `npm audit` do not cover it).
