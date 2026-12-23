@@ -10,6 +10,7 @@
   font-family: 'Caveat Note';
   src: url('/fonts/GveretLevinDemo-Regular.ttf') format('truetype');
   unicode-range: U+0590-05FF;
+  size-adjust: 75%;
   font-display: swap;
 }
 
