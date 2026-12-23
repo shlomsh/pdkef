@@ -1,10 +1,10 @@
 ---
 // SEO-58: PDkef's rating as a board, on the home page and every tool page. The stars are baked in at build time; beside them
-// pin up approved notes and recent votes, which mostly carry no words.
+// pin up approved notes and recent votes, which mostly carry no words. They go sideways (PDK-223).
 import PinnedNotes from '../site-lib/PinnedNotes.tsx';
 import { ratingText } from '../site-lib/ratingAggregate';
 import { notesFromEnv } from '../site-lib/notesAtBuild';
-import { notesToShow } from '../site-lib/pinnedNote';
+import { notesOnBoards, notesToShow } from '../site-lib/pinnedNote';
 import { flagSpriteFor } from '../site-lib/flagFiles';
 import type { RatingTool } from '#lib/telemetry/ratingSchema.ts';
 
@@ -19,9 +19,9 @@ interface Props {
 const { rating, messages, tool, locale, card } = Astro.props;
 const allNotes = await notesFromEnv();
 const notes = notesToShow(allNotes, tool);
-// MEM-42: the sprite is made from every note, not from this board's pick, so every board names the
+// MEM-42: the sprite is made from every board's notes, not from this board's pick, so every board names the
 // one file the build writes (src/pages/flags/[sprite].svg.ts) and a browser fetches it once.
-const sprite = flagSpriteFor(allNotes);
+const sprite = flagSpriteFor(notesOnBoards(allNotes));
 const STAR = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
 const FIVE = [0, 1, 2, 3, 4];
 ---
@@ -44,7 +44,7 @@ const FIVE = [0, 1, 2, 3, 4];
     )}
     <p class="invite">{messages.ratingBoardInvite}</p>
   </div>
-  <PinnedNotes client:load notes={notes} flags={sprite?.codes ?? []} spriteUrl={sprite?.url} locale={locale} byLine={messages.notesBy} more={messages.notesMore} less={messages.notesLess} />
+  <PinnedNotes client:load notes={notes} flags={sprite?.codes ?? []} spriteUrl={sprite?.url} locale={locale} byLine={messages.notesBy} more={messages.notesMore} less={messages.notesLess} previous={messages.notesPrevious} next={messages.notesNext} />
 </section>
 
 <style>
@@ -65,17 +65,23 @@ const FIVE = [0, 1, 2, 3, 4];
   .panel .count { margin: 0.75rem 0 0; font-weight: 600; color: var(--color-text); }
   .invite { margin: 1.25rem 0 0; font-size: 0.95rem; color: var(--color-muted); }
 
-  /* With notes: the stars head the board on a phone; on a wide screen they sit beside the three by three papers. */
+  /* With notes: the stars head the board on a phone; on a wide screen they sit beside the three by three papers,
+     with the arrows that move the papers under them. */
   .board:has(ul) .panel { margin-block-end: 2rem; }
+  /* Stacked, the arrows sit in the gap above the papers. */
+  .board:has(ul) :global([data-notes-nav]) { justify-content: center; margin-block: -1.5rem 0; }
   @media (min-width: 60rem) {
     .board:has(ul) {
       display: grid;
       grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
-      gap: 3rem;
-      align-items: center;
+      /* The words and the arrows are one group, centred beside the papers. */
+      grid-template-rows: 1fr auto auto 1fr;
+      column-gap: 3rem;
       align-content: center;
     }
-    .board:has(ul) .panel { margin: 0; text-align: start; }
+    .board:has(ul) .panel { grid-area: 2 / 1; margin: 0; text-align: start; }
+    .board:has(ul) :global([data-notes-nav]) { grid-area: 3 / 1; justify-content: flex-start; margin-block: 1.25rem 0; }
+    .board:has(ul) :global(ul) { grid-area: 1 / 2 / -1 / 3; align-self: center; }
     .board:has(ul) .panel .row { justify-content: flex-start; }
   }
 </style>

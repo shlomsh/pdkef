@@ -1,12 +1,13 @@
 // SEO-57: approved notes pinned beside the rating (RatingBoard.astro). The notes are read once at build and
 // arrive as props, so they are in the page's HTML and nothing is fetched. With none the board is the stars
-// alone. Most notes are a vote with no words.
-import { useEffect, useRef, useState } from 'preact/hooks';
+// alone. Most notes are a vote with no words. They sit in columns that move sideways by native scrolling (PDK-223).
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { toolLabel } from '#lib/app/toolIds.ts';
 import { noteDay } from '#lib/text/noteDay.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import type { PinnedNote } from './pinnedNote';
+import { openPlace, stripEnds } from './notesStrip';
 import styles from './PinnedNotes.module.css';
 
 const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
@@ -40,12 +41,22 @@ interface Props {
   /** A note's button, closed and open. */
   more: string;
   less: string;
+  /** The names of the two arrows that move through the notes. */
+  previous: string;
+  next: string;
   locale?: string;
   /** The country codes the flag sprite carries; a note from any other shows no flag. */
   flags?: readonly string[];
   /** Where the sprite is served (`/flags/notes-<hash>.svg`, MEM-42); without one no flag is drawn. */
   spriteUrl?: string;
 }
+
+type Side = ReturnType<typeof openPlace>['side'];
+
+/** More notes than one wide screen shows, three by three, and the board gets its arrows. */
+const IN_VIEW = 9;
+/** A comment longer than this opens two columns wide on a wide screen: one column would outgrow the strip. */
+const LONG_COMMENT = 240;
 
 interface NoteProps {
   note: PinnedNote;
@@ -56,16 +67,19 @@ interface NoteProps {
   flags: readonly string[];
   spriteUrl?: string;
   open: boolean;
+  /** The side of the view an open note sits on; it grows away from it. */
+  side: Side;
   onToggle: () => void;
 }
 
 /** One paper. The whole paper is a button that lifts it over the board, larger: the handwriting is small, so every
  *  note opens, not only one whose words are cut. */
-function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, onToggle }: NoteProps) {
+function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, side, onToggle }: NoteProps) {
   const [before, after = ''] = byLine.split('{place}');
-  const classes = [styles.note, n.comment ? styles.worded : '', open ? styles.open : ''].filter(Boolean).join(' ');
+  const long = open && (n.comment?.length ?? 0) > LONG_COMMENT;
+  const classes = [styles.note, n.comment ? styles.worded : '', open ? styles.open : '', long ? styles.long : ''].filter(Boolean).join(' ');
   return (
-    <li class={classes}>
+    <li class={classes} data-side={open ? side : undefined}>
       {n.comment && (
         <p dir={directionOf(n.comment)} class={open ? styles.comment : `${styles.comment} ${styles.folded}`}>
           {n.comment}
@@ -116,9 +130,54 @@ function Note({ note: n, byLine, more, less, locale, flags, spriteUrl, open, onT
   );
 }
 
-function PinnedNotes({ notes, byLine, more, less, locale = 'en', flags = [], spriteUrl }: Props) {
+/** A small round button drawn with a chevron that points back, turned for the forward one. */
+function Arrow({ label, forward, disabled, onClick }: { label: string; forward?: boolean; disabled: boolean; onClick: () => void }) {
+  return (
+    <button type="button" class={forward ? `${styles.arrow} ${styles.forward}` : styles.arrow} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M14.5 6 8.5 12l6 6" />
+      </svg>
+    </button>
+  );
+}
+
+/** Which way is onward: a right-to-left strip scrolls toward negative numbers. */
+const inlineSign = (el: Element) => (getComputedStyle(el).direction === 'rtl' ? -1 : 1);
+
+/** Where the arrows stand. Before anything is scrolled the strip is at its start, as the build rendered it. */
+function useStripEnds(list: { current: HTMLUListElement | null }) {
+  const [ends, setEnds] = useState({ start: true, end: false });
+  const measure = useCallback(() => {
+    const el = list.current;
+    if (!el || !el.clientWidth) return;
+    const next = stripEnds(el.scrollLeft, el.clientWidth, el.scrollWidth);
+    setEnds((was) => (was.start === next.start && was.end === next.end ? was : next));
+  }, []);
+  useEffect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure]);
+  return { ends, measure };
+}
+
+/** How far to scroll to show all of a note about to open, and the side it will sit on. Layout positions
+ *  (`offsetLeft`), so a paper's tilt or drop-in does not count as being out of view. */
+function placeOpening(list: HTMLUListElement, note: HTMLElement) {
+  const css = getComputedStyle(list);
+  const pad = parseFloat(css.paddingLeft) || 0;
+  const left = note.offsetLeft - list.offsetLeft - list.scrollLeft;
+  return openPlace(
+    { left, right: left + note.offsetWidth },
+    { left: pad, right: list.clientWidth - pad, pitch: note.offsetWidth + (parseFloat(css.columnGap) || 0) },
+  );
+}
+
+function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en', flags = [], spriteUrl }: Props) {
   const [openAt, setOpenAt] = useState(-1);
+  const [side, setSide] = useState<Side>('center');
   const list = useRef<HTMLUListElement>(null);
+  const { ends, measure } = useStripEnds(list);
   // One note open at a time; Escape or a press anywhere off it puts it back.
   useEffect(() => {
     if (openAt < 0) return;
@@ -135,9 +194,30 @@ function PinnedNotes({ notes, byLine, more, less, locale = 'en', flags = [], spr
       document.removeEventListener('pointerdown', onPress);
     };
   }, [openAt]);
+  const toggle = (i: number) => {
+    const el = list.current;
+    const note = el?.children[i] as HTMLElement | undefined;
+    if (openAt === i || !el || !note) return setOpenAt(-1);
+    const place = placeOpening(el, note);
+    if (place.shift) el.scrollBy({ left: place.shift });
+    setSide(place.side);
+    setOpenAt(i);
+  };
+  const move = (onward: 1 | -1) => {
+    const el = list.current;
+    if (!el) return;
+    el.scrollBy({ left: inlineSign(el) * onward * el.clientWidth });
+  };
   if (notes.length === 0) return null;
   return (
-    <ul ref={list} class={openAt < 0 ? styles.list : `${styles.list} ${styles.lifted}`}>
+    <>
+    {notes.length > IN_VIEW && (
+      <div class={styles.nav} data-notes-nav>
+        <Arrow label={previous} disabled={ends.start} onClick={() => move(-1)} />
+        <Arrow label={next} forward disabled={ends.end} onClick={() => move(1)} />
+      </div>
+    )}
+    <ul ref={list} class={openAt < 0 ? styles.list : `${styles.list} ${styles.lifted}`} onScroll={measure}>
       {notes.map((n, i) => (
         <Note
           key={i}
@@ -149,10 +229,12 @@ function PinnedNotes({ notes, byLine, more, less, locale = 'en', flags = [], spr
           flags={flags}
           spriteUrl={spriteUrl}
           open={openAt === i}
-          onToggle={() => setOpenAt(openAt === i ? -1 : i)}
+          side={side}
+          onToggle={() => toggle(i)}
         />
       ))}
     </ul>
+    </>
   );
 }
 

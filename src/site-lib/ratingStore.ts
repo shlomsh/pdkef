@@ -3,7 +3,7 @@
 // `rating:<tool>`, a count per star value, never given an expiry. Only the day's cap total expires.
 import type { RatingChangeEvent, RatingCommentEvent, RatingEvent } from '../lib/telemetry/ratingSchema.js';
 import type { Command } from './errorReportStore.js';
-import { NOTES_KEY, NOTES_MAX, NOTES_PER_TOOL, parseNote, type PinnedNote } from './pinnedNote.js';
+import { NOTES_KEY, NOTES_MAX, NOTES_PER_BOARD, parseNote, type PinnedNote } from './pinnedNote.js';
 
 /** Ratings counted per UTC day, apart from the other caps. A rating costs 1 command (2 on the day's first). */
 export const RATING_DAILY_CAP = 300;
@@ -197,7 +197,7 @@ function voteNotes(reply: { result?: unknown } | undefined, regionName: RegionNa
   return notes;
 }
 
-/** The first NOTES_PER_TOOL of each tool, words first, then one from each tool in turn, so no tool fills the board. */
+/** The first NOTES_PER_BOARD of each tool, words first, then one from each tool in turn, so no tool fills the board. */
 function spread(notes: readonly PinnedNote[]): readonly PinnedNote[] {
   const seen = new Map<string, number>();
   const ranked = notes.map((note) => {
@@ -206,7 +206,7 @@ function spread(notes: readonly PinnedNote[]): readonly PinnedNote[] {
     return { note, rank };
   });
   return ranked
-    .filter(({ rank }) => rank < NOTES_PER_TOOL)
+    .filter(({ rank }) => rank < NOTES_PER_BOARD)
     .sort((a, b) => Number(!a.note.comment) - Number(!b.note.comment) || a.rank - b.rank)
     .map(({ note }) => note);
 }

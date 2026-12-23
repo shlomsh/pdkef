@@ -17,24 +17,62 @@
 .list {
   /* A row's height on a wide screen: three rows and the board's heading fit one screen. */
   --note-h: var(--board-note-h, clamp(8.5rem, calc((100vh - 13rem) / 3), 11rem));
+  /* The columns go sideways, native scrolling only: whole ones in view and a sliver of the next, so it shows. */
+  --cols: 1;
+  --col-gap: 0.75rem;
+  --peek: 0.5rem;
+  /* Room around the papers for their tilt, tape and shadow, which a scrolling box would cut; taken back outside. */
+  --room: 1rem;
+  --room-block: 1.5rem;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: start;
+  grid-auto-flow: column;
+  /* A phone's rows are as tall as their words need: a narrow paper wraps its place to three lines. */
+  grid-template-rows: repeat(4, minmax(9rem, auto));
+  grid-auto-columns: calc((100% - var(--cols) * var(--col-gap) - var(--peek)) / var(--cols));
+  gap: 1.25rem var(--col-gap);
   list-style: none;
-  margin: 0;
-  padding: 0.5rem 0 0;
+  min-width: 0;
+  flex-shrink: 0;
+  margin: calc(0.5rem - var(--room-block)) calc(-1 * var(--room)) calc(-1 * var(--room-block));
+  padding: var(--room-block) var(--room);
+  overflow-x: auto;
+  /* Never a scroller up and down: the wheel and the finger go to the page. */
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--room);
+  scrollbar-width: none;
+  view-timeline: --board-notes block;
 }
-/* An opened note grows inward from the board's edges; a transform origin takes only physical sides. */
-.list { --row-start: left; --row-end: right; }
-:global(html[dir="rtl"]) .list { --row-start: right; --row-end: left; }
-/* A board of nine: three across on a wide screen. On a narrow one it is two across by four down, so the ninth
-   paper, which would sit alone in a fifth row, stays off (it is still in the page's HTML). */
-@media (min-width: 20rem) and (max-width: 47.99rem) { .list > .note:nth-child(n + 9) { display: none; } }
-@media (min-width: 20rem) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.list::-webkit-scrollbar { display: none; }
+@media (min-width: 20rem) { .list { --cols: 2; } }
 @media (min-width: 48rem) {
-  .list { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: var(--note-h); gap: 1.25rem 1.5rem; }
+  .list { --cols: 3; --col-gap: 1rem; --peek: 1rem; grid-template-rows: repeat(3, var(--note-h)); }
 }
+
+/* The arrows are for a mouse; a finger swipes. */
+.nav { display: none; gap: 0.75rem; position: relative; z-index: 2; }
+@media (hover: hover) { .nav { display: flex; } }
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: var(--color-primary-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+.arrow svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.arrow:hover:not(:disabled) { border-color: var(--color-primary); }
+.arrow:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.arrow:disabled { opacity: 0.35; box-shadow: none; cursor: default; }
+.forward svg { scale: -1 1; }
+:global(html[dir="rtl"]) .arrow svg { scale: -1 1; }
+:global(html[dir="rtl"]) .forward svg { scale: 1 1; }
 
 .note {
   position: relative;
@@ -44,7 +82,8 @@
   flex-direction: column;
   gap: 0.5rem;
   width: 100%;
-  min-height: 6rem;
+  min-height: 0;
+  scroll-snap-align: start;
   padding: 1.15rem 0.9rem 0.85rem;
   text-align: start;
   background: var(--color-paper);
@@ -59,26 +98,33 @@
 .note:nth-child(4n + 3) { rotate: 1.8deg; }
 .note:nth-child(4n) { rotate: -1.2deg; }
 
-/* On a wide screen every paper fills its row, a little narrower now and then, as pinned notes are. */
+/* A paper is a little narrower now and then, as pinned notes are. */
 @media (min-width: 48rem) {
   .note { height: 100%; }
   .note:nth-child(4n + 3) { width: 94%; }
-  /* An opened note stays in its cell and lies over its neighbours: the last row grows upward, not off the board. */
-  .note.open { height: auto; min-height: 100%; }
-  .note.open:nth-child(n + 7) { align-self: end; }
 }
 
 /* A note is one big button: press anywhere and it lifts over the board, larger, while the others step back. */
 .cover { position: absolute; inset: 0; z-index: 1; margin: 0; padding: 0; background: none; border: 0; cursor: pointer; }
 .cover:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
-.note.open { z-index: 3; rotate: 0deg; scale: 1.25; box-shadow: var(--shadow-lg); }
-.note.open:nth-child(odd) { transform-origin: var(--row-start) center; }
-.note.open:nth-child(even) { transform-origin: var(--row-end) center; }
+.note.open { z-index: 3; rotate: 0deg; scale: 1.25; height: auto; min-height: 100%; }
+/* An opened note stays inside the strip: it grows from the side of the view it is on (set as it opens), and
+   down from the top row, up from the bottom one, both ways in between. */
+.note.open { --grow-y: center; align-self: center; }
+.note.open[data-side='left'] { transform-origin: left var(--grow-y); }
+.note.open[data-side='center'] { transform-origin: center var(--grow-y); }
+.note.open[data-side='right'] { transform-origin: right var(--grow-y); }
+@media (max-width: 47.99rem) {
+  .note.open:nth-child(4n + 1) { --grow-y: top; align-self: start; }
+  .note.open:nth-child(4n) { --grow-y: bottom; align-self: end; }
+}
 @media (min-width: 48rem) {
-  .note.open:nth-child(3n + 1) { transform-origin: var(--row-start) center; }
-  .note.open:nth-child(3n + 2) { transform-origin: center; }
-  .note.open:nth-child(3n) { transform-origin: var(--row-end) center; }
+  .note.open:nth-child(3n + 1) { --grow-y: top; align-self: start; }
+  .note.open:nth-child(3n) { --grow-y: bottom; align-self: end; }
   .note.open { scale: 1.35; }
+  .note.open.long { width: calc(200% + var(--col-gap)); }
+  .note.open.long[data-side='left'] { justify-self: left; }
+  .note.open.long[data-side='right'] { justify-self: right; }
 }
 .lifted .note:not(.open) { filter: opacity(0.45); }
 
@@ -116,12 +162,12 @@
 .folded {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-  line-clamp: 5;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
 }
-@media (min-width: 48rem) { .folded { -webkit-line-clamp: 3; line-clamp: 3; } }
-@media (min-width: 48rem) and (min-height: 50rem) { .folded { -webkit-line-clamp: 4; line-clamp: 4; } }
+/* On a wide screen a row is a set height: fewer lines where it is short. */
+@media (min-width: 48rem) and (max-height: 49.99rem) { .folded { -webkit-line-clamp: 2; line-clamp: 2; } }
 .foot { display: flex; flex-direction: column; gap: 0.35rem; margin-block-start: auto; }
 .stars { display: block; width: 4.5rem; height: 0.9rem; }
 .on { fill: var(--color-comment-anchor); stroke: var(--color-clay); }
@@ -154,22 +200,25 @@
   .note { transition: rotate 0.25s ease, scale 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.25s ease, box-shadow 0.3s ease; }
   .note:hover:not(.open) { rotate: 1.2deg; }
 
+  /* The strip is a scroller, so a note's own view() would watch it and not the page: the notes follow the
+     strip's place on the page instead, a row at a time. */
   @supports (animation-timeline: view()) {
     .note {
       animation-name: settle;
       animation-duration: auto;
       animation-timing-function: linear;
       animation-fill-mode: both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 60%;
+      animation-timeline: --board-notes;
+      animation-range: entry 0% entry 35%;
     }
     .note.open { animation: none; }
-    .note:nth-child(3n + 2) { animation-range: entry 5% entry 65%; }
-    .note:nth-child(3n) { animation-range: entry 10% entry 70%; }
+    .note:nth-child(3n + 2) { animation-range: entry 25% entry 60%; }
+    .note:nth-child(3n) { animation-range: entry 50% entry 85%; }
   }
+  .list { scroll-behavior: smooth; }
 }
 
 @keyframes settle {
-  from { translate: 0 -2.5rem; scale: 1.06; opacity: 0; }
+  from { translate: 0 -1rem; scale: 1.06; opacity: 0; }
   to { translate: 0 0; scale: 1; opacity: 1; }
 }

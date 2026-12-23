@@ -8,7 +8,7 @@ import { loadNotes, notesFromEnv } from './notesAtBuild.js';
 const env = { KV_REST_API_URL: 'https://store.example/', KV_REST_API_READ_ONLY_TOKEN: 'ro' };
 const note = (comment: string, extra = {}) => JSON.stringify({ tool: 'merge', stars: 5, comment, place: 'Nakuru, Kenya', ...extra });
 const reply = (list: string[]) => [{ result: list }, { result: [] }];
-const COMMANDS = [['LRANGE', 'rating:notes', -12, -1], ['LRANGE', 'rating:entries', -200, -1]];
+const COMMANDS = [['LRANGE', 'rating:notes', -30, -1], ['LRANGE', 'rating:entries', -200, -1]];
 const PIPELINE = 'https://store.example/pipeline';
 
 answerNetwork();
@@ -49,12 +49,30 @@ describe('loadNotes', () => {
     warn.mockRestore();
   });
 
-  it('drops malformed entries and keeps at most nine for a tool', async () => {
-    const list = [note('ok'), '{broken', note('bad stars', { stars: 7 }), note('extra', { name: 'x' }), ...Array.from({ length: 10 }, (_, i) => note(`n${i}`))];
+  it('drops malformed entries', async () => {
+    const list = [note('ok'), '{broken', note('bad stars', { stars: 7 }), note('extra', { name: 'x' })];
     store(ok(reply(list)));
+    expect((await loadNotes(env)).map((n) => n.comment)).toEqual(['ok']);
+  });
+
+  it('keeps every written note it reads, newest first and ahead of the votes, and fills a board of 27', async () => {
+    const written = Array.from({ length: 11 }, (_, i) => note(`n${i}`));
+    const vote = (i: number) => JSON.stringify({ tool: 'merge', stars: 5, country: `A${String.fromCharCode(65 + i)}` });
+    store(ok([{ result: written }, { result: Array.from({ length: 26 }, (_, i) => vote(i)) }]));
     const notes = await loadNotes(env);
-    expect(notes).toHaveLength(9);
-    expect(notes.map((n) => n.comment)).not.toContain('bad stars');
+    expect(notes).toHaveLength(27);
+    expect(notes.slice(0, 11).map((n) => n.comment)).toEqual(Array.from({ length: 11 }, (_, i) => `n${10 - i}`));
+    expect(notes.slice(11).every((n) => n.comment === undefined)).toBe(true);
+    expect(notes[11]!.country).toBe('AZ');
+  });
+
+  it('never shows words that were not approved, however much room the board has', async () => {
+    const row = (comment: string, extra = {}) => JSON.stringify({ tool: 'sign', stars: 5, country: 'KE', comment, ...extra });
+    const entries = [row('not approved'), row('not offered for showing', { show: false }), row('offered, waiting', { show: true, country: 'IL' })];
+    store(ok([{ result: [note('approved')] }, { result: entries }]));
+    const notes = await loadNotes(env);
+    expect(notes.map((n) => n.comment)).toEqual(['approved']);
+    expect(JSON.stringify(notes)).not.toMatch(/not approved|not offered|waiting/);
   });
 
   it('names a vote by region and country, one per tool and country', async () => {

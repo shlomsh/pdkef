@@ -94,7 +94,7 @@ describe('ratingStore', () => {
     const note = { tool: 'merge', stars: 5, comment: 'Quick and private', place: 'Nakuru, Kenya' };
 
     it('reads the newest approved notes and the recent votes', () => {
-      expect(notesReadCommands()).toEqual([['LRANGE', 'rating:notes', -12, -1], ['LRANGE', 'rating:entries', -200, -1]]);
+      expect(notesReadCommands()).toEqual([['LRANGE', 'rating:notes', -30, -1], ['LRANGE', 'rating:entries', -200, -1]]);
     });
 
     it('returns valid notes newest first and drops anything else', () => {
@@ -143,9 +143,9 @@ describe('ratingStore', () => {
 
     const countries = (n: number) => Array.from({ length: n }, (_, i) => `A${String.fromCharCode(65 + (i % 26))}`);
 
-    it('carries at most nine per tool, a full board, however many votes there are', () => {
-      const entries = countries(26).map((c) => vote('merge', c));
-      expect(notesFromResults(undefined, { result: entries }, names)).toHaveLength(9);
+    it('carries at most a full board of 27 per tool, however many votes there are', () => {
+      const entries = Array.from({ length: 40 }, (_, i) => vote('merge', `A${String.fromCharCode(65 + (i % 26))}`, i < 26 ? {} : { country: `B${String.fromCharCode(65 + i - 26)}` }));
+      expect(notesFromResults(undefined, { result: entries }, names)).toHaveLength(27);
     });
 
     it('dates an approved note by its comment when the note was approved without a day', () => {

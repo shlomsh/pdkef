@@ -78,6 +78,9 @@ export interface DocumentationShellMessages {
   /** The fold on a long note: opens it, closes it. */
   notesMore: string;
   notesLess: string;
+  /** PDK-223: the two arrows that move through the notes. */
+  notesPrevious: string;
+  notesNext: string;
   /** SEO-58: the rating board. `{count}` and `{countries}` are filled from the build's rating. */
   ratingBoardCount: string;
   ratingBoardInvite: string;
@@ -156,6 +159,8 @@ const englishMessages = {
   notesBy: '{tool} {place}',
   notesMore: 'Read more',
   notesLess: 'Show less',
+  notesPrevious: 'Previous notes',
+  notesNext: 'Next notes',
   ratingBoardCount: '{count} ratings from {countries} countries',
   ratingBoardInvite: 'Yours could go here after your next download.',
   homepageAriaLabel: 'PDkef homepage',
@@ -212,6 +217,8 @@ const hebrewMessages = {
   notesBy: '{tool} {place}',
   notesMore: 'להמשך',
   notesLess: 'פחות',
+  notesPrevious: 'הפתקים הקודמים',
+  notesNext: 'הפתקים הבאים',
   ratingBoardCount: '{count} דירוגים מ-{countries} מדינות',
   ratingBoardInvite: 'גם הדירוג שלך יכול להיות כאן אחרי ההורדה הבאה.',
   heroAccent: 'אצלכם במכשיר',
@@ -270,6 +277,8 @@ const indonesianMessages = {
   notesBy: '{tool} {place}',
   notesMore: 'Baca selengkapnya',
   notesLess: 'Tampilkan lebih sedikit',
+  notesPrevious: 'Catatan sebelumnya',
+  notesNext: 'Catatan berikutnya',
   ratingBoardCount: '{count} penilaian dari {countries} negara',
   ratingBoardInvite: 'Penilaian Anda bisa muncul di sini setelah unduhan berikutnya.',
   homepageAriaLabel: 'Beranda PDkef',

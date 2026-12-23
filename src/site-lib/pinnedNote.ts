@@ -22,9 +22,9 @@ export interface PinnedNote {
 /** Redis list of approved notes, one JSON string each, newest last. */
 export const NOTES_KEY = 'rating:notes';
 /** How many approved notes are read, newest first. */
-export const NOTES_MAX = 12;
-/** What a board shows, three by three, and so the most one tool carries. */
-export const NOTES_PER_TOOL = 9;
+export const NOTES_MAX = 30;
+/** What a board shows, three boards of three by three, and so the most one tool need carry. */
+export const NOTES_PER_BOARD = 27;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_PLACE_LENGTH = 60;
 
@@ -72,5 +72,11 @@ export function notesToShow(
   tool?: RatingTool,
   filterByTool: boolean = FILTER_NOTES_BY_TOOL,
 ): readonly PinnedNote[] {
-  return (tool && filterByTool ? notes.filter((n) => n.tool === tool) : notes).slice(0, NOTES_PER_TOOL);
+  return (tool && filterByTool ? notes.filter((n) => n.tool === tool) : notes).slice(0, NOTES_PER_BOARD);
+}
+
+/** Every note some board shows: what the one flag file every board names has to carry (MEM-42). */
+export function notesOnBoards(notes: readonly PinnedNote[], filterByTool: boolean = FILTER_NOTES_BY_TOOL): readonly PinnedNote[] {
+  const shown = new Set([undefined, ...RATING_TOOLS].flatMap((tool) => notesToShow(notes, tool, filterByTool)));
+  return notes.filter((n) => shown.has(n));
 }

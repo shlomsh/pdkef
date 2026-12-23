@@ -2,10 +2,11 @@
 // (`/flags/notes-<hash>.svg#IN`), so it is cached for thirty days and a browser asks once. The notes are the build's one
 // read, the same every board renders, so the sprite holds exactly the flags a page can ask for. No notes, no file.
 import { flagSpriteFor } from '../../site-lib/flagFiles';
+import { notesOnBoards } from '../../site-lib/pinnedNote';
 import { notesFromEnv } from '../../site-lib/notesAtBuild';
 
 export async function getStaticPaths() {
-  const sprite = flagSpriteFor(await notesFromEnv());
+  const sprite = flagSpriteFor(notesOnBoards(await notesFromEnv()));
   return sprite ? [{ params: { sprite: sprite.url.slice('/flags/'.length, -'.svg'.length) }, props: { svg: sprite.svg } }] : [];
 }
 

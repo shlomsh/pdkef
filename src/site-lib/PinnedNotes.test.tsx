@@ -3,11 +3,11 @@ import { act } from 'preact/test-utils';
 import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { answerNetwork } from '../test/support/network.ts';
 import PinnedNotes from './PinnedNotes.tsx';
-import { notesToShow, type PinnedNote } from './pinnedNote';
+import { notesOnBoards, notesToShow, type PinnedNote } from './pinnedNote';
 
 const note = (tool: string, comment = 'Worked well', stars = 5): PinnedNote =>
   ({ tool, stars, comment, place: 'Nakuru, Kenya' }) as PinnedNote;
-const props = { byLine: '{tool} {place}', more: 'Read more', less: 'Show less' };
+const props = { byLine: '{tool} {place}', more: 'Read more', less: 'Show less', previous: 'Previous notes', next: 'Next notes' };
 
 let container: HTMLElement | null = null;
 afterEach(() => {
@@ -110,6 +110,17 @@ describe('PinnedNotes', () => {
     expect(open()).toEqual(['false', 'false', 'false']);
   });
 
+  it('opens a long story two columns wide, so it is never taller than the strip', () => {
+    mount([note('redact', 'a long story '.repeat(30)), note('merge', 'Short')]);
+    const [long, short] = [...container!.querySelectorAll('li')];
+    const wide = () => [long, short].map((li) => li!.className.includes('long'));
+    expect(wide()).toEqual([false, false]);
+    act(() => long!.querySelector('button')!.click());
+    expect(wide()).toEqual([true, false]);
+    act(() => short!.querySelector('button')!.click());
+    expect(wide()).toEqual([false, false]);
+  });
+
   it('reads a comment in the direction of most of its letters, and leaves one with no letters to the page', () => {
     const dirs = ['Works great.', 'PDF מעולה, תודה!', 'I typed שלום and it worked.', '👌 10/10'];
     mount(dirs.map((comment) => note('redact', comment)));
@@ -123,6 +134,83 @@ describe('PinnedNotes', () => {
   });
 });
 
+describe('PinnedNotes: going through the notes', () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => note('redact', `n${i}`));
+  const button = (label: string) => container!.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  /** jsdom has no layout: the strip's sizes are given. */
+  const size = (list: HTMLElement, scrollLeft: number) => {
+    Object.defineProperties(list, {
+      clientWidth: { configurable: true, value: 700 },
+      scrollWidth: { configurable: true, value: 2100 },
+      scrollLeft: { configurable: true, value: scrollLeft },
+    });
+    act(() => { list.dispatchEvent(new Event('scroll')); });
+  };
+
+  it('has no arrows when nine notes or fewer are all there is', () => {
+    mount(many(9));
+    expect(button('Next notes')).toBeNull();
+    expect(button('Previous notes')).toBeNull();
+  });
+
+  it('keeps one list of every note, and starts with only the next arrow live', () => {
+    mount(many(27));
+    expect(container!.querySelectorAll('ul')).toHaveLength(1);
+    expect(container!.querySelectorAll('li')).toHaveLength(27);
+    expect(button('Previous notes')!.disabled).toBe(true);
+    expect(button('Next notes')!.disabled).toBe(false);
+  });
+
+  it('disables the arrow that has nowhere to go, left to right and right to left', () => {
+    mount(many(27));
+    const list = container!.querySelector('ul')!;
+    for (const sign of [1, -1]) {
+      size(list, sign * 700);
+      expect([button('Previous notes')!.disabled, button('Next notes')!.disabled]).toEqual([false, false]);
+      size(list, sign * 1400);
+      expect([button('Previous notes')!.disabled, button('Next notes')!.disabled]).toEqual([false, true]);
+      size(list, 0);
+      expect([button('Previous notes')!.disabled, button('Next notes')!.disabled]).toEqual([true, false]);
+    }
+  });
+
+  it('brings a peeking note in by its column before it opens, read from layout and not from its tilt', () => {
+    mount(many(27));
+    const list = container!.querySelector('ul')!;
+    list.style.columnGap = '20px';
+    list.style.padding = '0';
+    list.scrollBy = vi.fn();
+    Object.defineProperties(list, { clientWidth: { value: 680 }, offsetLeft: { value: 40 }, scrollLeft: { value: 0 } });
+    const [first, peeking] = [list.children[0] as HTMLElement, list.children[9] as HTMLElement];
+    Object.defineProperties(first, { offsetLeft: { value: 40 }, offsetWidth: { value: 200 } });
+    Object.defineProperties(peeking, { offsetLeft: { value: 700 }, offsetWidth: { value: 200 } });
+    // A paper mid-drop is drawn past its column; that must not read as out of view.
+    first.getBoundingClientRect = () => ({ left: -30, right: 190, width: 220 }) as DOMRect;
+    act(() => first.querySelector('button')!.click());
+    expect(list.scrollBy).not.toHaveBeenCalled();
+    expect(first.getAttribute('data-side')).toBe('left');
+    act(() => peeking.querySelector('button')!.click());
+    expect(list.scrollBy).toHaveBeenCalledWith({ left: 220 });
+    expect(peeking.getAttribute('data-side')).toBe('right');
+    expect(first.hasAttribute('data-side')).toBe(false);
+  });
+
+  it('moves by the width in view, toward the end of the line in either direction', () => {
+    for (const [dir, sign] of [['ltr', 1], ['rtl', -1]] as const) {
+      mount(many(27));
+      const list = container!.querySelector('ul')!;
+      list.style.direction = dir;
+      list.scrollBy = vi.fn();
+      size(list, sign * 700);
+      act(() => button('Next notes')!.click());
+      act(() => button('Previous notes')!.click());
+      expect(vi.mocked(list.scrollBy).mock.calls).toEqual([[{ left: sign * 700 }], [{ left: sign * -700 }]]);
+      act(() => render(null, container!));
+      container!.remove();
+    }
+  });
+});
+
 describe('notesToShow', () => {
   const all = [note('sign', 'a'), note('redact', 'b'), note('sign', 'c'), note('redact', 'd'), note('redact', 'e'), note('redact', 'f'), note('redact', 'g')];
   it('shows every tool\'s notes on a tool page while the filter is off', () => {
@@ -131,10 +219,20 @@ describe('notesToShow', () => {
   it('filters by tool and keeps order when the filter is on', () => {
     expect(notesToShow(all, 'sign' as never, true).map((n) => n.comment)).toEqual(['a', 'c']);
   });
-  it('caps at 9, a three by three board', () => {
-    const many = [...all, ...all];
-    expect(notesToShow(many, 'redact' as never, true)).toHaveLength(9);
-    expect(notesToShow(many, 'redact' as never)).toHaveLength(9);
-    expect(notesToShow(many)).toHaveLength(9);
+  it('caps at 27, three boards of three by three, keeping the order', () => {
+    const many = Array.from({ length: 40 }, (_, i) => note('redact', `n${i}`));
+    expect(notesToShow(many, 'redact' as never, true)).toHaveLength(27);
+    expect(notesToShow(many, 'redact' as never)).toHaveLength(27);
+    expect(notesToShow(many).map((n) => n.comment)).toEqual(many.slice(0, 27).map((n) => n.comment));
+  });
+});
+
+describe('notesOnBoards', () => {
+  const many = Array.from({ length: 40 }, (_, i) => note(i < 35 ? 'redact' : 'merge', `n${i}`));
+  it('is the notes some board shows, so the flag file carries no flag nobody sees', () => {
+    expect(notesOnBoards(many).map((n) => n.comment)).toEqual(many.slice(0, 27).map((n) => n.comment));
+  });
+  it('is every tool\'s board together when boards are filtered', () => {
+    expect(notesOnBoards(many, true)).toHaveLength(27 + 5);
   });
 });
