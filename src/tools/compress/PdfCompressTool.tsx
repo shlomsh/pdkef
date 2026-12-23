@@ -28,7 +28,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
     status, kind, isImageMode, targetSizePresets, hasFiles, isDone, view, finishShown, handoffs, detail, note, arrow, sizes, offlineNotReady,
   } = useCompressTool(props);
 
-  const stripNoteNode = isImageMode ? undefined : <span data-compress-note>{note.text}</span>;
+  const stripNoteNode = isImageMode ? undefined : <span data-compress-note>{note}</span>;
   const sizesExtra = sizes && <StripSizes t={t} arrow={arrow} {...sizes} />;
   const intakeNotes = (className?: string) => <IntakeNotes t={t} rejected={rejectedFiles} leftOutPdfs={batch.leftOutPdfs} className={className} />;
 

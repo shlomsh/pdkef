@@ -9,28 +9,17 @@ function formatShare(share: number, lessThanOnePercent = englishCompressMessages
   return share < 0.01 ? lessThanOnePercent : `${Math.round(share * 100)}%`;
 }
 
-/** What the strip's note line says: nothing, or a plain sentence. */
-type StripNote = { kind: 'none'; text: '' } | { kind: 'text'; text: string };
-
+/** What the strip's note line says: how much of a PDF is images, or nothing. A PDF with none hears it from the result. */
 export function stripNote(
   kind: 'pdf' | 'image' | null,
   analysis: { images: unknown[]; imageShare: number } | null,
   flatten: boolean,
   t: CompressMessages,
-): StripNote {
-  if (kind === 'pdf' && analysis) {
-    // The result says a PDF has no images; the strip does not say it a second time.
-    if (analysis.images.length === 0) return { kind: 'none', text: '' };
-    if (!flatten) {
-      return {
-        kind: 'text',
-        text: formatMessage(analysis.imageShare < 0.2 ? t.stripShareLowNote : t.stripShareNote, {
-          share: formatShare(analysis.imageShare, t.lessThanOnePercent),
-        }),
-      };
-    }
-  }
-  return { kind: 'none', text: '' };
+): string {
+  if (kind !== 'pdf' || !analysis || analysis.images.length === 0 || flatten) return '';
+  return formatMessage(analysis.imageShare < 0.2 ? t.stripShareLowNote : t.stripShareNote, {
+    share: formatShare(analysis.imageShare, t.lessThanOnePercent),
+  });
 }
 
 export function compareCaption(kind: 'pdf' | 'image' | null, analysis: { pageCount: number } | null, t: CompressMessages): string {

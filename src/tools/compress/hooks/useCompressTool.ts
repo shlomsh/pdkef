@@ -71,8 +71,8 @@ export function useCompressTool({
   // way to NeedsUnlock (src/shell/NeedsUnlock.tsx); every new pick clears it before the check runs again.
   const [needsUnlockBytes, setNeedsUnlockBytes] = useState<ArrayBuffer | null>(null);
   const encryptionCheck = useLatestRun();
-  // COMP-01: what the PDF is made of (images, text), read once it is added so the tool can say
-  // before any click that there is nothing to shrink. Never gates anything else.
+  // COMP-01: what the PDF is made of (images, text), read once it is added so the strip can say
+  // how much of it is images. Never gates anything else.
   const [analysis, setAnalysis] = useState<PdfAnalysis | null>(null);
   // COMP-01: by default only the images are recompressed and every page stays as it is; true turns
   // the pages into pictures (compress.js). Survives a new file, like the level.

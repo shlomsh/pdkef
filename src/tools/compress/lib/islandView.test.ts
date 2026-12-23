@@ -20,39 +20,39 @@ async function analysisOf(shape: AnalysisShape) {
 
 describe('the strip note', () => {
   it('the share rounds to a whole percent and floors tiny shares', () => {
-    const shareOf = (imageShare: number) => stripNote('pdf', { images: [{}], imageShare }, false, t).text;
+    const shareOf = (imageShare: number) => stripNote('pdf', { images: [{}], imageShare }, false, t);
     expect(shareOf(0.004)).toBe('Most of this PDF is text. Images are less than 1% of it.');
     expect(shareOf(0.126)).toContain('13%');
     expect(shareOf(0.994)).toContain('99%');
   });
 
   it('a mostly-image PDF says the images are what gets smaller', async () => {
-    expect(stripNote('pdf', await analysisOf('pictures'), false, t)).toEqual({ kind: 'text', text: 'Images are 90% of this PDF, the part that gets smaller.' });
+    expect(stripNote('pdf', await analysisOf('pictures'), false, t)).toBe('Images are 90% of this PDF, the part that gets smaller.');
   });
 
   it('a pure scan names its share the same way, without talking about text', async () => {
     const note = stripNote('pdf', await analysisOf('scan'), false, t);
-    expect(note.text).toContain('Images are 100% of this PDF');
-    expect(note.text).not.toContain('text');
+    expect(note).toContain('Images are 100% of this PDF');
+    expect(note).not.toContain('text');
   });
 
   it('a mostly-text PDF gets the quiet note', async () => {
-    expect(stripNote('pdf', await analysisOf('mixed'), false, t)).toEqual({ kind: 'text', text: 'Most of this PDF is text. Images are 12% of it.' });
+    expect(stripNote('pdf', await analysisOf('mixed'), false, t)).toBe('Most of this PDF is text. Images are 12% of it.');
   });
 
   it('the pages-to-pictures switch hides the share note and unticking brings it back', async () => {
     const analysis = await analysisOf('pictures');
-    expect(stripNote('pdf', analysis, true, t)).toEqual({ kind: 'none', text: '' });
-    expect(stripNote('pdf', analysis, false, t).text).toContain('Images are 90% of this PDF');
+    expect(stripNote('pdf', analysis, true, t)).toBe('');
+    expect(stripNote('pdf', analysis, false, t)).toContain('Images are 90% of this PDF');
   });
 
   it('a PDF with no images has no note, the result says it', async () => {
-    expect(stripNote('pdf', await analysisOf('textOnly'), false, t)).toEqual({ kind: 'none', text: '' });
+    expect(stripNote('pdf', await analysisOf('textOnly'), false, t)).toBe('');
   });
 
   it('an image has no note, and a PDF not yet read has none', async () => {
-    expect(stripNote('image', await analysisOf('pictures'), false, t).kind).toBe('none');
-    expect(stripNote('pdf', null, false, t).kind).toBe('none');
+    expect(stripNote('image', await analysisOf('pictures'), false, t)).toBe('');
+    expect(stripNote('pdf', null, false, t)).toBe('');
   });
 });
 

@@ -15,6 +15,7 @@ import { flattenMeta } from './flattenMeta.ts';
 import { isCurrentRun } from '../state/compressMachine.ts';
 import type { useCompressMachine } from '../state/useCompressMachine.ts';
 import type { CompressMessages } from '../messages';
+import { imageRunAnnouncement } from './resultView.ts';
 import type { useComparePreviews } from '../hooks/useComparePreviews.ts';
 
 /** What a finished build hands the island beside its blob, so a cached one lands exactly as a fresh one. */
@@ -96,10 +97,7 @@ async function buildPdfImages({ activeFile, targetKB, level, onProgress, isCurre
       keptBytes: result.keptBytes ?? 0,
       resultImageBytes: result.imageBytes ?? 0,
       dimensions: null,
-      announcement: result.reason === 'encrypted' ? t.lockedTitle
-        : result.reason === 'unsupported' ? t.unsupportedTitle
-          : result.reason === 'no-images' ? t.imagesNoImagesNotice
-          : isUnchanged ? t.alreadySmallComplete : t.complete,
+      announcement: imageRunAnnouncement(result.reason, isUnchanged, t),
     },
   };
 }

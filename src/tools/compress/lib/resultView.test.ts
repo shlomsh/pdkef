@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { englishCompressMessages as t, hebrewCompressMessages } from '../messages';
-import { deriveResultView, formatBytes } from './resultView.ts';
+import { deriveResultView, imageRunAnnouncement, formatBytes } from './resultView.ts';
 
 const file = new File([new Uint8Array(1000)], 'a.pdf', { type: 'application/pdf' });
 const base: Parameters<typeof deriveResultView>[0] = {
@@ -220,5 +220,12 @@ describe('deriveResultView download detail line size', () => {
     expect(detail).toMatch(/\d+(\.\d+)? [KM]B/);
     expect(detail).not.toContain('\u2066');
     expect(detail).not.toContain('\u2069');
+  });
+});
+
+describe('what a screen reader hears when the image pass ends', () => {
+  it('a run that kept the original because nothing got smaller is already small', () => {
+    expect(imageRunAnnouncement('no-gain', true, t)).toBe(t.alreadySmallComplete);
+    expect(imageRunAnnouncement('under-target', false, t)).toBe(t.complete);
   });
 });

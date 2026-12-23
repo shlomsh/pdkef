@@ -102,7 +102,7 @@ export function useFileIntake(input: FileIntakeInput) {
     }
   };
 
-  // Reads the PDF's make-up for the "nothing to shrink" note. A newer file wins: a stale result is dropped.
+  // Reads the PDF's make-up for the strip's note on its images. A newer file wins: a stale result is dropped.
   const analyze = async (pdf: File) => {
     const token = machine.read().analysisToken;
     await analyzeInner(pdf, token);
