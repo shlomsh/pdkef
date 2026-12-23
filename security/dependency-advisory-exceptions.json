@@ -1,4 +1,21 @@
 {
   "version": 1,
-  "exceptions": []
+  "exceptions": [
+    {
+      "package": "domutils",
+      "advisory": "GHSA-67QX-9G9R-35QR",
+      "expires": "2027-01-22",
+      "rationale": "Build and test time only, never in the shipped site. domutils 3.2.2 arrives through css-select 5 (vite-prerender-plugin > node-html-parser 6) and css-select 6 (astro > svgo). The first is loaded by @preact/preset-vite but never called, because prerendering is off; a traced build never loads svgo. The fix is domutils 4.1.0, which neither css-select range accepts.",
+      "owner": "@shlomsh",
+      "nextReview": "By 2027-01-22, or sooner when both https://github.com/preactjs/vite-prerender-plugin/pull/49 and https://github.com/svg/svgo/pull/2357 are released: take them and delete this entry."
+    },
+    {
+      "package": "domutils",
+      "advisory": "GHSA-42H4-GPJH-8XHF",
+      "expires": "2027-01-22",
+      "rationale": "Build and test time only, never in the shipped site. domutils 3.2.2 arrives through css-select 5 (vite-prerender-plugin > node-html-parser 6) and css-select 6 (astro > svgo). The first is loaded by @preact/preset-vite but never called, because prerendering is off; a traced build never loads svgo. The fix is domutils 4.1.0, which neither css-select range accepts.",
+      "owner": "@shlomsh",
+      "nextReview": "By 2027-01-22, or sooner when both https://github.com/preactjs/vite-prerender-plugin/pull/49 and https://github.com/svg/svgo/pull/2357 are released: take them and delete this entry."
+    }
+  ]
 }
