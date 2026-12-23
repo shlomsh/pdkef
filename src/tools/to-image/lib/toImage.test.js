@@ -184,7 +184,7 @@ describe('convertPdfToImages library integration with real fixtures', () => {
     async function coloursAt(file, options, points) {
       const colours = [];
       const encode = HTMLCanvasElement.prototype.toBlob;
-      // oxlint-disable-next-line landmines/no-test-doubles -- Spy-through: the real encoder still runs; the canvas is emptied right after, so this is the only moment to read it.
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the canvas is emptied right after it is encoded, so this is the only moment to read it; the real encoder still runs.
       const spy = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function read(...args) {
         for (const [x, y] of points) colours.push([...this.getContext('2d').getImageData(x, y, 1, 1).data.slice(0, 3)]);
         encode.apply(this, args);
