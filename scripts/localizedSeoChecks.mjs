@@ -4,6 +4,7 @@
 // (reciprocal hreflang with x-default, lang/dir from the registry) were
 // already generic in verify-seo.js and cover tool pages unchanged.
 import { LOCALIZED_PATH_PREFIXES } from '../src/i18n/localePrefixes.js';
+import { markdownRoute } from '../src/site-lib/acceptNegotiation.js';
 
 /**
  * Which Unicode block a locale's own text lives in. A locale absent here gets
@@ -176,6 +177,20 @@ export function sitemapIsNoindexed(vercelConfig) {
 
 /** Pages documented as having no Markdown twin: middleware.ts answers them with the Markdown 404 fallback. */
 export const NO_MARKDOWN_TWIN = new Set(['/licenses/', '/open/', '/drive/']);
+
+/**
+ * What is wrong with a page's `<link rel="alternate" type="text/markdown">`, or null. An indexed page
+ * links its own twin and the file is in dist; a noindex page links none. An advertised address that
+ * serves HTML or a 404 is worse for an agent than no link.
+ */
+export function markdownLinkProblem({ pagePath, href, isNoindex }, twinExists) {
+  if (isNoindex) return href ? 'a noindex page advertises a Markdown copy' : null;
+  if (!href) return 'no Markdown link (<link rel="alternate" type="text/markdown">)';
+  const { path: expected } = markdownRoute(pagePath, new Set());
+  const { pathname } = new URL(href, 'https://pdkef.com');
+  if (pathname !== expected) return `Markdown link is ${pathname}, expected ${expected}`;
+  return twinExists(expected.slice(1)) ? null : `Markdown link points at ${expected}, which is not in dist`;
+}
 
 /**
  * The URL paths ('/', '/he/sign/') whose built page has no sibling Markdown

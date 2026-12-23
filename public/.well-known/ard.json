@@ -18,6 +18,17 @@
         "compress a PDF to under 100 KB",
         "blur or black out text in a PDF for free",
         "remove the password from a PDF"
+      ],
+      "trustManifests": [
+        {
+          "contributor": "https://pdkef.com",
+          "provenance": [
+            {
+              "relation": "publishedFrom",
+              "sourceId": "https://github.com/shlomsh/pdkef"
+            }
+          ]
+        }
       ]
     }
   ]

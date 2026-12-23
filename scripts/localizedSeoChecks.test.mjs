@@ -8,6 +8,7 @@ import vercelConfig from '../vercel.json';
 import { describe, expect, it } from 'vitest';
 import {
   MIN_SCRIPT_PURITY,
+  markdownLinkProblem,
   pagesMissingMarkdownTwin,
   TARGET_SCRIPTS,
   hasLastUpdatedDate,
@@ -227,5 +228,30 @@ describe('pagesMissingMarkdownTwin', () => {
 
   it('skips the documented exceptions', () => {
     expect(pagesMissingMarkdownTwin(['/licenses/'], has([]))).toEqual([]);
+  });
+});
+
+describe('markdownLinkProblem', () => {
+  const twins = (twin) => ['index.md', 'sign.md', 'he/sign.md'].includes(twin);
+  const problem = (pagePath, href, isNoindex = false) => markdownLinkProblem({ pagePath, href, isNoindex }, twins);
+
+  it('accepts a page that links its own twin', () => {
+    expect(problem('/', 'https://pdkef.com/index.md')).toBeNull();
+    expect(problem('/sign/', 'https://pdkef.com/sign.md')).toBeNull();
+    expect(problem('/he/sign/', 'https://pdkef.com/he/sign.md')).toBeNull();
+  });
+
+  it('names an indexed page with no link', () => {
+    expect(problem('/sign/', undefined)).toMatch(/no Markdown link/);
+  });
+
+  it('names a link to another page, or to a file that was not built', () => {
+    expect(problem('/sign/', 'https://pdkef.com/index.md')).toMatch(/expected .*\/sign\.md/);
+    expect(problem('/merge/', 'https://pdkef.com/merge.md')).toMatch(/not in dist/);
+  });
+
+  it('a page kept out of search carries none', () => {
+    expect(problem('/licenses/', undefined, true)).toBeNull();
+    expect(problem('/licenses/', 'https://pdkef.com/licenses.md', true)).toMatch(/noindex/);
   });
 });

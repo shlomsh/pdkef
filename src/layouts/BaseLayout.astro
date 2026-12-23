@@ -4,6 +4,7 @@ import OrganizationSchema from '../components/OrganizationSchema.astro';
 import AppUpdateLine from '../components/AppUpdateLine.astro';
 import ogImageSrc from '../assets/og-image.jpg';
 import { listedTools } from '../data/tools.js';
+import { markdownRoute } from '../site-lib/acceptNegotiation.js';
 
 interface Props {
   title: string;
@@ -28,6 +29,9 @@ const webMcpEntries = JSON.stringify(
   })),
 ).replace(/</g, '\\u003c');
 const canonicalURL = canonical ? new URL(canonical, Astro.site) : new URL(Astro.url.pathname, Astro.site);
+// The page's Markdown copy, at the address middleware.ts fetches it from. Pages kept out of search
+// have none to offer; verify-seo.js checks that every link has a built file behind it.
+const markdownTwin = noindex ? null : markdownRoute(canonicalURL.pathname, new Set<string>());
 
 // The social card, run through Astro's image pipeline rather than served raw
 // from public/. Two reasons it goes through getImage() instead of a plain
@@ -55,6 +59,7 @@ const ogImageURL = new URL(ogImage.src, Astro.site);
     {noindex && <meta name="robots" content="noindex, follow" />}
     <link rel="canonical" href={canonicalURL} />
     {alternates.map((alternate) => <link rel="alternate" hreflang={alternate.hreflang ?? alternate.lang} href={new URL(alternate.href, Astro.site)} />)}
+    {markdownTwin?.kind === 'markdown' && <link rel="alternate" type="text/markdown" href={new URL(markdownTwin.path, Astro.site)} />}
 
     {/* Open Graph */}
     <meta property="og:type" content="website" />
@@ -101,10 +106,10 @@ const ogImageURL = new URL(ogImage.src, Astro.site);
     <AppUpdateLine lang={lang} />
     <script type="application/json" id="pdkef-webmcp-tools" set:html={webMcpEntries} />
     <script>
-      // WebMCP (navigator.modelContext): list the tools and open one for the
+      // WebMCP (document.modelContext): list the tools and open one for the
       // person. Discovery and navigation only, never file bytes.
       import { startWebMcp } from '../site-lib/webMcp.ts';
-      startWebMcp();
+      void startWebMcp();
     </script>
     <script>
       import { inject } from '@vercel/analytics';

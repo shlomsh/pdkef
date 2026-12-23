@@ -1,5 +1,5 @@
 /**
- * WebMCP: lets an in-browser agent (`navigator.modelContext`) discover the
+ * WebMCP: lets an in-browser agent (`document.modelContext`) discover the
  * tools and open the right one for a person. The tools only list and navigate:
  * the PDF itself is chosen on the person's device inside the tool page, so no
  * file byte, and no file name, ever passes through an agent. That is the
@@ -10,8 +10,7 @@
  * (`BaseLayout.astro`), so this module imports no icons and no copy.
  */
 
-/** @testSeam */
-export interface WebMcpEntry {
+interface WebMcpEntry {
   slug: string;
   name: string;
   description: string;
@@ -28,12 +27,11 @@ interface ModelContextTool {
   description: string;
   inputSchema: Record<string, unknown>;
   annotations?: { readOnlyHint?: boolean };
-  execute: (args: Record<string, unknown>) => ToolResult | Promise<ToolResult>;
+  execute: (args: Record<string, unknown>) => Promise<ToolResult>;
 }
 
 interface ModelContextLike {
   registerTool?: (tool: ModelContextTool) => unknown;
-  provideContext?: (context: { tools: ModelContextTool[] }) => unknown;
 }
 
 const text = (value: string, isError = false): ToolResult => ({
@@ -54,72 +52,55 @@ export function parseEntries(raw: string | null | undefined): WebMcpEntry[] {
   }
 }
 
-/** @testSeam */
-export function buildTools(
-  entries: WebMcpEntry[],
-  navigate: (url: string) => void,
-): ModelContextTool[] {
-  const bySlug = new Map(entries.map((e) => [e.slug, e]));
+/**
+ * Both registrations are written out, with their literals, on the object read
+ * from `document`: an agent-readiness scanner reads the built bundle without
+ * running it, and credits no tool registered through a list or a parameter.
+ */
+export async function startWebMcp(navigate = (url: string) => location.assign(url)): Promise<void> {
+  // `document` is where the draft and Chrome 150+ put it; `navigator` is the older alias.
+  const modelContext =
+    (document as Document & { modelContext?: ModelContextLike }).modelContext
+    ?? (navigator as Navigator & { modelContext?: ModelContextLike }).modelContext;
+  if (!modelContext?.registerTool) return;
+
+  // The block holds root-relative paths so a preview or LAN build opens
+  // itself, not production.
+  const entries = parseEntries(document.getElementById('pdkef-webmcp-tools')?.textContent)
+    .map((e) => ({ ...e, url: new URL(e.url, location.origin).href }));
+  if (entries.length === 0) return;
   const slugs = entries.map((e) => e.slug);
-  return [
-    {
-      name: 'list_pdf_tools',
-      description:
-        'List the PDF and image tools PDkef offers (sign and fill, merge, split, edit pages, compress, redact, convert, unlock). Everything runs on the person\'s device and files are never uploaded.',
-      inputSchema: { type: 'object', properties: {} },
-      annotations: { readOnlyHint: true },
-      execute: () =>
-        text(entries.map((e) => `${e.slug}: ${e.name} - ${e.description} (${e.url})`).join('\n')),
-    },
-    {
-      name: 'open_pdf_tool',
-      description:
-        'Open one PDkef tool for the person. The page asks them to choose or drop their own file, so the document stays on their device and never passes through you.',
-      inputSchema: {
-        type: 'object',
-        properties: { tool: { type: 'string', enum: slugs, description: 'Tool slug from list_pdf_tools.' } },
-        required: ['tool'],
-      },
-      execute: (args) => {
-        const entry = bySlug.get(String(args.tool));
-        if (!entry) return text(`Unknown tool. Choose one of: ${slugs.join(', ')}.`, true);
-        // Navigate after the result is handed back; the page is replaced.
-        setTimeout(() => navigate(entry.url), 50);
-        return text(`Opening ${entry.name}. The person picks their file there; it is not uploaded.`);
-      },
-    },
-  ];
-}
 
-/** @testSeam */
-export function registerWebMcp(
-  modelContext: ModelContextLike | undefined,
-  entries: WebMcpEntry[],
-  navigate: (url: string) => void,
-): boolean {
-  if (!modelContext || entries.length === 0) return false;
-  const tools = buildTools(entries, navigate);
   try {
-    if (modelContext.registerTool) tools.forEach((t) => modelContext.registerTool!(t));
-    else if (modelContext.provideContext) modelContext.provideContext({ tools });
-    else return false;
-    return true;
+    await Promise.all([
+      modelContext.registerTool({
+        name: 'list_pdf_tools',
+        description:
+          'List the PDF and image tools PDkef offers (sign and fill, merge, split, edit pages, compress, redact, convert, unlock). Everything runs on the person\'s device and files are never uploaded.',
+        inputSchema: { type: 'object', properties: {} },
+        annotations: { readOnlyHint: true },
+        execute: async () =>
+          text(entries.map((e) => `${e.slug}: ${e.name} - ${e.description} (${e.url})`).join('\n')),
+      }),
+      modelContext.registerTool({
+        name: 'open_pdf_tool',
+        description:
+          'Open one PDkef tool for the person. The page asks them to choose or drop their own file, so the document stays on their device and never passes through you.',
+        inputSchema: {
+          type: 'object',
+          properties: { tool: { type: 'string', enum: slugs, description: 'Tool slug from list_pdf_tools.' } },
+          required: ['tool'],
+        },
+        execute: async (args) => {
+          const entry = entries.find((e) => e.slug === args.tool);
+          if (!entry) return text(`Unknown tool. Choose one of: ${slugs.join(', ')}.`, true);
+          // Navigate after the result is handed back; the page is replaced.
+          setTimeout(() => navigate(entry.url), 50);
+          return text(`Opening ${entry.name}. The person picks their file there; it is not uploaded.`);
+        },
+      }),
+    ]);
   } catch {
-    // expected: an agent host that rejects a registration must not break the page
-    return false;
+    // expected: an agent host that refuses a registration (thrown or rejected) must not break the page
   }
-}
-
-export function startWebMcp(): void {
-  const nav = navigator as Navigator & { modelContext?: ModelContextLike };
-  registerWebMcp(
-    nav.modelContext,
-    // The block holds root-relative paths so a preview or LAN build opens
-    // itself, not production.
-    parseEntries(document.getElementById('pdkef-webmcp-tools')?.textContent).map((e) => ({
-      ...e,
-      url: new URL(e.url, location.origin).href,
-    })),
-    (url) => location.assign(url),
-  );
 }

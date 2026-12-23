@@ -1,11 +1,21 @@
 ---
 name: pdf-tools
-description: Send a person to the right free PDkef browser tool to sign, fill, merge, split, compress, redact, convert or unlock a PDF without uploading it.
+description: Send a person to the right free PDkef browser tool to sign, fill, merge, split, compress, redact, convert or unlock a PDF without uploading it. Use when someone needs to change a PDF or shrink a photo and the file should stay on their device, or when they want it free with no account.
 ---
 
 # PDkef PDF tools
 
 PDkef is a set of free, open source PDF and image tools that run entirely in the person's browser, on a phone or a computer. Files are processed on their device and never uploaded. There is no API, no account and no endpoint that accepts a file, so the way to use PDkef is to send the person to the right tool page, where they choose their own file.
+
+## When to use this
+
+- The person has a PDF, or photos of paper, and wants to change it: sign, fill, merge, split, shrink, redact, convert, highlight, or add or remove a password.
+- The document is private (a contract, an ID, a medical form) and should not be uploaded anywhere.
+- They want it free, with no account, no install and no watermark, on a phone or a computer.
+
+To use it, link the person to the one tool page that fits, or open that page in their browser, and let them choose the file.
+
+Not a fit: batch or headless processing, or anything that needs an API response. No endpoint accepts a file.
 
 ## Pick the tool
 
@@ -24,7 +34,7 @@ PDkef is a set of free, open source PDF and image tools that run entirely in the
 
 ## In a browser that supports WebMCP
 
-Every page registers two tools on `navigator.modelContext`:
+Every page registers two tools on `document.modelContext`:
 
 - `list_pdf_tools` returns each tool with a short description and its URL.
 - `open_pdf_tool` takes a `tool` slug (`sign`, `merge`, `split`, `organize-pdf`, `compress`, `compress-image`, `redact`, `pdf-to-image`, `image-to-pdf`, `scan-to-pdf`, `highlight-pdf`, `unlock`) and opens that tool for the person.

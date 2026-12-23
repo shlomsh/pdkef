@@ -46,6 +46,44 @@ describe('agent discovery files', () => {
     expect(ard.entries[0].url).toBe('https://pdkef.com' + entry.url);
   });
 
+  it('the catalog entry says where the skill is published from, and claims no more than that', () => {
+    const ard = JSON.parse(read('public/.well-known/ard.json'));
+    // ARD's schema is closed: `contributor` is required, and an unsigned manifest proves nothing, so
+    // the one claim here is a source anyone can open.
+    expect(ard.entries[0].trustManifests).toEqual([
+      { contributor: 'https://pdkef.com', provenance: [{ relation: 'publishedFrom', sourceId: 'https://github.com/shlomsh/pdkef' }] },
+    ]);
+  });
+
+  it('SKILL.md and agents.md say when to use PDkef and when not to', () => {
+    for (const p of [skillPath, 'public/agents.md']) {
+      expect(read(p)).toMatch(/## When to use this/);
+      expect(read(p)).toMatch(/Not a fit/);
+    }
+  });
+
+  it('every agent file names the current WebMCP entry point', () => {
+    for (const p of [skillPath, 'public/agents.md', 'public/llms.txt']) {
+      expect(read(p)).toContain('`document.modelContext`');
+      expect(read(p)).not.toContain('navigator.modelContext');
+    }
+  });
+
+  it('the home page Link header names files that exist', () => {
+    const { headers } = JSON.parse(read('vercel.json'));
+    const link = headers.find((h) => h.source === '/')?.headers.find((h) => h.key === 'Link')?.value ?? '';
+    const targets = [...link.matchAll(/<([^>]+)>; rel="([^"]+)"/g)].map(([, href, rel]) => [rel, href]);
+    expect(targets).toEqual([
+      ['sitemap', '/sitemap.xml'],
+      ['describedby', '/llms.txt'],
+      ['ard', '/.well-known/ard.json'],
+      ['alternate', '/index.md'],
+    ]);
+    for (const p of ['public/llms.txt', 'public/.well-known/ard.json', 'src/pages/sitemap.xml.js', 'src/pages/index.md.ts']) {
+      expect(fs.existsSync(p), p).toBe(true);
+    }
+  });
+
   it('agents.md names every listed tool by its address', () => {
     const missing = listedTools.map((t) => t.href).filter((href) => !read('public/agents.md').includes(href));
     expect(missing).toEqual([]);

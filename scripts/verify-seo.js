@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { JSDOM } from 'jsdom';
-import { hasLastUpdatedDate, localizedPageProblems, sitemapIsNoindexed, sitemapLocations, sitemapUrlsMissingLastmod, pagesMissingMarkdownTwin } from './localizedSeoChecks.mjs';
+import { hasLastUpdatedDate, localizedPageProblems, sitemapIsNoindexed, sitemapLocations, sitemapUrlsMissingLastmod, markdownLinkProblem, pagesMissingMarkdownTwin } from './localizedSeoChecks.mjs';
 import { ratedPageProblems, ratedPageTest } from './ratedPages.mjs';
 import { TOOL_PAGES } from '../src/lib/app/toolIds.ts';
 
@@ -109,6 +109,17 @@ for (const file of htmlFiles) {
       href: link.href,
     });
   });
+
+  // 2b. PDK-225: the page's Markdown copy is advertised, and the address is real.
+  const markdownProblem = markdownLinkProblem(
+    {
+      pagePath: `/${path.relative(distDir, path.dirname(file)).split(path.sep).join('/')}/`.replace('//', '/'),
+      href: document.querySelector('link[rel="alternate"][type="text/markdown"]')?.getAttribute('href'),
+      isNoindex,
+    },
+    (twin) => fs.existsSync(path.join(distDir, twin)),
+  );
+  if (markdownProblem) error(markdownProblem);
 
   // 3. OG/Twitter present
   const ogTags = ['og:title', 'og:description', 'og:url', 'og:type'];

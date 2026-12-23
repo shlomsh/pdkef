@@ -79,7 +79,7 @@ From the same thread. Answer with what PDkef does, never by running another proj
   encryption, and `pdfjs-dist` 6.5.438 (Apache-2.0) for rendering and reading text. Everything else
   (Scan's corner finding and perspective fix, Highlight's line finding) is PDkef's own classical image
   code. No OCR, no ML models, no LLM calls anywhere in the product. Pages do list the tools for AI agents
-  through WebMCP (`navigator.modelContext` in `BaseLayout.astro`), which is a description, not a call.
+  through WebMCP (`document.modelContext` in `BaseLayout.astro`), which is a description, not a call.
 - First commit 2026-06-30; 5,348 commits on main; 1,115 unit test files and 183 Playwright specs
   (`git ls-files`, 2026-12-08). 9 GitHub stars on 2026-12-08.
 - Installable as a PWA (`public/manifest.webmanifest`, with a share target).

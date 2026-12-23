@@ -20,6 +20,15 @@
       ]
     },
     {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "</sitemap.xml>; rel=\"sitemap\", </llms.txt>; rel=\"describedby\"; type=\"text/plain\", </.well-known/ard.json>; rel=\"ard\"; type=\"application/json\", </index.md>; rel=\"alternate\"; type=\"text/markdown\""
+        }
+      ]
+    },
+    {
       "source": "/flags/(.*)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000, immutable" }]
     },

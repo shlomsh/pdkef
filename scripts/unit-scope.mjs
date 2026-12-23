@@ -335,9 +335,9 @@ export const WIDEN_RULES = [
   },
   {
     id: 'vercel-json',
-    reason: 'vercel-flags-cache.test.mjs (MEM-42) and live-commit.test.mjs (PDK-184) read vercel.json',
+    reason: 'vercel-flags-cache.test.mjs (MEM-42) and live-commit.test.mjs (PDK-184) read vercel.json, and agentDiscovery.test.js its Link header',
     match: (f) => f === 'vercel.json',
-    tests: ['scripts/vercel-flags-cache.test.mjs', 'scripts/live-commit.test.mjs'],
+    tests: ['src/data/agentDiscovery.test.js', 'scripts/vercel-flags-cache.test.mjs', 'scripts/live-commit.test.mjs'],
   },
   {
     id: 'error-report-schema',
@@ -387,7 +387,7 @@ export const WIDEN_RULES = [
     id: 'llms-txt',
     reason: 'public/llms.txt is read with fs.readFileSync(path.join(process.cwd(), ...))',
     match: (f) => f === 'public/llms.txt',
-    tests: ['src/data/llmsTxt.test.js'],
+    tests: ['src/data/llmsTxt.test.js', 'src/data/agentDiscovery.test.js'],
   },
   {
     id: 'agent-discovery-files',
