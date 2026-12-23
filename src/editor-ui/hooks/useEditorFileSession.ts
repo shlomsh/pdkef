@@ -46,7 +46,7 @@ export interface EditorSessionMessages {
 
 type DraftOptions<TElement extends HistoryElement> = Pick<
   UseEditorDraftPersistenceOptions<TElement>,
-  'elements' | 'actionHistory' | 'carried' | 'details' | 'pageTurns' | 'isDirty' | 'isElement'
+  'elements' | 'actionHistory' | 'carried' | 'details' | 'skipped' | 'pageTurns' | 'isDirty' | 'isElement'
 >;
 
 export interface EditorFileSessionOptions<TElement extends HistoryElement> {
@@ -283,6 +283,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     actionHistory: draft.actionHistory,
     carried: draft.carried,
     details: draft.details,
+    skipped: draft.skipped,
     pageTurns: draft.pageTurns,
     status,
     isDirty: draft.isDirty,
