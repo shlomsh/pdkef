@@ -60,6 +60,12 @@ for (const file of htmlFiles) {
     hasError = true;
   };
 
+  // An iPhone turns a number that looks like a phone number into an underlined call link, which hit the
+  // demo's form and its bill's account number. Only Safari on iOS does it, so no browser test sees it.
+  if (document.querySelector('meta[name="format-detection"]')?.getAttribute('content') !== 'telephone=no') {
+    error('Missing <meta name="format-detection" content="telephone=no">');
+  }
+
   // 1. Exactly one <h1>
   const h1s = document.querySelectorAll('h1');
   if (h1s.length !== 1) {
