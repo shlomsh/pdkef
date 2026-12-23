@@ -1,7 +1,8 @@
 import type { PageGlyph } from '../pageGlyphs.ts';
 import type { PageGeometry } from '#editor/geometry/coords.ts';
 import { matchBoxes, type MatchBoxShape, type MeasureText } from './matchBoxes.ts';
-import { foldForSearch, termFinder } from './finders.ts';
+import { foldForSearch } from './finders.ts';
+import { phraseFinder } from './phrase.ts';
 import type { FindMatch, Finder, FoldedText, PageText, PercentBox } from './types.ts';
 
 export interface SearchablePage {
@@ -46,7 +47,7 @@ export function phraseSearch(pages: readonly SearchablePage[], measure?: Measure
   const found = new Map<string, FindMatch[]>();
   return (phrase, shape) => {
     const key = `${shape ?? ''}:${phrase}`;
-    const known = found.get(key) ?? findMatches(pages, termFinder(phrase), measure, shape);
+    const known = found.get(key) ?? findMatches(pages, phraseFinder(phrase), measure, shape);
     found.set(key, known);
     return known;
   };

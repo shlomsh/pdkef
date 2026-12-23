@@ -4,7 +4,7 @@
  */
 import type { PageGlyph } from '../pageGlyphs.ts';
 import { wordsUnderBoxes } from '../textLayer.ts';
-import { barePhrase, longEnough } from '../check/coveredTerms.ts';
+import { barePhrase, longEnough } from './phrase.ts';
 import { phraseSearch, type PhraseSearch, type SearchablePage } from './findMatches.ts';
 import type { MeasureText } from './matchBoxes.ts';
 import type { FindMatch, PercentBox } from './types.ts';

@@ -12,7 +12,7 @@ import { phraseSearch, type PhraseSearch, type SearchablePage } from './findMatc
 import { foldForSearch } from './finders.ts';
 import type { MeasureText } from './matchBoxes.ts';
 import { placesAround, type PlacesAround } from './otherPlaces.ts';
-import { barePhrase, longEnough } from '../check/coveredTerms.ts';
+import { barePhrase, cutsWord, longEnough } from './phrase.ts';
 import type { FindMatch, PercentBox } from './types.ts';
 
 export interface Piece extends PreviewObject { pageIndex: number; preview?: string; rect: PercentBox }
@@ -29,13 +29,6 @@ interface DeletedPlaces<P> extends PlacesAround {
 const holds = (piece: PercentBox, box: PercentBox) => Math.max(overlapShare(box, piece), overlapShare(piece, box)) >= 0.5;
 
 const letters = (text: string) => foldForSearch(text).folded.replace(/[^\p{L}\p{N}\p{M}]+/gu, '');
-
-/** Whether the character beside `at` is in a word, looking past vowel points and accents, which are characters of their own. */
-function inWord(text: string, at: number, towards: 1 | -1): boolean {
-  let i = towards === 1 ? at : at - 1;
-  while (/\p{M}/u.test(text[i] ?? '')) i += towards;
-  return /[\p{L}\p{N}]/u.test(text[i] ?? '');
-}
 
 /** One page's pieces, each with its words: the Delete tool reads them page by page, and stops in a very long file. */
 function withWords<P extends Piece>(onPage: readonly P[], pages: readonly SearchablePage[]): readonly P[] {
@@ -68,10 +61,7 @@ export function phrasePlaces(marks: readonly DeletedMark[], pages: readonly Sear
   const phrase = barePhrase(phraseOf(words, pages));
   if (!longEnough(phrase)) return null;
   const textOf = new Map(pages.map(({ text }) => [text.pageIndex, text.text]));
-  const places = search(phrase).filter(({ pageIndex, start, end }) => {
-    const text = textOf.get(pageIndex)!;
-    return !(inWord(text, start, -1) && inWord(text, start, 1)) && !(inWord(text, end, 1) && inWord(text, end, -1));
-  });
+  const places = search(phrase).filter((place) => !cutsWord(textOf.get(place.pageIndex)!, place));
   return places.length > 1 ? { phrase, marks: words, places } : null;
 }
 

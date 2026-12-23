@@ -170,6 +170,21 @@ describe('the words it looks for', () => {
     expect(looksFor('(כהן לוי,', 'כהן לוי', true)).toBe('כהן לוי');
   });
 
+  // Hebrew and Arabic write few vowels, so three letters are a whole surname there, looked for as a word of its own.
+  it.each([['כהן', 'כהן'], ['(כהן,', 'כהן'], ['علي', 'علي']])('for the short name in "%s": "%s"', (str, phrase) => {
+    expect(looksFor(str, phrase, true)).toBe(phrase);
+  });
+
+  it('a short Hebrew name never inside a longer word', () => {
+    expect(looksFor('לוי', 'מלוית', true)).toBeUndefined();
+    expect(looksFor('לוי', 'משפחת לוי.', true)).toBe('לוי');
+  });
+
+  it('no short word in letters that write their vowels', () => {
+    expect(looksFor('the', 'the')).toBeUndefined();
+    expect(looksFor('אב', 'אב', true)).toBeUndefined();
+  });
+
   it('nothing under four letters', () => {
     expect(looksFor('a b', 'a b')).toBeUndefined();
   });

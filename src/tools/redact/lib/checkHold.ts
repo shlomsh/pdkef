@@ -13,7 +13,7 @@ import { uncoveredMatches, type SearchablePage } from './find/findMatches.ts';
 import type { FindMatch, PercentBox } from './find/types.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { wordsUnderBoxes } from './textLayer.ts';
-import { barePhrase } from './check/coveredTerms.ts';
+import { barePhrase } from './find/phrase.ts';
 import type { RedactElement, ColorMode } from './redactElements.ts';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
 
