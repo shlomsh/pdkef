@@ -101,7 +101,6 @@ export interface SignMessages {
   ellipseActionTouch: string;
   rectangleActionTouch: string;
   lineActionTouch: string;
-  shapesHintAction: string;
   tipIdle: string;
   /** No leading space - EditorToolStatus's idle tip composes `${tipIdle} ${tipEditText}` itself. */
   tipEditText: string;
@@ -225,7 +224,6 @@ export interface SignMessages {
   lineThicknessItemTemplate: string;
   shapeColorTitle: string;
   signatureColorTitle: string;
-  whiteoutColorTitle: string;
   whiteoutColorGroupLabel: string;
   whiteoutAutoLabel: string;
   whiteoutAutoTitle: string;

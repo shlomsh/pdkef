@@ -66,8 +66,6 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
   protectedUnlockIt: string;
   protectedHandoffFailed: string;
   errorTooLarge: string;
-  rowUnreadable: string;
-  rowEncrypted: string;
   /* GRID-03: the Undo / Redo pair in the document header. */
   undo: string;
   redo: string;
@@ -78,7 +76,6 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
   /* MERGE-07: duplicate nudge. */
   alreadyAdded: string;
   addAnyway: string;
-  pageCountUnknown: string;
   /* MERGE-09: once a page crosses a file boundary the list can no longer be
    * dragged as whole files; this note and its one action replace the sort row. */
   pagesRearranged: string;
@@ -88,14 +85,12 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
   /** The phone tool row's Clear all, short; its accessible name stays "Clear all files". */
   clearShort: string;
   /* MERGE-08 / MERGE-09: the page strip and its per-page controls. */
-  pagesHeading: string;
   /** Visible (not sr-only, unlike reorderHint/stripHint above) touch hint:
    * both the phone chip row and the page grid drag on press-and-hold with no
    * grip icon of their own to show it, so mobile has nothing telling anyone
    * dragging works at all. Shown only under a coarse pointer (see
    * `.touch-drag-hint` in PageWorkspace.module.css). */
   touchDragHint: string;
-  fileTag: string;
   /* MERGE-14: two quiet verbs under Download (Split was dropped on review:
    * after page-level shuffle and skip it is not the next step); MERGE-17: one
    * quiet line after the first result in this browser. */
@@ -122,9 +117,8 @@ export interface MergeMessages extends PageGridMessages, DownloadMessages {
   renderedCount: string;
   shortcutsLine: string;
   /* Direction A wave 2 (Shlomi's reduction, 2026-09-13): the drag-anywhere
-   * overlay once the add bar is gone, and the phone chip row's "more" menu. */
+   * overlay once the add bar is gone. */
   dropAnywhereNote: string;
-  moreOptions: string;
   /** Shlomi's follow-up (2026-09-13): the empty state's heading and body copy
    * (BasePdfTool's `emptyHeading` / `emptyBody`, rendered by DropzoneEmptyState). */
   emptyHeading: string;
@@ -180,8 +174,6 @@ export const englishMergeMessages: MergeMessages = {
   protectedUnlockIt: 'Unlock it',
   protectedHandoffFailed: "Couldn't open Unlock with this file. Open Unlock and choose it there.",
   errorTooLarge: 'This set is too large for this device to merge in the browser. Try fewer files at a time.',
-  rowUnreadable: 'Could not read',
-  rowEncrypted: 'Password-protected',
   undo: 'Undo',
   redo: 'Redo',
   undoLabel: 'Undo last change',
@@ -190,15 +182,12 @@ export const englishMergeMessages: MergeMessages = {
   redoneAnnouncement: 'Redid last change.',
   alreadyAdded: '"{name}" is already in the list.',
   addAnyway: 'Add anyway',
-  pageCountUnknown: 'Reading…',
   pagesRearranged: 'Pages moved across files',
   resetOrder: 'Reset order',
   addShort: 'Add',
   clearShort: 'Clear all',
-  pagesHeading: 'Pages',
   stripHint: 'Drag a page to reorder, or focus a page and press the left or right arrow keys to move it, R to rotate it, Delete to skip it.',
   touchDragHint: 'Touch and hold a file or page, then drag to reorder.',
-  fileTag: 'File {number}',
   pageItemLabel: 'Page {number} of {total}, from {file}{state}',
   skippedState: ', skipped',
   skippedBadge: 'Skipped',
@@ -246,7 +235,6 @@ export const englishMergeMessages: MergeMessages = {
   buildFailed: 'Fix the file above to merge',
   allSkipped: 'Every page is skipped',
   dropAnywhereNote: 'Drop anywhere, or paste',
-  moreOptions: 'More options',
   emptyHeading: 'Drop PDFs or photos here, or paste',
   dropHere: 'Drop PDFs or photos here',
   emptyBody: 'Your pages appear here, in order, before you download. Files never leave your device.',
@@ -308,8 +296,6 @@ export const hebrewMergeMessages: MergeMessages = {
   protectedUnlockIt: 'הסרת נעילה',
   protectedHandoffFailed: 'לא הצלחנו לפתוח את הקובץ בכלי הסרת הנעילה. פתחו את הכלי ובחרו אותו שם.',
   errorTooLarge: 'הסט הזה גדול מדי לאיחוד בדפדפן על המכשיר הזה. נסו פחות קבצים בכל פעם.',
-  rowUnreadable: 'לא ניתן לקרוא',
-  rowEncrypted: 'מוגן בסיסמה',
   undo: 'ביטול',
   redo: 'ביצוע מחדש',
   undoLabel: 'ביטול השינוי האחרון',
@@ -318,15 +304,12 @@ export const hebrewMergeMessages: MergeMessages = {
   redoneAnnouncement: 'השינוי בוצע מחדש',
   alreadyAdded: '"{name}" כבר ברשימה.',
   addAnyway: 'להוסיף בכל זאת',
-  pageCountUnknown: 'קוראים…',
   pagesRearranged: 'העמודים סודרו מחדש בין הקבצים, אז הקבצים כבר לא זזים כיחידה אחת.',
   resetOrder: 'איפוס הסדר',
   addShort: 'הוספה',
   clearShort: 'ניקוי',
-  pagesHeading: 'עמודים',
   stripHint: 'גררו עמוד כדי לסדר מחדש, או התמקדו בעמוד ולחצו על חץ שמאלה או ימינה כדי להזיז אותו, R כדי לסובב, Delete כדי לדלג עליו.',
   touchDragHint: 'לחצו והחזיקו קובץ או עמוד, ואז גררו כדי לשנות את הסדר.',
-  fileTag: 'קובץ {number}',
   pageItemLabel: 'עמוד {number} מתוך {total}, מתוך {file}{state}',
   skippedState: ', נסתר',
   skippedBadge: 'נסתר',
@@ -373,7 +356,6 @@ export const hebrewMergeMessages: MergeMessages = {
   buildFailed: 'תקנו את הקובץ למעלה כדי לאחד',
   allSkipped: 'כל העמודים נסתרים',
   dropAnywhereNote: 'אפשר לגרור לכל מקום, או להדביק',
-  moreOptions: 'עוד אפשרויות',
   emptyHeading: 'גררו לכאן קבצי PDF או תמונות, או הדביקו אותם',
   dropHere: 'גררו לכאן קבצי PDF או תמונות',
   emptyBody: 'העמודים שלכם יופיעו כאן, לפי הסדר, לפני ההורדה. הקבצים לא עוזבים את המכשיר שלכם.',

@@ -46,6 +46,7 @@ import {
  * @property {string} [replacement] text: the advance-only `TJ` that stands in for it
  * @property {Range[]} [strip] text: inline property dicts that may hold a copy of the text
  * @property {Array<{ start: number, end: number, replacement: string | undefined }>} [parts] a joined text unit's ops
+ * @property {number} [repeatDepth] how far down `formPath` the last Form drawn more than once is, counted from the page
  * @property {string} [id]
  * @property {{ left: number, top: number, width: number, height: number }} [rect] percentages, top-left origin
  */
@@ -63,6 +64,7 @@ import {
  * @property {PageObject[]} objects
  * @property {TextBlock[]} blocks
  * @property {PdkefMark} mark
+ * @property {Map<import('@cantoo/pdf-lib').PDFDict | undefined, Map<string, FontEntry>>} fontTables by resources dict, so a Form walked again does not read its fonts again
  * @property {(form: { ref: import('@cantoo/pdf-lib').PDFRef, stream: import('@cantoo/pdf-lib').PDFStream }, resources: import('@cantoo/pdf-lib').PDFDict | undefined, ctm: Matrix, formPath: string[]) => void} walkForm
  */
 
@@ -129,6 +131,18 @@ function growCorners(min, max, box) {
   ] : [lo, hi];
 }
 
+/** The fonts of a resources dict, read once for the whole page.
+ * @param {WalkEnv} env
+ * @param {import('@cantoo/pdf-lib').PDFDict | undefined} resources
+ */
+function fontTableOf({ context, fontTables }, resources) {
+  const known = fontTables.get(resources);
+  if (known) return known;
+  const table = buildFontTable(context, resources);
+  fontTables.set(resources, table);
+  return table;
+}
+
 /**
  * Walks one content stream, pushing what it draws onto `env.objects` and the `BT ... ET` spans onto
  * `env.blocks`. The walk's own state (graphics state, text state, the show operation being read) lives
@@ -149,7 +163,7 @@ export function walkContentStream(streamBytes, streamResources, baseCtm, formPat
     baseCtm,
     formPath,
     key: formPath.join('>'),
-    fonts: buildFontTable(env.context, streamResources),
+    fonts: fontTableOf(env, streamResources),
     xobjects: buildXObjectTable(env.context, streamResources),
     ctm: baseCtm,
     ctmStack: [],

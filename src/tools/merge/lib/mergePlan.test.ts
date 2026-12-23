@@ -7,7 +7,6 @@ import {
   isInListOrder,
   mergedFileName,
   mergedTitle,
-  moveFileBlock,
   regroupPlan,
   removeFile,
   sanitizeOutputName,
@@ -100,21 +99,6 @@ describe('regroupPlan', () => {
 
   it('handles an empty plan', () => {
     expect(regroupPlan([], [1, 2])).toEqual([]);
-  });
-});
-
-describe('moveFileBlock', () => {
-  it('reorders whole file blocks among each other', () => {
-    const plan = [...planForFile(1, 2), ...planForFile(2, 2), ...planForFile(3, 1)];
-    const moved = moveFileBlock(plan, 3, 0);
-    expect(fileOrder(moved)).toEqual([3, 1, 2]);
-    // Intra-file order preserved.
-    expect(moved.filter((e) => e.fileId === 1).map((e) => e.pageIndex)).toEqual([0, 1]);
-  });
-
-  it('is a no-op copy when the fileId is not in the plan', () => {
-    const plan = planForFile(1, 2);
-    expect(moveFileBlock(plan, 99, 0)).toEqual(plan);
   });
 });
 

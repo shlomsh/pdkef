@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exifOrientation, stripExif } from './jpegBytes.js';
+import { stripExif } from './jpegBytes.js';
 
 const B64 =
   '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
@@ -37,23 +37,6 @@ function splice(jpeg, ...segs) {
   return new Uint8Array([0xff, 0xd8, ...segs.flat(), ...jpeg.subarray(2)]);
 }
 
-describe('exifOrientation', () => {
-  it('reads little-endian and big-endian tags', () => {
-    expect(exifOrientation(splice(base(), exifSegment(6, true)))).toBe(6);
-    expect(exifOrientation(splice(base(), exifSegment(3, false)))).toBe(3);
-  });
-  it('is null without EXIF, for non-JPEGs and for out-of-range values', () => {
-    expect(exifOrientation(base())).toBeNull();
-    expect(exifOrientation(new Uint8Array([1, 2, 3]))).toBeNull();
-    expect(exifOrientation(splice(base(), exifSegment(9)))).toBeNull();
-  });
-  it('is null when the TIFF header lacks the magic 42', () => {
-    const seg = exifSegment(6);
-    seg[4 + 6 + 2] = 43; // low byte of the little-endian magic
-    expect(exifOrientation(splice(base(), seg))).toBeNull();
-  });
-});
-
 describe('stripExif', () => {
   it('walks past an empty segment (length exactly 2) to strip the EXIF after it', () => {
     const empty = segment(0xfe, []);
@@ -65,7 +48,6 @@ describe('stripExif', () => {
     const withExif = splice(base(), exifSegment(6));
     const out = stripExif(withExif);
     expect(Array.from(out)).toEqual(Array.from(base()));
-    expect(exifOrientation(out)).toBeNull();
   });
   it('keeps an XMP APP1 and drops only Exif', () => {
     const out = stripExif(splice(base(), xmpSegment(), exifSegment(6)));

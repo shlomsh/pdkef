@@ -169,6 +169,10 @@ function rectOf(object) {
 /** Form XObjects nested inside one another are followed this deep, no further. */
 const MAX_FORM_DEPTH = 8;
 
+/** Content bytes a page may spend on walking its Forms again by another path; each repeat costs at least `MIN_REPEAT_COST`. */
+const REPEAT_BUDGET = 2 * 1024 * 1024;
+const MIN_REPEAT_COST = 4096;
+
 /** A Form XObject's `/Matrix` as six numbers, identity when absent or malformed.
  * @param {import('@cantoo/pdf-lib').PDFContext} context
  * @param {import('@cantoo/pdf-lib').PDFStream} stream
@@ -195,9 +199,13 @@ function formMatrix(context, stream) {
  * in page space: the page CTM at the `Do`, times the Form's `/Matrix`, times
  * the Form's own `q`/`cm`/`Q` state.
  *
- * A Form drawn more than once on the page is reported for its first `Do`
- * only: a delete rewrites the Form's stream, which would remove every draw,
- * so offering the later ones would promise a deletion that is not local.
+ * A Form is reported once for each path that reaches it, so one drawn by two
+ * other Forms is listed under both. One path that draws it more than once is
+ * reported for its first `Do` only: a delete rewrites the Form's stream, which
+ * would remove every draw, so offering the later ones would promise a deletion
+ * that is not local. What it holds says so with a `repeatDepth`. A Form is not walked inside itself. Once a page has spent
+ * its `REPEAT_BUDGET`, a Form already walked by any path is skipped, so a file
+ * with a huge number of paths, or a heavy Form many others draw, still ends quickly.
  *
  * @param {import('@cantoo/pdf-lib').PDFPage} page
  * @param {number} pageIndex
@@ -214,14 +222,21 @@ export function extractPageObjects(page, pageIndex = 0) {
   const objects = [];
   /** @type {TextBlock[]} */
   const blocks = [];
-  // Forms already walked on this page. Also the cycle guard: a Form that
-  // (indirectly) draws itself finds itself here and stops.
+  // The paths walked on this page, and the Forms they reached.
+  const walkedPaths = new Set();
+  const repeatedPaths = new Set();
+  // The Forms reached more than once by any path, and whether some Form has no resources of its own. Such a Form
+  // uses its parent's names, and a delete points a name at an edited copy, so it can reach a Form by another path.
+  const sharedForms = new Set();
+  let borrowsNames = false;
   const walkedForms = new Set();
+  let repeatBudget = REPEAT_BUDGET;
   // The `/PDkef` mark being read (RED-55), shared with nested Forms.
   const mark = closedMark();
-  const env = { context, pageIndex, objects, blocks, mark, walkForm };
+  const env = { context, pageIndex, objects, blocks, mark, walkForm, fontTables: new Map() };
 
   walkContentStream(bytes, resources, IDENTITY, [], env);
+  assignRepeatDepths(objects, (path) => repeatedPaths.has(path.join('>')) || (borrowsNames && sharedForms.has(path.at(-1))));
   assignIdsAndRects(objects, pageIndex, pageSize);
 
   return { objects, bytes, blocks };
@@ -236,11 +251,22 @@ export function extractPageObjects(page, pageIndex = 0) {
    * @param {string[]} parentPath
    */
   function walkForm({ ref, stream }, parentResources, ctmAtDo, parentPath) {
-    if (parentPath.length >= MAX_FORM_DEPTH || walkedForms.has(ref.tag)) return;
+    if (parentPath.length >= MAX_FORM_DEPTH || parentPath.includes(ref.tag)) return;
+    const path = [...parentPath, ref.tag];
+    const key = path.join('>');
+    const again = walkedForms.has(ref.tag);
+    if (again) sharedForms.add(ref.tag);
+    if (walkedPaths.has(key)) {
+      repeatedPaths.add(key);
+      return;
+    }
+    if (again && repeatBudget <= 0) return;
+    walkedPaths.add(key);
     walkedForms.add(ref.tag);
     const before = objects.length;
     try {
       const ownResources = lookupDict(context, stream.dict.get(PDFName.of('Resources')));
+      if (!ownResources) borrowsNames = true;
       /** @type {Uint8Array} */
       let bytes;
       try {
@@ -248,11 +274,12 @@ export function extractPageObjects(page, pageIndex = 0) {
       } catch (decodeErr) {
         throw new ContentStreamDecodeError(decodeErr);
       }
+      if (again) repeatBudget -= Math.max(bytes.length, MIN_REPEAT_COST);
       walkContentStream(
         bytes,
         ownResources ?? parentResources,
         multiplyMatrix(formMatrix(context, stream), ctmAtDo),
-        [...parentPath, ref.tag],
+        path,
         env,
       );
     } catch (err) {
@@ -261,6 +288,22 @@ export function extractPageObjects(page, pageIndex = 0) {
       if (err instanceof ContentStreamDecodeError) return;
       reportError('redact', err, 'walk_form_stream');
       console.error(`Could not read Form XObject ${ref.tag} on page ${pageIndex + 1}`, err);
+    }
+  }
+}
+
+/**
+ * Says of each object inside a Form drawn more than once how far down its path the last such Form is.
+ *
+ * @param {PageObject[]} objects
+ * @param {(path: string[]) => boolean} isRepeated whether the Form at the end of a path is drawn more than once
+ */
+function assignRepeatDepths(objects, isRepeated) {
+  for (const object of objects) {
+    for (let depth = object.formPath.length; depth > 0; depth -= 1) {
+      if (!isRepeated(object.formPath.slice(0, depth))) continue;
+      object.repeatDepth = depth;
+      break;
     }
   }
 }

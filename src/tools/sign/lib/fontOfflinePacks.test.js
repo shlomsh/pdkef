@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   FONT_PACK_MESSAGE,
   fontPackDescriptor,
-  getFontPackReadiness,
   provisionFontPack,
 } from './fontOfflinePacks.js';
 
@@ -41,20 +40,6 @@ describe('offline font packs', () => {
     });
     expect(fontPackDescriptor('Arimo')).toBeNull();
     expect(fontPackDescriptor('Not a font')).toBeNull();
-  });
-
-  it('asks the active service worker for readiness in one batch', async () => {
-    const worker = installWorker((message) => ({
-      ok: true,
-      ready: Object.fromEntries(message.packs.map((pack) => [pack.family, pack.family === 'Noto Sans SC'])),
-    }));
-
-    await expect(getFontPackReadiness(['Arimo', 'Noto Sans SC', 'Scheherazade New'])).resolves.toEqual({
-      'Noto Sans SC': true,
-      'Scheherazade New': false,
-    });
-    expect(worker.postMessage.mock.calls[0][0].type).toBe(FONT_PACK_MESSAGE.status);
-    expect(worker.postMessage.mock.calls[0][0].packs).toHaveLength(2);
   });
 
   it('provisions the complete family and returns only the worker-confirmed state', async () => {

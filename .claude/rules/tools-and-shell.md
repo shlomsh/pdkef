@@ -62,8 +62,8 @@ once, as the store sees each load and save. New per-file storage must be removed
   Preact state, which stays the single source of truth.
 - **FAQ disclosure** on tool pages is a details/summary whose summary holds the hero text; a click
   interceptor makes only the styled `.faq-toggle` link toggle it.
-- `src/tools/merge/lib/merge.js` (`@cantoo/pdf-lib`): `mergePdfs(files, onProgress) -> Blob`, plus `resolvePdfCreationDate(file)`
-  reading `/CreationDate`. `src/lib/text/sort.js`: `sortByName` (locale-numeric) and `sortByDate`, a
+- `src/tools/merge/lib/merge.js` (`@cantoo/pdf-lib`): `mergePdfs(files, onProgress) -> Blob`, and `inspectPdf(file)`, which
+  reads `/CreationDate`. `src/lib/text/sort.js`: `sortByName` (locale-numeric) and `sortByDate`, a
   cascade of filename date → PDF creation date → `File.lastModified`. The File API cannot read OS
   birth time and `lastModified` changes on copy/download, so it is deliberately last.
 - `src/lib/pdf/thumbnails.js`: page-1 and per-page thumbnails over pdf.js, nothing else. The PDF primitives

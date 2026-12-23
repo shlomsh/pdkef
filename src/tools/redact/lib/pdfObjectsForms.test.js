@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { PDFDocument, PDFName, PDFRawStream, StandardFonts } from '@cantoo/pdf-lib';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { extractPageObjects } from '#editor/adapters/pdf/pdfObjects.js';
-import { listDeletableObjects } from './deleteObjects.js';
+import { deleteObjectsFromPdf, listDeletableObjects } from './deleteObjects.js';
 import { buildFormXObjectPdf } from '#editor/adapters/pdf/formXObjectFixture.test-helper.js';
 import { withPreviews } from './objectPreviews.test-helper.js';
 
@@ -225,5 +225,93 @@ describe('a Form XObject whose stream will not decode (RED-68)', () => {
     const { objects } = extractPageObjects(doc.getPages()[0], 0);
     expect(objects).toEqual([]);
     expect(reportError).not.toHaveBeenCalled();
+  });
+});
+
+describe('a Form reached by more than one path', () => {
+  /** A one-page file over Forms built by name; `forms[name]` is its content and the names it draws. */
+  async function formGraph(pageContent, pageForms, forms) {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const { context } = doc;
+    const refs = Object.fromEntries(Object.keys(forms).map((name) => [name, context.nextRef()]));
+    const named = (names) => Object.fromEntries(names.map((name) => [name, refs[name]]));
+    for (const [name, { content, draws = [] }] of Object.entries(forms)) {
+      context.assign(refs[name], context.stream(content, {
+        Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 612, 792],
+        Resources: { Font: { F1: font.ref }, XObject: named(draws) },
+      }));
+    }
+    const page = doc.addPage([PAGE_W, PAGE_H]);
+    page.node.set(PDFName.of('Resources'), context.obj({ XObject: named(pageForms) }));
+    page.node.set(PDFName.of('Contents'), context.register(context.stream(pageContent)));
+    const bytes = await doc.save({ useObjectStreams: false });
+    const reloaded = await PDFDocument.load(bytes);
+    const tags = Object.fromEntries(Object.entries(refs).map(([name, ref]) => [name, ref.tag]));
+    return { bytes, page: reloaded.getPage(0), tags };
+  }
+
+  const word = 'BT /F1 12 Tf 72 700 Td (Shared) Tj ET';
+  const twoParents = () => formGraph('/A Do q 1 0 0 1 0 -100 cm /B Do Q', ['A', 'B'], {
+    A: { content: '/C Do', draws: ['C'] },
+    B: { content: '/C Do', draws: ['C'] },
+    C: { content: word },
+  });
+
+  it('lists a Form two other Forms draw once through each', async () => {
+    const { page, tags } = await twoParents();
+    const { objects } = extractPageObjects(page, 0);
+    expect(objects.map((o) => o.formPath)).toEqual([[tags.A, tags.C], [tags.B, tags.C]]);
+    expect(objects[0].bbox.y - objects[1].bbox.y).toBeCloseTo(100, 3);
+  });
+
+  it('deletes one of the two and leaves the other in the saved file', async () => {
+    const { bytes, page } = await twoParents();
+    const { objects } = extractPageObjects(page, 0);
+    expect(objects).toHaveLength(2);
+    const out = await (await deleteObjectsFromPdf(bytes, [objects[1]])).arrayBuffer();
+    const left = extractPageObjects((await PDFDocument.load(out)).getPage(0), 0).objects;
+    expect(left).toHaveLength(1);
+    expect(left[0].bbox.y).toBeCloseTo(objects[0].bbox.y, 3);
+    const [listed] = await withPreviews(new Uint8Array(out.slice(0)), left);
+    expect(listed.preview).toBe('Shared');
+  });
+
+  it('lists a Form its one parent draws twice once', async () => {
+    const { page } = await formGraph('/A Do', ['A'], {
+      A: { content: '/C Do q 1 0 0 1 0 -100 cm /C Do Q', draws: ['C'] },
+      C: { content: word },
+    });
+    expect(extractPageObjects(page, 0).objects).toHaveLength(1);
+  });
+
+  it('stops at a Form that draws itself through another', async () => {
+    const { page, tags } = await formGraph('/A Do', ['A'], {
+      A: { content: '/B Do', draws: ['B'] },
+      B: { content: `${word} /A Do`, draws: ['A'] },
+    });
+    expect(extractPageObjects(page, 0).objects.map((o) => o.formPath)).toEqual([[tags.A, tags.B]]);
+  });
+
+  /** `count` Forms that each draw C, whose content is `content`, and one more Form after them. */
+  const manyParents = async (count, content) => {
+    const parents = Array.from({ length: count }, (_, i) => `P${i}`);
+    const forms = Object.fromEntries(parents.map((name) => [name, { content: '/C Do', draws: ['C'] }]));
+    forms.C = { content };
+    forms.Late = { content: word };
+    const all = [...parents, 'Late'];
+    const { page, tags } = await formGraph(all.map((name) => `/${name} Do`).join(' '), all, forms);
+    const { objects } = extractPageObjects(page, 0);
+    const through = (name) => objects.filter((o) => o.formPath.at(-1) === tags[name]).length;
+    return { shared: through('C'), late: through('Late') };
+  };
+
+  it('stops reading a small shared Form again after 512 times, and still lists each Form', async () => {
+    expect(await manyParents(600, word)).toEqual({ shared: 513, late: 1 });
+  });
+
+  it('reads a very large shared Form again only a few times', async () => {
+    const heavy = `${word} ${'0 0 m '.repeat(200_000)}`;
+    expect(await manyParents(20, heavy)).toEqual({ shared: 3, late: 1 });
   });
 });
