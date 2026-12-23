@@ -12,6 +12,7 @@ import { repairedPdfLoader, type PageDocumentLoader } from './useOpenPageDocumen
 import { usePageToolSession, type PageToolSession } from './usePageToolSession.ts';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 import { drainPromises } from '../../test/support/drainPromises.ts';
+import { noPagesKey } from '../../test/support/pdfPageTreeFixtures.ts';
 import '../../test/support/realPdfjs.ts';
 
 // The probe, the page loader, pdf.js and the draft store run for real: real PDFs, and the store on fake-indexeddb.
@@ -73,12 +74,22 @@ afterEach(async () => {
 });
 
 describe('usePageToolSession', () => {
-  it('hands the grid the same sources until the file or its page count changes', async () => {
+  it('hands the grid the same sources while only the page choices change', async () => {
     await openThree();
     const before = current.sources;
-    expect(before).toMatchObject([{ file: current.workingFile, pageCount: 3 }]);
     act(() => current.onSkipAll());
     expect(current.sources).toBe(before);
+  });
+
+  it('hands the grid the repaired copy of a damaged file, not the picked one', async () => {
+    const damaged = new File([noPagesKey() as BlobPart], 'a.pdf', { type: 'application/pdf' });
+    await act(async () => { current.handleFilesAdded([damaged]); });
+    await waitUntil(() => current.present.plan.length > 0);
+    await flush();
+    expect(current.sources).toHaveLength(1);
+    expect(current.sources[0].file).not.toBe(damaged);
+    expect(current.sources[0].file).toBe(current.workingFile);
+    expect(current.sources[0].pageCount).toBe(current.present.plan.length);
   });
 
   it('a non-PDF is reported rejected and the first PDF opens', async () => {

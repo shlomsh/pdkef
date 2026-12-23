@@ -54,7 +54,7 @@ export interface PageToolSessionOptions {
 }
 
 export type PageToolSession = ReturnType<typeof useDocumentHistory<PageDocument>> & OpenPageDocument & {
-  /** What the page grid draws from: the working file, as a list that changes only with it. */
+  /** What the page grid draws from: the working file and its page count, as a list that changes only with them. */
   sources: PageGridProps['sources'];
   /** One PDF opens: the first of the added files. */
   handleFilesAdded: (files: FileList | File[]) => Promise<void>;

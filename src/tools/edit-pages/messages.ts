@@ -9,7 +9,6 @@ import type { HistoryButtonsMessages } from '#shell/HistoryButtons.tsx';
    shapes are unchanged. English only until a Hebrew edition exists. */
 
 export interface EditPagesMessages extends PageGridMessages, PageToolMessages, DownloadMessages, HistoryButtonsMessages {
-  invertPages: string;
   addPageNumbers: string;
   touchDragHint: string;
   fileNameEditableLabel: string;

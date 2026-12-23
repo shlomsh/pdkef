@@ -5,7 +5,7 @@ interface PageBulkRowProps {
   onIncludeAll: () => void;
   onSkipAll: () => void;
   onInvert: () => void;
-  messages: Pick<PageToolMessages, 'includeAll' | 'skipAll'> & { invertPages: string };
+  messages: Pick<PageToolMessages, 'includeAll' | 'skipAll' | 'invertPages'>;
 }
 
 /** Include all, skip all and invert: the quiet row of bulk page actions. */

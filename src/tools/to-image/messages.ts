@@ -53,8 +53,7 @@ export interface ToImageMessages extends PageGridMessages, PageToolMessages, Dow
   rangeOutOfRange: string;
   invalidPart: string;
   noValidPages: string;
-  /* The shared page grid's own strings (as Split's). Not the bare Tailwind utility name for invertPages: src/i18n is a Tailwind @source. */
-  invertPages: string;
+  /* The shared page grid's own strings (as Split's). */
   readyAnnouncement: string;
   /** The visible tooltip word of the per-page save action; its aria-label is downloadPageAria. */
   tipSave: string;

@@ -15,7 +15,7 @@ interface PageRailFinishProps {
   renderedCount: number;
   totalCount: number;
   pageCount: number;
-  messages: ComponentProps<typeof DownloadElement>['messages'] & { buildFailed: string; shareLabel: string };
+  messages: ComponentProps<typeof DownloadElement>['messages'] & { shareLabel: string };
   isOutputNameBeingRenamed?: boolean;
   /** Compress and Sign, and the line for a hand-off that failed. Absent: Share alone. */
   handoffs?: { compress: string; sign: string; failed: string; tools?: HandoffTool[] };

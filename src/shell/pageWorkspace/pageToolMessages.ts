@@ -10,6 +10,8 @@ export interface PageToolMessages {
   skippedMany: string;
   includeAll: string;
   skipAll: string;
+  /* Not the bare Tailwind utility name: src/i18n is a Tailwind @source, and that ships a dead rule on every page. */
+  invertPages: string;
   allIncluded: string;
   inverted: string;
   undoneAnnouncement: string;

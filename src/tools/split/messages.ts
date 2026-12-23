@@ -54,8 +54,6 @@ export interface SplitMessages extends PageGridMessages, PageToolMessages, Downl
   invalidPart: string;
   noValidPages: string;
   /* The shared page grid's own strings (Split reads the same Download and Undo/Redo elements). */
-  /* Not the bare Tailwind utility name: src/i18n is a Tailwind @source, and that ships a dead rule on every page. */
-  invertPages: string;
   readyAnnouncement: string;
   announceRestricted: string;
   handoffCompress: string;
