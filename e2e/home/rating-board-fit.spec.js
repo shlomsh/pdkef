@@ -75,6 +75,9 @@ test('the papers go sideways inside the board, with the next column peeking', as
   expect(fourth.x).toBeLessThan(view.x + view.width - 8);
   expect(fourth.x + fourth.width).toBeGreaterThan(view.x + view.width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  // The card's frame is what cuts the peeking column, not an edge in mid-air.
+  const inner = (el) => { const r = el.getBoundingClientRect(); return { left: r.left + el.clientLeft, right: r.right - el.clientLeft }; };
+  expect(view.x + view.width).toBeCloseTo((await card.evaluate(inner)).right, 0);
 
   await card.getByRole('button', { name: 'Next notes' }).click();
   await expect(card.getByRole('button', { name: 'Previous notes' })).toBeEnabled();
@@ -84,4 +87,20 @@ test('the papers go sideways inside the board, with the next column peeking', as
   await page.mouse.move(view.x + view.width / 2, view.y + view.height / 2);
   await page.mouse.wheel(0, 200);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(y + 100);
+
+  // On a phone the frame cuts both sides, and the five stars have a row of their own, never squeezed.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phone = await strip.boundingBox();
+  const frame = await card.evaluate(inner);
+  expect(phone.x).toBeCloseTo(frame.left, 0);
+  expect(phone.x + phone.width).toBeCloseTo(frame.right, 0);
+  const rate = await card.locator('ul > li').first().evaluate((li) => {
+    const stars = getComputedStyle(li.querySelector('svg'));
+    // Layout sizes, so the drop-in and the tilt do not count. A star is 17.6 of the drawing's 120 by 24.
+    const star = 17.6 * Math.min(parseFloat(stars.width) / 120, parseFloat(stars.height) / 24);
+    const time = li.querySelector('time');
+    return { star, under: getComputedStyle(time.parentElement).flexDirection === 'column' };
+  });
+  expect(rate.star).toBeGreaterThanOrEqual(11);
+  expect(rate.under).toBe(true);
 });

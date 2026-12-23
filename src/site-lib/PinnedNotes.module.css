@@ -203,6 +203,11 @@
 @media (min-width: 48rem) { .note:not(.worded) .by { font-size: 1.4rem; } }
 .note:not(.worded) .foot { flex: 1; justify-content: space-between; margin: 0; }
 .rate { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+/* A phone's paper is too narrow for both: the stars have their own row, never squeezed, and the date is under them. */
+@media (max-width: 47.99rem) {
+  .rate { flex-direction: column; align-items: flex-start; gap: 0.3rem; }
+  .rate .stars { flex: none; width: 5rem; height: 1rem; }
+}
 .when { font-size: 0.7rem; line-height: 1; color: var(--color-muted); white-space: nowrap; }
 
 @media (prefers-reduced-motion: no-preference) {
