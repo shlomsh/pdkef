@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { makePdfBuffer as buildPdf } from '../support/pdf.js';
 import { waitForIsland } from '../support/tool.js';
+import { holdUntil, tapOnce } from '../support/touch.js';
 
 /* MEM-30 (GitHub issue 44): a person can take a file back off their device from
  * its recent tile. Crosses two routes for the same reason as
@@ -87,20 +88,18 @@ test.describe('on a touch screen', () => {
     const remove = page.getByRole('button', { name: `Remove ${FILE_NAME} from recent files` });
     await expect(remove).toHaveCSS('opacity', '0');
     // Where the X sits, a tap lands on the file: asked rather than tapped, which would leave the page.
-    const box = await remove.boundingBox();
-    const at = { x: box.x + box.width - 14, y: box.y + 14 };
-    const hitsRemove = () => remove.evaluate((button, p) => button.contains(document.elementFromPoint(p.x, p.y)), at);
+    const corner = async () => {
+      const box = await remove.boundingBox();
+      return { x: box.x + box.width - 14, y: box.y + 14 };
+    };
+    const hitsRemove = async () => remove.evaluate((button, p) => button.contains(document.elementFromPoint(p.x, p.y)), await corner());
     expect(await hitsRemove()).toBe(false);
 
-    const tile = await open.boundingBox();
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 }] });
-    await expect(page.locator('[data-home-recents] li')).toHaveAttribute('data-held', 'true');
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await holdUntil(page, open, page.locator('[data-home-recents] li[data-held]'));
     await expect(remove).toHaveCSS('opacity', '1');
     expect(await hitsRemove()).toBe(true);
 
-    await page.touchscreen.tap(at.x, at.y);
+    await tapOnce(page, await corner());
     await expect(page.getByRole('dialog', { name: 'Remove this file?' })).toBeVisible();
   });
 });
