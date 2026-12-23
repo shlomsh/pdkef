@@ -96,6 +96,7 @@ describe('fileCannotReachDist / reachesDist', () => {
     expect(fileCannotReachDist('scripts/buildId.mjs')).toBe(false);
     expect(fileCannotReachDist('scripts/minifyServiceWorker.mjs')).toBe(false);
     expect(fileCannotReachDist('scripts/precacheClosure.mjs')).toBe(false);
+    expect(fileCannotReachDist('scripts/noSignals.js')).toBe(false); // PDK-37: astro.config.mjs builds it into ui.js
     expect(reachesDist(['scripts/precacheClosure.mjs'])).toBe(true);
   });
 

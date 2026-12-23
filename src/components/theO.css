@@ -16,7 +16,7 @@
 .o-beat { position: relative; height: calc(100dvh - var(--home-nav-height, 0px)); container-type: size; overflow: clip; isolation: isolate; }
 .o-art {
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-  --gut: clamp(16px, 4cqw, 32px);
+  --gut: max(clamp(16px, 4cqw, 32px), var(--safe-left), var(--safe-right));
   --wc: min(100cqw - 2 * var(--gut), 1216px);
   --lx: calc((100cqw - var(--wc)) / 2);
   --zx: 0.788;

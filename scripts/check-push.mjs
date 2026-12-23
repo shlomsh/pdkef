@@ -97,6 +97,7 @@ const BUILD_INVOKED_SCRIPTS = new Set([
   'scripts/buildId.mjs',
   'scripts/cspHashOrder.mjs',
   'scripts/minifyServiceWorker.mjs',
+  'scripts/noSignals.js', // astro.config.mjs builds it into ui.js (PDK-37)
   'scripts/precacheClosure.mjs',
   'scripts/stableNames.mjs', // astro.config.mjs imports it (MEM-25)
 ]);

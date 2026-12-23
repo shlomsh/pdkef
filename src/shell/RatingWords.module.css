@@ -10,6 +10,7 @@
   font-family: 'Caveat Note';
   src: url('/fonts/GveretLevinDemo-Regular.ttf') format('truetype');
   unicode-range: U+0590-05FF;
+  size-adjust: 75%;
   font-display: swap;
 }
 
@@ -58,7 +59,7 @@
 .words {
   display: block;
   width: 100%;
-  /* Room above the line for the tall Hebrew letters. */
+  /* Room above the line for tall letters. */
   padding: 0.35rem 0 0;
   border: 0;
   border-bottom: 1px solid var(--color-clay);
@@ -130,11 +131,6 @@
   font-weight: 400;
   line-height: 1;
   rotate: -4deg;
-}
-
-/* Gveret Levin has one, heavier, weight: smaller, its stroke is as light as Caveat's. */
-.signer:lang(he) {
-  font-size: 1.25rem;
 }
 
 .slot {

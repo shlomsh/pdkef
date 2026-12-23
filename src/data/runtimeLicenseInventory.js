@@ -43,18 +43,6 @@ export const RUNTIME_LICENSE_PACKAGES = [
     "url": "https://floating-ui.com"
   },
   {
-    "name": "@preact/signals",
-    "version": "2.11.4",
-    "license": "MIT",
-    "url": "https://preactjs.com"
-  },
-  {
-    "name": "@preact/signals-core",
-    "version": "1.14.5",
-    "license": "MIT",
-    "url": "https://preactjs.com"
-  },
-  {
     "name": "@vercel/analytics",
     "version": "2.0.1",
     "license": "MIT",

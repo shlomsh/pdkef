@@ -212,6 +212,14 @@
   --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI',
     system-ui, Roboto, 'Helvetica Neue', Arial, sans-serif;
 
+  /* What the camera covers beside a phone held sideways: Safari lays the page under it (viewport-fit=cover).
+     0 on every other screen. Physical sides, because the camera does not mirror with the text. */
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  /* How much of that is left once a page's own 1.5rem side gutter is taken off: `body` below adds it. */
+  --edge-left: max(0px, var(--safe-left) - 1.5rem);
+  --edge-right: max(0px, var(--safe-right) - 1.5rem);
+
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -318,6 +326,15 @@
     line-height: 1.55;
   }
 
+  /* A full-width band (the app bar, a tool's stage): out of `body`'s side padding, so its background reaches the
+     glass, and back in for what it holds. The footer takes only the way out; its own padding clears the camera. */
+  .edge-to-edge {
+    margin-left: calc(-1 * var(--edge-left));
+    margin-right: calc(-1 * var(--edge-right));
+    padding-left: var(--edge-left);
+    padding-right: var(--edge-right);
+  }
+
   .space-section-block {
     padding-block: var(--space-section-block);
   }
@@ -360,6 +377,9 @@ body {
   font-family: var(--font-sans);
   color: var(--color-text);
   background: var(--color-bg);
+  /* Every page's content, clear of the camera on a phone held sideways. */
+  padding-left: var(--edge-left);
+  padding-right: var(--edge-right);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -507,7 +527,7 @@ main {
   }
 
   footer {
-    padding: 1.5rem 1.5rem 1.25rem;
+    padding: 1.5rem max(1.5rem, var(--safe-right)) 1.25rem max(1.5rem, var(--safe-left));
   }
 }
 
@@ -537,8 +557,8 @@ main {
      padding so the whole tool (dropzone, toolbar, pages) runs wider. All three move
      together since they share the card, so they stay aligned. */
   main {
-    padding-left: 1rem;
-    padding-right: 1rem;
+    padding-left: max(1rem, var(--safe-left) - var(--edge-left));
+    padding-right: max(1rem, var(--safe-right) - var(--edge-right));
   }
 
   .merge-tool {

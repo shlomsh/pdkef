@@ -200,6 +200,8 @@ Astro.csp?.insertScriptHash(cspSha256(savedFilesHintScript));
     --home-nav-height: calc(3.5rem + 0.5px);
     --home-footer-height: 0px;
     background: var(--color-bg);
+    /* The first screen and The O span the screen themselves; #home-information takes the camera's edge instead. */
+    padding-inline: 0;
   }
   #home-content { padding: 0; }
 </style>

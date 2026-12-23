@@ -159,7 +159,9 @@ and on focus; on touch the word is always there or the control is not an icon.
 - No hover-only affordance on touch. Per-item controls do not fit small cells (three 44px buttons
   cannot live on a 72px page cell; they overlapped the neighbours and hid each other). On the phone,
   tap an item to reveal that item's controls, or select it and act from one bar; either way the grid
-  never reflows when a mode changes.
+  never reflows when a mode changes. Where a tap already opens the item (a page in the grid, a saved file
+  on the home page), a press and hold shows its controls, and a tap elsewhere puts them away
+  (`src/shell/useLongPress.ts`, GRID-11, PDK-222).
 - No sticky bottom sheet (owner, 2026-10-20 for Sign and Redact as QUAL-27, extended to Merge in
   MERGE-24 on 2026-10-23). The bar sits at the top, sticky under the app bar, and carries a quiet
   Download (the plain button, never filled); the call to action is the completion row under the
