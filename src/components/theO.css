@@ -318,6 +318,8 @@
        and the rollout themselves. A narrow card flies its own route. */
     .o-flight { animation-name: o-fly, o-show; animation-timing-function: linear, step-start; }
     @container (aspect-ratio <= 1) { .o-flight { animation-name: o-fly-tall, o-show; } }
+    /* The moves measured in the stage's own lengths, let go for an instant after a resize (TheO.astro's script). */
+    .the-o[data-restart] :is(.o-ring, .o-flight, .o-cloud) { animation-name: none; }
     .o-runway { animation-name: o-runway; animation-timing-function: var(--ease-in-out); }
     .o-roll { animation-name: o-roll; animation-timing-function: var(--ease-in-out); }
     .o-face-plane { animation-name: o-hide; animation-timing-function: step-start; }
