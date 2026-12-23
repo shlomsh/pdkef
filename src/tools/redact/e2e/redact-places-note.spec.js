@@ -34,7 +34,7 @@ test.describe('the note about the same words elsewhere (PDK-227)', () => {
 
   test('Show me on the question under Download brings the words into view, whether the note was closed or left behind there (PDK-186)', async ({ page }) => {
     const { toolbar, note } = await coverFirst(page);
-    await note.getByRole('button', { name: 'Close' }).click();
+    await page.keyboard.press('Escape');
     const question = page.locator('[data-redact-save-ask]');
     const words = page.locator('[data-redact-place-mark]');
     // The second time the note is still open at those words, and the person has scrolled away from it.

@@ -264,7 +264,8 @@ test.describe('Whiteout matches the page (RED-51)', () => {
     const whiteout = await drawRedaction(page, 'Whiteout', BOX_START, BOX_END);
     await selectRedaction(whiteout);
 
-    const bar = whiteout.locator('[data-editor-actions]');
+    // The box's words are on the next lines too, so its controls are in the menu about those (PDK-186).
+    const bar = page.locator('[data-redact-box-bar]');
     const auto = bar.locator('[data-whiteout-color-auto]');
     const eyedropper = bar.locator('[data-whiteout-color-eyedropper]');
     await expect(auto).toHaveAttribute('aria-pressed', 'true');

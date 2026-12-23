@@ -17,6 +17,17 @@ interface PlacesNoteInput extends WalkedPlaces {
   alone?: ReadonlySet<string>;
 }
 
+/** How the note is put away. With places waiting that leaves them as they are, so it says so; an x only once closing is all it can mean. */
+export type NoteEnding = { skips: string } | 'close' | null;
+
+export function noteEnding(walked: WalkedPlaces, { places: m }: RedactMessages): NoteEnding {
+  const waiting = waitingPlaces(walked);
+  if (waiting.length === 0) return 'close';
+  if (waiting.length > 1) return { skips: m.skipAll };
+  // At the last one Skip is there already.
+  return waiting[0]!.id === walked.walk.currentId ? null : { skips: m.skip };
+}
+
 /** What the note says and offers; null when there is nothing to say. */
 export function placesNoteView(input: PlacesNoteInput, messages: RedactMessages): PlacesNoteView | null {
   if (input.places.length < 2) return null;

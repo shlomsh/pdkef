@@ -70,7 +70,12 @@ export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: 
           </button>
         )))}
       </span>
-      <button type="button" className={styles.close} onClick={note.close} title={t.places.close} aria-label={t.places.close} data-places-close><X size={16} aria-hidden="true" /></button>
+      {note.ending === 'close' && (
+        <button type="button" className={styles.close} onClick={note.close} title={t.places.close} aria-label={t.places.close} data-places-close><X size={16} aria-hidden="true" /></button>
+      )}
+      {note.ending && note.ending !== 'close' && (
+        <button type="button" className={`${styles.action} ${styles.ending}`} onClick={note.close} title={t.places.skipRestTitle} data-places-close>{note.ending.skips}</button>
+      )}
     </div>
   );
   return dock ? createPortal(bar, dock) : bar;

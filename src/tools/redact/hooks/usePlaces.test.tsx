@@ -140,7 +140,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     it('is still there when the note was closed or left behind, and leads back to the next place', async () => {
       mount();
       await drawAndRead();
-      act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+      m.dispatch({ type: 'ESCAPED' });
       expect(note()).toBeNull();
       expect(left()?.count).toBe(2);
       act(() => left()!.show());
@@ -459,7 +459,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     await drawAndRead();
     press('show');
     press('cover');
-    act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+    m.dispatch({ type: 'ESCAPED' });
     expect(note()).toBeNull();
 
     m.dispatch({ type: 'BOX_SELECTED', id: boxes()[1]!.id });
@@ -490,7 +490,65 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     expect(boxes().map((box) => (box as { color?: string }).color)).toEqual(['#ffeecc', '#ffeecc', '#ffeecc']);
   });
 
-  it('closed, it stays closed at that box, whose controls stay; another covered place and Download bring it back', async () => {
+  it('Skip all leaves the other places as they are: the note goes, Download has nothing to ask, and the box has only its controls', async () => {
+    mount();
+    await drawAndRead();
+    const first = boxes()[0]!.id;
+    m.dispatch({ type: 'BOX_SELECTED', id: first });
+    const skipAll = note()!.querySelector<HTMLElement>('[data-places-close]')!;
+    expect(skipAll.textContent).toBe('Skip all');
+    expect(skipAll.title).toBe('Leave the rest as it is');
+    act(() => { skipAll.click(); });
+    expect(note()).toBeNull();
+    expect(boxes()).toHaveLength(1);
+    expect(m.editor().placesLeft.left).toBeNull();
+    m.dispatch({ type: 'SELECTION_CLEARED' });
+    m.dispatch({ type: 'BOX_SELECTED', id: first });
+    expect(note()).toBeNull();
+    expect(deleteButtons()).toHaveLength(1);
+    // The same words covered somewhere else are a new question.
+    draw('blackout', 1);
+    await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('Also on pages 2 and 3'); });
+  });
+
+  it('Skip all at a place with no box on it holds at the first box too', async () => {
+    mount();
+    await drawAndRead();
+    press('show');
+    act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+    expect(note()).toBeNull();
+    expect(deleteButtons()).toHaveLength(1);
+  });
+
+  it('Tab goes from the box to its controls in the menu, and Shift+Tab back', async () => {
+    mount();
+    await drawAndRead('whiteout');
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+    const box = m.root.querySelector<HTMLElement>('[data-redact-box-id]')!;
+    const tab = (shiftKey: boolean) => act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })); });
+    act(() => box.focus());
+    tab(false);
+    expect(document.activeElement).toBe(note()!.querySelector('[data-redact-box-bar] button'));
+    tab(true);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it('has an x only once nothing is waiting, and neither at the last place, where Skip is', async () => {
+    const end = () => note()!.querySelector<HTMLElement>('[data-places-close]');
+    mount();
+    await drawAndRead();
+    press('show');
+    expect(end()!.textContent).toBe('Skip all');
+    press('cover');
+    expect(actions()).toEqual(['cover', 'skip']);
+    expect(end()).toBeNull();
+    press('skip');
+    expect(words()).toBe('2 of 3 covered');
+    expect(end()!.getAttribute('aria-label')).toBe('Close');
+  });
+
+  it('closed, it stays closed at every box over those words, whose controls stay, until a new one is drawn', async () => {
     mount();
     await drawAndRead();
     press('coverAll');
@@ -504,9 +562,11 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     m.dispatch({ type: 'BOX_SELECTED', id: first!.id });
     expect(note()).toBeNull();
     m.dispatch({ type: 'BOX_SELECTED', id: second!.id });
-    expect(words()).toBe('All 3 covered');
-    // With the note open elsewhere, going back to that box closes it rather than bring it along.
-    m.dispatch({ type: 'BOX_SELECTED', id: first!.id });
+    expect(note()).toBeNull();
+    draw();
+    await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('All 3 covered'); });
+    // With the note open there, going back to another of those boxes closes it rather than bring it along.
+    m.dispatch({ type: 'BOX_SELECTED', id: second!.id });
     await vi.waitFor(async () => { await act(async () => {}); expect(note()).toBeNull(); });
   });
 

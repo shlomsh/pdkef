@@ -100,6 +100,9 @@
 
 .close:hover { background: var(--color-primary-soft); color: var(--color-text); }
 
+/* Where the x is once nothing is waiting. */
+.ending { grid-area: close; }
+
 /* In a narrow window the words get a line of their own over the buttons, at every step, so the note keeps its height. */
 @media (max-width: 480px) {
   .note {
@@ -130,7 +133,7 @@
 
 .docked .controls { margin-inline-start: 0; }
 .docked .actions { margin-block-start: 0.25rem; }
-.docked .head { padding-inline-start: 0.65rem; }
+.docked .head { min-block-size: 2.75rem; padding-inline-start: 0.65rem; }
 .docked .text { padding-inline-start: 0; }
 
 /* A 44px target for a finger (docs/ux-design-guidelines.md, 8). */

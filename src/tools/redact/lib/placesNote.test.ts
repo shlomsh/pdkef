@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { englishRedactMessages } from '../messages.ts';
-import { placesNoteView } from './placesNote.ts';
+import { noteEnding, placesNoteView } from './placesNote.ts';
 
 /** `own` sits on page index `ownPage`; the others are p1, p2... on the given page indexes. */
 const places = (others: number[], ownPage = 0) => [
@@ -177,6 +177,28 @@ describe('placesNoteView, going through them', () => {
     it('does not repeat that box on every page', () => {
       expect(view({ places: places([1, 2]), everyPage: true, coveredIds: new Set() })!.actions.map((a) => a.id)).toEqual(['show', 'coverAll']);
     });
+  });
+});
+
+describe('noteEnding', () => {
+  const ending = (others: number[], walk: Partial<PlacesNoteInput['walk']> = {}, covered: string[] = []) => noteEnding({
+    places: places(others), ownId: 'own', coveredIds: new Set(['own', ...covered]),
+    walk: { markId: 'mark', offering: true, currentId: null, skipped: [], checking: false, settled: false, ...walk },
+  }, englishRedactMessages);
+
+  it('says in words that the places still waiting are left as they are', () => {
+    expect(ending([1, 2])).toEqual({ skips: 'Skip all' });
+    expect(ending([1, 2, 3], { offering: false, currentId: 'p2' }, ['p1'])).toEqual({ skips: 'Skip all' });
+    expect(ending([1])).toEqual({ skips: 'Skip' });
+  });
+
+  it('is nothing at the last place waiting, where Skip is there already', () => {
+    expect(ending([1, 2], { offering: false, currentId: 'p2' }, ['p1'])).toBeNull();
+  });
+
+  it('is a plain close once nothing is waiting', () => {
+    expect(ending([1, 2], { offering: false, currentId: 'p2' }, ['p1', 'p2'])).toBe('close');
+    expect(ending([1, 2], { offering: false, currentId: 'p2', skipped: ['p2'] }, ['p1'])).toBe('close');
   });
 });
 

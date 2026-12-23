@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { overlaps } from '../lib/find/otherPlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
-import { placesNoteView, type PlacesAction, type PlacesNoteView } from '../lib/placesNote.ts';
+import { noteEnding, placesNoteView, type NoteEnding, type PlacesAction, type PlacesNoteView } from '../lib/placesNote.ts';
 import { isSettled, nextStop, waitingPlaces, type WalkedPlaces } from '../lib/placesWalk.ts';
 import type { PlaceLookup } from '../lib/placesLeft.ts';
 import { isCover, isStroke, type RedactElement } from '../lib/redactElements.ts';
@@ -27,6 +27,7 @@ export interface PlacesNoteState extends PlacesNoteView {
   arrives: boolean;
   /** New each time the note is asked for from outside it, so it travels there even if it did not move. */
   summons?: object;
+  ending: NoteEnding;
   close: () => void;
   run: (action: PlacesAction) => void;
 }
@@ -91,9 +92,8 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
   const here = walk?.currentId ?? found?.ownId;
   const place = found?.places.find(({ id }) => id === here);
   const selected = elements.find((el) => el.id === state.selection.selectedBoxId);
-  const isHere = (box: RedactElement) => isCover(box) && (
-    (box === mark && here === found?.ownId) || (box.pageIndex === place?.pageIndex && place.boxes.some((part) => overlaps(part, box)))
-  );
+  const isOver = (box: RedactElement, at: FindMatch | undefined) => isCover(box) && box.pageIndex === at?.pageIndex && at.boxes.some((part) => overlaps(part, box));
+  const isHere = (box: RedactElement) => isOver(box, place) || (box === mark && isCover(box) && here === found?.ownId);
   // Find is the other way to do the same thing; with it open there is one list of matches, not two. The box can also have
   // been moved off its words, or be over words that are nowhere else.
   const over = walk !== null && (find.open || !mark || (!reading && !found));
@@ -122,10 +122,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
   if (!view || !walked || !found || !mark || !place || !here) return null;
 
   const reach = (id: string, more: { skipped?: string; checking?: boolean } = {}) => dispatch({ type: 'PLACE_REACHED', id, ...more });
-  const coverWaiting = () => {
-    const waiting = new Set(waitingPlaces(walked).map(({ id }) => id));
-    found.apply(found.places.filter(({ id }) => waiting.has(id)));
-  };
+  const waitingIds = waitingPlaces(walked).map(({ id }) => id);
 
   const run = (action: PlacesAction) => {
     switch (action) {
@@ -142,7 +139,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
         const onward = walked.walk.checking ? null : nextStop(walked, here);
         return onward ? reach(onward) : undefined;
       }
-      case 'coverAll': coverWaiting(); return reach(here);
+      case 'coverAll': found.apply(found.places.filter(({ id }) => waitingIds.includes(id))); return reach(here);
       case 'repeat': editing.repeatOnEveryPage(mark.id); return reach(here);
       case 'back': return reach(found.ownId, { checking: true });
       case 'undo': return editing.undoLast();
@@ -158,8 +155,13 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
     stop: here === found.ownId ? mark.id : here,
     arrives: walk?.currentId == null,
     summons: walk?.summons,
-    // Only the note goes: a selected box keeps its controls, and does not bring the note back.
-    close: () => dispatch({ type: 'PLACES_CLOSED', at: elements.filter(isHere).map(({ id }) => id) }),
+    ending: noteEnding(walked, t),
+    // The places still waiting are let go, so Download does not ask about them. No box over these words brings the note
+    // back; a selected one keeps its controls.
+    close: () => {
+      if (waitingIds.length > 0) dispatch({ type: 'PLACES_LET_GO', ids: waitingIds });
+      dispatch({ type: 'PLACES_CLOSED', at: elements.filter((el) => el === mark || found.places.some((one) => isOver(el, one))).map(({ id }) => id) });
+    },
     run,
   };
 }

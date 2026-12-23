@@ -328,6 +328,9 @@ interface PlacesMessages {
   /** Where deleting takes out more than the phrase: the longer line it is in. */
   positionInLine: string;
   skip: string;
+  /** Lets go of every place still waiting; its tooltip under it. */
+  skipAll: string;
+  skipRestTitle: string;
   next: string;
   undo: string;
   covered: PlacesDoneMessages;
@@ -445,6 +448,8 @@ export const englishRedactMessages: RedactMessages = {
     positionSkipped: '{n} of {total}, skipped',
     positionInLine: '{n} of {total}, takes the whole line',
     skip: 'Skip',
+    skipAll: 'Skip all',
+    skipRestTitle: 'Leave the rest as it is',
     next: 'Next',
     undo: 'Undo',
     covered: { position: '{n} of {total}, covered', both: 'Both covered', all: 'All {total} covered', some: '{n} of {total} covered' },

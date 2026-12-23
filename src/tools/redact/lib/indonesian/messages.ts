@@ -40,6 +40,8 @@ export const indonesianRedactMessages: RedactMessages = {
     positionSkipped: '{n} dari {total}, dilewati',
     positionInLine: '{n} dari {total}, seluruh baris ikut terhapus',
     skip: 'Lewati',
+    skipAll: 'Lewati semua',
+    skipRestTitle: 'Biarkan sisanya apa adanya',
     next: 'Berikutnya',
     undo: 'Urungkan',
     covered: { position: '{n} dari {total}, sudah ditutup', both: 'Keduanya sudah ditutup', all: 'Semua {total} sudah ditutup', some: '{n} dari {total} sudah ditutup' },

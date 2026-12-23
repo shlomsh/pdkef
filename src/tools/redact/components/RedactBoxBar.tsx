@@ -41,6 +41,20 @@ export default function RedactBoxBar({ boxRef, children }: {
       box.style.scrollMarginBottom = '';
     }
   }, []);
+  // The bar is drawn elsewhere in the page: Tab goes from the box to its controls, and back, as if they were in it.
+  useEffect(() => {
+    const [box, first] = [boxRef.current, barRef.current?.querySelector<HTMLElement>('button, input')];
+    if (!box || !first) return;
+    const step = (from: HTMLElement, to: HTMLElement, back: boolean) => (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || e.shiftKey !== back || e.target !== from) return;
+      e.preventDefault();
+      to.focus();
+    };
+    const [onBox, onFirst] = [step(box, first, false), step(first, box, true)];
+    box.addEventListener('keydown', onBox);
+    first.addEventListener('keydown', onFirst);
+    return () => { box.removeEventListener('keydown', onBox); first.removeEventListener('keydown', onFirst); };
+  }, [slot]);
   return createPortal(
     <div
       ref={barRef}
