@@ -163,7 +163,11 @@ const UI_BUNDLES = new Set(['widgets', 'islands-tools', 'home-tools']);
 const UI_LIBRARIES = /node_modules[\\/](?:preact[\\/](?:dist|src|jsx-runtime|hooks)|@preact)[\\/]/;
 const UI_DRAFT_HASH = /[\\/]src[\\/]lib[\\/]drafts[\\/]sha256\.ts$/;
 const UI_NO_SIGNALS = /[\\/]scripts[\\/]noSignals\.js$/;
-const inUi = (id, ctx) => UI_LIBRARIES.test(id) || UI_DRAFT_HASH.test(id) || UI_NO_SIGNALS.test(id) || (UI_BUNDLES.has(bundleOf(id, ctx)) && isReachedStatically(id, ctx));
+// PDK-37: the two small modules the Drive panel shares with the tools (the Save to Drive contract and the download
+// blob). As tools-common they made /drive/ download all of that file, so they ride in `ui`, which both already load.
+// check-lazy-modules.js fails if /drive/ loads tools-common again.
+const UI_DRIVE_SHARED = /[\\/]src[\\/]lib[\\/](?:handoff[\\/]driveSaveLink|output[\\/]downloadableBlob)\.ts$/;
+const inUi = (id, ctx) => UI_LIBRARIES.test(id) || UI_DRAFT_HASH.test(id) || UI_NO_SIGNALS.test(id) || UI_DRIVE_SHARED.test(id) || (UI_BUNDLES.has(bundleOf(id, ctx)) && isReachedStatically(id, ctx));
 
 // PDK-37: the island renderer's lazy `import('@preact/signals')` put 2.5 KB brotli of a library no island uses
 // into `ui`, which every island page loads. The client build resolves it to an empty module, folded into `ui` so

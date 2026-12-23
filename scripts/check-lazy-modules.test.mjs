@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { homeBundleErrors, homePagesOf, SIGNALS_MARK, signalsErrors } from './check-lazy-modules.js';
+import { driveBundleErrors, homeBundleErrors, homePagesOf, SIGNALS_MARK, signalsErrors } from './check-lazy-modules.js';
 
 const MARK = '<main id="home-content"></main>';
 const page = (script, body = '') => `<html><body>${body}<script type="module" src="${script}"></script></body></html>`;
@@ -71,5 +71,29 @@ describe('signalsErrors (PDK-37: no island is passed a signal, so @preact/signal
   it('looks for a mark the installed library really carries', () => {
     const entry = createRequire(import.meta.url).resolve('@preact/signals-core');
     expect(fs.readFileSync(entry, 'utf8')).toContain(SIGNALS_MARK);
+  });
+});
+
+describe('driveBundleErrors (PDK-37: /drive/ downloads no tool code on first paint)', () => {
+  const view = (driveImports) => {
+    const files = new Map([
+      ['drive/index.html', page('/site/DriveOpen.js')],
+      ['site/DriveOpen.js', driveImports],
+      ['shared/ui.js', ''],
+      ['shared/tools-common.js', ''],
+    ]);
+    return { files, paths: [...files.keys()] };
+  };
+
+  it('passes when the Drive panel imports only the UI glue', () => {
+    expect(driveBundleErrors(view('import"../shared/ui.js";'))).toEqual([]);
+  });
+
+  it('fails when it statically imports the tools\' shared file', () => {
+    expect(driveBundleErrors(view('import{a}from"../shared/tools-common.js";')).join()).toContain('tools-common.js');
+  });
+
+  it('fails when there is no /drive/ page to look at', () => {
+    expect(driveBundleErrors({ files: new Map(), paths: [] }).join()).toMatch(/drive\/index\.html is missing/);
   });
 });
