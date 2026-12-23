@@ -315,7 +315,9 @@ test.describe('Whiteout matches the page (RED-51)', () => {
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('toolbar', { name: 'PDF redaction' }).getByRole('button', { name: 'Download', exact: true }).click(),
+      // The covered line's words are on the next two lines too, so Download asks first (PDK-186).
+      page.getByRole('toolbar', { name: 'PDF redaction' }).getByRole('button', { name: 'Download', exact: true }).click()
+        .then(() => page.getByRole('button', { name: 'Download anyway' }).click()),
     ]);
     const savedPath = await download.path();
     if (!savedPath) throw new Error('Playwright did not retain the downloaded PDF');

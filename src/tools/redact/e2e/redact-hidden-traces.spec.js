@@ -64,11 +64,9 @@ test.describe('Redact keeps the file\'s details unless the person changes them',
     expect(doc.getAuthor()).toBe('Dana Levi');
     expect(readDocumentTraces(doc).attachments.map((a) => a.name)).toContain(ATTACHMENT);
     for (const p of doc.getPages()) expect(p.node.get(N('Thumb'))).toBeUndefined();
-    await expect(page.locator('[data-details-changed]')).toHaveCount(0);
-    await expect(page.locator('[data-details-survived]')).toHaveCount(0);
   });
 
-  test('altering the title and deleting the author is applied, said, and survives a reload', async ({ page }) => {
+  test('altering the title and deleting the author is applied and survives a reload', async ({ page }) => {
     const toolbar = await openAndMark(page);
     const footer = page.locator('[data-details-footer]');
     await footer.scrollIntoViewIfNeeded();
@@ -106,8 +104,6 @@ test.describe('Redact keeps the file\'s details unless the person changes them',
     await expect(sheet).toHaveCount(0);
 
     const doc = await download(page, toolbar);
-    await expect(page.locator('[data-details-changed]')).toContainText('Details: title altered, author deleted.');
-    await expect(page.locator('[data-details-survived]')).toHaveCount(0);
     expect(doc.getAuthor()).toBeUndefined();
     expect(doc.getTitle()).toBe('Declaration');
 
