@@ -406,11 +406,19 @@ describe('PinnedNotes: a column slides in while someone looks (PDK-223)', () => 
     at('touchmove', 200 + by[0], 300 + by[1]);
     at('touchend', 200, 300);
   };
-  const wheel = (on: Element, deltaX: number, deltaY: number) => on.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaX, deltaY }));
+  const wheel = (on: Element, deltaX: number, deltaY: number, shiftKey = false) => on.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaX, deltaY, shiftKey }));
+  // A trackpad sends a gentle swipe as many small steps.
+  const steps = (on: Element, deltaX: number, deltaY: number) => { for (let i = 0; i < 8; i++) wheel(on, deltaX, deltaY); };
 
   it('ends for good once the person moves the notes, even out and back or while a column is on its way', () => {
     const press = () => act(() => container!.querySelector<HTMLButtonElement>('button[aria-label="Next notes"]')!.click());
-    const theirs: ((list: Element) => void)[] = [press, (list) => swipe(list.children[2]!, [-60, 12]), (list) => wheel(list.children[2]!, 40, 6)];
+    const theirs: ((list: Element) => void)[] = [
+      press,
+      (list) => swipe(list.children[2]!, [-60, 12]),
+      (list) => wheel(list.children[2]!, 40, 6),
+      (list) => steps(list.children[2]!, 3, 1),
+      (list) => wheel(list.children[2]!, 0, 100, true),
+    ];
     for (const move of theirs) {
       const { list, goals, rest } = watched();
       // The second look sends the strip on; no scroll event has said that it arrived.
@@ -428,7 +436,8 @@ describe('PinnedNotes: a column slides in while someone looks (PDK-223)', () => 
   it('goes on when the page is scrolled past with a finger or a wheel on the notes', () => {
     const { list, goals, rest } = watched();
     swipe(list.children[2]!, [9, -140]);
-    wheel(list.children[2]!, 2, 90);
+    steps(list.children[2]!, 2, 12);
+    steps(list.children[2]!, -2, -12);
     rest(2);
     expect(goals).toEqual([234]);
   });

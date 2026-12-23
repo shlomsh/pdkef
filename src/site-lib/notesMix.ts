@@ -2,7 +2,8 @@
 import { IN_VIEW } from './notesStrip.js';
 import type { PinnedNote } from './pinnedNote.js';
 
-/** Of the first screen's nine, how many carry words. Later screens share out the words that are left. */
+/** Of the first screen's nine, how many carry words while there are votes from other countries to lie among them.
+ *  Later screens share out the words that are left. */
 const WORDS_FIRST = 6;
 /** The order a screen's nine places, column by column, are given to words: any run of these lies scattered. */
 const WORD_PLACES = [0, 4, 8, 2, 3, 7, 1, 5, 6];
@@ -24,8 +25,8 @@ function takeNext(from: PinnedNote[], screen: readonly PinnedNote[]): PinnedNote
 
 /**
  * At most `most` notes, a screen of nine at a time: each screen shows as many countries and tools as it can, with
- * the notes in words spread along the whole strip and lying among the votes, up to six of them on the first screen.
- * A note in words is never left out for a vote.
+ * the notes in words spread along the whole strip and lying among the votes. Words stand in for votes that would
+ * only repeat a country, and a note in words is never left out for a vote.
  */
 export function mixNotes(notes: readonly PinnedNote[], most: number): readonly PinnedNote[] {
   const words = notes.filter((n) => n.comment).sort(newestFirst).slice(0, most);

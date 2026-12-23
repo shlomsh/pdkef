@@ -228,12 +228,19 @@ function useSlideOnward(list: { current: HTMLUListElement | null }, slideOn: (el
     // In sight and left alone at the last look too, so the notes never move the moment they are reached.
     let watched = false;
     let finger: { x: number; y: number } | null = null;
+    // Added up from one look to the next: a trackpad sends a gentle swipe as many small steps.
+    let wheeled = { x: 0, y: 0 };
     const { signal } = (over.current = new AbortController());
     const on = <K extends keyof HTMLElementEventMap>(type: K, does: (e: HTMLElementEventMap[K]) => void) =>
       board.addEventListener(type, does, { passive: true, signal });
     // Safari sends a move of nothing when the notes slide under a pointer that lies still.
     on('pointermove', (e) => { if (e.movementX !== 0 || e.movementY !== 0) watched = false; });
-    on('wheel', (e) => { if (sideways(e.deltaX, e.deltaY)) end(); });
+    on('wheel', (e) => {
+      // Shift turns a mouse's wheel sideways; some systems still report it as up and down.
+      wheeled.x += e.shiftKey ? e.deltaX || e.deltaY : e.deltaX;
+      wheeled.y += e.shiftKey ? 0 : e.deltaY;
+      if (sideways(wheeled.x, wheeled.y)) end();
+    });
     const at = (e: TouchEvent) => ({ x: e.changedTouches[0]!.clientX, y: e.changedTouches[0]!.clientY });
     on('touchstart', (e) => { finger = at(e); });
     on('touchmove', (e) => {
@@ -248,6 +255,7 @@ function useSlideOnward(list: { current: HTMLUListElement | null }, slideOn: (el
       const free = !finger && !document.hidden && inSight(el) && !board.contains(document.activeElement) && !el.querySelector('[aria-expanded="true"]');
       if (free && watched) slideOn(el);
       watched = free;
+      wheeled = { x: 0, y: 0 };
     }, REST_MS);
     signal.addEventListener('abort', () => clearInterval(timer));
     return end;
