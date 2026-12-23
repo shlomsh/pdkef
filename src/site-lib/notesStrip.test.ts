@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openPlace, stripEnds, stripStep } from './notesStrip';
+import { openPlace, stripAim, stripEnds, stripStep } from './notesStrip';
 
 describe('stripEnds', () => {
   it('knows both ends from a scroll position that runs negative right to left', () => {
@@ -40,5 +40,15 @@ describe('stripStep', () => {
   it('moves at least one column, and by the width in view where there are no columns to measure', () => {
     expect(stripStep(0, 150, 221, 1)).toBe(221);
     expect(stripStep(0, 678, 0, 1)).toBe(678);
+  });
+});
+
+describe('stripAim', () => {
+  const strip = { width: 678, pitch: 221, max: 1292 };
+  it('is where a press heads, held inside the strip, so a second press can step from it', () => {
+    expect(stripAim(0, strip, 1)).toBe(663);
+    expect(stripAim(663, strip, 1)).toBe(1292);
+    expect(stripAim(1292, strip, 1)).toBe(1292);
+    expect(stripAim(0, strip, -1)).toBe(0);
   });
 });

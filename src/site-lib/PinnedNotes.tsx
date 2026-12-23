@@ -7,7 +7,7 @@ import { toolLabel } from '#lib/app/toolIds.ts';
 import { noteDay } from '#lib/text/noteDay.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import type { PinnedNote } from './pinnedNote';
-import { openPlace, stripEnds, stripStep } from './notesStrip';
+import { openPlace, stripAim, stripEnds } from './notesStrip';
 import styles from './PinnedNotes.module.css';
 
 const STAR_PATH = 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.6l6.1-.8z';
@@ -162,6 +162,34 @@ function useStripEnds(list: { current: HTMLUListElement | null }) {
   return { ends, measure };
 }
 
+/** Where the last scroll we asked for is heading, as a distance from the start, until the strip arrives or the
+ *  person moves it: a second press steps from there, not from a position read in mid-flight. */
+function useStripAim(list: { current: HTMLUListElement | null }) {
+  const aim = useRef<number | null>(null);
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const forget = () => { aim.current = null; };
+    const theirs = ['wheel', 'touchstart', 'focus'];
+    for (const type of theirs) el.addEventListener(type, forget, { capture: true, passive: true });
+    window.addEventListener('resize', forget);
+    return () => {
+      for (const type of theirs) el.removeEventListener(type, forget, { capture: true });
+      window.removeEventListener('resize', forget);
+    };
+  }, []);
+  const gone = (el: Element) => aim.current ?? Math.abs(el.scrollLeft);
+  const headFor = (el: Element, to: number) => {
+    aim.current = Math.min(el.scrollWidth - el.clientWidth, Math.max(0, to));
+    el.scrollTo({ left: inlineSign(el) * aim.current });
+  };
+  const arrive = () => {
+    const el = list.current;
+    if (el && aim.current !== null && Math.abs(Math.abs(el.scrollLeft) - aim.current) < 2) aim.current = null;
+  };
+  return { gone, headFor, arrive };
+}
+
 /** The strip's room around the papers, and a column with its gap. */
 function stripSize(list: HTMLUListElement, column: HTMLElement) {
   const css = getComputedStyle(list);
@@ -169,11 +197,11 @@ function stripSize(list: HTMLUListElement, column: HTMLElement) {
   return { left: parseFloat(css.paddingLeft) || 0, right: parseFloat(css.paddingRight) || 0, gap, pitch: column.offsetWidth + gap };
 }
 
-/** How far to scroll to show all of a note about to open, and the side it will sit on. Layout positions
- *  (`offsetLeft`), so a paper's tilt or drop-in does not count as being out of view. */
-function placeOpening(list: HTMLUListElement, note: HTMLElement) {
+/** How far to scroll to show all of a note, and the side it will sit on, with the strip at `at`. Layout
+ *  positions (`offsetLeft`), so a paper's tilt or drop-in does not count as being out of view. */
+function placeOpening(list: HTMLUListElement, note: HTMLElement, at: number) {
   const size = stripSize(list, note);
-  const left = note.offsetLeft - list.offsetLeft - list.scrollLeft;
+  const left = note.offsetLeft - list.offsetLeft - at;
   return openPlace(
     { left, right: left + note.offsetWidth },
     { left: size.left, right: list.clientWidth - size.right, pitch: size.pitch },
@@ -185,6 +213,7 @@ function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en',
   const [side, setSide] = useState<Side>('center');
   const list = useRef<HTMLUListElement>(null);
   const { ends, measure } = useStripEnds(list);
+  const { gone, headFor, arrive } = useStripAim(list);
   // One note open at a time; Escape or a press anywhere off it puts it back.
   useEffect(() => {
     if (openAt < 0) return;
@@ -201,23 +230,29 @@ function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en',
       document.removeEventListener('pointerdown', onPress);
     };
   }, [openAt]);
+  // Scrolls all of a note into view by whole columns, and says which side of the view it is then on.
+  const bringIn = (el: HTMLUListElement, note: HTMLElement) => {
+    const sign = inlineSign(el);
+    const from = gone(el);
+    const place = placeOpening(el, note, sign * from);
+    if (place.shift) headFor(el, from + sign * place.shift);
+    return place.side;
+  };
   const toggle = (i: number) => {
     const el = list.current;
     const note = el?.children[i] as HTMLElement | undefined;
     if (openAt === i || !el || !note) return setOpenAt(-1);
-    const place = placeOpening(el, note);
-    if (place.shift) el.scrollBy({ left: place.shift });
-    setSide(place.side);
+    setSide(bringIn(el, note));
     setOpenAt(i);
   };
   const move = (onward: 1 | -1) => {
     const el = list.current;
     if (!el) return;
-    const sign = inlineSign(el);
     // The first two papers are a full column wide (every fourth is narrower); one of them is always closed,
     // and an open long note is two columns wide.
     const { left, right, gap, pitch } = stripSize(el, el.children[openAt === 0 ? 1 : 0] as HTMLElement);
-    el.scrollBy({ left: sign * stripStep(sign * el.scrollLeft, el.clientWidth - left - right + gap, pitch, onward) });
+    const strip = { width: el.clientWidth - left - right + gap, pitch, max: el.scrollWidth - el.clientWidth };
+    headFor(el, stripAim(gone(el), strip, onward));
   };
   if (notes.length === 0) return null;
   return (
@@ -228,7 +263,7 @@ function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en',
         <Arrow label={next} forward disabled={ends.end} onClick={() => move(1)} />
       </div>
     )}
-    <ul ref={list} class={openAt < 0 ? styles.list : `${styles.list} ${styles.lifted}`} onScroll={measure}>
+    <ul ref={list} class={openAt < 0 ? styles.list : `${styles.list} ${styles.lifted}`} onScroll={() => { measure(); arrive(); }}>
       {notes.map((n, i) => (
         <Note
           key={i}

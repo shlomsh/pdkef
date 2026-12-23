@@ -147,6 +147,25 @@ describe('PinnedNotes: going through the notes', () => {
     act(() => { list.dispatchEvent(new Event('scroll')); });
   };
 
+  /** A strip that records where each scroll heads and stays put until `at` moves it, as one still moving does. */
+  const strip = (list: HTMLElement, sign = 1) => {
+    let left = 0;
+    const goals: number[] = [];
+    list.style.padding = '0';
+    list.style.columnGap = '20px';
+    Object.defineProperties(list, {
+      clientWidth: { configurable: true, value: 700 },
+      scrollWidth: { configurable: true, value: 2100 },
+      scrollLeft: { configurable: true, get: () => left },
+    });
+    Object.defineProperty(list.children[0]!, 'offsetWidth', { configurable: true, value: 214 });
+    list.scrollTo = vi.fn((to?: ScrollToOptions | number) => { goals.push((to as ScrollToOptions).left!); }) as typeof list.scrollTo;
+    list.scrollBy = vi.fn((by?: ScrollToOptions | number) => { goals.push(left + (by as ScrollToOptions).left!); }) as typeof list.scrollBy;
+    const at = (gone: number) => { left = sign * gone; act(() => { list.dispatchEvent(new Event('scroll')); }); };
+    at(0);
+    return { goals, at };
+  };
+
   it('has no arrows when nine notes or fewer are all there is', () => {
     mount(many(9));
     expect(button('Next notes')).toBeNull();
@@ -195,18 +214,18 @@ describe('PinnedNotes: going through the notes', () => {
     const list = container!.querySelector('ul')!;
     list.style.columnGap = '20px';
     list.style.padding = '0';
-    list.scrollBy = vi.fn();
-    Object.defineProperties(list, { clientWidth: { value: 680 }, offsetLeft: { value: 40 }, scrollLeft: { value: 0 } });
+    list.scrollTo = vi.fn();
+    Object.defineProperties(list, { scrollWidth: { value: 2100 }, clientWidth: { value: 680 }, offsetLeft: { value: 40 }, scrollLeft: { value: 0 } });
     const [first, peeking] = [list.children[0] as HTMLElement, list.children[9] as HTMLElement];
     Object.defineProperties(first, { offsetLeft: { value: 40 }, offsetWidth: { value: 200 } });
     Object.defineProperties(peeking, { offsetLeft: { value: 700 }, offsetWidth: { value: 200 } });
     // A paper mid-drop is drawn past its column; that must not read as out of view.
     first.getBoundingClientRect = () => ({ left: -30, right: 190, width: 220 }) as DOMRect;
     act(() => first.querySelector('button')!.click());
-    expect(list.scrollBy).not.toHaveBeenCalled();
+    expect(list.scrollTo).not.toHaveBeenCalled();
     expect(first.getAttribute('data-side')).toBe('left');
     act(() => peeking.querySelector('button')!.click());
-    expect(list.scrollBy).toHaveBeenCalledWith({ left: 220 });
+    expect(list.scrollTo).toHaveBeenCalledWith({ left: 220 });
     expect(peeking.getAttribute('data-side')).toBe('right');
     expect(first.hasAttribute('data-side')).toBe(false);
   });
@@ -214,16 +233,13 @@ describe('PinnedNotes: going through the notes', () => {
   it('moves by columns measured on a closed note, not on a long one open two columns wide', () => {
     mount(Array.from({ length: 27 }, (_, i) => note('redact', i ? `n${i}` : 'a long story '.repeat(30))));
     const list = container!.querySelector('ul')!;
-    list.style.padding = '0';
-    list.style.columnGap = '20px';
-    list.scrollBy = vi.fn();
-    Object.defineProperty(list.children[0]!, 'offsetWidth', { value: 448 });
+    const { goals } = strip(list);
+    Object.defineProperty(list.children[0]!, 'offsetWidth', { configurable: true, value: 448 });
     Object.defineProperty(list.children[1]!, 'offsetWidth', { value: 214 });
-    size(list, 0);
     // A keyboard opens it and presses Next: no pointer press outside, so the note stays open.
     act(() => list.querySelector('button')!.click());
     act(() => button('Next notes')!.click());
-    expect(vi.mocked(list.scrollBy).mock.calls).toEqual([[{ left: 702 }]]);
+    expect(goals).toEqual([702]);
   });
 
   it('moves by the width in view, toward the end of the line in either direction', () => {
@@ -231,15 +247,49 @@ describe('PinnedNotes: going through the notes', () => {
       mount(many(27));
       const list = container!.querySelector('ul')!;
       list.style.direction = dir;
-      list.style.padding = '0';
-      list.style.columnGap = '20px';
-      Object.defineProperty(list.children[0]!, 'offsetWidth', { value: 214 });
-      list.scrollBy = vi.fn();
-      size(list, sign * 700);
+      const { goals, at } = strip(list, sign);
+      at(700);
       act(() => button('Next notes')!.click());
+      at(1400);
       act(() => button('Previous notes')!.click());
-      // Three 234px columns fit the 700 in view: from 700, on to 1404 (six), back to 0.
-      expect(vi.mocked(list.scrollBy).mock.calls).toEqual([[{ left: sign * 704 }], [{ left: sign * -700 }]]);
+      // Three 234px columns fit the 700 in view: from 700 on six columns, held at the end, and three back.
+      expect(goals).toEqual([sign * 1400, sign * 702]);
+      act(() => render(null, container!));
+      container!.remove();
+    }
+  });
+
+  it('steps a second press from where the first is heading, while the strip is still moving', () => {
+    for (const [dir, sign] of [['ltr', 1], ['rtl', -1]] as const) {
+      mount(many(27));
+      const list = container!.querySelector('ul')!;
+      list.style.direction = dir;
+      const { goals, at } = strip(list, sign);
+      act(() => button('Next notes')!.click());
+      at(40);
+      act(() => button('Next notes')!.click());
+      expect(goals).toEqual([sign * 702, sign * 1400]);
+      act(() => render(null, container!));
+      container!.remove();
+    }
+  });
+
+  it('forgets where it was heading once it arrives, or the person moves the strip themselves', () => {
+    const moves: [string, (list: HTMLElement, at: (gone: number) => void) => void][] = [
+      ['arrival', (_, at) => at(702)],
+      ['wheel', (list) => list.dispatchEvent(new Event('wheel'))],
+      ['touch', (list) => list.dispatchEvent(new Event('touchstart'))],
+      ['focus', (list) => list.querySelector('button')!.dispatchEvent(new FocusEvent('focus'))],
+    ];
+    for (const [name, moved] of moves) {
+      mount(many(27));
+      const list = container!.querySelector('ul')!;
+      const { goals, at } = strip(list);
+      act(() => button('Next notes')!.click());
+      act(() => moved(list, at));
+      at(234);
+      act(() => button('Next notes')!.click());
+      expect([name, goals.at(-1)]).toEqual([name, 936]);
       act(() => render(null, container!));
       container!.remove();
     }

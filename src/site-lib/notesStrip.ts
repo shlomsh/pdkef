@@ -16,6 +16,11 @@ export function stripStep(gone: number, width: number, pitch: number, onward: 1 
   return Math.max(0, Math.round(gone / pitch) + onward * columns) * pitch - gone;
 }
 
+/** Where an arrow press heads, from where the strip stands or is already heading: never past either end. */
+export function stripAim(from: number, strip: { width: number; pitch: number; max: number }, onward: 1 | -1): number {
+  return Math.min(strip.max, Math.max(0, from + stripStep(from, strip.width, strip.pitch, onward)));
+}
+
 /** A tilted paper reaches a few pixels past its column; that is not a note out of view. */
 const TILT = 8;
 
