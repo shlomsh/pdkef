@@ -2,14 +2,14 @@ import type { PlanEntry } from '#lib/pages/pagePlan.ts';
 import { includedPageNumbers, rotationsOf } from '#lib/pages/pagePlan.ts';
 import type { Built } from '#lib/output/usePreparedOutput.ts';
 import { zipParts } from '#lib/output/zipParts.ts';
-import { splitPdf } from './split.js';
+import { outputBaseName, outputFileName, splitPdf } from './split.js';
 
 export type SplitMode = 'combined' | 'separate';
 
 /** What Download saves in One PDF per page: the zip, or the PDF itself when one page is kept. */
-export function separateFileName(baseName: string, plan: PlanEntry[]): string {
+export function separateFileName(sourceName: string, plan: PlanEntry[]): string {
   const pages = includedPageNumbers(plan);
-  return pages.length === 1 ? `${baseName}-page-${pages[0]}.pdf` : `${baseName}.zip`;
+  return pages.length === 1 ? outputFileName(sourceName, 'separate', pages[0]) : `${outputBaseName(sourceName)}.zip`;
 }
 
 /** What the prepared output holds for a plan: one PDF (combined, or a lone page), or a zip of one per page (separate). */

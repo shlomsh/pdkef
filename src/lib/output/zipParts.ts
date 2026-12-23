@@ -5,6 +5,7 @@ import { throwIfAborted } from './abort.js';
    they are, since images and PDFs are already compressed. Written here because the one zip library in the tree sits
    inside pdf-lib's chunk, which nothing may load before a file is opened. */
 
+const UINT16_MAX = 0xffff;
 const UINT32_MAX = 0xffffffff;
 const UTF8_NAMES = 0x0800;
 const ZIP_VERSION = 20;
@@ -60,7 +61,7 @@ export async function zipParts(parts: { blob: Blob; filename: string }[], signal
     offset += header.length + name.length + blob.size;
   }
   throwIfAborted(signal);
-  if (offset > UINT32_MAX) throw new Error('The files are too large for one zip.');
+  if (offset > UINT32_MAX || parts.length > UINT16_MAX) throw new Error('The files are too large for one zip.');
   const directorySize = directory.reduce((total, bytes) => total + bytes.length, 0);
   const end = record([4, 0x06054b50], [2, 0], [2, 0], [2, parts.length], [2, parts.length], [4, directorySize], [4, offset], [2, 0]);
   return new Blob([...files, ...directory, end], { type: 'application/zip' });

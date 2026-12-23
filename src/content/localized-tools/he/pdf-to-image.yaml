@@ -16,8 +16,8 @@ reviewNotes: >-
   2026-10-22: Shlomi's read-through; no changes.
   2026-10-25: pages FAQ follows the page grid; Shlomi approved it.
   2026-12-01: SEO-64 accuracy fixes; Shlomi read them in context, no changes.
-# 2026-12-23: several images now download as one zip (about lead and one FAQ answer); awaiting Shlomi.
-sourceHash: 'fnv1a64:91ffccea8310207c'
+# 2026-12-23: several images now download as one zip (about lead, the Download step and one FAQ answer); awaiting Shlomi.
+sourceHash: 'fnv1a64:53913c380b7afc74'
 seoTitle: 'המרת PDF לתמונה בחינם - JPG או PNG בלי סימן מים | PDkef'
 seoDescription: >-
   המירו עמודי PDF לתמונות JPG או PNG בחינם ובלי סימן מים. ההמרה רצה בדפדפן,
@@ -45,7 +45,7 @@ steps:
   - title: 'בחרו פורמט ואיכות'
     text: 'בחרו PNG או JPG, ורמת איכות מ"רגילה" ועד "מקסימלית".'
   - title: 'הורידו'
-    text: 'הורידו קובץ אחד לכל עמוד או תמונה אחת ארוכה. PDF קצר מוכן ברגע שמפסיקים לכוונן, וארוך נוצר כשלוחצים להוריד.'
+    text: 'הורידו קובץ zip אחד עם תמונה לכל עמוד, או תמונה אחת ארוכה. PDF קצר מוכן ברגע שמפסיקים לכוונן, וארוך נוצר כשלוחצים להוריד.'
 faq:
   - question: 'האם PDkef באמת חינמי?'
     answer: >-

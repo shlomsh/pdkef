@@ -101,7 +101,7 @@ export default withIslandBoundary(function PdfSplitTool({
   const baseName = file ? outputBaseName(file.name) : '';
   const title = customName ?? extractedTitle(baseName);
   const combined = mode === 'combined';
-  const fileName = combined ? `${title}.pdf` : separateFileName(baseName, plan);
+  const fileName = combined ? `${title}.pdf` : separateFileName(file?.name ?? '', plan);
 
   // The output name is not in the key: renaming never rebuilds.
   const key = file && workingFile && loadStatus === 'idle' && !needsUnlock && outputCount > 0

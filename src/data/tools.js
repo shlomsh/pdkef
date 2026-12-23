@@ -398,7 +398,7 @@ export const tools = [
     steps: [
       { title: 'Add your PDF', text: 'Select or drag-and-drop the file you want to convert.' },
       { title: 'Choose format and quality', text: 'Pick PNG or JPG, and a quality level from Standard to Maximum.' },
-      { title: 'Download', text: 'Download one file per page or one tall image. A short PDF is ready as soon as you stop adjusting; a long one is made when you tap Download.' },
+      { title: 'Download', text: 'Download one zip with an image for every page, or one tall image. A short PDF is ready as soon as you stop adjusting; a long one is made when you tap Download.' },
     ],
     faq: [
       { question: 'Is PDkef really free?', answer: 'Yes. PDkef is completely free, with no limits, no signup, and no watermark on your converted images.' },
@@ -485,13 +485,13 @@ export const tools = [
       { title: 'Open your PDF', text: 'Select the PDF file you want to split or drag-and-drop it into the tool.' },
       { title: 'Choose one file or one per page', text: 'One PDF, already selected, puts the pages you keep into a single file. One PDF per page saves each page as its own PDF, together in one zip.' },
       { title: 'Select pages', text: 'Type page numbers and ranges (e.g., 1-3, 5, 8-), or skip the pages you do not want with the eye button on each page. Include all, Skip all and Invert work on the whole document, and Rotate turns any page the right way up.' },
-      { title: 'Download', text: 'Tap Download 1 PDF, or Download N PDFs for one file per page. The files are prepared while you choose, so they are ready when you are.' },
+      { title: 'Download', text: 'Tap Download 1 PDF, or Download N PDFs for one file per page, together in one zip. The files are prepared while you choose, so they are ready when you are.' },
     ],
     faq: [
       { question: 'Is the PDF split tool completely free to use?', answer: 'Yes. Like all tools on PDkef, the Split PDF tool is completely free with no limits, no signup required, and no watermarks added.' },
       { question: 'Are my PDF files uploaded to a server?', answer: 'No. Nothing is uploaded. The tool runs on your device, in your browser, and your files never leave it. There is no processing server. For offline use, install PDkef and let its required assets load while connected.' },
       { question: 'How do page ranges work?', answer: 'You can enter specific pages separated by commas (e.g., 1, 3, 5), closed ranges (e.g., 2-4), or open-ended ranges like "5-" (from page 5 to the end of the document).' },
-      { question: 'What is the difference between "One PDF" and "One PDF per page"?', answer: 'One PDF keeps the pages you picked together, in order, as a single new file. One PDF per page saves each picked page as its own file, one download per page. The preview shows which you have: one frame around the pages, or a frame around each page. Switch between them any time before you download.' },
+      { question: 'What is the difference between "One PDF" and "One PDF per page"?', answer: 'One PDF keeps the pages you picked together, in order, as a single new file. One PDF per page saves each picked page as its own file, together in one zip. The preview shows which you have: one frame around the pages, or a frame around each page. Switch between them any time before you download.' },
       { question: 'Is there a limit on file size or number of pages?', answer: "There is no artificial limit. The tool can handle any file size and page count, constrained only by your device's system memory." },
       { question: 'Can I pull a single chapter or receipt out of a large PDF?', answer: 'Yes. Type the page range for just the chapter, invoice, or receipt you need, and Split extracts exactly those pages into their own file.' },
       { question: 'Can I compress the pages I extracted?', answer: 'Yes. With One PDF chosen, the Compress button opens the extracted pages in Compress PDF on your device, with nothing to open again.' },

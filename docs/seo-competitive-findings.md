@@ -593,7 +593,7 @@ off this table's volume column without one.
 | make pdf look scanned | 40k-90k | supertool, scanyourpdf, LookScanned | Build. One-stop-shop reasoning recorded in the ticket. | SEO-24 |
 | grayscale pdf / black and white | 30k-80k | supertool, Cloudinary | Build, late; disclose that we rasterize. | SEO-23 |
 | flatten pdf online | 20k-50k (Trends check 2026-09-12: ~1-2 relative interest, near-zero) | mytulify, toolspivot | Ship the shared flattener for Sign's export now (also closes MOBI-02); **downgrade the tool page to P3/longer-term** pending a Keyword Planner absolute-volume read. | SEO-21 |
-| extract images from pdf | 40k-100k | digitalheroesco, toolscopilot | Build, late; zip-free per the PdfToImage precedent. | SEO-22 |
+| extract images from pdf | 40k-100k | digitalheroesco, toolscopilot | Build, late; several images go in one zip, as PDF to Image does since 2026-12-23. | SEO-22 |
 | crop pdf online | 30k-70k | launchvibe, toolslabpro, Sejda | Build; lossless CropBox, reuses the editor's box gesture. | SEO-20 |
 | merge pdf online free no limit | 60k-140k | iLovePDF, supertool | Expand `/merge/`; the fact is in the FAQ, move it where it is read. | SEO-10 |
 | permanently redact pdf | 15k-35k | Adobe, Sejda | Expand `/redact/`; the searched word plus a test the reader can run. | SEO-04 |

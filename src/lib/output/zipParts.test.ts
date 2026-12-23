@@ -13,6 +13,15 @@ describe('zipParts', () => {
     expect(await unpack(zip)).toEqual([['a-page-1.png', 'one'], ['a-page-2.png', 'two'], ['a-page-10.png', 'ten']]);
   });
 
+  it('stores the right checksum, which an unzipper checks and unzipSync does not', async () => {
+    // CRC-32's published check value: the digits 1 to 9 give 0xcbf43926.
+    const bytes = await (await zipParts([part('a.txt', '123456789')])).arrayBuffer();
+    const view = new DataView(bytes);
+    const directory = view.getUint32(bytes.byteLength - 22 + 16, true);
+    expect(view.getUint32(14, true)).toBe(0xcbf43926);
+    expect(view.getUint32(directory + 16, true)).toBe(0xcbf43926);
+  });
+
   it('keeps a Hebrew file name', async () => {
     expect(await unpack(await zipParts([part('דרכונים-page-1.png', 'x')]))).toEqual([['דרכונים-page-1.png', 'x']]);
   });
