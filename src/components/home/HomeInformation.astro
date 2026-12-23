@@ -70,13 +70,15 @@ const closingVariantGroups = locale === 'en' ? variantGroups(tools) : [];
   }
   .card-stack > :global(.board.card) {
     width: min(1080px, 100%);
-    padding-inline: 2.5rem;
+    /* The notes' strip runs to the card's frame across this padding (PinnedNotes.module.css). */
+    --board-bleed: 2.5rem;
+    padding-inline: var(--board-bleed);
     background: var(--color-bg);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
   }
   @media (max-width: 1080px) { .card-stack > :global(.board.card) { width: auto; margin-inline: 1.5rem; } }
-  @media (max-width: 640px) { .card-stack > :global(.board.card) { padding-inline: 1.5rem; } }
+  @media (max-width: 640px) { .card-stack > :global(.board.card) { --board-bleed: 1.5rem; } }
   /* A card of the home stack is one screen tall on a wide screen, like its neighbours. */
   @media (min-width: 768px) {
     .card-stack > :global(.board.card) { min-height: calc(100vh - 6rem); padding-block: 2.5rem; }

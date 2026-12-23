@@ -165,17 +165,17 @@ function useStripEnds(list: { current: HTMLUListElement | null }) {
 function stripSize(list: HTMLUListElement, column: HTMLElement) {
   const css = getComputedStyle(list);
   const gap = parseFloat(css.columnGap) || 0;
-  return { pad: parseFloat(css.paddingLeft) || 0, gap, pitch: column.offsetWidth + gap };
+  return { left: parseFloat(css.paddingLeft) || 0, right: parseFloat(css.paddingRight) || 0, gap, pitch: column.offsetWidth + gap };
 }
 
 /** How far to scroll to show all of a note about to open, and the side it will sit on. Layout positions
  *  (`offsetLeft`), so a paper's tilt or drop-in does not count as being out of view. */
 function placeOpening(list: HTMLUListElement, note: HTMLElement) {
-  const { pad, pitch } = stripSize(list, note);
+  const size = stripSize(list, note);
   const left = note.offsetLeft - list.offsetLeft - list.scrollLeft;
   return openPlace(
     { left, right: left + note.offsetWidth },
-    { left: pad, right: list.clientWidth - pad, pitch },
+    { left: size.left, right: list.clientWidth - size.right, pitch: size.pitch },
   );
 }
 
@@ -214,8 +214,8 @@ function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en',
     if (!el) return;
     const sign = inlineSign(el);
     // The first paper is a full column wide (every fourth is a little narrower).
-    const { pad, gap, pitch } = stripSize(el, el.children[0] as HTMLElement);
-    el.scrollBy({ left: sign * stripStep(sign * el.scrollLeft, el.clientWidth - 2 * pad + gap, pitch, onward) });
+    const { left, right, gap, pitch } = stripSize(el, el.children[0] as HTMLElement);
+    el.scrollBy({ left: sign * stripStep(sign * el.scrollLeft, el.clientWidth - left - right + gap, pitch, onward) });
   };
   if (notes.length === 0) return null;
   return (

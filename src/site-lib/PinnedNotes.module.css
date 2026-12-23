@@ -24,6 +24,10 @@
   /* Room around the papers for their tilt, tape and shadow, which a scrolling box would cut; taken back outside. */
   --room: 1rem;
   --room-block: 1.5rem;
+  /* Inside a framed board the strip runs on to the frame (`--board-bleed` is the board's side padding), so the
+     frame is what cuts the peeking column. The columns keep their place and width: the padding grows with it. */
+  --start: var(--board-bleed, var(--room));
+  --end: var(--board-bleed, var(--room));
   display: grid;
   grid-auto-flow: column;
   /* A phone's rows are as tall as their words need: a narrow paper wraps its place to three lines. */
@@ -33,14 +37,16 @@
   list-style: none;
   min-width: 0;
   flex-shrink: 0;
-  margin: calc(0.5rem - var(--room-block)) calc(-1 * var(--room)) calc(-1 * var(--room-block));
-  padding: var(--room-block) var(--room);
+  margin-block: calc(0.5rem - var(--room-block)) calc(-1 * var(--room-block));
+  margin-inline: calc(-1 * var(--start)) calc(-1 * var(--end));
+  padding-block: var(--room-block);
+  padding-inline: var(--start) var(--end);
   overflow-x: auto;
   /* Never a scroller up and down: the wheel and the finger go to the page. */
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  scroll-padding-inline: var(--room);
+  scroll-padding-inline: var(--start) var(--end);
   scrollbar-width: none;
   view-timeline: --board-notes block;
 }
@@ -49,6 +55,9 @@
 @media (min-width: 48rem) {
   .list { --cols: 3; --col-gap: 1rem; --peek: 1rem; grid-template-rows: repeat(3, var(--note-h)); }
 }
+
+/* Beside the panel there is no frame at the start of the strip, only the panel. */
+@media (min-width: 60rem) { .list { --start: var(--room); } }
 
 /* The arrows are for a mouse; a finger swipes. */
 .nav { display: none; gap: 0.75rem; position: relative; z-index: 2; }
