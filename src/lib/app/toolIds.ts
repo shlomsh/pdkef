@@ -87,6 +87,8 @@ export const TOOL_IDS: readonly ToolId[] = [...new Set<ToolId>([...TOOL_PAGES.ma
 
 const pages: readonly ToolPage[] = TOOL_PAGES;
 const pageBySlug = (slug: string) => pages.find((p) => p.slug === slug);
+/** Every call is marked `@__PURE__`: this module is in the file every page loads, and a list no page reads is then left out of it. */
+const slugsWith = (flag: 'localizedIsland' | 'editorLayout' | 'restoresDraft' | 'restoresFileList'): readonly string[] => pages.filter((p) => p[flag]).map((p) => p.slug);
 
 /** The English display name of a listed page; throws for a slug with no row. */
 export function labelOf(slug: string): string {
@@ -116,7 +118,7 @@ export function pageSlugsForHandoffKey(key: string): string[] {
 }
 
 /** The page slugs whose island has its own message catalogue. */
-export const LOCALIZED_ISLAND_SLUGS: readonly string[] = pages.filter((p) => p.localizedIsland).map((p) => p.slug);
+export const LOCALIZED_ISLAND_SLUGS = /* @__PURE__ */ slugsWith('localizedIsland');
 
 /** What the home dropzone can offer a file, in page order. */
 export const FILE_CAPABILITIES = pages.flatMap((p) => (p.accepts ? [{ slug: p.slug, ...p.accepts }] : []));
@@ -135,8 +137,8 @@ export type UnlockReturnId = Extract<(typeof TOOL_PAGES)[number], { unlockReturn
 export const UNLOCK_RETURN_IDS = TOOL_PAGES.filter((p) => 'unlockReturn' in p).map((p) => p.id) as readonly UnlockReturnId[];
 
 /** Page slugs by layout flag, for the one script that cannot call `layoutOf` (the hashed pre-paint script in ToolPageLayout.astro). */
-export const EDITOR_LAYOUT_SLUGS: readonly string[] = pages.filter((p) => p.editorLayout).map((p) => p.slug);
-export const DRAFT_RESTORE_SLUGS: readonly string[] = pages.filter((p) => p.restoresDraft).map((p) => p.slug);
+export const EDITOR_LAYOUT_SLUGS = /* @__PURE__ */ slugsWith('editorLayout');
+export const DRAFT_RESTORE_SLUGS = /* @__PURE__ */ slugsWith('restoresDraft');
 /**
  * True when the island behind hand-off key `key` restores its own current file (`restoresDraft`). A recent tile for
  * any other tool is opened by the hand-off intake instead (`useHandoffFilesIntake`), since nothing else would.
@@ -144,7 +146,7 @@ export const DRAFT_RESTORE_SLUGS: readonly string[] = pages.filter((p) => p.rest
 export function restoresDraftFor(key: string): boolean {
   return pages.some((p) => p.restoresDraft && handoffKeyOf(p.slug) === key);
 }
-export const FILE_LIST_RESTORE_SLUGS: readonly string[] = pages.filter((p) => p.restoresFileList).map((p) => p.slug);
+export const FILE_LIST_RESTORE_SLUGS = /* @__PURE__ */ slugsWith('restoresFileList');
 
 /** The registry flags for one page (layout decisions), all false for a slug that is not listed. */
 export function layoutOf(slug: string) {

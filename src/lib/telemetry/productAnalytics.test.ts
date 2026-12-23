@@ -20,7 +20,6 @@ import {
   reportHandedOn,
   reportHoldAnswer,
   reportHomePageView,
-  reportRatingAsked,
   reportResult,
   reportToolLifecycleEvent,
   resetUsageEventsForTests,
@@ -584,12 +583,12 @@ describe('reportResult and reportHandedOn', () => {
   });
 });
 
-describe('reportRatingAsked', () => {
+describe('the ask for a rating', () => {
   it('sends the ask with the tool and nothing from the file', async () => {
     markArrival('pick');
     reportToolLifecycleEvent('tool_file_accepted', 'redact');
     freshBeacon();
-    reportRatingAsked('redact');
+    reportToolLifecycleEvent('rating_asked', 'redact');
     expect(await sentEvents()).toEqual([{ name: 'rating_asked', properties: { tool: 'redact', first: true } }]);
   });
 });

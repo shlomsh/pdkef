@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import styles from './RatingPrompt.module.css';
 import { onAction } from '#lib/telemetry/actionTrail.ts';
 import { hasRated, markAsked, markRated, reportRating, reportRatingComment, shouldAsk, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
-import { reportRatingAsked } from '#lib/telemetry/productAnalytics.ts';
+import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import type { RatingTool, Stars } from '#lib/telemetry/ratingSchema.ts';
 import { isMeaningfulComment, STARS } from '#lib/telemetry/ratingSchema.ts';
 import { englishShellMessages, type ShellMessages } from './shellMessages';
@@ -161,7 +161,7 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
       if (!shouldAsk(store, tool, now)) return;
       markAsked(store, now);
       setPhase('asking');
-      reportRatingAsked(tool);
+      reportToolLifecycleEvent('rating_asked', tool);
     });
   }, [downloaded, tool]);
 
