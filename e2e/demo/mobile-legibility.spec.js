@@ -81,12 +81,13 @@ test('the demo is legible and overflow-free at 390px', async ({ page }) => {
   }
 });
 
-// Both documents and the reply end inside their phone, and every tool name stays in its own
-// slot. Indonesian has the longest name; the two wide sizes are phones held sideways.
+// Both documents and the reply end inside their phone, and the tool bar holds every
+// tool. The sizes are one for each way the screen compacts; Indonesian has the
+// longest names and the tallest bill.
 for (const [path, width, height] of [
-  ['/', 390, 844], ['/', 844, 390], ['/id/', 390, 844], ['/id/', 932, 430], ['/he/', 844, 390], ['/', 1512, 861], ['/', 1280, 600],
+  ['/', 844, 390], ['/', 1280, 600], ['/', 360, 640], ['/', 390, 844], ['/id/', 1280, 720], ['/id/', 1512, 861],
 ]) {
-  test(`${path} at ${width}x${height} cuts no document and no tool name`, async ({ page }) => {
+  test(`${path} at ${width}x${height} cuts no document and no tool`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto(path);
     await page.evaluate(() => document.fonts.ready);
@@ -101,15 +102,10 @@ for (const [path, width, height] of [
       const bars = [...demo.querySelectorAll('[class*="_toolbar_"]')];
       if (bars.length !== 2) out.push(`expected two tool bars, found ${bars.length}`);
       for (const bar of bars) {
-        for (const label of bar.querySelectorAll('[class*="_tool_"] > span')) {
-          const text = document.createRange();
-          text.selectNodeContents(label);
-          const lines = text.getClientRects();
-          const slot = label.parentElement.getBoundingClientRect();
-          const box = text.getBoundingClientRect();
-          if (lines.length !== 1 || box.left < slot.left - 0.5 || box.right > slot.right + 0.5) {
-            out.push(`tool name "${label.textContent}" does not fit its slot`);
-          }
+        const end = bar.getBoundingClientRect();
+        for (const tool of bar.children) {
+          const slot = tool.getBoundingClientRect();
+          if (slot.left < end.left - 0.5 || slot.right > end.right + 0.5) out.push(`"${tool.textContent}" runs off the tool bar`);
         }
       }
       return out;

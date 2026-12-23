@@ -421,24 +421,28 @@ const signature = signatureFor(locale);
                     <span class={styles['question-text']}>{t.blurEmailPreviewUnread}</span>
                   </span>
                 </div>
-                <div class={styles['thread-gap']}></div>
-                <div class={styles['reply-card']}>
-                  <p class={styles['reply-text']}>{t.blurReplyText}</p>
-                  <PaperBill />
-                  <div class={styles['file-row']}>
-                    <PdfIcon />
-                    <span class={styles['attach-name']}><bdi dir={fileNameDir}>{t.blurBillFileName}</bdi></span>
-                    <span class={styles['attach-tag']}>{t.blurAttachTag}</span>
-                  </div>
-                </div>
-                {/* See .send-press and .sent-confirm for the order. */}
-                <div class={styles['reply-foot']}>
-                  <div class={`${styles['send-btn']} ${styles['send-press']}`}>{t.blurSendButton}</div>
-                  <div class={styles['sent-confirm']} data-hero-sent>
-                    <svg class={styles['sent-check']} viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M2.5 8.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                    </svg>
-                    {t.blurSentLabel}
+                {/* The reply moves up as it is sent by transform, so nothing shifts. */}
+                <div class={styles['reply-room']}>
+                  <div class={styles['reply-stack']}>
+                    <div class={styles['reply-card']}>
+                      <p class={styles['reply-text']}>{t.blurReplyText}</p>
+                      <PaperBill />
+                      <div class={styles['file-row']}>
+                        <PdfIcon />
+                        <span class={styles['attach-name']}><bdi dir={fileNameDir}>{t.blurBillFileName}</bdi></span>
+                        <span class={styles['attach-tag']}>{t.blurAttachTag}</span>
+                      </div>
+                    </div>
+                    {/* See .send-press and .sent-confirm for the order. */}
+                    <div class={styles['reply-foot']}>
+                      <div class={`${styles['send-btn']} ${styles['send-press']}`}>{t.blurSendButton}</div>
+                      <div class={styles['sent-confirm']} data-hero-sent>
+                        <svg class={styles['sent-check']} viewBox="0 0 16 16" aria-hidden="true">
+                          <path d="M2.5 8.5l3.5 3.5 7.5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        {t.blurSentLabel}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
