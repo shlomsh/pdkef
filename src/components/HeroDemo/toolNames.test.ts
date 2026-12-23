@@ -10,7 +10,7 @@ describe.each(['en', 'he', 'id'] as const)('demo tool names, %s', (locale) => {
 
   it('match Sign', () => {
     const sign = getSignMessages(locale);
-    if (locale !== 'en') expect(sign).not.toBe(englishSignMessages);
+    expect(sign === englishSignMessages).toBe(locale === 'en');
     expect([demo.signToolChipText, demo.signToolChipDate, demo.signToolChipMark, demo.signToolChipWhiteout, demo.signToolChipSign])
       .toEqual([sign.textButton, sign.dateButton, sign.markButton, sign.whiteoutButton, sign.signButton]);
   });
