@@ -373,7 +373,7 @@ const signature = signatureFor(locale);
                 <span class={`${styles.tool} ${styles['tool-whiteout']}`}><ToolGlyph name="whiteout" /><span>{t.blurToolChipWhiteout}</span></span>
                 <span class={`${styles.tool} ${styles['tool-delete']}`}><ToolGlyph name="delete" /><span>{t.blurToolChipDelete}</span></span>
               </div>
-              <div class={styles['doc-body']}>
+              <div class={`${styles['doc-body']} ${styles['bill-body']}`}>
                 <div class={styles['doc-line']}><span>{t.blurBillAccountHolderLabel}</span><span>{t.blurBillAccountHolderValue}</span></div>
                 <div class={styles['doc-line']}><span>{t.blurBillServiceAddressLabel}</span><span>{t.blurBillServiceAddressValue}</span></div>
                 <div class={styles['doc-line']}><span>{t.blurBillPeriodLabel}</span><span>{t.blurBillPeriodValue}</span></div>

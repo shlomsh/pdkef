@@ -80,3 +80,40 @@ test('the demo is legible and overflow-free at 390px', async ({ page }) => {
     expect(bounds.right, `${track}'s phone mockup overflows its story panel`).toBeLessThanOrEqual(bounds.trackWidth + 1);
   }
 });
+
+// Both documents and the reply end inside their phone, and every tool name stays in its own
+// slot. Indonesian has the longest name; the two wide sizes are phones held sideways.
+for (const [path, width, height] of [
+  ['/', 390, 844], ['/', 844, 390], ['/id/', 390, 844], ['/id/', 932, 430], ['/he/', 844, 390], ['/', 1512, 861], ['/', 1280, 600],
+]) {
+  test(`${path} at ${width}x${height} cuts no document and no tool name`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+
+    const problems = await demoSection(page).evaluate((demo) => {
+      const out = [];
+      for (const body of demo.querySelectorAll('[class*="doc-body"], [class*="_doc-main_"], [class*="_thread_"]')) {
+        const floor = body.getBoundingClientRect().bottom;
+        const lowest = Math.max(...[...body.querySelectorAll('span, p, div, svg')].map(el => el.getBoundingClientRect().bottom));
+        if (lowest > floor + 1) out.push(`document cut by ${Math.round(lowest - floor)}px`);
+      }
+      const bars = [...demo.querySelectorAll('[class*="_toolbar_"]')];
+      if (bars.length !== 2) out.push(`expected two tool bars, found ${bars.length}`);
+      for (const bar of bars) {
+        for (const label of bar.querySelectorAll('[class*="_tool_"] > span')) {
+          const text = document.createRange();
+          text.selectNodeContents(label);
+          const lines = text.getClientRects();
+          const slot = label.parentElement.getBoundingClientRect();
+          const box = text.getBoundingClientRect();
+          if (lines.length !== 1 || box.left < slot.left - 0.5 || box.right > slot.right + 0.5) {
+            out.push(`tool name "${label.textContent}" does not fit its slot`);
+          }
+        }
+      }
+      return out;
+    });
+    expect(problems).toEqual([]);
+  });
+}

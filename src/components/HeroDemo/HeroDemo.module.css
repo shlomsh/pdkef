@@ -1658,3 +1658,83 @@
   }
   .phone { height: 100%; }
 }
+
+/* A screen too short for a page as a phone shows it: a phone held sideways,
+   or a very low desktop window. Everything tightens and nothing is dropped
+   from a screen wide enough for two columns. Keyed on the screen itself. */
+@container demo-screen (max-height: 340px) {
+  .status-bar { padding-block: 5px 2px; }
+  .layers { --u: 10.5px; }
+  .panel-head { padding-block: 4px; }
+  .toolbar { padding: 3px 6px; }
+  .tool { gap: 1px; padding-block: 2px; font-size: 0.6rem; }
+  .tool svg { width: 14px; height: 14px; }
+  .doc-body { padding-block: 2px 4px; }
+  .doc-heading { padding-block: 0; }
+  .parent-fields { padding-block-end: 2px; row-gap: 0; }
+  .blank-value { line-height: 1.15; }
+  .field-label { padding-block: 0; }
+  .checks { gap: 1px; }
+  .check { gap: 6px; }
+  .check-box-1, .check-box-2 { width: 13px; height: 13px; border-width: 1.5px; }
+  .check-mark-1, .check-mark-2 { width: 9px; height: 9px; }
+  .sig { height: 22px; }
+  .sig-line { padding-block-end: 1px; }
+  .date-line { padding-block-start: 1px; }
+  .doc-line { line-height: 1.15; }
+
+  .bubble { padding-block: 5px; }
+  .bubble-file { width: 190px; padding: 5px; }
+  .chat-thread { gap: 6px; padding-block: 6px; }
+  .paper { padding: 5px 8px 4px; }
+  .paper-heading { margin-block-end: 3px; }
+  .paper-art { max-height: 56px; }
+  .file-row { padding-block: 4px 0; }
+  .composer { padding-block: 4px 5px; }
+  .composer-field { height: 20px; }
+
+  .share-sheet { gap: 6px; padding-block: 8px 10px; }
+  .share-target-icon { width: 28px; height: 28px; }
+  .share-target-icon svg { width: 15px; height: 15px; }
+
+  .email-row { padding-block: 6px; }
+  .email-arriving { --email-row-height: 66px; }
+  .thread { padding-block: 6px; }
+  .question-text { font-size: 0.68rem; line-height: 1.3; }
+  .thread-gap { min-height: 6px; }
+  .reply-card { max-width: 220px; padding: 6px; }
+  .reply-text { margin-block-end: 4px; font-size: 0.72rem; }
+  .reply-card .paper-art { max-height: 44px; }
+  .reply-foot { padding-block-start: 4px; }
+  .send-btn { padding-block: 3px; font-size: 0.7rem; }
+}
+
+/* Short and wide (sideways): the slip and the bill each take two columns. */
+@container demo-screen (max-height: 340px) and (min-width: 420px) {
+  .tool { flex-direction: row; justify-content: center; gap: 4px; padding-block: 3px; }
+  .doc-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    align-content: start;
+  }
+  .doc-heading, .trip-sentence { grid-column: 1 / -1; }
+  .parent-fields { grid-column: 1; grid-row: 3 / -1; align-content: start; border-block-end: 0; }
+  .checks, .confirm-line, .sig-line { grid-column: 2; }
+  .sig-line { align-self: start; }
+  .bill-body {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(7, minmax(0, 1fr));
+  }
+}
+
+/* Short and narrow (a low desktop window): one column, so the printed "sign
+   below" line, which the signature line's own label repeats, gives its room. */
+@container demo-screen (max-height: 340px) and (max-width: 419px) {
+  .confirm-line { display: none; }
+  .layers { --u: 10px; }
+  .doc-heading { font-size: 11px; }
+  .trip-sentence { line-height: 1.25; }
+}
