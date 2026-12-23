@@ -20,7 +20,7 @@ import { PDFDocument, PDFName, PDFNumber, StandardFonts, degrees, rgb, type PDFF
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist';
 import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { getPdfRenderContext } from '#lib/pdf/pdfRender.js';
-import { paintBoxes, redactPdf } from './redact.js';
+import { redactPdf } from './redact.js';
 import { runSavedFileCheck } from './check/runCheck.ts';
 import type { CheckBox } from './check/types.ts';
 
@@ -312,32 +312,5 @@ describe('Redact on unusual page geometry (PDK-175)', () => {
   it('boxes, brush and blur land where they were drawn and nothing under them survives', async () => {
     await checkGeometry(EVERY_ODDITY);
     await checkUserUnitTwin();
-  });
-});
-
-describe('paintBoxes, a copy of a brush stroke (PDK-186)', () => {
-  // Black page, so what is not painted stays black.
-  const paint = (type: 'whiteout' | 'blur') => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 200;
-    canvas.height = 100;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-    ctx.fillRect(0, 0, 200, 100);
-    ctx.fillStyle = '#ffffff';
-    // White stripes for a blur to turn grey.
-    if (type === 'blur') for (let x = 0; x < 200; x += 4) ctx.fillRect(x, 0, 2, 100);
-    const before = ctx.getImageData(0, 0, 200, 100).data;
-    // 100 by 40 pixels at 50,30: round over 10 on the left and 20 on the right.
-    paintBoxes(ctx, { width: 200, height: 100, scale: 1 }, canvas, [{ id: 'copy', type, pageIndex: 0, left: 25, top: 30, width: 50, height: 40, color: '#ffffff', strength: 0.5, roundEnds: [0.1, 0.2] } as never]);
-    const after = ctx.getImageData(0, 0, 200, 100).data;
-    return (x: number, y: number) => before[(y * 200 + x) * 4] !== after[(y * 200 + x) * 4] || before[(y * 200 + x + 1) * 4] !== after[(y * 200 + x + 1) * 4];
-  };
-
-  it.each(['whiteout', 'blur'] as const)('%s: every pixel between its ends is painted, and the page shows around them', (type) => {
-    const isPainted = paint(type);
-    for (const x of [61, 90, 128]) for (const y of [31, 50, 68]) expect(isPainted(x, y), `${x},${y}`).toBe(true);
-    expect(isPainted(53, 50)).toBe(true);
-    expect(isPainted(145, 50)).toBe(true);
-    for (const [x, y] of [[51, 31], [51, 68], [147, 31], [147, 68], [46, 50], [152, 50]] as const) expect(isPainted(x, y), `${x},${y}`).toBe(false);
   });
 });

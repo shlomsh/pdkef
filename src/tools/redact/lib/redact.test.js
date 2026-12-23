@@ -454,6 +454,26 @@ describe('redactPdf: brush strokes', () => {
     expect([encode.type, encode.quality]).toEqual(['image/jpeg', RASTER_JPEG_QUALITY]);
   });
 
+  // num-5.pdf renders at 500 x 500px, so this box is 200 x 100px at 50,100: round over 20px on the left and 50px on the right.
+  const brushCopy = (over) => ({ id: 'copy', pageIndex: 0, left: 10, top: 20, width: 40, height: 20, roundEnds: [0.1, 0.25], ...over });
+  const ENDS = [[70, 150, 20, 50, 0, Math.PI / 2, Math.PI * 1.5], [200, 150, 50, 50, 0, -Math.PI / 2, Math.PI / 2]];
+
+  it('paints a whiteout copy of a stroke with round ends, never as the whole box', async () => {
+    await redactPdf(getFixtureFile('num-5.pdf'), [brushCopy({ type: 'whiteout', color: '#f7f1de' })]);
+    const painted = calls.filter((c) => c.fillStyle === '#f7f1de');
+    expect(painted.map((c) => c.op)).toEqual(['beginPath', 'ellipse', 'ellipse', 'closePath', 'fill']);
+    expect(painted.filter((c) => c.op === 'ellipse').map((c) => c.args)).toEqual(ENDS);
+  });
+
+  it('cuts a blur copy of a stroke to the same shape, and only that one', async () => {
+    await redactPdf(getFixtureFile('num-5.pdf'), [brushCopy({ type: 'blur' }), brushCopy({ type: 'blur', id: 'drawn', top: 60, roundEnds: undefined })]);
+    const { canvas: page } = calls.find((c) => c.op === 'encode');
+    const ops = calls.filter((c) => c.canvas === page && ['save', 'ellipse', 'clip', 'drawImage', 'restore'].includes(c.op));
+    const from = ops.findIndex((c) => c.op === 'clip') - 3;
+    expect(ops.slice(from).map((c) => c.op)).toEqual(['save', 'ellipse', 'ellipse', 'clip', 'drawImage', 'restore', 'save', 'drawImage', 'restore']);
+    expect(ops.filter((c) => c.op === 'ellipse').map((c) => c.args)).toEqual(ENDS);
+  });
+
   it('paints a tap as a disc of the brush diameter', async () => {
     await redactPdf(getFixtureFile('num-5.pdf'), [whiteoutStroke({ points: [[50, 50]], sizePt: 10, left: 45, top: 45, width: 10, height: 10 })]);
     const arc = calls.find((c) => c.op === 'arc');
