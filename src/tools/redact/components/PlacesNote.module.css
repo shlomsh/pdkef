@@ -27,6 +27,12 @@
   from { opacity: 0; }
 }
 
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .text {
   margin-inline-end: 0.35rem;
   font-variant-numeric: tabular-nums;
@@ -62,12 +68,7 @@
 
 .primary:hover { background: var(--color-primary-hover); }
 
-/* A 44px target for a finger (docs/ux-design-guidelines.md, 8). */
-@media (pointer: coarse) {
-  .action { min-block-size: 2.75rem; }
-}
-
-/* On a phone the words get a line of their own over the buttons, at every step, so the note keeps its height. */
+/* In a narrow window the words get a line of their own over the buttons, at every step, so the note keeps its height. */
 @media (max-width: 480px) {
   .note {
     flex-direction: column;
@@ -75,6 +76,38 @@
     padding: 0.5rem 0.3rem 0.3rem;
   }
   .text { padding-inline-start: 0.65rem; }
+}
+
+/* On touch: one bar at the bottom of the screen, over the selected box's own (RedactBoxBar, 90), which moves into it. The
+   words' line is as tall as those controls at every step, and the buttons share the width, so nothing shifts under a thumb. */
+.docked {
+  position: fixed;
+  inset-inline: var(--space-2);
+  top: auto;
+  bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  z-index: 91;
+  flex-direction: column;
+  align-items: stretch;
+  width: auto;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: 0.3rem;
+  box-shadow: var(--shadow-lg);
+  transform: none;
+}
+
+.docked .head {
+  flex-wrap: wrap;
+  min-block-size: 2.75rem;
+  padding-inline-start: 0.65rem;
+}
+
+.docked .text { padding-inline-start: 0; }
+
+/* A 44px target for a finger (docs/ux-design-guidelines.md, 8). */
+.docked .action {
+  flex: 1 1 auto;
+  min-block-size: 2.75rem;
 }
 
 /* The same mark Find puts on its current match. */

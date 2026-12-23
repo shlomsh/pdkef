@@ -3,6 +3,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import '../../../test/support/realPdfjs.ts';
+import { setScreen } from '../../../test/support/screen.ts';
 import { boxAroundLine, buildPdf, type PageSpec } from '../../../test/support/redactCheckPdfs.test-helper.ts';
 import type { PlacesAction } from '../lib/placesNote.ts';
 import { groupMembers } from '../lib/repeatGroup.ts';
@@ -29,7 +30,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
   afterEach(() => m.unmount());
 
   const mount = (file = letter) => { m = mountRedactEditor({ numPages: file.document.numPages, pdfDocument: file.document, render: true }); };
-  const note = () => m.root.querySelector<HTMLElement>('[data-redact-places]');
+  const note = () => document.querySelector<HTMLElement>('[data-redact-places]');
   const says = () => note()?.textContent ?? null;
   const words = () => note()?.querySelector('span')?.textContent ?? null;
   const actions = () => [...note()!.querySelectorAll<HTMLElement>('[data-places-action]')].map((button) => button.dataset.placesAction);
@@ -200,5 +201,37 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     await drawAndRead();
     act(() => { note()!.querySelector('span')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
     expect(words()).toBe('Also on pages 2 and 3');
+  });
+
+  describe('on touch', () => {
+    const boxControls = () => document.querySelector<HTMLElement>('[data-redact-box-bar]');
+
+    it('is the one bar at the bottom of the screen: outside the page column, with the covered box\'s controls in it', async () => {
+      setScreen({ width: 390, height: 844, pointer: 'coarse', hover: 'none' });
+      mount();
+      await drawAndRead();
+      expect(note()!.parentElement).toBe(document.body);
+      expect(boxControls()).toBeNull();
+
+      press('show');
+      press('cover');
+      expect(words()).toBe('2 of 3, covered');
+      expect(note()!.contains(boxControls())).toBe(true);
+      // The keyboard carries on along the way round, never onto the bin beside it.
+      expect(document.activeElement?.getAttribute('data-places-action')).toBe('next');
+      press('next');
+      expect(boxControls()).toBeNull();
+    });
+
+    it('a box selected after the note is gone has its own bar again', async () => {
+      setScreen({ width: 390, height: 844, pointer: 'coarse', hover: 'none' });
+      mount();
+      await drawAndRead();
+      press('show');
+      press('cover');
+      act(() => m.editor().findKit.find.setOpen(true));
+      expect(note()).toBeNull();
+      expect(boxControls()!.parentElement).toBe(document.body);
+    });
   });
 });

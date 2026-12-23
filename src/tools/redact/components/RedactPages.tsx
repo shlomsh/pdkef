@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactArming } from '../hooks/useRedactArming.ts';
 import type { RedactEditing } from '../hooks/useRedactEditing.ts';
@@ -6,6 +7,7 @@ import type { RedactFind } from '../hooks/useRedactFind.ts';
 import useDrawnPages from '../hooks/useDrawnPages.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import styles from '../PdfRedactTool.module.css';
+import { BoxControlsSlot } from './RedactBoxBar.tsx';
 import RedactPage from './RedactPage.tsx';
 import PlacesNote from './PlacesNote.tsx';
 import type { PlacesNoteState } from '../hooks/usePlaces.ts';
@@ -23,6 +25,7 @@ export default function RedactPages({ state, dispatch, pages, arming, editing, f
 }) {
   const { tapOutside, pageSizesPt, pageWrapperRefs, pageLimit } = pages;
   const { numPages, pdfDocument } = state.document;
+  const [controlsSlot, setControlsSlot] = useState<HTMLElement | null>(null);
   const drawing = useDrawnPages({ pdfDocument, numPages, pageSizes: pageSizesPt, pageWrapperRefs, limit: pageLimit });
   return (
     <div
@@ -31,11 +34,13 @@ export default function RedactPages({ state, dispatch, pages, arming, editing, f
       onTouchEnd={tapOutside.onTouchEnd}
       onTouchCancel={tapOutside.onTouchCancel}
     >
-      {Array.from({ length: numPages }).map((_, i) => (
-        <RedactPage key={i} index={i} state={state} dispatch={dispatch} pages={pages} drawing={drawing} arming={arming} editing={editing} findKit={findKit} marked={places?.marked?.pageIndex === i ? places.marked : null} />
-      ))}
+      <BoxControlsSlot.Provider value={controlsSlot}>
+        {Array.from({ length: numPages }).map((_, i) => (
+          <RedactPage key={i} index={i} state={state} dispatch={dispatch} pages={pages} drawing={drawing} arming={arming} editing={editing} findKit={findKit} marked={places?.marked?.pageIndex === i ? places.marked : null} />
+        ))}
+      </BoxControlsSlot.Provider>
       {places && (
-        <PlacesNote note={places} peek={{ active: arming.peekAll, onChange: arming.setPeekAll }} getPageWrapper={(index) => pageWrapperRefs.current[index] ?? null} />
+        <PlacesNote note={places} peek={{ active: arming.peekAll, onChange: arming.setPeekAll }} getPageWrapper={(index) => pageWrapperRefs.current[index] ?? null} controlsRef={setControlsSlot} />
       )}
     </div>
   );

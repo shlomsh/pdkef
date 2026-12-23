@@ -1,20 +1,12 @@
-import { overlayHost } from '#editor-ui/whiteout/overlayHost.ts';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { createContext, type ComponentChildren, type RefObject } from 'preact';
 import { createPortal } from 'preact/compat';
-import type { ComponentChildren, RefObject } from 'preact';
+import { useContext, useEffect, useRef } from 'preact/hooks';
+import useOverlayHost from '../hooks/useOverlayHost.ts';
 import styles from './RedactBoxBar.module.css';
 import toolbarStyles from './RedactBoxToolbar.module.css';
 
-/** The element to portal into: see overlayHost. Re-read on each render and on fullscreenchange. */
-function useHost(): HTMLElement {
-  const [, bump] = useState(0);
-  useEffect(() => {
-    const onChange = () => bump((n) => n + 1);
-    document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
-  }, []);
-  return overlayHost();
-}
+/** The docked note's place for the selected box's controls (PDK-227): on a phone there is one bar at the bottom, not two. Null without one. */
+export const BoxControlsSlot = createContext<HTMLElement | null>(null);
 
 /**
  * The selected box's controls as a light pill fixed to the bottom of the
@@ -27,11 +19,13 @@ export default function RedactBoxBar({ boxRef, children }: {
   children: ComponentChildren;
 }) {
   const barRef = useRef<HTMLDivElement | null>(null);
-  const host = useHost();
+  const host = useOverlayHost();
+  const slot = useContext(BoxControlsSlot);
   useEffect(() => {
     const bar = barRef.current;
     const box = boxRef.current;
-    if (!bar || !box) return;
+    // In the note's bar the words are brought clear of it already (useNoteTravel).
+    if (!bar || !box || slot) return;
     const barTop = bar.getBoundingClientRect().top;
     if (box.getBoundingClientRect().bottom > barTop - 8) {
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
@@ -43,7 +37,7 @@ export default function RedactBoxBar({ boxRef, children }: {
   return createPortal(
     <div
       ref={barRef}
-      className={`${toolbarStyles.pill} ${styles.bar}`}
+      className={slot ? styles.inNote : `${toolbarStyles.pill} ${styles.bar}`}
       data-editor-actions
       data-redact-box-bar
       onPointerDown={(e) => e.stopPropagation()}
@@ -52,6 +46,6 @@ export default function RedactBoxBar({ boxRef, children }: {
     >
       {children}
     </div>,
-    host,
+    slot ?? host,
   );
 }

@@ -1,6 +1,9 @@
+import { createPortal } from 'preact/compat';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
 import type { FindMatch } from '../lib/find/types.ts';
 import useNoteTravel from '../hooks/useNoteTravel.ts';
+import useOverlayHost from '../hooks/useOverlayHost.ts';
 import type { PlacesNoteState } from '../hooks/usePlaces.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import PeekButton from './PeekButton.tsx';
@@ -8,26 +11,34 @@ import styles from './PlacesNote.module.css';
 
 /**
  * PDK-227: the note under a box just drawn: where else the same words are, and the way through them. One element for
- * the whole way round, so the buttons stay under the pointer while the document moves (useNoteTravel).
+ * the whole way round, so the buttons stay by the pointer while the document moves (useNoteTravel). On touch it is one bar
+ * at the bottom of the screen with the selected box's own controls, where Highlight's notes open too.
  */
-export default function PlacesNote({ note, peek, getPageWrapper }: {
+export default function PlacesNote({ note, peek, getPageWrapper, controlsRef }: {
   note: PlacesNoteState;
   peek: { active: boolean; onChange: (on: boolean) => void };
   getPageWrapper: (pageIndex: number) => HTMLElement | null;
+  /** Told the docked bar's place for the selected box's controls (RedactBoxBar's BoxControlsSlot). */
+  controlsRef: (slot: HTMLElement | null) => void;
 }) {
   const t = useRedactMessages();
-  const ref = useNoteTravel(note, getPageWrapper);
+  const docked = useCoarsePointer();
+  const host = useOverlayHost();
+  const ref = useNoteTravel(note, getPageWrapper, docked);
 
   // A pressed button is often gone from the next set; the keyboard carries on from the new first one.
   const pressed = useRef(false);
   useLayoutEffect(() => {
-    if (pressed.current && !ref.current?.contains(document.activeElement)) ref.current?.querySelector('button')?.focus({ preventScroll: true });
+    if (pressed.current && !ref.current?.contains(document.activeElement)) ref.current?.querySelector<HTMLElement>('[data-places-action]')?.focus({ preventScroll: true });
     pressed.current = false;
   }, [note.text, note.stop]);
 
-  return (
-    <div ref={ref} className={styles.note} role="group" aria-label={t.places.groupLabel} data-redact-places data-editor-actions>
-      <span className={styles.text}>{note.text}</span>
+  const bar = (
+    <div ref={ref} className={docked ? `${styles.note} ${styles.docked}` : styles.note} role="group" aria-label={t.places.groupLabel} data-redact-places data-editor-actions>
+      <div className={styles.head}>
+        <span className={styles.text}>{note.text}</span>
+        {docked && <div ref={controlsRef} />}
+      </div>
       <span className={styles.actions}>
         {note.actions.map(({ id, label, primary }) => (id === 'peek' ? (
           <PeekButton key={id} className={styles.action} active={peek.active} onChange={peek.onChange} title={t.peekTitle} data-places-action={id}>{label}</PeekButton>
@@ -50,6 +61,7 @@ export default function PlacesNote({ note, peek, getPageWrapper }: {
       </span>
     </div>
   );
+  return docked ? createPortal(bar, host) : bar;
 }
 
 /** The words the note is asking about, marked on their page until a box hides them. */
