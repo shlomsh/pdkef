@@ -13,22 +13,24 @@ export function styleElsewhere(mark: RedactCoverElement): CoverStyle | undefined
   return style?.type === 'whiteout' && style.colorMode === 'auto' ? { type: 'whiteout', colorMode: 'auto' } : style ?? undefined;
 }
 
-/** The kind of cover picked in the Find bar, and the last cover there was then: one made since is the newer choice. */
-export interface PickedCover { type: CoverStyle['type']; after: string | undefined }
+/** The kind of cover picked in the Find bar, and what was there then: a cover made since is the newer choice. */
+export interface PickedCover { type: CoverStyle['type']; before: ReadonlySet<string> }
 
-export const lastCover = (elements: readonly RedactElement[]) => elements.filter(isCover).at(-1);
+export const pickCover = (type: CoverStyle['type'], elements: readonly RedactElement[]): PickedCover => ({ type, before: new Set(elements.map(({ id }) => id)) });
+
+const lastCover = (elements: readonly RedactElement[]) => elements.filter(isCover).at(-1);
 
 /** What Find covers with: the kind used last, drawn or picked. */
 export function coverInUse(elements: readonly RedactElement[], picked: PickedCover | null): CoverStyle['type'] {
   const last = lastCover(elements);
-  if (picked && picked.after === last?.id) return picked.type;
+  if (picked && (!last || picked.before.has(last.id))) return picked.type;
   return (last && coverStyleOf(last)?.type) ?? 'blackout';
 }
 
-/** Its look: a Whiteout as the last one was, colour and all, a Blur at the strength in use. */
+/** Its look: a Whiteout as the last box was, colour and all, or following the page after a stroke, whose white is only the brush's own; a Blur at the strength in use. */
 export function coverStyleFor(type: CoverStyle['type'], elements: readonly RedactElement[], strength: BlurStrength): CoverStyle {
   if (type === 'blur') return { type, strength };
   if (type === 'blackout') return { type, color: '#000000' };
   const last = lastCover(elements.filter((el) => el.type === 'whiteout' || el.type === 'whiteoutStroke'));
-  return (last && styleElsewhere(last)) ?? { type, colorMode: 'auto' };
+  return (last?.type === 'whiteout' && styleElsewhere(last)) || { type, colorMode: 'auto' };
 }

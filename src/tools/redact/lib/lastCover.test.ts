@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverInUse, coverStyleFor } from './lastCover.ts';
+import { coverInUse, coverStyleFor, pickCover } from './lastCover.ts';
 import type { RedactElement } from './redactElements.ts';
 
 const box = (id: string, look: object) => ({ id, pageIndex: 0, left: 1, top: 1, width: 5, height: 2, ...look }) as RedactElement;
@@ -14,11 +14,16 @@ describe('coverInUse', () => {
   });
 
   it('is the one picked until a cover is made after it, and again once that one is undone', () => {
-    const picked = { type: 'blur', after: 'black' } as const;
+    const picked = pickCover('blur', [black]);
     expect(coverInUse([black], picked)).toBe('blur');
     expect(coverInUse([black, removed], picked)).toBe('blur');
     expect(coverInUse([black, white], picked)).toBe('whiteout');
-    expect(coverInUse([], { type: 'blur', after: undefined })).toBe('blur');
+    expect(coverInUse([], pickCover('blur', []))).toBe('blur');
+  });
+
+  it('is still the one picked after a cover that was there is taken away', () => {
+    const other = box('other', { type: 'blur', strength: 0.3 });
+    expect(coverInUse([black], pickCover('whiteout', [black, other]))).toBe('whiteout');
   });
 });
 
@@ -27,6 +32,11 @@ describe('coverStyleFor', () => {
     expect(coverStyleFor('whiteout', [], 0.3)).toEqual({ type: 'whiteout', colorMode: 'auto' });
     expect(coverStyleFor('whiteout', [white, black], 0.3)).toEqual({ type: 'whiteout', colorMode: 'auto' });
     expect(coverStyleFor('whiteout', [white, box('beige', { type: 'whiteout', color: '#ffeecc' })], 0.3)).toEqual({ type: 'whiteout', color: '#ffeecc' });
+  });
+
+  it('follows the page after a brush stroke, whose white is the brush\'s own', () => {
+    const stroke = { id: 'stroke', pageIndex: 0, type: 'whiteoutStroke', left: 1, top: 1, width: 5, height: 2, color: '#ffffff', sizePt: 4, points: [[1, 1], [6, 3]] } as RedactElement;
+    expect(coverStyleFor('whiteout', [white, stroke], 0.3)).toEqual({ type: 'whiteout', colorMode: 'auto' });
   });
 
   it('is black for Blackout, and as strong as the strength in use for Blur', () => {

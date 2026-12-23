@@ -5,7 +5,7 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import type { FindMatch } from '../lib/find/types.ts';
 import type { CoverStyle } from '../lib/checkHold.ts';
-import { coverInUse, coverStyleFor, lastCover, type PickedCover } from '../lib/lastCover.ts';
+import { coverInUse, coverStyleFor, pickCover, type PickedCover } from '../lib/lastCover.ts';
 import type { RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import useFind from './useFind.ts';
@@ -31,7 +31,7 @@ export default function useRedactFind({ state, setAnnouncement, commands, readTe
   const find = {
     ...search,
     redactStyle: coverInUse(elements, picked),
-    setRedactStyle: (type: CoverStyle['type']) => setPicked({ type, after: lastCover(elements)?.id }),
+    setRedactStyle: (type: CoverStyle['type']) => setPicked(pickCover(type, elements)),
   };
 
   // PDK-179: `styleOf` gives a match its own cover (Fix it copies the person's mark); otherwise the find bar's style.
