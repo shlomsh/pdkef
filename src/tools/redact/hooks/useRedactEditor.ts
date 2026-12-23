@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import useRedactArming from './useRedactArming.ts';
 import useRedactEditing from './useRedactEditing.ts';
@@ -27,13 +28,14 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
   // meant anything but "draw a box" - which on a phone meant the page could not
   // be scrolled.
   const arming = useRedactArming({ state, dispatch });
-  const onDrawn = useOfferPlaces(dispatch);
+  const [drawnId, onDrawn] = useState<string | null>(null);
   const editing = useRedactEditing({
     state, dispatch, setAnnouncement, fileBytes, pageWrapperRefs: pages.pageWrapperRefs,
     samplePage: pages.samplePage, arming, onDrawn,
   });
   const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
   const lookup = usePlaceLookup(findKit);
+  useOfferPlaces({ drawnId, state, dispatch, lookup });
   const places = usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit, lookup });
   const placesLeft = usePlacesLeft({ state, dispatch, editing, findKit, lookup });
 

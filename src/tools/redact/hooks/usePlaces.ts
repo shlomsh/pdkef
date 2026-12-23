@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { overlaps } from '../lib/find/otherPlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
 import { placesNoteView, type PlacesAction, type PlacesNoteView } from '../lib/placesNote.ts';
 import { isSettled, nextStop, waitingPlaces, type WalkedPlaces } from '../lib/placesWalk.ts';
 import type { PlaceLookup } from '../lib/placesLeft.ts';
-import { isCover, type RedactElement } from '../lib/redactElements.ts';
+import { isCover, isStroke, type RedactElement } from '../lib/redactElements.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { MAX_PAGES } from '../lib/find/picturePlaces.ts';
@@ -38,13 +38,20 @@ export function useReadForPlaces({ places, edits: { elements }, document: { pdfD
   return pdfDocument !== null && wantedFor.current === pdfDocument;
 }
 
-/** Offers the note for a box just drawn, or a deletion. In an effect, so the click that ends it, which clears the selection, has come and gone. */
-export function useOfferPlaces(dispatch: (action: RedactAction) => void) {
-  const [drawnId, setDrawnId] = useState<string | null>(null);
+/** Offers the note for a mark just made: a box, a brush stroke, a deletion. In an effect, so the click that ends it, which clears the selection, has come and gone. */
+export function useOfferPlaces({ drawnId, state: { places, edits: { elements } }, dispatch, lookup }: {
+  drawnId: string | null;
+  state: RedactState;
+  dispatch: (action: RedactAction) => void;
+  lookup: PlaceLookup | null;
+}) {
   useEffect(() => {
-    if (drawnId) dispatch({ type: 'PLACES_OFFERED', markId: drawnId });
+    if (drawnId === null) return;
+    // Painting takes several strokes: a touch-up over nothing worth asking about leaves an open note as it is.
+    const mark = elements.find(({ id }) => id === drawnId);
+    if (places && lookup && mark && isStroke(mark) && !lookup.around(mark)) return;
+    dispatch({ type: 'PLACES_OFFERED', markId: drawnId });
   }, [drawnId]);
-  return setDrawnId;
 }
 
 /** Around a place's words and what is over them. */

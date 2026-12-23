@@ -68,6 +68,44 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     await read();
   };
 
+  describe('under a brush stroke', () => {
+    let painted = 0;
+    const paint = (over: { left: number; top: number; width: number; height: number }) => {
+      painted += 1;
+      act(() => m.editor().editing.addStroke({ id: `painted-${painted}`, type: 'blurStroke', pageIndex: 0, strength: 0.3, sizePt: 20, points: [[over.left, over.top], [over.left + over.width, over.top]], ...over }));
+    };
+    const CLEAR = { left: 5, top: 80, width: 20, height: 5 };
+
+    it('says where else the painted words are, and blurs them there', async () => {
+      mount();
+      paint(boxAroundLine(1, 62));
+      await read();
+      expect(words()).toBe('Also on pages 2 and 3');
+      expect(actions()).toEqual(['show', 'coverAll']);
+      press('coverAll');
+      expect(boxes().map(({ type, pageIndex }) => [type, pageIndex])).toEqual([['blurStroke', 0], ['blur', 1], ['blur', 2]]);
+    });
+
+    it('stays as it is while the brush touches up a spot with nothing to say about, and goes to new words', async () => {
+      mount();
+      paint(boxAroundLine(1, 62));
+      await read();
+      press('show');
+      expect(words()).toBe('2 of 3');
+      paint(CLEAR);
+      expect(words()).toBe('2 of 3');
+      paint(boxAroundLine(0, 62));
+      expect(words()).toBe('On every page, in the same spot');
+    });
+
+    it('says nothing about a stroke over nothing', async () => {
+      mount();
+      paint(CLEAR);
+      await read();
+      expect(note()).toBeNull();
+    });
+  });
+
   describe('what is left, over everything covered (PDK-186)', () => {
     const left = () => m.editor().placesLeft.left;
 
@@ -84,7 +122,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(left()).toBeNull();
     });
 
-    it('takes a brush stroke like a box, without a note of its own: Show me opens it, and Cover it blurs there', async () => {
+    it('takes a brush stroke that came back with the file like a box: Show me opens the note, and Cover it blurs there', async () => {
       const over = boxAroundLine(1, 62);
       const stroke = { id: 'stroke', type: 'blurStroke', pageIndex: 0, points: [[0, 0], [1, 1]], sizePt: 20, ...over } as unknown as RedactElement;
       mount(letter, [stroke]);

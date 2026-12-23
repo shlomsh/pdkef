@@ -27,6 +27,7 @@ export type RedactElement = RedactBoxElement | RedactStrokeElement | DeleteEleme
 
 /** What hides words: a box, or a brush stroke, which counts as the box around it (check/checkBoxes.ts does the same). */
 export type RedactCoverElement = RedactBoxElement | RedactStrokeElement;
+export const isStroke = (el: RedactElement): el is RedactStrokeElement => el.type === 'blurStroke' || el.type === 'whiteoutStroke';
 export const isCover = (el: RedactElement): el is RedactCoverElement => el.type !== 'delete';
 
 export function isDeleteElement(el: RedactElement): el is DeleteElement {

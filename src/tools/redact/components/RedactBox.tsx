@@ -18,7 +18,7 @@ import elementStyles from '#editor-ui/EditorElement.module.css';
 import styles from '../PdfRedactTool.module.css';
 import { pressOnBox } from '../lib/pressOnBox.ts';
 import { boxKeyIntent, boxMovePatch, boxAriaLabel } from '../lib/boxKeys.ts';
-import type { RedactElement, RedactBoxElement, RedactStrokeElement } from '../lib/redactElements.ts';
+import { isStroke as isStrokeElement, type RedactElement, type RedactBoxElement, type RedactStrokeElement } from '../lib/redactElements.ts';
 import type { EditorPointerEvent } from '#editor-ui/nodeResizeTypes.ts';
 import type { ResizeHandle } from '#editor/registry/types.ts';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
@@ -229,7 +229,7 @@ export default function RedactBox({
   // recolour) with no resize handles and no drag: moving the bbox would leave
   // its points behind. The floating toolbar sees it as the box type that has
   // the same controls (whiteout colour, blur strength).
-  const isStroke = el.type === 'blurStroke' || el.type === 'whiteoutStroke';
+  const isStroke = isStrokeElement(el);
   const isWhiteout = el.type === 'whiteout' || el.type === 'whiteoutStroke';
   // RED-43: keyboard access. Key handling is boxKeys.ts's pure function; this
   // only dispatches to the callbacks a click, the delete button and a drag

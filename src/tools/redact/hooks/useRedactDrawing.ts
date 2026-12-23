@@ -111,6 +111,7 @@ export default function useRedactDrawing({ state, dispatch, setAnnouncement, dis
     add([stroke as RedactElement], { type: 'ADD_STROKE', description: formatMessage(t.paintedStroke, { kind: word }) });
     recordAction('place_mark');
     setAnnouncement(formatMessage(t.paintedStrokeAnnounce, { kind: word }));
+    onDrawn(stroke.id);
   };
 
   return { handlePointerDown, commitDrawn, addStroke, drawingPreviewRef };
