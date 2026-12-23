@@ -16,7 +16,7 @@ describe('useRedactFind redactMatches', () => {
 
   it('gives every box added by one Redact all the same findSetId', () => {
     mounted = mountRedactEditor();
-    act(() => mounted.editor().findKit.redactMatches([match('0:0', 1), match('0:20', 1)]));
+    act(() => { mounted.editor().findKit.redactMatches([match('0:0', 1), match('0:20', 1)]); });
 
     const ids = findSetIds();
     expect(ids).toHaveLength(2);
@@ -26,7 +26,7 @@ describe('useRedactFind redactMatches', () => {
 
   it('puts the two boxes of one match that wraps onto a second line in a set', () => {
     mounted = mountRedactEditor();
-    act(() => mounted.editor().findKit.redactMatches([match('0:0', 2)]));
+    act(() => { mounted.editor().findKit.redactMatches([match('0:0', 2)]); });
 
     const ids = findSetIds();
     expect(ids).toHaveLength(2);
@@ -36,16 +36,16 @@ describe('useRedactFind redactMatches', () => {
 
   it('leaves a single box in no set', () => {
     mounted = mountRedactEditor();
-    act(() => mounted.editor().findKit.redactMatches([match('0:0', 1)]));
+    act(() => { mounted.editor().findKit.redactMatches([match('0:0', 1)]); });
 
     expect(findSetIds()).toEqual([undefined]);
   });
 
   it('PDK-179: each match can take its own style, and the whole lot is still one Undo', () => {
     mounted = mountRedactEditor();
-    act(() => mounted.editor().findKit.redactMatches([match('0:0', 1), match('0:20', 1), match('0:40', 1)], (m) => (
+    act(() => { mounted.editor().findKit.redactMatches([match('0:0', 1), match('0:20', 1), match('0:40', 1)], (m) => (
       m.id === '0:0' ? { type: 'blur', strength: 0.8 } : m.id === '0:20' ? { type: 'whiteout', color: '#f4f4f4', colorMode: 'auto' } : undefined
-    )));
+    )); });
 
     const made = mounted.state().edits.elements;
     expect(made[0]).toMatchObject({ type: 'blur', strength: 0.8 });

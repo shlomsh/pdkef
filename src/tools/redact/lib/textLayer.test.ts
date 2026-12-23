@@ -179,3 +179,15 @@ describe('text drawn twice for a bold look (RED-62)', () => {
     expect(textInReadingOrder(glyphs, geometry)).toBe('a'.repeat(130000));
   });
 });
+
+describe("wordsUnderBoxes with reach 'most'", () => {
+  // "aaa" cores end at x 13.5; "bbbb" has cores at 21.5, 26.5, 31.5 and 36.5.
+  const glyphs = makeLine('aaa bbbb');
+
+  it('takes a word only when more than half of its letters are under the box', () => {
+    const half = box(0, 27, 390, 405);
+    expect(wordsUnderBoxes(glyphs, geometry, [half])[0]).toEqual(['aaa', 'bbbb']);
+    expect(wordsUnderBoxes(glyphs, geometry, [half], 'most')[0]).toEqual(['aaa']);
+    expect(wordsUnderBoxes(glyphs, geometry, [box(0, 32, 390, 405)], 'most')[0]).toEqual(['aaa', 'bbbb']);
+  });
+});

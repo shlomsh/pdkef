@@ -60,7 +60,8 @@ interface RedactBoxProps {
     onDelete: (id: string) => void;
     /** RED-03: duplicates `el`'s whole repeat group by id - the toolbar's own
      * pre-built clone object is ignored (see onClone below). */
-    onDuplicate: (id: string) => void;
+    /** Absent while the note is going round the other places (PDK-227). */
+    onDuplicate?: (id: string) => void;
     onChangeStrength: (id: string, strength: BlurStrength) => void;
   };
   color: {
@@ -280,7 +281,7 @@ export default function RedactBox({
       onPickColor={(c: string) => onPickColor(el.id, c)}
       recentColors={recentColors}
       onChangeStrength={(s: BlurStrength) => onChangeStrength(el.id, s)}
-      onDuplicate={() => onDuplicate(el.id)}
+      onDuplicate={onDuplicate && (() => onDuplicate(el.id))}
       onDelete={() => onDelete(el.id)}
       onRepeatOnEveryPage={onRepeatOnEveryPage ? () => onRepeatOnEveryPage(el.id) : undefined}
       repeatGroupSize={repeatGroupSize}

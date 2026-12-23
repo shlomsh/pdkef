@@ -31,7 +31,7 @@ export const describeElementUpdate = (kind: ElementUpdateKind, element: { type: 
  * the Delete tool, linked boxes, undo and redo (keyboard and the chip), colour
  * picks and the eyedropper, and drawing a box on a page.
  */
-export default function useRedactEditing({ state, dispatch, setAnnouncement, fileBytes, pageWrapperRefs, samplePage, arming }: {
+export default function useRedactEditing({ state, dispatch, setAnnouncement, fileBytes, pageWrapperRefs, samplePage, arming, onDrawn }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -39,6 +39,7 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
   pageWrapperRefs: { current: (HTMLDivElement | null)[] };
   samplePage: (pageIndex: number, box: PercentBox) => string | null | undefined;
   arming: RedactArming;
+  onDrawn: (id: string) => void;
 }) {
   const t = useRedactMessages();
   const { elements } = state.edits;
@@ -60,7 +61,7 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
   });
 
   const { handlePointerDown, commitDrawn, addStroke, drawingPreviewRef } = useRedactDrawing({
-    state, dispatch, setAnnouncement, disarmTool, brushKind, samplePage, add: commands.add,
+    state, dispatch, setAnnouncement, disarmTool, brushKind, samplePage, add: commands.add, onDrawn,
   });
 
   // RED-14: the Delete tool's own state and marking, moved out wholesale -

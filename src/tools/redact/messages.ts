@@ -35,6 +35,11 @@ export interface RedactMessages {
   findTitle: string;
   peek: string;
   peekTitle: string;
+  /** Not the shared editor's "repeat on all pages": this one means the same SPOT, the places note means the same TEXT. */
+  sameSpotLabel: string;
+  sameSpotTitle: string;
+  /* The note under a fresh box: where else the covered words appear (lib/placesNote.ts). */
+  places: PlacesMessages;
   /* Delete tool's hover titles. */
   deleteImage: string;
   deleteText: string;
@@ -311,6 +316,33 @@ export interface FinishMessages {
   held: string;
 }
 
+interface PlacesMessages {
+  groupLabel: string;
+  onPage: string;
+  onPages: string;
+  inOnePlace: string;
+  inPlaces: string;
+  /** When the words sit at the same spot on every page, which one repeated box can hide. */
+  everyPage: string;
+  showMe: string;
+  coverIt: string;
+  coverBoth: string;
+  coverAll: string;
+  coverThemAll: string;
+  /** Where the person is while going through the places. */
+  position: string;
+  positionCovered: string;
+  cover: string;
+  skip: string;
+  next: string;
+  undo: string;
+  bothCovered: string;
+  allCovered: string;
+  /** Gone through, with some left as they are. */
+  someCovered: string;
+  backToPage: string;
+}
+
 interface HoldMessages {
   lead: string;
   /** Shown when part of what was found is not something Fix it can cover or remove. */
@@ -391,6 +423,31 @@ export const englishRedactMessages: RedactMessages = {
   findTitle: 'Find text to redact',
   peek: 'Peek',
   peekTitle: 'Hold to see what is under the boxes',
+  sameSpotLabel: 'Same spot on all pages',
+  sameSpotTitle: 'Put this box in the same spot on all pages, kept in sync',
+  places: {
+    groupLabel: 'The same text elsewhere',
+    onPage: 'Also on page {page}',
+    onPages: 'Also on pages {pages}',
+    inOnePlace: 'Also in 1 other place',
+    inPlaces: 'Also in {count} other places',
+    everyPage: 'On every page, in the same spot',
+    showMe: 'Show me',
+    coverIt: 'Cover it',
+    coverBoth: 'Cover both',
+    coverAll: 'Cover all {count}',
+    coverThemAll: 'Cover them all',
+    position: '{n} of {total}',
+    positionCovered: '{n} of {total}, covered',
+    cover: 'Cover',
+    skip: 'Skip',
+    next: 'Next',
+    undo: 'Undo',
+    bothCovered: 'Both covered',
+    allCovered: 'All {total} covered',
+    someCovered: '{n} of {total} covered',
+    backToPage: 'Back to page {page}',
+  },
   deleteImage: 'Click to delete this image',
   deleteText: 'Click to delete: "{preview}"',
   deleteMark: 'Click to delete this mark',

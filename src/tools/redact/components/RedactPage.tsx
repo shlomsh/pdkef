@@ -19,9 +19,11 @@ import DeleteMarquee from './DeleteMarquee.tsx';
 import PagePaper from './PagePaper.tsx';
 import FindHighlights from './FindHighlights.tsx';
 import BrushLayer from './BrushLayer.tsx';
+import { PlaceMark } from './PlacesNote.tsx';
+import type { FindMatch } from '../lib/find/types.ts';
 
 /** One page card: its header, the page canvas, and every layer drawn over it. */
-export default function RedactPage({ index: i, state, dispatch, pages, drawing, arming, editing, findKit }: {
+export default function RedactPage({ index: i, state, dispatch, pages, drawing, arming, editing, findKit, marked }: {
   index: number;
   state: RedactState;
   dispatch: (action: RedactAction) => void;
@@ -30,6 +32,8 @@ export default function RedactPage({ index: i, state, dispatch, pages, drawing, 
   arming: RedactArming;
   editing: RedactEditing;
   findKit: RedactFind;
+  /** The words the note under the last box is asking about, when they are on this page. */
+  marked: FindMatch | null;
 }) {
   const { elements } = state.edits;
   const { pdfDocument } = state.document;
@@ -117,6 +121,8 @@ export default function RedactPage({ index: i, state, dispatch, pages, drawing, 
             onPick={find.setCurrentId}
           />
         )}
+
+        {marked && <PlaceMark place={marked} />}
 
         {brushKind && (
           <BrushLayer

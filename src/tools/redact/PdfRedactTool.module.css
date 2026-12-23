@@ -261,3 +261,8 @@
 .page-copy:empty {
   display: none;
 }
+
+/* PDK-227: the note under a box is placed in this column, so it scrolls with the pages. */
+.pages-column {
+  position: relative;
+}

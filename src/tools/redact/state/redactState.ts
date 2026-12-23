@@ -35,6 +35,7 @@ import type { FinishPhase } from '../lib/finishState.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { hasUnreadColour } from '../lib/unreadColour.ts';
 import type { DetailEdit, DetailEdits } from '../lib/documentTraces.js';
+import { placesAfter, type PlacesWalk, type PlacesWalkAction } from '../lib/placesWalk.ts';
 
 export type RedactStatus = 'idle' | 'loading' | 'editing' | 'redacting' | 'error';
 
@@ -111,6 +112,8 @@ export interface RedactState {
     /** The sticky, click-set selection (its colour-picker toolbar). */
     selectedBoxId: string | null;
   };
+  /** PDK-227: the note about the same words elsewhere, under the box just drawn; null when there is none. */
+  places: PlacesWalk | null;
   finish: {
     exportedForHandoff: SavedExport | null;
     handoffFailed: boolean;
@@ -171,6 +174,7 @@ export function initialRedactState(init: RedactInitialValues): RedactState {
       drawingState: null,
     },
     selection: { activeBoxId: null, selectedBoxId: null },
+    places: null,
     finish: { exportedForHandoff: null, ...NO_FINISH },
     view: { isFullscreen: false, isPseudoFullscreen: false, announcement: '' },
   };
@@ -241,6 +245,7 @@ export type RedactAction =
   | { type: 'BOX_SELECTED'; id: string }
   | { type: 'SELECTION_CLEARED' }
   | { type: 'ESCAPED' }
+  | PlacesWalkAction
   // Exporting and what follows it
   | { type: 'EXPORT_STARTED'; announcement: string }
   | { type: 'EXPORT_SAVED'; saved: SavedExport }
@@ -474,7 +479,123 @@ function withColours(state: RedactState, colours: ReadonlyMap<string, string>): 
   return withEdits(state, { elements });
 }
 
+/** The armed tool, its settings and the draw under way. */
+function toolReducer(state: RedactState, action: Extract<RedactAction, { type: 'TOOL_ARMED' | 'TOOL_DISARMED' | 'PLACEMENT_COMMITTED' | 'COLOR_CHOSEN' | 'BLUR_STRENGTH_CHOSEN' | 'BRUSH_CHOSEN' | 'EYEDROPPER_TOGGLED' | 'EYEDROPPER_STOPPED' | 'DRAW_STARTED' | 'DRAW_ENDED' }>): RedactState {
+  switch (action.type) {
+    case 'TOOL_ARMED':
+      return withTool(state, { activeStyle: action.tool, toolLocked: action.locked });
+    case 'TOOL_DISARMED':
+      return disarmed(state);
+    case 'PLACEMENT_COMMITTED':
+      return state.tool.toolLocked ? state : disarmed(state);
+    case 'COLOR_CHOSEN':
+      return withTool(state, {
+        activeColor: action.color,
+        carried: { ...state.tool.carried, whiteoutColor: action.color },
+      });
+    case 'BLUR_STRENGTH_CHOSEN':
+      return withTool(state, {
+        activeBlurStrength: action.strength,
+        carried: { ...state.tool.carried, blurStrength: action.strength },
+      });
+    case 'BRUSH_CHOSEN':
+      return withTool(state, {
+        brush: action.brush,
+        carried: { ...state.tool.carried, ...action.carriedPatch },
+      });
+    case 'EYEDROPPER_TOGGLED':
+      return withTool(state, { eyedropping: state.tool.eyedropping === action.target ? null : action.target });
+    case 'EYEDROPPER_STOPPED':
+      return state.tool.eyedropping ? withTool(state, { eyedropping: null }) : state;
+    case 'DRAW_STARTED':
+      // Pressing blank page deselects, then the draw begins.
+      return selectionCleared(withTool(state, { drawingState: action.drawing }));
+    case 'DRAW_ENDED':
+      return state.tool.drawingState === null ? state : withTool(state, { drawingState: null });
+  }
+}
+
+/** Which box is under the pointer and which is selected. What an action means for the note under a box is placesWalk.ts's. */
+function selectionReducer(state: RedactState, action: Extract<RedactAction, { type: 'BOX_HOVERED' | 'BOX_UNHOVERED' | 'BOX_SELECTED' | 'SELECTION_CLEARED' | 'PLACE_REACHED' | 'PLACES_OFFERED' | 'PLACES_CLOSED' | 'ESCAPED' }>): RedactState {
+  switch (action.type) {
+    case 'BOX_HOVERED':
+      return state.selection.activeBoxId === action.id ? state : { ...state, selection: { ...state.selection, activeBoxId: action.id } };
+    case 'BOX_UNHOVERED':
+      return state.selection.activeBoxId === action.id ? { ...state, selection: { ...state.selection, activeBoxId: null } } : state;
+    case 'BOX_SELECTED':
+      if (state.selection.activeBoxId === action.id && state.selection.selectedBoxId === action.id) return state;
+      return { ...state, selection: { activeBoxId: action.id, selectedBoxId: action.id } };
+    // Moving on to the next place lets go of the box at this one.
+    case 'SELECTION_CLEARED': case 'PLACE_REACHED':
+      return selectionCleared(state);
+    case 'PLACES_OFFERED': case 'PLACES_CLOSED':
+      return state;
+    case 'ESCAPED':
+      // Disarms (even a locked tool) and drops the selection.
+      return selectionCleared(disarmed(state));
+  }
+}
+
+/** The export under way and what follows it: the saved copy, the hand-off, and Remove it. */
+function finishReducer(state: RedactState, action: Extract<RedactAction, { type: 'EXPORT_STARTED' | 'EXPORT_SAVED' | 'EXPORT_FAILED' | 'EXPORT_CANCELLED' | 'EXPORT_ERROR_CLEARED' | 'SAVED_EXPORT_DISCARDED' | 'HANDOFF_STARTED' | 'HANDOFF_FAILED' | 'REMOVE_STARTED' | 'REMOVAL_NOTED' | 'REMOVE_FAILED' | 'REMOVE_SETTLED' }>): RedactState {
+  switch (action.type) {
+    case 'EXPORT_STARTED':
+      return {
+        ...state,
+        document: { ...state.document, errorDetail: null, exportCancelled: false, status: 'redacting' },
+        finish: { ...state.finish, removedNote: null, picturesOffer: null, checking: false, held: null },
+        view: { ...state.view, announcement: action.announcement },
+      };
+    case 'EXPORT_SAVED':
+      // The bytes are kept before they are delivered (download or share) so the
+      // hand-off has them; EXPORT_FAILED drops them again if delivery throws.
+      return withFinish(state, { exportedForHandoff: action.saved });
+    case 'EXPORT_FAILED':
+      // RED-50: a failure never leaves a saved state behind, whichever step failed.
+      return {
+        ...state,
+        finish: { ...state.finish, exportedForHandoff: null, checking: false, held: null },
+        document: { ...state.document, status: 'editing', errorDetail: action.detail },
+        view: { ...state.view, announcement: action.announcement },
+      };
+    case 'EXPORT_CANCELLED':
+      return {
+        ...state,
+        document: { ...state.document, status: 'editing', exportCancelled: true },
+        finish: { ...state.finish, checking: false },
+        view: { ...state.view, announcement: action.announcement },
+      };
+    case 'EXPORT_ERROR_CLEARED':
+      return state.document.errorDetail === null ? state : withDocument(state, { errorDetail: null });
+    case 'SAVED_EXPORT_DISCARDED':
+      return state.finish.exportedForHandoff === null && state.finish.held === null ? state : withFinish(state, { exportedForHandoff: null, held: null });
+    case 'HANDOFF_STARTED':
+      return state.finish.handoffFailed ? withFinish(state, { handoffFailed: false }) : state;
+    case 'HANDOFF_FAILED':
+      return state.finish.handoffFailed ? state : withFinish(state, { handoffFailed: true });
+    case 'REMOVE_STARTED':
+      return withFinish(state, { removing: true });
+    case 'REMOVAL_NOTED':
+      return removalNoted(state, action.note);
+    case 'REMOVE_FAILED':
+      return {
+        ...state,
+        finish: { ...state.finish, removedNote: null },
+        view: { ...state.view, announcement: action.announcement },
+      };
+    case 'REMOVE_SETTLED':
+      return state.finish.removing ? withFinish(state, { removing: false }) : state;
+  }
+}
+
+/** The island's reducer: one action's own change, then what it means for the note under the last box (placesWalk.ts). */
 export function redactReducer(state: RedactState, action: RedactAction): RedactState {
+  const next = reduceAction(state, action);
+  const places = placesAfter(state.places, action, next.edits.elements);
+  return places === next.places ? next : { ...next, places };
+}
+
+function reduceAction(state: RedactState, action: RedactAction): RedactState {
   switch (action.type) {
     case 'FILE_INITIALIZED': {
       // A new file starts clean (RED-39): no tool armed, locked or not,
@@ -495,6 +616,7 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
           activeBlurStrength: action.activeBlurStrength,
         },
         selection: NO_SELECTION,
+        places: null,
         finish: { exportedForHandoff: afterTool.finish.exportedForHandoff, ...NO_FINISH },
         view: afterTool.view,
       };
@@ -591,100 +713,23 @@ export function redactReducer(state: RedactState, action: RedactAction): RedactS
     case 'UNDO_CHIP_DISMISSED':
       return state.edits.undoAction === null ? state : withEdits(state, { undoAction: null });
 
-    case 'TOOL_ARMED':
-      return withTool(state, { activeStyle: action.tool, toolLocked: action.locked });
-    case 'TOOL_DISARMED':
-      return disarmed(state);
-    case 'PLACEMENT_COMMITTED':
-      return state.tool.toolLocked ? state : disarmed(state);
-    case 'COLOR_CHOSEN':
-      return withTool(state, {
-        activeColor: action.color,
-        carried: { ...state.tool.carried, whiteoutColor: action.color },
-      });
-    case 'BLUR_STRENGTH_CHOSEN':
-      return withTool(state, {
-        activeBlurStrength: action.strength,
-        carried: { ...state.tool.carried, blurStrength: action.strength },
-      });
-    case 'BRUSH_CHOSEN':
-      return withTool(state, {
-        brush: action.brush,
-        carried: { ...state.tool.carried, ...action.carriedPatch },
-      });
-    case 'EYEDROPPER_TOGGLED':
-      return withTool(state, { eyedropping: state.tool.eyedropping === action.target ? null : action.target });
-    case 'EYEDROPPER_STOPPED':
-      return state.tool.eyedropping ? withTool(state, { eyedropping: null }) : state;
-    case 'DRAW_STARTED':
-      // Pressing blank page deselects, then the draw begins.
-      return selectionCleared(withTool(state, { drawingState: action.drawing }));
-    case 'DRAW_ENDED':
-      return state.tool.drawingState === null ? state : withTool(state, { drawingState: null });
+    case 'TOOL_ARMED': case 'TOOL_DISARMED': case 'PLACEMENT_COMMITTED': case 'COLOR_CHOSEN':
+    case 'BLUR_STRENGTH_CHOSEN': case 'BRUSH_CHOSEN': case 'EYEDROPPER_TOGGLED': case 'EYEDROPPER_STOPPED':
+    case 'DRAW_STARTED': case 'DRAW_ENDED':
+      return toolReducer(state, action);
 
-    case 'BOX_HOVERED':
-      return state.selection.activeBoxId === action.id ? state : { ...state, selection: { ...state.selection, activeBoxId: action.id } };
-    case 'BOX_UNHOVERED':
-      return state.selection.activeBoxId === action.id ? { ...state, selection: { ...state.selection, activeBoxId: null } } : state;
-    case 'BOX_SELECTED':
-      if (state.selection.activeBoxId === action.id && state.selection.selectedBoxId === action.id) return state;
-      return { ...state, selection: { activeBoxId: action.id, selectedBoxId: action.id } };
-    case 'SELECTION_CLEARED':
-      return selectionCleared(state);
-    case 'ESCAPED':
-      // Disarms (even a locked tool) and drops the selection.
-      return selectionCleared(disarmed(state));
+    case 'BOX_HOVERED': case 'BOX_UNHOVERED': case 'BOX_SELECTED': case 'SELECTION_CLEARED': case 'PLACE_REACHED':
+    case 'PLACES_OFFERED': case 'PLACES_CLOSED': case 'ESCAPED':
+      return selectionReducer(state, action);
 
-    case 'EXPORT_STARTED':
-      return {
-        ...state,
-        document: { ...state.document, errorDetail: null, exportCancelled: false, status: 'redacting' },
-        finish: { ...state.finish, removedNote: null, picturesOffer: null, checking: false, held: null },
-        view: { ...state.view, announcement: action.announcement },
-      };
-    case 'EXPORT_SAVED':
-      // The bytes are kept before they are delivered (download or share) so the
-      // hand-off has them; EXPORT_FAILED drops them again if delivery throws.
-      return withFinish(state, { exportedForHandoff: action.saved });
+    case 'EXPORT_STARTED': case 'EXPORT_SAVED': case 'EXPORT_FAILED': case 'EXPORT_CANCELLED':
+    case 'EXPORT_ERROR_CLEARED': case 'SAVED_EXPORT_DISCARDED': case 'HANDOFF_STARTED': case 'HANDOFF_FAILED':
+    case 'REMOVE_STARTED': case 'REMOVAL_NOTED': case 'REMOVE_FAILED': case 'REMOVE_SETTLED':
+      return finishReducer(state, action);
     case 'EXPORT_CHECK_STARTED': case 'EXPORT_HELD': case 'EXPORT_HOLD_RELEASED': case 'EXPORT_DELIVERED':
       return checkReducer(state, action);
-    case 'EXPORT_FAILED':
-      // RED-50: a failure never leaves a saved state behind, whichever step failed.
-      return {
-        ...state,
-        finish: { ...state.finish, exportedForHandoff: null, checking: false, held: null },
-        document: { ...state.document, status: 'editing', errorDetail: action.detail },
-        view: { ...state.view, announcement: action.announcement },
-      };
     case 'PICTURES_ONLY_DETECTED': case 'PICTURES_ONLY_ACCEPTED': case 'EXPORT_PICTURES_OFFERED': case 'EXPORT_PICTURES_DECLINED':
       return picturesReducer(state, action);
-    case 'EXPORT_CANCELLED':
-      return {
-        ...state,
-        document: { ...state.document, status: 'editing', exportCancelled: true },
-        finish: { ...state.finish, checking: false },
-        view: { ...state.view, announcement: action.announcement },
-      };
-    case 'EXPORT_ERROR_CLEARED':
-      return state.document.errorDetail === null ? state : withDocument(state, { errorDetail: null });
-    case 'SAVED_EXPORT_DISCARDED':
-      return state.finish.exportedForHandoff === null && state.finish.held === null ? state : withFinish(state, { exportedForHandoff: null, held: null });
-    case 'HANDOFF_STARTED':
-      return state.finish.handoffFailed ? withFinish(state, { handoffFailed: false }) : state;
-    case 'HANDOFF_FAILED':
-      return state.finish.handoffFailed ? state : withFinish(state, { handoffFailed: true });
-    case 'REMOVE_STARTED':
-      return withFinish(state, { removing: true });
-    case 'REMOVAL_NOTED':
-      return removalNoted(state, action.note);
-    case 'REMOVE_FAILED':
-      return {
-        ...state,
-        finish: { ...state.finish, removedNote: null },
-        view: { ...state.view, announcement: action.announcement },
-      };
-    case 'REMOVE_SETTLED':
-      return state.finish.removing ? withFinish(state, { removing: false }) : state;
 
     case 'FULLSCREEN_CHANGED':
       return state.view.isFullscreen === action.active ? state : withView(state, { isFullscreen: action.active });

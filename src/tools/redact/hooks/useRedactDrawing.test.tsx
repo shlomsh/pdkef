@@ -21,6 +21,7 @@ describe('useRedactDrawing - touch drag-draw', () => {
       brushKind: null,
       samplePage: () => '#ffffff',
       add: vi.fn(),
+      onDrawn: vi.fn(),
     }));
     return <div />;
   }

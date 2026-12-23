@@ -153,6 +153,12 @@ describe('markOwners (PDK-179: Fix it copies the person\'s own mark)', () => {
     expect(markOwners(pages, [second, first]).get('Dana Levi')).toBe(first);
   });
 
+  it('keys a mark by each phrase the check looks for, labels left out', () => {
+    const labelled = [page(0, line('Name: Dana Phone: 5550148', 400))];
+    const cover = mark('a', 'blackout', 0, 0, 200, 390, 405);
+    expect([...markOwners(labelled, [cover])]).toEqual([['Dana', cover], ['5550148', cover]]);
+  });
+
   it('ignores Delete marks and pages whose letters were not read', () => {
     const deletion = mark('d', 'delete', 0, 0, 50, 390, 405);
     const unread = mark('u', 'blackout', 0, 0, 50, 390, 405);

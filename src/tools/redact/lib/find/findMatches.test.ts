@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
-import { findMatches, isCovered } from './findMatches.ts';
+import { coveredMatchIds, findMatches, isCovered } from './findMatches.ts';
 import { PRESET_FINDERS, termFinder } from './finders.ts';
 import { buildPageText } from './pageText.ts';
 import type { FindMatch } from './types.ts';
@@ -53,5 +53,14 @@ describe('isCovered', () => {
   it('is false for a box on another page, or one that only overlaps', () => {
     expect(isCovered(match, [{ pageIndex: 1, left: 9, top: 9, width: 8, height: 4 }])).toBe(false);
     expect(isCovered(match, [{ pageIndex: 0, left: 12, top: 9, width: 8, height: 4 }])).toBe(false);
+  });
+});
+
+describe('coveredMatchIds', () => {
+  it('names the matches whose letters a box hides', () => {
+    const [first] = findMatches(pages, termFinder('jane doe'), undefined, 'core');
+    const covers = first.boxes.map((part) => ({ ...part, pageIndex: first.pageIndex }));
+    expect([...coveredMatchIds(pages, termFinder('jane doe'), covers)]).toEqual(['0:0']);
+    expect(coveredMatchIds(pages, termFinder('jane doe'), []).size).toBe(0);
   });
 });

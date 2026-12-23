@@ -39,16 +39,17 @@ function createMeasure(): MeasureText | undefined {
 
 /**
  * RED-02: the find panel's state. Text is read only once the panel first
- * opens. `covers` are the document's redaction boxes, so a match already
+ * opens, or once `readText` asks for it (the note under a new box, PDK-227).
+ * `covers` are the document's redaction boxes, so a match already
  * under one shows as done and "Redact all" skips it.
  */
-export default function useFind(pdfDocument: PDFDocumentProxy | null, numPages: number, covers: readonly Cover[]) {
+export default function useFind(pdfDocument: PDFDocumentProxy | null, numPages: number, covers: readonly Cover[], readText = false) {
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState('');
   const [preset, setPreset] = useState<PresetKey | null>(null);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [redactStyle, setRedactStyle] = useState<FindRedactStyle>('blackout');
-  const texts = usePageTexts(pdfDocument, numPages, open);
+  const texts = usePageTexts(pdfDocument, numPages, open || readText);
 
   const measure = useMemo(createMeasure, []);
   const finder = useMemo(() => (preset ? PRESET_FINDERS[preset] : termFinder(term)), [preset, term]);
@@ -114,6 +115,8 @@ export default function useFind(pdfDocument: PDFDocumentProxy | null, numPages: 
     prev: () => step(-1),
     nextOpenAfter,
     matchesOnPage,
+    /** Every page's text, once all of it is read. */
+    pages: texts.status === 'ready' ? texts.pages : null,
     /** The text measurement Find places its boxes with (RED-17 reuses it). */
     measure,
   };

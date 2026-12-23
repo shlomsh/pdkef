@@ -78,7 +78,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   const isPicture = pictureTypeOf(file) !== null;
   const textBytes = isPicture ? null : fileBytesRef.current;
   const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes: textBytes, pages });
-  const { arming, editing, findKit } = editor;
+  const { arming, editing, findKit, places } = editor;
   const details = useRedactDetails({
     state, dispatch, setAnnouncement, fileBytes: textBytes, findKit, deleteTool: editing.deleteTool, handleSavePdf: exp.handleSavePdf,
     checkGate: exp.checkGate, makeChecked: exp.makeChecked,
@@ -133,7 +133,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
             editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} repeats={repeats}
           />
-          <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} />
+          <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />
           <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} hold={hold} rating={rating} />
         </div>
       )}

@@ -315,7 +315,8 @@ describe('RedactBoxToolbar repeat and delete scope (RED-03, RED-11)', () => {
 
   it('the unlinked repeat button says what it does', () => {
     const { host: h } = mount(blackout, { onRepeatOnEveryPage: () => {} });
-    expect(h.querySelector('[data-editor-repeat-every-page]')!.textContent).toBe('Repeat on all pages');
+    expect(h.querySelector('[data-editor-repeat-every-page]')!.textContent).toBe('Same spot on all pages');
+    expect(h.querySelector('[data-editor-repeat-every-page]')!.getAttribute('title')).toBe('Put this box in the same spot on all pages, kept in sync');
   });
 
   it('the linked set menu says where the box repeats and holds remove-elsewhere and edit-on-its-own, fill only when pages are left', async () => {

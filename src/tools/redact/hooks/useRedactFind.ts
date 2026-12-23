@@ -14,20 +14,22 @@ import type { RedactEditing } from './useRedactEditing.ts';
  * match covers) is added as one history entry, so one Undo takes back a whole
  * "Redact all".
  */
-export default function useRedactFind({ state, setAnnouncement, commands }: {
+export default function useRedactFind({ state, setAnnouncement, commands, readText }: {
   state: RedactState;
   setAnnouncement: (message: string) => void;
   commands: RedactEditing['commands'];
+  readText?: boolean;
 }) {
   const { elements } = state.edits;
   const t = useRedactMessages();
   const { pdfDocument, numPages } = state.document;
   const { activeBlurStrength } = state.tool;
-  const find = useFind(pdfDocument, numPages, elements);
+  const find = useFind(pdfDocument, numPages, elements, readText);
 
   // PDK-179: `styleOf` gives a match its own cover (Fix it copies the person's mark); otherwise the find bar's style.
-  const redactMatches = (matches: FindMatch[], styleOf?: (match: FindMatch) => CoverStyle | undefined) => {
-    if (matches.length === 0) return;
+  // `undoChip: false` is for a caller with an Undo of its own beside the box (PDK-227). Returns the boxes it added.
+  const redactMatches = (matches: FindMatch[], styleOf?: (match: FindMatch) => CoverStyle | undefined, { undoChip = true } = {}): RedactElement[] => {
+    if (matches.length === 0) return [];
     const type = find.redactStyle;
     const findBarStyle: CoverStyle = type === 'blur' ? { type, strength: activeBlurStrength } : { type, color: '#000000' };
     const additions: RedactElement[] = matches.flatMap((match) => {
@@ -47,10 +49,11 @@ export default function useRedactFind({ state, setAnnouncement, commands }: {
     // and shown in the undo chip, and reading a secret aloud is what the box
     // was for.
     const description = matches.length === 1 ? t.coveredOne : formatMessage(t.coveredMany, { count: matches.length });
-    commands.add(additions, { type: 'FIND_AND_REDACT', description, undoChip: true });
+    commands.add(additions, { type: 'FIND_AND_REDACT', description, undoChip });
     recordAction('place_mark');
     setAnnouncement(`${description}.`);
     find.setCurrentId(nextId);
+    return additions;
   };
 
   return { find, redactMatches };

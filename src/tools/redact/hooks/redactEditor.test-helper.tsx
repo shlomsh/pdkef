@@ -3,6 +3,7 @@ import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import '../../../test/support/realPdfjs.ts';
 import { buildPdf } from '../../../test/support/redactCheckPdfs.test-helper.ts';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { useReducer } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { afterAll } from 'vitest';
@@ -43,14 +44,16 @@ afterAll(() => sharedTask.destroy());
  *
  * @testSeam
  */
-export function mountRedactEditor({ numPages = 1, elements = [], fileBytes = null, styles, render: draw = false }: {
+export function mountRedactEditor({ numPages = 1, elements = [], fileBytes = null, styles, render: draw = false, pdfDocument = sharedDocument }: {
   numPages?: number;
   elements?: RedactElement[];
   fileBytes?: ArrayBuffer | null;
   styles?: Partial<DocumentStyle>;
   render?: boolean;
+  /** Another real file, for a test about what its pages say. */
+  pdfDocument?: PDFDocumentProxy;
 } = {}): MountedRedactEditor {
-  if (numPages > sharedDocument.numPages) throw new Error(`the shared document has ${sharedDocument.numPages} pages, not ${numPages}`);
+  if (numPages > pdfDocument.numPages) throw new Error(`the document has ${pdfDocument.numPages} pages, not ${numPages}`);
   const root = document.createElement('div');
   document.body.appendChild(root);
   let current!: { state: RedactState; editor: RedactEditor; dispatch: (action: RedactAction) => void };
@@ -62,7 +65,7 @@ export function mountRedactEditor({ numPages = 1, elements = [], fileBytes = nul
     const editor = useRedactEditor({ state, dispatch, setAnnouncement, fileBytes, pages });
     current = { state, editor, dispatch };
     if (!draw) return null;
-    const { arming, editing, findKit } = editor;
+    const { arming, editing, findKit, places } = editor;
     return (
       <>
         <RedactToolbar
@@ -75,7 +78,7 @@ export function mountRedactEditor({ numPages = 1, elements = [], fileBytes = nul
           elementsCount={state.edits.elements.length}
           peek={{ active: arming.peekAll, onChange: arming.setPeekAll }}
         />
-        <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} />
+        <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />
       </>
     );
   }
@@ -89,7 +92,7 @@ export function mountRedactEditor({ numPages = 1, elements = [], fileBytes = nul
       activeColor: resolveWhiteoutColor(styles, getAppStyle(), getEditorPreference('lastWhiteoutColor')),
       activeBlurStrength: resolveRedactBlurStrength(styles, getAppStyle(), getEditorPreference('lastBlurStrength')),
     });
-    current.dispatch({ type: 'DOCUMENT_READY', pdfDocument: sharedDocument, numPages });
+    current.dispatch({ type: 'DOCUMENT_READY', pdfDocument, numPages });
     current.dispatch({ type: 'FILE_LOADED' });
   });
 

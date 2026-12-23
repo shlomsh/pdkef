@@ -1,0 +1,204 @@
+import { act } from 'preact/test-utils';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
+import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
+import '../../../test/support/realPdfjs.ts';
+import { boxAroundLine, buildPdf, type PageSpec } from '../../../test/support/redactCheckPdfs.test-helper.ts';
+import type { PlacesAction } from '../lib/placesNote.ts';
+import { groupMembers } from '../lib/repeatGroup.ts';
+import { mountRedactEditor, type MountedRedactEditor } from './redactEditor.test-helper.tsx';
+
+const pdfjs = await getPdfjs();
+const open = async (pages: PageSpec[]) => {
+  const task = pdfjs.getDocument({ data: await buildPdf(pages), wasmUrl: PDFJS_WASM_URL });
+  return { document: await task.promise, task };
+};
+// One name on every page, in a different spot each; the letterhead is in the same one.
+const HEAD = 'Sampletown Family Clinic';
+const letter = await open([
+  { lines: [HEAD, 'Patient: Dana Example'] },
+  { lines: [HEAD, 'Seen on Monday', 'Dana Example came in'] },
+  { lines: [HEAD, 'For Dana Example only'] },
+]);
+const plain = await open([{ lines: ['Dana Example'] }, { lines: ['Nothing here'] }]);
+const tinted = await open([{ lines: ['Dana Example'], paper: [1, 1, 0] }, { lines: ['', 'Dana Example'] }]);
+afterAll(() => Promise.all([letter, plain, tinted].map(({ task }) => task.destroy())));
+
+describe('PDK-227: the note about the same words elsewhere', () => {
+  let m: MountedRedactEditor;
+  afterEach(() => m.unmount());
+
+  const mount = (file = letter) => { m = mountRedactEditor({ numPages: file.document.numPages, pdfDocument: file.document, render: true }); };
+  const note = () => m.root.querySelector<HTMLElement>('[data-redact-places]');
+  const says = () => note()?.textContent ?? null;
+  const words = () => note()?.querySelector('span')?.textContent ?? null;
+  const actions = () => [...note()!.querySelectorAll<HTMLElement>('[data-places-action]')].map((button) => button.dataset.placesAction);
+  const press = (action: PlacesAction) => act(() => { note()!.querySelector<HTMLElement>(`[data-places-action="${action}"]`)!.click(); });
+  const boxes = () => m.state().edits.elements;
+  const markedOn = () => [...m.root.querySelectorAll('[data-redact-place-mark]')].map((mark) => (
+    [...m.root.querySelectorAll('[data-page-wrapper]')].indexOf(mark.closest('[data-page-wrapper]')!)
+  ));
+
+  const draw = (type: 'blackout' | 'blur' | 'whiteout' = 'blackout', row = 1) => {
+    act(() => m.editor().editing.commitDrawn(0, type, boxAroundLine(row, 62)));
+  };
+  /** The pages are read after the first box is drawn. */
+  const drawAndRead = async (type?: 'blackout' | 'blur' | 'whiteout', row?: number) => {
+    draw(type, row);
+    await vi.waitFor(async () => { await act(async () => {}); expect(m.editor().findKit.find.pages).not.toBeNull(); });
+  };
+
+  it('says where else the name is, though the box took in the label before it', async () => {
+    mount();
+    await drawAndRead();
+    expect(words()).toBe('Also on pages 2 and 3');
+    expect(actions()).toEqual(['show', 'coverAll']);
+    // Said by an effect, which a render outside `act` (the text arriving) leaves for after the paint.
+    await vi.waitFor(async () => { await act(async () => {}); expect(m.announcement()).toBe('Also on pages 2 and 3.'); });
+  });
+
+  it('is said again for the next box over the same words', async () => {
+    mount();
+    await drawAndRead();
+    draw();
+    expect(m.announcement()).toBe('Also on pages 2 and 3.');
+  });
+
+  it('says nothing when the words are nowhere else, and never that they are not', async () => {
+    mount(plain);
+    await drawAndRead('blackout', 0);
+    expect(note()).toBeNull();
+  });
+
+  it('goes through them one by one: shows, covers there, moves on, and leads back', async () => {
+    mount();
+    await drawAndRead();
+
+    press('show');
+    expect(words()).toBe('2 of 3');
+    expect(markedOn()).toEqual([1]);
+    expect(boxes()).toHaveLength(1);
+
+    press('cover');
+    expect(words()).toBe('2 of 3, covered');
+    expect(markedOn()).toEqual([]);
+    expect(boxes()).toHaveLength(2);
+    // Selected, to nudge it; and with nothing there that makes more boxes.
+    expect(m.state().selection.selectedBoxId).toBe(boxes()[1]!.id);
+    expect(m.root.querySelector('[data-editor-repeat-every-page]')).toBeNull();
+
+    press('next');
+    expect(words()).toBe('3 of 3');
+    expect(markedOn()).toEqual([2]);
+    expect(m.state().selection.selectedBoxId).toBeNull();
+    press('cover');
+    expect(words()).toBe('All 3 covered');
+    expect(actions()).toEqual(['back', 'peek', 'undo']);
+
+    press('back');
+    expect(words()).toBe('1 of 3, covered');
+    expect(actions()).toEqual(['next', 'peek']);
+    press('next');
+    expect(words()).toBe('2 of 3, covered');
+  });
+
+  it.each([
+    ['blur', { type: 'blur' }],
+    ['whiteout', { type: 'whiteout', colorMode: 'auto' }],
+    ['blackout', { type: 'blackout', color: '#000000' }],
+  ] as const)('the new covers look like the first: %s', async (type, look) => {
+    mount();
+    await drawAndRead(type);
+    press('coverAll');
+    expect(boxes()).toHaveLength(3);
+    for (const box of boxes().slice(1)) expect(box).toMatchObject(look);
+  });
+
+  it('a Whiteout that follows its page leaves the first page\'s colour there, and a picked one is copied', async () => {
+    mount(tinted);
+    await drawAndRead('whiteout', 0);
+    await vi.waitFor(() => expect(boxes()[0]).toMatchObject({ color: '#ffff00', colorMode: 'auto' }));
+    press('coverAll');
+    expect(boxes()).toHaveLength(2);
+    expect(boxes()[1]).not.toMatchObject({ color: '#ffff00' });
+
+    press('undo');
+    act(() => m.editor().editing.pickColor(boxes()[0]!.id, '#abcdef'));
+    press('next');
+    press('cover');
+    expect(boxes()[1]).toMatchObject({ color: '#abcdef' });
+  });
+
+  it('the second click of a double one does not land on the button that took the first one\'s place', async () => {
+    mount();
+    await drawAndRead();
+    press('show');
+    act(() => { note()!.querySelector('[data-places-action="coverAll"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })); });
+    expect(boxes()).toHaveLength(1);
+    expect(words()).toBe('2 of 3');
+  });
+
+  it('Cover both is one step, and its Undo is in the note, not in the toolbar as well', async () => {
+    mount();
+    await drawAndRead();
+    press('coverAll');
+    expect(words()).toBe('All 3 covered');
+    expect(m.state().edits.undoAction).toBeNull();
+    press('undo');
+    expect(boxes()).toHaveLength(1);
+    expect(words()).toBe('1 of 3, covered');
+  });
+
+  it('a skipped place is left as it is, and counted', async () => {
+    mount();
+    await drawAndRead();
+    press('show');
+    press('skip');
+    expect(words()).toBe('3 of 3');
+    press('cover');
+    expect(words()).toBe('2 of 3 covered');
+    expect(boxes()).toHaveLength(2);
+  });
+
+  it('words in the same spot on every page take the linked repeat', async () => {
+    mount();
+    await drawAndRead('blackout', 0);
+    expect(words()).toBe('On every page, in the same spot');
+    press('repeat');
+    expect(boxes()).toHaveLength(3);
+    expect(groupMembers(boxes(), boxes()[0]!.id)).toHaveLength(3);
+    expect(words()).toBe('All 3 covered');
+  });
+
+  it('Peek in the note is the toolbar\'s own: held, it shows what is under every box', async () => {
+    mount();
+    await drawAndRead();
+    press('coverAll');
+    const peek = note()!.querySelector('[data-places-action="peek"]')!;
+    act(() => { peek.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
+    expect(m.root.querySelectorAll('[data-redact-box-id][data-peeking]')).toHaveLength(3);
+    act(() => { peek.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });
+    expect(m.root.querySelectorAll('[data-redact-box-id][data-peeking]')).toHaveLength(0);
+  });
+
+  it.each([
+    ['Escape', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))],
+    ['a click on the empty page', () => m.root.querySelector('.redact-draw-area')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))],
+    ['picking a tool', () => m.editor().arming.setTool('blur')],
+    ['opening Find', () => m.editor().findKit.find.setOpen(true)],
+    ['undoing the box', () => m.editor().editing.undoLast()],
+  ])('is gone with %s', async (_what, next) => {
+    mount();
+    await drawAndRead();
+    expect(says()).not.toBeNull();
+    act(() => { next(); });
+    expect(note()).toBeNull();
+  });
+
+  it('stays for a press on the note itself', async () => {
+    mount();
+    await drawAndRead();
+    act(() => { note()!.querySelector('span')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    expect(words()).toBe('Also on pages 2 and 3');
+  });
+});

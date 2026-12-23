@@ -1,0 +1,89 @@
+/* PDK-227: over the pages and their boxes (50), under the sticky toolbar (100). Its place is written by useNoteTravel. */
+.note {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  padding: 0.3rem 0.3rem 0.3rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1.75rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  font-size: 0.9rem;
+  line-height: 1.3;
+  transform: scale(calc(1 / var(--vv-scale, 1)));
+  transform-origin: top left;
+  animation: note-in 160ms var(--ease-out);
+}
+
+@keyframes note-in {
+  from { opacity: 0; }
+}
+
+.text {
+  margin-inline-end: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.action {
+  min-block-size: 2.25rem;
+  padding: 0 0.85rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.action:hover { background: var(--color-primary-tint); }
+.action[aria-pressed='true'] { background: var(--color-primary-tint); }
+
+.primary {
+  background: var(--color-primary);
+  color: var(--color-surface);
+}
+
+.primary:hover { background: var(--color-primary-hover); }
+
+/* A 44px target for a finger (docs/ux-design-guidelines.md, 8). */
+@media (pointer: coarse) {
+  .action { min-block-size: 2.75rem; }
+}
+
+/* On a phone the words get a line of their own over the buttons, at every step, so the note keeps its height. */
+@media (max-width: 480px) {
+  .note {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.5rem 0.3rem 0.3rem;
+  }
+  .text { padding-inline-start: 0.65rem; }
+}
+
+/* The same mark Find puts on its current match. */
+.mark {
+  position: absolute;
+  z-index: 15;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--color-citron) 70%, transparent);
+  box-shadow: 0 0 0 2px var(--color-citron-ink);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}

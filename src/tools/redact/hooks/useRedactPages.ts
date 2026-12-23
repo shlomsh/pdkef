@@ -27,7 +27,7 @@ export default function useRedactPages({ state, dispatch }: {
 
   useFullscreenChange(workspaceRef, (active) => dispatch({ type: 'FULLSCREEN_CHANGED', active }));
 
-  const tapOutside = useSelectionDismiss({ activeStyle, activeBoxId, selectedBoxId, dispatch });
+  const tapOutside = useSelectionDismiss({ activeStyle, activeBoxId, selectedBoxId, noteOpen: state.places !== null, dispatch });
 
   const toggleFullscreen = () => toggleWorkspaceFullscreen(
     workspaceRef.current,

@@ -46,11 +46,21 @@ export function isCovered(
   return match.boxes.every((box) => covers.some((cover) => cover.pageIndex === match.pageIndex && contains(cover, box)));
 }
 
+/** The ids of the matches a box already hides, judged on the letters' own
+ * extent (`core`), so a tightly drawn box counts. */
+export function coveredMatchIds(
+  pages: readonly SearchablePage[],
+  finder: Finder,
+  covers: readonly ({ pageIndex: number } & PercentBox)[],
+  measure?: MeasureText,
+): Set<string> {
+  return new Set(findMatches(pages, finder, measure, 'core').filter((match) => isCovered(match, covers)).map((match) => match.id));
+}
+
 /**
  * RED-17: the matches no box hides yet, each with its generous cover boxes.
- * Whether a box hides a match is judged on the letters' own extent
- * (`core`), so a tightly drawn box counts; a match only partly hidden is
- * still open.
+ * Hidden is `coveredMatchIds`' call; a match only partly hidden is still
+ * open.
  */
 export function uncoveredMatches(
   pages: readonly SearchablePage[],
@@ -58,6 +68,6 @@ export function uncoveredMatches(
   covers: readonly ({ pageIndex: number } & PercentBox)[],
   measure?: MeasureText,
 ): FindMatch[] {
-  const hidden = new Set(findMatches(pages, finder, measure, 'core').filter((match) => isCovered(match, covers)).map((match) => match.id));
+  const hidden = coveredMatchIds(pages, finder, covers, measure);
   return findMatches(pages, finder, measure).filter((match) => !hidden.has(match.id));
 }

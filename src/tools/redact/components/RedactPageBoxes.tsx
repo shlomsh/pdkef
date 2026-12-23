@@ -25,6 +25,8 @@ export default function RedactPageBoxes({ index, state, dispatch, pages, arming,
   const { selectedBoxId } = state.selection;
   const { numPages } = state.document;
   const { eyedropping } = state.tool;
+  // Going round with the note, a box's own controls are for getting this one right, not for making more of it.
+  const goingRound = state.places?.currentId != null;
   return (
     <>
       {elements.filter((el): el is Exclude<RedactElement, { type: 'delete' }> => el.pageIndex === index && el.type !== 'delete').map(el => {
@@ -35,7 +37,7 @@ export default function RedactPageBoxes({ index, state, dispatch, pages, arming,
         // Only the selected box shows its toolbar, so only it pays for
         // the linked-set lookups (each walks every element).
         const selected = el.id === selectedBoxId;
-        const canRepeat = selected && numPages > 1 && repeatCopies(el, elements, numPages, () => '').length > 0;
+        const canRepeat = selected && !goingRound && numPages > 1 && repeatCopies(el, elements, numPages, () => '').length > 0;
         return (
           <RedactBox
             key={el.id}
@@ -50,7 +52,7 @@ export default function RedactPageBoxes({ index, state, dispatch, pages, arming,
               onHoverEnter: () => dispatch({ type: 'BOX_HOVERED', id: el.id }),
               onHoverLeave: () => dispatch({ type: 'BOX_UNHOVERED', id: el.id }),
             }}
-            actions={{ onDelete: editing.deleteElement, onDuplicate: editing.duplicateElement, onChangeStrength: editing.changeBlurStrength }}
+            actions={{ onDelete: editing.deleteElement, onDuplicate: goingRound ? undefined : editing.duplicateElement, onChangeStrength: editing.changeBlurStrength }}
             color={{
               onPick: editing.pickColor,
               onMatchPage: editing.matchPage,

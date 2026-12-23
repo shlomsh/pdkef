@@ -5,30 +5,38 @@ import type { RedactPages as RedactPagesHook } from '../hooks/useRedactPages.ts'
 import type { RedactFind } from '../hooks/useRedactFind.ts';
 import useDrawnPages from '../hooks/useDrawnPages.ts';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
+import styles from '../PdfRedactTool.module.css';
 import RedactPage from './RedactPage.tsx';
+import PlacesNote from './PlacesNote.tsx';
+import type { PlacesNoteState } from '../hooks/usePlaces.ts';
 
 /** The column of page cards, with the tap-outside handlers a phone needs to let go of a selection. */
-export default function RedactPages({ state, dispatch, pages, arming, editing, findKit }: {
+export default function RedactPages({ state, dispatch, pages, arming, editing, findKit, places }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   pages: RedactPagesHook;
   arming: RedactArming;
   editing: RedactEditing;
   findKit: RedactFind;
+  /** PDK-227: the note under the box just drawn, while there is one. */
+  places: PlacesNoteState | null;
 }) {
   const { tapOutside, pageSizesPt, pageWrapperRefs, pageLimit } = pages;
   const { numPages, pdfDocument } = state.document;
   const drawing = useDrawnPages({ pdfDocument, numPages, pageSizes: pageSizesPt, pageWrapperRefs, limit: pageLimit });
   return (
     <div
-      className={workspaceStyles['pages-container']}
+      className={`${workspaceStyles['pages-container']} ${styles['pages-column']}`}
       onTouchStart={tapOutside.onTouchStart}
       onTouchEnd={tapOutside.onTouchEnd}
       onTouchCancel={tapOutside.onTouchCancel}
     >
       {Array.from({ length: numPages }).map((_, i) => (
-        <RedactPage key={i} index={i} state={state} dispatch={dispatch} pages={pages} drawing={drawing} arming={arming} editing={editing} findKit={findKit} />
+        <RedactPage key={i} index={i} state={state} dispatch={dispatch} pages={pages} drawing={drawing} arming={arming} editing={editing} findKit={findKit} marked={places?.marked?.pageIndex === i ? places.marked : null} />
       ))}
+      {places && (
+        <PlacesNote note={places} peek={{ active: arming.peekAll, onChange: arming.setPeekAll }} getPageWrapper={(index) => pageWrapperRefs.current[index] ?? null} />
+      )}
     </div>
   );
 }

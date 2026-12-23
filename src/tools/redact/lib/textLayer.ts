@@ -8,7 +8,7 @@
  * A word is a run of glyphs that follow on from each other along one
  * baseline with no space between them. If a box reaches into the core of any
  * of its glyphs, where covering it hides the letter, the whole word counts as
- * covered. A box that only grazes an ascender, a descender or a side bearing
+ * covered (a caller can ask for more than half of them instead). A box that only grazes an ascender, a descender or a side bearing
  * leaves the letter readable in the picture, so the word does not count.
  */
 
@@ -81,10 +81,12 @@ function touches(a: Box, b: Box): boolean {
   return a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0;
 }
 
-/** Whether any glyph in `word` has a core that touches `cover`: the one rule
- * `wordsUnderBoxes` uses to decide a box reaches a word. */
-function wordTouchesCover(geometry: PageGeometry, word: PageGlyph[], cover: Box): boolean {
-  return word.some((glyph) => touches(glyphCore(geometry, glyph), cover));
+/** How much of a word a box must reach: any glyph's core, or more than half of them. */
+type Reach = 'touch' | 'most';
+
+function reachesWord(geometry: PageGeometry, word: PageGlyph[], cover: Box, reach: Reach): boolean {
+  const under = (glyph: PageGlyph) => touches(glyphCore(geometry, glyph), cover);
+  return reach === 'touch' ? word.some(under) : word.filter(under).length * 2 > word.length;
 }
 
 function sameShape(a: AffineTransform, b: AffineTransform): boolean {
@@ -263,19 +265,20 @@ export function textInReadingOrder(glyphs: PageGlyph[], geometry: PageGeometry):
 
 /**
  * RED-17: for each of `boxes` (same index), the words a box reaches (any
- * glyph core touching it), as text in logical reading order. Words are built
+ * glyph core touching it, or with `reach` 'most' more than half of them), as
+ * text in logical reading order. Words are built
  * from glyph positions, not storage order, so a Hebrew line reads the same
  * however its bytes are stored. A box's words on one line read in the
  * direction most of their own letters have, each word likewise; lines go top
  * to bottom. Pure.
  */
-export function wordsUnderBoxes(glyphs: PageGlyph[], geometry: PageGeometry, boxes: PercentBox[]): string[][] {
+export function wordsUnderBoxes(glyphs: PageGlyph[], geometry: PageGeometry, boxes: PercentBox[], reach: Reach = 'touch'): string[][] {
   const covers = boxes.map((box) => percentToViewport(geometry, box));
   const perBox: { top: number; texts: string[] }[][] = boxes.map(() => []);
 
   for (const { top, words } of readingLines(glyphs, geometry)) {
     covers.forEach((cover, i) => {
-      const reached = words.filter((word) => wordTouchesCover(geometry, word, cover));
+      const reached = words.filter((word) => reachesWord(geometry, word, cover, reach));
       if (reached.length === 0) return;
       perBox[i].push({ top, texts: lineTexts(reached) });
     });

@@ -4,6 +4,7 @@
  */
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages, type RedactMessages } from '../messages.ts';
+import { phrasesOf } from './check/coveredTerms.ts';
 import { canCover, canRemove, detailsSurvivedText, findingText, hasStructureFinding, pageList, structureNotes, unsolidNote } from './check/checkCopy.ts';
 import type { HoldReason } from '#lib/telemetry/usageEventSchema.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
@@ -137,7 +138,7 @@ const COVERING = new Set(['blur', 'blackout', 'whiteout', 'blurStroke', 'whiteou
 
 /**
  * Which of the person's marks covered each phrase, keyed by the phrase as the check labels it: the words a
- * mark touches, read the way the check's covered terms read them (`coveredTerms`), the first mark in page order
+ * mark touches, read and split the way the check's covered terms are (`coveredTerms`), the first mark in page order
  * owning a phrase two cover. Fix it covers a repeat the way the person covered the original. Delete marks own
  * no phrase here: a Delete is a piece of the file, not a rectangle.
  */
@@ -148,8 +149,7 @@ export function markOwners<M extends PercentBox & { pageIndex: number; type: str
     const onPage = marks.filter((mark) => mark.pageIndex === page.text.pageIndex && COVERING.has(mark.type));
     if (onPage.length === 0) continue;
     wordsUnderBoxes(page.glyphs as PageGlyph[], page.geometry, onPage).forEach((words, index) => {
-      const phrase = words.join(' ');
-      if (phrase && !owners.has(phrase)) owners.set(phrase, onPage[index]!);
+      for (const phrase of phrasesOf(words)) if (!owners.has(phrase)) owners.set(phrase, onPage[index]!);
     });
   }
   return owners;
@@ -159,7 +159,7 @@ export function markOwners<M extends PercentBox & { pageIndex: number; type: str
 export type CoverStyle =
   | { type: 'blur'; strength?: BlurStrength }
   | { type: 'blackout'; color: string }
-  | { type: 'whiteout'; color: string; colorMode?: ColorMode };
+  | { type: 'whiteout'; color?: string; colorMode?: ColorMode };
 
 /** The cover a mark makes, a stroke as the box of its kind; null for a Delete, which covers nothing. */
 export function coverStyleOf(mark: RedactElement): CoverStyle | null {

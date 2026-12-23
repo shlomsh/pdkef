@@ -20,7 +20,7 @@ type RedactPointerEvent = (MouseEvent | TouchEvent) & { currentTarget: HTMLEleme
  * mutates the preview element during the gesture and commits once on release,
  * through the gesture controller.
  */
-export default function useRedactDrawing({ state, dispatch, setAnnouncement, disarmTool, brushKind, samplePage, add }: {
+export default function useRedactDrawing({ state, dispatch, setAnnouncement, disarmTool, brushKind, samplePage, add, onDrawn }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
@@ -28,6 +28,7 @@ export default function useRedactDrawing({ state, dispatch, setAnnouncement, dis
   brushKind: 'blur' | 'whiteout' | null;
   samplePage: (pageIndex: number, box: PercentBox) => string | null | undefined;
   add: RedactCommands<RedactElement>['add'];
+  onDrawn: (id: string) => void;
 }) {
   const { activeStyle, activeBlurStrength } = state.tool;
   const t = useRedactMessages();
@@ -49,6 +50,7 @@ export default function useRedactDrawing({ state, dispatch, setAnnouncement, dis
     recordAction('place_mark');
     setAnnouncement(formatMessage(t.addedBoxAnnounce, { type }));
     disarmTool();
+    onDrawn(element.id);
   };
 
   const handlePointerDown = (e: RedactPointerEvent, pageIndex: number) => {

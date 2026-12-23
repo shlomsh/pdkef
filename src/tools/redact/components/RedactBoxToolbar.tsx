@@ -4,7 +4,7 @@ import BlurStrengthSlider from './BlurStrengthSlider.tsx';
 import ToolbarMenu from '#editor-ui/ToolbarMenu.tsx';
 import { TrashIcon } from '#editor-ui/toolIcons.tsx';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
-import { useRedactEditorMessages } from '../state/redactMessagesContext.tsx';
+import { useRedactEditorMessages, useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { whiteoutColorLabels } from '#editor/registry/signLabels.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { RedactBoxElement, RedactStrokeElement } from '../lib/redactElements.ts';
@@ -18,7 +18,7 @@ export interface RedactBoxToolbarProps {
   onMatchPage: () => void;
   onPickColor: (color: string) => void;
   onChangeStrength: (strength: BlurStrength) => void;
-  onDuplicate: () => void;
+  onDuplicate?: () => void;
   onDelete: () => void;
   onRepeatOnEveryPage?: () => void;
   repeatGroupSize?: number;
@@ -45,6 +45,7 @@ export default function RedactBoxToolbar({
   onRemoveGroup, findSetSize, onRemoveFindSet, recentColors = [],
 }: RedactBoxToolbarProps) {
   const t = useRedactEditorMessages();
+  const redact = useRedactMessages();
   const isWhiteout = element.type === 'whiteout' || element.type === 'whiteoutStroke';
   const isBlur = element.type === 'blur' || element.type === 'blurStroke';
   const auto = isWhiteout && (element as { colorMode?: string }).colorMode === 'auto';
@@ -84,9 +85,11 @@ export default function RedactBoxToolbar({
         </div>
       )}
       <div className={styles.group}>
-        <button type="button" className={wide} onClick={() => onDuplicate()} title={t.duplicateElementTitle}>
-          <CopyPlus size={18} /><span className={styles.label}>{t.duplicateElementTitle}</span>
-        </button>
+        {onDuplicate && (
+          <button type="button" className={wide} onClick={() => onDuplicate()} title={t.duplicateElementTitle}>
+            <CopyPlus size={18} /><span className={styles.label}>{t.duplicateElementTitle}</span>
+          </button>
+        )}
         {linked ? (
           <ToolbarMenu
             title={groupLabel}
@@ -111,13 +114,13 @@ export default function RedactBoxToolbar({
             type="button"
             className={wide}
             onClick={onRepeatOnEveryPage}
-            title={t.repeatOnEveryPageTitle}
+            title={redact.sameSpotTitle}
             data-editor-repeat-every-page
           >
-            {pagesIcon}<span className={styles.label}>{t.repeatOnEveryPageLabel}</span>
+            {pagesIcon}<span className={styles.label}>{redact.sameSpotLabel}</span>
           </button>
         )}
-        <span className={styles.separator} aria-hidden="true" />
+        {(onDuplicate || linked || onRepeatOnEveryPage) && <span className={styles.separator} aria-hidden="true" />}
         {hasDeleteScope ? (
           <ToolbarMenu
             title={t.deleteElementTitle}

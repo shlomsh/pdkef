@@ -16,6 +16,7 @@ import UndoRedoButtons from '#editor-ui/UndoRedoButtons.tsx';
 import redactStyles from '../PdfRedactTool.module.css';
 import barStyles from './RedactToolbar.module.css';
 import BrushToolMenu from './BrushToolMenu.tsx';
+import PeekButton from './PeekButton.tsx';
 import type { RedactMessages } from '../messages.ts';
 import { useRedactEditorMessages, useRedactMessages, useRedactShellMessages } from '../state/redactMessagesContext.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
@@ -43,12 +44,6 @@ const exportTitles = (words: Pick<RedactMessages['picture'], 'toolbarDrawFirst' 
 // RED-32: the same tools armed as a brush. The brush stays on until Esc or a
 // second press of its tool, so it shows no keep-on switch (RED-42).
 const isRedactToolType = (tool: string, toolCopy: RedactMessages['toolCopy']): tool is RedactToolType => tool in toolCopy;
-
-/** iOS starts a text selection from a long press on the label; `selectstart`
- * is not in Preact's JSX types, so it is bound by ref. Same function every
- * render, so addEventListener never stacks a duplicate. */
-const stopSelect = (e: Event) => e.preventDefault();
-const blockSelection = (el: HTMLButtonElement | null) => el?.addEventListener('selectstart', stopSelect);
 
 interface RedactToolbarProps {
   tool: {
@@ -307,23 +302,10 @@ export default function RedactToolbar({
 
         {/* RED-31: hold to see what is under every box; release covers it again. */}
         {onPeekChange && (
-          <button
-            type="button"
-            className={`${styles.button} ${redactStyles['peek-button']}`}
-            onPointerDown={(e) => { e.preventDefault(); onPeekChange(true); }}
-            onPointerUp={() => onPeekChange(false)}
-            onPointerCancel={() => onPeekChange(false)}
-            onPointerLeave={() => onPeekChange(false)}
-            onContextMenu={(e) => e.preventDefault()}
-            onTouchStart={(e) => e.preventDefault()}
-            ref={blockSelection}
-            aria-pressed={peeking}
-            title={t.peekTitle}
-            data-redact-peek
-          >
+          <PeekButton className={styles.button} active={peeking} onChange={onPeekChange} title={t.peekTitle} data-redact-peek>
             <Eye size={18} aria-hidden="true" />
             <span className={styles.label}>{t.peek}</span>
-          </button>
+          </PeekButton>
         )}
 
         {/* Undo and Redo are the whole history model, one tap each, plus the

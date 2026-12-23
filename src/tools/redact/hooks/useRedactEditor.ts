@@ -2,6 +2,7 @@ import type { RedactAction, RedactState } from '../state/redactState.ts';
 import useRedactArming from './useRedactArming.ts';
 import useRedactEditing from './useRedactEditing.ts';
 import useRedactFind from './useRedactFind.ts';
+import usePlaces, { useOfferPlaces, useReadForPlaces } from './usePlaces.ts';
 import type { RedactPages } from './useRedactPages.ts';
 
 /**
@@ -25,11 +26,13 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
   // meant anything but "draw a box" - which on a phone meant the page could not
   // be scrolled.
   const arming = useRedactArming({ state, dispatch });
+  const onDrawn = useOfferPlaces(dispatch);
   const editing = useRedactEditing({
     state, dispatch, setAnnouncement, fileBytes, pageWrapperRefs: pages.pageWrapperRefs,
-    samplePage: pages.samplePage, arming,
+    samplePage: pages.samplePage, arming, onDrawn,
   });
-  const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands });
+  const findKit = useRedactFind({ state, setAnnouncement, commands: editing.commands, readText: useReadForPlaces(state) });
+  const places = usePlaces({ state, dispatch, setAnnouncement, editing, findKit });
 
   const resetForNewFile = () => {
     editing.deleteTool.clearLifts();
@@ -38,7 +41,7 @@ export default function useRedactEditor({ state, dispatch, setAnnouncement, file
     findKit.find.setPreset(null);
   };
 
-  return { arming, editing, findKit, resetForNewFile };
+  return { arming, editing, findKit, places, resetForNewFile };
 }
 
 export type RedactEditor = ReturnType<typeof useRedactEditor>;

@@ -10,21 +10,23 @@ import styles from '../PdfRedactTool.module.css';
  * because it has no Escape key), a tap on blank page area, and a click anywhere
  * outside the selected box. Returns the tap handlers the page container needs.
  */
-export default function useSelectionDismiss({ activeStyle, activeBoxId, selectedBoxId, dispatch }: {
+export default function useSelectionDismiss({ activeStyle, activeBoxId, selectedBoxId, noteOpen, dispatch }: {
   activeStyle: RedactToolType | null;
   activeBoxId: string | null;
   selectedBoxId: string | null;
+  /** PDK-227: the note under the last box, which Escape and a tap outside take away too. */
+  noteOpen: boolean;
   dispatch: (action: RedactAction) => void;
 }) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (!activeStyle && !activeBoxId && !selectedBoxId) return;
+      if (!activeStyle && !activeBoxId && !selectedBoxId && !noteOpen) return;
       dispatch({ type: 'ESCAPED' });
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeStyle, activeBoxId, selectedBoxId]);
+  }, [activeStyle, activeBoxId, selectedBoxId, noteOpen]);
 
   // With no tool armed, a tap on blank page area is the phone's way out of a
   // selection (the tool disarms after one placement, so this is the usual state
