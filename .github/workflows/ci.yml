@@ -174,7 +174,7 @@ jobs:
 
     # Raw touchscreen.tap( in specs only gets fewer: use tapUntil / tapOnce from e2e/support/touch.js.
     - name: Verify the raw-tap ratchet
-      run: node scripts/check-raw-tap-ratchet.mjs
+      run: npm run test:raw-tap-ratchet
 
     # landmines rules adopted so far (docs/landmines-adoption.md): tests await signals, not deadlines.
     - name: Lint tests with landmines

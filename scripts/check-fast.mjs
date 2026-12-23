@@ -50,6 +50,7 @@ export const GUARD_STEPS = [
   'test:hook-ratchet',
   'test:any-ratchet',
   'test:ts-nocheck-ratchet',
+  'test:raw-tap-ratchet',
   'lint:landmines',
   'test:tool-shape',
   'test:js-typed',
