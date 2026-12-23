@@ -93,6 +93,7 @@ describe('useDownloadFlow', () => {
   const mount = (input: DownloadFlowInput) => act(() => render(<Probe {...input} />, container));
 
   beforeEach(() => {
+    document.body.click(); // a new test starts from a new tap (onePerTap.ts)
     container = document.createElement('div');
     document.body.appendChild(container);
     setScreen({ width: 600 }); // a phone
@@ -190,6 +191,7 @@ describe('useDownloadFlow', () => {
     expect(flow.showStrip).toBe(false); // the window widened past the bar that holds the strip
     mount(base(pending()));
     act(() => flow.reset());
+    document.body.click(); // the next tap
     act(() => flow.onQuietPreparingTap());
     mount(base(ready(2)));
     expect(flow.showStrip).toBe(false);
@@ -288,6 +290,7 @@ describe('useDownloadFlow', () => {
     expect(flow.downloadLinkReady).toBe(true);
     expect(flow.tap).toBe('done');
     expect(onDelivered).toHaveBeenCalledTimes(1);
+    document.body.click(); // the next tap
     act(() => flow.onRowPreparingTap());
     expectDownloads([[zip, 'out.pdf'], [zip, 'out.pdf']]);
   });
