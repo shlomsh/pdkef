@@ -70,8 +70,10 @@ function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessage
     ? [{ id: 'peek', label: messages.peek }, ...(canUndo ? [{ id: 'undo' as const, label: m.undo }] : [])]
     : [];
 
-  if (waiting.length === 0 && !walk.checking) {
-    const covered = places.filter(({ id }) => coveredIds.has(id)).length;
+  const covered = places.filter(({ id }) => coveredIds.has(id)).length;
+  // Picked up at a box with some left as they are, it says where that box is in the round, not how the round ended.
+  const pickedUp = walk.currentId === null && !walk.offering && covered < total && coveredIds.has(ownId);
+  if (waiting.length === 0 && !walk.checking && !pickedUp) {
     const ownPage = places.find((place) => place.id === ownId)?.pageIndex ?? 0;
     const onward: NoteAction = currentId !== ownId ? { id: 'back', label: formatMessage(m.backToPage, { page: ownPage + 1 }), primary: true }
       : coveredIds.has(ownId) ? next : cover;
@@ -81,6 +83,7 @@ function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessage
     };
   }
   if (coveredIds.has(currentId)) return { text: formatMessage(done.position, { n: index + 1, total }), actions: [next, ...here] };
+  if (walk.skipped.includes(currentId)) return { text: formatMessage(m.positionSkipped, { n: index + 1, total }), actions: [cover, { id: 'next', label: m.next }] };
   return {
     text: formatMessage(alone && !alone.has(currentId) ? m.positionInLine : m.position, { n: index + 1, total }),
     actions: [

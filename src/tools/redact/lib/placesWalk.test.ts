@@ -41,17 +41,22 @@ describe('placesAfter', () => {
   });
 
   it('is picked up at another box when told to', () => {
-    expect(run({ ...offered, currentId: 'b', skipped: ['a'] }, { type: 'PLACES_RESUMED', markId: 'mark' })).toEqual({ ...offered, offering: false });
+    expect(run({ ...offered, currentId: 'b', skipped: ['a'] }, { type: 'PLACES_RESUMED', markId: 'mark' })).toEqual({ ...offered, offering: false, skipped: ['a'] });
+  });
+
+  it('picked up after it was closed, still knows what was skipped; a new box starts with nothing skipped', () => {
+    expect(placesAfter(null, { type: 'BOX_SELECTED', id: 'mark' }, elements, ['a'])).toEqual({ ...offered, offering: false, skipped: ['a'] });
+    expect(placesAfter(null, { type: 'PLACES_OFFERED', markId: 'mark' }, elements, ['a'])).toEqual(offered);
   });
 
   it('ends once the drawn box is gone', () => {
     expect(placesAfter(offered, { type: 'UNDO' }, [])).toBeNull();
   });
 
-  it('remembers what was skipped, until it goes round again', () => {
+  it('remembers what was skipped, also when it goes round again', () => {
     const skipped = run(offered, { type: 'PLACE_REACHED', id: 'b' }, { type: 'PLACE_REACHED', id: 'c', skipped: 'b' });
     expect(skipped).toEqual({ ...offered, offering: false, currentId: 'c', skipped: ['b'] });
-    expect(run(skipped, { type: 'PLACE_REACHED', id: 'a', checking: true })).toEqual({ ...offered, offering: false, currentId: 'a', checking: true });
+    expect(run(skipped, { type: 'PLACE_REACHED', id: 'a', checking: true })).toEqual({ ...offered, offering: false, currentId: 'a', skipped: ['b'], checking: true });
   });
 
   it('a step with no note on screen does nothing', () => {

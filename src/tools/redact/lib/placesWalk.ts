@@ -9,6 +9,7 @@ export interface PlacesWalk {
   offering: boolean;
   /** The place the note is at; null at the box itself, where the person came on their own. */
   currentId: string | null;
+  /** Left as they are. Kept when the note is closed and picked up again. */
   skipped: readonly string[];
   /** Gone through once; from here Next goes round every place, to look again. */
   checking: boolean;
@@ -26,22 +27,23 @@ export type PlacesWalkAction =
 /** The other things a person does next. Each says they moved on, so the note goes. */
 const MOVED_ON = new Set(['PLACES_CLOSED', 'FILE_INITIALIZED', 'TOOL_ARMED', 'DRAW_STARTED', 'ESCAPED', 'EXPORT_STARTED']);
 
-const walkFrom = (markId: string, offering: boolean): PlacesWalk => ({ markId, offering, currentId: null, skipped: [], checking: false, settled: false });
+const walkFrom = (markId: string, offering: boolean, skipped: readonly string[]): PlacesWalk => ({ markId, offering, currentId: null, skipped, checking: false, settled: false });
 
 type WalkedAction = PlacesWalkAction | { type: 'BOX_SELECTED'; id: string } | { type: string };
 
 /** The walk after one of the island's actions: gone too once the drawn box is. */
-export function placesAfter(walk: PlacesWalk | null, action: WalkedAction, elements: readonly { id: string }[]): PlacesWalk | null {
-  if ((action.type === 'PLACES_OFFERED' || action.type === 'PLACES_RESUMED') && 'markId' in action) return walkFrom(action.markId, action.type === 'PLACES_OFFERED');
+export function placesAfter(walk: PlacesWalk | null, action: WalkedAction, elements: readonly { id: string }[], skippedBefore: readonly string[] = []): PlacesWalk | null {
+  if ((action.type === 'PLACES_OFFERED' || action.type === 'PLACES_RESUMED') && 'markId' in action) {
+    return action.type === 'PLACES_OFFERED' ? walkFrom(action.markId, true, []) : walkFrom(action.markId, false, walk?.skipped ?? skippedBefore);
+  }
   // Selecting a box picks it up again there. With the note open, usePlaces knows whether the box is the one it is at.
   const has = (markId: string) => elements.some(({ id }) => id === markId);
-  if (walk === null) return action.type === 'BOX_SELECTED' && 'id' in action && has(action.id) ? walkFrom(action.id, false) : null;
+  if (walk === null) return action.type === 'BOX_SELECTED' && 'id' in action && has(action.id) ? walkFrom(action.id, false, skippedBefore) : null;
   if (MOVED_ON.has(action.type) || (walk.settled && action.type === 'SELECTION_CLEARED') || !has(walk.markId)) return null;
   if (action.type === 'PLACES_SETTLED' && 'settled' in action) return { ...walk, settled: action.settled };
   if (action.type !== 'PLACE_REACHED' || !('id' in action)) return walk;
-  const checking = action.checking ?? walk.checking;
-  const skipped = checking ? [] : action.skipped === undefined ? walk.skipped : [...walk.skipped, action.skipped];
-  return { ...walk, offering: false, currentId: action.id, skipped, checking };
+  const skipped = action.skipped === undefined ? walk.skipped : [...walk.skipped, action.skipped];
+  return { ...walk, offering: false, currentId: action.id, skipped, checking: action.checking ?? walk.checking };
 }
 
 export interface WalkedPlaces {

@@ -37,6 +37,7 @@ export const indonesianRedactMessages: RedactMessages = {
     both: '{tool} keduanya',
     all: '{tool} semua {count}',
     position: '{n} dari {total}',
+    positionSkipped: '{n} dari {total}, dilewati',
     positionInLine: '{n} dari {total}, seluruh baris ikut terhapus',
     skip: 'Lewati',
     next: 'Berikutnya',

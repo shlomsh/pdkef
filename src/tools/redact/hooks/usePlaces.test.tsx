@@ -315,6 +315,40 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     expect(actions()).toEqual(['next', 'peek']);
   });
 
+  it('comes back as it was left: what was skipped is still skipped, and can be covered after all', async () => {
+    mount();
+    await drawAndRead();
+    press('show');
+    press('skip');
+    press('cover');
+    expect(words()).toBe('2 of 3 covered');
+    act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[1]!.id });
+    expect(words()).toBe('3 of 3, covered');
+    press('next');
+    expect(words()).toBe('1 of 3, covered');
+    press('next');
+    expect(words()).toBe('2 of 3, skipped');
+    expect(markedOn()).toEqual([1]);
+    press('cover');
+    expect(words()).toBe('2 of 3, covered');
+    expect(boxes()).toHaveLength(3);
+  });
+
+  it('stays while the new box is adjusted, and Next goes on from it', async () => {
+    mount();
+    await drawAndRead();
+    press('show');
+    press('cover');
+    const { id, left, width } = boxes()[1]!;
+    act(() => m.editor().editing.updateElement(id, { left: left - 1, width: width + 3 }));
+    act(() => m.editor().editing.pickColor(id, '#222222'));
+    expect(words()).toBe('2 of 3, covered');
+    press('next');
+    expect(words()).toBe('3 of 3');
+  });
+
   it.each([['blur', 'Blur'], ['blackout', 'Blackout'], ['whiteout', 'Whiteout']] as const)('its buttons carry the name of the tool that was used: %s', async (type, name) => {
     mount();
     await drawAndRead(type);

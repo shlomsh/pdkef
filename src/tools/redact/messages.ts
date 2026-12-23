@@ -339,6 +339,8 @@ interface PlacesMessages {
   all: string;
   /** Where the person is while going through the places. */
   position: string;
+  /** Met again after it was left as it is. */
+  positionSkipped: string;
   /** Where deleting takes out more than the phrase: the longer line it is in. */
   positionInLine: string;
   skip: string;
@@ -443,6 +445,7 @@ export const englishRedactMessages: RedactMessages = {
     both: '{tool} both',
     all: '{tool} all {count}',
     position: '{n} of {total}',
+    positionSkipped: '{n} of {total}, skipped',
     positionInLine: '{n} of {total}, takes the whole line',
     skip: 'Skip',
     next: 'Next',

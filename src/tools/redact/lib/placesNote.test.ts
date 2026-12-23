@@ -141,8 +141,15 @@ describe('placesNoteView, going through them', () => {
     expect(at('p2', [1, 2], ['p1', 'p2'], { walk: { checking: true } })).toEqual({ text: '3 of 3, covered', actions: [next, peek] });
   });
 
-  it('offers to cover a skipped place met again', () => {
-    expect(at('p2', [1, 2], ['p1'], { walk: { checking: true } })!.actions.map((a) => a.id)).toEqual(['cover', 'skip']);
+  it('says a place met again was skipped, and still offers to cover it', () => {
+    expect(at('p2', [1, 2], ['p1'], { walk: { checking: true, skipped: ['p2'] } })).toEqual({
+      text: '3 of 3, skipped', actions: [{ id: 'cover', label: 'Blackout', primary: true }, { id: 'next', label: 'Next' }],
+    });
+    expect(at('p2', [1, 2], ['p1', 'p2'], { walk: { checking: true, skipped: ['p2'] } })!.text).toBe('3 of 3, covered');
+  });
+
+  it('picked up at a covered box with the rest skipped, says which place it is', () => {
+    expect(at('own', [1, 2], ['p1'], { walk: { currentId: null, skipped: ['p2'] } })).toEqual({ text: '1 of 3, covered', actions: [next, peek] });
   });
 
   describe('when the drawn box leaves part of its own words showing', () => {

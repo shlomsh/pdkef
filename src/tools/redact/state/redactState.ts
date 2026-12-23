@@ -114,6 +114,8 @@ export interface RedactState {
   };
   /** PDK-227: the note about the same words elsewhere, under the box just drawn; null when there is none. */
   places: PlacesWalk | null;
+  /** The places left as they are in this file, for when the note is picked up again. */
+  skippedPlaces: readonly string[];
   finish: {
     exportedForHandoff: SavedExport | null;
     handoffFailed: boolean;
@@ -175,6 +177,7 @@ export function initialRedactState(init: RedactInitialValues): RedactState {
     },
     selection: { activeBoxId: null, selectedBoxId: null },
     places: null,
+    skippedPlaces: [],
     finish: { exportedForHandoff: null, ...NO_FINISH },
     view: { isFullscreen: false, isPseudoFullscreen: false, announcement: '' },
   };
@@ -591,8 +594,10 @@ function finishReducer(state: RedactState, action: Extract<RedactAction, { type:
 /** The island's reducer: one action's own change, then what it means for the note under the last box (placesWalk.ts). */
 export function redactReducer(state: RedactState, action: RedactAction): RedactState {
   const next = reduceAction(state, action);
-  const places = placesAfter(state.places, action, next.edits.elements);
-  return places === next.places ? next : { ...next, places };
+  const places = placesAfter(state.places, action, next.edits.elements, next.skippedPlaces);
+  const newly = places?.skipped.filter((id) => !next.skippedPlaces.includes(id)) ?? [];
+  if (places === next.places && newly.length === 0) return next;
+  return { ...next, places, skippedPlaces: newly.length > 0 ? [...next.skippedPlaces, ...newly] : next.skippedPlaces };
 }
 
 function reduceAction(state: RedactState, action: RedactAction): RedactState {
@@ -617,6 +622,7 @@ function reduceAction(state: RedactState, action: RedactAction): RedactState {
         },
         selection: NO_SELECTION,
         places: null,
+        skippedPlaces: [],
         finish: { exportedForHandoff: afterTool.finish.exportedForHandoff, ...NO_FINISH },
         view: afterTool.view,
       };
