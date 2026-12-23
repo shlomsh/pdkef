@@ -28,16 +28,8 @@ async function withNotes(page, n) {
   });
 }
 
-test('the rating board card, with nine notes, fits the laptop band like its neighbours', async ({ page }) => {
-  await withNotes(page, 9);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/');
-  const card = page.locator('.card-stack .board.card-reveal');
-  await expect(card.locator('ul > li')).toHaveCount(9);
-  await card.evaluate((el) => {
-    const nav = document.querySelector('[data-home-bar]').getBoundingClientRect().height;
-    window.scrollTo(0, el.getBoundingClientRect().top + scrollY - nav - 16);
-  });
+/** The card stays pinned, clear of the home bar above it and the footer below. */
+async function expectFits(card) {
   await expect(card).not.toHaveAttribute('data-stack-overflow', '');
   const gaps = await card.evaluate((el) => {
     const r = el.getBoundingClientRect();
@@ -48,6 +40,19 @@ test('the rating board card, with nine notes, fits the laptop band like its neig
   });
   expect(gaps.top).toBeGreaterThanOrEqual(15);
   expect(gaps.bottom).toBeGreaterThanOrEqual(15);
+}
+
+test('the rating board card, with nine notes, fits the laptop band like its neighbours', async ({ page }) => {
+  await withNotes(page, 9);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  const card = page.locator('.card-stack .board.card-reveal');
+  await expect(card.locator('ul > li')).toHaveCount(9);
+  await card.evaluate((el) => {
+    const nav = document.querySelector('[data-home-bar]').getBoundingClientRect().height;
+    window.scrollTo(0, el.getBoundingClientRect().top + scrollY - nav - 16);
+  });
+  await expectFits(card);
 });
 
 // PDK-223: only a browser can say that the fourth column peeks, that the strip is what moves (never the page
@@ -59,7 +64,12 @@ test('the papers go sideways inside the board, with the next column peeking', as
   const card = page.locator('.card-stack .board.card-reveal');
   const strip = card.locator('ul');
   await expect(card.locator('ul > li')).toHaveCount(27);
-  await card.evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 70));
+  await card.evaluate((el) => {
+    const nav = document.querySelector('[data-home-bar]').getBoundingClientRect().height;
+    window.scrollTo(0, el.getBoundingClientRect().top + scrollY - nav - 16);
+  });
+  // The arrows are a row more than nine notes had: the card still fits.
+  await expectFits(card);
   const view = await strip.boundingBox();
   const fourth = await card.locator('ul > li').nth(9).boundingBox();
   expect(fourth.x).toBeLessThan(view.x + view.width - 8);
