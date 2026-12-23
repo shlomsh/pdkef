@@ -81,7 +81,8 @@
   display: flex;
 }
 
-/* A tap focuses the icon and a tap elsewhere takes the focus away. */
+/* A tap focuses the icon, and the next press anywhere else takes the focus away
+   (DraftRetentionHint.tsx, since some presses would leave it there). */
 @media (hover: none) {
   .info-icon:focus .tooltip-bubble {
     display: flex;

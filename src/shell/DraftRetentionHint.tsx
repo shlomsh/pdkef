@@ -1,4 +1,4 @@
-import { useId } from 'preact/hooks';
+import { useEffect, useId, useRef } from 'preact/hooks';
 import type { ShellMessages } from './shellMessages.ts';
 import styles from './DraftRetentionHint.module.css';
 
@@ -14,8 +14,19 @@ export const draftHintOf = (state: string | undefined, messages: ShellMessages):
  * downward bubble would be cut off. */
 export default function DraftRetentionHint({ label, align = 'center' }: { label: string; align?: 'center' | 'end' }) {
   const tipId = useId();
+  // On touch the bubble shows while the icon has focus, and a press that cancels its touchstart
+  // (a placed box, Peek) leaves focus where it is, so the next press outside takes it away here.
+  const listening = useRef<AbortController | null>(null);
+  const stopListening = () => listening.current?.abort();
+  useEffect(() => stopListening, []);
+  const closeOnPressOutside = ({ currentTarget: icon }: { currentTarget: HTMLSpanElement }) => {
+    listening.current = new AbortController();
+    document.addEventListener('pointerdown', (press) => {
+      if (!icon.contains(press.target as Node)) icon.blur();
+    }, { capture: true, signal: listening.current.signal });
+  };
   return (
-    <span class={styles['info-icon']} data-align={align} tabIndex={0} aria-describedby={tipId}>
+    <span class={styles['info-icon']} data-align={align} tabIndex={0} aria-describedby={tipId} onFocus={closeOnPressOutside} onBlur={stopListening}>
       <span class={styles['info-hit']}>
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="12" cy="12" r="9.25" stroke="currentColor" stroke-width="1.6" />

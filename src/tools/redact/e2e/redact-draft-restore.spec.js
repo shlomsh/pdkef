@@ -226,5 +226,16 @@ test.describe('the draft info bubble', () => {
       await expectBubbleReadable(page, `${width}px`);
       await expectBubbleReadable(page, `${width}px, longest sentence`, LONGEST);
     }
+
+    // A file line shorter than the bubble: it opens from the line's start instead.
+    await page.setViewportSize({ width: 320, height: 800 });
+    const name = page.locator('[data-file-identity] [data-output-name]');
+    await name.locator('[aria-label][tabindex]').click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type('a');
+    await page.keyboard.press('Enter');
+    await expect(name).toHaveText('a.pdf');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expectBubbleReadable(page, '320px, short name');
   });
 });
