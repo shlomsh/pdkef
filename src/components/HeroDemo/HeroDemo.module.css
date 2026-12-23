@@ -313,8 +313,9 @@
 }
 
 .layers {
-  /* One type unit from the screen's own height, so a page fills whichever phone it is on. */
-  --u: clamp(11.2px, 2.45cqh, 15.5px);
+  /* One type unit from the screen's own size: it grows with the height so a page
+     fills the phone, and the width stops a narrow tall phone from wrapping lines. */
+  --u: clamp(11.2px, min(2.45cqh, 4.7cqw), 15.5px);
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
@@ -1711,6 +1712,7 @@
 
 /* Short and wide (sideways): the slip and the bill each take two columns. */
 @container demo-screen (max-height: 340px) and (min-width: 420px) {
+  .layers { --u: 11.5px; }
   .tool { flex-direction: row; justify-content: center; gap: 4px; padding-block: 3px; }
   .doc-main {
     display: grid;
