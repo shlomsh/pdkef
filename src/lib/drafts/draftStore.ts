@@ -1,4 +1,4 @@
-import { createDraftRetention, isDraftExpired } from './draftPolicy.js';
+import { createDraftRetention, isDraftExpired, isFromNewerVersion } from './draftPolicy.js';
 import { markHandoffPending } from '../handoff/handoffPending.ts';
 import { RECENT_FILES_META_KEY } from './recentFilesKey.js';
 import { hasFileBytes, parseDraftRecord, parseHandoff } from './draftRecords.ts';
@@ -517,9 +517,10 @@ function nextDraftRevision(old: Partial<ToolWork> | null | undefined, writerId: 
  * same transaction if it holds no other tool's work, so a scan growing one photo at a time stays one Recents
  * row instead of pushing the other documents out. Nothing else is ever deleted by a save.
  *
- * `tool` is 'sign' | 'redact' | 'merge' | 'scan-to-pdf'. Resolves true if written.
+ * `tool` is 'sign' | 'redact' | 'merge' | 'scan-to-pdf'. Resolves true if written, or 'newer' when the stored work is
+ * from a newer schemaVersion than `record`'s: then nothing is written or deleted (PDK-195, `supersedes` included).
  */
-export async function saveDraft(tool: string, record: DraftSaveRecord, { supersedes }: { supersedes?: string | null } = {}): Promise<boolean> {
+export async function saveDraft(tool: string, record: DraftSaveRecord, { supersedes }: { supersedes?: string | null } = {}): Promise<boolean | 'newer'> {
   if (!hasIndexedDB()) return false;
   await ensureMigrated();
   const recordFiles = record.files;
@@ -551,17 +552,11 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
   noteTabEntry(id);
   const { savedAt } = createDraftRetention();
   const writerId = getTabWriterId();
-  let committed: WorkRecord;
+  const version = typeof toolFields.schemaVersion === 'number' ? toolFields.schemaVersion : 0;
+  let committed: WorkRecord | 'newer';
   let superseded = false;
   try {
     committed = await withStore('readwrite', async (store) => {
-      if (supersedes && supersedes !== id) {
-        const { record: previous } = await readWork(store, supersedes);
-        if (previous && Object.keys(previous.work).every((owner) => owner === tool)) {
-          deleteEntry(store, supersedes);
-          superseded = true;
-        }
-      }
       // One transaction serializes same-user tabs. It reads the committed
       // entry immediately before assigning the next revision, so two tabs
       // that started from revision N become N+1 then N+2 rather than racing
@@ -570,6 +565,15 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
       // own `tool` key inside `work`.
       const { hasFile, record: old } = await readWork(store, id);
       const oldWork = old?.work || {};
+      if (isFromNewerVersion(oldWork[tool], version)) return 'newer';
+      if (supersedes && supersedes !== id) {
+        const { record: previous } = await readWork(store, supersedes);
+        if (previous && Object.keys(previous.work).every((owner) => owner === tool)
+          && !isFromNewerVersion(previous.work[tool], version)) {
+          deleteEntry(store, supersedes);
+          superseded = true;
+        }
+      }
       const next: WorkRecord = {
         ...old,
         tool: workRecordKey(id),
@@ -588,6 +592,7 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
     console.error('draftStore.saveDraft failed:', e);
     return false;
   }
+  if (committed === 'newer') return 'newer';
   // First real save, this module lifetime: exactly the moment to ask the
   // browser to keep this origin (see requestStoragePersistence's comment).
   requestStoragePersistence();
@@ -696,8 +701,10 @@ export async function loadDraft(tool: string): Promise<DraftRecord | null> {
  *
  * `entryId` (Scan, SCAN-18) names the entry instead of the pointer, for a tool whose pointer another tab
  * may have moved since: only that entry's work goes, and the pointer is dropped only if it still names it.
+ *
+ * `version` is the caller's schemaVersion: work a newer version saved stays, and only the pointer goes (PDK-195).
  */
-export async function deleteDraft(tool: string, entryId?: string): Promise<boolean> {
+export async function deleteDraft(tool: string, entryId?: string, { version = Infinity }: { version?: number } = {}): Promise<boolean> {
   if (!hasIndexedDB()) return false;
   await ensureMigrated();
   const id = entryId ?? readCurrentEntryId(tool);
@@ -711,7 +718,7 @@ export async function deleteDraft(tool: string, entryId?: string): Promise<boole
   try {
     await withStore('readwrite', async (store) => {
       const { record } = await readWork(store, id);
-      if (!record) return;
+      if (!record || isFromNewerVersion(record.work[tool], version)) return;
       // Cleared even when only a tab on the version before saved it, inside the file record (draftWork.ts).
       const { [tool]: removed, ...restWork } = record.work;
       const updatedAt = Math.max(Date.now(), removed?.updatedAt || 0);

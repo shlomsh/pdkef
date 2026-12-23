@@ -23,6 +23,8 @@ interface ScanSnapshot { pages: ScanPage[]; settings: ScanDraftSettings; key: st
 export class ScanDraftSession {
   /** The snapshot the store holds for this session, so an unchanged scan is never written again. */
   savedKey: string | null = null;
+  /** The restored snapshot when its stored work is from a newer version, which is kept (PDK-195). */
+  newerKey: string | null = null;
   /** The entry this session restored or last saved: the one the next save replaces. */
   entryId: string | null = null;
   /** Page 1 as a small data URL for the Recents tile, once made. */
@@ -48,13 +50,14 @@ export class ScanDraftSession {
   );
 
   /** The scan came back from entry `entryId` as these pages and settings: that is what the store holds. */
-  restored(entryId: string, pages: ScanPage[], settings: ScanDraftSettings) {
+  restored(entryId: string, pages: ScanPage[], settings: ScanDraftSettings, newer = false) {
     this.entryId = entryId;
     this.savedKey = this.keyOf(pages, settings);
+    this.newerKey = newer ? this.savedKey : null;
   }
 
-  /** Write the snapshot after any write still running. Resolves whether it is saved; never rejects. */
-  save({ pages, settings, key }: ScanSnapshot): Promise<boolean> {
+  /** Write the snapshot after any write still running. Resolves whether it is saved, or 'newer' (saveDraft); never rejects. */
+  save({ pages, settings, key }: ScanSnapshot): Promise<boolean | 'newer'> {
     const run = this.chain.then(async () => {
       if (key === this.savedKey) return true;
       const files = await Promise.all(pages.map(async (page) => ({
@@ -80,7 +83,8 @@ export class ScanDraftSession {
         ...(preview ? { preview } : {}),
         schemaVersion: SCAN_DRAFT_SCHEMA_VERSION,
       }, { supersedes: this.entryId });
-      if (saved && id) {
+      if (saved === true && id) {
+        this.newerKey = null;
         this.savedKey = key;
         this.entryId = id;
         // Page 1's picture arrived while this write ran: the row gets it now, not at the next edit.
@@ -103,9 +107,10 @@ export class ScanDraftSession {
       // Read after the writes before it: a scan cleared while its first save ran still had an entry.
       const had = this.entryId;
       this.savedKey = null;
+      this.newerKey = null;
       this.entryId = null;
       // This session's entry, not whatever the pointer names now. deleteDraft reports its own failure.
-      if (had) await deleteDraft(TOOL, had);
+      if (had) await deleteDraft(TOOL, had, { version: SCAN_DRAFT_SCHEMA_VERSION });
     });
   }
 

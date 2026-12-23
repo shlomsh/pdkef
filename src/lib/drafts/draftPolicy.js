@@ -17,6 +17,16 @@ export const MAX_AGE_MS = 28 * 24 * 60 * 60 * 1000; // 28 days
 export const DRAFT_SCHEMA_VERSION = 3;
 
 /**
+ * Work saved by a newer release (a rollback, or an old tab still open): older code leaves it as it is (PDK-195).
+ * @param {object | null | undefined} work
+ * @param {number} currentVersion
+ */
+export function isFromNewerVersion(work, currentVersion) {
+  const version = /** @type {{ schemaVersion?: unknown } | null | undefined} */ (work)?.schemaVersion;
+  return typeof version === 'number' && Number.isFinite(version) && version > currentVersion;
+}
+
+/**
  * Stamp a newly persisted draft. This is intentionally the sole write-side
  * timestamp helper, shared by the draft store and its display metadata.
  */

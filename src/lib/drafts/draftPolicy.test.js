@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_AGE_MS, createDraftRetention, getDraftExpiry, isDraftExpired } from './draftPolicy.js';
+import { MAX_AGE_MS, createDraftRetention, getDraftExpiry, isDraftExpired, isFromNewerVersion } from './draftPolicy.js';
 
 describe('workspace draft retention policy', () => {
   it('stamps only the saved timestamp', () => {
@@ -24,5 +24,14 @@ describe('workspace draft retention policy', () => {
 
   it('treats an invalid timestamp as expired', () => {
     expect(isDraftExpired(undefined, 100)).toBe(true);
+  });
+});
+
+describe('isFromNewerVersion', () => {
+  it('is true only for a finite schemaVersion above the current one', () => {
+    expect(isFromNewerVersion({ schemaVersion: 4 }, 3)).toBe(true);
+    for (const work of [{ schemaVersion: 3 }, { schemaVersion: 2 }, {}, { schemaVersion: '4' }, { schemaVersion: Infinity }, null, undefined]) {
+      expect(isFromNewerVersion(work, 3)).toBe(false);
+    }
   });
 });

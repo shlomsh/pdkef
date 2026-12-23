@@ -160,6 +160,37 @@ describe('useEditorDraftPersistence - restore migrates and validates', () => {
     expect(props.loadPdf.calls[0][2].elements).toEqual([checkboxMark]);
   });
 
+  it('opens a file whose work is from a newer version without it, and keeps that work (PDK-195)', async () => {
+    const element = { id: 'text-1', type: 'text', pageIndex: 0, left: 10, top: 20, text: 'Kept' };
+    await seedDraft('sign', { elements: [element], schemaVersion: DRAFT_SCHEMA_VERSION + 1 });
+    // The tool's stored work alone: the recents preview moves the entry's savedAt, never its work.
+    const storedWork = async () => ((await withStore('readonly', (store) => reqToPromise(store.get(workRecordKey(readCurrentEntryId('sign') as string))))) as { work: Record<string, unknown> }).work.sign;
+    const before = await storedWork();
+
+    const props = baseProps({ tool: 'sign' });
+    mount(props);
+    await act(async () => { await props.loadPdf.reached; });
+    await restoreSettled();
+    const [file, bytes, initialState, restored] = props.loadPdf.calls[0];
+    expect(file.name).toBe('contract.pdf');
+    expect(initialState).toEqual({ elements: [], actionHistory: [], saved: true });
+    expect(restored).toBe(false); // nothing came back, so it is not announced as a restored draft
+    expect(deleteDraft).not.toHaveBeenCalled();
+
+    const open = { ...props, file, fileBytes: bytes, status: 'editing' };
+    mount(open);
+    expect(apiRef.current.result.draftSaveState).toBe('newer');
+    mount({ ...open, elements: [{ ...element, id: 'text-2' }], isDirty: true });
+    expect(apiRef.current.result.draftSaveState).toBe('newer');
+    await act(async () => { window.dispatchEvent(new Event('pagehide')); });
+    await act(async () => { await expect(vi.mocked(saveDraft).mock.results.at(-1)?.value).resolves.toBe('newer'); });
+    expect(apiRef.current.result.draftSaveState).toBe('newer');
+    expect(await storedWork()).toEqual(before);
+
+    mount({ ...open, file: new File([pdfBytes('mixed')], 'other.pdf'), fileBytes: pdfBytes('mixed') });
+    expect(apiRef.current.result.draftSaveState).toBe('idle');
+  });
+
   it('treats a record failing the top-level check the same as no record at all', async () => {
     // The store hands back an entry whose bytes are empty (a write cut short), which the editor's check refuses.
     await seedDraft('redact', { elements: [] });
@@ -189,7 +220,8 @@ describe('useEditorDraftPersistence - restore migrates and validates', () => {
     await act(async () => { await vi.mocked(deleteDraft).mock.results[0].value; });
 
     expect(props.loadPdf.calls).toHaveLength(0);
-    expect(deleteDraft).toHaveBeenCalledWith('redact');
+    // With its own version, so work a newer tab saved in between stays (PDK-195).
+    expect(deleteDraft).toHaveBeenCalledWith('redact', undefined, { version: DRAFT_SCHEMA_VERSION });
     expect(document.documentElement.hasAttribute('data-draft-hint')).toBe(false);
     expect(document.documentElement.hasAttribute('data-editor-restore')).toBe(false);
   });

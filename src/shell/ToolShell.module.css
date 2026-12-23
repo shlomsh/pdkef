@@ -633,6 +633,7 @@
    name eats into itself rather than the row splitting the loss and truncating
    "496 KB" as well. */
 .editor .text {
+  position: relative; /* DraftRetentionHint's bubble is placed against this line */
   flex-direction: row;
   align-items: baseline;
   gap: 0.4rem;
@@ -692,6 +693,12 @@
   .editor .status {
     grid-area: 1 / 1;
     min-width: 0;
+  }
+
+  /* Only as wide as what it says, so the info icon ends it. */
+  .editor .text {
+    justify-self: start;
+    max-width: 100%;
   }
 
   .editor .identity:has([data-status-active]) .text {

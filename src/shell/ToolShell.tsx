@@ -5,7 +5,7 @@ import styles from './ToolShell.module.css';
 import FilePreview from './FilePreview.tsx';
 import FileName from './FileName.tsx';
 import OutputName from './OutputName.tsx';
-import DraftRetentionHint from './DraftRetentionHint';
+import DraftRetentionHint, { draftHintOf } from './DraftRetentionHint';
 import { englishShellMessages, type ShellMessages } from './shellMessages';
 
 interface FileAction {
@@ -45,7 +45,7 @@ interface ToolShellContextValue {
    * instead of the generic glyph when a tool has it to give. The editor
    * variant ignores it - see the `editor` note on ToolShell. */
   file?: File | null;
-  draftSaveState?: 'idle' | 'pending' | 'saved' | 'error' | 'conflict' | 'unpersisted';
+  draftSaveState?: 'idle' | 'pending' | 'saved' | 'error' | 'conflict' | 'newer' | 'unpersisted';
   multiple?: boolean;
   /** The shell's own copy (dropzone, actions, confirmations), defaulting to
    * English; BasePdfTool supplies a locale's catalogue on a localized page. */
@@ -181,6 +181,8 @@ export default function ToolShell({ editor = false, inlineStatus = false, status
       // "Saving draft…", never the danger color 'error'/'conflict' use, so
       // it reads as a fact to notice rather than a fault to worry about.
       ? { label: messages.draftUnpersisted, className: styles.pending, state: 'pending' }
+    : draftSaveState === 'newer'
+      ? { label: messages.draftNewer, className: styles.pending, state: 'pending' }
     : draftSaveState === 'pending'
       ? { label: messages.draftSaving, className: styles.pending, state: 'pending' }
       : draftSaveState === 'error'
@@ -188,6 +190,7 @@ export default function ToolShell({ editor = false, inlineStatus = false, status
         : draftSaveState === 'conflict'
           ? { label: messages.draftConflict, className: styles.error, state: 'error' }
         : null;
+  const draftHint = draftHintOf(draftSaveState, messages);
 
   return (
     <div
@@ -221,9 +224,7 @@ export default function ToolShell({ editor = false, inlineStatus = false, status
                     </svg>
                   )}
                   <span>{draftStatus.label}</span>
-                  {draftSaveState !== 'error' && draftSaveState !== 'conflict' && (
-                    <DraftRetentionHint label={messages.draftRetentionInfo} />
-                  )}
+                  {draftHint && <DraftRetentionHint label={draftHint} />}
                 </span>
               )}
               {!editor && metaExtra}

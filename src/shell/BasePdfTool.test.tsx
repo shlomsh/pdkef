@@ -416,6 +416,27 @@ describe('BasePdfTool', () => {
     expect(openedPicker).not.toHaveBeenCalled();
   });
 
+  describe('replacing when changes are not saved (PDK-195)', () => {
+    const unsaved = 'This closes contract.pdf. Changes here are not saved, so they will be gone.';
+
+    it.each(['newer', 'error'])('says they will be gone, from the button and from a picked file (%s)', (draftSaveState) => {
+      mount({ hasFiles: true, onFilesAdded: vi.fn(), multiple: false, fileLabel: 'contract.pdf', draftSaveState });
+      const dialog = dialogNamed(container, 'confirm-replace-title');
+      act(() => container.querySelector('[data-tool-shell] button').click());
+      expect(dialog.textContent).toContain(unsaved);
+      act(() => dialogButton(dialog, 'Cancel').click());
+      selectFile(container.querySelector('input[type="file"]'));
+      expect(dialog.textContent).toContain(unsaved);
+      expect(dialog.textContent).not.toContain('recent files');
+    });
+
+    it.each(['idle', 'pending', 'saved', 'conflict', 'unpersisted'])('keeps the usual words otherwise (%s)', (draftSaveState) => {
+      mount({ hasFiles: true, onFilesAdded: vi.fn(), multiple: false, fileLabel: 'contract.pdf', draftSaveState });
+      act(() => container.querySelector('[data-tool-shell] button').click());
+      expect(dialogNamed(container, 'confirm-replace-title').textContent).toContain('It stays in your recent files');
+    });
+  });
+
   describe('pickMany intake', () => {
     it('lets the picker select several files in the empty state and once files are loaded', () => {
       mount({ hasFiles: false, onFilesAdded: vi.fn(), multiple: false, pickMany: true });

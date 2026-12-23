@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'preact/hooks';
-import { deleteDraft, loadDraft, saveDraft } from '#lib/drafts/draftStore.ts';
+import { clearCurrentEntry, deleteDraft, loadDraft, saveDraft } from '#lib/drafts/draftStore.ts';
+import { isFromNewerVersion } from '#lib/drafts/draftPolicy.js';
 import { noteDraftTooLarge } from '#lib/drafts/draftTooLarge.ts';
 import { useDraftRestore, useDraftSave } from '#lib/drafts/useDraftLifecycle.ts';
 import { mimeTypeOf } from '#lib/handoff/fileKind.js';
@@ -65,7 +66,7 @@ export interface UseMergeDraftOptions {
   autosaveDebounceMs?: number;
 }
 
-export type MergeDraftSaveState = 'idle' | 'pending' | 'saved' | 'error' | 'conflict';
+export type MergeDraftSaveState = 'idle' | 'pending' | 'saved' | 'error' | 'conflict' | 'newer';
 
 export interface UseMergeDraftResult {
   isRestoring: boolean;
@@ -230,8 +231,8 @@ export function useMergeDraft({
         return true;
       }
       // A record that loaded but failed this module's validation (an out-of-range fileId, say)
-      // needs deleting by hand: only this module knows the plan is broken.
-      if (record) await deleteDraft(TOOL);
+      // needs deleting by hand: only this module knows the plan is broken. A newer version's record is kept (PDK-195).
+      if (record && !isFromNewerVersion(record, MERGE_DRAFT_SCHEMA_VERSION)) await deleteDraft(TOOL, undefined, { version: MERGE_DRAFT_SCHEMA_VERSION });
       return false;
     },
   });
@@ -248,7 +249,7 @@ export function useMergeDraft({
     },
     write: (record) => {
       noteDraftTooLarge(TOOL, record.files.map((file) => file.fileBytes.byteLength));
-      return saveDraft(TOOL, record).then((saved) => saved === true);
+      return saveDraft(TOOL, record);
     },
     errorStep: 'autosave_merge_draft',
     watchConflicts: true,
@@ -256,6 +257,9 @@ export function useMergeDraft({
     hasWork: enabled && entries.length > 0,
     debounceMs: autosaveDebounceMs,
   });
+
+  const saveStateRef = useRef(save.state);
+  saveStateRef.current = save.state;
 
   // A restored set is the stored record itself: once the parent has derived its pages, mark it
   // saved. Any other live set drops the restore note so later edits save normally.
@@ -272,9 +276,15 @@ export function useMergeDraft({
   // The island calls this from Clear all / Start again; the hook never clears the record on its own
   // when entries drops to zero. MEM-01/02: deleteDraft clears only Merge's work on the entry it points
   // at and drops the pointer; the entry and other tools' work stay in recents.
+  // PDK-195: after a refused save the pointer may still name the set open before, so only the pointer goes.
   const clearDraft = useCallback(async () => {
+    const refused = saveStateRef.current === 'newer';
     save.invalidate();
-    return deleteDraft(TOOL);
+    if (refused) {
+      clearCurrentEntry(TOOL);
+      return true;
+    }
+    return deleteDraft(TOOL, undefined, { version: MERGE_DRAFT_SCHEMA_VERSION });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

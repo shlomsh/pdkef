@@ -613,6 +613,55 @@ describe('saveDraft / loadDraft / deleteDraft / cacheRecentFile (IndexedDB, fake
     expect(await getRawRecord(`recent:${firstId}`)).toBeUndefined();
   });
 
+  it('refuses to overwrite work from a newer version: nothing is written, moved or listed (PDK-195)', async () => {
+    const newer = { fileBytes: bytesOf('%PDF newer'), fileName: 'a.pdf', schemaVersion: 4, elements: ['kept'] };
+    await saveDraft('sign', newer);
+    const id = readCurrentEntryId('sign');
+    await saveDraft('sign', { fileBytes: bytesOf('%PDF other'), fileName: 'b.pdf', schemaVersion: 3 });
+    const otherId = readCurrentEntryId('sign');
+    const work = await getRawRecord(`work:${id}`);
+    const file = await getRawRecord(`recent:${id}`);
+    const rows = readRecentFiles();
+    for (const schemaVersion of [3, undefined]) {
+      expect(await saveDraft('sign', { fileBytes: bytesOf('%PDF newer'), fileName: 'renamed.pdf', schemaVersion, elements: [] })).toBe('newer');
+    }
+    expect(await getRawRecord(`work:${id}`)).toEqual(work);
+    expect(await getRawRecord(`recent:${id}`)).toEqual(file);
+    expect(readRecentFiles()).toEqual(rows);
+    expect(readCurrentEntryId('sign')).toBe(otherId);
+  });
+
+  it('a refused save does not delete the entry it was to supersede (PDK-195)', async () => {
+    const one = [{ fileName: 'a.jpg', fileBytes: bytesOf('photo a') }];
+    const two = [...one, { fileName: 'b.jpg', fileBytes: bytesOf('photo b') }];
+    await saveDraft('scan-to-pdf', { files: two, fileName: 'Newer', pages: [], schemaVersion: 2 });
+    await saveDraft('scan-to-pdf', { files: one, fileName: 'Mine', pages: [], schemaVersion: 1 });
+    const mineId = readCurrentEntryId('scan-to-pdf');
+    expect(await saveDraft('scan-to-pdf', { files: two, fileName: 'Mine', pages: [], schemaVersion: 1 }, { supersedes: mineId })).toBe('newer');
+    expect((await getRawRecord(`work:${mineId}`)).work['scan-to-pdf']).toBeDefined();
+    expect(await getRawRecord(`recent:${mineId}`)).toBeDefined();
+    expect(readCurrentEntryId('scan-to-pdf')).toBe(mineId);
+  });
+
+  it('a save never supersedes an entry whose work is from a newer version (PDK-195)', async () => {
+    const one = [{ fileName: 'a.jpg', fileBytes: bytesOf('photo a') }];
+    const two = [...one, { fileName: 'b.jpg', fileBytes: bytesOf('photo b') }];
+    await saveDraft('scan-to-pdf', { files: one, fileName: 'Newer', pages: [], schemaVersion: 2 });
+    const newerId = readCurrentEntryId('scan-to-pdf');
+    const work = await getRawRecord(`work:${newerId}`);
+    expect(await saveDraft('scan-to-pdf', { files: two, fileName: 'Grown', pages: [], schemaVersion: 1 }, { supersedes: newerId })).toBe(true);
+    expect(await getRawRecord(`work:${newerId}`)).toEqual(work);
+    expect(readRecentFiles().map((entry) => entry.id)).toContain(newerId);
+  });
+
+  it('saves as before over work from the same or an older version', async () => {
+    const fileBytes = bytesOf('%PDF same');
+    await saveDraft('sign', { fileBytes, fileName: 'a.pdf', schemaVersion: 2 });
+    expect(await saveDraft('sign', { fileBytes, fileName: 'a.pdf', schemaVersion: 3, elements: ['x'] })).toBe(true);
+    expect(await saveDraft('sign', { fileBytes, fileName: 'a.pdf', schemaVersion: 3, elements: ['y'] })).toBe(true);
+    expect((await loadDraft('sign')).elements).toEqual(['y']);
+  });
+
   it('deleteDraft with an entry id clears that entry, and keeps a pointer another tab moved', async () => {
     const mine = [{ fileName: 'a.jpg', fileBytes: bytesOf('photo a') }];
     const theirs = [{ fileName: 'b.jpg', fileBytes: bytesOf('photo b') }];

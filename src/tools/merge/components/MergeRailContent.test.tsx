@@ -37,7 +37,7 @@ describe('MergeRailContent', () => {
         sortMode="added"
         sortOptions={sortOptionsOf(englishMergeMessages)}
         draftStatusLabel={null}
-        showDraftRetentionHint
+        draftHint={englishShellMessages.draftRetentionInfo}
         showPickedUpSentence={false}
         isRestoredWorkspace={false}
         onRemove={() => {}}
@@ -143,11 +143,11 @@ describe('MergeRailContent', () => {
   });
 
   it('says "Draft not saved" with no retention hint, and shows the hint beside "Draft saved"', () => {
-    mount({ draftStatusLabel: 'Draft not saved', showDraftRetentionHint: false });
+    mount({ draftStatusLabel: 'Draft not saved', draftHint: null });
     const row = container.querySelector('[data-testid="draft-status-row"]') as HTMLElement;
     expect(row.textContent).toBe('Draft not saved');
     expect(row.querySelector('[tabindex="0"][aria-describedby]')).toBeNull();
-    mount({ draftStatusLabel: 'Draft saved', showDraftRetentionHint: true });
+    mount({ draftStatusLabel: 'Draft saved', draftHint: englishShellMessages.draftRetentionInfo });
     const saved = container.querySelector('[data-testid="draft-status-row"]') as HTMLElement;
     expect(saved.textContent).toContain('Draft saved');
     expect(saved.querySelector('[tabindex="0"][aria-describedby]')).not.toBeNull();

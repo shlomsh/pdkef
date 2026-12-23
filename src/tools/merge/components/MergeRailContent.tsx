@@ -22,7 +22,7 @@ interface MergeRailContentProps {
   sortOptions: SortOption[];
   /** The label of the draft chip ("Draft saved"...), or null for none. */
   draftStatusLabel: string | null;
-  showDraftRetentionHint: boolean;
+  draftHint: string | null;
   showPickedUpSentence: boolean;
   isRestoredWorkspace: boolean;
   onRemove: (id: number) => void;
@@ -37,7 +37,7 @@ interface MergeRailContentProps {
 }
 
 export default function MergeRailContent({
-  entries, listRef, canReorderFiles, rearranged, showSortControls, sortMode, sortOptions, draftStatusLabel, showDraftRetentionHint,
+  entries, listRef, canReorderFiles, rearranged, showSortControls, sortMode, sortOptions, draftStatusLabel, draftHint,
   showPickedUpSentence, isRestoredWorkspace, onRemove, onRowKeyDown, onRowClick, onSortChange, onResetOrder, onAdd, onClear, t, sm,
 }: MergeRailContentProps) {
   return (
@@ -146,7 +146,7 @@ export default function MergeRailContent({
           ) : draftStatusLabel ? (
             <>
               <span>{draftStatusLabel}</span>
-              {showDraftRetentionHint && <DraftRetentionHint label={sm.draftRetentionInfo} align="end" />}
+              {draftHint && <DraftRetentionHint label={draftHint} align="end" />}
             </>
           ) : ' '}
         </div>

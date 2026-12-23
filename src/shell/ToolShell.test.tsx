@@ -43,6 +43,21 @@ describe('ToolShell editor variant', () => {
     });
   };
 
+  it('says work from a newer version is kept, quietly (PDK-195)', () => {
+    act(() => {
+      render(
+        <ToolShellContext.Provider value={{ requestReplace: vi.fn(), requestClear: vi.fn(), fileLabel: 'form.pdf', draftSaveState: 'newer' }}>
+          <ToolShell />
+        </ToolShellContext.Provider>,
+        container,
+      );
+    });
+    const chip = container.querySelector('[data-draft-status="pending"]');
+    // Short, because the file line never wraps; the reason opens from the info icon.
+    expect(chip?.textContent).toBe(englishShellMessages.draftNewer + englishShellMessages.draftNewerInfo);
+    expect(chip?.getAttribute('role')).toBeNull();
+  });
+
   // /id/sign/ and /id/redact/ never set a label of their own, so the shell's catalogue names the field.
   it('labels the editable file name from the shell messages', () => {
     const file = new File(['%PDF-1.4'], 'form.pdf', { type: 'application/pdf' });

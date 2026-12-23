@@ -195,6 +195,66 @@ describe('useDraftSave', () => {
     expect(isExportInFlight()).toBe(false);
   });
 
+  it('a write refused for newer work is not saved, says so through later edits, and holds updates (PDK-195)', async () => {
+    let calls = 0;
+    const refuse = async () => { calls += 1; return 'newer' as const; };
+    show({ snapshot: ['a'], write: refuse });
+    act(() => { vi.advanceTimersByTime(700); });
+    await settle();
+    expect(save.state).toBe('newer');
+    expect(isUpdateHeld()).toBe(true);
+    expect(isExportInFlight()).toBe(false);
+    // Not marked saved: the flush before a reload tries it again.
+    await act(async () => { await flushBeforeUpdateReload(); });
+    expect(calls).toBe(2);
+    // The next edit is refused too: the line never goes back to "Saving", and the hold never drops.
+    show({ snapshot: ['b'], write: refuse });
+    expect(save.state).toBe('newer');
+    expect(isUpdateHeld()).toBe(true);
+    act(() => { vi.advanceTimersByTime(700); });
+    await settle();
+    expect(calls).toBe(3);
+    expect(save.state).toBe('newer');
+    // Another file opens: what was refused says nothing about it.
+    show({ snapshot: ['other'], canSave: false });
+    expect(save.state).toBe('idle');
+    expect(isUpdateHeld()).toBe(false);
+    show({ snapshot: ['other, edited'] });
+    expect(save.state).toBe('pending');
+  });
+
+  it('another tab writing the newer work does not turn a refusal into "saving here will replace it" (PDK-195)', async () => {
+    show({ snapshot: ['a'], watchConflicts: true, write: async () => 'newer' as const });
+    act(() => { vi.advanceTimersByTime(700); });
+    await settle();
+    act(otherTabWrote);
+    expect(save.state).toBe('newer');
+    expect(isUpdateHeld()).toBe(true);
+  });
+
+  it('markNewer has nothing to write, shows newer and holds no update (PDK-195)', async () => {
+    show({ snapshot: ['a'] });
+    act(() => { save.markNewer(); });
+    expect(save.state).toBe('newer');
+    expect(isUpdateHeld()).toBe(false);
+    act(() => { vi.advanceTimersByTime(1000); });
+    await settle();
+    expect(writes).toEqual([]);
+  });
+
+  it('an edit after markNewer never reads as saving, only as newer (PDK-195)', async () => {
+    const refuse = async () => 'newer' as const;
+    show({ snapshot: ['a'], write: refuse });
+    act(() => { save.markNewer(); });
+    show({ snapshot: ['b'], write: refuse });
+    expect(save.state).toBe('newer');
+    // Now there is unsaved work on screen: it holds updates.
+    expect(isUpdateHeld()).toBe(true);
+    act(() => { vi.advanceTimersByTime(700); });
+    await settle();
+    expect(save.state).toBe('newer');
+  });
+
   it('nothing to build ends idle without writing', async () => {
     show({ snapshot: ['a'], build: () => null });
     act(() => { vi.advanceTimersByTime(700); });
