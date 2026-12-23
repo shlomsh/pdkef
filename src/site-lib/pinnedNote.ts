@@ -24,7 +24,7 @@ export const NOTES_KEY = 'rating:notes';
 /** How many approved notes are read, newest first. */
 export const NOTES_MAX = 30;
 /** The most a board shows: five screens of three by three. */
-export const NOTES_PER_BOARD = 45;
+const NOTES_PER_BOARD = 45;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_PLACE_LENGTH = 60;
 
