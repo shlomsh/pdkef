@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { ALWAYS_GUARD_STEPS } from './check-push.mjs';
 import { BROWSER_SHARDS, UNIT_SHARDS } from './check-unit-shards.mjs';
 
 // ci.yml is read and parsed once; each describe below pins one structure of it.
@@ -10,6 +11,17 @@ const lines = ci.split('\n');
 const jobs = parse(ci).jobs;
 const stepsOf = (job) => jobs[job].steps ?? [];
 const runs = (job) => stepsOf(job).map((s) => s.run ?? '');
+
+describe('ci.yml checks job', () => {
+  // PDK-222 went red on main over a guard only CI ran, so a guard added there must be in check:push too.
+  it('runs no guard that check:push leaves out', () => {
+    const guards = runs('checks')
+      .map((run) => /^(?:npm run |node scripts\/)([\w:-]+)/.exec(run)?.[1])
+      .filter((name) => name && name !== 'sync-pdfjs-wasm');
+    expect(guards.length).toBeGreaterThan(20);
+    expect(guards.filter((name) => !ALWAYS_GUARD_STEPS.includes(name))).toEqual([]);
+  });
+});
 
 describe('ci.yml nightly dispatch', () => {
   // The one schedule-only gate on purpose: the step with `id: nightly` must never
