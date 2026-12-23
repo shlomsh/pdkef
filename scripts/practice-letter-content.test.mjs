@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import * as letter from './practice-letter-content.mjs';
 
 const { PERSON, PAY, FOOTER, money } = letter;
-const wholeText = JSON.stringify([letter.OPENING, letter.DETAILS, PAY, letter.NOTE]);
+const firstPage = JSON.stringify([letter.OPENING, letter.DETAILS, PAY, letter.NOTE]);
+const secondPage = JSON.stringify(letter.LEAVE);
+const wholeText = firstPage + secondPage;
 const timesIn = (text, value) => text.split(value).length - 1;
 
 /** The check digit rule card and account numbers follow. */
@@ -39,9 +41,16 @@ describe('the practice letter holds nobody\'s real details', () => {
 });
 
 describe('the practice letter gives each Redact tool something to do', () => {
-  it('repeats the name three times and the ID number twice, for Find', () => {
-    expect(timesIn(wholeText, PERSON.name)).toBe(3);
+  it('repeats the name four times and the ID number twice, for Find', () => {
+    expect(timesIn(wholeText, PERSON.name)).toBe(4);
     expect(timesIn(wholeText, PERSON.idNumber)).toBe(2);
+  });
+
+  it('repeats the phone number and the home address once more, on the second page, for the note under a box', () => {
+    for (const value of [PERSON.phone, PERSON.address]) {
+      expect(timesIn(firstPage, value)).toBe(1);
+      expect(timesIn(secondPage, value)).toBe(1);
+    }
   });
 
   it('names the person nowhere but in their name, so one search covers it all', () => {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as fontkit from 'fontkit';
 import {
-  PAGE_SIZE, DOCUMENT_META, TITLE, DATE, OPENING, DETAILS, PAY, NOTE, CLOSING, FOOTER, money,
+  PAGE_SIZE, DOCUMENT_META, TITLE, DATE, OPENING, DETAILS, PAY, NOTE, LEAVE, CLOSING, FOOTER, money,
 } from './practice-letter-content.mjs';
 import { createPracticeDocument, embedDrawing, fontPath } from './practice-document-kit.mjs';
 
@@ -79,9 +79,30 @@ function drawClosing(pen) {
   pen.text(CLOSING.role, pen.left, 743, { size: 9.5, role: 'muted' });
 }
 
+/** The page behind the letter, set out like the first. */
+function drawLeave(pen) {
+  pen.letterhead(44);
+  pen.text(LEAVE.title, pen.left, 128, { size: 22, bold: true });
+  pen.text(LEAVE.subtitle, pen.left, 146, { size: 9.5, role: 'muted' });
+  pen.sectionHeading(LEAVE.heading, 188);
+  const line = ([dates, reason, days], y, style) => {
+    pen.text(dates, pen.left, y, style);
+    pen.text(reason, pen.left + 200, y, style);
+    pen.text(days, pen.right, y, { ...style, end: true });
+  };
+  line(LEAVE.columns, 212, { size: 8.5, role: 'muted' });
+  LEAVE.rows.forEach((row, index) => {
+    const y = 231 + index * 21;
+    line(row, y, { size: 11 });
+    pen.rule(pen.left, pen.right, y + 7);
+  });
+  LEAVE.lines.forEach((value, index) => pen.text(value, pen.left, 306 + index * 16, { size: 11 }));
+  pen.footer(FOOTER);
+}
+
 /** Builds the practice letter and its picture. No side effects. */
 export async function buildPracticeLetter() {
-  const { pdf, pen } = await createPracticeDocument({
+  const { pdf, pen, addPage } = await createPracticeDocument({
     meta: DOCUMENT_META,
     producer: 'PDkef practice letter generator',
     date: new Date('2026-10-01T09:00:00Z'),
@@ -98,6 +119,7 @@ export async function buildPracticeLetter() {
   pen.note(NOTE, 550);
   drawClosing(pen);
   pen.footer(FOOTER);
+  drawLeave(addPage());
   return { pdfBytes: await pdf.save({ updateFieldAppearances: false }), picture: pen.picture(PICTURE_HEIGHT) };
 }
 

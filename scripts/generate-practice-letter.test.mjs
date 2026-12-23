@@ -19,9 +19,9 @@ describe('generate-practice-letter', () => {
     expect(built.picture).toBe(committed('practice-letter-preview.svg').toString());
   });
 
-  it('is one page with an author in its details and no form', async () => {
+  it('is two pages with an author in its details and no form', async () => {
     const doc = await PDFDocument.load(built.pdfBytes, { updateMetadata: false });
-    expect(doc.getPageCount()).toBe(1);
+    expect(doc.getPageCount()).toBe(2);
     expect(doc.getAuthor()).toBe(DOCUMENT_META.author);
     expect(doc.catalog.get(PDFName.of('AcroForm'))).toBeUndefined();
   });

@@ -156,7 +156,7 @@ function createPen(page, fonts, palette, [pageWidth, pageHeight], margin) {
 }
 
 /**
- * One empty page and the pen to draw on it. Two builds of a document give the same bytes: the date
+ * One empty page and the pen to draw on it; `addPage()` gives the pen of a further one. Two builds of a document give the same bytes: the date
  * and producer are fixed, and the caller saves with `updateFieldAppearances: false`, whose default
  * would add an empty /AcroForm. The fonts are embedded, so a document looks the same on every
  * device, as people's own files do.
@@ -176,7 +176,8 @@ export async function createPracticeDocument({ meta, producer, date, pageSize, m
   const fonts = { regular: await embed('Arimo-Regular'), bold: await embed('Arimo-Bold') };
   const palette = resolvePalette(fs.readFileSync(GLOBAL_CSS_PATH, 'utf8'), PALETTE_TOKENS);
   const page = pdf.addPage(pageSize);
-  return { pdf, page, palette, pen: createPen(page, fonts, palette, pageSize, margin) };
+  const penOn = (target) => createPen(target, fonts, palette, pageSize, margin);
+  return { pdf, page, palette, pen: penOn(page), addPage: () => penOn(pdf.addPage(pageSize)) };
 }
 
 /** `scripts/<name>.svg`, a drawing of ours, with the PNG made from it, which is what the page carries. */

@@ -4,7 +4,9 @@
  *
  * It is a letter someone would really have to send on, with more on it than the reader needs:
  * a photo to blur, a name and an ID number that come back several times (Find), a table of
- * numbers to black out, and a private note to delete.
+ * numbers to black out, and a private note to delete. A second page, easy to forget about, has the
+ * phone number, the address and the name once more, so a box over any of them on the first page is
+ * told where else it is (PDK-227).
  *
  * Every value is plainly invented, and `practice-letter-content.test.mjs` holds it to that: an ID
  * number whose first group is never issued, a phone number from the range kept for fiction,
@@ -70,6 +72,23 @@ export const NOTE = {
   lines: [
     `${PERSON.name} was on sick leave from 3 to 17 June, doctor's letter received.`,
     'A pay advance in May was paid back in full by the end of July.',
+  ],
+};
+
+/** The page behind the letter. */
+export const LEAVE = {
+  title: 'Leave record',
+  subtitle: `Attached to the letter of ${DATE}`,
+  heading: 'Days off in 2026',
+  columns: ['Dates', 'Reason', 'Working days'],
+  rows: [
+    ['16 to 20 February', 'Holiday', '5'],
+    ['3 to 17 June', 'Sick leave', '11'],
+    ['24 to 28 August', 'Holiday', '5'],
+  ],
+  lines: [
+    `On days off, call ${PERSON.name} on ${PERSON.phone}`,
+    `or send post to ${PERSON.address}.`,
   ],
 };
 

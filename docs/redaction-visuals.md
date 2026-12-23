@@ -18,7 +18,7 @@ The accompanying SVG is an explanatory diagram, **not** a screenshot. It uses PD
 | `/images/redaction-guide/blur.jpg` | 640 × 555 | Real PDkef editor showing the Blur tool softening a fictional internal note. |
 | `/images/redaction-guide/flatten.svg` | 1200 × 560 | Diagram showing an editable blackout box becoming part of one flattened page image when the PDF is downloaded. |
 | `/images/redaction-guide/sample.pdf` | One A4 page | The Sign practice form, drawn by `npm run generate:practice-form` with its picture `sample-preview.svg`. |
-| `/images/redaction-guide/practice-letter.pdf` | One A4 page | The Redact practice letter (PDK-189), drawn by `npm run generate:practice-letter` with its picture `practice-letter-preview.svg`. Every private detail in it is made up. |
+| `/images/redaction-guide/practice-letter.pdf` | Two A4 pages | The Redact practice letter (PDK-189), drawn by `npm run generate:practice-letter` with its picture `practice-letter-preview.svg`. Every private detail in it is made up. |
 
 ## Accuracy notes
 
