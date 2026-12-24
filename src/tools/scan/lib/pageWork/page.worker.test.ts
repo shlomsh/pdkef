@@ -11,6 +11,7 @@ describe('page worker', () => {
   it('answers a job it cannot do with the error, for the main thread to run it itself', async () => {
     const reply = await answer({ id: 2, job: { kind: 'inspect', photo: new Blob(['x']) } });
     expect(reply).toMatchObject({ id: 2, ok: false });
-    expect((reply as { error: unknown }).error).toBeInstanceOf(Error);
+    // In pieces, so a name of ours survives the clone.
+    expect((reply as { error: unknown }).error).toMatchObject({ name: expect.any(String), message: expect.any(String), stack: expect.any(String) });
   });
 });

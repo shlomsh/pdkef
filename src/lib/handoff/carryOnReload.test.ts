@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushBeforeUpdateReload, setReloadPending } from '../appUpdate/updateHolds.ts';
 import { commitHandoff, peekHandoff, readRecentFiles } from '../drafts/draftStore.ts';
 import { carryOnReload, saveCarried, unparking } from './carryOnReload.ts';
+import * as errorReport from '../telemetry/errorReport.ts';
 
 const pdf = (name: string, text = '%PDF-1.7 x') => new File([text], name, { type: 'application/pdf' });
 
@@ -187,5 +188,18 @@ describe('carryOnReload (PDK-158)', () => {
     expect(await peekHandoff('redact')).toBeNull();
     expect(sessionStorage.getItem('pdkef:handoff-pending:redact')).toBeNull();
     release();
+  });
+});
+
+describe('a carried file that cannot be read before the reload (PDK-243)', () => {
+  it('is reported by name under its tool', async () => {
+    const report = vi.spyOn(errorReport, 'reportError');
+    const file = pdf('contract.pdf');
+    file.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotReadableError'));
+    const release = carryOnReload('redact', file);
+    expect(await saveCarried('redact')).toBe('not-stored');
+    expect(report.mock.calls.map(([, error]) => error.name)).toEqual([expect.stringMatching(/^Redact/)]);
+    release();
+    report.mockRestore();
   });
 });

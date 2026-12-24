@@ -6,7 +6,7 @@ import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { planForFile } from '#lib/pages/pagePlan.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
-import { mergePdfs } from '../lib/merge.js';
+import { mergePdfs, MergeFileError } from '../lib/merge.js';
 import { usePreparedMerge } from './usePreparedMerge.ts';
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
@@ -18,10 +18,10 @@ describe('usePreparedMerge', () => {
     if (host) { act(() => render(null, host!)); host.remove(); host = null; }
   });
 
-  it('reports a failed build as PdfExportFailed with the size, file count and page count banded (PDK-168)', async () => {
+  it('reports a failed build as MergeBuild with the size, file count and page count banded (PDK-168)', async () => {
     const boom = new Error('boom');
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the failure has to come from the merge itself.
-    vi.mocked(mergePdfs).mockRejectedValue(boom);
+    vi.mocked(mergePdfs).mockRejectedValue(new MergeFileError('x', { fileIndex: 1, reason: 'unreadable', cause: boom }));
     const files = [new File([new Uint8Array(10)], 'a.pdf'), new File([new Uint8Array(20)], 'b.pdf')];
     const plan = [...planForFile(1, 2), ...planForFile(2, 1)];
     function Host() {
@@ -32,7 +32,7 @@ describe('usePreparedMerge', () => {
     act(() => render(<Host />, host!));
     await waitUntil(() => vi.mocked(reportError).mock.calls.length > 0);
     const reported = vi.mocked(reportError).mock.calls[0][1];
-    expect((reported as Error).name).toBe('PdfExportFailed');
-    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb', files: '2_10', pages: '2_10' });
+    expect((reported as Error).name).toMatch(/^MergeBuild/);
+    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb', files: '2_10', pages: '2_10', file_index: 1, kind: 'pdf' });
   });
 });

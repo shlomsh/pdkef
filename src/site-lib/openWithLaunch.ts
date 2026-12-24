@@ -1,3 +1,6 @@
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
+
 /** What the File Handling API's `launchQueue` consumer receives (not in TypeScript's DOM lib). */
 export type LaunchParams = { files?: ReadonlyArray<{ getFile: () => Promise<File> }> };
 
@@ -13,8 +16,9 @@ export async function pdfFromLaunch(params: LaunchParams): Promise<File | null> 
   try {
     const file = await handle.getFile();
     return isPdf(file) ? file : null;
-  } catch {
-    // expected: the file was moved or revoked between the launch and this read
+  } catch (err) {
+    // The file was moved or revoked between the launch and this read: nothing happens for the person.
+    reportError('handoff', documentFailed('OpenWithReadLaunch', err, { bytes: 'unknown', pages: 'unknown' }), 'read_launch_file');
     return null;
   }
 }

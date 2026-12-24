@@ -29,7 +29,7 @@ describe('exportFault (PDK-181)', () => {
   ])('names %s', (_label, outcome, kind) => {
     const error = exportFault(outcome, sizes);
     expect(error?.name).toBe('RedactExportWentWrong');
-    expect(error?.facts).toEqual({ ...no, ...kind, pages: '51_200', picture_pages: '2_10', held_bytes: 'under_10mb', saved_bytes: 'under_1mb' });
+    expect(error?.facts).toEqual({ ...no, ...kind, bytes: 'under_1mb', pages: '51_200', picture_pages: '2_10', held_bytes: 'under_10mb', saved_bytes: 'under_1mb' });
   });
 
   it.each([

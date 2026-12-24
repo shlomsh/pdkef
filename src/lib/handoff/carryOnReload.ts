@@ -30,20 +30,40 @@ const carried = new Map<string, { carry: Carry; unregister: () => void }>();
 const parked = new Map<string, Carry>();
 let unparked: Promise<void> = Promise.resolve();
 
-const entry = async (file: File) => ({ fileName: file.name, fileType: file.type || undefined, fileBytes: await file.arrayBuffer() });
+// `scan-to-pdf` -> `ScanToPdf`, the start of an error's name.
+const jobPrefix = (tool: string) => tool.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('');
+
+async function entry(tool: string, file: File, all: File[]) {
+  // Loaded here, like the store: every page carries this module (budget: /open/).
+  // A new release may have taken this chunk away too: the file is then read without its report.
+  const read = await import('../files/readPickedFile.ts').then((m) => m.readPickedFile, () => {
+    // expected: the missing chunk is the very failure this reload is for
+    return null;
+  });
+  return { fileName: file.name, fileType: file.type || undefined, fileBytes: await (read ? read(file, jobPrefix(tool), all) : file.arrayBuffer()) };
+}
+
+/** A file that a reload is about to lose. The store and the file read report their own failures, so only the rest is named. */
+async function reportLost(tool: string, files: Carried, error: unknown): Promise<void> {
+  if ((error as Error | null)?.name === 'HandoffNotStored') return;
+  const [{ reportError }, { workFailed, known }] = await Promise.all([import('../telemetry/errorReport.ts'), import('../telemetry/failed.ts')]);
+  const bytes = [files].flat().reduce((sum, file) => sum + file.size, 0);
+  reportError('handoff', workFailed('CarriedFilePark', error, { op: 'write', bytes: known(bytes), tool }), 'carry_on_reload');
+}
 
 async function park(tool: string, carry: Carry): Promise<void> {
   const { files } = carry;
   try {
     // Only a reload needs the store's door: every page carries this module, few ever park (budget: /open/).
     const { parkHandoff } = await import('./sendHandoff.ts');
-    if (!Array.isArray(files)) await parkHandoff(tool, { ...(await entry(files as File)), unopened: true });
-    else if (files.length > 0) await parkHandoff(tool, { files: await Promise.all(files.map(entry)), unopened: true });
+    if (!Array.isArray(files)) await parkHandoff(tool, { ...(await entry(tool, files as File, [files as File])), unopened: true });
+    else if (files.length > 0) await parkHandoff(tool, { files: await Promise.all(files.map((file: File) => entry(tool, file, [...files]))), unopened: true });
     else return;
     parked.set(tool, carry);
-  } catch {
-    // expected: the store reports its own failure, and a file that cannot be read now is gone either way;
-    // the reload goes ahead and the page opens empty, as before PDK-158.
+  } catch (error) {
+    // The reload goes ahead and the page opens empty, as before PDK-158.
+    // expected: a report that cannot load changes nothing about the reload
+    await reportLost(tool, files, error).catch(() => {});
   }
 }
 

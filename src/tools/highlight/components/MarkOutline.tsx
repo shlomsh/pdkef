@@ -4,6 +4,7 @@ import { outlineStrokes, outlineWobble } from '../lib/outline/markOutline.ts';
 import { strokeSeed } from '#editor/geometry/sketchStroke.ts';
 import { bandRectsPts } from '#editor-ui/highlight/HighlightNode.tsx';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { codeFailed } from '#lib/telemetry/failed.ts';
 import styles from './MarkOutline.module.css';
 
 /** rough.js is fetched on the first open mark and never before (READ-13): the first paint carries none of it. */
@@ -26,7 +27,7 @@ export default function MarkOutline({ mark, boxPts, turns, faint = false }: {
     const bands = bandRectsPts(mark.bands, boxPts);
     const strokes = outlineStrokes(bands, turns), wobble = outlineWobble(bands, turns);
     loadPencil().then((m) => { if (current) setD(m.outlinePath(strokes, strokeSeed(mark.id), wobble)); })
-      .catch((err) => reportError('pdf_render', err, 'draw_mark_outline'));
+      .catch((err) => reportError('pdf_render', codeFailed('HighlightDrawOutline', err, { asset: 'editor', page: mark.pageIndex + 1, bands: mark.bands.length }), 'draw_mark_outline'));
     return () => { current = false; };
   }, [mark.id, mark.bands, boxPts.width, boxPts.height, turns]);
   if (!d) return null;

@@ -1,6 +1,7 @@
 // @ts-check
 import { readPageGlyphs } from './pageGlyphs.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
 
 /**
  * Reads a pdf.js page's glyphs, or null when the page can't be read (a broken
@@ -16,9 +17,10 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
  * @param {import('pdfjs-dist').PDFPageProxy} pdfjsPage
  * @param {{ invisibleText?: boolean }} [options]
  * @param {() => boolean} [isStale]
+ * @param {{ job?: string, bytes?: number, pages?: number }} [report] names a look that was skipped, and the file it was on
  * @returns {Promise<import('./pageGlyphs.ts').PageGlyph[] | null>}
  */
-export async function readGlyphs(pdfjs, pdfjsPage, options, isStale) {
+export async function readGlyphs(pdfjs, pdfjsPage, options, isStale, { job = 'RedactReadPageGlyphs', bytes, pages } = {}) {
   try {
     const operatorList = await pdfjsPage.getOperatorList({ annotationMode: pdfjs.AnnotationMode.DISABLE });
     return readPageGlyphs(operatorList, pdfjs.OPS, (/** @type {string} */ name) => {
@@ -31,7 +33,7 @@ export async function readGlyphs(pdfjs, pdfjsPage, options, isStale) {
     }, options);
   } catch (error) {
     if (isStale?.()) return null;
-    reportError('redact', error, 'read_glyphs');
+    reportError('redact', documentFailed(job, error, { bytes: known(bytes), pages: known(pages), page: pdfjsPage.pageNumber }), 'read_glyphs');
     console.error('Redact could not read a page\'s text', error);
     return null;
   }

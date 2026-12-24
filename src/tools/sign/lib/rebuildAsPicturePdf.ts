@@ -5,6 +5,7 @@ import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
+import { notePlace } from '#editor/export/exportPlace.ts';
 import { rasterizePageToJpeg, buildImageOnlyPage } from '#editor/adapters/pdf/rasterPage.js';
 
 /**
@@ -27,8 +28,14 @@ export async function rebuildAsPicturePdf(
     const pageCount = pdfjsDoc.numPages;
     for (let i = 0; i < pageCount; i++) {
       signal?.throwIfAborted();
-      const { jpeg, width, height } = await rasterizePageToJpeg(await pdfjsDoc.getPage(i + 1));
-      await buildImageOnlyPage(newDoc, jpeg, width, height);
+      try {
+        const { jpeg, width, height } = await rasterizePageToJpeg(await pdfjsDoc.getPage(i + 1));
+        await buildImageOnlyPage(newDoc, jpeg, width, height);
+      } catch (error) {
+        // expected: not swallowed, rethrown unchanged with the page it was on, for the export's report
+        notePlace(error, { page: i + 1, pictures_done: i });
+        throw error;
+      }
       onProgress?.((i + 1) / pageCount);
     }
     signal?.throwIfAborted();

@@ -1,7 +1,9 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
+import { onReportedError, reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import usePageLimit from './usePageLimit.ts';
 
 const MB = 1024 ** 2;
@@ -28,7 +30,7 @@ describe('usePageLimit', () => {
   }
   const show = (working = true) => act(() => render(<Probe working={working} />, host));
   const visit = () => { act(() => render(null, host)); show(); };
-  const trouble = () => act(() => reportError('redact', new RangeError('Array buffer allocation failed'), 'export'));
+  const trouble = () => act(() => reportError('redact', documentFailed('RedactExport', new RangeError('Array buffer allocation failed'), { bytes: 'unknown', pages: 'unknown' }), 'export'));
   const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
   const hide = (state: 'hidden' | 'visible') => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's tab is always visible.
@@ -63,7 +65,7 @@ describe('usePageLimit', () => {
 
   it('stays for a failure that is the file\'s own', () => {
     show();
-    act(() => reportError('redact', new Error('bad stream'), 'export'));
+    act(() => reportError('redact', documentFailed('RedactExport', new Error('bad stream'), { bytes: 'unknown', pages: 'unknown' }), 'export'));
     expect(limit).toBe(1024 * MB);
   });
 
@@ -91,6 +93,23 @@ describe('usePageLimit', () => {
   });
 
   describe('a tab the browser killed while a file was open', () => {
+    it.each([[true, 'RedactTabKilledWhileSaving'], [false, 'RedactTabKilled']])('is reported by name, saving %s', (saving, name) => {
+      function Busy() {
+        limit = usePageLimit({ working: true, saving, bytes: 5_000_000, pages: 12, memoryGb: 8 });
+        return null;
+      }
+      act(() => render(<Busy />, host));
+      const left = { ...sessionStorage };
+      act(() => render(null, host));
+      for (const [key, value] of Object.entries(left)) sessionStorage.setItem(key, value as string);
+      const reported: Error[] = [];
+      const stop = onReportedError((error) => reported.push(error as Error));
+      act(() => render(<Busy />, host));
+      stop();
+      expect(reported.map((error) => error.name)).toEqual([name]);
+      expect(diagnosisOf(reported[0])?.facts).toMatchObject({ bytes: 'under_10mb', pages: '11_50', limit_mb: 512 });
+    });
+
     /** The tab goes away with no event at all, as a killed one does: its notes stay as they are. */
     const killed = () => {
       const left = { ...sessionStorage };

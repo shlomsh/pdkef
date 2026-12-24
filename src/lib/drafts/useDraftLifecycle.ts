@@ -19,6 +19,8 @@ import { hasDraftHint, subscribeToDraftChanges } from './draftStore.ts';
 import { registerBeforeUpdateReload } from '../appUpdate/updateHolds.ts';
 import { useHoldUpdate } from '../hooks/useHoldUpdate.ts';
 import { reportError } from '../telemetry/errorReport.ts';
+import { WorkError } from '../telemetry/diagnosedError.ts';
+import { workFailed } from '../telemetry/failed.ts';
 import { consumeRecentOpen } from '../handoff/fileArrival.ts';
 
 /**
@@ -37,6 +39,13 @@ export function clearDraftHintAttribute(): void {
 }
 
 type DraftSource = 'restore' | 'recent';
+
+/** The restore is still running when the tool stops waiting for it. */
+class DraftRestoreSlow extends WorkError {
+  constructor(tool: string, source: DraftSource) {
+    super('DraftRestoreSlow', 'restoring saved work is still running', { op: 'read', bytes: 'unknown', tool, source, limit_ms: RESTORE_TIMEOUT_MS });
+  }
+}
 
 interface DraftRestoreInput {
   tool: string;
@@ -77,13 +86,17 @@ export function useDraftRestore({ tool, enabled = true, run, clearHint = 'nothin
       if (clearHint === 'settled') clearDraftHintAttribute();
       setSettled(true);
     };
-    const timer = setTimeout(settle, RESTORE_TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      // Only where someone is waiting for work: the tool goes on empty, and the restore may still land.
+      if (!cancelled && (hinted || source === 'recent')) reportError('drafts', new DraftRestoreSlow(tool, source), 'restore_draft_slow');
+      settle();
+    }, RESTORE_TIMEOUT_MS);
     void (async () => { // reason: every outcome, a throw included, ends in settle()
       try {
         const restored = await latestRun.current(source, () => cancelled);
         if (!cancelled && !restored) clearDraftHintAttribute();
       } catch (err) {
-        reportError('drafts', err, errorStep);
+        reportError('drafts', workFailed('DraftRestore', err, { op: 'read', bytes: 'unknown', tool, source }), errorStep);
         if (!cancelled) clearDraftHintAttribute();
       } finally {
         clearTimeout(timer);
@@ -179,7 +192,7 @@ export function useDraftSave<R>(input: DraftSaveInput<R>): DraftSave {
         }
       } catch (err) {
         wrote = true;
-        reportError('drafts', err, latest.current.errorStep);
+        reportError('drafts', workFailed('DraftSave', err, { op: 'write', bytes: 'unknown', tool: latest.current.tool, revision: rev }), latest.current.errorStep);
       }
       if (rev !== revisionRef.current) return;
       if (result === true) savedRevision.current = rev;

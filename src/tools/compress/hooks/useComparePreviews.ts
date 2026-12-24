@@ -3,6 +3,7 @@ import { useModalDialog } from '#shell/useModalDialog.ts';
 import type { MutableRef } from 'preact/hooks';
 import { deriveFileKind } from '#lib/handoff/fileKind.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { comparePreviewWidth } from '../lib/compareSize.js';
 
 export type PreviewStatus = 'idle' | 'loading' | 'error';
@@ -19,6 +20,10 @@ const decoded = (url: string) => {
 };
 
 const isImage = (file: File) => deriveFileKind(file) === 'image';
+
+// `side`: whose page was being drawn, so our unreadable output is told from the person's file.
+const previewFailed = (err: unknown, file: File, side: string, width: number) =>
+  documentFailed('CompressPreview', err, { bytes: file.size, pages: 'unknown', side, width });
 
 /**
  * Compress's before/after previews (SEO-25, extended to images 2026-09-12), kept out of the island:
@@ -94,7 +99,7 @@ export function useComparePreviews({ runTokenRef }: { runTokenRef: MutableRef<nu
       } catch (err) {
         if (token === originalTokenRef.current) {
           setOriginalPending(false);
-          reportError('pdf_render', err, 'render_compare_preview');
+          reportError('pdf_render', previewFailed(err, source, 'original', width), 'render_compare_preview');
           console.error(err);
         }
         return null;
@@ -147,7 +152,7 @@ export function useComparePreviews({ runTokenRef }: { runTokenRef: MutableRef<nu
       setStatus('idle');
     } catch (err) {
       if (runToken !== runTokenRef.current) return;
-      reportError('pdf_render', err, 'render_compare_preview');
+      reportError('pdf_render', previewFailed(err, file, 'pair', width), 'render_compare_preview');
       console.error(err);
       setStatus('error');
     }
@@ -176,7 +181,7 @@ export function useComparePreviews({ runTokenRef }: { runTokenRef: MutableRef<nu
       setFullscreenStatus('idle');
     } catch (err) {
       if (runToken !== runTokenRef.current) return;
-      reportError('pdf_render', err, 'render_compare_preview');
+      reportError('pdf_render', previewFailed(err, file, 'full_screen', width), 'render_compare_preview');
       console.error(err);
       setFullscreenStatus('error');
     }

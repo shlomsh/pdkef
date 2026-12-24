@@ -55,9 +55,9 @@ export function coresBand(cores: number): CoreBand {
   return cores <= 8 ? 'up_to_8' : 'over_8';
 }
 
-/** A fact's value as a report may carry it: sizes, page counts and file counts (PDK-168, in the page bands) banded by their key, anything else unchanged. Pure. */
+/** A fact's value as a report may carry it: sizes, page counts, page places (page 347 says a file has that many) and file counts (PDK-168, in the page bands) banded by their key, anything else unchanged. Pure. */
 export function bandFact(key: string, value: number): number | string {
   if (key === 'bytes' || key.endsWith('_bytes')) return sizeBand(value);
-  if (key === 'pages' || key.endsWith('_pages') || key === 'files' || key.endsWith('_files')) return pageBand(value);
+  if (/(?:^|_)pages?(?:_index)?$/.test(key) || key === 'files' || key.endsWith('_files')) return pageBand(value);
   return value;
 }

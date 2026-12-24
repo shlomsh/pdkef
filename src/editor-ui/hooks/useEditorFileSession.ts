@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { loadFailureLine, loadPdf as loadEditorPdf, type LoadFailure, type PdfLoadController, type PdfLoadMessages } from '#editor/workspace/loadPdf.ts';
+import { failedToLoadLine, loadFailureLine, loadPdf as loadEditorPdf, type LoadFailure, type PdfLoadController, type PdfLoadMessages } from '#editor/workspace/loadPdf.ts';
 import {
   useEditorDraftPersistence,
   type EditorDraftInitialState,
@@ -16,6 +16,12 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import type { EditorToolId } from '#lib/app/toolIds.ts';
 import type { SlowOpen } from '#lib/pdf/slowOpen.ts';
 import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
+import { editorName } from '#editor/workspace/editorName.ts';
+import { readPickedFile } from '#lib/files/readPickedFile.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
+import { watchStep } from '#lib/telemetry/watchdog.ts';
 import { useDocumentRetirement } from './useDocumentRetirement.ts';
 
 /**
@@ -68,7 +74,7 @@ export interface EditorFileSessionOptions<TElement extends HistoryElement> {
    * and the document's first elements (Sign reads standard comments back and takes them out of the PDF).
    * Those bytes are what pdf.js, the export, the draft and recents all get. Not undoable, never logged.
    */
-  prepareFile?: (bytes: ArrayBuffer) => Promise<{ bytes: ArrayBuffer; elements: TElement[] }>;
+  prepareFile?: (bytes: ArrayBuffer, tool: string) => Promise<{ bytes: ArrayBuffer; elements: TElement[] }>;
   /**
    * RED-77: a tool that opens pictures has the session turn one into PDF bytes for pdf.js. The picture's own bytes stay
    * the source: the draft identity, recents and `fileBytesRef` hold them, so the same picture finds its
@@ -81,6 +87,72 @@ export interface EditorFileSessionOptions<TElement extends HistoryElement> {
   messages: EditorSessionMessages;
   /** Reloads the page (PDK-144); a test supplies it. */
   reloadPage?: () => void;
+}
+
+const SLOW_COMMENT_READ_MS = 20_000;
+
+/** Reading a file's own highlights and comments back, before it opens, has not finished: the page shows nothing yet. */
+class ReadCommentsStalled extends DocumentError {
+  declare readonly limitMs: number;
+
+  constructor(tool: string, bytes: number) {
+    super(`${tool}ReadCommentsStalled`, 'reading the comments already in the file is taking longer than expected', { bytes, pages: 'unknown' }, { limitMs: SLOW_COMMENT_READ_MS });
+  }
+}
+
+/** The tool's read-back of the file, watched so that one that does not finish is reported. */
+function prepareWatched<TElement extends HistoryElement>(
+  prepareFile: NonNullable<EditorFileSessionOptions<TElement>['prepareFile']>,
+  bytes: ArrayBuffer,
+  tool: EditorToolId,
+) {
+  const name = editorName(tool);
+  const watch = watchStep('pdf_tool_run', 'stall_read_comments', new ReadCommentsStalled(name, bytes.byteLength));
+  return prepareFile(bytes, name).finally(() => watch.done());
+}
+
+/** A file that never reached pdf.js: the same "could not be opened" state a failed load ends in. A document already open stays open. */
+function showUnreadable(optionsRef: { current: EditorFileSessionOptions<any> }) {
+  const live = optionsRef.current;
+  if (!live.file) live.setLoadStatus('error');
+  live.setAnnouncement(failedToLoadLine(live.messages.load));
+}
+
+/**
+ * Reads a picked file's bytes, claiming the load slot. Null when the load stops here: a newer pick came while this one
+ * was read, or it cannot be read (readPickedFile reports it; the person is told). With nothing open the slot is then
+ * given back, so saved work can still come.
+ */
+function usePickedBytes(optionsRef: { current: EditorFileSessionOptions<any> }, loadStartedRef: { current: boolean }) {
+  const pickRef = useRef(0);
+  return async (selected: File, picked: File[]): Promise<ArrayBuffer | null> => {
+    loadStartedRef.current = true;
+    const pick = ++pickRef.current;
+    try {
+      const bytes = await readPickedFile(selected, editorName(optionsRef.current.tool), picked);
+      return pick === pickRef.current ? bytes : null;
+    } catch {
+      // expected: readPickedFile has already reported this failure
+      if (pick !== pickRef.current) return null;
+      loadStartedRef.current = optionsRef.current.file !== null;
+      showUnreadable(optionsRef);
+      return null;
+    }
+  };
+}
+
+/** The File behind a launch-queue handle, or null when it cannot be had (reported; the person is told). */
+async function launchedFile(
+  handle: { getFile: () => Promise<File> },
+  optionsRef: { current: EditorFileSessionOptions<any> },
+): Promise<File | null> {
+  try {
+    return await handle.getFile();
+  } catch (error) {
+    reportError('pdf_tool_run', documentFailed(`${editorName(optionsRef.current.tool)}OpenLaunchedFile`, error, { bytes: 'unknown', pages: 'unknown' }), 'open_launched_file');
+    showUnreadable(optionsRef);
+    return null;
+  }
 }
 
 /**
@@ -99,8 +171,10 @@ async function pictureAsPdf(
     if (ticket !== ticketRef.current) return null;
     // pdf.js may detach what it is given: it gets its own copy, never the source's buffer.
     return converted === bytes ? converted.slice(0) : converted;
-  } catch {
-    // expected: a picture neither decoder can read; the person is told, nothing else changes
+  } catch (error) {
+    reportError('pdf_tool_run', documentFailed(`${editorName(optionsRef.current.tool)}OpenPicture`, error, {
+      bytes: bytes.byteLength, pages: 'unknown', mime: selected.type.split('/')[1] || 'none',
+    }), 'open_picture');
     if (ticket !== ticketRef.current) return null;
     const live = optionsRef.current;
     live.setLoadStatus('error');
@@ -189,6 +263,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   // restore that resolves *after* a fast manual pick has already finished editing would otherwise
   // still be "the newer call" and clobber it.
   const loadStartedRef = useRef(false);
+  const readPickedBytes = usePickedBytes(optionsRef, loadStartedRef);
   // Every load takes a ticket before preparing its file; one overtaken by a newer load while it prepared stops.
   const prepareTicketRef = useRef(0);
 
@@ -217,7 +292,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
         pdfBytes = await pictureAsPdf(selected, bytes, ticket, prepareTicketRef, optionsRef);
         if (!pdfBytes) return;
       } else if (fresh && optionsRef.current.prepareFile) {
-        const prepared = await optionsRef.current.prepareFile(bytes);
+        const prepared = await prepareWatched(optionsRef.current.prepareFile, bytes, tool);
         if (ticket !== prepareTicketRef.current) return;
         bytes = prepared.bytes;
         preset = { ...preset, elements: prepared.elements };
@@ -255,10 +330,10 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
 
   // A manual pick and a File Handling API launch both already hold a real File. Claims the load
   // slot synchronously, before the first await, so it wins the mount-time draft-restore race.
-  const loadFreshFile = async (selected: File) => {
-    loadStartedRef.current = true;
+  const loadFreshFile = async (selected: File, picked: File[] = [selected]) => {
     const replacing = optionsRef.current.file !== null;
-    const bytes = await selected.arrayBuffer();
+    const bytes = await readPickedBytes(selected, picked);
+    if (!bytes) return;
     recordAction(replacing ? 'replace_file' : 'add_files');
     await loadPdf(selected, bytes);
   };
@@ -272,7 +347,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
       optionsRef.current.setAnnouncement(optionsRef.current.messages.invalidPdf);
       return;
     }
-    await loadFreshFile(pdfs[0]);
+    await loadFreshFile(pdfs[0], Array.from(fileList));
   };
 
   const { isRestoring, draftSaveState } = useEditorDraftPersistence<TElement>({
@@ -296,13 +371,8 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     if (!launchQueue) return;
     launchQueue.setConsumer(async (launchParams: { files?: any[] }) => {
       if (loadStartedRef.current || !launchParams.files || launchParams.files.length === 0) return;
-      try {
-        const selected: File = await launchParams.files[0].getFile();
-        await loadFreshFileRef.current(selected);
-      } catch (error) {
-        // expected: loadFreshFile has its own failure UI, the launch-queue file is external
-        console.error(error);
-      }
+      const selected = await launchedFile(launchParams.files[0], optionsRef);
+      if (selected) await loadFreshFileRef.current(selected);
     });
   }, []);
 

@@ -172,7 +172,7 @@ describe('Sign export funnel events', () => {
     expect(vi.mocked(sendHandoff)).toHaveBeenCalledTimes(1);
     expect(reportHandedOn).not.toHaveBeenCalled();
     // The real store reports its own VersionError first, then the hook gets the hand-off error.
-    expect(error.mock.calls).toEqual([['draftStore.saveHandoff failed:', expect.objectContaining({ name: 'VersionError' })], [expect.objectContaining({ message: 'handoff' })]]);
+    expect(error.mock.calls).toEqual([['draftStore.saveHandoff failed:', expect.objectContaining({ name: 'VersionError' })], [expect.objectContaining({ name: 'HandoffNotStored' })]]);
   });
 
   it('a hand-off reports the file handed on only when sendHandoff reaches its proceed step', async () => {

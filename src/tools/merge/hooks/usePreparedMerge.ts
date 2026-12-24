@@ -4,6 +4,8 @@ import { reportableCause } from '../lib/reportableCause.ts';
 import { toMergeMap } from '../lib/mergePlan.ts';
 import { outputPageCount, planKey, type PlanEntry } from '#lib/pages/pagePlan.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
+import { deriveFileKind } from '#lib/handoff/fileKind.js';
 import { type QuietPolicy } from '#lib/output/quietPrepare.ts';
 import { usePreparedOutput, type PreparedOutput, type PreparedStatus } from '#lib/output/usePreparedOutput.ts';
 
@@ -49,6 +51,7 @@ export function usePreparedMerge(input: PreparedMergeInput): PreparedMerge {
 
   return usePreparedOutput({
     key,
+    job: 'MergeBuild',
     quietPolicy,
     build: async (signal, onProgress) => {
       const { files: sourceFiles, plan: p, fileIds: ids, addPageNumbers: numbers, title: t } = inputsRef.current;
@@ -67,7 +70,14 @@ export function usePreparedMerge(input: PreparedMergeInput): PreparedMerge {
     },
     onBuildError: (error, _reportable, wrap) => {
       const cause = reportableCause(error);
-      if (cause) reportError('pdf_tool_run', wrap(cause), 'build_merge');
+      if (!cause) return;
+      // Which file it was, when the merge knows (MergeFileError): a position and a kind, never its name.
+      const index = error instanceof MergeFileError ? error.fileIndex : undefined;
+      const file = index === undefined ? undefined : inputsRef.current.files?.[index];
+      const named = wrap(cause);
+      reportError('pdf_tool_run', file
+        ? documentFailed('MergeBuild', named, { bytes: 'unknown', pages: 'unknown', file_index: index!, kind: deriveFileKind(file) ?? 'other', file_bytes: file.size })
+        : named, 'build_merge');
     },
   });
 }

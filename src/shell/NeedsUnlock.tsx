@@ -5,6 +5,9 @@ import ReplaceFileLine from './pageWorkspace/ReplaceFileLine.tsx';
 import pdfToolStyles from './PdfTool.module.css';
 import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { workFailed } from '#lib/telemetry/failed.ts';
+import { toolJobName } from './toolJobName.ts';
 import styles from './NeedsUnlock.module.css';
 
 export type NeedsUnlockKind = 'needs-password' | 'owner-restricted';
@@ -66,7 +69,7 @@ export default function NeedsUnlock({ kind, file, bytes, from, toolName, verb, m
     try {
       await sendHandoff('unlock', { fileName: file.name, fileType: 'application/pdf', fileBytes: bytes, from });
     } catch (err) {
-      // expected: saveHandoff reports its own failure, this shows the quiet hint line
+      reportError('handoff', workFailed(`${toolJobName(from)}HandoffToUnlock`, err, { op: 'write', bytes: bytes.byteLength, pages: 'unknown' }), 'handoff_to_unlock');
       console.error(err);
       setFailed(true);
       setBusy(false);

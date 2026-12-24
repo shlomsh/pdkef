@@ -9,6 +9,8 @@ import { forgetSaved, remember, savedToken, takeRedirectReturn, toGoogle } from 
 import { loadPicker, openPicker } from './drive/drivePicker.ts';
 import DriveSave from './DriveSave.tsx';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { workFailed } from '#lib/telemetry/failed.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import OpenWithChooser from './OpenWithChooser.tsx';
 import GoogleSignInButton from './GoogleSignInButton.tsx';
@@ -56,8 +58,10 @@ function DriveOpen() {
     try {
       const payload = files.length === 1 ? { ...files[0], from: 'drive' } : { files, from: 'drive' };
       await sendHandoff(pick.tool ?? DRIVE_HOME_HANDOFF, payload, { href: pick.returnTo });
-    } catch {
-      // expected: the device would not keep the file; the person sees the same line as a dropped connection
+    } catch (err) {
+      // The device would not keep the file; the person sees the same line as a dropped connection.
+      const bytes = files.reduce((sum, file) => sum + file.fileBytes.byteLength, 0);
+      reportError('handoff', workFailed('DriveParkFile', err, { op: 'write', bytes, files: files.length }), 'park_drive_file');
       fail('network');
     }
   };
@@ -173,4 +177,4 @@ function DriveOpen() {
   );
 }
 
-export default withIslandBoundary(DriveOpen);
+export default withIslandBoundary(DriveOpen, 'DriveOpen');

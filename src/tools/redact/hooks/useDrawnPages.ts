@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { DocumentError, type Facts } from '#lib/telemetry/diagnosedError.ts';
+import { known } from '#lib/telemetry/failed.ts';
 import { isDeviceTrouble } from '../lib/pageLimit.ts';
 import { drawnPageBytes, drawnPagePixels, pageCopyPixels, pagesToDraw, type ShownPages } from '../lib/pageBudget.ts';
 import type { PageSizesPt } from './usePageSizesPt.ts';
@@ -16,7 +17,7 @@ class RedactPagesStalled extends DocumentError {
   declare readonly limitMs: number;
 
   constructor({ limitMs }: { limitMs: number }) {
-    super('RedactPagesStalled', 'pages are waiting to be drawn and none has been for a while', {}, { limitMs });
+    super('RedactPagesStalled', 'pages are waiting to be drawn and none has been for a while', { bytes: 'unknown', pages: 'unknown' }, { limitMs });
   }
 }
 
@@ -27,12 +28,13 @@ const MB = 1024 ** 2;
  * page was never measured, so the hook could not cost the pages; pages done but some still waiting point at a slow device.
  * Counts of pages carry `_pages` so a report bands them (factBands.ts); nothing here comes from the document's contents.
  */
-function stallFacts({ numPages, drawn, done, shown, width, sized, softer, limit }: {
-  numPages: number; drawn: ReadonlySet<number>; done: ReadonlySet<number>; shown: ShownPages; width: number; sized: boolean;
+function stallFacts({ bytes, numPages, drawn, done, shown, width, sized, softer, limit }: {
+  bytes: number | undefined; numPages: number; drawn: ReadonlySet<number>; done: ReadonlySet<number>; shown: ShownPages; width: number; sized: boolean;
   softer: ReadonlySet<number>; limit: number;
 }): Facts {
   const finished = [...drawn].filter((page) => done.has(page)).length;
   return {
+    bytes: known(bytes),
     pages: numPages,
     wanted_pages: drawn.size,
     done_pages: finished,
@@ -52,13 +54,15 @@ function stallFacts({ numPages, drawn, done, shown, width, sized, softer, limit 
  * PDK-165: decides which pages are drawn, within a fixed amount of memory (pageBudget.ts). It watches which pages are on
  * screen; the viewport is the observer's root, which also holds in full screen, where the workspace scrolls instead.
  */
-export default function useDrawnPages({ pdfDocument, numPages, pageSizes, pageWrapperRefs, limit }: {
+export default function useDrawnPages({ pdfDocument, numPages, pageSizes, pageWrapperRefs, limit, bytes }: {
   pdfDocument: PDFDocumentProxy | null;
   numPages: number;
   pageSizes: PageSizesPt;
   pageWrapperRefs: { current: (HTMLElement | null)[] };
   /** The most memory drawn pages may take, in bytes. */
   limit: number;
+  /** The open file's size, for the stall report. */
+  bytes?: number;
 }) {
   const [view, setView] = useState<{ document: PDFDocumentProxy | null; shown: ShownPages; width: number }>({ document: null, shown: START, width: 0 });
   const [refused, setRefused] = useState<{ document: PDFDocumentProxy | null; softer: ReadonlySet<number> }>({ document: null, softer: NO_PAGES });
@@ -122,7 +126,7 @@ export default function useDrawnPages({ pdfDocument, numPages, pageSizes, pageWr
   });
   const drawnRef = useRef(drawn);
   drawnRef.current = drawn;
-  factsRef.current = () => stallFacts({ numPages, drawn, done: doneRef.current, shown, width, sized: costs !== null, softer, limit });
+  factsRef.current = () => stallFacts({ bytes, numPages, drawn, done: doneRef.current, shown, width, sized: costs !== null, softer, limit });
 
   /** Watches for silence: every page that gets done starts the wait again. A re-render does not. */
   const watch = useCallback((again: boolean) => {

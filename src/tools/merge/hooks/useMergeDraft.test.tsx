@@ -419,6 +419,7 @@ describe('useMergeDraft', () => {
     // With its own version, so work a newer tab saved in between stays (PDK-195).
     expect(deleteDraft).toHaveBeenCalledWith('merge', undefined, { version: MERGE_DRAFT_SCHEMA_VERSION });
     expect(document.documentElement.hasAttribute('data-draft-hint')).toBe(false);
+    expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'MergeDraftInvalid' }), 'restore_merge_draft');
     expect(api(apiRef).isRestoring).toBe(false);
   });
 

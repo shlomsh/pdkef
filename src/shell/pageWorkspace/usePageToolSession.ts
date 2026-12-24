@@ -77,6 +77,7 @@ export function usePageToolSession({
 
   // The one open path (useOpenPageDocument.ts): stale-pick guard, protection check, repaired copy.
   const document = useOpenPageDocument({
+    tool,
     loader,
     unlockKinds,
     messages: {

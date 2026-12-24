@@ -145,7 +145,7 @@ describe('useScanOffer', () => {
     // Tagged as a buffer but not one: the real hash passes it to Web Crypto, which rejects it.
     await open('lean', { bytes: () => ({ [Symbol.toStringTag]: 'ArrayBuffer' }) as unknown as ArrayBuffer });
     expect(latest.verdict).toBeNull();
-    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.any(Error), 'scan_offer');
+    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.objectContaining({ name: expect.stringMatching(/^HighlightScanOffer/) }), 'scan_offer');
   });
 
   it('ignores a stale hash that lands after a new document opened', async () => {

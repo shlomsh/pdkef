@@ -1,3 +1,4 @@
+import type { AnalyticsTool } from '#lib/telemetry/usageEventSchema.ts';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentType, JSX, RefObject } from 'preact';
 import Sortable from 'sortablejs';
@@ -13,10 +14,14 @@ import { previewActionsFor } from './previewActions.ts';
 import { EyeIcon, HiddenMark } from '../HiddenEye.tsx';
 import type { PreviewTarget, PagePreviewDialogProps } from '../PagePreviewDialog.tsx';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { thumbnailFailure } from './thumbnailFailure.ts';
+import { thumbnailFailure, ThumbnailDrawStalled } from './thumbnailFailure.ts';
+import { watchStep } from '#lib/telemetry/watchdog.ts';
+import { codeFailed } from '#lib/telemetry/failed.ts';
+import { toolJobName } from '../toolJobName.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { CELL_RATIO, MIN_CELL, useStageFit } from './useStageFit.ts';
 import { usePageAspects } from './usePageAspects.ts';
+import { useKeyboardModality } from './useKeyboardModality.ts';
 import { useThumbnailSources, type GridSource, type ReadBytes } from './useThumbnailSources.ts';
 import { FIT_PATIENCE_MS, fitSettled, rasterWidthForItem, type FitItem } from './stageFit.ts';
 
@@ -44,6 +49,8 @@ export function cellEdge(cell: Box, grid: Box, rtl = false): 'start' | 'end' | n
 }
 
 export interface PageGridProps {
+  /** Names the grid's errors; Merge, which shares the grid, is the default. */
+  tool?: AnalyticsTool;
   sources: GridSource[];
   /** The bytes the tool holds for a file, so the grid never goes back to the disk for one. Must be stable. */
   readBytes?: ReadBytes;
@@ -188,6 +195,7 @@ function useFitSettled(known: number, total: number, measured: boolean, probing:
 }
 
 export default function PageGrid({
+  tool = 'merge',
   sources: entries,
   readBytes,
   plan,
@@ -203,23 +211,7 @@ export default function PageGrid({
   reorderable = true,
   cellAction,
 }: PageGridProps) {
-  // A plain keyboard/pointer heuristic (not :focus-visible, which some jsdom
-  // versions don't implement): a keydown anywhere sets "keyboard modality"
-  // until the next pointer interaction clears it, mirroring how most
-  // focus-visible polyfills work.
-  const keyboardActiveRef = useRef(false);
-  useEffect(() => {
-    const setKeyboard = () => { keyboardActiveRef.current = true; };
-    const clearKeyboard = () => { keyboardActiveRef.current = false; };
-    window.addEventListener('keydown', setKeyboard, true);
-    window.addEventListener('mousedown', clearKeyboard, true);
-    window.addEventListener('pointerdown', clearKeyboard, true);
-    return () => {
-      window.removeEventListener('keydown', setKeyboard, true);
-      window.removeEventListener('mousedown', clearKeyboard, true);
-      window.removeEventListener('pointerdown', clearKeyboard, true);
-    };
-  }, []);
+  const keyboardActiveRef = useKeyboardModality();
   const [, bump] = useState(0);
   const { sources, sourceFor, drawPage } = useThumbnailSources(readBytes);
   const { aspects, reading, forget } = usePageAspects(entries, sourceFor, () => bump((n) => n + 1));
@@ -311,6 +303,9 @@ export default function PageGrid({
         const entry = fileById(fileId);
         if (!entry || entry.error) continue;
         const held = sourceFor(entry);
+        // A hung render holds the whole queue, so it is reported while it goes on.
+        const watch = watchStep('pdf_render', 'stall_render_thumbnail', new ThumbnailDrawStalled(toolJobName(tool), entry, pageIndex));
+        held.controller.signal.addEventListener('abort', watch.done, { once: true });
         try {
           const source = await held.source;
           if (held.controller.signal.aborted) continue;
@@ -322,8 +317,11 @@ export default function PageGrid({
           bump((n) => n + 1);
           reportRenderedCount();
         } catch (err) {
-          if (!held.controller.signal.aborted) reportError('pdf_render', thumbnailFailure(err, entry), 'render_thumbnail');
+          if (!held.controller.signal.aborted) reportError('pdf_render', thumbnailFailure(`${toolJobName(tool)}DrawThumbnail`, err, entry, pageIndex), 'render_thumbnail');
           // A page that will not render stays a placeholder; the merge reports a broken file through inspectPdf.
+        } finally {
+          watch.done();
+          held.controller.signal.removeEventListener('abort', watch.done);
         }
         // Yield so a long grid never freezes scrolling.
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -331,7 +329,7 @@ export default function PageGrid({
     } finally {
       rendering.current = false;
     }
-  }, [reportRenderedCount, hasCurrent, optionsFor, sourceFor]);
+  }, [reportRenderedCount, hasCurrent, optionsFor, sourceFor, tool]);
 
   const enqueue = useCallback((key: string) => {
     if (fitPendingRef.current || hasCurrent(key) || queued.current.has(key)) return;
@@ -484,9 +482,10 @@ export default function PageGrid({
   const openPreview = useCallback((index: number) => {
     setPreviewIndex(index);
     if (!PreviewDialog) {
-      import('../PagePreviewDialog.tsx').then((module) => setPreviewDialog(() => module.default)).catch((err) => { reportError('chunk_load', err, 'import_preview_dialog'); });
+      import('../PagePreviewDialog.tsx').then((module) => setPreviewDialog(() => module.default))
+        .catch((err) => { reportError('chunk_load', codeFailed(`${toolJobName(tool)}LoadPreview`, err, { asset: 'chunk' }), 'import_preview_dialog'); });
     }
-  }, [PreviewDialog]);
+  }, [PreviewDialog, tool]);
 
   // Each cell's cluster stays inside the grid at the row's ends. Read from the
   // rendered layout after every render and on every resize, written straight to the
@@ -789,6 +788,7 @@ export default function PageGrid({
       </ul>
       {PreviewDialog && (
         <PreviewDialog
+          tool={tool}
           target={previewTarget}
           drawPage={drawPage}
           onClose={() => setPreviewIndex(null)}

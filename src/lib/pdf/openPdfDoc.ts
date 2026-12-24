@@ -16,6 +16,7 @@ import { toBytes } from '../output/toBytes.js';
 import { diagnosePageTree, repairCatalogType, repairPageParents, repairPageTree } from './pdfPageTree';
 import { parsePace } from './pdfLibPace.ts';
 import { reportError } from '../telemetry/errorReport';
+import { codeFailed } from '../telemetry/failed';
 import { beaconMaintenanceTransport, reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
 import { pdfPageTreeFailed, pdfPageTreeRepaired } from '../telemetry/pageTreeEvents';
 import { TOOL_PAGES, type ToolId } from '../app/toolIds';
@@ -157,12 +158,12 @@ function repairQuietly(doc: Doc, lib: PdfLib) {
   try {
     repairCatalogType(doc, lib);
   } catch (error) {
-    reportError('pdf_tool_run', error, 'repair_catalog_type');
+    reportError('pdf_tool_run', codeFailed('PdfRepairCatalogType', error, { asset: 'pdf_lib' }), 'repair_catalog_type');
   }
   try {
     repairPageParents(doc, lib);
   } catch (error) {
-    reportError('pdf_tool_run', error, 'repair_page_parents');
+    reportError('pdf_tool_run', codeFailed('PdfRepairPageParents', error, { asset: 'pdf_lib' }), 'repair_page_parents');
   }
 }
 

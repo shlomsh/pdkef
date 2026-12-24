@@ -26,6 +26,9 @@ import { DRAFT_SCHEMA_VERSION, isDraftElement, isEditorElement } from '../regist
 // rather than reaching render, where `createElementRenderers({})` would throw
 // on it (DEBT-09).
 const REDACT_ELEMENT_TYPES = new Set(['whiteout', 'blackout', 'blur', 'delete']);
+import * as errorReport from '#lib/telemetry/errorReport.ts';
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+
 function isRedactElement(value: unknown): value is { id: string; pageIndex: number; type: string } {
   return isDraftElement(value) && REDACT_ELEMENT_TYPES.has((value as { type: string }).type);
 }
@@ -233,6 +236,22 @@ describe('useEditorDraftPersistence - restore migrates and validates', () => {
     expect(deleteDraft).toHaveBeenCalledWith('redact', undefined, { version: DRAFT_SCHEMA_VERSION });
     expect(document.documentElement.hasAttribute('data-draft-hint')).toBe(false);
     expect(document.documentElement.hasAttribute('data-editor-restore')).toBe(false);
+  });
+
+  it('reports saved marks left out of a restore, and saved work that cannot be restored at all', async () => {
+    const report = vi.spyOn(errorReport, 'reportError');
+    const record = { fileName: 'a.pdf', fileBytes: new ArrayBuffer(4), elements: [{ id: 'x', type: 'nonsense', pageIndex: 0 }] };
+    await seedDraft('redact', record);
+    const names = () => report.mock.calls.map((call) => (call[1] as Error).name);
+    const host = document.createElement('div');
+    await act(async () => { render(<Harness apiRef={{}} props={baseProps({ tool: 'redact' })} />, host); });
+    await waitUntil(() => names().includes('RedactSavedMarksDropped'));
+    act(() => render(null, host));
+
+    await corruptEntry('redact', { fileName: '' });
+    await act(async () => { render(<Harness apiRef={{}} props={baseProps({ tool: 'redact' })} />, host); });
+    await waitUntil(() => names().includes('RedactSavedWorkRejected'));
+    act(() => render(null, host));
   });
 
   it('forwards only validated, self-contained history commands to the editor loader', async () => {

@@ -1,3 +1,6 @@
+import { reportError } from '../telemetry/errorReport.ts';
+import { workFailed } from '../telemetry/failed.ts';
+
 /** Lowercase hex SHA-256. Web Crypto when the page has it; otherwise the pure-JS
  * fallback, loaded on demand so secure pages never ship it on first paint. Both
  * give the same digest, so ids match across the two kinds of page. */
@@ -30,9 +33,10 @@ export async function sourceIdForBytes(fileBytes: unknown): Promise<string | nul
   if (!id) {
     id = digestHex(buffer).then((hex) => `sha256:${hex}`);
     ids.set(buffer, id);
-    id.catch(() => {
-      // expected: the caller sees the rejection; the entry is dropped so a retry rehashes
+    id.catch((error: unknown) => {
+      // The one place every draft that cannot be addressed passes: the callers only skip the save.
       ids.delete(buffer);
+      reportError('drafts', workFailed('DraftHash', error, { op: 'write', bytes: buffer.byteLength }), 'hash_draft_source');
     });
   }
   return id;

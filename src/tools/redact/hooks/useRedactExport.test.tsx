@@ -255,7 +255,7 @@ describe('useRedactExport hand-offs of a PDF', () => {
     const handoffReports = vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'read_handoff_bytes');
     expect(handoffReports).toHaveLength(1);
     const reported = handoffReports[0]![1];
-    expect((reported as Error).name).toBe('PdfExportFailed');
+    expect((reported as Error).name).toBe('RedactReadSavedCopyFailed');
     expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb' });
     expect(handoffFailed).toBe(true);
   });

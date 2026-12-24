@@ -6,6 +6,7 @@ import styles from '../PdfCompressTool.module.css';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import type { CompressMessages } from '../messages';
 import type { useComparePreviews } from '../hooks/useComparePreviews.ts';
 import type { CompressMeta } from '../lib/compressCallbacks.ts';
@@ -192,7 +193,7 @@ export default function ResultSection(props: ResultSectionProps) {
                 />,
                 labelRow(t.compareAfterLabel, formatBytes(compressedSize ?? 0)),
                 // Beside the slider, not in it, so a press here never starts a drag.
-                <button type="button" class={styles['compare-expand']} onClick={() => { compare.openFullscreen(file, lastBlob).catch((err) => reportError('pdf_render', err, 'compare_open_fullscreen')); }}>
+                <button type="button" class={styles['compare-expand']} onClick={() => { compare.openFullscreen(file, lastBlob).catch((err) => reportError('pdf_render', documentFailed('CompressPreview', err, { bytes: file?.size ?? 'unknown', pages: 'unknown', side: 'full_screen' }), 'compare_open_fullscreen')); }}>
                   <Expand size={16} aria-hidden="true" />
                   {t.compareFullscreenLabel}
                 </button>,

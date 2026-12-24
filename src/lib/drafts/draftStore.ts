@@ -7,6 +7,9 @@ import type {
   RecentFileRecord, ToolWork,
 } from './draftRecords.ts';
 import { hasIndexedDB, reportStoreError, reqToPromise, withStore } from './draftIdb.ts';
+import { reportError } from '../telemetry/errorReport.ts';
+import { WorkError } from '../telemetry/diagnosedError.ts';
+import { known } from '../telemetry/failed.ts';
 import { DRAFT_CHANGE_PREFIX, getTabWriterId, notifyDraftChange } from './draftChanges.ts';
 import type { DraftChange } from './draftChanges.ts';
 import { clearCurrentEntry, pruneOrphans, readCurrentEntryId, readIndexEntries, removeRecentMeta, setCurrentEntry, upsertIndexEntry, updateIndexHasWork, workRecordKey, writeRecentFiles } from './draftRecentIndex.ts';
@@ -25,6 +28,20 @@ export { parseDraftRecord, parseHandoff, parseStoredEntry } from './draftRecords
 export { sourceIdForBytes, sourceIdForFiles } from './draftSourceId.ts';
 export { MAX_RECENT_FILES, clearCurrentEntry, readCurrentEntryId, setCurrentEntry } from './draftRecentIndex.ts';
 export { removeRecentEntry } from './draftRemoval.ts';
+
+/** The recents list still names an entry the store no longer holds. */
+class SavedDraftGone extends WorkError {
+  constructor(tool: string) {
+    super('SavedDraftGone', 'saved work listed in recents is not in the store', { op: 'read', bytes: 'unknown', tool });
+  }
+}
+
+/** The entry is there, but its file is missing or empty, or the record will not parse. */
+class SavedFileUnreadable extends WorkError {
+  constructor(tool: string) {
+    super('SavedFileUnreadable', 'saved work could not be read back', { op: 'read', bytes: 'unknown', tool });
+  }
+}
 
 type DraftChangeEvent = { revision: number; kind: 'saved' | 'deleted'; conflictPolicy: 'last-writer-wins' };
 
@@ -158,7 +175,9 @@ export async function saveHandoff(
     markHandoffPending(tool);
     return true;
   } catch (e) {
-    reportStoreError('handoff', e, 'save_handoff');
+    reportStoreError('handoff', e, 'save_handoff', 'HandoffStore', {
+      op: 'write', bytes: known(('files' in record ? record.files : [record]).reduce((sum, file) => sum + file.fileBytes.byteLength, 0)),
+    });
     console.error('draftStore.saveHandoff failed:', e);
     return false;
   }
@@ -197,7 +216,7 @@ export async function peekHandoff(tool: string, accept?: (record: HandoffRecord)
     await commitHandoff(tool);
     return null;
   } catch (e) {
-    reportStoreError('handoff', e, 'peek_handoff');
+    reportStoreError('handoff', e, 'peek_handoff', 'HandoffRead', { op: 'read', bytes: 'unknown' });
     return null;
   }
 }
@@ -210,7 +229,7 @@ export async function commitHandoff(tool: string): Promise<void> {
       store.delete(handoffKey(tool));
     });
   } catch (e) {
-    reportStoreError('handoff', e, 'commit_handoff');
+    reportStoreError('handoff', e, 'commit_handoff', 'HandoffRemove', { op: 'remove', bytes: 'unknown' });
   }
 }
 
@@ -237,7 +256,7 @@ export function readRecentFiles(): DraftEntry[] {
 export async function cacheRecentFile(tool: string, record: DraftSaveRecord | null | undefined): Promise<boolean> {
   if (!hasIndexedDB() || !record?.fileBytes) return false;
   await ensureMigrated();
-  // expected: the bytes cannot be hashed, returns false
+  // expected: the bytes cannot be hashed (reported in draftSourceId.ts), returns false
   const id = await sourceIdForBytes(record.fileBytes).catch(() => null);
   if (!id || wasRemoved(id)) return false;
   noteTabEntry(id);
@@ -261,7 +280,7 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
       return next;
     });
   } catch (e) {
-    reportStoreError('drafts', e, 'cache_recent_file');
+    reportStoreError('drafts', e, 'cache_recent_file', 'RecentFileSave', { op: 'write', bytes: known(record.fileBytes.byteLength) });
     console.error('draftStore.cacheRecentFile failed:', e);
     return false;
   }
@@ -295,16 +314,20 @@ export async function loadRecentFile(id: unknown): Promise<RecentFileRecord | nu
     if (usable && !hasFileBytes(usable) && Object.keys(usable.work ?? {}).length > 0) {
       // The PDF is damaged, the work is not: both stay, so opening the same file again brings the work back.
       await withStore('readwrite', (store) => noteFileLost(store, id));
+      reportError('drafts', new SavedFileUnreadable(meta.tool), 'load_recent_file');
       return null;
     }
     if (!usable || !hasFileBytes(usable)) {
+      // Listed in recents, not expired, yet gone or without its file: a loss nobody chose.
+      if (!record) reportError('drafts', new SavedDraftGone(meta.tool), 'load_recent_file');
+      else if (usable) reportError('drafts', new SavedFileUnreadable(meta.tool), 'load_recent_file');
       await withStore('readwrite', (store) => { deleteEntry(store, id); });
       removeRecentMeta(id);
       return null;
     }
     return { ...usable, tool: meta.tool };
   } catch (e) {
-    reportStoreError('drafts', e, 'load_recent_file');
+    reportStoreError('drafts', e, 'load_recent_file', 'RecentFileLoad', { op: 'read', bytes: 'unknown' });
     console.error('draftStore.loadRecentFile failed:', e);
     return null;
   }
@@ -548,9 +571,9 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
   // avoids storing the same image twice.
   const { preview, fileBytes, files, fileName, fileType, ...toolFields } = record;
   const id = isMulti
-    // expected: the bytes cannot be hashed, save skipped
+    // expected: the bytes cannot be hashed (reported in draftSourceId.ts), save skipped
     ? await sourceIdForFiles(files as DraftFile[]).catch(() => null)
-    // expected: the bytes cannot be hashed, save skipped
+    // expected: the bytes cannot be hashed (reported in draftSourceId.ts), save skipped
     : await sourceIdForBytes(fileBytes).catch(() => null);
   if (!id || wasRemoved(id)) return false;
   noteTabEntry(id);
@@ -594,7 +617,7 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
       return next;
     });
   } catch (e) {
-    reportStoreError('drafts', e, 'save_draft');
+    reportStoreError('drafts', e, 'save_draft', 'DraftSave', { op: 'write', bytes: known((isMulti ? recordFiles : [record]).reduce((sum, file) => sum + (file?.fileBytes?.byteLength || 0), 0)) });
     console.error('draftStore.saveDraft failed:', e);
     return false;
   }
@@ -662,6 +685,8 @@ export async function loadDraft(tool: string): Promise<DraftRecord | null> {
   try {
     const entry = await withStore('readonly', (store) => readEntry(store, id));
     if (!entry) {
+      // Recency eviction takes the index row too; one still listed was taken by the browser or a fault.
+      if (!wasRemoved(id) && readIndexEntries().some((item) => item.id === id)) reportError('drafts', new SavedDraftGone(tool), 'load_draft');
       clearCurrentEntry(tool);
       return null;
     }
@@ -690,10 +715,11 @@ export async function loadDraft(tool: string): Promise<DraftRecord | null> {
       return record;
     }
     await withStore('readwrite', (store) => noteFileLost(store, id));
+    reportError('drafts', new SavedFileUnreadable(tool), 'load_draft');
     clearCurrentEntry(tool);
     return null;
   } catch (e) {
-    reportStoreError('drafts', e, 'load_draft');
+    reportStoreError('drafts', e, 'load_draft', 'DraftLoad', { op: 'read', bytes: 'unknown' });
     console.error('draftStore.loadDraft failed:', e);
     clearCurrentEntry(tool);
     return null;
@@ -740,7 +766,7 @@ export async function deleteDraft(tool: string, entryId?: string, { version = In
       };
     });
   } catch (e) {
-    reportStoreError('drafts', e, 'delete_draft');
+    reportStoreError('drafts', e, 'delete_draft', 'DraftDelete', { op: 'remove', bytes: 'unknown' });
     console.error('draftStore.deleteDraft failed:', e);
     return false;
   }

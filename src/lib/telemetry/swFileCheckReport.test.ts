@@ -47,10 +47,10 @@ describe('reportSavedFileChecks', () => {
     expect(error).toBeInstanceOf(CodeError);
     expect((error as CodeError).name).toBe('StaleCodeFileServed');
     expect((error as CodeError).facts).toEqual({
-      file: 'pdfjsWorker.A1.js', have_hash: '0f3a9c1e22b4d5e6', have_len: 1000, want_hash: '9e8d7c6b5a493827', want_len: 1200,
+      asset: 'sw_file', file: 'pdfjsWorker.A1.js', have_hash: '0f3a9c1e22b4d5e6', have_len: 1000, want_hash: '9e8d7c6b5a493827', want_len: 1200,
       from_build: 'c16-oldbuild', from_commit: 'abc1234', to_build: 'c16-newbuild',
     });
-    expect((error as Error).message).toMatch(/^pdfjsWorker\.A1\.js ran from a saved copy that differs from this build: from_commit=abc1234 /);
+    expect((error as Error).message).toMatch(/^pdfjsWorker\.A1\.js ran from a saved copy that differs from this build: asset=sw_file from_commit=abc1234 /);
     expect(store.get(`${PREFIX}b1`)).toMatchObject({ sent: [keyOf(h)] });
   });
   it('keeps the builds, the commit and both sizes inside the 200-character message cap', async () => {

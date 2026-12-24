@@ -323,8 +323,7 @@ describe('saveDraft / loadDraft / deleteDraft / cacheRecentFile (IndexedDB, fake
     const report = vi.spyOn(errorReport, 'reportError');
     const quiet = vi.spyOn(console, 'error');
     expect(await saveDraft('sign', { fileBytes: bytesOf('%PDF-1.4 x') })).toBe(false);
-    expect(report).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'VersionError' }), 'save_draft');
-    expect(report.mock.calls[0][1]).toBeInstanceOf(DOMException);
+    expect(report).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'DraftSaveFailed' }), 'save_draft');
     report.mockRestore();
     quiet.mockRestore();
   });
@@ -1204,7 +1203,7 @@ describe('a write refused inside a read callback (PDK-161)', () => {
   });
   afterEach(() => { vi.restoreAllMocks(); });
 
-  const refused = expect.objectContaining({ name: 'DraftStoreFailed', cause: expect.objectContaining({ name: 'DataCloneError' }) });
+  const refused = expect.objectContaining({ name: expect.stringMatching(/^DraftStore(Write|Remove)(NotCloneable|OutOfMemory)$/), cause: expect.objectContaining({ name: 'DataCloneError' }) });
   // A function is refused by structured clone, so put() throws a real DataCloneError.
   const unclonable = () => {};
 
@@ -1263,5 +1262,31 @@ describe('a write refused inside a read callback (PDK-161)', () => {
     expect(freshReport.mock.calls).toEqual([['drafts', refused, 'write_legacy_draft']]);
     vi.restoreAllMocks();
     expect(await getRawRecord('sign')).toBeDefined();
+  });
+});
+
+// PDK-243: saved work lost without a choice of the person's is named.
+describe('saved work that is lost without telling anyone', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    indexedDB = new IDBFactory();
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('names an entry that recents still lists and the store no longer holds', async () => {
+    await saveDraft('sign', { fileBytes: bytesOf('%PDF-1.4 gone'), fileName: 'a.pdf' });
+    await withStore('readwrite', (store) => { store.clear(); });
+    const report = vi.spyOn(errorReport, 'reportError');
+    expect(await loadDraft('sign')).toBeNull();
+    expect(report.mock.calls).toEqual([['drafts', expect.objectContaining({ name: 'SavedDraftGone' }), 'load_draft']]);
+  });
+
+  it('names bytes that cannot be hashed, which drops the save', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a real device runs out of memory, never on demand.
+    vi.spyOn(crypto.subtle, 'digest').mockRejectedValue(new RangeError('Array buffer allocation failed'));
+    const report = vi.spyOn(errorReport, 'reportError');
+    expect(await saveDraft('sign', { fileBytes: bytesOf('%PDF-1.4 unhashable') })).toBe(false);
+    expect(report.mock.calls).toEqual([['drafts', expect.objectContaining({ name: 'DraftHashOutOfMemory' }), 'hash_draft_source']]);
   });
 });

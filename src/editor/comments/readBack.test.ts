@@ -24,7 +24,7 @@ describe('readBackAnnotations', () => {
     expect(await annotCount(bytes)).toBe(1);
 
     const found = await readBackAnnotations(bytes);
-    expect(importStandardAnnotations).toHaveBeenCalledWith(bytes);
+    expect(importStandardAnnotations).toHaveBeenCalledWith(bytes, 'Editor');
     expect(found.elements).toHaveLength(1);
     expect(found.elements[0]).toMatchObject({ id: 'h', type: 'highlight', color: '#FFF34D' });
     expect(found.bytes).not.toBe(bytes);

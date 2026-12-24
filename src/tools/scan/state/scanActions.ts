@@ -2,6 +2,7 @@ import type { MutableRef } from 'preact/hooks';
 import { moveEntry } from '#lib/pages/pageOrder.js';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { reportEdit } from '#lib/telemetry/productAnalytics.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
@@ -19,10 +20,17 @@ import type { HeldRemoval, PageResult, ScanPage, ScanWork } from './scanWork.ts'
 
 /** Splitting a sheet at the spine gave fewer than two pages. */
 class ScanSplitTooFewPages extends DocumentError {
-  constructor({ quads, sheetBytes, spineTop, spineBottom }: { quads: number; sheetBytes: number; spineTop: number; spineBottom: number }) {
-    super('ScanSplitTooFewPages', 'the split gave fewer than two pages', { quads, sheet_bytes: sheetBytes, spine_top: spineTop, spine_bottom: spineBottom });
+  constructor({ quads, pages, sheetBytes, spineTop, spineBottom }: { quads: number; pages: number; sheetBytes: number; spineTop: number; spineBottom: number }) {
+    super('ScanSplitTooFewPages', 'the split gave fewer than two pages', { bytes: sheetBytes, pages, quads, spine_top: spineTop, spine_bottom: spineBottom });
   }
 }
+
+/** Which photo a failed job was on, and how big it is: the preview where the job reads that. */
+const photoFacts = (work: ScanWork, page: ScanPage) => ({
+  bytes: (work.previewBlobs.get(page.id) ?? page.file).size,
+  pages: work.pages.length,
+  page: work.pages.findIndex((p) => p.id === page.id) + 1,
+});
 
 interface DropHost {
   work: ScanWork;
@@ -77,10 +85,10 @@ export function createPageActions(input: PageActionsInput) {
     dispatch({ type: 'findStarted', id: page.id });
     const found = page.sheet
       ? Promise.resolve(page.opened)
-      : work.enqueue(async () => (work.removed.has(page.id) ? null : (await loadPipeline()).guessPage(work.previewBlobs.get(page.id) ?? page.file)));
+      : work.enqueue(async () => (work.removed.has(page.id) ? null : (await loadPipeline()).guessPage(work.previewBlobs.get(page.id) ?? page.file)), 'guess');
     found
       .then((quad) => quad, (err) => {
-        reportError('pdf_tool_run', err, 'scan_find_page');
+        reportError('pdf_tool_run', documentFailed('ScanFindPage', err, photoFacts(work, page)), 'scan_find_page');
         return null;
       })
       .then((quad) => {
@@ -110,7 +118,7 @@ export function createPageActions(input: PageActionsInput) {
     try {
       return await (await loadPipeline()).tracePage(work.previewBlobs.get(id) ?? page.file, quad, pins);
     } catch (err) {
-      reportError('pdf_tool_run', err, 'scan_trace_page');
+      reportError('pdf_tool_run', documentFailed('ScanTraceEdge', err, { ...photoFacts(work, page), pinned: pins !== null }), 'scan_trace_page');
       return null;
     }
   };
@@ -306,11 +314,12 @@ export function createEditActions(input: EditActionsInput) {
     if (!page?.question) return;
     const { rightToLeft } = page.question;
     dispatch({ type: 'splitStarted', id: page.id });
-    work.enqueue(async () => (await loadPipeline()).splitQuads(work.previewBlobs.get(page.id) ?? page.file, spine))
+    work.enqueue(async () => (await loadPipeline()).splitQuads(work.previewBlobs.get(page.id) ?? page.file, spine), 'split')
       .then((quads) => {
         if (quads.length < 2) {
           throw new ScanSplitTooFewPages({
             quads: quads.length,
+            pages: work.pages.length,
             sheetBytes: (work.previewBlobs.get(page.id) ?? page.file).size,
             spineTop: Math.round(spine.top * 1000) / 1000,
             spineBottom: Math.round(spine.bottom * 1000) / 1000,
@@ -319,7 +328,7 @@ export function createEditActions(input: EditActionsInput) {
         return quads;
       })
       .then((quads) => quads, (err) => {
-        reportError('pdf_tool_run', err, 'scan_split_sheet');
+        reportError('pdf_tool_run', documentFailed('ScanSplitSheet', err, photoFacts(work, page)), 'scan_split_sheet');
         return null;
       })
       .then((quads) => {

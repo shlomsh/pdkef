@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cameraPacer, openCamera, stopCamera, stopCameraAfter } from './cameraStream.ts';
+import { cameraPacer, openCamera, PHOTO_LIMIT_MS, stopCamera, stopCameraAfter, takePhoto } from './cameraStream.ts';
 
 describe('openCamera', () => {
   it('throws a CameraUnavailable error with its facts when navigator.mediaDevices is missing', () => {
@@ -68,5 +68,18 @@ describe('the camera closing while a photo is taken', () => {
     const { stopped, stream: camera } = stream();
     stopCameraAfter(camera, null);
     expect(stopped.count).toBe(1);
+  });
+});
+
+describe('takePhoto', () => {
+  it('gives up on a camera that never answers, so the shutter comes back', async () => {
+    vi.useFakeTimers();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a camera whose takePhoto never settles
+    vi.stubGlobal('ImageCapture', class { takePhoto() { return new Promise<Blob>(() => {}); } });
+    const settled = expect(takePhoto({ readyState: 'live' } as MediaStreamTrack)).rejects.toMatchObject({ name: 'ScanCameraPhotoTimedOut' });
+    await vi.advanceTimersByTimeAsync(PHOTO_LIMIT_MS);
+    await settled;
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 });

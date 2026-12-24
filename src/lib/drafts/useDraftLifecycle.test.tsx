@@ -86,6 +86,12 @@ describe('useDraftRestore', () => {
     expect(applied).toHaveBeenCalledTimes(1);
   });
 
+  it('names a restore still running when the tool stops waiting (PDK-243)', () => {
+    act(() => { render(<Probe tool="merge" run={() => new Promise<boolean>(() => {})} />, host); });
+    act(() => { vi.advanceTimersByTime(RESTORE_TIMEOUT_MS); });
+    expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'DraftRestoreSlow' }), 'restore_draft_slow');
+  });
+
   it('reports a check that threw and settles', async () => {
     act(() => { render(<Probe tool="merge" run={async () => { throw new Error('idb'); }} />, host); });
     await settle();

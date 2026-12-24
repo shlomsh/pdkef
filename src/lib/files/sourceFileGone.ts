@@ -1,7 +1,7 @@
-import { fileArrivalOf } from '#lib/handoff/fileArrival.ts';
-import { deriveFileKind } from '#lib/handoff/fileKind.js';
-import { DocumentError, type Facts } from '#lib/telemetry/diagnosedError.ts';
-import { reportError } from '#lib/telemetry/errorReport.ts';
+import { fileArrivalOf } from '../handoff/fileArrival.ts';
+import { deriveFileKind } from '../handoff/fileKind.js';
+import { DocumentError, type DocumentFacts, type Facts } from '../telemetry/diagnosedError.ts';
+import { markReported, reportError, unmarkReported } from '../telemetry/errorReport.ts';
 
 /** Why the browser could no longer read a File the person added: it moved or was deleted, or it changed on disk. */
 type GoneCause = 'not_found' | 'not_readable';
@@ -18,11 +18,10 @@ const DAY_MS = 86_400_000;
 /** Up to this size a file is read whole a second time; a starting number, not measured. */
 const REREAD_MAX_BYTES = 50 * 1024 * 1024;
 
-/** A file added to Merge could not be read when it was added. */
-class MergeSourceFileGone extends DocumentError {
-  constructor(facts: Facts) {
-    // The text is unchanged since PDK-169 so the error keeps its one issue in error tracking.
-    super('MergeSourceFileGone', 'A file added to Merge could not be read again', facts);
+/** A file the person picked is no longer there to read: `MergeSourceFileGone`, `SignSourceFileGone`... */
+class SourceFileGone extends DocumentError {
+  constructor(tool: string, facts: DocumentFacts) {
+    super(`${tool}SourceFileGone`, 'A picked file could not be read again', facts);
   }
 }
 
@@ -91,26 +90,36 @@ function changedWhen(ago: number): string {
 /**
  * The one report for a moved file: facts only, never its name (PDK-169). It looks at the file again, at once and a
  * second later, so a report tells a file that is really gone from a read that only failed once; the person is told
- * without waiting for it. Leaving the page sends what is known so far.
+ * without waiting for it: the error comes back at once, already marked as reported, for the caller to throw or show.
+ * Leaving the page sends what is known so far. Null when the read failed for any other reason.
  */
-export async function reportSourceFileGone(read: unknown, file: File, files: File[]): Promise<void> {
+export function reportSourceFileGone(read: unknown, file: File, files: File[], tool = 'Merge', step = 'merge_source_gone'): DocumentError | null {
   const cause = goneCauseOf(read);
-  if (!cause) return;
+  if (!cause) return null;
   const arrival = fileArrivalOf(file);
   // Made before any wait, so its stack still names the path that found the file gone.
-  const error = new MergeSourceFileGone({
+  const error = new SourceFileGone(tool, {
     cause,
+    bytes: file.size,
+    pages: 'unknown',
     arrived_by: arrival?.by ?? 'unknown',
     ...(arrival ? { since_added_ms: Math.round(performance.now() - arrival.at) } : {}),
     modified: changedWhen(Date.now() - file.lastModified),
     kind: deriveFileKind(file) ?? 'other',
     file_index: files.indexOf(file),
     files: files.length,
-    bytes: file.size,
   });
+  markReported(error);
   const done = new AbortController();
   const others = files.filter((other) => other !== file);
-  await Promise.race([lookAgain(file, others, (facts) => error.add(facts), done.signal), leaving(done.signal)]);
-  done.abort();
-  reportError('pdf_tool_run', error, 'merge_source_gone');
+  // oxlint-disable-next-line landmines/no-silent-catch -- neither side of the race rejects: a failed look at the file is one of its answers
+  Promise.race([lookAgain(file, others, (facts) => error.add(facts), done.signal), leaving(done.signal)]).then(() => {
+    done.abort();
+    unmarkReported(error);
+    reportError('pdf_tool_run', error, step);
+    markReported(error);
+  }, () => {
+    // expected: neither side of the race rejects; a failed look at the file is one of its answers
+  });
+  return error;
 }

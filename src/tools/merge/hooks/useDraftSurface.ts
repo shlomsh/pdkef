@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Dispatch } from 'preact/hooks';
 import type { ComponentType } from 'preact';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { codeFailed } from '#lib/telemetry/failed.ts';
 import { isReloadPending, whenReloadCalledOff } from '#lib/appUpdate/updateHolds.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
@@ -65,7 +66,7 @@ export function useLazySurfaces(hasFiles: boolean, dispatch: Dispatch<MergeActio
         if (cancelled) return;
         const fail = () => {
           if (cancelled) return;
-          reportError('chunk_load', err, 'import_draft_persistence');
+          reportError('chunk_load', codeFailed('MergeDraftSaverLoad', err, { asset: 'chunk' }), 'import_draft_persistence');
           failedAt.current = latest.current.listKey;
           dispatch({ type: 'DRAFT_MODULE_FAILED' });
         };
@@ -93,7 +94,7 @@ export function useLazySurfaces(hasFiles: boolean, dispatch: Dispatch<MergeActio
     let cancelled = false;
     import('#shell/pageGrid/PageGrid.tsx')
       .then((module) => { if (!cancelled) setPageGrid(() => module.default); })
-      .catch((err) => { reportError('chunk_load', err, 'import_page_strip'); });
+      .catch((err) => { reportError('chunk_load', codeFailed('MergePageGridLoad', err, { asset: 'chunk' }), 'import_page_strip'); });
     return () => { cancelled = true; };
   }, [hasFiles, PageGrid]);
 

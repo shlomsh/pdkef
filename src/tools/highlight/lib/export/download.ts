@@ -4,7 +4,8 @@ import type { LatestRun } from '#lib/hooks/useLatestRun.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { exportFailed } from '#lib/pdf/fileFailed.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
+import type { ExportTrace } from './exportTrace.ts';
 
 export interface BuildInput {
   /** The final saved name (prefix, the person's own or the source's name, extension). */
@@ -14,24 +15,29 @@ export interface BuildInput {
   pages?: number;
   elements: EditorElement[];
   pageTurns: PageTurns;
+  /** Filled as the export goes, so a stall or a failure says where it was. */
+  trace?: ExportTrace;
 }
 
 /**
  * The export step Download and Save to Drive share: the bytes the session holds (the file with its old
  * highlights already read out of it), turned as the person turned the pages, with the marks written on top.
  */
-export function buildHandler({ outputName, bytes, pages, elements, pageTurns }: BuildInput) {
+export function buildHandler({ outputName, bytes, pages, elements, pageTurns, trace: shared }: BuildInput) {
   return async (): Promise<{ blob: Blob; fileName: string } | null> => {
     const source = bytes();
     if (!outputName || !source) return null;
     reportToolLifecycleEvent('tool_operation_started', 'highlight-pdf');
+    const trace: ExportTrace = shared ?? { stage: 'load_code' };
+    Object.assign(trace, { stage: 'load_code', kind: undefined, page: undefined, progress_pct: undefined });
     try {
       // pdf-lib is 628 KiB and nothing needs it until a download (test:lazy-modules).
       const { exportHighlighted } = await import('./highlightedPdf.ts');
-      const out = await exportHighlighted(source, elements, pageTurns);
+      const out = await exportHighlighted(source, elements, pageTurns, trace);
       return { blob: new Blob([out as BlobPart], { type: 'application/pdf' }), fileName: outputName };
     } catch (err) {
-      reportError('pdf_tool_run', exportFailed(err, { bytes: source.byteLength, pages, marks: elements.length }), 'export_highlighted');
+      // cleanFacts drops the ones still undefined.
+      reportError('pdf_tool_run', documentFailed('HighlightExport', err, { bytes: source.byteLength, pages: known(pages), marks: elements.length, ...(trace as object) }), 'export_highlighted');
       reportToolLifecycleEvent('tool_operation_failed', 'highlight-pdf');
       return null;
     }
@@ -39,13 +45,14 @@ export function buildHandler({ outputName, bytes, pages, elements, pageTurns }: 
 }
 
 /** Download: the built file, saved to the device. A tap while an earlier one is still being made takes its place (`latest`). */
-export function downloadHandler({ save, latest, ...input }: BuildInput & { save(blob: Blob, name: string): void; latest?: LatestRun }) {
+export function downloadHandler({ save, latest, onFailed, ...input }: BuildInput & { save(blob: Blob, name: string): void; latest?: LatestRun; onFailed?(): void }) {
   const build = buildHandler(input);
   /** The saved file name, or null when nothing was saved. */
   return async (): Promise<string | null> => {
     const ticket = latest?.begin();
     const built = await build();
-    if (!built || ticket?.isCurrent() === false) return null;
+    if (ticket?.isCurrent() === false) return null;
+    if (!built) { onFailed?.(); return null; }
     recordAction('download');
     save(built.blob, built.fileName);
     reportToolLifecycleEvent('tool_result_ready', 'highlight-pdf');

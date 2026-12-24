@@ -6,8 +6,9 @@
  * hand-off. `productAnalytics.ts` takes the mark when the tool accepts the file and keeps it as the
  * source of everything that file goes on to do. The last mark wins; nothing here leaves the page.
  *
- * No imports beyond the schema's types: draft code imports this without pulling in analytics.
+ * It imports only the size bands and the schema's types: draft code imports this without pulling in analytics.
  */
+import { pageBand, sizeBand } from '../telemetry/factBands.ts';
 import type { FileSource, HandoffSender } from '../telemetry/usageEventSchema';
 
 export type Arrival = Readonly<{ source: FileSource; from?: HandoffSender }>;
@@ -71,13 +72,29 @@ const arrivedFiles = new WeakMap<File, { by: ArrivedBy; at: number }>();
 export function noteFileArrival(files: File[], by: ArrivedBy): File[] {
   const at = performance.now();
   for (const file of files) arrivedFiles.set(file, { by, at });
+  if (files.length) inHand = { by, at, files: files.length, bytes: files.reduce((sum, file) => sum + file.size, 0), largest: Math.max(...files.map((file) => file.size)) };
   return files;
+}
+
+let inHand: { by: ArrivedBy; at: number; files: number; bytes: number; largest: number } | null = null;
+
+/** The files that last came in on this page, for every error report: how, how long ago, how many and how big, in bands. Empty before the first. */
+export function filesInHand(): Record<string, string | number> {
+  if (!inHand) return {};
+  return {
+    file_from: inHand.by,
+    file_held_s: Math.round((performance.now() - inHand.at) / 1000),
+    file_count: pageBand(inHand.files),
+    file_total: sizeBand(inHand.bytes),
+    file_largest: sizeBand(inHand.largest),
+  };
 }
 
 /** How this file arrived and when (`performance.now()` ms); undefined when nothing noted it. */
 export const fileArrivalOf = (file: File): { by: ArrivedBy; at: number } | undefined => arrivedFiles.get(file);
 
 export function resetFileArrivalForTests(): void {
+  inHand = null;
   pending = null;
   pendingAt = undefined;
 }

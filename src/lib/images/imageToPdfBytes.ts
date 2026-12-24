@@ -1,4 +1,6 @@
-import { imagesToPdf } from './imagesToPdf.js';
+import { imagesToPdf, UnreadableImageError } from './imagesToPdf.js';
+import { markReported, reportError } from '../telemetry/errorReport.ts';
+import { documentFailed } from '../telemetry/failed.ts';
 
 /**
  * RED-77: Redact opens a PNG or JPG as a one-page PDF exactly the picture's size, built by the shared
@@ -11,8 +13,15 @@ export async function imageToPdfBytes(file: File, bytes: ArrayBuffer): Promise<A
     const source = new File([bytes], file.name, { type: file.type });
     const pdf = await imagesToPdf([source], undefined, undefined, { pageSize: 'fit' });
     return await pdf.arrayBuffer();
-  } catch {
-    // expected: a picture neither decoder can read; the session announces it
-    throw new Error(`The picture ${file.name} could not be read.`);
+  } catch (error) {
+    // expected: a picture neither decoder can read is the person's file; the session announces it, nothing is reported
+    if (error instanceof UnreadableImageError) {
+      markReported(error);
+      throw error;
+    }
+    const named = documentFailed('PictureOpen', error, { bytes: bytes.byteLength, pages: 1 });
+    reportError('pdf_tool_run', named, 'image_to_pdf');
+    markReported(named);
+    throw named;
   }
 }

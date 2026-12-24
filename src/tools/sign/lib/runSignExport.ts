@@ -3,7 +3,9 @@ import type { PageTurns } from '#editor/geometry/pageTurn.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
-import { exportFailed } from '#lib/pdf/fileFailed.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
+import { placeOf } from '#editor/export/exportPlace.ts';
+import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import {
@@ -58,6 +60,8 @@ export interface RunSignExportDeps {
   activeExportSpeculativeRef: { current: boolean };
   lifecycleDispatch: (action: SignLifecycleAction) => void;
   messages: SignMessages;
+  /** Kept up to date with where the run is and how far, for a stall report. */
+  whereRef?: { current: Facts };
 }
 
 /**
@@ -87,14 +91,22 @@ export async function runSignExport(
     recordAction('export');
   }
   const exportStartedAt = performance.now();
+  const whereRef = deps.whereRef ?? { current: {} };
+  let progressPct = 0;
+  const where = (place: Facts) => { whereRef.current = { ...place, progress_pct: progressPct }; };
+  where({ stage: 'load_code' });
   // beaconMaintenanceTransport sends only in production builds (the gate is in sendBeacon).
   const telemetryTransport = beaconMaintenanceTransport;
 
   try {
     const { signPdf } = await import('./sign.js');
-    const signedBlob = await signPdf((deps.fileBytes ? await deps.exportBytes?.(deps.fileBytes) : null) ?? sourceBytes, elements, (p: number) => {
+    where({ stage: 'picture_copy' });
+    const source = (deps.fileBytes ? await deps.exportBytes?.(deps.fileBytes) : null) ?? sourceBytes;
+    const signedBlob = await signPdf(source, elements, (p: number) => {
+      progressPct = Math.round(p * 100);
+      whereRef.current = { ...whereRef.current, progress_pct: progressPct };
       if (!speculative && ticket.isCurrent()) lifecycleDispatch({ type: 'EXPORT_PROGRESSED', progress: p });
-    }, { pageTurns });
+    }, { pageTurns, onStage: where });
     if (!ticket.isCurrent()) return;
     ticket.settle();
     if (!speculative) {
@@ -110,7 +122,9 @@ export async function runSignExport(
       return;
     }
     const bytes = deps.fileBytes?.byteLength ?? file.size;
-    reportError('sign_export', exportFailed(err, { bytes, pages: deps.pages, marks: elements.length }), 'export');
+    reportError('sign_export', documentFailed('SignExport', err, {
+      bytes, pages: known(deps.pages), marks: elements.length, ...whereRef.current, ...placeOf(err),
+    }), 'export');
     reportMaintenanceEvent(signExportFailed(performance.now() - exportStartedAt, err), telemetryTransport);
     reportToolLifecycleEvent('tool_operation_failed', 'sign');
     console.error(err);

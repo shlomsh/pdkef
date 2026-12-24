@@ -3,6 +3,7 @@ import type { OutputPart } from '#lib/output/usePreparedOutput.ts';
 import { zipParts } from '#lib/output/zipParts.ts';
 import { isAbortError } from '#lib/output/abort.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 
 /**
  * The one file a finished set saves: a zip of its photos, or the photo itself when only one worked.
@@ -16,7 +17,9 @@ export function useBatchFile(parts: OutputPart[], run: number, finished: boolean
     const controller = new AbortController();
     zipParts(parts, controller.signal).then((blob) => setZip({ run, blob }), (error) => {
       if (isAbortError(error)) return; // expected: the set changed while its zip was being made
-      reportError('pdf_tool_run', error, 'compress_batch_zip');
+      reportError('pdf_tool_run', documentFailed('CompressPhotoZip', error, {
+        bytes: parts.reduce((sum, part) => sum + part.blob.size, 0), pages: 'unknown', pictures: parts.length,
+      }), 'compress_batch_zip');
       setZip({ run, blob: null });
     });
     return () => {

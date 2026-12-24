@@ -2,45 +2,46 @@
  * A save that finished but took long, reported like a failure so the name alone says which step was slow.
  * memory_gb, browser_version, build and device, OS and browser already travel on every report.
  */
-import { CodeError, DocumentError, type Facts } from '#lib/telemetry/diagnosedError.ts';
+import { CodeError, DocumentError, type DocumentFacts } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { known } from '#lib/telemetry/failed.ts';
 import { coresBand, stageBand } from '#lib/telemetry/factBands.ts';
 import type { SaveStage, SaveTimings } from './exportTrace.ts';
 
 const SLOW_MS = 4000;
 
 class RedactCodeLoadSlow extends CodeError {
-  constructor(facts: Facts) {
-    super('RedactCodeLoadSlow', 'a redact save was slow, mostly loading the export code', facts);
+  constructor(facts: DocumentFacts) {
+    super('RedactCodeLoadSlow', 'a redact save was slow, mostly loading the export code', { ...facts, asset: 'export_code' });
   }
 }
 
 class RedactOpenSlow extends DocumentError {
-  constructor(facts: Facts) {
+  constructor(facts: DocumentFacts) {
     super('RedactOpenSlow', 'a redact save was slow, mostly opening the file', facts);
   }
 }
 
 class RedactDrawSlow extends DocumentError {
-  constructor(facts: Facts) {
+  constructor(facts: DocumentFacts) {
     super('RedactDrawSlow', 'a redact save was slow, mostly drawing the pages', facts);
   }
 }
 
 class RedactEncodeSlow extends DocumentError {
-  constructor(facts: Facts) {
+  constructor(facts: DocumentFacts) {
     super('RedactEncodeSlow', 'a redact save was slow, mostly encoding the page pictures', facts);
   }
 }
 
 class RedactWriteSlow extends DocumentError {
-  constructor(facts: Facts) {
+  constructor(facts: DocumentFacts) {
     super('RedactWriteSlow', 'a redact save was slow, mostly writing the new file', facts);
   }
 }
 
 class RedactCheckSlow extends DocumentError {
-  constructor(facts: Facts) {
+  constructor(facts: DocumentFacts) {
     super('RedactCheckSlow', 'a redact save was slow, mostly checking the saved copy', facts);
   }
 }
@@ -62,7 +63,7 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
     ...Object.fromEntries((['load', 'open', 'draw', 'encode', 'finish', 'check'] as const)
       .flatMap((step) => (ms[step] === undefined ? [] : [[`t_${step}`, stageBand(ms[step])]]))),
     bytes: save.bytes,
-    pages: save.pages,
+    pages: known(save.pages),
     covered_pages: save.covered,
     elements: save.boxes,
     pictures: save.pictures,

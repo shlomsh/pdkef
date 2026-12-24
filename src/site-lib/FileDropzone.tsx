@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { routeFiles, handoffKeyFor, type FileRoute } from './routeFiles.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
+import { readPickedFile } from '#lib/files/readPickedFile.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { codeFailed, workFailed } from '#lib/telemetry/failed.ts';
 import { setCurrentEntry } from '#lib/drafts/draftStore.ts';
 import { noteRecentOpen } from '#lib/handoff/fileArrival.ts';
 import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
@@ -33,7 +36,7 @@ const fileTypeOf = (file: File) =>
 /* Each file on its own: one that cannot be read is named, the rest carry on. */
 async function readCopies(files: File[]): Promise<{ copies: File[]; unreadable: File[] }> {
   const settled = await Promise.allSettled(files.map(async file =>
-    new File([await file.arrayBuffer()], file.name, { type: fileTypeOf(file), lastModified: file.lastModified })));
+    new File([await readPickedFile(file, 'Home', files)], file.name, { type: fileTypeOf(file), lastModified: file.lastModified })));
   return {
     copies: settled.flatMap(result => (result.status === 'fulfilled' ? [result.value] : [])),
     unreadable: files.filter((_, index) => settled[index].status === 'rejected'),
@@ -124,6 +127,11 @@ function wakeDock(tools: string[]) {
   return first;
 }
 
+const totalBytes = (files: File[]) => files.reduce((sum, file) => sum + file.size, 0);
+
+const leftOutNote = (messages: FileDropzoneMessages, skipped: File[]) =>
+  skipped.length ? formatMessage(messages.leftOut, { names: isolateNames(skipped) }) : '';
+
 /** The line under the tile's title. `touchLine`: at rest a touch screen has nothing to drop, so both render and CSS shows one. */
 function TileLine({ line, note, touchLine }: { line: string; note: boolean; touchLine: string | null }) {
   if (touchLine !== null) return <><span class={styles.fine}>{line}</span><span class={styles.coarse}>{touchLine}</span></>;
@@ -202,18 +210,16 @@ function FileDropzone({
       })));
       await sendHandoff(handoffKeyFor(tool), records.length === 1 ? { ...records[0], from: 'home' } : { files: records, from: 'home' }, { href: withFillModeParam(href, window.location.search) });
       return true;
-    } catch {
-      // expected: the user sees handoffFailed, and saveHandoff reports its own failure
+    } catch (err) {
+      reportError('handoff', workFailed('HomeHandoff', err, { op: 'write', bytes: totalBytes(files), files: files.length, target: tool }), 'home_handoff');
       setError(messages.handoffFailed);
       handing.current = false;
       setBusy(false);
       return false;
     }
   };
-  const leftOutNote = (skipped: File[]) =>
-    skipped.length ? formatMessage(messages.leftOut, { names: isolateNames(skipped) }) : '';
   const enterChoice = (route: Extract<FileRoute, { kind: 'choose' }>) => {
-    setError(leftOutNote(route.skipped));
+    setError(leftOutNote(messages, route.skipped));
     setChoice({ files: route.files, tools: route.tools });
   };
   const handleFiles = async (files: FileList | File[]) => {
@@ -233,7 +239,7 @@ function FileDropzone({
     setReading(false);
     const skipped = [...first.skipped, ...unreadable];
     if (!copies.length) {
-      setError(leftOutNote(skipped));
+      setError(leftOutNote(messages, skipped));
       return;
     }
     const route = routeFiles(copies);
@@ -246,7 +252,7 @@ function FileDropzone({
       return;
     }
     if (route.kind === 'choose') { enterChoice({ ...route, skipped }); return; }
-    setError(leftOutNote(skipped));
+    setError(leftOutNote(messages, skipped));
     const link = dockLink(route.tool);
     setOpening({ title: formatMessage(messages.fileCount, { count: copies.length }), tool: linkLabel(link, labelOf(route.tool)) });
     if (!final) lightDock([route.tool]);
@@ -375,15 +381,17 @@ function FileDropzone({
   }, [final]);
   const practice = PRACTICE_DOCUMENTS[toolTarget];
   const openPractice = async () => {
+    let status: number | 'unknown' = 'unknown';
     try {
       const response = await fetch(practice.href);
+      status = response.status;
       if (!response.ok) throw new Error('sample');
       if (busy) return;
       setError('');
       // The practice document has its own tool, so it skips the routing.
       await handOff([new File([await response.blob()], practice.fileName, { type: 'application/pdf' })]);
-    } catch {
-      // expected: a same-origin fetch can fail offline, the user sees sampleLoadFailed
+    } catch (err) {
+      reportError('handoff', codeFailed('HomeLoadSample', err, { asset: 'sample', status }), 'load_sample');
       setError(messages.sampleLoadFailed);
     }
   };
@@ -433,4 +441,4 @@ function FileDropzone({
   );
 }
 
-export default withIslandBoundary(FileDropzone);
+export default withIslandBoundary(FileDropzone, 'FileDropzone');

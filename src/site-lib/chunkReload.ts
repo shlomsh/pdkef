@@ -90,8 +90,8 @@ function safeSessionStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem
   }
 }
 
-function lazyReport(area: 'chunk_load', error: unknown, step: string): Promise<void> {
-  return import('#lib/telemetry/errorReport.ts').then((m) => m.reportError(area, error, step));
+function lazyReport(_area: 'chunk_load', error: unknown, step: string): Promise<void> {
+  return import('#lib/telemetry/errorReport.ts').then((m) => m.reportCodeNotLoaded(error, step));
 }
 
 /** The reload record: session storage first, the tab's window.name when storage cannot keep it. */

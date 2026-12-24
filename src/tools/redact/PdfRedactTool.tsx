@@ -53,7 +53,7 @@ export default withIslandBoundary(function PdfRedactTool({ messages, editorMessa
       <PdfRedactToolInner shellMessages={shellMessages} />
     </RedactMessagesProvider>
   );
-});
+}, 'PdfRedactTool');
 
 function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMessages> }) {
   const t = useRedactMessages();

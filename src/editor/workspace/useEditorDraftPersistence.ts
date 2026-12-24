@@ -1,16 +1,36 @@
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { clearDraftHintAttribute, useDraftPersistence } from '#lib/drafts/useDraftPersistence.js';
-import { migrateDraftRecord, validateDraftRecord } from '../registry/draftValidation.ts';
+import { draftRecordProblem, migrateDraftRecord, validateDraftRecord } from '../registry/draftValidation.ts';
 import type { ActionHistoryEntry, HistoryElement } from '../model/actionHistory.ts';
-import type { DetailEdits } from '../registry/draftValidation.ts';
+import type { DraftDrops, DetailEdits } from '../registry/draftValidation.ts';
 import type { PageTurns } from '../geometry/pageTurn.ts';
 import type { DocumentStyle } from '../model/documentStyle.ts';
+import { editorName } from './editorName.ts';
+import { WorkError } from '#lib/telemetry/diagnosedError.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
 import { deleteDraft, peekHandoff, type HandoffRecord } from '#lib/drafts/draftStore.ts';
 import { DRAFT_SCHEMA_VERSION, isFromNewerVersion } from '#lib/drafts/draftPolicy.js';
 import { markHandoffArrival } from '#lib/handoff/useHandoffIntake.ts';
 import { markArrival } from '#lib/handoff/fileArrival.ts';
 import { settleHandoff } from '#lib/handoff/settleHandoff.ts';
 import { clearHandoffPending, releaseHandoffPending, releaseHandoffPendingWhenLoaded } from '#lib/handoff/handoffPending.ts';
+
+/** Saved work that cannot be shown at all: it is removed, the PDF stays in recents. */
+class SavedWorkRejected extends WorkError {
+  constructor(tool: string, facts: { bytes: number | 'unknown'; check: string; schema: number | string; marks: number }) {
+    super(`${tool}SavedWorkRejected`, 'saved work could not be read and was removed', { op: 'check', ...facts });
+  }
+}
+
+/** A restore that left some marks or Undo steps behind; the next save keeps only the rest. */
+class SavedMarksDropped extends WorkError {
+  constructor(tool: string, { marks, types, checks, undoSteps }: DraftDrops, bytes: number, schema: number | string) {
+    super(`${tool}SavedMarksDropped`, 'some saved work failed its checks and was left out', {
+      op: 'check', bytes, schema, marks_dropped: marks, undo_dropped: undoSteps,
+      types: types.join('+').slice(0, 64), checks: checks.join('+').slice(0, 64),
+    });
+  }
+}
 
 export interface UseEditorDraftPersistenceOptions<TElement extends HistoryElement> {
   tool: string;
@@ -156,8 +176,15 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
         loadPdf(opened, stored.fileBytes as ArrayBuffer, { elements: [], actionHistory: [], saved: true }, false);
         return opened;
       }
-      const validated = validateDraftRecord(migrateDraftRecord(record), isElement);
+      const migrated = migrateDraftRecord(record);
+      const validated = validateDraftRecord(migrated, isElement);
+      const schema = typeof stored.schemaVersion === 'number' ? stored.schemaVersion : 'none';
       if (!validated) {
+        const raw = stored as { fileBytes?: ArrayBuffer; elements?: unknown };
+        reportError('pdf_tool_run', new SavedWorkRejected(editorName(tool), {
+          bytes: raw.fileBytes?.byteLength ?? 'unknown', check: draftRecordProblem(migrated) ?? 'unknown', schema,
+          marks: Array.isArray(raw.elements) ? raw.elements.length : 0,
+        }), 'restore_draft_rejected');
         // `loadDraft` found an entry, but this editor cannot safely render its
         // work. Merely removing the live first-paint marker would make this
         // visit recover, then let the same current-entry pointer re-arm the
@@ -167,6 +194,9 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
         // oxlint-disable-next-line landmines/no-silent-catch -- best-effort cleanup of malformed draft work
         void deleteDraft(tool, undefined, { version: DRAFT_SCHEMA_VERSION }).catch(() => {});
         return;
+      }
+      if (validated.dropped) {
+        reportError('pdf_tool_run', new SavedMarksDropped(editorName(tool), validated.dropped, validated.fileBytes.byteLength, schema), 'restore_draft_dropped');
       }
       loadStartedRef.current = true;
       // DEBT-58: marked here, past the bail above, so a restore that loses to a pick never relabels it.

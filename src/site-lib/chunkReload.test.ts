@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
-import { reportError } from '#lib/telemetry/errorReport.ts';
+import { reportCodeNotLoaded } from '#lib/telemetry/errorReport.ts';
 import { drainPromises } from '../test/support/drainPromises.ts';
 import {
   CHUNK_RELOAD_WINDOW_MS,
@@ -53,8 +53,8 @@ function setup(opts: { exportHeld?: boolean; held?: boolean; online?: boolean; h
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: location.reload cannot run in a test, the mock records the order
     location: { reload: vi.fn(() => { calls.push('reload'); }) },
   };
-  // The real reportError, reached through the default lazy import; its calls are what the tests read.
-  const report = vi.mocked(reportError);
+  // The real reportCodeNotLoaded, reached through the default lazy import; its calls are what the tests read.
+  const report = vi.mocked(reportCodeNotLoaded);
   report.mockClear();
   let held = !!opts.held;
   const flush = opts.flush ?? (async () => { calls.push('flush'); if (opts.heldAfterFlush) held = true; });
@@ -191,7 +191,7 @@ describe('installChunkReload', () => {
     expect(s.calls.indexOf('flush')).toBeLessThan(s.calls.indexOf('reload'));
     expect(s.win.location.reload).toHaveBeenCalledTimes(1);
     expect(s.report).toHaveBeenCalledTimes(1);
-    expect(s.report.mock.calls[0][0]).toBe('chunk_load');
+    expect(s.report.mock.calls[0][1]).toMatch(/^chunk_failure/);
     expect(s.store.size).toBe(1);
   });
 
@@ -214,7 +214,7 @@ describe('installChunkReload', () => {
     expect(event.preventDefault).not.toHaveBeenCalled();
     expect(s.win.location.reload).not.toHaveBeenCalled();
     expect(s.report).toHaveBeenCalledTimes(1);
-    expect(s.report.mock.calls[0][2]).toBe('chunk_failure_held');
+    expect(s.report.mock.calls[0][1]).toBe('chunk_failure_held');
   });
 
   it('a second failure inside the window, on the reloaded page, reports and does not reload', async () => {
@@ -229,7 +229,7 @@ describe('installChunkReload', () => {
     await flushMicrotasks();
     expect(second.win.location.reload).not.toHaveBeenCalled();
     expect(event.preventDefault).not.toHaveBeenCalled();
-    expect(second.report.mock.calls[0][2]).toBe('chunk_failure_repeat');
+    expect(second.report.mock.calls[0][1]).toBe('chunk_failure_repeat');
   });
 
   const throwingStorage = () => ({
@@ -245,7 +245,7 @@ describe('installChunkReload', () => {
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
     expect(event.preventDefault).not.toHaveBeenCalled();
-    expect(s.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_unrecorded']);
+    expect(s.report.mock.calls.map((c) => c[1])).toEqual(['chunk_failure_unrecorded']);
   });
 
   it('no storage at all reports and does not reload', async () => {
@@ -253,7 +253,7 @@ describe('installChunkReload', () => {
     s.listeners.get('vite:preloadError')!(preloadEvent());
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
-    expect(s.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_unrecorded']);
+    expect(s.report.mock.calls.map((c) => c[1])).toEqual(['chunk_failure_unrecorded']);
   });
 
   it('a write that does not read back reports and does not reload', async () => {
@@ -262,7 +262,7 @@ describe('installChunkReload', () => {
     s.listeners.get('vite:preloadError')!(preloadEvent());
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
-    expect(s.report.mock.calls[0][2]).toBe('chunk_failure_unrecorded');
+    expect(s.report.mock.calls[0][1]).toBe('chunk_failure_unrecorded');
   });
 
   it('throwing storage and an empty window.name reloads once and records in window.name', async () => {
@@ -277,7 +277,7 @@ describe('installChunkReload', () => {
     second.listeners.get('vite:preloadError')!(preloadEvent());
     await flushMicrotasks();
     expect(second.win.location.reload).not.toHaveBeenCalled();
-    expect(second.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_repeat']);
+    expect(second.report.mock.calls.map((c) => c[1])).toEqual(['chunk_failure_repeat']);
   });
 
   it('a window.name that ignores writes, with unusable storage, reports unrecorded and does not reload', async () => {
@@ -285,7 +285,7 @@ describe('installChunkReload', () => {
     s.listeners.get('vite:preloadError')!(preloadEvent());
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
-    expect(s.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_unrecorded']);
+    expect(s.report.mock.calls.map((c) => c[1])).toEqual(['chunk_failure_unrecorded']);
   });
 
   it('the name probe restores a previous record of ours exactly', async () => {
@@ -319,7 +319,7 @@ describe('installChunkReload', () => {
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
     expect(s.win.name).toBe('someone-elses-window');
-    expect(s.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_unrecorded']);
+    expect(s.report.mock.calls.map((c) => c[1])).toEqual(['chunk_failure_unrecorded']);
   });
 
   it('a held tab reports once even when the failure arrives twice', async () => {
@@ -341,7 +341,7 @@ describe('installChunkReload', () => {
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
     expect(event.preventDefault).not.toHaveBeenCalled();
-    expect(s.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_offline']);
+    expect(s.report.mock.calls.map((c) => c[1])).toEqual(['chunk_failure_offline']);
   });
 
   it('a hold that starts during the flush stops the reload and reports held', async () => {
@@ -349,7 +349,7 @@ describe('installChunkReload', () => {
     s.listeners.get('vite:preloadError')!(preloadEvent());
     await flushMicrotasks();
     expect(s.win.location.reload).not.toHaveBeenCalled();
-    expect(s.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_reload', 'chunk_failure_held']);
+    expect(s.report.mock.calls.map((c) => c[1])).toEqual(['chunk_failure_reload', 'chunk_failure_held']);
   });
 
   it('two events in one tick reload once', async () => {
@@ -422,7 +422,7 @@ describe('installChunkReload', () => {
       s.listeners.get('unhandledrejection')!({ reason: mismatch() });
       await flushMicrotasks();
       expect(s.win.location.reload).not.toHaveBeenCalled();
-      expect(s.report.mock.calls[0][2]).toBe('chunk_failure_held');
+      expect(s.report.mock.calls[0][1]).toBe('chunk_failure_held');
     });
 
     it('does not reload when a hold starts during the flush', async () => {
@@ -442,7 +442,7 @@ describe('installChunkReload', () => {
       reloaded.listeners.get('unhandledrejection')!({ reason: mismatch() });
       await flushMicrotasks();
       expect(reloaded.win.location.reload).not.toHaveBeenCalled();
-      expect(reloaded.report.mock.calls.map((c) => c[2])).toEqual(['chunk_failure_repeat']);
+      expect(reloaded.report.mock.calls.map((c) => c[1])).toEqual(['chunk_failure_repeat']);
     });
   });
 

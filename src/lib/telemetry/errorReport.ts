@@ -30,11 +30,12 @@ export * from './errorReportSchema.ts';
 import { recentActions } from './actionTrail.ts';
 import { recentSteps } from './stepDiary.ts';
 import { sendToSink } from './analyticsSink.ts';
-import { chunkIdsByFile, toExceptionEvent } from './exceptionEvent.ts';
+import { chunkIdsByFile, toExceptionEvent, type ExceptionCause } from './exceptionEvent.ts';
 import { chunkFileName } from './chunkFileName.ts';
 import { failedChunk, readChunkTimings, type ChunkTiming } from './chunkTiming.ts';
-import { diagnosisOf } from './diagnosedError.ts';
-import { deviceLimits } from './deviceLimits.ts';
+import { CodeError, diagnosisOf, type Reportable } from './diagnosedError.ts';
+import { pageFacts } from './pageFacts.ts';
+import { noteEvent, timeline } from './timeline.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
 
 /** @testSeam */
@@ -44,14 +45,15 @@ export const IGNORED_ERROR_NAMES: ReadonlySet<string> = new Set<string>(IGNORED_
  * pdf-lib's encrypted-file error. Matched by message as well as name because
  * the production bundle minifies the class name (it arrived as `fm`).
  */
-function isPdfLibEncryptedError(error: Error): boolean {
+export function isPdfLibEncryptedError(error: Error): boolean {
   return error.name === 'EncryptedPDFError' || error.message.includes('`PDFDocument.load` is encrypted');
 }
 
 /**
  * The report for this error, or null when it should not travel: an ignored
  * name, or no frame inside our own built output (an extension's error, or a
- * dev build). Pure: the page facts come in as `context`.
+ * dev build). A browser gives many of its own errors no stack at all (a file read, a decode, the on-device store):
+ * then `caller`, the frames of the code that reported it, stands in. Pure: the page facts come in as `context`.
  * @testSeam
  */
 export function toErrorReport(
@@ -59,16 +61,27 @@ export function toErrorReport(
   error: unknown,
   step: string,
   context: PageContext,
+  caller: readonly string[] = [],
 ): ErrorReport | null {
   if (!(error instanceof Error)) return null;
   const name = errorName(error);
   if (IGNORED_ERROR_NAMES.has(name) || isPdfLibEncryptedError(error)) return null;
   // An error of ours around a caught one (PDK-162) is made in the catch: the original's frames say where it broke.
   const inner = diagnosisOf(error) && error.cause instanceof Error ? stackFrames(error.cause, MAX_FRAMES) : [];
-  const stack = inner.length ? inner : stackFrames(error, MAX_FRAMES);
+  const own = inner.length ? inner : stackFrames(error, MAX_FRAMES);
+  const stack = own.length || !callerMaySpeak(area, error) ? own : [...caller];
   if (stack.length === 0) return null;
   return fitReport({ area, name, stack, step, ...context, ...messageAndChain(error) });
 }
+
+/** An uncaught error without a frame of ours is some injected script's, not ours to report; only the browser's own, which carries no stack at all, may borrow our frames. */
+const callerMaySpeak = (area: ErrorArea, error: Error) =>
+  area !== 'uncaught' || (!error.stack && typeof DOMException !== 'undefined' && error instanceof DOMException);
+
+/** Where the frames came from: the throw itself, the error under ours, or, for an error with none, the code that reported it. */
+export type StackFrom = 'throw' | 'cause' | 'reporter';
+const stackFrom = (error: Error): StackFrom =>
+  diagnosisOf(error) && error.cause instanceof Error && stackFrames(error.cause, 1).length ? 'cause' : stackFrames(error, 1).length ? 'throw' : 'reporter';
 
 const MAX_CHAIN_LEVELS = 3;
 
@@ -110,7 +123,7 @@ function fitReport(candidate: Record<string, unknown> & { stack: string[] }): Er
   return parseErrorReport(build());
 }
 
-const safeName = (name?: string) => name && (/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(name) ? name : 'other');
+const safeName = (name?: string) => name && (/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(name) ? name : 'other');
 // An absent value is left out when the count is serialised, so one shape serves both counts.
 const toCount = (name: string, r: { area: string; step: string; reason?: string; type?: string; name?: string; build?: string; cause?: string; chunk?: string }) => ({
   name,
@@ -193,7 +206,7 @@ export function toDropRecord(area: ErrorArea, error: unknown, step: string, buil
     step,
     reason,
     type: dropType(error),
-    ...(name !== undefined && DROP_NAME_SET.has(name) ? { name } : {}),
+    ...(name !== undefined && (DROP_NAME_SET.has(name) || diagnosisOf(error)) ? { name } : {}),
     ...(build ? { build } : {}),
     ...(cause ? { cause } : {}),
     ...(chunk ? { chunk } : {}),
@@ -237,6 +250,7 @@ function noteEarlier(area: ErrorArea, error: unknown, step: string): void {
   const name = error instanceof Error ? errorName(error) : typeof error;
   if (IGNORED_ERROR_NAMES.has(name) || (error instanceof Error && isPdfLibEncryptedError(error))) return;
   const sign = `${name}@${step}`;
+  noteEvent(`!${sign}`);
   // A repeat of the newest moves it, so a failure in a loop cannot push an earlier cause out.
   if (earlier[earlier.length - 1]?.[1] === sign) earlier.pop();
   earlier.push([performance.now(), sign]);
@@ -283,56 +297,141 @@ export function onReportedError(listener: ErrorListener): () => void {
   return () => { listeners.delete(listener); };
 }
 
+/** Every area a call site may name; an uncaught error has its own way in. */
+export type ReportArea = Exclude<ErrorArea, 'uncaught'>;
+
+/** What only the call site knows: the slow open's facts, and which island a render error came from. */
+type Extra = { open?: OpenFacts; island?: string };
+
 /**
- * Best-effort, fire-and-forget. Production builds only; nothing when offline;
- * each distinct report at most once per page load and at most
+ * Best-effort, fire-and-forget. Production builds only; an error met offline waits in memory and goes out, with the time
+ * it happened, when the connection is back;
+ * each distinct report at most once per page load (its repeats are counted) and at most
  * `MAX_REPORTS_PER_PAGE` in total; sent to the analytics sink only (a count and
  * a `$exception`), never to `/api/report` (PDK-147). Never throws, never awaits, never changes what the
  * caller does next. `step` names what the call site was doing; every call site
  * passes one (DEBT-27).
+ *
+ * One already reported (`markReported`) is skipped, so a caller may report whatever reaches it. It takes only an error of ours: name a caught one with `documentFailed`, `codeFailed` or `workFailed` (failed.ts).
  */
-export function reportError(area: ErrorArea, error: unknown, step: string, extra?: { open?: OpenFacts }): void {
+export function reportError(area: ReportArea, error: Reportable, step: string, extra?: Extra): void {
+  // Reported already, itself or as the error under a second name a caller gave it.
+  if (isReported(error) || isReported((error as Error | undefined)?.cause)) return;
+  if (isJustOffline(error)) return;
+  handOver(area, error, step, extra, callerFrames(reportError));
+}
+
+/** A request that failed because the device is offline: the person knows, and nothing here broke. */
+const isJustOffline = (error: Error): boolean => safely(() => navigator.onLine === false
+  && (dropCause(error.cause) === 'network' || (error.cause as Error | undefined)?.name === 'NetworkError'), false);
+
+/** One of the page's own code files did not load. Kept here, loaded with the page: on a new release every file fetched later is gone too. */
+class PageCodeNotLoaded extends CodeError {
+  constructor(error: unknown) {
+    const file = chunkFileName(error) ?? failedChunk(readChunkTimings());
+    super('PageCodeNotLoaded', 'one of our code files did not load', { asset: 'chunk', ...(file ? { chunk: file } : {}), failed_with: error instanceof Error ? errorName(error) : typeof error }, { cause: error });
+  }
+}
+
+export function reportCodeNotLoaded(error: unknown, step: string): void {
+  reportError('chunk_load', new PageCodeNotLoaded(error), step);
+}
+
+/** The one way in for an error nobody caught, whatever was thrown: the window handlers and the island boundary. */
+export function reportUncaught(error: unknown, step: string, extra?: Extra): void {
+  handOver('uncaught', error, step, extra, callerFrames(reportUncaught));
+}
+
+/** The frames of whoever called `below`; the reporter's own frames stay in where a browser cannot leave them out. */
+function callerFrames(below: (...args: never[]) => void): string[] {
+  return safely(() => {
+    const here = new Error();
+    (Error as { captureStackTrace?: (target: Error, below: unknown) => void }).captureStackTrace?.(here, below);
+    return stackFrames(here, MAX_FRAMES);
+  }, []);
+}
+
+function handOver(area: ErrorArea, error: unknown, step: string, extra: Extra | undefined, caller: string[]): void {
   for (const listener of listeners) safely(() => listener(error), undefined);
-  send(area, error, step, extra);
+  send(area, error, step, extra, caller);
   // After the report is made, so it does not name itself.
   safely(() => noteEarlier(area, error, step), undefined);
 }
 
-function send(area: ErrorArea, error: unknown, step: string, extra?: { open?: OpenFacts }): void {
+function send(area: ErrorArea, error: unknown, step: string, extra: Extra | undefined, caller: string[]): void {
   try {
-    if (!canSend()) return;
+    if (!enabled || typeof navigator.sendBeacon !== 'function') return;
     const report = toErrorReport(area, error, step, {
       ...readPageContext(),
       ...(extra?.open ? { open: extra.open } : {}),
-    });
+    }, caller);
     if (!report) {
       // A window error outside our code is extension noise, with no counted failure to explain.
       if (area !== 'uncaught') sendDrop(toDropRecord(area, error, step, readBuildCommit(), area === 'chunk_load' ? readChunkTimings() : undefined));
       return;
     }
-    if (sent.size >= MAX_REPORTS_PER_PAGE) return;
     // Keyed on the step, so two call sites over one shared throw site stay two.
     // An uncaught error is the exception: if its throw site was already
     // reported from a catch, the escape is the same defect, not a new one.
     const site = `${report.name}|${report.stack[0]}`;
     const key = `${site}|${report.step}`;
-    if (sent.has(key) || (report.area === 'uncaught' && sentSites.has(site))) return;
-    sent.add(key);
+    const times = (sent.get(key) ?? 0) + 1;
+    if (report.area === 'uncaught' && sentSites.has(site) && times === 1) return;
+    sent.set(key, times);
+    if (times > 1) {
+      if (REPEATS_TOLD.has(times)) out(toRepeatCount(report, times));
+      return;
+    }
     sentSites.add(site);
-    sendToSink(toErrorCount(report));
-    sendException(report, error);
+    out(toErrorCount(report));
+    // Past the cap the count still says which error it was.
+    if (sent.size <= MAX_REPORTS_PER_PAGE) sendException(report, error, extra?.island);
   } catch {
     // expected: Reporting must never change what the caller does next.
   }
 }
 
+/** The same failure met again on this page: told at these counts only, so fifteen tries in a minute do not read as one. */
+const REPEATS_TOLD: ReadonlySet<number> = new Set([2, 5, 15, 50]);
+const toRepeatCount = (report: ErrorReport, times: number) => {
+  const { properties } = toErrorCount(report);
+  return { name: 'error_repeated', properties: { ...properties, times } };
+};
+
+type SinkEvent = Parameters<typeof sendToSink>[0];
+const MAX_WAITING = 20;
+const waiting: [SinkEvent, Date][] = [];
+
+/** To the sink now, or once the page is online again, stamped with when it happened. Kept in memory only. */
+function out(event: SinkEvent): void {
+  if (navigator.onLine !== false) return void sendToSink(event);
+  if (waiting.length === 0) window.addEventListener('online', () => { for (const [late, at] of waiting.splice(0)) sendToSink(late, at); }, { once: true });
+  if (waiting.length < MAX_WAITING) waiting.push([event, new Date()]);
+}
+
 /** The same report as a `$exception` for the analytics host's error tracking, so it groups it and resolves its frames. Never throws. */
-function sendException(report: ErrorReport, error: unknown): void {
+function sendException(report: ErrorReport, error: unknown, island?: string): void {
   try {
-    sendToSink(toExceptionEvent(report, location.origin, chunkIdsByFile(globalThis._posthogChunkIds), diagnosisOf(error), deviceLimits));
+    out(toExceptionEvent(report, location.origin, chunkIdsByFile(globalThis._posthogChunkIds), {
+      diagnosis: diagnosisOf(error),
+      facts: { ...pageFacts(), ...(island ? { island } : {}), stack_from: stackFrom(error as Error), timeline: timeline() },
+      causes: causesOf(error as Error),
+      own: stackFrames(error as Error, MAX_FRAMES),
+    }));
   } catch {
     // expected: telemetry never throws, a failed exception event is simply not sent
   }
+}
+
+/** Every error under this one, each with its own frames, so the whole path from the first throw to the report can be read. */
+function causesOf(error: Error): ExceptionCause[] {
+  const causes: ExceptionCause[] = [];
+  let level: unknown = error.cause;
+  while (causes.length < MAX_CHAIN_LEVELS && level instanceof Error) {
+    causes.push({ name: errorName(level), message: scrubMessage(level.message), stack: stackFrames(level, MAX_FRAMES) });
+    level = level.cause;
+  }
+  return causes;
 }
 
 /** A drop's `error_dropped` count, at most once per distinct record and `MAX_DROPS_PER_PAGE` per page; its own budget. */
@@ -341,7 +440,7 @@ function sendDrop(record: DropRecord | null): void {
   const key = dropRecordField(record, '');
   if (drops.has(key)) return;
   drops.add(key);
-  sendToSink(toDropCount(record));
+  out(toDropCount(record));
 }
 
 /** Whether a beacon may go out now: production build, online, and the browser has `sendBeacon`. */
@@ -375,13 +474,15 @@ export const MAX_REPORTS_PER_PAGE = 10;
 export const MAX_DROPS_PER_PAGE = 10;
 
 // Module state, so a page load is the unit of "once" and of the cap.
-const sent = new Set<string>();
+const sent = new Map<string, number>();
 const sentSites = new Set<string>();
 const drops = new Set<string>();
 // `import.meta.env` exists only under Vite; Playwright specs and scripts import
 // modules that reach this one under plain Node, where reading it would throw at
 // import time.
 let enabled = import.meta.env?.PROD === true;
+// Chromium keeps ten frames unless told otherwise, which cuts an async path off before it reaches our own code.
+if (enabled) (Error as { stackTraceLimit?: number }).stackTraceLimit = 40;
 
 /** @testSeam */
 export function setReportingEnabledForTests(value: boolean): void {
@@ -394,6 +495,7 @@ export function resetErrorReportingForTests(): void {
   sentSites.clear();
   drops.clear();
   earlier.length = 0;
+  waiting.length = 0;
 }
 
 let installed = false;
@@ -406,7 +508,12 @@ export function markReported(error: unknown): void {
   if (typeof error === 'object' && error !== null) reported.add(error);
 }
 
-/** Whether a boundary already reported this thrown value. */
+/** Takes the mark back, for the one place that reports it later (sourceFileGone.ts). */
+export function unmarkReported(error: object): void {
+  reported.delete(error);
+}
+
+/** Whether this thrown value was already reported. */
 export function isReported(error: unknown): boolean {
   return typeof error === 'object' && error !== null && reported.has(error);
 }
@@ -416,9 +523,9 @@ export function installUncaughtErrorReporting(): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
   window.addEventListener('error', (event) => {
-    if (!isReported(event.error)) reportError('uncaught', event.error, 'window_error');
+    if (!isReported(event.error)) reportUncaught(event.error, 'window_error');
   });
   window.addEventListener('unhandledrejection', (event) => {
-    if (!isReported(event.reason)) reportError('uncaught', event.reason, 'unhandled_rejection');
+    if (!isReported(event.reason)) reportUncaught(event.reason, 'unhandled_rejection');
   });
 }

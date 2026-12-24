@@ -3,6 +3,9 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockNativeFileShare } from '../../test/support/mockFileShare.js';
 import { usePdfShare } from './usePdfShare.js';
+import { reportError } from '../telemetry/errorReport.ts';
+
+vi.mock('../telemetry/errorReport.ts', { spy: true });
 
 function Harness({ apiRef }) {
   apiRef.current = usePdfShare();
@@ -52,6 +55,21 @@ describe('usePdfShare sharePrepared', () => {
     await act(async () => { await apiRef.current.sharePrepared(); });
     const [file] = nativeShare.share.mock.calls[0][0].files;
     expect([file.name, file.type]).toEqual(['redacted_photo.png', 'image/png']);
+  });
+
+  it('names a share the browser refuses, and says nothing when the person cancels', async () => {
+    act(() => {
+      apiRef.current.prepare(new Blob(['%PDF-1.4'], { type: 'application/pdf' }), 'signed.pdf');
+    });
+    vi.mocked(reportError).mockClear();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no navigator.share, a rejected sheet is the cancelled case
+    nativeShare.share.mockRejectedValueOnce(new DOMException('no', 'AbortError'));
+    await act(async () => { await apiRef.current.sharePrepared(); });
+    expect(reportError).not.toHaveBeenCalled();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no navigator.share, a rejected sheet is the refused case
+    nativeShare.share.mockRejectedValueOnce(new DOMException('no', 'NotAllowedError'));
+    await act(async () => { await apiRef.current.sharePrepared(); });
+    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.objectContaining({ name: 'ShareRefused' }), 'share_files');
   });
 
   function prepareSignedPdf() {

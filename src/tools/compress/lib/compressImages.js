@@ -6,6 +6,8 @@ import { canvasToBlob } from '#lib/images/canvasBlob.js';
 import { permissionsFromP, randomOwnerPassword } from './pdfPermissions.js';
 import { stripExif } from './jpegBytes.js';
 import { kbToBytes } from '#lib/text/format.js';
+import { documentFailed } from '#lib/telemetry/failed.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
 
 const MIN_PIXELS = 64 * 64;
 const sameFilters = (filters, name) => filters.length === 1 && filters[0] === name;
@@ -40,7 +42,7 @@ function release(canvas) {
   canvas.height = 0;
 }
 
-export async function encodeImageOnCanvas({ image, stream, target, quality, decodeRaw }) {
+export async function encodeImageOnCanvas({ image, stream, target, quality, decodeRaw, onFail }) {
   const source = document.createElement('canvas');
   const out = document.createElement('canvas');
   try {
@@ -86,8 +88,9 @@ export async function encodeImageOnCanvas({ image, stream, target, quality, deco
     drawable.close?.();
     const blob = await canvasToBlob(out, 'image/jpeg', quality);
     return new Uint8Array(await blob.arrayBuffer());
-  } catch {
-    // expected: an image this browser cannot decode (odd encoding, damaged data) is simply left as it was
+  } catch (error) {
+    // expected: the picture is left as it was; the caller reports how many were, once per run
+    onFail?.(error);
     return null;
   } finally {
     release(source);
@@ -97,11 +100,13 @@ export async function encodeImageOnCanvas({ image, stream, target, quality, deco
 
 /**
  * @param {File} file
- * @param {{ maxLongSidePx: number, quality: number, onProgress?: (p: number) => void, encodeImage?: typeof encodeImageOnCanvas }} options
+ * @param {{ maxLongSidePx: number, quality: number, onProgress?: (p: number) => void, encodeImage?: typeof encodeImageOnCanvas,
+ *   trace?: { stage?: string, pages?: number, picture?: number, pictures?: number }, reportFailures?: boolean }} options
+ *   `trace` is written as the run goes, so a failure can say where it was.
  */
 export async function compressPdfImages(
   file,
-  { maxLongSidePx, quality, onProgress, encodeImage = encodeImageOnCanvas },
+  { maxLongSidePx, quality, onProgress, encodeImage = encodeImageOnCanvas, trace = {}, reportFailures = true },
 ) {
   const beforeBytes = file.size;
   // keptBytes: image bytes the pass could not attempt (not planned, not a raw stream, or undecodable).
@@ -123,6 +128,7 @@ export async function compressPdfImages(
     const p = encrypt instanceof PDFDict ? encrypted.context.lookup(encrypt.get(PDFName.of('P'))) : null;
     return handler === PDFName.of('Standard') && p instanceof PDFNumber ? permissionsFromP(p.asNumber()) : null;
   };
+  trace.stage = 'open';
   // repair: a page list the latest revision lost is rebuilt (DEBT-55); the intake's analysis of this pick already reported it.
   const opened = await openPdfDoc(file, {
     encryption: 'empty-password',
@@ -137,6 +143,8 @@ export async function compressPdfImages(
   if (wasEncrypted && !opened.unlocked) return untouched('encrypted');
   const permissions = opened.encrypted ? carriedPermissions(opened.encrypted) : null;
 
+  trace.stage = 'find_pictures';
+  trace.pages = opened.pageCount ?? undefined;
   const images = analyzePdfImages(doc);
   if (images.length === 0) return untouched('no-images');
 
@@ -144,14 +152,23 @@ export async function compressPdfImages(
   const planned = images.filter((image) => planImageRewrite(image) === 'reencode');
   for (const image of images) if (!planned.includes(image)) keptBytes += image.bytes;
   let rewritten = 0;
+  let failed = 0;
+  let firstFailure = null;
+  trace.stage = 'rewrite';
+  trace.pictures = planned.length;
   for (let i = 0; i < planned.length; i += 1) {
+    trace.picture = i;
     const image = planned[i];
     const [objectNumber, generation] = image.ref.split(' ').map(Number);
     const ref = PDFRef.of(objectNumber, generation);
     const stream = doc.context.lookup(ref);
     if (stream instanceof PDFRawStream) {
       const target = targetDimensions(image.width, image.height, maxLongSidePx);
-      const jpeg = await encodeImage({ image, stream, target, quality, decodeRaw: decodePDFRawStream });
+      const onFail = (error) => {
+        failed += 1;
+        firstFailure ??= { error, picture_index: i, width: image.width, height: image.height, filter: image.filters[0] };
+      };
+      const jpeg = await encodeImage({ image, stream, target, quality, decodeRaw: decodePDFRawStream, onFail });
       if (!jpeg) keptBytes += image.bytes;
       if (jpeg && jpeg.length < image.bytes) {
         const dict = stream.dict.clone(doc.context);
@@ -176,11 +193,20 @@ export async function compressPdfImages(
     onProgress?.((i + 1) / planned.length);
   }
 
+  if (firstFailure && reportFailures) {
+    const { error, ...first } = firstFailure;
+    reportError('pdf_tool_run', documentFailed('CompressShrinkPicture', error, {
+      bytes: beforeBytes, pages: opened.pageCount ?? 'unknown', failed, pictures: planned.length, ...first,
+    }), 'compress_picture');
+  }
+
   // Nothing replaced: skip re-encryption and the save altogether.
   if (rewritten === 0) return untouched(planned.length === 0 ? 'unsupported' : 'no-gain');
 
   // Compressing must not quietly strip a file's restrictions: re-apply the same permissions
   // (empty user password, a fresh random owner password).
+  trace.stage = 'save';
+  trace.picture = undefined;
   if (wasEncrypted) doc.encrypt({ userPassword: '', ownerPassword: randomOwnerPassword(), permissions });
   const saved = await doc.save({ useObjectStreams: true });
   const afterBytes = saved.byteLength;
@@ -228,9 +254,9 @@ export function lerpRung(a, b, t) {
  * Walks the ladder to the first rung under target, then bisects between it and the rung above
  * so the result uses most of the budget instead of landing far under it.
  * @param {File} file
- * @param {{ targetKB: number, onProgress?: (p: number) => void, encodeImage?: typeof encodeImageOnCanvas }} options
+ * @param {{ targetKB: number, onProgress?: (p: number) => void, encodeImage?: typeof encodeImageOnCanvas, trace?: object }} options
  */
-export async function compressPdfImagesToTarget(file, { targetKB, onProgress, encodeImage }) {
+export async function compressPdfImagesToTarget(file, { targetKB, onProgress, encodeImage, trace }) {
   const beforeBytes = file.size;
   const targetBytes = kbToBytes(targetKB);
   const unchanged = (reason, metTarget) => ({
@@ -246,6 +272,8 @@ export async function compressPdfImagesToTarget(file, { targetKB, onProgress, en
     compressPdfImages(file, {
       ...rung,
       ...(encodeImage ? { encodeImage } : {}),
+      trace,
+      reportFailures: slot === 0, // one report per run, not one per rung
       onProgress: (p) => onProgress?.((slot + p) / slots),
     });
 

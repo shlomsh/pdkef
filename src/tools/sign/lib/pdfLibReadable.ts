@@ -9,6 +9,7 @@ import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 
 const PROBE_LIMIT_MS = 20_000;
 
@@ -17,7 +18,7 @@ export class PdfLibProbeTimedOut extends DocumentError {
   declare readonly limitMs: number;
 
   constructor({ limitMs, bytes }: { limitMs: number; bytes: number }) {
-    super('PdfLibProbeTimedOut', 'pdf-lib readability probe hit its time limit', { bytes }, { limitMs });
+    super('PdfLibProbeTimedOut', 'pdf-lib readability probe hit its time limit', { bytes, pages: 'unknown' }, { limitMs });
   }
 }
 
@@ -30,7 +31,7 @@ export async function unreadableWithin(work: Promise<unknown>, limitMs: number, 
     if (error instanceof PdfParseFailed) {
       // The fallback (pictures) hides the failure from the person, so it is reported here, once, with the file's
       // shape: what fails is what the next repair is built from.
-      reportError('pdf_tool_run', error, 'pdf_lib_unreadable');
+      reportError('pdf_tool_run', documentFailed('SignCheckReadable', error, { bytes, pages: 'unknown' }), 'pdf_lib_unreadable');
       return true;
     }
     if (error instanceof PdfLibProbeTimedOut) return false;

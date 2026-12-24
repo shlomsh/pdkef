@@ -7,3 +7,9 @@ export function cameraStatusFor(error: unknown): Extract<CameraStatus, 'refused'
   const name = (error as { name?: unknown } | null)?.name;
   return name === 'NotAllowedError' || name === 'SecurityError' ? 'refused' : 'unavailable';
 }
+
+/** The device has no camera, or the browser offers none to a page (an in-app browser): how the device is, not a failure. */
+export const hasNoCamera = (error: unknown): boolean => {
+  const name = (error as { name?: unknown } | null)?.name;
+  return name === 'NotFoundError' || name === 'CameraUnavailable';
+};

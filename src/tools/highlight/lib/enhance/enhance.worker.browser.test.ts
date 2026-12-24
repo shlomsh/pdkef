@@ -23,6 +23,6 @@ describe('enhance.worker', () => {
   });
 
   it('answers a sheet it cannot read with the error', async () => {
-    expect(await reply({ id: 8, gray: null })).toEqual({ id: 8, ok: false, error: expect.any(String) });
+    expect(await reply({ id: 8, gray: null })).toEqual({ id: 8, ok: false, error: expect.objectContaining({ name: 'TypeError', message: expect.any(String), stack: expect.any(String) }) });
   });
 });

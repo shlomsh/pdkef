@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { DRIVE_SAVE_CHANNEL, hasDriveConnection, driveFileLink, driveSaveHref, driveSaveKey, type DriveSaveAnswer, type DriveSaveCancel, type DriveSaveFile, type DriveSavePayload } from '#lib/handoff/driveSaveLink.ts';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { parkHandoff } from '#lib/handoff/sendHandoff.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed, workFailed } from '#lib/telemetry/failed.ts';
+import { toolJobName } from '../toolJobName.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { reportResult, reportToolLifecycleEvent, type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
 
@@ -169,8 +172,8 @@ export function useSaveToDrive({ tool, build, generation, ready }: SaveToDriveIn
       let made: BuiltFile | 'stopped' | null = null;
       try {
         made = await build();
-      } catch {
-        // expected: the build failed; handled like nothing to save
+      } catch (err) {
+        reportError('handoff', documentFailed(`${toolJobName(tool)}BuildForDrive`, err, { bytes: 'unknown', pages: 'unknown' }), 'build_for_drive');
       }
       if (made === 'stopped') {
         postCancel(id);
@@ -184,8 +187,8 @@ export function useSaveToDrive({ tool, build, generation, ready }: SaveToDriveIn
       try {
         await parkHandoff(driveSaveKey(id), await driveSavePayload(made.blob, made.fileName));
         if (ticket.isCurrent() && !channel) setState('idle');
-      } catch {
-        // expected: the file stays here to download
+      } catch (err) {
+        reportError('handoff', workFailed(`${toolJobName(tool)}ParkForDrive`, err, { op: 'write', bytes: made.blob.size }), 'park_for_drive');
         postCancel(id);
         fail();
       }

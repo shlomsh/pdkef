@@ -40,7 +40,7 @@ describe('PdfPageCanvas reports', () => {
     act(() => render(<PdfPageCanvas pdfDocument={doc} pageNum={1} />, host));
     await act(drainPromises);
     const [error] = reported();
-    expect(error.name).toBe('PdfReadFailed');
+    expect(error.name).toBe('EditorDrawPageFailed');
     expect(diagnosisOf(error)?.facts).toMatchObject({ pages: '2_10', failed_with: 'Error' });
     expect((error as Error & { cause: Error }).cause.message).toBe('bad content stream');
   });
@@ -55,7 +55,7 @@ describe('PdfPageCanvas reports', () => {
     await act(drainPromises);
     const errors = reported();
     expect(errors.map((e) => e.name)).toEqual(['PageCanvasRefused']);
-    expect(diagnosisOf(errors[0])?.facts).toEqual({ softer: false, width_px: 12, height_px: 34, dpr: window.devicePixelRatio, pages: '2_10' });
+    expect(diagnosisOf(errors[0])?.facts).toEqual({ bytes: 'unknown', softer: false, width_px: 12, height_px: 34, dpr: window.devicePixelRatio, pages: '2_10' });
   });
 
   it('keeps handing Redact the refusal, with the richer facts', async () => {

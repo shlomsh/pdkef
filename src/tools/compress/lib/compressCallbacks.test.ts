@@ -15,6 +15,8 @@ import { compressImageToTarget } from './compressImage.js';
 import { compressPdf, compressPdfToTarget } from './compress.js';
 import { compressPdfImages, compressPdfImagesToTarget } from './compressImages.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { createCompressCallbacks, superseded } from './compressCallbacks.ts';
 import { PDFJS_IMPORT_LIMIT_MS, pdfjsWithinLimit, stuckPdfjsImport } from '#lib/pdf/pdfjsImportDeadline.ts';
@@ -124,9 +126,10 @@ describe('createCompressCallbacks', () => {
     const { callbacks, setAnnouncement } = setup();
     vi.mocked(reportError).mockClear();
     const raw = new Error('boom');
-    const wrapped = new Error('wrapped');
+    const wrapped = documentFailed('CompressPhoto', raw, { bytes: 9, pages: 'unknown', progress_pct: 40 });
     callbacks.fail(raw, wrapped);
     expect(reportError).toHaveBeenCalledWith('pdf_tool_run', wrapped, 'compress');
+    expect(diagnosisOf(wrapped)?.facts).toMatchObject({ level: 'medium', stage: 'unknown', progress_pct: 40 });
     expect(setAnnouncement).toHaveBeenCalledWith(t.imageFailed);
     expect(callbacks.facts()).toEqual({ bytes: expect.any(Number), level: 'medium' });
   });
@@ -136,7 +139,7 @@ describe('createCompressCallbacks', () => {
     vi.mocked(reportError).mockClear();
     const raw = new Error('boom');
     callbacks.fail(raw);
-    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', raw, 'compress');
+    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.objectContaining({ name: 'CompressPhotoFailed', cause: raw }), 'compress');
   });
 
   // MEM-44: the PDF engine chunk failing to load with no connection is not a bad file.

@@ -5,6 +5,7 @@ import styles from './PagePreviewDialog.module.css';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { EyeIcon, HiddenMark } from './HiddenEye.tsx';
 import { thumbnailFailure } from './pageGrid/thumbnailFailure.ts';
+import { toolJobName } from './toolJobName.ts';
 import type { DrawPage, GridSource } from './pageGrid/useThumbnailSources.ts';
 
 export interface PreviewTarget {
@@ -44,6 +45,8 @@ export interface PreviewMessages {
 }
 
 export interface PagePreviewDialogProps {
+  /** Names the preview's errors. */
+  tool?: string;
   target: PreviewTarget | null;
   /** The grid's own renderer, so the page comes from the document the grid has open. Must be stable. */
   drawPage: DrawPage;
@@ -99,7 +102,7 @@ function ActionsRow({ actions }: { actions: PreviewActions }) {
   );
 }
 
-export default function PagePreviewDialog({ target, drawPage, onClose, onStep, actions, messages: t }: PagePreviewDialogProps) {
+export default function PagePreviewDialog({ tool = 'merge', target, drawPage, onClose, onStep, actions, messages: t }: PagePreviewDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [dataUrl, setDataUrl] = useState<string | null>(null);
@@ -138,7 +141,7 @@ export default function PagePreviewDialog({ target, drawPage, onClose, onStep, a
       },
       (err) => {
         if (controller.signal.aborted) return; // expected: the person stepped on or closed, and no one is waiting for this page
-        reportError('pdf_render', thumbnailFailure(err, target.source), 'render_preview_page');
+        reportError('pdf_render', thumbnailFailure(`${toolJobName(tool)}DrawPreview`, err, target.source, target.pageIndex), 'render_preview_page');
         // The page still up is another page: it goes, so the message never sits beside the wrong one.
         setDataUrl(null);
         setStale(false);

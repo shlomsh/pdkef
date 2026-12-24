@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { readFailed } from '#lib/pdf/fileFailed.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { listedObjects } from '../lib/listedObjects.ts';
 
 /**
@@ -52,7 +52,7 @@ export default function useDeletableObjects(file, fileBytes, onPicturesOnly, ena
           }
           return;
         }
-        reportError('redact', readFailed(err, { bytes: fileBytes.byteLength }), 'list_objects');
+        reportError('redact', documentFailed('RedactListDeletables', err, { bytes: fileBytes.byteLength, pages: 'unknown' }), 'list_objects');
         console.error('Could not read deletable objects from this PDF', err);
         if (!cancelled) setObjects((prev) => (prev.length ? [] : prev));
       });

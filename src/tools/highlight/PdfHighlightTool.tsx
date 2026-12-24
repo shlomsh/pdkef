@@ -84,7 +84,7 @@ export default withIslandBoundary(function PdfHighlightTool() {
   });
 
   const numPages = pdfDocument?.numPages ?? 0;
-  const { parts, identityRename, done, download, shareProps, drive } = useHighlightOutput(file, marks.state.documentRevision, {
+  const { parts, identityRename, done, download, downloadFailed, shareProps, drive } = useHighlightOutput(file, marks.state.documentRevision, {
     bytes: () => session.fileBytesRef.current, pages: numPages, elements: marks.state.elements, pageTurns: marks.pageTurns,
   }, setAnnouncement);
 
@@ -121,7 +121,7 @@ export default withIslandBoundary(function PdfHighlightTool() {
       {!needsUnlock && status === 'editing' && pdfDocument && (
         <HighlightWorkspace
           pdfDocument={pdfDocument} numPages={numPages} fileName={file ? parts.fileName : ''} zoom={zoom}
-          marks={marks} undo={undo} redo={redo} comments={comments} dispatch={room.dispatch} setAnnouncement={setAnnouncement} onDownload={handleDownload} doneName={done.name} onCloseDone={done.close} drive={drive} shareProps={shareProps}
+          marks={marks} undo={undo} redo={redo} comments={comments} dispatch={room.dispatch} setAnnouncement={setAnnouncement} onDownload={handleDownload} downloadFailed={downloadFailed} doneName={done.name} onCloseDone={done.close} drive={drive} shareProps={shareProps}
           workspaceRef={workspaceRef} columnRef={columnRef} fullscreen={fullscreen} pseudoFullscreen={pseudoFullscreen} fullscreenSeen={fullscreenSeen}
           onToggleFullscreen={toggleFullscreen}
           offer={scanOffer.verdict && <ScanOffer verdict={scanOffer.verdict} busy={scanOffer.busy} failed={scanOffer.failed} onStraighten={scanOffer.straighten} onKeepAsIs={scanOffer.keepAsIs} />}
@@ -144,7 +144,7 @@ export default withIslandBoundary(function PdfHighlightTool() {
       )}
     </BasePdfTool>
   );
-});
+}, 'PdfHighlightTool');
 
 function LoadErrorBody() {
   return (

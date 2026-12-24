@@ -2,6 +2,7 @@ import { h, render } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { TestBroke } from '#lib/telemetry/namedError.test-helper.ts';
 import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { cacheRecentFile, saveDraft, saveHandoff } from '#lib/drafts/draftStore.ts';
 import { answerNetwork, missedRequests } from '../support/network.browser.ts';
@@ -40,7 +41,7 @@ describe('installBrowserToolHarness', () => {
   });
 
   it('records an error report from the real beacon that reached the network', async () => {
-    reportError('pdf_tool_run', new Error('boom'), 'a_step');
+    reportError('pdf_tool_run', new TestBroke('TestBroke', 'boom'), 'a_step');
     await harness.flush();
     expect(harness.beacons()).toEqual([]);
     expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'a_step' }]);
@@ -76,7 +77,7 @@ describe('installBrowserToolHarness', () => {
 
   it('lands what was sent under fake timers, which hold back the effects', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
-    reportError('pdf_tool_run', new Error('boom'), 'a_step');
+    reportError('pdf_tool_run', new TestBroke('TestBroke', 'boom'), 'a_step');
     await harness.flush();
     vi.useRealTimers();
     expect(harness.reports()).toMatchObject([{ step: 'a_step' }]);
@@ -84,7 +85,7 @@ describe('installBrowserToolHarness', () => {
 
   it('sends nothing once restore has begun, so no beacon lands after the handlers are gone', async () => {
     const restoring = harness.restore();
-    reportError('pdf_tool_run', new Error('late'), 'after_the_test');
+    reportError('pdf_tool_run', new TestBroke('TestBroke', 'late'), 'after_the_test');
     await restoring;
     const sent = harness.reports();
     harness = await installBrowserToolHarness();
@@ -92,7 +93,7 @@ describe('installBrowserToolHarness', () => {
   });
 
   it('waits on restore for a beacon still on its way, so none lands after the test', async () => {
-    reportError('pdf_tool_run', new Error('late'), 'last_step');
+    reportError('pdf_tool_run', new TestBroke('TestBroke', 'late'), 'last_step');
     await harness.restore();
     expect(harness.reports()).toMatchObject([{ step: 'last_step' }]);
     expect(missedRequests()).toEqual([]);

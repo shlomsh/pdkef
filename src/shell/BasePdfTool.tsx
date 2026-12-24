@@ -6,9 +6,10 @@ import dialogStyles from './Dialog.module.css';
 import ConfirmDialog from './ConfirmDialog.tsx';
 import DropzoneEmptyState from './DropzoneEmptyState.tsx';
 import ToolShell, { FileActions, ToolShellContext, type IdentityRename } from './ToolShell.tsx';
-import { unsupportedBrowser, type UnsupportedBrowser } from '#lib/app/browserSupport.ts';
+import { useOldBrowser } from './useOldBrowser.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { droppedFolderFailed } from './droppedFolderFailed.ts';
 import { useRunLifecycle } from './useRunLifecycle.ts';
 import { reportToolLifecycleEvent, type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
 import { markArrival, noteFileArrival } from '#lib/handoff/fileArrival.ts';
@@ -190,13 +191,7 @@ function BasePdfTool({
   // not put through the gate a second time.
   const agreedRef = useRef(false);
 
-  // Null on the server and on the first client render (no navigator to read),
-  // so hydration matches. It is only shown once a file is added: an old
-  // browser can still read the page, it is the PDF library that cannot run.
-  const [oldBrowser, setOldBrowser] = useState<UnsupportedBrowser | null>(null);
-  useEffect(() => {
-    setOldBrowser(unsupportedBrowser(typeof navigator === 'undefined' ? undefined : navigator));
-  }, []);
+  const oldBrowser = useOldBrowser();
 
   // This is intentionally based on a tool's coarse public state, never its
   // file, options, error object, or local draft. See ANALYTICS.md.
@@ -211,7 +206,7 @@ function BasePdfTool({
 
   useFileAccepted({ analyticsTool, hasFiles, file, multiple });
 
-  useRunLifecycle(analyticsTool, analyticsStatus);
+  useRunLifecycle(analyticsTool, analyticsStatus, identity?.file?.size);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && !hasFiles && fileInputRef.current) {
@@ -308,7 +303,7 @@ function BasePdfTool({
   // walking it is async, so only that case leaves the synchronous path.
   const receiveDrop = (dataTransfer: DataTransfer | null | undefined) => {
     if (dropHasDirectory(dataTransfer)) {
-      filesFromDataTransfer(dataTransfer).then((files) => receiveFiles(files, 'drop')).catch((err) => reportError('pdf_tool_run', err, 'read_dropped_folder'));
+      filesFromDataTransfer(dataTransfer).then((files) => receiveFiles(files, 'drop')).catch((err) => reportError('pdf_tool_run', droppedFolderFailed(analyticsTool, err), 'read_dropped_folder'));
       return;
     }
     receiveFiles(dataTransfer?.files, 'drop');
@@ -416,6 +411,7 @@ function BasePdfTool({
           </div>
         ) : (
           <DropzoneEmptyState
+            tool={analyticsTool}
             multiple={multiple || pickMany}
             accept={accept}
             message={emptyStateMessage}
@@ -521,7 +517,7 @@ function BasePdfTool({
 }
 
 /** Every tool island renders inside the shared error boundary (ARCH-72). */
-export default withIslandBoundary(BasePdfTool);
+export default withIslandBoundary(BasePdfTool, 'BasePdfTool');
 
 /** The "let go to add it" veil over a loaded tool while a file is dragged across the page. */
 function DropOverlay({ message }: { message: string }) {

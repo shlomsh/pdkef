@@ -15,19 +15,11 @@ type NavigatorExtras = Navigator & {
   connection?: { saveData?: boolean; effectiveType?: string };
 };
 
-/** The browser's main version, off the first token that names one. Pure. @testSeam */
-export function browserVersion(ua: string): number | undefined {
-  const hit = /(?:SamsungBrowser|Chrome|CriOS|Firefox|FxiOS|Version)\/(\d{1,4})/.exec(ua);
-  return hit ? Number(hit[1]) : undefined;
-}
-
 export function recordEnvironment(): void {
   if (done || typeof navigator === 'undefined') return;
   done = true;
   const nav = navigator as NavigatorExtras;
   try {
-    const version = browserVersion(nav.userAgent);
-    if (version) deviceLimits.browser_version = version;
     if (typeof nav.deviceMemory === 'number') {
       deviceLimits.memory_gb = nav.deviceMemory;
       if (nav.deviceMemory <= 2) recordStep('mem_low');

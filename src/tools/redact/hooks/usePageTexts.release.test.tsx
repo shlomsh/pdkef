@@ -63,7 +63,7 @@ describe('usePageTexts releases its pages (PDK-165)', () => {
     await waitUntil(() => seen.status === 'failed');
     const [, reported, step] = vi.mocked(reportError).mock.calls[0]!;
     expect(step).toBe('read_page_text');
-    expect((reported as Error).name).toBe('PdfReadFailed');
-    expect(diagnosisOf(reported)?.facts).toMatchObject({ pages: '2_10', read_pages: '2_10' });
+    expect((reported as Error).name).toBe('RedactFindReadTextFailed');
+    expect(diagnosisOf(reported)?.facts).toMatchObject({ pages: '2_10', read_pages: '2_10', page: '2_10' });
   });
 });

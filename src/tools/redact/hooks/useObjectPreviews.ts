@@ -8,6 +8,7 @@ import type { DeletablePdfObject } from '../components/DeletableObjectOverlay.ts
 import { GLYPH_BUDGET } from '../lib/find/itemGlyphs.ts';
 import { withPage } from '../lib/withPage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 
 /**
  * RED-16: gives each text object Delete offers the words it holds, read from
@@ -55,7 +56,7 @@ export default function useObjectPreviews(
         for (const pageIndex of pages) {
           if (glyphsKept >= GLYPH_BUDGET) break;
           const read = await withPage(pdfDocument, pageIndex + 1, async (page) => ({
-            glyphs: await readGlyphs(pdfjs, page, undefined, () => !current),
+            glyphs: await readGlyphs(pdfjs, page, undefined, () => !current, { pages: pdfDocument.numPages }),
             geometry: pageGeometryFromPdfJsPage(page),
           }));
           const { glyphs } = read;
@@ -70,7 +71,7 @@ export default function useObjectPreviews(
       } catch (error) {
         // The file was replaced (and destroyed) mid-read: pdf.js throws from a dead document.
         if (!current) return;
-        reportError('redact', error, 'read_object_previews');
+        reportError('redact', documentFailed('RedactReadDeleteWords', error, { bytes: 'unknown', pages: pdfDocument.numPages, words_read: previews.size }), 'read_object_previews');
         // Without previews Delete still works: the label is the generic one.
         console.error('Delete could not read the text of this PDF', error);
       }

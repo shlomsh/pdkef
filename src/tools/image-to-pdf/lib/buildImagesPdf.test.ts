@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildImagesPdf, imagesFacts, reportBuildError, skippedNames } from './buildImagesPdf.ts';
 import { imagesToPdf, UnreadableImageError } from '#lib/images/imagesToPdf.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 
 // The counting test runs the real imagesToPdf: cut.png is bytes neither pdf-lib nor a browser decoder (absent here) can
 // read, so it is really skipped. The second test is the one forced call (marked where it is).
@@ -43,23 +45,31 @@ describe('reportBuildError', () => {
   it('reports a failure of ours', () => {
     const err = new Error('boom');
     reportBuildError(err);
-    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', err, 'build_pdf_from_images');
+    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.objectContaining({ name: 'ImagesToPdfBuildFailed', cause: err }), 'build_pdf_from_images');
   });
 
   it('reports the wrapped failure it is given, and the raw one when it is given none', () => {
     const err = new Error('boom');
-    const wrapped = new Error('wrapped');
+    const wrapped = documentFailed('ImagesToPdfBuild', err, { bytes: 1, pages: 'unknown' });
     reportBuildError(err, wrapped);
     expect(reportError).toHaveBeenLastCalledWith('pdf_tool_run', wrapped, 'build_pdf_from_images');
-    reportBuildError(err);
-    expect(reportError).toHaveBeenLastCalledWith('pdf_tool_run', err, 'build_pdf_from_images');
     reportBuildError(new UnreadableImageError('cut.png'), wrapped);
-    expect(reportError).toHaveBeenCalledTimes(2);
+    expect(reportError).toHaveBeenCalledTimes(1);
   });
 
   it('reports nothing for a picture neither decoder can read', () => {
     reportBuildError(new UnreadableImageError('cut.png'));
     expect(reportError).not.toHaveBeenCalled();
+  });
+});
+
+describe('which picture failed the build', () => {
+  it('names one bad JPEG by its place, size and kind, and the build still fails', async () => {
+    vi.mocked(imagesToPdf).mockReset();
+    const bad = new File([new Uint8Array([1, 2, 3])], 'bad.jpg', { type: 'image/jpeg' });
+    const error = await buildImagesPdf([files[0], bad, files[2]], () => {}, new AbortController().signal, vi.fn()).catch((err) => err);
+    expect(error.name).toMatch(/^ImagesToPdfAddPicture/);
+    expect(diagnosisOf(error)?.facts).toMatchObject({ picture_index: 1, pictures: 3, kind: 'image_jpeg', bytes: 'under_1mb' });
   });
 });
 

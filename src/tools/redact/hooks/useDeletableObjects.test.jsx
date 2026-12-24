@@ -179,8 +179,8 @@ describe('useDeletableObjects', () => {
     // PDK-168: the report says how big the file was; the console keeps the raw error.
     const [, reported, step] = vi.mocked(reportError).mock.calls[0];
     expect(step).toBe('list_objects');
-    expect(reported.name).toBe('PdfReadFailed');
+    expect(reported.name).toBe('RedactListDeletablesFailed');
     expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb' });
-    expect(consoleSpy.mock.calls[0][1].name).not.toBe('PdfReadFailed');
+    expect(consoleSpy.mock.calls[0][1].name).not.toBe('RedactListDeletablesFailed');
   });
 });

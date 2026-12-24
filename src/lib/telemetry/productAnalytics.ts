@@ -9,6 +9,7 @@
  * Hobby did not record them as Vercel custom events.
  */
 
+import { noteEvent } from './timeline.ts';
 import { readSinkConfig, sendToSink } from './analyticsSink.ts';
 import { sendBeacon } from './errorReport.ts';
 import { resetFileArrivalForTests, takeArrival, takeArrivalTime, type Arrival } from '../handoff/fileArrival.ts';
@@ -123,6 +124,7 @@ function timingBucket(event: UsageEventName, arrival?: { source?: string; at?: n
 
 /** Hands one funnel event to `/api/report` by beacon; capped per page, never throws. */
 export function reportToolLifecycleEvent(event: UsageEventName, tool: AnalyticsTool, options: { untimed?: true } = {}): void {
+  noteEvent(event);
   if (event === 'tool_page_viewed') void reportPageView(tool, now()); // reason: reportPageView catches everything itself
   else report(event, tool, {}, options.untimed);
 }

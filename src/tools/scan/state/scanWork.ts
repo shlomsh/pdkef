@@ -1,3 +1,5 @@
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { watchStep } from '#lib/telemetry/watchdog.ts';
 import type { Quad } from '#lib/pageEnhance/quad.ts';
 import type { Spine } from '#lib/pageEnhance/spine.ts';
 import type { Pins } from '../lib/edges/follow.ts';
@@ -5,6 +7,18 @@ import type { ScanFilter } from '../lib/filters.ts';
 import type { FlattenFrom } from '../lib/flattenAnimation.ts';
 import type { PageSize, Placement, ProcessedPage } from '../lib/scanPipeline.ts';
 import type { SizeLimitId } from '../lib/scanBudget.ts';
+
+/** Longer than any job may take: a page worker job gives up after five minutes. */
+const QUEUE_STALL_MS = 360_000;
+
+/** One job has not finished, and every job behind it waits. */
+class ScanWorkQueueStalled extends DocumentError {
+  declare readonly limitMs: number;
+
+  constructor({ limitMs, job, pages, waiting }: { limitMs: number; job: string; pages: number; waiting: number }) {
+    super('ScanWorkQueueStalled', 'a scan job has not finished and the ones behind it wait', { bytes: 'unknown', pages, job, waiting }, { limitMs });
+  }
+}
 
 /** A PDF sheet that may be two book pages, waiting for a person to say: where the line starts, in the picture, and which page reads first. */
 export interface SplitQuestion { spine: Spine; rightToLeft: boolean }
@@ -90,9 +104,20 @@ export class ScanWork {
   inputs: BuildInputs = { pages: [], pageSize: 'fit', limit: 'none', key: null };
   urls: string[] = [];
 
-  enqueue = <T,>(task: () => Promise<T>): Promise<T> => {
+  private waiting = 0;
+
+  enqueue = <T,>(task: () => Promise<T>, job = 'unknown'): Promise<T> => {
+    this.waiting += 1;
     // The queue tail never rejects (below), so every task runs after the one before it.
-    const run = this.queue.then(task);
+    const run = this.queue.then(async () => {
+      const watch = watchStep('pdf_tool_run', 'stall_scan_queue', new ScanWorkQueueStalled({ limitMs: QUEUE_STALL_MS, job, pages: this.pages.length, waiting: this.waiting - 1 }));
+      try {
+        return await task();
+      } finally {
+        this.waiting -= 1;
+        watch.done();
+      }
+    });
     this.queue = run.catch(() => {
       // expected: the queue only orders work; each task's own caller handles its failure
     });

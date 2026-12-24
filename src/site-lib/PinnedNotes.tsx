@@ -363,4 +363,4 @@ function PinnedNotes({ notes, byLine, more, less, previous, next, locale = 'en',
   );
 }
 
-export default withIslandBoundary(PinnedNotes);
+export default withIslandBoundary(PinnedNotes, 'PinnedNotes');

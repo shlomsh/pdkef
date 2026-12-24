@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 
 interface PageSizePt { width: number; height: number }
 
@@ -30,7 +31,7 @@ export default function usePageSizesPt(pdfDocument: PDFDocumentProxy | null, num
           sizes.push({ width, height });
         } catch (error) {
           if (!current) return;
-          if (!reported) reportError('redact', error, 'read_page_sizes');
+          if (!reported) reportError('redact', documentFailed('RedactReadPageSize', error, { bytes: 'unknown', pages: numPages, page: pageNum }), 'read_page_sizes');
           reported = true;
           // Without a size the page holds the first page's place, a blur box draws its plain fraction, a stroke assumes
           // a Letter page, and the arrow keys leave a box where it is; the export is unaffected.

@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { DRIVE_SAVE_CHANNEL, driveSaveKey, type DriveSaveCancel, type DriveSavePayload } from '#lib/handoff/driveSaveLink.ts';
 import { parkHandoff } from '#lib/handoff/sendHandoff.ts';
 import { downloadableBlob } from '#lib/output/downloadableBlob.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { WorkError } from '#lib/telemetry/diagnosedError.ts';
+import { workFailed } from '#lib/telemetry/failed.ts';
 import { saveToDrive, type DriveUploadError } from './drive/driveUpload.ts';
 import { forgetSaved, savedToken, toGoogle } from './drive/driveSignIn.ts';
 import styles from './DriveOpen.module.css';
@@ -13,6 +16,13 @@ const TAKE_EVERY_MS = 250;
 // The tool builds its file after this tab opens, so the wait covers a slow build: 2 minutes.
 const TAKE_TRIES = 480;
 const CLOSE_AFTER_MS = 900;
+
+/** The tool's tab never parked the file, or it aged out before sign-in finished. */
+class DriveSaveFileNeverArrived extends WorkError {
+  constructor() {
+    super('DriveSaveFileNeverArrived', 'the file to save to Drive never arrived', { op: 'read', bytes: 'unknown', waited_ms: TAKE_TRIES * TAKE_EVERY_MS });
+  }
+}
 
 type Phase =
   | { name: 'waiting' }
@@ -93,8 +103,10 @@ export default function DriveSave({ id, failed }: { id: string; failed: boolean 
       try {
         await parkHandoff(driveSaveKey(id), data);
         return toGoogle('none', location.search);
-      } catch {
-        // expected: the device would not keep the file; the failure below offers it as a download
+      } catch (err) {
+        // The device would not keep the file; the failure below offers it as a download.
+        const bytes = data.files.reduce((sum, file) => sum + file.fileBytes.byteLength, 0);
+        reportError('handoff', workFailed('DriveSaveReparkFile', err, { op: 'write', bytes }), 'repark_drive_save');
       }
     }
     answer(id, 'failed');
@@ -121,15 +133,19 @@ export default function DriveSave({ id, failed }: { id: string; failed: boolean 
     if (!saved) return toGoogle('none', location.search);
     token.current = saved;
     void (async () => { // reason: a failure below ends on the 'expired' line, never on a page stuck saving
+      let takeFailed = false;
       try {
         payload.current = await takeRecord(id, () => cancelledRef.current);
-      } catch {
-        // expected: the store's chunk did not load; handled like a record that aged out
+      } catch (err) {
+        // The store's code did not load; the person sees the same line as for a record that aged out.
+        reportError('handoff', workFailed('DriveSaveTakeFile', err, { op: 'read', bytes: 'unknown' }), 'take_drive_save');
+        takeFailed = true;
         payload.current = null;
       }
       if (cancelledRef.current) return;
       if (!payload.current) {
         // Parked hand-offs age out (HANDOFF_MAX_AGE_MS), so a slow sign-in can arrive to nothing. The file is safe in the tool's tab.
+        if (!takeFailed) reportError('handoff', new DriveSaveFileNeverArrived(), 'take_drive_save');
         answer(id, 'failed');
         return setPhase({ name: 'expired' });
       }

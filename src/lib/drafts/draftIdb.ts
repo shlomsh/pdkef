@@ -1,5 +1,6 @@
 import { reportError } from '../telemetry/errorReport.ts';
-import { WorkError, type Facts } from '../telemetry/diagnosedError.ts';
+import { WorkError, type WorkFacts } from '../telemetry/diagnosedError.ts';
+import { known, workFailed } from '../telemetry/failed.ts';
 import { watchStep, withDeadline } from '../telemetry/watchdog.ts';
 
 /** Opening the on-device store ran out of time. @testSeam exported so a test can stand in for a hung open. */
@@ -7,14 +8,14 @@ export class DraftStoreOpenTimedOut extends WorkError {
   declare readonly limitMs: number;
 
   constructor({ limitMs, dbVersion }: { limitMs: number; dbVersion: number }) {
-    super('DraftStoreOpenTimedOut', 'opening the on-device store timed out', { db_version: dbVersion }, { limitMs });
+    super('DraftStoreOpenTimedOut', 'opening the on-device store timed out', { op: 'open', bytes: 'unknown', db_version: dbVersion }, { limitMs });
   }
 }
 
 /** Another connection holds the on-device store, so its open is waiting (reported once, the open may still succeed). */
 class DraftStoreOpenBlocked extends WorkError {
   constructor({ dbVersion, waitedMs, limitMs }: { dbVersion: number; waitedMs: number; limitMs: number }) {
-    super('DraftStoreOpenBlocked', 'indexedDB open is blocked by another connection', { db_version: dbVersion, waited_ms: waitedMs, limit_ms: limitMs });
+    super('DraftStoreOpenBlocked', 'indexedDB open is blocked by another connection', { op: 'open', bytes: 'unknown', db_version: dbVersion, waited_ms: waitedMs, limit_ms: limitMs });
   }
 }
 
@@ -23,32 +24,44 @@ class DraftStoreTransactionStalled extends WorkError {
   declare readonly limitMs: number;
 
   constructor({ limitMs, store, mode }: { limitMs: number; store: string; mode: string }) {
-    super('DraftStoreTransactionStalled', 'a transaction on the on-device store is slow', { store, mode }, { limitMs });
-  }
-}
-
-/** A transaction on the on-device store failed: the original is its `cause`, the facts say what was being stored (PDK-162). */
-class DraftStoreFailed extends WorkError {
-  constructor(cause: Error, facts: Facts) {
-    super('DraftStoreFailed', 'a transaction on the on-device store failed', { failed_with: cause.name, ...facts }, { cause });
+    super('DraftStoreTransactionStalled', 'a transaction on the on-device store is slow', { op: mode === 'readonly' ? 'read' : 'write', bytes: 'unknown', store, mode }, { limitMs });
   }
 }
 
 const ENVIRONMENT = new Set(['AbortError', 'InvalidStateError', 'NotAllowedError', 'SecurityError', 'UnknownError']);
 
-/** The error a failed transaction rejects with. A closing page or a closed, blocked or lost store stays quiet under its own name; a limit (memory, disk) never does. */
-function failure(error: unknown, facts: Facts): unknown {
-  return error instanceof Error && !ENVIRONMENT.has(error.name) ? new DraftStoreFailed(error, facts) : error;
+/** The error a failed transaction rejects with: `DraftStoreWriteStorageFull`, `DraftStoreReadNotCloneable`... The rest keeps its own name for `reportStoreError` to judge. */
+function failure(error: unknown, mode: IDBTransactionMode, seen: { writes: number; deletes: number; put_bytes: number }): unknown {
+  if (!(error instanceof Error) || ENVIRONMENT.has(error.name)) return error;
+  const op = mode === 'readonly' ? 'read' : seen.writes === 0 && seen.deletes > 0 ? 'remove' : 'write';
+  return workFailed(`DraftStore${op.charAt(0).toUpperCase()}${op.slice(1)}`, error, { op, bytes: known(seen.put_bytes), mode, ...seen });
 }
 
-// The catches below also cover opening the database, which fails in private or
-// locked-down windows (InvalidStateError, UnknownError). That is the
-// environment, not a defect, so those two names are not reported. A DraftStoreOpenTimedOut was already reported by
-// withDeadline under its own step (PDK-147), so it is not reported twice.
-export function reportStoreError(area: Parameters<typeof reportError>[0], error: unknown, step: string) {
+// A closing page and blocked storage (private or locked-down windows) throw InvalidStateError or UnknownError:
+// the environment, not a defect. "Blocked" is a store that never opened on this page.
+let closing = false;
+let opened = false;
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => { closing = true; });
+  window.addEventListener('pageshow', () => { closing = false; });
+}
+const unavailable = new Set<string>();
+
+/**
+ * Reports a failed use of the store as `job`. InvalidStateError and UnknownError are quiet only while the page closes
+ * or storage is blocked, and otherwise reported once per job and page. A DraftStoreOpenTimedOut was already reported by
+ * withDeadline under its own step (PDK-147), so it is not reported twice.
+ */
+export function reportStoreError(
+  area: Parameters<typeof reportError>[0], error: unknown, step: string, job: string, facts: Pick<WorkFacts, 'op' | 'bytes'>,
+) {
+  if (error instanceof DraftStoreOpenTimedOut) return;
   const name = (error as { name?: string } | null)?.name;
-  if (name === 'InvalidStateError' || name === 'UnknownError' || error instanceof DraftStoreOpenTimedOut) return;
-  reportError(area, error, step);
+  if (name === 'InvalidStateError' || name === 'UnknownError') {
+    if (closing || !opened || unavailable.has(job)) return;
+    unavailable.add(job);
+  }
+  reportError(area, workFailed(job, error, facts), step);
 }
 
 // This is intentionally a fixed schema with no upgrade path. Safari can leave
@@ -87,7 +100,7 @@ function openDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_NAME, { keyPath: 'tool' });
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => { opened = true; resolve(request.result); };
     request.onerror = () => reject(request.error);
     // Another tab holds the database: report once and keep waiting, the open can still succeed.
     request.onblocked = () => {
@@ -110,7 +123,7 @@ function openDb(): Promise<IDBDatabase> {
     if (error instanceof DraftStoreOpenTimedOut) {
       opening.then(
         (db) => db.close(),
-        (late: unknown) => reportStoreError('drafts', late, 'idb_open_late'),
+        (late: unknown) => reportStoreError('drafts', late, 'idb_open_late', 'DraftStoreOpen', { op: 'open', bytes: 'unknown' }),
       );
     }
     throw error;
@@ -215,7 +228,7 @@ export async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBOb
       tx.onabort = () => reject(tx.error);
     });
   } catch (error) {
-    throw failure(error, { mode, ...seen });
+    throw failure(error, mode, seen);
   } finally {
     allowed = Infinity;
     stall.done();

@@ -10,17 +10,24 @@ export function tintImageDataUrl(dataUrl, hexColor) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      ctx.globalCompositeOperation = 'source-in';
-      ctx.fillStyle = hexColor;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL('image/png'));
+      // A throw in here (no canvas context) would otherwise leave the promise unsettled.
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        ctx.globalCompositeOperation = 'source-in';
+        ctx.fillStyle = hexColor;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/png'));
+      } catch (error) {
+        // expected: not swallowed, the caller gets it and reports it
+        reject(error);
+      }
     };
-    img.onerror = reject;
+    // The browser hands an Event here; callers and reports need an Error that says what happened.
+    img.onerror = () => reject(Object.assign(new Error('the picture could not be decoded'), { name: 'EncodingError' }));
     img.src = dataUrl;
   });
 }
