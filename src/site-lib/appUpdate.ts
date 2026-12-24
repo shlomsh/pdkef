@@ -70,6 +70,7 @@ export const VISIBLE_CHECK_MIN_MS = 60 * 1000;
 export const CRITICAL_UPDATE = 'pdkef:critical-update';
 /** @testSeam */
 export const CRITICAL_CHECK = 'pdkef:critical-check';
+const CLAIM = 'pdkef:claim-late';
 
 /** 'waiting': another tab is working. 'blocked': another tab does not answer. */
 type LineState = 'waiting' | 'blocked';
@@ -185,6 +186,27 @@ interface AppUpdateDeps {
   caches?: { has(name: string): Promise<boolean>; open(name: string): Promise<any> };
 }
 
+function waitForRelease(): Promise<void> {
+  if (!isUpdateHeld()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const stop = onUpdateHoldChange((held) => {
+      if (held) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
+/**
+ * PDK-58: the activation claim passes over a page whose navigation was still
+ * waiting for its response, so an uncontrolled page says when it started and the
+ * worker decides. Not `performance.timeOrigin`: that can fall behind the worker's
+ * clock when the machine sleeps.
+ */
+function askForLateClaim(active: WorkerLike | undefined, deps: AppUpdateDeps): void {
+  active?.postMessage({ type: CLAIM, startedAt: deps.now() - performance.now() });
+}
+
 /**
  * MEM-24: report a worker install failure it recorded. Loaded on demand so
  * every page does not carry the reporter; nothing waits for it. Without Cache
@@ -207,6 +229,8 @@ export async function startAppUpdates(deps: AppUpdateDeps): Promise<void> {
   // Not a snapshot at load: a first visit is uncontrolled until the worker
   // claims it, and that tab must still reload on the update after that.
   let controlled = !!serviceWorker.controller;
+  // Active beside this page while it was uncontrolled: its claim, whoever asked, is no update (PDK-58).
+  let activeBesidePage: WorkerLike | undefined;
   const channel = deps.createChannel(CHANNEL_NAME);
 
   let state: LineState | 'hidden' = 'hidden';
@@ -289,21 +313,10 @@ export async function startAppUpdates(deps: AppUpdateDeps): Promise<void> {
     void forcing.then((reply) => port?.postMessage?.(reply)); // reason: runs on every page, so it must not pull in the reporter; a rejection reaches the uncaught handler where a page installs one
   }
 
-  function waitForRelease(): Promise<void> {
-    if (!isUpdateHeld()) return Promise.resolve();
-    return new Promise((resolve) => {
-      const stop = onUpdateHoldChange((held) => {
-        if (held) return;
-        stop();
-        resolve();
-      });
-    });
-  }
-
   serviceWorker.addEventListener('controllerchange', async () => {
     // The first claim (no controller -> controller) is a first install, not
     // an update: nothing in this tab is running against a deleted cache.
-    if (!controlled) {
+    if (!controlled || serviceWorker.controller === activeBesidePage) {
       controlled = !!serviceWorker.controller;
       return;
     }
@@ -336,12 +349,13 @@ export async function startAppUpdates(deps: AppUpdateDeps): Promise<void> {
   }
   if (!registered) return;
   const reg = registered;
-  // Uncontrolled beside a worker that predates this page (a hard reload): not
-  // a first visit, so the next claim is an update this tab must reload for.
-  // Not `reg.active` alone: a first visit's own worker can be active by now,
-  // and its claim must not reload the page under the person's first click
-  // (DEBT-45).
-  if (activeBeforeRegister) controlled = true;
+  // A worker predates this page: a claim by any other is an update. Not `reg.active` alone: a first visit's own worker
+  // can be active by now; it claims this page itself, and must not reload it under the first click (DEBT-45).
+  if (!serviceWorker.controller) activeBesidePage = reg.active || undefined;
+  if (activeBeforeRegister) {
+    controlled = true;
+    askForLateClaim(activeBesidePage, deps);
+  }
 
   // One question to the waiting worker; null when it does not answer in time.
   function ask(worker: WorkerLike, message: unknown, timeoutMs: number): Promise<StatusReply | null> {

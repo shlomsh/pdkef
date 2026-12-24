@@ -528,6 +528,7 @@ describe('a recent tile opens its file on a tool that restores no draft', () => 
     sessionStorage.clear();
     const onFiles = vi.fn();
     await act(async () => { render(<FilesHarness tool="pdf-to-image" onFiles={onFiles} />, container); });
+    await peeked();
     await drain();
     expect(onFiles).not.toHaveBeenCalled();
   });
@@ -547,6 +548,7 @@ describe('a recent tile opens its file on a tool that restores no draft', () => 
     history.replaceState(null, '', '/compress-image/');
     const onFiles = vi.fn();
     await act(async () => { render(<FilesHarness tool="compress" onFiles={onFiles} />, container); });
+    await peeked();
     await drain();
     expect(onFiles).not.toHaveBeenCalled();
   });
@@ -555,6 +557,7 @@ describe('a recent tile opens its file on a tool that restores no draft', () => 
     await tileFor(tool);
     const onFiles = vi.fn();
     await act(async () => { render(<FilesHarness tool={tool} onFiles={onFiles} />, container); });
+    await peeked();
     await drain();
     expect(onFiles).not.toHaveBeenCalled();
     expect(consumeRecentOpen(tool)).toBe(true);

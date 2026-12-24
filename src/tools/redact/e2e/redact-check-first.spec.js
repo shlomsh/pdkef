@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
+import { clearStorageKeepingRatingQuiet } from '../../../../e2e/support/rating.js';
 
 // PDK-179, PDK-204: the saved copy is checked before it leaves the page. What jsdom cannot show: that the browser
 // starts no download while the check holds the copy, that a hold or a repeat hangs on screen under the sticky toolbar
@@ -20,7 +21,7 @@ async function expectInViewport(page, locator, what) {
 
 /** Opens the file and draws a Blackout over "Dana Levi" on page 1 only; page 2 still names her. */
 async function coverFirstName(page, buffer) {
-  await page.addInitScript(() => localStorage.clear());
+  await clearStorageKeepingRatingQuiet(page);
   await page.goto('/redact');
   await waitForIsland(page);
   const chooser = page.waitForEvent('filechooser');

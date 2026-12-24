@@ -1,5 +1,6 @@
 // One tool-page opener for the e2e specs (ARCH-77).
 import { expect } from '@playwright/test';
+import { clearStorageKeepingRatingQuiet } from './rating.js';
 
 /**
  * Waits for the tool's own `client:load` island, not the rating board's, or on a page with no tool the first one (or in a scope such as
@@ -23,7 +24,7 @@ export async function waitForIsland(page) {
  */
 export async function openTool(page, route, { clearStorage = false, file, overlaySelector, toolbarName, expectToolbar = false } = {}) {
   if (clearStorage) {
-    await page.addInitScript(() => { try { localStorage.clear(); } catch { /* private mode */ } });
+    await clearStorageKeepingRatingQuiet(page);
   }
   await page.goto(route);
   await waitForIsland(page);

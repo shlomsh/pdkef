@@ -151,9 +151,9 @@ Astro.csp?.insertScriptHash(cspSha256(savedFilesHintScript));
   <Fragment slot="head">
     {/* Inline, because a bundled script is a deferred module and runs after the first paint. Its hash is taken from this same text, above. */}
     <script is:inline set:html={savedFilesHintScript} />
-    {/* The page streams: without this the first paint can come after the launcher and before the dock, with the launcher row too tall, and the picker then jumps up.
-        It names the last card's tooltip, not the dock: Chromium 156 stops holding the paint once the target's opening tag is parsed, and a dock parsed only that far is bare icons, 38px short. The tooltip comes after every label. */}
-    <link rel="expect" href="#home-dock-end" blocking="render" />
+    {/* The page streams: without this the first paint can come with half a first screen, which then moves as the rest lands: no dock (the launcher row too tall), a dock of bare icons, or a demo with no phone (its caption 150px off).
+        It names an empty element after the whole hero, not a part of it: Chromium 156 stops holding the paint once the target's opening tag is parsed. */}
+    <link rel="expect" href="#home-first-screen-end" blocking="render" />
     <SeoSchema name="PDkef" description={description} faq={home.faq} rating={rating} />
     {/* The hero demo's handwritten caption ('Caveat Demo', or 'Gveret Levin
         Demo' in Hebrew - see HeroDemo.module.css) sits above the fold only

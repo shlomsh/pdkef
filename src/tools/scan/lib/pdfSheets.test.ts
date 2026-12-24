@@ -33,7 +33,7 @@ function gapSheet(width: number, height: number): GrayImage {
   return { width, height, data };
 }
 const blank = (width: number, height: number): GrayImage => ({ width, height, data: new Uint8ClampedArray(width * height).fill(235) });
-const glyphSpread = () => photoOn(1040, 800, textRows(24, 3, 0.05, 0.46), textRows(24, 4, 0.54, 0.95), (data, w = 1040, h = 800) => { for (let y = 0; y < h; y += 1) data.fill(40, y * w + w / 2 - 2, y * w + w / 2 + 2); });
+const glyphSpread = () => photoOn(780, 600, textRows(24, 3, 0.05, 0.46), textRows(24, 4, 0.54, 0.95), (data, w = 780, h = 600) => { for (let y = 0; y < h; y += 1) data.fill(40, y * w + w / 2 - 2, y * w + w / 2 + 2); });
 const turnedBy = (sheet: GrayImage, turns: number): GrayImage => (turns === 0 ? sheet : turnedBy(quarter(sheet), turns - 1));
 
 interface Calls { gray: [number, number, number][]; jpeg: [number, number, number, SheetBorder][]; closed: boolean }
@@ -61,18 +61,18 @@ function reader(images: (turns: number) => GrayImage, { pages = 1, rtl = false a
 }
 /** Two pages of lines either side of a spine, every fourth line short and pushed to `side`. */
 function linedSpread(side: 'left' | 'right'): GrayImage {
-  const width = 1000;
-  const height = 700;
+  const width = 700;
+  const height = 490;
   const data = new Uint8ClampedArray(width * height).fill(255);
-  for (const [left, right] of [[60, 440], [560, 940]]) {
+  for (const [left, right] of [[42, 308], [392, 658]]) {
     for (let row = 0, y = 40; y < height - 40; row += 1, y += 14) {
       const short = row % 4 === 3;
-      const from = short && side === 'right' ? right - 150 : left;
-      const to = short && side === 'left' ? left + 150 : right;
+      const from = short && side === 'right' ? right - 105 : left;
+      const to = short && side === 'left' ? left + 105 : right;
       for (let dy = 0; dy < 7; dy += 1) data.fill(0, (y + dy) * width + from, (y + dy) * width + to);
     }
   }
-  for (let y = 0; y < height; y += 1) data.fill(0, y * width + 499, y * width + 502);
+  for (let y = 0; y < height; y += 1) data.fill(0, y * width + 349, y * width + 352);
   return { width, height, data };
 }
 
@@ -195,7 +195,7 @@ describe('pdfSheets', () => {
     const [whole] = await collect(pdfSheets(pdf, undefined, reader(() => blank(600, 800))));
     expect(whole.quads).toHaveLength(1);
     // A read that still asks for a turn after two is not trusted: the sheet is one page.
-    const [unsure] = await collect(pdfSheets(pdf, undefined, reader(() => quarter(photoOn(800, 1040, textRows(30, 2)), true))));
+    const [unsure] = await collect(pdfSheets(pdf, undefined, reader(() => quarter(photoOn(600, 780, textRows(30, 2)), true))));
     expect(unsure.quads).toEqual([FULL_QUAD]);
   });
 
@@ -235,7 +235,7 @@ describe('pdfSheets', () => {
 
   it('keeps a spread split when the read after the first turn says it is upside down', async () => {
     const upsideDown = ({ width, height, data }: GrayImage): GrayImage => ({ width, height, data: data.slice().reverse() });
-    const r = reader((turns) => [quarter(photoOn(800, 1040, textRows(4, 2)), true), upsideDown(glyphSpread()), glyphSpread(), glyphSpread()][turns]);
+    const r = reader((turns) => [quarter(photoOn(600, 780, textRows(4, 2)), true), upsideDown(glyphSpread()), glyphSpread(), glyphSpread()][turns]);
     const [sheet] = await collect(pdfSheets(pdf, undefined, r));
     expect(r.calls.gray.map((c) => c[2])).toEqual([0, 1, 3]);
     expect(sheet.quads).toHaveLength(2);
