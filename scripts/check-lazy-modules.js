@@ -191,6 +191,18 @@ export function signalsErrors(view) {
 }
 
 /**
+ * src/data/tools.js is the pages' copy (titles, how-to, FAQ), already in the HTML. The home islands once imported it
+ * for a tool's name and sent all of it again as script, 24 KB brotli. An island reads names from src/lib/app/toolIds.ts.
+ */
+export const PAGE_COPY_MARK = 'seoDescription';
+
+export function pageCopyErrors(view) {
+  return [...view.files]
+    .filter(([relative, text]) => relative.endsWith('.js') && text.includes(PAGE_COPY_MARK))
+    .map(([relative]) => `dist/${relative} carries the tool pages' copy (src/data/tools.js). A client module imports it: read names and links from src/lib/app/toolIds.ts instead.`);
+}
+
+/**
  * PDK-37: /drive/ once downloaded all of the tools' shared file (78 KB brotli) for two small modules it shares with
  * them, which astro.config.mjs now puts in `ui` (UI_DRIVE_SHARED). test:weight lists /drive/, but its limit is far
  * too loose to notice, so this is its guard. The same holds for the editors' code and any one tool's.
@@ -278,6 +290,7 @@ export function main(argv = [], io = {}) {
 
   errors.push(...homeBundleErrors(view));
   errors.push(...signalsErrors(view));
+  errors.push(...pageCopyErrors(view));
   errors.push(...driveBundleErrors(view));
 
   for (const page of PAGES) {

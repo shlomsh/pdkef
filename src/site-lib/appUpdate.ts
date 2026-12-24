@@ -70,7 +70,7 @@ export const VISIBLE_CHECK_MIN_MS = 60 * 1000;
 export const CRITICAL_UPDATE = 'pdkef:critical-update';
 /** @testSeam */
 export const CRITICAL_CHECK = 'pdkef:critical-check';
-const CLAIM = 'pdkef:claim';
+const CLAIM = 'pdkef:claim-late';
 
 /** 'waiting': another tab is working. 'blocked': another tab does not answer. */
 type LineState = 'waiting' | 'blocked';
@@ -182,8 +182,6 @@ interface AppUpdateDeps {
    */
   ready?: Promise<void>;
   createMessageChannel?: () => MessageChannelLike;
-  /** How this page was navigated to; default: its own navigation entry. */
-  navigationType?: string;
   /** Cache Storage for MEM-24's install report; default: the page's own, absent on insecure origins. */
   caches?: { has(name: string): Promise<boolean>; open(name: string): Promise<any> };
 }
@@ -201,13 +199,12 @@ function waitForRelease(): Promise<void> {
 
 /**
  * PDK-58: the activation claim passes over a page whose navigation was still
- * waiting for its response, so an uncontrolled page asks. Not after a reload: a
- * hard reload leaves the page uncontrolled on purpose.
+ * waiting for its response, so an uncontrolled page says when it started and the
+ * worker decides. Not `performance.timeOrigin`: that can fall behind the worker's
+ * clock when the machine sleeps.
  */
-function askForLateClaim(active: WorkerLike | null, deps: AppUpdateDeps): void {
-  const type = deps.navigationType
-    ?? (globalThis.performance?.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
-  if (type !== 'reload') active?.postMessage({ type: CLAIM });
+function askForLateClaim(active: WorkerLike | undefined, deps: AppUpdateDeps): void {
+  active?.postMessage({ type: CLAIM, startedAt: deps.now() - performance.now() });
 }
 
 /**
@@ -233,7 +230,7 @@ export async function startAppUpdates(deps: AppUpdateDeps): Promise<void> {
   // claims it, and that tab must still reload on the update after that.
   let controlled = !!serviceWorker.controller;
   // Active beside this page while it was uncontrolled: its claim, whoever asked, is no update (PDK-58).
-  let activeBesidePage: WorkerLike | null = null;
+  let activeBesidePage: WorkerLike | undefined;
   const channel = deps.createChannel(CHANNEL_NAME);
 
   let state: LineState | 'hidden' = 'hidden';
@@ -319,7 +316,7 @@ export async function startAppUpdates(deps: AppUpdateDeps): Promise<void> {
   serviceWorker.addEventListener('controllerchange', async () => {
     // The first claim (no controller -> controller) is a first install, not
     // an update: nothing in this tab is running against a deleted cache.
-    if (!controlled || (activeBesidePage && serviceWorker.controller === activeBesidePage)) {
+    if (!controlled || serviceWorker.controller === activeBesidePage) {
       controlled = !!serviceWorker.controller;
       return;
     }
@@ -352,13 +349,13 @@ export async function startAppUpdates(deps: AppUpdateDeps): Promise<void> {
   }
   if (!registered) return;
   const reg = registered;
-  // A worker predates this page: not a first visit, so a claim by any other worker is an update.
-  // Not `reg.active` alone: a first visit's own worker can be active by now, and its claim must
-  // not reload the page under the person's first click (DEBT-45).
-  if (activeBeforeRegister) controlled = true;
-  if (!serviceWorker.controller) activeBesidePage = reg.active ?? null;
-  // Not a first visit's own worker: its activation claims this page.
-  if (activeBeforeRegister) askForLateClaim(activeBesidePage, deps);
+  // A worker predates this page: a claim by any other is an update. Not `reg.active` alone: a first visit's own worker
+  // can be active by now; it claims this page itself, and must not reload it under the first click (DEBT-45).
+  if (!serviceWorker.controller) activeBesidePage = reg.active || undefined;
+  if (activeBeforeRegister) {
+    controlled = true;
+    askForLateClaim(activeBesidePage, deps);
+  }
 
   // One question to the waiting worker; null when it does not answer in time.
   function ask(worker: WorkerLike, message: unknown, timeoutMs: number): Promise<StatusReply | null> {
