@@ -5,21 +5,30 @@
 
 /**
  * Puts the page's timers under the test's control. Time still passes by itself. Call before `goto`.
- * On such a page `performance.getEntriesByType` lists nothing; use a buffered `PerformanceObserver`.
+ * On such a page `performance.getEntriesByType` lists nothing, so use a buffered `PerformanceObserver`; and
+ * `requestAnimationFrame` is a timer of the owned clock, so a sampler uses `window.__realFrame`.
  * @param {import('@playwright/test').Page} page
  */
 export async function ownAppTime(page) {
+  // Saved before the clock replaces it: the order of these two lines matters.
+  await page.addInitScript(() => { window.__realFrame = window.requestAnimationFrame.bind(window); });
   await page.clock.install();
 }
 
 /**
- * Lets `ms` of the page's time pass at once: every timer due in it has fired when this resolves, and the
- * page has drawn what they changed. Needs `ownAppTime`.
+ * Lets `ms` of the page's time pass quickly: every timer due in it has fired when this resolves, and the page
+ * has drawn what they changed. It passes in steps with a real frame after each, so a read or a render that one
+ * timer starts can set the next. Work slower than that (a file being read) needs its own signal first.
+ * Needs `ownAppTime`.
  * @param {import('@playwright/test').Page} page
  * @param {number} ms
  */
 export async function passAppTime(page, ms) {
-  await page.clock.runFor(ms);
+  const step = Math.max(100, Math.ceil(ms / 15));
+  for (let left = ms; left > 0; left -= step) {
+    await page.clock.runFor(Math.min(step, left));
+    await page.evaluate(() => new Promise((done) => { window.__realFrame(done); }));
+  }
   await drawn(page);
 }
 
@@ -35,6 +44,7 @@ export async function drawn(page) {
       && Number.isFinite(animation.effect?.getComputedTiming().endTime)
     ));
     await Promise.all(finite.map((animation) => animation.finished.catch(() => {})));
-    await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+    const frame = window.__realFrame ?? requestAnimationFrame;
+    await new Promise((done) => { frame(() => frame(done)); });
   });
 }

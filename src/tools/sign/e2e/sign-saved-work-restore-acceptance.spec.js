@@ -123,9 +123,9 @@ async function installRestoreTrace(page) {
     let frames = 0;
     const sample = () => {
       capture();
-      if (frames++ < 240) requestAnimationFrame(sample);
+      if (frames++ < 240) window.__realFrame(sample);
     };
-    requestAnimationFrame(sample);
+    window.__realFrame(sample);
     try {
       new PerformanceObserver((entries) => {
         for (const entry of entries.getEntries()) {

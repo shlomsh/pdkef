@@ -42,20 +42,42 @@ test.beforeEach(async ({ browser }) => {
 });
 test.afterEach(async () => { server.releaseHolds(); await context?.close(); });
 
-// The page sets its update line from the waiting worker's status reply, in the same task, so
-// after that reply a hidden line is the page's decision and not one it has yet to make.
+// The page sets its update line from the waiting worker's status reply, in the same task, so once its
+// latest question is answered a hidden line is the page's decision and not one it has yet to make.
 function recordLineAnswer() {
-  const Real = window.MessageChannel;
-  window.__pdkefLineAnswer = new Promise((resolve) => {
-    window.MessageChannel = class extends Real {
-      constructor() {
-        super();
-        this.port1.addEventListener('message', (event) => { if ('ready' in (event.data ?? {})) resolve(event.data); });
-      }
-    };
-  });
+  const answers = new WeakMap();
+  const RealChannel = window.MessageChannel;
+  window.MessageChannel = class extends RealChannel {
+    constructor() {
+      super();
+      answers.set(this.port2, new Promise((resolve) => {
+        this.port1.addEventListener('message', (event) => resolve(event.data), { once: true });
+      }));
+    }
+  };
+  let asked;
+  let latest = new Promise((resolve) => { asked = resolve; });
+  const post = ServiceWorker.prototype.postMessage;
+  ServiceWorker.prototype.postMessage = function postMessage(message, transfer) {
+    if (message?.type === 'pdkef:update-status') {
+      latest = answers.get(transfer[0]);
+      asked(latest);
+    }
+    return post.call(this, message, transfer);
+  };
+  window.__pdkefLineAnswer = async () => {
+    let question;
+    let answer;
+    do {
+      question = latest;
+      answer = await question;
+    } while (question !== latest);
+    return answer;
+  };
 }
-const lineAnswer = (page) => page.evaluate(() => window.__pdkefLineAnswer);
+const lineAnswer = (page) => page.evaluate(() => window.__pdkefLineAnswer());
+// Runs the forced takeover to its end in every worker; only a waiting one does anything.
+const forcedTakeoverDone = () => Promise.all(context.serviceWorkers().map((worker) => worker.evaluate(() => tryForcedTakeover())));
 const newerWorker = (page) => page.evaluate(async () => {
   const { installing, waiting } = await navigator.serviceWorker.getRegistration();
   return { installing: installing?.state ?? null, waiting: waiting?.state ?? null };
@@ -479,10 +501,12 @@ test('offline, a critical build does nothing and shows nothing until back online
   await context.setOffline(true);
   await checkForUpdate(other).catch(() => {});
   // The new worker's fetches usually get past the offline switch and it installs; sometimes they
-  // do not and it is dropped. Installed, its readiness check is what must refuse.
+  // do not and it is dropped. Installed, its readiness check is what must refuse, in the answer it gives
+  // the tabs and in the takeover it tries by itself.
   await expect.poll(async () => (await newerWorker(other)).installing, { timeout: 20_000 }).toBeNull();
   const answers = (await newerWorker(other)).waiting ? await Promise.all([busy, other].map(lineAnswer)) : [];
   expect(answers.filter((answer) => answer.ready)).toEqual([]);
+  if (answers.length) await forcedTakeoverDone();
   expect(seen.size).toBe(0);
   for (const tab of [busy, other]) await expect(line(tab)).toBeHidden();
   expect(navigations.map((n) => n.count)).toEqual([0, 0]);

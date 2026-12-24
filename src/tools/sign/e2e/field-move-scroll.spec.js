@@ -132,14 +132,15 @@ async function scrollAtRest(page, selector) {
       : Math.max(window.scrollY, document.scrollingElement.scrollTop));
     let last = at();
     let still = 0;
+    const nextFrame = window.__realFrame ?? requestAnimationFrame;
     const frame = () => {
       const now = at();
       still = now === last ? still + 1 : 0;
       last = now;
       if (still >= 30) resolve();
-      else requestAnimationFrame(frame);
+      else nextFrame(frame);
     };
-    requestAnimationFrame(frame);
+    nextFrame(frame);
   }), selector);
 }
 
@@ -164,7 +165,9 @@ async function traceScroll(page, press) {
   }, SAMPLE_MS);
 
   await press();
-  // The app can scroll again from a timer (it waits for a keyboard to settle), so its timers pass first.
+  await scrollAtRest(page);
+  // The app can scroll again from a timer (it waits for a keyboard to settle). That must show as a second move,
+  // so the first one ends before the timers run.
   await passAppTime(page, 1_200);
   await scrollAtRest(page);
 

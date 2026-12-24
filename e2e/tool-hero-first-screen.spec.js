@@ -345,8 +345,8 @@ test.describe('Merge restore', () => {
         }
       };
       new MutationObserver(sample).observe(document, { childList: true, subtree: true, attributes: true });
-      const loop = () => { sample(); requestAnimationFrame(loop); };
-      requestAnimationFrame(loop);
+      const loop = () => { sample(); window.__realFrame(loop); };
+      window.__realFrame(loop);
     });
     await restored.goto('/merge/');
     await expect(restored.locator('ul[class*="grid"] > li[data-key]').first()).toBeVisible({ timeout: 15_000 });
@@ -386,8 +386,8 @@ const SAMPLE_HERO = () => {
     }
   };
   new MutationObserver(sample).observe(document, { childList: true, subtree: true, attributes: true });
-  const loop = () => { sample(); requestAnimationFrame(loop); };
-  requestAnimationFrame(loop);
+  const loop = () => { sample(); window.__realFrame(loop); };
+  window.__realFrame(loop);
 };
 
 test.describe('hand-off arrival', () => {

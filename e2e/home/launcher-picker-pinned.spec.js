@@ -81,8 +81,8 @@ const beforeDock = (html) => html.search(/<nav\b[^>]*class="home-dock"/);
 const beforeDockLabels = (html) => html.indexOf('<div class="app-label"', beforeDock(html));
 const beforeDemoPhone = (html) => html.search(/<div class="_phone_/);
 
-// Everything that can still reflow the first screen is over: islands hydrated, recent thumbnails
-// decoded, fonts loaded, animations finished, two frames drawn. Only then are the final rects read.
+// What reflows the first screen is over: islands hydrated, recent thumbnails decoded, fonts loaded,
+// animations finished, two frames drawn. The page has no timer that moves it. Then the final rects are read.
 async function settleLayout(page) {
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
   await page.evaluate(() => Promise.all([...document.querySelectorAll('#home-files img')].map((img) => img.decode().catch(() => {}))));

@@ -83,9 +83,9 @@ async function installRestoreTrace(page) {
     let frames = 0;
     const sample = () => {
       capture();
-      if (frames++ < 720) requestAnimationFrame(sample);
+      if (frames++ < 720) window.__realFrame(sample);
     };
-    requestAnimationFrame(sample);
+    window.__realFrame(sample);
     try {
       new PerformanceObserver((entries) => {
         for (const entry of entries.getEntries()) if (!entry.hadRecentInput) cls += entry.value;
@@ -150,6 +150,9 @@ async function restoreAndExpectNoChurn(restored, restoreCase, saved) {
   // restored model. Neither the normal debounce nor pagehide/visibility
   // flush may turn a restore into a new revision.
   await expect(restored.locator('[data-merge-workspace-ready]')).toBeAttached();
+  await expect.poll(() => restored.evaluate(() => [...document.querySelectorAll('ul[class*="grid"] > li[data-key]')]
+    .filter((card) => { const { top, bottom } = card.getBoundingClientRect(); return bottom > 0 && top < window.innerHeight; })
+    .every((card) => card.querySelector('[data-thumb-box] img[data-ready]'))), { message: 'pages on screen drawn', timeout: 15_000 }).toBe(true);
   // Past the 700ms debounce, in the page's own time.
   await passAppTime(restored, 1_500);
   await restored.evaluate(() => {
