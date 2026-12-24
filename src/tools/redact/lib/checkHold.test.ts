@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cameOutWrong, deleteRepeats, fixPlan, holdLines, holdReasons, letGoIds, markOwners, pointAtLines, undecided } from './checkHold.ts';
+import { cameOutWrong, deleteRepeats, fixPlan, holdLines, holdReasons, letGoIds, markOwners, pointAtLines, undecided, copyCameOutWrong } from './checkHold.ts';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { PageGlyph } from './pageGlyphs.ts';
 import { buildPageText } from './find/pageText.ts';
@@ -61,6 +61,17 @@ describe('undecided, once the places were counted (PDK-186)', () => {
     const inSight: Finding[] = [{ kind: 'visible-in-picture', pageIndex: 0 }, { kind: 'in-text', pageIndex: 3 }];
     const left = undecided(outcome([['Haifa', [bookmarked, unseen, ...inSight, undeleted]]]), []);
     expect(left.results.map(({ term: { label }, findings }) => [label, findings])).toEqual([['Haifa', [bookmarked, unseen, undeleted]]]);
+  });
+});
+
+describe('copyCameOutWrong', () => {
+  const found = (finding: Finding) => outcome([['Haifa', [finding]]]);
+
+  // A Delete that did not come out leaves the words the person took out: a warning, never the small question.
+  it('is true for a deletion that did not come out, and false for a word left somewhere', () => {
+    expect(copyCameOutWrong(found({ kind: 'in-text', pageIndex: 2, holds: 'undeleted' }), 0)).toBe(true);
+    expect(copyCameOutWrong(found({ kind: 'in-text', pageIndex: 2 }), 0)).toBe(false);
+    expect(copyCameOutWrong(outcome([], { unsolidPages: [1] }), 0)).toBe(true);
   });
 });
 

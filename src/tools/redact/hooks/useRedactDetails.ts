@@ -7,7 +7,7 @@ import { removedMessage } from '../lib/check/checkCopy.ts';
 import { deletedTerms } from '../lib/check/deletedTerms.ts';
 import type { SavedPlace } from '../lib/check/types.ts';
 import type { CheckGate, ExportResult } from '../lib/checkGate.ts';
-import { cameOutWrong, holdReasons, type Uncounted } from '../lib/checkHold.ts';
+import { copyCameOutWrong, type Uncounted } from '../lib/checkHold.ts';
 import { planFix } from '../lib/planFix.ts';
 import type { UseDeleteToolResult } from './useDeleteTool.ts';
 import { describeDetails } from '../lib/details/describeDetails.ts';
@@ -125,7 +125,7 @@ export default function useRedactDetails({ state, dispatch, setAnnouncement, fil
     return {
       action: state.save.action, outcome: check.outcome, survived: savedCheck.detailsSurvived,
       /** The copy itself came out wrong: a warning (RedactHold), where words left somewhere are a question (useSaveAsk). */
-      wrong: cameOutWrong(holdReasons(check.outcome, survived)),
+      wrong: copyCameOutWrong(check.outcome, survived),
       fix: { counts: { places: places.length, covers: matches.length, pieces: pieces.length }, otherGaps, pointAt },
     };
   };
