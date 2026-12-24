@@ -6,6 +6,7 @@ import { loadPdfWithPages } from '#lib/pdf/loadPdfPages.ts';
 import { throwIfAborted } from '#lib/output/abort.js';
 import { addImagePage, hasImageSignature } from '#lib/images/imagePage.js';
 import { hasPdfHeader } from '#lib/pdf/pdfHeader.ts';
+import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
 import { deriveFileKind, mimeTypeOf } from '#lib/handoff/fileKind.js';
 import { goneCauseOf } from './sourceFileGone.ts';
 import { readSourceBytes } from './sourceBytes.ts';
@@ -67,7 +68,8 @@ export class MergeFileError extends Error {
 // back here are only ever the metadata pdf-lib can see without the
 // password - which is all the merge UI needs to show a file card and route
 // the user to "this file is password protected", not to actually copy its
-// pages.
+// pages. A file that keeps its page list inside an encrypted object stream
+// (PDF 1.5 and later) does not even give a count: it is encrypted, with none.
 // The read here is the one read of the file (sourceBytes.ts): the merge and the autosave reuse it.
 export async function inspectPdf(file, fileIndex = 0) {
   let bytes;
@@ -104,6 +106,7 @@ export async function inspectPdf(file, fileIndex = 0) {
     doc = await loadSourceDoc(PDFDocument, file, bytes);
     pageCount = doc.getPageCount();
   } catch (cause) {
+    if (isEncryptedPdfError(cause)) return { pageCount: null, encrypted: true, creationDate: null };
     throw new MergeFileError(`Could not parse PDF at index ${fileIndex}`, {
       fileIndex,
       reason: 'unreadable',
@@ -227,7 +230,7 @@ export async function mergePdfs(files, options = {}, onProgress, signal) {
     } catch (cause) {
       throw new MergeFileError(`Could not read file at index ${fileIndex}`, {
         fileIndex,
-        reason: 'unreadable',
+        reason: isEncryptedPdfError(cause) ? 'encrypted' : 'unreadable',
         cause,
       });
     }

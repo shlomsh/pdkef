@@ -256,6 +256,14 @@ describe('mergePdfs library integration with real fixtures', () => {
       expect(info.pageCount).toBe(1);
     });
 
+    // PDK-242: with its page list inside an encrypted object stream, not even the page count can be read without the
+    // password, and Merge called the file damaged.
+    it.each(['needs-password-object-streams.pdf', 'owner-only-object-streams.pdf'])('%s is password protected, not damaged', async (name) => {
+      const file = getFixtureFile(`encrypted/${name}`);
+      await expect(inspectPdf(file, 0)).resolves.toEqual({ pageCount: null, encrypted: true, creationDate: null });
+      await expect(mergePdfs([getFixtureFile('num-1.pdf'), file])).rejects.toMatchObject({ name: 'MergeFileError', reason: 'encrypted', fileIndex: 1 });
+    });
+
     it('inspectPdf opens a file whose /CreationDate is empty or malformed, with no date', async () => {
       // A real Clalit form carries `/CreationDate ()`; pdf-lib's getCreationDate throws on it.
       for (const value of ['', 'not a date']) {

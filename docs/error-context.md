@@ -136,6 +136,9 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   `in_view_pages` as bands, `width_css`, `sized`, `dpr` and `limit_mb`. `sized: false` (`width_css: 0`) means the page was never
   measured, a hang in our code; pages done with some still waiting point at a slow device. Whether the file was restored
   is not carried: the `tool_file_accepted` event's `source` has it.
+- Since PDK-242 a PDF whose page list cannot be rebuilt (`PdfPageListLost`) says what the file looks like: its `shape` and `roots`,
+  whether it ends (`eof: false` is a download cut short), how many object streams pdf-lib could not read
+  (`unread_object_streams`: the file may well open in pdf.js) and whether it `mentions_encrypt`.
 - A full disk is reported like running out of memory. A closing page and a closed, blocked or lost store
   (`InvalidStateError`, `UnknownError` and the like) still send nothing.
 - Low memory and low storage appear only as `mem_low` and `disk_low` steps, in every tool since PDK-168.

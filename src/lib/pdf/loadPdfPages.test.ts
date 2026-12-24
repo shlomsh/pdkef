@@ -5,6 +5,7 @@ vi.mock('../telemetry/maintenanceTelemetry', { spy: true });
 
 import { reportMaintenanceEvent } from '../telemetry/maintenanceTelemetry';
 import { loadPdfWithPages } from './loadPdfPages';
+import { PdfPageListLost } from './pdfErrors';
 import {
   healthy,
   noPagesKey,
@@ -54,9 +55,29 @@ describe('loadPdfWithPages', () => {
     expect(sent()).toEqual([{ name: 'pdf_page_tree', properties: { outcome: 'repaired', shape, roots: 'one' } }]);
   });
 
-  it('rethrows the original error and reports roots none when nothing survives', async () => {
-    await expect(loadPdfWithPages(new Uint8Array(noRoot()))).rejects.toThrow(lib.UnexpectedObjectTypeError);
+  it('says what the file looks like, over the original error, and reports roots none when nothing survives', async () => {
+    const error = await loadPdfWithPages(new Uint8Array(noRoot())).catch((e: unknown) => e) as PdfPageListLost;
+    expect(error).toBeInstanceOf(PdfPageListLost);
+    expect(error.cause).toBeInstanceOf(lib.UnexpectedObjectTypeError);
+    expect(error.facts).toMatchObject({ shape: 'pages_ref_missing', roots: 'none', unread_object_streams: 0, mentions_encrypt: false, bytes: 'under_1mb', xref: 'table', eof: true });
     expect(sent()).toEqual([{ name: 'pdf_page_tree', properties: { outcome: 'failed', shape: 'pages_ref_missing', roots: 'none' } }]);
+  });
+
+  // The two causes the 2026-12-24 report could not tell apart: a download cut short, and an object stream pdf-lib cannot read.
+  it('tells a file cut short from one with an object stream that did not parse', async () => {
+    const whole = new TextDecoder('latin1').decode(noRoot());
+    const bytes = (text: string) => Uint8Array.from(text, (c) => c.charCodeAt(0));
+    const facts = async (text: string) => (await loadPdfWithPages(bytes(text)).catch((e: unknown) => e) as PdfPageListLost).facts;
+    expect(await facts(whole.slice(0, whole.indexOf('xref')))).toMatchObject({ eof: false, xref: 'none', unread_object_streams: 0 });
+    const badStream = '9 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Length 9 >>\nstream\n2 0 << /A\nendstream\nendobj\n';
+    expect(await facts(whole.replace('xref\n', `${badStream}xref\n`))).toMatchObject({ eof: true, unread_object_streams: 1 });
+  });
+
+  it('gives the same facts for a file whose catalog is gone, without a page-tree event', async () => {
+    const bytes = new TextEncoder().encode('%PDF-1.5\n3 0 obj\n<< /Type /Page >>\nendobj\n');
+    const error = await loadPdfWithPages(bytes).catch((e: unknown) => e);
+    expect(error).toMatchObject({ name: 'PdfPageListLost', facts: { shape: 'no_catalog', roots: 'none', eof: false } });
+    expect(sent()).toEqual([]);
   });
 
   it('does not repair two parentless roots', async () => {
@@ -64,12 +85,12 @@ describe('loadPdfWithPages', () => {
     expect(sent()).toEqual([{ name: 'pdf_page_tree', properties: { outcome: 'failed', shape: 'pages_ref_missing', roots: 'several' } }]);
   });
 
-  it('rethrows an encrypted document without an event', async () => {
+  it('names an encrypted document whose page list cannot be read as encrypted, without an event', async () => {
     // Live control: the file really opens as encrypted, with its page list lost.
     const control = await lib.PDFDocument.load(encryptedNoPages(), { ignoreEncryption: true });
     expect(control.isEncrypted).toBe(true);
     expect(() => control.getPageCount()).toThrow();
-    await expect(loadPdfWithPages(encryptedNoPages())).rejects.toThrow();
+    await expect(loadPdfWithPages(encryptedNoPages())).rejects.toMatchObject({ name: 'EncryptedPDFError' });
     expect(sent()).toEqual([]);
   });
 });

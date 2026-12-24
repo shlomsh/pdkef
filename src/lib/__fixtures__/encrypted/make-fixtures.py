@@ -19,3 +19,18 @@ writer.write("owner-only.pdf")
 
 data = open("needs-password.pdf", "rb").read()
 open("truncated.pdf", "wb").write(data[: len(data) // 2])
+
+# The compact form most programs write today (PDF 1.5 object streams): the page list sits inside a stream, so once
+# the file is encrypted nobody can read even the page count without the password (PDK-242). pypdf writes no object
+# streams, so these two need pikepdf (10.x):
+#   needs-password-object-streams.pdf  AES-256, user password "u"
+#   owner-only-object-streams.pdf      AES-256, empty user password, owner password set
+import pikepdf
+
+for name, user in (("needs-password", "u"), ("owner-only", "")):
+    with pikepdf.open("plain.pdf") as pdf:
+        pdf.save(
+            f"{name}-object-streams.pdf",
+            encryption=pikepdf.Encryption(user=user, owner="owner", R=6),
+            object_stream_mode=pikepdf.ObjectStreamMode.generate,
+        )
