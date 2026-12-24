@@ -20,7 +20,7 @@ interface PicturesOnlyNoticeProps {
  * as choosing another file. The tool passes its own words.
  */
 export default function PicturesOnlyNotice({ open, titleId, title, body, continueLabel, chooseLabel, onContinue }: PicturesOnlyNoticeProps) {
-  const { requestReplace } = useToolShell();
+  const { requestReplace, messages } = useToolShell();
   return (
     <ConfirmDialog
       open={open}
@@ -28,6 +28,7 @@ export default function PicturesOnlyNotice({ open, titleId, title, body, continu
       title={title}
       confirmLabel={continueLabel}
       cancelLabel={chooseLabel}
+      closeLabel={messages?.closeDialog}
       tone="neutral"
       onConfirm={onContinue}
       onCancel={requestReplace}

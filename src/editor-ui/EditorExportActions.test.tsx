@@ -318,4 +318,43 @@ describe('EditorExportActions parity contract', () => {
     expect(row.getAttribute('lang')).toBe('he');
     expect([...container.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['הורדה', 'שיתוף']);
   });
+
+  const mountToolbar = (props: Partial<EditorExportActionsProps>) => {
+    if (!container.isConnected) document.body.appendChild(container);
+    act(() => {
+      render(
+        <EditorExportActions variant="toolbar" canShare={false} shareReady={false} disabled={false} downloadTitle="Download the PDF."
+          onDownload={() => {}} onPrepareShare={() => {}} onShare={() => {}} {...props} />,
+        container,
+      );
+    });
+    return required(container.querySelector('button'), 'button');
+  };
+
+  it('toolbar: a badge sits inside Download, before its label, and says what it means', () => {
+    container = document.createElement('div');
+    const button = mountToolbar({ badge: '3 left', badgeDescription: '3 other places have the same words' });
+    const badge = required(button.querySelector('[data-export-badge]'), 'badge');
+    expect(badge).toBe(button.firstElementChild);
+    expect(button.lastElementChild?.textContent).toBe('Download');
+    expect(badge.textContent).toBe('3 left');
+    expect(badge.getAttribute('aria-hidden')).toBe('true');
+    expect(badge.classList.contains(styles.badge!)).toBe(true);
+    expect(button.classList.contains(styles['has-badge']!)).toBe(true);
+    expect(button.getAttribute('aria-description')).toBe('3 other places have the same words');
+    expect(button.getAttribute('title')).toBe('Download the PDF. 3 other places have the same words');
+    expect(mountToolbar({ badge: '1 left', badgeDescription: 'One more', downloadTitle: 'Download' }).getAttribute('title')).toBe('Download. One more');
+  });
+
+  it('toolbar: no badge leaves the markup as it was, and a saved or disabled Download shows none', () => {
+    container = document.createElement('div');
+    const badged = { badge: '3 left', badgeDescription: '3 other places' };
+    const plain = mountToolbar({}).outerHTML;
+    expect(plain).not.toContain('data-export-badge');
+    expect(plain).not.toContain('aria-description');
+    for (const state of [{ confirmed: true }, { disabled: true }]) {
+      const without = mountToolbar(state).outerHTML;
+      expect(mountToolbar({ ...state, ...badged }).outerHTML).toBe(without);
+    }
+  });
 });

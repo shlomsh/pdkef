@@ -395,6 +395,8 @@ interface ValidatedDraftRecord<TElement extends HistoryElement = DraftElement> {
     carried?: Partial<DocumentStyle>;
     /** RED-59: Redact's edits to the file's details, by detail id. */
     details?: DetailEdits;
+    /** PDK-186: places Redact's person skipped, by place id. */
+    skipped?: string[];
     /** SIGN-43: clockwise quarter turns by page index; Sign only. */
     pageTurns?: PageTurns;
   };
@@ -411,6 +413,11 @@ function validatePageTurns(value: unknown): PageTurns {
     }
   }
   return turns;
+}
+
+/** PDK-186: only the strings are place ids; anything but an array is `[]`. */
+function validateSkipped(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
 }
 
 /** RED-59: a detail edit is a delete or an alter with a string value. */
@@ -498,7 +505,7 @@ export function validateDraftRecord<TElement extends HistoryElement = DraftEleme
     fileBytes: record.fileBytes,
     elements: valid,
     extra: isRecord(record.extra)
-      ? { actionHistory: safeHistory, carried, details, pageTurns: validatePageTurns(record.extra.pageTurns) }
+      ? { actionHistory: safeHistory, carried, details, skipped: validateSkipped(record.extra.skipped), pageTurns: validatePageTurns(record.extra.pageTurns) }
       : undefined,
   };
 }

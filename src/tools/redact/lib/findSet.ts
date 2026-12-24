@@ -2,7 +2,7 @@
  * RED-11: boxes added by one Find action share a `findSetId`, so they can be
  * removed together and share blur strength. Unlike a repeat group
  * (repeatGroup.ts) nothing about geometry is shared: each found box covers
- * its own word. Pure logic only; PdfRedactTool.tsx owns ids and history.
+ * its own word. Pure logic only; the hooks own ids and history.
  */
 
 export interface FindSetElement {

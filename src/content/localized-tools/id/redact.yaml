@@ -11,10 +11,11 @@ toolSlug: 'redact'
 locale: 'id'
 status: 'published'
 reviewer: 'Claude (AI review, no native speaker)'
-reviewedAt: '2026-12-07'
+reviewedAt: '2026-12-24'
 reviewNotes: >-
   2026-12-07: AI-reviewed only, no native speaker; native review deferred per LOC-19 and LOC-20.
-sourceHash: 'fnv1a64:abb4d49caa19dd9a'
+  2026-12-24: full wording pass by Claude on the page and the tool; still no native speaker.
+sourceHash: 'fnv1a64:6431e7afea952ffc'
 seoTitle: 'Blur PDF Online Gratis, Hitamkan dan Sensor Teks | PDkef'
 seoDescription: >-
   Blur, hitamkan, atau hapus permanen teks di PDF secara gratis, langsung di
@@ -25,25 +26,25 @@ h1: 'Blur PDF Online Gratis: Hitamkan dan Sensor Teks'
 h1Name: 'Blur PDF'
 subhead: >-
   Blur sebagian PDF, hitamkan data pribadi, atau hapus teks dan gambar. Untuk
-  informasi yang sensitif, pilih kotak hitam yang padat. Halaman yang Anda
+  informasi yang sensitif, pilih kotak hitam pekat. Halaman yang Anda
   tutupi disimpan sebagai gambar saat diunduh. Gratis, sumber terbuka, dan
   file Anda tetap di perangkat Anda.
 ariaLabel: 'Alat blur dan sensor PDF'
-aboutHeading: 'Cara blur, menghitamkan, menutup dengan Tipe-X, atau menghapus isi PDF'
+aboutHeading: 'Cara blur, menghitamkan, menutupi dengan Tipe-X, atau menghapus isi PDF'
 aboutLead: >-
   Pilih hasil yang Anda inginkan. Blur menyamarkan apa yang ada di bawah
-  kotak, Hitamkan menutupinya dengan warna hitam padat, dan Tipe-X menutupinya
+  kotak, Hitamkan menutupinya dengan warna hitam pekat, dan Tipe-X menutupinya
   dengan kotak putih yang bersih. Ketiganya bekerja pada PDF ketikan maupun
   hasil pindai. Halaman yang memiliki salah satu kotak ini disimpan sebagai
   gambar saat diunduh, jadi sensornya permanen: tidak ada teks tersembunyi di
-  bawah kotak yang bisa dipulihkan. Hapus menghapus teks atau gambar dan
+  bawah kotak yang bisa dipulihkan. Alat Hapus membuang teks atau gambar dan
   membiarkan bagian lain halaman seperti semula.
 freeNoteLead: >-
   Blur atau hitamkan PDF secara gratis, tanpa daftar, tanpa tanda air, dan
   tanpa batas harian. File dan draf tersimpan Anda tetap di perangkat Anda.
   Untuk contoh dan perbandingannya, lihat <a
-  href="/blur-vs-blackout-vs-delete-pdf/">panduan visual Blur, Blackout, atau
-  Delete</a> (dalam bahasa Inggris). Ingin bekerja offline? <a
+  href="/blur-vs-blackout-vs-delete-pdf/">panduan visual Blur, Hitamkan, atau
+  Hapus</a> (dalam bahasa Inggris). Ingin bekerja offline? <a
   href="/install-pdf-app/">Pasang PDkef</a> dan biarkan aset yang dibutuhkan
   termuat sebelum memutus koneksi.
 steps:
@@ -53,14 +54,14 @@ steps:
       Anda, atau seret ke dalam alat. File terbuka di browser tanpa diunggah.
   - title: 'Pilih hasilnya'
     text: >-
-      Gunakan Blur, Hitamkan, atau Tipe-X lalu tarik kotak di atas bagian yang
-      ingin ditutupi. Gunakan Hapus lalu klik teks atau gambar yang disorot
-      untuk menghapusnya. Anda bisa memakai beberapa alat di PDF yang sama.
+      Pilih Blur, Hitamkan, atau Tipe-X, lalu seret untuk menggambar kotak di
+      bagian yang ingin ditutupi. Pilih Hapus, lalu klik teks atau gambar yang
+      disorot untuk menghapusnya. Semua alat bisa dipakai di PDF yang sama.
   - title: 'Unduh PDF yang sudah diubah'
     text: >-
-      Halaman dengan kotak Blur, Hitamkan, atau Tipe-X disimpan sebagai gambar,
-      jadi isi di bawah kotak hilang untuk selamanya. Halaman yang hanya memakai
-      Hapus tetap menyimpan teksnya. File asli tidak diubah.
+      Halaman berkotak Blur, Hitamkan, atau Tipe-X disimpan sebagai gambar:
+      teksnya tak bisa dipilih atau dicari, isi di bawah kotak hilang permanen.
+      Halaman yang hanya memakai Hapus tetap berisi teks. File asli tidak diubah.
 faq:
   - question: 'Bagaimana cara blur teks di PDF secara gratis?'
     answer: >-
@@ -95,14 +96,15 @@ faq:
       sensitif. Periksa juga detail yang sama di bagian lain PDF.
   - question: 'Bagaimana dengan detail file, seperti penulis dan judul?'
     answer: >-
-      Unduhan Anda menyimpannya apa adanya, kecuali Anda mengubahnya. Di bawah
+      Unduhan Anda menyimpannya apa adanya, kecuali Anda mengubahnya. Jika judul,
+      penulis, subjek, atau kata kunci berisi kata yang Anda tutupi, PDkef
+      membuangnya atau bertanya dulu kepada Anda. Di bawah
       halaman terakhir ada satu baris berisi apa yang dikatakan file tentang
       dirinya: judul, penulis, aplikasi pembuatnya, tanggal, dan file
       lampiran. Tinjau membuka masing-masing untuk diubah atau dihapus. Dua
       hal selalu dibuang, karena keduanya bisa memperlihatkan apa yang
       ditutupi tanda Anda: gambar halaman tersimpan dari sebelum tanda dibuat,
-      dan salinan isi milik aplikasi. Setelah Unduh, pemeriksaan membaca ulang
-      salinan Anda dan menyebutkan apa yang berubah.
+      dan salinan isi milik aplikasi.
   - question: 'Bisakah saya menghapus teks atau gambar dari PDF alih-alih menutupinya?'
     answer: >-
       Bisa. Pilih Hapus lalu klik atau ketuk teks atau gambar yang disorot.
@@ -110,11 +112,10 @@ faq:
       tetap di tempatnya dan teksnya tetap bisa dipilih. Ini berguna untuk
       menghapus isian formulir yang sudah ada sebelum menulis teks penggantinya
       dengan Tanda Tangan & Isi PDF.
-  - question: 'Bisakah saya menghapus catatan kaki "Scanned with CamScanner" dari hasil pindai?'
+  - question: 'Bisakah saya menghapus tulisan "Scanned with CamScanner" di bagian bawah hasil pindai?'
     answer: >-
-      Bisa. Pilih Hapus lalu ketuk catatan kaki itu. Bagian itu langsung
-      menyala, dan satu ketukan menghapusnya bersama tautan tersembunyi di
-      bawahnya. Jika yang menyala justru seluruh halaman, seret kotak Tipe-X di
+      Bisa. Pilih Hapus lalu ketuk tulisan itu. Hanya bagian itu yang tersorot, dan satu ketukan menghapusnya bersama tautan tersembunyi di
+      bawahnya. Jika yang tersorot justru seluruh halaman, seret kotak Tipe-X di
       atas baris itu. Lalu Unduh.
   - question: 'Apakah saya perlu meratakan (flatten) PDF sendiri?'
     answer: >-
@@ -123,8 +124,7 @@ faq:
       Beberapa alat menyebut ini flatten atau meratakan. Teks halaman tidak
       bisa lagi dipilih atau dicari, dan halaman tidak bisa dikembalikan
       menjadi aslinya. Halaman yang hanya memakai Hapus tidak diubah menjadi
-      gambar, jadi teksnya tetap bisa dipilih. Di Tanda Tangan, kata ini
-      artinya lebih ringan: formulir yang sudah diisi diratakan saat diunduh,
+      gambar, jadi teksnya tetap bisa dipilih. Di Tanda Tangan, meratakan tidak sejauh itu: formulir yang sudah diisi diratakan saat diunduh,
       jawabannya menjadi bagian dari halaman dan teksnya tetap bisa dipilih.
   - question: 'Bisakah saya blur PDF di HP atau bekerja offline?'
     answer: >-
@@ -141,7 +141,7 @@ faq:
     answer: >-
       Unduh membuat PDF baru; file asli Anda tidak ditimpa dan draf Anda tidak
       dihapus. Jika penyimpanan browser tersedia, PDF sumber dan suntingan Anda
-      tersimpan otomatis di perangkat agar bisa dilanjutkan. Draf kedaluwarsa
-      setelah 28 hari tanpa disimpan dan diperiksa saat dimuat. Di perangkat
+      tersimpan otomatis di perangkat agar bisa dilanjutkan. Draf kedaluwarsa jika tidak disimpan selama 28 hari;
+      hal ini diperiksa saat draf dimuat. Di perangkat
       bersama, hapus data situs setelah selesai; itu juga menghapus draf dan
       preferensi yang tersimpan.

@@ -39,7 +39,8 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     act(() => { box.value = text; box.dispatchEvent(new Event('input', { bubbles: true })); });
   };
   // The vote key is covered in RatingChange.test.tsx; here the payloads are compared without it.
-  const events = async () => ((await rec.bodies()) as { name: string; properties: Record<string, unknown> }[]).map(({ name, properties: { key: _key, ...properties } }) => ({ name, properties }));
+  // What the person sent: the count of the ask itself (RatingPrompt.test.tsx) is left out.
+  const events = async () => ((await rec.bodies()) as { name: string; properties: Record<string, unknown> }[]).filter((e) => e.name !== 'rating_asked').map(({ name, properties: { key: _key, ...properties } }) => ({ name, properties }));
 
   it('opens a modal dialog after the download delay, and not before', () => {
     mount();
@@ -68,6 +69,39 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     expect(dialog()!.querySelectorAll('button[data-filled]')).toHaveLength(3);
   });
 
+  describe('words of the tool above the question', () => {
+    const wrapper = () => dialog()!.querySelector('[data-rating-lead]');
+    const open = (lead?: string) => act(() => render(
+      <RatingModal tool="redact" messages={hebrewShellMessages} storage={localStorage} githubUrl="" onShare={() => {}} shareState="idle" shareLink="" onClose={() => {}} lead={lead} />,
+      container,
+    ));
+    const heStar = (n: number) => [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === hebrewShellMessages.ratingStarOther.replace('{count}', String(n)))!;
+
+    it('shows them above the title and describes the dialog with them, the question still naming it', () => {
+      open('Saved to your device.');
+      expect(wrapper()!.textContent).toBe('Saved to your device.');
+      expect(Boolean(wrapper()!.compareDocumentPosition(dialog()!.querySelector('#rating-modal-title')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+      expect(dialog()!.getAttribute('aria-labelledby')).toBe('rating-modal-title');
+      expect(wrapper()!.id).toBeTruthy();
+      expect(dialog()!.getAttribute('aria-describedby')).toBe(wrapper()!.id);
+    });
+
+    it.each([2, 5])('are gone once %i stars are pressed', (n) => {
+      open('Saved to your device.');
+      expect(wrapper()).not.toBeNull();
+      act(() => heStar(n).click());
+      expect(wrapper()).toBeNull();
+      expect(dialog()!.textContent).not.toContain('Saved to your device.');
+      expect(dialog()!.hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('leaves no wrapper and no description without them', () => {
+      open();
+      expect(wrapper()).toBeNull();
+      expect(dialog()!.hasAttribute('aria-describedby')).toBe(false);
+    });
+  });
+
   it('asks in the dialog on Scan too', () => {
     mount('scan-to-pdf');
     act(() => { vi.advanceTimersByTime(1500); });
@@ -81,22 +115,22 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     expect(container.querySelector('[role="group"]')).not.toBeNull();
   });
 
-  it('Not now closes it, sends nothing, and the question does not come back', () => {
+  it('Not now closes it, sends nothing, and the question does not come back', async () => {
     show();
     act(() => button(/not now/i)!.click());
     expect(dialog()).toBeNull();
-    expect(rec.calls).toHaveLength(0);
+    expect(await events()).toHaveLength(0);
     expect(localStorage.getItem('pdkef:rated:merge')).toBeNull();
     expect(Number(localStorage.getItem('pdkef:rating-asked-at'))).toBeGreaterThan(0);
     act(() => { vi.advanceTimersByTime(60000); });
     expect(dialog()).toBeNull();
   });
 
-  it('Escape (the dialog cancel event) closes it like Not now', () => {
+  it('Escape (the dialog cancel event) closes it like Not now', async () => {
     show();
     act(() => { dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })); });
     expect(dialog()).toBeNull();
-    expect(rec.calls).toHaveLength(0);
+    expect(await events()).toHaveLength(0);
   });
 
   it('five stars sends the rating at once and says thanks with share and star links', async () => {
@@ -114,7 +148,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   it('the question puts the stars before the text, and Not now is a plain link beside no filled button', () => {
     show();
     const body = dialog()!;
-    const intro = [...body.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Thanks for using PDkef'))!;
+    const intro = [...body.querySelectorAll('p')].find((p) => p.textContent?.startsWith('Stars help other people'))!;
     expect(Boolean(star(5).compareDocumentPosition(intro) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(button(/^not now$/i)!.className).not.toMatch(/primary|secondary/);
   });
@@ -301,7 +335,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
   it.each([1, 2, 3, 4])('%i stars asks what happened and sends nothing until there is a real reason', async (n) => {
     show();
     act(() => star(n).click());
-    expect(rec.calls).toHaveLength(0);
+    expect(await events()).toHaveLength(0);
     const send = button(/^send$/i) as HTMLButtonElement;
     expect(container.querySelector('textarea')).not.toBeNull();
     expect(send.disabled).toBe(true);
@@ -311,7 +345,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     expect((button(/^send$/i) as HTMLButtonElement).disabled).toBe(true);
     expect(container.textContent).toContain('A sentence or two is plenty');
     act(() => { container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    expect(rec.calls).toHaveLength(0);
+    expect(await events()).toHaveLength(0);
     type('The page order came out wrong');
     expect((button(/^send$/i) as HTMLButtonElement).disabled).toBe(false);
     act(() => button(/^send$/i)!.click());
@@ -328,7 +362,7 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     act(() => star(n).click());
     type('asdfasdfasdfasdfasdfasdf');
     act(() => button(/^send$/i)!.click());
-    expect(rec.calls).toHaveLength(0);
+    expect(await events()).toHaveLength(0);
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('meaningful feedback');
     expect(localStorage.getItem('pdkef:rated:merge')).toBeNull();
     type('The page order came out wrong');
@@ -373,20 +407,20 @@ describe('RatingPrompt as a modal (merge, sign, highlight-pdf, redact, scan-to-p
     act(() => star(1).click());
     type('The page order came out wrong');
     act(() => star(3).click());
-    expect(rec.calls).toHaveLength(0);
+    expect(await events()).toHaveLength(0);
     expect(container.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('The page order came out wrong');
     act(() => button(/^send$/i)!.click());
     expect((await events()).find((e) => e.name === 'tool_rating')!.properties).toEqual({ tool: 'merge', stars: 3 });
     expect((await events()).find((e) => e.name === 'tool_rating_comment')!.properties).toEqual({ tool: 'merge', stars: 3, comment: 'The page order came out wrong' });
   });
 
-  it('a low rating can still be walked away from: nothing is sent or remembered as rated', () => {
+  it('a low rating can still be walked away from: nothing is sent or remembered as rated', async () => {
     show();
     act(() => star(2).click());
     type('half written');
     act(() => button(/not now/i)!.click());
     expect(dialog()).toBeNull();
-    expect(rec.calls).toHaveLength(0);
+    expect(await events()).toHaveLength(0);
     expect(localStorage.getItem('pdkef:rated:merge')).toBeNull();
   });
 

@@ -583,6 +583,16 @@ describe('reportResult and reportHandedOn', () => {
   });
 });
 
+describe('the ask for a rating', () => {
+  it('sends the ask with the tool and nothing from the file', async () => {
+    markArrival('pick');
+    reportToolLifecycleEvent('tool_file_accepted', 'redact');
+    freshBeacon();
+    reportToolLifecycleEvent('rating_asked', 'redact');
+    expect(await sentEvents()).toEqual([{ name: 'rating_asked', properties: { tool: 'redact', first: true } }]);
+  });
+});
+
 describe('worker downloads (MEM-45)', () => {
   const sunk = () => vi.mocked(sendToSink).mock.calls.map(([e]) => e as { name: string; properties: Record<string, unknown> });
   const onReport = () => vi.mocked(watchWorkerDownloads).mock.calls[0][0];

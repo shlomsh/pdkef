@@ -191,6 +191,15 @@ describe('useEditorDraftPersistence - restore migrates and validates', () => {
     expect(apiRef.current.result.draftSaveState).toBe('idle');
   });
 
+  it('hands back the places skipped in Redact with its work (PDK-186)', async () => {
+    await seedDraft('redact', { elements: [], extra: { actionHistory: [], skipped: ['1:8-20'] } });
+    markHint();
+    const props = baseProps();
+    mount(props);
+    await act(async () => { await props.loadPdf.reached; });
+    expect(props.loadPdf.calls[0][2]).toMatchObject({ skipped: ['1:8-20'], saved: true });
+  });
+
   it('treats a record failing the top-level check the same as no record at all', async () => {
     // The store hands back an entry whose bytes are empty (a write cut short), which the editor's check refuses.
     await seedDraft('redact', { elements: [] });

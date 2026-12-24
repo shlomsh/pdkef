@@ -11,7 +11,8 @@ type BuiltFile = { blob: Blob; fileName: string };
 interface SaveToDriveInput {
   tool: AnalyticsTool;
   /** Builds the file when Save is tapped, after the Drive tab is already open; null means nothing to save. */
-  build: () => Promise<BuiltFile | null>;
+  /** 'stopped' when the person chose not to save after all: nothing failed. Null when there is nothing to save. */
+  build: () => Promise<BuiltFile | 'stopped' | null>;
   /** The identity of the output: a finished save no longer describes a new one (a change while saving is ignored). */
   generation: unknown;
   ready: boolean;
@@ -165,11 +166,18 @@ export function useSaveToDrive({ tool, build, generation, ready }: SaveToDriveIn
         setState('failed');
         reportToolLifecycleEvent('tool_drive_failed', tool);
       };
-      let made: BuiltFile | null = null;
+      let made: BuiltFile | 'stopped' | null = null;
       try {
         made = await build();
       } catch {
         // expected: the build failed; handled like nothing to save
+      }
+      if (made === 'stopped') {
+        postCancel(id);
+        if (!ticket.isCurrent()) return;
+        closeOwn();
+        setState('idle');
+        return;
       }
       if (!made) { postCancel(id); fail(); return; }
       if (!ticket.isCurrent() || stateRef.current !== 'saving') return; // superseded, or the tab was closed while building

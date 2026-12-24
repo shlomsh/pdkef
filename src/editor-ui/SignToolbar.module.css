@@ -69,6 +69,10 @@
 .toolbar .dropdown > .button { width: 100%; flex: 1 1 auto; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--btn-min-size, 2.75rem); padding: var(--btn-padding); font: inherit; font-size: .88rem; font-weight: 600; white-space: nowrap; overflow: hidden; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer; text-decoration: none; box-shadow: var(--shadow-xs); transition: background-color .15s var(--ease-out), border-color .15s var(--ease-out), color .15s var(--ease-out), transform .1s var(--ease-spring); }
 .button svg { flex-shrink: 0; }
+/* PDK-186: a count pill hanging over Download's top corner. Out of flow, so the button keeps its
+   size; `has-badge` makes the button its containing block and stops clipping it. */
+.has-badge { position: relative; overflow: visible; }
+.badge { position: absolute; z-index: 1; inset-block-start: -.7rem; inset-inline-end: -.5rem; padding: 0 .35rem; font-size: .68rem; font-weight: 700; line-height: 1.1rem; white-space: nowrap; color: var(--color-surface); background: var(--color-primary); border-radius: var(--radius-pill); box-shadow: 0 0 0 2px var(--color-surface); pointer-events: none; }
 /* QUAL-13: --color-surface-sunken (mint) became the app's page ground in the
    Mint and paper retheme, so a hover using it now reads stronger than the
    surface the button sits on. --color-primary-soft is the theme's own tinted-

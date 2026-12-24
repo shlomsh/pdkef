@@ -13,7 +13,8 @@ test.describe('the note about the same words elsewhere (PDK-227)', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'layout guard, Chromium only');
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('Show me keeps the note still on the screen and brings the words to just above it', async ({ page }) => {
+  /** The name on the first page, covered, which offers the note. */
+  async function coverFirst(page) {
     const toolbar = await openTool(page, '/redact', {
       clearStorage: true, file: { name: 'letter.pdf', buffer: await letter() }, overlaySelector: '.redact-draw-area', toolbarName: 'PDF redaction',
     });
@@ -28,6 +29,38 @@ test.describe('the note about the same words elsewhere (PDK-227)', () => {
 
     const note = page.getByRole('group', { name: 'The same elsewhere in the file' });
     await expect(note).toContainText('Also on page 3');
+    return { toolbar, note };
+  }
+
+  test('Show me on the question under Download brings the words into view, whether the note was closed or left behind there (PDK-186)', async ({ page }) => {
+    const { toolbar, note } = await coverFirst(page);
+    await page.keyboard.press('Escape');
+    const question = page.locator('[data-redact-save-ask]');
+    const words = page.locator('[data-redact-place-mark]');
+    // The second time the note is still open at those words, and the person has scrolled away from it.
+    for (const time of ['closed', 'left behind']) {
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      const download = toolbar.getByRole('button', { name: 'Download', exact: true });
+      await download.click();
+      await expect(question, time).toContainText('Still in 1 other place');
+      // Under the toolbar card, by the button that was pressed.
+      const [asked, card, button] = await Promise.all([question, toolbar, download].map((part) => part.boundingBox()));
+      expect(asked.y, `${time}: under the toolbar`).toBeGreaterThanOrEqual(card.y + card.height);
+      expect(asked.y - (card.y + card.height)).toBeLessThan(40);
+      expect(asked.x + asked.width, `${time}: at the Download end`).toBeGreaterThan(button.x);
+
+      await question.getByRole('button', { name: 'Show me' }).click();
+      await expect(note, time).toContainText('2 of 2');
+      await expect(words, time).toBeInViewport({ ratio: 1 });
+      await expect(note, time).toBeInViewport({ ratio: 1 });
+      await expect(note).not.toHaveCSS('position', 'fixed');
+      const bar = await toolbar.boundingBox();
+      expect((await words.boundingBox()).y, `${time}: clear of the toolbar`).toBeGreaterThan(bar.y + bar.height);
+    }
+  });
+
+  test('Show me keeps the note still on the screen and brings the words to just above it', async ({ page }) => {
+    const { toolbar, note } = await coverFirst(page);
     // Every frame of the way, not only where it ends.
     await note.evaluate((el) => {
       window.noteTops = [];

@@ -11,6 +11,15 @@ dialog.modal {
   overflow-y: auto;
 }
 
+/* The tool's own words above the question, one card with it: the header's insets, then a hairline. */
+.lead {
+  display: block;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+  line-height: 1.55;
+}
+
 /* A programmatic focus target, not a control: no ring. */
 .title:focus,
 .title:focus-visible {

@@ -57,8 +57,8 @@ describe('Find on the practice letter', () => {
     const [mark] = findMatches(pages, termFinder(words));
     const { places, ownId, everyPage } = otherPlaces({ pageIndex: mark.pageIndex, ...mark.boxes[0] }, pages);
     return placesNoteView({
-      places, ownId, everyPage, coveredIds: new Set([ownId]), canUndo: false, tool: 'Blackout',
-      walk: { markId: 'mark', offering: true, currentId: null, skipped: [], checking: false, settled: false },
+      places, ownId, everyPage, coveredIds: new Set([ownId]), skippedIds: new Set(), canUndo: false, tool: 'Blackout',
+      walk: { markId: 'mark', offering: true, currentId: null, checking: false, settled: false },
     }, englishRedactMessages).text;
   };
 

@@ -24,8 +24,8 @@ async function pageOf(w, h) {
 
 beforeAll(() => pointAtLegacyWorker(pdfjs));
 
-// PDK-165: the picture's bytes come from the real toBlob, never a base64 string through toDataURL.
-const observeToBlob = () => vi.spyOn(HTMLCanvasElement.prototype, 'toBlob');
+// The picture's bytes come from the real toDataURL.
+const observeEncode = () => vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL');
 
 describe('rasterScaleFor', () => {
   it('keeps the shared scale for a normal page', () => {
@@ -48,7 +48,7 @@ describe('rasterizePageToJpeg', () => {
   it('renders at the shared scale, paints between render and encode, returns bytes and point size', async () => {
     const page = await pageOf(100, 200);
     const render = vi.spyOn(page, 'render');
-    const encode = observeToBlob();
+    const encode = observeEncode();
     const paint = vi.fn();
     const out = await rasterizePageToJpeg(page, { paint });
     const at = (spy) => spy.mock.invocationCallOrder[0];
@@ -57,17 +57,19 @@ describe('rasterizePageToJpeg', () => {
     expect(paint.mock.calls[0][1].width).toBe(100 * RASTER_SCALE);
     // No options: Sign's picture rebuild keeps 2.5x / 0.95 (PDK-171).
     expect([RASTER_SCALE, RASTER_JPEG_QUALITY]).toEqual([2.5, 0.95]);
-    expect(encode).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', RASTER_JPEG_QUALITY);
+    expect(encode).toHaveBeenCalledWith('image/jpeg', RASTER_JPEG_QUALITY);
     const bytes = Array.from(out.jpeg);
     expect(bytes.slice(0, 3)).toEqual([0xff, 0xd8, 0xff]);
     expect(bytes.slice(-2)).toEqual([0xff, 0xd9]);
     expect([out.width, out.height]).toEqual([100, 200]);
   });
 
-  it('never goes through a base64 data URL (PDK-165)', async () => {
-    const dataUrl = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL');
+  // Chromium leaves a toBlob encode for the main thread's spare time and waits up to 1 s for some: on a busy
+  // computer every redacted page of a download waited that long (measured 2026-12-24, 1.1 s a page).
+  it('never waits for spare time: the encode is not handed to toBlob', async () => {
+    const later = vi.spyOn(HTMLCanvasElement.prototype, 'toBlob');
     await rasterizePageToJpeg(await pageOf(100, 200));
-    expect(dataUrl).not.toHaveBeenCalled();
+    expect(later).not.toHaveBeenCalled();
   });
 
   it('caps the canvas of a huge page and paints with the scale it rendered at', async () => {
@@ -103,7 +105,7 @@ describe('rasterizePageToJpeg', () => {
   });
 
   it('throws instead of returning empty bytes when the browser cannot encode', async () => {
-    // A page too small to have a pixel: the real canvas hands back no Blob.
+    // A page too small to have a pixel: the real canvas hands back "data:,".
     await expect(rasterizePageToJpeg(await pageOf(0.1, 0.1))).rejects.toThrow('The page picture came back empty.');
   });
 });

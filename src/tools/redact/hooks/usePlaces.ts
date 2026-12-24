@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { overlaps } from '../lib/find/otherPlaces.ts';
 import type { FindMatch, PercentBox } from '../lib/find/types.ts';
-import { placesNoteView, type PlacesAction, type PlacesNoteView } from '../lib/placesNote.ts';
+import { noteEnding, placesNoteView, type NoteEnding, type PlacesAction, type PlacesNoteView } from '../lib/placesNote.ts';
 import { isSettled, nextStop, waitingPlaces, type WalkedPlaces } from '../lib/placesWalk.ts';
-import type { RedactElement } from '../lib/redactElements.ts';
+import type { PlaceLookup } from '../lib/placesLeft.ts';
+import { isCover, isStroke, type RedactElement } from '../lib/redactElements.ts';
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import { MAX_PAGES } from '../lib/find/picturePlaces.ts';
-import usePlacesOf, { isBox } from './usePlacesOf.ts';
+import usePlacesOf from './usePlacesOf.ts';
 import type { RedactEditing } from './useRedactEditing.ts';
 import type { RedactFind } from './useRedactFind.ts';
 
@@ -24,24 +25,34 @@ export interface PlacesNoteState extends PlacesNoteView {
   stop: string;
   /** The person came to this box on their own, so the note comes to it and the page stays still. */
   arrives: boolean;
+  /** New each time the note is asked for from outside it, so it travels there even if it did not move. */
+  summons?: object;
+  ending: NoteEnding;
   close: () => void;
   run: (action: PlacesAction) => void;
 }
 
-/** Whether the pages' text is wanted for the note: from the first box drawn in a document, and then kept. */
-export function useReadForPlaces({ places, document: { pdfDocument, numPages } }: RedactState): boolean {
+/** Whether the pages' text is wanted for the note: from the first box in a document, drawn or brought back, and then kept. */
+export function useReadForPlaces({ places, edits: { elements }, document: { pdfDocument, numPages } }: RedactState): boolean {
   const wantedFor = useRef<PDFDocumentProxy | null>(null);
-  if (places && numPages <= MAX_PAGES) wantedFor.current = pdfDocument;
+  if ((places || elements.length > 0) && numPages <= MAX_PAGES) wantedFor.current = pdfDocument;
   return pdfDocument !== null && wantedFor.current === pdfDocument;
 }
 
-/** Offers the note for a box just drawn, or a deletion. In an effect, so the click that ends it, which clears the selection, has come and gone. */
-export function useOfferPlaces(dispatch: (action: RedactAction) => void) {
-  const [drawnId, setDrawnId] = useState<string | null>(null);
+/** Offers the note for a mark just made: a box, a brush stroke, a deletion. In an effect, so the click that ends it, which clears the selection, has come and gone. */
+export function useOfferPlaces({ drawnId, state: { places, edits: { elements } }, dispatch, lookup }: {
+  drawnId: string | null;
+  state: RedactState;
+  dispatch: (action: RedactAction) => void;
+  lookup: PlaceLookup | null;
+}) {
   useEffect(() => {
-    if (drawnId) dispatch({ type: 'PLACES_OFFERED', markId: drawnId });
+    if (drawnId === null) return;
+    // Painting takes several strokes: a touch-up over nothing worth asking about leaves an open note as it is.
+    const mark = elements.find(({ id }) => id === drawnId);
+    if (places && lookup && mark && isStroke(mark) && !lookup.around(mark)) return;
+    dispatch({ type: 'PLACES_OFFERED', markId: drawnId });
   }, [drawnId]);
-  return setDrawnId;
 }
 
 /** Around a place's words and what is over them. */
@@ -61,40 +72,41 @@ function anchorOf(place: FindMatch, over: readonly PercentBox[]): PlacesNoteStat
  * and picked up again at any box over words that are in more than one place. After a deletion it is the same note, about the
  * same phrase to delete (usePlacesOf.ts). Advice only (placesWalk.ts says what ends it).
  */
-export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit }: {
+export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes, editing, findKit, lookup }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   fileBytes: ArrayBuffer | null;
   editing: Pick<RedactEditing, 'repeatOnEveryPage' | 'undoLast' | 'deleteTool'>;
   findKit: RedactFind;
+  lookup: PlaceLookup | null;
 }): PlacesNoteState | null {
   const t = useRedactMessages();
-  const { places: walk } = state;
+  const { places: walk, quietPlaces } = state;
   const { elements, history } = state.edits;
   const { find } = findKit;
 
   const mark = walk ? elements.find((el) => el.id === walk.markId) : undefined;
-  const { found, reading } = usePlacesOf({ markId: walk?.markId ?? null, state, fileBytes, editing, findKit });
+  const { found, reading } = usePlacesOf({ markId: walk?.markId ?? null, state, fileBytes, editing, findKit, lookup });
 
   const here = walk?.currentId ?? found?.ownId;
   const place = found?.places.find(({ id }) => id === here);
   const selected = elements.find((el) => el.id === state.selection.selectedBoxId);
-  const isHere = (box: RedactElement) => isBox(box) && (
-    (box === mark && here === found?.ownId) || (box.pageIndex === place?.pageIndex && place.boxes.some((part) => overlaps(part, box)))
-  );
+  const isOver = (box: RedactElement, at: FindMatch | undefined) => isCover(box) && box.pageIndex === at?.pageIndex && at.boxes.some((part) => overlaps(part, box));
+  const isHere = (box: RedactElement) => isOver(box, place) || (box === mark && isCover(box) && here === found?.ownId);
   // Find is the other way to do the same thing; with it open there is one list of matches, not two. The box can also have
   // been moved off its words, or be over words that are nowhere else.
   const over = walk !== null && (find.open || !mark || (!reading && !found));
   // Another box was picked: the note goes on from there.
   const pickedId = !over && found !== null && selected !== undefined && !isHere(selected) ? selected.id : null;
-  const walked: WalkedPlaces | null = walk && found ? { places: found.places, ownId: found.ownId, coveredIds: found.doneIds, walk } : null;
+  const walked: WalkedPlaces | null = walk && found ? { places: found.places, ownId: found.ownId, coveredIds: found.doneIds, skippedIds: found.skippedIds, walk } : null;
   const settled = walked !== null && isSettled(walked);
   useEffect(() => {
+    const resumeAt = (markId: string) => dispatch(quietPlaces.includes(markId) ? { type: 'PLACES_CLOSED' } : { type: 'PLACES_RESUMED', markId });
     // Nothing to say about the last box, but one was selected while its page was being read.
-    if (over && !find.open && selected && selected !== mark && isBox(selected)) dispatch({ type: 'PLACES_RESUMED', markId: selected.id });
+    if (over && !find.open && selected && selected !== mark && isCover(selected)) resumeAt(selected.id);
     else if (over) dispatch({ type: 'PLACES_CLOSED' });
-    else if (pickedId) dispatch({ type: 'PLACES_RESUMED', markId: pickedId });
+    else if (pickedId) resumeAt(pickedId);
     else if (walk && walk.settled !== settled) dispatch({ type: 'PLACES_SETTLED', settled });
   }, [over, pickedId, walk?.markId, walk?.settled, settled]);
 
@@ -110,10 +122,7 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
   if (!view || !walked || !found || !mark || !place || !here) return null;
 
   const reach = (id: string, more: { skipped?: string; checking?: boolean } = {}) => dispatch({ type: 'PLACE_REACHED', id, ...more });
-  const coverWaiting = () => {
-    const waiting = new Set(waitingPlaces(walked).map(({ id }) => id));
-    found.apply(found.places.filter(({ id }) => waiting.has(id)));
-  };
+  const waitingIds = waitingPlaces(walked).map(({ id }) => id);
 
   const run = (action: PlacesAction) => {
     switch (action) {
@@ -125,11 +134,12 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
       }
       case 'skip': return reach(nextStop(walked, here) ?? here, { skipped: here });
       case 'cover': {
-        // Selected, so its handles and controls are there if it needs a nudge.
-        const box = found.apply([place]);
-        return box && dispatch({ type: 'BOX_SELECTED', id: box.id });
+        found.apply([place]);
+        // One press a place: on to the next one waiting. Clicking a box comes back to it, to nudge it.
+        const onward = walked.walk.checking ? null : nextStop(walked, here);
+        return onward ? reach(onward) : undefined;
       }
-      case 'coverAll': coverWaiting(); return reach(here);
+      case 'coverAll': found.apply(found.places.filter(({ id }) => waitingIds.includes(id))); return reach(here);
       case 'repeat': editing.repeatOnEveryPage(mark.id); return reach(here);
       case 'back': return reach(found.ownId, { checking: true });
       case 'undo': return editing.undoLast();
@@ -144,10 +154,13 @@ export default function usePlaces({ state, dispatch, setAnnouncement, fileBytes,
     // The drawn box's own stop, whichever words it is moved over.
     stop: here === found.ownId ? mark.id : here,
     arrives: walk?.currentId == null,
+    summons: walk?.summons,
+    ending: noteEnding(walked, t),
+    // The places still waiting are let go, so Download does not ask about them. No box over these words brings the note
+    // back; a selected one keeps its controls.
     close: () => {
-      dispatch({ type: 'PLACES_CLOSED' });
-      // The next press anywhere on the box, handles and all, is then the one that picks it up again.
-      dispatch({ type: 'SELECTION_CLEARED' });
+      if (waitingIds.length > 0) dispatch({ type: 'PLACES_LET_GO', ids: waitingIds });
+      dispatch({ type: 'PLACES_CLOSED', at: elements.filter((el) => el === mark || found.places.some((one) => isOver(el, one))).map(({ id }) => id) });
     },
     run,
   };

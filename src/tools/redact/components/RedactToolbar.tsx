@@ -16,6 +16,8 @@ import styles from '#editor-ui/SignToolbar.module.css';
 import UndoRedoButtons from '#editor-ui/UndoRedoButtons.tsx';
 import redactStyles from '../PdfRedactTool.module.css';
 import barStyles from './RedactToolbar.module.css';
+import type { PlacesLeft } from '../hooks/usePlacesLeft.ts';
+import { placesLeftBadge } from '../lib/placesNote.ts';
 import BrushToolMenu from './BrushToolMenu.tsx';
 import PeekButton from './PeekButton.tsx';
 import type { RedactMessages } from '../messages.ts';
@@ -70,6 +72,8 @@ interface RedactToolbarProps {
     /** RED-66: the toolbar Download says "Saved" for a moment after it saved. */
     downloadConfirmed?: boolean;
     downloadMenu?: ComponentChildren;
+    /** PDK-186: places with the same words nobody has decided on; Download carries the count. */
+    left?: PlacesLeft | null;
   };
   history: {
     /** Newest-first log of the add/delete commands Undo can step back through;
@@ -343,8 +347,8 @@ export default function RedactToolbar({
           canShare={canSharePdf} shareReady={shareReady}
           disabled={elementsCount === 0 || exporting}
           onDownload={handleDownloadPdf}
-          confirmed={downloadConfirmed}
-          downloadMenu={downloadMenu}
+          confirmed={downloadConfirmed} downloadMenu={downloadMenu}
+          {...placesLeftBadge(output.left?.count, t)}
           onPrepareShare={handlePrepareShare} onShare={handleSharePdf} shareLabel={editorText.shareButton} downloadLabel={editorText.downloadButton} confirmedLabel={t.downloadSaved}
           {...exportTitles(words, elementsCount === 0, shareReady)}
         />

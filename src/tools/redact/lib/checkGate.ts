@@ -4,15 +4,19 @@
  * made after the export hook, so it plugs itself in through `check` rather than an argument.
  */
 import type { HoldReason } from '#lib/telemetry/usageEventSchema.ts';
-import type { SavedExport } from '../state/redactState.ts';
+import type { SavedPlace } from './check/types.ts';
+import type { SavedExport } from './saveStep.ts';
 
-/** @testSeam clean: nothing found. repeats: a word is also in plain sight, to tell about (PDK-204). found: something needs the person, and why. unchecked: the check could not run, so it never blocks. */
-export type CheckVerdict = 'clean' | 'repeats' | 'unchecked' | { found: readonly HoldReason[] };
+/** @testSeam clean: nothing found. found: something needs the person, and why; `clean` when file details are all of it, to take out without asking. unchecked: the check could not run, so it never blocks. */
+export type CheckVerdict = 'clean' | 'unchecked' | { found: readonly HoldReason[]; clean?: readonly SavedPlace[]; undeleted?: true };
+
+/** What asking for a copy ends in: the copy, 'stopped' when the person let a held one go, null when it was not made. */
+export type ExportResult = SavedExport | 'stopped' | null;
 
 /** What the person chose for a held file; stale when the document moved on before they chose. */
 export type HeldDecision =
   | { kind: 'anyway' }
-  | { kind: 'fix'; result: Promise<SavedExport | null> }
+  | { kind: 'fix'; result: Promise<ExportResult> }
   | { kind: 'stale' };
 
 export type CheckRun = (blob: Blob, onProgress: (fraction: number) => void) => Promise<CheckVerdict>;
@@ -25,7 +29,6 @@ export interface CheckGate {
   hold(): Promise<HeldDecision>;
   /** Answers the hold in place, if any; later answers to the same hold do nothing. */
   decide(decision: HeldDecision): void;
-  readonly holding: boolean;
 }
 
 export function createCheckGate(): CheckGate {
@@ -42,7 +45,6 @@ export function createCheckGate(): CheckGate {
       answer = null;
       resolve?.(decision);
     },
-    get holding() { return answer !== null; },
   };
   return gate;
 }

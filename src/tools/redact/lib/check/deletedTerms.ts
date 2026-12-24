@@ -4,8 +4,7 @@
  * for what a box covers. Pure: it reads the delete marks' own previews, which
  * come from the glyph read (RED-16), so Hebrew is already in reading order.
  */
-import { termFinder } from '../find/finders.ts';
-import { MIN_COVERED_CHARS } from './coveredTerms.ts';
+import { barePhrase, longEnough, phraseFinder } from '../find/phrase.ts';
 import type { CheckTerm } from './types.ts';
 
 export interface DeleteMarkLike {
@@ -38,9 +37,9 @@ export function deletedTerms(marks: readonly DeleteMarkLike[]): CheckTerm[] {
   const terms: CheckTerm[] = [];
   for (const mark of marks) {
     if (mark.type !== 'delete' || (mark.kind !== 'text' && mark.kind !== 'mark')) continue;
-    const label = (mark.preview ?? '').replace(/\s+/g, ' ').trim();
-    if (label.replace(/\s/g, '').length < MIN_COVERED_CHARS) continue;
-    terms.push({ label, source: 'deleted', finder: termFinder(label), ...(mark.pageIndex === undefined ? {} : { deletedOn: [mark.pageIndex] }) });
+    const label = barePhrase((mark.preview ?? '').replace(/\s+/g, ' ').trim());
+    if (!longEnough(label)) continue;
+    terms.push({ label, source: 'deleted', finder: phraseFinder(label), ...(mark.pageIndex === undefined ? {} : { deletedOn: [mark.pageIndex] }) });
   }
   return uniqueTerms(terms);
 }

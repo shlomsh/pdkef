@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { finishCountText, finishPagesText, finishStatusText, type FinishFacts } from './finishState.ts';
+import { finishCleanedText, finishCountText, finishLookText, finishStatusText, type FinishFacts } from './finishState.ts';
+import { englishRedactMessages as t } from '../messages.ts';
 
 const base: FinishFacts = {
-  phase: 'ready', progress: 0, fileName: 'redacted_x.pdf', pageCount: 2, picturePages: 0, boxCount: 0, deletionCount: 0, fileSize: null,
+  phase: 'ready', progress: 0, fileName: 'redacted_x.pdf', pageCount: 2, boxCount: 0, deletionCount: 0, fileSize: null,
 };
 const f = (o: Partial<FinishFacts>): FinishFacts => ({ ...base, ...o });
 
@@ -54,26 +55,28 @@ describe('finishCountText', () => {
   });
 });
 
-describe('finishPagesText', () => {
-  it('has no page line for a saved picture (RED-77)', () => {
-    expect(finishPagesText(f({ phase: 'saved', picture: true, pageCount: 1, picturePages: 1 }))).toBeNull();
+describe('finishLookText', () => {
+  it('asks for a look once saved', () => {
+    expect(finishLookText(f({ phase: 'saved' }))).toBe(t.finish.lookOver);
+  });
+  it('says the copy went ahead unchecked, and why', () => {
+    expect(finishLookText(f({ phase: 'saved', unchecked: 'failed' }))).toBe(t.check.failed);
+    expect(finishLookText(f({ phase: 'saved', unchecked: 'updated' }))).toBe(t.check.updated);
   });
   it('is null unless saved', () => {
-    for (const phase of ['empty', 'ready', 'exporting', 'cancelled'] as const) {
-      expect(finishPagesText(f({ phase, picturePages: 1 }))).toBeNull();
+    for (const phase of ['empty', 'ready', 'exporting', 'checking', 'held', 'cancelled'] as const) {
+      expect(finishLookText(f({ phase, unchecked: 'failed' }))).toBeNull();
     }
   });
-  it('covers no picture pages', () => {
-    expect(finishPagesText(f({ phase: 'saved' }))).toBe('Every page keeps its text.');
+});
+
+describe('finishCleanedText', () => {
+  it('says which file details Redact took out, once saved', () => {
+    expect(finishCleanedText(f({ phase: 'saved', cleaned: 'title' }))).toBe("I also removed the file's title. It had the same words in it.");
+    expect(finishCleanedText(f({ phase: 'saved', cleaned: 'details' }))).toBe('I also removed the file details that had the same words in them.');
   });
-  it('covers all pages as pictures', () => {
-    expect(finishPagesText(f({ phase: 'saved', picturePages: 2 }))).toBe('Every page is saved as a picture, so nothing hides under a box.');
-    expect(finishPagesText(f({ phase: 'saved', pageCount: 1, picturePages: 1 }))).toBe('Every page is saved as a picture, so nothing hides under a box.');
-  });
-  it('covers some pages, singular and plural', () => {
-    expect(finishPagesText(f({ phase: 'saved', pageCount: 5, picturePages: 1 })))
-      .toBe('1 of 5 pages is saved as a picture, so nothing hides under a box. The rest keep their text.');
-    expect(finishPagesText(f({ phase: 'saved', pageCount: 5, picturePages: 2 })))
-      .toBe('2 of 5 pages are saved as pictures, so nothing hides under a box. The rest keep their text.');
+  it('says nothing when none were taken out, or before the save', () => {
+    expect(finishCleanedText(f({ phase: 'saved' }))).toBeNull();
+    expect(finishCleanedText(f({ phase: 'held', cleaned: 'title' }))).toBeNull();
   });
 });

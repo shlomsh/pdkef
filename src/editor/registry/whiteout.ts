@@ -1,14 +1,14 @@
 import type { ElementDefinition } from './types.ts';
 import type { WhiteoutElement } from '../model/editorModel.ts';
 import { rgb } from '#lib/pdf/pdfLiterals.ts';
-import { hasBoxGeometry, hasNumber, hasString, isRecord } from './schema.ts';
+import { hasBoxGeometry, hasNumber, hasRoundEndsOrNone, hasString, isRecord } from './schema.ts';
 import { applyBoxResize } from './boxResize.ts';
 import { hexToRgbFractions } from '../text/imageTint.js';
 import { percentToPoints } from '../geometry/coords.js';
 export const whiteoutDefinition: ElementDefinition<WhiteoutElement> = {
   type: 'whiteout',
   schema: (value): value is WhiteoutElement => isRecord(value) && value.type === 'whiteout' && hasString(value, 'id')
-    && hasNumber(value, 'pageIndex') && hasBoxGeometry(value),
+    && hasNumber(value, 'pageIndex') && hasBoxGeometry(value) && hasRoundEndsOrNone(value),
   creation: { mode: 'drag', create: ({ id, pageIndex, point, whiteoutColor }) => ({ id, type: 'whiteout', pageIndex, left: point.left, top: point.top, width: 0, height: 0, color: whiteoutColor }) },
   serialize: (element, context) => {
     const { width, height, color } = element;

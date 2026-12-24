@@ -6,7 +6,7 @@ import RedactFinish from './RedactFinish.tsx';
 import type { FinishFacts } from '../lib/finishState.ts';
 
 const facts = (o: Partial<FinishFacts> = {}): FinishFacts => ({
-  phase: 'ready', progress: 0, fileName: 'redacted_x.pdf', pageCount: 2, picturePages: 1, boxCount: 3, deletionCount: 1, fileSize: null, ...o,
+  phase: 'ready', progress: 0, fileName: 'redacted_x.pdf', pageCount: 2, boxCount: 3, deletionCount: 1, fileSize: null, ...o,
 });
 
 describe('RedactFinish', () => {
@@ -51,6 +51,14 @@ describe('RedactFinish', () => {
     expect(t.picture.emptyFinish).not.toBe(t.emptyFinish);
   });
 
+  it('PDK-186: puts the question before a save under the actions, ahead of the hand-offs', () => {
+    mount(facts(), { ask: <p data-ask>ask first</p> });
+    const ask = container.querySelector('[data-ask]')!;
+    const button = (label: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.trim() === label)!;
+    expect(button('Download').compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ask.compareDocumentPosition(button('Compress it')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('shows a sentence, not a button, when empty', () => {
     mount(facts({ phase: 'empty', boxCount: 0, deletionCount: 0 }));
     expect(container.textContent).toContain('Draw a box or delete something, then download it here.');
@@ -88,10 +96,10 @@ describe('RedactFinish', () => {
     expect(container.querySelector<HTMLButtonElement>('button')?.disabled).toBe(true);
   });
 
-  it('shows the saved line, pages line, and hand-offs; children last', () => {
+  it('shows the saved line, the look-it-over line and hand-offs', () => {
     const { onHandoff } = mount(facts({ phase: 'saved' }));
     expect(container.textContent).toContain('Saved redacted_x.pdf · 2 pages');
-    expect(container.textContent).toContain('1 of 2 pages is saved as a picture');
+    expect(container.textContent).toContain(t.finish.lookOver);
     const compress = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes('Compress it'))!;
     const sign = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes('Sign it'))!;
     act(() => compress.click());

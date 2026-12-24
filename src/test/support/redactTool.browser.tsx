@@ -77,8 +77,6 @@ type ExportFn = (...args: any[]) => Promise<any>;
 
 interface SuiteDeps<H extends SuiteHarness> {
   Tool: ComponentType;
-  /** The tool's saved-file-check copy (CHECKING). */
-  checking: string;
   /**
    * `spy` is `startGesture` from a test file that has `vi.mock('#lib/gestures/controller.ts', { spy: true })`,
    * `real` the same function from `vi.importActual`: the suite wraps each gesture's commit to count it.
@@ -93,7 +91,7 @@ interface SuiteDeps<H extends SuiteHarness> {
   exportEntry?: { spy: ExportFn; real: ExportFn };
 }
 
-export function useRedactSuite<H extends SuiteHarness>({ Tool, checking, gestureEntry, installToolHarness, waitUntil, exportEntry }: SuiteDeps<H>) {
+export function useRedactSuite<H extends SuiteHarness>({ Tool, gestureEntry, installToolHarness, waitUntil, exportEntry }: SuiteDeps<H>) {
   const s = {
     container: document.createElement('div'),
     harness: undefined as unknown as H,
@@ -145,7 +143,7 @@ export function useRedactSuite<H extends SuiteHarness>({ Tool, checking, gesture
   });
 
   afterEach(async () => {
-    if (s.container.isConnected) await waitUntil(() => !s.container.textContent.includes(checking));
+    if (s.container.isConnected) await waitUntil(() => !s.container.querySelector('[data-workspace][aria-busy="true"]')); // an export, its check included
     if (s.container.isConnected) {
       act(() => render(null, s.container));
       s.container.remove();

@@ -56,7 +56,7 @@ test.describe('arming a tool leaves the page still (RED-70)', () => {
       await page.mouse.up();
       await toolbar.getByRole('button', { name: 'Download', exact: true }).click();
       await page.getByRole('button', { name: 'Not now' }).click({ timeout: 8000 }).catch(() => {});
-      await expect(page.getByText(/nothing hides under a box/).first()).toBeVisible();
+      await expect(page.locator('[data-redact-done-strip]')).toBeVisible();
 
       await toolbar.getByRole('button', { name: 'Blur', exact: true }).hover();
       await page.locator('[data-brush-controls]').getByRole('radio', { name: 'Brush' }).click({ timeout: 2000 });

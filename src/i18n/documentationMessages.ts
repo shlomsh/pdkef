@@ -253,7 +253,7 @@ const indonesianMessages = {
   freeForEveryone: 'Gratis, tanpa daftar, dan file Anda tidak pernah keluar dari perangkat',
   openSourceNote:
     'Kodenya open source dengan lisensi MIT, jadi siapa pun bisa membacanya, <a class="font-medium text-[var(--color-primary-text)]" href="https://github.com/shlomsh/pdkef" target="_blank" rel="noopener noreferrer">melakukan fork di GitHub</a>, atau membagikannya. Alat PDF sederhana seharusnya gratis untuk semua orang.',
-  socialImageAlt: 'PDkef - alat PDF gratis yang berjalan sepenuhnya di peramban Anda.',
+  socialImageAlt: 'PDkef - alat PDF gratis yang berjalan sepenuhnya di browser Anda.',
   builtWith: 'Dibuat dengan',
   by: 'oleh',
   authorName: 'Shlomi Shemesh',

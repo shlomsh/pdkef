@@ -4,7 +4,7 @@ import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { makeAnnotatedAttachmentPdf } from '../../../../e2e/support/pdf.js';
 
-// RED-60: "Remove it" in the saved-file check rewrites the saved copy, but the
+// RED-60: "Remove it" takes a comment with the deleted words out of the saved copy, but the
 // next Download is made again from the original file and the work in the
 // editor, so a removal has to be part of that work or it comes back. Only a
 // browser runs the whole chain (real export, real check, real removal, real
@@ -12,7 +12,8 @@ import { makeAnnotatedAttachmentPdf } from '../../../../e2e/support/pdf.js';
 // RED-59's "every download drops document details and attachments" does not
 // cover. Since RED-59's re-plan the attachment is kept unless the person deletes it in Review.
 
-const NOTE = 'note-secret-777';
+/** The words the test deletes from the page, left in a comment. */
+const NOTE = 'SECRET 123';
 const ATTACHMENT = 'original-unredacted.pdf';
 
 const makeFixture = () => makeAnnotatedAttachmentPdf({ note: NOTE, attachment: ATTACHMENT });
@@ -44,29 +45,14 @@ test('a place removed from the saved file stays removed on the next Download', a
   await page.locator('[class*="delete-candidate"][title*="SECRET 123"]').click();
   const download = () => toolbar.getByRole('button', { name: 'Download', exact: true }).click();
 
-  const [first] = await Promise.all([page.waitForEvent('download'), download()]);
-  const firstDoc = await savedPdf(first);
-  expect(hasNote(firstDoc), 'the first download still carries the comment').toBe(true);
+  await download();
+  const question = page.locator('[data-redact-save-ask]');
+  await expect(question).toContainText('Still in a comment, page 1', { timeout: 15_000 });
+  const [removed] = await Promise.all([page.waitForEvent('download'), question.getByRole('button', { name: 'Remove it', exact: true }).click()]);
+  const firstDoc = await savedPdf(removed);
+  expect(hasNote(firstDoc), 'Remove it took the comment out').toBe(false);
   // RED-59: the file's details, attachments included, stay as they came unless the person changes them.
   expect(hasAttachment(firstDoc), 'the first download kept the attached file').toBe(true);
-
-  const check = page.locator('[data-saved-file-check]');
-  await expect(check.locator('[data-check-term="SECRET 123"]')).toHaveCount(1, { timeout: 15_000 });
-  const removeVia = async (term) => {
-    // The search lives in the check's disclosure, closed when the check is all clear.
-    if (!(await check.locator('[data-check-more]').evaluate((el) => el.open))) await check.locator('[data-check-more] summary').click();
-    await check.getByLabel('Look for something else in the saved file').fill(term);
-    await check.getByRole('button', { name: 'Search', exact: true }).click();
-    const [removed] = await Promise.all([
-      page.waitForEvent('download'),
-      check.locator(`[data-check-term="${term}"]`).getByRole('button', { name: 'Remove it', exact: true }).click(),
-    ]);
-    await expect(check.locator('[data-check-removed]')).toHaveText('Removed the comment. Saved again and downloaded.');
-    return savedPdf(removed);
-  };
-
-  const afterNote = await removeVia(NOTE);
-  expect(hasNote(afterNote), 'Remove it took the comment out').toBe(false);
 
   const [again] = await Promise.all([page.waitForEvent('download'), download()]);
   const againDoc = await savedPdf(again);
@@ -83,6 +69,8 @@ test('a place removed from the saved file stays removed on the next Download', a
   expect(hasNote(reloadedDoc), 'the removed comment came back after a reload').toBe(false);
 
   await toolbar.getByRole('button', { name: 'Undo', exact: true }).click();
-  const [afterUndo] = await Promise.all([page.waitForEvent('download'), download()]);
+  await download();
+  await expect(question).toContainText('Still in a comment, page 1', { timeout: 15_000 });
+  const [afterUndo] = await Promise.all([page.waitForEvent('download'), question.getByRole('button', { name: 'Download anyway' }).click()]);
   expect(hasNote(await savedPdf(afterUndo)), 'Undo did not bring the comment back').toBe(true);
 });

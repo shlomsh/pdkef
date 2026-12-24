@@ -274,11 +274,11 @@
     display: grid;
     /* Close gets a fixed column of its own, so the field's width never
        depends on how wide the row under it happens to be. */
-    grid-template-columns: minmax(0, 1fr) auto auto 2.5rem;
+    grid-template-columns: auto minmax(0, 1fr) auto 2.5rem;
     grid-template-areas:
       'field field field close'
-      'status nav segmented segmented'
-      'actions actions actions actions';
+      'segmented segmented nav nav'
+      'status actions actions actions';
     gap: 0.4rem var(--space-2);
   }
 
@@ -293,14 +293,19 @@
     grid-template-areas:
       'field field field close'
       'status status status status'
-      '. nav segmented segmented'
+      'segmented segmented nav nav'
       'actions actions actions actions';
   }
   .nav { grid-area: nav; }
-  .segmented { grid-area: segmented; justify-self: end; }
-  .segment { padding: 0 0.6rem; }
+  .segmented { grid-area: segmented; }
+  .segment { flex: 1 1 auto; padding: 0 0.3rem; }
   .actions { grid-area: actions; }
   .action { flex: 1 1 0; }
+}
+
+/* The three kinds of cover share what the arrows leave on the narrowest phones. */
+@media (max-width: 359px) {
+  .segment { padding: 0 0.1rem; font-size: 0.7rem; }
 }
 
 /* RED-38: 44px targets on touch. The chip's clear gets a halo so the chip
@@ -318,5 +323,5 @@
 }
 
 @media (pointer: coarse) and (max-width: 719px) {
-  .find-bar { grid-template-columns: minmax(0, 1fr) auto auto 2.75rem; }
+  .find-bar { grid-template-columns: auto minmax(0, 1fr) auto 2.75rem; }
 }

@@ -6,8 +6,8 @@ import type { PlacesNoteState } from './usePlaces.ts';
 
 /** Between the words and the note under them. */
 const GAP = 12;
-/** Kept free over the words: with a mouse the selected box's own controls hang there, on touch they are in the note. */
-const ABOVE = { floating: 84, docked: 16 };
+/** Kept free over the words. */
+const ABOVE = 16;
 const EDGE = 16;
 
 type Anchor = PlacesNoteState['anchor'];
@@ -26,7 +26,7 @@ function wordsAt(page: HTMLElement, { left, top, height }: Anchor) {
   return { left: sheet.left + (sheet.width * left) / 100, top: start, bottom: start + (sheet.height * height) / 100 };
 }
 
-const roomTop = (docked: boolean) => (getStickyToolShellRect()?.bottom ?? 0) + (docked ? ABOVE.docked : ABOVE.floating);
+const roomTop = () => (getStickyToolShellRect()?.bottom ?? 0) + ABOVE;
 
 /** Hangs the note under its words, or over them where the window ends first. Positions are the page column's, so scrolling needs no update. */
 function hang(el: HTMLElement, page: HTMLElement, anchor: Anchor, mayFlip: boolean) {
@@ -97,12 +97,12 @@ const within = (scroller: Element, distance: number) => (
 );
 
 /** The hung note stays where it was on the screen: the document moves under it. */
-function travelUnder(el: HTMLElement, page: HTMLElement, before: DOMRect, anchor: Anchor): () => void {
+function travelUnder(el: HTMLElement, page: HTMLElement, before: Pick<DOMRect, 'top' | 'left'>, anchor: Anchor): () => void {
   const scroller = scrollerOf(page);
   const hung = el.getBoundingClientRect();
   const words = wordsAt(page, anchor);
   const rest = restTop(before.top, {
-    top: roomTop(false), bottom: window.innerHeight - EDGE, noteHeight: hung.height, placeHeight: words.bottom - words.top + GAP,
+    top: roomTop(), bottom: window.innerHeight - EDGE, noteHeight: hung.height, placeHeight: words.bottom - words.top + GAP,
   });
   const distance = within(scroller, hung.top - rest);
   if (Math.abs(distance) < 1) return () => {};
@@ -118,11 +118,24 @@ function travelUnder(el: HTMLElement, page: HTMLElement, before: DOMRect, anchor
 function bringWords(el: HTMLElement, page: HTMLElement, lastBottom: number | null, anchor: Anchor): () => void {
   const words = wordsAt(page, anchor);
   const rest = restTop(lastBottom ?? words.bottom, {
-    top: roomTop(true), bottom: el.getBoundingClientRect().top - GAP, noteHeight: 0, placeHeight: words.bottom - words.top,
+    top: roomTop(), bottom: el.getBoundingClientRect().top - GAP, noteHeight: 0, placeHeight: words.bottom - words.top,
   });
   const scroller = scrollerOf(page);
   const distance = within(scroller, words.bottom - rest);
   return Math.abs(distance) < 1 ? () => {} : glide(scroller, distance, () => {}, () => {});
+}
+
+/** Where a called-up hung note sets off from: where it was if that was on the screen, else mid-window. */
+function departure(el: HTMLElement, was: DOMRect | null): Pick<DOMRect, 'top' | 'left'> {
+  const seen = was && was.top >= (getStickyToolShellRect()?.bottom ?? 0) && was.top <= window.innerHeight;
+  return seen ? was : { top: window.innerHeight / 2, left: el.getBoundingClientRect().left };
+}
+
+/** Where a called-up docked note brings the words: they stay if already in view, else to mid-window. */
+function landingBottom(el: HTMLElement, page: HTMLElement, anchor: Anchor): number {
+  const words = wordsAt(page, anchor);
+  const seen = words.top >= (getStickyToolShellRect()?.bottom ?? 0) && words.bottom <= el.getBoundingClientRect().top;
+  return seen ? words.bottom : window.innerHeight / 2;
 }
 
 /**
@@ -133,16 +146,17 @@ function bringWords(el: HTMLElement, page: HTMLElement, lastBottom: number | nul
 export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pageIndex: number) => HTMLElement | null, dock: HTMLElement | null) {
   const ref = useRef<HTMLDivElement | null>(null);
   const docked = dock !== null;
-  const last = useRef<{ stop: string; anchor: Anchor } | null>(null);
+  const last = useRef<{ stop: string; anchor: Anchor; summons?: object } | null>(null);
   const travelled = useRef(false);
   const stopMoving = useRef(() => {});
-  const { anchor, stop, text, arrives } = note;
+  const { anchor, stop, text, arrives, summons } = note;
 
   const rehang = useRef(() => {});
   rehang.current = () => {
     const page = getPageWrapper(anchor.pageIndex);
     if (docked || !ref.current || !page || ref.current.style.position === 'fixed') return;
-    hang(ref.current, page, anchor, !travelled.current);
+    // With a box's controls in it, it was the box that was clicked: no pointer is over the note to stay under.
+    hang(ref.current, page, anchor, !travelled.current || ref.current.querySelector('[data-redact-box-bar]') !== null);
   };
   /** The bar has come, or grown a row for a Whiteout's colours. */
   const clearBar = useRef(() => {});
@@ -164,25 +178,27 @@ export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pa
     const lastPage = from && getPageWrapper(from.anchor.pageIndex);
     const lastBottom = from && lastPage ? wordsAt(lastPage, from.anchor).bottom : null;
     // Still on the way when its words change (Cover pressed early): it carries on from where it is.
-    const goes = el.style.position === 'fixed' || from?.stop !== stop;
-    last.current = { stop, anchor };
+    const calledUp = summons !== undefined && summons !== from?.summons;
+    const goes = calledUp || el.style.position === 'fixed' || from?.stop !== stop;
+    last.current = { stop, anchor, summons };
     if (goes) stopMoving.current();
     const first = from === null;
-    travelled.current = !arrives && (travelled.current || (goes && !first));
+    travelled.current = !arrives && (travelled.current || calledUp || (goes && !first));
     rehang.current();
-    if (!goes || first) return;
+    if (!goes || (first && !calledUp)) return;
     if (arrives) {
       if (docked) clearBar.current();
       return;
     }
     if (currentScale() > 1.01) revealZoomed(page, anchor);
-    else stopMoving.current = docked ? bringWords(el, page, lastBottom, anchor) : travelUnder(el, page, before, anchor);
-  }, [docked, stop, text, anchor.pageIndex, anchor.left, anchor.top, anchor.width, anchor.height]);
+    else if (docked) stopMoving.current = bringWords(el, page, calledUp ? landingBottom(el, page, anchor) : lastBottom, anchor);
+    else stopMoving.current = travelUnder(el, page, calledUp ? departure(el, from && before) : before, anchor);
+  }, [docked, stop, summons, text, anchor.pageIndex, anchor.left, anchor.top, anchor.width, anchor.height]);
 
   useLayoutEffect(() => {
     const resized = new ResizeObserver(() => (docked ? clearBar : rehang).current());
-    const watched = docked ? ref.current : ref.current?.offsetParent;
-    if (watched) resized.observe(watched);
+    const page = docked ? null : ref.current?.offsetParent;
+    for (const watched of [ref.current, page]) if (watched) resized.observe(watched);
     return () => { resized.disconnect(); stopMoving.current(); };
     // In and out of full screen the dock is another element, and the bar in it a new one.
   }, [dock]);

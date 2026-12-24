@@ -20,16 +20,18 @@ export interface RedactFinishProps {
   handoffFailed: boolean;
   /** RED-77: the picture opened (exp.picture), or null for a PDF. */
   picture?: PictureType | null;
-  /** The saved-file check slot, rendered last. */
+  /** The export error. */
   children?: ComponentChildren;
-  /** The rating ask, rendered after the check. */
+  /** The rating ask, rendered last. */
   rating?: ComponentChildren;
   /** PDK-179: the copy the check held back, shown where the actions were. */
   hold?: ComponentChildren;
+  /** PDK-186: the question before a save pressed here (SaveNote), or null. */
+  ask?: ComponentChildren;
 }
 
 export default function RedactFinish({
-  facts, canShare, shareReady, onDownload, onPrepareShare, onShare, onHandoff, handoffBusy, handoffFailed, picture = null, children, rating, hold = null,
+  facts, canShare, shareReady, onDownload, onPrepareShare, onShare, onHandoff, handoffBusy, handoffFailed, picture = null, children, rating, hold = null, ask = null,
 }: RedactFinishProps) {
   const [t, editorText] = [useRedactMessages(), useRedactEditorMessages()];
   const { phase } = facts;
@@ -66,6 +68,7 @@ export default function RedactFinish({
         <>
           {saved && <DoneResult facts={facts} />}
           {phase === 'held' && hold ? hold : actions}
+          {ask}
           {busy && (
             <span class={`${pdfToolStyles['tool-primary-action-progress']} ${pdfToolStyles['tool-primary-action-progress--standalone']}`}>
               <svg class={pdfToolStyles['progress-ring']} width="22" height="22" viewBox="0 0 40 40" aria-hidden="true">

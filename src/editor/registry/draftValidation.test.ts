@@ -250,6 +250,12 @@ describe('validateDraftRecord', () => {
     expect(notARecord?.extra?.carried).toEqual({});
   });
 
+  it('PDK-186: skipped keeps the places that are text, and is empty for anything else', () => {
+    const restored = (skipped: unknown) => validateDraftRecord({ fileName: 'a.pdf', fileBytes: bytesOf(), elements: [], extra: { skipped } })?.extra?.skipped;
+    expect(restored(['1:8-20', 4, null, '3:0-12'])).toEqual(['1:8-20', '3:0-12']);
+    for (const wrong of ['1:8-20', { 0: '1:8-20' }, null, undefined]) expect(restored(wrong)).toEqual([]);
+  });
+
   it('RED-59: details keeps valid edits key by key and drops everything else', () => {
     const record = {
       fileName: 'a.pdf', fileBytes: bytesOf(), elements: [],

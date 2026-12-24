@@ -1,6 +1,6 @@
 /**
  * RED-03: boxes repeated on every page stay linked. Pure logic only:
- * PdfRedactTool.tsx owns ids, history and announcements.
+ * useLinkedBoxes.ts owns ids, history and announcements.
  *
  * A box's group is its `repeatGroupId`, or its own id when it has none, so
  * every box is a group of one until it is repeated, and a draft saved before

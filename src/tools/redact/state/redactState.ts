@@ -35,9 +35,12 @@ import type { FinishPhase } from '../lib/finishState.ts';
 import type { RedactElement } from '../lib/redactElements.ts';
 import { hasUnreadColour } from '../lib/unreadColour.ts';
 import type { DetailEdit, DetailEdits } from '../lib/documentTraces.js';
-import { placesAfter, type PlacesWalk, type PlacesWalkAction } from '../lib/placesWalk.ts';
+import { placesAfter, quietAfter, type PlacesWalk, type PlacesWalkAction } from '../lib/placesWalk.ts';
+import { askAfter, type SaveAsking } from '../lib/saveAsk.ts';
+import { isSaving, NOTHING_SAVED, saveAfter, type SaveAction, type SaveStep } from '../lib/saveStep.ts';
 
-export type RedactStatus = 'idle' | 'loading' | 'editing' | 'redacting' | 'error';
+/** The document's own story. Saving it is `save`'s, and an editor stays an editor meanwhile. */
+export type RedactStatus = 'idle' | 'loading' | 'editing' | 'error';
 
 type DrawnRedactTool = Exclude<RedactToolType, 'delete'>;
 
@@ -58,24 +61,12 @@ export interface RedactUndoChip {
   extra?: { label: string; onSelect: () => void };
 }
 
-/** PDK-179: what the person asked for when the check held the copy. */
-export type HeldAction = 'download' | 'share' | 'handoff';
-
-export interface SavedExport {
-  blob: Blob;
-  name: string;
-}
-
 export interface RedactState {
   document: {
     file: File | null;
     numPages: number;
     pdfDocument: PDFDocumentProxy | null;
     status: RedactStatus;
-    /** A recoverable export failure; a failed load uses `status: 'error'`. */
-    errorDetail: string | null;
-    /** RED-36: an edit retired a running export. */
-    exportCancelled: boolean;
     showWelcomeTip: boolean;
     /** RED-45: reopened with its work, said quietly until the first edit. */
     restoredWithWork: boolean;
@@ -116,18 +107,14 @@ export interface RedactState {
   places: PlacesWalk | null;
   /** The places left as they are in this file, for when the note is picked up again. */
   skippedPlaces: readonly string[];
-  finish: {
-    exportedForHandoff: SavedExport | null;
-    handoffFailed: boolean;
-    removing: boolean;
-    removedNote: string | null;
-    /** A PDF pdf-lib cannot parse: which export to redo as pictures once the person agrees. */
-    picturesOffer: 'download' | 'share' | null;
-    /** PDK-179: the made copy is being checked before it leaves the page. */
-    checking: boolean;
-    /** PDK-179: the check found something; the copy waits for Fix it or the person's way on (named for what they asked). */
-    held: HeldAction | null;
-  };
+  /** The boxes the note was closed at, which do not bring it back. */
+  quietPlaces: readonly string[];
+  /** PDK-186: the save waiting for the person's word about the places left; null when none is. */
+  asking: SaveAsking | null;
+  /** Where the save is: making a copy, checking it, waiting for the person's answer, saved (saveStep.ts). */
+  save: SaveStep;
+  /** The last try to open the copy in another tool failed. */
+  handoffFailed: boolean;
   view: {
     isFullscreen: boolean;
     isPseudoFullscreen: boolean;
@@ -150,8 +137,6 @@ export function initialRedactState(init: RedactInitialValues): RedactState {
       numPages: 0,
       pdfDocument: null,
       status: 'idle',
-      errorDetail: null,
-      exportCancelled: false,
       showWelcomeTip: true,
       restoredWithWork: false,
       picturesOnly: false,
@@ -178,7 +163,10 @@ export function initialRedactState(init: RedactInitialValues): RedactState {
     selection: { activeBoxId: null, selectedBoxId: null },
     places: null,
     skippedPlaces: [],
-    finish: { exportedForHandoff: null, ...NO_FINISH },
+    quietPlaces: [],
+    asking: null,
+    save: NOTHING_SAVED,
+    handoffFailed: false,
     view: { isFullscreen: false, isPseudoFullscreen: false, announcement: '' },
   };
 }
@@ -208,6 +196,8 @@ export type RedactAction =
       carried: Partial<DocumentStyle> | undefined;
       /** Restored detail edits; absent starts empty. */
       details?: DetailEdits;
+      /** PDK-186: places skipped before; absent starts with none. */
+      skipped?: readonly string[];
       brush: BrushSettings;
       activeColor: string;
       activeBlurStrength: BlurStrength;
@@ -250,25 +240,13 @@ export type RedactAction =
   | { type: 'ESCAPED' }
   | PlacesWalkAction
   // Exporting and what follows it
-  | { type: 'EXPORT_STARTED'; announcement: string }
-  | { type: 'EXPORT_SAVED'; saved: SavedExport }
-  | { type: 'EXPORT_CHECK_STARTED' }
-  | { type: 'EXPORT_HELD'; action: HeldAction; announcement: string }
-  /** Fix it: the held copy is let go rather than delivered. */
-  | { type: 'EXPORT_HOLD_RELEASED' }
-  | { type: 'EXPORT_DELIVERED'; announcement: string }
-  | { type: 'EXPORT_FAILED'; detail: string; announcement: string }
-  | { type: 'EXPORT_PICTURES_OFFERED'; action: 'download' | 'share'; announcement: string }
-  | { type: 'EXPORT_PICTURES_DECLINED' }
-  | { type: 'EXPORT_CANCELLED'; announcement: string }
-  | { type: 'EXPORT_ERROR_CLEARED' }
-  | { type: 'SAVED_EXPORT_DISCARDED' }
+  | SaveAction
   | { type: 'HANDOFF_STARTED' }
   | { type: 'HANDOFF_FAILED' }
-  | { type: 'REMOVE_STARTED' }
-  | { type: 'REMOVAL_NOTED'; note: string }
-  | { type: 'REMOVE_FAILED'; announcement: string }
-  | { type: 'REMOVE_SETTLED' }
+  // The question before a save (saveAsk.ts), and the places it lets go as they are
+  | { type: 'SAVE_ASKED'; asking: SaveAsking }
+  | { type: 'SAVE_ASK_CLOSED' }
+  | { type: 'PLACES_LET_GO'; ids: readonly string[] }
   // View
   | { type: 'FULLSCREEN_CHANGED'; active: boolean }
   | { type: 'PSEUDO_FULLSCREEN_CHANGED'; active: boolean }
@@ -306,13 +284,12 @@ export function isFullscreenActive(state: RedactState): boolean {
 }
 
 /** RED-36: where the finish row is in its story. */
-export function finishPhaseOf(state: RedactState): FinishPhase {
-  if (state.document.status === 'redacting') return state.finish.checking ? 'checking' : 'exporting';
-  if (state.finish.held) return 'held';
-  if (state.finish.exportedForHandoff) return 'saved';
-  if (state.document.exportCancelled) return 'cancelled';
-  if (state.edits.elements.length === 0) return 'empty';
-  return 'ready';
+export function finishPhaseOf({ save, edits }: RedactState): FinishPhase {
+  switch (save.at) {
+    case 'making': return 'exporting';
+    case 'checking': case 'held': case 'saved': case 'cancelled': return save.at;
+    default: return edits.elements.length === 0 ? 'empty' : 'ready';
+  }
 }
 
 // ---- reducer -----------------------------------------------------------
@@ -358,15 +335,9 @@ function withEdits(state: RedactState, patch: Partial<RedactState['edits']>): Re
 function withTool(state: RedactState, patch: Partial<RedactState['tool']>): RedactState {
   return { ...state, tool: { ...state.tool, ...patch } };
 }
-function withFinish(state: RedactState, patch: Partial<RedactState['finish']>): RedactState {
-  return { ...state, finish: { ...state.finish, ...patch } };
-}
 function withView(state: RedactState, patch: Partial<RedactState['view']>): RedactState {
   return { ...state, view: { ...state.view, ...patch } };
 }
-
-/** The finish fields a new file starts with; `exportedForHandoff` is not here, the island's invalidation effect owns it. */
-const NO_FINISH = { handoffFailed: false, removing: false, removedNote: null, picturesOffer: null, checking: false, held: null } as const;
 
 const NO_SELECTION: RedactState['selection'] = { activeBoxId: null, selectedBoxId: null };
 
@@ -381,12 +352,6 @@ function selectionCleared(state: RedactState): RedactState {
   const { activeBoxId, selectedBoxId } = state.selection;
   if (activeBoxId === null && selectedBoxId === null) return state;
   return { ...state, selection: NO_SELECTION };
-}
-
-/** Ignored outside a removal: a late note from the previous file's removal arrives after FILE_INITIALIZED reset `removing`. */
-function removalNoted(state: RedactState, note: string): RedactState {
-  if (!state.finish.removing) return state;
-  return { ...state, finish: { ...state.finish, removedNote: note }, view: { ...state.view, announcement: note } };
 }
 
 /** An Undo that reverts the entry the chip names makes the chip stale; a different entry leaves it. */
@@ -417,8 +382,6 @@ function documentForNewFile(document: RedactState['document'], action: Extract<R
     file: action.file,
     pdfDocument: null,
     numPages: 0,
-    errorDetail: null,
-    exportCancelled: false,
     showWelcomeTip: !action.restored,
     restoredWithWork: action.restored && action.elements.length > 0,
     picturesOnly: false,
@@ -426,48 +389,13 @@ function documentForNewFile(document: RedactState['document'], action: Extract<R
   };
 }
 
-/** PDK-179: the check of the made copy before it leaves the page, the hold when it finds something, and the copy leaving. */
-function checkReducer(state: RedactState, action: Extract<RedactAction, { type: 'EXPORT_CHECK_STARTED' | 'EXPORT_HELD' | 'EXPORT_HOLD_RELEASED' | 'EXPORT_DELIVERED' }>): RedactState {
-  switch (action.type) {
-    case 'EXPORT_DELIVERED':
-      return {
-        ...state,
-        document: { ...state.document, status: 'editing' },
-        finish: { ...state.finish, checking: false, held: null },
-        view: { ...state.view, announcement: action.announcement },
-      };
-    case 'EXPORT_CHECK_STARTED':
-      return withFinish(state, { checking: true });
-    case 'EXPORT_HELD':
-      // The editor comes back so the person can fix what was found; a Remove it that led here is over.
-      return {
-        ...state,
-        document: { ...state.document, status: 'editing' },
-        finish: { ...state.finish, checking: false, held: action.action, removing: false },
-        view: { ...state.view, announcement: action.announcement },
-      };
-    case 'EXPORT_HOLD_RELEASED':
-      // Fix it makes another copy; the one let go as it is leaves through EXPORT_DELIVERED.
-      return state.finish.held === null ? state : withFinish(state, { held: null, exportedForHandoff: null });
-  }
-}
-
-/** The pictures-only path: a file pdf-lib cannot parse is saved as pictures, found at open or when an export fails. */
-function picturesReducer(state: RedactState, action: Extract<RedactAction, { type: 'PICTURES_ONLY_DETECTED' | 'PICTURES_ONLY_ACCEPTED' | 'EXPORT_PICTURES_OFFERED' | 'EXPORT_PICTURES_DECLINED' }>): RedactState {
+/** A file pdf-lib cannot parse, found at open, which is saved as pictures. */
+function picturesReducer(state: RedactState, action: Extract<RedactAction, { type: 'PICTURES_ONLY_DETECTED' | 'PICTURES_ONLY_ACCEPTED' }>): RedactState {
   switch (action.type) {
     case 'PICTURES_ONLY_DETECTED':
       return state.document.picturesOnly ? state : withDocument(state, { picturesOnly: true });
     case 'PICTURES_ONLY_ACCEPTED':
       return state.document.picturesOnlyAccepted ? state : withDocument(state, { picturesOnlyAccepted: true });
-    case 'EXPORT_PICTURES_OFFERED':
-      return {
-        ...state,
-        finish: { ...state.finish, exportedForHandoff: null, picturesOffer: action.action },
-        document: { ...state.document, status: 'editing', errorDetail: null },
-        view: { ...state.view, announcement: action.announcement },
-      };
-    case 'EXPORT_PICTURES_DECLINED':
-      return state.finish.picturesOffer === null ? state : withFinish(state, { picturesOffer: null });
   }
 }
 
@@ -518,8 +446,13 @@ function toolReducer(state: RedactState, action: Extract<RedactAction, { type: '
   }
 }
 
+/** The one record of the places left as they are. */
+const withSkipped = (state: RedactState, ids: readonly string[]): RedactState => (
+  { ...state, skippedPlaces: [...new Set([...state.skippedPlaces, ...ids])] }
+);
+
 /** Which box is under the pointer and which is selected. What an action means for the note under a box is placesWalk.ts's. */
-function selectionReducer(state: RedactState, action: Extract<RedactAction, { type: 'BOX_HOVERED' | 'BOX_UNHOVERED' | 'BOX_SELECTED' | 'SELECTION_CLEARED' | 'PLACE_REACHED' | 'PLACES_OFFERED' | 'PLACES_RESUMED' | 'PLACES_SETTLED' | 'PLACES_CLOSED' | 'ESCAPED' }>): RedactState {
+function selectionReducer(state: RedactState, action: Extract<RedactAction, { type: 'BOX_HOVERED' | 'BOX_UNHOVERED' | 'BOX_SELECTED' | 'SELECTION_CLEARED' | 'PLACE_REACHED' | 'PLACES_OFFERED' | 'PLACES_RESUMED' | 'PLACES_SETTLED' | 'PLACES_CLOSED' | 'SAVE_ASKED' | 'SAVE_ASK_CLOSED' | 'PLACES_LET_GO' | 'ESCAPED' }>): RedactState {
   switch (action.type) {
     case 'BOX_HOVERED':
       return state.selection.activeBoxId === action.id ? state : { ...state, selection: { ...state.selection, activeBoxId: action.id } };
@@ -528,88 +461,47 @@ function selectionReducer(state: RedactState, action: Extract<RedactAction, { ty
     case 'BOX_SELECTED':
       if (state.selection.activeBoxId === action.id && state.selection.selectedBoxId === action.id) return state;
       return { ...state, selection: { activeBoxId: action.id, selectedBoxId: action.id } };
-    // Moving on to the next place lets go of the box at this one.
-    case 'SELECTION_CLEARED': case 'PLACE_REACHED':
+    // Moving on to the next place lets go of the box at this one, and so does the question before a save.
+    case 'SELECTION_CLEARED': case 'SAVE_ASKED':
       return selectionCleared(state);
+    case 'PLACE_REACHED':
+      return selectionCleared(action.skipped === undefined ? state : withSkipped(state, [action.skipped]));
     // The note is about what was just drawn or deleted, so a box selected before that is let go.
     case 'PLACES_OFFERED':
       return state.selection.selectedBoxId === action.markId ? state : selectionCleared(state);
-    case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED':
+    case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED': case 'SAVE_ASK_CLOSED':
       return state;
+    case 'PLACES_LET_GO':
+      return withSkipped(state, action.ids);
     case 'ESCAPED':
       // Disarms (even a locked tool) and drops the selection.
       return selectionCleared(disarmed(state));
   }
 }
 
-/** The export under way and what follows it: the saved copy, the hand-off, and Remove it. */
-function finishReducer(state: RedactState, action: Extract<RedactAction, { type: 'EXPORT_STARTED' | 'EXPORT_SAVED' | 'EXPORT_FAILED' | 'EXPORT_CANCELLED' | 'EXPORT_ERROR_CLEARED' | 'SAVED_EXPORT_DISCARDED' | 'HANDOFF_STARTED' | 'HANDOFF_FAILED' | 'REMOVE_STARTED' | 'REMOVAL_NOTED' | 'REMOVE_FAILED' | 'REMOVE_SETTLED' }>): RedactState {
-  switch (action.type) {
-    case 'EXPORT_STARTED':
-      return {
-        ...state,
-        document: { ...state.document, errorDetail: null, exportCancelled: false, status: 'redacting' },
-        finish: { ...state.finish, removedNote: null, picturesOffer: null, checking: false, held: null },
-        view: { ...state.view, announcement: action.announcement },
-      };
-    case 'EXPORT_SAVED':
-      // The bytes are kept before they are delivered (download or share) so the
-      // hand-off has them; EXPORT_FAILED drops them again if delivery throws.
-      return withFinish(state, { exportedForHandoff: action.saved });
-    case 'EXPORT_FAILED':
-      // RED-50: a failure never leaves a saved state behind, whichever step failed.
-      return {
-        ...state,
-        finish: { ...state.finish, exportedForHandoff: null, checking: false, held: null },
-        document: { ...state.document, status: 'editing', errorDetail: action.detail },
-        view: { ...state.view, announcement: action.announcement },
-      };
-    case 'EXPORT_CANCELLED':
-      return {
-        ...state,
-        document: { ...state.document, status: 'editing', exportCancelled: true },
-        finish: { ...state.finish, checking: false },
-        view: { ...state.view, announcement: action.announcement },
-      };
-    case 'EXPORT_ERROR_CLEARED':
-      return state.document.errorDetail === null ? state : withDocument(state, { errorDetail: null });
-    case 'SAVED_EXPORT_DISCARDED':
-      return state.finish.exportedForHandoff === null && state.finish.held === null ? state : withFinish(state, { exportedForHandoff: null, held: null });
-    case 'HANDOFF_STARTED':
-      return state.finish.handoffFailed ? withFinish(state, { handoffFailed: false }) : state;
-    case 'HANDOFF_FAILED':
-      return state.finish.handoffFailed ? state : withFinish(state, { handoffFailed: true });
-    case 'REMOVE_STARTED':
-      return withFinish(state, { removing: true });
-    case 'REMOVAL_NOTED':
-      return removalNoted(state, action.note);
-    case 'REMOVE_FAILED':
-      return {
-        ...state,
-        finish: { ...state.finish, removedNote: null },
-        view: { ...state.view, announcement: action.announcement },
-      };
-    case 'REMOVE_SETTLED':
-      return state.finish.removing ? withFinish(state, { removing: false }) : state;
-  }
+/** One step of a save, and what is said about it. */
+function saveReducer(state: RedactState, action: SaveAction): RedactState {
+  const save = saveAfter(state.save, action);
+  const isSaid = 'announcement' in action && (action.type !== 'EXPORT_OUTDATED' || isSaving(state.save));
+  if (isSaid) return { ...withView(state, { announcement: action.announcement }), save };
+  return save === state.save ? state : { ...state, save };
 }
 
-/** The island's reducer: one action's own change, then what it means for the note under the last box (placesWalk.ts). */
+/** The island's reducer: one action's own change, then what it means for the question before a save (saveAsk.ts) and the note under the last box (placesWalk.ts). */
 export function redactReducer(state: RedactState, action: RedactAction): RedactState {
-  const next = reduceAction(state, action);
-  const places = placesAfter(state.places, action, next.edits.elements, next.skippedPlaces);
-  const newly = places?.skipped.filter((id) => !next.skippedPlaces.includes(id)) ?? [];
-  if (places === next.places && newly.length === 0) return next;
-  return { ...next, places, skippedPlaces: newly.length > 0 ? [...next.skippedPlaces, ...newly] : next.skippedPlaces };
+  const changed = reduceAction(state, action);
+  const asking = askAfter(state.asking, action, changed.edits.documentRevision !== state.edits.documentRevision);
+  const quietPlaces = quietAfter(state.quietPlaces, action);
+  const next = asking === changed.asking && quietPlaces === changed.quietPlaces ? changed : { ...changed, asking, quietPlaces };
+  const places = placesAfter(state.places, action, next.edits.elements, quietPlaces);
+  return places === next.places ? next : { ...next, places };
 }
 
 function reduceAction(state: RedactState, action: RedactAction): RedactState {
   switch (action.type) {
     case 'FILE_INITIALIZED': {
       // A new file starts clean (RED-39): no tool armed, locked or not,
-      // nothing selected, no export in flight, its own style. The finish slice
-      // resets except `exportedForHandoff`: the island's invalidation effect
-      // clears that one (SAVED_EXPORT_DISCARDED on a file change), not here.
+      // nothing selected, nothing saved or being saved, its own style.
       // Before SNG-08 `initialize` called `disarmTool`, which keeps a locked
       // tool, so a tool locked on the last file stayed armed on the next.
       const afterTool = disarmed(state);
@@ -625,13 +517,17 @@ function reduceAction(state: RedactState, action: RedactAction): RedactState {
         },
         selection: NO_SELECTION,
         places: null,
-        skippedPlaces: [],
-        finish: { exportedForHandoff: afterTool.finish.exportedForHandoff, ...NO_FINISH },
+        skippedPlaces: action.skipped ?? [],
+        quietPlaces: [],
+        asking: null,
+        save: NOTHING_SAVED,
+        handoffFailed: false,
         view: afterTool.view,
       };
     }
     case 'FILE_LOAD_STARTED':
-      return withDocument(state, { status: 'loading' });
+      // A save of the last file has no pages to go back to.
+      return { ...withDocument(state, { status: 'loading' }), save: isSaving(state.save) ? NOTHING_SAVED : state.save };
     case 'DOCUMENT_READY':
       return withDocument(state, { pdfDocument: action.pdfDocument, numPages: action.numPages });
     case 'FILE_LOADED':
@@ -729,15 +625,17 @@ function reduceAction(state: RedactState, action: RedactAction): RedactState {
 
     case 'BOX_HOVERED': case 'BOX_UNHOVERED': case 'BOX_SELECTED': case 'SELECTION_CLEARED': case 'PLACE_REACHED':
     case 'PLACES_OFFERED': case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED': case 'ESCAPED':
+    case 'SAVE_ASKED': case 'SAVE_ASK_CLOSED': case 'PLACES_LET_GO':
       return selectionReducer(state, action);
 
-    case 'EXPORT_STARTED': case 'EXPORT_SAVED': case 'EXPORT_FAILED': case 'EXPORT_CANCELLED':
-    case 'EXPORT_ERROR_CLEARED': case 'SAVED_EXPORT_DISCARDED': case 'HANDOFF_STARTED': case 'HANDOFF_FAILED':
-    case 'REMOVE_STARTED': case 'REMOVAL_NOTED': case 'REMOVE_FAILED': case 'REMOVE_SETTLED':
-      return finishReducer(state, action);
-    case 'EXPORT_CHECK_STARTED': case 'EXPORT_HELD': case 'EXPORT_HOLD_RELEASED': case 'EXPORT_DELIVERED':
-      return checkReducer(state, action);
-    case 'PICTURES_ONLY_DETECTED': case 'PICTURES_ONLY_ACCEPTED': case 'EXPORT_PICTURES_OFFERED': case 'EXPORT_PICTURES_DECLINED':
+    case 'EXPORT_STARTED': case 'EXPORT_MADE': case 'EXPORT_HELD': case 'EXPORT_HOLD_RELEASED': case 'EXPORT_DELIVERED': case 'EXPORT_FAILED':
+    case 'EXPORT_ERROR_CLEARED': case 'EXPORT_OUTDATED': case 'EXPORT_PICTURES_OFFERED': case 'EXPORT_PICTURES_DECLINED':
+      return saveReducer(state, action);
+    case 'HANDOFF_STARTED': case 'HANDOFF_FAILED': {
+      const handoffFailed = action.type === 'HANDOFF_FAILED';
+      return state.handoffFailed === handoffFailed ? state : { ...state, handoffFailed };
+    }
+    case 'PICTURES_ONLY_DETECTED': case 'PICTURES_ONLY_ACCEPTED':
       return picturesReducer(state, action);
 
     case 'FULLSCREEN_CHANGED':
