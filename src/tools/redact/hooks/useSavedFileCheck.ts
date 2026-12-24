@@ -4,7 +4,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { CheckOutcome } from '../lib/check/runCheck.ts';
 import type { CheckGate, CheckRun } from '../lib/checkGate.ts';
 import { detailsToClean } from '../lib/cleanDetails.ts';
-import { holdReasons, undecided, type Uncounted } from '../lib/checkHold.ts';
+import { hasUndeleted, holdReasons, undecided, type Uncounted } from '../lib/checkHold.ts';
 import { exportFault } from '../lib/exportWentWrong.ts';
 import type { CheckBox, CheckTerm } from '../lib/check/types.ts';
 import type { MeasureText } from '../lib/find/matchBoxes.ts';
@@ -151,7 +151,8 @@ export default function useSavedFileCheck({
         const found = holdReasons(asks, labels.length);
         if (found.length > 0) {
           const clean = detailsToClean(asks, labels.length);
-          return clean ? { found, clean } : { found };
+          if (clean) return { found, clean };
+          return hasUndeleted(asks) ? { found, undeleted: true } : { found };
         }
         return 'clean';
       } catch (error) {

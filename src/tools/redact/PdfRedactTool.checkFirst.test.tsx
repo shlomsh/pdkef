@@ -1,17 +1,20 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { resetRatingPromptForTests } from '#shell/RatingPrompt.tsx';
 import { hebrewShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import { installBeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import PdfRedactTool from './PdfRedactTool.tsx';
+import { deleteObjectsFromPdf } from './lib/deleteObjects.js';
 import { installToolHarness, type ToolHarness } from '../../test/harness/toolHarness.ts';
 import { buildPdf, openOriginal } from '../../test/support/redactCheckPdfs.test-helper.ts';
 import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 import '../../test/support/realPdfjs.ts';
+
+vi.mock('./lib/deleteObjects.js', { spy: true });
 
 // PDK-179, PDK-186: the whole island, the real export and the real check. A Download with nothing left goes straight
 // through; with places left it asks once, in one small note, and the answer is final. Words nobody could see ask the same way.
@@ -118,6 +121,21 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     await settleUntil('the download', () => downloads.length === 1);
     await settleUntil('the saved message', () => container.querySelector('[data-redact-done-result]') !== null);
     expect(container.textContent!.includes("This file has an attached file. I didn't look inside it.")).toBe(told);
+  });
+
+  // A Delete that did not come out leaves words the person took out: the warning, said aloud, never the small question.
+  it('holds a copy whose deleted words are still in it, with the warning and its spoken line', async () => {
+    vi.mocked(deleteObjectsFromPdf).mockImplementationOnce(async (file) => new Blob([file as BlobPart], { type: 'application/pdf' }));
+    const { toolbarButton, arm } = await openFile({ lines: ['Secret Alpha', 'Room 1'] });
+    await arm('Delete');
+    const piece = () => container.querySelector<HTMLElement>('[data-delete-id][title*="Secret Alpha"]');
+    await settleUntil('what can be deleted', () => piece() !== null);
+    await act(async () => { piece()!.click(); });
+    await act(async () => { toolbarButton('Download')!.click(); });
+    await settleUntil('the warning', () => container.querySelector('[data-redact-hold]') !== null);
+    expect(ask()).toBeNull();
+    expect(downloads).toHaveLength(0);
+    expect(said()).toContain('redacted_letter.pdf');
   });
 
   // The question sits between the press and the save, and the name can be changed meanwhile.

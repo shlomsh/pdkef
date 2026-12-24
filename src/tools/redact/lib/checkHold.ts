@@ -101,9 +101,10 @@ export function holdReasons({ results, unsolidPages, structure }: CheckOutcome, 
 /** The copy itself came out wrong, which is a warning; a word left somewhere is only a question (saveAsk.ts). */
 export const cameOutWrong = (reasons: readonly HoldReason[]) => reasons.some((reason) => reason !== 'word');
 
-/** The same, seeing what the categories do not: words the person deleted that are still there. */
-export const copyCameOutWrong = (outcome: CheckOutcome, detailsSurvived: number) => cameOutWrong(holdReasons(outcome, detailsSurvived))
-  || outcome.results.some(({ findings }) => findings.some((finding) => finding.kind === 'in-text' && finding.holds === 'undeleted'));
+/** Words the person deleted that are still there, which the categories do not tell from a word left somewhere. */
+export const hasUndeleted = ({ results }: Pick<CheckOutcome, 'results'>) => results.some(({ findings }) => findings.some((finding) => finding.kind === 'in-text' && finding.holds === 'undeleted'));
+
+export const copyCameOutWrong = (outcome: CheckOutcome, detailsSurvived: number) => cameOutWrong(holdReasons(outcome, detailsSurvived)) || hasUndeleted(outcome);
 
 interface FixPlan {
   /** Each word to box on its page. */

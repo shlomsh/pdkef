@@ -8,7 +8,7 @@ import type { SavedPlace } from './check/types.ts';
 import type { SavedExport } from './saveStep.ts';
 
 /** @testSeam clean: nothing found. found: something needs the person, and why; `clean` when file details are all of it, to take out without asking. unchecked: the check could not run, so it never blocks. */
-export type CheckVerdict = 'clean' | 'unchecked' | { found: readonly HoldReason[]; clean?: readonly SavedPlace[] };
+export type CheckVerdict = 'clean' | 'unchecked' | { found: readonly HoldReason[]; clean?: readonly SavedPlace[]; undeleted?: true };
 
 /** What asking for a copy ends in: the copy, 'stopped' when the person let a held one go, null when it was not made. */
 export type ExportResult = SavedExport | 'stopped' | null;

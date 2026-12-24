@@ -112,7 +112,7 @@ async function checkBeforeLeaving({ made, checkable, gate, progress, isCurrent, 
   const copy = unclaimed ? { blob: made.blob, name: made.name } : made;
   const answer = gate.hold();
   // Words left somewhere are a question, which speaks for itself (useSaveAsk.ts).
-  dispatch({ type: 'EXPORT_HELD', copy, action: heldAs, announcement: cameOutWrong(verdict.found) ? heldLine : '' });
+  dispatch({ type: 'EXPORT_HELD', copy, action: heldAs, announcement: verdict.undeleted || cameOutWrong(verdict.found) ? heldLine : '' });
   const decision = await answer;
   reportHoldAnswer('redact', decision.kind === 'stale' ? 'neither' : decision.kind, verdict.found);
   if (decision.kind === 'anyway') return copy;
