@@ -177,7 +177,7 @@ export async function pruneOrphans(keptEntries: DraftEntry[]) {
 
 /** Every `[tool, entry id]` pointer in storage. Removal needs the pointers that
  * name an entry, including ones the recents index no longer lists. */
-export function readCurrentPointers(): [tool: string, id: string][] {
+function readCurrentPointers(): [tool: string, id: string][] {
   try {
     const pointers: [string, string][] = [];
     for (let i = 0; i < localStorage.length; i += 1) {
@@ -191,4 +191,18 @@ export function readCurrentPointers(): [tool: string, id: string][] {
     // expected: blocked storage, no pointers
     return [];
   }
+}
+
+/**
+ * The tools whose current-entry pointer is one of `ids`.
+ * @testSeam
+ */
+export function toolsPointingAt(ids: Set<string>, pointers: [string, string][]): string[] {
+  return pointers.filter(([, id]) => ids.has(id)).map(([tool]) => tool);
+}
+
+/** Drop everything the index and the pointers say about a removed entry. */
+export function forgetIndexEntry(id: string) {
+  removeRecentMeta(id);
+  toolsPointingAt(new Set([id]), readCurrentPointers()).forEach(clearCurrentEntry);
 }

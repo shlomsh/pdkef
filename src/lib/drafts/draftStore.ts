@@ -14,7 +14,7 @@ import { sourceIdForBytes, sourceIdForFiles } from './draftSourceId.ts';
 import { deleteEntry, noteFileLost, readEntry, readWork, writeEntry } from './draftWork.ts';
 import type { WorkRecord } from './draftWork.ts';
 import { ensureMigrated } from './draftMigration.ts';
-import { noteTabEntry, wasRemoved } from './draftRemovalWatch.ts';
+import { noteTabEntry, noteWrite, wasRemoved } from './draftRemovalWatch.ts';
 
 export type {
   DraftEntry, DraftFile, DraftRecord, DraftSaveRecord, HandoffFile, HandoffRecord, RecentFileRecord,
@@ -242,10 +242,11 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
   if (!id || wasRemoved(id)) return false;
   noteTabEntry(id);
   const savedAt = Date.now();
-  let entry: WorkRecord;
+  let entry: WorkRecord | null;
   try {
     entry = await withStore('readwrite', async (store) => {
       const { hasFile, record: old } = await readWork(store, id);
+      if (wasRemoved(id)) return null;
       const next: WorkRecord = {
         ...old,
         tool: workRecordKey(id),
@@ -256,6 +257,7 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
         work: old?.work || {},
       };
       writeEntry(store, next, { fileBytes: record.fileBytes }, hasFile);
+      noteWrite(id, old?.savedAt, savedAt);
       return next;
     });
   } catch (e) {
@@ -263,6 +265,7 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
     console.error('draftStore.cacheRecentFile failed:', e);
     return false;
   }
+  if (!entry) return false;
   const kept = upsertIndexEntry({
     id,
     tool,
@@ -272,8 +275,9 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
     preview: record.preview,
     hasWork: Object.keys(entry.work),
   });
-  await pruneOrphans(kept);
+  // With the row, before anything is awaited: a take-back (draftRemovalWatch.ts) must find both.
   setCurrentEntry(tool, id);
+  await pruneOrphans(kept);
   return true;
 }
 
@@ -553,7 +557,7 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
   const { savedAt } = createDraftRetention();
   const writerId = getTabWriterId();
   const version = typeof toolFields.schemaVersion === 'number' ? toolFields.schemaVersion : 0;
-  let committed: WorkRecord | 'newer';
+  let committed: WorkRecord | 'newer' | 'removed';
   let superseded = false;
   try {
     committed = await withStore('readwrite', async (store) => {
@@ -564,6 +568,7 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
       // tool's work already on this entry - saveDraft only ever touches its
       // own `tool` key inside `work`.
       const { hasFile, record: old } = await readWork(store, id);
+      if (wasRemoved(id)) return 'removed';
       const oldWork = old?.work || {};
       if (isFromNewerVersion(oldWork[tool], version)) return 'newer';
       if (supersedes && supersedes !== id) {
@@ -585,6 +590,7 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
         work: { ...oldWork, [tool]: { ...toolFields, ...nextDraftRevision(oldWork[tool], writerId) } },
       };
       writeEntry(store, next, isMulti ? { files } : { fileBytes }, hasFile);
+      noteWrite(id, old?.savedAt, savedAt);
       return next;
     });
   } catch (e) {
@@ -593,6 +599,7 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
     return false;
   }
   if (committed === 'newer') return 'newer';
+  if (committed === 'removed') return false;
   // First real save, this module lifetime: exactly the moment to ask the
   // browser to keep this origin (see requestStoragePersistence's comment).
   requestStoragePersistence();
@@ -608,8 +615,9 @@ export async function saveDraft(tool: string, record: DraftSaveRecord, { superse
     fileCount: toolFields.fileCount as number | undefined,
     hasWork: Object.keys(committed.work),
   });
-  await pruneOrphans(kept);
+  // With the row, before anything is awaited: a take-back (draftRemovalWatch.ts) must find both.
   setCurrentEntry(tool, id);
+  await pruneOrphans(kept);
   // A prior file or edit may have completed after this write started. Obtain
   // the persisted work's own metadata rather than trusting what we just
   // built, and only notify if it is still current - the same guard the
