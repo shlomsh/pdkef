@@ -13,17 +13,12 @@ import { shareOutcome } from './shareAnnouncement.ts';
 
 /** The tool ids a finished output can be handed to (the ids draftStore keys a hand-off by). */
 export type HandoffTool = HandoffTargetId;
-/** Where a hand-off goes when it is not the registry's page for the tool (a locale edition's own page). */
-export type HandoffHrefs = Partial<Record<HandoffTool, string>>;
-
 /** @testSeam */
 export interface DownloadFlowInput {
   /** The tool that owns this flow; rides on a hand-off so the receiver can say where its file came from. */
   from: ToolId;
   prepared: Pick<PreparedOutput, 'status' | 'blob' | 'url' | 'parts' | 'generation' | 'prepareNow'>;
   fileName: string;
-  /** Overrides the registry page of a hand-off target (src/lib/app/toolIds.ts), e.g. the locale's own edition. */
-  hrefs?: HandoffHrefs;
   /** Why Download cannot run at all: too few files, or a file/build error. */
   blocked: 'one-file' | 'error' | null;
   /** The plan leaves no page to export (every page skipped). */
@@ -71,7 +66,7 @@ function useStaleOutput({ status, generation }: DownloadFlowInput['prepared'], o
 /** The finish flow both page tools share: Download (prepared in the
  * background), the phone's done strip, hand-offs to Compress/Sign, Share. */
 export function useDownloadFlow(input: DownloadFlowInput) {
-  const { prepared, from, fileName, hrefs, blocked, nothing, announce, messages, onDelivered } = input;
+  const { prepared, from, fileName, blocked, nothing, announce, messages, onDelivered } = input;
   const { navigate } = input;
   /* MERGE-12 analytics: the person's intent is the Download tap; the
      speculative background build is not counted. See ANALYTICS.md. */
@@ -141,7 +136,7 @@ export function useDownloadFlow(input: DownloadFlowInput) {
       const sent = await sendHandoff(
         tool,
         { fileName, fileType: 'application/pdf', fileBytes: await prepared.blob.arrayBuffer(), from },
-        { href: hrefs?.[tool], navigate, proceed: () => run === handoffRunRef.current && (reportHandedOn(from), true) },
+        { navigate, proceed: () => run === handoffRunRef.current && (reportHandedOn(from), true) },
       );
       if (!sent && run === handoffRunRef.current) setHandoffBusy(false);
     } catch {
@@ -151,7 +146,7 @@ export function useDownloadFlow(input: DownloadFlowInput) {
         setHandoffBusy(false);
       }
     }
-  }, [prepared.blob, prepared.parts, fileName, from, hrefs, navigate]);
+  }, [prepared.blob, prepared.parts, fileName, from, navigate]);
 
   const requestHandoff = useCallback(async (tool: HandoffTool) => {
     if (handoffBusy) return;

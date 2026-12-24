@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportAtRevision, handoffHref, signExportReady, exportToHandOff } from './exportHandoff.ts';
+import { exportAtRevision, signExportReady, exportToHandOff } from './exportHandoff.ts';
 
 const signed = { blob: new Blob(['x']), name: 'signed_a.pdf', revision: 3 };
 
@@ -14,18 +14,6 @@ describe('exportAtRevision', () => {
 
   it('is null when nothing was exported', () => {
     expect(exportAtRevision(null, 0)).toBeNull();
-  });
-});
-
-describe('handoffHref', () => {
-  it('goes to the plain tool page from the English Sign page', () => {
-    expect(handoffHref('compress', '/sign/')).toBe('/compress/');
-    expect(handoffHref('redact', '/sign/')).toBe('/redact/');
-  });
-
-  it('keeps the Hebrew prefix only where the target has a Hebrew page', () => {
-    expect(handoffHref('compress', '/he/sign/')).toBe('/he/compress/');
-    expect(handoffHref('redact', '/he/sign/')).toBe('/redact/');
   });
 });
 
