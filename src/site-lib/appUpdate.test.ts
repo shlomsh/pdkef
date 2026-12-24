@@ -97,7 +97,7 @@ function makeTab(bus: Bus, opts: { controller?: boolean; waiting?: any; active?:
     line, reg, sw, doc, win, reload,
     dismiss: line.querySelector('[data-app-update-dismiss]') as HTMLButtonElement,
     advanceClock: (ms: number) => { clock += ms; },
-    start: (extra: { ready?: Promise<void>; caches?: any; navigationType?: string } = {}) => startAppUpdates({
+    start: (extra: { ready?: Promise<void>; caches?: any } = {}) => startAppUpdates({
       serviceWorker: sw,
       line,
       createChannel: () => new FakeChannel(bus),
@@ -486,7 +486,7 @@ describe('controllerchange', () => {
 
   it('an uncontrolled tab beside an active worker (a hard reload) reloads when another worker claims it', async () => {
     const tab = makeTab(new Bus(), { controller: false, active: makeWorker() });
-    await tab.start({ navigationType: 'reload' });
+    await tab.start();
     tab.sw.controller = {};
     tab.sw.emit('controllerchange');
     await vi.advanceTimersByTimeAsync(5000);
@@ -517,12 +517,12 @@ describe('controllerchange', () => {
 
   // PDK-58: the activation claim passes over a page whose navigation was still waiting, so it
   // loads with an active worker and no controller, and asks for the claim itself.
-  const claims = (worker: any) => worker.postMessage.mock.calls.filter((c: any[]) => c[0].type === 'pdkef:claim').length;
+  const claims = (worker: any) => worker.postMessage.mock.calls.filter((c: any[]) => c[0].type === 'pdkef:claim-late').length;
 
   it('an uncontrolled tab beside an active worker asks it to claim, and takes that claim without a reload', async () => {
     const active = makeWorker();
     const tab = makeTab(new Bus(), { controller: false, active });
-    await tab.start({ navigationType: 'navigate' });
+    await tab.start();
     expect(claims(active)).toBe(1);
     tab.sw.controller = active;
     tab.sw.emit('controllerchange');
@@ -535,30 +535,36 @@ describe('controllerchange', () => {
     expect(tab.reload).toHaveBeenCalledTimes(1);
   });
 
-  it('a hard reload is left uncontrolled, as the person asked', async () => {
+  it('says when its navigation started, so the worker can tell a hard reload from a page it missed', async () => {
     const active = makeWorker();
-    const tab = makeTab(new Bus(), { controller: false, active });
-    await tab.start({ navigationType: 'reload' });
-    expect(claims(active)).toBe(0);
-    // claim() takes every uncontrolled tab, so another tab's request reaches this one too. No build changed.
-    tab.sw.controller = active;
-    tab.sw.emit('controllerchange');
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(tab.reload).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000); // the page has been open for a second
+    await makeTab(new Bus(), { controller: false, active }).start();
+    expect(active.postMessage).toHaveBeenCalledWith({ type: 'pdkef:claim-late', startedAt: 999_000 });
   });
 
   it('a first visit whose worker is already active asks for no claim: activation claims it', async () => {
     const active = makeWorker();
     const tab = makeTab(new Bus(), { controller: false, activatesOnRegister: active });
-    await tab.start({ navigationType: 'navigate' });
+    await tab.start();
     expect(claims(active)).toBe(0);
   });
 
   it('a controlled tab reloads when the build that was activating as it registered claims it', async () => {
     const next = makeWorker();
     const tab = makeTab(new Bus(), { active: makeWorker(), activatesOnRegister: next });
-    await tab.start({ navigationType: 'navigate' });
+    await tab.start();
     tab.sw.controller = next;
+    tab.sw.emit('controllerchange');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(tab.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tab that lost its worker is not taken for one just claimed', async () => {
+    const tab = makeTab(new Bus(), { controller: false });
+    await tab.start();
+    tab.sw.controller = makeWorker();
+    tab.sw.emit('controllerchange');
+    tab.sw.controller = null;
     tab.sw.emit('controllerchange');
     await vi.advanceTimersByTimeAsync(5000);
     expect(tab.reload).toHaveBeenCalledTimes(1);
@@ -567,7 +573,7 @@ describe('controllerchange', () => {
   it('a controlled tab asks for no claim', async () => {
     const active = makeWorker();
     const tab = makeTab(new Bus(), { active });
-    await tab.start({ navigationType: 'navigate' });
+    await tab.start();
     expect(claims(active)).toBe(0);
   });
 
