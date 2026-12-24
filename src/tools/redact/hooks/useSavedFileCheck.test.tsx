@@ -71,6 +71,15 @@ async function run(saved: Blob, heldBytes: ArrayBuffer | null = toBuffer(origina
   return Object.assign(latest, { verdict });
 }
 
+describe('useSavedFileCheck: a Delete that did not come out', () => {
+  // The saved file is the original itself, so the words marked as deleted are all still in it.
+  it('says so in the verdict, apart from a word left somewhere', async () => {
+    const deleted = { label: 'Secret Alpha', source: 'deleted' as const, finder: termFinder('Secret Alpha'), deletedOn: [0] };
+    const failed = await run(exportOf(originalBytes), toBuffer(originalBytes), { deletedWords: [deleted] });
+    expect(failed.verdict).toEqual({ found: ['word'], undeleted: true });
+  });
+});
+
 describe('useSavedFileCheck read errors', () => {
   beforeEach(() => {
     vi.mocked(reportError).mockClear();

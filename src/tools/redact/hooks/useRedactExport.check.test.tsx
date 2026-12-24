@@ -183,11 +183,12 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
 
   it.each([
     { over: 'words alone', found: ['word'] as const, line: '' },
+    { over: 'words a Delete left behind', found: ['word'] as const, undeleted: true as const, line: formatMessage(englishRedactMessages.finish.held, { name: 'redacted_secret.pdf' }) },
     { over: 'a box not solid', found: ['word', 'box'] as const, line: formatMessage(englishRedactMessages.finish.held, { name: 'redacted_secret.pdf' }) },
-  ])('announces the held line only for more than words: $over', async ({ found, line }) => {
+  ])('announces the held line only for more than words: $over', async ({ found, line, undeleted }) => {
     await act(async () => { api.handleDownloadPdf(); });
     await checking();
-    await act(async () => { verdict.resolve({ found }); });
+    await act(async () => { verdict.resolve({ found, undeleted }); });
     await until(() => finishPhaseOf(state) === 'held');
     expect(state.view.announcement).toBe(line);
   });
