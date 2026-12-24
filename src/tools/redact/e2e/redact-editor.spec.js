@@ -4,6 +4,7 @@ import { PDFDocument, rgb } from '@cantoo/pdf-lib';
 import { getPageContentBytes } from '../../../editor/adapters/pdf/pdfObjects.js';
 import { makePdfBuffer as buildPdf, makeMarkedPdf } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
+import { clearStorageKeepingRatingQuiet } from '../../../../e2e/support/rating.js';
 
 // Reads a saved page's own content stream the same way deleteObjects.js does,
 // decoding the hex-string text operands @cantoo/pdf-lib writes (`<4B45...> Tj`)
@@ -56,9 +57,7 @@ async function openRedactTool(page, buffer = null) {
 
   await collectCspViolations(page);
 
-  await page.addInitScript(() => {
-    localStorage.clear();
-  });
+  await clearStorageKeepingRatingQuiet(page);
   await page.goto('/redact');
 
   // Wait for the client:load island to finish hydrating before touching the file

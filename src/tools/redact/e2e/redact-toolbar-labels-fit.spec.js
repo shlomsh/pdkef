@@ -64,8 +64,6 @@ test('every Redact toolbar label sits inside its button on phones and tablets', 
     navigator.canShare = () => true;
     navigator.share = async () => {};
     Element.prototype.requestFullscreen = undefined;
-    // Asked for a rating a moment ago: otherwise its dialog opens a few seconds after the download and covers the toolbar.
-    localStorage.setItem('pdkef:rating-asked-at', String(Date.now()));
   });
   await openFixture(page, WIDTHS[0]);
 
