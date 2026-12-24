@@ -7,7 +7,7 @@ const realSetTimeout = globalThis.setTimeout;
 const realNow = Date.now;
 // About 100 ms of real time.
 const STUCK_AFTER = 20;
-// The most a wait may move the fake clock, however slow the machine: no timer this far off or further ever fires.
+// The most a wait may move the fake clock, however slow the machine: no timer further off than this ever fires.
 const MAX_CLOCK_MS = 50;
 
 /**

@@ -53,6 +53,9 @@ export function parseJobLog(text) {
 // The tool a test belongs to, or the test's own folder.
 const areaOf = (file) => file.match(/^src\/tools\/[\w-]+\//)?.[0] ?? `${path.posix.dirname(file)}/`;
 
+// A test can move to another shard between commits, so runs are compared by the job without its shard number.
+const familyOf = (job) => job.replace(/ \(\d+\)$/, '');
+
 /**
  * failures: [{ runId, attempt, job, file, title }]; jobs: every attempt's [{ run_id, run_attempt, name, conclusion }];
  * mainRuns: completed main runs, oldest first; changedFiles(shaA, shaB): paths, or null when git cannot say.
@@ -62,14 +65,14 @@ export function classify(failures, { jobs, mainRuns, changedFiles }) {
   const failedIn = new Set(failures.map((f) => `${f.runId}#${f.attempt}#${keyOf(f)}`));
   const failedRun = new Set(failures.map((f) => `${f.runId}#${keyOf(f)}`));
   // An attempt that died at install or left no readable log says nothing about a test.
-  const reachedTests = new Set(failures.filter((f) => f.file !== OUTSIDE).flatMap((f) => [`${f.runId}`, `${f.runId}#${f.attempt}#${f.job}`]));
+  const reachedTests = new Set(failures.filter((f) => f.file !== OUTSIDE).flatMap((f) => [`${f.runId}#${familyOf(f.job)}`, `${f.runId}#${f.attempt}#${f.job}`]));
   const verdict = (f) => {
     if (f.retried) return 'flake';
     const other = jobs.some((j) => j.run_id === f.runId && j.name === f.job && j.run_attempt !== f.attempt
       && (j.conclusion === 'success' || reachedTests.has(`${j.run_id}#${j.run_attempt}#${j.name}`)) && !failedIn.has(`${f.runId}#${j.run_attempt}#${keyOf(f)}`));
     if (other) return 'flake';
     const at = mainRuns.findIndex((r) => r.id === f.runId);
-    const next = at === -1 ? undefined : mainRuns.slice(at + 1).find((r) => r.conclusion === 'success' || reachedTests.has(`${r.id}`));
+    const next = at === -1 ? undefined : mainRuns.slice(at + 1).find((r) => r.conclusion === 'success' || reachedTests.has(`${r.id}#${familyOf(f.job)}`));
     if (!next || failedRun.has(`${next.id}#${keyOf(f)}`)) return 'change';
     const changed = changedFiles(mainRuns[at].head_sha, next.head_sha);
     return changed?.some((p) => p.startsWith(areaOf(f.file))) ? 'change' : 'suspect';
@@ -177,7 +180,7 @@ async function main(argv) {
     if (logs) fs.writeFileSync(path.join(logs, `${j.id}.log`), text);
     const tests = parseJobLog(text);
     const step = j.steps?.find((s) => s.conclusion === 'failure')?.name ?? 'no step';
-    if (!tests.length) tests.push({ file: OUTSIDE, title: `${j.name.replace(/ \(\d+\)$/, '')}: ${step}`, error: '' });
+    if (!tests.length) tests.push({ file: OUTSIDE, title: `${familyOf(j.name)}: ${step}`, error: '' });
     for (const t of tests) failures.push({ ...t, runId: j.run_id, attempt: j.run_attempt, job: j.name, at: j.started_at });
   });
   failures.push(...await retriedIn(repo, runs));

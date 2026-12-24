@@ -80,6 +80,15 @@ describe('classify', () => {
     expect(verdict([failure()], { changed: null })).toBe('suspect');
   });
 
+  it('takes no comfort from a next run whose own job of that kind never reached its tests', () => {
+    const runs = [mainRuns[0], { id: 2, head_sha: 'b', conclusion: 'failure' }];
+    const elsewhere = failure({ runId: 2, job: 'e2e (1)', file: 'e2e/a.spec.js' });
+    const sameJob = failure({ runId: 2, job: 'units (2)', file: 'src/lib/b.test.ts' });
+    const verdictOfT = (next) => classify([failure(), next], { jobs: [], mainRuns: runs, changedFiles: () => [] }).find((r) => r.file.endsWith('a.test.tsx')).verdict;
+    expect(verdictOfT(elsewhere)).toBe('change');
+    expect(verdictOfT(sameJob)).toBe('suspect');
+  });
+
   it('blames the change when the next run fails too, or its tool changed', () => {
     expect(verdict([failure(), failure({ runId: 3 })])).toBe('change');
     expect(verdict([failure()], { changed: ['src/tools/merge/x.ts'] })).toBe('change');

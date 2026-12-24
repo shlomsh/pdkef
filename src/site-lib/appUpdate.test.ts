@@ -484,7 +484,7 @@ describe('controllerchange', () => {
     expect(tab.reload).not.toHaveBeenCalled();
   });
 
-  it('an uncontrolled tab beside an active worker (a hard reload) reloads on the first claim', async () => {
+  it('an uncontrolled tab beside an active worker (a hard reload) reloads when another worker claims it', async () => {
     const tab = makeTab(new Bus(), { controller: false, active: makeWorker() });
     await tab.start({ navigationType: 'reload' });
     tab.sw.controller = {};

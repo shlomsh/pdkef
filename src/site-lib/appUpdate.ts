@@ -232,8 +232,7 @@ export async function startAppUpdates(deps: AppUpdateDeps): Promise<void> {
   // Not a snapshot at load: a first visit is uncontrolled until the worker
   // claims it, and that tab must still reload on the update after that.
   let controlled = !!serviceWorker.controller;
-  // The worker already active beside this page when it was uncontrolled. Its claim, asked for here or by
-  // another tab, is this page's first control (PDK-58), not an update.
+  // Active beside this page while it was uncontrolled: its claim, whoever asked, is no update (PDK-58).
   let activeBesidePage: WorkerLike | null = null;
   const channel = deps.createChannel(CHANNEL_NAME);
 
@@ -353,11 +352,9 @@ export async function startAppUpdates(deps: AppUpdateDeps): Promise<void> {
   }
   if (!registered) return;
   const reg = registered;
-  // Uncontrolled beside a worker that predates this page (a hard reload): not
-  // a first visit, so the next claim is an update this tab must reload for.
-  // Not `reg.active` alone: a first visit's own worker can be active by now,
-  // and its claim must not reload the page under the person's first click
-  // (DEBT-45).
+  // A worker predates this page: not a first visit, so a claim by any other worker is an update.
+  // Not `reg.active` alone: a first visit's own worker can be active by now, and its claim must
+  // not reload the page under the person's first click (DEBT-45).
   if (activeBeforeRegister) controlled = true;
   if (!serviceWorker.controller) activeBesidePage = reg.active ?? null;
   // Not a first visit's own worker: its activation claims this page.
