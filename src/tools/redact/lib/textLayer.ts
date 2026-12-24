@@ -238,7 +238,6 @@ function readingLines(glyphs: PageGlyph[], geometry: PageGeometry): readonly Rea
   const built = builtLines.get(glyphs);
   if (built?.geometry === geometry) return built.lines;
   const lines: ReadingLine[] = [];
-  builtLines.set(glyphs, { geometry, lines });
   for (const line of positionalLines(withoutOverprints(glyphs))) {
     const words = positionalWords(line);
     if (words.length === 0) continue;
@@ -246,6 +245,7 @@ function readingLines(glyphs: PageGlyph[], geometry: PageGeometry): readonly Rea
     for (const word of words) for (const glyph of word) top = Math.min(top, glyphCore(geometry, glyph).y0);
     lines.push({ top, words });
   }
+  builtLines.set(glyphs, { geometry, lines });
   return lines;
 }
 
