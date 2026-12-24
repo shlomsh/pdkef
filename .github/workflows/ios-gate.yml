@@ -6,9 +6,6 @@ name: iOS gate
 # The screenshots and Appium's log are the `ios-gate` artifact, kept on failure too.
 on:
   workflow_dispatch:
-  # TEMPORARY, for the trial run: a dispatch needs this file on main first.
-  push:
-    branches: [ "claude/practical-bohr-hb31w8" ]
 
 permissions:
   contents: read

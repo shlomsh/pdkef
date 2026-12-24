@@ -192,6 +192,8 @@ type, the keyboard's Next, tap outside, and pinch then Next (zoom kept). Screens
   and pins that cache's `shell-quote` to a patched release; the cache sits outside the lockfile, so the repo's
   override and `npm audit` do not cover it).
 - Run it by hand before a release and after a Sign mobile change. It is not in `check:push` or CI.
+- No Mac at hand (a cloud session): `.github/workflows/ios-gate.yml` runs it on a GitHub macOS runner, by hand only
+  (its header has the dispatch command). Screenshots and logs are its `ios-gate` artifact.
 - The pinch scenario drives Appium's `mobile: pinch` and passes or fails on the app (SNG-20): a pinch
   does not dismiss the keyboard, and Next holds the zoom. It reloads the page first, because the tap
   after "tap outside" does not focus a field (SNG-23). Toolbar and font sheet focus stay in
