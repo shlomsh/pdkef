@@ -47,6 +47,7 @@
           "src/tools/scan/lib/edges/repair.test.ts": 1,
           "src/tools/security/lib/security.test.js": 1,
           "src/tools/sign/PdfSignTool.test.tsx": 1,
+          "src/tools/sign/e2e/sign-saved-work-restore-acceptance.spec.js": 1,
           "src/tools/sign/e2e/sign-toolbar-labels-fit.spec.js": 1,
           "src/tools/sign/e2e/toolbar-zoom-physical-size.spec.js": 2,
           "src/tools/sign/lib/fields/corpus/layout/layout.test.js": 1
@@ -81,7 +82,7 @@
           "src/tools/redact/e2e/redact-saved-work-restore-acceptance.spec.js": 1,
           "src/tools/sign/e2e/field-move-scroll.spec.js": 2,
           "src/tools/sign/e2e/fill-mode-phone-regressions.spec.js": 2,
-          "src/tools/sign/e2e/fill-mode-zoom.spec.js": 3,
+          "src/tools/sign/e2e/fill-mode-zoom.spec.js": 3
         }
       }
     ],
