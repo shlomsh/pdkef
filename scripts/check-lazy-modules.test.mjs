@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { driveBundleErrors, homeBundleErrors, homePagesOf, SIGNALS_MARK, signalsErrors } from './check-lazy-modules.js';
+import { driveBundleErrors, homeBundleErrors, homePagesOf, PAGE_COPY_MARK, pageCopyErrors, SIGNALS_MARK, signalsErrors } from './check-lazy-modules.js';
+import { tools } from '../src/data/tools.js';
 
 const MARK = '<main id="home-content"></main>';
 const page = (script, body = '') => `<html><body>${body}<script type="module" src="${script}"></script></body></html>`;
@@ -47,6 +48,17 @@ describe('homeBundleErrors', () => {
 
   it('keeps the old rule: a page without the marker that loads the bundle fails', () => {
     expect(errorsOf(dist({ 'sign/index.html': page('/shared/home.js') }))).toMatch(/\/sign\/ loads home\.js/);
+  });
+});
+
+describe('pageCopyErrors (the tool pages\' copy stays out of the client files)', () => {
+  it('fails on a script that carries the registry, not on a page that shows it', () => {
+    expect(pageCopyErrors(dist({ 'index.html': page('/shared/home.js', MARK + PAGE_COPY_MARK) }))).toEqual([]);
+    expect(pageCopyErrors(dist({ 'shared/home.js': `[{${PAGE_COPY_MARK}:"Sign a PDF"}]` })).join()).toMatch(/dist\/shared\/home\.js carries/);
+  });
+
+  it('looks for a field the registry still has', () => {
+    for (const tool of tools) expect(tool).toHaveProperty(PAGE_COPY_MARK);
   });
 });
 

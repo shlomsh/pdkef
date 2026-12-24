@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { tools, toolsBySlug, toolIdOf, listedTools, pageForToolId } from './tools.js';
+import { tools, toolsBySlug, toolIdOf, listedTools } from './tools.js';
 
 describe('tool registry helpers', () => {
   it('toolIdOf is the slug unless the entry or its parent says otherwise', () => {
@@ -18,12 +18,6 @@ describe('tool registry helpers', () => {
     expect(listedTools.some((t) => t.variantOf)).toBe(false);
     expect(listedTools).toHaveLength(tools.filter((t) => !t.variantOf).length);
     expect(listedTools.map((t) => t.slug)).toContain('organize-pdf');
-  });
-
-  it('pageForToolId resolves a stored id to the listed page', () => {
-    expect(pageForToolId('edit-pdf').slug).toBe('organize-pdf');
-    expect(pageForToolId('split').slug).toBe('split');
-    expect(pageForToolId('nope')).toBeUndefined();
   });
 
   it('every variant points at a listed parent and keeps slug = URL', () => {

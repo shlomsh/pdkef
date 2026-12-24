@@ -5,7 +5,7 @@ import { ANALYTICS_TOOLS } from '#lib/telemetry/usageEventSchema.ts';
 import { RATING_TOOLS } from '#lib/telemetry/ratingSchema.ts';
 import type { HandoffTool } from '#shell/pageWorkspace/useDownloadFlow.ts';
 import type { ToolSlug } from '../../site-lib/routeFiles.ts';
-import { TOOL_PAGES, TOOL_IDS, type ToolPage, type HandoffTargetId, type EditorToolId, type RedactHandoffTarget, LOCALIZED_ISLAND_SLUGS, handoffKeyOf, handoffHrefOf } from '#lib/app/toolIds.ts';
+import { TOOL_PAGES, TOOL_IDS, type ToolPage, type HandoffTargetId, type EditorToolId, type RedactHandoffTarget, LOCALIZED_ISLAND_SLUGS, handoffKeyOf, handoffHrefOf, pageForToolId } from '#lib/app/toolIds.ts';
 
 // ARCH-38: src/lib/app/toolIds.ts is the one list a new tool is added to; src/data/tools.js stays the
 // SEO/content registry. These two must name the same pages, or one of them has been edited alone.
@@ -38,6 +38,12 @@ describe('toolIds.ts and src/data/tools.js agree', () => {
     expect(handoffKeyOf('compress-image')).toBe('compress');
     expect(handoffKeyOf('rotate-pdf')).toBe('edit-pdf');
     expect(handoffKeyOf('sign')).toBe('sign');
+  });
+
+  it('pageForToolId resolves a stored id to the listed page', () => {
+    expect(pageForToolId('edit-pdf')?.slug).toBe('organize-pdf');
+    expect(pageForToolId('split')?.slug).toBe('split');
+    expect(pageForToolId('nope')).toBeUndefined();
   });
 
   it('a hand-off href is the listed page of the id, with the trailing slash', () => {

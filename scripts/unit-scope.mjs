@@ -468,6 +468,7 @@ export const WIDEN_RULES = [
       'scripts/dev-scan-entries.test.mjs',
       'src/site-lib/functionImports.test.js',
       'src/test/cross-tool/backdropFilterOrder.test.js',
+      'scripts/pdfLibTrim.test.mjs',
     ],
   },
   {
