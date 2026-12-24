@@ -201,7 +201,6 @@ export const indonesianSignMessages: SignMessages = {
   reviewFieldsLabel: 'Tinjau kolom',
   textNeedsAttentionAria: 'Teks perlu diperhatikan. Pilih untuk melihat saran font.',
   textNeedsAttentionTitle: 'Teks perlu diperhatikan',
-  fontSubstitutionTemplate: '{requested} tidak memiliki padanan untuk: {missing}, sehingga kotak teks ini memakai {family}. {family} adalah font yang akan disematkan pada unduhan Anda.',
   unrepresentableSavingTemplate: 'Sebagian teks{where} perlu diperhatikan: {list}. Pilih kotak teksnya untuk melihat saran font. Anda mungkin perlu kotak teks terpisah untuk font yang berbeda, atau mengganti karakter ini, lalu simpan lagi.',
   unrepresentableTypingTemplate: 'Sebagian karakter{where} memerlukan font lain: {list}. Pilih kotak teks yang ditandai untuk bantuan memilih font atau memisahkan teks ke beberapa kotak.',
   wherePageOneTemplate: ' di halaman {number}',

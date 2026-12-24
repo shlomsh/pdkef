@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
+import { ratingAlreadyAsked } from './e2e/support/rating.js';
 
 const PORT = Number(process.env.PLAYWRIGHT_PORT || 4173);
 const baseURL = `http://127.0.0.1:${PORT}`;
@@ -153,6 +154,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: 'on-first-retry',
+    storageState: ratingAlreadyAsked(baseURL),
     viewport: { width: 1600, height: 1000 },
   },
   webServer: {

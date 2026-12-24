@@ -111,8 +111,8 @@ export function duplicateGroup<T extends GroupableElement>(
 
 /**
  * The group keys shared by two or more boxes, in one pass. PDK-171: asking
- * per box scans every element each time, which is quadratic on the thousands
- * of boxes Find's "Cover all" makes.
+ * the question box by box scans every element each time, which is quadratic on
+ * the thousands of boxes Find's "Cover all" makes.
  */
 export function repeatedKeys(elements: readonly GroupableElement[]): Set<string> {
   const seen = new Set<string>();

@@ -25,7 +25,7 @@
       "src/shell/pageGrid/PageGrid.tsx#PageGrid.(anonymous)~25": 194,
       "src/shell/pageWorkspace/useDownloadFlow.ts#useDownloadFlow": 178,
       "src/site-lib/FileDropzone.tsx#FileDropzone": 302,
-      "src/site-lib/appUpdate.ts#startAppUpdates": 248,
+      "src/site-lib/appUpdate.ts#startAppUpdates": 240,
       "src/tools/compress/hooks/useComparePreviews.ts#useComparePreviews": 177,
       "src/tools/edit-pages/PdfEditPagesTool.tsx#PdfEditPagesTool": 207,
       "src/tools/image-to-pdf/PdfImageToPdfTool.tsx#PdfImageToPdfTool": 279,
@@ -121,7 +121,7 @@
   },
   "size": {
     "fileLines": {
-      "src/data/tools.js": 859,
+      "src/data/tools.js": 855,
       "src/shell/pageGrid/PageGrid.tsx": 805
     },
     "fileThreshold": 800
@@ -129,6 +129,6 @@
   "unusedExports": {
     "neverUsed": 0,
     "ownFileOnly": 143,
-    "testOnly": 170
+    "testOnly": 167
   }
 }

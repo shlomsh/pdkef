@@ -15,7 +15,6 @@ import { resolveFontSubstitution } from '#editor/text/fonts.js';
 import { getTextFontSupport } from '../../tools/sign/lib/textFontSupport.js';
 import { findUnrepresentableCharacters } from '../../tools/sign/lib/textCoverage.js';
 import {
-  describeFontSubstitution,
   describeTextFontSupport,
   describeUnrepresentableText,
 } from '../../tools/sign/components/textMessages.ts';
@@ -219,47 +218,6 @@ describe('the normalization seam, at policy level', () => {
     const pasted = String.fromCodePoint(0xfb1d); // precomposed yod-with-hiriq, as it arrives pasted
     const found = await findUnrepresentableCharacters([text({ text: pasted, fontFamily: 'Alef' })], loadFont);
     expect(found).toEqual({ characters: [], pageNumbers: [], elementCharacters: {} });
-  });
-});
-
-describe('describeFontSubstitution', () => {
-  it('says nothing when the picked font was left alone', () => {
-    expect(describeFontSubstitution(resolveFontSubstitution('Arimo', 'Hello'))).toBe('');
-    expect(describeFontSubstitution(resolveFontSubstitution('Arimo', 'שלום'))).toBe('');
-  });
-
-  // W3: the notice names the actual missing CHARACTERS, not a script guess
-  // derived from a row match - see docs/wysiwyg-text-architecture.md §3.5.
-  // "Arimo has no Devanagari letters" was the old wording and is retired;
-  // now the message says what is literally true on every input.
-  it('names the old font, the new font and the missing characters, so the swap is explainable', () => {
-    const substitution = resolveFontSubstitution('Arimo', 'नमस्ते');
-    const message = describeFontSubstitution(substitution);
-    expect(message).toContain('Arimo');
-    // Since FONT-08a, Arimo (sans/upright) substitutes to Mukta (sans/
-    // upright) rather than Kalam (handwriting) - see fonts.test.js for the
-    // ranking rule.
-    expect(message).toContain('Mukta');
-    for (const ch of substitution.missing) expect(message).toContain(ch);
-  });
-
-  it('keeps the existing substitution wording while policy supplies only facts', () => {
-    expect(describeFontSubstitution({ requested: 'Arimo', family: 'Mukta', missing: ['न'] }))
-      .toBe('Arimo has no match for: न, so this text box is using Mukta instead. Mukta is what will be embedded in your download.');
-  });
-
-  it('says nothing for the uncovered case too, since no substitution happened (family === requested)', () => {
-    // Hebrew + Arabic: no bundled family covers both, so the rule keeps the
-    // requested family rather than substituting - describeFontSubstitution's
-    // contract is to explain a SUBSTITUTION, and there isn't one here. The
-    // separate unrepresentable-text warning (describeUnrepresentableText) is
-    // what actually tells the user this document won't export.
-    expect(describeFontSubstitution(resolveFontSubstitution('Arimo', 'שלום Hello مرحبا'))).toBe('');
-  });
-
-  // CLAUDE.md's voice rules: plain and warm, and no em dashes anywhere in copy.
-  it('carries no em dash', () => {
-    expect(describeFontSubstitution(resolveFontSubstitution('Caveat', 'สวัสดี'))).not.toContain('—');
   });
 });
 

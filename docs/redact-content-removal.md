@@ -1,7 +1,9 @@
 # Redact: removing what is under a box (RED-01 record)
 
-*RED-01, 2026-09-27. The spike's code, corpus and full tables live in `spikes/red-01/`
-(`results-summary.md`, `pdfium/results.md`). This is the decision and the plan.*
+*RED-01, 2026-09-27. The spike's code and full tables (`results-summary.md`,
+`pdfium/results.md`) are in git history: [`spikes/`](https://github.com/shlomsh/pdkef/tree/e377287c112a497778f29dfc33b6ae5285100d2e/spikes),
+which also holds RED-12 and RED-18. Only the PDFs that tests read are still in the repo, in
+`spikes/red-01/corpus/` and `spikes/red-18/corpus/`. This is the decision and the plan.*
 
 ## Where we are
 

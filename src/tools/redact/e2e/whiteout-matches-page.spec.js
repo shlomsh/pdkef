@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { PDFDocument, PDFName, PDFDict, PDFStream } from '@cantoo/pdf-lib';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
+import { clearStorageKeepingRatingQuiet } from '../../../../e2e/support/rating.js';
 import { makeCreamBandPdf } from '../../../../e2e/support/pdf.js';
 
 // RED-51: a new Whiteout patch takes the colour of the page around it (the
@@ -63,8 +64,8 @@ async function openRedactTool(page, buffer, rememberedStyle) {
   });
 
   await collectCspViolations(page);
+  await clearStorageKeepingRatingQuiet(page);
   await page.addInitScript((style) => {
-    localStorage.clear();
     if (style) {
       localStorage.setItem('pdf-toolkit:app-style:v1:local-browser-profile', JSON.stringify({ schemaVersion: 1, style }));
     }

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { waitForIsland } from './support/tool.js';
+import { startHeldPage, paintOpportunities } from './support/heldPage.js';
 
 // HERO guard (docs/tool-hero-show-the-verb.md, "Guards"): on the ten tools (the eight page-grid tools,
 // and Sign and Redact since HERO-05) the whole
@@ -476,6 +477,21 @@ test.describe('phone first screen fills the viewport', () => {
         expect(await page.evaluate(() => window.__cls), 'layout shift on first load').toBeLessThan(0.001);
       });
     }
+  }
+});
+
+// The sheet centres its content, so one painted with its drawing and not yet its button sits 74px
+// low and jumps when the rest arrives (CI 2026-12-10: CLS 0.0449 on /compress/ at 375x667).
+test('no frame is painted while the sheet has arrived only in part', async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const held = await startHeldPage(baseURL, '/compress/', (html) => html.search(/<p\b[^>]*class="_dropzone-text/));
+  try {
+    await page.goto(held.url, { waitUntil: 'commit' });
+    await held.stylesheetsDone;
+    await page.waitForFunction(() => document.querySelector('[data-empty-state]') && !document.querySelector('[data-empty-state] input'));
+    expect(await paintOpportunities(page), 'frames painted with half a sheet').toBe(false);
+  } finally {
+    await held.close();
   }
 });
 

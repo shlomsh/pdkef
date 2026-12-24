@@ -1,4 +1,3 @@
-import { pageForToolId } from '../data/tools.js';
 import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import ConfirmDialog from '#shell/ConfirmDialog.tsx';
@@ -7,6 +6,7 @@ import { isRtlPage } from '#shell/pageDirection.ts';
 import styles from './RecentFiles.module.css';
 import { englishRecentFilesMessages, type RecentFilesMessages } from './recentFilesMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
+import { pageForToolId } from '#lib/app/toolIds.ts';
 import { getDraftExpiry } from '#lib/drafts/draftPolicy.js';
 import { MAX_RECENT_FILES } from '#lib/drafts/draftStore.ts';
 
@@ -66,7 +66,7 @@ export default function RecentFiles({
         {files.map((file, index) => {
           const meta = pageForToolId(file.tool);
           if (!meta) return null;
-          const toolTitle = messages.toolTitles?.[meta.slug] ?? meta.gridTitle;
+          const toolTitle = messages.toolTitles?.[meta.slug] ?? meta.label;
           const notice = retentionNotice(file, index, files.length, messages);
           const savedAtLabel = notice || formatSavedAt(file.savedAt, messages);
           const preview = file.preview

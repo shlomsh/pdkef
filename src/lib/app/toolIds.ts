@@ -106,10 +106,11 @@ export function handoffKeyOf(slugOrId: string): string {
   return page ? (page.handoffKey ?? page.id) : slugOrId;
 }
 
-/** The listed page of a tool id, for a hand-off to navigate to; undefined for an id with no page (Protect). */
-export function handoffHrefOf(id: string): string | undefined {
-  return pages.find((p) => p.id === id && !p.variantOf)?.href;
-}
+/** The listed page for an id a tool stored (a recent saved as 'edit-pdf'); undefined for an id with no page (Protect). */
+export const pageForToolId = (id: string): ToolPage | undefined => pages.find((p) => p.id === id && !p.variantOf);
+
+/** Where a hand-off to a tool id navigates; undefined for an id with no page (Protect). */
+export const handoffHrefOf = (id: string): string | undefined => pageForToolId(id)?.href;
 
 /** hand-off key -> every page slug that key opens (variants and Compress Image share an island). */
 export function pageSlugsForHandoffKey(key: string): string[] {

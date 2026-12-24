@@ -71,9 +71,8 @@ export const tools = [
     //
     // The lists and counts below (which families, how many) are curated
     // prose, not a runtime import of the coverage report - importing
-    // src/editor/text/fontCoverageReport.js here would pull it into RecentFiles'
-    // client bundle (it imports this file) and cost real page weight for
-    // data the card never renders directly. Instead
+    // src/editor/text/fontCoverageReport.js here would tie the page copy to the
+    // editor for data the card never renders directly. Instead
     // src/test/languageCoverage.test.js is the seam: it checks every claim
     // here (family counts, which languages are "supported", the Hebrew+Latin
     // and Cyrillic-anchor specifics) against src/editor/text/fontCoverageReport.js
@@ -854,6 +853,3 @@ export const toolsBySlug = Object.fromEntries(tools.map((tool) => [tool.slug, to
 
 // Lists a person picks from show each tool once; variants are extra doors in.
 export const listedTools = tools.filter((tool) => !tool.variantOf);
-
-// The listed page for an id a tool stored (a recent saved as 'edit-pdf').
-export const pageForToolId = (id) => listedTools.find((tool) => toolIdOf(tool) === id);

@@ -10,6 +10,7 @@ paths:
   - "scripts/e2e-shard-plan*"
   - "scripts/e2e-projects*"
   - "scripts/e2e-spec-seconds.json"
+  - "scripts/flake-*"
   - "scripts/ios-gate/**"
   - "docs/nx-affected-ci.md"
   - "nx.json"
@@ -169,6 +170,15 @@ when all is docs since the commit it is serving (`scripts/live-commit.mjs`).
 A flaky failure is released by re-running the failed jobs, but only on the newest commit: a re-run cancels a newer run.
 The emergency way out is Force Promote on the deployment's page in Vercel.
 
+## Flakes: read CI, then fix the cause (`npm run flakes`)
+
+`npm run flakes` (`scripts/flake-sweep.mjs`, about 30 s, needs `gh`) lists every test CI failed in the last 8 days,
+unit, browser and Playwright, as `flake` (the same commit passed), `suspect` (went away with nothing near it changed)
+or `change`. The nightly flake report reads only Playwright's JSON. A scheduled task runs it weekly. For each flake:
+force the bad order (CPU throttling, a held read or response) until the test fails every time, then fix what that shows,
+in the product when a person on a slow device would see it too. Never a retry, a longer timeout or a looser bound; with
+no proven cause, make the next failure say more and leave the ticket open.
+
 ## `npm run gate:ios`: Sign fill mode in the iOS Simulator (SNG-07)
 
 Real iOS Safari behaviour that Playwright's WebKit can't reproduce: native taps, the software keyboard,
@@ -182,6 +192,8 @@ type, the keyboard's Next, tap outside, and pinch then Next (zoom kept). Screens
   and pins that cache's `shell-quote` to a patched release; the cache sits outside the lockfile, so the repo's
   override and `npm audit` do not cover it).
 - Run it by hand before a release and after a Sign mobile change. It is not in `check:push` or CI.
+- No Mac at hand (a cloud session): `.github/workflows/ios-gate.yml` runs it on a GitHub macOS runner, by hand only
+  (its header has the dispatch command). Screenshots and logs are its `ios-gate` artifact.
 - The pinch scenario drives Appium's `mobile: pinch` and passes or fails on the app (SNG-20): a pinch
   does not dismiss the keyboard, and Next holds the zoom. It reloads the page first, because the tap
   after "tap outside" does not focus a field (SNG-23). Toolbar and font sheet focus stay in

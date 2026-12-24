@@ -20,6 +20,7 @@ async function openSign(page, buffer) {
   await page.addInitScript(() => {
     if (sessionStorage.getItem('rotate-cleared')) return;
     localStorage.clear();
+    localStorage.setItem('pdkef:rating-asked-at', String(Date.now()));
     sessionStorage.setItem('rotate-cleared', '1');
   });
   await page.goto('/sign/?next=0');

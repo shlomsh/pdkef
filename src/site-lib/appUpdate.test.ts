@@ -484,8 +484,8 @@ describe('controllerchange', () => {
     expect(tab.reload).not.toHaveBeenCalled();
   });
 
-  it('an uncontrolled tab beside an active worker (a hard reload) reloads on the first claim', async () => {
-    const tab = makeTab(new Bus(), { controller: false, active: {} });
+  it('an uncontrolled tab beside an active worker (a hard reload) reloads when another worker claims it', async () => {
+    const tab = makeTab(new Bus(), { controller: false, active: makeWorker() });
     await tab.start();
     tab.sw.controller = {};
     tab.sw.emit('controllerchange');
@@ -498,7 +498,7 @@ describe('controllerchange', () => {
     // reg.active is set though no worker existed before this page. Reloading
     // there raced the person's first click (a recent tile's navigation to
     // /sign/ against the page's own reload of /).
-    const tab = makeTab(new Bus(), { controller: false, activatesOnRegister: {} });
+    const tab = makeTab(new Bus(), { controller: false, activatesOnRegister: makeWorker() });
     await tab.start();
     tab.sw.controller = {};
     tab.sw.emit('controllerchange');
@@ -513,6 +513,68 @@ describe('controllerchange', () => {
     tab.sw.emit('controllerchange');
     await vi.advanceTimersByTimeAsync(5000);
     expect(tab.reload).not.toHaveBeenCalled();
+  });
+
+  // PDK-58: the activation claim passes over a page whose navigation was still waiting, so it
+  // loads with an active worker and no controller, and asks for the claim itself.
+  const claims = (worker: any) => worker.postMessage.mock.calls.filter((c: any[]) => c[0].type === 'pdkef:claim-late').length;
+
+  it('an uncontrolled tab beside an active worker asks it to claim, and takes that claim without a reload', async () => {
+    const active = makeWorker();
+    const tab = makeTab(new Bus(), { controller: false, active });
+    await tab.start();
+    expect(claims(active)).toBe(1);
+    tab.sw.controller = active;
+    tab.sw.emit('controllerchange');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(tab.reload).not.toHaveBeenCalled();
+    // The next worker to claim is an update.
+    tab.sw.controller = makeWorker();
+    tab.sw.emit('controllerchange');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(tab.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('says when its navigation started, so the worker can tell a hard reload from a page it missed', async () => {
+    const active = makeWorker();
+    await vi.advanceTimersByTimeAsync(1000); // the page has been open for a second
+    await makeTab(new Bus(), { controller: false, active }).start();
+    expect(active.postMessage).toHaveBeenCalledWith({ type: 'pdkef:claim-late', startedAt: 999_000 });
+  });
+
+  it('a first visit whose worker is already active asks for no claim: activation claims it', async () => {
+    const active = makeWorker();
+    const tab = makeTab(new Bus(), { controller: false, activatesOnRegister: active });
+    await tab.start();
+    expect(claims(active)).toBe(0);
+  });
+
+  it('a controlled tab reloads when the build that was activating as it registered claims it', async () => {
+    const next = makeWorker();
+    const tab = makeTab(new Bus(), { active: makeWorker(), activatesOnRegister: next });
+    await tab.start();
+    tab.sw.controller = next;
+    tab.sw.emit('controllerchange');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(tab.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tab that lost its worker is not taken for one just claimed', async () => {
+    const tab = makeTab(new Bus(), { controller: false });
+    await tab.start();
+    tab.sw.controller = makeWorker();
+    tab.sw.emit('controllerchange');
+    tab.sw.controller = null;
+    tab.sw.emit('controllerchange');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(tab.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('a controlled tab asks for no claim', async () => {
+    const active = makeWorker();
+    const tab = makeTab(new Bus(), { active });
+    await tab.start();
+    expect(claims(active)).toBe(0);
   });
 
   it('a tab first controlled by the install claim reloads on the next update', async () => {

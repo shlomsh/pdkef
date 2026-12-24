@@ -84,9 +84,11 @@ describe('repeatGroup', () => {
 });
 
 describe('repeatedKeys', () => {
-  it('names the group keys shared by two or more boxes', () => {
-    const els = [box('a', 0, { repeatGroupId: 'g' }), box('b', 1, { repeatGroupId: 'g' }), box('c', 0), box('d', 1, { repeatGroupId: 'h' })];
-    expect([...repeatedKeys(els)]).toEqual(['g']);
+  it('names the group keys shared by two or more boxes, and no others', () => {
+    // 'g' is an original: it has no repeatGroupId, and its copy points at its id.
+    const els = [box('g', 0), box('b', 1, { repeatGroupId: 'g' }), box('c', 0), box('d', 1, { repeatGroupId: 'h' })];
+    const keys = repeatedKeys(els);
+    expect([...keys]).toEqual(['g']);
   });
 
   it('counts the box the others were copied from, which carries no group of its own', () => {

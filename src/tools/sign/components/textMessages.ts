@@ -18,14 +18,6 @@ export function quoteText(text: string) {
   return `“⁨${chars.slice(0, 36).join('')}${chars.length > 36 ? '…' : ''}⁩”`;
 }
 
-export function describeFontSubstitution(
-  { requested, family, missing }: { requested: string; family: string; missing: string[] },
-  t: SignMessages = englishSignMessages,
-) {
-  if (family === requested) return '';
-  return formatMessage(t.fontSubstitutionTemplate, { requested, family, missing: missing.join(', ') });
-}
-
 function wherePagesClause(pageNumbers: number[], t: SignMessages) {
   if (pageNumbers.length === 0) return '';
   if (pageNumbers.length === 1) return formatMessage(t.wherePageOneTemplate, { number: pageNumbers[0] });

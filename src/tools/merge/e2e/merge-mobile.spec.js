@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { holdUntil, tapUntil } from '../../../../e2e/support/touch.js';
+import { makeRatingAskDue } from '../../../../e2e/support/rating.js';
 
 /* Direction A (2026-09-13): MERGE-06, re-measured at 375 x 812 (the size the
    critique used) against the rebuilt phone layout - a horizontally
@@ -498,6 +499,7 @@ test.describe('Merge on a phone (MERGE-06)', () => {
 
       await test.step('the quiet Download opens the strip under the pinned head', async () => {
         await page.setViewportSize(phone);
+        await makeRatingAskDue(page);
         await page.goto('/merge/');
         await waitForIsland(page);
         const files = await Promise.all(['one.pdf', 'two.pdf'].map(async (name) => ({

@@ -300,8 +300,6 @@ describe('the island from the first file to the download', () => {
     expect(host.textContent).not.toContain('Start again');
     document.addEventListener('click', (event) => event.preventDefault(), { once: true });
     await act(async () => { build.release(); });
-    // The released build runs from its start, on the fake clock.
-    for (let step = 0; step < 40 && !link(); step += 1) await advance(50);
     await waitUntil(() => link() !== null, { dueFakeTimers: true });
     expect(clicks).toHaveBeenCalledOnce();
     expect(host.textContent).toContain('Start again');

@@ -5,8 +5,8 @@ Hebrew home page keeps the founder-story card until its own beat 4 exists
 (DEMO-11).
 **Source:** [`src/components/TheO.astro`](../src/components/TheO.astro) (markup, the geometry notes and
 the one small script) and [`src/components/theO.css`](../src/components/theO.css). The first prototype,
-[`prototypes/home-scroll/the-o/index.html`](../prototypes/home-scroll/the-o/index.html), is kept for
-history; the production build has moved well past it.
+[`prototypes/home-scroll/the-o/index.html`](https://github.com/shlomsh/pdkef/blob/e377287c112a497778f29dfc33b6ae5285100d2e/prototypes/home-scroll/the-o/index.html), is kept in
+git history; the production build has moved well past it.
 
 ## Abstract
 

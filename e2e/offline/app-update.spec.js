@@ -39,7 +39,7 @@ test.beforeEach(async ({ browser }) => {
   // covers it), so every page here starts as a device that has opened a file.
   await context.addInitScript(() => { try { localStorage.setItem('pdkef:file-opened', '1'); } catch {} });
 });
-test.afterEach(async () => { await context?.close(); });
+test.afterEach(async () => { server.releaseHolds(); await context?.close(); });
 
 const makePdfBuffer = (label) => buildPdf(label, { title: false, lines: [{ text: label }] });
 
@@ -301,6 +301,62 @@ test('a late request from the page being replaced does not strand the tab on the
   });
   await tab.reload();
   await expect.poll(() => buildOf(tab), { timeout: 15_000 }).toBe('new');
+});
+
+// PDK-58: clients.claim() passes over a page whose navigation is still waiting for its response,
+// and that page then commits with an active worker and no controller. The server holds the
+// install until the second tab has asked for its page, and that page until the claim is done.
+test('a tab opened while the first worker is taking control still gets it, and works offline', async () => {
+  const install = server.hold((req) => req.url === '/precache-manifest.json');
+  const navigation = server.hold((req) => req.url === '/merge/' && req.headers['sec-fetch-mode'] === 'navigate');
+  const first = await context.newPage();
+  await openWithFile(first, '/compress/', await makePdfBuffer('claim e2e'));
+  const second = await context.newPage();
+  const navigations = navigationsOf(second);
+  const arrived = second.goto('/merge/');
+  try {
+    await navigation.requested;
+    install.release();
+    await waitControlled(first);
+  } finally {
+    // The server is shared: a request left waiting would hang the next test.
+    install.release();
+    navigation.release();
+  }
+  await arrived;
+
+  await waitControlled(second);
+  await waitOldBuildHolds(second, '/merge/');
+  // Taking control late is not an update: nothing reloads the page.
+  expect(navigations.count).toBe(1);
+  await context.setOffline(true);
+  await second.reload();
+  await expect(second.locator('h1')).toBeVisible();
+});
+
+// A refresh is missed the same way, and is not a hard reload: it started before the worker was
+// active. `?next=0` keeps the held page apart from the /merge/ the install itself fetches.
+test('a tab refreshed while the first worker is taking control still gets it', async () => {
+  const install = server.hold((req) => req.url === '/precache-manifest.json');
+  const second = await context.newPage();
+  await second.goto('/merge/?next=0');
+  await install.requested;
+  const navigation = server.hold((req) => req.url === '/merge/?next=0' && req.headers['sec-fetch-mode'] === 'navigate');
+  const arrived = second.reload();
+  try {
+    await navigation.requested;
+    const first = await context.newPage();
+    await first.goto('/compress/');
+    install.release();
+    await waitControlled(first);
+  } finally {
+    install.release();
+    navigation.release();
+  }
+  await arrived;
+
+  await waitControlled(second);
+  await waitOldBuildHolds(second, '/merge/');
 });
 
 // Offline stays whole: activation deletes the old cache, so a build only takes
