@@ -114,20 +114,30 @@ test('a page wider than the screen is not taken, and the hint says so', async ({
   const browser = await playwright.chromium.launch(launchOptions);
   try {
     const page = await (await browser.newContext({ ...contextOptions, baseURL })).newPage();
+    await page.addInitScript(() => {
+      window.__hints = [];
+      new MutationObserver(() => {
+        const text = document.querySelector('dialog [data-camera-hint]')?.textContent;
+        if (text && text !== window.__hints.at(-1)) window.__hints.push(text);
+      }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true });
+    });
     await page.goto('/scan-to-pdf/');
     await waitForIsland(page);
     await page.getByText('Start scanning', { exact: true }).click();
     const viewfinder = page.getByRole('dialog');
     const hint = viewfinder.locator('[data-camera-hint]');
     // A shot that never comes has nothing to wait on. The camera is live once the hint carries a phase; a page
-    // that would be taken is taken within holdMs + settleMs (800 + 400) of being framed, so hold the
-    // camera for several times that, with the hint still saying the page does not fit.
+    // that would be taken is taken within holdMs + settleMs (800 + 400) of being framed, so hold the camera for
+    // several times that. A machine too slow for the live camera is handed to photos by then, after 3 s at the
+    // soonest (cameraPace.ts), which is long enough too.
     await expect(hint).toHaveAttribute('data-camera-hint', /.+/, { timeout: 20_000 });
-    await expect(hint).toHaveText(/Fit the whole page in|Point at a page/);
     const live = await page.evaluate(() => performance.now());
-    await expect.poll(() => page.evaluate((t) => performance.now() - t, live), { timeout: 10_000 }).toBeGreaterThan(4_000);
+    await expect.poll(() => page.evaluate((t) => performance.now() - t > 4_000
+      || [...document.querySelectorAll('dialog button')].some((button) => button.textContent.trim() === 'Take a photo'), live), { timeout: 10_000 }).toBe(true);
     await expect(viewfinder.getByRole('button', { name: /The last page taken/ })).toHaveCount(0);
-    await expect(hint).toHaveText(/Fit the whole page in|Point at a page/);
+    const hints = await page.evaluate(() => window.__hints);
+    expect(hints.length, 'the camera said something').toBeGreaterThan(0);
+    expect(hints.filter((text) => !/Fit the whole page in|Point at a page/.test(text)), 'every hint says the page does not fit').toEqual([]);
   } finally {
     await browser.close();
   }

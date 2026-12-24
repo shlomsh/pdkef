@@ -428,20 +428,20 @@ test('offline, a single tab keeps the old build until it is back online', async 
 // what a real tab does (registration.update() on visible, online and hourly),
 // and the rest is the worker asking every tab, then taking over.
 
-// Records, from outside the page, every moment the line is shown in its critical
-// state. The binding survives the reload that follows, which a page-side flag
-// would not, and the reload lands too soon after the line to poll for it.
-async function watchCriticalLine(page, seen, onSeen) {
-  await page.exposeFunction('__pdkefCriticalSeen', () => { seen.add(page); onSeen?.(); });
+// Notes when a tab's line shows the critical state. In the tab's own session storage, which survives the reload
+// that follows: the reload lands too soon after the line to poll for it, and a message to the test sent then can
+// be lost with the page.
+async function watchCriticalLine(page) {
   await page.evaluate(() => {
     const el = document.querySelector('[data-app-update]');
-    const report = () => {
-      if (!el.hidden && el.dataset.appUpdateState === 'critical') window.__pdkefCriticalSeen();
+    const note = () => {
+      if (!el.hidden && el.dataset.appUpdateState === 'critical') sessionStorage.setItem('e2e:critical-line', 'seen');
     };
-    new MutationObserver(report).observe(el, { attributes: true, attributeFilter: ['hidden', 'data-app-update-state'] });
-    report();
+    new MutationObserver(note).observe(el, { attributes: true, attributeFilter: ['hidden', 'data-app-update-state'] });
+    note();
   });
 }
+const criticalLineSeen = (page) => page.evaluate(() => sessionStorage.getItem('e2e:critical-line'));
 
 const controlledBy = (page) => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? null);
 const navigationsOf = (page) => {
@@ -463,25 +463,20 @@ async function twoTabsOneHoldingCompress() {
 
 test('a critical build reaches two tabs with no navigation, even past a file open in Compress', async () => {
   const [busy, other] = await twoTabsOneHoldingCompress();
-  const seen = new Set();
-  let bothSeenNow;
-  const bothSeen = new Promise((resolve) => { bothSeenNow = resolve; });
-  const onSeen = () => { if (seen.size === 2) bothSeenNow(); };
-  for (const tab of [busy, other]) await watchCriticalLine(tab, seen, onSeen);
+  for (const tab of [busy, other]) await watchCriticalLine(tab);
   const navigations = [navigationsOf(busy), navigationsOf(other)];
 
   server.setPhase('critical');
   await checkForUpdate(other);
-
-  // The ordinary build above would leave the busy tab silent and untouched;
-  // the critical one shows the force line in both.
-  await test.step('both tabs show the critical line', async () => { await bothSeen; });
 
   // Both reload on the worker's controllerchange; nobody navigated them.
   for (const tab of [busy, other]) {
     await expect.poll(() => buildOf(tab), { timeout: 30_000 }).toBe('critical');
     await waitForController(tab);
   }
+  // The ordinary build above would leave the busy tab silent and untouched;
+  // the critical one showed the force line in both before it reloaded them.
+  for (const tab of [busy, other]) expect(await criticalLineSeen(tab)).toBe('seen');
   expect(navigations.map((n) => n.count)).toEqual([1, 1]);
   expect(await controlledBy(busy)).toBe(await controlledBy(other));
   await expect.poll(() => ownCaches(other)).toEqual([expect.stringMatching(CRITICAL_CACHE)]);
@@ -489,11 +484,7 @@ test('a critical build reaches two tabs with no navigation, even past a file ope
 
 test('offline, a critical build does nothing and shows nothing until back online', async () => {
   const [busy, other] = await twoTabsOneHoldingCompress();
-  const seen = new Set();
-  let bothSeenNow;
-  const bothSeen = new Promise((resolve) => { bothSeenNow = resolve; });
-  const onSeen = () => { if (seen.size === 2) bothSeenNow(); };
-  for (const tab of [busy, other]) await watchCriticalLine(tab, seen, onSeen);
+  for (const tab of [busy, other]) await watchCriticalLine(tab);
   const navigations = [navigationsOf(busy), navigationsOf(other)];
   const before = await controlledBy(other);
 
@@ -507,7 +498,7 @@ test('offline, a critical build does nothing and shows nothing until back online
   const answers = (await newerWorker(other)).waiting ? await Promise.all([busy, other].map(lineAnswer)) : [];
   expect(answers.filter((answer) => answer.ready)).toEqual([]);
   if (answers.length) await forcedTakeoverDone();
-  expect(seen.size).toBe(0);
+  for (const tab of [busy, other]) expect(await criticalLineSeen(tab)).toBeNull();
   for (const tab of [busy, other]) await expect(line(tab)).toBeHidden();
   expect(navigations.map((n) => n.count)).toEqual([0, 0]);
   expect(await controlledBy(other)).toBe(before);
@@ -520,6 +511,6 @@ test('offline, a critical build does nothing and shows nothing until back online
     await expect.poll(() => buildOf(tab), { timeout: 30_000 }).toBe('critical');
     await waitForController(tab);
   }
-  await bothSeen;
+  for (const tab of [busy, other]) expect(await criticalLineSeen(tab)).toBe('seen');
   await expect.poll(() => ownCaches(other)).toEqual([expect.stringMatching(CRITICAL_CACHE)]);
 });

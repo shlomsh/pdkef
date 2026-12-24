@@ -136,6 +136,12 @@ async function restoreAndExpectNoChurn(restored, restoreCase, saved) {
   await installRestoreTrace(restored);
   await restored.goto('/merge/');
   await waitForIsland(restored);
+  // The restore sentence is shown for five seconds of the page's time, so it is
+  // looked for first, before any wait below uses those up. Both placements are
+  // in the DOM (CSS picks one); between 768 and 1023px neither is shown, so only
+  // its departure is asserted there.
+  const pickedUp = restored.getByText('Picked up where you left off');
+  await expect(pickedUp.filter({ visible: true })).toHaveCount(restoreCase.pickedUpCount);
   await expect(restored.locator('ul[class*="file-list"] > li[class*="file-row"]')).toHaveCount(3, { timeout: 15_000 });
   const restoredFirstCard = restored.locator('ul[class*="grid"] > li[data-key]').first();
   await expect(restoredFirstCard).toHaveAttribute('data-rotation', String(saved.plan[0].rotation), { timeout: 15_000 });
@@ -165,13 +171,9 @@ async function restoreAndExpectNoChurn(restored, restoreCase, saved) {
   await expect(restored.getByText('Draft saved', { exact: true })).toHaveCount(0);
   expect(await readMergeWork(restored)).toEqual(reopenedBaseline);
 
-  // The restore sentence is shown for five seconds and then goes. Its slot
-  // (the desktop rail's status row, the phone's header row) must stay put
-  // when it does, so the observation window closes only after that.
-  // Both placements are in the DOM (CSS picks one); between 768 and 1023px
-  // neither is shown, so only the timer's departure is asserted there.
-  const pickedUp = restored.getByText('Picked up where you left off');
-  await expect(pickedUp.filter({ visible: true })).toHaveCount(restoreCase.pickedUpCount);
+  // The restore sentence's slot (the desktop rail's status row, the phone's
+  // header row) must stay put when it goes, so the observation window closes
+  // only after that.
   await expect(pickedUp).toHaveCount(0, { timeout: 10_000 });
   // The observation window closes once what the departure set off has run and drawn.
   await passAppTime(restored, 300);

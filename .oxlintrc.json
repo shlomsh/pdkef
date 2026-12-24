@@ -30,10 +30,6 @@
         "allow": {
           "e2e/export/export-render-guard.spec.js": 1,
           "e2e/export/language-acceptance.spec.js": 1,
-          "e2e/handoff/editor-handoff-cls.spec.js": 2,
-          "e2e/handoff/reload-mid-arrival.spec.js": 1,
-          "e2e/offline/offline-workflows.spec.js": 2,
-          "e2e/tool-hero-first-screen.spec.js": 2,
           "playwright.config.js": 4,
           "scripts/vitest-worker-watchdog.test.mjs": 5,
           "src/test/cross-tool/draftCheckingPlaceholder.test.tsx": 2,
@@ -48,8 +44,6 @@
           "src/tools/security/lib/security.test.js": 1,
           "src/tools/sign/PdfSignTool.test.tsx": 1,
           "src/tools/sign/e2e/sign-saved-work-restore-acceptance.spec.js": 1,
-          "src/tools/sign/e2e/sign-toolbar-labels-fit.spec.js": 1,
-          "src/tools/sign/e2e/toolbar-zoom-physical-size.spec.js": 2,
           "src/tools/sign/lib/fields/corpus/layout/layout.test.js": 1
         }
       }

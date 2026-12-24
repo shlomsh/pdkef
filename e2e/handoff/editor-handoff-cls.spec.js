@@ -47,7 +47,6 @@ test.describe('editor hand-off arrival', () => {
   test.use({ serviceWorkers: 'block' });
 
   test('Merge to Sign lands loaded with the marker seen first and no layout shift', async ({ page }) => {
-    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 820 });
     await page.addInitScript(WATCH);
     await ownAppTime(page);
@@ -63,7 +62,6 @@ test.describe('editor hand-off arrival', () => {
   });
 
   test('the home launcher to Redact lands loaded with the marker seen first and no layout shift', async ({ page }) => {
-    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 820 });
     await page.addInitScript(WATCH);
     await ownAppTime(page);

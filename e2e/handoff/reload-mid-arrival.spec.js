@@ -40,7 +40,6 @@ test.describe('hand-off survives a reload mid-arrival', () => {
 
   for (const delay of [0, 120, 200, 300, 500]) {
     test(`/sign/ reloaded ${delay} ms after arriving still shows the file`, async ({ page }) => {
-      test.setTimeout(60_000);
       await seedHandoff(page, 'sign');
       await page.goto('/sign/', { waitUntil: 'commit' });
       // Land the reload inside the read-to-store window: wait on the page's own clock, not a sleep.

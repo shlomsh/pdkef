@@ -314,7 +314,6 @@ test.describe('offline workflows (SIGN-07)', () => {
   });
 
   test('Sign: provisioned RTL, shaping-heavy, and CJK families stay editable and searchable offline', async ({ page, context }) => {
-    test.setTimeout(180_000);
     await openSignToolWithFile(page, await makePdfBuffer('offline language fixture'), 'offline-languages.pdf');
     await waitForServiceWorkerControl(page);
 
@@ -384,12 +383,11 @@ test.describe('the worker waits for a file on pages that show no tool (MEM-39, M
       // flag, so the registration and cache checks below are the real proof; this
       // list still catches a page that asks for the files itself.
       context.on('request', (request) => requested.push(new URL(request.url()).pathname));
-      // The page's own clock is driven from here: registration waits on load, hydration and
-      // an idle moment (timers), so running the clock well past them is the whole wait a
-      // real visit would give it, with no sleep in the test.
+      // The page's own clock is driven from here: registration waits on load, hydration and an
+      // idle moment, 12 s at most (registrationReady.ts), so the clock runs past that.
       await ownAppTime(page);
       await page.goto(route);
-      await passAppTime(page, 30_000);
+      await passAppTime(page, 15_000);
       expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
       expect(await page.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith('pdkef-')))).toEqual([]);
       expect(requested).not.toContain('/sw.js');
@@ -448,7 +446,6 @@ const OFFLINE_FIRST_VISIT = [
 test.describe('a tool works in airplane mode on its first visit (MEM-43)', () => {
   for (const { route, ready, encrypted } of OFFLINE_FIRST_VISIT) {
     test(`${route}: first visit, no file, install completes, offline, then a file opens`, async ({ page, context }) => {
-      test.setTimeout(120_000);
       await page.goto(route);
       await waitForIsland(page);
       await waitForServiceWorkerControl(page);

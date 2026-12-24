@@ -115,11 +115,11 @@ for (const { widths, path, share, download, more } of CASES) {
 test.describe('Sign row, 919px down to 239px', () => {
   test.use({ viewport: { width: 919, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("with Share, Sign's row never strands a lone control from 919px to 239px", async ({ page }) => {
-    test.setTimeout(120_000);
+  // Every width is measured, 681 in all, in four tests so that none is a long one.
+  for (const [from, to] of [[919, 750], [749, 580], [579, 410], [409, 239]]) test(`with Share, Sign's row never strands a lone control from ${from}px to ${to}px`, async ({ page }) => {
     await openSign(page, '/sign/?next=0');
     const failures = [];
-    for (let width = 919; width >= 239; width--) {
+    for (let width = from; width >= to; width--) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
       const controls = await page.evaluate(measureToolbar);

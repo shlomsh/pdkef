@@ -308,7 +308,6 @@ function assertHoldsUnderZoom(results, { label, expectWrap }) {
 for (const doc of DOCUMENTS) {
   for (const edge of ['left', 'right']) {
     test(`${doc.name}, field near the ${edge} edge: the toolbar holds its physical size and row count under zoom`, async ({ page, context }) => {
-      test.setTimeout(90_000);
       await openWithFixture(page, doc.file);
       await placeField(page, edge);
 
@@ -398,7 +397,6 @@ async function assertEventuallyInsideViewport(page, scale, direction, label) {
 for (const doc of DOCUMENTS) {
   for (const edge of ['left', 'right']) {
     test(`${doc.name}, field near the ${edge} edge: the toolbar stays inside the visual viewport after a real pinch-zoom-and-pan`, async ({ page, context }) => {
-      test.setTimeout(90_000);
       await openWithFixture(page, doc.file);
       await placeField(page, edge);
 

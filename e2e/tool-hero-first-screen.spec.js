@@ -311,7 +311,6 @@ test('reduced motion shows the last frame of the Merge verb', async ({ page, bro
 test.describe('Merge restore', () => {
   test.use({ serviceWorkers: 'block' });
   test('keeps the hero the same height from first paint to the restored workspace', async ({ page, context }) => {
-    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 820 });
     await page.goto('/merge/');
     await waitForIsland(page);
@@ -394,7 +393,6 @@ test.describe('hand-off arrival', () => {
   test.use({ serviceWorkers: 'block' });
 
   for (const tool of ['split', 'compress', 'compress-image']) test(`the home launcher to ${tool} lands loaded with one hero height and no layout shift`, async ({ page }) => {
-    test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 820 });
     await page.addInitScript(SAMPLE_HERO);
     await ownAppTime(page);
