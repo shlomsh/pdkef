@@ -5,7 +5,7 @@ import { linkedChanges, linkMembers, type LinkedElement, type LinkKind } from '.
 import type { RedactCommands } from './useRedactCommands.ts';
 import type { ToolbarMenuItem } from '#editor-ui/ToolbarMenu.tsx';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
-import type { RedactMessages } from '../messages.ts';
+import { boxTypeName, type RedactMessages } from '../messages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
 /** removeLinked's history type and description for each kind, by member count. */
@@ -113,7 +113,7 @@ export default function useLinkedBoxes<T extends LinkedElement>(
     select(duplicateId);
     const type = additions.length === 1 ? 'DUPLICATE_ELEMENT' : 'DUPLICATE_REPEAT_GROUP';
     const description = additions.length === 1
-      ? formatMessage(t.linked.duplicated, { type: additions[0].type })
+      ? formatMessage(t.linked.duplicated, { type: boxTypeName(additions[0].type, t) })
       : formatMessage(t.linked.duplicatedRepeat, { count: additions.length });
     commands.add(additions, { type, description });
   };

@@ -92,6 +92,8 @@ export interface RedactMessages {
   doneStripLabel: string;
   doneStripClose: string;
   /* Island: commands, announcements, errors. */
+  /** The word that fills `{type}` in the box sentences, by element type: `boxTypeName`. */
+  boxTypes: Record<string, string>;
   addedBox: string;
   movedBox: string;
   resizedBox: string;
@@ -507,6 +509,7 @@ export const englishRedactMessages: RedactMessages = {
   restoredNote: 'Your changes from last time are back. Undo still works.',
   doneStripLabel: 'Your download',
   doneStripClose: 'Close',
+  boxTypes: { blur: 'blur', blackout: 'blackout', whiteout: 'whiteout', blurStroke: 'blurStroke', whiteoutStroke: 'whiteoutStroke', delete: 'delete' },
   addedBox: 'Added {type} box',
   movedBox: 'Moved {type} box',
   resizedBox: 'Resized {type} box',
@@ -776,6 +779,9 @@ const redactMessages: Partial<Record<DocumentationLocaleId, RedactMessages>> = {
   en: englishRedactMessages,
   id: indonesianRedactMessages,
 };
+
+/** An element type as the language says it, so a translated sentence never carries the English id. */
+export const boxTypeName = (type: string, { boxTypes }: RedactMessages): string => boxTypes[type] ?? type;
 
 export function getRedactMessages(locale: DocumentationLocaleId): RedactMessages {
   return redactMessages[locale] ?? englishRedactMessages;

@@ -12,6 +12,7 @@ import { BLACKOUT_COLOR, drawnBoxElement, type DrawnBoxType } from '../lib/drawn
 import type { RedactAction, RedactState } from '../state/redactState.ts';
 import type { RedactCommands } from './useRedactCommands.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import { boxTypeName } from '../messages.ts';
 import styles from '../PdfRedactTool.module.css';
 
 type RedactPointerEvent = (MouseEvent | TouchEvent) & { currentTarget: HTMLElement };
@@ -47,9 +48,9 @@ export default function useRedactDrawing({ state, dispatch, setAnnouncement, dis
     // the next real drag would do nothing at all.
     const element = drawnBoxElement({ newId: uniqueId, pageIndex, type, patch, blurStrength: activeBlurStrength, samplePage });
     if (!element) return;
-    add([element], { type: `ADD_${type.toUpperCase()}`, description: formatMessage(t.addedBox, { type }) });
+    add([element], { type: `ADD_${type.toUpperCase()}`, description: formatMessage(t.addedBox, { type: boxTypeName(type, t) }) });
     recordAction('place_mark');
-    setAnnouncement(formatMessage(t.addedBoxAnnounce, { type }));
+    setAnnouncement(formatMessage(t.addedBoxAnnounce, { type: boxTypeName(type, t) }));
     disarmTool();
     onDrawn(element.id);
   };

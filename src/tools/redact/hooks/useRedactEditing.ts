@@ -11,7 +11,7 @@ import type { RedactAction, RedactState } from '../state/redactState.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { describeRedactUpdate } from '../lib/describeRedactUpdate.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
-import { englishRedactMessages, type RedactMessages } from '../messages.ts';
+import { boxTypeName, englishRedactMessages, type RedactMessages } from '../messages.ts';
 import useRedactCommands from './useRedactCommands.ts';
 import useDeleteTool from './useDeleteTool.ts';
 import useLinkedBoxes from './useLinkedBoxes.ts';
@@ -85,7 +85,7 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
     const el = elements.find(e => e.id === id);
     if (!el) return;
     commands.remove(new Set([id]), {
-      type: 'DELETE_ELEMENT', description: formatMessage(t.removedBox, { type: el.type }), pageIndex: el.pageIndex, chipMessage: formatMessage(t.removedBox, { type: el.type }),
+      type: 'DELETE_ELEMENT', description: formatMessage(t.removedBox, { type: boxTypeName(el.type, t) }), pageIndex: el.pageIndex, chipMessage: formatMessage(t.removedBox, { type: boxTypeName(el.type, t) }),
     });
     recordAction('delete_mark');
   };
