@@ -50,7 +50,7 @@ describe('PhoneFinish', () => {
   });
 
   it('a tap before the build is done is the quiet Download tap, which may open the strip', () => {
-    const button = mount('ready').querySelector<HTMLButtonElement>('button[data-quiet-download]');
+    const button = mount('ready').querySelector<HTMLElement>('[role="button"][data-quiet-download]');
     act(() => button?.click());
     expect(onQuietPreparingTap).toHaveBeenCalledTimes(1);
     expect(onRowPreparingTap).not.toHaveBeenCalled();
