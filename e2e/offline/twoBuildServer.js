@@ -71,6 +71,8 @@ export async function startTwoBuildServer() {
   let phase = 'old';
   // Every request the server received, in order, for specs that count them.
   let requests = [];
+  // Requests a spec is keeping unanswered, so it can order them against the worker's life.
+  const holds = [];
 
   const send = (res, status, body, type, extra = {}) => {
     res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-cache', ...extra });
@@ -102,6 +104,8 @@ export async function startTwoBuildServer() {
   const server = createServer(async (req, res) => {
     try {
       requests.push({ path: req.url, headers: req.headers });
+      const held = holds.find((h) => h.matches(req));
+      if (held) await held.arrive();
       const url = new URL(req.url, 'http://localhost');
       const pathname = decodeURIComponent(url.pathname);
       const target = normalize(join(DIST, pathname));
@@ -135,6 +139,15 @@ export async function startTwoBuildServer() {
     origin: `http://127.0.0.1:${port}`,
     setPhase(next) { phase = next; },
     requests: () => requests,
+    // `requested` resolves when a matching request arrives; it is answered after `release()`.
+    hold(matches) {
+      let arrived;
+      let release;
+      const requested = new Promise((done) => { arrived = done; });
+      const released = new Promise((done) => { release = done; });
+      holds.push({ matches, arrive: () => { arrived(); return released; } });
+      return { requested, release };
+    },
     resetRequests() { requests = []; },
     close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
   };

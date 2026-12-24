@@ -86,6 +86,7 @@ const BUSY_QUERY_MESSAGE = 'pdkef:busy-query';
 // MEM-40: sent by the installed app (src/lib/appUpdate/engagement.ts): the app starts at `/`,
 // so it asks the active worker to cache the home page's closure.
 const CACHE_HOME_MESSAGE = 'pdkef:cache-home';
+const CLAIM_MESSAGE = 'pdkef:claim';
 const TAKE_DOWNLOADS_MESSAGE = 'pdkef:take-downloads';
 const DOWNLOADS_RECORDED_MESSAGE = 'pdkef:downloads-recorded';
 const BUSY_TIMEOUT_MS = 750;
@@ -1250,6 +1251,15 @@ async function cacheOpenPages(cache) {
   await flushDownloads();
 }
 
+// PDK-58: claim() at activation passes over a page whose navigation was still waiting for
+// its response, and that page asks again. Refused while a newer build is installing or
+// waiting: the page may be that build's, and this cache is not.
+async function claimLatePage() {
+  if (self.registration.installing || self.registration.waiting) return;
+  await self.clients.claim();
+  await cacheOpenPages(await caches.open(CACHE_VERSION));
+}
+
 // Resolves to the network's page and whether it is this build's (and so
 // stored), or null without a network.
 async function refreshNavigation(request, cache, cacheKey, reason = 'forwarded') {
@@ -1676,6 +1686,10 @@ self.addEventListener('message', (event) => {
   }
   if (type === CACHE_HOME_MESSAGE) {
     event.waitUntil(cacheHome());
+    return;
+  }
+  if (type === CLAIM_MESSAGE) {
+    event.waitUntil(claimLatePage());
     return;
   }
   if (type === TAKE_DOWNLOADS_MESSAGE) {

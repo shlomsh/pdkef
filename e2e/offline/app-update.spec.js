@@ -303,6 +303,32 @@ test('a late request from the page being replaced does not strand the tab on the
   await expect.poll(() => buildOf(tab), { timeout: 15_000 }).toBe('new');
 });
 
+// PDK-58: clients.claim() passes over a page whose navigation is still waiting for its response,
+// and that page then commits with an active worker and no controller. The server holds the
+// install until the second tab has asked for its page, and that page until the claim is done.
+test('a tab opened while the first worker is taking control still gets it, and works offline', async () => {
+  const install = server.hold((req) => req.url === '/precache-manifest.json');
+  const navigation = server.hold((req) => req.url === '/merge/' && req.headers['sec-fetch-mode'] === 'navigate');
+  const first = await context.newPage();
+  await openWithFile(first, '/compress/', await makePdfBuffer('claim e2e'));
+  const second = await context.newPage();
+  const navigations = navigationsOf(second);
+  const arrived = second.goto('/merge/');
+  await navigation.requested;
+  install.release();
+  await waitControlled(first);
+  navigation.release();
+  await arrived;
+
+  await waitControlled(second);
+  await waitOldBuildHolds(second, '/merge/');
+  // Taking control late is not an update: nothing reloads the page.
+  expect(navigations.count).toBe(1);
+  await context.setOffline(true);
+  await second.reload();
+  await expect(second.locator('h1')).toBeVisible();
+});
+
 // Offline stays whole: activation deletes the old cache, so a build only takes
 // over online. Offline, the reload keeps the old build working; back online,
 // the next reload switches.

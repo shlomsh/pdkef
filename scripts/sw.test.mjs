@@ -950,6 +950,30 @@ describe('offline-first service worker', () => {
       });
     });
 
+    // PDK-58: clients.claim() at activation passes over a page whose navigation was still waiting.
+    describe('a page that found an active worker and no controller asks to be claimed', () => {
+      const late = async () => {
+        const worker = createWorker(manifestResponder(['/'], undefined, PAGES), ['pdkef-previous']);
+        await worker.store('https://pdkef.test/__pdkef/manifest/', new Response(JSON.stringify({ hashes: {}, pages: PAGES })));
+        open(worker, '/merge/');
+        return worker;
+      };
+
+      it('claims it and caches the closure of its page', async () => {
+        const worker = await late();
+        await dispatchMessage(worker, { type: 'pdkef:claim' });
+        expect(worker.self.clients.claim).toHaveBeenCalledOnce();
+        for (const url of MERGE) expect(await worker.holds(url)).toBe(true);
+      });
+
+      it.each(['installing', 'waiting'])('does not claim while a newer build is %s: the page may be that build\'s', async (slot) => {
+        const worker = await late();
+        worker.self.registration[slot] = {};
+        await dispatchMessage(worker, { type: 'pdkef:claim' });
+        expect(worker.self.clients.claim).not.toHaveBeenCalled();
+      });
+    });
+
     describe('the completion pass', () => {
       it('completes exactly the install set: what is missing from it, and nothing of any other page', async () => {
         const failing = ['/_astro/Redact.D1.js'];
