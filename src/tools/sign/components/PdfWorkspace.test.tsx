@@ -1569,6 +1569,34 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
   };
   const marksNow = () => stateRef.current.elements as MarkElement[];
 
+  it('Space on a focused tick box leaves the armed tool armed: it placed nothing (PDK-122)', () => {
+    mountPage({ selectedTool: 'text' });
+    const stop = required(host!.querySelector<HTMLElement>('[role="checkbox"]'), 'the tick box stop');
+    for (const count of [1, 0]) {
+      act(() => { stop.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })); });
+      expect(marksNow()).toHaveLength(count);
+      expect(stateRef.current.selectedTool).toBe('text');
+    }
+  });
+
+  it('Space on a focused tick box ticks it and clears it, and selects nothing (PDK-122)', () => {
+    mountPage();
+    const stop = () => required(host!.querySelector<HTMLElement>('[role="checkbox"]'), 'the tick box stop');
+    const space = () => act(() => { stop().dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })); });
+    act(() => { stop().focus(); });
+
+    space();
+    expect(marksNow()).toHaveLength(1);
+    expect(stop().getAttribute('aria-checked')).toBe('true');
+    expect(stateRef.current.activeElementId).toBeNull();
+    expect(document.activeElement).toBe(stop());
+    expect(required(tick().querySelector('[data-editor-actions]'), 'the options bar').hasAttribute('inert')).toBe(true);
+
+    space();
+    expect(marksNow()).toHaveLength(0);
+    expect(stop().getAttribute('aria-checked')).toBe('false');
+  });
+
   for (const [name, press, distances] of [['mouse', mousePress, [4, 6, 12, 30]], ['finger', fingerPress, [12, 30]]] as const) {
     it.each(distances)(`a tick moved %ipx with a ${name} is the same tick, moved`, (dx) => {
       mountPage();

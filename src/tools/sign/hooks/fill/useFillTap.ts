@@ -60,6 +60,8 @@ export interface UseFillTapOptions {
    * detected tick box: 'symbol').
    */
   delegate: (event: FillMouseEvent | FillTouchEvent, pageIndex: number, at?: PagePoint, tool?: 'symbol') => void;
+  /** A click on a tick box's keyboard stop (tickBoxes.ts): true when it was one, and is done. */
+  tickBoxToggle?: (event: FillMouseEvent) => boolean;
   /** Finish typing and deselect (PdfWorkspace's deactivateAll). */
   dismiss: () => void;
 }
@@ -101,7 +103,7 @@ const sample = (touch: Touch): TapGestureSample =>
   readTapSample(touch, Date.now(), document.scrollingElement?.scrollTop ?? 0);
 
 export default function useFillTap(options: UseFillTapOptions): FillTapHandlers {
-  const { tool, targetsOf, pageGeometryOf, engaged, selected = () => false, delegate, dismiss } = options;
+  const { tool, targetsOf, pageGeometryOf, engaged, selected = () => false, delegate, tickBoxToggle, dismiss } = options;
   const { setAimedKey, openFreeSlot, proxyRef } = useFill();
 
   // Touch-gesture tracking, read and cleared once the tracked touch ends or is
@@ -209,6 +211,7 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
     pressDown(event?.target ?? null, event?.clientX ?? 0, event?.clientY ?? 0, mouseSlopOn(event?.target ?? null));
 
   const onClickCapture = (event: FillMouseEvent, pageIndex: number) => {
+    if (tickBoxToggle?.(event)) return;
     const dragged = endsDrag(event.clientX, event.clientY);
     const handledAt = handledTouchAtRef.current;
     handledTouchAtRef.current = null;
@@ -228,9 +231,8 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
     // A drag that ends in a click is not a tap. Left alone, not stopped: a wobbly press on one of the
     // element's own buttons is still that button's click.
     if (dragged) return;
-    const target = event.target as Element | null;
     const at = pointAt(event.clientX, event.clientY, event.currentTarget, pageIndex);
-    const decision = decide(target, at, event.currentTarget);
+    const decision = decide(event.target as Element | null, at, event.currentTarget);
     // Not fill mode's tap at all: leave the event completely alone so the bar's own
     // button click fires. 'native' would stopPropagation here on a click that follows a
     // touch tap (below), which would swallow this click before it ever reaches the button.

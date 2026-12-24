@@ -31,11 +31,10 @@ import {
   combRegionAt,
   fieldFontSize,
   placeTextOnField,
-  type FieldRegion,
   type TypableField,
 } from '../lib/combPlacement.ts';
 import { placeMarkOnRegion } from '#editor/registry/mark.ts';
-import { DESIGN_BOX, markInkExtent } from '#editor/registry/markGlyphs.ts';
+import { markIsInCheckbox } from '../lib/fill/tickBoxes.ts';
 import { dateFormatForComb, formatDate, isDateFormatId, toIsoDateString } from '#editor/text/dateFormat.ts';
 import type { FormFieldRegions } from './useFormFieldRegions.ts';
 import { englishSignMessages } from '../messages';
@@ -146,25 +145,6 @@ interface LinePlacementPatch {
 }
 
 type PlacementPatch = BoxPlacementPatch | LinePlacementPatch;
-
-/**
- * A detected checkbox is a real form field, not merely a spot on the page.
- *
- * Match its existing mark by the centre of the mark's ink rather than the
- * centre of its element box: a check's ink sits high within that box, and a
- * snapped x deliberately makes its box larger than the printed square. This
- * also makes a mark that was gently nudged but remains in its box removable.
- */
-function markIsInCheckbox(element: EditorElement, region: FieldRegion): boolean {
-  if (element.type !== 'symbol') return false;
-  const ink = markInkExtent(element.mark);
-  const x = element.left + (ink.centerX / DESIGN_BOX) * element.width;
-  const y = element.top + (ink.centerY / DESIGN_BOX) * element.height;
-  return x >= region.left
-    && x <= region.left + region.width
-    && y >= region.top
-    && y <= region.top + region.height;
-}
 
 /**
  * Encapsulates the two gesture handlers that turn raw DOM pointer events on the
@@ -376,7 +356,7 @@ export default function useWorkspaceGestures({
       const snapshots = captureElementSnapshots(elements, deletedWith(existingCheckboxMark.id));
       dispatch({ type: 'DELETE_ELEMENT', payload: existingCheckboxMark.id });
       dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: null });
-      dispatch({ type: 'DISARM_TOOL' });
+      if (!toolOverride) dispatch({ type: 'DISARM_TOOL' });
       recordAction('delete_mark');
       logAction(
         'delete',
@@ -430,11 +410,11 @@ export default function useWorkspaceGestures({
     dispatch({ type: 'ADD_ELEMENT', payload: placed });
     recordAction('place_mark');
     dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: id });
-    // One placement per arming, so the next click on empty page area falls
-    // through to the workspace's deselect handler instead of making a second
-    // element the user never asked for. A locked tool stays armed. Landing on
-    // a detected field is still one placement, so it disarms the same way.
-    dispatch({ type: 'DISARM_TOOL' });
+    // One placement per arming, so the next click on empty page area falls through to the
+    // workspace's deselect handler instead of making a second element the user never asked
+    // for. A locked tool stays armed. Landing on a detected field is still one placement, so
+    // it disarms the same way. An override placed nothing for the armed tool, so that stays.
+    if (!toolOverride) dispatch({ type: 'DISARM_TOOL' });
     if (tool === 'text') {
       // A box you just placed opens ready to type - the one case where placing
       // and editing are the same intent. This replaces the old per-element

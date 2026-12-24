@@ -44,24 +44,7 @@ interface FieldNav {
   direction: 'ltr' | 'rtl';
 }
 
-export default function DraggableWrapper<T extends EditorElement>({
-  element,
-  isActive,
-  // Forwarded to the node untouched, like onResizeStart: only the text node
-  // has an edit session, and the wrapper stays type-agnostic about it.
-  isEditing = false,
-  onBeginEdit,
-  onSelect,
-  onChange,
-  onDelete,
-  onClone,
-  pageWidthPoints,
-  pageGeometry,
-  children,
-  messages,
-  fieldNav = null,
-  layer,
-}: {
+interface DraggableWrapperProps<T extends EditorElement> {
   element: T;
   isActive: boolean;
   isEditing?: boolean;
@@ -86,7 +69,30 @@ export default function DraggableWrapper<T extends EditorElement>({
   fieldNav?: FieldNav | null;
   /** PDK-208: fill mode's paint layer (paintLayers.ts); unset, the DOM order decides. */
   layer?: number;
-}) {
+  /** PDK-122: Tab passes over this element's options bar while it is not selected, when the bar is
+   * invisible: fill mode reaches the element itself by Tab. */
+  barOffTab?: boolean;
+}
+
+export default function DraggableWrapper<T extends EditorElement>({
+  element,
+  isActive,
+  // Forwarded to the node untouched, like onResizeStart: only the text node
+  // has an edit session, and the wrapper stays type-agnostic about it.
+  isEditing = false,
+  onBeginEdit,
+  onSelect,
+  onChange,
+  onDelete,
+  onClone,
+  pageWidthPoints,
+  pageGeometry,
+  children,
+  messages,
+  fieldNav = null,
+  layer,
+  barOffTab = false,
+}: DraggableWrapperProps<T>) {
   const elementRef = useRef<HTMLDivElement | null>(null);
   const t: SignMessages = { ...englishSignMessages, ...messages };
   // Font browsing is intentionally local and temporary. Hovering a picker row
@@ -348,6 +354,7 @@ export default function DraggableWrapper<T extends EditorElement>({
         }}
         className={elementStyles.actions}
         data-editor-actions
+        inert={barOffTab && !isActive}
         onMouseDown={fillContext.enabled ? keepFillFocus : undefined}
         style={element.type === 'line' ? {
           position: 'absolute',
