@@ -5,7 +5,7 @@ import { useDraftRestore, useDraftSave } from '#lib/drafts/useDraftLifecycle.ts'
 import { markArrival } from '#lib/handoff/fileArrival.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { englishShellMessages as sm } from '#shell/shellMessages.ts';
-import { parseScanDraft, SCAN_DRAFT_SCHEMA_VERSION, SCAN_DRAFT_TOOL as TOOL, type ScanDraftRestore, type ScanDraftSettings } from '../lib/scanDraft.ts';
+import { parseScanDraft, storedPdf, SCAN_DRAFT_SCHEMA_VERSION, SCAN_DRAFT_TOOL as TOOL, type ScanDraftRestore, type ScanDraftSettings } from '../lib/scanDraft.ts';
 import { recentPreview } from '../lib/recentPreview.ts';
 import { resultKey } from '../lib/scanPages.ts';
 import { ScanDraftSession } from '../state/scanDraftSession.ts';
@@ -22,6 +22,8 @@ interface ScanDraftInput {
     restoreSettings: (saved: Partial<ScanDraftSettings>) => void;
   };
   restorePages: (restore: ScanDraftRestore) => ScanPage[];
+  /** Opens a remembered PDF that was never scanned, like a pick. */
+  openPdf: (pdf: File) => void;
   work: ScanWork;
 }
 
@@ -63,7 +65,7 @@ function useRecentPreview(session: ScanDraftSession, pages: ScanPage[], results:
  * Continuous debounced autosave is what survives a crash (a crashing tab fires no unload event); the
  * core's `pagehide`/`visibilitychange` flush only catches a clean close up.
  */
-export function useScanDraft({ pages, results, settings, restorePages, work }: ScanDraftInput) {
+export function useScanDraft({ pages, results, settings, restorePages, openPdf, work }: ScanDraftInput) {
   const sessionRef = useRef<ScanDraftSession | null>(null);
   sessionRef.current ??= new ScanDraftSession();
   const session = sessionRef.current;
@@ -89,8 +91,15 @@ export function useScanDraft({ pages, results, settings, restorePages, work }: S
       const record = await loadDraft(TOOL);
       if (isCancelled()) return true;
       const restored = parseScanDraft(record);
-      // A pointer at an entry with no photos cannot be a scan: let it go.
-      if (record && !restored) clearCurrentEntry(TOOL);
+      // A pointer at an entry with no photos cannot be a scan: let it go. A PDF there is opened; the scan it becomes is its own entry.
+      if (record && !restored) {
+        clearCurrentEntry(TOOL);
+        const pdf = storedPdf(record);
+        if (pdf && work.pages.length === 0) {
+          markArrival(source);
+          openPdf(pdf);
+        }
+      }
       // Pages already here (a pick while the check ran) are the newer intent and win.
       if (record && restored && work.pages.length === 0) {
         markArrival(source);

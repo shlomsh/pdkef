@@ -9,7 +9,7 @@ afterEach(() => {
 });
 function text(files: SkippedFile[]) {
   container = document.createElement('div');
-  act(() => render(<ScanSkippedNotice names={files} />, container!));
+  act(() => render(<ScanSkippedNotice names={files} pageCount={1} />, container!));
   return container.textContent ?? '';
 }
 

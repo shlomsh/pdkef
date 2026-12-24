@@ -147,7 +147,7 @@ export function useScanPages(input: ScanPagesInput) {
 
   useScanResults({ ...input, processed });
   // SCAN-18: the scan is kept on the device as it changes, and comes back on the next visit or from Recents.
-  const draft = useScanDraft({ pages: input.pages, results: input.results, settings: input.settings, restorePages, work });
+  const draft = useScanDraft({ pages: input.pages, results: input.results, settings: input.settings, restorePages, openPdf: (pdf) => addFiles([pdf]), work });
   /** A page made here (a sheet split in two) through the queue, for its preview and size. */
   const inspect = useCallback((page: ScanPage) => inspectPage(page, input), []);
   return { processed, addFiles, addCameraFiles, retakeFile, inspect, draft };

@@ -1,4 +1,5 @@
 import { formatMessage } from '#lib/text/formatMessage.ts';
+import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import { englishShellMessages } from '#shell/shellMessages.ts';
 import pdfToolStyles from '#shell/PdfTool.module.css';
@@ -25,13 +26,14 @@ export function addSkipped(current: SkippedFile[], more: SkippedFile[]): Skipped
   return fresh.length === 0 ? current : [...current, ...fresh];
 }
 
-/** Which picked files were left out, and why, so the person knows why they are not among the pages. */
-export default function ScanSkippedNotice({ names: files, lone = false }: { names: SkippedFile[]; /** The locked PDF is on screen as its own state, so it needs no line here. */ lone?: boolean }) {
+/** Which picked files were left out, and why, so the person knows why they are not among the pages. A lone locked PDF
+ * is the shared protected-file state, with Unlock as the way on. */
+export default function ScanSkippedNotice({ names: files, pageCount }: { names: SkippedFile[]; pageCount: number }) {
   const types = files.filter((f) => f.reason === 'type');
   const pdfs = files.filter((f) => f.reason === 'pdf').map((f) => f.name);
+  const lone = loneLocked(files, pageCount);
   const locked = lone ? [] : files.filter((f) => f.reason === 'locked').map((f) => f.name);
   const offline = files.some((f) => f.reason === 'offline');
-  if (types.length === 0 && pdfs.length === 0 && locked.length === 0 && !offline) return null;
   return (
     <>
       {types.length > 0 && (
@@ -57,6 +59,22 @@ export default function ScanSkippedNotice({ names: files, lone = false }: { name
           {' '}
           <a class={pdfToolStyles['quiet-link']} href="/unlock/">{t.unlockLink}</a>
         </p>
+      )}
+      {lone && (
+        <NeedsUnlock
+          kind="needs-password"
+          file={lone.file}
+          bytes={lone.bytes}
+          from="scan-to-pdf"
+          toolName="Scan"
+          verb="scan"
+          messages={{
+            title: t.protectedNeedsPasswordTitle,
+            body: t.protectedNeedsPasswordBody,
+            unlockIt: t.protectedUnlockIt,
+            handoffFailed: t.protectedHandoffFailed,
+          }}
+        />
       )}
     </>
   );

@@ -72,7 +72,7 @@ export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skippe
         locked.push({ name: pdf.name, reason: 'locked', locked: { file: pdf, bytes: await pdf.arrayBuffer() } });
         return false;
       } catch (err) {
-        // expected: failed() reports it
+        // expected: the file was moved or deleted since it was picked; failed() reports it
         return failed(err, pdf.name);
       }
     };
