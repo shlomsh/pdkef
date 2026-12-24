@@ -46,13 +46,13 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
       <FileDropzone client:load toolTarget="redact" messages={dropzoneMessages} recentFilesMessages={recentFilesMessages} toolHrefs={toolHrefs} />
     </div>
     <nav id="home-dock" class="home-dock" aria-label={messages.toolDockAriaLabel}>
-        {homeTools.map((tool, index) => (
+        {homeTools.map((tool) => (
           <a href={tool.href} data-accent={tool.accent} data-tool={tool.slug} class="app-card">
             <div class="app-tile">
               <tool.icon strokeWidth={1.5} />
             </div>
             <div class="app-label">{tool.gridTitle}</div>
-            <span class="app-tooltip" id={index === homeTools.length - 1 ? 'home-dock-end' : undefined}>{tool.gridDescription}</span>
+            <span class="app-tooltip">{tool.gridDescription}</span>
           </a>
         ))}
     </nav>
@@ -62,6 +62,8 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
       </div>
     </div>
   </section>
+  {/* What the first paint waits for (HomePageLayout's rel="expect"): everything above is parsed by now. */}
+  <div id="home-first-screen-end" hidden></div>
 </div>
 
 <style>

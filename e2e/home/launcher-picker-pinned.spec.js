@@ -1,5 +1,5 @@
-import http from 'node:http';
 import { test, expect } from '@playwright/test';
+import { startHeldPage, paintOpportunities } from '../support/heldPage.js';
 
 // Guards MOBI-35 (MOBI-35): the desktop home launcher
 // reserves two rows of recents (up to 6 files) from first paint, so neither
@@ -75,66 +75,10 @@ async function installShiftSampler(page) {
   });
 }
 
-// The home page streams, so a browser can paint after the launcher is parsed and before
-// `<nav class="home-dock">` is. This is a tiny proxy of `/` that sends the HTML up to the dock (or,
-// with `inside`, up to the dock's first label, so the dock is parsed only in part) and holds the
-// rest until `release()`. `stylesheetsDone` resolves once the browser has fetched every
-// stylesheet linked in the part already sent, so the page has all it needs to paint a launcher-only
-// frame.
-async function startHeldHome(baseURL, { inside = false } = {}) {
-  const pending = new Set();
-  let release;
-  const released = new Promise((resolve) => { release = resolve; });
-  let markDone;
-  const stylesheetsDone = new Promise((resolve) => { markDone = resolve; });
-  const server = http.createServer(async (req, res) => {
-    const upstream = await fetch(new URL(req.url, baseURL), { headers: { 'accept-encoding': 'identity' } });
-    const body = Buffer.from(await upstream.arrayBuffer());
-    const headers = Object.fromEntries(upstream.headers);
-    for (const name of ['content-length', 'content-encoding', 'transfer-encoding']) delete headers[name];
-    if (req.url !== '/') {
-      res.writeHead(upstream.status, headers);
-      res.end(body);
-      if (pending.delete(req.url) && pending.size === 0) markDone();
-      return;
-    }
-    const html = body.toString();
-    const nav = html.search(/<nav\b[^>]*class="home-dock"/);
-    if (nav < 0) throw new Error('home dock nav not found in the HTML of /');
-    const cut = inside ? html.indexOf('<div class="app-label"', nav) : nav;
-    if (cut < 0) throw new Error('no dock label found in the HTML of /');
-    const first = html.slice(0, cut);
-    for (const match of first.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)) pending.add(match[1]);
-    res.writeHead(200, headers);
-    res.write(first);
-    await released;
-    res.end(html.slice(cut));
-  });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return {
-    url: `http://127.0.0.1:${server.address().port}/`,
-    stylesheetsDone,
-    release,
-    close: async () => {
-      release();
-      server.closeAllConnections();
-      await new Promise((resolve) => server.close(resolve));
-    },
-  };
-}
-
-// Whether the page gets two animation frames within a second. While rendering is held back no frame
-// can run, so the wait ends at the cap with false.
-function paintOpportunities(page) {
-  return page.evaluate(() => new Promise((resolve) => {
-    const cap = setTimeout(() => resolve(false), 1000);
-    let frames = 0;
-    const tick = () => {
-      if (++frames === 2) { clearTimeout(cap); resolve(true); } else requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  }));
-}
+// Where the HTML of `/` is held: before the dock, between its cards and labels, and between the demo's caption and phone.
+const beforeDock = (html) => html.search(/<nav\b[^>]*class="home-dock"/);
+const beforeDockLabels = (html) => html.indexOf('<div class="app-label"', beforeDock(html));
+const beforeDemoPhone = (html) => html.search(/<div class="_phone_/);
 
 // Fonts loaded, recent thumbnails decoded, then two frames: the condition the late-reflow
 // sleep stood in for, before the final rects are read.
@@ -366,7 +310,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
     test(`picker is where it settles on the first painted frame while the dock is still streaming at ${viewport.width}x${viewport.height}`, async ({ page, baseURL }, testInfo) => {
       await page.setViewportSize(viewport);
       await installShiftSampler(page);
-      const held = await startHeldHome(baseURL);
+      const held = await startHeldPage(baseURL, '/', beforeDock);
       try {
         await page.goto(held.url, { waitUntil: 'commit' });
         await held.stylesheetsDone;
@@ -402,7 +346,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
   test('no frame is painted while the dock has arrived only in part at 1440x900', async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await installShiftSampler(page);
-    const held = await startHeldHome(baseURL, { inside: true });
+    const held = await startHeldPage(baseURL, '/', beforeDockLabels);
     try {
       await page.goto(held.url, { waitUntil: 'commit' });
       await held.stylesheetsDone;
@@ -415,6 +359,30 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
       await settleLayout(page);
       const result = await readRects(page);
       expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
+    } finally {
+      await held.close();
+    }
+  });
+
+  // Later still: the demo beside the launcher has its caption and not yet its phone. The phone's grid
+  // column is then empty, so the caption sits 150px off and moves when the phone lands (CI 2026-12-15:
+  // CLS 0.00876 at 1366x625). The first paint must wait for the whole first screen.
+  test('no frame is painted while the demo has arrived only in part at 1366x625', async ({ page, baseURL }) => {
+    await page.setViewportSize({ width: 1366, height: 625 });
+    await installShiftSampler(page);
+    const held = await startHeldPage(baseURL, '/', beforeDemoPhone);
+    try {
+      await page.goto(held.url, { waitUntil: 'commit' });
+      await held.stylesheetsDone;
+      await page.waitForFunction(() => document.querySelector('[data-hero-stage] h2') && !document.querySelector('[data-hero-stage] [class*="_phone_"]'));
+      const framesRan = await paintOpportunities(page);
+      held.release();
+      await page.waitForLoadState('load');
+      await expect(page.locator('#home-files li')).toHaveCount(1);
+      await settleLayout(page);
+      const result = await readRects(page);
+      expect(result.clsSum, `layout shifts after the first sample:\n${result.shifts.join('\n')}`).toBeLessThan(0.005);
+      expect(framesRan, 'frames painted with half a demo').toBe(false);
     } finally {
       await held.close();
     }
