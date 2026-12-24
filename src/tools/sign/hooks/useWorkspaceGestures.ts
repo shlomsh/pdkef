@@ -31,11 +31,10 @@ import {
   combRegionAt,
   fieldFontSize,
   placeTextOnField,
-  type FieldRegion,
   type TypableField,
 } from '../lib/combPlacement.ts';
 import { placeMarkOnRegion } from '#editor/registry/mark.ts';
-import { DESIGN_BOX, markInkExtent } from '#editor/registry/markGlyphs.ts';
+import { markIsInCheckbox } from '../lib/fill/tickBoxes.ts';
 import { dateFormatForComb, formatDate, isDateFormatId, toIsoDateString } from '#editor/text/dateFormat.ts';
 import type { FormFieldRegions } from './useFormFieldRegions.ts';
 import { englishSignMessages } from '../messages';
@@ -146,25 +145,6 @@ interface LinePlacementPatch {
 }
 
 type PlacementPatch = BoxPlacementPatch | LinePlacementPatch;
-
-/**
- * A detected checkbox is a real form field, not merely a spot on the page.
- *
- * Match its existing mark by the centre of the mark's ink rather than the
- * centre of its element box: a check's ink sits high within that box, and a
- * snapped x deliberately makes its box larger than the printed square. This
- * also makes a mark that was gently nudged but remains in its box removable.
- */
-function markIsInCheckbox(element: EditorElement, region: FieldRegion): boolean {
-  if (element.type !== 'symbol') return false;
-  const ink = markInkExtent(element.mark);
-  const x = element.left + (ink.centerX / DESIGN_BOX) * element.width;
-  const y = element.top + (ink.centerY / DESIGN_BOX) * element.height;
-  return x >= region.left
-    && x <= region.left + region.width
-    && y >= region.top
-    && y <= region.top + region.height;
-}
 
 /**
  * Encapsulates the two gesture handlers that turn raw DOM pointer events on the

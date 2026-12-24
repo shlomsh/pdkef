@@ -14,6 +14,8 @@ import { useCombCaret } from './useCombCaret.ts';
 import { englishSignMessages } from '../../messages';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { useTextFill } from '../fill/FillContext.tsx';
+import { isFillStop } from '../../lib/fill/fillDom.ts';
+import { handleFillTextKey } from '../../lib/fill/fillTextKeys.ts';
 import { AUTOCORRECT_OFF } from '../../lib/fill/fillTypes.ts';
 import elementStyles from '#editor-ui/EditorElement.module.css';
 import type { TextElement } from '#editor/model/editorModel.ts';
@@ -93,6 +95,10 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
   useEffect(() => {
     if (!isEditing || !textareaRef.current) return;
     if (document.activeElement === textareaRef.current) return;
+    // In fill mode focus decides what is edited (useFillFocus). This runs after paint, so a fast second hop
+    // can already have moved on: taking focus back here made the two fields trade it for ever, and the
+    // page froze (PDK-122).
+    if (fill && isFillStop(document.activeElement)) return;
 
     // `preventScroll`, because the field move has already decided where this
     // element should sit (bringFieldIntoView in useFieldNavigation.ts centres it
@@ -195,14 +201,6 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
     : layout.textAlign;
   const handleInput = (event: Event) => {
     onChange(typedTextPatch(element, (event.currentTarget as HTMLTextAreaElement).value));
-  };
-  // SNG-15: the platform's own next/previous do the hopping (docs/sign-fill-mode.md).
-  // Only wired when `fill` is set (see the textarea below), so this is a no-op
-  // outside fill mode; the `fill` guard inside is defence in depth, not load-bearing.
-  const handleFillEnterKey = (event: KeyboardEvent) => {
-    if (!fill || event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
-    event.preventDefault();
-    fill.onEnter();
   };
   // `isSpanResizing` (true for the whole grab-to-release span-handle gesture,
   // set in useElementResize.js) mounts the overlay *hidden*, so a first-ever
@@ -331,7 +329,8 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
           onKeyUp={caretEvents.onKeyUp}
           onClick={caretEvents.onClick}
           onSelect={caretEvents.onSelect}
-          onKeyDown={fill ? handleFillEnterKey : undefined}
+          onKeyDown={fill ? (event) => handleFillTextKey(fill, event) : undefined}
+          aria-keyshortcuts={fill ? 'Alt+F10' : undefined}
           style={{
             textAlign,
             fontSize: `${textFontSize}px`,

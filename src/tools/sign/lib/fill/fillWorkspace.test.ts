@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boxOf, documentFillItems, fillItemIndex, fillItemsByPage, fillReachTargets, slotFramesShown } from './fillWorkspace.ts';
+import { boxOf, documentFillItems, fillItemIndex, fillItemsByPage, fillReachTargets, slotFramesShown, withTickBoxes } from './fillWorkspace.ts';
 import { freeSlotKey, slotKey } from './fillSlots.ts';
 import { boxKey } from './fillDom.ts';
 import type { FieldRegion, PercentBox, TypableField } from '../combPlacement.ts';
@@ -304,6 +304,27 @@ describe('fillReachTargets', () => {
     expect(targets).toEqual([
       { kind: 'box', key: boxKey(region), pageIndex: 1, box: { left: 5, top: 6, width: 7, height: 8 } },
     ]);
+  });
+});
+
+describe('withTickBoxes (PDK-122)', () => {
+  const at = (key: string, left: number, top: number, height = 2): FillItem =>
+    slotItem({ key, placement: { box: { left, top, width: 10, height }, fontSize: 12, fontFamily: 'Arimo' } });
+  const box = (left: number, top: number, height = 2): FieldRegion => ({ pageIndex: 0, left, top, width: 2, height });
+  const keysOf = (items: FillItem[], boxes: FieldRegion[], direction: TextDirection = 'ltr') =>
+    withTickBoxes(items, boxes, (item) => boxOf(item, [], pageHeightPointsOf), () => direction).map((item) => item.key);
+
+  it('puts a box where it reads: on its row by the page direction, or between two rows', () => {
+    const [onRow, between] = [box(30, 10), box(5, 15)];
+    const items = [at('a', 5, 10), at('b', 50, 10), at('c', 5, 20)];
+    expect(keysOf(items, [between, onRow])).toEqual(['a', boxKey(onRow), 'b', boxKey(between), 'c']);
+    expect(keysOf([at('b', 50, 10), at('a', 5, 10)], [onRow], 'rtl')).toEqual(['b', boxKey(onRow), 'a']);
+  });
+
+  it('never changes the order of the fields, even where a box joins two rows into one', () => {
+    // On their own `right` reads first: it is the row above. The box reaches down to `left`'s centre.
+    const items = [at('right', 50, 10), at('left', 5, 12.5)];
+    expect(keysOf(items, [box(30, 11, 3)]).filter((key) => !key.startsWith('box:'))).toEqual(['right', 'left']);
   });
 });
 

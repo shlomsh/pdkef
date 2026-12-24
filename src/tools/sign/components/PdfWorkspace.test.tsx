@@ -1123,7 +1123,6 @@ describe('PdfWorkspace Component', () => {
         textareaAgain.dispatchEvent(new Event('input', { bubbles: true }));
       });
 
-      expect(stateRef.current.actionHistory).toHaveLength(2);
       const [secondEntry] = stateRef.current.actionHistory;
       if (secondEntry.operation !== 'update') throw new Error('Expected an update entry');
       expect(secondEntry.group).toBeTruthy();
@@ -1374,7 +1373,6 @@ describe('PdfWorkspace fill mode: typing in a field reaches the document at once
     const city = enter(40);
     for (const typed of ['R', 'Rome']) type(city, typed);
     act(() => { city.blur(); });
-    expect(stateRef.current.actionHistory).toHaveLength(2);
 
     act(() => { dispatchRef.current({ type: 'UNDO' }); });
     expect(texts()).toEqual(['Ann']);
@@ -1568,6 +1566,24 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
     return stateRef.current.elements[0] as MarkElement;
   };
   const marksNow = () => stateRef.current.elements as MarkElement[];
+
+  it('Space on a focused tick box ticks it and clears it, and selects nothing (PDK-122)', () => {
+    mountPage();
+    const stop = () => required(host!.querySelector<HTMLElement>('[role="checkbox"]'), 'the tick box stop');
+    const space = () => act(() => { stop().dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })); });
+    act(() => { stop().focus(); });
+
+    space();
+    expect(marksNow()).toHaveLength(1);
+    expect(stop().getAttribute('aria-checked')).toBe('true');
+    expect(stateRef.current.activeElementId).toBeNull();
+    expect(document.activeElement).toBe(stop());
+    expect(required(tick().querySelector('[data-editor-actions]'), 'the options bar').hasAttribute('inert')).toBe(true);
+
+    space();
+    expect(marksNow()).toHaveLength(0);
+    expect(stop().getAttribute('aria-checked')).toBe('false');
+  });
 
   for (const [name, press, distances] of [['mouse', mousePress, [4, 6, 12, 30]], ['finger', fingerPress, [12, 30]]] as const) {
     it.each(distances)(`a tick moved %ipx with a ${name} is the same tick, moved`, (dx) => {

@@ -3,10 +3,12 @@
  * order is DOM order by construction (each page's fill layer renders in `fillOrder`),
  * so "next" is simply the next fill input in the document.
  */
-import { FILL_INPUT_ATTR, FILL_KEY_ATTR } from './fillTypes.ts';
+import { FILL_INPUT_ATTR, FILL_KEY_ATTR, TICK_BOX_ATTR } from './fillTypes.ts';
 import type { PercentBox } from '../combPlacement.ts';
 
 const SELECTOR = `[${FILL_INPUT_ATTR}]`;
+/** Everything Tab stops at while filling: the fill inputs and the tick boxes between them. */
+const STOPS = `${SELECTOR}, [${TICK_BOX_ATTR}]`;
 
 /**
  * A focus-move target carrying this attribute keeps the fill session open, same as moving into
@@ -34,6 +36,22 @@ export function fillKeyOf(node: Element | null): string | null {
   return node?.closest(SELECTOR)?.getAttribute(FILL_KEY_ATTR) ?? null;
 }
 
+/** The `boxKey` of the tick box stop that is `node`, or null. */
+export function tickBoxKeyOf(node: Element | null): string | null {
+  return node?.closest(`[${TICK_BOX_ATTR}]`)?.getAttribute(TICK_BOX_ATTR) ?? null;
+}
+
+/** `node` is somewhere the person fills: a fill input or a tick box. */
+export function isFillStop(node: Element | null): boolean {
+  return node?.matches(STOPS) ?? false;
+}
+
+/** Every Tab stop in document order, and where the one holding `key` is among them. */
+function stopsAround(key: string, root: ParentNode): { stops: HTMLElement[]; index: number } {
+  const stops = Array.from(root.querySelectorAll<HTMLElement>(STOPS));
+  return { stops, index: stops.findIndex((el) => (el.getAttribute(FILL_KEY_ATTR) ?? el.getAttribute(TICK_BOX_ATTR)) === key) };
+}
+
 /** Focus the fill input with this key. Returns false when it is not in the document. */
 export function focusFillInput(key: string, root: ParentNode = document): boolean {
   const target = fillInputs(root).find((el) => el.getAttribute(FILL_KEY_ATTR) === key);
@@ -51,16 +69,40 @@ export function clearFillInput(key: string, root: ParentNode = document): void {
 }
 
 /**
- * Move to the fill input after the one holding `fromKey`; on the last one, end typing.
+ * Move to the fill input after the stop holding `fromKey`, past any tick box; on the last one, end typing.
  * Called from a key event, so iOS keeps its keyboard up across the move. The next field may be
  * off screen, so the platform is left to scroll it into view.
  */
 export function focusNextFillInput(fromKey: string, root: ParentNode = document): void {
-  const inputs = fillInputs(root);
-  const index = inputs.findIndex((el) => el.getAttribute(FILL_KEY_ATTR) === fromKey);
-  const next = index >= 0 ? inputs[index + 1] : undefined;
+  const { stops, index } = stopsAround(fromKey, root);
+  const next = index >= 0 ? stops.slice(index + 1).find((el) => el.getAttribute(FILL_KEY_ATTR) !== null) : undefined;
   if (next) next.focus();
-  else (inputs[index] ?? (document.activeElement as HTMLElement | null))?.blur();
+  else (stops[index] ?? (document.activeElement as HTMLElement | null))?.blur();
+}
+
+/**
+ * Move to the stop before the one holding `fromKey`, a tick box included. A filled text needs this for
+ * Shift+Tab: its options bar comes before its input in the DOM, so the browser would walk every button.
+ */
+export function focusPreviousStop(fromKey: string, root: ParentNode = document): boolean {
+  const { stops, index } = stopsAround(fromKey, root);
+  if (index <= 0) return false;
+  stops[index - 1].focus();
+  return true;
+}
+
+/**
+ * Scroll a stop the keyboard just reached clear of the sticky toolbar, by its own `scroll-margin`
+ * (fill.module.css). The browser scrolls to a text field's caret and ignores that margin, so going back
+ * up the form it left the field behind the toolbar. Touch keeps the platform's own scroll (SNG-17).
+ */
+export function revealStop(stop: Element): void {
+  if (window.matchMedia?.('(pointer: fine)').matches) stop.scrollIntoView({ block: 'nearest' });
+}
+
+/** Into the options bar of the element `node` is in. */
+export function focusElementBar(node: Element): void {
+  node.closest('[data-editor-element]')?.querySelector<HTMLElement>('[data-editor-actions] button')?.focus();
 }
 
 /** A detected tick box's reach key, stable across renders like a slot's. */
