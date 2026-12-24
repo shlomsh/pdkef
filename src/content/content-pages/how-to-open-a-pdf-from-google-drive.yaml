@@ -78,7 +78,8 @@ sections:
       - kind: 'prose'
         text: >-
           Once the PDF is open, the work happens in your browser like any other file. The finished
-          PDF is yours to download, then add back to Drive yourself if you want it there.
+          PDF is yours to download. On a computer, Redact, Highlight and Scan can also save it to
+          your Drive.
 faq:
   - question: 'How do I open a PDF from Google Drive in PDkef?'
     answer: >-
@@ -100,5 +101,7 @@ faq:
       Android, or Browse on iPhone. It needs no sign-in and no listing, so it always works.
   - question: 'Can I save the finished PDF back to Google Drive?'
     answer: >-
-      PDkef gives you the finished PDF as a download on your device, and you can upload it to Drive
-      from there. The original in Drive is only read, never changed.
+      Yes, from Redact, Highlight and Scan on a computer. Once you have opened a file from Google
+      Drive in PDkef on that browser, the small arrow beside Download has Save to Google Drive. It
+      saves a new file, and the original in Drive is only read, never changed. From the other
+      tools, download the PDF and upload it to Drive yourself.
