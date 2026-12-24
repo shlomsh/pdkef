@@ -3,7 +3,7 @@
  * pages it had only in coarse bands, never the exact byte length or page count (owner decision 2026-12-16).
  */
 import type { OpenSize } from './errorReportSchema.ts';
-import type { MemoryBand, PageBand } from './usageEventSchema';
+import type { CoreBand, MemoryBand, PageBand, StageBand } from './usageEventSchema';
 
 const MiB = 1024 * 1024;
 
@@ -34,6 +34,22 @@ export function memoryBand(gb: number): MemoryBand {
   if (gb <= 4) return 'up_to_4gb';
   if (gb <= 8) return 'up_to_8gb';
   return gb <= 16 ? 'up_to_16gb' : 'over_16gb';
+}
+
+/** A closed band for one step of a save, in milliseconds; upper bounds included. Pure. */
+export function stageBand(ms: number): StageBand {
+  if (ms <= 250) return 'le250ms';
+  if (ms <= 1000) return 'le1s';
+  if (ms <= 2500) return 'le2.5s';
+  if (ms <= 4000) return 'le4s';
+  return ms <= 10_000 ? 'le10s' : 'gt10s';
+}
+
+/** A closed band for the processor cores the browser reports. Pure. */
+export function coresBand(cores: number): CoreBand {
+  if (cores <= 2) return 'up_to_2';
+  if (cores <= 4) return 'up_to_4';
+  return cores <= 8 ? 'up_to_8' : 'over_8';
 }
 
 /** A fact's value as a report may carry it: sizes, page counts and file counts (PDK-168, in the page bands) banded by their key, anything else unchanged. Pure. */

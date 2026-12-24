@@ -12,9 +12,9 @@
 import { readSinkConfig, sendToSink } from './analyticsSink.ts';
 import { sendBeacon } from './errorReport.ts';
 import { resetFileArrivalForTests, takeArrival, takeArrivalTime, type Arrival } from '../handoff/fileArrival.ts';
-import { collectPageMeasures, navigationType, pageSettled, pageViewMeasures, parseBuildCommit, timeBucket } from './pagePerformance.ts';
-import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit } from './usageEventSchema';
-import { memoryBand, pageBand, sizeBand } from './factBands.ts';
+import { collectPageMeasures, countBucket, navigationType, pageSettled, pageViewMeasures, parseBuildCommit, timeBucket } from './pagePerformance.ts';
+import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit, SAVE_STAGES, type SaveStage } from './usageEventSchema';
+import { coresBand, memoryBand, pageBand, sizeBand, stageBand } from './factBands.ts';
 import { deviceLimits } from './deviceLimits.ts';
 import { prepareToolHistory } from './toolHistory.ts';
 import { readAndStampVisits } from './visitRecency.ts';
@@ -245,6 +245,45 @@ export function reportFileSize(tool: AnalyticsTool, file: { bytes: number; pages
     pages: pageBand(file.pages),
     ...(typeof memory === 'number' && memory > 0 ? { memory: memoryBand(memory) } : {}),
   });
+}
+
+/** What one save measured about itself, in raw figures; only bands of them are sent. */
+export type SaveFacts = {
+  /** Milliseconds per step; a step that did not happen is absent. */
+  ms: Partial<Record<SaveStage, number>>;
+  bytes: number;
+  pages: number;
+  covered: number;
+  boxes: number;
+  blur: boolean;
+  deleted: boolean;
+  pictures: boolean;
+  hidden: boolean;
+};
+
+/** How long each step of a made and checked copy took, with the file and device as bands. Analytics address only. Never throws. */
+export function reportSaveTiming(tool: AnalyticsTool, save: SaveFacts, checkMs: number): void {
+  try {
+    const ms = { ...save.ms, check: checkMs };
+    const memory = deviceLimits.memory_gb;
+    const cores = globalThis.navigator?.hardwareConcurrency;
+    sinkFileEvent('tool_save_timing', tool, {
+      ...arrivalProps('tool_operation_started', current),
+      ...Object.fromEntries(SAVE_STAGES.flatMap((stage) => (ms[stage] === undefined ? [] : [[`t_${stage}`, stageBand(ms[stage])]]))),
+      size: sizeBand(save.bytes),
+      pages: pageBand(save.pages),
+      covered: pageBand(save.covered),
+      boxes: countBucket(save.boxes),
+      ...(typeof memory === 'number' && memory > 0 ? { memory: memoryBand(memory) } : {}),
+      ...(typeof cores === 'number' && cores > 0 ? { cores: coresBand(cores) } : {}),
+      ...(save.blur ? { has_blur: true } : {}),
+      ...(save.deleted ? { has_delete: true } : {}),
+      ...(save.pictures ? { picture_only: true } : {}),
+      ...(save.hidden ? { was_hidden: true } : {}),
+    });
+  } catch {
+    // expected: Analytics must never alter an offline or local document workflow.
+  }
 }
 
 const whyFlags = (reasons: readonly HoldReason[]) => Object.fromEntries(reasons.map((reason) => [`why_${reason}`, true]));

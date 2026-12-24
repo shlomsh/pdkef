@@ -21,6 +21,7 @@ import {
   reportHoldAnswer,
   reportHomePageView,
   reportResult,
+  reportSaveTiming,
   reportToolLifecycleEvent,
   resetUsageEventsForTests,
   type AnalyticsTool,
@@ -714,6 +715,27 @@ describe('file size (PDK-165)', () => {
     vi.mocked(sendToSink).mockClear();
     reportFileSize('redact', { bytes: 100, pages: 1 });
     expect(sunk()).toEqual([]);
+  });
+});
+
+describe('save timing', () => {
+  const sunk = () => vi.mocked(sendToSink).mock.calls.map(([e]) => e as { name: string; properties: Record<string, unknown> });
+  const save = { ms: { load: 250, open: 251, draw: 12_345 }, bytes: 7_654_321, pages: 137, covered: 3, boxes: 4, blur: true, deleted: false, pictures: false, hidden: false };
+
+  it('sends bands only, to the analytics address and nowhere else', () => {
+    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
+    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the browser's core count is only reachable by replacing navigator; unstubAllGlobals undoes it
+    vi.stubGlobal('navigator', { userAgent: '', hardwareConcurrency: 6 });
+    reportSaveTiming('redact', save, 900);
+    expect(sunk()).toEqual([{ name: 'tool_save_timing', properties: { tool: 'redact', first: true, t_load: 'le250ms', t_open: 'le1s', t_draw: 'gt10s', t_check: 'le1s', size: 'under_10mb', pages: '51_200', covered: '2_10', boxes: '2-5', cores: 'up_to_8', has_blur: true } }]);
+    expect(rec.urls().filter((url) => url === '/api/report')).toEqual([]);
+  });
+
+  it('sends nothing without an analytics address', () => {
+    reportSaveTiming('redact', save, 900);
+    expect(sunk()).toEqual([]);
+    expect(rec.calls).toHaveLength(0);
   });
 });
 

@@ -102,8 +102,29 @@ export type HoldReason = (typeof HOLD_REASONS)[number];
 type WhyKey = `why_${HoldReason}`;
 const WHY_KEYS = HOLD_REASONS.map((reason): WhyKey => `why_${reason}`);
 
-export type UsageEventName = ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof FILE_SIZE_EVENT | typeof CHECK_RESULT_EVENT | typeof HOLD_ANSWER_EVENT;
-const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', FILE_SIZE_EVENT, CHECK_RESULT_EVENT, HOLD_ANSWER_EVENT];
+/**
+ * `tool_save_timing`: once per PDF Redact has made and checked, how long each step took, as bands, and what kind of
+ * file and device it was: `t_load`, `t_open`, `t_draw`, `t_encode` (part of draw), `t_finish`, `t_check` (a step that
+ * did not happen is left out), `size`, `pages`, `covered` (pages turned into pictures), `boxes`, `memory`, `cores`, and
+ * the flags `has_blur`, `has_delete`, `picture_only`, `was_hidden`, only ever the literal true. Analytics address only.
+ * @testSeam
+ */
+export const STAGE_BANDS = ['le250ms', 'le1s', 'le2.5s', 'le4s', 'le10s', 'gt10s'] as const;
+export type StageBand = (typeof STAGE_BANDS)[number];
+/** @testSeam */
+export const CORE_BANDS = ['up_to_2', 'up_to_4', 'up_to_8', 'over_8'] as const;
+export type CoreBand = (typeof CORE_BANDS)[number];
+export const SAVE_STAGES = ['load', 'open', 'draw', 'encode', 'finish', 'check'] as const;
+export type SaveStage = (typeof SAVE_STAGES)[number];
+type StageKey = `t_${SaveStage}`;
+const STAGE_KEYS = SAVE_STAGES.map((stage): StageKey => `t_${stage}`);
+const SAVE_FLAGS = ['has_blur', 'has_delete', 'picture_only', 'was_hidden'] as const;
+type SaveFlag = (typeof SAVE_FLAGS)[number];
+const SAVE_ONLY_KEYS = [...STAGE_KEYS, 'covered', 'boxes', 'cores', ...SAVE_FLAGS] as const;
+const SAVE_TIMING_EVENT = 'tool_save_timing';
+
+export type UsageEventName = ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof FILE_SIZE_EVENT | typeof CHECK_RESULT_EVENT | typeof HOLD_ANSWER_EVENT | typeof SAVE_TIMING_EVENT;
+const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', FILE_SIZE_EVENT, CHECK_RESULT_EVENT, HOLD_ANSWER_EVENT, SAVE_TIMING_EVENT];
 
 /**
  * `build` (DEBT-44): the 7-character commit the page was built from, as in an error report, so a
@@ -208,7 +229,10 @@ export type UsageEvent = Readonly<{
     unmeasured?: true;
     result?: CheckResult;
     answer?: HoldAnswer;
-  } & { [Key in WhyKey]?: true }>;
+    covered?: PageBand;
+    boxes?: CountBucket;
+    cores?: CoreBand;
+  } & { [Key in WhyKey]?: true } & { [Key in StageKey]?: StageBand } & { [Key in SaveFlag]?: true }>;
 }>;
 
 const BUILD = /^[0-9a-f]{7}$/;
@@ -229,7 +253,16 @@ function exactKeys(value: object, keys: readonly string[]): boolean {
   return actual.length === keys.length && [...keys].sort().every((key, i) => key === actual[i]);
 }
 
-const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', ...WHY_KEYS] as const;
+const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', ...WHY_KEYS, ...SAVE_ONLY_KEYS] as const;
+
+/** The properties only `tool_save_timing` carries: all off every other event, `covered` and `boxes` always on it. */
+function saveTimingFits(name: unknown, p: Record<string, unknown>): boolean {
+  if (name !== SAVE_TIMING_EVENT) return !SAVE_ONLY_KEYS.some((key) => key in p);
+  return has(PAGE_BANDS, p.covered) && has(COUNT_BUCKETS, p.boxes)
+    && (!('cores' in p) || has(CORE_BANDS, p.cores))
+    && STAGE_KEYS.every((key) => !(key in p) || has(STAGE_BANDS, p[key]))
+    && SAVE_FLAGS.every((key) => !(key in p) || p[key] === true);
+}
 
 /**
  * Accepts exactly `{name, properties: {tool}}` plus any of the optional properties above, each value
@@ -247,7 +280,8 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   const on = (key: (typeof OPTIONAL_KEYS)[number]) => present.includes(key);
   const worker = name === 'worker_downloads';
   if (!has(ANALYTICS_TOOLS, p.tool) && !((name === 'tool_page_viewed' || worker) && has(VIEW_ONLY_PAGES, p.tool))) return null;
-  const fileSize = name === FILE_SIZE_EVENT;
+  if (!saveTimingFits(name, p)) return null;
+  const fileSize = name === FILE_SIZE_EVENT || name === SAVE_TIMING_EVENT;
   if (fileSize ? !on('size') || !on('pages') : on('size') || on('pages') || on('memory')) return null;
   if (on('size') && !has(OPEN_SIZES, p.size)) return null;
   if (on('pages') && !has(PAGE_BANDS, p.pages)) return null;
@@ -307,6 +341,7 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
       ...(on('result') ? { result: p.result as CheckResult } : {}),
       ...(on('answer') ? { answer: p.answer as HoldAnswer } : {}),
       ...Object.fromEntries(why.map((key) => [key, true])),
+      ...Object.fromEntries(SAVE_ONLY_KEYS.filter(on).map((key) => [key, p[key]])),
     }),
   });
 }

@@ -17,6 +17,8 @@ import {
   DOWNLOAD_BUCKETS,
   PAGE_BANDS,
   MEMORY_BANDS,
+  CORE_BANDS,
+  STAGE_BANDS,
 } from './usageEventSchema.ts';
 
 const ev = (name: unknown, tool: unknown) => ({ name, properties: { tool } });
@@ -508,5 +510,43 @@ describe('Redact\'s check of the saved copy (PDK-181)', () => {
     ['the home page', e('tool_check_result', { result: 'clean' }, 'home')],
   ])('rejects %s', (_l, event) => {
     expect(parseUsageEvent(event)).toBeNull();
+  });
+});
+
+describe('tool_save_timing', () => {
+  const f = (p: Record<string, unknown>) => ({ name: 'tool_save_timing', properties: { tool: 'redact', ...p } });
+  const base = { size: 'under_10mb', pages: '11_50', covered: '2_10', boxes: '2-5' };
+  it.each([
+    ['the required bands alone', base],
+    ['every property', { ...base, build: 'abcdef1', first: true, source: 'pick', t_load: 'le250ms', t_open: 'le1s', t_draw: 'le2.5s', t_encode: 'le4s', t_finish: 'le10s', t_check: 'gt10s', memory: 'up_to_8gb', cores: 'over_8', has_blur: true, has_delete: true, picture_only: true, was_hidden: true }],
+  ])('accepts %s', (_l, p) => {
+    expect(parseUsageEvent(f(p))).toEqual(f(p));
+  });
+  it.each([...STAGE_BANDS])('accepts a step of %s', (band) => {
+    expect(parseUsageEvent(f({ ...base, t_draw: band }))).not.toBeNull();
+  });
+  it.each([...CORE_BANDS])('accepts cores %s', (band) => {
+    expect(parseUsageEvent(f({ ...base, cores: band }))).not.toBeNull();
+  });
+  it.each([
+    ['no size', { pages: '1', covered: '1', boxes: '1' }],
+    ['no covered', { size: 'under_1mb', pages: '1', boxes: '1' }],
+    ['no boxes', { size: 'under_1mb', pages: '1', covered: '1' }],
+    ['an exact time', { ...base, t_draw: 1234 }],
+    ['a time off the list', { ...base, t_draw: 'gt4s' }],
+    ['an exact box count', { ...base, boxes: 3 }],
+    ['cores off the list', { ...base, cores: '8' }],
+    ['a false flag', { ...base, has_blur: false }],
+    ['a file name', { ...base, name: 'a.pdf' }],
+    ['ms', { ...base, ms: 'le1s' }],
+  ])('rejects %s', (_l, p) => {
+    expect(parseUsageEvent(f(p))).toBeNull();
+  });
+  it.each([
+    ['t_load', 'le1s'], ['t_check', 'le1s'], ['covered', '1'], ['boxes', '1'], ['cores', 'up_to_2'],
+    ['has_blur', true], ['has_delete', true], ['picture_only', true], ['was_hidden', true],
+  ])('keeps %s off every other event', (key, value) => {
+    expect(parseUsageEvent({ name: 'tool_file_size', properties: { tool: 'redact', size: 'under_1mb', pages: '1', [key]: value } })).toBeNull();
+    expect(parseUsageEvent({ name: 'tool_result_ready', properties: { tool: 'redact', [key]: value } })).toBeNull();
   });
 });

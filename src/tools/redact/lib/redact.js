@@ -294,7 +294,9 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   for (let i = 0; i < pageCount; i++) {
     const pageElements = elements.filter((el) => el.pageIndex === i);
     if (pageElements.length > 0) {
-      covered.set(i, await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours)));
+      const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours));
+      options.trace?.encoded(picture.encodeMs);
+      covered.set(i, picture);
     }
     onProgress?.((i + 1) / pageCount);
     options.trace?.page(i + 1);
@@ -337,6 +339,7 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace, o
     for (let i = 0; i < pageCount; i++) {
       const pageElements = elements.filter((el) => el.pageIndex === i);
       const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours));
+      trace?.encoded(page.encodeMs);
       await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
       onProgress?.((i + 1) / pageCount);
       trace?.page(i + 1);

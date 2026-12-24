@@ -63,6 +63,8 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
   const { doc } = await openPdfDoc(file, { updateMetadata: false, repair: true, report: false });
   // PDK-176: before any page's /Contents is rewritten, since a hidden copy is matched to its page by the streams they share.
   dropHiddenPages(doc);
+  // No page is turned into a picture here; a save with boxes too counts them again in redactPdf.
+  options.trace?.pages(doc.getPageCount(), 0);
 
   /** @type {Map<number, Deletion[]>} */
   const byPage = new Map();

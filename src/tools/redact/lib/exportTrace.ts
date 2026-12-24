@@ -1,6 +1,10 @@
 import type { Facts } from '#lib/telemetry/diagnosedError.ts';
+import type { SaveFacts } from '#lib/telemetry/productAnalytics.ts';
+import type { SaveStage } from '#lib/telemetry/usageEventSchema.ts';
 
 type ExportPhase = 'import' | 'parse' | 'delete' | 'pdfjs_open' | 'pages' | 'assemble' | 'save';
+
+const STAGE_OF: Record<ExportPhase, SaveStage> = { import: 'load', parse: 'open', delete: 'open', pdfjs_open: 'open', pages: 'draw', assemble: 'finish', save: 'finish' };
 
 /** What an export that has stalled says about itself: where it was, how far, how long quiet. */
 export type ExportTrace = {
@@ -11,18 +15,47 @@ export type ExportTrace = {
   /** Pages finished so far in the current pass. */
   page(done: number): void;
   facts(): Facts & { bytes: number };
+  /** One page's picture was encoded, in this many milliseconds (part of the drawing). */
+  encoded(ms: number): void;
+  /** The build returned: the last step ends here. */
+  built(): void;
+  /** How long each step took, and what was saved; stops watching the tab. */
+  timings(): SaveFacts;
+  /** Stops watching the tab, for a run whose timings are never read. */
+  close(): void;
 };
 
 /** A trace of one export. The watchdog owns hidden time (pdf.js renders on requestAnimationFrame, which a hidden tab pauses). */
-export function exportTrace(start: { bytes: number; elements: number; pictures: boolean }, now: () => number = Date.now): ExportTrace {
+export function exportTrace(start: { bytes: number; elements: number; pictures: boolean; blur?: boolean; deleted?: boolean }, now: () => number = Date.now): ExportTrace {
   let current: ExportPhase = 'import';
   let total = 0;
   let covered = 0;
   let done = 0;
   let lastSign = now();
   const sign = () => { lastSign = now(); };
+  const spent: SaveFacts['ms'] = {};
+  const add = (stage: SaveStage, ms: number) => { spent[stage] = (spent[stage] ?? 0) + ms; };
+  let since = lastSign;
+  let building = true;
+  const endStep = () => {
+    if (!building) return;
+    const t = now();
+    add(STAGE_OF[current], t - since);
+    since = t;
+  };
+  let hidden = globalThis.document?.visibilityState === 'hidden';
+  const watch = () => { if (globalThis.document?.visibilityState === 'hidden') hidden = true; };
+  globalThis.document?.addEventListener?.('visibilitychange', watch);
+  const close = () => globalThis.document?.removeEventListener?.('visibilitychange', watch);
   return {
-    phase(phase) { current = phase; sign(); },
+    phase(phase) { endStep(); current = phase; sign(); },
+    encoded(ms) { add('encode', ms); },
+    built() { endStep(); building = false; },
+    close,
+    timings() {
+      close();
+      return { ms: { ...spent }, bytes: start.bytes, pages: total, covered, boxes: start.elements, blur: !!start.blur, deleted: !!start.deleted, pictures: start.pictures, hidden };
+    },
     pages(count, coveredCount) { total = count; covered = coveredCount; done = 0; sign(); },
     page(count) { done = count; sign(); },
     facts() {

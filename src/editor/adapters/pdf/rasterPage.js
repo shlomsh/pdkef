@@ -37,8 +37,8 @@ export function rasterScaleFor(width, height) {
  *
  * @param {import('pdfjs-dist').PDFPageProxy} pdfjsPage
  * @param {{ paint?: (ctx: CanvasRenderingContext2D | null, viewport: import('pdfjs-dist').PageViewport, canvas: HTMLCanvasElement) => void }} [options]
- * @returns {Promise<{ jpeg: Uint8Array, width: number, height: number }>}
- *   width and height are the page's size in PDF points.
+ * @returns {Promise<{ jpeg: Uint8Array, width: number, height: number, encodeMs: number }>}
+ *   width and height are the page's size in PDF points; encodeMs is how long the JPEG encode took.
  */
 export async function rasterizePageToJpeg(pdfjsPage, { paint } = {}) {
   const unit = pdfjsPage.getViewport({ scale: 1 });
@@ -46,10 +46,13 @@ export async function rasterizePageToJpeg(pdfjsPage, { paint } = {}) {
   // Paper white behind the page: JPEG has no alpha, a transparent page would come out black.
   const canvas = await renderPageToCanvas(pdfjsPage, { scale });
   let jpeg;
+  let encodeMs;
   try {
     if (paint) paint(canvas.getContext('2d'), pdfjsPage.getViewport({ scale }), canvas);
     // PDK-171: the bytes come straight from a Blob; a base64 string decoded back cost 7 s of a 300-page export.
+    const encodeStarted = performance.now();
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', RASTER_JPEG_QUALITY));
+    encodeMs = performance.now() - encodeStarted;
     jpeg = blob ? new Uint8Array(await blob.arrayBuffer()) : new Uint8Array(0);
   } finally {
     // PDK-165: an export draws page after page; the full-size canvas is freed now, not at the next garbage collection.
@@ -61,7 +64,7 @@ export async function rasterizePageToJpeg(pdfjsPage, { paint } = {}) {
     throw new Error('The page picture came back empty.');
   }
   const { width, height } = pageGeometryFromPdfJsPage(pdfjsPage);
-  return { jpeg, width, height };
+  return { jpeg, width, height, encodeMs };
 }
 
 /** Adds a page of the given size (points) holding only the JPEG, edge to edge.
