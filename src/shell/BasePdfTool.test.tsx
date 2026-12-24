@@ -902,6 +902,21 @@ describe('BasePdfTool', () => {
         expect(lifecycle()).toEqual([1, 1, 1]);
       });
 
+      // PDK-232: an earlier Download leaves the tap at 'done', and a rebuild after a failure uncovers it again.
+      it('counts no result when a failure clears back to an earlier done, and one for the next Download tap', () => {
+        mount({ ...props, analyticsStatus: 'idle' });
+        setStatus('processing');
+        setStatus('done');
+        setStatus('error');
+        setStatus('done');
+        setStatus('error');
+        setStatus('done');
+        expect(lifecycle()).toEqual([1, 1, 2]);
+        setStatus('processing');
+        setStatus('done');
+        expect(lifecycle()).toEqual([2, 2, 2]);
+      });
+
       it('reports nothing without a tool to name', () => {
         mount({ ...props, analyticsTool: undefined, analyticsStatus: 'processing' });
         expect(lifecycle()).toEqual([0, 0, 0]);
