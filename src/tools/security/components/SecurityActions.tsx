@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { Download, Eraser, FileEdit, FileSignature, Merge, Shrink } from 'lucide-preact';
+import { Download, Eraser, FileEdit, FileSignature, Merge, ScanLine, Shrink } from 'lucide-preact';
 import PdfShareButton from '#shell/PdfShareButton.tsx';
 import DownloadElement from '#shell/DownloadElement.tsx';
 import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
@@ -24,6 +24,7 @@ const RETURN_ICON: Record<UnlockReturnId, typeof Eraser> = {
   compress: Shrink,
   'edit-pdf': FileEdit,
   merge: Merge,
+  'scan-to-pdf': ScanLine,
 };
 const RETURN_NAME_KEY: Record<UnlockReturnId, keyof SecurityMessages> = {
   redact: 'returnRedact',
@@ -31,6 +32,7 @@ const RETURN_NAME_KEY: Record<UnlockReturnId, keyof SecurityMessages> = {
   compress: 'returnCompress',
   'edit-pdf': 'returnEditPdf',
   merge: 'returnMerge',
+  'scan-to-pdf': 'returnScan',
 };
 const RETURN_TO = Object.fromEntries(
   UNLOCK_RETURN_IDS.map((id) => [id, { Icon: RETURN_ICON[id], href: handoffHrefOf(id) as string }]),

@@ -10,7 +10,8 @@ import BasePdfTool from '#shell/BasePdfTool.tsx';
 import ToolShellBridge from '#shell/ToolShellBridge.tsx';
 import { downloadDetail, pagesLabel } from '#shell/pageWorkspace/pageCounts.ts';
 import { englishShellMessages } from '#shell/shellMessages.ts';
-import ScanSkippedNotice from './components/ScanSkippedNotice.tsx';
+import NeedsUnlock from '#shell/NeedsUnlock.tsx';
+import ScanSkippedNotice, { loneLocked } from './components/ScanSkippedNotice.tsx';
 import ScanWorkspace from './components/ScanWorkspace.tsx';
 import ScanPhoneTable from './components/ScanPhoneTable.tsx';
 import ScanPageViewer from './components/ScanPageViewer.tsx';
@@ -50,8 +51,10 @@ export default withIslandBoundary(function PdfScanTool({ quietPolicy, navigate }
   const { results, turnedPreviews } = board;
   // The queues, caches and latest-render values async callbacks read (state/scanWork.ts).
   const { work, editorRef, headingRef, unmountedRef } = useScanRefs();
+  const locked = loneLocked(board.rejectedFiles, pages.length);
+  const hasFiles = pages.length > 0 || locked !== null;
   // A forced update waits while there are photos, as an open document's would.
-  useHoldUpdate(pages.length > 0, 'open');
+  useHoldUpdate(hasFiles, 'open');
   work.pages = pages;
   work.defaultFilter = settings.defaultFilter;
   const { rating, wide } = useScanRating();
@@ -129,7 +132,7 @@ export default withIslandBoundary(function PdfScanTool({ quietPolicy, navigate }
 
   return (
     <BasePdfTool
-      hasFiles={pages.length > 0}
+      hasFiles={hasFiles}
       onFilesAdded={addFiles}
       intake={{ accept: SCAN_ACCEPT, needsPdfjs: false }}
       identity={{ label: pagesLabel(pages.length, englishShellMessages), hidden: true }}
@@ -139,7 +142,24 @@ export default withIslandBoundary(function PdfScanTool({ quietPolicy, navigate }
       analytics={{ tool: 'scan-to-pdf', status: prepared.status === 'error' ? 'error' : downloadFlow.tap }}
       owns={{ rating: true }}
     >
-      <ScanSkippedNotice names={board.rejectedFiles} />
+      <ScanSkippedNotice names={board.rejectedFiles} lone={locked !== null} />
+
+      {locked && (
+        <NeedsUnlock
+          kind="needs-password"
+          file={locked.file}
+          bytes={locked.bytes}
+          from="scan-to-pdf"
+          toolName="Scan"
+          verb="scan"
+          messages={{
+            title: t.protectedNeedsPasswordTitle,
+            body: t.protectedNeedsPasswordBody,
+            unlockIt: t.protectedUnlockIt,
+            handoffFailed: t.protectedHandoffFailed,
+          }}
+        />
+      )}
 
       {pages.length > 0 && selected && (
         <ToolShellBridge>

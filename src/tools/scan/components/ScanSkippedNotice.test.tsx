@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import ScanSkippedNotice, { addSkipped, type SkippedFile } from './ScanSkippedNotice.tsx';
+import ScanSkippedNotice, { addSkipped, loneLocked, type SkippedFile } from './ScanSkippedNotice.tsx';
 
 let container: HTMLElement | null = null;
 afterEach(() => {
@@ -31,6 +31,31 @@ describe('ScanSkippedNotice', () => {
     const shown = text([{ name: 'c.heic', reason: 'type' }, { name: 'a.pdf', reason: 'pdf' }]);
     expect(shown).toContain('c.heic was skipped: only JPG and PNG');
     expect(shown).toContain('a.pdf could not be opened');
+  });
+});
+
+const lockedPdf = (name: string): SkippedFile => ({ name, reason: 'locked', locked: { file: new File(['x'], name), bytes: new ArrayBuffer(1) } });
+
+describe('a locked PDF beside pages or other locked PDFs', () => {
+  it('names it as password-protected, with the way to Unlock', () => {
+    const shown = text([lockedPdf('a.pdf')]);
+    expect(shown).toContain('"a.pdf" is password-protected');
+    expect(shown).not.toContain('could not be opened');
+    expect(container!.querySelector('a')?.getAttribute('href')).toBe('/unlock/');
+  });
+
+  it('names every one of several', () => {
+    expect(text([lockedPdf('a.pdf'), lockedPdf('b.pdf')])).toContain('a.pdf, b.pdf are password-protected');
+  });
+});
+
+describe('loneLocked', () => {
+  it('is the one locked PDF, and only while there are no pages', () => {
+    const heic: SkippedFile = { name: 'c.heic', reason: 'type' };
+    expect(loneLocked([heic, lockedPdf('a.pdf')], 0)?.file.name).toBe('a.pdf');
+    expect(loneLocked([lockedPdf('a.pdf')], 1)).toBeNull();
+    expect(loneLocked([lockedPdf('a.pdf'), lockedPdf('b.pdf')], 0)).toBeNull();
+    expect(loneLocked([heic], 0)).toBeNull();
   });
 });
 

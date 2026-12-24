@@ -6,7 +6,7 @@ import { beaconMaintenanceTransport, reportMaintenanceEvent, scanCameraPhoto } f
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { useHandoffFilesIntake } from '#lib/handoff/useHandoffIntake.ts';
 import { markArrival } from '#lib/handoff/fileArrival.ts';
-import { addSkipped, type SkippedFile } from '../components/ScanSkippedNotice.tsx';
+import { addSkipped, loneLocked, type SkippedFile } from '../components/ScanSkippedNotice.tsx';
 import { PDF_TYPE, SCAN_ACCEPTED_TYPES } from '../lib/scanAccept.ts';
 import { loadPipeline } from '../lib/loadPipeline.ts';
 import { isCurrentKey, newPage, pageFromDraft, partitionFiles, processArgs, replacePage, resultKey, withInspection } from '../lib/scanPages.ts';
@@ -94,7 +94,10 @@ export function useScanPages(input: ScanPagesInput) {
     return run;
   }, []);
 
-  const addPdfs = useScanPdfPages({ ...input, skipped: (files) => setRejectedFiles((current) => addSkipped(current, files)), inspect: (page) => inspectPage(page, input) });
+  const addPdfs = useScanPdfPages({ ...input, skipped: (files) => {
+    setRejectedFiles((current) => addSkipped(current, files));
+    if (loneLocked(files, work.pages.length)) announce(t.protectedNeedsPasswordTitle);
+  }, inspect: (page) => inspectPage(page, input) });
 
   const addFiles = useCallback((fileList: FileList | File[], from?: { fromCamera: boolean }) => {
     const { accepted: all, rejectedNames } = partitionFiles(Array.from(fileList), SCAN_ACCEPTED_TYPES);

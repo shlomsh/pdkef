@@ -163,6 +163,7 @@ describe('PdfSecurityTool finish', () => {
       ['compress', 'Continue in Compress', '/compress/'],
       ['edit-pdf', 'Continue in Organize PDF', '/organize-pdf/'],
       ['merge', 'Continue in Merge', '/merge/'],
+      ['scan-to-pdf', 'Continue in Scan', '/scan-to-pdf/'],
     ])('leads back to whichever tool sent it (%s)', async (from, label, href) => {
       await parkFor('a.pdf', 'owner-restricted', from);
       const navigate = vi.fn();

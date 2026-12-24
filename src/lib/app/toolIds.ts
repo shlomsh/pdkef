@@ -65,7 +65,7 @@ export const TOOL_PAGES = [
   { slug: 'merge', href: '/merge/', id: 'merge', folder: 'merge', label: 'Merge PDF', accepts: { kinds: ['pdf', 'image'], several: true, needsPdf: true }, localizedIsland: true, restoresFileList: true, unlimitedNote: true, unlockReturn: true, handoffTarget: true, restoresDraft: true },
   { slug: 'pdf-to-image', href: '/pdf-to-image/', id: 'pdf-to-image', folder: 'to-image', label: 'PDF to Image', accepts: { kinds: PDF, several: false }, localizedIsland: true },
   { slug: 'image-to-pdf', href: '/image-to-pdf/', id: 'image-to-pdf', folder: 'image-to-pdf', label: 'Image to PDF', accepts: { kinds: IMAGE, several: true }, localizedIsland: true, handoffTarget: true },
-  { slug: 'scan-to-pdf', href: '/scan-to-pdf/', id: 'scan-to-pdf', folder: 'scan', label: 'Scan to PDF', restoresDraft: true },
+  { slug: 'scan-to-pdf', href: '/scan-to-pdf/', id: 'scan-to-pdf', folder: 'scan', label: 'Scan to PDF', unlockReturn: true, restoresDraft: true },
   { slug: 'split', href: '/split/', id: 'split', folder: 'split', label: 'Split PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true },
   { slug: 'extract-pdf-pages', href: '/extract-pdf-pages/', id: 'split', folder: 'split', label: 'Extract PDF Pages', variantOf: 'split' },
   { slug: 'compress', href: '/compress/', id: 'compress', folder: 'compress', label: 'Compress PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true, unlockReturn: true, handoffTarget: true },
