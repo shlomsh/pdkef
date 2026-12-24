@@ -9,11 +9,9 @@ const loadStub = (name) => import(`data:text/javascript,${encodeURIComponent(STU
 const PDF_LIB = '/x/node_modules/@cantoo/pdf-lib/es/';
 const font = (name) => pdfLibTrim().load(`${PDF_LIB}packages/standard-fonts/${name}.compressed.json`);
 
-// pdf-lib's calls that reach a removed module, and any standard font but Helvetica, by enum or by name.
-const REMOVED = /\b(?:drawSvg|embedSvg|colorString|getXFASignatures|getXFAJavaScripts|setXFAJavaScript)\s*\(|\bembedStandardFont\b|\bStandardFonts\.(?!Helvetica\b)\w+|(['"`])(?:Courier(?:-\w+)?|Helvetica-\w+|Times-\w+|Symbol|ZapfDingbats)\1/;
-// Names the fonts a PDF already uses, and embeds none of them.
-const READS_FONT_NAMES = /const STANDARD_14 = new Set\(\[[^\]]*\]\);/;
-const callsRemoved = (text) => REMOVED.test(text.replace(READS_FONT_NAMES, ''));
+// pdf-lib's calls that reach a removed module.
+const REMOVED = /\b(?:drawSvg|embedSvg|colorString|getXFASignatures|getXFAJavaScripts|setXFAJavaScript)\s*\(/;
+const callsRemoved = (text) => REMOVED.test(text);
 
 describe('pdfLibTrim', () => {
   it('src/ calls nothing the client build leaves out', () => {
@@ -24,14 +22,16 @@ describe('pdfLibTrim', () => {
   });
 
   it('recognises each way to reach one', () => {
-    for (const text of ['page.drawSvg(svg)', 'StandardFonts.TimesRoman', "doc.embedFont('Times-Roman')", '"Helvetica-Bold" as StandardFonts']) expect(callsRemoved(text)).toBe(true);
-    for (const text of ["'Helvetica' as StandardFonts", 'StandardFonts.Helvetica', 'page.drawSvgPath(d)']) expect(callsRemoved(text)).toBe(false);
+    for (const text of ['page.drawSvg(svg)', 'doc.embedSvg(svg)', 'colorString (value)']) expect(callsRemoved(text)).toBe(true);
+    expect(callsRemoved('page.drawSvgPath(d)')).toBe(false);
   });
 
-  it('keeps Helvetica and the encodings, and empties the other standard fonts', () => {
-    expect(font('Helvetica')).toBeNull();
-    expect(font('all-encodings')).toBeNull();
-    for (const name of ['Helvetica-Bold', 'Times-Roman', 'Courier', 'ZapfDingbats']) expect(font(name)).toBe('""');
+  // A PDF may use any of the 14 standard fonts without listing its widths: Redact's Delete and Sign's detection
+  // then read them from pdf-lib (pdfFonts.js, StandardFontEmbedder.for), so a build without one offers no text.
+  it('keeps the metrics of every standard font', () => {
+    const files = fs.readdirSync('node_modules/@cantoo/pdf-lib/es/packages/standard-fonts').filter((file) => file.endsWith('.compressed.json'));
+    expect(files.length).toBeGreaterThanOrEqual(14);
+    for (const file of files) expect(font(file.replace('.compressed.json', '')), file).toBeNull();
   });
 
   it('replaces a module for pdf-lib only', () => {
