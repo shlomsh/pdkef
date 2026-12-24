@@ -76,17 +76,17 @@ function expectEachPageLetGoBeforeTheNext(getPage, cleanup, pageNumbers) {
 
 const JPEG_1X1_BASE64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
 
-// PDK-165: the export reads the picture's bytes from a Blob, not a base64 string.
-const jpegBlob = () => new Blob([Buffer.from(JPEG_1X1_BASE64, 'base64')], { type: 'image/jpeg' });
+// The export reads the picture's bytes from a data URL (rasterPage.js).
+const jpegDataUrl = () => `data:image/jpeg;base64,${JPEG_1X1_BASE64}`;
 
 // redact.js's destructive path rasterizes a page to a canvas and reads it back
-// out with toBlob(); jsdom implements neither canvas drawing nor encoding,
+// out with toDataURL(); jsdom implements neither canvas drawing nor encoding,
 // so both are stubbed here the same way compress.test.js stubs toBlob/getContext
 // for the same reason - a page that goes through this path in the real browser
 // never gets touched by the mocked-module component tests (PdfRedactTool.test.tsx
 // mocks redact.js outright), so this is the only place the real logic runs.
 describe('redactPdf library integration with real fixtures', () => {
-  let originalToBlob;
+  let originalToDataURL;
   let originalGetContext;
   // Every `fillRect()` call on a mocked 2D context records the fillStyle it
   // was called with, in order. buildBoxBlur's opaque-white fill is the only
@@ -99,12 +99,12 @@ describe('redactPdf library integration with real fixtures', () => {
   let encodedCanvases;
 
   beforeAll(() => {
-    originalToBlob = HTMLCanvasElement.prototype.toBlob;
+    originalToDataURL = HTMLCanvasElement.prototype.toDataURL;
     originalGetContext = HTMLCanvasElement.prototype.getContext;
 
-    HTMLCanvasElement.prototype.toBlob = function toBlob(callback) {
+    HTMLCanvasElement.prototype.toDataURL = function toDataURL() {
       encodedCanvases.push(this);
-      callback(jpegBlob());
+      return jpegDataUrl();
     };
 
     HTMLCanvasElement.prototype.getContext = function getContext() {
@@ -148,7 +148,7 @@ describe('redactPdf library integration with real fixtures', () => {
   });
 
   afterAll(() => {
-    HTMLCanvasElement.prototype.toBlob = originalToBlob;
+    HTMLCanvasElement.prototype.toDataURL = originalToDataURL;
     HTMLCanvasElement.prototype.getContext = originalGetContext;
   });
 
@@ -363,16 +363,16 @@ describe('redactPdf: a covered page saves with no text layer', () => {
 // own colour at the brush diameter, and a blur stroke blurs the post-solids
 // snapshot clipped to the stroke.
 describe('redactPdf: brush strokes', () => {
-  let originalToBlob;
+  let originalToDataURL;
   let originalGetContext;
   let calls;
 
   beforeAll(() => {
-    originalToBlob = HTMLCanvasElement.prototype.toBlob;
+    originalToDataURL = HTMLCanvasElement.prototype.toDataURL;
     originalGetContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.toBlob = function toBlob(callback, type, quality) {
+    HTMLCanvasElement.prototype.toDataURL = function toDataURL(type, quality) {
       calls.push({ canvas: this, op: 'encode', width: this.width, height: this.height, type, quality });
-      callback(jpegBlob());
+      return jpegDataUrl();
     };
     HTMLCanvasElement.prototype.getContext = function getContext() {
       const canvasEl = this;
@@ -398,7 +398,7 @@ describe('redactPdf: brush strokes', () => {
   });
 
   afterAll(() => {
-    HTMLCanvasElement.prototype.toBlob = originalToBlob;
+    HTMLCanvasElement.prototype.toDataURL = originalToDataURL;
     HTMLCanvasElement.prototype.getContext = originalGetContext;
   });
 

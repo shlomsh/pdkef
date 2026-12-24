@@ -25,6 +25,7 @@ import { finishCleanedText } from '../lib/finishState.ts';
 import type { SavedPlace } from '../lib/check/types.ts';
 import type { HeldAction, SavedExport, SaveStep } from '../lib/saveStep.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
+import { reportSlowSave } from '../lib/slowSave.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { pictureTypeOf, savedExtension } from '../lib/pictureType.ts';
@@ -49,9 +50,12 @@ class RedactExportStalled extends DocumentError {
 function useExportStall() {
   const traceRef = useRef<ExportTrace | null>(null);
   const stall = useStallWatch('redact', 'stall_export', () => new RedactExportStalled({ limitMs: 60_000 }), () => traceRef.current?.facts() ?? {});
-  const arm = (source: ArrayBuffer | File, elements: number, pictures: boolean) => {
-    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, elements, pictures });
-    return { trace, releaseStall: stall.arm() };
+  const arm = (source: ArrayBuffer | File, elements: { type: string }[], pictures: boolean) => {
+    const has = (type: string) => elements.some((el) => el.type === type);
+    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, elements: elements.length, pictures, blur: has('blur'), deleted: has('delete') });
+    const release = stall.arm();
+    // Released when the build returns, which is where its last step ends.
+    return { trace, releaseStall: () => { trace.built(); release(); } };
   };
   return { stall, arm };
 }
@@ -79,10 +83,12 @@ function picturesAnswers(save: SaveStep, dispatch: (action: RedactAction) => voi
  * and a document that moved on (an edit, another file, another export) lets nothing go. When only the file's own
  * details hold it, `remake` makes it again without them and that run answers instead.
  */
-async function checkBeforeLeaving({ made, checkable, gate, progress, isCurrent, settle, dispatch, heldAs, heldLine, remake }: {
+async function checkBeforeLeaving({ made, checkable, trace, gate, progress, isCurrent, settle, dispatch, heldAs, heldLine, remake }: {
   made: SavedExport;
   /** False for a picture (RED-77): it has no check to run, so none is counted. */
   checkable: boolean;
+  /** The save's step timings, reported once the check is over if the save was slow. */
+  trace: ExportTrace;
   gate: CheckGate;
   progress: ExportProgress;
   isCurrent: () => boolean;
@@ -100,6 +106,7 @@ async function checkBeforeLeaving({ made, checkable, gate, progress, isCurrent, 
   const tookMs = performance.now() - checkStarted;
   if (!isCurrent()) return null;
   settle();
+  if (checkable) reportSlowSave(trace.timings(), tookMs);
   // PDK-181: counted only here, past the isCurrent gate, so a run the document moved on from never counts.
   if (typeof verdict === 'string') {
     if (checkable) reportCheckResult('redact', verdict, { tookMs });
@@ -307,7 +314,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     const sourceBytes = getFileBytes() ?? sourceFile;
 
     const pictures = exportsAsPictures({ asked: overrides.pictures, picturesOnly, elements });
-    const { trace, releaseStall } = armStall(sourceBytes, elements.length, pictures);
+    const { trace, releaseStall } = armStall(sourceBytes, elements, pictures);
     try {
       const redactedBlob = await buildRedactedFile({
         picture, source: sourceBytes, elements,
@@ -320,7 +327,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       releaseStall(); // The build is done; the check has its own deadlines, and a long one is no export stall.
       // Finding #4: a successful export is what unlocks the "Compress" hand-off below. PDK-179: once checked.
       const made: SavedExport = { blob: redactedBlob, name: outputFileName, ...(overrides.cleaned ? { cleaned: overrides.cleaned } : {}) };
-      const saved = await checkBeforeLeaving({ made, checkable: picture === null, gate: checkGate, progress, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
+      const saved = await checkBeforeLeaving({ made, checkable: picture === null, trace, gate: checkGate, progress, isCurrent: run.isCurrent, settle: run.settle, dispatch, heldAs,
         heldLine: formatMessage(t.finish.held, { name: made.name }),
         remake: overrides.cleaned ? null : (clean) => exportRedacted('handoff', withoutDetails(clean, overrides, state), heldAs) });
       if (isCopy(saved)) deliverExport(exportAction, saved, { dispatch, prepare, download, t, words });
@@ -354,7 +361,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       dispatch({ type: 'EXPORT_FAILED', detail, announcement: formatMessage(t.downloadStoppedDetail, { detail }) });
       return null;
     } finally {
-      releaseStall();
+      releaseStall(); trace.close();
     }
   };
 

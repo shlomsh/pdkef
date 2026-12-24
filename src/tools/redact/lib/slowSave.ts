@@ -1,0 +1,73 @@
+/**
+ * A save that finished but took long, reported like a failure so the name alone says which step was slow.
+ * memory_gb, browser_version, build and device, OS and browser already travel on every report.
+ */
+import { CodeError, DocumentError, type Facts } from '#lib/telemetry/diagnosedError.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { coresBand, stageBand } from '#lib/telemetry/factBands.ts';
+import type { SaveStage, SaveTimings } from './exportTrace.ts';
+
+const SLOW_MS = 4000;
+
+class RedactCodeLoadSlow extends CodeError {
+  constructor(facts: Facts) {
+    super('RedactCodeLoadSlow', 'a redact save was slow, mostly loading the export code', facts);
+  }
+}
+
+class RedactOpenSlow extends DocumentError {
+  constructor(facts: Facts) {
+    super('RedactOpenSlow', 'a redact save was slow, mostly opening the file', facts);
+  }
+}
+
+class RedactDrawSlow extends DocumentError {
+  constructor(facts: Facts) {
+    super('RedactDrawSlow', 'a redact save was slow, mostly drawing the pages', facts);
+  }
+}
+
+class RedactEncodeSlow extends DocumentError {
+  constructor(facts: Facts) {
+    super('RedactEncodeSlow', 'a redact save was slow, mostly encoding the page pictures', facts);
+  }
+}
+
+class RedactWriteSlow extends DocumentError {
+  constructor(facts: Facts) {
+    super('RedactWriteSlow', 'a redact save was slow, mostly writing the new file', facts);
+  }
+}
+
+class RedactCheckSlow extends DocumentError {
+  constructor(facts: Facts) {
+    super('RedactCheckSlow', 'a redact save was slow, mostly checking the saved copy', facts);
+  }
+}
+
+const SLOWEST = { load: RedactCodeLoadSlow, open: RedactOpenSlow, draw: RedactDrawSlow, finish: RedactWriteSlow, check: RedactCheckSlow };
+
+/** Reports a made and checked copy that took over 4 seconds, unless the tab was hidden during it. */
+export function reportSlowSave(save: SaveTimings, checkMs: number): void {
+  const ms: Partial<Record<SaveStage | 'check', number>> = { ...save.ms, check: checkMs };
+  const steps = ['load', 'open', 'draw', 'finish', 'check'] as const;
+  // Encode is part of draw, so it is never added to the total.
+  const total = steps.reduce((sum, step) => sum + (ms[step] ?? 0), 0);
+  if (total <= SLOW_MS || save.hidden) return;
+  const slowest = steps.reduce((worst, step) => ((ms[step] ?? 0) > (ms[worst] ?? 0) ? step : worst));
+  const Slow = slowest === 'draw' && (ms.encode ?? 0) > (ms.draw ?? 0) / 2 ? RedactEncodeSlow : SLOWEST[slowest];
+  const cores = globalThis.navigator?.hardwareConcurrency;
+  reportError('redact', new Slow({
+    t_total: stageBand(total),
+    ...Object.fromEntries((['load', 'open', 'draw', 'encode', 'finish', 'check'] as const)
+      .flatMap((step) => (ms[step] === undefined ? [] : [[`t_${step}`, stageBand(ms[step])]]))),
+    bytes: save.bytes,
+    pages: save.pages,
+    covered_pages: save.covered,
+    elements: save.boxes,
+    pictures: save.pictures,
+    has_blur: save.blur,
+    has_delete: save.deleted,
+    ...(typeof cores === 'number' && cores > 0 ? { cores: coresBand(cores) } : {}),
+  }), 'slow_save');
+}
