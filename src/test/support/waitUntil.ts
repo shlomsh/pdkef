@@ -5,6 +5,8 @@ import { vi } from 'vitest';
 // and never moves a fake clock, so a test's own timing windows stay where it put them.
 const realSetTimeout = globalThis.setTimeout;
 const realNow = Date.now;
+// About 100 ms of real time.
+const STUCK_AFTER = 20;
 
 /**
  * Waits until `check` holds: it returns anything but `false` and does not throw (an `expect` works).
@@ -13,14 +15,16 @@ const realNow = Date.now;
  * for the work that could do it to finish, then drainPromises() (`.claude/rules/tests.md`). On timeout it
  * rethrows the check's last error.
  * `dueFakeTimers`: under fake timers, also run the timers already due (a 0 ms yield, as pdf-lib makes)
- * on each tick; the clock still does not move, so later timers keep their windows.
+ * on each tick without moving the clock, so later timers keep their windows. A wait still false after
+ * STUCK_AFTER ticks then steps 1 ms a tick: a 0 ms timer set while the fake clock is running timers
+ * lands 1 ms ahead, so a second yield in a row never comes due by advancing 0.
  */
 export async function waitUntil(
   check: () => unknown,
   { timeout = 5000, dueFakeTimers = false }: { timeout?: number; dueFakeTimers?: boolean } = {},
 ): Promise<void> {
   const until = realNow() + timeout;
-  for (;;) {
+  for (let tick = 0; ; tick += 1) {
     let failure: unknown = null;
     try {
       if (check() !== false) return;
@@ -30,7 +34,7 @@ export async function waitUntil(
     if (realNow() >= until) throw failure ?? new Error(`waitUntil: condition still false after ${timeout} ms`);
     await act(async () => {
       await new Promise((resolve) => { realSetTimeout(resolve, 5); });
-      if (dueFakeTimers && vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(0);
+      if (dueFakeTimers && vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(tick < STUCK_AFTER ? 0 : 1);
     });
   }
 }

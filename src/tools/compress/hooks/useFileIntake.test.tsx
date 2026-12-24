@@ -1,7 +1,5 @@
-import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { IDBFactory } from 'fake-indexeddb';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +19,7 @@ import { peekHandoff, readRecentFiles } from '#lib/drafts/draftStore.ts';
 import { CHUNK_FAILURE_EVENT } from '#lib/app/chunkFailureHandoff.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { laterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
+import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
 
 vi.mock('../lib/compressImages.js', { spy: true });
 vi.mock('../lib/compressImage.js', { spy: true });
@@ -51,6 +50,7 @@ const fixture = (name: string): Bytes => new Uint8Array(readFileSync(resolve(pro
 describe('useFileIntake', () => {
   let root: HTMLElement;
   let api: { current: Api | null };
+  let harness: ToolHarness;
   let bytes: Bytes;
   const pdf = (name: string, content: Bytes = bytes) => new File([content], name, { type: 'application/pdf' });
   const photo = (name: string) => new File(['not really a photo'], name, { type: 'image/jpeg' });
@@ -61,9 +61,7 @@ describe('useFileIntake', () => {
 
   beforeEach(async () => {
     setReloadPending(false);
-    globalThis.indexedDB = new IDBFactory();
-    localStorage.clear();
-    sessionStorage.clear();
+    harness = installToolHarness({ trackIndexedDb: true });
     resetActionTrailForTests();
     vi.clearAllMocks();
     bytes = await pdfBytes();
@@ -71,10 +69,13 @@ describe('useFileIntake', () => {
     api = { current: null };
     mount();
   });
-  afterEach(() => {
+  afterEach(async () => {
     setReloadPending(false);
     act(() => render(null, root));
     vi.useRealTimers();
+    // The hand-off intake's IndexedDB read must end while the DOM still exists.
+    await harness.settle();
+    harness.restore();
   });
 
   it('a new file closes the gate and invalidates the run and the analysis in flight', async () => {

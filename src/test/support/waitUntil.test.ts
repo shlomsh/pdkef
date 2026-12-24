@@ -44,6 +44,21 @@ describe('waitUntil', () => {
     expect(early).toBe(false);
   });
 
+  // Merge's M08 hung in CI like this: a build with two yields left after the last clock advance.
+  it('with dueFakeTimers, finishes a chain of 0 ms yields and leaves a later timer unfired', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const yieldOnce = () => new Promise((resolve) => { setTimeout(resolve, 0); });
+    let landed = false;
+    let early = false;
+    setTimeout(() => { early = true; }, 100);
+    void (async () => { // reason: nothing here rejects
+      for (let step = 0; step < 3; step += 1) await yieldOnce();
+      landed = true;
+    })();
+    await waitUntil(() => landed, { dueFakeTimers: true, timeout: 1000 });
+    expect(early).toBe(false);
+  });
+
   it('fails with the last assertion error once the timeout passes', async () => {
     await expect(waitUntil(() => expect(1).toBe(2), { timeout: 100 })).rejects.toThrow(/expected 1 to be 2/);
   });
