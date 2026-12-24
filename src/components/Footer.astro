@@ -1,5 +1,5 @@
 ---
-import type { FooterMessages } from '../i18n/documentationMessages';
+import { documentationShellMessages, type FooterMessages } from '../i18n/documentationMessages';
 import DocumentationLanguageSelector from './DocumentationLanguageSelector.astro';
 
 interface Variant {
@@ -19,8 +19,11 @@ interface Props {
    * renders nothing for fewer than two available editions. */
   variants?: Variant[];
   locale?: string;
+  /** The Google Drive trademark line. Off on the home page, whose footer is a fixed one-row frame:
+   * PrivacyOpenSourceCard carries the line there. */
+  showTrademark?: boolean;
 }
-const { labels, variants = [], locale = 'en' } = Astro.props;
+const { labels, variants = [], locale = 'en', showTrademark = true } = Astro.props;
 // Shared site footer. Tool pages render their how-it-works + FAQ above this in
 // ToolAboutCard / ToolFaqCard, so the footer itself is just the credit line.
 //
@@ -58,5 +61,6 @@ const { labels, variants = [], locale = 'en' } = Astro.props;
         <a class="whitespace-nowrap font-medium text-inherit no-underline hover:underline" href="/privacy/">{labels?.privacy ?? 'Privacy'}</a><DocumentationLanguageSelector variants={variants} currentLocale={locale} label={labels?.language} direction="up" tone="inverse"><span slot="before" class="mx-[0.4rem] opacity-60" aria-hidden="true">&bull;</span><wbr slot="before" /></DocumentationLanguageSelector>
       </span>
     </div>
+    {showTrademark && <p class="m-0 w-full text-[0.78rem] text-[var(--color-surface)]">{labels?.googleDriveTrademark ?? documentationShellMessages.en.googleDriveTrademark}</p>}
   </div>
 </footer>

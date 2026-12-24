@@ -50,6 +50,9 @@ export interface DocumentationShellMessages {
   about: string;
   contact: string;
   privacy: string;
+  /** Google's branding rules ask for this wherever its Drive name and logo are used. In a right-to-left
+   * edition a left-to-right mark after the ™ keeps it on the name's own side. */
+  googleDriveTrademark: string;
   /** LOC-02: shown on a localized tool page whose island has no reviewed
    * message catalogue yet (see LOCALIZED_TOOL_ISLANDS in localizedTools.ts) -
    * the same "editor stays English" pilot decision as Sign/Redact, stated on
@@ -110,7 +113,7 @@ export type CrossLinksMessages = Pick<DocumentationShellMessages, 'crossLinksKic
 export type AboutCardMessages = Pick<DocumentationShellMessages, 'howItWorks' | 'freeForEveryone' | 'openSourceNote'>;
 export type FooterMessages = Pick<
   DocumentationShellMessages,
-  'builtWith' | 'by' | 'authorName' | 'github' | 'reportBug' | 'feedbackAndIdeas' | 'licenses' | 'language' | 'about' | 'contact' | 'privacy'
+  'builtWith' | 'by' | 'authorName' | 'github' | 'reportBug' | 'feedbackAndIdeas' | 'licenses' | 'language' | 'about' | 'contact' | 'privacy' | 'googleDriveTrademark'
 >;
 
 const englishMessages = {
@@ -147,6 +150,7 @@ const englishMessages = {
   about: 'About',
   contact: 'Contact',
   privacy: 'Privacy',
+  googleDriveTrademark: 'Google Drive™ is a trademark of Google LLC.',
   toolControlsEnglishNotice: "This tool's buttons and menus are still in English.",
   starOnGithub: 'Star us on GitHub',
   openSource: 'Open source',
@@ -204,6 +208,7 @@ const hebrewMessages = {
   about: 'אודות',
   contact: 'יצירת קשר',
   privacy: 'פרטיות',
+  googleDriveTrademark: 'Google Drive™\u200E הוא סימן מסחרי של Google LLC.',
   toolControlsEnglishNotice: 'הכפתורים והתפריטים של הכלי עדיין באנגלית.',
   starOnGithub: 'תנו לנו כוכב',
   openSource: 'קוד פתוח',
@@ -264,6 +269,7 @@ const indonesianMessages = {
   about: 'Tentang',
   contact: 'Kontak',
   privacy: 'Privasi',
+  googleDriveTrademark: 'Google Drive™ adalah merek dagang Google LLC.',
   toolControlsEnglishNotice: 'Tombol dan menu alat ini masih berbahasa Inggris.',
   starOnGithub: 'Beri bintang',
   openSource: 'Sumber terbuka',

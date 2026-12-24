@@ -43,6 +43,10 @@ describe('documentation shell messages', () => {
     })).toThrow(/hi.*language/);
   });
 
+  it.each(['en', 'he', 'id'] as const)('credits the Google Drive trademark to Google in %s', (locale) => {
+    expect(getDocumentationShellMessages(locale).googleDriveTrademark).toMatch(/Google Drive™.*Google LLC\./);
+  });
+
   it('rejects a missing catalog before an RTL locale can publish', () => {
     expect(() => getDocumentationShellMessages('ar')).toThrow(/ar.*required before a page can publish/);
   });

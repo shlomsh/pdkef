@@ -47,6 +47,7 @@ const drive = (...answers: Answer[]) => answerInTurn('get', 'https://www.googlea
 const downloads = () => drive(pdfMeta, pdfBytes);
 const arrived = (c: HTMLElement) => c.textContent!.includes('a.pdf');
 const button = (container: HTMLElement) => container.querySelector<HTMLButtonElement>('button');
+const signInButton = (container: HTMLElement) => container.querySelector('button img[alt="Sign in with Google"]');
 
 const chooserShown = (c: HTMLElement) => c.textContent!.includes('Black out private parts');
 const flush = () => act(async () => { await drainPromises(); });
@@ -96,20 +97,20 @@ describe('DriveOpen', () => {
     act(() => render(<DriveOpen />, container));
     await flush();
     expect(toGoogle).not.toHaveBeenCalled();
-    expect(button(container)?.textContent).toContain('Sign in with Google');
+    expect(signInButton(container)).not.toBeNull();
   });
 
   it('forgets a saved token Google rejects and falls back to the button', async () => {
     saved('stale', 'u1');
     const seen = drive(refused);
     act(() => render(<DriveOpen />, container));
-    await waitUntil(() => expect(button(container)?.textContent).toContain('Sign in with Google'));
+    await waitUntil(() => expect(signInButton(container)).not.toBeNull());
     expect(seen).toHaveLength(1);
     expect(sentHeaders(seen[0])).toEqual({ authorization: 'Bearer stale' });
     expect(forgetSaved).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(DRIVE_TOKEN_KEY)).toBeNull();
     expect(toGoogle).not.toHaveBeenCalled();
-    expect(button(container)?.textContent).toContain('Sign in with Google');
+    expect(signInButton(container)).not.toBeNull();
   });
 
   // DRIVE-10: the account Drive names is the one every sign-in asks for, and the only one a saved token serves.

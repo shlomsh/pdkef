@@ -2,9 +2,9 @@ title: 'How to Open a PDF from Google Drive | PDkef'
 description: >-
   Two ways to bring a PDF from Google Drive into PDkef: Drive's Open with menu, or the file picker
   on your phone or computer. The file goes from Drive to your device and nowhere else.
-breadcrumb: 'Open from Drive'
+breadcrumb: 'Open from Google Drive'
 icon: 'HardDriveDownload'
-kicker: 'Google Drive, optional'
+kicker: 'Google Drive™, optional'
 h1: 'How to Open a PDF from Google Drive'
 subhead: >-
   A PDF that lives in Google Drive can be signed, redacted, highlighted or compressed here without
@@ -29,7 +29,7 @@ sections:
             <strong>Choose Open with, then PDkef.</strong> If PDkef is not in that list yet, use
             the file picker in the next section, which works for everyone.
           - >-
-            <strong>Tap Continue with Google.</strong> PDkef asks Google for access to this one
+            <strong>Tap Sign in with Google.</strong> PDkef asks Google for access to this one
             file only, not the rest of your Drive. Google shows you what it is asking for.
           - >-
             <strong>Choose what to do with it.</strong> Sign it, redact it, highlight it or
@@ -37,8 +37,8 @@ sections:
       - kind: 'prose'
         text: >-
           The PDF is fetched from Drive straight to your device and is not sent anywhere else.
-          PDkef never sees your Google password, and it does not keep a sign-in: every time you
-          open a file this way, you tap Continue with Google again.
+          PDkef never sees your Google password. The sign-in is kept on this device for up to an
+          hour, so the next file may open without asking again.
   - sketch: 'waves'
     icon: 'Smartphone'
     iconPos: 'cl'
@@ -82,7 +82,7 @@ sections:
 faq:
   - question: 'How do I open a PDF from Google Drive in PDkef?'
     answer: >-
-      Right-click the PDF in Drive on a computer, choose Open with, then PDkef, and tap Continue
+      Right-click the PDF in Drive on a computer, choose Open with, then PDkef, and tap Sign in
       with Google. Or open any PDkef tool, tap Choose files, and pick Google Drive from your
       device's file picker. Both bring the file straight to your device.
   - question: 'Does PDkef get access to everything in my Google Drive?'
@@ -90,10 +90,10 @@ faq:
       No. Open with asks Google for access to the one file you chose, not the rest of your Drive,
       and PDkef never sees your Google password. The file's bytes go from Drive to your device and
       nowhere else. Choosing a file in your device's picker involves no Google sign-in at all.
-  - question: 'Why do I tap Continue with Google every time?'
+  - question: 'Why does Google ask me to sign in again?'
     answer: >-
-      PDkef does not keep a sign-in or store any Google token, so each file is a fresh, one-file
-      request. It is a small price for there being no account and nothing remembered about you.
+      Google's permission lasts about an hour. PDkef keeps it on your device for that long and
+      nowhere else, then asks again. There is no PDkef account behind it.
   - question: 'I do not see PDkef in the Open with list. What now?'
     answer: >-
       Use the file picker instead: open a PDkef tool, tap Choose files, and pick Google Drive on
