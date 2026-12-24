@@ -31,6 +31,17 @@ export function rasterScaleFor(width, height) {
 }
 
 /**
+ * The bytes a base64 data URL holds. A plain loop: PDK-171 measured a callback per byte at 7 s of a 300-page export.
+ * @param {string} url
+ */
+function bytesOfDataUrl(url) {
+  const binary = atob(url.slice(url.indexOf(',') + 1));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+/**
  * Renders one pdf.js page to a canvas and encodes it as JPEG. `paint(ctx,
  * viewport)` runs after the page render and before encoding, so a caller can
  * draw over the picture.
@@ -49,17 +60,17 @@ export async function rasterizePageToJpeg(pdfjsPage, { paint } = {}) {
   let encodeMs;
   try {
     if (paint) paint(canvas.getContext('2d'), pdfjsPage.getViewport({ scale }), canvas);
-    // PDK-171: the bytes come straight from a Blob; a base64 string decoded back cost 7 s of a 300-page export.
+    // toDataURL, not toBlob: Chromium leaves a toBlob encode for the main thread's spare time and waits up to 1 s
+    // for some, so on a busy computer every page of a download waited that long.
     const encodeStarted = performance.now();
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', RASTER_JPEG_QUALITY));
+    jpeg = bytesOfDataUrl(canvas.toDataURL('image/jpeg', RASTER_JPEG_QUALITY));
     encodeMs = performance.now() - encodeStarted;
-    jpeg = blob ? new Uint8Array(await blob.arrayBuffer()) : new Uint8Array(0);
   } finally {
     // PDK-165: an export draws page after page; the full-size canvas is freed now, not at the next garbage collection.
     canvas.width = 0;
     canvas.height = 0;
   }
-  // An over-limit or failed encode yields no Blob; never embed that as a page.
+  // An over-limit or failed encode yields "data:,"; never embed that as a page.
   if (jpeg.length < 2 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) {
     throw new Error('The page picture came back empty.');
   }
