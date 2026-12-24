@@ -59,6 +59,8 @@ interface Props {
    * catalogue yet (see LOCALIZED_TOOL_ISLANDS in src/i18n/localizedTools.ts) -
    * the Sign/Redact "editor stays English" pilot decision, generalized. */
   toolControlsEnglish?: boolean;
+  /** PDK-239: English tool route to this language's page, for hand-offs. */
+  handoffHrefs?: Record<string, string>;
 }
 
 const {
@@ -72,6 +74,7 @@ const {
   messages = documentationShellMessages.en!,
   previewNotice,
   toolControlsEnglish = false,
+  handoffHrefs,
 }: Props = Astro.props;
 
 // The nine English pages pass neither `alternates` nor `variants`, and they
@@ -203,7 +206,7 @@ if (video) Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`
     </aside>
   )}
 
-  <ToolStage tool={tool} messages={messages} isEditor={isEditor} toolControlsEnglish={toolControlsEnglish}>
+  <ToolStage tool={tool} messages={messages} isEditor={isEditor} toolControlsEnglish={toolControlsEnglish} handoffHrefs={handoffHrefs}>
     <slot />
   </ToolStage>
   <div id="tool-stage-end" hidden></div>

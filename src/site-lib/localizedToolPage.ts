@@ -19,13 +19,15 @@ import { documentationLocales, getDocumentationLocaleByPrefix } from '../i18n/do
 import {
   getLocalizedToolContext,
   getLocalizedToolVariants,
+  getPublishedEditionPaths,
   mergeLocalizedTool,
   LOCALIZED_TOOL_ISLANDS,
 } from '../i18n/localizedTools';
+import { documentationPath } from '../i18n/documentationLocales';
 import { getDocumentationShellMessages } from '../i18n/documentationMessages';
 import { getToolMessages, type ToolMessageSlug, type ToolMessagesFor } from './toolMessageRegistry';
 import { getShellMessages } from '#shell/shellMessages.ts';
-import { toolsBySlug } from '../data/tools.js';
+import { tools, toolsBySlug } from '../data/tools.js';
 
 export async function localizedToolPaths(toolSlug: string) {
   const variants = await getLocalizedToolVariants();
@@ -72,7 +74,16 @@ async function loadLocalizedToolPageImpl(toolSlug: string, localeId: string, rou
     );
   }
 
-  return { toolSlug, context, tool, messages, stale, islandLocalized, shellMessages, toolMessages };
+  // PDK-239: where a file sent on from this page lands, keyed by English route: this language's
+  // own page where one is published. The hand-off reads it from the page (sendHandoff.ts).
+  const published = new Set(await getPublishedEditionPaths(context.effectiveLocale));
+  const handoffHrefs: Record<string, string> = Object.fromEntries(
+    tools
+      .map((candidate) => [candidate.href, documentationPath(candidate.slug, context.effectiveLocale)])
+      .filter(([, localized]) => published.has(localized)),
+  );
+
+  return { toolSlug, context, tool, messages, stale, islandLocalized, shellMessages, toolMessages, handoffHrefs };
 }
 
 /** Per-slug typing: the page's `toolMessages` is exactly that island's catalogue type. */

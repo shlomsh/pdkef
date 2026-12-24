@@ -52,6 +52,21 @@ describe('sendHandoff', () => {
     expect(navigate).toHaveBeenCalledWith('/organize-pdf/');
   });
 
+  it('on a localized tool page, goes to that language\'s page where the page lists one, and to English where it does not', async () => {
+    const page = document.createElement('div');
+    page.setAttribute('data-handoff-hrefs', JSON.stringify({ '/compress/': '/he/compress/' }));
+    document.body.append(page);
+    try {
+      await sendHandoff('compress', payload(), { navigate });
+      await sendHandoff('redact', payload(), { navigate });
+      await sendHandoff('compress', payload(), { navigate, href: '/compress/?mode=a' });
+      await sendHandoff('compress', payload(), { navigate, href: '/he/compress/' });
+    } finally {
+      page.remove();
+    }
+    expect(navigate.mock.calls.map(([href]) => href)).toEqual(['/he/compress/', '/redact/', '/he/compress/?mode=a', '/he/compress/']);
+  });
+
   it('files a Compress Image target under the Compress hand-off key', async () => {
     await sendHandoff('compress-image', payload(), { navigate });
     expect(vi.mocked(saveHandoff).mock.calls[0][0]).toBe('compress');

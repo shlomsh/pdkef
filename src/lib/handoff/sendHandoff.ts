@@ -5,12 +5,27 @@ type HandoffFile = { fileName: string; fileType?: string; fileBytes: ArrayBuffer
 type HandoffPayload = (HandoffFile | { files: HandoffFile[] }) & { from?: string; unopened?: boolean };
 
 interface SendHandoffOptions {
-  /** Where to go. Default: the target's page in the registry (src/lib/app/toolIds.ts). A locale edition or a query passes its own. */
+  /** Where to go. Default: the target's page in the registry (src/lib/app/toolIds.ts). On a localized tool page an English
+   * tool route, passed or defaulted, goes to that language's page where one is published (PDK-239). */
   href?: string;
   /** Tests only: jsdom cannot navigate. */
   navigate?: (href: string) => void;
   /** Asked once the bytes are parked; false stays put (a newer run took over while this one saved). */
   proceed?: () => boolean;
+}
+
+/**
+ * PDK-239: the page a person is on says which tools have a page in its language (`data-handoff-hrefs`,
+ * written at build time by ToolStage.astro, keyed by English route). Anything it does not list, and
+ * every English page, goes where `href` already points.
+ */
+function inPageLanguage(href: string): string {
+  const table = globalThis.document?.querySelector('[data-handoff-hrefs]')?.getAttribute('data-handoff-hrefs');
+  if (!table) return href;
+  const [path, query] = href.split('?');
+  const localized = (JSON.parse(table) as Record<string, string>)[path];
+  if (!localized) return href;
+  return query ? `${localized}?${query}` : localized;
 }
 
 /** Park without going anywhere, for a receiver that is already open (MERGE-26's Drive tab). Throws when the store would not take the file. */
@@ -38,7 +53,7 @@ export async function unparkHandoff(target: string): Promise<void> {
 export async function sendHandoff(target: string, payload: HandoffPayload, options: SendHandoffOptions = {}): Promise<boolean> {
   await parkHandoff(target, payload);
   if (options.proceed && !options.proceed()) return false;
-  const href = options.href ?? handoffHrefOf(target) ?? `/${target}/`;
+  const href = inPageLanguage(options.href ?? handoffHrefOf(target) ?? `/${target}/`);
   (options.navigate ?? ((to: string) => { window.location.href = to; }))(href);
   return true;
 }

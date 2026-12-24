@@ -10,11 +10,12 @@ interface Props {
 }
 
 const { page } = Astro.props;
-const { context, tool, messages, stale, islandLocalized } = page;
+const { context, tool, messages, stale, islandLocalized, handoffHrefs } = page;
 ---
 
 <ToolPageLayout
   tool={tool}
+  handoffHrefs={handoffHrefs}
   lang={context.lang}
   dir={context.dir}
   canonical={context.path}
