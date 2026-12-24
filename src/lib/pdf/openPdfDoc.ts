@@ -5,12 +5,12 @@
  * `PDFDocument.load` succeeds on a file whose catalog lost its /Pages entry and only
  * `getPageCount()` throws. With `repair`, when exactly one page-tree root survives we repoint
  * the catalog at it, save, and hand back the repaired bytes so pdf.js (thumbnails) and export
- * read the same file. Anything we cannot repair rethrows the ORIGINAL error, so error reports
- * keep pdf-lib's frames. Every open also repoints broken /Parent links (DEBT-82), which would
+ * read the same file. A page list we cannot rebuild throws `PdfPageListLost` over pdf-lib's own error,
+ * or `EncryptedPDFError` when it is unreadable because the file is locked. Every open also repoints broken /Parent links (DEBT-82), which would
  * otherwise make `page.getSize()` throw, and gives a catalog that lost its /Type its type back.
  */
 import { getPdfLib } from './pdfLib.js';
-import { PdfParseFailed, isPdfLibParseError } from './pdfErrors.ts';
+import { PdfPageListLost, PdfParseFailed, isPdfLibParseError } from './pdfErrors.ts';
 import { PDF_REPAIRS } from './pdfRepairs.ts';
 import { toBytes } from '../output/toBytes.js';
 import { diagnosePageTree, repairCatalogType, repairPageParents, repairPageTree } from './pdfPageTree';
@@ -142,9 +142,10 @@ async function open(bytes: Uint8Array, options: OpenPdfDocOptions): Promise<Open
   try {
     return { doc, bytes, repaired: false, pageCount: doc.getPageCount(), encrypted, unlocked };
   } catch (error) {
-    const recovered = await recoverPageTree(doc, lib, report);
-    if (recovered) return { ...recovered, encrypted, unlocked };
-    throw error;
+    // expected: a lost page list, which recoverPageTree rebuilds or throws for. A locked file whose list is itself
+    // encrypted (object streams, PDK-242) is locked, not damaged.
+    if (doc.isEncrypted) throw new lib.EncryptedPDFError();
+    return { ...await recoverPageTree(doc, lib, { bytes, error, report }), encrypted, unlocked };
   }
 }
 
@@ -178,15 +179,28 @@ export function toolIdForPath(pathname: string): ToolId | undefined {
 
 const pageTool = () => (typeof location === 'undefined' ? undefined : toolIdForPath(location.pathname));
 
-/** The repaired document and its bytes, or null when the page list cannot be rebuilt. */
-async function recoverPageTree(doc: Doc, lib: PdfLib, report: boolean) {
-  // An encrypted file fails for its own reason; the encryption gate handles it.
-  if (doc.isEncrypted) return null;
+/** Whole object streams pdf-lib could not read: every object inside one, the page list included, is missing. */
+function unreadObjectStreams(doc: Doc, lib: PdfLib) {
+  const latin1 = new TextDecoder('latin1');
+  return doc.context.enumerateIndirectObjects().filter(([, object]) => {
+    if (!(object instanceof lib.PDFInvalidObject)) return false;
+    const raw = new Uint8Array(object.sizeInBytes());
+    object.copyBytesInto(raw, 0);
+    return /\/Type\s*\/ObjStm\b/.test(latin1.decode(raw.subarray(0, 512)));
+  }).length;
+}
+
+/** The repaired document and its bytes; throws when the page list cannot be rebuilt. */
+async function recoverPageTree(doc: Doc, lib: PdfLib, { bytes, error, report }: { bytes: Uint8Array; error: unknown; report: boolean }) {
+  const lost = (facts: { shape: string; roots: string }) =>
+    new PdfPageListLost({ bytes, cause: error, ...facts, unreadObjectStreams: unreadObjectStreams(doc, lib) });
+  // No catalog at all (cut off, or inside an object stream pdf-lib could not read): nothing to diagnose or repoint.
+  if (!(doc.catalog instanceof lib.PDFDict)) throw lost({ shape: 'no_catalog', roots: 'none' });
   const found = diagnosePageTree(doc, lib);
-  if (!found) return null;
+  if (!found) throw error;
   if (!repairPageTree(doc, lib)) {
     if (report) reportMaintenanceEvent(pdfPageTreeFailed(found.shape, found.roots, pageTool()), beaconMaintenanceTransport);
-    return null;
+    throw lost(found);
   }
   const saved = await doc.save();
   // Counted only once the repaired bytes exist: a save that throws is a failure, reported by the caller.

@@ -200,11 +200,11 @@ export function planInsertionIndex(plan: PlanEntry[], entries: FileEntry[], file
   return index === -1 ? plan.length : index;
 }
 
-export interface Inspection {
-  pageCount: number;
-  encrypted: boolean;
-  creationDate?: number | null;
-}
+export type Inspection = { creationDate?: number | null } & (
+  | { pageCount: number; encrypted: false }
+  /** No count when the page list itself is encrypted. */
+  | { pageCount: number | null; encrypted: true }
+);
 
 /* A file Merge could no longer read: the entry stays in the list, flagged, and keeps its plan. Runs on
    every undo/redo snapshot, so it stays pure. */
@@ -238,7 +238,7 @@ export function applyInspection(snapshot: Model, entryId: number, result: Inspec
 export function settlePendingPlanIndexes(
   pending: ReadonlyMap<number, number>,
   entryId: number,
-  result: Pick<Inspection, 'pageCount' | 'encrypted'>,
+  result: Inspection,
 ): Map<number, number> {
   const next = new Map(pending);
   const recorded = next.get(entryId);

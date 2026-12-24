@@ -160,3 +160,39 @@ export class PdfParseFailed extends DocumentError {
     );
   }
 }
+
+/** Whether `/Encrypt` appears in the file's first or last 64 KiB, where trailers are. pdf-lib can miss it when a trailer did not parse. Pure. */
+function mentionsEncrypt(bytes: Uint8Array): boolean {
+  const window = 64 * 1024;
+  return [bytes.subarray(0, window), bytes.subarray(Math.max(0, bytes.byteLength - window))].some((part) => /\/Encrypt\b/.test(latin1(part)));
+}
+
+/**
+ * pdf-lib opened the file but its page list is gone and could not be rebuilt. Says what the file looks like, so a report
+ * tells a download cut short (`eof: false`) from a file only pdf-lib cannot read (`unread_object_streams`): PDK-242
+ * had neither. Keeps pdf-lib's error as its cause.
+ */
+export class PdfPageListLost extends DocumentError {
+  constructor({ bytes, cause, shape, roots, unreadObjectStreams }: {
+    bytes: Uint8Array;
+    cause: unknown;
+    shape: string;
+    roots: string;
+    unreadObjectStreams: number;
+  }) {
+    const producerFamily = makerFamily(bytes, 'Producer');
+    super(
+      'PdfPageListLost',
+      "the PDF's page list could not be read",
+      {
+        shape,
+        roots,
+        unread_object_streams: unreadObjectStreams,
+        mentions_encrypt: mentionsEncrypt(bytes),
+        ...shapeOf(bytes),
+        ...(producerFamily ? { producer_family: producerFamily } : {}),
+      },
+      { cause },
+    );
+  }
+}

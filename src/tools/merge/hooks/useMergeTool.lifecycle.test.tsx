@@ -204,8 +204,8 @@ describe('a hand-off from the home page (SITE-42)', () => {
 });
 
 
-const lockedFile = () => new File(
-  [new Uint8Array(readFileSync(resolve(process.cwd(), 'src/lib/__fixtures__/encrypted/owner-only.pdf')))],
+const lockedFile = (fixture = 'owner-only') => new File(
+  [new Uint8Array(readFileSync(resolve(process.cwd(), `src/lib/__fixtures__/encrypted/${fixture}.pdf`)))],
   'locked.pdf',
   { type: 'application/pdf' },
 );
@@ -271,6 +271,17 @@ describe('an encrypted file among several (MERGE-04)', () => {
 describe('what the island reports (DEBT-44)', () => {
   const failedEvents = async () => { await harness.flush(); return harness.usageEvents('tool_operation_failed'); };
 
+  // PDK-242: it said "could not be read. It may be damaged" and sent an error report.
+  it('says a protected file whose page list is encrypted too is password-protected, and reports nothing', async () => {
+    act(() => render(<PdfMergeTool />, host));
+    await addToIsland([await pagesPdf([100, 100], 'a.pdf'), lockedFile('needs-password-object-streams')]);
+    await waitUntil(() => host.querySelector('[data-locked-notice]') !== null || alertText() !== undefined);
+    await harness.flush();
+    expect(host.querySelector('[data-locked-notice]')?.textContent).toContain('"locked.pdf" is password-protected');
+    expect(alertText()).toBeUndefined();
+    expect(harness.reports()).toEqual([]);
+  });
+
   it('does not count a file flagged encrypted by inspection as a failed operation', async () => {
     act(() => render(<PdfMergeTool />, host));
     await addToIsland([await pagesPdf([100, 100], 'a.pdf'), lockedFile()]);
@@ -285,8 +296,9 @@ describe('what the island reports (DEBT-44)', () => {
     expect(alertText()).toContain('"broken.pdf" could not be read');
     expect(downloadBox()?.getAttribute('data-state')).toBe('error');
     expect(await failedEvents()).toEqual([]);
-    // The report is of the library's own error behind it, not of the wrapper merge.js puts around it.
-    expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'inspect_pdf', type: 'TypeError' }]);
+    // The report is of the open's own error (PdfPageListLost, which keeps the library's as its cause), not of the wrapper
+    // merge.js puts around it.
+    expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'inspect_pdf', type: 'custom' }]);
   });
 
   it('reports a page tree nothing survives of and still shows the file unreadable', async () => {
