@@ -314,10 +314,15 @@ test('a tab opened while the first worker is taking control still gets it, and w
   const second = await context.newPage();
   const navigations = navigationsOf(second);
   const arrived = second.goto('/merge/');
-  await navigation.requested;
-  install.release();
-  await waitControlled(first);
-  navigation.release();
+  try {
+    await navigation.requested;
+    install.release();
+    await waitControlled(first);
+  } finally {
+    // The server is shared: a request left waiting would hang the next test.
+    install.release();
+    navigation.release();
+  }
   await arrived;
 
   await waitControlled(second);

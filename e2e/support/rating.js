@@ -1,5 +1,5 @@
 // The rating ask opens a modal about 1.5s after a finished download, so on a slow runner it lands on the steps that
-// follow and holds their clicks (PDK-165). Every spec therefore starts as a device that was asked a moment ago
+// follow and holds their clicks. Every spec therefore starts as a device that was asked a moment ago
 // (playwright.config.js). A spec whose subject is the ask removes the key.
 const ASKED_AT_KEY = 'pdkef:rating-asked-at';
 

@@ -5,8 +5,10 @@
 //
 //   node scripts/flake-sweep.mjs [--days 8] [--repo shlomsh/pdkef] [--logs <dir to keep the raw logs in>]
 //
-// flake:   the same commit passed: another attempt of the job did not fail the test, or a retry passed it.
-// suspect: the next main run did not fail it, and the commits between touch neither the test nor its tool.
+// flake:   the same commit passed: another attempt of the job got as far as its tests and did not fail this one,
+//          or a retry passed it.
+// suspect: the next main run that got as far as its tests did not fail it, and the commits between touch neither
+//          the test nor its tool. CI runs only what a push reaches, so that run may have skipped the test: read it.
 // change:  the rest. A guard or a regression doing its work, most of the time.
 import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -18,6 +20,7 @@ import { isEntry } from './is-entry.mjs';
 
 const PARALLEL = 10;
 const PERF_REPORT = 'playwright-json-product-perf';
+const OUTSIDE = '(outside a test)';
 const FAILED = new Set(['failure', 'timed_out']);
 const RANK = ['flake', 'suspect', 'change'];
 
@@ -58,13 +61,15 @@ export function classify(failures, { jobs, mainRuns, changedFiles }) {
   const keyOf = (f) => `${f.file} > ${f.title}`;
   const failedIn = new Set(failures.map((f) => `${f.runId}#${f.attempt}#${keyOf(f)}`));
   const failedRun = new Set(failures.map((f) => `${f.runId}#${keyOf(f)}`));
+  // An attempt that died at install or left no readable log says nothing about a test.
+  const reachedTests = new Set(failures.filter((f) => f.file !== OUTSIDE).flatMap((f) => [`${f.runId}`, `${f.runId}#${f.attempt}#${f.job}`]));
   const verdict = (f) => {
     if (f.retried) return 'flake';
     const other = jobs.some((j) => j.run_id === f.runId && j.name === f.job && j.run_attempt !== f.attempt
-      && (j.conclusion === 'success' || FAILED.has(j.conclusion)) && !failedIn.has(`${f.runId}#${j.run_attempt}#${keyOf(f)}`));
+      && (j.conclusion === 'success' || reachedTests.has(`${j.run_id}#${j.run_attempt}#${j.name}`)) && !failedIn.has(`${f.runId}#${j.run_attempt}#${keyOf(f)}`));
     if (other) return 'flake';
     const at = mainRuns.findIndex((r) => r.id === f.runId);
-    const next = at === -1 ? undefined : mainRuns.slice(at + 1).find((r) => r.conclusion !== 'cancelled');
+    const next = at === -1 ? undefined : mainRuns.slice(at + 1).find((r) => r.conclusion === 'success' || reachedTests.has(`${r.id}`));
     if (!next || failedRun.has(`${next.id}#${keyOf(f)}`)) return 'change';
     const changed = changedFiles(mainRuns[at].head_sha, next.head_sha);
     return changed?.some((p) => p.startsWith(areaOf(f.file))) ? 'change' : 'suspect';
@@ -129,7 +134,7 @@ async function retriedIn(repo, runs) {
       const report = JSON.parse(execFileSync('unzip', ['-p', zip, '*.json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }));
       for (const { key, results } of parseReport(report)) {
         if (!results.some((x) => x.retry > 0 && x.status === 'passed')) continue;
-        const [file, title] = key.split(/ > (.*)/s);
+        const [file, title] = key.replace(/ \[[\w-]*\]$/, '').split(/ > (.*)/s);
         found.push({ runId: r.id, attempt: r.run_attempt, job: 'e2e-perf', at: r.created_at, file, title, retried: true, error: 'passed on retry' });
       }
     }
@@ -172,7 +177,7 @@ async function main(argv) {
     if (logs) fs.writeFileSync(path.join(logs, `${j.id}.log`), text);
     const tests = parseJobLog(text);
     const step = j.steps?.find((s) => s.conclusion === 'failure')?.name ?? 'no step';
-    if (!tests.length) tests.push({ file: '(outside a test)', title: `${j.name.replace(/ \(\d+\)$/, '')}: ${step}`, error: '' });
+    if (!tests.length) tests.push({ file: OUTSIDE, title: `${j.name.replace(/ \(\d+\)$/, '')}: ${step}`, error: '' });
     for (const t of tests) failures.push({ ...t, runId: j.run_id, attempt: j.run_attempt, job: j.name, at: j.started_at });
   });
   failures.push(...await retriedIn(repo, runs));

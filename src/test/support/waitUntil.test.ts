@@ -59,6 +59,15 @@ describe('waitUntil', () => {
     expect(early).toBe(false);
   });
 
+  it('with dueFakeTimers, a long wait on a slow machine still fires no later timer', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    let early = false;
+    let ticks = 0;
+    setTimeout(() => { early = true; }, 51);
+    await waitUntil(() => { ticks += 1; return ticks > 100; }, { dueFakeTimers: true });
+    expect(early).toBe(false);
+  });
+
   it('fails with the last assertion error once the timeout passes', async () => {
     await expect(waitUntil(() => expect(1).toBe(2), { timeout: 100 })).rejects.toThrow(/expected 1 to be 2/);
   });

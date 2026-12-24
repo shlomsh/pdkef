@@ -61,6 +61,12 @@ describe('classify', () => {
     expect(verdict([failure(), other], { jobs: [job(1, 'failure'), job(2, 'failure')] })).toBe('flake');
   });
 
+  it('does not count an attempt that died before its tests as a pass', () => {
+    const died = failure({ attempt: 2, file: '(outside a test)', title: 'unit: Install' });
+    const rows = classify([failure(), died], { jobs: [job(1, 'failure'), job(2, 'failure')], mainRuns, changedFiles: () => ['src/tools/merge/x.ts'] });
+    expect(rows.map((r) => [r.title, r.verdict])).toEqual([['unit: Install', 'flake'], ['t', 'change']]);
+  });
+
   it('does not count a cancelled attempt as a pass', () => {
     expect(verdict([failure()], { jobs: [job(1, 'failure'), job(2, 'cancelled')], changed: ['src/tools/merge/x.ts'] })).toBe('change');
   });

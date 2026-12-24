@@ -540,6 +540,18 @@ describe('controllerchange', () => {
     const tab = makeTab(new Bus(), { controller: false, active });
     await tab.start({ navigationType: 'reload' });
     expect(claims(active)).toBe(0);
+    // claim() takes every uncontrolled tab, so another tab's request reaches this one too. No build changed.
+    tab.sw.controller = active;
+    tab.sw.emit('controllerchange');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(tab.reload).not.toHaveBeenCalled();
+  });
+
+  it('a first visit whose worker is already active asks for no claim: activation claims it', async () => {
+    const active = makeWorker();
+    const tab = makeTab(new Bus(), { controller: false, activatesOnRegister: active });
+    await tab.start({ navigationType: 'navigate' });
+    expect(claims(active)).toBe(0);
   });
 
   it('a controlled tab reloads when the build that was activating as it registered claims it', async () => {

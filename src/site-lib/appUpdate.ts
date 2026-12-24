@@ -202,14 +202,12 @@ function waitForRelease(): Promise<void> {
 /**
  * PDK-58: the activation claim passes over a page whose navigation was still
  * waiting for its response, so an uncontrolled page asks. Not after a reload: a
- * hard reload leaves the page uncontrolled on purpose. Returns the worker asked.
+ * hard reload leaves the page uncontrolled on purpose.
  */
-function askForLateClaim(active: WorkerLike | null, deps: AppUpdateDeps): WorkerLike | null {
+function askForLateClaim(active: WorkerLike | null, deps: AppUpdateDeps): void {
   const type = deps.navigationType
     ?? (globalThis.performance?.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type;
-  if (deps.serviceWorker.controller || type === 'reload') return null;
-  active?.postMessage({ type: CLAIM });
-  return active;
+  if (type !== 'reload') active?.postMessage({ type: CLAIM });
 }
 
 /**
@@ -234,8 +232,9 @@ export async function startAppUpdates(deps: AppUpdateDeps): Promise<void> {
   // Not a snapshot at load: a first visit is uncontrolled until the worker
   // claims it, and that tab must still reload on the update after that.
   let controlled = !!serviceWorker.controller;
-  // Its claim is this page's late first control (PDK-58), not an update.
-  let askedToClaim: WorkerLike | null = null;
+  // The worker already active beside this page when it was uncontrolled. Its claim, asked for here or by
+  // another tab, is this page's first control (PDK-58), not an update.
+  let activeBesidePage: WorkerLike | null = null;
   const channel = deps.createChannel(CHANNEL_NAME);
 
   let state: LineState | 'hidden' = 'hidden';
@@ -321,7 +320,7 @@ export async function startAppUpdates(deps: AppUpdateDeps): Promise<void> {
   serviceWorker.addEventListener('controllerchange', async () => {
     // The first claim (no controller -> controller) is a first install, not
     // an update: nothing in this tab is running against a deleted cache.
-    if (!controlled || (askedToClaim && serviceWorker.controller === askedToClaim)) {
+    if (!controlled || (activeBesidePage && serviceWorker.controller === activeBesidePage)) {
       controlled = !!serviceWorker.controller;
       return;
     }
@@ -360,7 +359,9 @@ export async function startAppUpdates(deps: AppUpdateDeps): Promise<void> {
   // and its claim must not reload the page under the person's first click
   // (DEBT-45).
   if (activeBeforeRegister) controlled = true;
-  askedToClaim = askForLateClaim(reg.active ?? null, deps);
+  if (!serviceWorker.controller) activeBesidePage = reg.active ?? null;
+  // Not a first visit's own worker: its activation claims this page.
+  if (activeBeforeRegister) askForLateClaim(activeBesidePage, deps);
 
   // One question to the waiting worker; null when it does not answer in time.
   function ask(worker: WorkerLike, message: unknown, timeoutMs: number): Promise<StatusReply | null> {

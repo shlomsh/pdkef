@@ -2,11 +2,13 @@ import { act } from 'preact/test-utils';
 import { vi } from 'vitest';
 
 // Captured at import, before any test installs fake timers: the wait runs on the real event loop
-// and never moves a fake clock, so a test's own timing windows stay where it put them.
+// and leaves a fake clock where the test put it, but for the few ms `dueFakeTimers` may add.
 const realSetTimeout = globalThis.setTimeout;
 const realNow = Date.now;
 // About 100 ms of real time.
 const STUCK_AFTER = 20;
+// The most a wait may move the fake clock, however slow the machine: no timer this far off or further ever fires.
+const MAX_CLOCK_MS = 50;
 
 /**
  * Waits until `check` holds: it returns anything but `false` and does not throw (an `expect` works).
@@ -16,7 +18,7 @@ const STUCK_AFTER = 20;
  * rethrows the check's last error.
  * `dueFakeTimers`: under fake timers, also run the timers already due (a 0 ms yield, as pdf-lib makes)
  * on each tick without moving the clock, so later timers keep their windows. A wait still false after
- * STUCK_AFTER ticks then steps 1 ms a tick: a 0 ms timer set while the fake clock is running timers
+ * STUCK_AFTER ticks then steps 1 ms a tick, MAX_CLOCK_MS at most: a 0 ms timer set while the fake clock is running timers
  * lands 1 ms ahead, so a second yield in a row never comes due by advancing 0.
  */
 export async function waitUntil(
@@ -34,7 +36,7 @@ export async function waitUntil(
     if (realNow() >= until) throw failure ?? new Error(`waitUntil: condition still false after ${timeout} ms`);
     await act(async () => {
       await new Promise((resolve) => { realSetTimeout(resolve, 5); });
-      if (dueFakeTimers && vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(tick < STUCK_AFTER ? 0 : 1);
+      if (dueFakeTimers && vi.isFakeTimers()) await vi.advanceTimersByTimeAsync(tick >= STUCK_AFTER && tick < STUCK_AFTER + MAX_CLOCK_MS ? 1 : 0);
     });
   }
 }
