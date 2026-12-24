@@ -13,10 +13,15 @@ class ToolRunStalled extends DocumentError {
   }
 }
 
+const isRunning = (status: string | undefined) => status === 'processing' || status === 'converting';
+
 /**
  * Reports a tool's coarse run status as lifecycle events: started, ready, failed. Only the status and the
  * tool id are read, never its file, options, error or draft (see ANALYTICS.md). A run still in
  * processing/converting after a minute is reported once as a stall (PDK-146).
+ *
+ * 'done' is a result only when it ends a run. After a Download the tap stays 'done', so a failed rebuild that
+ * is built again reads error, then 'done' with nothing delivered (PDK-232).
  */
 export function useRunLifecycle(analyticsTool: AnalyticsTool | undefined, analyticsStatus: string | undefined): void {
   const previousStatusRef = useRef<string | undefined>(undefined);
@@ -26,15 +31,16 @@ export function useRunLifecycle(analyticsTool: AnalyticsTool | undefined, analyt
   }, []);
   useEffect(() => {
     if (!analyticsTool || !analyticsStatus) return;
-    if (analyticsStatus === previousStatusRef.current) return;
+    const previous = previousStatusRef.current;
+    if (analyticsStatus === previous) return;
     previousStatusRef.current = analyticsStatus;
 
     stall.disarm();
-    if (['processing', 'converting'].includes(analyticsStatus)) {
+    if (isRunning(analyticsStatus)) {
       stall.arm();
       reportToolLifecycleEvent('tool_operation_started', analyticsTool);
     } else if (analyticsStatus === 'done') {
-      reportToolLifecycleEvent('tool_result_ready', analyticsTool);
+      if (isRunning(previous)) reportToolLifecycleEvent('tool_result_ready', analyticsTool);
     } else if (analyticsStatus === 'error') {
       reportToolLifecycleEvent('tool_operation_failed', analyticsTool);
     }

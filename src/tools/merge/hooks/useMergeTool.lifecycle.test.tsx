@@ -492,6 +492,38 @@ describe('what the island reports (DEBT-44)', () => {
     await waitUntil(() => expect(downloadBox()?.getAttribute('data-state')).toBe('error'), { dueFakeTimers: true });
     expect(await failedEvents()).toHaveLength(1);
   });
+
+  // PDK-232: the retry's build used to send tool_result_ready, because the earlier Download still read as done.
+  it('counts no finished result for a rebuild after a failure until the person downloads it', async () => {
+    const counts = async () => {
+      await harness.flush();
+      return ['tool_operation_started', 'tool_result_ready', 'tool_operation_failed'].map((name) => harness.usageEvents(name).length);
+    };
+    const tapDownload = () => act(async () => {
+      const link = downloadLink();
+      link?.addEventListener('click', (event) => event.preventDefault(), { once: true });
+      link?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    await mergedIsland(() => {});
+    await tapDownload();
+    expect(await counts()).toEqual([1, 1, 0]);
+
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no known fixture passes inspection and then fails pdf-lib's copy, the merge's own rejection starts the retry under test
+    vi.mocked(mergePdfs).mockRejectedValueOnce(new Error('could not merge'));
+    await addToIsland([await pagesPdf([120], 'c.pdf')]);
+    await waitUntil(rowsRead, { dueFakeTimers: true });
+    await advance(DEFAULT_QUIET.maxMs);
+    await waitUntil(() => expect(downloadBox()?.getAttribute('data-state')).toBe('error'), { dueFakeTimers: true });
+    expect(await counts()).toEqual([1, 1, 1]);
+
+    await addToIsland([await pagesPdf([130], 'd.pdf')]);
+    await waitUntil(rowsRead, { dueFakeTimers: true });
+    await advance(DEFAULT_QUIET.maxMs);
+    await waitUntil(() => downloadLink() !== null, { dueFakeTimers: true });
+    expect(await counts()).toEqual([1, 1, 1]);
+    await tapDownload();
+    expect(await counts()).toEqual([2, 2, 1]);
+  });
 });
 
 // Every row has been read: a page count, or the lock or error it turned out to carry.
