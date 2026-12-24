@@ -109,6 +109,7 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
   applyDetailEdits(doc, options.details ?? {});
   dropUnreachable(doc);
 
+  options.trace?.phase('save');
   const saved = await doc.save(savePace());
   return new Blob([saved], { type: 'application/pdf' });
 }
