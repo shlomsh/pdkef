@@ -171,8 +171,7 @@
 }
 
 /* Download beside the name: 44px (the touch target), 14px in, a 1.5px primary border, radius 10. */
-.phone-download a[data-quiet-download],
-.phone-download button[data-quiet-download] {
+.phone-download a[data-quiet-download] {
   padding: 0 14px;
   font-size: 14px;
   color: var(--color-primary-text);

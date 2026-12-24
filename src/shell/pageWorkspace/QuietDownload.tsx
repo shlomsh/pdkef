@@ -23,33 +23,35 @@ interface QuietDownloadProps {
  * output is ready, otherwise a button doing what the Download element does in
  * that state (nothing in 'error' and 'nothing', where it is disabled).
  * Absent while the tool is waiting for more files.
+ *
+ * One <a> in every state, like DownloadElement: swapping a <button> for a link
+ * removed the focused element, and keyboard focus left the bar (PDK-240).
  */
 export default function QuietDownload({
   state, linkReady, href, fileName, label, onDownloadTap, onPreparingTap, onWarm, describedBy,
 }: QuietDownloadProps) {
   if (state === 'one-file') return null;
-  if (linkReady) {
-    return (
-      <a class={styles['chip-download']} data-quiet-download href={href ?? undefined} download={fileName} onClick={onDownloadTap}>
-        <DownloadIcon size={16} aria-hidden="true" />
-        {label}
-      </a>
-    );
-  }
   const inert = state === 'error' || state === 'nothing';
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).click();
+  };
+  const asLink = { href: href ?? undefined, download: fileName, onClick: onDownloadTap };
+  const asButton = {
+    role: 'button' as const,
+    'aria-describedby': describedBy,
+    'aria-disabled': inert || state === 'preparing' || undefined,
+    onClick: inert ? undefined : onPreparingTap,
+    onKeyDown,
+    onPointerEnter: onWarm,
+    onFocus: onWarm,
+  };
   return (
-    <button
-      type="button"
-      class={styles['chip-download']}
-      data-quiet-download
-      aria-describedby={describedBy}
-      aria-disabled={inert || state === 'preparing' || undefined}
-      onClick={inert ? undefined : onPreparingTap}
-      onPointerEnter={onWarm}
-      onFocus={onWarm}
-    >
+    // tabIndex in both states, so the element never stops being focusable between them.
+    <a class={styles['chip-download']} data-quiet-download tabIndex={0} {...(linkReady ? asLink : asButton)}>
       <DownloadIcon size={16} aria-hidden="true" />
       {label}
-    </button>
+    </a>
   );
 }

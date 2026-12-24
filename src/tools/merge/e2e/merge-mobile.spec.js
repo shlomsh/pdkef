@@ -52,7 +52,7 @@ async function expectNoBottomSheet(page, size) {
     if (!box) throw new Error('Quiet Download has no bounding box');
     return box.y >= 0 && box.y + box.height <= size.height + 1 && box.x >= 0 && box.x + box.width <= size.width + 1;
   };
-  // The quiet Download is a button until the output is built, then a link in its place: measure the link.
+  // The quiet Download gets its link once the output is built: measure it then.
   await expect(page.locator('a[data-quiet-download]')).toHaveAttribute('href', /^blob:/, { timeout: 10_000 });
   await expect(quiet).toBeVisible();
   expect(await inViewport()).toBe(true);
@@ -501,7 +501,7 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     test('the done strip: opened by the quiet Download on a phone, closed by widening, never opened by the desktop rail', async ({ page }) => {
       const phone = { width: 375, height: 812 };
       const desktop = { width: 1280, height: 900 };
-      const quiet = page.locator('a[data-quiet-download]');
+      const quiet = page.locator('a[data-quiet-download][href]');
       const strip = page.locator('[data-merge-done-strip]');
 
       await test.step('the quiet Download opens the strip under the pinned head', async () => {
