@@ -1,8 +1,23 @@
 import type { Facts } from '#lib/telemetry/diagnosedError.ts';
-import type { SaveFacts } from '#lib/telemetry/productAnalytics.ts';
-import type { SaveStage } from '#lib/telemetry/usageEventSchema.ts';
 
 type ExportPhase = 'import' | 'parse' | 'delete' | 'pdfjs_open' | 'pages' | 'assemble' | 'save';
+
+/** A step of the build that is timed; `encode` is part of `draw`. */
+export type SaveStage = 'load' | 'open' | 'draw' | 'encode' | 'finish';
+
+/** What one save measured about itself, in raw figures. */
+export type SaveTimings = {
+  /** Milliseconds per step; a step that did not happen is absent. */
+  ms: Partial<Record<SaveStage, number>>;
+  bytes: number;
+  pages: number;
+  covered: number;
+  boxes: number;
+  blur: boolean;
+  deleted: boolean;
+  pictures: boolean;
+  hidden: boolean;
+};
 
 const STAGE_OF: Record<ExportPhase, SaveStage> = { import: 'load', parse: 'open', delete: 'open', pdfjs_open: 'open', pages: 'draw', assemble: 'finish', save: 'finish' };
 
@@ -20,7 +35,7 @@ export type ExportTrace = {
   /** The build returned: the last step ends here. */
   built(): void;
   /** How long each step took, and what was saved; stops watching the tab. */
-  timings(): SaveFacts;
+  timings(): SaveTimings;
   /** Stops watching the tab, for a run whose timings are never read. */
   close(): void;
 };
@@ -33,7 +48,7 @@ export function exportTrace(start: { bytes: number; elements: number; pictures: 
   let done = 0;
   let lastSign = now();
   const sign = () => { lastSign = now(); };
-  const spent: SaveFacts['ms'] = {};
+  const spent: SaveTimings['ms'] = {};
   const add = (stage: SaveStage, ms: number) => { spent[stage] = (spent[stage] ?? 0) + ms; };
   let since = lastSign;
   let building = true;

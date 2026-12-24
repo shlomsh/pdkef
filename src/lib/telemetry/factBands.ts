@@ -3,7 +3,7 @@
  * pages it had only in coarse bands, never the exact byte length or page count (owner decision 2026-12-16).
  */
 import type { OpenSize } from './errorReportSchema.ts';
-import type { CoreBand, MemoryBand, PageBand, StageBand } from './usageEventSchema';
+import type { MemoryBand, PageBand } from './usageEventSchema';
 
 const MiB = 1024 * 1024;
 
@@ -35,6 +35,9 @@ export function memoryBand(gb: number): MemoryBand {
   if (gb <= 8) return 'up_to_8gb';
   return gb <= 16 ? 'up_to_16gb' : 'over_16gb';
 }
+
+type StageBand = 'le250ms' | 'le1s' | 'le2.5s' | 'le4s' | 'le10s' | 'gt10s';
+type CoreBand = 'up_to_2' | 'up_to_4' | 'up_to_8' | 'over_8';
 
 /** A closed band for one step of a save, in milliseconds; upper bounds included. Pure. */
 export function stageBand(ms: number): StageBand {

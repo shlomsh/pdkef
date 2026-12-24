@@ -6,7 +6,7 @@ import { exportFailed } from '#lib/pdf/fileFailed.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
-import { reportCheckResult, reportHandedOn, reportHoldAnswer, reportSaveTiming, reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
+import { reportCheckResult, reportHandedOn, reportHoldAnswer, reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { usePdfShare } from '#lib/output/usePdfShare.js';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
@@ -20,6 +20,7 @@ import { buildRedactedFile } from '../lib/buildRedactedFile.ts';
 import { createExportProgress, type ExportProgress } from '../lib/exportProgress.ts';
 import { createCheckGate, type CheckGate, type CheckVerdict, type HeldDecision } from '../lib/checkGate.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
+import { reportSlowSave } from '../lib/slowSave.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { pictureTypeOf, savedExtension } from '../lib/pictureType.ts';
@@ -74,7 +75,7 @@ async function checkBeforeLeaving({ made, checkable, trace, leavesPage, gate, pr
   made: SavedExport;
   /** False for a picture (RED-77): it has no check to run, so none is counted. */
   checkable: boolean;
-  /** The save's step timings, sent once the check is over. */
+  /** The save's step timings, reported once the check is over if the save was slow. */
   trace: ExportTrace;
   /** The copy goes to the next tool, with nothing shown here after it. */
   leavesPage: boolean;
@@ -96,7 +97,7 @@ async function checkBeforeLeaving({ made, checkable, trace, leavesPage, gate, pr
   const verdict: CheckVerdict = seen === 'repeats' ? (leavesPage ? { found: ['word'] } : 'clean') : seen;
   if (!isCurrent()) return null;
   settle();
-  if (checkable) reportSaveTiming('redact', trace.timings(), tookMs);
+  if (checkable) reportSlowSave(trace.timings(), tookMs);
   // PDK-181: counted only here, past the isCurrent gate, so a run the document moved on from never counts.
   if (typeof verdict === 'string') {
     if (checkable) reportCheckResult('redact', verdict, { tookMs });
