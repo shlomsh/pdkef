@@ -63,18 +63,25 @@ a held step's `started` inside `act` deadlocks: `act` holds back the render that
 
 ## Browser tests wait for a signal, never for time
 
-The practice is Playwright's own: web-first assertions, plus an explicit ready marker from the app.
+The practice is landmines': fix the wait, never mask it. In this order of preference:
 
-1. **Something should appear or change:** a retrying assertion, `await expect(locator).toHaveText(...)`, or
-   `await expect.poll(() => page.evaluate(...))` when no matcher fits. `expect(await page.evaluate(...)).toBe(x)` reads
-   once and fails whenever the page is a moment late (`a1c032739`, `5ecab06db`).
+- **Await the event itself:** `page.waitForResponse`, `waitForEvent`, the download, a promise the handler resolves.
+- **A web-first assertion** on what a person sees or on the app's ready marker: `await expect(locator).toHaveText(...)`.
+- **`expect.poll`**, only for page state neither of those can reach. Never on a request counter or a spy
+  (`no-unsignaled-poll`).
+
+Never a sleep (`no-fixed-sleep`), a test retry or a raised timeout (`no-flake-masking`). A new exemption needs a
+reason beside it; the counts in `.oxlintrc.json` only go down.
+
+1. **Something should appear or change:** the list above. `expect(await page.evaluate(...)).toBe(x)` reads once and
+   fails whenever the page is a moment late (`a1c032739`, `5ecab06db`).
 2. **Something must not happen** (no shift, no scroll, no error): never retry it, a retry passes on the first look and
    hides the bug. Wait for the signal that the work is over, then read once.
 3. **The signal** is what a person sees, or a marker the app sets when it is done (`data-tool-loaded`,
    `data-fit-settled`, `waitForIsland`). None exists: add one to the app, not a sleep to the test.
 4. **A value the page can clear again:** record it as it is set (`addInitScript`), then assert the record.
 5. **Two things race:** force the bad order (hold the response: `e2e/support/heldPage.js`, `hold()` in
-   `twoBuildServer.js`) and watch it fail before the fix. Repeating a test until it passes proves nothing.
+   `twoBuildServer.js`) and watch it fail before the fix. A held page runs no frames: use `waitWhileHeld`. Repeating a test until it passes proves nothing.
 6. **Between tabs and the worker:** ask and wait for the reply or `controllerchange`; never assume who runs first.
 
 Lint covers fixed waits (`no-fixed-sleep`), not a single early read: check 1 and 2 in review.
