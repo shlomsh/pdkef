@@ -1,13 +1,14 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { resetRatingPromptForTests } from '#shell/RatingPrompt.tsx';
 import { hebrewShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import { installBeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import PdfRedactTool from './PdfRedactTool.tsx';
 import { installToolHarness, type ToolHarness } from '../../test/harness/toolHarness.ts';
-import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
+import { buildPdf, openOriginal } from '../../test/support/redactCheckPdfs.test-helper.ts';
 import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 import '../../test/support/realPdfjs.ts';
@@ -43,10 +44,10 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     harness.restore();
   });
 
-  /** Opens a one-page file with the same words on two lines, and draws one Blackout box in the 500 x 1000 frame. */
-  async function openAndBox(box: { from: [number, number]; to: [number, number] }, tool = 'Blackout', { lines = ['Secret Alpha', 'Secret Alpha'], blankPages = 0, title, hidden, shellMessages }: { lines?: string[]; blankPages?: number; title?: string; /** Words on a second page that no reader can see. */ hidden?: string; shellMessages?: ShellMessages } = {}) {
+  /** Opens a file whose first page has the same words on two lines, and gives its toolbar's buttons and that page. */
+  async function openFile({ lines = ['Secret Alpha', 'Secret Alpha'], morePages = [], blankPages = 0, title, hidden, shellMessages }: { lines?: string[]; /** The lines of each page after the first. */ morePages?: string[][]; blankPages?: number; title?: string; /** Words on a second page that no reader can see. */ hidden?: string; shellMessages?: ShellMessages } = {}) {
     const unseen = hidden ? [{ lines: [hidden], unseen: 'invisible' as const }] : [];
-    const bytes = await buildPdf([{ lines }, ...unseen, ...Array.from({ length: blankPages }, () => ({}))], { title }) as Uint8Array<ArrayBuffer>;
+    const bytes = await buildPdf([{ lines }, ...unseen, ...morePages.map((words) => ({ lines: words })), ...Array.from({ length: blankPages }, () => ({}))], { title }) as Uint8Array<ArrayBuffer>;
     container = document.createElement('div');
     document.body.appendChild(container);
     act(() => { render(<PdfRedactTool shellMessages={shellMessages} />, container); });
@@ -57,7 +58,14 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     // jsdom has no layout: give the page the box a browser would (the page is 400 x 200 pt).
     drawArea.getBoundingClientRect = () => ({ left: 0, top: 0, width: 500, height: 1000, right: 500, bottom: 1000, x: 0, y: 0, toJSON() {} }) as DOMRect;
     const toolbarButton = (label: string) => Array.from(container.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')).find((b) => b.textContent?.includes(label));
-    await act(async () => { toolbarButton(tool)!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); });
+    const arm = (tool: string) => act(async () => { toolbarButton(tool)!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); });
+    return { toolbarButton, arm, drawArea };
+  }
+
+  /** Opens the file, and draws one box on its first page, in the 500 x 1000 frame. */
+  async function openAndBox(box: { from: [number, number]; to: [number, number] }, tool = 'Blackout', file: Parameters<typeof openFile>[0] = {}) {
+    const { toolbarButton, arm, drawArea } = await openFile(file);
+    await arm(tool);
     await act(async () => { drawArea.dispatchEvent(new MouseEvent('mousedown', { clientX: box.from[0], clientY: box.from[1], bubbles: true })); });
     await act(async () => { drawArea.dispatchEvent(new MouseEvent('mousemove', { clientX: box.to[0], clientY: box.to[1], bubbles: true })); });
     await act(async () => { window.dispatchEvent(new MouseEvent('mouseup')); });
@@ -156,6 +164,54 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     await act(async () => { query(container, '[data-places-action="skip"]').click(); });
     expect(query(container, '[data-export-badge]').textContent).toBe('1 left');
     await savedWith({ skipped: ['0:13-25'] });
+  });
+
+  describe('and the file it saves, opened again', () => {
+    /** Not in the same spot on every page, or the note would offer one repeat for all of them. */
+    const NAMED = { lines: ['Secret Alpha', 'Room 1'], morePages: [['Room 2', 'Secret Alpha'], ['Room 3', '', 'Secret Alpha'], ['Secret Alpha', 'Room 4']] };
+    const inNote = (action: 'show' | 'cover' | 'skip') => act(async () => { query(container, `[data-places-action="${action}"]`).click(); });
+    /** At the second place: takes care of it, skips the third, and lets the fourth go with "Download anyway". */
+    const oneMoreThenDownload = async (toolbarButton: (label: string) => HTMLButtonElement | undefined) => {
+      await inNote('show');
+      await inNote('cover');
+      await inNote('skip');
+      await act(async () => { toolbarButton('Download')!.click(); });
+      expect(ask()!.textContent).toBe('Still in 1 other placeShow meDownload anyway');
+      await answer('anyway');
+      // The check of the copy stops it when something that was taken care of is still in it, with a question or a warning.
+      const stopped = () => ask() ?? container.querySelector('[data-redact-hold]');
+      await settleUntil('the download, or what stopped it', () => downloads.length === 1 || stopped() !== null);
+      expect(stopped()?.textContent).toBeUndefined();
+    };
+    /** What a reader finds on each page of the copy that was downloaded. */
+    const savedWords = async () => {
+      const saved = await openOriginal(new Uint8Array(await harness.blobForUrl(downloads[0])!.arrayBuffer()), PDFJS_WASM_URL);
+      try {
+        return await Promise.all(Array.from({ length: saved.doc.numPages }, async (_, i) => (
+          (await (await saved.doc.getPage(i + 1)).getTextContent()).items.flatMap((item) => ('str' in item && item.str.trim() ? [item.str] : []))
+        )));
+      } finally {
+        await saved.close();
+      }
+    };
+
+    it('has nothing of the pages that were covered, and still has the words that were skipped or let go', async () => {
+      const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] }, 'Blackout', NAMED);
+      await noteThere();
+      await oneMoreThenDownload(toolbarButton);
+      expect(await savedWords()).toEqual([[], [], ['Room 3', 'Secret Alpha'], ['Secret Alpha', 'Room 4']]);
+    });
+
+    it('has lost only the words that were deleted, on the first page and through the note', async () => {
+      const { toolbarButton, arm } = await openFile(NAMED);
+      await arm('Delete');
+      const piece = () => container.querySelector<HTMLElement>('[data-delete-id][title*="Secret Alpha"]');
+      await settleUntil('what can be deleted', () => piece() !== null);
+      await act(async () => { piece()!.click(); });
+      await noteThere();
+      await oneMoreThenDownload(toolbarButton);
+      expect(await savedWords()).toEqual([['Room 1'], ['Room 2'], ['Room 3', 'Secret Alpha'], ['Secret Alpha', 'Room 4']]);
+    });
   });
 
   it('asks the same after the check in a file too long to read beforehand, and covers in the person\'s own cover', async () => {
