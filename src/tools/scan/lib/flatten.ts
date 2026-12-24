@@ -28,8 +28,6 @@ export function lerpQuad(from: Quad, to: Quad, t: number): Quad {
   return from.map((p, i) => ({ x: p.x + (to[i].x - p.x) * t, y: p.y + (to[i].y - p.y) * t })) as Quad;
 }
 
-export const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
-
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const span = (t: number, from: number, to: number) => clamp01((t - from) / (to - from));
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);

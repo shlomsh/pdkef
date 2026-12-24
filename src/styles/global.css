@@ -33,7 +33,6 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
-  --text-base: 1rem;
   --radius-md: 0.375rem;
   --radius-2xl: 1rem;
 
@@ -121,7 +120,6 @@
      from the early design sketch. */
   --color-annotation: #006868;
   --color-success: #5c7a3a;
-  --color-success-hover: #4a632f;
   --color-success-soft: #ebffd8; /* Trust color for pill and privacy caption */
   --color-danger: #b84c58; /* Muted berry red to complement the cool teal theme */
   --color-danger-soft: #fcf1f3;
@@ -135,7 +133,6 @@
      retheme should be able to move one without dragging the other. The values
      start out identical to the success family, so nothing changes on screen. */
   --color-highlight: #5c7a3a;
-  --color-highlight-hover: #4a632f;
   --color-highlight-soft: #ebffd8;
   /* A passage comment's tint (SIGN-44): a review mark, a muted amber between the yellow and orange
      highlight swatches so it never reads as one of them. Document content, so no dark variant. */
@@ -516,16 +513,6 @@ main {
     margin: 1.5rem 0;
   }
 
-  .merge-tool {
-    width: 100%;
-    flex-shrink: 0;
-  }
-
-  .disclosures {
-    margin-top: auto;
-    margin-bottom: 1rem;
-  }
-
   footer {
     padding: 1.5rem max(1.5rem, var(--safe-right)) 1.25rem max(1.5rem, var(--safe-left));
   }
@@ -559,10 +546,6 @@ main {
   main {
     padding-left: max(1rem, var(--safe-left) - var(--edge-left));
     padding-right: max(1rem, var(--safe-right) - var(--edge-right));
-  }
-
-  .merge-tool {
-    padding: 1rem;
   }
 }
 

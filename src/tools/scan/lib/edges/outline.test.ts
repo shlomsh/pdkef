@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import type { Quad } from '#lib/pageEnhance/quad.ts';
+import type { GrayImage, Quad } from '#lib/pageEnhance/quad.ts';
 import { corpus } from './corpus.ts';
 import { buildEdgeMap } from '#lib/pageEnhance/edgeMap.ts';
 import { cutAtFold } from './fold.ts';
 import { fitToPaper } from './grow.ts';
-import { guessByOutline, scoreQuad } from './outline.ts';
+import { outlineFromMap, scoreQuad } from './outline.ts';
 import { guessByScoredRegions } from './scoredRegions.ts';
 import { addNoise, solid, twoPages } from './testImages.ts';
 
 const err = (got: { x: number; y: number }[], truth: { x: number; y: number }[]) =>
   Math.max(...got.map((p, i) => Math.max(Math.abs(p.x - truth[i].x), Math.abs(p.y - truth[i].y))));
+
+const guessByOutline = (image: GrayImage) => outlineFromMap(buildEdgeMap(image))?.quad ?? null;
 
 describe('outline strategy', () => {
   it('finds every corpus page by its straight edges', () => {
