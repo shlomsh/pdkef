@@ -108,6 +108,25 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   const answer = (which: 'help' | 'anyway' | 'close') => act(async () => { query(container, `[data-redact-ask="${which}"]`).click(); });
   const badge = () => container.querySelector('[data-export-badge]')?.textContent;
 
+  // The question sits between the press and the save, and the name can be changed meanwhile.
+  it('saves under a name typed while the question was open', async () => {
+    const names: string[] = [];
+    const keepName = (event: Event) => { const link = (event.target as Element | null)?.closest?.('a[download]'); if (link) names.push(link.getAttribute('download')!); };
+    document.addEventListener('click', keepName, { capture: true });
+    const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] });
+    await noteThere();
+    await act(async () => { toolbarButton('Download')!.click(); });
+    expect(ask()).not.toBeNull();
+    const name = query(container, '[contenteditable="false"][aria-label][tabindex]');
+    await act(async () => { name.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+    await act(async () => { name.textContent = 'court-copy'; });
+    await act(async () => { name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+    await answer('anyway');
+    await settleUntil('the download', () => names.length === 1);
+    document.removeEventListener('click', keepName, { capture: true });
+    expect(names).toEqual(['court-copy.pdf']);
+  });
+
   it('asks once about the place left, shows it, and takes "Download anyway" as the answer (PDK-186)', async () => {
     const toolbarButton = await openAndBox({ from: [10, 120], to: [300, 300] });
     await noteThere();

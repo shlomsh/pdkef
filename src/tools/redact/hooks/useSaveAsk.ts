@@ -44,12 +44,19 @@ export default function useSaveAsk({ state, dispatch, setAnnouncement, left, exp
   /** The row the last save was pressed in, so a copy stopped by the check asks there. */
   const pressedAt = useRef<SaveAsking['at']>('page');
 
+  /** Each control's save as of the latest render: the name can be changed while the question is open. */
+  const latest = useRef(new Map<string, unknown>());
+
   /** The save as it is pressed, or the question first. */
-  const first = <A extends unknown[]>(asked: SaveAsking, save: (...args: A) => void) => (...args: A) => {
-    pressedAt.current = asked.at;
-    if (!left) { save(...args); return; }
-    goOn.current = () => save(...args);
-    dispatch({ type: 'SAVE_ASKED', asking: asked });
+  const first = <A extends unknown[]>(asked: SaveAsking, save: (...args: A) => void) => {
+    const control = `${asked.at} ${asked.action}`;
+    latest.current.set(control, save);
+    return (...args: A) => {
+      pressedAt.current = asked.at;
+      if (!left) { save(...args); return; }
+      goOn.current = () => (latest.current.get(control) as typeof save)(...args);
+      dispatch({ type: 'SAVE_ASKED', asking: asked });
+    };
   };
 
   const aboutLeft = (): SaveAsk | null => asking && left && {
