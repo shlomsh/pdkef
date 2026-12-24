@@ -120,10 +120,11 @@ contract; change them first, then the pieces.
   With nothing in reach there is no preview.
 - **Keys** (PDK-122: a form can be filled without a mouse).
   - Tab and Shift+Tab stop at every fill input and every detected tick box, in reading order. Between two
-    pages they also pass the page header's own buttons.
+    pages the browser's own Tab also passes the page header's buttons.
   - A tick box's stop (`TickBox.tsx`, `data-tick-box`) sits between the fill items in the DOM
     (`withTickBoxes`), which never changes the order of the fields themselves. It takes no pointer. Space
-    clicks it, and the overlay runs that click as the same toggle a tap makes, leaving nothing selected.
+    clicks it, and the overlay runs that click as the same toggle a tap makes, leaving nothing selected
+    and any armed tool armed.
     It is not a fill input, so Enter and the phone's Next go past it.
   - A filled text's options bar comes before its input in the DOM. So its Shift+Tab is ours
     (`focusPreviousStop`), Alt+F10 goes into the bar, and the invisible bar of an unselected text or tick

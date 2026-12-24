@@ -19,6 +19,7 @@ const PRACTICE_FORM = path.resolve(here, '..', '..', '..', '..', 'public', 'imag
 const focusedStop = (page) => page.evaluate(() => {
   const el = document.activeElement;
   const { x, y, height } = el.getBoundingClientRect();
+  if (y < 0 || y + height > window.innerHeight) return `off screen at ${y}`;
   const over = document.elementsFromPoint(x + 2, y + height / 2).find((hit) => !hit.closest('[data-page-overlay]'));
   if (over && !over.closest('[data-page-wrapper]')) return `covered by: ${over.outerHTML.slice(0, 120)}`;
   if (el.matches('textarea[data-fill-input]')) return `text:${el.value}`;
@@ -69,7 +70,16 @@ test('a form is filled, walked back and ticked without a mouse', async ({ page }
   }
   // The options bar is still a key away, and Tab comes back from it.
   await page.keyboard.press('Alt+F10');
-  await expect(page.locator('[data-editor-active] [data-editor-actions] button').first()).toBeFocused();
+  const bar = page.locator('[data-editor-active] [data-editor-actions]');
+  await expect(bar.locator('button').first()).toBeFocused();
+  const bold = bar.getByTitle('Bold', { exact: true });
+  await bold.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-editor-active] textarea')).toHaveCSS('font-weight', '700');
+  await expect(bold).toBeFocused();
+  await bar.locator('button').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('[data-editor-active] textarea')).toBeFocused();
 
   await boxes.first().focus();
   await page.keyboard.press('Space');

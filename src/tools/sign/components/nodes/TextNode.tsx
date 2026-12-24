@@ -14,7 +14,7 @@ import { useCombCaret } from './useCombCaret.ts';
 import { englishSignMessages } from '../../messages';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { useTextFill } from '../fill/FillContext.tsx';
-import { isFillStop } from '../../lib/fill/fillDom.ts';
+import { keepsKeyboard } from '../../lib/fill/fillDom.ts';
 import { handleFillTextKey } from '../../lib/fill/fillTextKeys.ts';
 import { AUTOCORRECT_OFF } from '../../lib/fill/fillTypes.ts';
 import elementStyles from '#editor-ui/EditorElement.module.css';
@@ -98,7 +98,7 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
     // In fill mode focus decides what is edited (useFillFocus). This runs after paint, so a fast second hop
     // can already have moved on: taking focus back here made the two fields trade it for ever, and the
     // page froze (PDK-122).
-    if (fill && isFillStop(document.activeElement)) return;
+    if (fill && keepsKeyboard(document.activeElement)) return;
 
     // `preventScroll`, because the field move has already decided where this
     // element should sit (bringFieldIntoView in useFieldNavigation.ts centres it

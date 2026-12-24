@@ -1123,6 +1123,7 @@ describe('PdfWorkspace Component', () => {
         textareaAgain.dispatchEvent(new Event('input', { bubbles: true }));
       });
 
+      expect(stateRef.current.actionHistory).toHaveLength(2);
       const [secondEntry] = stateRef.current.actionHistory;
       if (secondEntry.operation !== 'update') throw new Error('Expected an update entry');
       expect(secondEntry.group).toBeTruthy();
@@ -1373,6 +1374,7 @@ describe('PdfWorkspace fill mode: typing in a field reaches the document at once
     const city = enter(40);
     for (const typed of ['R', 'Rome']) type(city, typed);
     act(() => { city.blur(); });
+    expect(stateRef.current.actionHistory).toHaveLength(2);
 
     act(() => { dispatchRef.current({ type: 'UNDO' }); });
     expect(texts()).toEqual(['Ann']);
@@ -1566,6 +1568,16 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
     return stateRef.current.elements[0] as MarkElement;
   };
   const marksNow = () => stateRef.current.elements as MarkElement[];
+
+  it('Space on a focused tick box leaves the armed tool armed: it placed nothing (PDK-122)', () => {
+    mountPage({ selectedTool: 'text' });
+    const stop = required(host!.querySelector<HTMLElement>('[role="checkbox"]'), 'the tick box stop');
+    for (const count of [1, 0]) {
+      act(() => { stop.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true })); });
+      expect(marksNow()).toHaveLength(count);
+      expect(stateRef.current.selectedTool).toBe('text');
+    }
+  });
 
   it('Space on a focused tick box ticks it and clears it, and selects nothing (PDK-122)', () => {
     mountPage();

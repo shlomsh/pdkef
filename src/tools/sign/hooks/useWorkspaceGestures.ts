@@ -356,7 +356,7 @@ export default function useWorkspaceGestures({
       const snapshots = captureElementSnapshots(elements, deletedWith(existingCheckboxMark.id));
       dispatch({ type: 'DELETE_ELEMENT', payload: existingCheckboxMark.id });
       dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: null });
-      dispatch({ type: 'DISARM_TOOL' });
+      if (!toolOverride) dispatch({ type: 'DISARM_TOOL' });
       recordAction('delete_mark');
       logAction(
         'delete',
@@ -410,11 +410,11 @@ export default function useWorkspaceGestures({
     dispatch({ type: 'ADD_ELEMENT', payload: placed });
     recordAction('place_mark');
     dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: id });
-    // One placement per arming, so the next click on empty page area falls
-    // through to the workspace's deselect handler instead of making a second
-    // element the user never asked for. A locked tool stays armed. Landing on
-    // a detected field is still one placement, so it disarms the same way.
-    dispatch({ type: 'DISARM_TOOL' });
+    // One placement per arming, so the next click on empty page area falls through to the
+    // workspace's deselect handler instead of making a second element the user never asked
+    // for. A locked tool stays armed. Landing on a detected field is still one placement, so
+    // it disarms the same way. An override placed nothing for the armed tool, so that stays.
+    if (!toolOverride) dispatch({ type: 'DISARM_TOOL' });
     if (tool === 'text') {
       // A box you just placed opens ready to type - the one case where placing
       // and editing are the same intent. This replaces the old per-element
