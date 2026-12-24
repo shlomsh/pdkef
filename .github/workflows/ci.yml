@@ -12,8 +12,9 @@ on:
   # it to catch, and the previous night's run already vouched for that commit.
   # ARCH-136: the nightly runs everything once; the page-weight reading has its own workflow.
   # A manual run with the `nightly` input set takes this same path on demand.
+  # Every 12 hours, 03:17 and 15:17 UTC; everything here still calls it the nightly.
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3,15 * * *"
   # The exported-PDF render guard's baseline is platform-bound and must be
   # captured on this runner, never on a developer's machine - see
   # BASELINE_PLATFORM in e2e/sign/fixtures/exportRenderHarness.js. Running the
