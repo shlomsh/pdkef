@@ -1,7 +1,9 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import styles from './RatingPrompt.module.css';
 import { onAction } from '#lib/telemetry/actionTrail.ts';
 import { hasRated, markAsked, markRated, reportRating, reportRatingComment, shouldAsk, voteKey, type RatingStorage } from '#lib/telemetry/ratingReport.ts';
+import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import type { RatingTool, Stars } from '#lib/telemetry/ratingSchema.ts';
 import { isMeaningfulComment, STARS } from '#lib/telemetry/ratingSchema.ts';
 import { englishShellMessages, type ShellMessages } from './shellMessages';
@@ -34,15 +36,42 @@ function localStore(): RatingStorage | null {
 }
 
 /**
- * True once the person took the result on this page: a download, or a completed share (tools call
+ * How the person last took the result on this page, or null: a download, or a completed share (tools call
  * `recordAction('share')` only once the share sheet reports it shared). In iPhone Safari the page stays
  * after Download; in a page opened inside another app the PDF still replaces it, so there Share PDF is
  * the moment the ask can actually be seen.
  */
-export function useDownloaded(): boolean {
-  const [downloaded, setDownloaded] = useState(false);
-  useEffect(() => onAction((name) => { if (name === 'download' || name === 'share') setDownloaded(true); }), []);
-  return downloaded;
+export function useTaken(): 'download' | 'share' | null {
+  const [taken, setTaken] = useState<'download' | 'share' | null>(null);
+  useEffect(() => onAction((name) => { if (name === 'download' || name === 'share') setTaken(name); }), []);
+  return taken;
+}
+
+export const useDownloaded = (): boolean => useTaken() !== null;
+
+/** Runs `then` once nothing was pressed or scrolled for a moment, so a dialog never opens in the middle of a drag or a word. Returns the way to call it off. */
+function onceQuiet(then: () => void): () => void {
+  const listening = new AbortController();
+  const stop = () => {
+    clearTimeout(timer);
+    listening.abort();
+  };
+  const run = () => {
+    stop();
+    then();
+  };
+  const down = new Set<number>();
+  let timer = setTimeout(run, SHOW_DELAY_MS);
+  const again = () => {
+    clearTimeout(timer);
+    if (down.size === 0) timer = setTimeout(run, SHOW_DELAY_MS);
+  };
+  const options = { capture: true, signal: listening.signal };
+  window.addEventListener('pointerdown', ({ pointerId }) => { down.add(pointerId); again(); }, options);
+  for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, ({ pointerId }) => { down.delete(pointerId); again(); }, options);
+  // A finger that scrolls is reported as cancelled while still down; the scrolling itself says it goes on.
+  for (const type of ['keydown', 'scroll']) window.addEventListener(type, again, options);
+  return stop;
 }
 
 function pageUrl(): string {
@@ -97,7 +126,13 @@ function CommentForm({ tool, stars, messages, settling, onSent }: {
  * on a device not asked in the last 14 days; one tap sends `{tool, stars}`, remembers it, and
  * swaps the content inside the same fixed-height row. Never modal, never takes focus.
  */
-export default function RatingPrompt({ tool, downloaded, messages = englishShellMessages }: { tool: RatingTool; downloaded: boolean; messages?: RatingMessages }) {
+export default function RatingPrompt({ tool, downloaded, messages = englishShellMessages, lead }: {
+  tool: RatingTool;
+  downloaded: boolean;
+  messages?: RatingMessages;
+  /** What the tool says above the question, in the dialog only. */
+  lead?: ComponentChildren;
+}) {
   const [phase, setPhaseState] = useState<Phase>(() => (downloaded ? livePhase.get(tool) : undefined) ?? 'hidden');
   const setPhase = (next: Phase) => {
     livePhase.set(tool, next);
@@ -116,7 +151,7 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
   };
   useEffect(() => {
     if (!downloaded || phase !== 'hidden') return;
-    const timer = setTimeout(() => {
+    return onceQuiet(() => {
       const store = localStore();
       const now = Date.now();
       if (hasRated(store)) {
@@ -126,8 +161,8 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
       if (!shouldAsk(store, tool, now)) return;
       markAsked(store, now);
       setPhase('asking');
-    }, SHOW_DELAY_MS);
-    return () => clearTimeout(timer);
+      reportToolLifecycleEvent('rating_asked', tool);
+    });
   }, [downloaded, tool]);
 
   if (phase === 'hidden' || phase === 'closed') return null;
@@ -171,6 +206,7 @@ export default function RatingPrompt({ tool, downloaded, messages = englishShell
       shareLink={pageUrl()}
       onClose={onClose}
       change={change}
+      lead={change ? undefined : lead}
     />
   );
 

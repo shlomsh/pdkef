@@ -91,6 +91,10 @@ describe('repeatedKeys', () => {
     expect([...keys]).toEqual(['g']);
   });
 
+  it('counts the box the others were copied from, which carries no group of its own', () => {
+    expect([...repeatedKeys([box('a', 0), box('b', 1, { repeatGroupId: 'a' })])]).toEqual(['a']);
+  });
+
   it('is empty with no boxes or only boxes on their own', () => {
     expect(repeatedKeys([]).size).toBe(0);
     expect(repeatedKeys([box('a', 0), box('b', 1)]).size).toBe(0);

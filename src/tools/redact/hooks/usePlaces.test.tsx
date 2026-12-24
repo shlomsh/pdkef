@@ -6,6 +6,7 @@ import '../../../test/support/realPdfjs.ts';
 import { setScreen } from '../../../test/support/screen.ts';
 import { boxAroundLine, buildPdf, type PageSpec } from '../../../test/support/redactCheckPdfs.test-helper.ts';
 import type { PlacesAction } from '../lib/placesNote.ts';
+import type { RedactElement } from '../lib/redactElements.ts';
 import { groupMembers } from '../lib/repeatGroup.ts';
 import { mountRedactEditor, type MountedRedactEditor } from './redactEditor.test-helper.tsx';
 
@@ -29,6 +30,8 @@ const tinted = await open([{ lines: ['Dana Example'], paper: [1, 1, 0] }, { line
 const panel = await open([{ lines: ['Dana Example', 'Room 4', 'Dana Example'], panels: [{ left: 0, top: 55, width: 100, height: 40, color: [1, 0.8, 0.6] }] }]);
 // Each line is a piece of its own in the file, which is what Delete takes out.
 const pieces = await open([{ lines: ['Dana Example', 'Room 4'] }, { lines: ['Nothing here', 'Dana Example'] }, { lines: ['Seen by Dana Example'] }]);
+// The name once on each of two pages.
+const plainPair = await open([{ lines: ['Dana Example'] }, { lines: ['Dana Example'] }]);
 const cells = await open([{ lines: ['Dana Example'] }, { lines: ['Dana Example'] }, { lines: ['', 'Dana Example'] }]);
 const LOGO = { left: 4, top: 4, width: 20, height: 20, which: 0 };
 const logos = await open([{ lines: ['', 'First'], pictures: [LOGO] }, { lines: ['', 'Second'], pictures: [{ ...LOGO, top: 60 }] }, { lines: ['', 'Third'], pictures: [LOGO, { ...LOGO, left: 60, which: 1 }] }]);
@@ -38,16 +41,16 @@ const backed = await open([{ lines: ['', 'Dana Example'], pictures: [LOGO] }, { 
 // Words that are nowhere else, on a logo that is.
 const captioned = await open([{ lines: ['Hall'], pictures: [LOGO] }, { pictures: [LOGO] }]);
 const letterhead = await open([1, 2, 3].map(() => ({ pictures: [LOGO] })));
-afterAll(() => Promise.all([logos, backed, captioned, letterhead, letter, plain, twice, tinted, panel, pieces, cells].map(({ task }) => task.destroy())));
+afterAll(() => Promise.all([logos, backed, captioned, letterhead, letter, plain, twice, tinted, panel, pieces, cells, plainPair].map(({ task }) => task.destroy())));
 
 describe('PDK-227: the note about the same words elsewhere', () => {
   let m: MountedRedactEditor;
   afterEach(() => m.unmount());
 
-  const mount = (file = letter) => { m = mountRedactEditor({ numPages: file.document.numPages, pdfDocument: file.document, fileBytes: file.bytes, render: true }); };
+  const mount = (file = letter, elements?: RedactElement[]) => { m = mountRedactEditor({ numPages: file.document.numPages, pdfDocument: file.document, fileBytes: file.bytes, render: true, elements }); };
   const note = () => document.querySelector<HTMLElement>('[data-redact-places]');
   const says = () => note()?.textContent ?? null;
-  const words = () => note()?.querySelector('span')?.textContent ?? null;
+  const words = () => note()?.querySelector('[data-places-text]')?.textContent ?? null;
   const actions = () => [...note()!.querySelectorAll<HTMLElement>('[data-places-action]')].map((button) => button.dataset.placesAction);
   const press = (action: PlacesAction) => act(() => { note()!.querySelector<HTMLElement>(`[data-places-action="${action}"]`)!.click(); });
   const boxes = () => m.state().edits.elements;
@@ -58,11 +61,157 @@ describe('PDK-227: the note about the same words elsewhere', () => {
   const draw = (type: 'blackout' | 'blur' | 'whiteout' = 'blackout', row = 1) => {
     act(() => m.editor().editing.commitDrawn(0, type, boxAroundLine(row, 62)));
   };
+  const read = () => vi.waitFor(async () => { await act(async () => {}); expect(m.editor().findKit.find.pages).not.toBeNull(); });
   /** The pages are read after the first box is drawn. */
   const drawAndRead = async (type?: 'blackout' | 'blur' | 'whiteout', row?: number) => {
     draw(type, row);
-    await vi.waitFor(async () => { await act(async () => {}); expect(m.editor().findKit.find.pages).not.toBeNull(); });
+    await read();
   };
+
+  describe('under a brush stroke', () => {
+    let painted = 0;
+    const paint = (over: { left: number; top: number; width: number; height: number }) => {
+      painted += 1;
+      act(() => m.editor().editing.addStroke({ id: `painted-${painted}`, type: 'blurStroke', pageIndex: 0, strength: 0.3, sizePt: 20, points: [[over.left, over.top], [over.left + over.width, over.top]], ...over }));
+    };
+    const CLEAR = { left: 5, top: 80, width: 20, height: 5 };
+
+    it('says where else the painted words are, and blurs them there', async () => {
+      mount();
+      paint(boxAroundLine(1, 62));
+      await read();
+      expect(words()).toBe('Also on pages 2 and 3');
+      expect(actions()).toEqual(['show', 'coverAll']);
+      press('coverAll');
+      expect(boxes().map(({ type, pageIndex }) => [type, pageIndex])).toEqual([['blurStroke', 0], ['blur', 1], ['blur', 2]]);
+      // The name starts the line on page 2, with words after it; on page 3 it has words on both sides.
+      const ends = boxes().map((el) => ((el.type === 'blur' && el.roundEnds) || null));
+      expect(ends[0]).toBeNull();
+      const [[start, next], [before, after]] = [ends[1]!, ends[2]!];
+      expect(start).toBeGreaterThan(next * 2);
+      for (const end of [next, before, after]) expect(end).toBeGreaterThan(0);
+    });
+
+    it('a box that was drawn has square copies', async () => {
+      mount();
+      await drawAndRead('blur');
+      press('coverAll');
+      expect(boxes()).toHaveLength(3);
+      expect(boxes().some((el) => 'roundEnds' in el)).toBe(false);
+    });
+
+    it('stays as it is while the brush touches up a spot with nothing to say about, and goes to new words', async () => {
+      mount();
+      paint(boxAroundLine(1, 62));
+      await read();
+      press('show');
+      expect(words()).toBe('2 of 3');
+      paint(CLEAR);
+      expect(words()).toBe('2 of 3');
+      paint(boxAroundLine(0, 62));
+      expect(words()).toBe('On every page, in the same spot');
+    });
+
+    it('says nothing about a stroke over nothing', async () => {
+      mount();
+      paint(CLEAR);
+      await read();
+      expect(note()).toBeNull();
+    });
+  });
+
+  describe('what is left, over everything covered (PDK-186)', () => {
+    const left = () => m.editor().placesLeft.left;
+
+    it('counts down as places are covered or skipped, and is gone when all are decided on', async () => {
+      mount();
+      expect(left()).toBeNull();
+      await drawAndRead();
+      expect(left()?.count).toBe(2);
+      press('show');
+      expect(left()?.count).toBe(2);
+      press('cover');
+      expect(left()?.count).toBe(1);
+      press('skip');
+      expect(left()).toBeNull();
+    });
+
+    it('takes a brush stroke that came back with the file like a box: Show me opens the note, and Cover it blurs there', async () => {
+      const over = boxAroundLine(1, 62);
+      const stroke = { id: 'stroke', type: 'blurStroke', pageIndex: 0, points: [[0, 0], [1, 1]], sizePt: 20, ...over } as unknown as RedactElement;
+      mount(letter, [stroke]);
+      await read();
+      expect(left()?.count).toBe(2);
+      expect(note()).toBeNull();
+      act(() => left()!.show());
+      expect(words()).toBe('2 of 3');
+      expect(markedOn()).toEqual([1]);
+      press('cover');
+      expect(boxes().map(({ type, pageIndex }) => [type, pageIndex])).toEqual([['blurStroke', 0], ['blur', 1]]);
+      expect(left()?.count).toBe(1);
+    });
+
+    it('is still there when the note was closed or left behind, and leads back to the next place', async () => {
+      mount();
+      await drawAndRead();
+      m.dispatch({ type: 'ESCAPED' });
+      expect(note()).toBeNull();
+      expect(left()?.count).toBe(2);
+      act(() => left()!.show());
+      expect(words()).toBe('2 of 3');
+      expect(markedOn()).toEqual([1]);
+    });
+
+    const uncounted = () => m.editor().placesLeft.uncounted;
+    const keepCopy = () => {
+      m.dispatch({ type: 'EXPORT_MADE', copy: { blob: new Blob(['copy']), name: 'redacted_doc.pdf' } });
+      m.dispatch({ type: 'EXPORT_DELIVERED', announcement: '' });
+    };
+
+    it('has counted nothing when the words were not read before the copy was asked for', async () => {
+      mount();
+      draw();
+      m.dispatch({ type: 'EXPORT_STARTED', announcement: '' });
+      await read();
+      expect(uncounted()).toBe('all');
+      // Still so while the copy is kept; the next edit starts over.
+      keepCopy();
+      expect(uncounted()).toBe('all');
+      expect(left()?.count).toBe(2);
+      m.dispatch({ type: 'EXPORT_OUTDATED', announcement: '' });
+      expect(uncounted()).toEqual([]);
+    });
+
+    it('has counted when the words were read before the copy was asked for, all through the save', async () => {
+      mount();
+      await drawAndRead();
+      expect(uncounted()).toEqual([]);
+      m.dispatch({ type: 'EXPORT_STARTED', announcement: '' });
+      expect(uncounted()).toEqual([]);
+      keepCopy();
+      expect(uncounted()).toEqual([]);
+    });
+
+    it('is there again when the file comes back with its boxes, before anything is touched', async () => {
+      mount();
+      draw();
+      const kept = boxes();
+      m.unmount();
+      mount(letter, kept);
+      await read();
+      expect(left()?.count).toBe(2);
+      expect(note()).toBeNull();
+    });
+
+    it('comes back when the box that answered a place is taken away', async () => {
+      mount();
+      await drawAndRead();
+      press('coverAll');
+      expect(left()).toBeNull();
+      act(() => m.editor().editing.undoLast());
+      expect(left()?.count).toBe(2);
+    });
+  });
 
   it('says where else the name is, though the box took in the label before it', async () => {
     mount();
@@ -95,21 +244,20 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     expect(markedOn()).toEqual([1]);
     expect(boxes()).toHaveLength(1);
 
+    // One press covers the place and goes on to the next.
     press('cover');
-    expect(words()).toBe('2 of 3, covered');
-    expect(markedOn()).toEqual([]);
-    expect(boxes()).toHaveLength(2);
-    // Selected, to nudge it; and with nothing there that makes more boxes.
-    expect(m.state().selection.selectedBoxId).toBe(boxes()[1]!.id);
-    expect(m.root.querySelector('[data-editor-repeat-every-page]')).toBeNull();
-
-    press('next');
+    expect(boxes().map(({ pageIndex }) => pageIndex)).toEqual([0, 1]);
     expect(words()).toBe('3 of 3');
     expect(markedOn()).toEqual([2]);
     expect(m.state().selection.selectedBoxId).toBeNull();
     press('cover');
     expect(words()).toBe('All 3 covered');
+    expect(markedOn()).toEqual([]);
+    expect(m.state().selection.selectedBoxId).toBeNull();
     expect(actions()).toEqual(['back', 'peek', 'undo']);
+    // Clicked, to nudge it, there is nothing there that makes more boxes.
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[2]!.id });
+    expect(m.root.querySelector('[data-editor-repeat-every-page]')).toBeNull();
 
     press('back');
     expect(words()).toBe('1 of 3, covered');
@@ -170,7 +318,24 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     press('show');
     press('skip');
     act(() => { note()!.querySelector('[data-places-action="skip"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })); });
-    expect(m.state().places?.skipped).toHaveLength(2);
+    expect(m.state().skippedPlaces).toHaveLength(2);
+  });
+
+  it('a double click covers one place, and a press a moment later the next', async () => {
+    mount();
+    await drawAndRead();
+    press('show');
+    const click = (detail: number, timeStamp: number) => act(() => {
+      const event = new MouseEvent('click', { bubbles: true, detail });
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+      note()!.querySelector('[data-places-action="cover"]')!.dispatchEvent(event);
+    });
+    click(1, 1000);
+    click(2, 1150);
+    expect(boxes()).toHaveLength(2);
+    expect(words()).toBe('3 of 3');
+    click(3, 1450);
+    expect(words()).toBe('All 3 covered');
   });
 
   it('Enter held down does not run on through the buttons', async () => {
@@ -308,10 +473,8 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     await drawAndRead();
     press('show');
     press('cover');
-    act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+    m.dispatch({ type: 'ESCAPED' });
     expect(note()).toBeNull();
-    // Let go of too: a small selected box is all handles, and pressing one does not pick the box.
-    expect(m.state().selection.selectedBoxId).toBeNull();
 
     m.dispatch({ type: 'BOX_SELECTED', id: boxes()[1]!.id });
     expect(words()).toBe('2 of 3, covered');
@@ -323,6 +486,117 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     expect(actions()).toEqual(['next', 'peek']);
   });
 
+  const deleteButtons = () => [...document.querySelectorAll('button[title="Delete"]')].filter((button) => button.closest('[data-redact-box-bar], [data-redact-box-id]'));
+
+  it('with a mouse it is one menu with the selected box: its controls on the first line, the other places on the second', async () => {
+    mount();
+    await drawAndRead('whiteout');
+    expect(deleteButtons()).toHaveLength(0);
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+    expect(words()).toBe('Also on pages 2 and 3');
+    expect(deleteButtons()).toHaveLength(1);
+    const controls = note()!.querySelector('[data-redact-box-bar]')!;
+    expect(controls.contains(deleteButtons()[0]!)).toBe(true);
+    expect(controls.compareDocumentPosition(note()!.querySelector('[data-places-action]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // A colour picked first is the one the other places get.
+    act(() => m.editor().editing.pickColor(boxes()[0]!.id, '#ffeecc'));
+    press('coverAll');
+    expect(boxes().map((box) => (box as { color?: string }).color)).toEqual(['#ffeecc', '#ffeecc', '#ffeecc']);
+  });
+
+  it('Skip all leaves the other places as they are: the note goes, Download has nothing to ask, and the box has only its controls', async () => {
+    mount();
+    await drawAndRead();
+    const first = boxes()[0]!.id;
+    m.dispatch({ type: 'BOX_SELECTED', id: first });
+    const skipAll = note()!.querySelector<HTMLElement>('[data-places-close]')!;
+    expect(skipAll.textContent).toBe('Skip all');
+    expect(skipAll.title).toBe('Leave the rest as it is');
+    act(() => { skipAll.click(); });
+    expect(note()).toBeNull();
+    expect(boxes()).toHaveLength(1);
+    expect(m.editor().placesLeft.left).toBeNull();
+    m.dispatch({ type: 'SELECTION_CLEARED' });
+    m.dispatch({ type: 'BOX_SELECTED', id: first });
+    expect(note()).toBeNull();
+    expect(deleteButtons()).toHaveLength(1);
+    // The same words covered again: what was left as it is stays so, for the note as for Download, and Next still goes there.
+    draw('blackout', 1);
+    await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('1 of 3 covered'); });
+    expect(m.editor().placesLeft.left).toBeNull();
+    press('next');
+    expect(words()).toBe('2 of 3, skipped');
+  });
+
+  it('Skip all at a place with no box on it holds at the first box too', async () => {
+    mount();
+    await drawAndRead();
+    press('show');
+    act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+    expect(note()).toBeNull();
+    expect(deleteButtons()).toHaveLength(1);
+  });
+
+  it('Tab goes from the box to its controls in the menu, and Shift+Tab back', async () => {
+    mount();
+    await drawAndRead('whiteout');
+    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+    const box = m.root.querySelector<HTMLElement>('[data-redact-box-id]')!;
+    const tab = (shiftKey: boolean) => act(() => { document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true })); });
+    act(() => box.focus());
+    tab(false);
+    expect(document.activeElement).toBe(note()!.querySelector('[data-redact-box-bar] button'));
+    tab(true);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it('has an x only once nothing is waiting, and neither at the last place, where Skip is', async () => {
+    const end = () => note()!.querySelector<HTMLElement>('[data-places-close]');
+    mount();
+    await drawAndRead();
+    press('show');
+    expect(end()!.textContent).toBe('Skip all');
+    press('cover');
+    expect(actions()).toEqual(['cover', 'skip']);
+    expect(end()).toBeNull();
+    press('skip');
+    expect(words()).toBe('2 of 3 covered');
+    expect(end()!.getAttribute('aria-label')).toBe('Close');
+  });
+
+  it('closed, it stays closed at every box over those words, whose controls stay, until a new one is drawn', async () => {
+    mount();
+    await drawAndRead();
+    press('coverAll');
+    const [first, second] = boxes();
+    m.dispatch({ type: 'BOX_SELECTED', id: first!.id });
+    act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+    expect(note()).toBeNull();
+    expect(m.state().selection.selectedBoxId).toBe(first!.id);
+    expect(deleteButtons()).toHaveLength(1);
+    m.dispatch({ type: 'SELECTION_CLEARED' });
+    m.dispatch({ type: 'BOX_SELECTED', id: first!.id });
+    expect(note()).toBeNull();
+    m.dispatch({ type: 'BOX_SELECTED', id: second!.id });
+    expect(note()).toBeNull();
+    draw();
+    await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('All 3 covered'); });
+    // With the note open there, going back to another of those boxes closes it rather than bring it along.
+    m.dispatch({ type: 'BOX_SELECTED', id: second!.id });
+    await vi.waitFor(async () => { await act(async () => {}); expect(note()).toBeNull(); });
+  });
+
+  it('leaves the last box it makes alone: its controls would open under a pointer that is still pressing', async () => {
+    mount(plainPair);
+    await drawAndRead('blackout', 0);
+    press('show');
+    press('cover');
+    expect(words()).toBe('Both covered');
+    expect(m.state().selection.selectedBoxId).toBeNull();
+    expect(deleteButtons()).toHaveLength(0);
+  });
+
   it('comes back as it was left: what was skipped is still skipped, and can be covered after all', async () => {
     mount();
     await drawAndRead();
@@ -330,7 +604,8 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     press('skip');
     press('cover');
     expect(words()).toBe('2 of 3 covered');
-    act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+    clickPage();
+    expect(note()).toBeNull();
 
     m.dispatch({ type: 'BOX_SELECTED', id: boxes()[1]!.id });
     expect(words()).toBe('3 of 3, covered');
@@ -350,11 +625,46 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     press('show');
     press('cover');
     const { id, left, width } = boxes()[1]!;
+    m.dispatch({ type: 'BOX_SELECTED', id });
+    await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('2 of 3, covered'); });
     act(() => m.editor().editing.updateElement(id, { left: left - 1, width: width + 3 }));
     act(() => m.editor().editing.pickColor(id, '#222222'));
     expect(words()).toBe('2 of 3, covered');
     press('next');
     expect(words()).toBe('3 of 3');
+  });
+
+  it('a box made smaller by hand is still the answer there: nothing is left, and nothing more is offered (PDK-186)', async () => {
+    const left = () => m.editor().placesLeft.left;
+    mount(plainPair);
+    await drawAndRead('blackout', 0);
+    press('show');
+    press('cover');
+    expect(words()).toBe('Both covered');
+    const { id, width } = boxes()[1]!;
+    // The last letter sticks out now.
+    act(() => m.editor().editing.updateElement(id, { width: width * 0.9 }));
+    expect(left()).toBeNull();
+    expect(words()).toBe('Both covered');
+    expect(actions()).not.toContain('cover');
+    expect(markedOn()).toEqual([]);
+    // And so it is when that box is the one picked up.
+    clickPage();
+    m.dispatch({ type: 'BOX_SELECTED', id });
+    expect(words()).toBe('Both covered');
+    expect(actions()).not.toContain('cover');
+  });
+
+  it('a hand-made box over most of the words settles the place for the note as it does for Download', async () => {
+    mount(plainPair);
+    await drawAndRead('blackout', 0);
+    // The end of "Example" sticks out.
+    const over = boxAroundLine(0, 30);
+    act(() => { m.editor().editing.commitDrawn(1, 'blackout', over); });
+    const [first] = boxes();
+    m.dispatch({ type: 'BOX_SELECTED', id: first!.id });
+    await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('Both covered'); });
+    expect(m.editor().placesLeft.left).toBeNull();
   });
 
   it.each([['blur', 'Blur'], ['blackout', 'Blackout'], ['whiteout', 'Whiteout']] as const)('its buttons carry the name of the tool that was used: %s', async (type, name) => {
@@ -399,11 +709,10 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(words()).toBe('2 of 3');
       expect(markedOn()).toEqual([1]);
       press('cover');
-      expect(words()).toBe('2 of 3, covered');
+      expect(words()).toBe('3 of 3');
       expect(boxes()[1]).toMatchObject({ type: 'whiteout', pageIndex: 1 });
       expect(boxes()[1]!.top).toBeCloseTo(60, 0);
       expect(boxes()[1]!.left).toBeLessThan(LOGO.left);
-      press('next');
       press('cover');
       expect(words()).toBe('All 3 covered');
     });
@@ -448,6 +757,18 @@ describe('PDK-227: the note about the same words elsewhere', () => {
         m.dispatch({ type: 'BOX_SELECTED', id });
         await isSaid('1 of 3, covered');
       }
+    });
+
+    it('a box over a logo that was made smaller by hand is the answer there (PDK-186)', async () => {
+      await cover(logos);
+      await isSaid('Also on pages 2 and 3');
+      press('show');
+      press('cover');
+      const { id, height } = boxes()[1]!;
+      m.dispatch({ type: 'BOX_SELECTED', id });
+      await isSaid('2 of 3, covered');
+      act(() => m.editor().editing.updateElement(id, { height: height * 0.8 }));
+      expect(words()).toBe('2 of 3, covered');
     });
 
     it('does not call a logo covered while part of it shows', async () => {
@@ -510,11 +831,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       expect(goingOn()).toEqual([1]);
       expect(note()!.querySelector('[data-places-action="cover"]')!.textContent).toBe('Delete');
       press('cover');
-      expect(words()).toBe('2 of 3, deleted');
       expect(deletedOn()).toEqual([0, 1]);
-      expect(goingOn()).toEqual([]);
-
-      press('next');
       expect(words()).toBe('3 of 3, takes the whole line');
       expect(goingOn()).toEqual([2]);
       press('cover');
@@ -564,13 +881,21 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     it('a box drawn next does not count the deleted place', async () => {
       mount(cells);
       await deleteText('Dana Example');
-      act(() => { note()!.querySelector<HTMLElement>('[data-places-close]')!.click(); });
+      m.dispatch({ type: 'ESCAPED' });
       act(() => m.editor().editing.commitDrawn(1, 'blackout', boxAroundLine(0, 62)));
       await vi.waitFor(async () => { await act(async () => {}); expect(words()).toBe('Also on page 3'); });
       act(() => m.editor().editing.undoLast());
       expect(note()).toBeNull();
     });
 
+    it('what is left counts a deleted phrase the same way (PDK-186)', async () => {
+      mount(pieces);
+      await deleteText('Dana Example');
+      expect(m.editor().placesLeft.left?.count).toBe(2);
+      press('show');
+      press('cover');
+      expect(m.editor().placesLeft.left?.count).toBe(1);
+    });
     it('a deletion does not count a covered place', async () => {
       mount(cells);
       act(() => m.editor().editing.commitDrawn(1, 'blackout', boxAroundLine(0, 62)));
@@ -591,11 +916,14 @@ describe('PDK-227: the note about the same words elsewhere', () => {
 
       press('show');
       press('cover');
-      expect(words()).toBe('2 of 3, covered');
+      expect(words()).toBe('3 of 3');
+      expect(boxControls()).toBeNull();
+      press('cover');
+      expect(words()).toBe('All 3 covered');
+      expect(document.activeElement?.getAttribute('data-places-action')).toBe('back');
+      m.dispatch({ type: 'BOX_SELECTED', id: boxes()[2]!.id });
       expect(note()!.contains(boxControls())).toBe(true);
-      // The keyboard carries on along the way round, never onto the bin beside it.
-      expect(document.activeElement?.getAttribute('data-places-action')).toBe('next');
-      press('next');
+      press('back');
       expect(boxControls()).toBeNull();
     });
 
@@ -603,8 +931,8 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       setScreen({ width: 390, height: 844, pointer: 'coarse', hover: 'none' });
       mount();
       await drawAndRead();
-      press('show');
-      press('cover');
+      press('coverAll');
+      m.dispatch({ type: 'BOX_SELECTED', id: boxes()[1]!.id });
       act(() => m.editor().findKit.find.setOpen(true));
       expect(note()).toBeNull();
       expect(boxControls()!.parentElement).toBe(document.body);

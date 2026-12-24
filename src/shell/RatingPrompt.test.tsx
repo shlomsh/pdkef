@@ -6,6 +6,7 @@ import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
 import RatingPrompt, { resetRatingPromptForTests, useDownloaded } from './RatingPrompt.tsx';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
+import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 
 describe('RatingPrompt', () => {
   let container: HTMLElement;
@@ -14,6 +15,7 @@ describe('RatingPrompt', () => {
     vi.useFakeTimers();
     localStorage.clear();
     resetRatingPromptForTests();
+    resetUsageEventsForTests();
     setReportingEnabledForTests(true);
     rec = installBeaconRecorder();
     container = document.createElement('div');
@@ -45,6 +47,31 @@ describe('RatingPrompt', () => {
     expect(container.textContent).toContain("You're one of PDkef's early users. It's new, free and open source, and a rating helps more people find it.");
     expect(stars().map((b) => b.getAttribute('aria-label'))).toEqual(['1 star', '2 stars', '3 stars', '4 stars', '5 stars']);
     expect(Number(localStorage.getItem('pdkef:rating-asked-at'))).toBeGreaterThan(0);
+  });
+
+  describe('counting the ask', () => {
+    const asked = async () => (await rec.bodies()).filter((e) => (e as { name: string }).name === 'rating_asked');
+
+    it.each(['compress', 'redact'] as const)('sends one event when the ask opens (%s)', async (tool) => {
+      const prompt = () => act(() => render(<RatingPrompt tool={tool} downloaded={true} />, container));
+      prompt();
+      expect(await asked()).toHaveLength(0);
+      act(() => { vi.advanceTimersByTime(1500); });
+      expect(await asked()).toEqual([{ name: 'rating_asked', properties: { tool, first: true } }]);
+      act(() => render(null, container));
+      prompt();
+      act(() => { vi.advanceTimersByTime(5000); });
+      expect(await asked()).toHaveLength(1);
+    });
+
+    it.each([
+      ['already rated', 'pdkef:my-stars', '5'],
+      ['asked recently', 'pdkef:rating-asked-at', String(Date.now())],
+    ])('sends nothing when the person was %s', async (_label, key, value) => {
+      localStorage.setItem(key, value);
+      showAfterDelay();
+      expect(await asked()).toHaveLength(0);
+    });
   });
 
   describe('already rated on this device', () => {
@@ -119,6 +146,67 @@ describe('RatingPrompt', () => {
       act(() => render(null, container));
       mount(false);
       expect(container.innerHTML).toBe('');
+    });
+  });
+
+  describe('words of the tool above the question', () => {
+    const withLead = (tool: 'redact' | 'compress') => {
+      act(() => render(<RatingPrompt tool={tool} downloaded={true} lead="Saved to your device." />, container));
+      act(() => { vi.advanceTimersByTime(1500); });
+    };
+
+    it('a dialog tool passes them into the dialog', () => {
+      withLead('redact');
+      expect(container.querySelector('dialog [data-rating-lead]')!.textContent).toBe('Saved to your device.');
+    });
+
+    it('the inline row does not show them', () => {
+      withLead('compress');
+      expect(container.querySelector('[role="group"]')).not.toBeNull();
+      expect(container.querySelector('[data-rating-lead]')).toBeNull();
+      expect(container.textContent).not.toContain('Saved to your device.');
+    });
+  });
+
+  describe('never in the middle of something', () => {
+    const press = (type: string, pointerId = 1) => act(() => { window.dispatchEvent(Object.assign(new Event(type), { pointerId })); });
+    const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+    const shown = () => container.innerHTML !== '';
+
+    it('waits for a drag to end, and then for a quiet moment', () => {
+      mount(true);
+      press('pointerdown');
+      wait(10_000);
+      expect(shown()).toBe(false);
+      press('pointerup');
+      wait(1499);
+      expect(shown()).toBe(false);
+      wait(1);
+      expect(shown()).toBe(true);
+    });
+
+    it('waits while one finger is still down, whatever a key or another finger does', () => {
+      mount(true);
+      press('pointerdown', 1);
+      press('keydown');
+      press('pointerdown', 2);
+      press('pointerup', 2);
+      wait(10_000);
+      expect(shown()).toBe(false);
+      press('pointerup', 1);
+      wait(1500);
+      expect(shown()).toBe(true);
+    });
+
+    // A finger that starts to scroll is reported as cancelled while it is still down; only the scrolling says it goes on.
+    it.each(['keydown', 'pointercancel', 'scroll'])('starts waiting again after a %s', (type) => {
+      mount(true);
+      wait(1000);
+      press(type);
+      wait(1000);
+      expect(shown()).toBe(false);
+      wait(500);
+      expect(shown()).toBe(true);
     });
   });
 

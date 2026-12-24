@@ -1,0 +1,18 @@
+/* PDK-186: where the question sits with a mouse; its look is the note's (PlacesNote.module.css). The classes are doubled to
+   outrank it whatever order the sheets load in. */
+
+/* Hung under the sticky toolbar card, at the end where Download is, like the Saved message (#shell/DoneStrip.module.css). */
+.toolbar.toolbar {
+  left: auto;
+  top: calc(100% + 0.5rem);
+  inset-inline-end: 0;
+  z-index: 100;
+  transform: none;
+}
+
+/* Under the Download below the pages, in the row's own flow. */
+.page.page {
+  position: static;
+  align-self: flex-start;
+  transform: none;
+}

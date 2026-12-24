@@ -17,6 +17,17 @@ interface PlacesNoteInput extends WalkedPlaces {
   alone?: ReadonlySet<string>;
 }
 
+/** How the note is put away. With places waiting that leaves them as they are, so it says so; an x only once closing is all it can mean. */
+export type NoteEnding = { skips: string } | 'close' | null;
+
+export function noteEnding(walked: WalkedPlaces, { places: m }: RedactMessages): NoteEnding {
+  const waiting = waitingPlaces(walked);
+  if (waiting.length === 0) return 'close';
+  if (waiting.length > 1) return { skips: m.skipAll };
+  // At the last one Skip is there already.
+  return waiting[0]!.id === walked.walk.currentId ? null : { skips: m.skip };
+}
+
 /** What the note says and offers; null when there is nothing to say. */
 export function placesNoteView(input: PlacesNoteInput, messages: RedactMessages): PlacesNoteView | null {
   if (input.places.length < 2) return null;
@@ -37,11 +48,14 @@ function offer(input: PlacesNoteInput, open: WalkedPlaces['places'], messages: R
   if (input.everyPage && !input.alone && input.coveredIds.has(input.ownId)) {
     return { text: m.everyPage, actions: [{ id: 'repeat', label: allLabel(open.length, input.tool, m), primary: true }, { id: 'show', label: m.showMe }] };
   }
+  const deletedEveryPage = input.everyPage && Boolean(input.alone);
+  // With more places than this to look at, they are shown first; all at once waits at the first stop (`stop`).
+  const offersAll = (deletedEveryPage || open.length <= 3) && allAtOnce(input, open);
   return {
-    text: input.everyPage && input.alone ? m.everyPage : whereText(input, open, messages),
+    text: deletedEveryPage ? m.everyPage : whereText(input, open, messages),
     actions: [
       { id: 'show', label: m.showMe, primary: true },
-      ...(allAtOnce(input, open) ? [{ id: 'coverAll' as const, label: allLabel(open.length, input.tool, m) }] : []),
+      ...(offersAll ? [{ id: 'coverAll' as const, label: allLabel(open.length, input.tool, m) }] : []),
     ],
   };
 }
@@ -57,7 +71,7 @@ function whereText({ places, ownId }: PlacesNoteInput, open: WalkedPlaces['place
 }
 
 function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessages): PlacesNoteView | null {
-  const { places, ownId, coveredIds, walk, canUndo, tool, alone } = input;
+  const { places, ownId, coveredIds, skippedIds, walk, canUndo, tool, alone } = input;
   const m = messages.places;
   const done = alone ? m.deleted : m.covered;
   const index = places.findIndex((place) => place.id === currentId);
@@ -83,7 +97,7 @@ function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessage
     };
   }
   if (coveredIds.has(currentId)) return { text: formatMessage(done.position, { n: index + 1, total }), actions: [next, ...here] };
-  if (walk.skipped.includes(currentId)) return { text: formatMessage(m.positionSkipped, { n: index + 1, total }), actions: [cover, { id: 'next', label: m.next }] };
+  if (skippedIds.has(currentId)) return { text: formatMessage(m.positionSkipped, { n: index + 1, total }), actions: [cover, { id: 'next', label: m.next }] };
   return {
     text: formatMessage(alone && !alone.has(currentId) ? m.positionInLine : m.position, { n: index + 1, total }),
     actions: [
@@ -93,3 +107,9 @@ function stop(input: PlacesNoteInput, currentId: string, messages: RedactMessage
     ],
   };
 }
+
+/** PDK-186: how many places are left, over everything covered (placesLeft.ts). */
+const placesLeftText = (count: number, { places }: RedactMessages) => (count === 1 ? places.leftOne : formatMessage(places.leftMany, { count }));
+
+/** What Download says about them. */
+export const placesLeftBadge = (count: number | undefined, t: RedactMessages) => (count ? { badge: formatMessage(t.places.left, { count }), badgeDescription: placesLeftText(count, t) } : {});

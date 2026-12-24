@@ -1,16 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  attachmentsNote,
   canCover,
   canRemove,
   removedMessage,
   findingText,
   pageList,
-  picturePagesNote,
   unsolidNote,
   structureNotes,
   hasStructureFinding,
-  detailsChangedText,
   detailsSurvivedText,
   detailsChangedAnnouncement,
   detailsSurvivedAnnouncement,
@@ -18,7 +15,6 @@ import {
 import { englishRedactMessages } from '../../messages.ts';
 import type { Finding, PlaceKind } from './types.ts';
 
-const CHECK_LEAD = englishRedactMessages.check.lead;
 const d = englishRedactMessages.details;
 const DETAILS_TITLE = d.title;
 const DETAILS_REVIEW = d.review;
@@ -29,7 +25,6 @@ const DETAIL_DONE = d.done;
 const DETAILS_CLOSE = d.close;
 const DETAIL_IMPLIED = d.implied;
 const DETAILS_THUMBS = d.thumbs;
-const DETAILS_CHANGED = detailsChangedText;
 const DETAILS_SURVIVED = detailsSurvivedText;
 const DETAILS_CHANGED_ANNOUNCEMENT = detailsChangedAnnouncement;
 const DETAILS_SURVIVED_ANNOUNCEMENT = detailsSurvivedAnnouncement;
@@ -82,34 +77,6 @@ describe('findingText', () => {
       expect(findingText(finding)).toBe(expected);
     });
   }
-});
-
-describe('picturePagesNote', () => {
-  it('returns null for no pages', () => {
-    expect(picturePagesNote([])).toBeNull();
-  });
-
-  it('is singular for one page', () => {
-    expect(picturePagesNote([0])).toBe('Page 1 is a picture. Have a look at it before you share.');
-  });
-
-  it('is plural for several pages', () => {
-    expect(picturePagesNote([0, 2])).toBe('Pages 1 and 3 are pictures. Have a look at them before you share.');
-  });
-});
-
-describe('attachmentsNote', () => {
-  it('returns null for zero attachments', () => {
-    expect(attachmentsNote(0)).toBeNull();
-  });
-
-  it('is singular for one attachment', () => {
-    expect(attachmentsNote(1)).toBe("This file has an attached file. I didn't look inside it.");
-  });
-
-  it('is plural for several attachments', () => {
-    expect(attachmentsNote(3)).toBe("This file has 3 attached files. I didn't look inside them.");
-  });
 });
 
 describe('unsolidNote', () => {
@@ -171,16 +138,6 @@ describe('canCover', () => {
   });
 });
 
-describe('CHECK_LEAD mentions pictures and that the person decides', () => {
-  it('names pictures', () => {
-    expect(CHECK_LEAD).toMatch(/pictures?/i);
-  });
-
-  it('says the person decides', () => {
-    expect(CHECK_LEAD).toMatch(/you('re| are) the one who decides/i);
-  });
-});
-
 // The rule that matters: nothing this module can say, for any input, may
 // claim the file is clear or that a term is absent. "No match" only ever
 // means "not found in the text I could read" - the UI carries that caveat
@@ -238,16 +195,10 @@ describe('no string claims absence or safety', () => {
     for (const finding of findings) assertSafe(`findingText(${JSON.stringify(finding)})`, findingText(finding));
   });
 
-  it('checks picturePagesNote, attachmentsNote and unsolidNote across singular, plural and null', () => {
+  it('checks unsolidNote across singular, plural and null', () => {
     for (const pages of [[], [0], [0, 1], [0, 1, 2]]) {
-      const pictures = picturePagesNote(pages);
-      if (pictures !== null) assertSafe(`picturePagesNote(${JSON.stringify(pages)})`, pictures);
       const unsolid = unsolidNote(pages);
       if (unsolid !== null) assertSafe(`unsolidNote(${JSON.stringify(pages)})`, unsolid);
-    }
-    for (const count of [0, 1, 2, 5]) {
-      const note = attachmentsNote(count);
-      if (note !== null) assertSafe(`attachmentsNote(${count})`, note);
     }
   });
 });
@@ -266,14 +217,14 @@ describe('Remove it copy', () => {
   });
 
   it('says plainly what was removed', () => {
-    expect(removedMessage({ kind: 'title', text: 'x' })).toBe('Removed the title. Saved again and downloaded.');
-    expect(removedMessage({ kind: 'attachment', text: 'a.png' })).toBe('Removed the attachment "a.png". Saved again and downloaded.');
-    expect(removedMessage({ kind: 'field', text: 'x' })).toBe('Cleared the field. Saved again and downloaded.');
-    expect(removedMessage({ kind: 'metadata', text: 'x' })).toBe('Removed the document details. Saved again and downloaded.');
-    expect(removedMessage({ kind: 'unused', text: 'x' })).toBe('Removed the parts of the file no page shows. Saved again and downloaded.');
-    expect(removedMessage({ kind: 'bookmark', text: 'Short' })).toBe('Removed the bookmark "Short". Saved again and downloaded.');
+    expect(removedMessage({ kind: 'title', text: 'x' })).toBe('Removed the title.');
+    expect(removedMessage({ kind: 'attachment', text: 'a.png' })).toBe('Removed the attachment "a.png".');
+    expect(removedMessage({ kind: 'field', text: 'x' })).toBe('Cleared the field.');
+    expect(removedMessage({ kind: 'metadata', text: 'x' })).toBe('Removed the document details.');
+    expect(removedMessage({ kind: 'unused', text: 'x' })).toBe('Removed the parts of the file no page shows.');
+    expect(removedMessage({ kind: 'bookmark', text: 'Short' })).toBe('Removed the bookmark "Short".');
     const long = removedMessage({ kind: 'bookmark', text: 'b'.repeat(80) });
-    expect(long).toBe(`Removed the bookmark "${'b'.repeat(39)}…". Saved again and downloaded.`);
+    expect(long).toBe(`Removed the bookmark "${'b'.repeat(39)}…".`);
     for (const kind of ['comment', 'link', 'author', 'subject', 'keywords'] as const) {
       const text = removedMessage({ kind, text: 'x' });
       expect(text).not.toMatch(/successfully|\u2014/);
@@ -292,13 +243,12 @@ describe('details copy', () => {
     expect(DETAILS_CLOSE).toBe('Done');
     expect(DETAIL_IMPLIED).toBe('Goes with the changes above');
     expect(DETAILS_THUMBS).toBe("Page pictures from before your marks go on their own, so a mark can't be seen through them.");
-    expect(DETAILS_CHANGED('title altered')).toBe('Details: title altered.');
     expect(DETAILS_SURVIVED('Author, Title')).toBe("Still in the saved copy: Author, Title. Don't share it yet.");
     expect(DETAILS_CHANGED_ANNOUNCEMENT('title altered')).toBe('Checked the saved copy. Details: title altered.');
     expect(DETAILS_SURVIVED_ANNOUNCEMENT('Author')).toBe('Still in the saved copy: Author.');
   });
 
   it('carries no em dash', () => {
-    for (const text of [DETAILS_THUMBS, DETAIL_IMPLIED, DETAILS_CHANGED('a'), DETAILS_SURVIVED('a')]) expect(text).not.toMatch(/\u2014/);
+    for (const text of [DETAILS_THUMBS, DETAIL_IMPLIED, DETAILS_SURVIVED('a')]) expect(text).not.toMatch(/\u2014/);
   });
 });

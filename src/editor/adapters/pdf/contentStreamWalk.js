@@ -12,6 +12,7 @@ import {
   advanceText,
   setQuoteSpacing,
   glyphAdvance,
+  glyphWidth,
   kernShift,
   operandNumber,
 } from './textState.js';
@@ -79,10 +80,9 @@ import {
  *   fonts: Map<string, FontEntry>,
  *   xobjects: Map<string, XObjectEntry>,
  *   ctm: Matrix,
- *   ctmStack: Matrix[],
+ *   saved: Array<{ ctm: Matrix, lineWidth: number, ts: TextState }>,
  *   operands: Token[],
  *   lineWidth: number,
- *   lineWidthStack: number[],
  *   pathPoints: Point[],
  *   sequences: Array<{ strip: Range | null }>,
  *   ts: TextState,
@@ -166,10 +166,9 @@ export function walkContentStream(streamBytes, streamResources, baseCtm, formPat
     fonts: fontTableOf(env, streamResources),
     xobjects: buildXObjectTable(env.context, streamResources),
     ctm: baseCtm,
-    ctmStack: [],
+    saved: [],
     operands: [],
     lineWidth: 1,
-    lineWidthStack: [],
     // Current path (RED-55): its points in page space, kept only to size a mark; outside a mark a
     // path is never a unit.
     pathPoints: [],
@@ -177,7 +176,7 @@ export function walkContentStream(streamBytes, streamResources, baseCtm, formPat
     // inline property dict that may hold a copy of the text (/ActualText, /Alt, /E), else null. A BDC
     // naming a /Properties resource instead is out of scope: its dict is not in the stream to cut.
     sequences: [],
-    // Text object state, live only between BT and ET.
+    // The font, size and spacing outlive ET and go back at `Q`; the rest is live only between BT and ET.
     ts: initialTextState(),
     inText: false,
     textStart: 0,
@@ -246,12 +245,10 @@ function emit(walk, object) {
 function graphicsOperator(walk, token) {
   switch (token.value) {
     case 'q':
-      walk.ctmStack.push(walk.ctm);
-      walk.lineWidthStack.push(walk.lineWidth);
+      walk.saved.push({ ctm: walk.ctm, lineWidth: walk.lineWidth, ts: walk.ts });
       return true;
     case 'Q':
-      walk.ctm = walk.ctmStack.pop() ?? walk.baseCtm;
-      walk.lineWidth = walk.lineWidthStack.pop() ?? 1;
+      Object.assign(walk, walk.saved.pop() ?? { ctm: walk.baseCtm, lineWidth: 1 });
       return true;
     case 'cm':
       walk.ctm = multiplyMatrix([num(walk, 0), num(walk, 1), num(walk, 2), num(walk, 3), num(walk, 4), num(walk, 5)], walk.ctm);
@@ -432,16 +429,18 @@ function noteBox(walk, box) {
 function showString(walk, bytesOfString) {
   const { font, fontSize, rise } = walk.ts;
   const ascent = (font?.ascent ?? FALLBACK_ASCENT) * fontSize + rise;
-  const descent = (font?.descent ?? FALLBACK_DESCENT) * fontSize + rise;
+  // Below the baseline whichever sign it carries: Chrome and Google Docs write it without the minus.
+  const descent = -Math.abs(font?.descent ?? FALLBACK_DESCENT) * fontSize + rise;
 
   for (const code of decodeCodes(bytesOfString, font)) {
+    const width = glyphWidth(walk.ts, code);
     const advance = glyphAdvance(walk.ts, code);
     const trm = multiplyMatrix(walk.ts.tm, walk.ctm);
     const corners = [
       applyMatrix(trm, 0, descent),
-      applyMatrix(trm, advance, descent),
+      applyMatrix(trm, width, descent),
       applyMatrix(trm, 0, ascent),
-      applyMatrix(trm, advance, ascent),
+      applyMatrix(trm, width, ascent),
     ];
     const xs = corners.map((c) => c[0]);
     const ys = corners.map((c) => c[1]);

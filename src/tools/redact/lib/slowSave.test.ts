@@ -1,0 +1,52 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import type { SaveTimings } from './exportTrace.ts';
+import { reportSlowSave } from './slowSave.ts';
+
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+
+const save = (ms: SaveTimings['ms'], rest: Partial<SaveTimings> = {}): SaveTimings =>
+  ({ ms, bytes: 7_654_321, pages: 137, covered: 3, boxes: 4, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
+const sent = () => vi.mocked(reportError).mock.calls.map(([area, error, step]) => ({ area, name: (error as Error).name, step, facts: diagnosisOf(error)?.facts }));
+// oxlint-disable-next-line landmines/no-test-doubles -- Forced: the browser's core count is only reachable by replacing navigator; unstubAllGlobals undoes it
+const stubCores = (hardwareConcurrency: number | undefined) => vi.stubGlobal('navigator', { hardwareConcurrency });
+
+describe('reportSlowSave', () => {
+  beforeEach(() => vi.mocked(reportError).mockClear());
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('says nothing at 4 seconds, encode not added, or when the tab was hidden', () => {
+    reportSlowSave(save({ load: 500, open: 500, draw: 1500, encode: 1400, finish: 500 }), 1000);
+    reportSlowSave(save({ draw: 9000 }, { hidden: true }), 1000);
+    expect(sent()).toEqual([]);
+  });
+
+  it.each([
+    ['RedactCodeLoadSlow', { load: 5000 }, 100],
+    ['RedactOpenSlow', { open: 5000 }, 100],
+    ['RedactDrawSlow', { draw: 5000, encode: 2500 }, 100],
+    ['RedactEncodeSlow', { draw: 5000, encode: 2501 }, 100],
+    ['RedactWriteSlow', { finish: 5000 }, 100],
+    ['RedactCheckSlow', { draw: 100 }, 5000],
+  ])('is named %s by its slowest step', (name, ms, checkMs) => {
+    reportSlowSave(save(ms), checkMs);
+    expect(sent()).toMatchObject([{ area: 'redact', name, step: 'slow_save' }]);
+  });
+
+  it('carries bands, counts and flags, never a raw time, size or page count', () => {
+    stubCores(6);
+    reportSlowSave(save({ load: 250, open: 251, draw: 12_345 }), 900);
+    expect(Object.entries(sent()[0].facts ?? {})).toEqual([
+      ['t_total', 'gt10s'], ['t_load', 'le250ms'], ['t_open', 'le1s'], ['t_draw', 'gt10s'], ['t_check', 'le1s'],
+      ['bytes', 'under_10mb'], ['pages', '51_200'], ['covered_pages', '2_10'], ['elements', 4],
+      ['pictures', false], ['has_blur', true], ['has_delete', false], ['cores', 'up_to_8'],
+    ]);
+  });
+
+  it('leaves the cores out when the browser does not say', () => {
+    stubCores(undefined);
+    reportSlowSave(save({ draw: 5000 }), 100);
+    expect(sent()[0].facts).not.toHaveProperty('cores');
+  });
+});

@@ -103,6 +103,7 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
 - Carried: error name, frames, scrubbed message, step, tool, what the person did, phone or computer,
   browser and system family. Since PDK-162, browser version, device memory and free storage too, once a
   file is open; since PDK-168 in every tool (`useFileAccepted.ts` calls `environmentSteps.ts`).
+- A slow but successful Redact save is a report too, named for its slowest step (`slow_save` in [maintenance-telemetry.md](./maintenance-telemetry.md)).
 - A size reaches a report only through our own diagnosed errors. Since PDK-162 a failed save
   (`DraftStoreFailed` in `src/lib/drafts/draftIdb.ts`), a failed Redact, Sign or Highlight export and a file
   that fails to open (`src/lib/pdf/fileFailed.ts`) are wrapped in one. Since PDK-168 so is every other tool's

@@ -43,17 +43,17 @@ describe('FindBar in Indonesian (LOC-20)', () => {
 
   it('says in Indonesian that none of a kind were spotted', () => {
     mount({ preset: 'email', summary: { ...summary, total: 0, position: 0, reading: null } });
-    expect(container.querySelector('[data-redact-find-status]')?.textContent).toBe('Tidak ada yang dapat saya kenali. Periksa sendiri dengan mata.');
+    expect(container.querySelector('[data-redact-find-status]')?.textContent).toBe('Saya tidak menemukan satu pun. Periksa sendiri halamannya.');
   });
 
   it('says in Indonesian that pages have no text (PDK-183)', () => {
     const none = { ...summary, total: 0, position: 0, reading: null };
     const status = () => container.querySelector('[data-redact-find-status]')?.textContent;
     mount({ preset: null, summary: { ...none, pagesWithoutText: 20 } });
-    expect(status()).toBe('Tidak ada teks yang dapat dicari di file ini. Periksa sendiri dengan mata.');
+    expect(status()).toBe('Tidak ada teks yang dapat dicari di file ini. Periksa sendiri halamannya.');
     mount({ preset: null, summary: { ...none, pagesWithoutText: 1 } });
-    expect(status()).toBe('Tidak ada hasil. 1 halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri dengan mata.');
+    expect(status()).toBe('Tidak ada hasil. 1 halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri halaman itu.');
     mount({ preset: null, summary: { ...none, pagesWithoutText: 4 } });
-    expect(status()).toBe('Tidak ada hasil. 4 halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri dengan mata.');
+    expect(status()).toBe('Tidak ada hasil. 4 halaman tidak memiliki teks yang dapat dicari, jadi periksa sendiri halaman-halaman itu.');
   });
 });

@@ -134,19 +134,24 @@ export function applyTextStateOperator(state, operator, operands, fonts) {
   }
 }
 
+/** Width of one character code's own glyph, without the spacing after it, in text-space units.
+ * @param {TextState} state
+ * @param {number} code
+ * @returns {number}
+ */
+export function glyphWidth({ font, fontSize, horizontalScale }, code) {
+  return (font?.widths.get(code) ?? font?.defaultWidth ?? 500) * (font?.widthScale ?? 0.001) * fontSize * horizontalScale;
+}
+
 /** Distance one character code advances the text cursor along the line, in text-space units.
  * @param {TextState} state
  * @param {number} code
  * @returns {number}
  */
 export function glyphAdvance(state, code) {
-  const { font } = state;
-  const glyphWidth = (font?.widths.get(code) ?? font?.defaultWidth ?? 500) * (font?.widthScale ?? 0.001);
   // Word spacing applies to single-byte code 32 only.
-  const applyWordSpacing = !font?.twoByte && code === 32;
-  return (
-    glyphWidth * state.fontSize + state.charSpacing + (applyWordSpacing ? state.wordSpacing : 0)
-  ) * state.horizontalScale;
+  const wordSpacing = !state.font?.twoByte && code === 32 ? state.wordSpacing : 0;
+  return glyphWidth(state, code) + (state.charSpacing + wordSpacing) * state.horizontalScale;
 }
 
 /** The shift a `TJ` number element makes along the line, in text-space units.

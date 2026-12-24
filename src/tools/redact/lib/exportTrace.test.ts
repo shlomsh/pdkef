@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { exportTrace } from './exportTrace.ts';
 
 const START = { bytes: 5000, elements: 3, pictures: false };
@@ -18,5 +18,58 @@ describe('exportTrace', () => {
     t = 2300;
     expect(Object.keys(trace.facts())).toEqual(['phase', 'progress_pct', 'silent_ms', 'pages', 'covered_pages', 'bytes', 'elements', 'pictures']);
     expect(trace.facts()).toMatchObject({ phase: 'pages', progress_pct: 25, silent_ms: 300, pages: 4, covered_pages: 1 });
+  });
+
+  it('adds up the time of each step, ending the last when the build returns', () => {
+    let t = 0;
+    const trace = exportTrace({ ...START, blur: true }, () => t);
+    t = 100; trace.phase('parse');
+    t = 120; trace.phase('delete');
+    t = 150; trace.phase('parse');
+    t = 170; trace.phase('pdfjs_open');
+    t = 200; trace.pages(4, 2); trace.phase('pages');
+    trace.encoded(30); trace.encoded(20);
+    t = 700; trace.phase('assemble');
+    t = 750; trace.phase('save');
+    t = 900; trace.built();
+    t = 5000; trace.built();
+    expect(trace.timings()).toEqual({ ms: { load: 100, open: 70, draw: 500, encode: 50, finish: 230 }, bytes: 5000, pages: 4, covered: 2, boxes: 3, blur: true, deleted: false, pictures: false, hidden: false });
+  });
+
+  it('leaves out a step that did not happen', () => {
+    let t = 0;
+    const trace = exportTrace(START, () => t);
+    t = 10; trace.phase('delete');
+    t = 30; trace.built();
+    expect(trace.timings().ms).toEqual({ load: 10, finish: 20 });
+  });
+});
+
+describe('exportTrace and a hidden tab', () => {
+  const stubTab = () => {
+    const tab = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: these tests run without a DOM, and only a stand-in tab can be hidden
+    vi.stubGlobal('document', tab);
+    return (state: string) => { tab.visibilityState = state; tab.dispatchEvent(new Event('visibilitychange')); };
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('remembers that the tab was hidden during the save', () => {
+    const turn = stubTab();
+    const trace = exportTrace(START);
+    turn('hidden');
+    turn('visible');
+    expect(trace.timings().hidden).toBe(true);
+  });
+
+  it('stops watching once the timings are read or the run is closed', () => {
+    const turn = stubTab();
+    const read = exportTrace(START);
+    const closed = exportTrace(START);
+    read.timings();
+    closed.close();
+    turn('hidden');
+    expect(read.timings().hidden).toBe(false);
+    expect(closed.timings().hidden).toBe(false);
   });
 });

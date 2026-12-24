@@ -1,11 +1,13 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { englishRedactMessages as t } from '../messages.ts';
 import RedactDoneStrip from './RedactDoneStrip.tsx';
+import { SavedLead } from './RedactDone.tsx';
 import type { FinishFacts } from '../lib/finishState.ts';
 
 const facts = (o: Partial<FinishFacts> = {}): FinishFacts => ({
-  phase: 'saved', progress: 1, fileName: 'redacted_x.pdf', pageCount: 2, picturePages: 2, boxCount: 3, deletionCount: 0,
+  phase: 'saved', progress: 1, fileName: 'redacted_x.pdf', pageCount: 2, boxCount: 3, deletionCount: 0,
   fileSize: 3 * 1024 * 1024, ...o,
 });
 
@@ -21,10 +23,9 @@ describe('RedactDoneStrip', () => {
     document.body.appendChild(container);
     const onHandoff = vi.fn();
     const onClose = vi.fn();
-    const onShowCheck = vi.fn();
     act(() => render(
-      <RedactDoneStrip facts={f} handoffBusy={false} handoffFailed={false} onHandoff={onHandoff} onClose={onClose} onShowCheck={onShowCheck} {...over} />, container));
-    return { onHandoff, onClose, onShowCheck };
+      <RedactDoneStrip facts={f} handoffBusy={false} handoffFailed={false} onHandoff={onHandoff} onClose={onClose} {...over} />, container));
+    return { onHandoff, onClose };
   }
   const byText = (t: string) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.includes(t))!;
 
@@ -46,37 +47,35 @@ describe('RedactDoneStrip', () => {
     expect(onHandoff).toHaveBeenCalledWith('image-to-pdf');
   });
 
-  it('is a labelled section with result, pictures line and the size on Compress', () => {
+  it('is a labelled section with the saved line and the size on Compress', () => {
     mount(facts());
     const root = container.querySelector('[data-redact-done-strip]')!;
     expect(root.tagName).toBe('SECTION');
     expect(root.getAttribute('aria-label')).toBe('Your download');
     expect(root.textContent).toContain('Saved redacted_x.pdf · 2 pages · 3.1 MB');
-    expect(root.textContent).toContain('Every page is saved as a picture, so nothing hides under a box.');
     expect(byText('Compress it').textContent).toContain('3.1 MB');
     expect(byText('Sign it').textContent).not.toContain('MB');
   });
 
-  describe('what the check found (PDK-185)', () => {
-    const lines = () => Array.from(container.querySelectorAll('[data-redact-done-result] p'), (p) => p.textContent);
+  const lines = () => Array.from(container.querySelectorAll('p'), (p) => p.textContent);
+  const savedLine = 'Saved redacted_x.pdf · 2 pages · 3.1 MB';
 
-    it('says it right under the Saved line, with a button that goes to the check', () => {
-      const { onShowCheck } = mount(facts({ picturePages: 1 }), { result: { kind: 'look', text: '2 things to look at' } });
-      expect(lines()).toEqual([expect.stringContaining('Saved redacted_x.pdf'), '2 things to look at', expect.stringContaining('1 of 2 pages')]);
-      act(() => byText('Show me').click());
-      expect(onShowCheck).toHaveBeenCalledTimes(1);
-    });
+  it('says saved, what was cleaned if anything, then to look it over', () => {
+    mount(facts());
+    expect(lines()).toEqual([savedLine, t.finish.lookOver]);
+    mount(facts({ cleaned: 'title' }));
+    expect(lines()).toEqual([savedLine, t.finish.cleanedTitle, t.finish.lookOver]);
+  });
 
-    it.each(['clear', 'unchecked'] as const)('says a %s result with no button, since there is nothing listed to go to', (kind) => {
-      mount(facts({ picturePages: 1 }), { result: { kind, text: 'What the check says.' } });
-      expect(lines()[1]).toBe('What the check says.');
-      expect(byText('Show me')).toBeUndefined();
-    });
+  it.each(['failed', 'updated'] as const)('says the check %s in place of the look-it-over line', (unchecked) => {
+    mount(facts({ unchecked }));
+    expect(lines()).toEqual([savedLine, t.check[unchecked]]);
+  });
 
-    it('leaves the picture line alone when there is no result', () => {
-      mount(facts());
-      expect(lines()).toHaveLength(2);
-    });
+  it('SavedLead says it is on the device, then the same two lines', () => {
+    document.body.appendChild(container);
+    act(() => render(<SavedLead facts={facts({ cleaned: 'details' })} />, container));
+    expect(lines()).toEqual(['Saved to your device', t.finish.cleanedDetails, t.finish.lookOver]);
   });
 
   it('hands off and closes', () => {
@@ -89,8 +88,8 @@ describe('RedactDoneStrip', () => {
   });
 
   it('does not announce the saved line itself, the bottom row and the tool do', () => {
-    mount(facts(), { result: { kind: 'look', text: '1 thing to look at' } });
-    expect(container.querySelector('[data-redact-done-strip]')!.textContent).toContain('1 thing to look at');
+    mount(facts());
+    expect(container.querySelector('[data-redact-done-strip]')!.textContent).toContain(savedLine);
     expect(container.querySelector('[data-redact-done-strip] :is([role="status"], [role="alert"], [aria-live])')).toBeNull();
   });
 

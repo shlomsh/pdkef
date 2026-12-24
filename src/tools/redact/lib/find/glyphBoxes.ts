@@ -82,6 +82,12 @@ function coreOf(frame: Frame, glyph: PageGlyph): Rect {
   return band(frame, glyph, inset, w - inset, CORE_BOTTOM_EM, CORE_TOP_EM);
 }
 
+/** From a glyph's pen position to the next one's, as tall as its core. */
+export function glyphCell(glyph: PageGlyph): PointBox {
+  const frame = frameOf(glyph);
+  return toPointBox(frame, band(frame, glyph, 0, Math.max(glyph.width, 0), CORE_BOTTOM_EM, CORE_TOP_EM));
+}
+
 function union(rects: Rect[]): Rect {
   return {
     s0: Math.min(...rects.map((r) => r.s0)),
@@ -104,7 +110,7 @@ function toPointBox(frame: Frame, rect: Rect): PointBox {
 
 const touches = (a: Rect, b: Rect) => a.s0 <= b.s1 && a.s1 >= b.s0 && a.t0 <= b.t1 && a.t1 >= b.t0;
 
-const isBlank = (glyph: PageGlyph) => glyph.isSpace || glyph.unicode.trim() === '';
+export const isBlank = (glyph: PageGlyph) => glyph.isSpace || glyph.unicode.trim() === '';
 
 /** Draws `box` back from `other`'s core with the cheapest single cut that
  * keeps `keep`, or leaves it when `other` sits on `keep` itself. */

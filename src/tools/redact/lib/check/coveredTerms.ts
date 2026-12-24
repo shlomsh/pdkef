@@ -8,17 +8,13 @@ import { wordsUnderBoxes } from '../textLayer.ts';
 import type { PageGeometry } from '#editor/geometry/coords.ts';
 import type { PageGlyph } from '../pageGlyphs.ts';
 import type { PercentBox } from '../find/types.ts';
-import { termFinder } from '../find/finders.ts';
+import { barePhrase, longEnough, phraseFinder } from '../find/phrase.ts';
 import type { CheckTerm } from './types.ts';
-
-/** A phrase shorter than this (non-space characters) is too little to search
- * for reliably, so it is dropped rather than turned into a term. */
-export const MIN_COVERED_CHARS = 4;
 
 /**
  * One `CheckTerm` per box across `pages`, in page then box order: the words
- * that box covers, joined with a single space. A box whose phrase has fewer
- * than `MIN_COVERED_CHARS` non-space characters is skipped, and a phrase
+ * that box covers, joined with a single space (`barePhrase`). A box whose phrase
+ * is not `longEnough` is skipped, and a phrase
  * already seen (by its label) is skipped too, so the first box to cover a
  * phrase owns its term.
  */
@@ -31,12 +27,11 @@ export function coveredTerms(
   for (const page of pages) {
     const words = wordsUnderBoxes(page.glyphs, page.geometry, page.boxes);
     for (const boxWords of words) {
-      const phrase = boxWords.join(' ');
-      const nonSpaceCount = phrase.replace(/\s+/g, '').length;
-      if (nonSpaceCount < MIN_COVERED_CHARS) continue;
+      const phrase = barePhrase(boxWords.join(' '));
+      if (!longEnough(phrase)) continue;
       if (seen.has(phrase)) continue;
       seen.add(phrase);
-      terms.push({ label: phrase, source: 'covered', finder: termFinder(phrase) });
+      terms.push({ label: phrase, source: 'covered', finder: phraseFinder(phrase) });
     }
   }
 

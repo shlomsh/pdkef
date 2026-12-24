@@ -102,8 +102,11 @@ export type HoldReason = (typeof HOLD_REASONS)[number];
 type WhyKey = `why_${HoldReason}`;
 const WHY_KEYS = HOLD_REASONS.map((reason): WhyKey => `why_${reason}`);
 
-export type UsageEventName = ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof FILE_SIZE_EVENT | typeof CHECK_RESULT_EVENT | typeof HOLD_ANSWER_EVENT;
-const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', FILE_SIZE_EVENT, CHECK_RESULT_EVENT, HOLD_ANSWER_EVENT];
+/** `rating_asked`: the ask for a rating opened on screen, so votes can be read beside it. Carries the tool's name. Tool pages only. */
+const RATING_ASKED_EVENT = 'rating_asked';
+
+export type UsageEventName = ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof RATING_ASKED_EVENT | typeof FILE_SIZE_EVENT | typeof CHECK_RESULT_EVENT | typeof HOLD_ANSWER_EVENT;
+const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', RATING_ASKED_EVENT, FILE_SIZE_EVENT, CHECK_RESULT_EVENT, HOLD_ANSWER_EVENT];
 
 /**
  * `build` (DEBT-44): the 7-character commit the page was built from, as in an error report, so a

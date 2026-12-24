@@ -33,9 +33,8 @@ sections:
           removed too. The downloaded copy keeps what
           the original said about itself, like its title, author, the app that made it and its dates,
           unless you alter or delete it from the line under the last page. A cached picture of a page
-          from before your marks always goes. After Download, the check reads your copy back and says
-          what changed. It also searches the saved file for the words you choose, including inside link addresses, so
-          you can see for yourself what is left. The
+          from before your marks always goes. If the words you deleted are still in the title or author, a comment, a bookmark
+          or a link address, PDkef takes them out or asks you before it saves the copy. The
           <a href="/remove-camscanner-watermark-from-pdf/">CamScanner footer guide</a> walks through
           one real example.
       - kind: 'image'
@@ -155,9 +154,9 @@ faq:
       A link lying over the deleted element is removed with it. The file's details, like title,
       author, the app that made it, dates and attached files, stay as they came unless you alter or
       delete them from the line under the last page. A cached picture of a page from before your marks
-      always goes. After Download, the check reads your copy back and says what changed. It also searches the saved file's text, form fields, comments, bookmarks, document details and link
-      addresses for the words you choose. Text inside pictures can't be searched, so look over any
-      images yourself.
+      always goes. If the words you deleted are still in the title or author, a form field, a comment, a bookmark
+      or a link address, PDkef takes them out or asks you before it saves the copy. It can't read
+      words inside pictures, so look over any images yourself.
   - question: 'Can I use Delete on a scanned PDF?'
     answer: >-
       A scan is usually one large image rather than separate text elements, so Delete may select the

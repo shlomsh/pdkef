@@ -22,7 +22,6 @@ import numOneUrl from '../../lib/__fixtures__/num-1.pdf?url';
 import ownerOnlyUrl from '../../lib/__fixtures__/encrypted/owner-only.pdf?url';
 import needsPasswordUrl from '../../lib/__fixtures__/encrypted/needs-password.pdf?url';
 
-const CHECKING = englishRedactMessages.check.checking;
 
 answerNetwork();
 
@@ -70,7 +69,6 @@ const toolbarButtons = (root: ParentNode) => Array.from(root.querySelectorAll<HT
 describe('PdfRedactTool flows', () => {
   const { s, holdNextExport, lifecycle, failedOperations, loadFileAndGetDrawArea, armTool, drawBox, loadFileWithoutArming, findToolButton, openSecondFile, expectLatestGestureToCommitOnce } = useRedactSuite({
     Tool: PdfRedactTool,
-    checking: CHECKING,
     gestureEntry: { spy: startGesture, real: realStartGesture },
     installToolHarness: installBrowserToolHarness,
     waitUntil,

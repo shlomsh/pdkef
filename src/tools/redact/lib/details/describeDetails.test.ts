@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changesPieces, changesSummary, describeDetails, detailsSummary, survivedAlways, survivedDetails, survivorLabel } from './describeDetails.ts';
+import { changesSummary, describeDetails, detailsSummary, survivedAlways, survivedDetails, survivorLabel } from './describeDetails.ts';
 import type { DocumentTraces } from '../documentTraces.js';
 
 const empty = (): DocumentTraces => ({
@@ -143,10 +143,6 @@ describe('changesSummary', () => {
       scripts: { action: 'delete' as const },
     };
     expect(changesSummary(rows(t), edits)).toBe('title altered, author deleted, app deleted, a.png deleted, scripts deleted');
-  });
-
-  it('gives the pieces for the UI to wrap one by one', () => {
-    expect(changesPieces(rows(t), { author: { action: 'delete' }, title: { action: 'alter', value: 'X' } })).toEqual([{ name: 'title', verb: 'altered' }, { name: 'author', verb: 'deleted' }]);
   });
 
   it('ignores edits for ids the file does not have', () => {

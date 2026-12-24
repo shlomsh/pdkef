@@ -62,6 +62,10 @@ export interface EditorExportActionsProps {
   keepDownloadOnPhone?: boolean;
   /** Toolbar variant: an arrow menu joined to Download (Save to Google Drive). Rendered straight after it, unwrapped. */
   downloadMenu?: ComponentChildren;
+  /** Toolbar variant: a short pill on Download, shown unless it is confirmed or disabled. */
+  badge?: string;
+  /** What the badge means, for the title and screen readers. */
+  badgeDescription?: string;
   dir?: 'ltr' | 'rtl';
   lang?: string;
 }
@@ -105,6 +109,8 @@ export default function EditorExportActions({
   confirmedLabel = 'Saved',
   keepDownloadOnPhone = false,
   downloadMenu,
+  badge,
+  badgeDescription,
   dir = 'ltr',
   lang = 'en',
 }: EditorExportActionsProps) {
@@ -152,6 +158,9 @@ export default function EditorExportActions({
     </button>
   );
 
+  const shownBadge = isToolbar && !confirmed && !disabled ? badge : undefined;
+  const description = shownBadge ? badgeDescription : undefined;
+
   // The toolbar's Download carries `.desktop-download`, hidden below 920px
   // (only once Share exists to take its place) - the one intentional gap
   // between the two surfaces. It never carries that class in the completion
@@ -160,16 +169,20 @@ export default function EditorExportActions({
     <button
       type="button"
       className={isToolbar
-        ? `${styles.button} ${styles.download}${canShare && !keepDownloadOnPhone ? ` ${styles['desktop-download']}` : ''}`
+        ? `${styles.button} ${styles.download}${canShare && !keepDownloadOnPhone ? ` ${styles['desktop-download']}` : ''}${shownBadge ? ` ${styles['has-badge']}` : ''}`
         : `${pdfToolStyles['tool-primary-action']} ${workspaceStyles['export-action']}`}
       onClick={onDownload}
       disabled={disabled}
-      title={downloadTitle}
+      title={description ? [downloadTitle?.replace(/\.$/, ''), description].filter(Boolean).join('. ') : downloadTitle}
+      aria-description={description}
       aria-label={isToolbar && confirmed ? (downloadLabel ?? 'Download') : undefined}
+      data-export-download={isToolbar ? 'toolbar' : 'page'}
       aria-describedby={describedBy}
       dir={isToolbar ? dir : undefined}
       lang={isToolbar ? lang : undefined}
     >
+      {/* Before the label, which the narrow toolbar's CSS knows as the button's last child. */}
+      {shownBadge && <span className={styles.badge} aria-hidden="true" data-export-badge>{shownBadge}</span>}
       {isToolbar ? downloadContent : <><DownloadIcon />{downloadLabel ?? 'Download'}</>}
     </button>
   );

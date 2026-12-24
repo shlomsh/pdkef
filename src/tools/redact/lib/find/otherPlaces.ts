@@ -4,9 +4,8 @@
  */
 import type { PageGlyph } from '../pageGlyphs.ts';
 import { wordsUnderBoxes } from '../textLayer.ts';
-import { MIN_COVERED_CHARS } from '../check/coveredTerms.ts';
-import { findMatches, type SearchablePage } from './findMatches.ts';
-import { termFinder } from './finders.ts';
+import { barePhrase, longEnough } from './phrase.ts';
+import { phraseSearch, type PhraseSearch, type SearchablePage } from './findMatches.ts';
 import type { MeasureText } from './matchBoxes.ts';
 import type { FindMatch, PercentBox } from './types.ts';
 
@@ -36,14 +35,12 @@ export const overlaps = (a: PercentBox, b: PercentBox) => shared(a, b) > 0;
 
 const endsLabel = (word: string) => /[:：]$/.test(word);
 
-export const longEnough = (phrase: string) => phrase.replace(/\s+/g, '').length >= MIN_COVERED_CHARS;
-
 /**
  * The words a box covers, as the phrases worth looking for: the value in
  * "Patient: Dana Example" is what repeats, not the label with it. Everything
  * up to the first word ending in a colon is a label; a later such word is
- * left out and splits the values. Where that leaves nothing long enough, the
- * words are looked for as they are.
+ * left out and splits the values. Where that leaves nothing long enough, all
+ * the words are looked for.
  */
 function phrasesOf(words: readonly string[]): string[] {
   const runs: string[][] = [[]];
@@ -57,9 +54,9 @@ function phrasesOf(words: readonly string[]): string[] {
     else runs.push([]);
     labelled = true;
   }
-  const phrases = runs.map((run) => run.join(' ')).filter(longEnough);
+  const phrases = runs.map((run) => barePhrase(run.join(' '))).filter(longEnough);
   if (phrases.length > 0) return phrases;
-  const whole = words.join(' ');
+  const whole = barePhrase(words.join(' '));
   return longEnough(whole) ? [whole] : [];
 }
 
@@ -90,12 +87,13 @@ export function otherPlaces(
   mark: { pageIndex: number } & PercentBox,
   pages: readonly SearchablePage[],
   measure?: MeasureText,
+  search: PhraseSearch = phraseSearch(pages, measure),
 ): OtherPlaces | null {
   const page = pages.find(({ text }) => text.pageIndex === mark.pageIndex);
   if (!page?.glyphs) return null;
   const words = wordsUnderBoxes(page.glyphs as PageGlyph[], page.geometry, [mark], 'most')[0]!;
   for (const phrase of phrasesOf(words)) {
-    const around = placesAround(findMatches(pages, termFinder(phrase), measure), [mark], pages);
+    const around = placesAround(search(phrase), [mark], pages);
     if (around) return { phrase, ...around };
   }
   return null;

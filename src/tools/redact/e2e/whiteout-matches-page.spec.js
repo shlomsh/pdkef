@@ -265,7 +265,8 @@ test.describe('Whiteout matches the page (RED-51)', () => {
     const whiteout = await drawRedaction(page, 'Whiteout', BOX_START, BOX_END);
     await selectRedaction(whiteout);
 
-    const bar = whiteout.locator('[data-editor-actions]');
+    // The box's words are on the next lines too, so its controls are in the menu about those (PDK-186).
+    const bar = page.locator('[data-redact-box-bar]');
     const auto = bar.locator('[data-whiteout-color-auto]');
     const eyedropper = bar.locator('[data-whiteout-color-eyedropper]');
     await expect(auto).toHaveAttribute('aria-pressed', 'true');
@@ -316,7 +317,9 @@ test.describe('Whiteout matches the page (RED-51)', () => {
 
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('toolbar', { name: 'PDF redaction' }).getByRole('button', { name: 'Download', exact: true }).click(),
+      // The covered line's words are on the next two lines too, so Download asks first (PDK-186).
+      page.getByRole('toolbar', { name: 'PDF redaction' }).getByRole('button', { name: 'Download', exact: true }).click()
+        .then(() => page.getByRole('button', { name: 'Download anyway' }).click()),
     ]);
     const savedPath = await download.path();
     if (!savedPath) throw new Error('Playwright did not retain the downloaded PDF');

@@ -1,4 +1,4 @@
-import type { EditorElement, ElementType } from '../model/editorModel.ts';
+import type { EditorElement, ElementType, RoundEnds } from '../model/editorModel.ts';
 import type { PDFDocument, PDFFont, PDFPage } from '@cantoo/pdf-lib';
 import type { PageGeometry } from '../geometry/coords.ts';
 // DEBT-04: SignMessages is defined in this same folder now (messages.ts), so
@@ -51,6 +51,7 @@ interface RedactionInstruction {
     /** RED-32: set on a brush stroke; the flatten then paints the stroke, not the bbox. */
     points?: [number, number][];
     sizePt?: number;
+    roundEnds?: RoundEnds;
     strength?: unknown;
   };
 }

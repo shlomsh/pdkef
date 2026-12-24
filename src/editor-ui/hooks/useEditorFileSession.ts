@@ -46,7 +46,7 @@ export interface EditorSessionMessages {
 
 type DraftOptions<TElement extends HistoryElement> = Pick<
   UseEditorDraftPersistenceOptions<TElement>,
-  'elements' | 'actionHistory' | 'carried' | 'details' | 'pageTurns' | 'isDirty' | 'isElement'
+  'elements' | 'actionHistory' | 'carried' | 'details' | 'skipped' | 'pageTurns' | 'isDirty' | 'isElement'
 >;
 
 export interface EditorFileSessionOptions<TElement extends HistoryElement> {
@@ -279,16 +279,10 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     tool,
     file,
     fileBytes: fileBytesRef.current,
-    elements: draft.elements,
-    actionHistory: draft.actionHistory,
-    carried: draft.carried,
-    details: draft.details,
-    pageTurns: draft.pageTurns,
+    ...draft,
     status,
-    isDirty: draft.isDirty,
     loadStartedRef,
     loadPdf,
-    isElement: draft.isElement,
   });
 
   // File Handling API (manifest.webmanifest's file_handlers, DEMO-03): an installed PDkef launched

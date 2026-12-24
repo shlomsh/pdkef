@@ -33,6 +33,22 @@ describe('redactionDrawingPreviewStyle', () => {
   });
 });
 
+describe('renderRedactionSurface, a copy of a brush stroke', () => {
+  it('has round ends and no outline, on the box and on its blur layer', () => {
+    const surface = renderRedactionSurface('blur', undefined, 0.3, 16, [0.1, 0.25]);
+    expect(surface.props.style.border).toBe('none');
+    expect(surface.props.style.borderRadius).toBe('10% 25% 25% 10% / 50%');
+    expect(blurChild(surface).props.style.borderRadius).toBe('inherit');
+    expect(renderRedactionSurface('whiteout', '#ffffff', undefined, undefined, [0, 0.5]).props.style.borderRadius).toBe('0% 50% 50% 0% / 50%');
+  });
+
+  it('is square with its outline for a box that was drawn', () => {
+    const { style } = renderRedactionSurface('blur').props;
+    expect(style.border).toBe('1px solid rgba(0,0,0,0.2)');
+    expect(style.borderRadius).toBeUndefined();
+  });
+});
+
 describe('renderRedactionSurface blur', () => {
   it('makes the surface a size container with no backdrop-filter of its own', () => {
     const surface = renderRedactionSurface('blur');

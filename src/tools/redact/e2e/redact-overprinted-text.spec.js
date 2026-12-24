@@ -3,9 +3,9 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { makeOverprintedTextPdf } from '../../../../e2e/support/pdf.js';
 
 // RED-62: some forms draw a title twice, the second copy a hair to the side,
-// to fake bold. Every reader of page words (Find, the saved-file check) must
+// to fake bold. Every reader of page words (Find, the note under a box) must
 // see each word once, not "EEmmppllooyyee". Only a browser runs pdf.js's real
-// text items through the real Find and the real export + check.
+// text items and letters through both.
 
 const TITLE = 'Employee Card';
 const HEBREW_TITLE = 'כרטיס עובד';
@@ -25,12 +25,12 @@ test('Find reads an overprinted title once', async ({ page }) => {
   await openFixture(page);
   await page.locator('[data-redact-find-toggle]').click();
   await page.locator('[data-redact-find-input]').fill('Employee');
-  await expect(page.locator('[data-redact-find-status]')).toHaveText(/^1 of 1\b/);
+  await expect(page.locator('[data-redact-find-status]')).toHaveText(/^1 of 2\b/); // and once on page 2
   await page.locator('[data-redact-find-input]').fill(HEBREW_TITLE);
   await expect(page.locator('[data-redact-find-status]')).toHaveText(/^1 of 1\b/);
 });
 
-test('the saved-file check lists a covered overprinted title as the words it says', async ({ page }) => {
+test('a covered overprinted title is read as the words it says, so the same words are found elsewhere', async ({ page }) => {
   await openFixture(page);
   const toolbar = page.getByRole('toolbar', { name: 'PDF redaction' });
   await toolbar.getByRole('button', { name: 'Blackout', exact: true }).click();
@@ -48,13 +48,5 @@ test('the saved-file check lists a covered overprinted title as the words it say
   await page.mouse.up();
   await expect(page.locator('[class*="redact-box"]')).toHaveCount(1);
 
-  await Promise.all([
-    page.waitForEvent('download'),
-    toolbar.getByRole('button', { name: 'Download', exact: true }).click(),
-  ]);
-
-  const check = page.locator('[data-saved-file-check]');
-  await expect(check).toBeVisible({ timeout: 15_000 });
-  await expect(check.locator(`[data-check-term="${TITLE}"]`)).toHaveCount(1);
-  await expect(check.locator('[data-check-term="EEmmppllooyyee CCaarrdd"]')).toHaveCount(0);
+  await expect(page.locator('[data-redact-places]')).toContainText('Also on page 2');
 });

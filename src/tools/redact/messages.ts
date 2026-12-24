@@ -92,6 +92,8 @@ export interface RedactMessages {
   doneStripLabel: string;
   doneStripClose: string;
   /* Island: commands, announcements, errors. */
+  /** The word that fills `{type}` in the box sentences, by element type: `boxTypeName`. */
+  boxTypes: Record<string, string>;
   addedBox: string;
   movedBox: string;
   resizedBox: string;
@@ -179,9 +181,8 @@ export interface RedactMessages {
   finish: FinishMessages;
   /* PDK-179: a copy the check held back before it left the page. */
   hold: HoldMessages;
-  repeats: RepeatMessages;
-  /* PDK-185: the Saved message's line about what the check lists (checkResult.ts), and the button that goes there. */
-  look: { one: string; many: string; show: string };
+  /* PDK-186: the question before a save (saveAsk.ts). */
+  ask: AskMessages;
   /* Deleted-object summaries and chips (deleteMarquee.ts, sameImage.ts, useDeleteTool.ts). */
   deleted: DeletedMessages;
   /* Box aria labels (boxKeys.ts). */
@@ -207,20 +208,8 @@ interface PictureMessages {
 }
 
 export interface CheckMessages {
-  lead: string;
-  checking: string;
   failed: string;
   updated: string;
-  noMatch: string;
-  allClear: string;
-  nothingCoveredShort: string;
-  searchSummary: string;
-  searchLabel: string;
-  searchButton: string;
-  coverIt: string;
-  removeIt: string;
-  removing: string;
-  coverItNote: string;
   /** "3 and 7": {head} is the comma-joined rest. */
   listAnd: string;
   place: Record<'field' | 'comment' | 'link' | 'bookmark' | 'title' | 'author' | 'subject' | 'keywords' | 'metadata' | 'attachment' | 'unused', string>;
@@ -229,7 +218,6 @@ export interface CheckMessages {
   fieldNameOnPage: string;
   visibleInPicture: string;
   inText: string;
-  removedDone: string;
   removedBookmark: string;
   removedAttachment: string;
   removedField: string;
@@ -241,10 +229,6 @@ export interface CheckMessages {
   removedKeywords: string;
   removedMetadata: string;
   removedUnused: string;
-  picturePageOne: string;
-  picturePagesMany: string;
-  attachmentOne: string;
-  attachmentMany: string;
   unsolidOne: string;
   unsolidMany: string;
   /** PDK-176: the saved file's shape (savedStructure.ts). */
@@ -271,7 +255,6 @@ export interface DetailsMessages {
   close: string;
   implied: string;
   thumbs: string;
-  changed: string;
   survived: string;
   changedAnnouncement: string;
   survivedAnnouncement: string;
@@ -297,6 +280,14 @@ export interface FinishMessages {
   saving: string;
   saved: string;
   savedPicture: string;
+  /** The covered words were also in the file's own details, which are gone from the copy (cleanDetails.ts). */
+  cleanedTitle: string;
+  cleanedDetails: string;
+  attachedFile: string;
+  /** Once the file is saved. The check of the copy reads text only, so the person looks too. */
+  lookOver: string;
+  /** Over the question that follows a download. */
+  savedToDevice: string;
   cancelled: string;
   pageOne: string;
   pageMany: string;
@@ -306,10 +297,6 @@ export interface FinishMessages {
   deletionMany: string;
   savesWith: string;
   and: string;
-  everyPageText: string;
-  everyPagePicture: string;
-  somePicturesOne: string;
-  somePicturesMany: string;
   /** PDK-179: the saved copy is being checked before it is downloaded, shared or handed on. */
   checking: string;
   /** PDK-179: the check held the copy back. */
@@ -344,11 +331,18 @@ interface PlacesMessages {
   /** Where deleting takes out more than the phrase: the longer line it is in. */
   positionInLine: string;
   skip: string;
+  /** Lets go of every place still waiting; its tooltip under it. */
+  skipAll: string;
+  skipRestTitle: string;
   next: string;
   undo: string;
   covered: PlacesDoneMessages;
   deleted: PlacesDoneMessages;
   backToPage: string;
+  /** On the Download button: how many places nobody has decided on (usePlacesLeft.ts). */
+  left: string;
+  leftOne: string;
+  leftMany: string;
   close: string;
 }
 
@@ -367,16 +361,25 @@ interface HoldMessages {
   pointAtMany: string;
 }
 
-/** PDK-204: the saved copy still shows a covered or deleted word somewhere in plain sight. */
-interface RepeatMessages {
-  one: string;
-  many: string;
-  more: string;
-  cover: string;
-  coverAll: string;
+/** PDK-186: words the person covered or deleted are still somewhere else, said once before the file is saved. */
+interface AskMessages {
+  stillInOne: string;
+  stillInMany: string;
+  /** In plain sight on a page. */
+  onPage: string;
+  /** In a page's text, where nobody sees it. */
+  inText: string;
+  /** Outside the pages. */
+  place: CheckMessages['place'];
+  /** `{place}` is one of the lines above. */
+  placeOnPage: string;
+  removeIt: string;
+  removeThem: string;
+  coverIt: string;
+  coverThem: string;
   /** For words the person deleted. */
-  remove: string;
-  removeAll: string;
+  deleteIt: string;
+  deleteThem: string;
 }
 
 export interface DeletedMessages {
@@ -448,11 +451,16 @@ export const englishRedactMessages: RedactMessages = {
     positionSkipped: '{n} of {total}, skipped',
     positionInLine: '{n} of {total}, takes the whole line',
     skip: 'Skip',
+    skipAll: 'Skip all',
+    skipRestTitle: 'Leave the rest as it is',
     next: 'Next',
     undo: 'Undo',
     covered: { position: '{n} of {total}, covered', both: 'Both covered', all: 'All {total} covered', some: '{n} of {total} covered' },
     deleted: { position: '{n} of {total}, deleted', both: 'Both deleted', all: 'All {total} deleted', some: '{n} of {total} deleted' },
     backToPage: 'Back to page {page}',
+    left: '{count} left',
+    leftOne: '1 other place has the same words',
+    leftMany: '{count} other places have the same words',
     close: 'Close',
   },
   deleteImage: 'Click to delete this image',
@@ -502,6 +510,7 @@ export const englishRedactMessages: RedactMessages = {
   restoredNote: 'Your changes from last time are back. Undo still works.',
   doneStripLabel: 'Your download',
   doneStripClose: 'Close',
+  boxTypes: { blur: 'blur', blackout: 'blackout', whiteout: 'whiteout', blurStroke: 'blurStroke', whiteoutStroke: 'whiteoutStroke', delete: 'delete' },
   addedBox: 'Added {type} box',
   movedBox: 'Moved {type} box',
   resizedBox: 'Resized {type} box',
@@ -585,20 +594,8 @@ export const englishRedactMessages: RedactMessages = {
   pdfRestoredTemplate: 'Restored your last draft of "{name}".',
   pdfLoadedTemplate: 'Loaded PDF "{name}" with {pages} pages.',
   check: {
-    lead: "I searched the saved file's text, form fields, comments, bookmarks and document details. Text inside pictures can't be searched, so you're the one who decides it's safe to share.",
-    checking: 'Checking the saved file...',
     failed: "I couldn't check this copy, so it went ahead unchecked. Look it over yourself before you share it.",
     updated: 'PDkef was updated while this page was open, so this copy went ahead unchecked. Reload the page to check it. Your edits are kept.',
-    noMatch: 'No match in the text I could read.',
-    allClear: 'I searched the saved file for what you covered and deleted. No match in the text I could read.',
-    nothingCoveredShort: 'Nothing you covered or deleted had text I could read.',
-    searchSummary: 'Search the saved file',
-    searchLabel: 'Look for something else in the saved file',
-    searchButton: 'Search',
-    coverIt: 'Add a box over it',
-    removeIt: 'Remove it',
-    removing: 'Removing…',
-    coverItNote: 'Adding a box covers it in your next download. Download again to get the new copy.',
     listAnd: '{head} and {last}',
     place: {
       field: 'In a form field.',
@@ -622,7 +619,6 @@ export const englishRedactMessages: RedactMessages = {
     fieldNameOnPage: "In a form field's name on page {page}.",
     visibleInPicture: 'Page {page}: still visible in the picture.',
     inText: "Page {page}: in the page's text.",
-    removedDone: 'Saved again and downloaded.',
     removedBookmark: 'Removed the bookmark "{text}".',
     removedAttachment: 'Removed the attachment "{text}".',
     removedField: 'Cleared the field.',
@@ -634,10 +630,6 @@ export const englishRedactMessages: RedactMessages = {
     removedKeywords: 'Removed the keywords.',
     removedMetadata: 'Removed the document details.',
     removedUnused: 'Removed the parts of the file no page shows.',
-    picturePageOne: 'Page {pages} is a picture. Have a look at it before you share.',
-    picturePagesMany: 'Pages {pages} are pictures. Have a look at them before you share.',
-    attachmentOne: "This file has an attached file. I didn't look inside it.",
-    attachmentMany: "This file has {count} attached files. I didn't look inside them.",
     unsolidOne: "A box on page {pages} didn't come out solid in the saved file. Don't share this copy.",
     unsolidMany: "Boxes on pages {pages} didn't come out solid in the saved file. Don't share this copy.",
     hiddenPage: "The saved file holds a page no viewer shows. Don't share this copy.",
@@ -659,7 +651,6 @@ export const englishRedactMessages: RedactMessages = {
     close: 'Done',
     implied: 'Goes with the changes above',
     thumbs: "Page pictures from before your marks go on their own, so a mark can't be seen through them.",
-    changed: 'Details: {summary}.',
     survived: "Still in the saved copy: {labels}. Don't share it yet.",
     changedAnnouncement: 'Checked the saved copy. Details: {summary}.',
     survivedAnnouncement: 'Still in the saved copy: {labels}.',
@@ -694,6 +685,11 @@ export const englishRedactMessages: RedactMessages = {
     saving: 'Saving {name}… {pct}%',
     saved: 'Saved {name} · {pages}',
     savedPicture: 'Saved {name}',
+    cleanedTitle: "I also removed the file's title. It had the same words in it.",
+    cleanedDetails: 'I also removed the file details that had the same words in them.',
+    attachedFile: "This file has an attached file. I didn't look inside it.",
+    lookOver: "Look it over before you share. I can't read words inside pictures.",
+    savedToDevice: 'Saved to your device',
     cancelled: 'You changed something, so that download stopped. Download again when ready.',
     pageOne: '1 page',
     pageMany: '{count} pages',
@@ -703,10 +699,6 @@ export const englishRedactMessages: RedactMessages = {
     deletionMany: '{count} deletions',
     savesWith: 'Saves with {parts}',
     and: '{head} and {last}',
-    everyPageText: 'Every page keeps its text.',
-    everyPagePicture: 'Every page is saved as a picture, so nothing hides under a box.',
-    somePicturesOne: '{count} of {total} pages is saved as a picture, so nothing hides under a box. The rest keep their text.',
-    somePicturesMany: '{count} of {total} pages are saved as pictures, so nothing hides under a box. The rest keep their text.',
     checking: 'Checking {name} for anything left behind… {pct}%',
     held: 'I held {name} back. Something you meant to hide is still in it.',
   },
@@ -717,23 +709,35 @@ export const englishRedactMessages: RedactMessages = {
     fixNote: 'Fix it covers or removes each one, then checks the new copy.',
     anyway: { download: 'Download anyway', share: 'Share anyway', handoff: 'Use it anyway' },
     termLine: '“{term}” · {finding}',
-    more: 'And {count} more, listed in the check under the pages.',
+    more: 'And {count} more.',
     pointAtOne: '“{term}” on page {pages} is part of a longer line, so Fix it leaves it. Delete or cover it there yourself.',
     pointAtMany: '“{term}” on pages {pages} is part of a longer line, so Fix it leaves it. Delete or cover it there yourself.',
   },
-  repeats: {
-    one: '“{term}” is also on page {pages}.',
-    many: '“{term}” is also on pages {pages}.',
-    more: 'And {count} more, listed in the check under the pages.',
-    cover: 'Cover it too',
-    coverAll: 'Cover them too',
-    remove: 'Delete it too',
-    removeAll: 'Delete them too',
-  },
-  look: {
-    one: '1 thing to look at',
-    many: '{count} things to look at',
-    show: 'Show me',
+  ask: {
+    stillInOne: 'Still in 1 other place',
+    stillInMany: 'Still in {count} other places',
+    onPage: 'Still on page {page}',
+    inText: 'Still in the text of page {page}',
+    place: {
+      field: 'Still in a form field',
+      comment: 'Still in a comment',
+      link: 'Still in a link',
+      bookmark: 'Still in a bookmark',
+      title: "Still in the file's title",
+      author: 'Still in the author field',
+      subject: "Still in the file's subject",
+      keywords: "Still in the file's keywords",
+      metadata: "Still in the file's details",
+      attachment: "Still in an attached file's name",
+      unused: 'Still in a part no page shows',
+    },
+    placeOnPage: '{place}, page {page}',
+    removeIt: 'Remove it',
+    removeThem: 'Remove them',
+    coverIt: 'Cover it too',
+    coverThem: 'Cover them too',
+    deleteIt: 'Delete it too',
+    deleteThem: 'Delete them too',
   },
   deleted: {
     summary: 'Deleted {what}',
@@ -777,6 +781,9 @@ const redactMessages: Partial<Record<DocumentationLocaleId, RedactMessages>> = {
   en: englishRedactMessages,
   id: indonesianRedactMessages,
 };
+
+/** An element type as the language says it, so a translated sentence never carries the English id. */
+export const boxTypeName = (type: string, { boxTypes }: RedactMessages): string => boxTypes[type] ?? type;
 
 export function getRedactMessages(locale: DocumentationLocaleId): RedactMessages {
   return redactMessages[locale] ?? englishRedactMessages;

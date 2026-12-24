@@ -1,7 +1,6 @@
 import { useRef } from 'preact/hooks';
 import { useRedactEditorMessages, useRedactMessages } from '../state/redactMessagesContext.tsx';
-import RedactBoxBar from './RedactBoxBar.tsx';
-import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
+import RedactBoxBar, { useInBar } from './RedactBoxBar.tsx';
 import { useFloating, offset, flip, shift, autoUpdate } from '@floating-ui/react';
 import { TOOLBAR_FLOATING_OFFSET } from '#editor/model/signGeometry.js';
 import RedactBoxToolbar from './RedactBoxToolbar.tsx';
@@ -18,7 +17,7 @@ import elementStyles from '#editor-ui/EditorElement.module.css';
 import styles from '../PdfRedactTool.module.css';
 import { pressOnBox } from '../lib/pressOnBox.ts';
 import { boxKeyIntent, boxMovePatch, boxAriaLabel } from '../lib/boxKeys.ts';
-import type { RedactElement, RedactBoxElement, RedactStrokeElement } from '../lib/redactElements.ts';
+import { isStroke as isStrokeElement, type RedactElement, type RedactBoxElement, type RedactStrokeElement } from '../lib/redactElements.ts';
 import type { EditorPointerEvent } from '#editor-ui/nodeResizeTypes.ts';
 import type { ResizeHandle } from '#editor/registry/types.ts';
 import type { BlurStrength } from '#editor/model/blurStrength.ts';
@@ -137,7 +136,7 @@ export default function RedactBox({
   } = repeatGroup;
   const { size: findSetSize, onRemove: onRemoveFindSet } = findSet;
   const elementRef = useRef<HTMLDivElement | null>(null);
-  const coarsePointer = useCoarsePointer();
+  const inBar = useInBar();
   const { refs, floatingStyles, placement, update } = useFloating({
     placement: 'top-start',
     whileElementsMounted: autoUpdate,
@@ -229,7 +228,7 @@ export default function RedactBox({
   // recolour) with no resize handles and no drag: moving the bbox would leave
   // its points behind. The floating toolbar sees it as the box type that has
   // the same controls (whiteout colour, blur strength).
-  const isStroke = el.type === 'blurStroke' || el.type === 'whiteoutStroke';
+  const isStroke = isStrokeElement(el);
   const isWhiteout = el.type === 'whiteout' || el.type === 'whiteoutStroke';
   // RED-43: keyboard access. Key handling is boxKeys.ts's pure function; this
   // only dispatches to the callbacks a click, the delete button and a drag
@@ -341,12 +340,12 @@ export default function RedactBox({
           onResizeStart={(e: EditorPointerEvent, handle?: ResizeHandle) => handleResizeStart(e, handle)}
         />
       )}
-      {isSelected && coarsePointer && (
+      {isSelected && inBar && (
         <RedactBoxBar boxRef={elementRef}>
           {toolbar}
         </RedactBoxBar>
       )}
-      {isSelected && !coarsePointer && (
+      {isSelected && !inBar && (
         <div
           ref={refs.setFloating}
           className={`${toolbarStyles.pill} ${toolbarStyles.floating}`}

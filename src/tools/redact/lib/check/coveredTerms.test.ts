@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
 import type { PageGlyph } from '../pageGlyphs.ts';
 import type { PercentBox } from '../find/types.ts';
-import { coveredTerms, MIN_COVERED_CHARS } from './coveredTerms.ts';
+import { coveredTerms } from './coveredTerms.ts';
 
 const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
 
@@ -39,11 +39,24 @@ describe('coveredTerms', () => {
     expect(terms[0]).toMatchObject({ label: 'secret info here', source: 'covered' });
   });
 
-  it('drops a phrase shorter than MIN_COVERED_CHARS non-space characters', () => {
+  it('looks for a name without the comma beside it, so it finds the name everywhere', () => {
+    const glyphs = makeLine('Nomvar, Dana (Nomvar)');
+    const terms = coveredTerms([{ glyphs, geometry, boxes: [box(0, 30, 390, 405), box(65, 105, 390, 405)] }]);
+    expect(terms.map(({ label }) => label)).toEqual(['Nomvar']);
+    expect(terms[0]!.finder('Signed by Nomvar')).toHaveLength(1);
+  });
+
+  it('looks for a three-letter Hebrew surname as a word of its own', () => {
+    // Drawn left to right on the page, so read back it is the name.
+    const terms = coveredTerms([{ glyphs: makeLine([...'כהן'].reverse().join('')), geometry, boxes: [box(0, 15, 390, 405)] }]);
+    expect(terms.map(({ label }) => label)).toEqual(['כהן']);
+    expect(terms[0]!.finder('משה כהן, הכהנים')).toEqual([{ start: 4, end: 7 }]);
+  });
+
+  it('drops a phrase too short to look for', () => {
     const glyphs = makeLine('a b');
     const boxes = [box(0, 100, 390, 405)];
     const terms = coveredTerms([{ glyphs, geometry, boxes }]);
-    expect('ab'.length).toBeLessThan(MIN_COVERED_CHARS);
     expect(terms).toHaveLength(0);
   });
 

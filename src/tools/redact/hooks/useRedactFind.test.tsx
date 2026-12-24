@@ -41,6 +41,37 @@ describe('useRedactFind redactMatches', () => {
     expect(findSetIds()).toEqual([undefined]);
   });
 
+  it('covers with what was used last, whichever way it was used, until another is picked in the bar', () => {
+    mounted = mountRedactEditor();
+    const style = () => mounted.editor().findKit.find.redactStyle;
+    const elements = () => mounted.state().edits.elements;
+    const area = { left: 5, top: 60, width: 20, height: 4 };
+    expect(style()).toBe('blackout');
+    act(() => { mounted.editor().editing.commitDrawn(0, 'whiteout', area); });
+    expect(style()).toBe('whiteout');
+    act(() => { mounted.editor().findKit.redactMatches([match('0:0', 1)]); });
+    // It follows its own page's colour, as a drawn one does.
+    expect(elements()[1]).toMatchObject({ type: 'whiteout', colorMode: 'auto' });
+
+    act(() => mounted.editor().findKit.find.setRedactStyle('blur'));
+    expect(style()).toBe('blur');
+    act(() => { mounted.editor().findKit.redactMatches([match('0:20', 1)]); });
+    expect(elements()[2]).toMatchObject({ type: 'blur' });
+    act(() => { mounted.editor().editing.commitDrawn(0, 'blackout', area); });
+    expect(style()).toBe('blackout');
+    act(() => mounted.editor().editing.addStroke({ id: 'painted', type: 'blurStroke', pageIndex: 0, left: 5, top: 80, width: 20, height: 5, strength: 0.3, sizePt: 4, points: [[5, 80], [25, 85]] }));
+    expect(style()).toBe('blur');
+  });
+
+  it('a Whiteout whose colour was picked by hand is copied with that colour', () => {
+    mounted = mountRedactEditor();
+    act(() => { mounted.editor().editing.commitDrawn(0, 'whiteout', { left: 5, top: 60, width: 20, height: 4 }); });
+    act(() => mounted.editor().editing.pickColor(mounted.state().edits.elements[0]!.id, '#ffeecc'));
+    act(() => { mounted.editor().findKit.redactMatches([match('0:0', 1)]); });
+    expect(mounted.state().edits.elements[1]).toMatchObject({ type: 'whiteout', color: '#ffeecc' });
+    expect(mounted.state().edits.elements[1]).not.toMatchObject({ colorMode: 'auto' });
+  });
+
   it('PDK-179: each match can take its own style, and the whole lot is still one Undo', () => {
     mounted = mountRedactEditor();
     act(() => { mounted.editor().findKit.redactMatches([match('0:0', 1), match('0:20', 1), match('0:40', 1)], (m) => (

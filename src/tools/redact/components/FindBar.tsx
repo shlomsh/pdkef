@@ -2,16 +2,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-preact';
 import ToolbarMenu from '#editor-ui/ToolbarMenu.tsx';
 import type { PresetKey } from '../lib/find/types.ts';
+import type { CoverStyle } from '../lib/lastCover.ts';
 import { coverAllQueueStep } from '../lib/find/coverAllQueue.ts';
 import styles from './FindBar.module.css';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { RedactMessages } from '../messages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
-
-/** What a found match becomes. Whiteout is left out on purpose: it hides
- * text on a white page only, and a search result is exactly where that
- * assumption would go unchecked. */
-export type FindRedactStyle = 'blackout' | 'blur';
 
 export interface FindSummary {
   /** Matches not yet under a redaction box. */
@@ -98,8 +94,8 @@ export default function FindBar({
   summary: FindSummary;
   onPrev: () => void;
   onNext: () => void;
-  redactStyle: FindRedactStyle;
-  onRedactStyleChange: (style: FindRedactStyle) => void;
+  redactStyle: CoverStyle['type'];
+  onRedactStyleChange: (style: CoverStyle['type']) => void;
   onRedactCurrent: () => void;
   onRedactAll: () => void;
   onClose: () => void;
@@ -196,7 +192,7 @@ export default function FindBar({
       </div>
 
       <div className={styles.segmented} role="group" aria-label={t.coverWith}>
-        {(['blackout', 'blur'] as const).map((style) => (
+        {(['blur', 'blackout', 'whiteout'] as const).map((style) => (
           <button
             key={style}
             type="button"

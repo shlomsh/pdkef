@@ -5,7 +5,7 @@ import { linkedChanges, linkMembers, type LinkedElement, type LinkKind } from '.
 import type { RedactCommands } from './useRedactCommands.ts';
 import type { ToolbarMenuItem } from '#editor-ui/ToolbarMenu.tsx';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
-import type { RedactMessages } from '../messages.ts';
+import { boxTypeName, type RedactMessages } from '../messages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
 /** removeLinked's history type and description for each kind, by member count. */
@@ -45,10 +45,9 @@ export interface UseLinkedBoxesResult<T> {
 
 /**
  * RED-14: every edit that can fan out to a linked box's siblings - its repeat
- * group (repeatGroup.ts) or its find set (findSet.ts) - moved out of the
- * island wholesale. changeElementColor/changeBlurStrength stay in
- * PdfRedactTool.tsx (they also remember preferences) and call
- * `updateElement` from here.
+ * group (repeatGroup.ts) or its find set (findSet.ts). The colour and the
+ * blur strength are changed in useRedactEditing.ts (which also remembers them)
+ * through `updateElement` from here.
  */
 export default function useLinkedBoxes<T extends LinkedElement>(
   deps: UseLinkedBoxesDeps<T>,
@@ -114,7 +113,7 @@ export default function useLinkedBoxes<T extends LinkedElement>(
     select(duplicateId);
     const type = additions.length === 1 ? 'DUPLICATE_ELEMENT' : 'DUPLICATE_REPEAT_GROUP';
     const description = additions.length === 1
-      ? formatMessage(t.linked.duplicated, { type: additions[0].type })
+      ? formatMessage(t.linked.duplicated, { type: boxTypeName(additions[0].type, t) })
       : formatMessage(t.linked.duplicatedRepeat, { count: additions.length });
     commands.add(additions, { type, description });
   };

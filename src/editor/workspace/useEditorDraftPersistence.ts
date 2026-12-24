@@ -23,6 +23,8 @@ export interface UseEditorDraftPersistenceOptions<TElement extends HistoryElemen
   carried?: Partial<DocumentStyle> | null;
   /** RED-59: Redact's edits to the file's details. Sign passes none. */
   details?: DetailEdits;
+  /** PDK-186: places skipped in Redact. Sign passes none. */
+  skipped?: readonly string[];
   /** SIGN-43: Sign's page turns. Redact passes none. */
   pageTurns?: PageTurns;
   status: string;
@@ -45,6 +47,8 @@ export interface EditorDraftInitialState<TElement extends HistoryElement> {
   carried?: Partial<DocumentStyle>;
   /** RED-59: Redact only. */
   details?: DetailEdits;
+  /** PDK-186: Redact only. */
+  skipped?: readonly string[];
   /** SIGN-43: Sign only. */
   pageTurns?: PageTurns;
   /** Reopened from this tool's saved work, so it is on the device already; absent for a pick and for a hand-off (PDK-144). */
@@ -64,6 +68,7 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
   actionHistory,
   carried,
   details,
+  skipped,
   pageTurns,
   status,
   isDirty,
@@ -98,9 +103,10 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
       actionHistory,
       carried: carried ?? undefined,
       ...(details ? { details } : {}),
+      ...(skipped ? { skipped } : {}),
       ...(pageTurns ? { pageTurns } : {}),
     }),
-    [actionHistory, carried, details, pageTurns],
+    [actionHistory, carried, details, skipped, pageTurns],
   );
 
   return useDraftPersistence({
@@ -173,6 +179,7 @@ export function useEditorDraftPersistence<TElement extends HistoryElement>({
           actionHistory: validated.extra?.actionHistory || [],
           carried: validated.extra?.carried,
           details: validated.extra?.details ?? {},
+          skipped: validated.extra?.skipped ?? [],
           pageTurns: validated.extra?.pageTurns,
           saved: true,
         },

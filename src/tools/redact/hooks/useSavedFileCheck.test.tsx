@@ -16,6 +16,7 @@ vi.mock('../lib/check/runCheck.ts', { spy: true });
 
 import useSavedFileCheck from './useSavedFileCheck.ts';
 import type { SavedFileCheckState } from './useSavedFileCheck.ts';
+import type { Uncounted } from '../lib/checkHold.ts';
 import { detailsSurvivedAnnouncement as DETAILS_SURVIVED_ANNOUNCEMENT } from '../lib/check/checkCopy.ts';
 import { runSavedFileCheck } from '../lib/check/runCheck.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
@@ -50,13 +51,13 @@ const exportOf = (data: Uint8Array) => new Blob([data as BlobPart]);
 const unreadable = () => Object.assign(new Error('The requested file could not be read'), { name: 'NotReadableError' });
 
 /** PDK-179: the export asks the check through the gate, before the copy leaves; the verdict says whether it may. */
-async function run(saved: Blob, heldBytes: ArrayBuffer | null = toBuffer(originalBytes), { picturePages = [], deletedWords = [] }: { picturePages?: number[]; deletedWords?: CheckTerm[] } = {}) {
+async function run(saved: Blob, heldBytes: ArrayBuffer | null = toBuffer(originalBytes), { picturePages = [], deletedWords = [], uncounted = 'all' }: { picturePages?: number[]; deletedWords?: CheckTerm[]; uncounted?: Uncounted } = {}) {
   const pdfDocument = original.doc;
   const gate = createCheckGate();
   let latest: SavedFileCheckState = { status: 'idle' };
   function Probe() {
     latest = useSavedFileCheck({
-      gate, pdfDocument, originalBytes: heldBytes, saved, boxes: [], deletedWords, picturePages,
+      gate, pdfDocument, originalBytes: heldBytes, saved, boxes: [], deletedWords, picturePages, uncounted, skipped: [],
       detailEdits: {} as never, detailRows: [],
     }).state;
     return null;
@@ -69,6 +70,15 @@ async function run(saved: Blob, heldBytes: ArrayBuffer | null = toBuffer(origina
   await act(async () => { await drainPromises(); });
   return Object.assign(latest, { verdict });
 }
+
+describe('useSavedFileCheck: a Delete that did not come out', () => {
+  // The saved file is the original itself, so the words marked as deleted are all still in it.
+  it('says so in the verdict, apart from a word left somewhere', async () => {
+    const deleted = { label: 'Secret Alpha', source: 'deleted' as const, finder: termFinder('Secret Alpha'), deletedOn: [0] };
+    const failed = await run(exportOf(originalBytes), toBuffer(originalBytes), { deletedWords: [deleted] });
+    expect(failed.verdict).toEqual({ found: ['word'], undeleted: true });
+  });
+});
 
 describe('useSavedFileCheck read errors', () => {
   beforeEach(() => {
@@ -132,14 +142,22 @@ describe('useSavedFileCheck says why it holds, and reports an export of ours tha
   beforeAll(async () => { savedWithWord = exportOf(await buildPdf([{ lines: ['Zebrafish'], unseen: 'white' }])); });
   beforeEach(() => { vi.mocked(reportError).mockClear(); });
 
-  it('a word in plain sight is no reason to hold (PDK-204)', async () => {
-    const state = await run(exportOf(await buildPdf([{ lines: ['Zebrafish'] }])), undefined, { deletedWords: [word] });
-    expect(state.verdict).toBe('repeats');
+  const inSight = async () => exportOf(await buildPdf([{ lines: ['Zebrafish'] }]));
+
+  it('says nothing about a word in plain sight once the places were counted', async () => {
+    const state = await run(await inSight(), undefined, { deletedWords: [word], uncounted: [] });
+    expect(state.verdict).toBe('clean');
+    expect(state).toMatchObject({ outcome: { results: [{ findings: [] }] } });
+  });
+
+  it('holds for a word in plain sight when the places were not counted', async () => {
+    const state = await run(await inSight(), undefined, { deletedWords: [word] });
+    expect(state.verdict).toEqual({ found: ['word'] });
     expect(state).toMatchObject({ outcome: { results: [{ findings: [{ kind: 'in-text', pageIndex: 0 }] }] } });
   });
 
   it('a word nobody sees is a reason, never an error', async () => {
-    const state = await run(savedWithWord, undefined, { deletedWords: [word] });
+    const state = await run(savedWithWord, undefined, { deletedWords: [word], uncounted: [] });
     expect(state.verdict).toEqual({ found: ['word'] });
     expect(reportError).not.toHaveBeenCalled();
   });
@@ -191,7 +209,7 @@ describe('useSavedFileCheck results', () => {
     function Probe({ saved }: { saved: Blob | null }) {
       const result = useSavedFileCheck({
         gate, pdfDocument, originalBytes: heldBytes, saved, boxes: [], deletedWords: [], picturePages: [],
-        announce, detailEdits: {} as never, detailRows: [],
+        announce, detailEdits: {} as never, detailRows: [], uncounted: [], skipped: [],
       });
       seen.state = result.state;
       seen.detailsSurvived = result.detailsSurvived;
@@ -225,7 +243,7 @@ describe('useSavedFileCheck results', () => {
     await exportAgain(blob());
     await waitUntil(() => seen.state.status === 'done');
     const newer = seen.state;
-    expect(newer).toMatchObject({ status: 'done', typed: [] });
+    expect(newer).toMatchObject({ status: 'done' });
 
     older.release();
     await olderCheckFinished(2);

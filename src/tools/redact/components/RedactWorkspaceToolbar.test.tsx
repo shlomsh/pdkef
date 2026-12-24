@@ -19,6 +19,7 @@ import useRedactPages, { type RedactPages } from '../hooks/useRedactPages.ts';
 import type { RedactFind } from '../hooks/useRedactFind.ts';
 import type { RedactFinishState } from '../hooks/useRedactFinish.ts';
 import type useRedactExport from '../hooks/useRedactExport.ts';
+import type { SaveAskState } from '../hooks/useSaveAsk.ts';
 import type { FinishFacts } from '../lib/finishState.ts';
 import { createExportProgress } from '../lib/exportProgress.ts';
 import { englishRedactMessages as t } from '../messages.ts';
@@ -30,7 +31,7 @@ type Exp = ReturnType<typeof useRedactExport>;
 
 const box = (id: string): RedactElement => ({ id, pageIndex: 0, type: 'blackout', left: 10, top: 10, width: 20, height: 20, color: '#000000' });
 const facts = (over: Partial<FinishFacts> = {}): FinishFacts => ({
-  phase: 'ready', progress: 0, fileName: 'out.pdf', pageCount: 2, picturePages: 1, boxCount: 1, deletionCount: 0, fileSize: null, ...over,
+  phase: 'ready', progress: 0, fileName: 'out.pdf', pageCount: 2, boxCount: 1, deletionCount: 0, fileSize: null, ...over,
 });
 
 const staticFacts = (over: Partial<FinishFacts> = {}) => { const { progress: _live, ...rest } = facts(over); return rest; };
@@ -81,9 +82,10 @@ describe('RedactWorkspaceToolbar wiring', () => {
     root.remove();
   });
 
-  function mount({ elements = [], patch = (state) => state, exp = makeExp(), finish = makeFinish(), overrideFind, coarse = false, hold, repeats }: {
+  function mount({ elements = [], patch = (state) => state, exp = makeExp(), finish = makeFinish(), overrideFind, coarse = false, hold, ask = null, first = (_asked, save) => save }: {
     hold?: ComponentChildren;
-    repeats?: ComponentChildren;
+    ask?: ComponentChildren;
+    first?: SaveAskState['first'];
     elements?: RedactElement[];
     patch?: (state: RedactState) => RedactState;
     exp?: Exp;
@@ -106,7 +108,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={editor.arming}
             editing={editor.editing} findKit={overrideFind ? overrideFind(editor.findKit) : editor.findKit}
-            exp={exp} finish={finish} hold={hold} repeats={repeats}
+            exp={exp} finish={finish} hold={hold} ask={ask} first={first}
           />
         </div>
       );
@@ -210,7 +212,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
       click(downloadButton());
       expect(finish.handleToolbarDownload).toHaveBeenCalledTimes(1);
       act(() => render(null, root));
-      mount({ finish, elements: [box('a')], patch: (state) => ({ ...state, document: { ...state.document, status: 'redacting' } }) });
+      mount({ finish, elements: [box('a')], patch: (state) => ({ ...state, save: { at: 'making' } }) });
       expect(downloadButton().disabled).toBe(true);
       expect(downloadButton().title).toBe('Download the redacted PDF');
     });
@@ -242,7 +244,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
       expect(shareButton().disabled).toBe(true);
       expect(shareButton().title).toBe('Draw a box or delete something first');
       act(() => render(null, root));
-      mount({ exp: makeExp({ canSharePdf: true }), elements: [box('a')], patch: (state) => ({ ...state, document: { ...state.document, status: 'redacting' } }) });
+      mount({ exp: makeExp({ canSharePdf: true }), elements: [box('a')], patch: (state) => ({ ...state, save: { at: 'making' } }) });
       expect(shareButton().disabled).toBe(true);
     });
 
@@ -257,6 +259,38 @@ describe('RedactWorkspaceToolbar wiring', () => {
     it('hangs the Drive menu beside Download', () => {
       mount({ elements: [box('a')], finish: makeFinish({ drive: { available: true, state: 'idle', link: null, save: vi.fn() } }) });
       expect(q('[data-drive-arrow]')).not.toBeNull();
+    });
+  });
+
+  describe('PDK-186: asking before a save', () => {
+    const asked: unknown[] = [];
+    // Stands in for useSaveAsk with places left: the press is noted and the save does not go ahead.
+    const holding: SaveAskState['first'] = (asking) => () => { asked.push(asking); };
+    beforeEach(() => { asked.length = 0; });
+
+    it('Download asks first', () => {
+      const finish = makeFinish();
+      mount({ finish, elements: [box('a')], first: holding });
+      click(downloadButton());
+      expect(asked).toEqual([{ action: 'download', at: 'toolbar' }]);
+      expect(finish.handleToolbarDownload).not.toHaveBeenCalled();
+    });
+
+    it('preparing to Share asks first', () => {
+      const exp = makeExp({ canSharePdf: true });
+      mount({ exp, elements: [box('a')], first: holding });
+      click(shareButton());
+      expect(asked).toEqual([{ action: 'share', at: 'toolbar' }]);
+      expect(exp.handleSavePdf).not.toHaveBeenCalled();
+    });
+
+    it('the Drive menu save asks first', () => {
+      const save = vi.fn();
+      mount({ elements: [box('a')], finish: makeFinish({ drive: { available: true, state: 'idle', link: null, save } }), first: holding });
+      click(q('[data-drive-arrow]')!);
+      click(document.querySelector('[role="menuitem"]')!);
+      expect(asked).toEqual([{ action: 'handoff', at: 'toolbar' }]);
+      expect(save).not.toHaveBeenCalled();
     });
   });
 
@@ -336,6 +370,8 @@ describe('RedactWorkspaceToolbar wiring', () => {
       mount();
       click(toggle());
       expect(segment('Blackout').getAttribute('aria-pressed')).toBe('true');
+      // Every cover there is, in the toolbar's own order.
+      expect([...segment('Blur').parentElement!.children].map((button) => button.textContent)).toEqual(['Blur', 'Blackout', 'Whiteout']);
       click(segment('Blur'));
       expect(current.editor.findKit.find.redactStyle).toBe('blur');
       expect(segment('Blur').getAttribute('aria-pressed')).toBe('true');
@@ -448,7 +484,6 @@ describe('RedactWorkspaceToolbar wiring', () => {
 
   describe('done strip', () => {
     const saved = (over: Record<string, unknown> = {}) => makeFinish({ showStrip: true, finishFacts: staticFacts({ phase: 'saved', fileName: 'strip.pdf', fileSize: 2048 }), ...over });
-    const look = { kind: 'look', text: '1 thing to look at' };
 
     it('is absent until the finish hook shows it', () => {
       mount();
@@ -485,7 +520,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
 
       mount({
         exp: makeExp({ handoffBusy: true }), finish: saved(),
-        patch: (state) => ({ ...state, finish: { ...state.finish, handoffFailed: true } }),
+        patch: (state) => ({ ...state, handoffFailed: true }),
       });
       expect(handoff('Compress it').disabled).toBe(true);
       expect(root.querySelector('[data-redact-done-strip]')!.textContent).toContain(t.handoffFailed);
@@ -498,54 +533,27 @@ describe('RedactWorkspaceToolbar wiring', () => {
       expect(q('[data-redact-done-strip]')).toBeNull();
     });
 
-    it('a hold, or a saved copy with repeats to tell about, stays over a hung brush row (PDK-204)', () => {
+    it('a hold stays over a hung brush row (PDK-204)', () => {
       const held = makeFinish({ showStrip: true, finishFacts: staticFacts({ phase: 'held', fileName: 'strip.pdf' }) });
       mount({ coarse: true, finish: held, hold: <p>held copy</p> });
       click(toolButton('Blur'));
       expect(q('[data-redact-hold-strip]')!.textContent).toContain('held copy');
       expect(q('[data-brush-controls]')).toBeNull();
+    });
 
-      act(() => render(null, root));
-      mount({ coarse: true, finish: saved(), repeats: <p>also on page 1</p> });
+    it.each([{ unchecked: 'failed' }, { unchecked: 'updated' }, { cleaned: 'title' }] as const)('a saved message with %o stays over a hung brush row', (over) => {
+      mount({ coarse: true, finish: saved({ finishFacts: staticFacts({ phase: 'saved', ...over }) }) });
       click(toolButton('Blur'));
-      expect(q('[data-redact-done-strip]')!.textContent).toContain('also on page 1');
+      expect(q('[data-redact-done-strip]')).not.toBeNull();
       expect(q('[data-brush-controls]')).toBeNull();
     });
 
-    it('says what the check found and goes there (PDK-185)', () => {
-      const showCheck = vi.fn();
-      mount({ finish: saved({ result: look, showCheck }) });
-      expect(q('[data-redact-done-strip]')!.textContent).toContain('1 thing to look at');
-      click(Array.from(root.querySelectorAll('[data-redact-done-strip] button')).find((b) => b.textContent === 'Show me')!);
-      expect(showCheck).toHaveBeenCalledTimes(1);
-    });
-
-    it('is gone while the check it points at is on screen, with the status line still silent; a hold stays (PDK-185)', () => {
-      mount({ finish: saved({ result: look, checkInView: true }) });
-      expect(q('[data-redact-done-strip]')).toBeNull();
-      expect(statusText()).not.toContain('strip.pdf');
-      act(() => render(null, root));
-      mount({ finish: makeFinish({ showStrip: true, checkInView: true, finishFacts: staticFacts({ phase: 'held' }) }), hold: <p>held copy</p> });
-      expect(q('[data-redact-hold-strip]')!.textContent).toContain('held copy');
-    });
-
-    it('stays while the check is on screen when it tells of repeats: "Cover it too" is nowhere else (PDK-185)', () => {
-      mount({ finish: saved({ result: look, checkInView: true }), repeats: <p>also on page 1</p> });
-      expect(q('[data-redact-done-strip]')!.textContent).toContain('also on page 1');
-    });
-
-    it.each([['look', true], ['unchecked', true], ['clear', false]] as const)('a %s result stays over a hung brush row: %s (PDK-185)', (kind, stays) => {
-      mount({ coarse: true, finish: saved({ result: { kind, text: 'What the check says.' } }) });
+    it.each([false, true])('the question takes the strip place, in front of the hung brush row, saved strip open: %s (PDK-186)', (open) => {
+      mount({ coarse: true, finish: open ? saved() : makeFinish(), ask: <p data-ask>ask first</p> });
       click(toolButton('Blur'));
-      expect(q('[data-redact-done-strip]') !== null).toBe(stays);
-      expect(q('[data-brush-controls]') === null).toBe(stays);
-    });
-
-    it('gives the hung brush row its place back while the check is on screen and the message is not (PDK-185)', () => {
-      mount({ coarse: true, finish: saved({ result: look, checkInView: true }) });
-      click(toolButton('Blur'));
+      expect(q('[data-ask]')).not.toBeNull();
       expect(q('[data-redact-done-strip]')).toBeNull();
-      expect(q('[data-brush-controls]')).not.toBeNull();
+      expect(q('[data-brush-controls]')).toBeNull();
     });
 
     it('once the strip is closed the brush row is back', () => {

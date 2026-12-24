@@ -231,7 +231,12 @@ function withoutOverprints(glyphs: PageGlyph[]): PageGlyph[] {
   return kept;
 }
 
-function readingLines(glyphs: PageGlyph[], geometry: PageGeometry): ReadingLine[] {
+/** A page's glyphs are read once and never changed, so its lines are built once too. */
+const builtLines = new WeakMap<PageGlyph[], { geometry: PageGeometry; lines: ReadingLine[] }>();
+
+function readingLines(glyphs: PageGlyph[], geometry: PageGeometry): readonly ReadingLine[] {
+  const built = builtLines.get(glyphs);
+  if (built?.geometry === geometry) return built.lines;
   const lines: ReadingLine[] = [];
   for (const line of positionalLines(withoutOverprints(glyphs))) {
     const words = positionalWords(line);
@@ -240,6 +245,7 @@ function readingLines(glyphs: PageGlyph[], geometry: PageGeometry): ReadingLine[
     for (const word of words) for (const glyph of word) top = Math.min(top, glyphCore(geometry, glyph).y0);
     lines.push({ top, words });
   }
+  builtLines.set(glyphs, { geometry, lines });
   return lines;
 }
 
@@ -263,7 +269,7 @@ function lineTexts(words: PageGlyph[][]): string[] {
  * `geometry` is the page's, to tell which line is higher. Pure.
  */
 export function textInReadingOrder(glyphs: PageGlyph[], geometry: PageGeometry): string {
-  return readingLines(glyphs, geometry)
+  return [...readingLines(glyphs, geometry)]
     .sort((a, b) => a.top - b.top)
     .flatMap((line) => lineTexts(line.words))
     .join(' ');

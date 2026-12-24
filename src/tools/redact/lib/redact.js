@@ -110,6 +110,20 @@ function traceStroke(ctx, stroke, dx = 0, dy = 0) {
 }
 
 /**
+ * A box's outline: square, or with the round ends of a brush copy, the shape `border-radius` gives it on screen (redactionSurface.ts).
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ x: number, y: number, w: number, h: number }} box
+ * @param {import('#editor/model/editorModel.ts').RoundEnds} ends
+ */
+function traceBox(ctx, { x, y, w, h }, [left, right]) {
+  const [l, r, middle] = [left * w, right * w, y + h / 2];
+  ctx.beginPath();
+  ctx.ellipse(x + l, middle, l, h / 2, 0, Math.PI / 2, Math.PI * 1.5);
+  ctx.ellipse(x + w - r, middle, r, h / 2, 0, -Math.PI / 2, Math.PI / 2);
+  ctx.closePath();
+}
+
+/**
  * Builds a stroke's blur: the blurred source clipped to the stroke shape, in
  * a piece canvas the size of the stroke's bbox. The radius is the blur rule
  * applied to the brush diameter, as on screen.
@@ -195,6 +209,9 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours) {
       if (stroke) {
         ctx.strokeStyle = color;
         traceStroke(ctx, stroke);
+      } else if (instruction.element.roundEnds) {
+        traceBox(ctx, { x, y, w, h }, instruction.element.roundEnds);
+        ctx.fill();
       } else {
         ctx.fillRect(x, y, w, h);
       }
@@ -225,7 +242,13 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours) {
       }
       const radius = blurRadiusPx(instruction.element.strength, h, scale);
       const { canvas: blurred, sx, sy } = buildBoxBlur(source, x, y, w, h, radius);
+      ctx.save();
+      if (instruction.element.roundEnds) {
+        traceBox(ctx, { x, y, w, h }, instruction.element.roundEnds);
+        ctx.clip();
+      }
       ctx.drawImage(blurred, x - sx, y - sy, w, h, x, y, w, h);
+      ctx.restore();
       releaseCanvas(blurred);
     }
     releaseCanvas(source);
@@ -294,7 +317,9 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   for (let i = 0; i < pageCount; i++) {
     const pageElements = elements.filter((el) => el.pageIndex === i);
     if (pageElements.length > 0) {
-      covered.set(i, await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours)));
+      const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours));
+      options.trace?.encoded(picture.encodeMs);
+      covered.set(i, picture);
     }
     onProgress?.((i + 1) / pageCount);
     options.trace?.page(i + 1);
@@ -321,6 +346,7 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
  * @returns {Promise<{ blob: Blob }>}
  */
 export async function redactPdfAsPictures(file, elements, onProgress, { trace, onColours } = {}) {
+  trace?.phase('parse');
   const bytes = await toBytes(file);
   const pdfjs = await pdfjsWithinLimit(getPdfjs(), { purpose: 'redact_pictures', bytes: bytes.byteLength });
   trace?.phase('pdfjs_open');
@@ -337,6 +363,7 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace, o
     for (let i = 0; i < pageCount; i++) {
       const pageElements = elements.filter((el) => el.pageIndex === i);
       const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours));
+      trace?.encoded(page.encodeMs);
       await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
       onProgress?.((i + 1) / pageCount);
       trace?.page(i + 1);

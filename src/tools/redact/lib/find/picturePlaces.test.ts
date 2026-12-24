@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createPageGeometry } from '#editor/geometry/coords.ts';
-import type { SearchablePage } from './findMatches.ts';
-import { buildPageText } from './pageText.ts';
+import { glyphPage } from '../glyphPages.test-helper.ts';
 import { picturePlaces, readsPictures, type Picture } from './picturePlaces.ts';
 
-const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 } });
-const pages = [0, 1, 2].map((pageIndex): SearchablePage => ({ text: buildPageText(pageIndex, []), geometry, glyphs: [] }));
+const pages = [0, 1, 2].map((pageIndex) => glyphPage(pageIndex));
 
 const LOGO = { left: 10, top: 5, width: 20, height: 10 };
 const picture = (id: string, pageIndex: number, rect = LOGO, imageRef = '5 0 R'): Picture => ({ id, pageIndex, rect, imageRef });

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createPageGeometry } from '#editor/geometry/coords.ts';
-import { coveredMatchIds, findMatches, isCovered } from './findMatches.ts';
+import { findMatches, hiddenBy, uncoveredMatches } from './findMatches.ts';
 import { PRESET_FINDERS, termFinder } from './finders.ts';
 import { buildPageText } from './pageText.ts';
-import type { FindMatch } from './types.ts';
+import type { Finder } from './types.ts';
 
 const geometry = createPageGeometry({ cropBox: { x: 0, y: 0, width: 600, height: 800 }, rotation: 0, userUnit: 1 });
 const item = (str: string, x: number, y: number) => ({ str, transform: [12, 0, 0, 12, x, y], width: str.length * 6, height: 12 });
@@ -14,13 +14,25 @@ const pages = [
   { text: buildPageText(2, [item('JANE DOE', 100, 700)]), geometry },
 ];
 
+describe('the fold of a page', () => {
+  it('prepares a page once, whatever is searched for in it', () => {
+    const folds: unknown[] = [];
+    const finder: Finder = (_text, fold) => { folds.push(fold?.()); return []; };
+    findMatches(pages, finder);
+    findMatches(pages, finder);
+    expect(folds[0]).toBeDefined();
+    expect(folds.slice(pages.length)).toEqual(folds.slice(0, pages.length));
+    expect(folds[pages.length]).toBe(folds[0]);
+  });
+});
+
 describe('findMatches', () => {
   it('finds every match in page then reading order, with an id, the text and a box', () => {
     const matches = findMatches(pages, termFinder('jane doe'));
     expect(matches.map((match) => [match.id, match.text])).toEqual([
-      ['0:0', 'Jane Doe'],
-      ['0:9', 'Jane Doe'],
-      ['2:0', 'JANE DOE'],
+      ['0:0-8', 'Jane Doe'],
+      ['0:9-17', 'Jane Doe'],
+      ['2:0-8', 'JANE DOE'],
     ]);
     expect(matches.every((match) => match.boxes.length === 1)).toBe(true);
   });
@@ -43,24 +55,36 @@ describe('findMatches', () => {
   });
 });
 
-describe('isCovered', () => {
-  const match: FindMatch = { id: '0:0', pageIndex: 0, start: 0, end: 4, text: 'Jane', boxes: [{ left: 10, top: 10, width: 5, height: 2 }] };
+describe('hiddenBy and uncoveredMatches: whether the letters show, whoever asks', () => {
+  const [first] = findMatches(pages, termFinder('jane doe'));
+  const [box] = first!.boxes;
+  const over = (more: object = {}) => ({ pageIndex: 0, ...box!, ...more });
+  const isHidden = hiddenBy(pages);
 
-  it('is true when a box on the same page contains every match box', () => {
-    expect(isCovered(match, [{ pageIndex: 0, left: 9, top: 9, width: 8, height: 4 }])).toBe(true);
+  it('is hidden under one box over all of it on its page, and not under one that only overlaps', () => {
+    expect(isHidden(first!, [over()])).toBe(true);
+    expect(isHidden(first!, [over({ pageIndex: 1 })])).toBe(false);
+    expect(isHidden(first!, [over({ width: box!.width * 0.8 })])).toBe(false);
+    expect(isHidden(first!, [])).toBe(false);
   });
 
-  it('is false for a box on another page, or one that only overlaps', () => {
-    expect(isCovered(match, [{ pageIndex: 1, left: 9, top: 9, width: 8, height: 4 }])).toBe(false);
-    expect(isCovered(match, [{ pageIndex: 0, left: 12, top: 9, width: 8, height: 4 }])).toBe(false);
+  it('is hidden under a box just as tall as the letters, lower than the one a place is covered with', () => {
+    expect(isHidden(first!, [over({ top: box!.top + box!.height * 0.3, height: box!.height * 0.5 })])).toBe(true);
   });
-});
 
-describe('coveredMatchIds', () => {
-  it('names the matches whose letters a box hides', () => {
-    const [first] = findMatches(pages, termFinder('jane doe'), undefined, 'core');
-    const covers = first.boxes.map((part) => ({ ...part, pageIndex: first.pageIndex }));
-    expect([...coveredMatchIds(pages, termFinder('jane doe'), covers)]).toEqual(['0:0']);
-    expect(coveredMatchIds(pages, termFinder('jane doe'), []).size).toBe(0);
+  it('counts the straight part only of a copy with round ends, so one pushed aside no longer hides the word', () => {
+    const wide = { width: box!.width + 4, roundEnds: [2 / (box!.width + 4), 2 / (box!.width + 4)] as const };
+    expect(isHidden(first!, [over({ left: box!.left - 2, ...wide })])).toBe(true);
+    expect(isHidden(first!, [over({ left: box!.left, ...wide })])).toBe(false);
+    expect(isHidden(first!, [over({ left: box!.left, ...wide, roundEnds: undefined })])).toBe(true);
+  });
+
+  it('leaves the matches that still show, each with the box that would cover it', () => {
+    expect(uncoveredMatches(pages, termFinder('jane doe'), [over()]).map(({ id }) => id)).toEqual(['0:9-17', '2:0-8']);
+    expect(uncoveredMatches(pages, termFinder('jane doe'), [])[0]).toEqual(first);
+  });
+
+  it('is never hidden where the page was not read', () => {
+    expect(isHidden({ ...first!, id: '7:0-8', pageIndex: 7 }, [over({ pageIndex: 7 })])).toBe(false);
   });
 });

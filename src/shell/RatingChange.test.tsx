@@ -118,7 +118,7 @@ describe('changing your own vote on a later visit (PDK-143)', () => {
     expect(key).toMatch(/^[0-9a-f]{32}$/);
     expect(localStorage.getItem('pdkef:my-vote-tool')).toBe('merge');
     expect(localStorage.getItem('pdkef:my-words-kept')).toBe('1');
-    const sent = await events();
+    const sent = (await events()).filter((e) => e.name !== 'rating_asked'); // the vote and the words, not the ask
     expect(sent.map((e) => e.name)).toEqual(['tool_rating', 'tool_rating_comment']);
     expect(sent.map((e) => e.properties.key)).toEqual([key, key]);
   });
