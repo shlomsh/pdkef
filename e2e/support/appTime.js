@@ -5,6 +5,7 @@
 
 /**
  * Puts the page's timers under the test's control. Time still passes by itself. Call before `goto`.
+ * On such a page `performance.getEntriesByType` lists nothing; use a buffered `PerformanceObserver`.
  * @param {import('@playwright/test').Page} page
  */
 export async function ownAppTime(page) {

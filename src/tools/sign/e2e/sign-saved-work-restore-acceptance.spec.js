@@ -92,8 +92,11 @@ async function installRestoreTrace(page) {
     const followups = [];
     // Only what was painted: before the first paint a layout read can run ahead of the page's
     // stylesheets (a linked sheet, MEM-27), and nobody sees that frame.
+    // Observed, not read back: a page whose clock the test owns lists no paint entries.
+    let painted = false;
+    new PerformanceObserver(() => { painted = true; }).observe({ type: 'paint', buffered: true });
     const capture = () => {
-      if (!performance.getEntriesByType('paint').length) return;
+      if (!painted) return;
       const heading = document.querySelector('.tool-hero h1');
       const subtitle = document.querySelector('[data-hero-sub]');
       const shell = Boolean(document.querySelector('[data-tool-shell]'));
@@ -169,6 +172,8 @@ test('Sign restores a 77-page draft without visual or save churn at three widths
 
       // More than the 700ms debounce: a restore is not an edit, so neither the
       // pending nor saved chip may appear after the editor has settled.
+      // The trace below reads the section under the tool, which arrives after the editor.
+      await expect(restored.locator('[data-tool-followups]')).toBeVisible();
       await passAppTime(restored, 1_200);
       await expect(restored.getByText('Saving draft…', { exact: true })).toHaveCount(0);
       await expect(restored.getByText('Draft saved', { exact: true })).toHaveCount(0);
