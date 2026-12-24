@@ -42,6 +42,18 @@ function box(x0: number, x1: number, y0: number, y1: number): PercentBox {
 }
 
 describe('wordsUnderBoxes', () => {
+  // Asked box by box after Find's Cover all: rebuilt each time, the lines of a page froze it for seconds.
+  it('reads a page into lines once, however many times it is asked about', () => {
+    let reads = 0;
+    const counted = new Proxy(makeLine('aaa bbb ccc'), {
+      get: (target, key, receiver) => { if (typeof key === 'string' && /^\d+$/.test(key)) reads += 1; return Reflect.get(target, key, receiver); },
+    });
+    wordsUnderBoxes(counted, geometry, [box(18, 37, 390, 405)]);
+    const first = reads;
+    expect(wordsUnderBoxes(counted, geometry, [box(0, 15, 390, 405)])[0]).toEqual(['aaa']);
+    expect(reads).toBe(first);
+  });
+
   it('gives the box over the middle Latin word only that word', () => {
     const glyphs = makeLine('aaa bbb ccc');
     // Covers the three "b" cores (x 20..35) without reaching either neighbour's core.
