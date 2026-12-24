@@ -4,14 +4,22 @@
 // fast machine: on a slow one the page has not got that far, and the check passes without having looked.
 
 /**
- * Puts the page's timers under the test's control. Time still passes by itself. Call before `goto`.
+ * Puts the page's timers under the test's control. Time still passes by itself. Call before `goto`, and before
+ * adding a script that samples frames.
  * On such a page `performance.getEntriesByType` lists nothing, so use a buffered `PerformanceObserver`; and
  * `requestAnimationFrame` is a timer of the owned clock, so a sampler uses `window.__realFrame`.
  * @param {import('@playwright/test').Page} page
  */
 export async function ownAppTime(page) {
-  // Saved before the clock replaces it: the order of these two lines matters.
-  await page.addInitScript(() => { window.__realFrame = window.requestAnimationFrame.bind(window); });
+  // Saved before the clock replaces it. On the context, like the clock: a page's own scripts run after those, so
+  // on a second page they would find the replacement.
+  await page.context().addInitScript(() => {
+    const frame = window.requestAnimationFrame;
+    window.__realFrame ??= (callback) => {
+      if (!/\[native code\]/.test(Function.prototype.toString.call(frame))) throw new Error('__realFrame is the clock\'s, not the browser\'s');
+      return frame.call(window, callback);
+    };
+  });
   await page.clock.install();
 }
 

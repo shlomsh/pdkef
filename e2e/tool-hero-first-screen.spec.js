@@ -394,8 +394,8 @@ test.describe('hand-off arrival', () => {
 
   for (const tool of ['split', 'compress', 'compress-image']) test(`the home launcher to ${tool} lands loaded with one hero height and no layout shift`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 820 });
-    await page.addInitScript(SAMPLE_HERO);
     await ownAppTime(page);
+    await page.addInitScript(SAMPLE_HERO);
     await page.goto('/');
     await page.locator('[data-home-picker]').first().waitFor();
     const fits = page.locator(`.home-dock a[data-tool="${tool}"][data-fits]`);
@@ -445,8 +445,8 @@ test.describe('hand-off arrival', () => {
     await page.addInitScript(() => {
       try { sessionStorage.setItem('pdkef:handoff-pending:compress', '1'); } catch { /* private mode */ }
     });
-    await page.addInitScript(SAMPLE_HERO);
     await ownAppTime(page);
+    await page.addInitScript(SAMPLE_HERO);
     await page.goto('/compress/');
     await expect(page.locator(HYDRATED)).toBeVisible();
     await expect(page.locator('html')).not.toHaveAttribute('data-handoff-pending', /.*/);

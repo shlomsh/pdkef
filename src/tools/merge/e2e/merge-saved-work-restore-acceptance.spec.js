@@ -141,6 +141,7 @@ async function restoreAndExpectNoChurn(restored, restoreCase, saved) {
   // in the DOM (CSS picks one); between 768 and 1023px neither is shown, so only
   // its departure is asserted there.
   const pickedUp = restored.getByText('Picked up where you left off');
+  await expect(pickedUp).not.toHaveCount(0);
   await expect(pickedUp.filter({ visible: true })).toHaveCount(restoreCase.pickedUpCount);
   await expect(restored.locator('ul[class*="file-list"] > li[class*="file-row"]')).toHaveCount(3, { timeout: 15_000 });
   const restoredFirstCard = restored.locator('ul[class*="grid"] > li[data-key]').first();
@@ -156,9 +157,11 @@ async function restoreAndExpectNoChurn(restored, restoreCase, saved) {
   // restored model. Neither the normal debounce nor pagehide/visibility
   // flush may turn a restore into a new revision.
   await expect(restored.locator('[data-merge-workspace-ready]')).toBeAttached();
-  await expect.poll(() => restored.evaluate(() => [...document.querySelectorAll('ul[class*="grid"] > li[data-key]')]
-    .filter((card) => { const { top, bottom } = card.getBoundingClientRect(); return bottom > 0 && top < window.innerHeight; })
-    .every((card) => card.querySelector('[data-thumb-box] img[data-ready]'))), { message: 'pages on screen drawn', timeout: 15_000 }).toBe(true);
+  await expect.poll(() => restored.evaluate(() => {
+    const onScreen = [...document.querySelectorAll('ul[class*="grid"] > li[data-key]')]
+      .filter((card) => { const { top, bottom } = card.getBoundingClientRect(); return bottom > 0 && top < window.innerHeight; });
+    return onScreen.length > 0 && onScreen.every((card) => card.querySelector('[data-thumb-box] img[data-ready]'));
+  }), { message: 'pages on screen drawn', timeout: 15_000 }).toBe(true);
   // Past the 700ms debounce, in the page's own time.
   await passAppTime(restored, 1_500);
   await restored.evaluate(() => {

@@ -384,7 +384,7 @@ test.describe('the worker waits for a file on pages that show no tool (MEM-39, M
       // list still catches a page that asks for the files itself.
       context.on('request', (request) => requested.push(new URL(request.url()).pathname));
       // The page's own clock is driven from here: registration waits on load, hydration and an
-      // idle moment, 12 s at most (registrationReady.ts), so the clock runs past that.
+      // idle moment, 10 s after load at most (registrationReady.ts), so the clock runs past that.
       await ownAppTime(page);
       await page.goto(route);
       await passAppTime(page, 15_000);

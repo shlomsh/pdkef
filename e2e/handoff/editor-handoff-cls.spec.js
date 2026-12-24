@@ -48,8 +48,8 @@ test.describe('editor hand-off arrival', () => {
 
   test('Merge to Sign lands loaded with the marker seen first and no layout shift', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 820 });
-    await page.addInitScript(WATCH);
     await ownAppTime(page);
+    await page.addInitScript(WATCH);
     await page.goto('/merge/');
     await waitForIsland(page);
     await page.locator('input[type="file"]').setInputFiles([
@@ -63,8 +63,8 @@ test.describe('editor hand-off arrival', () => {
 
   test('the home launcher to Redact lands loaded with the marker seen first and no layout shift', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 820 });
-    await page.addInitScript(WATCH);
     await ownAppTime(page);
+    await page.addInitScript(WATCH);
     await page.goto('/');
     await page.locator('[data-home-picker]').first().waitFor();
     const fits = page.locator('.home-dock a[data-tool="redact"][data-fits]');

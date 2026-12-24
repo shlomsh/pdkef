@@ -133,7 +133,7 @@ test('a page wider than the screen is not taken, and the hint says so', async ({
     await expect(hint).toHaveAttribute('data-camera-hint', /.+/, { timeout: 20_000 });
     const live = await page.evaluate(() => performance.now());
     await expect.poll(() => page.evaluate((t) => performance.now() - t > 4_000
-      || [...document.querySelectorAll('dialog button')].some((button) => button.textContent.trim() === 'Take a photo'), live), { timeout: 10_000 }).toBe(true);
+      || document.querySelector('dialog')?.textContent.includes('Each page goes in as a photo on this phone'), live), { timeout: 10_000 }).toBe(true);
     await expect(viewfinder.getByRole('button', { name: /The last page taken/ })).toHaveCount(0);
     const hints = await page.evaluate(() => window.__hints);
     expect(hints.length, 'the camera said something').toBeGreaterThan(0);

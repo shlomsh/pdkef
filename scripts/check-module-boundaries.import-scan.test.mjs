@@ -16,7 +16,7 @@ const ts = createRequire(import.meta.url)('typescript');
 // a parser. That regex once stopped at a line break, so every
 // `import {\n ... \n} from '...'` was invisible to it (29 edges, found only by
 // diffing against Nx's AST-built graph during the ARCH-20 prep). This test is
-// that diff, kept: TypeScript's own parser walks the same files, and every
+// that diff, kept: TypeScript's own import scanner reads the same files, and every
 // relative specifier it finds must also come out of the regex. The regex is
 // allowed to find more (a `<script>` below an .astro frontmatter, a JSDoc
 // `import('...')` type), since an extra edge only ever makes the check stricter.
@@ -30,33 +30,20 @@ const SRC = path.join(ROOT, 'src');
 
 const isRelative = (s) => s.startsWith('.') || s.startsWith('/');
 
-function astSpecifiers(file, source) {
+function scannedSpecifiers(file, source) {
   let code = source;
   if (file.endsWith('.astro')) {
     // Only the frontmatter fence is TypeScript; the template is not parsed.
     const fence = source.match(/^---\r?\n([\s\S]*?)\r?\n---/);
     code = fence ? fence[1] : '';
   }
-  const kind = /\.[jt]sx$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const sourceFile = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, kind);
-  const out = new Set();
-  const visit = (node) => {
-    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
-      && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-      out.add(node.moduleSpecifier.text);
-    }
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
-      && node.arguments[0] && ts.isStringLiteralLike(node.arguments[0])) {
-      out.add(node.arguments[0].text);
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-  return out;
+  // Not a full parse: the scanner finds the same relative imports (compared over all of src/) in a quarter
+  // of the time, and a full parse ran past the 5 s limit on a busy machine.
+  return new Set(ts.preProcessFile(code, true, true).importedFiles.map((imported) => imported.fileName));
 }
 
 describe('module boundary import scan', () => {
-  it('reads every statement shape the AST does', () => {
+  it('reads every statement shape', () => {
     const cases = [
       ["import { a } from './x.js';", './x.js'],
       ["import {\n  a, b,\n  c,\n} from './multi.js';", './multi.js'],
@@ -84,19 +71,19 @@ describe('module boundary import scan', () => {
 
   it('finds every relative specifier TypeScript finds, in every source file', () => {
     const missed = [];
-    let astCount = 0;
+    let scannedCount = 0;
     for (const file of collectSourceFiles(SRC)) {
       const source = fs.readFileSync(file, 'utf8');
       const fromRegex = new Set(importSpecifiers(source));
-      for (const specifier of astSpecifiers(file, source)) {
+      for (const specifier of scannedSpecifiers(file, source)) {
         if (!isRelative(specifier)) continue;
-        astCount += 1;
+        scannedCount += 1;
         if (!fromRegex.has(specifier)) missed.push(`${path.relative(ROOT, file)}: ${specifier}`);
       }
     }
     expect(missed).toEqual([]);
-    // A parse that silently returned nothing would pass the assertion above
+    // A scan that silently returned nothing would pass the assertion above
     // for free; the graph has several hundred relative edges today.
-    expect(astCount).toBeGreaterThan(500);
+    expect(scannedCount).toBeGreaterThan(500);
   });
 });
