@@ -10,8 +10,8 @@ name: Update cost
 # A reading over the 500 KB target fails this run: a CSS Module edit changes only its own sheet
 # (MEM-26) and tool pages link their shared CSS instead of inlining it (MEM-27), so an ordinary
 # style deploy reads about 35 KB.
-# ARCH-136: this used to be a job of the CI nightly, where a real page-weight overrun turned the
-# test nightly red (six of its last eight red runs). It is its own workflow now, so a budget
+# ARCH-136: this used to be a job of CI's full regression, where a real page-weight overrun turned the
+# full regression red (six of its last eight red runs). It is its own workflow now, so a budget
 # overrun is no longer mistaken for a test failure.
 on:
   schedule:
@@ -20,7 +20,7 @@ on:
 
 
 jobs:
-  # Schedule-only skip, like CI's `nightly_unchanged`: a manual run is an explicit ask. Fails open
+  # Schedule-only skip, like CI's `regression_unchanged`: a manual run is an explicit ask. Fails open
   # (unchanged=false) on the first run or any API error.
   unchanged:
     runs-on: ubuntu-latest

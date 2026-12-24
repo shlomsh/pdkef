@@ -147,7 +147,7 @@ export default defineConfig({
   // that failed under load (home/handoff) had a real setup race, fixed there.
   // CI's product chromium and webkit jobs pass --workers=3 (PDK-133); the guard jobs keep 2.
   workers: process.env.CI ? 2 : 4,
-  // ARCH-85: the JSON report is what the nightly flake aggregation reads; its own folder, because the html reporter owns playwright-report/.
+  // ARCH-85: the JSON report is what the full-regression flake aggregation reads; its own folder, because the html reporter owns playwright-report/.
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never' }], ['json', { outputFile: process.env.PLAYWRIGHT_JSON_OUTPUT_NAME || 'playwright-json/results.json' }]]
     : 'list',

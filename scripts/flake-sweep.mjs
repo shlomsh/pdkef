@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Lists the tests CI failed without a reason in the code, from every failed or re-run ci.yml run of the last
-// N days: unit, browser and Playwright. The nightly flake-report.mjs reads only Playwright's JSON, so it never
+// N days: unit, browser and Playwright. The full-regression flake-report.mjs reads only Playwright's JSON, so it never
 // sees a unit test. Reads GitHub through `gh api` and changes nothing.
 //
 //   node scripts/flake-sweep.mjs [--days 8] [--repo shlomsh/pdkef] [--logs <dir to keep the raw logs in>]

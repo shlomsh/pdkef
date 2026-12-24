@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // ARCH-30, QUAL-24: the iteration check. It runs only what the diff reaches
-// and never widens to the whole unit suite; CI and the nightly flake pass
+// and never widens to the whole unit suite; CI and the full-regression flake pass
 // carry the wide runs.
 //
 //   guards         the cheap source guards, always, four at a time through scripts/run-guards.mjs,
