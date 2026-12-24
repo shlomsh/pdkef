@@ -1,16 +1,14 @@
 /*
- * pdf-lib ships features no tool here calls, and every tool that writes a PDF downloaded them: the metrics of 13
- * standard fonts (stored already compressed, so brotli cannot shrink them again), an HTML parser and a colour
- * library for drawing SVG, and two copies of the HTML entity tables. The client build replaces each with the stub
- * below: half of pdf-lib.js (211 to 103 KB brotli). Client build only; dev and the unit tests keep the real modules.
+ * pdf-lib ships features no tool here calls, and every tool that writes a PDF downloaded them: an HTML parser and a
+ * colour library for drawing SVG, and two copies of the HTML entity tables. The client build replaces each with the
+ * stub below. Client build only; dev and the unit tests keep the real modules.
  *
- * What stays: Helvetica, the one standard font used (page numbers, and pdf-lib's own form fields), and `encode`,
- * which has a real implementation. pdfLibTrim.test.mjs fails if src/ starts calling a feature removed here:
- * delete its stub then. The build fails if a pdf-lib upgrade moves a module, so no stub goes quietly unused.
+ * What stays: `encode`, which has a real implementation, and the metrics of the standard fonts. Those are needed for
+ * any PDF that uses one of them without listing its widths (pdfFonts.js), which no search of src/ for a font's name
+ * can tell. pdfLibTrim.test.mjs fails if src/ starts calling a feature removed here: delete its stub then. The build
+ * fails if a pdf-lib upgrade moves a module, so no stub goes quietly unused.
  */
 const FROM_PDF_LIB = /[\\/]node_modules[\\/]@cantoo[\\/]pdf-lib[\\/]/;
-const UNUSED_FONT = /[\\/]standard-fonts[\\/](?!(?:Helvetica|all-encodings)\.)[\w-]+\.compressed\.json$/;
-const FONT_FILES = 13;
 const removed = (what) => `throw new Error('${what} is left out of this build (scripts/pdfLibTrim.mjs)');`;
 
 export const STUBS = {
@@ -33,17 +31,13 @@ export function pdfLibTrim() {
     applyToEnvironment: (environment) => environment.name === 'client',
     resolveId: (source, importer) => (Object.hasOwn(STUBS, source) && FROM_PDF_LIB.test(importer ?? '') ? PREFIX + source : null),
     load(id) {
-      if (id.startsWith(PREFIX)) {
-        const name = id.slice(PREFIX.length);
-        used.add(name);
-        return STUBS[name];
-      }
-      if (!FROM_PDF_LIB.test(id) || !UNUSED_FONT.test(id)) return null;
-      used.add(id);
-      return '""';
+      if (!id.startsWith(PREFIX)) return null;
+      const name = id.slice(PREFIX.length);
+      used.add(name);
+      return STUBS[name];
     },
     generateBundle() {
-      const expected = Object.keys(STUBS).length + FONT_FILES;
+      const expected = Object.keys(STUBS).length;
       if (used.size !== expected) this.error(`pdfLibTrim replaced ${used.size} of ${expected} pdf-lib modules: an upgrade moved some. Update scripts/pdfLibTrim.mjs.`);
     },
   };

@@ -52,6 +52,10 @@ inside the same `act`, because the stale result reaches the component a few prom
 such a rewrite by deleting the product guard: the test must fail. Example: DEBT-18 in
 `src/tools/split/PdfSplitTool.load.test.tsx`. A product timer gets fake timers scoped to that one test.
 
+When two things can arrive in either order (two tabs, a tab and its worker, a store write and a message), force each
+order, late ones included, before touching a timeout: hold a response (`twoBuildServer.js` `hold`) or the store
+(`holdDraftStore`), and assert the order really happened. PDK-58's first fix passed 400 repeats and still missed one order.
+
 Keep the browser layer small (test pyramid): a browser test is only for what Node and jsdom cannot show, on a narrow
 subject, never a tool's whole island suite. Rule and evidence: `docs/landmines/no-test-doubles.md`. `check:fast` never
 runs one; `check:push` runs those the diff reaches and CI runs them all.

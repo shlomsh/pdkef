@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// QUAL-57: says when the nightly run has become slower. Only nightlies are compared, because they run the
+// QUAL-57: says when the full regression has become slower. Only full regressions are compared, because they run the
 // full suite; a push run narrows to its diff. Each job's seconds and the run's wall time are read from the
 // GitHub API for this run and the earlier full scheduled runs on main, and the median of the newest 3 is
 // held against the median of up to 10 before them. Reporting only: a slower row is a warning, never a failure.
@@ -88,7 +88,7 @@ function changeText({ baseline, change, slower }) {
 
 function render(rows, count) {
   const lines = [
-    `## CI timings over ${count} full nightly runs`,
+    `## CI timings over ${count} full regression runs`,
     '',
     `Recent is the median of the newest ${RECENT}, baseline the median of up to ${MAX_RUNS - RECENT} before them.`,
     '',

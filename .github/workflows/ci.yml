@@ -1,19 +1,22 @@
 name: CI
+# An empty run-name keeps GitHub's own (the commit message).
+run-name: ${{ (github.event_name == 'schedule' || inputs.full_regression) && 'Full regression' || '' }}
 
 on:
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
-  # The font guards are path-gated below; the nightly run is the backstop that
+  # The font guards are path-gated below; the full regression is the backstop that
   # catches a runner image or browser change none of our own commits made. It
-  # skips itself (via `scope`'s `nightly_unchanged` output) when nothing has
+  # skips itself (via `scope`'s `regression_unchanged` output) when nothing has
   # landed since its own last completed run - a quiet repo has nothing new for
-  # it to catch, and the previous night's run already vouched for that commit.
-  # ARCH-136: the nightly runs everything once; the page-weight reading has its own workflow.
-  # A manual run with the `nightly` input set takes this same path on demand.
+  # it to catch, and the previous run already vouched for that commit.
+  # ARCH-136: the full regression runs everything once; the page-weight reading has its own workflow.
+  # A manual run with the `full_regression` input set takes this same path on demand.
+  # Every 12 hours, 03:17 and 15:17 UTC.
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3,15 * * *"
   # The exported-PDF render guard's baseline is platform-bound and must be
   # captured on this runner, never on a developer's machine - see
   # BASELINE_PLATFORM in e2e/sign/fixtures/exportRenderHarness.js. Running the
@@ -26,8 +29,8 @@ on:
         description: "Recapture the exported-PDF render baseline on this runner and print it"
         type: boolean
         default: false
-      nightly:
-        description: "Run the nightly path: scope, every spec, flake report"
+      full_regression:
+        description: "Run the full regression: scope, every spec, flake report"
         type: boolean
         default: false
 
@@ -52,7 +55,7 @@ on:
 # QUAL-26: a newer push to the same pull request cancels its older run. PDK-133: a newer push
 # to main cancels the running push run too, since a run is 23+ jobs and two at once queue on the
 # 20-job limit. The cancelled commit's change is still tested: the next push diffs from the last
-# *green* ancestor (scripts/ci-base.mjs), which covers both commits. The nightly and a manual
+# *green* ancestor (scripts/ci-base.mjs), which covers both commits. The full regression and a manual
 # dispatch get a group of their own run id, which nothing else ever joins, so they run to the end.
 # A `cancel-in-progress` expression on the event name queued the newer PR run
 # but left the running one going (PR #41), hence the literal `true`. No job or step
@@ -67,13 +70,13 @@ env:
   VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
 
 jobs:
-  # timeout-minutes: about three times the slowest successful run seen (nightlies included), rounded up to 5, never under 10.
+  # timeout-minutes: about three times the slowest successful run seen (full regressions included), rounded up to 5, never under 10.
   # Everything that needs no build: source guards (the unit suite is `units`, ARCH-86).
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
+    if: ${{ !cancelled() && needs.scope.outputs.regression_unchanged != 'true' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
 
     steps:
     - uses: actions/checkout@v5
@@ -269,7 +272,7 @@ jobs:
     # ARCH-136: `unit_shards` is [1,2,3,4] whenever a unit test is reached and [] when none is; the shards
     # stay when narrowed to `vitest related` seeds, because a seed set can still reach most of the suite
     # (a replay of 30 pushes found three that did). An empty output (scope failed) runs everything.
-    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.scope.outputs.unit_shards != '[]' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
+    if: ${{ !cancelled() && needs.scope.outputs.regression_unchanged != 'true' && needs.scope.outputs.unit_shards != '[]' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
     strategy:
       fail-fast: false
       matrix:
@@ -368,7 +371,7 @@ jobs:
     timeout-minutes: 20
     needs: [scope, playwright-version]
     # ARCH-136: sized by scope like `units`.
-    if: ${{ !cancelled() && needs.playwright-version.result == 'success' && needs.scope.outputs.nightly_unchanged != 'true' && needs.scope.outputs.unit_browser_shards != '[]' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
+    if: ${{ !cancelled() && needs.playwright-version.result == 'success' && needs.scope.outputs.regression_unchanged != 'true' && needs.scope.outputs.unit_browser_shards != '[]' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
     strategy:
       fail-fast: false
       matrix:
@@ -588,7 +591,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: scope
-    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
+    if: ${{ !cancelled() && needs.scope.outputs.regression_unchanged != 'true' && (needs.scope.result != 'success' || needs.scope.outputs.docs_only != 'true') }}
 
     steps:
     - uses: actions/checkout@v5
@@ -619,7 +622,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [scope, plan, site-build]
-    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.site-build.result == 'success' }}
+    if: ${{ !cancelled() && needs.scope.outputs.regression_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.site-build.result == 'success' }}
 
     steps:
     - uses: actions/checkout@v5
@@ -701,7 +704,7 @@ jobs:
       actions: read
       contents: read
     needs: [scope, plan, playwright-version]
-    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success' }}
+    if: ${{ !cancelled() && needs.scope.outputs.regression_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -753,7 +756,7 @@ jobs:
     # (`e2e-webkit`) instead of being sharded here alongside chromium.
     # $E2E_PATHS is empty (no filter, the full suite) only when affected-scope.mjs
     # saw everything=true; the job is skipped when product_e2e=false.
-    # ARCH-136: the nightly no longer runs every spec twice (the repeat flag caught three flaky specs in
+    # ARCH-136: the full regression no longer runs every spec twice (the repeat flag caught three flaky specs in
     # 2026-10 and nothing since).
     # PDK-133: 3 workers, not the config's CI default of 2. The 4-vCPU runner's workers were busy the whole
     # step on 2; on 3 each test ran 12-20% slower but the slowest shard's tests went 125 s -> 112 s.
@@ -778,7 +781,7 @@ jobs:
           test-results/
         if-no-files-found: ignore
 
-    # ARCH-85: the JSON report of every run, kept for the nightly flake aggregation.
+    # ARCH-85: the JSON report of every run, kept for the full-regression flake aggregation.
     - name: Upload Playwright JSON report
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v5
@@ -801,7 +804,7 @@ jobs:
       actions: read
       contents: read
     needs: [scope, plan, playwright-version]
-    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success' }}
+    if: ${{ !cancelled() && needs.scope.outputs.regression_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success' }}
     # QUAL-29 (2026-10-26): Playwright's own image, with chromium, webkit and every system library they
     # need already in it. `install-deps` used to fetch about 119 MB of WebKit libraries from the Azure
     # Ubuntu mirror on every run, usually in 30s but in 35-55 min on 6 runs that day (48 kB/s, run
@@ -866,7 +869,7 @@ jobs:
           test-results/
         if-no-files-found: ignore
 
-    # ARCH-85: the JSON report of every run, kept for the nightly flake aggregation.
+    # ARCH-85: the JSON report of every run, kept for the full-regression flake aggregation.
     - name: Upload Playwright JSON report
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v5
@@ -890,7 +893,7 @@ jobs:
       actions: read
       contents: read
     needs: [scope, plan, playwright-version]
-    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success' }}
+    if: ${{ !cancelled() && needs.scope.outputs.regression_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.product_e2e != 'false' && needs.playwright-version.result == 'success' }}
     # QUAL-29 (2026-10-26): Playwright's own image, with chromium, webkit and every system library they
     # need already in it. `install-deps` used to fetch about 119 MB of WebKit libraries from the Azure
     # Ubuntu mirror on every run, usually in 30s but in 35-55 min on 6 runs that day (48 kB/s, run
@@ -958,7 +961,7 @@ jobs:
           test-results/
         if-no-files-found: ignore
 
-    # ARCH-85: the JSON report of every run, kept for the nightly flake aggregation.
+    # ARCH-85: the JSON report of every run, kept for the full-regression flake aggregation.
     - name: Upload Playwright JSON report
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@v5
@@ -977,7 +980,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: scope
-    if: needs.scope.result == 'success' && needs.scope.outputs.nightly_unchanged != 'true'
+    if: needs.scope.result == 'success' && needs.scope.outputs.regression_unchanged != 'true'
     continue-on-error: true
     steps:
     - uses: actions/checkout@v5
@@ -1010,13 +1013,13 @@ jobs:
         node scripts/scope-summary.mjs --base "$BASE"
 
   # ARCH-85: per-spec flake rates over the last N main runs, from the JSON
-  # reports the Playwright jobs upload. Nightly only. Reporting only: it
+  # reports the Playwright jobs upload. Full regression only. Reporting only: it
   # never fails the run, and nothing needs it.
   flake-report:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [scope, e2e, e2e-webkit, e2e-perf]
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full_regression)) }}
     continue-on-error: true
     permissions:
       actions: read
@@ -1045,12 +1048,12 @@ jobs:
       run: node scripts/flake-report.mjs --dir flake-reports --runs "$RUNS" --threshold 0.02
 
   # ARCH-123: how often the last 50 pushes to main narrowed, replayed against today's project graph.
-  # Nightly only. Reporting only: it never fails the run, and nothing needs it.
+  # Full regression only. Reporting only: it never fails the run, and nothing needs it.
   narrowing-share:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: scope
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full_regression)) }}
     continue-on-error: true
     permissions:
       actions: read
@@ -1084,14 +1087,14 @@ jobs:
         GH_TOKEN: ${{ github.token }}
       run: node scripts/narrowing-share.mjs --limit 50
 
-  # QUAL-57: says when the nightly run has become slower, per job and for the whole run, against the
-  # earlier full nightlies. Nightly only, since a push run narrows. Reporting only: it warns and never
+  # QUAL-57: says when the full regression has become slower, per job and for the whole run, against the
+  # earlier full regressions. Full regression only, since a push run narrows. Reporting only: it warns and never
   # fails the run, and nothing needs it.
   timing-report:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [scope, checks, units, units-browser, browser-test-count, plan, site-build, typecheck, build, e2e, e2e-webkit, e2e-perf, scope-summary, font-guards, export-guards]
-    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly)) }}
+    if: ${{ !cancelled() && needs.scope.outputs.regression_unchanged != 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full_regression)) }}
     continue-on-error: true
     permissions:
       actions: read
@@ -1104,7 +1107,7 @@ jobs:
       with:
         node-version: '22.x'
 
-    - name: Compare this run's timings with the earlier nightlies
+    - name: Compare this run's timings with the earlier full regressions
       env:
         GITHUB_TOKEN: ${{ github.token }}
       run: node scripts/ci-timings.mjs
@@ -1140,12 +1143,12 @@ jobs:
   # docs-only and every other job runs.
   #
   # Also runs on `schedule` (not just `push`/`pull_request`) so its own
-  # `nightly_unchanged` output can gate the nightly cron: `docs_only` resolves
+  # `regression_unchanged` output can gate the full-regression cron: `docs_only` resolves
   # to false there (no `before` sha to diff against), which is harmless - it
-  # only widens, and `nightly_unchanged` is the output that actually narrows a
+  # only widens, and `regression_unchanged` is the output that actually narrows a
   # scheduled run. A plain `workflow_dispatch` (the manual baseline recapture)
   # still skips `scope` entirely and fails open through
-  # `needs.scope.result != 'success'`; a dispatch with `nightly: true` runs it
+  # `needs.scope.result != 'success'`; a dispatch with `full_regression: true` runs it
   # like the scheduled path.
   #
   # This job stays dependency-free (no `npm ci`) on purpose - see the
@@ -1155,11 +1158,11 @@ jobs:
   scope:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.nightly))
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full_regression))
     outputs:
       docs_only: ${{ steps.classify.outputs.docs_only }}
       base: ${{ steps.classify.outputs.base }}
-      nightly_unchanged: ${{ steps.nightly.outputs.unchanged }}
+      regression_unchanged: ${{ steps.regression.outputs.unchanged }}
       unit_shards: ${{ steps.units.outputs.unit_shards }}
       unit_browser_shards: ${{ steps.units.outputs.unit_browser_shards }}
       unit_seeds: ${{ steps.units.outputs.unit_seeds }}
@@ -1179,17 +1182,17 @@ jobs:
         node-version: '22.x'
         check-latest: true
 
-    # The nightly cron is a backstop for a runner-image or browser change none
+    # The full-regression cron is a backstop for a runner-image or browser change none
     # of our own commits made (see the workflow header); on a quiet repo there
     # is nothing new for it to catch. Compares HEAD against the most recent
     # *successful* scheduled run's commit (ARCH-136: a red night at the same sha runs again), not the last push - a push already
-    # ran the full matrix itself, so what the nightly needs to know is whether
+    # ran the full matrix itself, so what the full regression needs to know is whether
     # anything has landed since it last ran. Fails open (unchanged=false) on
     # the first-ever scheduled run or any API error, same policy as
     # `docs_only` below: an unresolvable comparison never hides a real run.
-    - name: Check for commits since the last nightly run
-      id: nightly
-      # Schedule-only on purpose: a manual nightly is an explicit ask and never skips itself.
+    - name: Check for commits since the last full regression
+      id: regression
+      # Schedule-only on purpose: a manual full regression is an explicit ask and never skips itself.
       if: github.event_name == 'schedule'
       env:
         GH_TOKEN: ${{ github.token }}
@@ -1205,7 +1208,7 @@ jobs:
     # ARCH-136: a push diffs from the newest green run of this workflow whose commit is an ancestor
     # of HEAD, not the push event's "before" sha, so a red push followed by a docs push still tests the red
     # push's change. An empty line (no green ancestor, an API error) is an empty base: the full suite.
-    # A pull request keeps its base sha; the schedule keeps no base at all, so the nightly stays full.
+    # A pull request keeps its base sha; the schedule keeps no base at all, so the full regression stays full.
     - name: Resolve the last green base (push)
       id: base
       if: github.event_name == 'push'
@@ -1248,7 +1251,7 @@ jobs:
   # The 25 font screening guards (the `fonts` Playwright project): shaping guards per script, font
   # parity, Hebrew composition. Gated on plan's `fonts` verdict, which is the file-glob rule
   # `matchesFontsGlob` in scripts/affected-scope.mjs (ARCH-23; see docs/nx-affected-ci.md), and fail-open:
-  # `!= 'false'`. The nightly, a nightly dispatch and a plain manual dispatch make fonts=true. Matrixed
+  # `!= 'false'`. The full regression, a full-regression dispatch and a plain manual dispatch make fonts=true. Matrixed
   # into two shards balanced by measured time (QUAL-06: `fonts-shard-1`/`fonts-shard-2` in
   # playwright.config.js). These run on the plain runner, never the Playwright container: their pixel
   # thresholds were measured against the runner's own fonts. The export guards are the job below.
@@ -1256,7 +1259,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [scope, plan, site-build]
-    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.fonts != 'false' && needs.site-build.result == 'success' }}
+    if: ${{ !cancelled() && needs.scope.outputs.regression_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.fonts != 'false' && needs.site-build.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
@@ -1390,7 +1393,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [scope, plan, site-build]
-    if: ${{ !cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.export_guards != 'false' && needs.site-build.result == 'success' }}
+    if: ${{ !cancelled() && needs.scope.outputs.regression_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.export_guards != 'false' && needs.site-build.result == 'success' }}
 
     steps:
     - uses: actions/checkout@v5
@@ -1524,7 +1527,7 @@ jobs:
   # PDK-184: production waits for this one job. A Vercel Deployment Check on the project matches it by
   # name, so renaming it needs the same rename there. It runs whatever happened above it and passes only
   # when every gating job passed or was skipped on purpose; a failed or cancelled one fails it.
-  # Only a push reports as `ci-green`: a nightly skipped as unchanged would otherwise pass on a commit
+  # Only a push reports as `ci-green`: a full regression skipped as unchanged would otherwise pass on a commit
   # whose push run failed, and release it.
   ci-green:
     name: ${{ github.event_name == 'push' && 'ci-green' || 'ci-green (not a push)' }}

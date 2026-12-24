@@ -55,8 +55,8 @@ across the 4 node/jsdom shards and the 2 browser shards run whole (none skips bo
 units narrowed as above, `typecheck` as its own job, and e2e, fonts and export guards narrowed by scope. `plan` (beside
 `scope`) sizes the chromium e2e matrix, one to six shards (`site-build`, also from time zero, builds `dist`; the e2e jobs poll for it with `scripts/ci-wait-for-artifact.mjs`, ARCH-138), and `scripts/e2e-shard-plan.mjs` splits the specs by
 recorded time (`scripts/e2e-spec-seconds.json`; refresh with `node scripts/e2e-shard-plan.mjs --record <dir>`).
-Nightly = every spec once, the backstop for whatever a narrowed push skipped; it re-runs when the last
-*successful* nightly was at another sha. A push diffs from the last green `ci.yml` run on `main` that is an
+Full regression (`ci.yml`, every 12 hours) = every spec once, the backstop for whatever a narrowed push skipped; it re-runs when the last
+*successful* one was at another sha. A push diffs from the last green `ci.yml` run on `main` that is an
 ancestor of HEAD (`scripts/ci-base.mjs`; none means the full suite; PRs use their base; the schedule has none).
 
 Renames are a special case: `changedFilesWithStatus()` (in `change-scope.mjs`, used only by
@@ -164,7 +164,7 @@ worktree's process (or one whose directory it cannot read) holds it.
 
 `ci-green` is `ci.yml`'s last job: it passes only when every gating job passed or was skipped on purpose.
 A Vercel Deployment Check holds the production domains until it passes, matched by the job's name.
-Only a push reports as `ci-green`: a nightly skipped as unchanged would pass on a commit whose push run failed.
+Only a push reports as `ci-green`: a full regression skipped as unchanged would pass on a commit whose push run failed.
 A commit whose CI a newer push cancelled never goes live; the newer one does, docs-only too: Vercel skips a build only
 when all is docs since the commit it is serving (`scripts/live-commit.mjs`).
 A flaky failure is released by re-running the failed jobs, but only on the newest commit: a re-run cancels a newer run.
@@ -174,7 +174,7 @@ The emergency way out is Force Promote on the deployment's page in Vercel.
 
 `npm run flakes` (`scripts/flake-sweep.mjs`, about 30 s, needs `gh`) lists every test CI failed in the last 8 days,
 unit, browser and Playwright, as `flake` (the same commit passed), `suspect` (went away with nothing near it changed)
-or `change`. The nightly flake report reads only Playwright's JSON. A scheduled task runs it weekly. For each flake:
+or `change`. The full-regression flake report reads only Playwright's JSON. A scheduled task runs it weekly. For each flake:
 force the bad order (CPU throttling, a held read or response) until the test fails every time, then fix what that shows,
 in the product when a person on a slow device would see it too. Never a retry, a longer timeout or a looser bound; with
 no proven cause, make the next failure say more and leave the ticket open.

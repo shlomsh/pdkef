@@ -68,7 +68,7 @@ Text pipeline map, verified from code: [docs/wysiwyg-text-architecture.md](../..
   rebalances the list. A new guard needs a name the globs match, and a new input a guard reads from
   outside today's list goes into `matchesFontsGlob` in `scripts/affected-scope.mjs` **and** this file's
   own `paths:` frontmatter (two separate lists, kept separate on purpose - see ARCH-23's ticket for
-  why). `npm run test:e2e:fonts` runs the 25 guards unconditionally after a build; a nightly schedule
+  why). `npm run test:e2e:fonts` runs the 25 guards unconditionally after a build; a 12-hour schedule
   and every manual dispatch still run them regardless of the glob.
 
 - **The export render guard and language acceptance are their own `export-guards` project**

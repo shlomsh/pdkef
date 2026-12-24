@@ -18,7 +18,7 @@ const job = (name, secs, conclusion = 'success') => ({
   completed_at: at(secs),
 });
 
-// A full nightly: `checks` and one e2e shard. Every run starts at START.
+// A full regression: `checks` and one e2e shard. Every run starts at START.
 const night = (id, { checks = 100, e2e = 100, extra = [], conclusion = 'success', branch = 'main', attempt = 1 } = {}) => ({
   run: { id, conclusion, run_started_at: at(0), head_branch: branch, run_attempt: attempt },
   jobs: [job('checks', checks), job('e2e (1)', e2e), ...extra],
@@ -82,7 +82,7 @@ describe('ci-timings', () => {
     const seconds = [900, 130, 130, 10, 100, 100, 100, 100, 200, 200, 200, 200, 200, 999, 999];
     const r = await report(seconds.map((checks, i) => night(100 - i, { checks })));
     expect(r.row('checks')).toBe('| checks | 150 s | 130 s | -20 s (-13%) |');
-    expect(r.text).toContain('13 full nightly runs');
+    expect(r.text).toContain('13 full regression runs');
   });
 
   it('counts the run in progress first, up to the latest measured job, without the report jobs', async () => {
@@ -99,7 +99,7 @@ describe('ci-timings', () => {
   it('leaves out a night skipped as unchanged without using up a slot', async () => {
     const skipped = (id) => ({ run: night(id).run, jobs: [job('scope', 5000), job('e2e', 0, 'skipped')] });
     const r = await report([skipped(202), skipped(201), ...history(150, 12)]);
-    expect(r.text).toContain('13 full nightly runs');
+    expect(r.text).toContain('13 full regression runs');
     expect(r.row('scope')).toBeUndefined();
     expect(r.row('checks')).toContain('slower');
   });

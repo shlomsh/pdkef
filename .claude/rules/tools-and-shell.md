@@ -51,7 +51,7 @@ redact and home pages, one FAQ entry each, mirrored into `<SeoSchema>`.
 
 **A person can remove a file (MEM-30).** `draftRemoval.ts` deletes the entry, row, pointers and every
 hand-off; `draftRemovalWatch.ts` refuses further saves of it and reloads any tab that has it open, for every tool at
-once, as the store sees each load and save. New per-file storage must be removed there, and
+once, taking back its own late write. New per-file storage must be removed there, and
 `e2e/home/recent-tile-remove.spec.js` fails if browser storage still names the file.
 
 ## Other tools and `src/lib/`

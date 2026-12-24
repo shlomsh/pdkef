@@ -65,7 +65,7 @@ describe('aggregate and renderFlakeSummary', () => {
   });
 });
 
-describe('the nightly counts its own run (QUAL-53)', () => {
+describe('the full regression counts its own run (QUAL-53)', () => {
   const yml = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
   const job = yml.slice(yml.indexOf('\n  flake-report:'), yml.indexOf('\n  narrowing-share:'));
 

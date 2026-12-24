@@ -23,51 +23,51 @@ describe('ci.yml checks job', () => {
   });
 });
 
-describe('ci.yml nightly dispatch', () => {
-  // The one schedule-only gate on purpose: the step with `id: nightly` must never
-  // skip a manual nightly as "unchanged".
-  function nightlyStepIfLine() {
-    const idAt = lines.findIndex((l) => /^\s*id: nightly\s*$/.test(l));
+describe('ci.yml full-regression dispatch', () => {
+  // The one schedule-only gate on purpose: the step with `id: regression` must never
+  // skip a manual full regression as "unchanged".
+  function regressionStepIfLine() {
+    const idAt = lines.findIndex((l) => /^\s*id: regression\s*$/.test(l));
     expect(idAt).toBeGreaterThan(-1);
     for (let i = idAt + 1; i < lines.length; i++) {
       if (/^\s*if:/.test(lines[i])) return i;
       if (/^\s*- name:/.test(lines[i])) break;
     }
-    throw new Error('no if: in the nightly step');
+    throw new Error('no if: in the regression step');
   }
 
-  it('workflow_dispatch has a boolean nightly input defaulting to false', () => {
-    const at = lines.findIndex((l) => /^\s*nightly:\s*$/.test(l));
+  it('workflow_dispatch has a boolean full_regression input defaulting to false', () => {
+    const at = lines.findIndex((l) => /^\s*full_regression:\s*$/.test(l));
     expect(at).toBeGreaterThan(-1);
     const block = lines.slice(at, at + 4).join('\n');
     expect(block).toMatch(/type: boolean/);
     expect(block).toMatch(/default: false/);
   });
 
-  it("every schedule gate also accepts a nightly dispatch, except the 'nightly' step", () => {
-    const skip = nightlyStepIfLine();
+  it("every schedule gate also accepts a full-regression dispatch, except the 'regression' step", () => {
+    const skip = regressionStepIfLine();
     const gates = lines
       .map((l, i) => ({ l, i }))
       .filter(({ l, i }) => l.includes("github.event_name == 'schedule'") && i !== skip);
     expect(gates.length).toBeGreaterThan(0);
-    for (const { l } of gates) expect(l).toContain('inputs.nightly');
-    expect(lines[skip]).not.toContain('inputs.nightly');
+    for (const { l } of gates) expect(l).toContain('inputs.full_regression');
+    expect(lines[skip]).not.toContain('inputs.full_regression');
   });
 
-  it('scope accepts a nightly dispatch; the baseline step is unchanged', () => {
+  it('scope accepts a full-regression dispatch; the baseline step is unchanged', () => {
     const scopeAt = lines.findIndex((l) => /^  scope:\s*$/.test(l));
     const scopeIf = lines.slice(scopeAt, scopeAt + 5).find((l) => /^\s*if:/.test(l));
-    expect(scopeIf).toContain('inputs.nightly');
+    expect(scopeIf).toContain('inputs.full_regression');
     expect(ci).toMatch(/if: \$\{\{ !cancelled\(\) && inputs\.update-export-render-baseline \}\}/);
   });
 });
 
-// QUAL-57: the nightly says when CI got slower; it can neither fail nor delay a run.
+// QUAL-57: the full regression says when CI got slower; it can neither fail nor delay a run.
 describe('ci.yml timing-report (QUAL-57)', () => {
-  it('is nightly-only and report-only, after every job it measures', () => {
+  it('is full-regression-only and report-only, after every job it measures', () => {
     const report = jobs['timing-report'];
     // A night skipped as unchanged measures nothing, so it would only repeat last night's warnings.
-    expect(report.if).toBe(jobs['narrowing-share'].if.replace('!cancelled() && ', "!cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && "));
+    expect(report.if).toBe(jobs['narrowing-share'].if.replace('!cancelled() && ', "!cancelled() && needs.scope.outputs.regression_unchanged != 'true' && "));
     expect(report.needs).toContain('scope');
     expect(report['continue-on-error']).toBe(true);
     expect(report['timeout-minutes']).toBe(10);
@@ -199,14 +199,14 @@ describe('ci.yml plan and scope', () => {
     for (const j of ['build', 'e2e', 'e2e-webkit', 'e2e-perf', 'font-guards', 'export-guards']) {
       expect([].concat(jobs[j].needs), j).toContain('scope');
       expect(jobs[j].if, j).toContain(
-        "!cancelled() && needs.scope.outputs.nightly_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true'",
+        "!cancelled() && needs.scope.outputs.regression_unchanged != 'true' && needs.plan.result == 'success' && needs.plan.outputs.docs_only != 'true'",
       );
     }
   });
 });
 
 // ARCH-136: a red night at the same sha runs again; only a success vouches for the commit.
-describe('ci.yml nightly_unchanged (ARCH-136)', () => {
+describe('ci.yml regression_unchanged (ARCH-136)', () => {
   it('compares with the last successful scheduled run', () => {
     expect(ci).toContain('workflows/ci.yml/runs?event=schedule&status=success&per_page=1');
     expect(ci).not.toContain('status=completed&per_page=1');
@@ -223,7 +223,7 @@ describe('update-cost.yml (MEM-21, ARCH-136)', () => {
   const updateCost = readFileSync(new URL('../.github/workflows/update-cost.yml', import.meta.url), 'utf8');
   const updateCostJob = () => updateCost;
 
-  // A page-weight overrun is not a test failure, so it lives outside the test nightly.
+  // A page-weight overrun is not a test failure, so it lives outside the full regression.
   it('lives in its own workflow, not in ci.yml', () => {
     expect(jobs['update-cost']).toBeUndefined();
     expect(ci).not.toContain('update-cost');
@@ -249,7 +249,7 @@ describe('update-cost.yml (MEM-21, ARCH-136)', () => {
 
   // MEM-26, MEM-27: report-only from 2026-10-28 until a style edit stopped renaming chunks (MEM-26) and
   // re-downloading every tool page (MEM-27); a reading over target is a real regression now.
-  it('fails the nightly when the update cost is over target', () => {
+  it('fails its run when the update cost is over target', () => {
     expect(updateCostJob()).not.toMatch(/continue-on-error/);
   });
 });
@@ -542,7 +542,7 @@ describe('ci.yml concurrency (QUAL-26, PDK-133)', () => {
     expect(groupFor(pr(41, 1))).not.toBe(groupFor(pr(42, 3)));
   });
 
-  it('the nightly and a manual dispatch never join or cancel anything', () => {
+  it('the full regression and a manual dispatch never join or cancel anything', () => {
     const others = [
       { event_name: 'schedule', ref: 'refs/heads/main', run_id: 3, event: {} },
       { event_name: 'workflow_dispatch', ref: 'refs/heads/main', run_id: 4, event: {} },

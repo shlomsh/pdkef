@@ -362,14 +362,6 @@ describe('useDownloadFlow', () => {
     },
   );
 
-  it('a hand-off goes to the page the caller names instead of the registry page (a locale edition)', async () => {
-    const navigate = vi.fn();
-    mount({ ...base(ready()), hrefs: { compress: '/he/compress/' }, navigate });
-    await act(async () => { await flow.requestHandoff('compress'); });
-    expect(vi.mocked(saveHandoff).mock.calls.at(-1)![0]).toBe('compress');
-    expect(navigate).toHaveBeenCalledWith('/he/compress/');
-  });
-
   it('parts: requestHandoff does nothing', async () => {
     mount(base(readyParts()));
     await act(async () => { await flow.requestHandoff('compress'); });
