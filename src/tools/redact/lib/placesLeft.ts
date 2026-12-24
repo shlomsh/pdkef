@@ -72,16 +72,19 @@ export function placesLeft<P extends Piece>({ elements, past, pages, skipped, pi
   const open: PlaceLeft[] = [];
   // The words under a mark are never still to decide on, also when another mark's phrase finds them; a longer phrase there is.
   const own: FindMatch[] = [];
-  const add = (markId: string, places: readonly FindMatch[], ownId: string, stateAt: (place: FindMatch) => PlaceState) => {
+  const add = (markId: string, places: readonly FindMatch[], ownId: string, stateAt: (place: FindMatch) => PlaceState | null) => {
     for (const place of places) {
       if (place.id === ownId) own.push(place);
       else if (stateAt(place) === 'open') open.push({ markId, place });
     }
   };
 
+  // The boxes of one phrase all find the same places, and a box's answer about a place is every box's.
+  const judged = new Set<string>();
+  const once = (place: FindMatch): PlaceState | null => (judged.has(place.id) ? null : (judged.add(place.id), stateOf(place)));
   for (const cover of elements.filter(isCover)) {
     const found = around(cover);
-    if (found) add(cover.id, found.places, found.ownId, stateOf);
+    if (found) add(cover.id, found.places, found.ownId, once);
   }
   // What goes at each place takes a while to work out, and is the same for every deletion of a phrase.
   const asked = new Set<string>();

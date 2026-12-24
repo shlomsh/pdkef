@@ -21,6 +21,16 @@ describe('placesLeft: what nobody has decided on, over everything covered or del
     expect(look([])).toEqual([]);
   });
 
+  // "Cover all" makes one box per place, and this runs on every edit: asked per box it froze the page.
+  it('judges each place once, however many boxes share its words', () => {
+    const many = Array.from({ length: 40 }, (_, i) => page(i, { str: NAME }));
+    const lookup = placeLookup(many);
+    let asked = 0;
+    const counted = { ...lookup, isHidden: (...args: Parameters<typeof lookup.isHidden>) => { asked += 1; return lookup.isHidden(...args); } };
+    expect(look(many.map((_, i) => box(`b${i}`, i, 12)), { pages: many, lookup: counted })).toEqual([]);
+    expect(asked).toBeLessThanOrEqual(many.length);
+  });
+
   it('forgives a brush stroke whose round end reached the word next to the name, and takes a box as it was drawn', () => {
     const numbered = [page(0, { str: `${NAME} 1` }), page(1, { str: `${NAME} 2` })];
     const past = stroke('a', 0, 14);
