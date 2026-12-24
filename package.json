@@ -85,6 +85,7 @@
     "check:push": "node scripts/check-push.mjs",
     "check:e2e": "node scripts/check-push.mjs --e2e",
     "gate:ios": "node scripts/ios-gate/run.mjs",
+    "flakes": "node scripts/flake-sweep.mjs",
     "check:guidance": "node scripts/check-guidance-budget.js",
     "check:never-say": "node scripts/check-never-say.mjs",
     "seo:crawl-staleness": "node scripts/seo-crawl-staleness.mjs"
