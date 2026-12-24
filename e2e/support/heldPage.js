@@ -47,6 +47,12 @@ export async function startHeldPage(baseURL, path, cutAt) {
   };
 }
 
+// Waits for a condition on a held page. `waitForFunction` checks once per animation frame by default,
+// and a page that rightly holds its first paint runs none, so this one checks on a timer.
+export function waitWhileHeld(page, condition) {
+  return page.waitForFunction(condition, null, { polling: 50 });
+}
+
 // Whether the page gets two animation frames within a second. While rendering is held back no frame
 // can run, so the wait ends at the cap with false.
 export function paintOpportunities(page) {

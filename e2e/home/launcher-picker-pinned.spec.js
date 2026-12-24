@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { startHeldPage, paintOpportunities } from '../support/heldPage.js';
+import { startHeldPage, waitWhileHeld, paintOpportunities } from '../support/heldPage.js';
 
 // Guards MOBI-35 (MOBI-35): the desktop home launcher
 // reserves two rows of recents (up to 6 files) from first paint, so neither
@@ -314,7 +314,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
       try {
         await page.goto(held.url, { waitUntil: 'commit' });
         await held.stylesheetsDone;
-        await page.waitForFunction(() => document.querySelector('[data-home-picker]') && !document.querySelector('nav.home-dock'));
+        await waitWhileHeld(page, () => document.querySelector('[data-home-picker]') && !document.querySelector('nav.home-dock'));
         const framesRan = await paintOpportunities(page);
         const heldState = await page.evaluate(() => ({
           picker: document.querySelector('[data-home-picker]') != null,
@@ -350,7 +350,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
     try {
       await page.goto(held.url, { waitUntil: 'commit' });
       await held.stylesheetsDone;
-      await page.waitForFunction(() => document.querySelector('nav.home-dock .app-card') && !document.querySelector('nav.home-dock .app-label'));
+      await waitWhileHeld(page, () => document.querySelector('nav.home-dock .app-card') && !document.querySelector('nav.home-dock .app-label'));
       const framesRan = await paintOpportunities(page);
       expect(framesRan, 'frames painted with a dock of icons and no labels').toBe(false);
       held.release();
@@ -374,7 +374,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
     try {
       await page.goto(held.url, { waitUntil: 'commit' });
       await held.stylesheetsDone;
-      await page.waitForFunction(() => document.querySelector('[data-hero-stage] h2') && !document.querySelector('[data-hero-stage] [class*="_phone_"]'));
+      await waitWhileHeld(page, () => document.querySelector('[data-hero-stage] h2') && !document.querySelector('[data-hero-stage] [class*="_phone_"]'));
       const framesRan = await paintOpportunities(page);
       held.release();
       await page.waitForLoadState('load');

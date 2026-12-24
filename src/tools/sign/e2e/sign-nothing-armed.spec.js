@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
-import { tapOnce } from '../../../../e2e/support/touch.js';
+import { tapOnce, tapTwice } from '../../../../e2e/support/touch.js';
 
 /**
  * SIGN-45 (SIGN-45, docs/sign-fill-mode.md "Taps"): nothing is
@@ -119,8 +119,7 @@ for (const [label, profile] of PROFILES) {
       await openFillMode(page);
       const before = await elementCount(page);
       if (isTouch) {
-        await textButton(page).tap();
-        await textButton(page).tap();
+        await tapTwice(page, textButton(page));
       } else {
         await textButton(page).dblclick();
       }

@@ -19,6 +19,16 @@ export async function tapOnce(page, { x, y }) {
   await page.touchscreen.tap(x, y);
 }
 
+// Why: a double tap has to land inside the app's 400ms window. Two awaited taps leave the gap to the machine's speed
+// (measured 504ms on a slowed browser), so both are sent together.
+export async function tapTwice(page, locator) {
+  await locator.scrollIntoViewIfNeeded();
+  const box = await locator.boundingBox();
+  if (!box) throw new Error('tapTwice: the target has no bounding box');
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await Promise.all([tapOnce(page, point), tapOnce(page, point)]);
+}
+
 // Why: GRID-11's long press. Chromium gets a real touch through CDP (Playwright's touchscreen only taps); WebKit has no CDP, so its
 // press is a synthetic touch PointerEvent on the element. The finger stays down until `shown` is visible, then lifts.
 export async function holdUntil(page, locator, shown) {

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { makePdfBuffer as buildPdf } from '../support/pdf.js';
 import { openTool as openSharedTool } from '../support/tool.js';
-import { tapOnce } from '../support/touch.js';
+import { tapTwice } from '../support/touch.js';
 
 /**
  * SIGN-30 follow-up: a real double-click has a real gap between its two
@@ -146,7 +146,7 @@ test.describe('A real double-click (with a human-scale gap) locks the tool, on b
 test.describe('A double-tap on a phone locks the tool', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  // The taps go back to back, with no sleep between them: a fixed 250ms wait
+  // The taps are sent together, with no sleep between them: a fixed 250ms wait
   // plus a loaded CI runner's round trip reached 401ms, past both Chromium's
   // tap-count window and DOUBLE_TAP_MS, and the second tap disarmed instead
   // (1 run in 12 on main; 1 in 30 locally at 6x CPU throttle). The gap between
@@ -154,11 +154,7 @@ test.describe('A double-tap on a phone locks the tool', () => {
   test('Redact: Blur, two quick taps', async ({ page }) => {
     const toolbar = await openTool(page, '/redact', 'PDF redaction', '.redact-draw-area');
     const btn = toolbar.getByRole('button', { name: 'Blur', exact: true });
-    const box = await btn.boundingBox();
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
-    await tapOnce(page, { x, y });
-    await tapOnce(page, { x, y });
+    await tapTwice(page, btn);
     await expect(lockSwitch(page)).toHaveAttribute('aria-checked', 'true');
     await expect(btn).toHaveClass(/locked/);
   });

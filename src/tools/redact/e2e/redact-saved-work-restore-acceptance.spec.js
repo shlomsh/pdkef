@@ -163,6 +163,9 @@ test('Redact restores a 77-page draft without visual or save churn, at every wid
       await restored.goto('/redact/');
       await waitForIsland(restored);
       await expect(restored.locator('[class*="redact-box"]')).toHaveCount(saved.elementCount);
+      // The box is drawn before all 77 pages are measured; the section under the tool stays hidden until then.
+      await expect(restored.locator('[data-redact-workspace-ready="true"]')).toBeVisible();
+      await expect(restored.locator('[data-tool-followups]')).toBeVisible();
       // The restored page count is in the identity at every width; below 560px
       // SIGN-27 keeps that meta text out of the one-row phone card, so only
       // its presence is asserted there.

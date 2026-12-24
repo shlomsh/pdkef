@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { waitForIsland } from './support/tool.js';
-import { startHeldPage, paintOpportunities } from './support/heldPage.js';
+import { startHeldPage, waitWhileHeld, paintOpportunities } from './support/heldPage.js';
 
 // HERO guard (docs/tool-hero-show-the-verb.md, "Guards"): on the ten tools (the eight page-grid tools,
 // and Sign and Redact since HERO-05) the whole
@@ -488,7 +488,7 @@ test('no frame is painted while the sheet has arrived only in part', async ({ pa
   try {
     await page.goto(held.url, { waitUntil: 'commit' });
     await held.stylesheetsDone;
-    await page.waitForFunction(() => document.querySelector('[data-empty-state]') && !document.querySelector('[data-empty-state] input'));
+    await waitWhileHeld(page, () => document.querySelector('[data-empty-state]') && !document.querySelector('[data-empty-state] input'));
     expect(await paintOpportunities(page), 'frames painted with half a sheet').toBe(false);
   } finally {
     await held.close();
