@@ -283,6 +283,7 @@ export interface FinishMessages {
   /** The covered words were also in the file's own details, which are gone from the copy (cleanDetails.ts). */
   cleanedTitle: string;
   cleanedDetails: string;
+  attachedFile: string;
   /** Once the file is saved. The check of the copy reads text only, so the person looks too. */
   lookOver: string;
   /** Over the question that follows a download. */
@@ -686,6 +687,7 @@ export const englishRedactMessages: RedactMessages = {
     savedPicture: 'Saved {name}',
     cleanedTitle: "I also removed the file's title. It had the same words in it.",
     cleanedDetails: 'I also removed the file details that had the same words in them.',
+    attachedFile: "This file has an attached file. I didn't look inside it.",
     lookOver: "Look it over before you share. I can't read words inside pictures.",
     savedToDevice: 'Saved to your device',
     cancelled: 'You changed something, so that download stopped. Download again when ready.',

@@ -45,9 +45,9 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   });
 
   /** Opens a file whose first page has the same words on two lines, and gives its toolbar's buttons and that page. */
-  async function openFile({ lines = ['Secret Alpha', 'Secret Alpha'], morePages = [], blankPages = 0, title, hidden, shellMessages }: { lines?: string[]; /** The lines of each page after the first. */ morePages?: string[][]; blankPages?: number; title?: string; /** Words on a second page that no reader can see. */ hidden?: string; shellMessages?: ShellMessages } = {}) {
+  async function openFile({ lines = ['Secret Alpha', 'Secret Alpha'], morePages = [], blankPages = 0, title, attachment, hidden, shellMessages }: { lines?: string[]; /** The lines of each page after the first. */ morePages?: string[][]; blankPages?: number; title?: string; attachment?: string; /** Words on a second page that no reader can see. */ hidden?: string; shellMessages?: ShellMessages } = {}) {
     const unseen = hidden ? [{ lines: [hidden], unseen: 'invisible' as const }] : [];
-    const bytes = await buildPdf([{ lines }, ...unseen, ...morePages.map((words) => ({ lines: words })), ...Array.from({ length: blankPages }, () => ({}))], { title }) as Uint8Array<ArrayBuffer>;
+    const bytes = await buildPdf([{ lines }, ...unseen, ...morePages.map((words) => ({ lines: words })), ...Array.from({ length: blankPages }, () => ({}))], { title, attachment }) as Uint8Array<ArrayBuffer>;
     container = document.createElement('div');
     document.body.appendChild(container);
     act(() => { render(<PdfRedactTool shellMessages={shellMessages} />, container); });
@@ -107,6 +107,18 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   const asks = (text: string) => settleUntil(`"${text}"`, () => ask()?.textContent?.startsWith(text) ?? false);
   const answer = (which: 'help' | 'anyway' | 'close') => act(async () => { query(container, `[data-redact-ask="${which}"]`).click(); });
   const badge = () => container.querySelector('[data-export-badge]')?.textContent;
+
+  // PDK-238: an attached file goes out with the copy and nothing reads inside it, so the person is told.
+  it.each([
+    ['says so', 'notes.txt', true],
+    ['says nothing', undefined, false],
+  ] as const)('after a download of a file with and without an attachment, it %s', async (_label, attachment, told) => {
+    const toolbarButton = await openAndBox({ from: [2, 2], to: [498, 998] }, 'Blackout', { attachment });
+    await act(async () => { toolbarButton('Download')!.click(); });
+    await settleUntil('the download', () => downloads.length === 1);
+    await settleUntil('the saved message', () => container.querySelector('[data-redact-done-result]') !== null);
+    expect(container.textContent!.includes("This file has an attached file. I didn't look inside it.")).toBe(told);
+  });
 
   // The question sits between the press and the save, and the name can be changed meanwhile.
   it('saves under a name typed while the question was open', async () => {

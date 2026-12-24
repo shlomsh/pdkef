@@ -278,6 +278,7 @@ export const indonesianRedactMessages: RedactMessages = {
     savedPicture: '{name} tersimpan',
     cleanedTitle: 'Judul file juga saya hapus, karena berisi kata yang sama.',
     cleanedDetails: 'Detail file yang berisi kata yang sama juga saya hapus.',
+    attachedFile: 'File ini punya file lampiran. Isinya tidak saya periksa.',
     lookOver: 'Periksa dulu sebelum Anda membagikannya. Saya tidak dapat membaca kata di dalam gambar.',
     savedToDevice: 'Tersimpan di perangkat Anda',
     cancelled: 'Anda mengubah sesuatu, jadi unduhan itu dihentikan. Unduh lagi bila sudah siap.',

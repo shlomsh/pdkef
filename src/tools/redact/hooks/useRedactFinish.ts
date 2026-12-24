@@ -34,6 +34,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
     fileSize: copy?.blob.size ?? null,
     picture: pictureTypeOf(file) !== null,
     cleaned: copy?.cleaned,
+    attachedFile: savedCheck.state.status === 'done' && savedCheck.state.outcome.traces.saved.attachments.length > 0,
     unchecked: status === 'failed' || status === 'updated' ? status : undefined,
   };
 

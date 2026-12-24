@@ -8,6 +8,8 @@ export type FinishPhase = 'empty' | 'ready' | 'exporting' | 'checking' | 'held' 
 
 export interface FinishFacts {
   phase: FinishPhase;
+  /** PDK-238: the saved copy carries an attached file, which nothing reads inside. */
+  attachedFile?: boolean;
   /** 0..1 */
   progress: number;
   fileName: string;
@@ -62,6 +64,10 @@ export function finishCountText(f: FinishFacts, messages: RedactMessages = engli
 export function finishLookText(f: Pick<FinishFacts, 'phase' | 'unchecked'>, messages: RedactMessages = englishRedactMessages): string | null {
   if (f.phase !== 'saved') return null;
   return f.unchecked ? messages.check[f.unchecked] : messages.finish.lookOver;
+}
+
+export function finishAttachmentText(f: Pick<FinishFacts, 'phase' | 'attachedFile'>, messages: RedactMessages = englishRedactMessages): string | null {
+  return f.phase === 'saved' && f.attachedFile ? messages.finish.attachedFile : null;
 }
 
 export function finishCleanedText(f: Pick<FinishFacts, 'phase' | 'cleaned'>, messages: RedactMessages = englishRedactMessages): string | null {

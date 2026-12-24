@@ -38,9 +38,10 @@ export function boxAroundLine(row: number, width = 50): PercentBox {
   return { left: 3, top: ((PAGE_HEIGHT - baseline - 22) / PAGE_HEIGHT) * 100, width, height: (32 / PAGE_HEIGHT) * 100 };
 }
 
-export async function buildPdf(pages: PageSpec[], options: { title?: string; useObjectStreams?: boolean } = {}): Promise<Uint8Array> {
+export async function buildPdf(pages: PageSpec[], options: { title?: string; useObjectStreams?: boolean; attachment?: string } = {}): Promise<Uint8Array> {
   const doc = await PDFDocument.create({ updateMetadata: false });
   if (options.title) doc.setTitle(options.title);
+  if (options.attachment) await doc.attach(new TextEncoder().encode('Secret Alpha'), options.attachment, { mimeType: 'text/plain' });
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const pictures = new Map<number, PDFImage>();
   for (const { which } of pages.flatMap((spec) => spec.pictures ?? [])) {
