@@ -120,6 +120,31 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
     expect(container.textContent!.includes("This file has an attached file. I didn't look inside it.")).toBe(told);
   });
 
+  // A press on a box or on its toolbar leaves the keyboard focus elsewhere, so the keys are read wherever it is.
+  it.each([
+    ['Backspace', 'the page', () => document.body],
+    ['Delete', 'the page', () => document.body],
+    ['Backspace', 'a toolbar button', () => container.querySelector<HTMLElement>('[role="toolbar"] button')!],
+  ] as const)('%s removes the selected box with the focus on %s', async (key, _where, focused) => {
+    await openAndBox({ from: [10, 120], to: [300, 300] }, 'Whiteout');
+    const boxes = () => container.querySelectorAll('[data-redact-box-id]');
+    const box = boxes()[0] as HTMLElement;
+    await act(async () => { box.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); window.dispatchEvent(new MouseEvent('mouseup')); });
+    expect(box.hasAttribute('data-selected')).toBe(true);
+    await act(async () => { focused().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); });
+    expect(boxes()).toHaveLength(0);
+  });
+
+  it('leaves the selected box alone while a name is being typed', async () => {
+    await openAndBox({ from: [10, 120], to: [300, 300] }, 'Whiteout');
+    const boxes = () => container.querySelectorAll('[data-redact-box-id]');
+    await act(async () => { boxes()[0]!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); window.dispatchEvent(new MouseEvent('mouseup')); });
+    const name = query(container, '[contenteditable="false"][aria-label][tabindex]');
+    await act(async () => { name.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+    await act(async () => { name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true })); });
+    expect(boxes()).toHaveLength(1);
+  });
+
   // The question sits between the press and the save, and the name can be changed meanwhile.
   it('saves under a name typed while the question was open', async () => {
     const names: string[] = [];

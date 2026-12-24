@@ -18,6 +18,7 @@ import useLinkedBoxes from './useLinkedBoxes.ts';
 import useRedactUndo from './useRedactUndo.ts';
 import useRedactDrawing from './useRedactDrawing.ts';
 import type { RedactArming } from './useRedactArming.ts';
+import useDeleteKeys from './useDeleteKeys.ts';
 
 /**
  * The command path's label for an update: the box's own type in the shared voice.
@@ -153,6 +154,7 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
 
   // With Delete on already, its button turns it off, as ever.
   const removeSelected = selectedEl && state.tool.activeStyle !== 'delete' ? () => deleteElement(selectedEl.id) : undefined;
+  useDeleteKeys(removeSelected);
 
   return {
     removeSelected, commands, deleteTool, handlePointerDown, commitDrawn, addStroke, drawingPreviewRef, deleteElement, updateElement,
