@@ -182,7 +182,7 @@ to raise a limit.** Page-weight budgets are budgets, not ratchets.
 | `editor.md` | `src/editor/**`, `src/editor-ui/**`, `src/tools/sign/**`, `src/tools/redact/**` | design standard, arming/selection model, editor hazards |
 | `editor-toolbar.md` | `SignToolbar.module.css`, the toolbar components, `e2e/tool-toolbars/**` | main toolbar row: touch targets, wrapping, label fit |
 | `tools-and-shell.md` | `src/tools/**`, `src/shell/**`, `src/lib/**`, `docs/ux-design-guidelines.md` | draft persistence, other tools, cross-tool hand-offs, UX guideline |
-| `tests.md` | `src/test/**`, any e2e spec, `vitest.config.js`, `playwright.config.js` | test-first, DOM test scope, per-platform text width, cross-tool test folder |
+| `tests.md` | `src/test/**`, any e2e spec, `vitest.config.js`, `playwright.config.js` | test-first, waiting on signals, DOM test scope, per-platform text width, cross-tool test folder |
 | `test-tooling.md` | `scripts/affected-scope.mjs`, `unit-scope`, `check-fast`, `check-push`, `nx.json` | which tests a change runs, `check:fast`, `check:push`, flakes |
 | `fonts-and-text.md` | `src/editor/text/**`, `public/fonts/**`, shaping guards | screening protocol, per-script guards, subsetting, the five text stages |
 | `styling.md` | `src/styles/**`, any `.css`, CSS guard scripts | palette, per-family utility sheets, CSS Modules boundary, ratchets |

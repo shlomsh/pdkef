@@ -61,6 +61,24 @@ takes 1s (LAND-04). A desktop-width file goes in `DESKTOP_BROWSER_TESTS` (`vites
 named `*.camera.browser.test.*` (`CAMERA_BROWSER_TESTS`, Scan only); a test that must resize is a Playwright spec. Awaiting
 a held step's `started` inside `act` deadlocks: `act` holds back the render that starts it.
 
+## Browser tests wait for a signal, never for time
+
+The practice is Playwright's own: web-first assertions, plus an explicit ready marker from the app.
+
+1. **Something should appear or change:** a retrying assertion, `await expect(locator).toHaveText(...)`, or
+   `await expect.poll(() => page.evaluate(...))` when no matcher fits. `expect(await page.evaluate(...)).toBe(x)` reads
+   once and fails whenever the page is a moment late (`a1c032739`, `5ecab06db`).
+2. **Something must not happen** (no shift, no scroll, no error): never retry it, a retry passes on the first look and
+   hides the bug. Wait for the signal that the work is over, then read once.
+3. **The signal** is what a person sees, or a marker the app sets when it is done (`data-tool-loaded`,
+   `data-fit-settled`, `waitForIsland`). None exists: add one to the app, not a sleep to the test.
+4. **A value the page can clear again:** record it as it is set (`addInitScript`), then assert the record.
+5. **Two things race:** force the bad order (hold the response: `e2e/support/heldPage.js`, `hold()` in
+   `twoBuildServer.js`) and watch it fail before the fix. Repeating a test until it passes proves nothing.
+6. **Between tabs and the worker:** ask and wait for the reply or `controllerchange`; never assume who runs first.
+
+Lint covers fixed waits (`no-fixed-sleep`), not a single early read: check 1 and 2 in review.
+
 ## Test environments and E2E scope
 
 Unit tests run under `node` (no jsdom) unless they match `DOM_TESTS` in `vitest.config.js`: any
