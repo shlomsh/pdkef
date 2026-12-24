@@ -95,7 +95,9 @@ faq:
       sensitif. Periksa juga detail yang sama di bagian lain PDF.
   - question: 'Bagaimana dengan detail file, seperti penulis dan judul?'
     answer: >-
-      Unduhan Anda menyimpannya apa adanya, kecuali Anda mengubahnya. Di bawah
+      Unduhan Anda menyimpannya apa adanya, kecuali Anda mengubahnya. Jika judul,
+      penulis, subjek, atau kata kunci berisi kata yang Anda tutupi, PDkef
+      membuangnya atau bertanya dulu kepada Anda. Di bawah
       halaman terakhir ada satu baris berisi apa yang dikatakan file tentang
       dirinya: judul, penulis, aplikasi pembuatnya, tanggal, dan file
       lampiran. Tinjau membuka masing-masing untuk diubah atau dihapus. Dua
