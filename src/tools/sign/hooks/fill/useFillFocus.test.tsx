@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useFillFocus, type UseFillFocusOptions } from './useFillFocus.ts';
-import { FILL_INPUT_ATTR, FILL_KEY_ATTR } from '../../lib/fill/fillTypes.ts';
+import { FILL_INPUT_ATTR, FILL_KEY_ATTR, TICK_BOX_ATTR } from '../../lib/fill/fillTypes.ts';
 import { FILL_KEEP_SESSION_ATTR } from '../../lib/fill/fillDom.ts';
 import type { SignToolAction } from '../../components/SignToolContext.tsx';
 
@@ -55,6 +55,25 @@ describe('useFillFocus', () => {
     expect(actionTypes(dispatch)).toEqual([
       { type: 'SET_ACTIVE_ELEMENT_ID', payload: '1' },
       { type: 'SET_EDITING_ELEMENT_ID', payload: '1' },
+    ]);
+  });
+
+  it('a tick box reached by Tab ends the text session, as another field does (PDK-122)', () => {
+    const dispatch = vi.fn();
+    mount({ enabled: true, dispatch, textOf: () => 'hi' });
+    const el1 = fillInput('el:1');
+    const box = document.createElement('span');
+    box.tabIndex = 0;
+    box.setAttribute(TICK_BOX_ATTR, 'box:1');
+    document.body.appendChild(box);
+    act(() => { el1.focus(); });
+    dispatch.mockClear();
+
+    act(() => { box.focus(); });
+
+    expect(actionTypes(dispatch)).toEqual([
+      { type: 'SET_EDITING_ELEMENT_ID', payload: null },
+      { type: 'SET_ACTIVE_ELEMENT_ID', payload: null },
     ]);
   });
 

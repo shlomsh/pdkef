@@ -62,8 +62,8 @@ export interface FillTapInput {
   at: PagePoint | null;
 }
 
-/** The centre of a reach target's box, as a tap point on the same page. */
-function centreOf(target: ReachTarget): PagePoint {
+/** The centre of a reach target's box (or a tick box's), as a tap point on the same page. */
+export function centreOf(target: Pick<ReachTarget, 'pageIndex' | 'box'>): PagePoint {
   return {
     pageIndex: target.pageIndex,
     x: target.box.left + target.box.width / 2,

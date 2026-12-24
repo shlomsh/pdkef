@@ -60,6 +60,7 @@ import { useFillPages } from '../hooks/fill/useFillPages.ts';
 import { useSlotTyping } from '../hooks/fill/useSlotTyping.ts';
 import { useSolidPictures } from '../hooks/fill/useSolidPictures.ts';
 import { fillToolOf } from '../lib/fill/fillTap.ts';
+import { tickBoxControls } from '../lib/fill/tickBoxes.ts';
 import { paintLayers } from '../lib/fill/paintLayers.ts';
 import { slotFramesShown } from '../lib/fill/fillWorkspace.ts';
 import { fillKeyOf, focusNextFillInput } from '../lib/fill/fillDom.ts';
@@ -358,12 +359,12 @@ export default function PdfWorkspace({
     recordAction('place_mark');
   }, [dispatch, elements.length, logAction, t]);
 
-
   const { deactivateAll, ...touchTap } = useTouchTapDeselect({ workspaceRef, selectedTool, dispatch });
 
+  const tickBoxes = tickBoxControls({ enabled: fill.enabled, checkboxes: formRegions.checkboxes, elements, dispatch, tapAt: handlePageClick });
   // Fill mode: the page overlay's taps and hover (useFillTap decides nothing itself).
   const fillTap = useFillTap({
-    tool: fillTool,
+    tool: fillTool, tickBoxToggle: tickBoxes.toggle,
     targetsOf: (pageIndex) => reachTargetsByPage.get(pageIndex) ?? [],
     pageGeometryOf: (pageIndex) => pageSizes[pageIndex],
     engaged: () => fillKeyOf(document.activeElement) !== null,
@@ -376,7 +377,7 @@ export default function PdfWorkspace({
   const renderElement = (el: EditorElement, size: PageGeometry, layer?: number) => (
     <DraggableWrapper
       key={el.id}
-      layer={layer}
+      layer={layer} barOffTab={tickBoxes.barOffTab(el)}
       element={el}
       isActive={activeElementId === el.id}
       isEditing={editingElementId === el.id}
@@ -537,7 +538,7 @@ export default function PdfWorkspace({
 
                     <div
                       data-page-overlay
-                      className={`${workspaceStyles['page-overlay']}${fill.enabled && fillTool !== 'text' ? ` ${fillStyles[fillTool === 'none' ? 'taps-skip-slots' : 'taps-go-to-tool']}` : ''}`}
+                      className={`${workspaceStyles['page-overlay']}${fill.enabled ? ` ${fillStyles['tab-stops']}` : ''}${fill.enabled && fillTool !== 'text' ? ` ${fillStyles[fillTool === 'none' ? 'taps-skip-slots' : 'taps-go-to-tool']}` : ''}`}
                       // Capture sees a tap on an existing checkbox mark before
                       // its wrapper consumes the bubble event, so the same
                       // detected square remains a real toggle target. Fill mode
@@ -572,7 +573,7 @@ export default function PdfWorkspace({
                             items={fillPages[pageIdx] ?? []}
                             pageWidthPoints={size.width}
                             enterKeyHintOf={enterKeyHintOf}
-                            slotLabel={t.textButton}
+                            slotLabel={t.textButton} tickBoxLabel={t.markButton} isTicked={tickBoxes.isTicked}
                             renderText={(el) => renderElement(el, size, layers?.get(el.id))}
                             onEnter={focusNextFillInput}
                             onTypeSlot={typeInSlot}

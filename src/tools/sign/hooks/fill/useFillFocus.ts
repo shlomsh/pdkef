@@ -14,7 +14,7 @@
  * dispatched between two hops.
  */
 import { useEffect, useRef } from 'preact/hooks';
-import { fillKeyOf, FILL_KEEP_SESSION_ATTR } from '../../lib/fill/fillDom.ts';
+import { fillKeyOf, revealStop, tickBoxKeyOf, FILL_KEEP_SESSION_ATTR } from '../../lib/fill/fillDom.ts';
 import { focusActions } from '../../lib/fill/fillFocusActions.ts';
 import type { SignToolAction } from '../../components/SignToolContext.tsx';
 
@@ -30,6 +30,7 @@ export function useFillFocus({ enabled, dispatch, textOf }: UseFillFocusOptions)
   // The last fill key focus was on. A ref, not state: a focus move decides
   // synchronously and must never wait for a render.
   const lastKeyRef = useRef<string | null>(null);
+  const byKeyRef = useRef(false);
   // Latest callbacks, read by the listeners below without making them
   // reattach every time a caller passes a new function identity.
   const dispatchRef = useRef(dispatch);
@@ -51,11 +52,18 @@ export function useFillFocus({ enabled, dispatch, textOf }: UseFillFocusOptions)
 
     // Focus entering something that is not a fill input (the element's own toolbar on
     // desktop: Bold, a colour) is not leaving the field: the session stays open so
-    // the click it came from still lands. Only another fill input, or nowhere, moves.
+    // the click it came from still lands. Only another fill input, a tick box, or nowhere, moves.
     const onFocusIn = (event: FocusEvent) => {
-      const key = fillKeyOf(event.target as Element | null);
-      if (key !== null) move(key);
+      const target = event.target as Element | null;
+      const key = fillKeyOf(target);
+      if (key === null && tickBoxKeyOf(target) === null) return;
+      if (byKeyRef.current) revealStop(target as Element);
+      move(key);
     };
+
+    // Whether a key or a press moves the focus: only a key's hop may scroll, never a click.
+    const onKeyDown = () => { byKeyRef.current = true; };
+    const onPointerDown = () => { byKeyRef.current = false; };
 
     // Deferred, and always reading document.activeElement rather than
     // event.relatedTarget: iOS's own next/previous arrows can move focus
@@ -76,10 +84,14 @@ export function useFillFocus({ enabled, dispatch, textOf }: UseFillFocusOptions)
       }, 0);
     };
 
+    document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('focusin', onFocusIn, true);
     document.addEventListener('focusout', onFocusOut, true);
     return () => {
       window.clearTimeout(pendingTimer);
+      document.removeEventListener('keydown', onKeyDown, true);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('focusin', onFocusIn, true);
       document.removeEventListener('focusout', onFocusOut, true);
       lastKeyRef.current = null;

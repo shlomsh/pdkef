@@ -9,14 +9,14 @@ import {
   DEFAULT_FONT_SIZE_PT,
   TEXT_BOX_LINE_HEIGHT_EM,
 } from '#editor/model/signGeometry.js';
-import { elementIsOnField } from '../fieldOrder.ts';
 import type { FieldRegion, PercentBox, TypableField } from '../combPlacement.ts';
 import type { TextDirection, TextElement } from '#editor/model/editorModel.ts';
 import { detectedSlots, freeSlot, placementForField, placementForFree } from './fillSlots.ts';
 import { fillOrder } from './fillOrder.ts';
+import { elementIsOnField, inReadingOrder } from '../fieldOrder.ts';
 import { boxKey } from './fillDom.ts';
 import { textFillKey } from './fillTypes.ts';
-import type { FillItem, FillTool, LiveSlot, PagePoint, ReachTarget } from './fillTypes.ts';
+import type { FillItem, FillLayerItem, FillTool, LiveSlot, PagePoint, ReachTarget } from './fillTypes.ts';
 
 /**
  * A fill item's box in page percent, for `fillOrder.ts`'s reading-order sort
@@ -122,6 +122,27 @@ export function documentFillItems(input: DocumentFillInput): FillItem[] {
   return fillOrder(items, (item) => boxOf(item, order, (pageIndex) => pageSizeOf(pageIndex).height), directionOfPage);
 }
 
+/**
+ * The document's fill items with its tick boxes between them, in reading order (PDK-122): Tab stops at
+ * both. The fill items keep the order they came in, whatever row a box falls on, so the phone's own
+ * next and previous walk exactly what they did without the boxes.
+ */
+export function withTickBoxes(
+  items: FillItem[],
+  checkboxes: FieldRegion[],
+  boxOfItem: (item: FillItem) => PercentBox & { pageIndex: number },
+  directionOfPage: (pageIndex: number) => TextDirection,
+): FillLayerItem[] {
+  const boxes = checkboxes.map((region) => ({ kind: 'box' as const, key: boxKey(region), region }));
+  const sorted = inReadingOrder<FillLayerItem>(
+    [...items, ...boxes],
+    (item) => (item.kind === 'box' ? item.region : boxOfItem(item)),
+    directionOfPage,
+  );
+  let next = 0;
+  return sorted.map((item) => (item.kind === 'box' ? item : items[next++]));
+}
+
 /** What a tap or hover can reach for the armed tool (docs/sign-fill-mode.md, "Taps"). */
 export function fillReachTargets(
   tool: FillTool,
@@ -157,10 +178,10 @@ export function fillReachTargets(
  * Items grouped by page, each page's list keeping the given order; items on
  * a page at or past `numPages` are dropped.
  */
-export function fillItemsByPage(items: FillItem[], numPages: number): FillItem[][] {
-  const pages: FillItem[][] = Array.from({ length: numPages }, () => []);
+export function fillItemsByPage(items: FillLayerItem[], numPages: number): FillLayerItem[][] {
+  const pages: FillLayerItem[][] = Array.from({ length: numPages }, () => []);
   for (const item of items) {
-    const pageIndex = item.kind === 'slot' ? item.slot.pageIndex : item.element.pageIndex;
+    const { pageIndex } = item.kind === 'slot' ? item.slot : item.kind === 'box' ? item.region : item.element;
     if (pageIndex >= 0 && pageIndex < numPages) pages[pageIndex].push(item);
   }
   return pages;

@@ -1,12 +1,12 @@
-import { useMemo } from 'preact/hooks';
+import { useCallback, useMemo } from 'preact/hooks';
 import type { DocumentStyle } from '#editor/model/documentStyle.ts';
 import type { EditorElement, TextElement } from '#editor/model/editorModel.ts';
 import { DEFAULT_FONT_FAMILY } from '#editor/model/signGeometry.js';
 import type { PdfWorkspaceProps } from '../../components/pdfWorkspaceProps.ts';
 import { orderTypableFields } from '../../lib/fieldOrder.ts';
 import { enterKeyHint } from '../../lib/fill/fillOrder.ts';
-import type { EnterKeyHint, FillItem, FillTool, LiveSlot, PagePoint, ReachTarget } from '../../lib/fill/fillTypes.ts';
-import { boxOf, documentFillItems, fillItemIndex, fillItemsByPage, fillReachTargets } from '../../lib/fill/fillWorkspace.ts';
+import type { EnterKeyHint, FillItem, FillLayerItem, FillTool, LiveSlot, PagePoint, ReachTarget } from '../../lib/fill/fillTypes.ts';
+import { boxOf, documentFillItems, fillItemIndex, fillItemsByPage, fillReachTargets, withTickBoxes } from '../../lib/fill/fillWorkspace.ts';
 import type { FormFieldRegions } from '../useFormFieldRegions.ts';
 
 interface FillPagesInput extends Pick<PdfWorkspaceProps['turned'], 'pageSizeOf' | 'directionOfPage'> {
@@ -21,8 +21,8 @@ interface FillPagesInput extends Pick<PdfWorkspaceProps['turned'], 'pageSizeOf' 
 }
 
 interface FillPages {
-  /** Each page's slots and texts, in reading order. */
-  fillPages: FillItem[][];
+  /** Each page's slots, texts and tick boxes, in reading order. */
+  fillPages: FillLayerItem[][];
   reachTargetsByPage: ReadonlyMap<number, ReachTarget[]>;
   enterKeyHintOf: (key: string) => EnterKeyHint;
 }
@@ -44,16 +44,22 @@ export function useFillPages({
     pageSizeOf,
     directionOfPage,
   }) : []), [enabled, order, elements, live, freeAt, style.font, style.fontSize, pageSizeOf, directionOfPage]);
-  const fillPages = useMemo(() => fillItemsByPage(items, numPages), [items, numPages]);
+  const boxOfItem = useCallback(
+    (item: FillItem) => boxOf(item, order, (pageIndex) => pageSizeOf(pageIndex).height),
+    [order, pageSizeOf],
+  );
+  const fillPages = useMemo(
+    () => fillItemsByPage(enabled ? withTickBoxes(items, formRegions.checkboxes, boxOfItem, directionOfPage) : [], numPages),
+    [enabled, items, formRegions.checkboxes, boxOfItem, directionOfPage, numPages],
+  );
   const reachTargetsByPage = useMemo(() => {
     const byPage = new Map<number, ReachTarget[]>();
     if (!enabled) return byPage;
-    const boxOfItem = (item: FillItem) => boxOf(item, order, (pageIndex) => pageSizeOf(pageIndex).height);
     for (const target of fillReachTargets(tool, items, formRegions.checkboxes, boxOfItem)) {
       byPage.set(target.pageIndex, [...(byPage.get(target.pageIndex) ?? []), target]);
     }
     return byPage;
-  }, [enabled, tool, items, order, formRegions.checkboxes, pageSizeOf]);
+  }, [enabled, tool, items, boxOfItem, formRegions.checkboxes]);
   const enterKeyHintOf = (key: string) => enterKeyHint(fillItemIndex(items, key), items.length);
 
   return { fillPages, reachTargetsByPage, enterKeyHintOf };

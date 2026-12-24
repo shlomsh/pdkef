@@ -425,7 +425,7 @@ describe('DraggableWrapper fill mode (SNG-15)', () => {
     container.remove();
   });
 
-  const fill: TextFillProps = { fillKey: 'el:1', enterKeyHint: 'next', onEnter: vi.fn() };
+  const fill: TextFillProps = { fillKey: 'el:1', enterKeyHint: 'next', onEnter: vi.fn(), onBack: () => false };
 
   function mountFillCase(coarse: boolean) {
     const wrapper = document.createElement('div');

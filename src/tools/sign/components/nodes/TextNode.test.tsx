@@ -656,7 +656,7 @@ describe('TextNode fill mode (SNG-15)', () => {
   });
 
   function fillProps(overrides: Partial<TextFillProps> = {}): TextFillProps {
-    return { fillKey: 'el:text-1', enterKeyHint: 'next', onEnter: vi.fn(), ...overrides };
+    return { fillKey: 'el:text-1', enterKeyHint: 'next', onEnter: vi.fn(), onBack: () => false, ...overrides };
   }
 
   function mountFilled(fill: TextFillProps | null, element: TextFixture = { text: 'Hello', fontSize: 12 }, onSelect = vi.fn()) {
@@ -675,6 +675,21 @@ describe('TextNode fill mode (SNG-15)', () => {
       </TextFillContext.Provider>,
     );
   }
+
+  it('does not take focus back from the stop a fast second hop already reached (PDK-122: the page froze)', () => {
+    const next = document.createElement('input');
+    next.setAttribute('data-fill-input', '');
+    document.body.appendChild(next);
+    next.focus();
+    host = mount(
+      <TextFillContext.Provider value={fillProps()}>
+        <TextNode element={{ text: 'Hello', fontSize: 12 }} isActive isEditing onChange={() => {}} onSelect={() => {}}
+          onBeginEdit={() => {}} onResizeStart={() => {}} pageWidthPoints={600} />
+      </TextFillContext.Provider>,
+    );
+    expect(document.activeElement).toBe(next);
+    next.remove();
+  });
 
   it('turns the textarea into a real fill input, with no edit session open', () => {
     const fill = fillProps({ fillKey: 'el:text-7', enterKeyHint: 'done' });
