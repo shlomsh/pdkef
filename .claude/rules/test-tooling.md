@@ -55,7 +55,7 @@ across the 4 node/jsdom shards and the 2 browser shards run whole (none skips bo
 units narrowed as above, `typecheck` as its own job, and e2e, fonts and export guards narrowed by scope. `plan` (beside
 `scope`) sizes the chromium e2e matrix, one to six shards (`site-build`, also from time zero, builds `dist`; the e2e jobs poll for it with `scripts/ci-wait-for-artifact.mjs`, ARCH-138), and `scripts/e2e-shard-plan.mjs` splits the specs by
 recorded time (`scripts/e2e-spec-seconds.json`; refresh with `node scripts/e2e-shard-plan.mjs --record <dir>`).
-Nightly = every spec once, the backstop for whatever a narrowed push skipped; it re-runs when the last
+Nightly (every 12 hours) = every spec once, the backstop for whatever a narrowed push skipped; it re-runs when the last
 *successful* nightly was at another sha. A push diffs from the last green `ci.yml` run on `main` that is an
 ancestor of HEAD (`scripts/ci-base.mjs`; none means the full suite; PRs use their base; the schedule has none).
 

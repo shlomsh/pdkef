@@ -1,0 +1,36 @@
+name: Prune branches
+
+# Cloud agent sessions push a claude/* branch as a backup and cannot delete it (Anthropic's GitHub
+# proxy refuses). This deletes the ones fully in main and quiet for 24 hours; the rules and their
+# tests are in scripts/prune-merged-branches.mjs. A manual run only lists, unless `delete` is ticked.
+on:
+  schedule:
+    - cron: "47 3 * * *"
+  workflow_dispatch:
+    inputs:
+      delete:
+        description: "Really delete (otherwise only list what would go)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: prune-branches
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        ref: main
+        fetch-depth: 0
+    - name: Delete merged, quiet claude/ branches
+      env:
+        GH_TOKEN: ${{ github.token }}
+        DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.delete && '--dry-run' || '' }}
+      run: |
+        set -o pipefail
+        node scripts/prune-merged-branches.mjs $DRY_RUN | tee -a "$GITHUB_STEP_SUMMARY"

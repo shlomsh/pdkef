@@ -39,8 +39,7 @@ npm run check:push        # lead's pre-push gate, no Playwright: the CI oracle n
 npm run check:e2e         # the diff's Playwright projects, chromium only (--perf adds perf); before landing rendering changes
 npm test                  # whole unit suite (Vitest; jsdom only where vitest.config.js's DOM_TESTS says)
 npm run test:e2e          # build + product e2e + font guards + export guards, each narrowed by scripts/affected-scope.mjs (~1.5 min)
-npm run test:e2e:product  # the product specs against the current dist/ (~45s on 4 workers), unconditionally
-npm run test:e2e:fonts    # the 25 font screening guards, unconditionally; CI narrows them the same way
+npm run test:e2e:product  # the product specs on the current dist/ (~45s); test:e2e:fonts: the 25 font guards
 ```
 
 - **Iterate with `check:fast`; run `check:push` once before a push**, not after every edit and not once
@@ -51,8 +50,7 @@ npm run test:e2e:fonts    # the 25 font screening guards, unconditionally; CI na
   `playwright.config.js`, which always runs alone. [fonts-and-text] for the font guards.
 - **One preview, on 4173, per worktree.** `astro preview` is a one-instance daemon and Playwright reuses
   whatever owns the port, so a second preview or a per-agent port silently tests another build.
-- A fresh `git worktree` needs its own `npm install`; a missing or partial `node_modules` there breaks
-  CSS Modules silently (`styles.foo === undefined`), not just the dev server.
+- A fresh `git worktree` needs its own `npm install`; without it CSS Modules break silently (`styles.foo === undefined`).
 - Deploy: push to `main`; Vercel builds at once and goes live when CI's `ci-green` job passes. [test-tooling]
 
 ## How we work
@@ -79,10 +77,11 @@ npm run test:e2e:fonts    # the 25 font screening guards, unconditionally; CI na
   others) or Needs Shlomi, saying what for. One lane project, one `Prefix` label. Comment, never rewrite
   a description. Split half-blocked issues. Pre-Linear tickets: `git log -- backlog/tasks/<ID>.md`.
 - **Worktrees are the default, and they get cleaned up.** Do non-trivial work in its own `git worktree`
-  on its own branch. Land it on `main` with a direct push, no PR — confirm with the user first, and
-  check `origin/main`'s tip right before pushing since it moves between sessions. Then watch that commit's
-  CI until it is green (if our change broke it, fix it) and clean up without asking: this session's dev
-  servers, leftover files, worktree and branch, local and remote. Never delete unpushed work.
+  and branch. Land it on `main` with a direct push, no PR: confirm with the user first, and check
+  `origin/main`'s tip right before. Then watch that commit's CI until green (if we broke it, fix it) and clean
+  up without asking: dev servers, leftover files, worktree and branch. Never delete unpushed work.
+  **In the cloud**, push only to `main`; push your branch only to stop with unlanded work or run CI on it
+  (it can't delete one; `prune-branches.yml` does nightly).
 
 ## Architecture
 

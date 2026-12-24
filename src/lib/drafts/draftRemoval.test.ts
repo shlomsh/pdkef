@@ -6,7 +6,8 @@ import {
   hasDraftHint, loadDraft, loadRecentFile, readCurrentEntryId, readRecentFiles,
   saveDraft, saveHandoff, takeHandoff,
 } from './draftStore.ts';
-import { removeRecentEntry, toolsPointingAt } from './draftRemoval.ts';
+import { toolsPointingAt } from './draftRecentIndex.ts';
+import { removeRecentEntry } from './draftRemoval.ts';
 
 const bytesOf = (value: string) => new TextEncoder().encode(value).buffer;
 const signalOf = (tool: string) => {
