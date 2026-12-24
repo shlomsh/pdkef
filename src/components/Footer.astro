@@ -1,5 +1,5 @@
 ---
-import { documentationShellMessages, type FooterMessages } from '../i18n/documentationMessages';
+import type { FooterMessages } from '../i18n/documentationMessages';
 import DocumentationLanguageSelector from './DocumentationLanguageSelector.astro';
 
 interface Variant {
@@ -61,6 +61,6 @@ const { labels, variants = [], locale = 'en', showTrademark = true } = Astro.pro
         <a class="whitespace-nowrap font-medium text-inherit no-underline hover:underline" href="/privacy/">{labels?.privacy ?? 'Privacy'}</a><DocumentationLanguageSelector variants={variants} currentLocale={locale} label={labels?.language} direction="up" tone="inverse"><span slot="before" class="mx-[0.4rem] opacity-60" aria-hidden="true">&bull;</span><wbr slot="before" /></DocumentationLanguageSelector>
       </span>
     </div>
-    {showTrademark && <p class="m-0 w-full text-[0.78rem] text-[var(--color-surface)]">{labels?.googleDriveTrademark ?? documentationShellMessages.en.googleDriveTrademark}</p>}
+    {showTrademark && <p class="m-0 w-full text-[0.78rem] text-[var(--color-surface)]">{labels?.googleDriveTrademark ?? 'Google Drive™ is a trademark of Google LLC.'}</p>}
   </div>
 </footer>
