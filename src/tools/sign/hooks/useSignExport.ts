@@ -10,7 +10,7 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { exportFailed } from '#lib/pdf/fileFailed.ts';
 import type { LatestRun } from '#lib/hooks/useLatestRun.ts';
 import type { usePdfShare } from '#lib/output/usePdfShare.js';
-import { exportAtRevision, exportToHandOff, handoffHref, type SignedExport } from '../lib/exportHandoff.ts';
+import { exportAtRevision, exportToHandOff, type SignedExport } from '../lib/exportHandoff.ts';
 import { reportHandedOn, reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { runSignExport } from '../lib/runSignExport.ts';
@@ -157,7 +157,7 @@ export function useSignExport({
       await sendHandoff(
         tool,
         { fileName: current.name, fileType: 'application/pdf', fileBytes, from: 'sign' },
-        { href: handoffHref(tool, window.location.pathname), proceed: () => { reportHandedOn('sign'); return true; } },
+        { proceed: () => { reportHandedOn('sign'); return true; } },
       );
     } catch (err) {
       // expected: saveHandoff and the read above report their own failure, this shows the quiet line

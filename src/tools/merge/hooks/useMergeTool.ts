@@ -7,7 +7,7 @@ import { useDocumentHistory } from '#lib/history/useDocumentHistory.ts';
 import type BasePdfTool from '#shell/BasePdfTool.tsx';
 import { useDownloaded } from '#shell/RatingPrompt.tsx';
 import type RatingPrompt from '#shell/RatingPrompt.tsx';
-import { useDownloadFlow, type HandoffTool } from '#shell/pageWorkspace/useDownloadFlow.ts';
+import { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
 import { useLinkedHighlight, useMergeMoment } from './useLinkedHighlight.ts';
 import { downloadDetail } from '#shell/pageWorkspace/pageCounts.ts';
 import type { QuietPolicy } from '#lib/output/quietPrepare.ts';
@@ -57,9 +57,6 @@ export interface PdfMergeToolProps {
    * (MERGE-04). The English tool by default; a localized page passes its own
    * edition's route once one exists. */
   unlockHref?: string;
-  /** MERGE-14: where the three hand-off links go. English routes by default;
-   * a localized page passes its edition's routes where one exists. */
-  handoffHrefs?: Partial<Record<HandoffTool, string>>;
   /** Tests only: shortens the quiet wait before the background merge. */
   quietPolicy?: QuietPolicy;
   /** Tests only: whether the browser is online when a file's inspection fails. */
@@ -92,7 +89,6 @@ export function useMergeTool({
   messages: messagesProp,
   shellMessages,
   unlockHref = '/unlock/',
-  handoffHrefs,
   quietPolicy,
   isOnline,
   importDraftPersistence,
@@ -158,7 +154,7 @@ export function useMergeTool({
   const { needsUnlock, probeSettled, lockedView } = useLockedProbe(entries, state.lockedProbe, dispatch);
 
   const downloadFlow = useDownloadFlow({
-    prepared, from: 'merge', fileName, hrefs: handoffHrefs,
+    prepared, from: 'merge', fileName,
     blocked: entries.length < 2 ? 'one-file' : (failedEntry || otherError) ? 'error' : null,
     // Page counts still arriving leave the plan empty; that is not "every page skipped".
     nothing: plan.length > 0 && outputPageCount(plan) === 0,

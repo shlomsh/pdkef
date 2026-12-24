@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ARCH-85: per-spec failure and retry rates from Playwright JSON reports. Pure
 // aggregation (reports in, rows and markdown out) plus a CLI that reads a
-// directory of downloaded reports. The nightly job downloads the last N main
+// directory of downloaded reports. The full regression job downloads the last N main
 // runs' reports and calls this; reporting only.
 //
 //   node scripts/flake-report.mjs --dir <reports-dir> [--threshold 0.02] [--top 10]

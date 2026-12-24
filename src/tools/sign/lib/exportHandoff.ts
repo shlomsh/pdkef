@@ -41,11 +41,3 @@ export function exportToHandOff(
 export function signExportReady({ status, elementCount, hasTurnedPage = false, blocked }: { status: SignStatus; elementCount: number; hasTurnedPage?: boolean; blocked: boolean }): boolean {
   return status === 'editing' && (elementCount > 0 || hasTurnedPage) && !blocked;
 }
-
-// Tools that have a Hebrew page of their own (src/content/localized-tools/he).
-const HEBREW_TOOLS = new Set(['compress']);
-
-/** Where a hand-off goes: the Hebrew page when Sign is Hebrew and the target has one. */
-export function handoffHref(tool: string, pathname: string): string {
-  return pathname.startsWith('/he/') && HEBREW_TOOLS.has(tool) ? `/he/${tool}/` : `/${tool}/`;
-}

@@ -382,7 +382,7 @@ window were rightful, and the edge alone accounted for 25 of 44 historically-aff
 
 **The owner's decision (Shlomi, 2026-09-18):** the font guards prove the shipped fonts comply; if no
 font changed, they don't need to run per-push - a nightly cron (already shipped, `ci.yml`'s
-`schedule:`, self-skipping via `nightly_unchanged`, which compares against the last *successful* nightly) is the backstop for any other code change during
+`schedule:`, self-skipping via `regression_unchanged`, which compares against the last *successful* nightly) is the backstop for any other code change during
 the day.
 
 **Two separate fixes landed together, because the 27 guards split into two different questions:**
@@ -538,7 +538,7 @@ whole whenever a unit test is reached: run 47119593948 took 74 s for `vitest rel
 browser files, against 49 s for all 45, because `related` first builds the whole import graph.
 `.oxlintrc.json` has an unowned verdict of `none` (no e2e, no font guards).
 
-**Nightly.** It is the backstop: anything a narrowed push skipped is covered by the next nightly. It runs
+**Full regression (was "the nightly"), every 12 hours.** It is the backstop: anything a narrowed push skipped is covered by the next nightly. It runs
 every spec once (no `--repeat-each=2`; the repeat caught three flaky specs in 2026-10 and nothing since),
 re-runs when the last *successful* nightly was at another sha, and `update-cost` lives in its own workflow
 (`.github/workflows/update-cost.yml`) so a page-weight budget no longer turns the test nightly red.

@@ -12,18 +12,10 @@
 // A tab with the file open is draftRemovalWatch.ts's part.
 import { hasIndexedDB, reportStoreError, withStore } from './draftIdb.ts';
 import { announceRemoved } from './draftRemovalWatch.ts';
-import { clearCurrentEntry, readCurrentPointers, readIndexEntries, writeRecentFiles } from './draftRecentIndex.ts';
+import { forgetIndexEntry } from './draftRecentIndex.ts';
 import { deleteEntry } from './draftWork.ts';
 import { ensureMigrated } from './draftMigration.ts';
 import { clearAllHandoffPending } from '../handoff/handoffPending.ts';
-
-/**
- * The tools whose current-entry pointer is one of `ids`.
- * @testSeam
- */
-export function toolsPointingAt(ids: Set<string>, pointers: [string, string][]): string[] {
-  return pointers.filter(([, id]) => ids.has(id)).map(([tool]) => tool);
-}
 
 // A hand-off holds a copy of a file's bytes and stays on disk until that tool next opens,
 // however old (takeHandoff). Every one goes rather than a matched one: the promise is that
@@ -43,8 +35,7 @@ export async function removeRecentEntry(id: string): Promise<boolean> {
       return false;
     }
   }
-  writeRecentFiles(readIndexEntries().filter((entry) => entry.id !== id));
-  toolsPointingAt(new Set([id]), readCurrentPointers()).forEach(clearCurrentEntry);
+  forgetIndexEntry(id);
   clearAllHandoffPending();
   announceRemoved([id]);
   return true;

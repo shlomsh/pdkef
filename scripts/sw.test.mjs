@@ -77,8 +77,17 @@ function createWorker(site = offline, cacheKeys = ['pdkef-previous'], source = w
     skipWaiting: vi.fn(async () => { worker.order.push('skipWaiting'); skipped(); }),
     // MEM-35: the install set starts from the pages open in a tab, so a worker is born with the
     // home page open (idle) unless a test sets its own windows.
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: Node has no clients either; a test sets the open tabs in `worker.windows`.
-    clients: { claim: vi.fn(async () => { worker.order.push('claim'); }), matchAll: vi.fn(async () => worker.windows) },
+    // As browsers do it (PDK-58): a claim passes over a tab whose navigation still waits for its response
+    // (`waiting`), and only `includeUncontrolled` lists a tab this worker does not control yet.
+    clients: {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: Node has no clients either; a test sets the open tabs in `worker.windows`.
+      claim: vi.fn(async () => {
+        worker.order.push('claim');
+        for (const tab of worker.windows) if (!tab.waiting) tab.controlled = true;
+      }),
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the same missing clients.
+      matchAll: vi.fn(async (options) => worker.windows.filter((tab) => options?.includeUncontrolled || tab.controlled)),
+    },
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: nor a registration.
     registration: { unregister: vi.fn(async () => true) },
     navigator: { onLine: true },
@@ -955,19 +964,21 @@ describe('offline-first service worker', () => {
       const activated = async () => {
         const worker = createWorker(manifestResponder(['/'], undefined, PAGES), []);
         await worker.store('https://pdkef.test/__pdkef/manifest/', new Response(JSON.stringify({ hashes: {}, pages: PAGES })));
-        worker.windows = [];
+        open(worker, '/merge/');
+        const [tab] = worker.windows;
+        tab.waiting = true;
         const before = Date.now() - 1;
         await dispatchActivate(worker);
-        worker.self.clients.claim.mockClear();
-        open(worker, '/merge/');
-        return { worker, before };
+        expect(tab.controlled).toBeFalsy(); // passed over
+        tab.waiting = false;
+        return { worker, tab, before };
       };
       const ask = (worker, startedAt) => dispatchMessage(worker, { type: 'pdkef:claim-late', startedAt });
 
       it('claims it and caches the closure of its page when it started before the activation', async () => {
-        const { worker, before } = await activated();
+        const { worker, tab, before } = await activated();
         await ask(worker, before);
-        expect(worker.self.clients.claim).toHaveBeenCalledOnce();
+        expect(tab.controlled).toBe(true);
         for (const url of MERGE) expect(await worker.holds(url)).toBe(true);
       });
 
@@ -976,20 +987,20 @@ describe('offline-first service worker', () => {
         const restarted = createWorker(manifestResponder(['/'], undefined, PAGES), []);
         open(restarted, '/merge/');
         await ask(restarted, before);
-        expect(restarted.self.clients.claim).toHaveBeenCalledOnce();
+        expect(restarted.windows[0].controlled).toBe(true);
       });
 
       it('leaves a page that started later (a hard reload) alone, and one that gives no time', async () => {
-        const { worker } = await activated();
+        const { worker, tab } = await activated();
         for (const startedAt of [Date.now() + 1000, undefined, null]) await ask(worker, startedAt);
-        expect(worker.self.clients.claim).not.toHaveBeenCalled();
+        expect(tab.controlled).toBeFalsy();
       });
 
       it.each(['installing', 'waiting'])('does not claim while a newer build is %s: the page may be that build\'s', async (slot) => {
-        const { worker, before } = await activated();
+        const { worker, tab, before } = await activated();
         worker.self.registration[slot] = {};
         await ask(worker, before);
-        expect(worker.self.clients.claim).not.toHaveBeenCalled();
+        expect(tab.controlled).toBeFalsy();
       });
 
       it('asks for each file once when activation is still caching the open pages', async () => {
