@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
+import { ownAppTime, passAppTime } from '../../../../e2e/support/appTime.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 
 /*
@@ -154,6 +155,7 @@ test('Sign restores a 77-page draft without visual or save churn at three widths
       await restored?.close();
       restored = await context.newPage();
       await restored.setViewportSize(restoreCase.viewport);
+      await ownAppTime(restored);
       await installRestoreTrace(restored);
       await restored.goto('/sign/?next=0');
       await waitForIsland(restored);
@@ -167,8 +169,7 @@ test('Sign restores a 77-page draft without visual or save churn at three widths
 
       // More than the 700ms debounce: a restore is not an edit, so neither the
       // pending nor saved chip may appear after the editor has settled.
-      // Time on purpose: a negative check across the debounce, nothing may appear.
-      await restored.waitForTimeout(1_200);
+      await passAppTime(restored, 1_200);
       await expect(restored.getByText('Saving draft…', { exact: true })).toHaveCount(0);
       await expect(restored.getByText('Draft saved', { exact: true })).toHaveCount(0);
       expect(await readSignWork(restored)).toEqual(saved);
