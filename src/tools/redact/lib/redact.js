@@ -323,6 +323,7 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
  * @returns {Promise<{ blob: Blob }>}
  */
 export async function redactPdfAsPictures(file, elements, onProgress, { trace, onColours } = {}) {
+  trace?.phase('parse');
   const bytes = await toBytes(file);
   const pdfjs = await pdfjsWithinLimit(getPdfjs(), { purpose: 'redact_pictures', bytes: bytes.byteLength });
   trace?.phase('pdfjs_open');

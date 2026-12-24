@@ -55,7 +55,7 @@ import { savePace } from '#lib/pdf/pdfLibPace.ts';
  * @returns {Promise<Blob>}
  */
 export async function deleteObjectsFromPdf(file, deletions, onProgress, options = {}) {
-  options.trace?.phase('delete');
+  options.trace?.phase('parse');
   // updateMetadata: false so pdf-lib does not itself stamp a new
   // Producer/ModDate into the Info dict on save - an untouched
   // export keeps the source's Info as it came, not pdf-lib's own something.
@@ -63,6 +63,8 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
   const { doc } = await openPdfDoc(file, { updateMetadata: false, repair: true, report: false });
   // PDK-176: before any page's /Contents is rewritten, since a hidden copy is matched to its page by the streams they share.
   dropHiddenPages(doc);
+  // From here to the saved bytes is the writing of the new file.
+  options.trace?.phase('delete');
   // No page is turned into a picture here; a save with boxes too counts them again in redactPdf.
   options.trace?.pages(doc.getPageCount(), 0);
 

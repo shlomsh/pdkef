@@ -19,7 +19,7 @@ export type SaveTimings = {
   hidden: boolean;
 };
 
-const STAGE_OF: Record<ExportPhase, SaveStage> = { import: 'load', parse: 'open', delete: 'open', pdfjs_open: 'open', pages: 'draw', assemble: 'finish', save: 'finish' };
+const STAGE_OF: Record<ExportPhase, SaveStage> = { import: 'load', parse: 'open', delete: 'finish', pdfjs_open: 'open', pages: 'draw', assemble: 'finish', save: 'finish' };
 
 /** What an export that has stalled says about itself: where it was, how far, how long quiet. */
 export type ExportTrace = {

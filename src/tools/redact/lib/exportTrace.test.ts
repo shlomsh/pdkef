@@ -23,7 +23,8 @@ describe('exportTrace', () => {
   it('adds up the time of each step, ending the last when the build returns', () => {
     let t = 0;
     const trace = exportTrace({ ...START, blur: true }, () => t);
-    t = 100; trace.phase('delete');
+    t = 100; trace.phase('parse');
+    t = 120; trace.phase('delete');
     t = 150; trace.phase('parse');
     t = 170; trace.phase('pdfjs_open');
     t = 200; trace.pages(4, 2); trace.phase('pages');
@@ -32,7 +33,7 @@ describe('exportTrace', () => {
     t = 750; trace.phase('save');
     t = 900; trace.built();
     t = 5000; trace.built();
-    expect(trace.timings()).toEqual({ ms: { load: 100, open: 100, draw: 500, encode: 50, finish: 200 }, bytes: 5000, pages: 4, covered: 2, boxes: 3, blur: true, deleted: false, pictures: false, hidden: false });
+    expect(trace.timings()).toEqual({ ms: { load: 100, open: 70, draw: 500, encode: 50, finish: 230 }, bytes: 5000, pages: 4, covered: 2, boxes: 3, blur: true, deleted: false, pictures: false, hidden: false });
   });
 
   it('leaves out a step that did not happen', () => {
@@ -40,7 +41,7 @@ describe('exportTrace', () => {
     const trace = exportTrace(START, () => t);
     t = 10; trace.phase('delete');
     t = 30; trace.built();
-    expect(trace.timings().ms).toEqual({ load: 10, open: 20 });
+    expect(trace.timings().ms).toEqual({ load: 10, finish: 20 });
   });
 });
 

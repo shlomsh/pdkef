@@ -31,7 +31,7 @@ export function rasterScaleFor(width, height) {
 }
 
 /**
- * The bytes a base64 data URL holds. A plain loop: PDK-171 measured a callback per byte at 7 s of a 300-page export.
+ * The bytes a base64 data URL holds, in a plain loop rather than a callback per byte (PDK-171).
  * @param {string} url
  */
 function bytesOfDataUrl(url) {
