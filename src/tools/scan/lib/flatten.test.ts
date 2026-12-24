@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cornerPin, easeOutCubic, flattenFrame, lerpQuad, quadPin, rectQuad } from './flatten.ts';
+import { cornerPin, flattenFrame, lerpQuad, quadPin, rectQuad } from './flatten.ts';
 import { applyHomography } from '#lib/pageEnhance/homography.ts';
 import type { Quad } from '#lib/pageEnhance/quad.ts';
 
@@ -31,18 +31,12 @@ describe('cornerPin', () => {
   });
 });
 
-describe('lerpQuad and easeOutCubic', () => {
+describe('lerpQuad', () => {
   it('runs from one quad to the other', () => {
     const to = rectQuad({ left: 0, top: 0, width: 100, height: 100 });
     expect(lerpQuad(QUAD, to, 0)).toEqual(QUAD);
     expect(lerpQuad(QUAD, to, 1)).toEqual(to);
     expect(lerpQuad(QUAD, to, 0.5)[0]).toEqual({ x: 15, y: 10 });
-  });
-
-  it('eases out, from 0 to 1', () => {
-    expect(easeOutCubic(0)).toBe(0);
-    expect(easeOutCubic(1)).toBe(1);
-    expect(easeOutCubic(0.5)).toBeGreaterThan(0.5);
   });
 });
 

@@ -4,13 +4,12 @@
 // by how much strong, aligned edge runs along its sides. A dark band printed on the page is still
 // inside the outline, which brightness alone can never see. A second, faint map of the same gradients
 // finds a white page on a white table by sides far fainter than its print. Pure, typed arrays only.
-import { buildEdgeMap, magPercentile, thinEdges } from '#lib/pageEnhance/edgeMap.ts';
+import { magPercentile, thinEdges } from '#lib/pageEnhance/edgeMap.ts';
 import type { EdgeMap } from '#lib/pageEnhance/edgeMap.ts';
 import { orderQuad } from '#lib/pageEnhance/quad.ts';
 import type { Point, Quad } from '#lib/pageEnhance/quad.ts';
 import { isConvexQuad } from '../quad.ts';
 import { anglesOk } from './scoredRegions.ts';
-import type { EdgeGuesser } from './types.ts';
 
 const THETA_BINS = 360; // oriented: a line keeps the direction of its gradient, so 0..360 degrees
 const RHO_STEP = 2;
@@ -323,5 +322,3 @@ export function faintOutline(map: EdgeMap): OutlineGuess | null {
   const guess = outlineFromMap(faintEdgeMap(map));
   return guess && guess.score >= WEAK_SCORE ? guess : null;
 }
-
-export const guessByOutline: EdgeGuesser = (image) => outlineFromMap(buildEdgeMap(image))?.quad ?? null;

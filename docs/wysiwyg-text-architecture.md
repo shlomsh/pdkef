@@ -338,6 +338,9 @@ the "this will stop the download" warning. That warning is a separate computatio
 returned. `describeUnrepresentableText` renders that result as the save-time refusal wording. No while-typing
 notice is wired today: `signPdf`'s refusal is the check (see the header comment of `textCoverage.js`).
 
+**Correction (2026-12-24):** `describeFontSubstitution` was never wired to the UI and has been removed.
+`resolveFontSubstitution`'s `missing` remains.
+
 **Step 2 has a subtlety worth stating rather than discovering.** The composition step is gated on the
 font's own glyph set, so `lookupText` is different per candidate font. Computing it once against
 `requested` and reusing it for every candidate would judge candidates against the wrong string. Compute
@@ -386,8 +389,8 @@ says so.
 `resolveFontSubstitution`'s contract is that a substitution is explained, never silent, because the font
 visibly changes under the user as they type. That survives, and the message improves.
 
-Today `describeFontSubstitution` says *"Arimo has no Hebrew letters"* - a script-level claim derived from
-which row matched. Its own doc comment admits the claim is briefly false on mixed-script text. Under a
+At the time, `describeFontSubstitution` said *"Arimo has no Hebrew letters"* - a script-level claim derived from
+which row matched. Its own doc comment admitted the claim is briefly false on mixed-script text. Under a
 coverage rule the notice can say what is actually true: **which characters the requested family could not
 draw**. Same shape, no approximation, and it stops being wrong on the mixed case.
 
@@ -868,8 +871,8 @@ Stage 3 is what turns that refusal into a correct substitution.
 
 Replace `resolveFontSubstitution` per §3.2. Add the style tag to the catalogue. Rework
 `fontCoverage.test.js` from "does the `capable` list match the bytes" to "does the resolver's answer match
-the bytes", keeping the non-vacuity half. Rewrite `describeFontSubstitution` to name characters rather
-than a script.
+the bytes", keeping the non-vacuity half. `describeFontSubstitution` was to be rewritten to name characters
+rather than a script.
 
 **Buys:** stage 3 of the pipeline becomes structural; the mixed-script refusals in §3.6 become
 substitutions; the notice stops being approximate. **Abandonable?** Yes, cleanly - it is one function's

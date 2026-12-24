@@ -284,7 +284,6 @@ export interface SignMessages {
   textNeedsAttentionAria: string;
   textNeedsAttentionTitle: string;
   /** src/tools/sign/components/textMessages.ts's text-policy sentences. */
-  fontSubstitutionTemplate: string;
   unrepresentableSavingTemplate: string;
   unrepresentableTypingTemplate: string;
   wherePageOneTemplate: string;

@@ -145,9 +145,17 @@ export async function startTwoBuildServer() {
       let release;
       const requested = new Promise((done) => { arrived = done; });
       const released = new Promise((done) => { release = done; });
-      holds.push({ matches, arrive: () => { arrived(); return released; } });
-      return { requested, release };
+      // Over once released: the server is shared, and an old hold would answer for a later test's.
+      const held = {
+        matches,
+        arrive: () => { arrived(); return released; },
+        release: () => { if (holds.includes(held)) holds.splice(holds.indexOf(held), 1); release(); },
+      };
+      holds.push(held);
+      return { requested, release: held.release };
     },
+    // For afterEach: a test that failed before its own release leaves nothing waiting.
+    releaseHolds() { for (const held of [...holds]) held.release(); },
     resetRequests() { requests = []; },
     close: () => new Promise((done) => { server.closeAllConnections?.(); server.close(done); }),
   };

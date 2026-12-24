@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { linkedChanges, linkMembers, type LinkedElement } from './links.ts';
-import { groupChanges, groupMembers, duplicateGroup, repeatCopies, isRepeated } from './repeatGroup.ts';
+import { groupChanges, groupMembers, duplicateGroup, repeatCopies, repeatedKeys } from './repeatGroup.ts';
 import { findSetChanges, findSetMembers, withoutFindSet } from './findSet.ts';
 import type { RedactElement } from './redactElements.ts';
 
@@ -15,7 +15,7 @@ function typeCheckRedactElementBounds(elements: RedactElement[], makeId: () => s
   groupMembers(elements, 'x');
   duplicateGroup(elements, 'x', makeId);
   repeatCopies(elements[0], elements, 1, makeId);
-  isRepeated(elements, elements[0]);
+  repeatedKeys(elements);
   findSetChanges(elements, 'x', {});
   findSetMembers(elements, 'x');
   withoutFindSet(elements[0]);

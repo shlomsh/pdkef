@@ -86,7 +86,9 @@ const BUSY_QUERY_MESSAGE = 'pdkef:busy-query';
 // MEM-40: sent by the installed app (src/lib/appUpdate/engagement.ts): the app starts at `/`,
 // so it asks the active worker to cache the home page's closure.
 const CACHE_HOME_MESSAGE = 'pdkef:cache-home';
-const CLAIM_MESSAGE = 'pdkef:claim';
+// PDK-58: from a page beside an active worker that does not control it, with the time its navigation
+// started. A new name whenever the answer changes: an older worker must not answer it its own way.
+const CLAIM_MESSAGE = 'pdkef:claim-late';
 const TAKE_DOWNLOADS_MESSAGE = 'pdkef:take-downloads';
 const DOWNLOADS_RECORDED_MESSAGE = 'pdkef:downloads-recorded';
 const BUSY_TIMEOUT_MS = 750;
@@ -128,6 +130,8 @@ const TAKEOVER_COOLDOWN_MS = 10_000;
 // survives the browser stopping and restarting this worker between the page's reloads. Without it
 // a restarted worker hands out the takeover page again on every reload, and the tab never settles.
 const LAST_TAKEOVER_PATH = '/__pdkef/last-takeover/';
+// When this build's activation began (see claimLatePage).
+const ACTIVATED_AT_PATH = '/__pdkef/activated-at/';
 // After a refusal because a tab did not answer (frozen, or on a build from
 // before MEM-10), navigations skip the question for this long rather than
 // each waiting out BUSY_TIMEOUT_MS again.
@@ -1246,18 +1250,40 @@ async function cacheHome() {
 // network before any worker controlled it, so nothing cached its page, and the install
 // had already listed the open pages. Right after taking control, in the background, the
 // build caches the closure of every page open now.
-async function cacheOpenPages(cache) {
-  for (const path of new Set(await openPagePaths())) await cacheRestOfPage(cache, path, 'install');
-  await flushDownloads();
+// One pass at a time, so a late claim's pass finds what activation's stored instead of asking again.
+let openPagesCached = Promise.resolve();
+function cacheOpenPages(cache) {
+  openPagesCached = openPagesCached.catch(() => {}).then(async () => {
+    for (const path of new Set(await openPagePaths())) await cacheRestOfPage(cache, path, 'install');
+    await flushDownloads();
+  });
+  return openPagesCached;
+}
+
+// Kept in the build's cache too, so a restarted worker still knows it.
+let activatedAt = null;
+async function rememberActivation(cache, at) {
+  activatedAt = at;
+  try {
+    await cache.put(resolve(ACTIVATED_AT_PATH), new Response(String(at)));
+  } catch {
+    // Best effort: the in-memory time holds while this worker runs.
+  }
 }
 
 // PDK-58: claim() at activation passes over a page whose navigation was still waiting for
-// its response, and that page asks again. Refused while a newer build is installing or
-// waiting: the page may be that build's, and this cache is not.
-async function claimLatePage() {
+// its response, and that page asks again. Such a page, a refreshed one included, started before
+// the activation; one that started later went past this worker on purpose (a hard reload).
+// Refused while a newer build is installing or waiting: the page may be that build's, and this
+// cache is not.
+async function claimLatePage(startedAt) {
   if (self.registration.installing || self.registration.waiting) return;
+  const cache = await caches.open(CACHE_VERSION);
+  const stored = activatedAt === null ? await cache.match(resolve(ACTIVATED_AT_PATH)) : null;
+  const at = stored ? Number(await stored.text()) : activatedAt;
+  if (at === null || typeof startedAt !== 'number' || !(startedAt < at)) return;
   await self.clients.claim();
-  await cacheOpenPages(await caches.open(CACHE_VERSION));
+  await cacheOpenPages(cache);
 }
 
 // Resolves to the network's page and whether it is this build's (and so
@@ -1403,6 +1429,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
+  const startedAt = Date.now();
   // Because install does not call skipWaiting(), this runs either once every
   // page from the previous build has closed, or after a SKIP_WAITING_MESSAGE
   // that handleSkipWaiting accepted (every open tab answered it is idle and
@@ -1418,12 +1445,12 @@ self.addEventListener('activate', (event) => {
     const previousCaches = await Promise.all(previousKeys.map((key) => caches.open(key)));
     const currentCache = await caches.open(CACHE_VERSION);
     await migrateFontPacks(previousCaches, currentCache);
-    await Promise.all(previousKeys.map((key) => caches.delete(key)));
+    await Promise.all([rememberActivation(currentCache, startedAt), ...previousKeys.map((key) => caches.delete(key))]);
     await self.clients.claim();
     // MEM-35, first install only: a tab that opened while this build installed loaded before any
     // worker controlled it, so nothing cached its tool. Started after the claim and not awaited:
     // before the claim it widened the moment in which a page sees an active worker that does not
-    // control it yet (appUpdate.ts then reloads on the claim), and awaited it would hold activation,
+    // control it yet, and awaited it would hold activation,
     // and the claimed pages' requests, behind a tool's download. Best effort: a worker stopped
     // early leaves the tool to its next visit.
     if (previousKeys.length === 0) cacheOpenPages(currentCache).catch(() => {});
@@ -1689,7 +1716,7 @@ self.addEventListener('message', (event) => {
     return;
   }
   if (type === CLAIM_MESSAGE) {
-    event.waitUntil(claimLatePage());
+    event.waitUntil(claimLatePage(event.data.startedAt));
     return;
   }
   if (type === TAKE_DOWNLOADS_MESSAGE) {

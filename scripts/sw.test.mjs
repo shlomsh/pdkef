@@ -952,25 +952,54 @@ describe('offline-first service worker', () => {
 
     // PDK-58: clients.claim() at activation passes over a page whose navigation was still waiting.
     describe('a page that found an active worker and no controller asks to be claimed', () => {
-      const late = async () => {
-        const worker = createWorker(manifestResponder(['/'], undefined, PAGES), ['pdkef-previous']);
+      const activated = async () => {
+        const worker = createWorker(manifestResponder(['/'], undefined, PAGES), []);
         await worker.store('https://pdkef.test/__pdkef/manifest/', new Response(JSON.stringify({ hashes: {}, pages: PAGES })));
+        worker.windows = [];
+        const before = Date.now() - 1;
+        await dispatchActivate(worker);
+        worker.self.clients.claim.mockClear();
         open(worker, '/merge/');
-        return worker;
+        return { worker, before };
       };
+      const ask = (worker, startedAt) => dispatchMessage(worker, { type: 'pdkef:claim-late', startedAt });
 
-      it('claims it and caches the closure of its page', async () => {
-        const worker = await late();
-        await dispatchMessage(worker, { type: 'pdkef:claim' });
+      it('claims it and caches the closure of its page when it started before the activation', async () => {
+        const { worker, before } = await activated();
+        await ask(worker, before);
         expect(worker.self.clients.claim).toHaveBeenCalledOnce();
         for (const url of MERGE) expect(await worker.holds(url)).toBe(true);
       });
 
-      it.each(['installing', 'waiting'])('does not claim while a newer build is %s: the page may be that build\'s', async (slot) => {
-        const worker = await late();
-        worker.self.registration[slot] = {};
-        await dispatchMessage(worker, { type: 'pdkef:claim' });
+      it('claims it after the browser restarted the worker', async () => {
+        const { before } = await activated();
+        const restarted = createWorker(manifestResponder(['/'], undefined, PAGES), []);
+        open(restarted, '/merge/');
+        await ask(restarted, before);
+        expect(restarted.self.clients.claim).toHaveBeenCalledOnce();
+      });
+
+      it('leaves a page that started later (a hard reload) alone, and one that gives no time', async () => {
+        const { worker } = await activated();
+        for (const startedAt of [Date.now() + 1000, undefined, null]) await ask(worker, startedAt);
         expect(worker.self.clients.claim).not.toHaveBeenCalled();
+      });
+
+      it.each(['installing', 'waiting'])('does not claim while a newer build is %s: the page may be that build\'s', async (slot) => {
+        const { worker, before } = await activated();
+        worker.self.registration[slot] = {};
+        await ask(worker, before);
+        expect(worker.self.clients.claim).not.toHaveBeenCalled();
+      });
+
+      it('asks for each file once when activation is still caching the open pages', async () => {
+        const worker = createWorker(manifestResponder(['/'], undefined, PAGES), []);
+        await worker.store('https://pdkef.test/__pdkef/manifest/', new Response(JSON.stringify({ hashes: {}, pages: PAGES })));
+        open(worker, '/merge/');
+        const before = Date.now() - 1;
+        await dispatchActivate(worker);
+        await ask(worker, before);
+        expect(fetchedPaths(worker).sort()).toEqual([...MERGE].sort());
       });
     });
 

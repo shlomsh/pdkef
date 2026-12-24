@@ -315,7 +315,7 @@ export function missingGlyphs(family, weight, style, text) {
  *    ranked by: same style tag as requested (handwriting/sans/serif/mono),
  *    then same class (handwriting vs upright), then catalogue order - see
  *    §3.3. The best-ranked candidate wins, and `missing` names what the
- *    requested family itself could not draw (for `describeFontSubstitution`).
+ *    requested family itself could not draw.
  * 4. If no catalogue family covers the whole text - two scripts with no
  *    shared font, e.g. Hebrew and Arabic - the requested family is kept
  *    rather than substituting to something arbitrary, and `missing` names

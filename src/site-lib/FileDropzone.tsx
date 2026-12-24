@@ -11,7 +11,7 @@ import PracticeTile from './PracticeTile.tsx';
 import { PRACTICE_DOCUMENTS, type PracticeTool } from './sampleDocument.ts';
 import DriveLink from './DriveLink.tsx';
 import { withFillModeParam } from './withFillModeParam.ts';
-import { tools, pageForToolId } from '../data/tools.js';
+import { labelOf, pageForToolId } from '#lib/app/toolIds.ts';
 import { englishFileDropzoneMessages, type FileDropzoneMessages } from './fileDropzoneMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
@@ -248,7 +248,7 @@ function FileDropzone({
     if (route.kind === 'choose') { enterChoice({ ...route, skipped }); return; }
     setError(leftOutNote(skipped));
     const link = dockLink(route.tool);
-    setOpening({ title: formatMessage(messages.fileCount, { count: copies.length }), tool: linkLabel(link, tools.find(t => t.slug === route.tool)?.gridTitle ?? route.tool) });
+    setOpening({ title: formatMessage(messages.fileCount, { count: copies.length }), tool: linkLabel(link, labelOf(route.tool)) });
     if (!final) lightDock([route.tool]);
     if (!await handOff(route.files, route.tool, link?.getAttribute('href') ?? undefined)) {
       setOpening(null);
@@ -387,7 +387,7 @@ function FileDropzone({
       setError(messages.sampleLoadFailed);
     }
   };
-  const practiceTool = toolDisplayName ?? recentMessages.toolTitles?.[toolTarget] ?? tools.find(t => t.slug === toolTarget)?.gridTitle ?? toolTarget;
+  const practiceTool = toolDisplayName ?? recentMessages.toolTitles?.[toolTarget] ?? labelOf(toolTarget);
   const practiceTile = <PracticeTile
     document={practice}
     caption={formatMessage(messages.practiceDocumentCaption, { tool: practiceTool })}

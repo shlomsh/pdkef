@@ -6,7 +6,7 @@
    (2) `.tool-primary-action*`/`.progress-ring*` (moved here from the old E2.2.4,
    which turned out to be an 8-9-tool shared class, not PdfMergeTool-only),
    (3) items deferred from E2.2.9 (`.page-numbers-toggle`,
-   `.thumb-placeholder`+`@keyframes shimmer`, genuinely generic/cross-boundary
+   `.thumb-placeholder`, genuinely generic/cross-boundary
    rather than page-grid-specific). */
 
 /* --- Tool card: BasePdfTool.jsx's wrapper, shared by all nine tools --- */
@@ -369,15 +369,6 @@
   fill: none;
   stroke: var(--color-white-30);
   stroke-width: 4;
-}
-
-@keyframes shimmer {
-  from {
-    background-position: 150% 0;
-  }
-  to {
-    background-position: -50% 0;
-  }
 }
 
 /* Native-share button: generic multi-tool state (E2.2a.1). `.sig-btn`/

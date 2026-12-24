@@ -121,7 +121,7 @@
   },
   "size": {
     "fileLines": {
-      "src/data/tools.js": 859,
+      "src/data/tools.js": 855,
       "src/shell/pageGrid/PageGrid.tsx": 805
     },
     "fileThreshold": 800
@@ -129,6 +129,6 @@
   "unusedExports": {
     "neverUsed": 0,
     "ownFileOnly": 144,
-    "testOnly": 171
+    "testOnly": 167
   }
 }
