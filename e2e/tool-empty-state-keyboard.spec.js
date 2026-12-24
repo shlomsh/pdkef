@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { drawn } from './support/appTime.js';
 
 // QUAL-22: the empty state's "Choose files" control must be in the tab order.
 // It was a <label> around <input type="file" hidden>; `hidden` is display:none,
@@ -93,9 +94,8 @@ test('the focus ring shows for keyboard focus only, not after a mouse click', as
   await page.locator(PICKER).click();
   await (await chooser).setFiles([]);
   await page.mouse.move(0, 0);
-  // Settle past the transition before asserting absence, or it passes vacuously.
-  // Time on purpose: a CSS transition must have finished, or the absence check passes vacuously.
-  await page.waitForTimeout(400);
+  // No ring may show, so let its CSS transition finish before reading once, or the check passes vacuously.
+  await drawn(page);
   expect(await ringOf(page), 'a mouse click leaves no ring').not.toContain(RING);
 });
 

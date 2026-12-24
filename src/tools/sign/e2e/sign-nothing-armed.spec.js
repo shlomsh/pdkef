@@ -188,8 +188,8 @@ test('PDK-208: text in the field still being typed in survives a reload, and is 
 
   await page.reload();
   const filled = page.locator('[data-editor-element] textarea');
-  await expect(filled.first()).toBeVisible({ timeout: 15_000 });
-  expect(await filled.evaluateAll((boxes) => boxes.map((box) => box.value))).toEqual(['Ann', '123456789', 'Lee']);
+  await expect(filled).toHaveCount(3, { timeout: 15_000 });
+  for (const [i, value] of ['Ann', '123456789', 'Lee'].entries()) await expect(filled.nth(i)).toHaveValue(value);
 
   await textButton(page).click();
   await press(page, page.locator('input[data-fill-input]').first(), false);

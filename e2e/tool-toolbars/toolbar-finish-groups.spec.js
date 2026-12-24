@@ -53,8 +53,8 @@ async function expectDividersAtEachViewport(page, tool, exportStart) {
   for (const viewport of VIEWPORTS) {
     await test.step(`at ${viewport.width}px`, async () => {
       await page.setViewportSize(viewport);
-      expect(await page.evaluate(() => window.innerWidth), `resized to ${viewport.width}px`).toBe(viewport.width);
-      expect(canon(await dividerNames(page)), `dividers at ${viewport.width}px`).toEqual([...tool.starts, exportStart]);
+      await expect.poll(() => page.evaluate(() => window.innerWidth), { message: `resized to ${viewport.width}px` }).toBe(viewport.width);
+      await expect.poll(async () => canon(await dividerNames(page)), { message: `dividers at ${viewport.width}px` }).toEqual([...tool.starts, exportStart]);
     });
   }
 }

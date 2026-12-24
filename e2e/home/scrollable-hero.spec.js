@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { drawn } from '../support/appTime.js';
 
 const mobileViewports = [
   // 1320x2868 at 3x, matching the iPhone capture for this regression.
@@ -91,6 +92,7 @@ test.describe('scrollable home hero', () => {
       // to make this happen at scrollY=0: the fixed footer covered the home
       // tool dock. The header itself now stays fixed independently of demo
       // activation.
+      await drawn(page);
       await expect(page.locator('body')).not.toHaveAttribute('data-home-demo-visible', '');
       const landingFrame = await page.evaluate(() => ({
         appBarPosition: getComputedStyle(document.querySelector('[data-home-bar]')).position,
@@ -105,6 +107,8 @@ test.describe('scrollable home hero', () => {
       });
       await expect.poll(() => page.evaluate(() => document.querySelector('.demo-track[data-demo-track="mobile"]').getBoundingClientRect().top))
         .toBeGreaterThan(0);
+      // The page's scroll handlers run on the next frame: let them, then check nothing changed.
+      await drawn(page);
       await expect(page.locator('body')).not.toHaveAttribute('data-home-demo-visible', '');
 
       // The header stays visible during the gap before the demo frame starts.
@@ -251,6 +255,7 @@ test.describe('scrollable home hero', () => {
       const travel = tour.offsetHeight - pin.offsetHeight;
       window.scrollTo(0, tour.offsetTop + travel + 120);
     });
+    await drawn(page);
     const after = await page.evaluate(() => ({
       headingTop: document.querySelector('.hero-header')?.getBoundingClientRect().top ?? 0,
       dockTop: document.querySelector('.home-dock')?.getBoundingClientRect().top ?? 0,

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
+import { drawn } from '../../../../e2e/support/appTime.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 
 // Sign's phone toolbar: a word under every control, Download kept beside Share,
@@ -79,7 +80,8 @@ for (const { widths, path, share, download, more } of CASES) {
       for (const width of widths) {
         await test.step(`at ${width}px`, async () => {
           await page.setViewportSize({ width, height: 844 });
-          expect(await page.evaluate(() => window.innerWidth), `resized to ${width}px`).toBe(width);
+          await expect.poll(() => page.evaluate(() => window.innerWidth), `resized to ${width}px`).toBe(width);
+          await drawn(page);
           const controls = await page.evaluate(measureToolbar);
           expect(controls.length, `the toolbar rendered its controls at ${width}px`).toBeGreaterThanOrEqual(10);
 

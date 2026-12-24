@@ -111,8 +111,8 @@ test.describe('Redact keeps the file\'s details unless the person changes them',
     expect(doc.getAuthor()).toBeUndefined();
     expect(doc.getTitle()).toBe('Declaration');
 
-    // Time on purpose: lets the debounced draft save land before the reload.
-    await page.waitForTimeout(1500);
+    // The chip reads saved only once the latest edit is stored.
+    await expect(page.locator('[data-draft-status="saved"]')).toBeVisible();
     await page.reload();
     await waitForIsland(page);
     await expect(footer).toBeVisible();

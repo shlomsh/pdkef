@@ -63,7 +63,7 @@ test.describe('scan - corner drag', () => {
     await page.keyboard.press('Enter');
     const title = page.locator('[data-page-viewer] [data-page-heading]');
     await expect(title).toBeFocused({ timeout: 20_000 });
-    expect(await title.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+    await expect(page.locator('[data-page-viewer] [data-page-heading]:focus-visible')).toHaveCount(1);
     await expect(title).toHaveCSS('outline-style', 'none');
   });
 

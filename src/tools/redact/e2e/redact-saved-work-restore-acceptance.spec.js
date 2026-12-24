@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
+import { ownAppTime, passAppTime } from '../../../../e2e/support/appTime.js';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
 
 /*
@@ -95,8 +96,11 @@ async function installRestoreTrace(page) {
     };
     // Only what was painted: before the first paint a layout read can run ahead of the page's
     // stylesheets (a linked sheet, MEM-27), and nobody sees that frame.
+    // Observed, not read back: a page whose clock the test owns lists no paint entries.
+    let painted = false;
+    new PerformanceObserver(() => { painted = true; }).observe({ type: 'paint', buffered: true });
     const capture = () => {
-      if (!performance.getEntriesByType('paint').length) return;
+      if (!painted) return;
       const heading = document.querySelector('.tool-hero h1');
       const subtitle = document.querySelector('[data-hero-sub]');
       const shell = Boolean(document.querySelector('[data-tool-shell]'));
@@ -159,6 +163,7 @@ test('Redact restores a 77-page draft without visual or save churn, at every wid
       await restored?.close();
       restored = await context.newPage();
       await restored.setViewportSize(viewport);
+      await ownAppTime(restored);
       await installRestoreTrace(restored);
       await restored.goto('/redact/');
       await waitForIsland(restored);
@@ -176,8 +181,7 @@ test('Redact restores a 77-page draft without visual or save churn, at every wid
       // More than the 700ms debounce: a restoration is not an edit, so neither
       // persistence state may appear and the stored work must be byte-for-byte
       // equivalent at this revision.
-      // Time on purpose: a negative check across the debounce, nothing may appear.
-      await restored.waitForTimeout(1_200);
+      await passAppTime(restored, 1_200);
       await expect(restored.getByText('Saving draft…', { exact: true })).toHaveCount(0);
       await expect(restored.getByText('Draft saved', { exact: true })).toHaveCount(0);
       expect(await readRedactWork(restored)).toEqual(saved);

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { waitForIsland } from '../support/tool.js';
+import { ownAppTime, passAppTime } from '../support/appTime.js';
 
 // LOC-02: the one thing jsdom cannot prove about a localized tool page - that
 // the shell actually mirrors under dir="rtl". Rendered rects only; copy and
@@ -101,7 +102,10 @@ test('a localized page raises no CSP violation', async ({ page }) => {
       window.__cspViolations.push(`${event.violatedDirective}: ${event.blockedURI}`);
     });
   });
+  await ownAppTime(page);
   await page.goto(PAGE);
-  await page.waitForLoadState('networkidle');
+  await waitForIsland(page);
+  // None may be raised, so read once, after the app's deferred work has run.
+  await passAppTime(page, 5000);
   expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
 });

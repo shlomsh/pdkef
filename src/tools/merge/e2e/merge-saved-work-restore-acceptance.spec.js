@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { makePdfBuffer as buildPdf } from '../../../../e2e/support/pdf.js';
+import { ownAppTime, passAppTime } from '../../../../e2e/support/appTime.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 
 /* A Merge restore is unlike Sign/Redact: it rebuilds several files, then
@@ -131,6 +132,7 @@ async function savedWithRotation(page, rotation) {
 
 async function restoreAndExpectNoChurn(restored, restoreCase, saved) {
   await restored.setViewportSize(restoreCase.viewport);
+  await ownAppTime(restored);
   await installRestoreTrace(restored);
   await restored.goto('/merge/');
   await waitForIsland(restored);
@@ -147,14 +149,15 @@ async function restoreAndExpectNoChurn(restored, restoreCase, saved) {
   // Covers the delayed inspectPdf/renderThumbnail work as well as the first
   // restored model. Neither the normal debounce nor pagehide/visibility
   // flush may turn a restore into a new revision.
-  // Time on purpose: a negative check, a restore must not create a revision.
-  await restored.waitForTimeout(1_500);
+  await expect(restored.locator('[data-merge-workspace-ready]')).toBeAttached();
+  // Past the 700ms debounce, in the page's own time.
+  await passAppTime(restored, 1_500);
   await restored.evaluate(() => {
     document.dispatchEvent(new Event('visibilitychange'));
     window.dispatchEvent(new Event('pagehide'));
   });
-  // Time on purpose: a negative check after the flush events.
-  await restored.waitForTimeout(300);
+  // Anything the flush queued has run and drawn its save state.
+  await passAppTime(restored, 300);
   await expect(restored.getByText('Saving draft…', { exact: true })).toHaveCount(0);
   await expect(restored.getByText('Draft saved', { exact: true })).toHaveCount(0);
   expect(await readMergeWork(restored)).toEqual(reopenedBaseline);
@@ -167,8 +170,8 @@ async function restoreAndExpectNoChurn(restored, restoreCase, saved) {
   const pickedUp = restored.getByText('Picked up where you left off');
   await expect(pickedUp.filter({ visible: true })).toHaveCount(restoreCase.pickedUpCount);
   await expect(pickedUp).toHaveCount(0, { timeout: 10_000 });
-  // Time on purpose: the observation window closes after the timer departs.
-  await restored.waitForTimeout(300);
+  // The observation window closes once what the departure set off has run and drawn.
+  await passAppTime(restored, 300);
 
   const trace = await restored.evaluate(() => window.__mergeSavedWorkRestoreTrace());
   expect(trace.emptyStates.length).toBeGreaterThan(0);
@@ -237,7 +240,8 @@ test('Merge restores a multi-file saved workspace without visual or save churn, 
   await expect(open.getByText('Draft saved', { exact: true })).toBeVisible();
   saved = await savedWithRotation(open, 90);
   await open.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-  // Time on purpose: a negative check after pagehide.
-  await open.waitForTimeout(300);
+  // A save the flush started shows as saving until it lands; then read once.
+  await passAppTime(open, 300);
+  await expect(open.getByText('Saving draft…', { exact: true })).toHaveCount(0);
   expect(await readMergeWork(open)).toEqual(saved);
 });

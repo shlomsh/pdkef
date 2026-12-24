@@ -28,7 +28,7 @@ test.describe('phone', () => {
 
     const lit = page.locator('.home-dock a[data-fits]');
     await expect(lit).toHaveCount(3);
-    expect(await lit.evaluateAll((links) => links.map((link) => link.dataset.tool).sort()))
+    await expect.poll(() => lit.evaluateAll((links) => links.map((link) => link.dataset.tool).sort()))
       .toEqual(['compress-image', 'image-to-pdf', 'redact']);
 
     // The dock scrolls smoothly; poll until all of them sit inside the viewport.

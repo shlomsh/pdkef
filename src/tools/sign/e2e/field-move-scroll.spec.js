@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
+import { ownAppTime, passAppTime } from '../../../../e2e/support/appTime.js';
 
 /**
  * MOBI-22: a field move is ONE scroll, and it lands the field where the
@@ -121,6 +122,28 @@ async function fakeKeyboard(page, height) {
 }
 
 /**
+ * Resolves once the scroll offset of `selector` (the document by default) has held for 30 frames.
+ * Counted in frames, so it outlasts the app's two deferred frames however slow the machine is.
+ */
+async function scrollAtRest(page, selector) {
+  await page.evaluate((scroller) => new Promise((resolve) => {
+    const at = () => (scroller
+      ? document.querySelector(scroller).scrollTop
+      : Math.max(window.scrollY, document.scrollingElement.scrollTop));
+    let last = at();
+    let still = 0;
+    const frame = () => {
+      const now = at();
+      still = now === last ? still + 1 : 0;
+      last = now;
+      if (still >= 30) resolve();
+      else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }), selector);
+}
+
+/**
  * Runs `press` while sampling the document scroll offset every SAMPLE_MS, and
  * returns the trace plus where the newly active element landed.
  *
@@ -130,7 +153,7 @@ async function fakeKeyboard(page, height) {
  * moved the scrolling to a container would show up as a broken trace rather
  * than as a silently flat one.
  */
-async function traceScroll(page, press, settleMs = 1200) {
+async function traceScroll(page, press) {
   await page.evaluate((interval) => {
     window.__scrollSamples = [];
     const sample = () => window.__scrollSamples.push(
@@ -141,8 +164,9 @@ async function traceScroll(page, press, settleMs = 1200) {
   }, SAMPLE_MS);
 
   await press();
-  // Time on purpose: the sampling window of the scroll trace.
-  await page.waitForTimeout(settleMs);
+  // The app can scroll again from a timer (it waits for a keyboard to settle), so its timers pass first.
+  await passAppTime(page, 1_200);
+  await scrollAtRest(page);
 
   return page.evaluate((band) => {
     clearInterval(window.__scrollSampler);
@@ -224,16 +248,7 @@ test.describe('a field move scrolls once', () => {
     });
     await expect.poll(() => activeElement(page).getAttribute('data-editor-element-id')).not.toBe(before);
 
-    // Wait for the glide to finish: three identical samples in a row.
-    await expect.poll(async () => {
-      const seen = [];
-      for (let i = 0; i < 3; i += 1) {
-        seen.push(await workspace.evaluate((el) => Math.round(el.scrollTop)));
-        // Time on purpose: the interval between samples of the glide.
-        await page.waitForTimeout(80);
-      }
-      return new Set(seen).size;
-    }, { timeout: 5000 }).toBe(1);
+    await scrollAtRest(page, '[class*="pseudo-fullscreen"]');
 
     const where = await page.evaluate(() => {
       const node = document.querySelector('[data-editor-element][data-editor-active]');
@@ -248,6 +263,7 @@ test.describe('a field move scrolls once', () => {
   });
 
   test('the long move the report describes is one glide, not up and then down', async ({ page }) => {
+    await ownAppTime(page);
     await openWithFixture(page);
     await tapFirstCellHint(page);
     await activeElement(page).locator('[data-editor-text-input]').fill('Shlomi');
@@ -290,23 +306,12 @@ test.describe('a field move scrolls once', () => {
   // page. Self-proving: an unmoved page with the field inside it afterwards
   // means the field was already there before the press.
   test('a neighbour already on screen does not move the page', async ({ page }) => {
+    await ownAppTime(page);
     await openWithFixture(page);
     await tapFirstCellHint(page);
     await activeElement(page).locator('[data-editor-text-input]').fill('Shlomi');
-    // The page is at rest (scroll offset unchanged for 30 frames) so the trace starts from rest.
-    await page.evaluate(() => new Promise((resolve) => {
-      const at = () => Math.max(window.scrollY, document.scrollingElement.scrollTop);
-      let last = at();
-      let still = 0;
-      const frame = () => {
-        const now = at();
-        still = now === last ? still + 1 : 0;
-        last = now;
-        if (still >= 30) resolve();
-        else requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
-    }));
+    // The trace starts from rest.
+    await scrollAtRest(page);
 
     // A real press, so a scroll caused by the pointer or by focus moving would show too.
     const next = activeElement(page).locator('[data-editor-actions] button[aria-label="Next field"]');

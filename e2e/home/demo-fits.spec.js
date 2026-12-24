@@ -1,4 +1,11 @@
 import { test, expect } from '@playwright/test';
+import { drawn } from '../support/appTime.js';
+
+// Islands hydrated and nothing left moving, so the layout read next is the final one.
+async function settled(page) {
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await drawn(page);
+}
 
 // SITE-43: on narrow desktop windows the demo column must be wide enough for
 // the stage (note column + gap + phone), so nothing overflows the page, leaves
@@ -18,7 +25,7 @@ test.describe('home demo fits its column on desktop windows', () => {
       test(`${path} at ${viewport.width}x${viewport.height}`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await page.goto(path);
-        await page.waitForLoadState('networkidle');
+        await settled(page);
 
         const problems = await page.evaluate(() => {
           const out = [];
@@ -76,7 +83,7 @@ test.describe('dock fits the page', () => {
       test(`${path} at ${viewport.width}x${viewport.height}`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await page.goto(path);
-        await page.waitForLoadState('networkidle');
+        await settled(page);
 
         const layout = await page.evaluate(() => {
           const de = document.documentElement;

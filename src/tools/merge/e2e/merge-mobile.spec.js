@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { readFile } from 'node:fs/promises';
 import { makePdfBuffer } from '../../../../e2e/support/pdf.js';
+import { drawn } from '../../../../e2e/support/appTime.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { holdUntil, tapUntil } from '../../../../e2e/support/touch.js';
 import { makeRatingAskDue } from '../../../../e2e/support/rating.js';
@@ -51,7 +52,9 @@ async function expectNoBottomSheet(page, size) {
     if (!box) throw new Error('Quiet Download has no bounding box');
     return box.y >= 0 && box.y + box.height <= size.height + 1 && box.x >= 0 && box.x + box.width <= size.width + 1;
   };
-  await expect(quiet).toBeVisible({ timeout: 10_000 });
+  // The quiet Download is a button until the output is built, then a link in its place: measure the link.
+  await expect(page.locator('a[data-quiet-download]')).toHaveAttribute('href', /^blob:/, { timeout: 10_000 });
+  await expect(quiet).toBeVisible();
   expect(await inViewport()).toBe(true);
 
   // MERGE-24: the rule is "scrolled to the last page". The sticky file bar
@@ -127,10 +130,12 @@ test.describe('Merge on a phone (MERGE-06)', () => {
     // apparently random location. Since 2026-12-17 a tap brings the file's
     // first page into view only when it is out of view (revealPage.ts); the
     // first file's first page is in view here, so nothing moves.
+    // With reduced motion a scroll is instant, so once the tap is handled it has happened or never will.
+    await work.emulateMedia({ reducedMotion: 'reduce' });
     const scrollBeforeTap = await work.evaluate(() => window.scrollY);
     await chip.click();
-    // Time on purpose: a negative check, the tap must not scroll.
-    await work.waitForTimeout(150);
+    await expect(chip).toHaveAttribute('data-linked', '');
+    await drawn(work);
     expect(await work.evaluate(() => window.scrollY)).toBe(scrollBeforeTap);
 
     const thumbnail = work.locator('li[data-key] img').first();
@@ -460,6 +465,8 @@ test.describe('Merge on a phone (MERGE-06)', () => {
         for (const width of [320, 375, 393, 402, 768]) {
           await page.setViewportSize({ width, height: 812 });
           await expect(controls).toBeVisible();
+          // What follows the resize (observers, re-renders, transitions) is over before the reads.
+          await drawn(page);
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
           const cardBox = await page.locator('[data-hide-identity][data-tool-loaded]').boundingBox();
           if (!cardBox) throw new Error('Loaded Merge card unavailable');
@@ -546,10 +553,13 @@ test.describe('Merge on a phone (MERGE-06)', () => {
         await strip.getByRole('button', { name: 'Close' }).click();
         await expect(strip).toHaveCount(0);
         await page.setViewportSize(desktop);
-        await page.locator('[class*="rail-pinned"] a[download]').click();
-        // Time on purpose: a negative check, the strip must not reappear.
-        await page.waitForTimeout(300);
-        await expect(strip).toHaveCount(0);
+        await Promise.all([
+          page.waitForEvent('download'),
+          page.locator('[class*="rail-pinned"] a[download]').click(),
+        ]);
+        // The tap is delivered and drawn; read once, a retry would outlast a strip that only flashes.
+        await drawn(page);
+        expect(await strip.count()).toBe(0);
       });
     });
   });

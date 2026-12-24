@@ -76,6 +76,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
           class={`${styles['loaded-layout']}${hasResultNotes({ view, isDone, passthrough }) ? ` ${styles['has-notes']}` : ''}`}
           data-compress-status={statusAttr(status, fresh)}
           data-compress-run={runCount}
+          data-compress-analyzed={analysis ? '' : undefined}
         >
           {/* The shell's own strip, placed here rather than above the card so a
               desktop shows it in the rail beside the result (UX guidelines §18

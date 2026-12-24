@@ -24,5 +24,5 @@ test('both complete stories share one full-viewport pinned space', async ({ page
     await expect.poll(() => stageLocator(page,key).locator('[data-hero-sent]').evaluate(el => Number(getComputedStyle(el).opacity))).toBeGreaterThan(.85);
   }
   // One dock card per listed tool; SEO-19 made Compress Image the tenth, SCAN-01 Scan to PDF the eleventh, READ-03 Highlight PDF the twelfth.
-  expect(await page.locator('.home-dock a').count()).toBe(12);
+  await expect(page.locator('.home-dock a')).toHaveCount(12);
 });

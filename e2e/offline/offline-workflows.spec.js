@@ -4,6 +4,7 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { LANGUAGE_ACCEPTANCE_MATRIX } from '../../src/tools/sign/lib/languageAcceptance.js';
 import { makePdfBuffer as buildPdf, makeEncryptedPdf } from '../support/pdf.js';
 import { waitForIsland } from '../support/tool.js';
+import { ownAppTime, passAppTime } from '../support/appTime.js';
 
 const offlineLanguageLayouts = new Map([
   ['arabic', { xRatio: 0.75, yRatio: 0.25 }],
@@ -54,6 +55,17 @@ async function waitForServiceWorkerControl(page) {
 // page.waitForFunction treats an async callback's Promise as truthy at once, so poll the answer.
 async function pollInPage(page, fn, arg, timeout = 20_000) {
   await expect.poll(() => page.evaluate(fn, arg), { timeout }).toBe(true);
+}
+
+// The install is complete and every file the page has asked for is on the device (the report
+// beacon and the host's analytics script are never saved).
+async function waitUntilSavedForOffline(page) {
+  await pollInPage(page, async () => {
+    if (!await caches.match('/__pdkef/precache-complete/')) return false;
+    const urls = performance.getEntriesByType('resource').map((entry) => new URL(entry.name))
+      .filter((url) => url.origin === location.origin && !/^\/(api|_vercel)\//.test(url.pathname));
+    return (await Promise.all(urls.map((url) => caches.match(url.href)))).every(Boolean);
+  }, null, 60_000);
 }
 
 async function purgeAppCaches(page) {
@@ -171,7 +183,7 @@ test.describe('offline workflows (SIGN-07)', () => {
     await expect(page.getByRole('link', { name: /Download merged PDF/ })).toHaveAttribute('href', /^blob:/, { timeout: 10_000 });
     // MEM-39: opening the files is what installs the worker.
     await waitForServiceWorkerControl(page);
-    await page.waitForLoadState('networkidle');
+    await waitUntilSavedForOffline(page);
 
     await context.setOffline(true);
     try {
@@ -280,7 +292,7 @@ test.describe('offline workflows (SIGN-07)', () => {
       workspaceDownloadButton(page).click(),
     ]);
     expect(firstDownload.suggestedFilename()).toMatch(/^signed_/);
-    await page.waitForLoadState('networkidle');
+    await waitUntilSavedForOffline(page);
 
     await context.setOffline(true);
     try {
@@ -319,6 +331,7 @@ test.describe('offline workflows (SIGN-07)', () => {
     try {
       await page.reload();
       await expect(page.locator('[class*="page-wrapper"]')).toBeVisible();
+      await expect(page.locator('[data-editor-text-input]')).toHaveCount(cases.length);
       for (const fontCase of cases) {
         const input = await textInputWithValue(page, fontCase.text);
         await input.locator('xpath=..').dblclick();
@@ -374,10 +387,9 @@ test.describe('the worker waits for a file on pages that show no tool (MEM-39, M
       // The page's own clock is driven from here: registration waits on load, hydration and
       // an idle moment (timers), so running the clock well past them is the whole wait a
       // real visit would give it, with no sleep in the test.
-      await page.clock.install();
+      await ownAppTime(page);
       await page.goto(route);
-      await page.waitForLoadState('networkidle');
-      await page.clock.runFor(30_000);
+      await passAppTime(page, 30_000);
       expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
       expect(await page.evaluate(async () => (await caches.keys()).filter((key) => key.startsWith('pdkef-')))).toEqual([]);
       expect(requested).not.toContain('/sw.js');
@@ -467,7 +479,6 @@ test.describe('the offline line on a tool page (MEM-39)', () => {
     await page.addInitScript(() => localStorage.setItem('pdkef:file-opened', '1'));
     await page.goto('/sign/?next=0');
     await waitForServiceWorkerControl(page);
-    await page.waitForLoadState('networkidle');
     await context.setOffline(true);
     try {
       await expect(page.locator(LINE)).toHaveText("You're offline right now. It still works.");
@@ -480,8 +491,8 @@ test.describe('the offline line on a tool page (MEM-39)', () => {
   test.describe('with workers refused', () => {
   test.use({ serviceWorkers: 'block' });
     test('a first visit with no worker that goes offline does not show the line', async ({ page, context }) => {
+      // The line's script is a module, so it is listening once `goto` sees `load`.
       await page.goto('/sign/?next=0');
-      await page.waitForLoadState('networkidle');
       await context.setOffline(true);
       try {
         await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);

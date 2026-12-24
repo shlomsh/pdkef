@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
+import { ownAppTime, passAppTime } from '../../../../e2e/support/appTime.js';
 import { tapOnce } from '../../../../e2e/support/touch.js';
 
 /**
@@ -123,6 +124,7 @@ async function previewAnotherFont(page, textarea, actions) {
 
 test.describe('fill mode on a phone, WebKit (SNG-17 regressions, Shlomi 2026-09-26)', () => {
   test('the compact one-row bar (e1ab9cba); Aa and a second button keep the edit session (975538bc)', async ({ page }) => {
+    await ownAppTime(page);
     const { element, textarea, actions } = await editFilledField(page);
 
     await test.step('fill mode uses the compact one-row bar on phones, without Previous/Next', async () => {
@@ -138,16 +140,15 @@ test.describe('fill mode on a phone, WebKit (SNG-17 regressions, Shlomi 2026-09-
       await openFormattingRow(actions);
       // The bug: the row opened, then the deferred blur-to-body check ended the
       // edit session and the row folded shut a moment later.
-      // Time on purpose: the bug closed the row a moment later.
-      await page.waitForTimeout(300);
+      await passAppTime(page, 300);
       await expect(actions.getByRole('button', { name: 'Formatting options' })).toHaveAttribute('aria-expanded', 'true');
       await expectStillEditing(element, textarea, 'after Aa');
     });
 
     await test.step('a second button on the formatting row keeps the edit session', async () => {
       await actions.getByRole('button', { name: /^Text direction/ }).tap();
-      // Time on purpose: the bug ended the edit session a moment later.
-      await page.waitForTimeout(300);
+      // The bug ended the session from a deferred timer, so the timers pass before the one read.
+      await passAppTime(page, 300);
       await expectStillEditing(element, textarea, 'after Text direction');
       await expect(actions.getByRole('button', { name: 'Formatting options' })).toHaveAttribute('aria-expanded', 'true');
     });

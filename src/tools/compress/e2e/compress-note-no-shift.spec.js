@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { drawn, ownAppTime, passAppTime } from '../../../../e2e/support/appTime.js';
 
 // DEBT-52 - the note arrives after analyze() has read the PDF, inside the file strip. Whatever it
 // turns out to be, the level options below must not move, and the strip must not change height.
@@ -11,8 +12,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const read = (rel) => fs.readFileSync(path.join(HERE, '..', '..', '..', '..', rel));
 const CASES = [
   { name: 'num-1.pdf', buf: read('src/lib/__fixtures__/num-1.pdf') },
-  { name: 'mixed.pdf', buf: read('src/tools/compress/__fixtures__/mixed.pdf') },
-  { name: 'scan.pdf', buf: read('src/tools/compress/__fixtures__/scan.pdf') },
+  { name: 'mixed.pdf', buf: read('src/tools/compress/__fixtures__/mixed.pdf'), note: true },
+  { name: 'scan.pdf', buf: read('src/tools/compress/__fixtures__/scan.pdf'), note: true },
 ];
 
 // The level group's top edge and the strip's height, sampled every frame once they exist. A shift
@@ -45,8 +46,10 @@ async function load(page, c) {
   await page.locator('[data-empty-state] input[type="file"]').first().setInputFiles({ name: c.name, mimeType: 'application/pdf', buffer: c.buf });
   await expect(page.getByRole('radiogroup')).toBeVisible();
   await expect(page.locator('[data-compress-status="done"]')).toBeVisible({ timeout: 30_000 });
-  // Time on purpose: the note settles over this window and the layout samples cover it.
-  await page.waitForTimeout(600);
+  // Set once the PDF is read, whether or not it gets a note.
+  await expect(page.locator('[data-compress-analyzed]')).toBeVisible();
+  if (c.note) await expect(page.locator('[data-compress-note]')).toContainText('of this PDF');
+  await drawn(page);
 }
 
 const sample = (page, key) => page.evaluate((k) => window[k], key);
@@ -72,14 +75,15 @@ test.describe('compress note does not shift the options (DEBT-52)', () => {
     });
 
     test(`${c.name}: picking Smallest then Balanced leaves the options where they were`, async ({ page }) => {
+      await ownAppTime(page);
       await open(page);
       await load(page, c);
       const before = await groupY(page);
       for (const level of ['Smallest', 'Balanced']) {
         await page.getByRole('radio', { name: level }).click();
         await waitForDone(page, level);
-        // Time on purpose: lets the note settle before the options are measured.
-        await page.waitForTimeout(300);
+        // The options may not move, so run what the app has queued before reading once.
+        await passAppTime(page, 300);
         expect(Math.abs((await groupY(page)) - before)).toBeLessThanOrEqual(1);
       }
     });

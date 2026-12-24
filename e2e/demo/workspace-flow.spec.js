@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import { scrollStory, stageLocator } from './heroDemoHelpers.js';
 import { PRACTICE_DOCUMENTS } from '../../src/site-lib/sampleDocument.ts';
 import { waitForIsland } from '../support/tool.js';
+import { drawn } from '../support/appTime.js';
 test.use({serviceWorkers:'block'});
 
 // MEM-01: a raw workspace record is now a content-addressed entry (its own
@@ -50,30 +51,6 @@ async function currentIndexRow(page, tool) {
   }, tool);
 }
 
-// Opening a file stamps the shared entry's savedAt twice in quick succession:
-// cacheRecentFile runs once immediately with no preview yet (PdfRedactTool.tsx's
-// and PdfSignTool.tsx's `onDocument`), then again once the page-1 thumbnail
-// finishes rendering, this time carrying `preview` (useDraftPersistence.js's
-// preview effect). Both calls independently take `Date.now()`
-// (draftStore.ts's cacheRecentFile) and each does its own async content hash
-// plus IndexedDB round trip, so they are not guaranteed to commit in call
-// order - the no-preview write can land after the with-preview one and bump
-// savedAt again without changing fileName or preview, since upsertIndexEntry
-// keeps whichever preview is already present but always takes the incoming
-// savedAt. Poll until two reads agree before treating the entry as settled,
-// rather than snapshotting savedAt while a write may still be in flight.
-async function stableSavedAt(page, tool) {
-  let previous;
-  for (let attempt = 0; attempt < 25; attempt++) {
-    const current = (await currentIndexRow(page, tool))?.savedAt;
-    if (current !== undefined && current === previous) return current;
-    previous = current;
-    // Time on purpose: the interval between two reads of savedAt.
-    await new Promise(resolve => setTimeout(resolve, 200));
-  }
-  throw new Error(`savedAt for '${tool}' never settled`);
-}
-
 test('complete stories, information, session handoff, and real bundled sample entry', async ({ page }) => {
   const { redact: letter, sign: form } = PRACTICE_DOCUMENTS;
   const errors = [];
@@ -94,6 +71,7 @@ test('complete stories, information, session handoff, and real bundled sample en
   // section before #home-information rather than one of these cards.
   expect(headings).toEqual(['Free PDF tools, rated by the people who use them','Close the tab. Keep your progress.','Your PDF tools, even offline','Questions about these free PDF tools','Private by design. Open to inspect.','Give it a try.']);
   // All cards use the document scroll; no hidden inner vertical scroll areas.
+  await drawn(page);
   expect(await page.locator('#home-information section').evaluateAll(elements => elements.every(el => !['auto','scroll'].includes(getComputedStyle(el).overflowY) && [...el.querySelectorAll('p,h2')].every(text => { const r = text.getBoundingClientRect(); return !r.height || r.bottom <= el.getBoundingClientRect().bottom + 1; })))).toBe(true);
   await page.locator('#try-workspace').scrollIntoViewIfNeeded();
   expect(await draftSnapshot(page)).toEqual(before);
@@ -134,6 +112,7 @@ test('the complete form fits above the dock on a laptop and iPhone-sized viewpor
     const billScreen = await bill.locator('[class*="_screen_"]').boundingBox();
     const billEnd = await bill.locator('[class*="_doc-line_"]').last().boundingBox();
     expect(billEnd.y + billEnd.height).toBeLessThanOrEqual(billScreen.y + billScreen.height + 1);
+    await drawn(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
@@ -145,7 +124,7 @@ test('the complete form fits above the dock on a laptop and iPhone-sized viewpor
   const stage = stageLocator(page,'sign');
   await expect(stage.locator('[class*="_phone_"]')).toHaveCSS('box-shadow','none');
   const dock = page.locator('.home-dock');
-  expect(await dock.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+  await expect.poll(() => dock.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
 });
 
 test('the same source PDF is deduplicated to its latest tool and opens from the desktop launcher', async ({ page }) => {
@@ -163,7 +142,9 @@ test('the same source PDF is deduplicated to its latest tool and opens from the 
   }
   // The index row's savedAt is what the tile's "just now" reads; the home page
   // only reads it, so it must come back unchanged.
-  const savedAt = await stableSavedAt(page, 'sign');
+  // Opening stamps it twice, in either order: leave for a page with no app code, so no write is left to land.
+  await page.goto('/robots.txt');
+  const savedAt = (await currentIndexRow(page, 'sign')).savedAt;
   await page.goto('/');
   const icons = page.locator('.workspace-launcher li button[aria-label^="Open recent file"]');
   // Both editor visits use the same sample bytes. The recent-files cache is
@@ -235,6 +216,7 @@ test('mobile always shows the file workspace before the live demo', async ({ pag
   await expect.poll(order).toEqual({ heroContainsFiles: true, filesFirst: true, dockOutsideDemo: true });
   await expect(page.locator('#home-files [data-home-picker]')).toBeInViewport();
   await scrollStory(page, 'blur', .64);
+  await drawn(page);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator('.home-hero > #home-files')).toHaveCount(1);

@@ -68,13 +68,13 @@ test('a Back to the launcher can still open the next document', async ({ page })
 
   // `load` does not fire again on a restore, so the default wait never settles.
   await page.goBack({ waitUntil: 'commit' });
-  expect(await page.evaluate(() => window.__restoreProbe)).toBe('launcher');
+  await expect.poll(() => page.evaluate(() => window.__restoreProbe)).toBe('launcher');
 
   const picker = page.locator('[data-home-picker]').first();
   await expect(picker).not.toContainText('Opening');
   await page.getByRole('button', { name: /Open recent file, entry-b\.pdf/ }).click();
   await page.waitForURL('**/sign/');
-  expect(await page.evaluate(() => window.__arrivedWith)).toBe('sha256:entry-b');
+  await expect.poll(() => page.evaluate(() => window.__arrivedWith)).toBe('sha256:entry-b');
 });
 
 // SITE-42: the waiting state is attributes on the page and a state
@@ -94,7 +94,7 @@ test('a Back from a tool picked in the toolbar finds the launcher at rest', asyn
   await page.waitForURL('**/split/');
 
   await page.goBack({ waitUntil: 'commit' });
-  expect(await page.evaluate(() => window.__restoreProbe)).toBe('picked');
+  await expect.poll(() => page.evaluate(() => window.__restoreProbe)).toBe('picked');
 
   const tile = page.locator('.home-hero [data-home-picker]');
   await expect(page.locator('.home-hero')).not.toHaveAttribute('data-picking');
@@ -134,7 +134,7 @@ test('a Back to a first visit that now has a file draws the files layout from th
     localStorage.setItem(key, JSON.stringify([{ id: 'sha256:later', tool: 'sign', fileName: 'later.pdf', savedAt: Date.now() }]));
   }, RECENTS_KEY);
   await page.goBack({ waitUntil: 'commit' });
-  expect(await page.evaluate(() => window.__restoreProbe)).toBe('first-visit');
+  await expect.poll(() => page.evaluate(() => window.__restoreProbe)).toBe('first-visit');
 
   const frames = await page.evaluate(() => window.__framesDone);
   expect(frames.filter((frame) => frame.practiceShown)).toEqual([]);

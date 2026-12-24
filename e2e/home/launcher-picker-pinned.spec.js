@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { startHeldPage, waitWhileHeld, paintOpportunities } from '../support/heldPage.js';
+import { drawn } from '../support/appTime.js';
 
 // Guards MOBI-35 (MOBI-35): the desktop home launcher
 // reserves two rows of recents (up to 6 files) from first paint, so neither
@@ -80,16 +81,12 @@ const beforeDock = (html) => html.search(/<nav\b[^>]*class="home-dock"/);
 const beforeDockLabels = (html) => html.indexOf('<div class="app-label"', beforeDock(html));
 const beforeDemoPhone = (html) => html.search(/<div class="_phone_/);
 
-// Fonts loaded, recent thumbnails decoded, then two frames: the condition the late-reflow
-// sleep stood in for, before the final rects are read.
+// Everything that can still reflow the first screen is over: islands hydrated, recent thumbnails
+// decoded, fonts loaded, animations finished, two frames drawn. Only then are the final rects read.
 async function settleLayout(page) {
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await Promise.all([...document.querySelectorAll('#home-files img')].map((img) => img.decode().catch(() => {})));
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  });
-  // Time on purpose: late-reflow window, as long as the sleep this helper replaced.
-  await page.waitForTimeout(300);
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('#home-files img')].map((img) => img.decode().catch(() => {}))));
+  await drawn(page);
 }
 
 async function readRects(page) {
@@ -439,7 +436,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
       document.adoptedStyleSheets = [sheet];
     });
     await page.goto('/');
-    expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('24px');
+    await expect(page.locator('html')).toHaveCSS('font-size', '24px');
     await page.evaluate(() => document.fonts.ready);
 
     const overflows = await page.locator('#home-files li button').evaluate((button) => {
@@ -498,7 +495,7 @@ test.describe('home launcher picker and recents stay pinned as recents load', ()
       await page.route(/\.js(\?|$)/, async (route) => { await sampled; await route.continue(); });
       await page.goto('/', { waitUntil: 'commit' });
       await page.waitForFunction(() => window.__firstRects);
-      expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(`${rootFont}px`);
+      await expect(page.locator('html')).toHaveCSS('font-size', `${rootFont}px`);
       // The letter is for a first visit: shown and then swapped for the files, it read as a bug.
       await expect(page.locator('#home-files li img[src*="practice-letter"]')).toHaveCount(1);
       await expect(page.locator('#home-files li img[src*="practice-letter"]')).toBeHidden();

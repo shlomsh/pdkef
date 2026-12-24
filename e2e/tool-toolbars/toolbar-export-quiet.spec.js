@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { waitForIsland } from '../support/tool.js';
+import { drawn } from '../support/appTime.js';
 import { makePdfBuffer } from '../support/pdf.js';
 
 /* QUAL-27, Shlomi 2026-10-20: export is never filled in the toolbar. The
@@ -52,8 +53,8 @@ for (const tool of tools) {
     await expect(download).toBeEnabled();
 
     // Let the debounced save land, then come back with nothing asked for.
-    // Time on purpose: the save indicator text is per language, so the debounce is waited out.
-    await page.waitForTimeout(1500);
+    // The marker, not the chip's text: that differs per language.
+    await expect(page.locator('[data-draft-status="saved"]')).toBeVisible();
     const restored = page.locator('[role="toolbar"]').first();
     const share = restored.getByRole('button', { name: tool.share, exact: true });
     const restoredDownload = restored.getByRole('button', { name: tool.download, exact: true });
@@ -65,7 +66,11 @@ for (const tool of tools) {
         await expect(page.locator('[class*="page-wrapper"]').first()).toBeVisible();
         await expect(restoredDownload, `Download enabled ${at}`).toBeEnabled();
         await expect(share, `Share enabled ${at}`).toBeEnabled();
+        // Without the restored whiteout there is no draft, and the colours below prove nothing.
+        await expect(page.locator('[data-editor-element], [data-redact-box-id]'), `whiteout restored ${at}`).toHaveCount(1);
         await page.mouse.move(0, 0);
+        // Nothing may light up, so finish any colour transition before reading once.
+        await drawn(page);
 
         const plain = await colours(restored.getByRole('button', { name: tool.whiteout, exact: true }));
         const shareColours = await colours(share);

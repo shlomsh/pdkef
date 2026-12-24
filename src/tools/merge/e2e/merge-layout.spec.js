@@ -268,6 +268,8 @@ test('desktop rail stays inside the viewport and only its file list scrolls', as
   expect(listMetrics.scrollHeight).toBeGreaterThan(listMetrics.clientHeight);
   expect(listMetrics.clientHeight).toBeGreaterThanOrEqual(88);
 
+  // The card has its height only once the grid's fit has settled.
+  await page.locator('ul[data-page-grid][data-fit-settled]').waitFor();
   // Scroll until the card's bottom meets the window's: the rail must still be whole.
   await page.evaluate(() => {
     const card = document.querySelector('[data-tool-loaded]');

@@ -11,10 +11,19 @@ test('a pending marker with the island blocked still reveals the page within 7s'
   await page.addInitScript(() => {
     try { sessionStorage.setItem('pdkef:handoff-pending:compress', '1'); } catch { /* private mode */ }
   });
+  // Recorded on the first frame that draws the column: a later read can come after the CSS reveal.
+  await page.addInitScript(() => {
+    const record = () => {
+      const column = document.querySelector('.tool-stage main');
+      if (column) window.__firstVisibility = getComputedStyle(column).visibility;
+      else requestAnimationFrame(record);
+    };
+    requestAnimationFrame(record);
+  });
   await page.setViewportSize({ width: 1440, height: 820 });
   await page.goto('/compress/');
   const main = page.locator('.tool-stage main').first();
   await expect(page.locator('html')).toHaveAttribute('data-handoff-pending', '1');
-  expect(await main.evaluate((el) => getComputedStyle(el).visibility), 'hidden at first').toBe('hidden');
+  await expect.poll(() => page.evaluate(() => window.__firstVisibility), 'hidden at first').toBe('hidden');
   await expect.poll(() => main.evaluate((el) => getComputedStyle(el).visibility), { timeout: 7000 }).toBe('visible');
 });

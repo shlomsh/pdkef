@@ -50,7 +50,7 @@ test('desktop page drag keeps the grabbing cursor for the whole gesture', async 
   await page.mouse.move(x + 12, y + 12, { steps: 3 });
 
   await expect.poll(() => page.locator('html').getAttribute('data-page-dragging')).toBe('');
-  expect(await page.evaluate(({ x: px, y: py }) => {
+  await expect.poll(() => page.evaluate(({ x: px, y: py }) => {
     const beneathPointer = document.elementFromPoint(px, py);
     return beneathPointer ? getComputedStyle(beneathPointer).cursor : null;
   }, { x: x + 12, y: y + 12 })).toBe('grabbing');

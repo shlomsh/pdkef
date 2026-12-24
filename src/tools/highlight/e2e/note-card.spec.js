@@ -108,7 +108,7 @@ test('opening the menu leaves a note in the other direction where it was, and th
   // The button stays at the note's end; a flip would carry it the card's whole width.
   expect(Math.abs((await more.boundingBox()).x - before.x)).toBeLessThanOrEqual(6);
   // The menu speaks the interface's language, whichever way the note runs.
-  expect(await menu.evaluate((n) => getComputedStyle(n).direction)).toBe('ltr');
+  await expect(menu).toHaveCSS('direction', 'ltr');
 
   const cardBox = await card.boundingBox();
   const menuBox = await menu.boundingBox();

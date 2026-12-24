@@ -82,7 +82,7 @@ test.describe('scan - corner zoom', () => {
     const start = await frame.boundingBox();
     await page.keyboard.press('Control+=');
     await expect(chip).toBeVisible();
-    expect((await frame.boundingBox()).width).toBeGreaterThan(start.width + 1);
+    await expect.poll(async () => (await frame.boundingBox()).width).toBeGreaterThan(start.width + 1);
     await chip.click();
     await expect.poll(async () => Math.abs((await frame.boundingBox()).width - start.width)).toBeLessThanOrEqual(1);
     await expect(chip).toHaveCount(0);

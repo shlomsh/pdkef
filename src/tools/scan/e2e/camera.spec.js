@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { drawn, ownAppTime, passAppTime } from '../../../../e2e/support/appTime.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 import { pageCorners, writeFakeCamera } from './fakeCamera.js';
 
@@ -197,6 +198,8 @@ test('a pinch on the viewfinder zooms the camera and leaves the page alone', asy
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 
   await expect.poll(() => page.evaluate(() => Math.max(0, ...window.__zooms))).toBeGreaterThan(2);
+  // The gesture has reached the app; two frames later a page zoom would show.
+  await drawn(page);
   expect(await page.evaluate(() => visualViewport.scale)).toBe(1);
 
   await viewfinder.getByRole('button', { name: 'Close' }).click();
@@ -231,6 +234,7 @@ test('a phone that cannot keep up steps down, then hands over to the native came
       }
     };
   });
+  await ownAppTime(page);
   await page.goto('/scan-to-pdf/');
   await waitForIsland(page);
   await page.getByText('Start scanning', { exact: true }).click();
@@ -241,9 +245,7 @@ test('a phone that cannot keep up steps down, then hands over to the native came
   await expect(viewfinder.getByText('Take a photo')).toBeVisible();
 
   // The native camera leaves the page and comes back: that must not reopen a stream the phone cannot run.
-  await page.evaluate(async () => {
-    document.dispatchEvent(new Event('visibilitychange'));
-    await new Promise((done) => { setTimeout(done, 500); });
-  });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await passAppTime(page, 500);
   expect(await page.evaluate(() => window.__opens)).toBe(1);
 });

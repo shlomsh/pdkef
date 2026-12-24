@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { scrollStory, stageLocator } from './heroDemoHelpers.js';
+import { ownAppTime, passAppTime } from '../support/appTime.js';
 
 test.use({ serviceWorkers: 'block' });
 
 test('the visible demo plays without scrolling, scroll scrubs it, and story two arrives as a panel', async ({ page }) => {
+  await ownAppTime(page);
   await page.goto('/');
 
   const signStage = stageLocator(page, 'sign');
@@ -13,8 +15,8 @@ test('the visible demo plays without scrolling, scroll scrubs it, and story two 
     scrollY: window.scrollY,
     progress: Number(el.style.getPropertyValue('--p-track')),
   }));
-  // Time on purpose: the page must not scroll across the whole window while the demo plays.
-  await page.waitForTimeout(700);
+  // Page time, not a sleep: 700ms of the demo's own frames, in which the page must not scroll.
+  await passAppTime(page, 700);
   await expect.poll(() => signStage.evaluate(el => Number(el.style.getPropertyValue('--p-track')))).toBeGreaterThan(progress + 0.005);
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
 

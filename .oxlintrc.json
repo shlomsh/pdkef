@@ -58,31 +58,11 @@
       "error",
       {
         "allow": {
-          "e2e/cross-tool/page-grid-parity.spec.js": 1,
-          "e2e/demo/autoplay-and-slide.spec.js": 1,
-          "e2e/handoff/editor-handoff-cls.spec.js": 1,
-          "e2e/home/demo-fits.spec.js": 2,
-          "e2e/home/launcher-picker-pinned.spec.js": 1,
-          "e2e/localized/rtl-shell.spec.js": 1,
-          "e2e/offline/app-update.spec.js": 4,
-          "e2e/offline/offline-workflows.spec.js": 5,
-          "e2e/tool-empty-state-keyboard.spec.js": 1,
-          "e2e/tool-hero-first-screen.spec.js": 6,
-          "e2e/tool-hero-throttled-cls.spec.js": 1,
-          "e2e/tool-hero-verb-replay.spec.js": 1,
           "e2e/tool-toolbars/toolbar-double-click-lock-timed.spec.js": 1,
-          "e2e/tool-toolbars/toolbar-export-quiet.spec.js": 1,
           "scripts/generate-scan-examples.mjs": 3,
           "scripts/vitest-worker-watchdog.test.mjs": 1,
-          "src/tools/compress/e2e/compress-note-no-shift.spec.js": 2,
-          "src/tools/merge/e2e/merge-direction-a.spec.js": 2,
-          "src/tools/merge/e2e/merge-mobile.spec.js": 2,
-          "src/tools/merge/e2e/merge-saved-work-restore-acceptance.spec.js": 4,
-          "src/tools/redact/e2e/redact-hidden-traces.spec.js": 1,
-          "src/tools/redact/e2e/redact-saved-work-restore-acceptance.spec.js": 1,
-          "src/tools/sign/e2e/field-move-scroll.spec.js": 2,
-          "src/tools/sign/e2e/fill-mode-phone-regressions.spec.js": 2,
-          "src/tools/sign/e2e/fill-mode-zoom.spec.js": 3
+          "src/tools/merge/e2e/merge-direction-a.spec.js": 1,
+          "src/tools/sign/e2e/fill-mode-zoom.spec.js": 1
         }
       }
     ],

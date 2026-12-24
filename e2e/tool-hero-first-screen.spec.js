@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { waitForIsland } from './support/tool.js';
 import { startHeldPage, waitWhileHeld, paintOpportunities } from './support/heldPage.js';
+import { ownAppTime, passAppTime } from './support/appTime.js';
 
 // HERO guard (docs/tool-hero-show-the-verb.md, "Guards"): on the ten tools (the eight page-grid tools,
 // and Sign and Redact since HERO-05) the whole
@@ -63,6 +64,7 @@ test.describe('first screen', () => {
     for (const size of sizes) {
       test(`${route} at ${size.width}x${size.height}`, async ({ page }) => {
         await page.setViewportSize({ width: size.width, height: size.height });
+        await ownAppTime(page);
         await open(page, route);
         await expectInViewport(page, page.locator('h1').first(), 'h1');
         await expectInViewport(page, page.locator('[data-empty-state]').first(), 'sheet');
@@ -79,8 +81,8 @@ test.describe('first screen', () => {
         expect(geo.heroTop / geo.h, 'hero top as a share of the viewport').toBeLessThanOrEqual(0.45);
         expect(Math.abs(geo.heroMid - (geo.stageTop + Math.min(geo.h, geo.stageBottom)) / 2), 'hero centred in the first screen').toBeLessThanOrEqual(48);
         expect(geo.mainBottom, 'tool column ends within the first screen').toBeLessThanOrEqual(geo.h);
-        // Time on purpose: the layout-shift window while the verb plays.
-        await page.waitForTimeout(2500);
+        // No shift may happen, so read once, after the app's timers have run and the verb has finished.
+        await passAppTime(page, 2500);
         expect(await page.evaluate(() => window.__cls), 'layout shift while the verb plays').toBeLessThan(0.001);
         // Vertical balance: the sheet's content sits centred in the sheet.
         const bal = await page.evaluate(() => {
@@ -140,10 +142,11 @@ for (const route of ['/merge/', '/unlock/']) {
   test(`reduced motion leaves ${route} verb still`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1440, height: 820 });
+    await ownAppTime(page);
     await open(page, route);
     await expect(page.locator('[data-empty-state] div[aria-hidden="true"]').first()).toBeVisible();
-    // Time on purpose: reduced motion must stay still, so there is no animation to wait for.
-    await page.waitForTimeout(500);
+    // Nothing may move, so fire the app's timers and read at once; not passAppTime, which waits animations out.
+    await page.clock.runFor(500);
     const running = await page.evaluate(() => {
       const root = document.querySelector('[data-empty-state]');
       return document.getAnimations().filter((a) => {
@@ -213,7 +216,7 @@ for (const [route, width, height, stageIsGrid] of [['/merge/', 900, 800, false],
     await page.setViewportSize({ width, height });
     await open(page, route);
     // At 640px and under the stage is a grid too, the phone first screen's: one column, no desktop hero.
-    expect(await page.locator('.tool-stage').first().evaluate((el) => getComputedStyle(el).display === 'grid'), 'stage is a grid').toBe(stageIsGrid);
+    await expect.poll(() => page.locator('.tool-stage').first().evaluate((el) => getComputedStyle(el).display === 'grid'), { message: 'stage is a grid' }).toBe(stageIsGrid);
     const verb = await page.locator('[data-empty-state] div[aria-hidden="true"]').first().boundingBox();
     expect(verb.height, 'verb box height').toBeLessThanOrEqual(300);
     await expectInViewport(page, picker(page), 'Choose files');
@@ -321,6 +324,7 @@ test.describe('Merge restore', () => {
 
     const restored = await context.newPage();
     await restored.setViewportSize({ width: 1440, height: 820 });
+    await ownAppTime(restored);
     await restored.addInitScript(() => {
       window.__cls = 0;
       window.__heroHeights = [];
@@ -329,8 +333,11 @@ test.describe('Merge restore', () => {
       }).observe({ type: 'layout-shift', buffered: true });
       // Only what was painted: before the first paint a layout read can run ahead of the page's
       // stylesheets (a linked sheet, MEM-27), and nobody sees that frame.
+      // Observed, not read back: a page whose clock the test owns lists no paint entries.
+      let painted = false;
+      new PerformanceObserver(() => { painted = true; }).observe({ type: 'paint', buffered: true });
       const sample = () => {
-        if (!performance.getEntriesByType('paint').length) return;
+        if (!painted) return;
         const hero = document.querySelector('.tool-hero');
         if (hero) {
           const h = Math.round(hero.getBoundingClientRect().height * 2) / 2;
@@ -343,8 +350,10 @@ test.describe('Merge restore', () => {
     });
     await restored.goto('/merge/');
     await expect(restored.locator('ul[class*="grid"] > li[data-key]').first()).toBeVisible({ timeout: 15_000 });
-    // Time on purpose: a layout-shift observation window after the restore.
-    await restored.waitForTimeout(1500);
+    // No shift may happen, so read once, after the restore is over and the app's timers have run.
+    await expect(restored.locator('[data-merge-workspace-ready]')).toBeVisible();
+    await expect(restored.locator('[data-tool-followups]')).toBeVisible();
+    await passAppTime(restored, 1500);
     const { cls, heights } = await restored.evaluate(() => ({ cls: window.__cls, heights: window.__heroHeights }));
     expect(heights.length, 'hero was sampled').toBeGreaterThan(0);
     expect(heights, 'hero height over the restore').toHaveLength(1);
@@ -365,8 +374,11 @@ const SAMPLE_HERO = () => {
   }).observe({ type: 'layout-shift', buffered: true });
   // Only what was painted: before the first paint a layout read can run ahead of the page's
   // stylesheets (a linked sheet, MEM-27), and nobody sees that frame.
+  // Observed, not read back: a page whose clock the test owns lists no paint entries.
+  let painted = false;
+  new PerformanceObserver(() => { painted = true; }).observe({ type: 'paint', buffered: true });
   const sample = () => {
-    if (!performance.getEntriesByType('paint').length) return;
+    if (!painted) return;
     const hero = document.querySelector('.tool-hero');
     if (hero) {
       const h = Math.round(hero.getBoundingClientRect().height * 2) / 2;
@@ -385,6 +397,7 @@ test.describe('hand-off arrival', () => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 820 });
     await page.addInitScript(SAMPLE_HERO);
+    await ownAppTime(page);
     await page.goto('/');
     await page.locator('[data-home-picker]').first().waitFor();
     const fits = page.locator(`.home-dock a[data-tool="${tool}"][data-fits]`);
@@ -412,9 +425,11 @@ test.describe('hand-off arrival', () => {
     await fits.click();
     await page.waitForURL(new RegExp(`/${tool}/?$`));
     await expect(page.locator('[data-tool-loaded], [data-tool-shell]').first()).toBeVisible({ timeout: 20_000 });
-    // Time on purpose: a layout-shift observation window after the tool loads.
-    await page.waitForTimeout(1000);
-    expect(await page.evaluate(() => window.__pendingSeen), 'marker set before the file showed').toBe(true);
+    // No shift may happen, so read once, after the file's work is done and the app's timers have run.
+    await expect(page.locator(tool === 'split' ? 'ul[data-page-grid][data-fit-settled]' : '[data-compress-status="done"]')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('html')).not.toHaveAttribute('data-handoff-pending', /.*/);
+    await passAppTime(page, 1000);
+    await expect.poll(() => page.evaluate(() => window.__pendingSeen), { message: 'marker set before the file showed' }).toBe(true);
     const { cls, heights, pending, key } = await page.evaluate((t) => ({
       cls: window.__cls,
       heights: window.__heroHeights,
@@ -433,13 +448,14 @@ test.describe('hand-off arrival', () => {
       try { sessionStorage.setItem('pdkef:handoff-pending:compress', '1'); } catch { /* private mode */ }
     });
     await page.addInitScript(SAMPLE_HERO);
+    await ownAppTime(page);
     await page.goto('/compress/');
     await expect(page.locator(HYDRATED)).toBeVisible();
     await expect(page.locator('html')).not.toHaveAttribute('data-handoff-pending', /.*/);
     expect(await page.evaluate(() => sessionStorage.getItem('pdkef:handoff-pending:compress')), 'stale key cleared').toBeNull();
-    expect(await page.locator('.tool-stage').first().evaluate((el) => getComputedStyle(el).display), 'empty first screen').toBe('grid');
-    // Time on purpose: a layout-shift observation window after the release.
-    await page.waitForTimeout(500);
+    await expect(page.locator('.tool-stage').first(), 'empty first screen').toHaveCSS('display', 'grid');
+    // No second shift may happen, so read once, after the app's timers have run.
+    await passAppTime(page, 500);
     // Releasing moves the condensed hero to its centred place in the grid: one move, measured 0.049
     // at 1440x820. A stale key needs a hand-off whose navigation never finished, so it is allowed
     // that one shift and no more (the tool column is hidden until the release, so it adds none).
@@ -469,11 +485,12 @@ test.describe('phone first screen fills the viewport', () => {
     for (const [width, height] of [[393, 852], [375, 667]]) {
       test(`${route} stage reaches the bottom edge at ${width}x${height}`, async ({ page }) => {
         await page.setViewportSize({ width, height });
+        await ownAppTime(page);
         await open(page, route);
         const bottom = await page.locator('.tool-stage').evaluate((el) => el.getBoundingClientRect().bottom);
         expect(bottom, 'stage bottom against the viewport').toBeGreaterThanOrEqual(height - 1);
-        // Time on purpose: a layout-shift observation window on first load.
-        await page.waitForTimeout(1500);
+        // No shift may happen, so read once, after the app's timers have run and the verb has finished.
+        await passAppTime(page, 1500);
         expect(await page.evaluate(() => window.__cls), 'layout shift on first load').toBeLessThan(0.001);
       });
     }

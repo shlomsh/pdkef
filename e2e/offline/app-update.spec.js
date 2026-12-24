@@ -38,8 +38,28 @@ test.beforeEach(async ({ browser }) => {
   // These specs are about update mechanics, not that trigger (offline-workflows
   // covers it), so every page here starts as a device that has opened a file.
   await context.addInitScript(() => { try { localStorage.setItem('pdkef:file-opened', '1'); } catch {} });
+  await context.addInitScript(recordLineAnswer);
 });
 test.afterEach(async () => { server.releaseHolds(); await context?.close(); });
+
+// The page sets its update line from the waiting worker's status reply, in the same task, so
+// after that reply a hidden line is the page's decision and not one it has yet to make.
+function recordLineAnswer() {
+  const Real = window.MessageChannel;
+  window.__pdkefLineAnswer = new Promise((resolve) => {
+    window.MessageChannel = class extends Real {
+      constructor() {
+        super();
+        this.port1.addEventListener('message', (event) => { if ('ready' in (event.data ?? {})) resolve(event.data); });
+      }
+    };
+  });
+}
+const lineAnswer = (page) => page.evaluate(() => window.__pdkefLineAnswer);
+const newerWorker = (page) => page.evaluate(async () => {
+  const { installing, waiting } = await navigator.serviceWorker.getRegistration();
+  return { installing: installing?.state ?? null, waiting: waiting?.state ?? null };
+});
 
 const makePdfBuffer = (label) => buildPdf(label, { title: false, lines: [{ text: label }] });
 
@@ -152,9 +172,10 @@ test('one navigation moves two idle tabs onto the new build, work intact, with n
   await checkForUpdate(tabB);
   await waitForWaitingWorker(tabB);
   // Sign keeps its work in drafts, so neither tab holds: nothing to say.
-  // Time on purpose: a negative check, no update line may appear.
-  await tabB.waitForTimeout(1500);
-  for (const tab of [tabA, tabB]) await expect(line(tab)).toBeHidden();
+  for (const tab of [tabA, tabB]) {
+    expect(await lineAnswer(tab)).toMatchObject({ ready: true });
+    await expect(line(tab)).toBeHidden();
+  }
 
   // A second edit, still inside the 700ms draft debounce when tab B navigates.
   await addText(tabA, 'second edit', 0.3, 0.55);
@@ -169,16 +190,14 @@ test('one navigation moves two idle tabs onto the new build, work intact, with n
   await reloadedA;
   for (const tab of [tabA, tabB]) await expect.poll(() => buildOf(tab), { timeout: 15_000 }).toBe('new');
 
-  const cacheKeys = await ownCaches(tabB);
-  expect(cacheKeys).toHaveLength(1);
-  expect(cacheKeys[0]).toMatch(/e2e$/);
+  await expect.poll(() => ownCaches(tabB)).toEqual([expect.stringMatching(/e2e$/)]);
 
   // Tab A restores its document from the draft: both edits, the last included.
   await waitForIsland(tabA);
   await expect(tabA.locator('[class*="page-overlay"]')).toBeVisible({ timeout: 15_000 });
   await expect(tabA.locator('[data-editor-element]')).toHaveCount(2, { timeout: 15_000 });
-  const values = await tabA.locator('[data-editor-text-input]').evaluateAll((els) => els.map((el) => el.value));
-  expect(values.sort()).toEqual(['first edit', 'second edit']);
+  await expect.poll(() => tabA.locator('[data-editor-text-input]').evaluateAll((els) => els.map((el) => el.value).sort()))
+    .toEqual(['first edit', 'second edit']);
 });
 
 test('a file open in a tool without drafts holds the update, and only the other tab says so', async () => {
@@ -198,6 +217,7 @@ test('a file open in a tool without drafts holds the update, and only the other 
 
   await expect(line(other)).toBeVisible({ timeout: 10_000 });
   await expect(line(other)).toContainText("It loads once you're done in your other PDkef tab.");
+  expect(await lineAnswer(busy)).toMatchObject({ ready: true });
   await expect(line(busy)).toBeHidden();
 
   // The idle tab's own navigation cannot take the busy tab's work with it.
@@ -216,17 +236,16 @@ test('a file open in a tool without drafts holds the update, and only the other 
   await busy.goto('/merge/');
   await reloadedOther;
   for (const tab of [busy, other]) await expect.poll(() => buildOf(tab), { timeout: 15_000 }).toBe('new');
-  expect(await ownCaches(other)).toEqual([expect.stringMatching(/e2e$/)]);
+  await expect.poll(() => ownCaches(other)).toEqual([expect.stringMatching(/e2e$/)]);
 });
 
 test('no update line without a waiting worker', async () => {
   const tab = await context.newPage();
   await tab.goto('/merge/');
   await waitControlled(tab);
+  // update() resolves only after a changed worker has started installing.
   await checkForUpdate(tab);
-  // Time on purpose: a negative check, no waiting worker may appear.
-  await tab.waitForTimeout(1000);
-  expect(await tab.evaluate(async () => (await navigator.serviceWorker.getRegistration()).waiting)).toBeNull();
+  expect(await newerWorker(tab)).toEqual({ installing: null, waiting: null });
   await expect(tab.locator('[data-app-update]')).toBeHidden();
 });
 
@@ -242,14 +261,12 @@ test('a single tab never sees the line and lands on the new build at its next re
   server.setPhase('new');
   await checkForUpdate(tab);
   await waitForWaitingWorker(tab);
-  // Time on purpose: a negative check, no update line may appear.
-  await tab.waitForTimeout(1500);
+  expect(await lineAnswer(tab)).toMatchObject({ ready: true });
   await expect(line(tab)).toBeHidden();
 
   await tab.reload();
   await expect.poll(() => buildOf(tab), { timeout: 15_000 }).toBe('new');
-  const cacheKeys = await tab.evaluate(async () => (await caches.keys()).filter((k) => k.startsWith('pdkef-')));
-  expect(cacheKeys).toEqual([expect.stringMatching(/e2e$/)]);
+  await expect.poll(() => ownCaches(tab)).toEqual([expect.stringMatching(/e2e$/)]);
   await expect(tab.locator('[data-editor-text-input]')).toHaveValue('first edit', { timeout: 15_000 });
 });
 
@@ -376,6 +393,7 @@ test('offline, a single tab keeps the old build until it is back online', async 
   await tab.reload();
   await expect(build(tab)).toHaveAttribute('content', 'old');
   await expect(tab.locator('h1')).toBeVisible();
+  await lineAnswer(tab);
   await expect(tab.locator('[data-app-update]')).toBeHidden();
 
   await context.setOffline(false);
@@ -444,24 +462,27 @@ test('a critical build reaches two tabs with no navigation, even past a file ope
   }
   expect(navigations.map((n) => n.count)).toEqual([1, 1]);
   expect(await controlledBy(busy)).toBe(await controlledBy(other));
-  const keys = await ownCaches(other);
-  expect(keys).toEqual([expect.stringMatching(CRITICAL_CACHE)]);
+  await expect.poll(() => ownCaches(other)).toEqual([expect.stringMatching(CRITICAL_CACHE)]);
 });
 
 test('offline, a critical build does nothing and shows nothing until back online', async () => {
   const [busy, other] = await twoTabsOneHoldingCompress();
   const seen = new Set();
-  for (const tab of [busy, other]) await watchCriticalLine(tab, seen);
+  let bothSeenNow;
+  const bothSeen = new Promise((resolve) => { bothSeenNow = resolve; });
+  const onSeen = () => { if (seen.size === 2) bothSeenNow(); };
+  for (const tab of [busy, other]) await watchCriticalLine(tab, seen, onSeen);
   const navigations = [navigationsOf(busy), navigationsOf(other)];
   const before = await controlledBy(other);
 
   server.setPhase('critical');
   await context.setOffline(true);
-  // A tab's discovery fails quietly offline (the page swallows it); the test's
-  // own call rejects, which is the same failure.
   await checkForUpdate(other).catch(() => {});
-  // Time on purpose: a negative check while offline, nothing may happen.
-  await other.waitForTimeout(4000);
+  // The new worker's fetches usually get past the offline switch and it installs; sometimes they
+  // do not and it is dropped. Installed, its readiness check is what must refuse.
+  await expect.poll(async () => (await newerWorker(other)).installing, { timeout: 20_000 }).toBeNull();
+  const answers = (await newerWorker(other)).waiting ? await Promise.all([busy, other].map(lineAnswer)) : [];
+  expect(answers.filter((answer) => answer.ready)).toEqual([]);
   expect(seen.size).toBe(0);
   for (const tab of [busy, other]) await expect(line(tab)).toBeHidden();
   expect(navigations.map((n) => n.count)).toEqual([0, 0]);
@@ -475,6 +496,6 @@ test('offline, a critical build does nothing and shows nothing until back online
     await expect.poll(() => buildOf(tab), { timeout: 30_000 }).toBe('critical');
     await waitForController(tab);
   }
-  expect(seen.size).toBe(2);
-  expect(await ownCaches(other)).toEqual([expect.stringMatching(CRITICAL_CACHE)]);
+  await bothSeen;
+  await expect.poll(() => ownCaches(other)).toEqual([expect.stringMatching(CRITICAL_CACHE)]);
 });

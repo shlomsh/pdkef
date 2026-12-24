@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect, devices } from '@playwright/test';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
+import { drawn, ownAppTime, passAppTime } from '../../../../e2e/support/appTime.js';
 
 /**
  * Fill mode (`/sign/?next=1`) on a phone: zoom and the practice form. Three
@@ -136,13 +137,14 @@ async function pinchInPastRestingClamp(page, point) {
     await pinch(page, point, ZOOM / scale);
     return scaleOf(page);
   }, { message: 'the pinch zoomed in' }).toBeGreaterThan(ZOOMED_AT_LEAST);
-  // Settled: the gesture's last scale-change frames have landed.
-  // Time on purpose: the gesture settles over a few frames, no single condition marks it.
-  await page.waitForTimeout(300);
+  // The app holds the limits only once the gesture has gone quiet, so this is the settled scale.
+  await expect.poll(() => viewportMeta(page), { message: 'the app held the settled pinch' }).toMatch(/minimum-scale=/);
+  await drawn(page);
   return scaleOf(page);
 }
 
 test('fill mode: moving to the next field keeps a pinch zoom (SNG-17, 9666ebc8)', async ({ page }) => {
+  await ownAppTime(page);
   await openPracticeForm(page, '/sign/?next=1');
   const first = page.locator('[data-fill-input]').first();
   await first.focus();
@@ -162,16 +164,15 @@ test('fill mode: moving to the next field keeps a pinch zoom (SNG-17, 9666ebc8)'
     previousKey = await focusedFillKey(page);
     expect(previousKey, `hop ${hop}: focus is on a fill input`).not.toBeNull();
 
-    // A moment after focus, so a snap back to 1 that lands a frame or two
-    // later is still caught.
-    // Time on purpose: a snap back would land a frame or two later.
-    await page.waitForTimeout(300);
+    // A snap back to 1 would come from a timer or the next layout, so both pass before the one read.
+    await passAppTime(page, 300);
     expect(await scaleOf(page), `hop ${hop}: still zoomed ${zoomed.toFixed(2)}x after moving to the next field`).toBeCloseTo(zoomed, 2);
     expect(await viewportMeta(page), `hop ${hop}: no maximum-scale while zoomed`).not.toMatch(CLAMP);
-    const inset = await focusedAgainstVisualViewport(page);
-    for (const [edge, px] of Object.entries(inset)) {
-      expect(px, `hop ${hop}: the newly focused field is inside the visual viewport (${edge} edge)`).toBeGreaterThanOrEqual(-EDGE_SLACK_PX);
-    }
+    // The pan to the field is the browser's own and arrives when it does.
+    await expect.poll(
+      async () => Object.entries(await focusedAgainstVisualViewport(page)).filter(([, px]) => px < -EDGE_SLACK_PX),
+      { message: `hop ${hop}: the newly focused field is inside the visual viewport` },
+    ).toEqual([]);
   }
 });
 

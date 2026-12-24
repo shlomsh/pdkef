@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { openTool } from '../support/tool.js';
 import { makeNumberedGridPdf } from '../support/pdf.js';
 import { holdUntil } from '../support/touch.js';
+import { ownAppTime, passAppTime } from '../support/appTime.js';
 
 /* GRID epic (docs/shared-page-grid.md): one page grid, identical in every
    tool. Merge, Edit Pages, Split and PDF to Image all render the shared PageGrid
@@ -139,13 +140,14 @@ async function dragPage(page, fromIndex, toIndex) {
 for (const route of ROUTES.filter((r) => !REORDERABLE.includes(r))) {
   test(`${route} keeps source order: a drag and the arrow keys move nothing`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
+    await ownAppTime(page);
     await openGridTool(page, route);
     const before = await keys(page);
     await dragPage(page, 1, 4);
     await cells(page).nth(4).focus();
     await page.keyboard.press('ArrowLeft');
-    // Time on purpose: a negative check, nothing may move in this window.
-    await page.waitForTimeout(300);
+    // Nothing may move, so let any move the app has queued happen before reading once.
+    await passAppTime(page, 300);
     expect(await keys(page)).toEqual(before);
   });
 }

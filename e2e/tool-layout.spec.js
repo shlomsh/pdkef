@@ -403,7 +403,7 @@ test("Merge's sheet shows exactly one wording variant per width", async ({ page 
       ['body', body],
     ]) {
       const spans = slots[slot];
-      expect(await spans.count(), `${size.width}px ${slot}: both variants are in the markup`).toBe(2);
+      await expect(spans, `${size.width}px ${slot}: both variants are in the markup`).toHaveCount(2);
       const shown = [];
       for (const span of await spans.all()) {
         const box = await span.boundingBox();
@@ -420,7 +420,7 @@ test('redaction guide images load without page overflow on desktop and mobile', 
     await page.goto('/blur-vs-blackout-vs-delete-pdf/');
 
     const figures = page.locator('main figure img');
-    expect(await figures.count()).toBeGreaterThanOrEqual(3);
+    await expect.poll(() => figures.count()).toBeGreaterThanOrEqual(3);
     for (const figure of await figures.all()) {
       await figure.scrollIntoViewIfNeeded();
       await expect.poll(() => figure.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -437,7 +437,7 @@ test('redaction guide images load without page overflow on desktop and mobile', 
     // rather than a bare getByRole('table') - that resolves to several elements
     // and fails Playwright's strict mode rather than the layout it is checking.
     const tables = page.getByRole('table');
-    expect(await tables.count()).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => tables.count()).toBeGreaterThanOrEqual(2);
     for (const table of await tables.all()) await expect(table).toBeVisible();
   }
 });

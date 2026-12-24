@@ -62,7 +62,7 @@ for (const tool of tools) {
       await outputName.tap();
       await expect(outputName).toBeFocused();
       // Under 16px iOS zooms the page in on the field and leaves it there.
-      expect(await outputName.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+      await expect.poll(() => outputName.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
       expect(await rect(toolbar)).toEqual(idleToolbar);
       await page.keyboard.press('Escape');
 

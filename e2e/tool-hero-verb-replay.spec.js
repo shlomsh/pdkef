@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { drawn } from './support/appTime.js';
 
 // HERO guard: the verb plays once on load, then replays when a mouse enters the sheet by easing
 // back along its own path (a rewind, then the normal play), never by snapping to its start.
@@ -72,8 +73,8 @@ test('hovering the sheet rewinds the verb and plays it again without a jump', as
     return (box?.getAnimations({ subtree: true }) ?? []).some((a) => a.playState === 'running');
   });
   await allFinished(page);
-  // Time on purpose: tail sample after the last frame, before the recorder stops.
-  await page.waitForTimeout(100);
+  // Two more frames, so the recorder has sampled past the last one and a snap at the end is seen.
+  await drawn(page);
   const replay = stats(await page.evaluate(() => (window.__stop = true, window.__samples)));
 
   console.log(`largest step: forward on load ${load.maxStep.toFixed(2)}px, replay ${replay.maxStep.toFixed(2)}px`);

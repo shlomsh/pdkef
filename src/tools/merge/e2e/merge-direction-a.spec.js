@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { makePdfBuffer as buildPdf } from '../../../../e2e/support/pdf.js';
+import { ownAppTime, passAppTime } from '../../../../e2e/support/appTime.js';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 
 /* Direction A (2026-09-13): invariants of the document-centre layout, each
@@ -11,6 +12,7 @@ test.describe('Chromium only', () => {
   test.skip(({ browserName }) => browserName === 'webkit', 'no Safari or iPhone reason');
 
   test('the Download element keeps the same DOM node across preparing and ready (MERGE-16)', async ({ page }) => {
+    await ownAppTime(page);
     await page.goto('/merge/');
     await waitForIsland(page);
 
@@ -59,8 +61,8 @@ test.describe('Chromium only', () => {
     // UX guidelines §2: the rebuild waits for quiet and is silent, so the
     // element stays ready after the change. Preparing shows only for a tap
     // that lands before the build is done, and that tap delivers on ready.
-    // Time on purpose: the rebuild waits for quiet, so the element must stay ready through this window.
-    await page.waitForTimeout(200);
+    // Time on purpose, in the page's own time: the element must stay ready through this window of the quiet wait.
+    await passAppTime(page, 200);
     expect(await handle.evaluate((el) => el.__states.join('>'))).toBe('ready');
     const download = page.waitForEvent('download');
     // A dispatched click, not a pointer one: pointer-enter and pointer-down warm
@@ -226,8 +228,11 @@ test.describe('thumbnails after a reload', () => {
     // `.draft-chip` before that).
     await expect(page.locator('[class*="draft-status-row"]').filter({ hasText: 'Draft saved' }).first()).toBeAttached({ timeout: 10_000 });
 
+    // Scrolled before the grid has its height, the reload would open at the top and prove nothing.
+    await page.locator('ul[data-page-grid][data-fit-settled]').waitFor();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    // Time on purpose: lets the scroll position persist before the reload (debounce not ruled out).
+    await expect(page.locator('li[class*="page"][data-key]').first()).not.toBeInViewport();
+    // Time on purpose: WebKit says nothing when it has stored the scroll position it may restore.
     await page.waitForTimeout(400);
     await page.reload();
     await waitForIsland(page);

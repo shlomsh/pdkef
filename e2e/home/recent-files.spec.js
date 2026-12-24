@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { makePdfBuffer as buildPdf } from '../support/pdf.js';
+import { drawn } from '../support/appTime.js';
 
 const fileName = 'תעודת זהות דיגיטלית - רקפת (2).pdf';
 
@@ -78,7 +79,7 @@ test.describe('home launcher shell', () => {
     await page.setViewportSize({ width: 390, height: 664 });
     await page.goto('/');
     const sheet = page.locator('#home-files li img');
-    expect(await sheet.boundingBox()).toMatchObject({ width: 46, height: 56 });
+    await expect.poll(() => sheet.boundingBox()).toMatchObject({ width: 46, height: 56 });
     await expect(sheet).toHaveCSS('object-fit', 'contain');
   });
 });
@@ -100,6 +101,7 @@ test.describe('home recent files', () => {
       await expect(page.locator('#home-files li')).toHaveCount(1);
     }
 
+    await drawn(page);
     expect(await page.evaluate(() => ({
       roots: document.querySelectorAll('#home-files').length,
       islands: document.querySelectorAll('#home-files astro-island').length,
@@ -131,6 +133,8 @@ test.describe('opening a recent tile', () => {
   test('sets the tool pointer with no confirmation, and does not disturb the other tile', async ({ page }) => {
     const bytesA = await makePdfBuffer('A');
     const bytesB = await makePdfBuffer('B');
+    // Sign re-points to the content hash once it restores, so the click's pointer is recorded as Sign's page starts.
+    await page.addInitScript(() => { window.__arrivedWith = localStorage.getItem('pdf-toolkit:workspace:current:sign'); });
     await page.goto('/');
 
     // Entry A already carries Sign's work and is what Sign would resume from
@@ -158,8 +162,7 @@ test.describe('opening a recent tile', () => {
     await page.getByRole('button', { name: /Open recent file, entry-b\.pdf/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.waitForURL('**/sign/');
-    await page.waitForLoadState('load');
-    expect(await page.evaluate(() => localStorage.getItem('pdf-toolkit:workspace:current:sign')))
+    await expect.poll(() => page.evaluate(() => window.__arrivedWith))
       .toBe('sha256:entry-b');
 
     // Back on the home page, A's own tile still opens A: the click above
@@ -168,7 +171,7 @@ test.describe('opening a recent tile', () => {
     await page.getByRole('button', { name: /Open recent file, entry-a\.pdf/ }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.waitForURL('**/sign/');
-    expect(await page.evaluate(() => localStorage.getItem('pdf-toolkit:workspace:current:sign')))
+    await expect.poll(() => page.evaluate(() => window.__arrivedWith))
       .toBe('sha256:entry-a');
   });
 });

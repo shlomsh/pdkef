@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { ownAppTime, passAppTime } from './support/appTime.js';
 
 // HERO guard (docs/tool-hero-show-the-verb.md, "Guards"): the hero shifts nothing while the tool
 // island arrives on a slow CPU. Split out of tool-hero-first-screen.spec.js because CDP CPU
@@ -16,6 +17,7 @@ async function open(page, route) {
       for (const e of list.getEntries()) if (!e.hadRecentInput) window.__cls += e.value;
     }).observe({ type: 'layout-shift', buffered: true });
   });
+  await ownAppTime(page);
   await page.goto(route);
   await expect(page.locator(HYDRATED), route).toBeVisible();
 }
@@ -27,7 +29,9 @@ for (const route of ['/merge/', '/compress-image/', '/sign/', '/redact/']) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
     await open(page, route);
-    await page.waitForTimeout(3000);
+    // No shift may happen, so read once, after the late islands, timers, fonts and verb are done.
+    await expect(page.locator('astro-island[ssr]:not([client="visible"])')).toHaveCount(0);
+    await passAppTime(page, 3000);
     expect(await page.evaluate(() => window.__cls), 'layout shift').toBeLessThan(0.001);
   });
 }

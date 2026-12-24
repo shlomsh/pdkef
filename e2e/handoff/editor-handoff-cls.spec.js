@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { waitForIsland } from '../support/tool.js';
+import { ownAppTime, passAppTime } from '../support/appTime.js';
 
 /* HERO-02 for the editors: a file handed to Sign or Redact (Merge's "Sign", the home launcher)
    sets html[data-handoff-pending] before first paint (src/lib/handoff/handoffPending.ts), so the page-grid
@@ -23,12 +24,15 @@ const WATCH = () => {
   }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-handoff-pending'] });
 };
 
-async function expectLanded(page, tool) {
+async function expectLanded(page, tool, pages) {
   await page.waitForURL(new RegExp(`/${tool}/?$`));
   await expect(page.locator(EDITOR_SHOWS).first()).toBeVisible({ timeout: 20_000 });
-  // Time on purpose: a layout-shift observation window after the editor shows.
-  await page.waitForTimeout(1000);
-  expect(await page.evaluate(() => window.__pendingSeen), 'marker set before the document showed').toBe(true);
+  // No shift may happen, so read once, after the arrival is over and the app's own timers have run.
+  await expect(page.locator('[class*="page-wrapper"]')).toHaveCount(pages);
+  await expect(page.locator('html')).not.toHaveAttribute('data-handoff-pending', /.*/);
+  await expect(page.locator('[data-tool-followups]')).toBeVisible();
+  await passAppTime(page, 1000);
+  await expect.poll(() => page.evaluate(() => window.__pendingSeen), { message: 'marker set before the document showed' }).toBe(true);
   const { cls, pending, key } = await page.evaluate((t) => ({
     cls: window.__cls,
     pending: document.documentElement.hasAttribute('data-handoff-pending'),
@@ -46,6 +50,7 @@ test.describe('editor hand-off arrival', () => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 820 });
     await page.addInitScript(WATCH);
+    await ownAppTime(page);
     await page.goto('/merge/');
     await waitForIsland(page);
     await page.locator('input[type="file"]').setInputFiles([
@@ -54,13 +59,14 @@ test.describe('editor hand-off arrival', () => {
     ]);
     await expect(page.getByRole('link', { name: /Download merged PDF/ })).toHaveAttribute('href', /^blob:/, { timeout: 10_000 });
     await page.getByRole('button', { name: 'Sign', exact: true }).click();
-    await expectLanded(page, 'sign');
+    await expectLanded(page, 'sign', 2);
   });
 
   test('the home launcher to Redact lands loaded with the marker seen first and no layout shift', async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: 1440, height: 820 });
     await page.addInitScript(WATCH);
+    await ownAppTime(page);
     await page.goto('/');
     await page.locator('[data-home-picker]').first().waitFor();
     const fits = page.locator('.home-dock a[data-tool="redact"][data-fits]');
@@ -74,6 +80,6 @@ test.describe('editor hand-off arrival', () => {
       await expect(fits).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 15_000 });
     await fits.click();
-    await expectLanded(page, 'redact');
+    await expectLanded(page, 'redact', 1);
   });
 });
