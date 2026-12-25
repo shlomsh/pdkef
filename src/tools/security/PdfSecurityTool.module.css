@@ -150,12 +150,6 @@
   margin: 0;
 }
 
-/* Waiting: quiet, not the primary button's teal. */
-.unlock-form button:disabled {
-  background: var(--color-primary-soft);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-}
-
 .unlock-label {
   font-size: var(--type-ui);
   font-weight: 600;

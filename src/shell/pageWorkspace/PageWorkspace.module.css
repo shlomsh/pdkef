@@ -246,7 +246,6 @@
    on the row would capture its fixed descendants (ToolShell.module.css). */
 .chip-bar::before,
 .heading-first .doc-header::before,
-.heading-first .pinned-head::before,
 .head-row::before {
   content: '';
   position: absolute;
@@ -759,6 +758,15 @@
     z-index: 10;
     margin-inline: -12px;
     padding: 0 12px 6px;
+  }
+
+  .heading-first .pinned-head::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
   }
 
   .heading-first .pinned-head .doc-header {

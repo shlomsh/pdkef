@@ -250,7 +250,7 @@
 
   /* The text sizes of a tool screen with a file open (PDK-191), and no others:
      small for counts and details, ui for every label and helper line, strong
-     for names, inputs and the primary button. `test:type-scale` enforces it. */
+     for names, inputs and the primary button. `test:css` enforces it. */
   --type-ui-small: 0.75rem;
   --type-ui: 0.875rem;
   --type-ui-strong: 1rem;
