@@ -318,7 +318,7 @@ export default defineConfig({
         'fontkit/core', 'fontkit/formats/TTFFont', 'fontkit/shapers/ArabicShaper', 'fontkit/shapers/HangulShaper', 'fontkit/shapers/HebrewShaper', 'fontkit/shapers/IndicShaper', 'fontkit/shapers/ThaiShaper',
         'pdfjs-dist',
         '@floating-ui/react',
-        // Reached only from an island: SignatureDialog.tsx (signature_pad) and
+        // Reached only from an island: useSignaturePad.ts (signature_pad) and
         // every icon call site (lucide-preact), neither of which Vite's startup
         // crawl of the .astro entry points can see.
         'signature_pad',
