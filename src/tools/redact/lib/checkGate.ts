@@ -7,10 +7,10 @@ import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import type { HoldReason } from '#lib/telemetry/usageEventSchema.ts';
 import type { SavedPlace, UnreadParts } from './check/types.ts';
-import type { SavedExport } from './saveStep.ts';
+import type { SavedExport, UncheckedReason } from './saveStep.ts';
 
-/** @testSeam clean: everything was read and nothing found. unread: nothing found, but these parts could not be read (PDK-251), so the copy goes and the person is told. found: something needs the person, and why; `clean` when file details are all of it, to take out without asking. unchecked: the check could not run, so it never blocks. */
-export type CheckVerdict = 'clean' | 'unchecked' | { unread: UnreadParts } | { found: readonly HoldReason[]; clean?: readonly SavedPlace[]; undeleted?: true };
+/** @testSeam clean: everything was read and nothing found. unread: nothing found, but these parts could not be read (PDK-251), so the copy goes and the person is told. found: something needs the person, and why; `clean` when file details are all of it, to take out without asking. unchecked: the check could not run, so it never blocks; as an object when the person is told why. */
+export type CheckVerdict = 'clean' | 'unchecked' | { unread: UnreadParts } | { unchecked: UncheckedReason } | { found: readonly HoldReason[]; clean?: readonly SavedPlace[]; undeleted?: true };
 
 /** What asking for a copy ends in: the copy, 'stopped' when the person let a held one go, null when it was not made. */
 export type ExportResult = SavedExport | 'stopped' | null;
