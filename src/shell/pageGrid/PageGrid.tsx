@@ -1,29 +1,27 @@
 import type { AnalyticsTool } from '#lib/telemetry/usageEventSchema.ts';
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import type { ComponentType, JSX, RefObject } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { JSX, RefObject } from 'preact';
 import Sortable from 'sortablejs';
-import { Download } from 'lucide-preact';
 import styles from './PageGrid.module.css';
-import { PageCellActions, PageCellButton, cellActionStyles } from './PageCellActions.tsx';
+import { cellActionStyles } from './PageCellActions.tsx';
 import { usePageLongPress } from './usePageLongPress.ts';
 import FileName from '../FileName.tsx';
-import { movePlanEntry, outputPageCount, rotateEntry, updateEntry, type PlanEntry } from '#lib/pages/pagePlan.ts';
+import { movePlanEntry, outputPageCount, type PlanEntry } from '#lib/pages/pagePlan.ts';
 import { type PageGridMessages } from '../shellMessages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
-import { previewActionsFor } from './previewActions.ts';
-import { EyeIcon, HiddenMark } from '../HiddenEye.tsx';
-import type { PreviewTarget, PagePreviewDialogProps } from '../PagePreviewDialog.tsx';
-import { reportError } from '#lib/telemetry/errorReport.ts';
-import { thumbnailFailure, ThumbnailDrawStalled } from './thumbnailFailure.ts';
-import { watchStep } from '#lib/telemetry/watchdog.ts';
-import { codeFailed } from '#lib/telemetry/failed.ts';
-import { toolJobName } from '../toolJobName.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
-import { CELL_RATIO, MIN_CELL, useGridFit } from './useStageFit.ts';
+import { MIN_CELL, useGridFit } from './useStageFit.ts';
 import { usePageAspects } from './usePageAspects.ts';
 import { useKeyboardModality } from './useKeyboardModality.ts';
 import { useThumbnailSources, type GridSource, type ReadBytes } from './useThumbnailSources.ts';
-import { FIT_PATIENCE_MS, cellBox, fitSettled, rasterWidthForItem, type FitItem } from './stageFit.ts';
+import { FIT_PATIENCE_MS, fitSettled, type FitItem } from './stageFit.ts';
+import { baseCellSize, isPhoneViewport, useRenderNearViewport, useThumbnailQueue } from './useThumbnailQueue.ts';
+import { spansTwo } from './cellGeometry.ts';
+import { useCellEdges } from './useCellEdges.ts';
+import { usePagePreview } from './usePagePreview.ts';
+import { usePlanActions } from './usePlanActions.ts';
+import PageGridCell from './PageGridCell.tsx';
+import PageGridPreview from './PageGridPreview.tsx';
 
 /** A fourth control in a cell's cluster: a link that saves something for that one page. */
 export interface CellAction {
@@ -34,18 +32,6 @@ export interface CellAction {
   tip: string;
   /** Called on click, after the cell is kept out of it; the browser still downloads. */
   onActivate?: () => void;
-}
-
-type Box = { left: number; right: number; width: number };
-
-/** Which grid edge a cell's cluster should stay inside: a cell with no room for
- * another beside it on that side is in the first or last column of its row,
- * whatever the column count. Logical, so a right-to-left grid mirrors it. */
-export function cellEdge(cell: Box, grid: Box, rtl = false): 'start' | 'end' | null {
-  const room = cell.width / 2;
-  if (cell.left - grid.left < room) return rtl ? 'end' : 'start';
-  if (grid.right - cell.right < room) return rtl ? 'start' : 'end';
-  return null;
 }
 
 export interface PageGridProps {
@@ -93,49 +79,6 @@ export interface PageGridProps {
   cellAction?: (entry: PlanEntry) => CellAction | null;
 }
 
-/* MERGE-08's budget: 150 px PNG on desktop (15 to 25 KB a page), 96 px JPEG
-   at 0.7 under 768 px (2 to 3 KB), so a 400-page set stays under 10 MB of
-   data URLs on desktop and around 1 MB on a phone. Only pages near the
-   viewport render (an IntersectionObserver over the document's own scroll,
-   since the grid no longer scrolls itself - root: null), one at a time,
-   yielding between pages. */
-/* How far past the viewport a page is rendered ahead: the observer's root
-   margin and the visible scan's reach, so the two can never disagree. */
-const NEAR_VIEWPORT_PX = 400;
-
-function isPhoneViewport(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-    && window.matchMedia('(max-width: 767px)').matches;
-}
-
-/* Phone: 96 px JPEG. Tablet: the fixed 150 px PNG. Desktop (MERGE-24): the
-   raster follows the fitted cell width, in steps (stageFit.rasterWidthFor).
-   The memory note: a bigger raster only happens when few pages are on
-   screen, because the cell only grows when there are few - a 400-page set
-   stays at the 104px floor, where the raster stays at the 150 px budget above
-   whatever the screen density (rasterWidthFor). */
-function thumbnailOptions(desktopCell: number | null, span: 1 | 2 = 1) {
-  if (isPhoneViewport()) return { width: 96, type: 'image/jpeg', quality: 0.7 };
-  if (desktopCell == null) return { width: 150, type: 'image/png' };
-  return { width: rasterWidthForItem(desktopCell, span, 12, window.devicePixelRatio || 1), type: 'image/png' };
-}
-
-/* Shlomi's follow-up (2026-09-13), item 1: one continuous CSS grid now
-   (`grid-template-columns: repeat(auto-fill, <cell>px)`), so every
-   thumbnail - across every file - lines up to the same column grid. Desktop
-   keeps its 104px portrait cell (3:4 box, unchanged since wave 2); the phone
-   cell shrinks from 96px to 72px (same 3:4 box: 72 x 96) so four columns fit
-   the 319px card content width with 8px gaps (4*72 + 3*8 = 312). The
-   thumbnail itself still rasterises at 96px on a phone (thumbnailOptions
-   above) and simply downscales into the smaller box. MERGE-24: on a desktop
-   viewport the cell instead takes the width useStageFit fits to the stage
-   (same 104:138 box, scaled); tablet keeps 104 x 138. */
-function baseCellSize(desktopCell: number | null): { w: number; h: number } {
-  if (isPhoneViewport()) return { w: 72, h: 96 };
-  if (desktopCell == null) return { w: MIN_CELL, h: 138 };
-  return { w: desktopCell, h: Math.round(desktopCell / CELL_RATIO) };
-}
-
 /* The grid's own column track width and gap - one pair of values for the
    whole grid, read once per render from the same viewport check every
    per-item cell size already uses. */
@@ -147,13 +90,6 @@ function gridMetrics(desktopCell: number | null): { cell: number; gap: number } 
 function isDesktopViewport(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     && window.matchMedia('(min-width: 1024px)').matches;
-}
-
-/* Whether a page shows landscape once rotated: the grid columns it takes
-   (2, else 1) feed useStageFit. Same rule as the cell markup's own. */
-function spansTwo(rotation: number, aspect: number | undefined): boolean {
-  const sourceLandscape = aspect != null && aspect >= 1;
-  return (rotation === 90 || rotation === 270) ? !sourceLandscape : sourceLandscape;
 }
 
 /* The grid items useStageFit packs into rows: each page's span, and a row
@@ -213,14 +149,11 @@ export default function PageGrid({
 }: PageGridProps) {
   const keyboardActiveRef = useKeyboardModality();
   const [, bump] = useState(0);
+  const rerender = () => bump((n) => n + 1);
   const { sources, sourceFor, drawPage } = useThumbnailSources(readBytes);
-  const { aspects, reading, forget } = usePageAspects(entries, sourceFor, () => bump((n) => n + 1));
-  const thumbnails = useRef(new Map<string, string>());
-  // The raster width each cached thumbnail was rendered at, so a page re-renders
-  // at a larger step when its cell grows and never at a smaller one.
+  const { aspects, reading, forget } = usePageAspects(entries, sourceFor, rerender);
   const planRef = useRef(plan);
   planRef.current = plan;
-  const rasterWidths = useRef(new Map<string, number>());
   // Without source labels there are no runs to caption or tag.
   const labelled = labelSources && grouped;
   const fitList = fitItems(plan, aspects.current, labelled);
@@ -235,166 +168,12 @@ export default function PageGrid({
     desktopCell != null || !isDesktopViewport(),
     reading(),
   );
-  const fitPendingRef = useRef(fitPending);
-  fitPendingRef.current = fitPending;
-  const optionsRef = useRef(thumbnailOptions(desktopCell));
-  optionsRef.current = thumbnailOptions(desktopCell);
-  // Each page's own raster options: a landscape page is two cells wide.
-  const desktopCellRef = useRef(desktopCell);
-  desktopCellRef.current = desktopCell;
-  const optionsFor = useCallback((key: string) => {
-    const entry = planRef.current.find((e) => e.key === key);
-    const span = entry && spansTwo(entry.rotation, aspects.current.get(key)) ? 2 : 1;
-    return thumbnailOptions(desktopCellRef.current, span);
-  }, []);
-  // A cached thumbnail counts only if it is at least as sharp as the current cell wants.
-  const hasCurrent = useCallback((key: string) => thumbnails.current.has(key)
-    && (rasterWidths.current.get(key) ?? 0) >= optionsFor(key).width, [optionsFor]);
-  const queue = useRef<string[]>([]);
-  const queued = useRef(new Set<string>());
-  const rendering = useRef(false);
-  const observer = useRef<IntersectionObserver | null>(null);
-  const entriesRef = useRef(entries);
-  entriesRef.current = entries;
-  const focusKey = useRef<string | null>(null);
   const { selectedKey, letGo, pressProps } = usePageLongPress(gridRef);
-  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-  const [PreviewDialog, setPreviewDialog] = useState<ComponentType<PagePreviewDialogProps> | null>(null);
-
-  const fileById = (id: number) => entriesRef.current.find((e) => e.id === id);
-
-  const releaseFile = useCallback((fileId: number) => {
-    forget(fileId);
-    const held = sources.current.get(fileId);
-    if (held) {
-      held.controller.abort();
-      // oxlint-disable-next-line landmines/no-silent-catch -- best-effort cleanup of a released pdf.js source
-      Promise.resolve(held.source).then((s) => s?.destroy()).catch(() => {});
-      sources.current.delete(fileId);
-    }
-    for (const key of Array.from(thumbnails.current.keys())) {
-      if (key.startsWith(`${fileId}:`)) { thumbnails.current.delete(key); rasterWidths.current.delete(key); }
-    }
-    queue.current = queue.current.filter((key) => !key.startsWith(`${fileId}:`));
-    for (const key of Array.from(queued.current)) if (key.startsWith(`${fileId}:`)) queued.current.delete(key);
-  }, []);
-
-  // Reports the rendered count up to the parent whenever it actually moves -
-  // the document heading and the Download element's "N of M rendered" both
-  // read it, without either owning the thumbnail cache itself.
-  const reportRenderedCount = useCallback(() => {
-    if (!onRenderedCountChange) return;
-    let count = 0;
-    for (const entry of planRef.current) if (thumbnails.current.has(entry.key)) count += 1;
-    onRenderedCountChange(count);
-  }, [onRenderedCountChange]);
-
-  const processQueue = useCallback(async () => {
-    if (rendering.current) return;
-    rendering.current = true;
-    try {
-      while (queue.current.length > 0) {
-        const key = queue.current.shift() as string;
-        queued.current.delete(key);
-        if (hasCurrent(key)) continue;
-        const [fileIdText, pageIndexText] = key.split(':');
-        const fileId = Number(fileIdText);
-        const pageIndex = Number(pageIndexText);
-        const entry = fileById(fileId);
-        if (!entry || entry.error) continue;
-        const held = sourceFor(entry);
-        // A hung render holds the whole queue, so it is reported while it goes on.
-        const watch = watchStep('pdf_render', 'stall_render_thumbnail', new ThumbnailDrawStalled(toolJobName(tool), entry, pageIndex));
-        held.controller.signal.addEventListener('abort', watch.done, { once: true });
-        try {
-          const source = await held.source;
-          if (held.controller.signal.aborted) continue;
-          const options = optionsFor(key);
-          const dataUrl = await source.render(pageIndex, { ...options, signal: held.controller.signal });
-          if (held.controller.signal.aborted) continue;
-          thumbnails.current.set(key, dataUrl);
-          rasterWidths.current.set(key, options.width);
-          bump((n) => n + 1);
-          reportRenderedCount();
-        } catch (err) {
-          if (!held.controller.signal.aborted) reportError('pdf_render', thumbnailFailure(`${toolJobName(tool)}DrawThumbnail`, err, entry, pageIndex), 'render_thumbnail');
-          // A page that will not render stays a placeholder; the merge reports a broken file through inspectPdf.
-        } finally {
-          watch.done();
-          held.controller.signal.removeEventListener('abort', watch.done);
-        }
-        // Yield so a long grid never freezes scrolling.
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      }
-    } finally {
-      rendering.current = false;
-    }
-  }, [reportRenderedCount, hasCurrent, optionsFor, sourceFor, tool]);
-
-  const enqueue = useCallback((key: string) => {
-    if (fitPendingRef.current || hasCurrent(key) || queued.current.has(key)) return;
-    queued.current.add(key);
-    queue.current.push(key);
-    void processQueue(); // reason: processQueue catches and reports each render failure
-  }, [processQueue, hasCurrent]);
-
-  // Release thumbnails and cancel pending renders for files that left the list.
-  useEffect(() => {
-    const present = new Set(entries.map((e) => e.id));
-    for (const fileId of Array.from(sources.current.keys())) if (!present.has(fileId)) releaseFile(fileId);
-    for (const key of Array.from(thumbnails.current.keys())) {
-      if (!present.has(Number(key.split(':')[0]))) { thumbnails.current.delete(key); rasterWidths.current.delete(key); }
-    }
-    reportRenderedCount();
-  }, [entries, releaseFile, reportRenderedCount]);
-
-  useEffect(() => () => {
-    for (const fileId of Array.from(sources.current.keys())) releaseFile(fileId);
-    observer.current?.disconnect();
-  }, [releaseFile]);
-
-  // Observe every card; render as it nears the viewport. The grid no longer
-  // scrolls itself (it wraps in the page's own flow), so the observer root
-  // is the viewport, not the grid element.
-  useEffect(() => {
-    const grid = gridRef.current;
-    if (!grid) return undefined;
-    observer.current?.disconnect();
-    if (typeof IntersectionObserver === 'undefined') return undefined;
-    const io = new IntersectionObserver((records) => {
-      for (const record of records) {
-        if (!record.isIntersecting) continue;
-        const key = (record.target as HTMLElement).dataset.key;
-        if (key) enqueue(key);
-      }
-    }, { root: null, rootMargin: `${NEAR_VIEWPORT_PX}px 0px ${NEAR_VIEWPORT_PX}px 0px` });
-    observer.current = io;
-    for (const card of Array.from(grid.querySelectorAll('[data-key]'))) io.observe(card);
-    // The observer only reports on a rendering frame, and a hidden document
-    // (a background tab, a page opened from a link and left) gets none: the
-    // cells in view stayed dashed until something moved. One geometric pass
-    // now, and again when the document becomes visible, covers what the
-    // observer will not say; it costs one rect read per cell.
-    const scanVisible = () => {
-      const from = -NEAR_VIEWPORT_PX;
-      const to = window.innerHeight + NEAR_VIEWPORT_PX;
-      for (const card of Array.from(grid.querySelectorAll<HTMLElement>('[data-key]'))) {
-        const rect = card.getBoundingClientRect();
-        // A cell with no size has no place on screen yet (jsdom, or a grid
-        // still hidden); the observer reports on it once it has one.
-        if (rect.width === 0 || rect.height === 0) continue;
-        if (rect.bottom >= from && rect.top <= to && card.dataset.key) enqueue(card.dataset.key);
-      }
-    };
-    scanVisible();
-    const onVisible = () => { if (document.visibilityState === 'visible') scanVisible(); };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      io.disconnect();
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  // A larger raster step (the cell grew) rescans so visible pages sharpen.
-  }, [plan, enqueue, gridRef, optionsRef.current.width, spanSignature, fitPending]);
+  const { previewIndex, setPreviewIndex, PreviewDialog, openPreview } = usePagePreview(tool);
+  const { thumbnails, enqueue, fileById, rasterWidth } = useThumbnailQueue({
+    entries, planRef, gridSources: { sources, sourceFor, forget }, aspects, desktopCell, fitPending, tool, rerender, onRenderedCountChange,
+  });
+  useRenderNearViewport(gridRef, enqueue, { plan, width: rasterWidth, spanSignature, fitPending });
 
   // SortableJS owns the DOM during a drag; the plan is committed once in onEnd.
   useEffect(() => {
@@ -440,136 +219,16 @@ export default function PageGrid({
     };
   }, [gridRef, onPlanChange, reorderable, letGo]);
 
-  // Keep focus on the page that was just moved by keyboard, even though its
-  // node changed position in the DOM.
-  useEffect(() => {
-    const key = focusKey.current;
-    if (!key || !gridRef.current) return;
-    // Used once: a later plan change (a field beside the grid, Undo) must not pull focus back.
-    focusKey.current = null;
-    // Keys are `${fileId}:${pageIndex}`, digits and a colon, safe inside quotes.
-    const card = gridRef.current.querySelector<HTMLElement>(`[data-key="${key}"]`);
-    if (card && document.activeElement !== card) card.focus({ preventScroll: false });
-  }, [plan, gridRef]);
-
-  const rotate = useCallback((key: string, position: number, delta: 90 | -90 = 90) => {
-    onPlanChange((current) => rotateEntry(current, key, delta));
-    recordAction('rotate');
-    const before = planRef.current.find((p) => p.key === key)?.rotation ?? 0;
-    announce(formatMessage(t.pageRotated, { number: position, degrees: (before + delta + 360) % 360 }));
-  }, [onPlanChange, announce, t.pageRotated]);
-
-  const toggleSkip = useCallback((key: string, position: number) => {
-    const entry = planRef.current.find((p) => p.key === key);
-    if (!entry) return;
-    onPlanChange((current) => {
-      const live = current.find((p) => p.key === key);
-      return live ? updateEntry(current, key, { skipped: !live.skipped }) : current;
-    });
-    recordAction('hide_page');
-    announce(formatMessage(entry.skipped ? t.pageIncluded : t.pageSkipped, { number: position }));
-  }, [onPlanChange, announce, t.pageIncluded, t.pageSkipped]);
-
-  const move = useCallback((index: number, delta: number) => {
-    const target = index + delta;
-    if (target < 0 || target >= planRef.current.length) return;
-    focusKey.current = planRef.current[index].key;
-    onPlanChange((current) => movePlanEntry(current, index, target));
-    recordAction('reorder');
-    announce(formatMessage(t.pageMoved, { position: target + 1, total: planRef.current.length }));
-  }, [onPlanChange, announce, t.pageMoved]);
-
-  const openPreview = useCallback((index: number) => {
-    setPreviewIndex(index);
-    if (!PreviewDialog) {
-      import('../PagePreviewDialog.tsx').then((module) => setPreviewDialog(() => module.default))
-        .catch((err) => { reportError('chunk_load', codeFailed(`${toolJobName(tool)}LoadPreview`, err, { asset: 'chunk' }), 'import_preview_dialog'); });
-    }
-  }, [PreviewDialog, tool]);
-
-  // Each cell's cluster stays inside the grid at the row's ends. Read from the
-  // rendered layout after every render and on every resize, written straight to the
-  // DOM (no state), so it never costs a render.
-  const markEdges = useCallback(() => {
-    const grid = gridRef.current;
-    if (!grid) return;
-    const gridBox = grid.getBoundingClientRect();
-    const rtl = getComputedStyle(grid).direction === 'rtl';
-    const cells = Array.from(grid.querySelectorAll<HTMLElement>('[data-key]'));
-    const edges = cells.map((cell) => cellEdge(cell.getBoundingClientRect(), gridBox, rtl));
-    cells.forEach((cell, i) => {
-      if (edges[i]) cell.dataset.edge = edges[i] as string;
-      else delete cell.dataset.edge;
-    });
-  }, [gridRef]);
-  useEffect(markEdges);
-  useEffect(() => {
-    const grid = gridRef.current;
-    if (!grid || typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(markEdges);
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, [gridRef, markEdges]);
-
-  const onCardKeyDown = (event: KeyboardEvent, index: number, key: string) => {
-    const rtl = typeof getComputedStyle === 'function' && getComputedStyle(event.currentTarget as HTMLElement).direction === 'rtl';
-    const forward = rtl ? 'ArrowLeft' : 'ArrowRight';
-    const backward = rtl ? 'ArrowRight' : 'ArrowLeft';
-    // Only the card's own keys: on a control inside its cluster a key is that control's.
-    if (event.target !== event.currentTarget) return;
-    if (reorderable && event.key === forward) {
-      event.preventDefault();
-      move(index, 1);
-    } else if (reorderable && event.key === backward) {
-      event.preventDefault();
-      move(index, -1);
-    } else if (event.key === 'r' || event.key === 'R') {
-      event.preventDefault();
-      rotate(key, index + 1);
-    } else if (event.key === 'Delete' || event.key === 'Backspace') {
-      event.preventDefault();
-      toggleSkip(key, index + 1);
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      openPreview(index);
-    }
-  };
+  const { rotate, toggleSkip, onCardKeyDown } = usePlanActions({
+    gridRef, plan, planRef, onPlanChange, announce, t, reorderable, openPreview,
+  });
+  useCellEdges(gridRef);
 
   // Numbers are output positions: what the page will be in the merged file
   // (and what "Add page numbers" would stamp). A skipped page shows the
   // number it would take, struck, so the pages behind it keep the numbers
   // they will really get.
   const outputTotal = outputPageCount(plan);
-
-  // Review P2: the preview dialog's title used to count the raw plan
-  // (previewIndex + 1 of plan.length), which disagreed with the heading and
-  // every cell's own aria-label - both of which count OUTPUT pages, showing
-  // a skipped page as the position it would take. This mirrors that same
-  // counter up to `index`, so a skipped page previewed still says "would be
-  // page N" and the total always matches the heading's "N pages" figure.
-  // Previous/Next stay keyed to the raw plan index (atStart/atEnd) rather
-  // than to this position, since a skipped page's position can equal or
-  // exceed the output total without it being the last page in the plan.
-  const outputPositionAt = (index: number): number => {
-    let counter = 0;
-    for (let i = 0; i <= index; i += 1) if (!plan[i].skipped) counter += 1;
-    return plan[index].skipped ? counter + 1 : counter;
-  };
-
-  const previewTarget: PreviewTarget | null = (() => {
-    if (previewIndex == null) return null;
-    const entry = plan[previewIndex];
-    const file = entry ? fileById(entry.fileId) : undefined;
-    if (!entry || !file) return null;
-    return {
-      source: file,
-      pageIndex: entry.pageIndex,
-      rotation: entry.rotation,
-      title: formatMessage(t.previewTitle, { number: outputPositionAt(previewIndex), total: outputTotal }),
-      atStart: previewIndex <= 0,
-      atEnd: previewIndex >= plan.length - 1,
-    };
-  })();
 
   const filePosition = new Map(entries.map((e, i) => [e.id, i + 1]));
   const gridBase = baseCellSize(desktopCell);
@@ -590,7 +249,8 @@ export default function PageGrid({
     // caption case renders NO tag in its own first cell (the caption already
     // said whose pages these are). Either way this only happens while the
     // plan is grouped - ungrouped, both give way to the per-page tag dot
-    // (always in the DOM, see below).
+    // (always in the DOM, see PageGridCell).
+    const tagIndex = ((filePosition.get(entry.fileId) ?? 1) - 1) % 6;
     let tagForThisCell: { name: string; style: Record<string, string> } | null = null;
     if (labelled && (index === 0 || plan[index - 1].fileId !== entry.fileId)) {
       const runStart = position;
@@ -604,7 +264,6 @@ export default function PageGrid({
         if (!plan[i].skipped) counter += 1;
         end = plan[i].skipped ? end : counter;
       }
-      const tagIndex = ((filePosition.get(entry.fileId) ?? 1) - 1) % 6;
       const tagStyle = { '--tag-color': `var(--color-tag-${tagIndex + 1})` } as any;
       if (runLength >= 4) {
         items.push(
@@ -621,132 +280,37 @@ export default function PageGrid({
       }
     }
 
-    const thumbnail = thumbnails.current.get(entry.key);
-    const aspect = aspects.current.get(entry.key);
-    const rotated90 = entry.rotation === 90 || entry.rotation === 270;
-    const sourceLandscape = aspect != null && aspect >= 1;
-    const finalLandscape = rotated90 ? !sourceLandscape : sourceLandscape;
-    const cellStyle = cellBox({ aspect, rotated90, landscape: finalLandscape, span: spans[index], base: gridBase });
-    const thumbStyle = rotated90
-      ? { width: 'var(--cell-h)', height: 'var(--cell-w)', transform: `rotate(${entry.rotation}deg)` }
-      : entry.rotation === 180 ? { transform: 'rotate(180deg)' } : undefined;
-    const tagIndex = ((filePosition.get(entry.fileId) ?? 1) - 1) % 6;
-    // The file's colour and this page's stagger step: CSS reads both (the band,
-    // the linked highlight, the download moment), the markup only supplies them.
-    const pageVars = {
-      '--tag-color': `var(--color-tag-${tagIndex + 1})`,
-      '--moment-delay': `${Math.min(index, 15) * 40}ms`,
-    } as any;
-    const action = cellAction?.(entry) ?? null;
-    const label = formatMessage(t.pageItemLabel, {
-      number: position,
-      total: outputTotal,
-      file: file.file.name,
-      state: entry.skipped ? t.skippedState : '',
-    });
     items.push(
-      <li
+      <PageGridCell
         key={entry.key}
-        class={`${styles.page} ${cellActionStyles.host}`}
-        data-key={entry.key}
-        data-file-id={entry.fileId}
-        data-rotation={entry.rotation || undefined}
-        data-skipped={entry.skipped || undefined}
-        data-selected={selectedKey === entry.key || undefined}
-        style={{ ...cellStyle, ...pageVars }}
-        tabIndex={0}
-        aria-label={label}
-        {...pressProps(entry.key, () => openPreview(index))}
+        entry={entry}
+        index={index}
+        position={position}
+        outputTotal={outputTotal}
+        file={file}
+        tagIndex={tagIndex}
+        tag={tagForThisCell}
+        labelSources={labelSources}
+        thumbnail={thumbnails.current.get(entry.key)}
+        aspect={aspects.current.get(entry.key)}
+        onAspect={(aspect) => {
+          if (aspects.current.has(entry.key)) return;
+          aspects.current.set(entry.key, aspect);
+          rerender();
+        }}
+        span={spans[index]}
+        gridBase={gridBase}
+        selected={selectedKey === entry.key}
+        press={pressProps(entry.key, () => openPreview(index))}
         onKeyDown={(event) => onCardKeyDown(event, index, entry.key)}
         onFocus={() => {
           if (keyboardActiveRef.current) onFirstKeyboardFocus?.();
         }}
-      >
-        {/* Reserved strip: every cell carries this, at the same height,
-            whether or not it is a run's first cell - that is what keeps
-            every thumbnail below it aligned to one row, tag or no tag. */}
-        {labelSources && (
-          <span class={styles['cell-tag']}>
-            {tagForThisCell && (
-              <>
-                <span class={styles['cell-tag-square']} style={tagForThisCell.style} aria-hidden="true" />
-                <FileName name={tagForThisCell.name} className={styles['cell-tag-name']} extension={false} />
-              </>
-            )}
-          </span>
-        )}
-        <span class={styles['thumb-box']} data-thumb-box>
-          {labelSources && <span class={styles.band} data-band aria-hidden="true" />}
-          {thumbnail ? (
-            <img
-              class={styles.thumb}
-              src={thumbnail}
-              alt=""
-              draggable={false}
-              loading="lazy"
-              style={thumbStyle}
-              ref={(img: HTMLImageElement | null) => {
-                // Already decoded at mount (cache hit): arrive without waiting for onLoad.
-                if (img?.complete && img.naturalWidth) img.dataset.ready = '';
-              }}
-              onLoad={(event) => {
-                const img = event.currentTarget as HTMLImageElement;
-                img.dataset.ready = '';
-                if (img.naturalWidth && img.naturalHeight && !aspects.current.has(entry.key)) {
-                  aspects.current.set(entry.key, img.naturalWidth / img.naturalHeight);
-                  bump((n) => n + 1);
-                }
-              }}
-            />
-          ) : file.error && file.error !== 'moved' ? (
-            <span class={styles['lock-glyph']} aria-hidden="true">L</span>
-          ) : null}
-          {entry.skipped && <HiddenMark className={styles['hidden-mark']} size={28} />}
-        </span>
-        <span class={styles.number} data-page-number>{position}</span>
-        {/* Every card reserves the same state line. Previously only a skipped
-            card rendered this flex child, making that card taller; because
-            cards are bottom-aligned, its thumbnail jumped upward. */}
-        <span
-          class={styles['skipped-word']}
-          data-visible={entry.skipped || undefined}
-          aria-hidden={!entry.skipped}
-        >
-          {entry.skipped ? t.skippedBadge.toLowerCase() : '\u00a0'}
-        </span>
-        <PageCellActions>
-          <PageCellButton
-            label={formatMessage(t.rotatePage, { number: position })}
-            tip={t.tipRotate}
-            onClick={() => rotate(entry.key, position)}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M13 8a5 5 0 1 1-1.5-3.6" />
-              <path d="M13 2v3h-3" />
-            </svg>
-          </PageCellButton>
-          <PageCellButton
-            label={formatMessage(entry.skipped ? t.includePage : t.skipPage, { number: position })}
-            tip={entry.skipped ? t.tipBringBack : t.tipSkip}
-            pressed={entry.skipped}
-            onClick={() => toggleSkip(entry.key, position)}
-          >
-            <EyeIcon open={entry.skipped} size={16} />
-          </PageCellButton>
-          {action && (
-            <a
-              class={cellActionStyles.action}
-              href={action.href}
-              download={action.download}
-              aria-label={action.label}
-              onClick={(event) => { event.stopPropagation(); action.onActivate?.(); }}
-            >
-              <span class={cellActionStyles.glyph} aria-hidden="true"><Download size={16} strokeWidth={1.8} /></span>
-              <span class={cellActionStyles.tip} data-tip aria-hidden="true">{action.tip}</span>
-            </a>
-          )}
-        </PageCellActions>
-      </li>,
+        rotate={rotate}
+        toggleSkip={toggleSkip}
+        action={cellAction?.(entry) ?? null}
+        messages={t}
+      />,
     );
   });
 
@@ -765,20 +329,19 @@ export default function PageGrid({
       >
         {items}
       </ul>
-      {PreviewDialog && (
-        <PreviewDialog
-          tool={tool}
-          target={previewTarget}
-          drawPage={drawPage}
-          onClose={() => setPreviewIndex(null)}
-          onStep={(delta) => setPreviewIndex((current) => (current == null ? null : Math.max(0, Math.min(plan.length - 1, current + delta))))}
-          actions={previewTarget && plan[previewIndex as number] ? previewActionsFor(t, plan[previewIndex as number].skipped, outputPositionAt(previewIndex as number), {
-            onRotate: (delta) => rotate(plan[previewIndex as number].key, outputPositionAt(previewIndex as number), delta),
-            onToggleHidden: () => toggleSkip(plan[previewIndex as number].key, outputPositionAt(previewIndex as number)),
-          }) : undefined}
-          messages={{ close: t.previewClose, previous: t.previewPrev, next: t.previewNext, loading: t.previewLoading, failed: t.previewFailed }}
-        />
-      )}
+      <PageGridPreview
+        previewIndex={previewIndex}
+        setPreviewIndex={setPreviewIndex}
+        PreviewDialog={PreviewDialog}
+        tool={tool}
+        plan={plan}
+        fileById={fileById}
+        outputTotal={outputTotal}
+        drawPage={drawPage}
+        rotate={rotate}
+        toggleSkip={toggleSkip}
+        messages={t}
+      />
     </section>
   );
 }

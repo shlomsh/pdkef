@@ -1,6 +1,6 @@
 [
   {
-    "file": "src/shell/pageGrid/PageGrid.tsx",
+    "file": "src/shell/pageGrid/useThumbnailQueue.ts",
     "includes": "new IntersectionObserver(",
     "reason": "Watches the page-grid cards and queues the ones near the viewport for thumbnail rendering. The cards are already in the DOM and visible as placeholders; nothing JS hid is revealed."
   },

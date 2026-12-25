@@ -9,7 +9,8 @@ import { setScreen } from '../support/screen.ts';
 // Asserts the .action class on the save link: a cell action is styled as one of the card's actions.
 import styles from '#shell/pageGrid/PageGrid.module.css';
 import { cellActionStyles } from '#shell/pageGrid/PageCellActions.tsx';
-import PageGrid, { cellEdge } from '#shell/pageGrid/PageGrid.tsx';
+import PageGrid from '#shell/pageGrid/PageGrid.tsx';
+import { cellEdge } from '#shell/pageGrid/useCellEdges.ts';
 import { LONG_PRESS_MS } from '#shell/pageGrid/usePageLongPress.ts';
 import { planForFile } from '#lib/pages/pagePlan.ts';
 import { englishMergeMessages } from '../../tools/merge/messages';
@@ -338,6 +339,32 @@ describe('PageGrid', () => {
       vi.mocked(thumbnailsLib.openThumbnailSource).mockImplementation(realOpen);
     }
     expect(vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'render_thumbnail').map(([area, error]) => [area, error.name, error.cause?.message])).toEqual([['pdf_render', 'MergeDrawThumbnailFailed', 'Invalid page request.']]);
+  });
+
+  it('reports the rendered count to the parent as thumbnails arrive', async () => {
+    const counts = [];
+    mount({ props: { onRenderedCountChange: (count) => counts.push(count) } });
+    await waitFor(() => container.querySelector('[data-fit-settled]') != null);
+    await act(async () => { observers.at(-1).intersect(['1:0', '1:1']); });
+    await waitFor(() => container.querySelectorAll('[data-thumb-box] img').length === 2);
+    expect(counts.filter((count, i) => count !== counts[i - 1])).toEqual([0, 1, 2]);
+  });
+
+  it('rescans when the document becomes visible and renders a cell now in view', async () => {
+    let inView = null;
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no layout, so each cell gets a rect on or far below the screen
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      const top = this.dataset.key === inView ? 0 : 5000;
+      return { left: 0, right: 72, width: 72, top, bottom: top + 96, height: 96 };
+    });
+    mount();
+    await waitFor(() => container.querySelector('[data-fit-settled]') != null);
+    expect(container.querySelectorAll('[data-thumb-box] img')).toHaveLength(0);
+
+    inView = '1:1';
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => cards()[1].querySelector('img') !== null);
+    expect(container.querySelectorAll('[data-thumb-box] img')).toHaveLength(1);
   });
 
   // DEBT-65: the span comes from the PDF's own page sizes, so a landscape page is two cells wide
