@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { RefObject } from 'preact';
-import { columnsFor, fitCellWidth, type FitItem } from './stageFit.ts';
+import { columnsFor, fitCellWidth, spansFor, type FitItem } from './stageFit.ts';
 import { cardFloor } from '../pageWorkspace/cardFloor.ts';
 import styles from './PageGrid.module.css';
 
@@ -71,7 +71,7 @@ function measureCell(grid: HTMLElement, items: FitItem[]): number {
    keep the tablet and phone sizes). `items` are the grid items the pages
    occupy. Re-measures on a resize of the grid, the card or the window,
    coalesced to one frame, and sets state only when the width changes. */
-export function useStageFit(gridRef: RefObject<HTMLElement>, items: FitItem[]): number | null {
+function useStageFit(gridRef: RefObject<HTMLElement>, items: FitItem[]): number | null {
   const [cell, setCell] = useState<number | null>(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -133,9 +133,18 @@ export function useStageFit(gridRef: RefObject<HTMLElement>, items: FitItem[]): 
   return cell;
 }
 
+/* The grid's whole fit: the desktop cell, the cell and gap in use at this
+   viewport, and the columns each page is drawn across. */
+export function useGridFit(gridRef: RefObject<HTMLElement>, items: FitItem[], metrics: (desktopCell: number | null) => { cell: number; gap: number }) {
+  const desktopCell = useStageFit(gridRef, items);
+  const { cell, gap } = metrics(desktopCell);
+  const spans = spansFor(items, useColumns(gridRef, cell, gap));
+  return { desktopCell, cell, gap, spans };
+}
+
 /* How many columns the grid has at this cell size, at every viewport; measured
    before paint and again when the grid's width changes. */
-export function useColumns(gridRef: RefObject<HTMLElement>, cell: number, gap: number): number {
+function useColumns(gridRef: RefObject<HTMLElement>, cell: number, gap: number): number {
   const [columns, setColumns] = useState(Infinity);
   useLayoutEffect(() => {
     const grid = gridRef.current;

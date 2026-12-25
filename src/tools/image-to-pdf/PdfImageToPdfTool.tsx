@@ -18,6 +18,7 @@ import { ImageToPdfFinish, ImageToPdfPhoneBar } from './components/ImageToPdfFin
 import { useOutputHeading } from './components/OutputHeading.tsx';
 import ResultGrid from './components/ResultGrid.tsx';
 import { toHandoffFiles } from './lib/handoffFiles';
+import { useAnnouncer } from '#lib/hooks/useAnnouncer.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { formatFileSize, isolateLtr } from '#lib/text/format.js';
 import { useHandoffFilesIntake } from '#lib/handoff/useHandoffIntake.ts';
@@ -71,14 +72,9 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
   const [scanFailed, setScanFailed] = useState(false);
   const [entries, setEntries] = useState<ImageEntry[]>([]);
   const [sortMode, setSortMode] = useState('custom');
-  const [customName, setCustomName] = useState<string | null>(null);
   const [rejectedFiles, setRejectedFiles] = useState<string[]>([]);
   const [unreadableFiles, setUnreadableFiles] = useState<File[]>([]);
-  const [announcement, setAnnouncement] = useState('');
-  // Repeats of the same sentence must still be announced: alternate a trailing no-break space.
-  const announce = useCallback((text: string) => {
-    setAnnouncement((previous) => (previous === text ? `${text}\u00A0` : text));
-  }, []);
+  const { announcement, setAnnouncement, announce } = useAnnouncer();
 
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
@@ -105,8 +101,8 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
     }
   }, [key]);
 
-  const outputName = customName ?? defaultOutputName(entries);
-  const fileName = `${outputName}.pdf`;
+  const heading = useOutputHeading(t, defaultOutputName(entries), entries.length);
+  const fileName = `${heading.name}.pdf`;
 
   const downloadFlow = useDownloadFlow({
     prepared, from: 'image-to-pdf',
@@ -187,7 +183,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
     setEntries(left);
     if (left.length === 0) {
       resetTap();
-      setCustomName(null);
+      heading.resetName();
       setSortMode('custom');
     }
     recordAction('remove_file');
@@ -199,7 +195,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
       return [];
     });
     setSortMode('custom');
-    setCustomName(null);
+    heading.resetName();
     resetTap();
     setRejectedFiles([]);
     setUnreadableFiles([]);
@@ -269,7 +265,6 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
   const fileSummary = imageCount(t, entries.length);
   const sm = { ...englishShellMessages, ...shellMessages };
   const detail = downloadDetail(prepared, entries.length, sm, t.dir);
-  const heading = useOutputHeading({ t, name: outputName, defaultName: defaultOutputName(entries), pageCount: entries.length, onRename: setCustomName });
   return (
     <BasePdfTool
       hasFiles={hasFiles}

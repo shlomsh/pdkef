@@ -19,11 +19,11 @@ import { watchStep } from '#lib/telemetry/watchdog.ts';
 import { codeFailed } from '#lib/telemetry/failed.ts';
 import { toolJobName } from '../toolJobName.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
-import { CELL_RATIO, MIN_CELL, useColumns, useStageFit } from './useStageFit.ts';
+import { CELL_RATIO, MIN_CELL, useGridFit } from './useStageFit.ts';
 import { usePageAspects } from './usePageAspects.ts';
 import { useKeyboardModality } from './useKeyboardModality.ts';
 import { useThumbnailSources, type GridSource, type ReadBytes } from './useThumbnailSources.ts';
-import { FIT_PATIENCE_MS, cellBox, fitSettled, rasterWidthForItem, spansFor, type FitItem } from './stageFit.ts';
+import { FIT_PATIENCE_MS, cellBox, fitSettled, rasterWidthForItem, type FitItem } from './stageFit.ts';
 
 /** A fourth control in a cell's cluster: a link that saves something for that one page. */
 export interface CellAction {
@@ -224,7 +224,7 @@ export default function PageGrid({
   // Without source labels there are no runs to caption or tag.
   const labelled = labelSources && grouped;
   const fitList = fitItems(plan, aspects.current, labelled);
-  const desktopCell = useStageFit(gridRef, fitList);
+  const { desktopCell, cell: gridCell, gap: gridGap, spans } = useGridFit(gridRef, fitList, gridMetrics);
   const spanSignature = fitList.map((item) => item.span).join('');
   // On desktop, wait for the first fitted cell so a page is never rendered twice.
   const fitPending = desktopCell == null && isDesktopViewport();
@@ -573,8 +573,6 @@ export default function PageGrid({
 
   const filePosition = new Map(entries.map((e, i) => [e.id, i + 1]));
   const gridBase = baseCellSize(desktopCell);
-  const { cell: gridCell, gap: gridGap } = gridMetrics(desktopCell);
-  const spans = spansFor(fitList, useColumns(gridRef, gridCell, gridGap));
   let outputCounter = 0;
   const items: JSX.Element[] = [];
   plan.forEach((entry, index) => {
