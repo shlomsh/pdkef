@@ -8,7 +8,7 @@
 // an editor file, 13 for a lib file, 1 for a shell file - see
 // ARCH-28's own numbers). This file is the new, single
 // source of truth for "which test files does a set of changed files
-// select", used by CI's `checks` job, `check:push` and `check:fast` alike -
+// select", used by CI's `checks` job and `check:fast` alike -
 // see resolveUnitScope()/runUnitByImpact() at the bottom.
 //
 // `vitest related` cannot see a file that a test reads with `node:fs`
@@ -589,7 +589,7 @@ export function selectUnitTests({ files, exists = () => true, mode = 'ci' }) {
 // does (reused from change-scope.mjs, so the two cannot resolve two
 // different diffs for the same push), reads real file statuses and real
 // disk state, and calls selectUnitTests() above. This is the one function
-// CI, check:push and check:fast all call - see the header comment.
+// CI and check:fast both call - see the header comment.
 export function resolveUnitScope({ explicitBase, explicitHead, mode = 'ci' } = {}) {
   const base = resolveBase(explicitBase);
   if (!base) {
@@ -601,7 +601,7 @@ export function resolveUnitScope({ explicitBase, explicitHead, mode = 'ci' } = {
   return selectUnitTests({ files, exists: (p) => existsSync(join(ROOT, p)), mode });
 }
 
-// Exported for scripts/check-push.mjs and scripts/affected-scope.mjs's
+// Exported for scripts/check-fast.mjs and scripts/affected-scope.mjs's
 // callers: given the scope resolveUnitScope() (or a synthetic one in a test)
 // returned, actually run the selected unit tests. A spawn-level failure (the
 // process could not even be started - not a real test failure, which still

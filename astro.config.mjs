@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { analyticsEnv, analyticsOrigin } from './scripts/analyticsOrigin.mjs';
 import { lucideDeepImports } from './scripts/lucideDeepImports.mjs';
 import { chunkInterfaceGuard } from './scripts/chunkInterfaceGuard.mjs';
+import { buildJsx } from './scripts/buildJsx.mjs';
 import { pdfLibTrim } from './scripts/pdfLibTrim.mjs';
 import { entryFileName, chunkFileName, assetFileName, cssAssetKeys, cssModuleClassName, stableChunkNames } from './scripts/stableNames.mjs';
 
@@ -277,7 +278,7 @@ export default defineConfig({
     // Utilities are available now but nothing in src/**/*.astro consumes
     // them yet — that migration is a separate ticket (E3.2), scoped to the
     // static/marketing surface only, per ARCHITECTURE.md §3.1.
-    plugins: [tailwindcss(), lucideDeepImports(), noSignals, pdfLibTrim(), cssAssetKeys, stableChunkNames, chunkInterfaceGuard],
+    plugins: [buildJsx, tailwindcss(), lucideDeepImports(), noSignals, pdfLibTrim(), cssAssetKeys, stableChunkNames, chunkInterfaceGuard],
     // The pdf.js worker wrapper (src/lib/pdf/pdfjsWorker.js) is a module worker with a dynamic
     // import inside pdf.js, which the default iife worker format cannot code-split (DEBT-42).
     worker: { format: 'es' },

@@ -8,8 +8,8 @@
 //                  diff touches its config, package.json or the lockfile (incl. check-orphaned-selectors, RED-30:
 //                  a deleted CSS rule whose comma-ended selector now joins the next rule).
 //   units          `vitest related` over the diff (scripts/unit-scope.mjs,
-//                  mode 'local'), never the browser project: check:push and
-//                  CI run those. What would make CI run everything is only
+//                  mode 'local'), never the browser project: only CI
+//                  runs those. What would make CI run everything is only
 //                  noted; an empty diff or no usable base skips units.
 //   typecheck      always `tsc --noEmit` (incremental), after `astro sync`
 //                  when `.astro/types.d.ts` is not generated yet.
