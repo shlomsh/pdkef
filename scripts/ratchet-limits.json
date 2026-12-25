@@ -37,9 +37,8 @@
       "src/tools/sign/PdfSignTool.tsx#PdfSignToolInner": 274,
       "src/tools/sign/components/DraggableWrapper.tsx#DraggableWrapper": 386,
       "src/tools/sign/components/ElementToolbar.tsx#ElementToolbar": 360,
-      "src/tools/sign/components/PdfWorkspace.tsx#PdfWorkspace": 490,
-      "src/tools/sign/components/SignToolbar.tsx#SignToolbar": 577,
-      "src/tools/sign/components/SignatureDialog.tsx#SignatureDialog": 504,
+      "src/tools/sign/components/PdfWorkspace.tsx#PdfWorkspace": 223,
+      "src/tools/sign/components/SignToolbar.tsx#SignToolbar": 221,
       "src/tools/sign/components/fill/FieldSlot.tsx#FieldSlot": 207,
       "src/tools/sign/components/nodes/TextNode.tsx#TextNode": 356,
       "src/tools/sign/hooks/fill/useFillTap.ts#useFillTap": 240,
@@ -83,11 +82,7 @@
       },
       "src/tools/sign/components/PdfWorkspace.tsx": {
         "effects": 1,
-        "hooks": 24
-      },
-      "src/tools/sign/components/SignatureDialog.tsx": {
-        "effects": 5,
-        "hooks": 14
+        "hooks": 17
       },
       "src/tools/sign/components/nodes/TextNode.tsx": {
         "effects": 4,
@@ -126,7 +121,7 @@
   },
   "unusedExports": {
     "neverUsed": 0,
-    "ownFileOnly": 140,
+    "ownFileOnly": 139,
     "testOnly": 164
   }
 }

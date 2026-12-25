@@ -61,7 +61,7 @@ interface DraggableWrapperProps<T extends EditorElement> {
    * never supplies it. */
   messages?: Partial<SignMessages>;
   /** MOBI-16: Next/Previous across the document's detected fields, supplied
-   * only for the element currently being typed into (PdfWorkspace.tsx passes
+   * only for the element currently being typed into (renderWorkspaceElement.tsx passes
    * `null` for every other element, so this never re-renders a wrapper that
    * isn't the one in an edit session). Non-null is also the signal that a
    * touch device may collapse the toolbar down to this control plus a
@@ -112,7 +112,7 @@ export default function DraggableWrapper<T extends EditorElement>({
   // the element options bar and TextNode's resize handles render exactly as
   // production's do (parity is the product goal), and production's own field
   // navigation (`fieldNav`, `.quick-field-nav`) stays off in fill mode
-  // because PdfWorkspace.tsx never supplies it while `fill.enabled`. Both
+  // because renderWorkspaceElement.tsx never supplies it while `fill.enabled`. Both
   // hooks are called unconditionally, every render - `&&` may only combine
   // their results, never decide which one runs. Null/false outside fill
   // mode, so `nativeFocus` is always false there and the one branch below
@@ -344,7 +344,7 @@ export default function DraggableWrapper<T extends EditorElement>({
           fill mode or not - parity with production's own chrome is the
           product goal (docs/sign-fill-mode.md). `fieldNav` (and so the
           compact Previous/Next/Aa bar and `.quick-field-nav` below) is
-          already off in fill mode: PdfWorkspace.tsx never supplies it while
+          already off in fill mode: renderWorkspaceElement.tsx never supplies it while
           `fill.enabled`, so `compactEditingEligible` is false there and this
           renders `ElementToolbar` same as production. */}
       <div

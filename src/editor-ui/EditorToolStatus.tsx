@@ -107,7 +107,7 @@ function FieldsRow({ summary, shown }: { summary: FieldSummary; shown: boolean }
  *   (MOBI-06), null for Redact. Unlike `override` it is not part of the stack at all: it sits
  *   beside whichever row the stack is showing. When it mounts is entirely the caller's policy -
  *   Sign mounts it for as long as somebody is filling fields in a document that has some
- *   (SignToolbar.tsx's `fillingFields`), and within one such spell it stays mounted with only its
+ *   (`fillingFields` in Sign's toolbarStatus.ts), and within one such spell it stays mounted with only its
  *   two buttons' `disabled` changing, as the person reaches either end of the order. It un-mounts
  *   again on a touch device for the one spell where a text box is actually being typed into
  *   (MOBI-16's follow-up), because `DraggableWrapper.tsx` grows its own Previous/Next anchored to

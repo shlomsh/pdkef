@@ -13,7 +13,7 @@
  * narrow). Popovers, dialogs, element controls and screen-reader announcements
  * are NOT covered by this catalogue yet and stay English - `toolActive`,
  * `signToolActive`, `toolLocked` and `toolUnlocked` are defined here so a
- * later stage has them ready, but SignToolbar.tsx's `setAnnouncement()` calls
+ * later stage has them ready, but useToolbarArming.ts's `setAnnouncement()` calls
  * do not read them yet.
  *
  * `lang`/`dir` let the toolbar's own bidi-isolation wrapper (added in
@@ -137,7 +137,7 @@ export interface SignMessages {
   fieldsCheckNotStarted: string;
   /** SIGN-49: the link a failed field check carries to the prefilled report. */
   fieldsCheckDetailsLink: string;
-  /** Not yet wired into SignToolbar.tsx's setAnnouncement() calls - see this
+  /** Not yet wired into useToolbarArming.ts's setAnnouncement() calls - see this
    * catalogue's header comment. */
   toolActive: string;
   signToolActive: string;
@@ -161,7 +161,7 @@ export interface SignMessages {
   ellipseLabel: string;
   rectangleLabel: string;
   lineLabel: string;
-  /** SignToolbar.tsx's saved-signatures popover. */
+  /** SignatureToolButton.tsx's saved-signatures popover. */
   savedSignatureAlt: string;
   deleteSignatureLabel: string;
   /** SignatureDialog.tsx, full string audit (LOC-16). */
@@ -186,7 +186,7 @@ export interface SignMessages {
   changeImageLabel: string;
   dialogCancelLabel: string;
   saveSignatureLabel: string;
-  /** Shared between EditorPageHeader.tsx and PdfWorkspace.tsx's clearPage
+  /** Shared between EditorPageHeader.tsx and useElementActions.ts's clearPage
    * announcement/title. */
   pageLabel: string;
   clearPageLabel: string;
@@ -338,7 +338,7 @@ export interface SignMessages {
   deletedElementDescriptionTemplate: string;
   duplicatedElementDescriptionTemplate: string;
   /** UNDO-04: labels for the move/resize/text/style update entries `updateElement`
-   * (PdfWorkspace.tsx) logs at its one choke point, via `signUpdateDescription`
+   * (useElementActions.ts) logs at its one choke point, via `signUpdateDescription`
    * in src/editor/registry/signMessages.ts. */
   movedElementDescriptionTemplate: string;
   resizedElementDescriptionTemplate: string;

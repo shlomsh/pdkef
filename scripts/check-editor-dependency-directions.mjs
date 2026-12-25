@@ -32,7 +32,7 @@ const PDF_PACKAGES = new Set(['@cantoo/pdf-lib', 'fontkit', 'pdfjs-dist']);
 // exception below: the registry used to import the Preact node components
 // directly, an editor -> tool edge. It is inverted now (renderers.ts exports
 // createElementRenderers, a factory each tool calls once with its own node
-// components; Sign's PdfWorkspace.tsx builds its map at module load, before
+// components; Sign's renderWorkspaceElement.tsx builds its map at module load, before
 // any render, DEBT-09), so nothing under src/editor/registry/renderers.ts
 // imports from src/components/ any more - only the `preact` exception below
 // remains, for the registry still creating Preact vnodes from whatever
