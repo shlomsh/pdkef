@@ -12,6 +12,7 @@ describe('senderOf', () => {
 
   it('counts an IPv6 network as one sender, and keeps IPv4 written as IPv6 apart', () => {
     expect(from('2001:db8:1:2:aaaa::1')).toBe(from('2001:db8:1:2:bbbb:1:2:3'));
+    expect(from('2001:db8::1:0:0:1')).toBe(from('2001:db8:0:0:1::'));
     expect(from('2001:db8:1:2::1')).not.toBe(from('2001:db8:1:3::1'));
     expect(from('::ffff:203.0.113.7')).not.toBe(from('::ffff:203.0.113.8'));
   });

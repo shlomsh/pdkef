@@ -16,8 +16,8 @@ What helps:
 Please don't attach a real private document. A made-up PDF that shows the problem is perfect.
 
 PDkef is a one-person project. I read every report, and we can agree together on when to make it
-public. The live site, [pdkef.com](https://pdkef.com), always runs the latest version, and that is the one
-that gets fixes.
+public. The live site, [pdkef.com](https://pdkef.com), runs the current version, and that is the one that
+gets fixes.
 
 What matters most here: anything that lets a file, or something typed into one, leave the person's device;
 content that Redact should have removed but is still in the saved file; and scripts from outside running

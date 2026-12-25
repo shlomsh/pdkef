@@ -1,7 +1,8 @@
-// PDK-197: how many ratings one sender may file a day, so one noisy sender cannot use up everyone's daily
-// cap (`RATING_DAILY_CAP`). The count lives only in the running function's memory: the address is never
-// written to the store or a log, and it goes with the first rating of a new day or when the instance stops. So the limit is
-// best effort, per warm instance; the daily cap in the store stays the hard stop.
+// PDK-197: how many ratings, comments and changes of vote one sender may file a day, so one noisy
+// sender cannot use up everyone's daily cap (`RATING_DAILY_CAP`). The count lives only in the running
+// function's memory: the address is never written to the store or a log, and it goes with the first rating of
+// a new day or when the instance stops. So the limit is best effort, per warm instance; the daily cap in the
+// store stays the hard stop.
 
 /**
  * A tenth of the day's cap: plenty for a person, or a few behind one address, rating several tools.
@@ -18,7 +19,9 @@ export function senderOf(headers: { get(name: string): string | null }): string 
   const address = headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim();
   if (!address) return null;
   if (!address.includes(':') || address.includes('.')) return address;
-  return address.split('::')[0]!.split(':').slice(0, 4).join(':');
+  // `::` stands for zero groups, so the ones it hides at the front are put back before the first four are read.
+  const groups = address.split('::')[0]!.split(':').filter(Boolean);
+  return [...groups, '0', '0', '0', '0'].slice(0, 4).join(':');
 }
 
 /** A counter that says whether this sender may file one more rating today. */
