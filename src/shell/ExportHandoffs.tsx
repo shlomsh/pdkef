@@ -22,12 +22,13 @@ export interface ExportHandoffsProps {
  * an export exists (Merge's done state is the model, tools-and-shell.md). Two
  * equal halves, never in front of Download, never a sales row. The failure
  * line and when the row shows stay with each tool, which owns its own export.
+ * tabIndex 0 is for Safari, whose plain Tab passes over a button without one (EditorExportActions.tsx).
  */
 export default function ExportHandoffs({ items, busy, onHandoff }: ExportHandoffsProps) {
   return (
     <div class={styles['handoff-row']}>
       {items.map(({ tool, label, Icon, detail }) => (
-        <button key={tool} type="button" class={styles['handoff-button']} disabled={busy} onClick={() => onHandoff(tool)}>
+        <button key={tool} type="button" tabIndex={0} class={styles['handoff-button']} disabled={busy} onClick={() => onHandoff(tool)}>
           <Icon size={16} aria-hidden="true" />
           {label}
           {detail && <span class={styles.detail}>{detail}</span>}

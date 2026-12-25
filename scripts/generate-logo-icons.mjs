@@ -1,5 +1,6 @@
 // Draws every raster copy of the logo from the three SVGs in src/assets/logo/: the tab icons, the home
 // screen icons and the share card. Run it by hand after an SVG changes: node scripts/generate-logo-icons.mjs
+// Then raise the icons' `?v=` in public/manifest.webmanifest, or an installed app keeps its old icon.
 //
 // One bird, three drawings, all with the three body strokes: logo.svg from 40px up, logo-small.svg below
 // that, and logo-16.svg at 16px, where clarity beats texture. The crest tips and the bill are near-black, so

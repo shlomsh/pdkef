@@ -75,6 +75,8 @@ export interface FieldNavigation {
    * control blink as the person moves from one field to the next. Only
    * `hasNext`/`hasPrevious` change across a move. */
   hasFields: boolean;
+  /** Whether a tick box was detected too, which is what the tip line's "Space" is about. */
+  hasTickBoxes: boolean;
   /** Whether Next/Previous has anywhere to go right now - the two buttons'
    * own disabled state. */
   hasNext: boolean;
@@ -435,6 +437,7 @@ export default function useFieldNavigation({
 
   return {
     hasFields: order.length > 0,
+    hasTickBoxes: formRegions.checkboxes.length > 0,
     hasNext: position.next !== null,
     hasPrevious: position.previous !== null,
     direction,

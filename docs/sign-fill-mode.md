@@ -50,7 +50,7 @@ contract; change them first, then the pieces.
 - **Focus decides what is edited.**
   - When a text element's input gets focus, by an arrow, a tap or Tab, it becomes active and editing
     (`SET_ACTIVE_ELEMENT_ID`, then `SET_EDITING_ELEMENT_ID`).
-  - When focus leaves every fill input, or reaches a tick box, editing ends. Once another stop has focus,
+  - When focus leaves every fill input for nowhere, a tick box or anything outside the editor's controls, editing ends. Once another stop has focus,
     `TextNode` never takes it back: two fields trading it froze the page (PDK-122). A text element left empty is deleted.
   - The reducer's invariant (editing is null or equals active) holds throughout.
 - **Native focus, not quiet chrome.** On a touch screen a focused text element shows production's own
@@ -105,7 +105,10 @@ contract; change them first, then the pieces.
   the detected tick boxes (no fill input, so no text); Date, the empty detected slots; a mark, the detected tick boxes; any
   other tool, nothing. While a tool other than Text is armed, fill inputs don't take taps
   (`taps-go-to-tool`), so the tap reaches that tool; with nothing armed the empty slots don't take
-  taps either (`taps-skip-slots`), while text already placed stays clickable. Keyboard Tab into a
+  taps either (`taps-skip-slots`), while text already placed stays clickable. On a touch screen they do
+  take taps while a field is being typed in (PDK-252): iOS works out its keyboard's Previous and Next
+  arrows as a field takes focus and leaves out every field a tap would miss. A tap on one still only
+  finishes the typing (`passedOverSlot`, `useFillTap.ts`). Keyboard Tab into a
   detected slot with nothing armed stays allowed (a keyboard user choosing to fill); that focused slot
   takes clicks (`.slot:not(:focus)`), so the caret moves instead of typing being dismissed. Text places
   once: committing a slot with Text armed disarms it (a double-click lock stays), and the Enter hop to
@@ -130,6 +133,13 @@ contract; change them first, then the pieces.
     (`focusPreviousStop`), Alt+F10 goes into the bar, and the invisible bar of an unselected text or tick
     is `inert`. Other elements' bars keep their place in the tab order: nothing else reaches them yet.
   - A stop reached by a key is scrolled clear of the sticky toolbar (`revealStop`, fine pointers only).
+  - After the last stop Tab goes to Download and the buttons beside it (Chrome passes any later page's header buttons first). They carry an explicit `tabIndex`
+    0: Safari's plain Tab passes over a button without one (Option+Tab, or its "Press Tab to highlight each
+    item on a webpage" setting, reaches the rest).
+  - Focus that lands past the editor's own controls (`endsFillSession`), by a key or a click, ends the
+    session, so the options bar never stays behind over the page below.
+  - The tip line says so: "Tab moves to the next field. Space ticks a box.", at rest and with Text armed,
+    when fields were found and the pointer is fine.
   - `enterkeyhint` is "next" on every fill input but the last, where it is "done".
   - Enter, from a fill input or a tick box, moves to the next fill input and lets the platform scroll it into view (Chrome on iOS has
     no ∧ ∨, so this is its only hop), or on the last one ends typing.

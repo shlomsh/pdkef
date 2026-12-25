@@ -27,6 +27,11 @@ describe('ExportHandoffs', () => {
     buttons.forEach((b) => expect(b.querySelector('svg')).not.toBeNull());
   });
 
+  // Safari's plain Tab passes over a button with no tabindex of its own (PDK-122).
+  it('gives every button its own tab stop', () => {
+    mount().forEach((b) => expect(b.getAttribute('tabindex')).toBe('0'));
+  });
+
   it('disables every button while busy', () => {
     mount(true).forEach((b) => expect(b.disabled).toBe(true));
   });

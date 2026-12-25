@@ -82,6 +82,7 @@ const NOOP_HANDOFF = () => {};
 
 const NOOP_FIELD_NAVIGATION: FieldNavigation = {
   hasFields: false,
+  hasTickBoxes: false,
   hasNext: false,
   hasPrevious: false,
   direction: 'ltr',
