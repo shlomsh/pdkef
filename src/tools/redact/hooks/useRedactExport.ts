@@ -8,6 +8,7 @@ import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { reportCheckResult, reportHandedOn, reportHoldAnswer, reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
+import { whenSaved, type Saving } from '#lib/output/homeScreenSave.ts';
 import { usePdfShare } from '#lib/output/usePdfShare.js';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
@@ -155,10 +156,10 @@ const isCopy = (result: ExportResult): result is SavedExport => result !== null 
 function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: SavedExport, { dispatch, prepare, download, t, words }: {
   dispatch: (action: RedactAction) => void;
   prepare: (blob: Blob, name: string) => boolean;
-  download: (blob: Blob, name: string) => void;
+  download: (blob: Blob, name: string) => Saving;
   t: RedactMessages;
   words: Pick<RedactMessages, 'readyShare'>;
-}) {
+}): void {
   if (exportAction === 'handoff') {
     // The chips want the file, not a download: make it, keep it, deliver nothing.
     dispatch({ type: 'EXPORT_DELIVERED', announcement: t.readyHandoff });
@@ -167,10 +168,12 @@ function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: Sa
   if (exportAction === 'share' && prepare(saved.blob, saved.name)) {
     dispatch({ type: 'EXPORT_DELIVERED', announcement: words.readyShare });
   } else {
-    recordAction('download');
-    download(saved.blob, saved.name);
-    const cleaned = finishCleanedText({ phase: 'saved', cleaned: saved.cleaned }, t);
-    dispatch({ type: 'EXPORT_DELIVERED', announcement: cleaned ? `${t.savedStarted} ${cleaned}` : t.savedStarted });
+    whenSaved(download(saved.blob, saved.name), (taken) => {
+      if (!taken) { dispatch({ type: 'EXPORT_DECLINED', announcement: t.downloadDeclined }); return; }
+      recordAction('download');
+      const cleaned = finishCleanedText({ phase: 'saved', cleaned: saved.cleaned }, t);
+      dispatch({ type: 'EXPORT_DELIVERED', announcement: cleaned ? `${t.savedStarted} ${cleaned}` : t.savedStarted });
+    });
   }
   reportToolLifecycleEvent('tool_result_ready', 'redact');
 }
@@ -182,7 +185,7 @@ function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: Sa
  */
 function downloadAction({ dispatch, downloadPrepared, again, onStarted, deliver, make }: {
   dispatch: (action: RedactAction) => void;
-  downloadPrepared: () => boolean;
+  downloadPrepared: () => Saving;
   again: SavedExport | null;
   onStarted: () => void;
   deliver: (saved: SavedExport) => void;
@@ -190,9 +193,13 @@ function downloadAction({ dispatch, downloadPrepared, again, onStarted, deliver,
 }) {
   return () => {
     dispatch({ type: 'EXPORT_ERROR_CLEARED' });
-    if (downloadPrepared()) {
-      onStarted();
-      recordAction('download');
+    const prepared = downloadPrepared();
+    if (prepared) {
+      whenSaved(prepared, (saved) => {
+        if (!saved) return;
+        onStarted();
+        recordAction('download');
+      });
       return;
     }
     if (!again) { make(); return; }

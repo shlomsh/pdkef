@@ -49,8 +49,8 @@ export function isIOSSafari(nav: NavigatorPlatformInfo | null | undefined): bool
   return isIOSDevice(nav) && /\(KHTML, like Gecko\) Version\/[\d.]+ (?:Mobile\/\w+ )?Safari\/[\d.]+$/.test(nav?.userAgent || '');
 }
 
-/** PDkef opened from its Home Screen icon on an iPhone or iPad. Its user agent is a bare web view's, without the words
- * isIOSSafari looks for, so only `navigator.standalone` tells it from a page opened inside another app. */
+/** PDkef opened from its Home Screen icon on an iPhone or iPad. On iOS 27.2 its
+ * user agent is Safari's own, so only `navigator.standalone` tells the two apart. */
 export function isIOSHomeScreenApp(nav: NavigatorPlatformInfo | null | undefined): boolean {
   return isIOSDevice(nav) && nav?.standalone === true;
 }

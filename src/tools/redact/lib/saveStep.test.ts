@@ -65,6 +65,11 @@ describe('saveAfter: where a save is, one step at a time (PDK-233)', () => {
     expect(saveAfter(STEPS.saved, { type: 'EXPORT_ERROR_CLEARED' })).toBe(STEPS.saved);
   });
 
+  it('PDK-200: a copy whose save sheet was closed is not saved, and one saved before stays saved', () => {
+    expect(saveAfter(STEPS.saved, { type: 'EXPORT_DECLINED', ...say })).toBe(STEPS.saved);
+    for (const step of [STEPS.checking, STEPS.held]) expect(saveAfter(step, { type: 'EXPORT_DECLINED', ...say })).toEqual({ at: 'idle' });
+  });
+
   it('the offer to save as pictures goes when it is declined', () => {
     expect(STEPS.pictures).toEqual({ at: 'pictures', action: 'share' });
     expect(saveAfter(STEPS.pictures, { type: 'EXPORT_PICTURES_DECLINED' })).toEqual({ at: 'idle' });

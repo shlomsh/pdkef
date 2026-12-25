@@ -56,6 +56,7 @@ once, taking back its own late write. New per-file storage must be removed there
 
 ## Other tools and `src/lib/`
 
+- **Download links use `createDownloadUrl`** (PDK-200).
 - **Merge flow**: after a merge the "Merge PDFs" button goes grey (`.is-done`) and focus moves to
   "Download PDF"; any file mutation (add, remove, reorder, sort) resets to `'idle'` and revokes
   `downloadUrl`. Reordering is SortableJS on the DOM list; on drop the DOM order is read back into

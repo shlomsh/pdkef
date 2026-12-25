@@ -125,6 +125,8 @@ export interface RedactMessages {
   exportSaving: string;
   exportDeleting: string;
   savedStarted: string;
+  /** PDK-200: the installed iPhone app's save sheet was closed without saving. */
+  downloadDeclined: string;
   pdfProtected: string;
   downloadStopped: string;
   downloadStoppedDetail: string;
@@ -541,6 +543,7 @@ export const englishRedactMessages: RedactMessages = {
   exportSaving: 'Saving the redacted PDF…',
   exportDeleting: 'Deleting what you chose…',
   savedStarted: 'Saved. Download started.',
+  downloadDeclined: 'Nothing was saved. Download again when ready.',
   pdfProtected: 'This PDF is protected.',
   downloadStopped: 'The download stopped.',
   downloadStoppedDetail: 'The download stopped. {detail}',

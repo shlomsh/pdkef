@@ -38,6 +38,8 @@ export type SaveAction =
   | { type: 'EXPORT_HOLD_RELEASED' }
   /** The copy left the page, or is ready for whoever asked for it. */
   | { type: 'EXPORT_DELIVERED'; announcement: string }
+  /** The person closed the sheet the copy was to be saved through (PDK-200): a copy saved before stays saved. */
+  | { type: 'EXPORT_DECLINED'; announcement: string }
   | { type: 'EXPORT_FAILED'; detail: string; announcement: string }
   | { type: 'EXPORT_ERROR_CLEARED' }
   /** The document, or the name to save it under, is not the one the last copy was made from. Announced only when that stopped a save. */
@@ -68,6 +70,8 @@ export function saveAfter(step: SaveStep, action: SaveAction): SaveStep {
     case 'EXPORT_DELIVERED':
       if (step.at === 'checking') return { at: 'saved', copy: step.copy, anyway: null };
       return step.at === 'held' ? { at: 'saved', copy: step.copy, anyway: step.action } : step;
+    case 'EXPORT_DECLINED':
+      return step.at === 'saved' ? step : NOTHING_SAVED;
     case 'EXPORT_FAILED':
       return { at: 'failed', detail: action.detail };
     case 'EXPORT_ERROR_CLEARED':
