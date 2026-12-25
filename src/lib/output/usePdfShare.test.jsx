@@ -156,8 +156,12 @@ describe('usePdfShare download', () => {
   });
 });
 
-describe('usePdfShare in Safari on an iPhone', () => {
-  const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+
+describe.each([
+  ['in Safari on an iPhone', `${IPHONE} Version/17.5 Mobile/15E148 Safari/604.1`, false],
+  ['opened from the iPhone Home Screen', `${IPHONE} Mobile/15E148`, true],
+])('usePdfShare %s', (_where, UA, standalone) => {
   let container;
   let apiRef;
   let nativeShare;
@@ -169,8 +173,11 @@ describe('usePdfShare in Safari on an iPhone', () => {
   };
 
   beforeEach(() => {
+    document.body.click(); // a tap of this case's own, so the last case's download does not count against it
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's user agent is fixed per file, an iPhone one stands for Safari there
     Object.defineProperty(navigator, 'userAgent', { value: UA, configurable: true });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no navigator.standalone, which only iOS sets
+    Object.defineProperty(navigator, 'standalone', { value: standalone, configurable: true });
     nativeShare = mockNativeFileShare();
     createSpy = vi.spyOn(URL, 'createObjectURL');
     clicked = [];
@@ -186,6 +193,8 @@ describe('usePdfShare in Safari on an iPhone', () => {
   afterEach(() => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: removes the iPhone user agent set above, restoring jsdom's own
     delete navigator.userAgent;
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: removes the flag set above
+    delete navigator.standalone;
     document.body.removeEventListener('click', onClick);
     createSpy.mockRestore();
     nativeShare.restore();
