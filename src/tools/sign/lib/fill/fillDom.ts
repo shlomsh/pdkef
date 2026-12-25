@@ -51,10 +51,12 @@ export function tickBoxKeyOf(node: Element | null): string | null {
 
 /**
  * `node` has the keyboard and must keep it: a fill input, a tick box, or a button of an element's options
- * bar, which only a key can focus (keepFillFocus), so A+ can be pressed twice.
+ * bar, which only a key can focus (keepFillFocus), so A+ can be pressed twice. So does anything past the
+ * editor (Download), where a fast Tab from the last field can already be.
  */
 export function keepsKeyboard(node: Element | null): boolean {
-  return node?.matches(`${STOPS}, [data-editor-actions] button`) ?? false;
+  if (!node || node === document.body) return false;
+  return node.matches(`${STOPS}, [data-editor-actions] button`) || endsFillSession(node);
 }
 
 /** Every Tab stop in document order, and where the one holding `key` is among them. */

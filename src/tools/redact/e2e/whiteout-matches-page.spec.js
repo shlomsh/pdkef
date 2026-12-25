@@ -372,6 +372,9 @@ test.describe('Whiteout matches the page (RED-51)', () => {
   test('Peek outlines a deselected patch', async ({ page }) => {
     await openRedactTool(page, await makeMatchPdfBuffer());
     const whiteout = await drawRedaction(page, 'Whiteout', BOX_START, BOX_END);
+    // A drawn box is selected after the paint that shows it (useOfferPlaces), so an Escape before that lets go of nothing.
+    await expect(whiteout).toHaveAttribute('data-selected', 'true');
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.keyboard.press('Escape');
     await expect(whiteout.locator('[data-editor-actions]')).toHaveCount(0);
     await page.mouse.move(2, 2);
