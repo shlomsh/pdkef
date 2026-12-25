@@ -13,9 +13,15 @@ describe('OpeningLogo', () => {
 
   it("lands each feather on the logo's own angle", () => {
     const drawn = Array.from(read('src/assets/logo/logo.svg').matchAll(/<g transform="rotate\((-?[\d.]+)\)">/g), (m) => Number(m[1]));
-    const landed = Array.from(read('src/shell/OpeningLogo.module.css').matchAll(/transform: rotate\((-?[\d.]+)deg\)/g), (m) => Number(m[1]));
+    const rules = Array.from(read('src/shell/OpeningLogo.module.css').matchAll(/\.root (svg [^{]+) \{ transform: rotate\((-?[\d.]+)deg\)/g));
     expect(drawn).toHaveLength(8);
-    expect(landed).toEqual(drawn);
+    expect(rules.map((m) => Number(m[2]))).toEqual(drawn);
+    // Each rule finds exactly the one feather that the logo draws at that angle.
+    act(() => render(<OpeningLogo />, container));
+    const root = container.querySelector('[data-opening-logo]')!;
+    for (const [, selector, angle] of rules) {
+      expect(Array.from(root.querySelectorAll(selector), (g) => g.getAttribute('transform')), selector).toEqual([`rotate(${angle})`]);
+    }
   });
 
   it('is hidden from assistive tech and adds no text', () => {

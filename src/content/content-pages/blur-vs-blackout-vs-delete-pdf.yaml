@@ -191,7 +191,7 @@ sections:
         moving: true
         caption: >-
           <strong>One stroke of the brush, all the way round the curve.</strong> The cake under it
-          stays exactly as it was.
+          stays clear.
       - kind: 'prose'
         text: >-
           Blur is a design choice rather than a substitute for Blackout. Choose the result that fits

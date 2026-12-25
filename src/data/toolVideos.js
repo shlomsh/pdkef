@@ -8,7 +8,7 @@ export const toolVideos = {
     label: 'How to blur text in a PDF, a one-minute video',
     embed: 'https://www.youtube-nocookie.com/embed/6s03GAb_CoI?autoplay=1&rel=0',
     poster: '/images/redaction-guide/how-to-blur-text-in-pdf-video.webp',
-    length: '1:00',
+    length: '1:01',
     offer: { long: 'New here? Watch how it works', short: 'Watch how it works', tip: 'New here? Watch how', close: 'Close' },
   },
 };

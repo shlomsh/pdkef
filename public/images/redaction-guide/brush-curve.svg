@@ -12,7 +12,8 @@
     .turn { animation: turn 6.5s linear infinite }
     .level { animation: level 6.5s linear infinite }
     .brush { animation: brush 6.5s linear infinite }
-    #still:target ~ * , #still:target ~ * * { animation: none }
+    #still:target ~ *, #still:target ~ * * { animation: none }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
     @keyframes draw { 0%, 12% { stroke-dashoffset: 1; animation-timing-function: cubic-bezier(.45, .1, .55, .9) } 42%, 100% { stroke-dashoffset: 0 } }
     @keyframes turn { 0%, 12% { transform: rotate(-65.4deg); animation-timing-function: cubic-bezier(.45, .1, .55, .9) } 42%, 93% { transform: rotate(65.4deg) } 93.1%, 100% { transform: rotate(-65.4deg) } }
     @keyframes level { 0%, 12% { transform: rotate(65.4deg); animation-timing-function: cubic-bezier(.45, .1, .55, .9) } 42%, 93% { transform: rotate(-65.4deg) } 93.1%, 100% { transform: rotate(65.4deg) } }

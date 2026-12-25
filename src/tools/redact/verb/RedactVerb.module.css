@@ -213,15 +213,18 @@
   border: calc(0.8 * var(--s)) dashed var(--color-border-strong);
 }
 
+/* Hidden at the start: at no width a box is still its dashed edge. */
 @keyframes sweep-frost {
   from {
     width: 0;
+    visibility: hidden;
   }
 }
 
 @keyframes sweep-whiteout {
   from {
     width: 0;
+    visibility: hidden;
   }
 }
 

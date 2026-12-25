@@ -15,7 +15,7 @@ const { src, alt, width, height, caption, moving = false } = Astro.props;
 ---
 
 <figure>
-  <a href={src} aria-label={`Open full-size image: ${alt}`}>
+  <a href={moving ? `${src}#still` : src} aria-label={`Open full-size image: ${alt}`}>
     <picture>
       {moving && <source srcset={`${src}#still`} media="(prefers-reduced-motion: reduce)" />}
       <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
