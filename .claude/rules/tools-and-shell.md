@@ -56,7 +56,6 @@ once, taking back its own late write. New per-file storage must be removed there
 
 ## Other tools and `src/lib/`
 
-- **Download links use `createDownloadUrl`** (PDK-200).
 - **Merge flow**: after a merge the "Merge PDFs" button goes grey (`.is-done`) and focus moves to
   "Download PDF"; any file mutation (add, remove, reorder, sort) resets to `'idle'` and revokes
   `downloadUrl`. Reordering is SortableJS on the DOM list; on drop the DOM order is read back into
@@ -95,6 +94,8 @@ Ask what threw. If it is the environment or the person's file (blocked storage, 
 **When you fix a crash that production reported, mark its issue resolved in the analytics host's error tracking in the same change's landing, set to reopen on a newer release (PDK-147).** Errors are read there. An issue left open keeps reading as new every morning, and a regression on a newer release then reopens it by itself.
 
 **Every error is named** (`documentFailed` / `codeFailed` / `workFailed`, `src/lib/telemetry/failed.ts`) and carries its size, pages and stage, never a name or contents; a picked file is read only with `readPickedFile`. Before changing a failure path read [docs/error-context.md](../../docs/error-context.md); to trace an error, [docs/error-triage.md](../../docs/error-triage.md).
+
+**Save kept pages with `copyPagesInto`, not pdf-lib's `copyPages`** (PDK-258).
 
 **Files in the wild are malformed; optional facts never fail the job.** A creation date, a title, a thumbnail or a page label is decoration or a sort hint: read it inside its own `try` and carry on without it (Merge's `inspectPdf` and `/CreationDate ()`, MERGE-23). pdf-lib already survives leading or trailing junk, a wrong or missing `startxref`, a truncated tail and CR-only line endings (fuzzed 2026-10-15 on `num-5.pdf`); only a missing `%PDF-` header and metadata getters throw. A catalog whose `/Pages` is lost loads but throws at `getPageCount()`; pdf.js rejects it too, unless an earlier revision still holds a page list. When exactly one page-tree root survives, `loadPdfWithPages` (`src/lib/pdf/loadPdfPages.ts`) repoints the catalog at it and hands back repaired bytes for pdf.js too; it never orders loose pages itself, and every lost `/Pages`, repaired or not, sends a `pdf_page_tree` event (DEBT-54), naming the tool whose page it ran on (`toolIdForPath` in `openPdfDoc.ts`, kept out of the telemetry every page loads, DEBT-55). Edit PDF, Split, Sign, Merge, Redact, Compress, Unlock/Protect and Highlight repair through it (`openPdfDoc` with `repair`, one read per open reporting, DEBT-55; in Sign and Highlight that read is the comment read-back, `importAnnotations.ts`, which runs first and may hand on bytes already repaired). Production's shape is a later revision that wrote a catalog without `/Pages`: pdf.js opens it from the earlier revision, pdf-lib does not (`withLaterRevisionLostPages` in `src/test/support/pdfPageTreeFixtures.ts` makes one of any PDF, encrypted included).
 

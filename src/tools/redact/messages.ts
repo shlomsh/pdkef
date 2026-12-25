@@ -124,9 +124,7 @@ export interface RedactMessages {
   /** Announced as an export starts: boxes to burn in, or only deletions. */
   exportSaving: string;
   exportDeleting: string;
-  savedStarted: string;
-  /** PDK-200: the installed iPhone app's save sheet was closed without saving. */
-  downloadDeclined: string;
+  savedStarted: string; downloadDeclined: string;
   pdfProtected: string;
   downloadStopped: string;
   downloadStoppedDetail: string;
@@ -242,6 +240,8 @@ export interface CheckMessages {
   undrawnPartsMany: string;
   /** PDK-180: the saved file's form holds a field no page shows, a font no field uses, or an XFA form. */
   unshownForm: string;
+  /** PDK-251: what the check could not read: the lead, then one sentence for each part. */
+  unread: Record<'lead' | 'structure' | 'unused' | 'coveredOne' | 'coveredMany', string>;
 }
 
 export interface DetailsMessages {
@@ -641,6 +641,13 @@ export const englishRedactMessages: RedactMessages = {
     undrawnPartsOne: "Page {pages} in the saved file carries a picture or part it never shows. Don't share this copy.",
     undrawnPartsMany: "Pages {pages} in the saved file carry pictures or parts they never show. Don't share this copy.",
     unshownForm: "The form in the saved file holds a field or part that no page shows. Don't share this copy.",
+    unread: {
+      lead: "I couldn't check all of this copy.",
+      structure: "I didn't get to look for anything hidden behind its pages.",
+      unused: "I didn't get to read the parts of the file no page shows.",
+      coveredOne: "I couldn't read the words under your boxes on page {pages}, so I didn't look for them in the rest of the file.",
+      coveredMany: "I couldn't read the words under your boxes on pages {pages}, so I didn't look for them in the rest of the file.",
+    },
   },
   details: {
     title: 'Details',

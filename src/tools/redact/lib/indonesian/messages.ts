@@ -230,6 +230,13 @@ export const indonesianRedactMessages: RedactMessages = {
     undrawnPartsOne: 'Halaman {pages} di file yang disimpan membawa gambar atau bagian yang tidak pernah ditampilkannya. Jangan bagikan salinan ini.',
     undrawnPartsMany: 'Halaman {pages} di file yang disimpan membawa gambar atau bagian yang tidak pernah ditampilkannya. Jangan bagikan salinan ini.',
     unshownForm: 'Formulir di file yang disimpan memuat kolom atau bagian yang tidak ditampilkan halaman mana pun. Jangan bagikan salinan ini.',
+    unread: {
+      lead: 'Saya tidak dapat memeriksa seluruh salinan ini.',
+      structure: 'Hal yang mungkin tersembunyi di balik halamannya belum saya periksa.',
+      unused: 'Bagian file yang tidak ditampilkan halaman mana pun belum saya baca.',
+      coveredOne: 'Kata di bawah kotak Anda di halaman {pages} tidak terbaca, jadi saya tidak mencarinya di bagian lain file ini.',
+      coveredMany: 'Kata di bawah kotak Anda di halaman {pages} tidak terbaca, jadi saya tidak mencarinya di bagian lain file ini.',
+    },
   },
   details: {
     title: 'Detail',

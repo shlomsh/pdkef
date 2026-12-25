@@ -3,6 +3,8 @@
  * something, saved. Every part that shows a save reads this one step, so no two of them can disagree. Pure.
  */
 
+import type { UnreadParts } from './check/types.ts';
+
 /** What the person asked for. */
 export type HeldAction = 'download' | 'share' | 'handoff';
 
@@ -11,6 +13,8 @@ export interface SavedExport {
   name: string;
   /** Redact took file details that had the covered words out of this copy by itself (cleanDetails.ts). */
   cleaned?: 'title' | 'details';
+  /** PDK-251: what the check could not read of this copy, set once it is let go. */
+  unread?: UnreadParts;
 }
 
 export type SaveStep =

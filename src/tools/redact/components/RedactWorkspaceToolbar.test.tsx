@@ -541,7 +541,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
       expect(q('[data-brush-controls]')).toBeNull();
     });
 
-    it.each([{ unchecked: 'failed' }, { unchecked: 'updated' }, { cleaned: 'title' }] as const)('a saved message with %o stays over a hung brush row', (over) => {
+    it.each<Partial<FinishFacts>>([{ unchecked: 'failed' }, { unchecked: 'updated' }, { unread: { structure: true, unusedParts: false, coveredWords: [] } }, { cleaned: 'title' }])('a saved message with %o stays over a hung brush row', (over) => {
       mount({ coarse: true, finish: saved({ finishFacts: staticFacts({ phase: 'saved', ...over }) }) });
       click(toolButton('Blur'));
       expect(q('[data-redact-done-strip]')).not.toBeNull();

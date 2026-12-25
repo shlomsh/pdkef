@@ -57,7 +57,9 @@ const columnCount = (page) => cells(page).evaluateAll((lis) => {
 
 /* Reveal page 2's cluster the way the viewport's input does: hover on
    desktop, a long press on phone (GRID-11: a tap opens the page large).
-   Returns each button's offset from the thumb box. */
+   Returns the row's middle and top from the thumb box, and the step from Rotate to Skip. Not each button's
+   own left edge: PDF to Image adds a Save link to the row once that page's image is built, and the centred
+   row then moves its buttons half a control left, so that edge depended on how fast the machine was. */
 async function clusterOffsets(page, viewport) {
   const cell = cells(page).nth(1);
   await cell.scrollIntoViewIfNeeded();
@@ -68,10 +70,14 @@ async function clusterOffsets(page, viewport) {
   for (let i = 0; i < 2; i += 1) await expect(buttons.nth(i)).toBeVisible();
   return cell.evaluate((li) => {
     const box = li.querySelector('[data-thumb-box]').getBoundingClientRect();
-    return Array.from(li.querySelectorAll('button')).map((b) => {
-      const r = b.getBoundingClientRect();
-      return { x: r.left - box.left, y: r.top - box.top };
-    });
+    const [rotate, skip] = Array.from(li.querySelectorAll('button'), (b) => b.getBoundingClientRect());
+    const row = li.querySelector('button').parentElement.getBoundingClientRect();
+    return {
+      middle: row.left + row.width / 2 - box.left,
+      top: rotate.top - box.top,
+      stepX: skip.left - rotate.left,
+      stepY: skip.top - rotate.top,
+    };
   });
 }
 
@@ -118,11 +124,9 @@ for (const viewport of VIEWPORTS) {
       const [merge, ...others] = await each(browser, options, (page) => clusterOffsets(page, viewport));
       others.forEach((other, t) => {
         const route = ROUTES[t + 1];
-        expect(other, route).toHaveLength(2);
-        other.forEach((offset, i) => {
-          expect(Math.abs(offset.x - merge[i].x), `${route} button ${i} x`).toBeLessThanOrEqual(1);
-          expect(Math.abs(offset.y - merge[i].y), `${route} button ${i} y`).toBeLessThanOrEqual(1);
-        });
+        for (const part of Object.keys(merge)) {
+          expect(Math.abs(other[part] - merge[part]), `${route} ${part}`).toBeLessThanOrEqual(1);
+        }
       });
     });
   });

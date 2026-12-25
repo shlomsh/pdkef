@@ -5,7 +5,7 @@ import { dropUnreachable } from './reachability.js';
 import { dropUndrawn } from './drawnParts.ts';
 import { isTwin } from './twins.ts';
 import { formPathKey, spanKey } from './spanKey.ts';
-import { dropHiddenPages } from './hiddenPages.ts';
+import { dropHiddenPages } from '#editor/adapters/pdf/hiddenPages.ts';
 import { applyDetailEdits } from './documentTraces.js';
 import { linksOverDeleted } from './linksOverDeleted.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';

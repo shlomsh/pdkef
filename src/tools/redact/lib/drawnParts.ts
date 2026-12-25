@@ -4,7 +4,7 @@
  * a save writes whatever is named. So what stays is decided by what the file draws, not by what it lists.
  */
 import { PDFArray, PDFDict, PDFName, PDFNull, PDFRef, PDFStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
-import { NAMED_CATEGORIES, categoryDict, isPageNode, keepsName, ownContents, pageContentStreams, usedNames } from './resourceNames.ts';
+import { NAMED_CATEGORIES, categoryDict, isPageNode, keepsName, ownContents, pageContentStreams, usedNames } from '#editor/adapters/pdf/resourceNames.ts';
 
 const N = PDFName.of;
 

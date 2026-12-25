@@ -58,7 +58,9 @@ async function nextField(session, helpers, ctx) {
 }
 
 async function tapOutsideEndsSession(session, helpers) {
-  const point = await helpers.findOutsideTapPoint(session);
+  const typing = await helpers.activeElementInfo(session);
+  if (typing.fillKey === null) return { status: 'fail', reason: 'no field was being typed in before the tap outside' };
+  const point = await helpers.findBlankPagePoint(session);
   await helpers.tapAt(session, point.x, point.y, 6);
   await new Promise((r) => setTimeout(r, 700));
   const active = await helpers.activeElementInfo(session);
@@ -70,19 +72,31 @@ async function tapOutsideEndsSession(session, helpers) {
 
 /** The regression Shlomi hit on 2026-09-26: zoomed in on a field, the keyboard's Next reset
  * the zoom. Focus a field at rest, pinch in, then Next; the scale must hold within 10%.
- * Starts from a freshly loaded page, like `tapField`: the scenarios before it leave the page
- * scrolled with the keyboard just dismissed, and the next tap on a field then does not focus
- * it (SNG-20), which has nothing to do with zoom. Every step passes or fails the scenario:
- * the pinch is drivable, and the keyboard survives it. */
+ * It starts on the field filled earlier, with no tap in between, so it also guards that a field
+ * takes focus on the first tap after a tap outside (PDK-112). It then picks Text and taps an
+ * empty field: with no tool picked iOS greys out the keyboard's Next arrow, which this needs.
+ * Every step passes or fails the scenario: the pinch is drivable, and the keyboard survives it. */
 async function pinchZoom(session, helpers, ctx) {
-  await helpers.loadFillMode(session, ctx.baseUrl);
+  // Clear of the sticky toolbar, which can cover the field once the keyboard is down.
+  await session.js(`document.querySelector('[data-fill-key="${ctx.field1Key}"]')?.scrollIntoView({ block: 'center' })`);
   const fields = await helpers.fillInputs(session);
-  const start = fields[0];
+  const start = fields.find((f) => f.key === ctx.field1Key);
   if (!start) return { status: 'fail', reason: 'no field to start from' };
   await helpers.tapAt(session, start.x, start.y, 7);
   await new Promise((r) => setTimeout(r, 900));
+  const refocused = await helpers.activeElementInfo(session);
+  if (refocused.fillKey !== start.key) return { status: 'fail', reason: `first tap after the tap outside: tapped ${start.key} but activeElement is ${refocused.tag} (fillKey ${refocused.fillKey})` };
+  // The keyboard pushes the toolbar off screen, so end the typing before picking Text.
+  const outside = await helpers.findBlankPagePoint(session);
+  await helpers.tapAt(session, outside.x, outside.y, 6);
+  await new Promise((r) => setTimeout(r, 700));
+  await helpers.pickText(session);
+  const empty = (await helpers.fillInputs(session)).find((f) => f.key.startsWith('slot:'));
+  if (!empty) return { status: 'fail', reason: 'no empty field to pinch on' };
+  await helpers.tapAt(session, empty.x, empty.y, 7);
+  await new Promise((r) => setTimeout(r, 900));
   const before = await helpers.activeElementInfo(session);
-  if (before.fillKey !== start.key) return { status: 'fail', reason: `tapped ${start.key} but activeElement is ${before.tag} (fillKey ${before.fillKey}) before the pinch` };
+  if (before.fillKey !== empty.key) return { status: 'fail', reason: `tapped ${empty.key} but activeElement is ${before.tag} (fillKey ${before.fillKey}) before the pinch` };
   if (!(await helpers.nativeKeyboardUp(session))) return { status: 'fail', reason: 'no keyboard before the pinch' };
   try {
     await helpers.pinch(session, { scale: 2.5, velocity: 1.5 });

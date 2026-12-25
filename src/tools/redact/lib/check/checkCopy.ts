@@ -8,7 +8,7 @@
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages } from '../../messages.ts';
 import type { RedactMessages } from '../../messages.ts';
-import type { Finding, PlaceKind, SavedPlace, SavedStructure } from './types.ts';
+import type { Finding, PlaceKind, SavedPlace, SavedStructure, UnreadParts } from './types.ts';
 
 /** "3", "3 and 7", "2, 5 and 9", from zero-based indexes. */
 export function pageList(pages: readonly number[], messages: RedactMessages = englishRedactMessages): string {
@@ -93,6 +93,17 @@ export function structureNotes(structure: SavedStructure, messages: RedactMessag
 /** Whether the saved file's shape is wrong in any way `structureNotes` names. */
 export const hasStructureFinding = (structure: SavedStructure): boolean =>
   structure.hiddenPages > 0 || structure.notOnlyPicture.length > 0 || structure.undrawnParts.length > 0 || structure.unshownFormParts.length > 0;
+
+/** PDK-251: names each part of the copy the check could not read. */
+export function unreadNote({ structure, unusedParts, coveredWords }: UnreadParts, messages: RedactMessages = englishRedactMessages): string {
+  const m = messages.check.unread;
+  return [
+    m.lead,
+    structure ? m.structure : null,
+    unusedParts ? m.unused : null,
+    coveredWords.length > 0 ? formatMessage(coveredWords.length === 1 ? m.coveredOne : m.coveredMany, { pages: pageList(coveredWords, messages) }) : null,
+  ].filter((line) => line !== null).join(' ');
+}
 
 /** RED-59: the file's details are the person's to keep, alter or delete. These four take a summary or labels. */
 export const detailsSurvivedText = (labels: string, messages: RedactMessages = englishRedactMessages) => formatMessage(messages.details.survived, { labels });

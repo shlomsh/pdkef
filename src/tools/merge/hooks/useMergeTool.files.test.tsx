@@ -17,6 +17,7 @@ import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { installToolHarness, type ToolHarness } from '../../../test/harness/toolHarness.ts';
+import '#editor/adapters/pdf/keptPages.ts'; // loaded here, not inside a test's faked clock
 
 vi.mock('../lib/merge.js', { spy: true });
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });

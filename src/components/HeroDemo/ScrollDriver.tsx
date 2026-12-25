@@ -1,6 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
-import { SIGN_END, CROSSFADE_START, CROSSFADE_END } from './storySplit.ts';
+import { SIGN_END, CROSSFADE_START, CROSSFADE_END, SIGN_SVH, BILL_SVH } from './storySplit.ts';
 
 /**
  * The tour plays by itself while it is on screen. Scrolling still works as a
@@ -24,95 +24,56 @@ type TrackConfig = {
 // visitor to babysit the page, while each beat still has time to read. The
 // scroll pause makes a wheel/touch gesture feel like direct control rather
 // than a fight with an independently moving demo.
-const AUTOPLAY_CYCLE_MS = 38_000;
+const AUTOPLAY_CYCLE_MS = 21_000;
 const SCRUB_HOLD_MS = 1_800;
 
-// Give the complete incoming message and attachment a deliberate reading
-// pause before the PDF opens. The sign track is made 8% longer in the CSS;
-// remapping the subsequent beats into that longer journey retains each
-// interaction's existing scroll duration instead of borrowing it from the
-// form fill, signature, or share-sheet ending.
-const CHAT_READING_HOLD = 0.08;
-const afterChatReadingHold = (progress: number): number => (
-  (progress + CHAT_READING_HOLD) / (1 + CHAT_READING_HOLD)
+// Beats are written in svh of scroll from the start of their own story, the
+// unit they were paced in (1svh is about 34ms of autoplay).
+const inSvh = (length: number, beats: Record<string, BeatRange>): Record<string, BeatRange> => (
+  Object.fromEntries(Object.entries(beats).map(([beat, [start, end]]) => [beat, [start / length, end / length]]))
 );
 
 const TRACKS: TrackConfig[] = [
   {
-    // 12 beats. The four "fill-*" beats were renamed 2026-09-04 per a second
-    // product-owner correction: the printed sentence used to carry blanks
-    // for the trip's date, destination and times - fields the *school*
-    // fills in before the slip ever goes out, not the parent. That read as
-    // AI slop to anyone who has filled one in. Real permission slips (see
-    // HeroDemo.astro's field-source comment) put the trip's own details
-    // - destination, date, times, class/teacher - in printed text the
-    // school already typed, and leave blanks for the parent's own details:
-    // the student's name, the parent/guardian's name, an emergency contact
-    // number, and any allergies or medical notes. So the trip sentence
-    // became fully static (no beats at all - it never changes) and these
-    // four beats now drive the parent's own blanks instead, one beat per
-    // blank exactly as before, over the same four windows so the swap cost
-    // no scroll distance. (Earlier, 2026-09-04: "fill-time-start" and
-    // "fill-time-end" had joined "fill-date"/"fill-dest" as their own beats
-    // after a first correction - the trip sentence used to reflow as each
-    // blank filled, and a PDF page cannot reflow - pdkef draws form fields
-    // as fixed-position overlays on a raster that never moves. That fix
-    // (constant-width reserved spaces, an absolutely positioned value
-    // overlay revealed via clip-path, nothing these beats drive ever
-    // changes a laid-out box's size) still holds; only which fields sit in
-    // those four slots changed.)
+    // The trip's own details are printed by the school and never change; the
+    // blanks are the parent's. Nothing here resizes a laid-out box: pdkef draws
+    // fields over a page that cannot reflow, and so does this.
     key: 'sign',
-    beats: {
-      // Entrance crossfade, not a story beat: it stays 0 for the whole time
-      // the panel is still travelling up from below the fold (progress is
-      // pinned at 0 until the track's top reaches the viewport top), so the
-      // panel is invisible while it moves and fades in once it has settled.
-      // This is the second half of the intro card's handoff, which is why
-      // only this track has it.
-      enter: [0.0, 0.04],
-      msg: [-0.06, 0.0],
-      // Hold the complete chat view (the message and attached permission
-      // slip) before crossfading to the PDF. The other sign-story beats are
-      // remapped below so this new reading space does not make them faster.
-      open: [afterChatReadingHold(0.06), afterChatReadingHold(0.13)],
-      'fill-name': [afterChatReadingHold(0.13), afterChatReadingHold(0.23)],
-      'fill-guardian': [afterChatReadingHold(0.23), afterChatReadingHold(0.33)],
-      'fill-phone': [afterChatReadingHold(0.33), afterChatReadingHold(0.42)],
-      'fill-allergies': [afterChatReadingHold(0.42), afterChatReadingHold(0.5)],
-      'check-1': [afterChatReadingHold(0.5), afterChatReadingHold(0.58)],
-      'check-2': [afterChatReadingHold(0.58), afterChatReadingHold(0.65)],
-      sign: [afterChatReadingHold(0.65), afterChatReadingHold(0.78)],
-      share: [afterChatReadingHold(0.78), afterChatReadingHold(0.88)],
-      send: [afterChatReadingHold(0.88), afterChatReadingHold(0.94)],
-      sent: [afterChatReadingHold(0.94), 1.0],
-    },
+    beats: inSvh(SIGN_SVH, {
+      enter: [0, 10],
+      // Already complete at scroll 0; the chat then holds to be read.
+      msg: [-10, 0],
+      open: [42, 66],
+      // One cascade: each field starts before the last one ends.
+      'fill-name': [66, 86],
+      'fill-guardian': [78, 98],
+      'fill-phone': [90, 110],
+      'fill-allergies': [102, 122],
+      'check-1': [122, 134],
+      'check-2': [130, 142],
+      sign: [142, 192],
+      // The signed page holds for 10svh, then slides away over the chat.
+      send: [202, 224],
+      sent: [216, 234],
+    }),
   },
   {
-    // 8 beats (was 6): "blur-1"/"blur-2" (two hardcoded instances of the
-    // same effect) were replaced by four distinct redaction tools, one
-    // beat each - "blur" (real filter: blur, see HeroDemo.module.css's
-    // .blur-value comment), "blackout", "whiteout" and "delete" - per
-    // DEMO-02 directive 3.
+    // The request is already in the inbox when the story slides in.
     key: 'blur',
-    beats: {
-      // Let the quiet inbox read as an inbox before a new message lands.
-      // The edit windows retain their former scroll length; the extra track
-      // length comes from intentional holds instead of slower redactions.
-      arrive: [0.072, 0.124],
-      // A tap is a beat in its own right. Keeping the request on screen after
-      // the ripple completes makes the following open read as a consequence
-      // of that action, not an unrelated scene replacement.
-      tap: [0.124, 0.168],
-      open: [0.196, 0.261],
-      blur: [0.261, 0.365],
-      blackout: [0.365, 0.456],
-      whiteout: [0.456, 0.547],
-      delete: [0.547, 0.638],
-      // Once the reply slides in, the cleaned attachment stays available to
-      // inspect before the send action begins.
-      send: [0.638, 0.729],
-      sent: [0.809, 0.877],
-    },
+    beats: inSvh(BILL_SVH, {
+      // A tap is a beat in its own right, so the bill opening reads as its
+      // consequence. It follows 34svh of reading the request.
+      tap: [34, 48],
+      open: [48, 70],
+      blur: [82, 110],
+      blackout: [110, 138],
+      whiteout: [138, 166],
+      delete: [166, 194],
+      send: [206, 230],
+      // The cleaned attachment holds for 18svh before it is sent, and the sent
+      // reply for 42svh before the loop starts over.
+      sent: [248, 270],
+    }),
   },
 ];
 

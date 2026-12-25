@@ -6,7 +6,7 @@ import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from '../../../test/support/realPdfjs.ts';
-import { buildPdf, openOriginal } from '../../../test/support/redactCheckPdfs.test-helper.ts';
+import { buildPdf, buildUnreadableStructure, openOriginal } from '../../../test/support/redactCheckPdfs.test-helper.ts';
 
 import { reportError } from '#lib/telemetry/errorReport.ts';
 
@@ -77,6 +77,20 @@ describe('useSavedFileCheck: a Delete that did not come out', () => {
     const deleted = { label: 'Secret Alpha', source: 'deleted' as const, finder: termFinder('Secret Alpha'), deletedOn: [0] };
     const failed = await run(exportOf(originalBytes), toBuffer(originalBytes), { deletedWords: [deleted] });
     expect(failed.verdict).toEqual({ found: ['word'], undeleted: true });
+  });
+});
+
+describe('useSavedFileCheck: a part of the copy that could not be read (PDK-251)', () => {
+  it('is not clean', async () => {
+    const state = await run(exportOf(await buildUnreadableStructure()), toBuffer(originalBytes), { picturePages: [0] });
+    expect(state.status).toBe('done');
+    expect(state.verdict).toEqual({ unread: { structure: true, unusedParts: false, coveredWords: [] } });
+  });
+
+  it('still holds the copy for what the rest of the check found', async () => {
+    const deleted = { label: 'Secret Alpha', source: 'deleted' as const, finder: termFinder('Secret Alpha'), deletedOn: [0] };
+    const state = await run(exportOf(await buildUnreadableStructure()), toBuffer(originalBytes), { picturePages: [0], deletedWords: [deleted] });
+    expect(state.verdict).toMatchObject({ found: ['word'] });
   });
 });
 

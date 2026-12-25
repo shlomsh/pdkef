@@ -80,7 +80,8 @@ const FILE_SIZE_EVENT = 'tool_file_size';
 
 /**
  * PDK-181: Redact checks the saved copy before it leaves the page. `tool_check_result`: how one check ended, `result`
- * `clean`, `held` (something was found) or `unchecked` (it could not run, so the copy went). `tool_hold_answer`: what
+ * `clean`, `partial` (nothing was found, but a part of the copy could not be read, so the copy went and the person was
+ * told; PDK-251), `held` (something was found) or `unchecked` (it could not run, so the copy went). `tool_hold_answer`: what
  * the person did about a held copy, `answer` `fix`, `anyway` (Download, Share or Use it anyway) or `neither` (they
  * changed the document themselves, asked again or left the editor; a closed tab sends no answer at all). Both say why it was held,
  * each reason a flag that is only ever the literal true: `why_word` (a covered or deleted word appears elsewhere),
@@ -89,7 +90,7 @@ const FILE_SIZE_EVENT = 'tool_file_size';
  */
 const CHECK_RESULT_EVENT = 'tool_check_result';
 const HOLD_ANSWER_EVENT = 'tool_hold_answer';
-const CHECK_RESULTS = ['clean', 'held', 'unchecked'] as const;
+const CHECK_RESULTS = ['clean', 'partial', 'held', 'unchecked'] as const;
 export type CheckResult = (typeof CHECK_RESULTS)[number];
 const HOLD_ANSWERS = ['fix', 'anyway', 'neither'] as const;
 export type HoldAnswer = (typeof HOLD_ANSWERS)[number];

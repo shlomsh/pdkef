@@ -9,8 +9,8 @@
      regardless of page direction. Decision record:
      docs/home-page-localization-plan.md section 4.2 - three options were
      weighed (mirror, keep physically LTR, skip translating the demo); this
-     is option 1, mirror, on the reasoning that a chat UI, iOS/Android push
-     navigation and a share sheet all mirror on a real Hebrew phone, so the
+     is option 1, mirror, on the reasoning that a chat UI and iOS/Android push
+     navigation both mirror on a real Hebrew phone, so the
      simulation should follow rather than looking foreign on an otherwise
      fully-RTL page. A single custom property rather than a rewrite: every
      translateX/box-shadow below multiplies by var(--hero-dir) instead of
@@ -82,7 +82,7 @@
      either kind sees no reset-to-start flash on hydration, because the
      static HTML already painted the state the driver is about to write.
      `--p-msg` is the one beat whose window starts before scroll position 0
-     (see its `[-0.06, 0]` range in ScrollDriver.tsx), so it alone is already
+     (see `msg` in ScrollDriver.tsx), so it alone is already
      "done" at mount and stays 1.
      True no-JS visitors never run ScrollDriver at all, so without further
      help they would be stuck on this empty start frame forever - the
@@ -99,10 +99,8 @@
   --p-check-1: 0;
   --p-check-2: 0;
   --p-sign: 0;
-  --p-share: 0;
   --p-send: 0;
   --p-sent: 0;
-  --p-arrive: 0;
   --p-blur: 0;
   --p-blackout: 0;
   --p-whiteout: 0;
@@ -391,30 +389,18 @@
   letter-spacing: 0.02em;
 }
 
-/* Track one (sign): the slip is pushed in over the chat, the share sheet rises
-   over the slip, and after sending the sheet drops and the slip slides away,
-   uncovering the chat. A screen that covers or uncovers another is always
+/* Track one (sign): the slip is pushed in over the chat, and once signed it
+   slides away again, uncovering the chat with the reply landing in it. A screen that covers or uncovers another is always
    solid, so two are never printed over each other; each switches on or off only
-   when it is (almost) off screen. --close is the slip leaving, after the sheet
-   has started down. Exactly one layer is visible at both ends. */
+   when it is (almost) off screen. Exactly one layer is visible at both ends. */
 .chat-layer {
   opacity: calc(1 - max(0, (var(--p-open, 1) - 0.98) * 50) + min(1, var(--p-send, 1) * 50));
 }
 
-.form-layer,
-.share-layer {
-  --close: clamp(0, (var(--p-send, 1) - 0.3) * 1.43, 1);
-}
-
 .form-layer {
-  opacity: calc(min(1, var(--p-open, 1) * 50) - max(0, (var(--close) - 0.98) * 50));
-  transform: translateX(calc(var(--hero-dir) * ((1 - var(--p-open, 1)) + var(--close)) * 100%));
+  opacity: calc(min(1, var(--p-open, 1) * 50) - max(0, (var(--p-send, 1) - 0.98) * 50));
+  transform: translateX(calc(var(--hero-dir) * ((1 - var(--p-open, 1)) + var(--p-send, 1)) * 100%));
   box-shadow: calc(var(--hero-dir) * -10px) 0 26px -14px var(--phone-shadow-color);
-}
-
-.share-layer {
-  opacity: calc(min(1, var(--p-share, 1) * 50) - max(0, (var(--close) - 0.98) * 50));
-  transform: translateX(calc(var(--hero-dir) * var(--close) * 100%));
 }
 
 /* Track two (blur): the inbox is pushed back and the bill is pushed in over
@@ -427,13 +413,7 @@
  * layer up while fading another down can only look right when the incoming
  * layer is opaque, so these three are given the screen's own background and
  * slide instead, which is also what a phone actually does when you open a
- * message. --p-open is the tap; --p-send is the reply.
- *
- * Only the replacement layers get a background. .share-layer must NOT: it is
- * an overlay whose whole job is to dim the form still visible beneath it (see
- * .share-scrim), and an opaque background there would hide the thing being
- * dimmed. Same for anything else added later that is meant to sit *over* a
- * layer rather than replace it. */
+ * message. --p-open is the tap; --p-send is the reply. */
 .email-layer,
 .bill-layer,
 .reply-layer,
@@ -487,26 +467,6 @@
 .anim-msg {
   opacity: var(--p-msg, 1);
   transform: translateY(calc((1 - var(--p-msg, 1)) * 12px));
-}
-
-/* The arriving message takes up no room until it arrives, so everything below
-   it moves down as it lands. This replaced an opacity+10px translate inside a
-   row of fixed height, which faded a message into a gap that was already
-   reserved for it - the one thing a mail app never does.
- *
- * --email-row-height is measured, not derived, and it is the only hand-set
- * figure in this file. To redo it after any change to the row's copy, padding
- * or type scale: build, serve dist/, and in the console read back
- *   document.querySelector('[class*=email-arriving] [class*=email-row]')
- *     .getBoundingClientRect().height
- * Round *up*. Over-reserving leaves a few px of gap above the message below;
- * under-reserving clips the message's own last line, because the wrapper has
- * to clip to have a height to animate at all. */
-.email-arriving {
-  --email-row-height: 74px;
-  height: calc(var(--p-arrive, 1) * var(--email-row-height));
-  overflow: hidden;
-  opacity: var(--p-arrive, 1);
 }
 
 .anim-sent {
@@ -991,90 +951,6 @@
   font-family: var(--font-mono);
 }
 
-/* ---------- share sheet (story one, new beat) ---------- */
-
-/*
- * The "share" beat: the OS share sheet slides up over the filled, signed
- * form and carries it back to the chat - real product behaviour, since
- * Sign's own Download/Share control calls navigator.share().
- *
- * The one hazard that matters here: `filter` (and `transform`, `perspective`,
- * `will-change: filter/transform`) creates a new containing block for every
- * descendant, which silently kills `position: sticky` on anything beneath
- * it - with no console warning anywhere. The sticky stage that this entire
- * demo depends on lives far above this subtree (.stage), so
- * nothing in the share sheet may ever reach for filter or transform on a
- * wrapper. .share-sheet below uses `transform: translateY(...)` for the
- * slide - that is safe *only* because .share-sheet itself has no sticky
- * descendant of its own (its children are a handle, a file row and a row of
- * icons, none of them position: sticky). Do not add position: sticky
- * anywhere under .share-layer without re-reading this comment.
- */
-.share-scrim {
-  position: absolute;
-  inset: 0;
-  background: var(--color-text);
-  opacity: calc(0.32 * (var(--p-share, 1) - min(1, var(--p-send, 1) * 3)));
-}
-
-.share-sheet {
-  position: relative;
-  margin-block-start: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-block: 14px 18px;
-  padding-inline: 16px;
-  background: var(--color-surface);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow: var(--shadow-lg);
-  transform: translateY(calc((1 - var(--p-share, 1) + min(1, var(--p-send, 1) * 3)) * 100%));
-}
-
-.share-handle {
-  align-self: center;
-  width: 36px;
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--color-border-strong);
-}
-
-.share-file-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.share-targets {
-  display: flex;
-  justify-content: space-around;
-}
-
-.share-target {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.62rem;
-  color: var(--color-muted);
-}
-
-.share-target-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--color-primary-soft);
-  color: var(--color-primary-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.share-target-icon svg {
-  width: 20px;
-  height: 20px;
-}
-
 /* ---------- email / bill / reply (story two) ---------- */
 
 .email-row {
@@ -1112,6 +988,10 @@
 .email-row-unread {
   position: relative;
   isolation: isolate;
+  /* The ripple is taller than the row and stays inside it. Clipping lets a
+     flex child shrink below its text, so it may not. */
+  overflow: hidden;
+  flex: none;
   background: color-mix(in srgb, var(--color-primary-tint) calc(var(--p-tap, 0) * 100%), transparent);
   /* `scale` is independent of transform, so it can state a clear press
      without constraining a future list-navigation transform. */
@@ -1174,8 +1054,6 @@
   color: var(--color-surface);
   font-size: 0.58rem;
   font-weight: 700;
-  /* Counts the message that has arrived, not the one already read. */
-  opacity: var(--p-arrive, 1);
 }
 
 /* Sender and time on one line, as every mail client puts them. */
@@ -1220,13 +1098,7 @@
   font-weight: 700;
 }
 
-/* One line, truncated - which is both what a mail list actually does and what
-   makes the reserved height above safe. The phone's width scales with the
-   viewport (see .phone), so a wrapping subject would make the row two lines
-   tall at some widths and three at others, and a single measured
-   --email-row-height cannot be right for both. Truncating pins the row to a
-   fixed number of lines at every width, so the figure is a font-metric
-   constant rather than a guess about wrapping. */
+/* One line, truncated, as a mail list does. */
 .email-subject {
   font-size: 0.74rem;
   overflow: hidden;
@@ -1240,17 +1112,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.share-title {
-  align-self: flex-start;
-  background: var(--color-primary-soft);
-  color: var(--color-primary-text);
-  padding-block: 2px;
-  padding-inline: 8px;
-  border-radius: var(--radius-pill);
-  font-size: 0.62rem;
-  font-weight: 700;
 }
 
 /* The tools' own bar, the tool in use filled like an armed one. */
@@ -1289,7 +1150,7 @@
    is picked up. Text stays lit for as long as anything is being typed. */
 .tool-text { --on: calc(clamp(0, (var(--p-open, 1) - 0.8) * 90, 1) - min(1, var(--p-check-1, 1) * 90)); }
 .tool-mark { --on: calc(min(1, var(--p-check-1, 1) * 90) - min(1, var(--p-sign, 1) * 90)); }
-.tool-sign { --on: calc(min(1, var(--p-sign, 1) * 90) - min(1, var(--p-share, 1) * 90)); }
+.tool-sign { --on: calc(min(1, var(--p-sign, 1) * 90) - min(1, var(--p-send, 1) * 90)); }
 .tool-blur { --on: calc(clamp(0, (var(--p-open, 1) - 0.8) * 90, 1) - min(1, var(--p-blackout, 1) * 90)); }
 .tool-blackout { --on: calc(min(1, var(--p-blackout, 1) * 90) - min(1, var(--p-whiteout, 1) * 90)); }
 .tool-whiteout { --on: calc(min(1, var(--p-whiteout, 1) * 90) - min(1, var(--p-delete, 1) * 90)); }
@@ -1360,8 +1221,7 @@
 /* Blur: a real filter on the innermost text span, and nothing else. This
    is the fix for the earlier fake blur (a permanently-blurred duplicate
    text node revealed by a clip-path wipe, sitting behind sharp readable
-   text). Applying filter directly to .blur-value is safe for the same
-   reason .share-sheet's transform is safe (see that comment above): this
+   text). Applying filter directly to .blur-value is safe because this
    span is a text leaf with no sticky descendant of its own, so creating a
    containing block here cannot reach up and break .stage's sticky
    positioning. Do not lift this filter onto .doc-line or any wrapper. */
@@ -1374,7 +1234,7 @@
    left-to-right via clip-path as its beat progresses - the same reveal
    technique as the signature and check marks above, just via clip-path
    instead of stroke-dashoffset. Both wraps are leaves (no sticky
-   descendants), so, as with .blur-value and .share-sheet, positioning a
+   descendants), so, as with .blur-value, positioning a
    child absolutely here carries none of the sticky-breaking risk that
    `filter`/`transform` on an actual ancestor of .stage would. */
 .redact-wrap {
@@ -1760,13 +1620,7 @@
   .composer { padding-block: 4px 5px; }
   .composer-field { height: 20px; }
 
-  .share-sheet { gap: 4px; padding-block: 6px 8px; }
-  .share-target { flex-direction: row; }
-  .share-target-icon { width: 24px; height: 24px; }
-  .share-target-icon svg { width: 15px; height: 15px; }
-
   .email-row { padding-block: 6px; }
-  .email-arriving { --email-row-height: 66px; }
   .thread { padding-block: 6px; }
   .question-text { font-size: 0.68rem; line-height: 1.3; }
   .reply-room { margin-block-start: 6px; }
@@ -1847,5 +1701,5 @@
 
 /* The smallest: the screen's own title bar and the tool bar give their room. */
 @container demo-screen (max-height: 120px) {
-  .panel-head, .toolbar, .share-targets { display: none; }
+  .panel-head, .toolbar { display: none; }
 }

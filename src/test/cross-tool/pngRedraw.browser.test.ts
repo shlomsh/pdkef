@@ -6,6 +6,7 @@ import { mergePdfs } from '../../tools/merge/lib/merge.js';
 import numTwoUrl from '#lib/__fixtures__/num-2.pdf?url';
 import photoTwoUrl from '#lib/__fixtures__/photo-2.png?url';
 import truncatedUrl from '#lib/__fixtures__/photo-truncated.png?url';
+import '#editor/adapters/pdf/keptPages.ts'; // loaded here, not inside a test's timeout
 
 // DEBT-75: pdf-lib's PNG decoder throws on a file cut short that the browser still shows, so the page
 // is built from a redraw through the browser's own decoder. Node and jsdom have no image decoder.
