@@ -24,7 +24,10 @@ function plant(pages, assets = {}) {
 }
 
 async function run(pages, assets = {}) {
-  const root = plant(pages, assets);
+  return check(plant(pages, assets));
+}
+
+async function check(root) {
   const out = [];
   const errs = [];
   const status = await main([], { cwd: root, log: (l) => out.push(String(l)), err: (l) => errs.push(String(l)) });
@@ -51,6 +54,14 @@ describe('check-page-weight', () => {
   it('runs as a CLI: exits 0 and prints the pass line', () => {
     expect(cli.status).toBe(0);
     expect(cli.out).toContain('Page weight check passed');
+  });
+
+  it('keeps sizes between runs, and measures a file again once its bytes change', async () => {
+    const root = plant({ 'index.html': html('<p>hello</p>') });
+    const first = await check(root);
+    expect(await check(root)).toEqual(first);
+    fs.writeFileSync(path.join(root, 'dist', 'index.html'), html(noise(2 * MAX_FIRST_LOAD_BROTLI).toString('hex')));
+    expect((await check(root)).status).toBe(1);
   });
 
   it('passes a light page with a small image', async () => {

@@ -8,6 +8,7 @@ import {
   gitFileLastModifiedIso,
   gitToolEntryLastModifiedIso,
   lastModifiedFor,
+  srcHistory,
   toolEntryLineRange,
 } from './gitLastModified.js';
 
@@ -291,5 +292,64 @@ describe("this repository's .git-blame-ignore-revs", () => {
   // A rebase rewrites a listed hash, and a stale one silently stops working.
   it.skipIf(shallow)('names only commits that exist in this history', () => {
     for (const rev of listedRevs()) expect(isAncestor.get(rev), rev).toBe(true);
+  });
+});
+
+// One log of src/ answers for most files. It must agree with git's own per-file answer where history is not a
+// line: a change a merge dropped is not when the page last changed, and the same edit on two branches is git's call.
+describe('files dated from the shared log of src/', () => {
+  let repo;
+  const git = (cmd, date = '2026-01-01T00:00:00Z') =>
+    execSync(`git ${cmd}`, { cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } }).trim();
+  const write = (file, text) => fs.writeFileSync(path.join(repo, 'src', file), text);
+  const files = ['plain.yaml', 'dropped.yaml', 'twice.yaml', 'reverted.yaml'];
+  const dates = {};
+  const gitSays = {};
+  let shared;
+
+  beforeAll(() => {
+    repo = fs.mkdtempSync(path.join(os.tmpdir(), 'pdkef-shared-log-test-'));
+    git('init --quiet -b main');
+    git('config user.email t@example.com');
+    git('config user.name t');
+    fs.mkdirSync(path.join(repo, 'src'));
+    for (const file of files) write(file, 'one');
+    git('add .');
+    git('commit --quiet -m first');
+    git('checkout --quiet -b side');
+    write('dropped.yaml', 'side');
+    write('twice.yaml', 'same');
+    git('commit --quiet -am side', '2026-02-01T00:00:00Z');
+    git('checkout --quiet main');
+    write('twice.yaml', 'same');
+    write('plain.yaml', 'two');
+    write('reverted.yaml', 'two');
+    git('commit --quiet -am main', '2026-03-01T00:00:00Z');
+    write('reverted.yaml', 'one');
+    git('commit --quiet -am revert', '2026-04-01T00:00:00Z');
+    git('merge --quiet --no-commit --no-ff side', '2026-05-01T00:00:00Z');
+    write('dropped.yaml', 'one');
+    git('add .');
+    git('commit --quiet -m merge', '2026-05-01T00:00:00Z');
+    shared = srcHistory(repo);
+    for (const file of files) {
+      dates[file] = gitFileLastModifiedIso(`src/${file}`, { cwd: repo });
+      gitSays[file] = new Date(git(`log -1 --format=%cI -- src/${file}`)).toISOString();
+    }
+  });
+
+  afterAll(() => {
+    if (repo) fs.rmSync(repo, { recursive: true, force: true });
+  });
+
+  it('gives every file the date git gives it', () => {
+    expect(dates).toEqual(gitSays);
+    expect(dates['dropped.yaml']).toBe('2026-01-01T00:00:00.000Z');
+    expect(dates['plain.yaml']).toBe('2026-03-01T00:00:00.000Z');
+  });
+
+  it('answers from the shared log only where history leaves no doubt', () => {
+    expect(shared.get('src/plain.yaml')).toBe('2026-03-01T00:00:00.000Z');
+    expect(['dropped.yaml', 'twice.yaml', 'reverted.yaml'].map((file) => shared.get(`src/${file}`) ?? null)).toEqual([null, null, null]);
   });
 });
