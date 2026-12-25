@@ -35,6 +35,15 @@ export interface ScanMessages extends DownloadMessages {
   skippedMany: string;
   skippedPdfOne: string;
   skippedPdfMany: string;
+  /** A locked PDF beside pages or other locked PDFs; alone it shows the protected-file state below. */
+  skippedLockedOne: string;
+  skippedLockedMany: string;
+  unlockLink: string;
+  /** The protected-file state (src/shell/NeedsUnlock.tsx): only a password stops this tool. */
+  protectedNeedsPasswordTitle: string;
+  protectedNeedsPasswordBody: string;
+  protectedUnlockIt: string;
+  protectedHandoffFailed: string;
   documentHeading: string;
   fileNameLabel: string;
   pageOf: string;
@@ -185,6 +194,13 @@ export const englishScanMessages: ScanMessages = {
   skippedMany: '{count} files were skipped: only JPG and PNG photos and PDFs can be scanned.',
   skippedPdfOne: '{name} could not be opened, so it was skipped.',
   skippedPdfMany: '{names} could not be opened, so they were skipped.',
+  skippedLockedOne: '"{name}" is password-protected. Remove the password first, on your device, then add it again.',
+  skippedLockedMany: '{names} are password-protected. Remove the passwords first, on your device, then add them again.',
+  unlockLink: 'Open Unlock',
+  protectedNeedsPasswordTitle: 'This PDF has a password',
+  protectedNeedsPasswordBody: 'Unlock opens it on your device, then you can scan it.',
+  protectedUnlockIt: 'Unlock it',
+  protectedHandoffFailed: "Couldn't open Unlock with this file. Open Unlock and choose it there.",
   documentHeading: 'Your scan',
   fileNameLabel: 'File name, select to rename',
   pageOf: 'Page {position} of {total}',

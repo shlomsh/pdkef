@@ -13,12 +13,15 @@ import type { ScanPage } from '../state/scanWork.ts';
 import type { ScanDispatch, SetPages } from './scanHost.ts';
 import type { ScanWork } from '../state/scanWork.ts';
 
+/** pdf.js asked for a password. A PDF that only restricts changes opens without one, and Scan only draws its pages. */
+const needsPassword = (err: unknown) => Reflect.get(Object(err), 'name') === 'PasswordException';
+
 interface PdfPagesInput {
   work: ScanWork;
   unmountedRef: { current: boolean };
   setPages: SetPages;
   dispatch: ScanDispatch;
-  /** A PDF that could not be read (protected, damaged): its name goes where a skipped file's does. */
+  /** A PDF that could not be read (locked, damaged): its name goes where a skipped file's does. */
   skipped: (files: SkippedFile[]) => void;
   /** The new page through the queue, for its preview and size; the corners it arrives with are kept. */
   inspect: (page: ScanPage) => void;
@@ -68,6 +71,17 @@ export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skippe
       failed(err, pdfs[0], { stage: 'open' });
       return;
     }
+    const locked: SkippedFile[] = [];
+    /** Keeps a locked PDF with its bytes for Unlock; a file that can no longer be read is a failure like any other. */
+    const keepLocked = async (pdf: File) => {
+      try {
+        locked.push({ name: pdf.name, reason: 'locked', locked: { file: pdf, bytes: await pdf.arrayBuffer() } });
+        return false;
+      } catch (err) {
+        // expected: the file was moved or deleted since it was picked; failed() reports it
+        return failed(err, pdf, { stage: 'open' });
+      }
+    };
     let first = true;
     for (const pdf of pdfs) {
       const trace: SheetTrace = { stage: 'open' };
@@ -81,9 +95,12 @@ export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skippe
           for (const page of added) inspect(page);
         }
       } catch (err) {
-        // expected: failed() reports it, except offline where the chunk is simply not there yet (MEM-44)
-        if (failed(err, pdf, trace)) return;
+        // expected: a password is the person's file, not a failure, so it is not reported; failed() reports
+        // the rest, except offline where the chunk is simply not there yet (MEM-44)
+        if (needsPassword(err) ? await keepLocked(pdf) : failed(err, pdf, trace)) return;
       }
     }
+    // Told once every PDF is read, so a locked one does not take the screen while the next one's pages are on their way.
+    if (locked.length > 0 && !signal.aborted && !unmountedRef.current) skipped(locked);
   }
 }

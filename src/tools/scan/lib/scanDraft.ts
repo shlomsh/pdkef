@@ -5,6 +5,7 @@ import type { ScanFilter } from './filters.ts';
 import type { PageSize } from './scanPipeline.ts';
 import type { SizeLimitId } from './scanBudget.ts';
 import type { ScanPage, SplitQuestion } from '../state/scanWork.ts';
+import { PDF_TYPE } from './scanAccept.ts';
 
 /**
  * SCAN-18: what a scan in progress keeps in the shared on-device memory space (draftStore.ts), and how it
@@ -117,6 +118,12 @@ function parsePage(value: unknown, fallbackFilter: ScanFilter): StoredScanPage {
     opened: parseQuad(page.opened),
     question: parseQuestion(page.question),
   };
+}
+
+/** The PDF an entry holds when it is no scan: one handed over from Unlock is remembered as itself, and its Recents tile opens it here. */
+export function storedPdf(stored: unknown): File | null {
+  const { fileBytes, fileName, fileType } = (stored ?? {}) as { fileBytes?: BlobPart; fileName?: string; fileType?: string };
+  return fileBytes && fileType === PDF_TYPE ? new File([fileBytes], fileName || 'document.pdf', { type: PDF_TYPE }) : null;
 }
 
 interface StoredScanRecord {
