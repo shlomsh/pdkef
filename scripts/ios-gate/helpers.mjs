@@ -160,6 +160,17 @@ export async function loadFillMode(session, baseUrl) {
     await new Promise((r) => setTimeout(r, 500));
   }
   await waitForSel(session, '[data-fill-input]');
+  await pickText(session);
+}
+
+/** Sign opens with no tool picked (SIGN-45), and a field takes a tap only once Text is. */
+async function pickText(session) {
+  const text = await session.find('xpath', "//*[@role='toolbar' and @aria-label='PDF annotations']//button[normalize-space(.)='Text']");
+  const at = await session.js(
+    'const r = arguments[0].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 };', { [W3C_ID]: text },
+  );
+  await tapAt(session, at.x, at.y);
+  await waitForSel(session, '[aria-label="PDF annotations"] button[aria-pressed="true"]', 5000);
 }
 
 /** Every `[data-fill-input]` currently in the DOM, in document order, each with its rect and
