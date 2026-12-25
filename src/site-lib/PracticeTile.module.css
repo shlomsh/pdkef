@@ -56,7 +56,7 @@
 /* The home page's slim row: the whole sheet as a small thumbnail at the start, its name beside it. Its
    height is its text's, so larger text is never cut. `:where` keeps these as weak as the rules above. */
 .slim { contain: none; height: auto; }
-:where(.slim) .folder { flex-direction: row; height: auto; min-height: 76px; padding: 0.25rem 0; border-radius: 14px; text-align: start; }
+:where(.slim) .folder { flex-direction: row; height: auto; min-height: 76px; padding: 0.25rem 0; border-color: var(--color-border-strong); border-radius: 14px; background: var(--color-surface-sunken); text-align: start; }
 :where(.slim) .preview { flex: 0 0 auto; width: 46px; height: 56px; margin: 0; margin-inline-start: 14px; object-fit: contain; border-radius: 4px; box-shadow: 0 4px 8px -4px color-mix(in srgb, var(--color-text) 45%, transparent); }
 :where(.slim) .pocket { flex: 1 1 0; width: auto; align-content: center; padding-block: 0; padding-inline: 14px 8px; border: 0; background: none; }
 :where(.slim) .pocket strong { font-size: 0.88rem; }
