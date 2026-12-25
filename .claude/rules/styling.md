@@ -156,7 +156,7 @@ plus the sheets it links; every CSS guard reads both through `scripts/pageCss.mj
   a component cannot, see [csp-scripts-pwa]) so `test:csp` passes; that took the factor 9.94x to 9.76x at 40 pages. `CompareTable.astro` is the
   same shape and the next candidate.
 - **Page weight** (`check-page-weight.js`): two budgets per page, not ratchets: document plus
-  eagerly-referenced JS (brotli), and eagerly-referenced images (raw). Runtime `import()` chunks are
+  eagerly-referenced JS (brotli), and eagerly-referenced images (as served: SVGs brotli, the rest raw). Runtime `import()` chunks are
   uncounted, so one going eager shows as a jump. Images count the largest `srcset` candidate, skip
   `loading="lazy"`, favicons and manifest icons; CSS `url()` images are invisible. Exists because the
   brand logo shipped for months as a 512x512, 153,946-byte PNG painted at 24px on 18 of 21 pages.

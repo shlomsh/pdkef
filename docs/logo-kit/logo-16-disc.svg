@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-86 -86 172 172" role="img" aria-label="PDkef">
+  <defs><clipPath id="coin"><circle r="66"/></clipPath><clipPath id="bird"><path d="M21.5 -2.5C20 -10 11 -17 -2 -17C-14 -17 -21 -10 -21 0C-21 11 -21.4 17.6 -24 23.4C-28.2 32.8 -38.4 39.8 -49.6 47C-57.4 52 -62 59 -65 68L-52 72H13.5C11.4 60 9.6 50 9.6 40C9.6 28 11.8 20.8 16.8 14.2C18.9 11.4 21 8.5 21.9 5.4C22.6 2.8 22.4 0 21.5 -2.5Z"/></clipPath></defs>
+  <circle r="86" fill="#fffdf8"/> <!-- disc: the whole frame, for dark backgrounds -->
+  <circle r="66" fill="#007979"/> <!-- coin -->
+  <g transform="translate(-6 3)"> <!-- crest, back to front. Black: Blackout, white: Whiteout, squares: Blur -->
+    <g transform="rotate(-73)">
+      <path fill="#14201f" d="M-11.9 -54.8L-12.2 -62L-12.8 -77.8L10.2 -67.5L10.5 -59.6Z"/>
+      <path fill="#cc6a33" d="M-1.8 -8L-5.8 -26L-10.3 -43.7L9.7 -46.7L5.7 -26L1.8 -8Z"/>
+      <path fill="#e8935a" d="M-5.8 -26L-10.3 -43.7L9.7 -46.7L5.7 -26Z"/>
+      <path fill="#fffdf8" d="M-10.2 -43.3L-11.9 -55.7L10.5 -60.7L9.6 -46.3Z"/>
+    </g>
+    <g transform="rotate(-49)">
+      <path fill="#14201f" d="M-12.6 -56.3L-12.9 -63.3L-13.5 -79.6L10.7 -69.9L11 -62.1Z"/>
+      <path fill="#cc6a33" d="M-1.8 -8L-5.8 -26L-10.8 -45.3L10.1 -49.1L5.7 -26L1.8 -8Z"/>
+      <path fill="#fffdf8" d="M-10.7 -45L-12.6 -57.2L11 -63.2L10 -48.6Z"/>
+    </g>
+    <g transform="rotate(-22)">
+      <path fill="#14201f" d="M-12.9 -59.3L-13.2 -66.1L-13.9 -82.4L10.8 -72.7L11.1 -65.1Z"/>
+      <path fill="#cc6a33" d="M-1.8 -8L-5.8 -26L-11.6 -48.2L10.7 -52.2L5.7 -26L1.8 -8Z"/>
+      <path fill="#e8935a" d="M-5.8 -26L-11.6 -48.2L10.7 -52.2L5.7 -26Z"/>
+      <path fill="#fffdf8" d="M-11.5 -47.9L-12.9 -60.2L11.1 -66.2L10.6 -51.7Z"/>
+    </g>
+    <g transform="rotate(5)">
+      <path fill="#14201f" d="M-12.2 -57.1L-12.7 -67.7L-13.4 -84L10.1 -74.3L10.6 -62.9Z"/>
+      <path fill="#cc6a33" d="M-1.8 -8L-5.8 -26L-11 -46.1L10.3 -49.9L5.7 -26L1.8 -8Z"/>
+      <path fill="#fffdf8" d="M-10.9 -45.7L-12.2 -58L10.6 -64L10.2 -49.5Z"/>
+    </g>
+    <g transform="rotate(33)">
+      <path fill="#14201f" d="M-9.5 -40.1L-10 -46.8L-10.5 -62L9.2 -51.2L9.1 -43.9Z"/>
+      <path fill="#cc6a33" d="M-1.8 -8L-5.8 -26L-6.7 -29.5L6.6 -30.5L5.7 -26L1.8 -8Z"/>
+      <path fill="#e8935a" d="M-5.8 -26L-6.7 -29.5L6.6 -30.5L5.7 -26Z"/>
+      <path fill="#fffdf8" d="M-6.6 -29.2L-9.8 -41L9.3 -45L6.5 -30Z"/>
+    </g>
+  </g>
+  <path fill="#14201f" d="M10 -8.6C36 1 64 12.6 81.8 25C60 15 36 7 10 6.6Z"/> <!-- bill -->
+  <path fill="#e8935a" d="M21.5 -2.5C20 -10 11 -17 -2 -17C-14 -17 -21 -10 -21 0C-21 11 -21.4 17.6 -24 23.4C-28.2 32.8 -38.4 39.8 -49.6 47C-57.4 52 -62 59 -65 68L-52 72H13.5C11.4 60 9.6 50 9.6 40C9.6 28 11.8 20.8 16.8 14.2C18.9 11.4 21 8.5 21.9 5.4C22.6 2.8 22.4 0 21.5 -2.5Z" clip-path="url(#coin)"/> <!-- head and neck -->
+  <g clip-path="url(#coin)"><g clip-path="url(#bird)"> <!-- shoulder marks -->
+    <path fill="#14201f" d="M-70 38.5L1 59.1L-8 75L-70 66Z"/>
+    <path fill="#fffdf8" d="M-70 23.3L-7 49.8L-16 54.2L-70 38.5Z"/>
+    <path fill="#14201f" d="M-70 7.9L-13 41L-22 43.5L-70 23.3Z"/>
+  </g></g>
+  <circle cx="5.4" cy="-5.4" r="3.8" fill="#14201f"/> <!-- eye -->
+</svg>

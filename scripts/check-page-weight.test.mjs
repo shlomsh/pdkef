@@ -99,6 +99,14 @@ describe('check-page-weight', () => {
     expect(r.err).toContain('Eager image budget exceeded: /');
   });
 
+  it('counts an SVG at its compressed size, the bytes a visitor downloads', async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg">${'<path d="M0 0L9 9"/>'.repeat(MAX_EAGER_IMAGE_BYTES / 10)}</svg>`;
+    const r = await run({ 'index.html': html('<img src="/logo.svg" width="24" height="24">') }, { 'logo.svg': svg });
+    expect(svg.length).toBeGreaterThan(MAX_EAGER_IMAGE_BYTES);
+    expect(r.err).toBe('');
+    expect(r.status).toBe(0);
+  });
+
   it('does not count a loading="lazy" image', async () => {
     const r = await run(
       { 'index.html': html('<img src="/hero.png" loading="lazy">') },

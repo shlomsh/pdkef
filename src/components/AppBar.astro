@@ -7,18 +7,12 @@
 // phone widths (TrustChips.astro owns that box and explains the number): it
 // sits in their row, so it is one of them, and it used to render 30.8px
 // square beside their 32px - close enough to look like a mistake, far enough
-// to be one. Pure inline SVG, no script, so it adds no CSP surface. Uses a logo
-// square + wordmark for the brand pill.
+// to be one. Pure inline SVG, no script, so it adds no CSP surface. Uses the
+// logo + wordmark for the brand pill.
 //
-// The logo goes through astro:assets rather than a public/ path. It used to be
-// <img src="/favicon.png">, which shipped the 512x512, 150KB master to every
-// page in the site in order to paint a 24px square. Astro resizes it at build
-// time and `densities` emits the 2x variant for retina, so the pill costs ~2KB
-// instead. eager + sync decoding because this sits in the sticky bar at the top
-// of every page: astro:assets defaults to loading="lazy", which would defer the
-// one image that is always above the fold.
-import { Image } from 'astro:assets';
-import logo from '../assets/logo.png';
+// The logo is one fingerprinted SVG shared by every page, 40px where the row is tight and 48px on a wide
+// screen. eager + sync decoding because this sits in the sticky bar at the top of every page.
+import logo from '../assets/logo/logo.svg';
 import type { AppBarMessages } from '../i18n/documentationMessages';
 import { getLocalizedHomeVariants, homeHrefFor } from '../i18n/localizedHome';
 import { getDocumentationLocale } from '../i18n/documentationLocales';
@@ -70,8 +64,8 @@ const brandClasses = 'group inline-flex items-center gap-[0.55rem] text-[var(--c
           </svg>
         </span>
       )}
-      <Image src={logo} width={32} height={32} densities={[1, 2]} loading="eager" decoding="sync" alt="" aria-hidden="true" class="block shrink-0 rounded-md" />
-      <span class="text-[1.1rem] font-bold">PDkef</span>
+      <img src={logo.src} width="40" height="40" loading="eager" decoding="sync" alt="" aria-hidden="true" class="block size-10 shrink-0 min-[1024px]:size-12" />
+      <span class="text-[1.1rem] font-bold min-[1024px]:text-[1.25rem]">PDkef</span>
     </a>
 
     {/* SITE-44: the crumb is the only thing in this row that gives, so it sits
