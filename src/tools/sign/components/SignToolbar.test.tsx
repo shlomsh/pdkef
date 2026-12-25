@@ -1501,7 +1501,7 @@ describe('SignToolbar Component', () => {
   // it at all, and hand EditorToolStatus the right shape, in English by
   // default and the given catalogue otherwise.
   describe('fieldNavigation', () => {
-    const noFields = { hasFields: false, hasNext: false, hasPrevious: false, direction: 'ltr' as const, goToNext: () => {}, goToPrevious: () => {} };
+    const noFields = { hasFields: false, hasTickBoxes: false, hasNext: false, hasPrevious: false, direction: 'ltr' as const, goToNext: () => {}, goToPrevious: () => {} };
     const someFields = { ...noFields, hasFields: true, hasNext: true, hasPrevious: true };
 
     function setPointerCoarse(coarse: boolean) {

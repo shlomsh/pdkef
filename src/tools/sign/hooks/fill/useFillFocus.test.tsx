@@ -130,14 +130,14 @@ describe('useFillFocus', () => {
     ]);
   });
 
-  it('focus moving into non-fill chrome (a toolbar button) keeps the session open', () => {
+  it.each([['role', 'toolbar'], ['data-tool-status', '']])('focus moving into non-fill chrome (a button in [%s]) keeps the session open', (name, value) => {
     vi.useFakeTimers();
     const dispatch = vi.fn();
     const textOf = () => 'hi';
     mount({ enabled: true, dispatch, textOf });
     const el1 = fillInput('el:1');
     const toolbar = document.createElement('div');
-    toolbar.setAttribute('role', 'toolbar');
+    toolbar.setAttribute(name, value);
     const bold = document.createElement('button');
     toolbar.appendChild(bold);
     document.body.appendChild(toolbar);

@@ -17,8 +17,8 @@ const STOPS = `${SELECTOR}, [${TICK_BOX_ATTR}]`;
  */
 export const FILL_KEEP_SESSION_ATTR = 'data-fill-keep-session';
 
-/** What belongs to the element being edited, or acts on it: its box and bar, menus, dialogs, comments, the main toolbar. */
-const EDITING_CHROME = `[data-editor-element], [data-editor-popover], [data-comment-rail], [data-comment-sheet], [role="toolbar"], dialog, [${FILL_KEEP_SESSION_ATTR}]`;
+/** What belongs to the element being edited, or acts on it: its box and bar, menus, dialogs, comments, the main toolbar and its tip line. */
+const EDITING_CHROME = `[data-editor-element], [data-editor-popover], [data-comment-rail], [data-comment-sheet], [role="toolbar"], [data-tool-status], dialog, [${FILL_KEEP_SESSION_ATTR}]`;
 
 /** Focus reaching `node` leaves the field being typed in, so its options bar closes: Download, or the page below. */
 export function endsFillSession(node: Element | null): boolean {

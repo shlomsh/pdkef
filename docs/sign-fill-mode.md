@@ -130,7 +130,7 @@ contract; change them first, then the pieces.
     (`focusPreviousStop`), Alt+F10 goes into the bar, and the invisible bar of an unselected text or tick
     is `inert`. Other elements' bars keep their place in the tab order: nothing else reaches them yet.
   - A stop reached by a key is scrolled clear of the sticky toolbar (`revealStop`, fine pointers only).
-  - After the last stop Tab goes to Download and the buttons beside it. They carry an explicit `tabIndex`
+  - After the last stop Tab goes to Download and the buttons beside it (Chrome passes any later page's header buttons first). They carry an explicit `tabIndex`
     0: Safari's plain Tab passes over a button without one (Option+Tab, or its "Press Tab to highlight each
     item on a webpage" setting, reaches the rest).
   - Focus that lands past the editor's own controls (`endsFillSession`), by a key or a click, ends the
