@@ -30,6 +30,23 @@ function emptySavedFile(overrides: Partial<SavedFile> = {}): SavedFile {
 }
 
 describe('checkSavedFile', () => {
+  it('makes a page\'s text ready to search once, however many words are looked for (a 157-mark file spent 8 s here)', () => {
+    const folds = new Map<string, Set<unknown>>();
+    const spy = (label: string): CheckTerm => ({ label, source: 'covered', finder: (text, fold) => { folds.set(text, (folds.get(text) ?? new Set()).add(fold?.())); return []; } });
+    const original = [page(0, item('on the original', 100, 700))];
+    checkSavedFile({ terms: ['one', 'two', 'three'].map(spy), original, boxes: [], saved: emptySavedFile({ picturePages: [0], pages: [page(1, item('in the saved copy', 100, 700))] }) });
+
+    expect(folds.size).toBe(2);
+    for (const made of folds.values()) { expect(made.size).toBe(1); expect(made).not.toContain(undefined); }
+  });
+
+  it('never searches an original page that was not saved as a picture', () => {
+    const searched: string[] = [];
+    const term: CheckTerm = { label: 'x', source: 'covered', finder: (text) => { searched.push(text); return []; } };
+    checkSavedFile({ terms: [term], original: [page(0, item('kept', 0, 0)), page(1, item('pictured', 0, 0))], boxes: [], saved: emptySavedFile({ picturePages: [1] }) });
+    expect(searched).toEqual(['pictured']);
+  });
+
   it('gives no findings for a covered match, even on a picture page', () => {
     const original = [page(0, item('Jane Doe', 100, 700))];
     const results = checkSavedFile({

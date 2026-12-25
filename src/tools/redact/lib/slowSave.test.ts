@@ -7,7 +7,7 @@ import { reportSlowSave } from './slowSave.ts';
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 const save = (ms: SaveTimings['ms'], rest: Partial<SaveTimings> = {}): SaveTimings =>
-  ({ ms, bytes: 7_654_321, pages: 137, covered: 3, boxes: 4, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
+  ({ ms, bytes: 7_654_321, pages: 137, covered: 3, canvasMp: 3.1, boxes: 4, blur: true, deleted: false, pictures: false, hidden: false, ...rest });
 const sent = () => vi.mocked(reportError).mock.calls.map(([area, error, step]) => ({ area, name: (error as Error).name, step, facts: diagnosisOf(error)?.facts }));
 // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the browser's core count is only reachable by replacing navigator; unstubAllGlobals undoes it
 const stubCores = (hardwareConcurrency: number | undefined) => vi.stubGlobal('navigator', { hardwareConcurrency });
@@ -38,10 +38,15 @@ describe('reportSlowSave', () => {
     stubCores(6);
     reportSlowSave(save({ load: 250, open: 251, draw: 12_345 }), 900);
     expect(Object.entries(sent()[0].facts ?? {})).toEqual([
-      ['t_total', 'gt10s'], ['t_load', 'le250ms'], ['t_open', 'le1s'], ['t_draw', 'gt10s'], ['t_check', 'le1s'],
-      ['bytes', 'under_10mb'], ['pages', '51_200'], ['covered_pages', '2_10'], ['elements', 4],
+      ['t_total', 'le30s'], ['t_load', 'le250ms'], ['t_open', 'le1s'], ['t_draw', 'le30s'], ['t_check', 'le1s'],
+      ['bytes', 'under_10mb'], ['pages', '51_200'], ['covered_pages', '2_10'], ['canvas_mp', 3.1], ['elements', 4],
       ['pictures', false], ['has_blur', true], ['has_delete', false], ['cores', 'up_to_8'],
     ]);
+  });
+
+  it('tells a save of half a minute from one of a minute and longer', () => {
+    for (const draw of [30_000, 55_000, 60_001]) reportSlowSave(save({ draw }), 0);
+    expect(sent().map(({ facts }) => facts?.t_draw)).toEqual(['le30s', 'le60s', 'gt60s']);
   });
 
   it('leaves the cores out when the browser does not say', () => {

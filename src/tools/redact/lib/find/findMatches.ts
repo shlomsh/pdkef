@@ -5,7 +5,7 @@ import { solidPart } from '../brushEnds.ts';
 import { matchBoxes, type MatchBoxShape, type MeasureText } from './matchBoxes.ts';
 import { foldForSearch } from './finders.ts';
 import { phraseFinder } from './phrase.ts';
-import type { FindMatch, Finder, FoldedText, PageText, PercentBox } from './types.ts';
+import type { FindMatch, Finder, FoldedText, PageText, PercentBox, TextRange } from './types.ts';
 
 export interface SearchablePage {
   text: PageText;
@@ -24,10 +24,13 @@ function foldOf(page: PageText): FoldedText {
   return known;
 }
 
+/** The ranges `finder` proposes in one page's text, folded once however many words are looked for in it. */
+export const rangesIn = (page: PageText, finder: Finder): TextRange[] => finder(page.text, () => foldOf(page));
+
 /** Every range `finder` proposes on every page, in page then reading order,
  * each with its boxes. A range that yields no box (only separators) is dropped. */
 export function findMatches(pages: readonly SearchablePage[], finder: Finder, measure?: MeasureText, shape?: MatchBoxShape): FindMatch[] {
-  return pages.flatMap(({ text, geometry, glyphs }) => finder(text.text, () => foldOf(text)).flatMap((range) => {
+  return pages.flatMap(({ text, geometry, glyphs }) => rangesIn(text, finder).flatMap((range) => {
     const boxes = matchBoxes(text, range, geometry, measure, shape, glyphs);
     if (boxes.length === 0) return [];
     return [{

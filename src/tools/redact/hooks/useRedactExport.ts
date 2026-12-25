@@ -51,9 +51,9 @@ class RedactExportStalled extends DocumentError {
 function useExportStall() {
   const traceRef = useRef<ExportTrace | null>(null);
   const stall = useStallWatch('redact', 'stall_export', () => new RedactExportStalled({ limitMs: 60_000 }), () => traceRef.current?.facts() ?? {});
-  const arm = (source: ArrayBuffer | File, elements: { type: string }[], pictures: boolean) => {
+  const arm = (source: ArrayBuffer | File, elements: { type: string }[], pictures: boolean, pages: number) => {
     const has = (type: string) => elements.some((el) => el.type === type);
-    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, elements: elements.length, pictures, blur: has('blur'), deleted: has('delete') });
+    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, pages, elements: elements.length, pictures, blur: has('blur'), deleted: has('delete') });
     const release = stall.arm();
     // Released when the build returns, which is where its last step ends.
     return { trace, releaseStall: () => { trace.built(); release(); } };
@@ -315,7 +315,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     const sourceBytes = getFileBytes() ?? sourceFile;
 
     const pictures = exportsAsPictures({ asked: overrides.pictures, picturesOnly, elements });
-    const { trace, releaseStall } = armStall(sourceBytes, elements, pictures);
+    const { trace, releaseStall } = armStall(sourceBytes, elements, pictures, state.document.numPages);
     try {
       const redactedBlob = await buildRedactedFile({
         picture, source: sourceBytes, elements,
@@ -334,7 +334,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       if (isCopy(saved)) deliverExport(exportAction, saved, { dispatch, prepare, download, t, words });
       return saved;
     } catch (err) {
-      reportError('redact', documentFailed('RedactExport', err, { pages: known(state.document.numPages), ...trace.facts() }), 'export');
+      reportError('redact', documentFailed('RedactExport', err, trace.facts()), 'export');
       console.error(err);
       // ENC-02: the load gate should have caught a protected file, so this is reported above (a gate
       // miss), but the person gets the way on rather than a Try again that can never work.
