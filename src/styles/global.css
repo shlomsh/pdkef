@@ -109,7 +109,7 @@
   --color-primary-soft: #eef6f3;
   --color-primary-tint: #c3f0e6;
   /* What is behind the pages of an open document, inside the tool's box. */
-  --stage-fill: linear-gradient(180deg, color-mix(in srgb, var(--color-primary-tint) 45%, var(--color-bg)), var(--color-bg));
+  --stage-fill: color-mix(in srgb, var(--color-primary-tint) 35%, var(--color-surface));
   --color-primary-ring: rgba(0, 121, 121, 0.35);
   /* Hand-drawn callouts in the homepage demo use a deeper teal ink, one step
      below primary so it stays AA on the hero's fuller mint. It remains part of
