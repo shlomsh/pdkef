@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { splitPdf } from './split.js';
+import '#editor/adapters/pdf/keptPages.ts'; // loaded here, not inside a test's timeout
 
 function fixture(name) {
   const buffer = fs.readFileSync(path.resolve(__dirname, '../../../lib/__fixtures__/encrypted', name));

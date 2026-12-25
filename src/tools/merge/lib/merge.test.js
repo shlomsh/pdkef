@@ -5,6 +5,7 @@ import { PDFDocument, PDFName, PDFString } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { MergeFileError, inspectPdf, mergePdfs, mergedFileName } from './merge.js';
 import { reportableCause } from './reportableCause.ts';
+import '#editor/adapters/pdf/keptPages.ts'; // loaded here, not inside a test's timeout
 
 // The DEBT-75 cases (a PNG pdf-lib cannot decode) need the browser's decoder and run in src/test/cross-tool/pngRedraw.browser.test.ts.
 
