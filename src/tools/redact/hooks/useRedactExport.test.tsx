@@ -392,6 +392,15 @@ describe('useRedactExport offers pictures when pdf-lib cannot parse the PDF', ()
     expect(currentState.save).toEqual({ at: 'failed', detail: t.exportFailed });
   });
 
+  it('a save that runs out of memory says so, with the file size (PDK-163)', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a real shortage of memory cannot be provoked in jsdom.
+    vi.mocked(buildRedactedFile).mockRejectedValueOnce(new RangeError('Array buffer allocation failed'));
+    openPdf();
+    await act(async () => { api.handleDownloadPdf(); });
+    await failed();
+    expect(currentState.save).toEqual({ at: 'failed', detail: expect.stringMatching(/ran out of memory\. Your file is \d/) });
+  });
+
   it('a hand-off keeps today\'s failure', async () => {
     openPdf();
     await act(async () => { await api.requestHandoff('compress'); });

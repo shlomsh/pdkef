@@ -32,7 +32,7 @@ interface ScanDraftInput {
 function statusLine(state: SaveState) {
   return state === 'saved' ? { label: sm.draftSaved, failed: false }
     : state === 'pending' ? { label: sm.draftSaving, failed: false }
-      : state === 'error' ? { label: sm.draftNotSaved, failed: true }
+      : state === 'error' ? { label: sm.draftNotSavedInfo, failed: true }
         : state === 'newer' ? { label: sm.draftNewerInfo, failed: false }
           : null;
 }

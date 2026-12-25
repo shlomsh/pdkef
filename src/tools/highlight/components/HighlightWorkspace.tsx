@@ -73,6 +73,8 @@ interface HighlightWorkspaceProps {
   onDownload(): void;
   /** The last Download made nothing. */
   downloadFailed?: boolean;
+  /** Why, where we know it. */
+  downloadFailure?: string | null;
   /** The saved file's name while the done strip stands (normal view only), else null. */
   doneName?: string | null;
   onCloseDone?(): void;
@@ -91,7 +93,7 @@ interface HighlightWorkspaceProps {
 }
 
 /** The page column: the card at its own width, or in full screen a board the reader pans and zooms. */
-export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, downloadFailed, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, fullscreenSeen = false, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
+export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, downloadFailed, downloadFailure, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, fullscreenSeen = false, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const { scrollEvents, pagePressEvents } = useMemo(() => ({ scrollEvents: emitter<[number]>(), pagePressEvents: emitter<[]>() }), []);
   const currentPage = useCurrentPage({ active: fullscreen, rootRef: workspaceRef, pageRefs, numPages });
@@ -167,7 +169,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
     <div hidden={fullscreen} style={fullscreen ? undefined : { display: 'contents' }} class={styles.site} data-fullscreen-site data-fullscreen-returned={fullscreenSeen || undefined}>
       <TileRow
         marks={marks} undo={undo} redo={redo} touch={touch} mark={fullscreen ? undefined : mark} printMenu={{ ...printMenu, open: printMenu.open && !fullscreen }} withComments={withComments}
-        onPrintOpenChange={setPrintOpen} onToggleView={toggleView} onDownload={onDownload} downloadFailed={downloadFailed} doneName={doneName} onCloseDone={onCloseDone} drive={drive} shareProps={shareProps}
+        onPrintOpenChange={setPrintOpen} onToggleView={toggleView} onDownload={onDownload} downloadFailed={downloadFailed} downloadFailure={downloadFailure} doneName={doneName} onCloseDone={onCloseDone} drive={drive} shareProps={shareProps}
       />
     </div>
     <div
@@ -226,7 +228,7 @@ const pickedMark = (picked: HighlightElement, commands: ReturnType<typeof markCo
 /** The chip stands where the row stood, or keeps its own place at the foot of the screen. */
 const chipAt = (at: { x: number; y: number } | null) => (at ? { left: `${at.x}px`, top: `${at.y}px`, right: 'auto', bottom: 'auto' } : undefined);
 
-function TileRow({ marks, undo, redo, touch, mark, printMenu, withComments, onPrintOpenChange, onToggleView, onDownload, downloadFailed, doneName, onCloseDone, drive, shareProps }: {
+function TileRow({ marks, undo, redo, touch, mark, printMenu, withComments, onPrintOpenChange, onToggleView, onDownload, downloadFailed, downloadFailure, doneName, onCloseDone, drive, shareProps }: {
   marks: ReturnType<typeof useHighlightMarks>;
   undo(): void;
   redo(): void;
@@ -239,6 +241,8 @@ function TileRow({ marks, undo, redo, touch, mark, printMenu, withComments, onPr
   onDownload(): void;
   /** The last Download made nothing. */
   downloadFailed?: boolean;
+  /** Why, where we know it. */
+  downloadFailure?: string | null;
   doneName?: string | null;
   onCloseDone?(): void;
   drive?: ReturnType<typeof useSaveToDrive>;
@@ -272,7 +276,7 @@ function TileRow({ marks, undo, redo, touch, mark, printMenu, withComments, onPr
           downloadMenu={drive && <DriveSaveMenu drive={drive} />}
         />
       </div>
-      {downloadFailed && <ErrorMessage fullWidth />}
+      {downloadFailed && <ErrorMessage fullWidth>{downloadFailure}</ErrorMessage>}
       {doneName && <DownloadDone name={doneName} onClose={() => onCloseDone?.()} />}
     </ToolShell>
   );

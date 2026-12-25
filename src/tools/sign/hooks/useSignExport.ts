@@ -37,6 +37,8 @@ interface SignExportOptions {
   lifecycleDispatch: (action: SignLifecycleAction) => void;
   setAnnouncement: (message: string) => void;
   messages: SignMessages;
+  /** PDK-163: the shell's line for a save that ran out of memory. */
+  outOfMemory?: string;
 }
 
 /**
@@ -57,7 +59,7 @@ function useExportStallWatch(fileBytesRef: SignExportOptions['fileBytesRef'], fi
  */
 export function useSignExport({
   file, fileBytesRef, exportBytes, elements, numPages, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
-  signedExport, share, lifecycleDispatch, setAnnouncement, messages: t,
+  signedExport, share, lifecycleDispatch, setAnnouncement, messages: t, outOfMemory,
 }: SignExportOptions) {
   const { prepare, download, downloadPrepared, sharePrepared } = share;
   // Every export saves as `signed_<name>` until the person types their own; a file made under an earlier name is stale.
@@ -86,7 +88,7 @@ export function useSignExport({
     const release = options.speculative ? () => {} : stall.arm();
     try {
       await runSignExport(
-        { file, outputName, fileBytes: fileBytesRef.current, exportBytes, elements, pages: numPages, pageTurns, exportRun, activeExportSpeculativeRef, lifecycleDispatch, messages: t, ...(options.speculative ? {} : { whereRef }) },
+        { file, outputName, fileBytes: fileBytesRef.current, exportBytes, elements, pages: numPages, pageTurns, exportRun, activeExportSpeculativeRef, lifecycleDispatch, messages: t, outOfMemory, ...(options.speculative ? {} : { whereRef }) },
         onSigned,
         options,
       );
