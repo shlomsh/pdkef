@@ -68,7 +68,7 @@ export async function scrollStory(page, key, fraction) {
   // scroll, and the poll round-trips to Playwright are gone (QUAL-20). The
   // driver only holds the demo to the scroll position for SCRUB_HOLD_MS
   // (1.8s) after a scroll event; after that autoplay walks --p-track away from
-  // it (sign .81 reads 1 about five seconds later and stays there). Polling
+  // it (sign .81 reads 1 about three seconds later and stays there). Polling
   // from the test process raced that hold: a worker stalled for a few seconds
   // between scrollTo and the first sample saw autoplay's value, 1 for 10s,
   // and no tolerance or timeout could have caught it back up. Two more
