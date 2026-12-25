@@ -5,10 +5,14 @@
 import { CodeError, DocumentError, type DocumentFacts } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { known } from '#lib/telemetry/failed.ts';
-import { coresBand, stageBand } from '#lib/telemetry/factBands.ts';
+import { coresBand } from '#lib/telemetry/factBands.ts';
 import type { SaveStage, SaveTimings } from './exportTrace.ts';
 
 const SLOW_MS = 4000;
+
+const STAGE_BANDS: [upTo: number, band: string][] = [[250, 'le250ms'], [1000, 'le1s'], [2500, 'le2.5s'], [4000, 'le4s'], [10_000, 'le10s']];
+/** A closed band for one step of a save, in milliseconds; upper bounds included. */
+const stageBand = (ms: number) => STAGE_BANDS.find(([upTo]) => ms <= upTo)?.[1] ?? 'gt10s';
 
 class RedactCodeLoadSlow extends CodeError {
   constructor(facts: DocumentFacts) {
