@@ -52,11 +52,8 @@ async function openAndRender() {
   }
 }
 
-// How long a control waits before calling the render hung, and how fast every polyfilled
-// run must be: a cold open and paint takes 0.1-0.4s here, so a hang cannot be a slow runner.
-const HANG_MS = 3000;
-const RENDERS_WITHIN_MS = 1500;
-const HUNG = 'timed out';
+// A render that never finishes: no clock decides that, see the control below.
+const HANGS = Symbol('hangs');
 
 // The built-ins opening and rendering this fixture reaches, each with the failure pdf.js
 // shows without it: an error naming it, or (transferToFixedLength, a font failing inside
@@ -71,7 +68,7 @@ const ROWS = [
   ['Promise.try', Promise, 'try', 'Promise.try is not a function'],
   ['Promise.withResolvers', Promise, 'withResolvers', 'Promise.withResolvers is not a function'],
   ['Uint8Array.prototype.toHex', Uint8Array.prototype, 'toHex', '.toHex is not a function'],
-  ['ArrayBuffer.prototype.transferToFixedLength', ArrayBuffer.prototype, 'transferToFixedLength', HUNG],
+  ['ArrayBuffer.prototype.transferToFixedLength', ArrayBuffer.prototype, 'transferToFixedLength', HANGS],
 ];
 
 // installPdfjsPolyfills() leaves its built-ins behind, so every test puts each row's built-in
@@ -91,13 +88,14 @@ async function failureOf(run) {
   const saved = process.listeners('unhandledRejection');
   const stray = [];
   process.removeAllListeners('unhandledRejection');
-  process.on('unhandledRejection', (e) => stray.push(e));
+  // Not Promise.withResolvers: that is one of the built-ins a row takes away.
+  const strayed = new Promise((resolve) => { process.on('unhandledRejection', (e) => { stray.push(e); resolve(e); }); });
   try {
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error(HUNG)), HANG_MS));
-    const error = await Promise.race([run(), timeout]).then(() => null, (e) => e);
+    // After a stray rejection the open itself may never settle, so either one ends the wait.
+    const error = await Promise.race([run().then(() => null, (e) => e), strayed]);
     // Node reports an unhandled rejection once the microtask queue drains, before the next check phase.
     await drainPromises();
-    // A stray rejection is the real cause when the open itself only timed out.
+    // A stray rejection is the real cause.
     return stray[0] ?? error;
   } finally {
     process.removeAllListeners('unhandledRejection');
@@ -115,11 +113,27 @@ function withOnlyMissing(owner, key) {
 describe.each(ROWS)('pdf.js without %s', (label, owner, key, failure) => {
   afterEach(resetBuiltins);
 
-  it('control: fails to open and render with no polyfill', async () => {
+  it.runIf(failure === HANGS)('control: the render that needs it never finishes with no polyfill', async () => {
+    withOnlyMissing(owner, key);
+    // Still missing to pdf.js, and says when pdf.js reaches for it.
+    const reached = Promise.withResolvers();
+    Object.defineProperty(owner, key, { configurable: true, get: () => { reached.resolve(); return undefined; } });
+    let ended = false;
+    const end = () => { ended = true; };
+    void openAndRender().then(end, end);
+    await reached.promise;
+    // Hung, not slow: a whole open and paint that starts now, with the polyfill back, finishes first.
+    resetBuiltins();
+    installPdfjsPolyfills();
+    expect(await openAndRender()).toMatchObject({ pages: 3 });
+    expect(ended).toBe(false);
+  });
+
+  it.runIf(failure !== HANGS)('control: fails to open and render with no polyfill', async () => {
     withOnlyMissing(owner, key);
     // Some built-ins fail the open itself; for Promise.try the worker's reply never settles
     // and the error only surfaces as an unhandled rejection. Either way it must name the
-    // missing built-in, and only a row that hangs may end in the timeout.
+    // missing built-in.
     const error = await failureOf(openAndRender);
     expect(String(error?.message)).toContain(failure);
   });
@@ -127,9 +141,7 @@ describe.each(ROWS)('pdf.js without %s', (label, owner, key, failure) => {
   it('opens and renders once the polyfill is installed', async () => {
     withOnlyMissing(owner, key);
     installPdfjsPolyfills();
-    const started = performance.now();
+    // A render that hangs ends in the test's own time limit.
     expect(await openAndRender()).toMatchObject({ pages: 3, ops: expect.any(Number) });
-    // oxlint-disable-next-line landmines/no-elapsed-time-bound -- hang guard: a cold open and paint takes 0.1-0.4 s, see RENDERS_WITHIN_MS
-    expect(performance.now() - started).toBeLessThan(RENDERS_WITHIN_MS);
   });
 });
