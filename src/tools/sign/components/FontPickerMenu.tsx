@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { offset, flip, shift } from '@floating-ui/react';
+import { offset, flip, shift, size } from '@floating-ui/react';
 import Popover from '#shell/Popover.tsx';
 import styles from '#editor-ui/EditorControls.module.css';
 import { englishSignMessages } from '../messages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
-import visualViewportClamp, { getStickyToolShellRect } from '#editor-ui/hooks/visualViewportClamp.ts';
+import { VISUAL_VIEWPORT_CLAMP_MARGIN_PX } from '#editor/model/signGeometry.js';
+import visualViewportClamp, { getStickyToolShellRect, visibleViewportOrigin } from '#editor-ui/hooks/visualViewportClamp.ts';
 import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
 import usePhoneScreen from '#editor-ui/hooks/usePhoneScreen.ts';
 import { FONT_OPTIONS, computeFontOptions, FontOptionsList } from './FontOptionsList.tsx';
@@ -27,8 +28,24 @@ const FONT_MENU_MIDDLEWARE = [
   offset(8),
   flip({ fallbackPlacements: ['left-start', 'bottom-start', 'top-start'], crossAxis: false }),
   shift({ crossAxis: true, mainAxis: false, padding: 5 }),
+  // An iPad's keyboard leaves less room than the list is tall: the fonts scroll inside what is left of the
+  // visible page under the tool card (PDK-122). `size` re-measures the list after `apply`.
+  size({
+    apply: ({ elements }) => {
+      elements.floating.style.setProperty('--font-menu-room', `${visibleRoom()}px`);
+    },
+  }),
   visualViewportClamp({ counterScaled: false, getExcludedRect: getStickyToolShellRect }),
 ];
+
+/** How tall a popover can be between the tool card and the bottom of the visible page. */
+function visibleRoom(): number {
+  const vv = window.visualViewport;
+  if (!vv) return window.innerHeight;
+  const top = visibleViewportOrigin(vv).top;
+  const cardBottom = getStickyToolShellRect()?.bottom ?? top;
+  return Math.round(top + vv.height - Math.max(top, cardBottom)) - 2 * VISUAL_VIEWPORT_CLAMP_MARGIN_PX;
+}
 
 export default function FontPickerMenu({
   value,

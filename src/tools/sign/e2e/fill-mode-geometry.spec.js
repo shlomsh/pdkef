@@ -187,6 +187,9 @@ async function findInk(page, clip, ink) {
 const rgbOf = (css) => css.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
 
 /** A rect shrunk by `by` px on every side: inside a printed cell's own border. */
+// An iPad mini: touch, with room to spare (usePhoneScreen).
+const IPAD = { viewport: { width: 744, height: 1026 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
+
 const inset = (r, by) => ({ x: r.x + by, y: r.y + by, width: r.width - 2 * by, height: r.height - 2 * by });
 
 const intersects = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -285,6 +288,40 @@ async function typeAndCommitPlainField(page) {
   const after = await inkBox(page, clip, ink);
   return { before, after };
 }
+
+test.describe('fill mode on an iPad', () => {
+  test.use(IPAD);
+
+  test('the font list opens beside the text, on the screen, and the field stays open (PDK-122)', async ({ page }) => {
+    await openInFillMode(page, PRACTICE_FORM, 'practice-form.pdf');
+    const slot = page.locator(`[data-fill-key="${DATE_OF_BIRTH}"]`);
+    await slot.scrollIntoViewIfNeeded();
+    await slot.focus();
+    await page.keyboard.type('29/10/1990');
+    await slot.evaluate((node) => node.blur());
+
+    const element = page.locator('[data-editor-element]').filter({ has: page.locator('textarea') });
+    const textarea = element.locator('textarea');
+    await textarea.tap();
+    await expect(textarea).toBeFocused();
+    const formatting = element.getByRole('button', { name: 'Formatting options', expanded: false });
+    if (await formatting.count()) await formatting.tap();
+    await element.locator('button[title^="Font:"]').tap();
+    const menu = page.locator('[data-font-picker-menu]');
+    await expect(menu).toBeVisible();
+    await expect(page.locator('[data-font-picker-sheet]')).toHaveCount(0);
+
+    const box = await element.boundingBox();
+    const list = await menu.boundingBox();
+    expect(intersects(list, box), `font list ${JSON.stringify(list)} over element ${JSON.stringify(box)}`).toBe(false);
+    expect(list.x >= 0 && list.y >= 0 && list.x + list.width <= 744 && list.y + list.height <= 1026, `font list ${JSON.stringify(list)} on the screen`).toBe(true);
+
+    await menu.locator('[data-font-name="Cousine"]').tap();
+    await expect(menu).toHaveCount(0);
+    await expect.poll(() => textarea.evaluate((node) => getComputedStyle(node).fontFamily)).toContain('Cousine');
+    await expect(textarea).toBeFocused();
+  });
+});
 
 test.describe('fill mode on a desktop', () => {
   // The suite's desktop viewport, at a device scale that resolves ink to a third of a pixel.

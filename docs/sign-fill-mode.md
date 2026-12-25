@@ -149,6 +149,9 @@ contract; change them first, then the pieces.
 - **On a phone (SNG-17):** editing a text element still gets production's compact one-row bar (the
   Aa disclosure that expands the full formatting row), just without the Previous/Next pair, since fill
   mode's own keyboard Next/Previous already moves between fields.
+- **On an iPad (PDK-122):** the font list opens beside the text, as on a desktop, and stays between the tool card
+  and the keyboard. `usePhoneScreen` (touch, and narrow or short) decides who gets the phone's font sheet; an iPad
+  app squeezed into a narrow column does. The one-row bar is still every touch screen's.
 - **Zoom stays native in this slice.** The page layout is fit-width with no horizontal overflow, so iOS
   only ever zooms in on a small input. The app-owned camera (a locked scale, layout zoom, framing, a
   canvas re-render) is SNG-16.

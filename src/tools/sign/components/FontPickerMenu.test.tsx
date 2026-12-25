@@ -211,7 +211,7 @@ describe('FontPickerMenu', () => {
     expect(props.stablePosition).toBeUndefined();
 
     const middlewareNames = props.middleware.map((entry: { name: string }) => entry.name);
-    expect(middlewareNames).toEqual(['offset', 'flip', 'shift', 'visualViewportClamp']);
+    expect(middlewareNames).toEqual(['offset', 'flip', 'shift', 'size', 'visualViewportClamp']);
     const flipEntry = props.middleware.find((entry: { name: string }) => entry.name === 'flip');
     expect(flipEntry.options[0].fallbackPlacements).toEqual(['left-start', 'bottom-start', 'top-start']);
     expect(flipEntry.options[0].crossAxis).toBe(false);
