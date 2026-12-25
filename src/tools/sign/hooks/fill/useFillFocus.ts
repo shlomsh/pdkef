@@ -14,7 +14,7 @@
  * dispatched between two hops.
  */
 import { useEffect, useRef } from 'preact/hooks';
-import { fillKeyOf, revealStop, tickBoxKeyOf, FILL_KEEP_SESSION_ATTR } from '../../lib/fill/fillDom.ts';
+import { endsFillSession, fillKeyOf, revealStop, tickBoxKeyOf, FILL_KEEP_SESSION_ATTR } from '../../lib/fill/fillDom.ts';
 import { focusActions } from '../../lib/fill/fillFocusActions.ts';
 import type { SignToolAction } from '../../components/SignToolContext.tsx';
 
@@ -52,12 +52,14 @@ export function useFillFocus({ enabled, dispatch, textOf }: UseFillFocusOptions)
 
     // Focus entering something that is not a fill input (the element's own toolbar on
     // desktop: Bold, a colour) is not leaving the field: the session stays open so
-    // the click it came from still lands. Only another fill input, a tick box, or nowhere, moves.
+    // the click it came from still lands. Another fill input, a tick box, nowhere, or anything
+    // past the editor's own controls (Download, the page below: endsFillSession) moves.
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target as Element | null;
       const key = fillKeyOf(target);
-      if (key === null && tickBoxKeyOf(target) === null) return;
-      if (byKeyRef.current) revealStop(target as Element);
+      const isStop = key !== null || tickBoxKeyOf(target) !== null;
+      if (!isStop && !endsFillSession(target)) return;
+      if (isStop && byKeyRef.current) revealStop(target as Element);
       move(key);
     };
 

@@ -5,6 +5,8 @@ paths:
   - "scripts/change-scope*"
   - "scripts/check-fast*"
   - "scripts/check-push*"
+  - "scripts/pushGate*"
+  - ".githooks/**"
   - "scripts/import-graph*"
   - "scripts/test-only-scope*"
   - "scripts/e2e-shard-plan*"
@@ -79,6 +81,11 @@ output through `tail`. check:push keeps the whole-branch base. Measured on
 2026-09-26 (ARCH-30): the unit step has a floor near 9s for any Sign edit because
 `PdfSignTool.test.tsx` alone takes 6s, and 3 parallel runs nearly double it, so one check per task
 beats several.
+
+**Pushing to main needs a pass (`scripts/pushGate.mjs`).** `check:push` on a clean tree records its verdict, and the
+`.githooks/pre-push` hook refuses a push to main unless the last one passed on exactly that tree. Commit first, then
+run it. `--no-verify` is only for a commit CI is already green on. Never set a limit from a guess: `test:precache-budget` refuses a
+build without PostHog's chunk ids, which read about 600 bytes low on `/open/` (2026-12-25).
 
 ## Nx-decided scope (`scripts/affected-scope.mjs`, `docs/nx-affected-ci.md`) - e2e, fonts, export guards
 
@@ -193,8 +200,10 @@ type, the keyboard's Next, tap outside, and pinch then Next (zoom kept). Screens
   override and `npm audit` do not cover it).
 - Run it by hand before a release and after a Sign mobile change. It is not in `check:push` or CI.
 - The pinch scenario drives Appium's `mobile: pinch` and passes or fails on the app (SNG-20): a pinch
-  does not dismiss the keyboard, and Next holds the zoom. It reloads the page first, because the tap
-  after "tap outside" does not focus a field (SNG-23). Toolbar and font sheet focus stay in
+  does not dismiss the keyboard, and Next holds the zoom. It starts from the tap outside, with no reload.
+  Toolbar and font sheet focus stay in
   Playwright's WebKit project (`fill-mode-phone-regressions.spec.js`).
+- Appium's tap in the strip beside the page is not a finger's: iOS often makes no click from it, so "tap
+  outside" taps blank page (PDK-231). Before calling a gate failure a Sign bug, repeat the tap by hand.
 - `astro preview` here binds to Astro's default port unless told: use
   `npm run preview -- --host ::1 --port 4173` (the gate reaches it over `[::1]`), and stop it after.

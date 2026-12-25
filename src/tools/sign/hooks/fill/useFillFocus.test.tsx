@@ -130,14 +130,17 @@ describe('useFillFocus', () => {
     ]);
   });
 
-  it('focus moving into non-fill chrome (a toolbar button) keeps the session open', () => {
+  it.each([['role', 'toolbar'], ['data-tool-status', '']])('focus moving into non-fill chrome (a button in [%s]) keeps the session open', (name, value) => {
     vi.useFakeTimers();
     const dispatch = vi.fn();
     const textOf = () => 'hi';
     mount({ enabled: true, dispatch, textOf });
     const el1 = fillInput('el:1');
+    const toolbar = document.createElement('div');
+    toolbar.setAttribute(name, value);
     const bold = document.createElement('button');
-    document.body.appendChild(bold);
+    toolbar.appendChild(bold);
+    document.body.appendChild(toolbar);
 
     act(() => { el1.focus(); });
     dispatch.mockClear();
@@ -148,6 +151,25 @@ describe('useFillFocus', () => {
 
     act(() => { bold.blur(); });
     act(() => { vi.runAllTimers(); });
+    expect(actionTypes(dispatch)).toEqual([
+      { type: 'SET_EDITING_ELEMENT_ID', payload: null },
+      { type: 'SET_ACTIVE_ELEMENT_ID', payload: null },
+    ]);
+  });
+
+  it('focus moving past the editor (Download, the page below) ends the session, so its bar closes (PDK-122)', () => {
+    vi.useFakeTimers();
+    const dispatch = vi.fn();
+    mount({ enabled: true, dispatch, textOf: () => 'hi' });
+    const el1 = fillInput('el:1');
+    const download = document.createElement('button');
+    document.body.appendChild(download);
+    act(() => { el1.focus(); });
+    dispatch.mockClear();
+
+    act(() => { download.focus(); });
+    act(() => { vi.runAllTimers(); });
+
     expect(actionTypes(dispatch)).toEqual([
       { type: 'SET_EDITING_ELEMENT_ID', payload: null },
       { type: 'SET_ACTIVE_ELEMENT_ID', payload: null },

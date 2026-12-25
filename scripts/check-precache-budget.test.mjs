@@ -3,10 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { pageHash } from './pageHash.mjs';
 import { describe, expect, it } from 'vitest';
-import { brotliSizes, KNOWN_ORPHANS, closureBytes, findBudgetFailures, findForeignIslands, checkPrecache, findMissingFiles, findMissingIslands, findOrphanedAssets, findUnhandledAssets, installPaths, installUrls, largestPageInstall, manifestIdentityProblems, distFontUrls, repoOnlyProblems, TOOL_ISLAND, readKeptStubs } from './check-precache-budget.mjs';
+import { brotliSizes, KNOWN_ORPHANS, closureBytes, findBudgetFailures, findUnstampedShared, findForeignIslands, checkPrecache, findMissingFiles, findMissingIslands, findOrphanedAssets, findUnhandledAssets, installPaths, installUrls, largestPageInstall, manifestIdentityProblems, distFontUrls, repoOnlyProblems, TOOL_ISLAND, readKeptStubs } from './check-precache-budget.mjs';
 
 const sizes = { '/a.js': 600, '/b.js': 500, '/PdfAlpha.1.js': 300, '/PdfBeta.2.js': 400, '/shell.js': 100 };
-const budgets = { shell: 1000, tool: 1000, home: 1000, other: 1000, install: 5000 };
+const budgets = { shell: 1000, tool: 1000, home: 1000, open: 1000, other: 1000, shared: {}, install: 5000 };
 
 describe('closureBytes', () => {
   it('sums the sizes of the listed files, counting a repeat once', () => {
@@ -25,6 +25,42 @@ describe('findBudgetFailures', () => {
     const f = findBudgetFailures({ shell: ['/a.js'], pages: {}, toolPages: new Set(), sizes, budgets: { ...budgets, shell: 500 } });
     expect(f[0]).toContain('shell');
     expect(f[0]).toContain('600');
+  });
+});
+
+describe('shared files have limits of their own', () => {
+  const sizes = { '/shared/site.js': 600, '/shared/ui.js': 700, '/b.js': 500 };
+  const shared = { '/shared/site.js': 700, '/shared/ui.js': 800 };
+  const run = (over) => findBudgetFailures({ shell: [], pages: { '/guide/': ['/shared/site.js', '/b.js'] }, toolPages: new Set(), sizes, budgets: { ...budgets, other: 550, shared, ...over } });
+  it('leaves a shared file out of the page that carries it', () => {
+    expect(run({})).toEqual([]);
+  });
+  it('names the shared file, not the page, when that file outgrows its limit', () => {
+    expect(run({ shared: { ...shared, '/shared/site.js': 599 } })).toEqual(['/shared/site.js: 600 brotli bytes, budget 599']);
+  });
+  it('names the page when its own bytes are over', () => {
+    const f = run({ other: 499 });
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatch(/^\/guide\/: closure without the shared files is 500 .*budget 499 \(heaviest asset \/b\.js/);
+  });
+  it('holds /open/ to its own limit, not the articles\'', () => {
+    const f = findBudgetFailures({ shell: [], pages: { '/open/': ['/shared/site.js', '/shared/ui.js', '/b.js'] }, toolPages: new Set(), sizes, budgets: { ...budgets, shared, open: 499 } });
+    expect(f[0]).toMatch(/^\/open\/: .*budget 499/);
+  });
+  it('counts ui.js on an article, which has no island to need it', () => {
+    const f = findBudgetFailures({ shell: [], pages: { '/guide/': ['/shared/site.js', '/shared/ui.js', '/b.js'] }, toolPages: new Set(), sizes, budgets: { ...budgets, shared } });
+    expect(f[0]).toMatch(/^\/guide\/: .* 1200 .*heaviest asset \/shared\/ui\.js/);
+  });
+  it('still counts shared files in a tool page', () => {
+    const f = findBudgetFailures({ shell: [], pages: { '/x/': ['/shared/site.js', '/b.js'] }, toolPages: new Set(['/x/']), sizes, budgets: { ...budgets, shared } });
+    expect(f[0]).toContain('1100');
+  });
+  it('fails when a limit names a file no page loads, so a rename cannot switch it off', () => {
+    expect(run({ shared: { ...shared, '/renamed.js': 9 } })[0]).toContain('/renamed.js');
+  });
+  it('refuses a build whose scripts carry no chunk id', () => {
+    expect(findUnstampedShared(shared, () => 'code')[0]).toContain('/shared/site.js');
+    expect(findUnstampedShared(shared, () => 'code\n//# chunkId=1-2')).toEqual([]);
   });
 });
 

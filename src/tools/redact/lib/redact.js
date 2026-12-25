@@ -50,7 +50,7 @@ import { withPage } from './withPage.ts';
  * @param {number} w
  * @param {number} h
  * @param {number} radius
- * @param {import('./exportTrace.ts').ExportTrace} [trace] told how long the blur itself took
+ * @param {import('./exportTrace.ts').ExportTrace} [trace] told how long reading the pixels and the blur itself took
  */
 function buildBoxBlur(original, x, y, w, h, radius, trace) {
   const margin = Math.ceil(3 * radius);
@@ -65,10 +65,13 @@ function buildBoxBlur(original, x, y, w, h, radius, trace) {
   const tctx = /** @type {CanvasRenderingContext2D} */ (temp.getContext('2d', { willReadFrequently: true }));
   tctx.fillStyle = '#ffffff';
   tctx.fillRect(0, 0, sw, sh);
+  // A browser that draws on the graphics card does the waiting here, for the page and for its pixels.
+  const readStarted = performance.now();
   tctx.drawImage(original, sx, sy, sw, sh, 0, 0, sw, sh);
   // Never the context's own `filter`: Safari ignores it and the words are saved sharp (PDK-203).
   const pixels = tctx.getImageData(0, 0, sw, sh);
   const started = performance.now();
+  trace?.pixelsRead(started - readStarted);
   blurPixels(pixels, radius);
   trace?.blurred(performance.now() - started);
   tctx.putImageData(pixels, 0, 0);
@@ -165,12 +168,15 @@ function buildStrokeBlur(source, stroke, strength, scale, trace) {
 async function flattenPage(pdfjsPage, pageElements, onColours, trace) {
   const size = pdfjsPage.getViewport({ scale: 1 });
   trace?.drawing({ page: pdfjsPage.pageNumber, page_w: Math.round(size.width), page_h: Math.round(size.height) });
-  return rasterizePageToJpeg(pdfjsPage, {
+  const picture = await rasterizePageToJpeg(pdfjsPage, {
     paint: (ctx, viewport, canvas) => {
       trace?.drawing({ canvas_w: canvas.width, canvas_h: canvas.height, scale: viewport.scale });
       paintBoxes(/** @type {CanvasRenderingContext2D} */ (ctx), viewport, canvas, pageElements, onColours, trace);
     },
   });
+  trace?.rendered(picture.renderMs);
+  trace?.encoded(picture.encodeMs);
+  return picture;
 }
 
 /**
@@ -329,7 +335,6 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
     const pageElements = elements.filter((el) => el.pageIndex === i);
     if (pageElements.length > 0) {
       const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours, options.trace));
-      options.trace?.encoded(picture.encodeMs);
       covered.set(i, picture);
     }
     onProgress?.((i + 1) / pageCount);
@@ -374,7 +379,6 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace, o
     for (let i = 0; i < pageCount; i++) {
       const pageElements = elements.filter((el) => el.pageIndex === i);
       const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours, trace));
-      trace?.encoded(page.encodeMs);
       await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
       onProgress?.((i + 1) / pageCount);
       trace?.page(i + 1);
