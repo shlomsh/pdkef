@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { JSDOM } from 'jsdom';
-import { hasLastUpdatedDate, localizedPageProblems, sitemapIsNoindexed, sitemapLocations, sitemapUrlsMissingLastmod, markdownLinkProblem, pagesMissingMarkdownTwin } from './localizedSeoChecks.mjs';
+import { hasLastUpdatedDate, inlinedToolDescription, localizedPageProblems, sitemapIsNoindexed, sitemapLocations, sitemapUrlsMissingLastmod, markdownLinkProblem, pagesMissingMarkdownTwin } from './localizedSeoChecks.mjs';
 import { ratedPageProblems, ratedPageTest } from './ratedPages.mjs';
 import { TOOL_PAGES } from '../src/lib/app/toolIds.ts';
 
@@ -23,6 +23,11 @@ function getHtmlFiles(dir, fileList = []) {
 
 const htmlFiles = getHtmlFiles(distDir);
 let hasError = false;
+const toolList = JSON.parse(fs.readFileSync(path.join(distDir, 'webmcp-tools.json'), 'utf8'));
+if (toolList.length === 0 || !toolList.every((tool) => tool.slug && tool.name && tool.description && tool.url)) {
+  console.error('[ERROR] webmcp-tools.json: every tool needs a slug, name, description and url, and the list is never empty');
+  hasError = true;
+}
 const pagesByCanonical = new Map();
 const alternateLinks = [];
 // LOC-02: the localized-page guards (language purity, sitemap membership) need every page's canonical and noindex state first, so they
@@ -65,6 +70,9 @@ for (const file of htmlFiles) {
   if (document.querySelector('meta[name="format-detection"]')?.getAttribute('content') !== 'telephone=no') {
     error('Missing <meta name="format-detection" content="telephone=no">');
   }
+
+  const inlined = inlinedToolDescription(document, toolList);
+  if (inlined) error(`A script carries the tool list ("${inlined}"); it belongs only in /webmcp-tools.json`);
 
   // 1. Exactly one <h1>
   const h1s = document.querySelectorAll('h1');

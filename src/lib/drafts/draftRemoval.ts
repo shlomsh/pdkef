@@ -14,7 +14,7 @@ import { hasIndexedDB, reportStoreError, withStore } from './draftIdb.ts';
 import { announceRemoved } from './draftRemovalWatch.ts';
 import { forgetIndexEntry } from './draftRecentIndex.ts';
 import { deleteEntry } from './draftWork.ts';
-import { ensureMigrated } from './draftMigration.ts';
+import { clearOldDrafts } from './oldDrafts.ts';
 import { clearAllHandoffPending } from '../handoff/handoffPending.ts';
 
 // A hand-off holds a copy of a file's bytes and stays on disk until that tool next opens,
@@ -27,7 +27,7 @@ const handoffs = () => IDBKeyRange.bound('handoff:', 'handoff:\uffff');
 export async function removeRecentEntry(id: string): Promise<boolean> {
   if (hasIndexedDB()) {
     try {
-      await ensureMigrated();
+      await clearOldDrafts();
       await withStore('readwrite', (store) => { deleteEntry(store, id); store.delete(handoffs()); });
     } catch (e) {
       reportStoreError('drafts', e, 'remove_recent_entry', 'RecentFileRemove', { op: 'remove', bytes: 'unknown' });

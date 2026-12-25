@@ -3,7 +3,6 @@ import { getImage } from 'astro:assets';
 import OrganizationSchema from '../components/OrganizationSchema.astro';
 import AppUpdateLine from '../components/AppUpdateLine.astro';
 import ogImageSrc from '../assets/og-image.jpg';
-import { listedTools } from '../data/tools.js';
 import { markdownRoute } from '../site-lib/acceptNegotiation.js';
 
 interface Props {
@@ -20,14 +19,6 @@ interface Props {
 }
 
 const { title, description, noindex = false, lang = 'en', dir = 'ltr', canonical, alternates = [], socialImageAlt = 'PDkef - free PDF tools that run entirely in your browser.', pageView = true } = Astro.props;
-const webMcpEntries = JSON.stringify(
-  listedTools.map((t) => ({
-    slug: t.slug,
-    name: t.toolName,
-    description: t.gridDescription,
-    url: t.href,
-  })),
-).replace(/</g, '\\u003c');
 const canonicalURL = canonical ? new URL(canonical, Astro.site) : new URL(Astro.url.pathname, Astro.site);
 // The page's Markdown copy, at the address middleware.ts fetches it from. Pages kept out of search
 // have none to offer; verify-seo.js checks that every link has a built file behind it.
@@ -101,7 +92,6 @@ const ogImageURL = new URL(ogImage.src, Astro.site);
   <body>
     <slot />
     <AppUpdateLine lang={lang} />
-    <script type="application/json" id="pdkef-webmcp-tools" set:html={webMcpEntries} />
     <script>
       // WebMCP (document.modelContext): list the tools and open one for the
       // person. Discovery and navigation only, never file bytes.

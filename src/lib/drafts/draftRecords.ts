@@ -81,16 +81,6 @@ export type DraftSaveRecord = {
   fileCount?: number;
 } & Record<string, unknown>;
 
-/** A pre-MEM-01 record, keyed literally by tool name. */
-export type LegacyRecord = Partial<ToolWork> & {
-  fileName?: string;
-  fileType?: string;
-  fileBytes?: ArrayBuffer;
-  files?: DraftFile[];
-  savedAt: number;
-  [field: string]: unknown;
-};
-
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
 
@@ -109,11 +99,6 @@ export function hasFileBytes(entry: StoredEntry): boolean {
 /** The read edge for hand-off records, same contract as parseStoredEntry. */
 export function parseHandoff(raw: unknown): HandoffRecord | null {
   return isObject(raw) ? (raw as HandoffRecord) : null;
-}
-
-/** The read edge for legacy per-tool records, same contract as parseStoredEntry. */
-export function parseLegacyRecord(raw: unknown): LegacyRecord | null {
-  return isObject(raw) ? (raw as unknown as LegacyRecord) : null;
 }
 
 /**

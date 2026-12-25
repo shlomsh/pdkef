@@ -193,6 +193,15 @@ export function markdownLinkProblem({ pagePath, href, isNoindex }, twinExists) {
 }
 
 /**
+ * PDK-44: the WebMCP tool list is one shared file. A script or data block that also carries it makes a changed
+ * description a new copy of every page. Returns the first tool description found in one, or null.
+ */
+export function inlinedToolDescription(document, toolList) {
+  const blocks = Array.from(document.querySelectorAll('script:not([type="application/ld+json"])'), (s) => s.textContent);
+  return toolList.map((tool) => tool.description).find((text) => blocks.some((block) => block.includes(text))) ?? null;
+}
+
+/**
  * The URL paths ('/', '/he/sign/') whose built page has no sibling Markdown
  * twin. `pagePaths` come from dist/**\/index.html; `twinExists` takes a dist
  * path ('index.md', 'he/sign.md'). A twin is what middleware.ts's
