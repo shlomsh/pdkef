@@ -152,12 +152,12 @@ export default function useRedactEditing({ state, dispatch, setAnnouncement, fil
     rememberBlurStrength(strength);
   };
 
-  // With Delete on already, its button turns it off, as ever.
+  // With Delete on already, its button turns it off, as ever. Straight after a drawing it is the next tool, not the new box's bin (PDK-188).
   const removeSelected = selectedEl && state.tool.activeStyle !== 'delete' ? () => deleteElement(selectedEl.id) : undefined;
   useDeleteKeys(removeSelected);
 
   return {
-    removeSelected, commands, deleteTool, handlePointerDown, commitDrawn, addStroke, drawingPreviewRef, deleteElement, updateElement,
+    removeSelected: state.selection.byDrawing ? undefined : removeSelected, commands, deleteTool, handlePointerDown, commitDrawn, addStroke, drawingPreviewRef, deleteElement, updateElement,
     duplicateElement, repeatOnEveryPage, removeLinked, clearPage, keepOnlyThis, unlinkFromGroup, clearPageOptions,
     undoLast, redoLast, runUndoChip, clearUndoChip, pickColor, pickBrushColor, matchPage, changeBlurStrength,
   };

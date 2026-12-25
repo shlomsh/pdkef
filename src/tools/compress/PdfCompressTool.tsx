@@ -26,7 +26,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
     actions: { warmBuild, handleLevelChange, handleFlattenChange, handleTargetKBChange, retry },
     file, level, targetKB, flatten, rejectedFiles, needsUnlockBytes, announcement, analysis,
     runCount, retryTap, fresh, passthrough, unchanged, dimensions, rasterBytes, compressedSize,
-    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, output, view, finishShown, handoffs, detail, note, arrow, sizes, failureLine,
+    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, output, view, finishShown, handoffs, detail, note, arrow, sizes, failureLine, tooLarge,
   } = useCompressTool(props);
 
   // A set keeps its strip and its before/after line; one file states its result on Download alone.
@@ -105,6 +105,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
             compareCaption={compareCaption(kind, analysis, t)}
             view={view}
             failureLine={failureLine}
+            tooLarge={tooLarge}
           />
           </div>
           <div class={styles.controls} data-controls>

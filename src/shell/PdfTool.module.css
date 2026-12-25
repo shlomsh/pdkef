@@ -194,6 +194,11 @@
   font-size: var(--type-ui);
 }
 
+/* A live region that is on the page before its line; while empty it takes no room, nor a gap, in the layout. */
+.live-line:empty {
+  position: absolute;
+}
+
 .hint-message.danger {
   color: var(--color-danger);
 }

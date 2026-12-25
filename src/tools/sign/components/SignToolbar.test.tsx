@@ -440,14 +440,13 @@ describe('SignToolbar Component', () => {
     // special case. Its menu opens downward while the tooltip opens upward, so
     // the two never contend and neither has to yield.
     //
-    // Driven through the once-per-session auto-show rather than a hover, which
-    // would need fake timers for the 1s delay: picking a tool from More calls
-    // noteArmed('more'), so this exercises the real path a first-time user
-    // takes and asserts the bubble that appears is the shared one.
+    // Driven through keyboard focus rather than a hover, which would need fake
+    // timers for the 1s delay.
     it('gives More the armed tool tooltip every plain tool button gets', async () => {
       renderToolbar(() => {});
 
       await pickFromMore('Ellipse');
+      await act(async () => { findButton('Ellipse').focus(); });
 
       const bubble = query(document, '[data-arm-hint]');
       expect(bubble).not.toBeNull();
@@ -672,6 +671,7 @@ describe('SignToolbar Component', () => {
       await act(async () => {
         item.click();
       });
+      await act(async () => { findButton('Sign').focus(); });
 
       const bubble = document.querySelector('[data-arm-hint]');
       expect(bubble).not.toBeNull();

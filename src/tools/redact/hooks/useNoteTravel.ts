@@ -6,6 +6,8 @@ import type { PlacesNoteState } from './usePlaces.ts';
 
 /** Between the words and the note under them. */
 const GAP = 12;
+/** The same over the docked note, clear of a selected box's handles, which on touch stand outside it (PDK-188). */
+const DOCKED_GAP = 28;
 /** Kept free over the words. */
 const ABOVE = 16;
 const EDGE = 16;
@@ -118,7 +120,7 @@ function travelUnder(el: HTMLElement, page: HTMLElement, before: Pick<DOMRect, '
 function bringWords(el: HTMLElement, page: HTMLElement, lastBottom: number | null, anchor: Anchor): () => void {
   const words = wordsAt(page, anchor);
   const rest = restTop(lastBottom ?? words.bottom, {
-    top: roomTop(), bottom: el.getBoundingClientRect().top - GAP, noteHeight: 0, placeHeight: words.bottom - words.top,
+    top: roomTop(), bottom: el.getBoundingClientRect().top - DOCKED_GAP, noteHeight: 0, placeHeight: words.bottom - words.top,
   });
   const scroller = scrollerOf(page);
   const distance = within(scroller, words.bottom - rest);
@@ -164,7 +166,7 @@ export default function useNoteTravel(note: PlacesNoteState, getPageWrapper: (pa
     const el = ref.current;
     const page = getPageWrapper(anchor.pageIndex);
     if (!el || !page || currentScale() > 1.01) return;
-    if (!underBar(wordsAt(page, anchor), el.getBoundingClientRect().top, window.innerHeight)) return;
+    if (!underBar(wordsAt(page, anchor), el.getBoundingClientRect().top - DOCKED_GAP, window.innerHeight)) return;
     stopMoving.current();
     stopMoving.current = bringWords(el, page, null, anchor);
   };

@@ -82,7 +82,7 @@ export default function BrushControls({
   );
 
   return (
-    <div className={`${styles.row}${hung ? ` ${styles.hung}` : ''}${faded ? ` ${styles.faded}` : ''}`} role="group" aria-label={tool === 'blur' ? t.shapeBlur : t.shapeWhiteout} data-brush-controls>
+    <div className={`${styles.row}${hung ? ` ${styles.hung}` : ''}${faded ? ` ${styles.faded}` : ''}`} role="group" aria-label={tool === 'blur' ? t.shapeBlur : t.shapeWhiteout} data-brush-controls data-shell-hung={hung || undefined}>
       <div className={styles.segmented} role="radiogroup" aria-label={t.shapeGroup}>
         {modeButton('box', t.modeBox)}
         {modeButton('brush', t.modeBrush)}

@@ -16,6 +16,8 @@ import { useCompressMachine } from '../state/useCompressMachine.ts';
 import { createCompressCallbacks, superseded, type CompressCallbacks, type CompressMeta, buildJob } from '../lib/compressCallbacks.ts';
 import { useFileIntake, type PdfAnalysis } from './useFileIntake.ts';
 import { useRunActions } from './useRunActions.ts';
+import { photoTooLargeToDraw } from '../lib/compressImage.js';
+import { photoTooLargeText } from '../lib/resultView.ts';
 import { buildKey } from '../lib/buildKey.ts';
 import { arrowFor, finishDetail, hasFinish, resultViewFor, runStatus, stripNote, stripSizes } from '../lib/islandView.ts';
 import { useCompressFinish } from './useCompressFinish.ts';
@@ -156,6 +158,9 @@ export function useCompressTool({
   const failureLine = prepared.error && prepared.error === offlineError ? offlineLine
     : isOutOfMemory(prepared.error) ? outOfMemoryLine(outOfMemory, file?.size ?? 0) : null;
 
+  const undrawn = photoTooLargeToDraw(prepared.error);
+  const tooLarge = undrawn && photoTooLargeText(undrawn, t);
+
   const { warmBuild, handleLevelChange, handleFlattenChange, handleTargetKBChange, retry } = useRunActions({
     analyticsTool, machine, compare, flow, prepared, fresh, passthrough, retryTap,
     level, targetKB, flatten, setLevel, setTargetKB, setFlatten,
@@ -184,6 +189,6 @@ export function useCompressTool({
     actions: { warmBuild, handleLevelChange, handleFlattenChange, handleTargetKBChange, retry },
     file, level, targetKB, flatten, rejectedFiles, announcement, needsUnlockBytes, analysis,
     runnable, runCount, retryTap, fresh, meta, passthrough, unchanged, dimensions, rasterBytes, compressedSize,
-    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, output, view, finishShown, handoffs, detail, note, arrow, sizes, failureLine,
+    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, output, view, finishShown, handoffs, detail, note, arrow, sizes, failureLine, tooLarge,
   };
 }

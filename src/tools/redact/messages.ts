@@ -408,7 +408,7 @@ export const englishRedactMessages: RedactMessages = {
   find: 'Find',
   findTitle: 'Find text to redact',
   peek: 'Peek',
-  peekTitle: 'Hold to see what is under the boxes',
+  peekTitle: 'See the page as it was. Press again to go back, or hold',
   sameSpotLabel: 'Same spot on all pages',
   sameSpotTitle: 'Put this box in the same spot on all pages, kept in sync',
   places: {

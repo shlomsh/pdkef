@@ -13,6 +13,7 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed } from '#lib/telemetry/failed.ts';
 import { englishSignMessages } from '../messages';
 import type { SignMessages } from '#editor/registry/messages.ts';
+import SignatureUploadDropzone from './SignatureUploadDropzone.tsx';
 import styles from './SignatureDialog.module.css';
 import dialogStyles from '#shell/Dialog.module.css';
 
@@ -25,16 +26,18 @@ class SignPictureUndecodable extends DocumentError {
 
 type PickedPicture = { bytes: number; mime: string };
 
-/** Hands `loaded` the picked picture as a data URL, noting its size and type for a later report. */
-async function readSignaturePicture(file: File, pickedRef: { current: PickedPicture }, loaded: (dataUrl: string) => void) {
+/** Hands `loaded` the picked picture as a data URL, noting its size and type for a later report; `giveUp` when it cannot be read. */
+async function readSignaturePicture(file: File, pickedRef: { current: PickedPicture }, loaded: (dataUrl: string) => void, giveUp: () => void) {
   // Also the ticket: a slow read never replaces a newer pick.
   const mine = { bytes: file.size, mime: file.type.split('/')[1] };
   pickedRef.current = mine;
+  if (!file.type.startsWith('image/')) return giveUp();
   let bytes: ArrayBuffer;
   try {
     bytes = await readPickedFile(file, 'Sign');
   } catch {
-    // expected: readPickedFile reported it; the dialog has no line for it, the drop zone stays
+    // expected: readPickedFile reported it; the dialog says so under the drop zone
+    if (pickedRef.current === mine) giveUp();
     return;
   }
   const reader = new FileReader();
@@ -100,7 +103,8 @@ export default function SignatureDialog({
 
   // Upload signature state
   const pickedRef = useRef<PickedPicture>({ bytes: 0, mime: 'none' });
-  const [uploadImage, setUploadImage] = useState<string | null>(null);
+  const [upload, setUpload] = useState<{ image: string } | 'failed' | null>(null);
+  const uploadImage = upload && upload !== 'failed' ? upload.image : null;
   const [processedUploadImage, setProcessedUploadImage] = useState<string | null>(null);
   const [uploadAspectRatio, setUploadAspectRatio] = useState(1);
   const [removeBg, setRemoveBg] = useState(true);
@@ -273,6 +277,8 @@ export default function SignatureDialog({
     signaturePadRef.current.maxWidth = penThickness;
   }, [penColor, penThickness]);
 
+  const giveUpUpload = () => setUpload('failed');
+
   // Process uploaded image (trim whitespace and remove background if enabled)
   useEffect(() => {
     if (!uploadImage) {
@@ -293,32 +299,16 @@ export default function SignatureDialog({
       const { dataUrl, aspectRatio } = trimCanvas(canvas);
       setProcessedUploadImage(dataUrl);
       setUploadAspectRatio(aspectRatio);
-    }, () => setUploadImage(null));
+    }, giveUpUpload);
   }, [uploadImage, removeBg]);
 
-  // Handle image upload input & drag/drop
-  const handleUploadFile = async (file: File | null | undefined) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    await readSignaturePicture(file, pickedRef, setUploadImage);
-  };
-
-  const handleUploadChange = (e: Event) => {
-    const files = (e.target as HTMLInputElement).files;
-    if (files && files.length > 0) {
-      void handleUploadFile(files[0]); // reason: it catches its own read failure
-    }
-  };
-
-  const handleUploadDrop = (e: DragEvent) => {
-    e.preventDefault();
-    const files = e.dataTransfer?.files;
-    if (files && files.length > 0) {
-      void handleUploadFile(files[0]); // reason: it catches its own read failure
-    }
+  const handleUploadFile = async (file: File) => {
+    setUpload(null);
+    await readSignaturePicture(file, pickedRef, (image) => setUpload({ image }), giveUpUpload);
   };
 
   const clearUpload = () => {
-    setUploadImage(null);
+    setUpload(null);
     setProcessedUploadImage(null);
   };
 
@@ -536,22 +526,7 @@ export default function SignatureDialog({
         {signatureMode === 'upload' && (
           <div className={styles['upload-container']}>
             {!uploadImage ? (
-              <label className={styles['upload-dropzone']} data-editor-upload-dropzone onDragOver={(e) => e.preventDefault()} onDrop={handleUploadDrop}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="17 8 12 3 7 8" />
-                  <line x1="12" y1="3" x2="12" y2="15" />
-                </svg>
-                <p>{t.uploadDropHint}</p>
-                <span>{t.uploadFormatsHint}</span>
-                <span>{t.uploadSizeHint}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className={styles['upload-file-input']}
-                  onChange={handleUploadChange}
-                />
-              </label>
+              <SignatureUploadDropzone t={t} failed={upload === 'failed'} onFile={(file) => void handleUploadFile(file) /* reason: it catches its own read failure */} />
             ) : (
               <div className={styles['upload-result']}>
                 <div className={styles['upload-preview']}>

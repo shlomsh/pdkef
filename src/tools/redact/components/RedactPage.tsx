@@ -14,6 +14,7 @@ import workspaceStyles from '#editor-ui/Workspace.module.css';
 import styles from '../PdfRedactTool.module.css';
 import RedactPageBoxes from './RedactPageBoxes.tsx';
 import DeletableObjectOverlay from './DeletableObjectOverlay.tsx';
+import DeletedPlaces from './DeletedPlaces.tsx';
 import DeleteLift from './DeleteLift.tsx';
 import DeleteMarquee from './DeleteMarquee.tsx';
 import PagePaper from './PagePaper.tsx';
@@ -88,11 +89,12 @@ export default function RedactPage({ index: i, state, dispatch, pages, drawing, 
           )}
         </PagePaper>
 
+        {/* RED-13: an object queued for deletion has no mark at rest. The page
+            is drawn without it (useDeletePreviews), so what you see is what you
+            save, and the toolbar's Undo brings it back. */}
+        <DeletedPlaces elements={elements} pageIndex={i} peekAll={peekAll} />
         <RedactPageBoxes index={i} state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} pageSizesPt={pageSizesPt} />
 
-        {/* RED-13: an object queued for deletion has no mark of its own. The
-            page is drawn without it (useDeletePreviews), so what you see is
-            what you save, and the toolbar's Undo brings it back. */}
         {deleteTool.lifts.filter((lift) => lift.pageIndex === i).map((lift) => (
           <DeleteLift key={lift.id} lift={lift} onDone={deleteTool.finishLift} />
         ))}

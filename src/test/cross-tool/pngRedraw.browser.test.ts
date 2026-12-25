@@ -35,6 +35,11 @@ describe('a PNG pdf-lib cannot decode, in a real browser', () => {
     const pdf = new File([await bytesOf(numTwoUrl)], 'num-2.pdf', { type: 'application/pdf' });
     await expect(pages(mergePdfs([pdf, fileOf(cut, 'photo-truncated.png')]))).resolves.toHaveLength(2);
 
+    // PDK-253: a PNG saved as ".jpg" is a picture the browser shows and pdf-lib's JPEG reader refuses
+    const renamed = await PDFDocument.create();
+    await expect(addImagePage(renamed, good, 'image/jpeg', 'renamed.jpg').then((page) => page.getSize())).resolves.toEqual({ width: 40, height: 80 });
+    await expect(addImagePage(renamed, unreadableBytes(), 'image/jpeg', 'cut.jpg')).rejects.toMatchObject({ name: 'UnreadableImageError' });
+
     // the browser cannot decode this one either
     const unreadableDoc = await PDFDocument.create();
     await expect(addImagePage(unreadableDoc, unreadableBytes(), 'image/png', 'cut.png')).rejects.toMatchObject({
@@ -49,13 +54,14 @@ describe('a PNG pdf-lib cannot decode, in a real browser', () => {
       [fileOf(good, 'a.png'), fileOf(unreadableBytes(), 'photo-truncated.png'), fileOf(good, 'c.png')],
       (p) => progress.push(p),
       undefined,
-      { onSkip: (name: string) => skipped.push(name) },
+      { onSkip: (file: File) => skipped.push(file.name) },
     );
     expect((await PDFDocument.load(await blob.arrayBuffer())).getPageCount()).toBe(2);
     expect(skipped).toEqual(['photo-truncated.png']);
     expect(progress.at(-1)).toBe(1);
 
-    await expect(imagesToPdf([fileOf(unreadableBytes(), 'photo-truncated.png')])).rejects.toMatchObject({
+    // With no onSkip nobody would say a page is missing (Scan), so the build fails instead (PDK-253).
+    await expect(imagesToPdf([fileOf(good, 'a.png'), fileOf(unreadableBytes(), 'photo-truncated.png')])).rejects.toMatchObject({
       name: 'UnreadableImageError',
       fileName: 'photo-truncated.png',
     });

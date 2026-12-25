@@ -524,6 +524,16 @@ describe('useRedactEditor over the real reducer', () => {
       expect(toolbarShown()).toBe(false);
     });
 
+    it('straight after a drawing the toolbar Delete is the next tool: the new box is selected but stays (PDK-188)', () => {
+      m = mountRedactEditor({ render: true });
+      arm('blackout');
+      draw('blackout');
+      expect(m.state().selection.selectedBoxId).toBe(only().id);
+      click(toolButton('Delete'));
+      expect(elements()).toHaveLength(1);
+      expect(m.state().tool.activeStyle).toBe('delete');
+    });
+
     it('the toolbar Delete removes the selected box, and with none selected turns the tool on', () => {
       m = mountRedactEditor({ render: true, elements: [box('a'), box('b', { top: 60 })] });
       m.dispatch({ type: 'BOX_SELECTED', id: 'a' });

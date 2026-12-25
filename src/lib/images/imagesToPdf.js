@@ -12,13 +12,13 @@ export { UnreadableImageError, UnsupportedImageError };
 // sized to match its image's pixel dimensions exactly (1 image pixel = 1 PDF
 // point), so the image fills the page edge-to-edge with no distortion or
 // letterboxing. Runs entirely in-memory in the browser - no network I/O.
-// A picture nothing can decode is left out and named to `onSkip`; the PDF builds from the rest
-// (and when there is no rest, the UnreadableImageError travels).
+// With an `onSkip`, a picture nothing can decode is left out and handed to it; the PDF builds from the rest.
+// When there is no rest, or no `onSkip` to say so, the UnreadableImageError travels: no page goes missing unsaid.
 /**
  * @param {File[]} files
  * @param {((fraction: number) => void) | undefined} [onProgress]
  * @param {AbortSignal} [signal]
- * @param {{ pageSize?: string, pointsPerPixel?: number, onSkip?: (name: string) => void, tool?: string }} [options] `tool` starts a read error's name.
+ * @param {{ pageSize?: string, pointsPerPixel?: number, onSkip?: (file: File) => void, tool?: string }} [options] `tool` starts a read error's name.
  * @returns {Promise<Blob>}
  */
 export async function imagesToPdf(files, onProgress, signal, { pageSize = 'fit', pointsPerPixel = 1, onSkip, tool = 'ImageToPdf' } = {}) {
@@ -34,9 +34,9 @@ export async function imagesToPdf(files, onProgress, signal, { pageSize = 'fit',
     try {
       await addImagePage(pdf, bytes, mimeTypeOf(file), file.name, { pageSize, pointsPerPixel });
     } catch (err) {
-      if (!(err instanceof UnreadableImageError)) throw err;
+      if (!(err instanceof UnreadableImageError) || !onSkip) throw err;
       unreadable = err;
-      onSkip?.(file.name); // expected: the person's file, neither decoder can read it
+      onSkip(file); // expected: the person's file, neither decoder can read it
     }
     onProgress?.((i + 1) / files.length);
   }

@@ -11,12 +11,21 @@ import type { SignStatus } from '../state/signState.ts';
 
 /** PdfWorkspace's props, grouped by concern (ARCH-57): the document, the refs it measures, full
  * screen, history, the export actions, the hand-off row and the signature placement. */
+/** What the file session says about opening a file. */
+export interface OpeningLines {
+  /** MEM-44 offline, PDK-177 the reader did not load: the file is fine, so the card shows this one line and nothing about the file. */
+  failureLine: string | null;
+  /** PDK-253: on the card, where the document is that the file replaced. */
+  keptLine: string | null;
+  /** PDK-253: over the open document, that the file picked to replace it did not open. */
+  stillOpenLine: string | null;
+}
+
 export interface PdfWorkspaceProps {
   status: SignStatus;
   /** Overrides the default error copy below with a specific, nameable reason. */
   errorDetail?: string | null;
-  /** MEM-44 offline, PDK-177 the reader did not load: the file is fine, so the card shows this one line and nothing about the file. */
-  loadFailureLine?: string | null;
+  opening?: OpeningLines;
   /** Next/Previous across detected fields (MOBI-06); PdfSignTool.tsx builds the
    * real one so its own Tab shortcut and this toolbar's control share one
    * hasNext/hasPrevious and one goToNext/goToPrevious. */

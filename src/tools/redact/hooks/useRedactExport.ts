@@ -22,7 +22,7 @@ import { createExportProgress, type ExportProgress } from '../lib/exportProgress
 import { createCheckGate, type CheckGate, type ExportResult, type HeldDecision } from '../lib/checkGate.ts';
 import { cameOutWrong } from '../lib/checkHold.ts';
 import { cleanedKind } from '../lib/cleanDetails.ts';
-import { finishCleanedText, finishStatusText, finishUnreadText } from '../lib/finishState.ts';
+import { finishCleanedText, finishStatusText, notFullyCheckedText } from '../lib/finishState.ts';
 import type { SavedPlace } from '../lib/check/types.ts';
 import { copyOf, type HeldAction, type SavedExport, type SaveStep } from '../lib/saveStep.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
@@ -116,9 +116,9 @@ async function checkBeforeLeaving({ made, checkable, trace, gate, progress, isCu
     if (checkable) reportCheckResult('redact', verdict, { tookMs });
     return made;
   }
-  if ('unread' in verdict) {
-    reportCheckResult('redact', 'partial', { tookMs });
-    return { ...made, unread: verdict.unread };
+  if ('unread' in verdict || 'unchecked' in verdict) {
+    reportCheckResult('redact', 'unread' in verdict ? 'partial' : 'unchecked', { tookMs });
+    return { ...made, ...verdict };
   }
   if (verdict.clean && remake) return remake(verdict.clean);
   reportCheckResult('redact', 'held', { reasons: verdict.found, tookMs });
@@ -169,7 +169,7 @@ function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: Sa
     dispatch({ type: 'EXPORT_DELIVERED', announcement: t.readyHandoff });
     return;
   }
-  const said = (...lines: (string | null)[]) => [...lines, finishUnreadText({ phase: 'saved', unread: saved.unread }, t)].filter(Boolean).join(' ');
+  const said = (...lines: (string | null)[]) => [...lines, notFullyCheckedText(saved, t)].filter(Boolean).join(' ');
   if (exportAction === 'share' && prepare(saved.blob, saved.name)) {
     dispatch({ type: 'EXPORT_DELIVERED', announcement: said(words.readyShare) });
   } else {
@@ -225,13 +225,14 @@ const withoutDetails = (details: readonly SavedPlace[], overrides: ExportOverrid
 });
 
 /**
- * A copy just made for the next tool stops here when the check could not read all of it, so the person can read what. The
+ * A copy just made for the next tool stops here when the check could not run or read all of it, so the person can read why. The
  * same press again hands on the copy that was kept. False when there is nothing to read.
  */
-function waitsToBeRead(tool: RedactHandoffTarget, { name, unread }: SavedExport, t: RedactMessages, dispatch: (action: RedactAction) => void) {
-  if (!unread) return false;
-  const said = { phase: 'saved', waitsFor: tool, unread, fileName: name, progress: 1, pageCount: 0, boxCount: 0, deletionCount: 0, fileSize: null } as const;
-  dispatch({ type: 'HANDOFF_WAITS', tool, announcement: `${finishStatusText(said, t)} ${finishUnreadText(said, t)}` });
+function waitsToBeRead(tool: RedactHandoffTarget, copy: SavedExport, t: RedactMessages, dispatch: (action: RedactAction) => void) {
+  const why = notFullyCheckedText(copy, t);
+  if (!why) return false;
+  const said = { phase: 'saved', waitsFor: tool, fileName: copy.name, progress: 1, pageCount: 0, boxCount: 0, deletionCount: 0, fileSize: null } as const;
+  dispatch({ type: 'HANDOFF_WAITS', tool, announcement: `${finishStatusText(said, t)} ${why}` });
   return true;
 }
 

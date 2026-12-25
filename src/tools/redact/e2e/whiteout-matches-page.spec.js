@@ -208,15 +208,20 @@ test.describe('Whiteout matches the page (RED-51)', () => {
   test('matches the page and follows it', async ({ page }) => {
     await openRedactTool(page, await makeMatchPdfBuffer(), { whiteoutColor: '#123456' });
     const whiteout = await drawRedaction(page, 'Whiteout', BOX_START, BOX_END);
+    // PDK-188: drawn is selected. Only a real mouse shows it: the click after the release lands on the page and lets a selection go.
+    await expect(whiteout).toHaveAttribute('data-selected', 'true');
     await page.keyboard.press('Escape');
     await expect(whiteout.locator('[data-editor-actions]')).toHaveCount(0);
 
     // On the cream: the fill is the page pixel just left of the box, and the
-    // host carries no border or outline at rest.
+    // host carries no border. At rest it has no mark, under the mouse a thin line (PDK-188).
     const besideCream = await pixelBesideBox(page, whiteout);
     expectClose(besideCream, CREAM, 2, 'page pixel beside the box on cream');
     await expectFillCloseTo(whiteout, besideCream, 2, 'fill matches the cream page pixel');
     await expect(whiteout).toHaveCSS('border-top-width', '0px');
+    await whiteout.hover();
+    await expect(whiteout).toHaveCSS('outline-style', 'solid');
+    await page.mouse.move(2, 2);
     await expect(whiteout).toHaveCSS('outline-style', 'none');
     const fillOnCream = await surfaceFill(whiteout);
     const topBefore = await topWithinPage(page, whiteout);
@@ -326,7 +331,7 @@ test.describe('Whiteout matches the page (RED-51)', () => {
     const saved = await PDFDocument.load(fs.readFileSync(savedPath));
     const jpegBase64 = Buffer.from(extractFlattenedJpegBytes(saved.getPage(0))).toString('base64');
 
-    const [centre, insideLeft, insideTop, reference] = await page.evaluate(async ({ base64, points }) => {
+    const [centre, insideLeft, insideTop, outsideLeft, outsideTop, reference] = await page.evaluate(async ({ base64, points }) => {
       const image = await new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => resolve(img);
@@ -348,6 +353,9 @@ test.describe('Whiteout matches the page (RED-51)', () => {
         { x: left + width / 2, y: top + height / 2 },
         { x: left + insetX, y: top + height / 2 },
         { x: left + width / 2, y: top + insetY },
+        // PDK-188: where the outline is on screen.
+        { x: left - 0.5 / overlayBox.width, y: top + height / 2 },
+        { x: left + width / 2, y: top - 0.5 / overlayBox.height },
         // The page 2% of its width outside the box's left edge.
         { x: left - 0.02, y: top + height / 2 },
       ],
@@ -357,6 +365,8 @@ test.describe('Whiteout matches the page (RED-51)', () => {
     expectClose(centre, reference, 6, 'patch centre vs page');
     expectClose(insideLeft, reference, 6, 'patch 2px inside its left edge vs page (no stroke)');
     expectClose(insideTop, reference, 6, 'patch 2px inside its top edge vs page (no stroke)');
+    expectClose(outsideLeft, reference, 6, 'just outside the left edge vs page (no line in the file)');
+    expectClose(outsideTop, reference, 6, 'just outside the top edge vs page (no line in the file)');
   });
 
   test('Peek outlines a deselected patch', async ({ page }) => {
@@ -364,15 +374,17 @@ test.describe('Whiteout matches the page (RED-51)', () => {
     const whiteout = await drawRedaction(page, 'Whiteout', BOX_START, BOX_END);
     await page.keyboard.press('Escape');
     await expect(whiteout.locator('[data-editor-actions]')).toHaveCount(0);
+    await page.mouse.move(2, 2);
     await expect(whiteout).toHaveCSS('outline-style', 'none');
 
     const peek = page.locator('[data-redact-peek]');
     await peek.scrollIntoViewIfNeeded();
-    const peekBox = await getBox(peek, 'Peek button');
-    await page.mouse.move(peekBox.x + peekBox.width / 2, peekBox.y + peekBox.height / 2);
-    await page.mouse.down();
-    await expect(whiteout).toHaveCSS('outline-style', 'dashed');
-    await page.mouse.up();
-    await expect(whiteout).toHaveCSS('outline-style', 'none');
+    // A quick press switches it, a second one switches it back.
+    await peek.click();
+    await page.mouse.move(2, 2);
+    await expect(whiteout.locator('[class*="peek-dots"]')).toBeVisible();
+    await peek.click();
+    await page.mouse.move(2, 2);
+    await expect(whiteout.locator('[class*="peek-dots"]')).toBeHidden();
   });
 });

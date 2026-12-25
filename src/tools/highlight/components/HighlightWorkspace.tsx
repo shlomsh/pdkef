@@ -1,6 +1,7 @@
 import type { ComponentChildren, ComponentProps } from 'preact';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import StillOpenNote from '#editor-ui/StillOpenNote.tsx';
 import FeedbackButton from '#editor-ui/FeedbackButton.tsx';
 import ReadingCapsule from './capsule/ReadingCapsule.tsx';
 import UndoRedoButtons from '#editor-ui/UndoRedoButtons.tsx';
@@ -58,6 +59,8 @@ function emitter<A extends unknown[]>() {
 
 interface HighlightWorkspaceProps {
   pdfDocument: PDFDocumentProxy;
+  /** Why the file picked to replace this one did not open. */
+  stillOpenLine?: string | null;
   numPages: number;
   fileName: string;
   zoom: WorkspaceZoom;
@@ -93,7 +96,7 @@ interface HighlightWorkspaceProps {
 }
 
 /** The page column: the card at its own width, or in full screen a board the reader pans and zooms. */
-export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, downloadFailed, downloadFailure, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, fullscreenSeen = false, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
+export default function HighlightWorkspace({ pdfDocument, stillOpenLine = null, numPages, fileName, zoom, marks, undo, redo, comments, dispatch, setAnnouncement, onDownload, downloadFailed, downloadFailure, doneName, onCloseDone, drive, shareProps, workspaceRef, columnRef, fullscreen, pseudoFullscreen, fullscreenSeen = false, onToggleFullscreen, offer }: HighlightWorkspaceProps) {
   const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
   const { scrollEvents, pagePressEvents } = useMemo(() => ({ scrollEvents: emitter<[number]>(), pagePressEvents: emitter<[]>() }), []);
   const currentPage = useCurrentPage({ active: fullscreen, rootRef: workspaceRef, pageRefs, numPages });
@@ -171,6 +174,7 @@ export default function HighlightWorkspace({ pdfDocument, numPages, fileName, zo
         marks={marks} undo={undo} redo={redo} touch={touch} mark={fullscreen ? undefined : mark} printMenu={{ ...printMenu, open: printMenu.open && !fullscreen }} withComments={withComments}
         onPrintOpenChange={setPrintOpen} onToggleView={toggleView} onDownload={onDownload} downloadFailed={downloadFailed} downloadFailure={downloadFailure} doneName={doneName} onCloseDone={onCloseDone} drive={drive} shareProps={shareProps}
       />
+      <StillOpenNote line={stillOpenLine} />
     </div>
     <div
       className={`${workspaceStyles.workspace} ${styles.workspace}${pseudoFullscreen ? ` ${workspaceStyles['pseudo-fullscreen']}` : ''}`}

@@ -61,6 +61,38 @@ export function stackedRenderScale(unitSizes, scale) {
   return clampScaleToCanvas(width, height, scale);
 }
 
+/** Opens the PDF for reading its pages. pdf.js v6 exposes teardown on the loading task, not the document proxy. */
+async function openPdf(file) {
+  const bytes = await toBytes(file);
+  const lib = await pdfjsWithinLimit(getPdfjs(), { purpose: 'to_image', bytes: bytes.byteLength });
+  const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
+  const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'to_image', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_to_image_open', {
+    progress: pdfjsProgress(loadingTask),
+    facts: () => codeLoadFacts('pdfjs_worker'),
+  });
+  return { pdf, close: () => loadingTask.destroy() };
+}
+
+/**
+ * Every page's size at scale 1, as the page is shown and in page order: enough for `stackedRenderScale` to say
+ * what one tall image will come out at before it is made.
+ * @param {File} file
+ * @returns {Promise<{ width: number, height: number }[]>}
+ */
+export async function readPageSizes(file) {
+  const { pdf, close } = await openPdf(file);
+  try {
+    const sizes = [];
+    for (let n = 1; n <= pdf.numPages; n += 1) {
+      const { width, height } = (await pdf.getPage(n)).getViewport({ scale: 1 });
+      sizes.push({ width, height });
+    }
+    return sizes;
+  } finally {
+    await close();
+  }
+}
+
 // A PNG keeps the page's transparency; a JPEG has no alpha, so it gets paper white.
 const renderPage = (page, scale, format, turn) =>
   renderPageToCanvas(page, {
@@ -121,13 +153,7 @@ export async function convertPdfToImages(
   } = {},
 ) {
   throwIfAborted(signal);
-  const bytes = await toBytes(file);
-  const lib = await pdfjsWithinLimit(getPdfjs(), { purpose: 'to_image', bytes: bytes.byteLength });
-  const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
-  const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'to_image', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_to_image_open', {
-    progress: pdfjsProgress(loadingTask),
-    facts: () => codeLoadFacts('pdfjs_worker'),
-  });
+  const { pdf, close } = await openPdf(file);
   const baseName = imageBaseName(file.name);
   const extension = imageExtension(format);
   const pageNumbers = parsePageSelector(pages, pdf.numPages);
@@ -181,7 +207,6 @@ export async function convertPdfToImages(
     }
     return images;
   } finally {
-    // pdf.js v6 exposes teardown on the loading task, not the document proxy.
-    await loadingTask.destroy();
+    await close();
   }
 }

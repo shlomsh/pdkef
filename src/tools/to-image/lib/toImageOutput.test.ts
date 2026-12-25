@@ -9,8 +9,8 @@ import { englishToImageMessages } from '../messages';
 // The real converter runs on jsdom's real canvas and real pdf.js; the spy only sees what buildImages asked of it.
 vi.mock('./toImage.js', { spy: true });
 
-import { convertPdfToImages as convert } from './toImage.js';
-import { AUTO_BUILD_PAGE_LIMIT, autoBuilds, buildImages, formatName, imageLabels, imagesMade } from './toImageOutput.ts';
+import { convertPdfToImages as convert, readPageSizes } from './toImage.js';
+import { AUTO_BUILD_PAGE_LIMIT, autoBuilds, buildImages, formatName, imageLabels, imagesMade, loweredTallImageDpi } from './toImageOutput.ts';
 
 // A real PDF of `count` small pages, named report.pdf.
 async function reportOf(count: number) {
@@ -29,6 +29,50 @@ describe('imagesMade and autoBuilds', () => {
   it('builds in the background up to the page limit and not above it', () => {
     expect(autoBuilds(AUTO_BUILD_PAGE_LIMIT)).toBe(true);
     expect(autoBuilds(AUTO_BUILD_PAGE_LIMIT + 1)).toBe(false);
+  });
+});
+
+describe('loweredTallImageDpi (PDK-253)', () => {
+  const letters = (count: number) => Array.from({ length: count }, () => ({ width: 612, height: 792 }));
+  const plan = (count: number) => planForFile(0, count);
+
+  it('is null while the stack keeps the quality asked', () => {
+    expect(loweredTallImageDpi(plan(5), letters(5), 2)).toBeNull();
+  });
+
+  it('says what forty letter pages come out at, whatever quality was asked', () => {
+    for (const scale of [1, 2, 3]) expect(loweredTallImageDpi(plan(40), letters(40), scale)).toEqual({ dpi: 37, separateKeeps: true });
+  });
+
+  it('counts only the included pages', () => {
+    expect(loweredTallImageDpi(withIncludedPages(plan(40), [1, 2, 3]), letters(40), 2)).toBeNull();
+  });
+
+  it('measures a turned page as it will be drawn', () => {
+    const wide = Array.from({ length: 2 }, () => ({ width: 4000, height: 500 }));
+    expect(loweredTallImageDpi(plan(2), wide, 2)).toBeNull();
+    const turned = rotateEntry(rotateEntry(plan(2), '0:0', 90), '0:1', 90);
+    expect(loweredTallImageDpi(turned, wide, 3)?.dpi).toBe(147);
+  });
+
+  it('does not promise full quality one page at a time when a page alone is too large too', () => {
+    const photos = [{ width: 3024, height: 4032 }, { width: 612, height: 792 }];
+    expect(loweredTallImageDpi(plan(2), photos, 2)?.separateKeeps).toBe(false);
+    expect(loweredTallImageDpi(plan(2), photos, 1)?.separateKeeps ?? true).toBe(true);
+  });
+
+  it('says nothing for one page: that is an ordinary image, never lowered', () => {
+    expect(loweredTallImageDpi(plan(1), [{ width: 20_000, height: 20_000 }], 2)).toBeNull();
+  });
+});
+
+describe('readPageSizes', () => {
+  it('reads every page as it is shown, its own rotation included', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([100, 200]);
+    doc.addPage([100, 200]).setRotation({ type: 'degrees' as never, angle: 90 });
+    const file = new File([await doc.save()], 'two.pdf', { type: 'application/pdf' });
+    expect(await readPageSizes(file)).toEqual([{ width: 100, height: 200 }, { width: 200, height: 100 }]);
   });
 });
 

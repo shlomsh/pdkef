@@ -1,4 +1,4 @@
-import { redrawPng } from './pngRedraw.ts';
+import { redrawAsPng } from './pngRedraw.ts';
 import { reportError } from '../telemetry/errorReport.ts';
 import { documentFailed } from '../telemetry/failed.ts';
 
@@ -159,18 +159,19 @@ export function placeImage(imageWidth, imageHeight, pageSize = 'fit', pointsPerP
   return { pageWidth, pageHeight, x: (pageWidth - width) / 2, y: (pageHeight - height) / 2, width, height };
 }
 
-// pdf-lib's PNG decoder throws on a file the browser still shows (one whose compressed data ends
-// early, DEBT-75). Such a file is redrawn through the browser and embedded from that; when the
+// pdf-lib throws on a file the browser still shows (a PNG whose compressed data ends early, DEBT-75;
+// a WebP saved as ".jpg"). Such a file is redrawn through the browser and embedded from that; when the
 // browser cannot decode it either, the file is unreadable. Files in the wild are malformed, so
 // neither throw is reported.
-async function embedPngOrRedraw(pdfDoc, bytes, label) {
+async function embedOrRedraw(pdfDoc, bytes, mimeType, label) {
   try {
-    return await pdfDoc.embedPng(bytes);
+    return await (mimeType === 'image/png' ? pdfDoc.embedPng(bytes) : pdfDoc.embedJpg(bytes));
   } catch {
     // expected: the person's file, which the browser may still decode; redrawn below
   }
   try {
-    return await pdfDoc.embedPng(await redrawPng(bytes));
+    // A JPEG's page is turned by its EXIF orientation below, so its pixels are redrawn as stored.
+    return await pdfDoc.embedPng(await redrawAsPng(mimeType === 'image/jpeg' ? jpegAsStored(bytes) : bytes));
   } catch (error) {
     // EncodingError: the browser cannot decode the person's file either. Anything else (memory, a canvas) is ours to know.
     if (error?.name !== 'EncodingError') {
@@ -189,14 +190,8 @@ async function embedPngOrRedraw(pdfDoc, bytes, label) {
 // `label` is what an UnsupportedImageError names (defaults to the MIME type).
 // `pageSize` other than 'fit' lays the image on a named page instead (see placeImage).
 export async function addImagePage(pdfDoc, bytes, mimeType, label = mimeType, { pageSize = 'fit', pointsPerPixel = 1 } = {}) {
-  let image;
-  if (mimeType === 'image/png') {
-    image = await embedPngOrRedraw(pdfDoc, bytes, label);
-  } else if (mimeType === 'image/jpeg') {
-    image = await pdfDoc.embedJpg(bytes);
-  } else {
-    throw new UnsupportedImageError(label);
-  }
+  if (mimeType !== 'image/png' && mimeType !== 'image/jpeg') throw new UnsupportedImageError(label);
+  const image = await embedOrRedraw(pdfDoc, bytes, mimeType, label);
   const { pageWidth, pageHeight, x, y, width, height } = placeImage(image.width, image.height, pageSize, pointsPerPixel);
   const page = pdfDoc.addPage([pageWidth, pageHeight]);
   page.drawImage(image, { x, y, width, height });

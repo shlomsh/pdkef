@@ -84,6 +84,8 @@ interface ResultSectionProps {
   view: ResultView;
   /** MEM-44: set when the PDF engine could not be fetched offline; shown alone instead of the failure. */
   failureLine?: string | null;
+  /** PDK-253: the failure's own title and body when the photo is past what this browser can draw. */
+  tooLarge?: { title: string; body: string } | null;
   /** COMP-04: above everything else in the stage (a set's way back to its list). */
   header?: ComponentChildren;
 }
@@ -92,7 +94,7 @@ interface ResultSectionProps {
  *  Notes about a compressed file sit beside Download instead (ResultNotes). */
 export default function ResultSection(props: ResultSectionProps) {
   const { t, compare, file, lastBlob, status, kind, arrow, isDone, showCompare, passthrough, unchanged, rasterBytes,
-    dimensions, compressedSize, compareCaption, view, header, failureLine, labelSizes = true } = props;
+    dimensions, compressedSize, compareCaption, view, header, failureLine, tooLarge, labelSizes = true } = props;
   const { savingsPercent, resultTitle, resultNotice, showFigures } = view;
   // The page's width over height, measured from the first image of this file to load: the column sizes the
   // preview to its real shape. Until then the image and its caption stay hidden, so the stage never paints them
@@ -161,8 +163,8 @@ export default function ResultSection(props: ResultSectionProps) {
       {status === 'error' && (failureLine ? (
         <ErrorMessage title="">{failureLine}</ErrorMessage>
       ) : (
-        <ErrorMessage title={t.compressionFailedTitle}>
-          {kind === 'image' ? t.imageCompressionFailedBody : t.compressionFailedBody}
+        <ErrorMessage title={tooLarge?.title ?? t.compressionFailedTitle}>
+          {tooLarge?.body ?? (kind === 'image' ? t.imageCompressionFailedBody : t.compressionFailedBody)}
         </ErrorMessage>
       ))}
 

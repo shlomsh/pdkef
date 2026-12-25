@@ -18,11 +18,13 @@ export function useInBar(): boolean {
 /**
  * The selected box's controls: in the note while there is one, else, on touch, as a light pill fixed to the bottom of the
  * viewport (portalled to the overlay host: the fullscreen element, else the pseudo full screen workspace, else document.body). Mounted
- * only while the box is selected, so on mount it scrolls the box minimally
+ * only while the box is selected, so once shown it scrolls the box minimally
  * into view if the bar would cover its bottom edge.
  */
-export default function RedactBoxBar({ boxRef, children }: {
+export default function RedactBoxBar({ boxRef, holdBack = false, children }: {
   boxRef: RefObject<HTMLElement>;
+  /** Shown a moment later: the note may be about to take the controls in. */
+  holdBack?: boolean;
   children: ComponentChildren;
 }) {
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -32,7 +34,8 @@ export default function RedactBoxBar({ boxRef, children }: {
     const bar = barRef.current;
     const box = boxRef.current;
     // In the note's bar the words are brought clear of it already (useNoteTravel).
-    if (!bar || !box || slot) return;
+    // Held back, the note may still take them in, and one move is enough.
+    if (!bar || !box || slot || holdBack) return;
     const barTop = bar.getBoundingClientRect().top;
     if (box.getBoundingClientRect().bottom > barTop - 8) {
       const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
@@ -40,7 +43,7 @@ export default function RedactBoxBar({ boxRef, children }: {
       box.scrollIntoView?.({ block: 'nearest' });
       box.style.scrollMarginBottom = '';
     }
-  }, []);
+  }, [holdBack]);
   // The bar is drawn elsewhere in the page: Tab goes from the box to its controls, and back, as if they were in it.
   useEffect(() => {
     const [box, first] = [boxRef.current, barRef.current?.querySelector<HTMLElement>('button, input')];
@@ -58,7 +61,7 @@ export default function RedactBoxBar({ boxRef, children }: {
   return createPortal(
     <div
       ref={barRef}
-      className={slot ? styles.inNote : `${toolbarStyles.pill} ${styles.bar}`}
+      className={slot ? styles.inNote : `${toolbarStyles.pill} ${styles.bar}${holdBack ? ` ${toolbarStyles['hold-back']}` : ''}`}
       data-editor-actions
       data-redact-box-bar
       onPointerDown={(e) => e.stopPropagation()}

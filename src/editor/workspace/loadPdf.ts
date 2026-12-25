@@ -43,10 +43,18 @@ export interface PdfLoadMessages {
   readerNotLoaded?: string;
   /** PDK-163: the browser ran out of memory opening the file. */
   outOfMemory?: string;
+  /** PDK-253: the file is protected in a way pdf.js cannot open, password or not. */
+  unknownProtection?: string;
+  /** PDK-253: the picked replacement ('{name}') could not be read; the open document ('{open}') stays. */
+  replacementGone?: string;
+  /** After it, or after another reason: the document that stays. */
+  stillOpen?: string;
+  /** PDK-253: after a replacement that did not open: where the document it replaced ('{name}') is. */
+  replacedKept?: string;
 }
 
 /** Why a load failed, where the card needs more than the status (MEM-44, PDK-177, PDK-163). */
-export type LoadFailure = 'offline-not-ready' | 'reader-not-loaded' | 'out-of-memory';
+export type LoadFailure = 'offline-not-ready' | 'reader-not-loaded' | 'out-of-memory' | 'unknown-protection';
 
 const englishPdfLoadMessages: Required<PdfLoadMessages> = {
   loadFailed: 'Failed to load PDF file.',
@@ -55,6 +63,10 @@ const englishPdfLoadMessages: Required<PdfLoadMessages> = {
   offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
   readerNotLoaded: "PDkef couldn't load the part that reads PDFs. Your file is fine and stays on your device. Check your connection, then reload to try again.",
   outOfMemory: 'This device ran out of memory. Your file is {size}, and working on it takes several times that. Close other tabs and apps, then try again. If that is not enough, use a device with more memory, or work on a smaller part of the file.',
+  unknownProtection: "This PDF has a kind of protection PDkef can't open. Open it in the app it came from, save a copy without the protection, then try that copy.",
+  replacementGone: '{name} didn’t open. It may have been moved or deleted since you picked it.',
+  stillOpen: '{open} is still open.',
+  replacedKept: '{name} is in your recent files on the home page, with everything you’ve done.',
 };
 
 /** The line for a file that could not be opened, in the given words or this module's English. */
@@ -64,8 +76,21 @@ export const failedToLoadLine = (messages?: PdfLoadMessages): string => ({ ...en
 export function loadFailureLine(failure: LoadFailure | null, messages?: PdfLoadMessages, bytes = 0): string | null {
   if (!failure) return null;
   const t = { ...englishPdfLoadMessages, ...messages };
-  return { 'offline-not-ready': t.offlineNotReady, 'reader-not-loaded': t.readerNotLoaded, 'out-of-memory': outOfMemoryLine(t.outOfMemory, bytes) }[failure];
+  return {
+    'offline-not-ready': t.offlineNotReady, 'reader-not-loaded': t.readerNotLoaded,
+    'out-of-memory': outOfMemoryLine(t.outOfMemory, bytes), 'unknown-protection': t.unknownProtection,
+  }[failure];
 }
+
+/** What is said of a replacement that could not be read, while the document it would have replaced stays open. */
+export function replacementGoneLine(name: string, open: string, reason: string | null, messages?: PdfLoadMessages): string {
+  const m = { ...englishPdfLoadMessages, ...messages };
+  return `${reason ?? formatPdfLoadMessage(m.replacementGone, { name })} ${formatPdfLoadMessage(m.stillOpen, { open })}`;
+}
+
+/** Where the document is that a file which did not open replaced. */
+export const replacedKeptLine = (name: string, messages?: PdfLoadMessages): string =>
+  formatPdfLoadMessage({ ...englishPdfLoadMessages, ...messages }.replacedKept, { name });
 
 function formatPdfLoadMessage(template: string, params: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (match, key) => (key in params ? String(params[key]) : match));
@@ -143,9 +168,16 @@ function failedOpen(error: unknown, open: { bytes: number; pages?: number; stage
   });
 }
 
-/** PDK-177, PDK-163: the reader or the device failed, so the card does not blame the file. Null when it is the file. */
-const failureOf = (failed: unknown, error: unknown): LoadFailure | null =>
-  failed instanceof PdfjsImportFailed ? 'reader-not-loaded' : isOutOfMemory(error) ? 'out-of-memory' : null;
+/** pdf.js names a protection it does not know only in its message (CipherTransformFactory in its worker). */
+const isUnknownProtection = (error: unknown) =>
+  error instanceof Error && /unknown encryption method|unsupported encryption algorithm|unknown crypto method/i.test(error.message);
+
+/** PDK-177, PDK-163, PDK-253: the reader, the device or the protection, so the card does not call the file damaged. Null when it is the file. */
+function failureOf(failed: unknown, error: unknown): LoadFailure | null {
+  if (failed instanceof PdfjsImportFailed) return 'reader-not-loaded';
+  if (isOutOfMemory(error)) return 'out-of-memory';
+  return isUnknownProtection(error) ? 'unknown-protection' : null;
+}
 
 /**
  * An open document keeps its loading task for life. Left in place, the task's callback would keep this load, the load the

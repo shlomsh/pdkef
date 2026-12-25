@@ -43,6 +43,7 @@ export default function RedactPageBoxes({ index, state, dispatch, pages, arming,
             key={el.id}
             el={el}
             isSelected={el.id === selectedBoxId}
+            justDrawn={state.places?.offering === true && state.places.markId === el.id}
             peekAll={arming.peekAll}
             pageSize={{ width: pageSizesPt[el.pageIndex]?.width, height: pageSizesPt[el.pageIndex]?.height }}
             pointer={{
