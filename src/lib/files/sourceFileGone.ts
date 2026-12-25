@@ -21,15 +21,15 @@ const REREAD_MAX_BYTES = 50 * 1024 * 1024;
 /** A file the person picked is no longer there to read: `MergeSourceFileGone`, `SignSourceFileGone`... */
 class SourceFileGone extends DocumentError {
   constructor(tool: string, facts: DocumentFacts) {
-    super(`${tool}SourceFileGone`, 'A picked file could not be read again', facts);
+    super(`${tool}SourceFileGone`, 'the file could not be read', facts);
   }
 }
 
-/** Resolves to `value` after `ms`, with a way to call it off. */
-function after<T>(ms: number, value: T) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  return { done: new Promise<T>((resolve) => { timer = setTimeout(resolve, ms, value); }), stop: () => clearTimeout(timer) };
-}
+/** Answers after `ms`; `left` stops the clock, so nothing runs on once the report is out. */
+const wait = (ms: number, left: AbortSignal, answer = '') => new Promise<string>((resolve) => {
+  const timer = setTimeout(resolve, ms, answer);
+  left.addEventListener('abort', () => clearTimeout(timer));
+});
 
 /**
  * Whether a file can still be read: `ok`, why not, `changed` when its length is not what it was, or that it never
@@ -37,30 +37,25 @@ function after<T>(ms: number, value: T) {
  * fine or empty, depending on what was read before it went (checked 2026-12-20). A file over `REREAD_MAX_BYTES` is not
  * read again (`too_big`), so a device short of memory is never asked for it twice. Never rejects.
  */
-async function readAgain(file: File): Promise<string> {
+async function readAgain(file: File, left: AbortSignal): Promise<string> {
   if (file.size > REREAD_MAX_BYTES) return 'too_big';
-  const limit = after(NO_ANSWER_MS, 'no_answer');
   try {
-    return await Promise.race([file.arrayBuffer().then((bytes) => (bytes.byteLength === file.size ? 'ok' : 'changed')), limit.done]);
+    return await Promise.race([file.arrayBuffer().then((bytes) => (bytes.byteLength === file.size ? 'ok' : 'changed')), wait(NO_ANSWER_MS, left, 'no_answer')]);
   } catch (err) {
     // expected: the failure is the answer, and it goes out with the report
     return goneCauseOf(err) ?? 'failed';
-  } finally {
-    limit.stop();
   }
 }
 
 /** Looks at the file again now and, if it is still gone, once more later; every answer goes to `learn` as it arrives. */
 async function lookAgain(file: File, others: File[], learn: (facts: Facts) => void, left: AbortSignal): Promise<void> {
   const [again] = await Promise.all([
-    readAgain(file).then((answer) => { learn({ again: answer }); return answer; }),
-    othersAre(others).then((answer) => learn({ others: answer })),
+    readAgain(file, left).then((answer) => { learn({ again: answer }); return answer; }),
+    othersAre(others, left).then((answer) => learn({ others: answer })),
   ]);
   if (again === 'ok' || again === 'too_big' || left.aborted) return;
-  const later = after(LATER_MS, undefined);
-  left.addEventListener('abort', later.stop, { once: true });
-  await later.done;
-  learn({ again_later: await readAgain(file) });
+  await wait(LATER_MS, left);
+  learn({ again_later: await readAgain(file, left) });
 }
 
 /** Resolves when the person closes the page or switches away, a phone's last chance to send anything. */
@@ -70,9 +65,9 @@ const leaving = (signal: AbortSignal) => new Promise<void>((resolve) => {
 });
 
 /** Whether the rest of the list can be read, one file at a time and none too big: all of it gone points at the browser's own copies. */
-async function othersAre(others: File[]): Promise<string> {
+async function othersAre(others: File[], left: AbortSignal): Promise<string> {
   const reads: string[] = [];
-  for (const file of others) reads.push(await readAgain(file));
+  for (const file of others) reads.push(await readAgain(file, left));
   const looked = reads.filter((read) => read !== 'too_big');
   if (others.length === 0) return 'none';
   if (looked.length === 0) return 'too_big';

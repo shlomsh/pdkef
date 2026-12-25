@@ -9,7 +9,7 @@ const SLOW_READ_MS = 30_000;
 /** A read of a picked file has not answered: a cloud folder still fetching it, or a disk that went away. */
 class SourceFileReadStalled extends DocumentError {
   constructor(tool: string, bytes: number) {
-    super(`${tool}FileReadStalled`, 'reading the picked file is taking longer than expected', { bytes, pages: 'unknown' }, { limitMs: SLOW_READ_MS });
+    super(`${tool}FileReadStalled`, 'reading the file is slow', { bytes, pages: 'unknown' }, { limitMs: SLOW_READ_MS });
   }
   declare readonly limitMs: number;
 }

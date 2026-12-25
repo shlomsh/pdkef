@@ -32,14 +32,14 @@ export { removeRecentEntry } from './draftRemoval.ts';
 /** The recents list still names an entry the store no longer holds. */
 class SavedDraftGone extends WorkError {
   constructor(tool: string) {
-    super('SavedDraftGone', 'saved work listed in recents is not in the store', { op: 'read', bytes: 'unknown', tool });
+    super('SavedDraftGone', 'saved work is gone', { op: 'read', bytes: 'unknown', tool });
   }
 }
 
 /** The entry is there, but its file is missing or empty, or the record will not parse. */
 class SavedFileUnreadable extends WorkError {
   constructor(tool: string) {
-    super('SavedFileUnreadable', 'saved work could not be read back', { op: 'read', bytes: 'unknown', tool });
+    super('SavedFileUnreadable', 'saved work could not be read', { op: 'read', bytes: 'unknown', tool });
   }
 }
 
