@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_COMMENT_LENGTH, RATING_TOOLS, REPORT_BYTE_LIMIT, isMeaningfulComment, parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent } from './ratingSchema.js';
+import { MAX_COMMENT_LENGTH, RATING_TOOLS, isMeaningfulComment, parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent } from './ratingSchema.js';
 import { ANALYTICS_TOOLS } from './usageEventSchema.js';
 
 const ok = { name: 'tool_rating', properties: { tool: 'merge', stars: 4 } };
