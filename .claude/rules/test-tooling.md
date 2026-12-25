@@ -193,8 +193,9 @@ type, the keyboard's Next, tap outside, and pinch then Next (zoom kept). Screens
   override and `npm audit` do not cover it).
 - Run it by hand before a release and after a Sign mobile change. It is not in `check:push` or CI.
 - The pinch scenario drives Appium's `mobile: pinch` and passes or fails on the app (SNG-20): a pinch
-  does not dismiss the keyboard, and Next holds the zoom. It reloads the page first, because the tap
-  after "tap outside" does not focus a field (SNG-23). Toolbar and font sheet focus stay in
+  does not dismiss the keyboard, and Next holds the zoom. It starts from the tap outside, with no reload.
+- Appium's tap in the strip beside the page is not a finger's: iOS often makes no click from it, so "tap
+  outside" taps blank page (PDK-231). Before calling a gate failure a Sign bug, repeat the tap by hand. Toolbar and font sheet focus stay in
   Playwright's WebKit project (`fill-mode-phone-regressions.spec.js`).
 - `astro preview` here binds to Astro's default port unless told: use
   `npm run preview -- --host ::1 --port 4173` (the gate reaches it over `[::1]`), and stop it after.

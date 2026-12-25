@@ -58,7 +58,7 @@ async function nextField(session, helpers, ctx) {
 }
 
 async function tapOutsideEndsSession(session, helpers) {
-  const point = await helpers.findOutsideTapPoint(session);
+  const point = await helpers.findBlankPagePoint(session);
   await helpers.tapAt(session, point.x, point.y, 6);
   await new Promise((r) => setTimeout(r, 700));
   const active = await helpers.activeElementInfo(session);
@@ -70,14 +70,13 @@ async function tapOutsideEndsSession(session, helpers) {
 
 /** The regression Shlomi hit on 2026-09-26: zoomed in on a field, the keyboard's Next reset
  * the zoom. Focus a field at rest, pinch in, then Next; the scale must hold within 10%.
- * Starts from a freshly loaded page, like `tapField`: the scenarios before it leave the page
- * scrolled with the keyboard just dismissed, and the next tap on a field then does not focus
- * it (SNG-20), which has nothing to do with zoom. Every step passes or fails the scenario:
+ * It carries on from the tap outside, so its first tap also guards that a field takes focus
+ * again straight after one (PDK-112). Every step passes or fails the scenario:
  * the pinch is drivable, and the keyboard survives it. */
-async function pinchZoom(session, helpers, ctx) {
-  await helpers.loadFillMode(session, ctx.baseUrl);
+async function pinchZoom(session, helpers) {
+  await helpers.pickText(session);
   const fields = await helpers.fillInputs(session);
-  const start = fields[0];
+  const start = fields.find((f) => f.key.startsWith('slot:'));
   if (!start) return { status: 'fail', reason: 'no field to start from' };
   await helpers.tapAt(session, start.x, start.y, 7);
   await new Promise((r) => setTimeout(r, 900));
