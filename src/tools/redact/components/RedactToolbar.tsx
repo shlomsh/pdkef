@@ -1,5 +1,6 @@
 import type { ComponentChildren, ComponentType, VNode } from 'preact';
 import { Search, Eye } from 'lucide-preact';
+import VideoOffer, { type OfferedVideo } from './VideoOffer.tsx';
 import FullscreenButton from '#editor-ui/FullscreenButton.tsx';
 import EditorToolStatus from '#editor-ui/EditorToolStatus.tsx';
 import ArmHint from '#editor-ui/ArmHint.tsx';
@@ -109,6 +110,7 @@ interface RedactToolbarProps {
     /** A restored document is already in progress, so omit the newcomer-only
      * idle tip until the person selects a tool. */
     welcomeTip?: boolean;
+    video?: OfferedVideo;
     /** RED-45: true while a reopened document's work is untouched. */
     restoredNote?: boolean;
   };
@@ -141,6 +143,16 @@ function saysUnavailable<C extends { action: string; actionTouch: string }>(copy
   return copy && { ...copy, action: message, actionTouch: message };
 }
 
+/** The first-use tip with the video's link after it. The link shows only where the row holds both. */
+function TipWithVideo({ tip, video }: { tip: string; video: OfferedVideo }) {
+  return (
+    <>
+      {tip}
+      <span className={barStyles['tip-video']}><VideoOffer video={video} place="tip" tool="redact" /></span>
+    </>
+  );
+}
+
 export default function RedactToolbar({
   tool,
   announce: setAnnouncement,
@@ -171,7 +183,7 @@ export default function RedactToolbar({
     downloadMenu,
   } = output;
   const { entries: actionHistory, undo: onUndo, redo: onRedo, canRedo } = history, { action: undoAction = null, run: onUndoAction } = undoChip;
-  const { message: statusMessage, welcomeTip: showWelcomeTip = true, restoredNote = false } = status;
+  const { message: statusMessage, welcomeTip: showWelcomeTip = true, restoredNote = false, video } = status;
   const { open: findOpen = false, toggle: onToggleFind, bar: findBar = null } = find;
   const { brushControls, doneStrip = null, stripFirst = false } = slots, { active: peeking = false, onChange: onPeekChange } = peek;
   const { requestReplace } = useToolShell();
@@ -260,7 +272,7 @@ export default function RedactToolbar({
           // QUAL-10: restored work is not a newcomer's first visit, so it gets
           // no tip; the empty idle row still holds the stack's reserved height.
           idle={showWelcomeTip
-            ? words.idleTip
+            ? (video ? <TipWithVideo tip={words.idleTip} video={video} /> : words.idleTip)
             : restoredNote ? t.restoredNote : ''}
           reserveCopies={[...Object.entries(TOOL_COPY).filter(([name]) => !(picture && name === 'delete')).map(([, copy]) => copy), ...Object.values(BRUSH_COPY)]}
           // Finding #3: one slot, and the undo chip wins it - matching

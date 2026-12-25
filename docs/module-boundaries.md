@@ -49,6 +49,8 @@ src/test/        cross-tool tests, harness and shared test support (classified a
 ```
 
 `src/assets/`, `src/content.config.ts` and `src/project.json` sit outside the module graph.
+`src/assets/` is an Nx project of its own (it imports nothing), so `shell` or a tool can draw the logo
+without an edge back to the site.
 Any other new top-level folder under `src/` fails the check until it gets a row in the script's
 classification table.
 

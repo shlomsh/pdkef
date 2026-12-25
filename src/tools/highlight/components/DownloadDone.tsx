@@ -26,7 +26,7 @@ export function useDownloadDone(file: unknown, revision: number) {
 /** The done strip under the tool row: one line saying where the marks went. */
 export default function DownloadDone({ name, onClose }: { name: string; onClose(): void }) {
   return (
-    <DoneStrip label={t.downloadDoneLabel} closeLabel={t.downloadDoneClose} onClose={onClose} data-download-done>
+    <DoneStrip label={t.downloadDoneLabel} closeLabel={t.downloadDoneClose} onClose={onClose} saved data-download-done>
       <p class={styles.line}>{formatMessage(t.downloadDone, { name })}</p>
     </DoneStrip>
   );

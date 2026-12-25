@@ -24,6 +24,19 @@
   min-width: 0;
 }
 
+/* Room for the bird, also when the message is shorter than it. */
+.saved {
+  padding-inline-start: 4.25rem;
+  min-block-size: calc(44px + 1.2rem + 2px);
+}
+
+.bird {
+  position: absolute;
+  inset-block-start: 0.6rem;
+  inset-inline-start: 0.6rem;
+  line-height: 0;
+}
+
 .close {
   position: absolute;
   inset-block-start: 0;
@@ -50,5 +63,16 @@
   .strip {
     padding-inline-end: 0.75rem;
     padding-block-start: 2.75rem;
+  }
+
+  /* The bird sits in the band kept for the close button. */
+  .saved {
+    --opening-logo-size: 36px;
+    padding-inline-start: 0.75rem;
+    min-block-size: 0;
+  }
+
+  .bird {
+    inset-block-start: 0.25rem;
   }
 }

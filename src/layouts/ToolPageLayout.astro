@@ -10,6 +10,7 @@ import BaseLayout from './BaseLayout.astro';
 import SeoSchema from '../components/SeoSchema.astro';
 import ToolStage from '../components/tool-page/ToolStage.astro';
 import ToolVideo from '../components/tool-page/ToolVideo.astro';
+import RedactBrush from '../components/tool-page/RedactBrush.astro';
 import { toolVideos } from '../data/toolVideos.js';
 import AppBar from '../components/AppBar.astro';
 import TrustChips from '../components/TrustChips.astro';
@@ -213,6 +214,7 @@ if (video) Astro.csp?.insertDirective(`frame-src ${new URL(video.embed).origin}`
 
   <div data-tool-followups>
   {video && <ToolVideo video={video} />}
+  {tool.slug === 'redact' && locale === 'en' && <RedactBrush />}
 
   {/* SEO-10: the no-limit fact, stated where a visitor scanning the SERP
       result actually lands, not buried in the FAQ below the tool. Kept to

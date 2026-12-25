@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { englishRedactMessages as t } from '../messages.ts';
+import DoneStrip from '#shell/DoneStrip.tsx';
 import RedactDoneStrip from './RedactDoneStrip.tsx';
 import { SavedLead } from './RedactDone.tsx';
 import type { FinishFacts } from '../lib/finishState.ts';
@@ -39,6 +40,13 @@ describe('RedactDoneStrip', () => {
     act(() => render(null, container));
     mount(facts());
     expect(handoffLabels()).toEqual(['Compress it', 'Sign it']);
+  });
+
+  it('opens the logo beside a saved file, and on no strip that has nothing saved', () => {
+    mount(facts());
+    expect(container.querySelectorAll('[data-opening-logo]')).toHaveLength(1);
+    act(() => render(<DoneStrip label="Check" closeLabel="Close" onClose={() => {}}>Look first</DoneStrip>, container));
+    expect(container.querySelector('[data-opening-logo]')).toBeNull();
   });
 
   it('hands Make it a PDF to Image to PDF', () => {

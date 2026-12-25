@@ -20,7 +20,7 @@ export interface RedactDoneStripProps {
 export default function RedactDoneStrip({ facts, handoffBusy, handoffFailed, onHandoff, onClose, picture = null }: RedactDoneStripProps) {
   const t = useRedactMessages();
   return (
-    <DoneStrip label={t.doneStripLabel} closeLabel={t.doneStripClose} onClose={onClose} className={styles.message} data-redact-done-strip>
+    <DoneStrip label={t.doneStripLabel} closeLabel={t.doneStripClose} onClose={onClose} saved className={styles.message} data-redact-done-strip>
       <DoneResult facts={facts} live={false} />
       <div class={styles.next}>
         <DoneHandoffs fileSize={facts.fileSize} busy={handoffBusy} failed={handoffFailed} onHandoff={onHandoff} picture={picture} />

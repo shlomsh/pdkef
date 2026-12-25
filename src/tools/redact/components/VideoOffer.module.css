@@ -1,0 +1,22 @@
+.start { display: inline-flex; align-items: center; align-self: center; gap: .6rem; max-width: 100%; min-height: 44px; margin-top: var(--space-3); padding-block: .25rem; padding-inline: .35rem 1rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-pill); color: var(--color-text); font: inherit; font-size: var(--type-ui); font-weight: 600; line-height: 1.25; cursor: pointer; }
+.start:hover { border-color: var(--color-border-strong); }
+.logo { flex: none; width: 34px; height: 34px; }
+.length { display: inline-flex; flex: none; align-items: center; gap: .25rem; color: var(--color-muted); font-weight: 500; }
+
+/* The same split as the dropzone's own phone and desktop wording. */
+.long { display: none; }
+@media (min-width: 1024px) {
+  .short { display: none; }
+  .long { display: inline; }
+}
+
+.tip { min-height: 0; margin: 0; padding: 0; background: none; border: 0; color: var(--color-primary); font: inherit; line-height: inherit; text-decoration: underline; white-space: nowrap; cursor: pointer; }
+.tip:focus-visible { outline-offset: -2px; }
+
+/* The dialog is only a column for the Close button and the frame; the backdrop does the dimming. */
+.dialog { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); max-width: 100vw; max-height: 100vh; max-height: 100dvh; margin: auto; padding: 0; overflow: hidden; visibility: visible; background: transparent; border: 0; }
+.dialog::backdrop { background: var(--color-compare-scrim); }
+.close { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; background: var(--color-surface); border: 0; border-radius: 50%; color: var(--color-text); cursor: pointer; }
+/* 16:9, and narrow enough that the Close button and the frame fit the window's height. */
+.screen { width: min(960px, 92vw, (100vh - 6rem) * 16 / 9); width: min(960px, 92vw, (100dvh - 6rem) * 16 / 9); aspect-ratio: 16 / 9; overflow: hidden; background: var(--color-text); border-radius: var(--radius-lg); }
+.frame { display: block; width: 100%; height: 100%; border: 0; }

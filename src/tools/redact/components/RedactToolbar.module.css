@@ -78,3 +78,11 @@
   .bar.bar.bar button { container-type: inline-size; padding-inline: 0.125rem; }
   .bar.bar.bar button > span:last-child { font-size: min(var(--type-ui-small), calc((100cqi - 2px) / 5.2)); }
 }
+
+/* The video link after the first-use tip: there only when the row holds both on one line. The two are
+   743px wide, and how much the row has depends on the file name beside it. */
+.tip-video { display: none; margin-inline-start: .5rem; }
+[data-help-row='idle']:has(> * > .tip-video) { container-type: inline-size; }
+@container (min-width: 760px) {
+  .tip-video { display: inline; }
+}

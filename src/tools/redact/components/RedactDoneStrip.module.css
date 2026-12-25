@@ -7,12 +7,12 @@
 }
 
 /* On a phone the message covers the page it asks the person to look at, so it keeps to the words that matter now: the
-   next tools are in the finish row under the pages. The close button sits beside the text, not on a row of its own; the
+   next tools are in the finish row under the pages. The bird and the close button sit beside the text, not on a row of their own; the
    class is doubled to outrank the shared frame whatever order the sheets load in. */
 @media (max-width: 39.99rem) {
   .message.message {
     padding-block-start: 0.75rem;
-    padding-inline-end: 3.25rem;
+    padding-inline: 3.4rem 3.25rem;
   }
 
   .next {
