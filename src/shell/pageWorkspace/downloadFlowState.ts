@@ -9,13 +9,14 @@
    SHARED              a completed Share                        setTap(processing)
    SETTLED             processing, nothing waiting, ready       setTap(done)
    OUTPUT_DELIVERED    a waiting tap's output became ready      setPendingDownload(false) + quietPendingRef + setStripOpen(true) + setTap(done) + setDownloadedOnce(true)
+   SHEET_OPENED        its save sheet opened (PDK-200)          the tap is over; OUTPUT_DELIVERED follows only if the file was taken
    OUTPUT_STALE        output no longer ready                   setDownloadedOnce(false) + setHandoffFailed(false)
    HANDOFF_STARTED     a hand-off begins                        setHandoffFailed(false)
    HANDOFF_FAILED      a hand-off save threw                    setHandoffFailed(true)
    STRIP_CLOSED        left 'saved', widened past 1023px, closeStrip   setStripOpen(false)
    RESET               Clear all / new file                     the nine-line list in reset()
    A waiting tap is a `processing` tap with `waiting` set; it can only be created by PREPARING_TAPPED and
-   only ended by OUTPUT_DELIVERED or RESET, which is why pendingDownload and the quiet-strip ref are one field. */
+   only ended by OUTPUT_DELIVERED, SHEET_OPENED or RESET, which is why pendingDownload and the quiet-strip ref are one field. */
 
 interface DownloadFlowCommon {
   /** The phone done strip under the sticky bar (only the saved output keeps it open). */
@@ -33,13 +34,15 @@ export type DownloadFlowState = DownloadFlowCommon & (
   | { tap: 'done' }
 );
 
-type DownloadFlowEvent =
+export type DownloadFlowEvent =
   | { type: 'DOWNLOAD_TAPPED'; openStrip: boolean }
   | { type: 'PREPARING_TAPPED'; openStrip: boolean }
   | { type: 'PART_SAVED' }
   | { type: 'SHARED' }
   | { type: 'SETTLED' }
-  | { type: 'OUTPUT_DELIVERED' }
+  /** `openStrip` is what the tap asked for. */
+  | { type: 'OUTPUT_DELIVERED'; openStrip?: boolean }
+  | { type: 'SHEET_OPENED' }
   | { type: 'OUTPUT_STALE' }
   | { type: 'HANDOFF_STARTED' }
   | { type: 'HANDOFF_FAILED' }
@@ -67,8 +70,12 @@ export function downloadFlowReducer(state: DownloadFlowState, event: DownloadFlo
     case 'SETTLED':
       return state.tap === 'processing' && !state.waiting ? { ...state, tap: 'done' } : state;
     case 'OUTPUT_DELIVERED': {
-      const openStrip = state.tap === 'processing' && !!state.waiting?.openStrip;
+      const openStrip = event.openStrip || (state.tap === 'processing' && !!state.waiting?.openStrip);
       return { tap: 'done', stripOpen: state.stripOpen || openStrip, downloadedOnce: true, handoffFailed: state.handoffFailed };
+    }
+    case 'SHEET_OPENED': {
+      const { stripOpen, downloadedOnce, handoffFailed } = state;
+      return { tap: 'done', stripOpen, downloadedOnce, handoffFailed };
     }
     case 'OUTPUT_STALE':
       return state.downloadedOnce || state.handoffFailed ? { ...state, downloadedOnce: false, handoffFailed: false } : state;

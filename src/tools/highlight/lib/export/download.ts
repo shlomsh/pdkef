@@ -5,6 +5,7 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed, known } from '#lib/telemetry/failed.ts';
+import type { Saving } from '#lib/output/homeScreenSave.ts';
 import type { ExportTrace } from './exportTrace.ts';
 
 export interface BuildInput {
@@ -48,7 +49,7 @@ export function buildHandler({ outputName, bytes, pages, elements, pageTurns, tr
 }
 
 /** Download: the built file, saved to the device. A tap while an earlier one is still being made takes its place (`latest`). */
-export function downloadHandler({ save, latest, onFailed, ...input }: BuildInput & { save(blob: Blob, name: string): void; latest?: LatestRun; onFailed?(error?: unknown): void }) {
+export function downloadHandler({ save, latest, onFailed, ...input }: BuildInput & { save(blob: Blob, name: string): Saving; latest?: LatestRun; onFailed?(error?: unknown): void }) {
   let error: unknown;
   const build = buildHandler({ ...input, onError: (err) => { error = err; } });
   /** The saved file name, or null when nothing was saved. */
@@ -57,10 +58,10 @@ export function downloadHandler({ save, latest, onFailed, ...input }: BuildInput
     const built = await build();
     if (ticket?.isCurrent() === false) return null;
     if (!built) { onFailed?.(error); return null; }
-    recordAction('download');
-    save(built.blob, built.fileName);
+    const declined = (await save(built.blob, built.fileName)) === false; // the save sheet was closed
+    if (!declined) recordAction('download');
     reportToolLifecycleEvent('tool_result_ready', 'highlight-pdf');
-    return built.fileName;
+    return declined ? null : built.fileName;
   };
 }
 

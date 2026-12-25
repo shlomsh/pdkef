@@ -44,6 +44,8 @@ export type SaveAction =
   | { type: 'EXPORT_HOLD_RELEASED' }
   /** The copy left the page, or is ready for whoever asked for it. */
   | { type: 'EXPORT_DELIVERED'; announcement: string }
+  /** The person closed the sheet the copy was to be saved through (PDK-200): a copy saved before stays saved. */
+  | { type: 'EXPORT_DECLINED'; announcement: string }
   | { type: 'HANDOFF_WAITS'; tool: RedactHandoffTarget; announcement: string }
   | { type: 'EXPORT_FAILED'; detail: string; announcement: string }
   | { type: 'EXPORT_ERROR_CLEARED' }
@@ -75,6 +77,8 @@ export function saveAfter(step: SaveStep, action: SaveAction): SaveStep {
     case 'EXPORT_DELIVERED':
       if (step.at === 'checking') return { at: 'saved', copy: step.copy, anyway: null };
       return step.at === 'held' ? { at: 'saved', copy: step.copy, anyway: step.action } : step;
+    case 'EXPORT_DECLINED':
+      return step.at === 'saved' ? step : NOTHING_SAVED;
     case 'HANDOFF_WAITS':
       return step.at === 'saved' ? { ...step, waitsFor: action.tool } : step;
     case 'EXPORT_FAILED':

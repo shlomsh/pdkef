@@ -41,7 +41,8 @@ export function useHighlightOutput(file: File | null, revision: number, source: 
     setAnnouncement,
   });
   const drive = useSaveToDrive({ tool: 'highlight-pdf', build: watched(buildHandler(input)), generation: revision, ready: !!file });
-  const save = watched(downloadHandler({ ...input, save: share.download, latest, onFailed: (error) => setFailedAt({ file, revision, outOfMemory: isOutOfMemory(error) }) }));
+  // The watch ends where the file leaves: a save sheet can stay open as long as the person likes.
+  const save = watched(downloadHandler({ ...input, save: (blob, name) => { stall.disarm(); return share.download(blob, name); }, latest, onFailed: (error) => setFailedAt({ file, revision, outOfMemory: isOutOfMemory(error) }) }));
   const download = () => {
     setFailedAt(null);
     return save();
