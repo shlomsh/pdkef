@@ -102,6 +102,36 @@ describe('a download in the iPhone Home Screen app', () => {
     expect([isAsking(), opened]).toEqual([false, []]);
   });
 
+  it.each([
+    ['at once', ['InvalidStateError']],
+    ['after the tap it asked for', ['NotAllowedError', 'InvalidStateError']],
+  ])('asks again, and never opens the file over the tool, when an earlier sheet is still unanswered: %s', async (_when, refusals) => {
+    mount(true);
+    for (const name of refusals) {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no navigator.share, this is iOS refusing a second sheet
+      native.share.mockRejectedValueOnce(refusal(name));
+    }
+    let result: Promise<boolean>;
+    await act(async () => { result = saveThroughSheet(pdf(), 'redacted.pdf'); await drainPromises(); });
+    if (refusals.length > 1) await act(async () => { button('Save').click(); await drainPromises(); });
+    expect([isAsking(), opened]).toEqual([true, []]);
+    await act(async () => { button('Save').click(); await drainPromises(); });
+    expect(await result!).toBe(true);
+    expect([isAsking(), opened]).toEqual([false, []]);
+    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.objectContaining({ name: 'ShareRefused' }), 'save_through_sheet');
+  });
+
+  it('asks only once about a sheet iOS never releases, then hands the file over as before', async () => {
+    mount(true);
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no navigator.share, this is iOS never releasing a sheet
+    native.share.mockRejectedValue(refusal('InvalidStateError'));
+    let result: Promise<boolean>;
+    await act(async () => { result = saveThroughSheet(pdf(), 'redacted.pdf'); await drainPromises(); });
+    await act(async () => { button('Save').click(); await drainPromises(); });
+    expect([isAsking(), opened]).toEqual([false, ['redacted.pdf']]);
+    expect(await result!).toBe(false);
+  });
+
   it('lets go of a waiting save when the page part that asks is gone', async () => {
     mount(true);
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no navigator.share, this is iOS refusing a sheet without a fresh tap

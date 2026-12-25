@@ -95,6 +95,28 @@ export function whenSaved(saving: Saving, then: (saved: boolean) => void): void 
 const DOUBLE_TAP_MS = 1000;
 let openedAt = -Infinity;
 
+/** iOS still counts an earlier sheet as open, even with the tool on screen again, so it refuses this one (PDK-264). */
+const sheetIsBusy = (error: unknown) => (error as Error | undefined)?.name === 'InvalidStateError';
+
+/** Asks for a tap and opens the sheet from it. `again` says whether a refusal of that tap is worth one more. */
+function shareOnNextTap(fileName: string, share: () => Promise<void>, again: (error: unknown) => boolean): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    if (!askForTap) { resolve(false); return; }
+    const answer = (result: boolean | Promise<boolean>) => { askForTap?.(null); cancelWaiting = null; resolve(result); };
+    cancelWaiting = () => answer(false);
+    askForTap({
+      fileName,
+      // Called straight from the tap, so iOS lets the sheet open.
+      save: () => answer(share().then(() => true, (error) => {
+        // expected: an earlier sheet is in the way, once; anything else goes on to the caller, which reports it
+        if (!again(error)) throw error;
+        return shareOnNextTap(fileName, share, again);
+      })),
+      cancel: () => answer(false),
+    });
+  });
+}
+
 /** Opens the share sheet on the file; true once the person sent or saved it, false when
  * they closed the sheet or iOS showed the file over the page instead, where nothing says whether it was saved. */
 export async function saveThroughSheet(blob: Blob, name: string): Promise<boolean> {
@@ -102,6 +124,16 @@ export async function saveThroughSheet(blob: Blob, name: string): Promise<boolea
   openedAt = performance.now();
   const files = [sheetFile(blob, name)];
   const share = () => navigator.share({ files });
+  const report = (error: unknown) => reportError('pdf_tool_run', new ShareRefused(error, files), 'save_through_sheet');
+  /* One more tap for a sheet in the way. Only one: if iOS never lets the earlier sheet go, no tap will open another,
+     and the file over the page is then the only file there is. */
+  let askedWhileBusy = false;
+  const askAboutBusy = (error: unknown) => {
+    if (!sheetIsBusy(error) || askedWhileBusy) return false;
+    askedWhileBusy = true;
+    report(error);
+    return true;
+  };
   try {
     try {
       await share();
@@ -109,23 +141,15 @@ export async function saveThroughSheet(blob: Blob, name: string): Promise<boolea
     } catch (error) {
       // expected: the person closed the sheet
       if (isAbortError(error)) return false;
-      // expected: the tap that asked for the file is too old by now; any other error is reported below
-      if ((error as Error | undefined)?.name !== 'NotAllowedError' || !askForTap) throw error;
+      // expected: the tap that asked for the file is too old by now, or an earlier sheet is in the way; any other error is reported below
+      const tooOld = (error as Error | undefined)?.name === 'NotAllowedError';
+      if (!askForTap || !(tooOld || askAboutBusy(error))) throw error;
     }
-    return await new Promise<boolean>((resolve) => {
-      const answer = (result: boolean | Promise<boolean>) => { askForTap?.(null); cancelWaiting = null; resolve(result); };
-      cancelWaiting = () => answer(false);
-      askForTap?.({
-        fileName: name,
-        // Called straight from the tap, so iOS lets the sheet open.
-        save: () => answer(share().then(() => true)),
-        cancel: () => answer(false),
-      });
-    });
+    return await shareOnNextTap(name, share, askAboutBusy);
   } catch (error) {
     // expected: the person closed the sheet
     if (isAbortError(error)) return false;
-    reportError('pdf_tool_run', new ShareRefused(error, files), 'save_through_sheet');
+    report(error);
     openOverPage(blob, name);
     return false;
   } finally {
