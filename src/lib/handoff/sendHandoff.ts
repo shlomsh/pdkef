@@ -6,7 +6,7 @@ import { codeFailed, known } from '../telemetry/failed.ts';
 /** The on-device store would not take a file on its way to another tool. The store reports why; blocked storage is quiet. */
 class HandoffNotStored extends WorkError {
   constructor(target: string, bytes: number | 'unknown') {
-    super('HandoffNotStored', 'the file for the next tool was not stored', { op: 'write', bytes, target });
+    super('HandoffNotStored', 'the file was not stored', { op: 'write', bytes, target });
   }
 }
 

@@ -91,6 +91,8 @@ describe('PdfSecurityTool', () => {
     await s.harness.flush();
     expect(s.container.querySelector('[role="alert"]')).not.toBeNull();
     expect(reportedUnder('check_encryption')).toMatchObject({ name: 'UnlockSourceFileGone' });
+    // The report leaves after a second look at the file: waited for here, or it lands in the next test.
+    await waitUntil(() => expect(s.harness.reports()).toMatchObject([{ step: 'source_file_gone' }]));
   });
 
   it('does not count an unreadable file as a failed operation (DEBT-44)', async () => {

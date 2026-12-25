@@ -101,8 +101,8 @@ export const BUDGETS = {
   // PDK-181: owner-approved rise (2026-12-22): Redact's check of the saved copy says how it ended, why it held the copy
   // and what the person did; /open/ measured 53,172 locally, CI's build runs about 55 B larger (53,300 approved).
   // PDK-243: owner-approved rise (2026-12-25): every error report names what failed and why, with its cause chain, a
-  // timeline, and device, network and open-file facts; /open/ measured 55,734 locally, CI's build runs about 55 B
-  // larger (55,900 approved).
+  // timeline, and device, network and open-file facts; CI measured 51,769 for /open/ before it. A build without the
+  // PostHog tool measures 55,447; its chunk ids add about 415 B over the page's five scripts (55,900 approved).
   other: 55_900, // was 53,300, 52,950, 52,600, 52,200, 51,800, 51,550, 50,550, 50,300, 50,000, 49,600, 49,400, 48,750, 48,650, 48,350, 47,800, 47,400, 46,800, 46,600, 46,500, 46,400, 46,300, 46,200, 45,600, 45,200, 44,200, 42,000 before MEM-48 (measured 35,329 for /open/, +19%)
   // Not headroom: a decision (MEM-15, MEM-35). The worker installs only the tools a person uses, so a first
   // visit costs the `/` document plus one page's closure: the heaviest of those (see installPaths) stays under this.

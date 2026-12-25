@@ -329,7 +329,7 @@ const isJustOffline = (error: Error): boolean => safely(() => navigator.onLine =
 class PageCodeNotLoaded extends CodeError {
   constructor(error: unknown) {
     const file = chunkFileName(error) ?? failedChunk(readChunkTimings());
-    super('PageCodeNotLoaded', 'one of our code files did not load', { asset: 'chunk', ...(file ? { chunk: file } : {}), failed_with: error instanceof Error ? errorName(error) : typeof error }, { cause: error });
+    super('PageCodeNotLoaded', 'a code file did not load', { asset: 'chunk', ...(file ? { chunk: file } : {}), failed_with: error instanceof Error ? errorName(error) : typeof error }, { cause: error });
   }
 }
 
