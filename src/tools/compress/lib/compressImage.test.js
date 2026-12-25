@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeAll, afterAll } from 'vitest';
-import { compressImageToTarget } from './compressImage.js';
+import { compressImageToTarget, photoTooLargeToDraw } from './compressImage.js';
 
 // jsdom has a real 2D canvas but no createImageBitmap and cannot load a
 // blob: URL into an Image, so the real decode cannot run here. The Image
@@ -145,5 +145,24 @@ describe('a photo canvas the browser will not give', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('fails instead of returning an empty picture when the canvas comes back blank, and says the photo size (PDK-253)', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: only a browser past its canvas limit draws nothing
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      fillRect() {}, drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+    });
+    try {
+      const error = await compressImageToTarget(file(), { targetKB: 1 }).catch((err) => err);
+      expect(error.name).toBe('CompressPhotoCanvasBlank');
+      expect(photoTooLargeToDraw(error)).toEqual({ width: 40, height: 30 });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('gives no size for a failure of another kind', () => {
+    expect(photoTooLargeToDraw(new Error('decode'))).toBeNull();
+    expect(photoTooLargeToDraw(null)).toBeNull();
   });
 });

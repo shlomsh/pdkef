@@ -132,6 +132,23 @@ describe('PdfToImageTool', () => {
     expect(s.downloadText()).toContain('Download PNG');
   });
 
+  // PDK-253: 100 of the fixture's 200 x 300 pages are 30,000 points tall, so nothing builds before the tap.
+  it('says before Download what one tall image comes out at when the pages are too tall for the quality', async () => {
+    const note = () => s.rail().querySelector('[data-tall-image-lowered]')?.textContent ?? null;
+    await s.open(100);
+    expect(note()).toBeNull();
+    await s.click(s.radio('One tall image'));
+    await waitUntil(() => expect(note()).toBe('At High, 100 pages are too tall for one sharp image, so this one comes out at about 39 DPI. One image per page keeps full quality.'));
+    expect(conversions()).toBe(0);
+    await s.click(s.radio('Maximum'));
+    expect(note()).toContain('At Maximum, 100 pages');
+    await s.type('1-3');
+    await waitUntil(() => expect(note()).toBeNull());
+    await s.type('');
+    await s.click(s.radio('One image per page'));
+    expect(note()).toBeNull();
+  });
+
   it('a replaced file keeps the format, quality and output, and starts a fresh plan and history', async () => {
     await s.open();
     await s.click(s.radio('JPG'));

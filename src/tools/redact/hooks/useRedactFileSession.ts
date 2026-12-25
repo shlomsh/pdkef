@@ -10,7 +10,8 @@ import { isDirty, type RedactAction, type RedactState } from '../state/redactSta
 import type { RedactElement } from '../lib/redactElements.ts';
 import { isSaving } from '../lib/saveStep.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
-import { redactSessionMessages, type SessionShellLines } from '../lib/sessionMessages.ts';
+import type { EditorLoadLines } from '#shell/shellMessages.ts';
+import { redactSessionMessages } from '../lib/sessionMessages.ts';
 
 // RED-14: RedactElement itself now lives in redactElements.ts (see its
 // own comment there for why it isn't just RedactElement, and why that's also
@@ -35,7 +36,7 @@ export default function useRedactFileSession({ state, dispatch, setAnnouncement,
   setNeedsUnlock: (kind: NeedsUnlockKind | null) => void;
   resetForNewFile: () => void;
   /** The shell's lines for a load that failed with the file fine (offline, the reader not loaded), in the island's language. */
-  shellLines: SessionShellLines;
+  shellLines: EditorLoadLines;
 }) {
   const t = useRedactMessages();
   const { file, pdfDocument } = state.document;

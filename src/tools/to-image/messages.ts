@@ -31,6 +31,10 @@ export interface ToImageMessages extends PageGridMessages, PageToolMessages, Dow
   /** The one-line description under the selected Output option. */
   layoutSeparateHint: string;
   layoutCombinedHint: string;
+  /** Under the Output row when the pages are too tall for the quality asked: '{quality}' is that option's label, '{count}' pages, '{dpi}' what the image comes out at. */
+  tallImageLowered: string;
+  /** After it, when that is so for every page. */
+  separateKeepsQuality: string;
   loadingPages: string;
   downloadPageAria: string;
   /* The shared page-preview dialog, as Split's. */
@@ -91,6 +95,8 @@ export const englishToImageMessages: ToImageMessages = {
   formatJpgHint: 'Smaller files, best for photos.',
   layoutSeparateHint: 'Each page is saved as its own image.',
   layoutCombinedHint: 'The pages are stacked into one long image.',
+  tallImageLowered: 'At {quality}, {count} pages are too tall for one sharp image, so this one comes out at about {dpi} DPI.',
+  separateKeepsQuality: 'One image per page keeps full quality.',
   loadingPages: 'Loading document pages...',
   downloadPageAria: 'Download page {number}',
   previewTitle: 'Page {number} of {total}',
@@ -193,6 +199,8 @@ export const hebrewToImageMessages: ToImageMessages = {
   formatJpgHint: 'קבצים קטנים יותר, מתאים במיוחד לתמונות.',
   layoutSeparateHint: 'כל עמוד נשמר כתמונה משלו.',
   layoutCombinedHint: 'העמודים מונחים זה על זה בתמונה ארוכה אחת.',
+  tallImageLowered: 'באיכות {quality}, {count} עמודים ארוכים מדי לתמונה חדה אחת, ולכן היא תצא בכ-{dpi} DPI.',
+  separateKeepsQuality: 'תמונה לכל עמוד שומרת על האיכות המלאה.',
   loadingPages: 'טוענים את עמודי המסמך...',
   downloadPageAria: 'הורדת עמוד {number}',
   previewTitle: 'עמוד {number} מתוך {total}',

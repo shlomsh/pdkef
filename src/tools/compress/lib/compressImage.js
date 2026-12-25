@@ -1,8 +1,8 @@
 import { MIN_QUALITY, MAX_QUALITY, QUALITY_SEARCH_STEPS, MAX_SEARCH_MS, searchTargetSize } from '#lib/images/targetSizeSearch.js';
 import { canvasToBlob } from '#lib/images/canvasBlob.js';
+import { CanvasExportFailed } from '#lib/images/imageErrors.ts';
 import { kbToBytes } from '#lib/text/format.js';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
-import { reportError } from '#lib/telemetry/errorReport.ts';
 
 /** The browser could not decode the photo. */
 class CompressPhotoDecodeFailed extends DocumentError {
@@ -24,6 +24,17 @@ class CompressPhotoCanvasBlank extends DocumentError {
     super('CompressPhotoCanvasBlank', 'the canvas the photo was redrawn on came back blank', facts);
   }
 }
+
+// The photo's own size for each failure to draw it, kept beside the error: a report never carries exact sizes.
+const undrawn = new WeakMap();
+
+/**
+ * The size of the photo this browser could not redraw, or null when the build failed for another reason
+ * (a damaged file, say). Past a browser's canvas limits it refuses the canvas, draws nothing, or cannot export it.
+ * @param {unknown} error
+ * @returns {{ width: number, height: number } | null}
+ */
+export const photoTooLargeToDraw = (error) => (error instanceof Error && undrawn.get(error)) || null;
 
 // It was just filled opaque white, so a transparent pixel means nothing was painted.
 function isBlank(ctx) {
@@ -157,7 +168,7 @@ export async function compressImageToTarget(file, { targetKB, onProgress } = {})
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, width, height);
       decoded.drawTo(ctx, width, height);
-      if (isBlank(ctx)) reportError('pdf_tool_run', new CompressPhotoCanvasBlank(facts), 'compress_photo_canvas');
+      if (isBlank(ctx)) throw new CompressPhotoCanvasBlank(facts);
       onProgress?.((scaleIndex + 0.5) / IMAGE_SCALE_LADDER.length);
       return { canvas, width, height };
     };
@@ -185,6 +196,10 @@ export async function compressImageToTarget(file, { targetKB, onProgress } = {})
       originalWidth,
       originalHeight,
     };
+  } catch (error) {
+    const refused = error instanceof CompressPhotoCanvasRefused || error instanceof CompressPhotoCanvasBlank || error instanceof CanvasExportFailed;
+    if (refused) undrawn.set(error, { width: originalWidth, height: originalHeight });
+    throw error;
   } finally {
     decoded.close();
   }

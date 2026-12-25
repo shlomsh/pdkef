@@ -178,6 +178,8 @@ export interface SignMessages {
   uploadDropHint: string;
   uploadFormatsHint: string;
   uploadSizeHint: string;
+  /** Under the drop zone when the picked picture could not be opened. */
+  uploadFailed: string;
   uploadedPreviewAlt: string;
   processingSignature: string;
   removeWhiteBackgroundLabel: string;
@@ -344,7 +346,8 @@ export interface SignMessages {
   styledElementDescriptionTemplate: string;
   /** PdfWorkspace.tsx's own strings. */
   savingDocumentLayers: string;
-  pdfMayBeProtectedOrEncrypted: string;
+  pdfDidntOpenTitle: string;
+  pdfDidntOpenBody: string;
   reviewingFirstIssueAnnouncement: string;
   clearedPageAnnouncementTemplate: string;
   clearedPageDescriptionOne: string;

@@ -12,13 +12,13 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { compressPdf, compressPdfToTarget } from './compress.js';
 import { stuckPdfjsImport } from '#lib/pdf/pdfjsImportDeadline.ts';
 import { PdfjsImportStuck } from '#lib/pdf/pdfErrors.ts';
-import { compressImageToTarget } from './compressImage.js';
+import { compressImageToTarget, photoTooLargeToDraw } from './compressImage.js';
 import { compressedFileName as deriveDownloadName } from './outputName.ts';
 import { flattenMeta } from './flattenMeta.ts';
 import { isCurrentRun } from '../state/compressMachine.ts';
 import type { useCompressMachine } from '../state/useCompressMachine.ts';
 import type { CompressMessages } from '../messages';
-import { imageRunAnnouncement } from './resultView.ts';
+import { imageRunAnnouncement, photoTooLargeText } from './resultView.ts';
 import type { useComparePreviews } from '../hooks/useComparePreviews.ts';
 
 /** What a finished build hands the island beside its blob, so a cached one lands exactly as a fresh one. */
@@ -223,7 +223,9 @@ export function createCompressCallbacks({ t, machine, compare, currentFileRef, o
       stage: stage ?? 'unknown',
       ...(page ? { page } : {}), ...(pictures ? { pictures } : {}), ...(picture === undefined ? {} : { picture_index: picture }),
     }), 'compress');
+    const undrawn = photoTooLargeToDraw(err);
     if (outOfMemory && isOutOfMemory(err)) setAnnouncement(outOfMemoryLine(outOfMemory, file?.size ?? 0));
+    else if (undrawn) setAnnouncement(Object.values(photoTooLargeText(undrawn, t)).join(' '));
     else setAnnouncement(currentFileRef.current && deriveFileKind(currentFileRef.current) === 'image' ? t.imageFailed : t.failed);
   };
 
