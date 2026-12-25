@@ -194,6 +194,8 @@ test.describe('Redact editor browser guardrails', () => {
 
     // Nothing shows before selection, for any of the three types - and
     // hovering (blackout/blur's old cue) is not enough on its own either.
+    // The one drawn last is selected (PDK-188), so let it go first.
+    await page.keyboard.press('Escape');
     for (const [name, redaction] of [['whiteout', whiteout], ['blackout', blackout], ['blur', blur]]) {
       await expect(redaction.locator('[data-editor-actions]'), `${name} should show no toolbar before selection`).toHaveCount(0);
     }

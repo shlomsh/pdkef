@@ -112,40 +112,45 @@ function markTouchHintSeen() {
   }
 }
 
+/** How long the touch bubble stays when nothing is pressed. */
+export const TOUCH_HINT_MS = 4000;
+
 /**
- * Teaches the lock shortcut once, at the button it belongs to, instead of
- * leaving it to a `title` attribute that needs a hover and a wait to find.
- * The first time any tool arms, its button's hint bubble (see `ArmHint.tsx`)
- * is forced open for a few seconds, then it reverts to ordinary hover/focus.
+ * Teaches the double-tap lock once on touch (SIGN-31): the first time any tool
+ * arms, a bubble (`ArmHint.tsx`) shows, once per device, remembered in
+ * localStorage: a bubble that returned on every visit would be nagging.
+ * It is gone at the next press anywhere (PDK-188), which it only watches and
+ * never takes, so a drawing starts and a double-tap's second tap locks as ever.
  *
- * With a mouse that is once per session and says "double-click". On touch it
- * says "double-tap" (SIGN-31: a double-tap locks there too since SIGN-30) and
- * shows once per device, remembered in localStorage: a phone has no hover to
- * find it again, and a bubble that returned on every visit would be nagging.
- * It floats, so it costs the phone's row no space.
+ * With a mouse nothing shows by itself: the status row beside the armed tool
+ * says "or double-click" already, and the tooltip answers a hover.
  *
  * `shownRef`, not state, for "has this fired yet" - flipping it must not itself
- * cause a render, only the timer's two edges (show, then hide) should.
+ * cause a render, only showing and hiding should.
  *
  * @returns {{ autoShowTool: string|null, noteArmed: (tool: string|null) => void }}
  */
 export function useAutoArmHint() {
   const [autoShowTool, setAutoShowTool] = useState(null);
   const shownRef = useRef(false);
-  const timerRef = useRef(null);
 
-  useEffect(() => () => clearTimeout(timerRef.current), []);
+  useEffect(() => {
+    if (!autoShowTool) return undefined;
+    const close = () => setAutoShowTool(null);
+    const timer = setTimeout(close, TOUCH_HINT_MS);
+    document.addEventListener('pointerdown', close, true);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('pointerdown', close, true);
+    };
+  }, [autoShowTool]);
 
   const noteArmed = useCallback((tool) => {
     if (!tool || shownRef.current) return;
-    const canHover = Boolean(globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches);
     shownRef.current = true;
-    if (!canHover) {
-      if (touchHintSeen()) return;
-      markTouchHintSeen();
-    }
+    if (globalThis.matchMedia?.('(hover: hover) and (pointer: fine)').matches || touchHintSeen()) return;
+    markTouchHintSeen();
     setAutoShowTool(tool);
-    timerRef.current = setTimeout(() => setAutoShowTool(null), 2600);
   }, []);
 
   return { autoShowTool, noteArmed };

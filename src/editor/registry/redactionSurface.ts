@@ -9,9 +9,10 @@ import type { BlurStrokeElement, RoundEnds, WhiteoutStrokeElement } from '../mod
  * type (E7.4 - this is the sole paint owner for fill/blur/border, so a host
  * component must never re-derive these from `element.type` itself).
  *
- * Whiteout has no border at all (RED-51): its selection outline is workspace
- * chrome owned by PdfRedactTool.module.css's `.redact-box--whiteout.selected`
- * (an outline, so it takes no space), not a redaction-surface visual.
+ * Whiteout has no border at all (RED-51): its hairline at rest (PDK-188) and
+ * its selection outline are workspace chrome owned by PdfRedactTool.module.css's
+ * `.redact-box--whiteout` (outlines, so they take no space), not a
+ * redaction-surface visual.
  *
  * Blur's radius is a fraction of the box's own height, from blurStrength.ts.
  * Applying it in container query units (`cqh`, against a `containerType:

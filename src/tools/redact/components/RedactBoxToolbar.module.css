@@ -29,6 +29,14 @@
   z-index: 10;
 }
 
+/* PDK-188: a box just drawn. If its words are elsewhere too, the note takes these controls in within a moment, and shown
+   before that they would jump. The animation's own values win over the wrapper's inline opacity. */
+.hold-back { animation: hold-back 120ms 250ms var(--ease-out) backwards; }
+
+@keyframes hold-back {
+  from { opacity: 0; }
+}
+
 /* No gap inside a group: every control is already a 44px box, so its icon
    sits well clear of the next one. Measured in WebKit (2026-10-02, RED-53):
    with Every page, the whiteout, blackout and blur pills are each one 58px row

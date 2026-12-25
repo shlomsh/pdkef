@@ -43,6 +43,8 @@ const ELEMENT_RENDERERS = createElementRenderers({});
 interface RedactBoxProps {
   el: RedactBoxElement | RedactStrokeElement;
   isSelected: boolean;
+  /** Its words are being looked up elsewhere: the controls hold back a moment, so they do not jump into the note (PDK-188). */
+  justDrawn?: boolean;
   /** RED-31: view state only - every box shows what is under it. */
   peekAll?: boolean;
   /** The page's size in points: a blur's on-screen radius (RED-24), a stroke's
@@ -114,6 +116,7 @@ const boxStateAttrs = (peeking: boolean, selected: boolean) => ({
 export default function RedactBox({
   el,
   isSelected,
+  justDrawn = false,
   peekAll = false,
   pageSize = {},
   pointer,
@@ -341,14 +344,14 @@ export default function RedactBox({
         />
       )}
       {isSelected && inBar && (
-        <RedactBoxBar boxRef={elementRef}>
+        <RedactBoxBar boxRef={elementRef} holdBack={justDrawn}>
           {toolbar}
         </RedactBoxBar>
       )}
       {isSelected && !inBar && (
         <div
           ref={refs.setFloating}
-          className={`${toolbarStyles.pill} ${toolbarStyles.floating}`}
+          className={`${toolbarStyles.pill} ${toolbarStyles.floating}${justDrawn ? ` ${toolbarStyles['hold-back']}` : ''}`}
           data-editor-actions
           style={{
             ...floatingStyles,

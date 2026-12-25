@@ -1,11 +1,41 @@
-/* RED-51: whiteout is correction fluid. No border at rest or on hover: a
-   transparent 1px border used to inset the fill and leave a sliver of the
-   page around it. Selection draws an outline, which takes no space, so the
-   fill always covers the box exactly. Peek's outline below still finds every
-   patch. */
+/* RED-51: whiteout is correction fluid. Never a border: a transparent 1px
+   border used to inset the fill and leave a sliver of the page around it. An
+   outline takes no space, so the fill always covers the box exactly.
+   PDK-188: at rest a hairline finds the patch again on white paper. Solid,
+   because dashes mean selected, Peek or Delete. Screen only: the export paints
+   from the elements, never from this. Outside the fill, which covers an inset
+   outline. `:where` leaves the keyboard's focus ring on top. */
+.redact-box--whiteout {
+  --whiteout-edge: var(--color-border-strong);
+}
+
+/* A phone shows the page small, where the full line is heavy. */
+@media (pointer: coarse) {
+  .redact-box--whiteout {
+    --whiteout-edge: color-mix(in srgb, var(--color-border-strong) 60%, transparent);
+  }
+}
+
+@media (hover: hover) {
+  .redact-box--whiteout:hover {
+    --whiteout-edge: var(--color-primary);
+  }
+}
+
+:where(.redact-box--whiteout[data-editor-shape]) {
+  outline: 1px solid var(--whiteout-edge);
+}
+
+/* A brush stroke's line follows the paint, not the box around it. */
+.redact-box--whiteout:not([data-editor-shape]) .redact-surface-host svg {
+  overflow: visible;
+  filter:
+    drop-shadow(1px 0 0 var(--whiteout-edge)) drop-shadow(-1px 0 0 var(--whiteout-edge))
+    drop-shadow(0 1px 0 var(--whiteout-edge)) drop-shadow(0 -1px 0 var(--whiteout-edge));
+}
+
 .redact-box--whiteout.selected {
   outline: 1px dashed var(--color-primary);
-  outline-offset: -1px;
   box-shadow: 0 0 0 1px var(--color-primary-ring);
 }
 

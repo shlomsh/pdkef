@@ -152,6 +152,11 @@ Create is a gesture too (click-place or drag-draw), not an exception.
   space to get out of a tool placed a stray element, and with a drag tool `ENSURE_MINIMUM_SIZE`
   promoted a zero-size drag into a default box; Redact used to arrive with `'delete'` armed forever.
 - **The Blur and Whiteout brushes are the one exception** (RED-32): armed in brush mode, they stay armed after each stroke until Stop or Esc, because painting takes several strokes. One stroke is still one committed element.
+- **Redact selects the box a one-shot tool just drew** (PDK-188), so its strength and colour are one press away. Not with a
+  tool kept on or a brush: the selected box's handles and pill would take the next box's press, which is also why arming a
+  tool lets go of a selection. It happens on `PLACES_OFFERED`, after the click that ends the drag, which clears selections.
+- **An unselected whiteout wears a solid hairline, on screen only** (PDK-188, softening RED-51's bare patch): an outline in
+  `PdfRedactTool.module.css`, never a border and never in the export. Dashes mean selected, Peek or Delete.
 - **Repeat placement is opt-in by double-click** (`SET_TOOL` with `{ tool, locked: true }` in Sign;
   `setTool(tool, true)` in Redact). Toggle buttons read `e.detail >= 2` off `onClick`, not
   `ondblclick`, because the second click of a real dblclick would disarm before the lock landed. More
@@ -164,9 +169,8 @@ Create is a gesture too (click-place or drag-draw), not an exception.
   as `detail: 2`, so no Playwright spec can reproduce the iOS failure: `toolArming.test.js` is the
   guard. The menu tools (More, Sign) lock on touch through `useDoubleTap` (key `'more'` for More), only while the menu the
   first tap opened is still open, and on touch their menus open by tap alone, never by the emulated
-  hover (it opened and shut the menu on one tap) (SIGN-31). The shortcut is taught once: a floating
-  bubble on first arm, once per session with a mouse and once per device on touch
-  (`useAutoArmHint`), never as text in the phone's status row.
+  hover (it opened and shut the menu on one tap) (SIGN-31). The shortcut is taught once per device on
+  touch, by a bubble under the toolbar card that goes at the next press (`useAutoArmHint`, PDK-188), never as text in the phone's status row.
 - **Arming must not move the toolbar** (SIGN-30): the second click of a double-click lands where the
   button was. The status row reserves every state's height (`.help-stack`), and in Sign on a form it
   also reserves the field arrows' footprint while they are absent (`reserveFieldNav`,

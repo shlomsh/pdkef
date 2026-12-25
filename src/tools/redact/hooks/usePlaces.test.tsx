@@ -491,8 +491,7 @@ describe('PDK-227: the note about the same words elsewhere', () => {
   it('with a mouse it is one menu with the selected box: its controls on the first line, the other places on the second', async () => {
     mount();
     await drawAndRead('whiteout');
-    expect(deleteButtons()).toHaveLength(0);
-    m.dispatch({ type: 'BOX_SELECTED', id: boxes()[0]!.id });
+    // The box just drawn is selected (PDK-188).
     expect(words()).toBe('Also on pages 2 and 3');
     expect(deleteButtons()).toHaveLength(1);
     const controls = note()!.querySelector('[data-redact-box-bar]')!;
@@ -912,9 +911,10 @@ describe('PDK-227: the note about the same words elsewhere', () => {
       mount();
       await drawAndRead();
       expect(note()!.parentElement).toBe(document.body);
-      expect(boxControls()).toBeNull();
+      expect(note()!.contains(boxControls())).toBe(true);
 
       press('show');
+      expect(boxControls()).toBeNull();
       press('cover');
       expect(words()).toBe('3 of 3');
       expect(boxControls()).toBeNull();

@@ -21,8 +21,10 @@ export function useInBar(): boolean {
  * only while the box is selected, so on mount it scrolls the box minimally
  * into view if the bar would cover its bottom edge.
  */
-export default function RedactBoxBar({ boxRef, children }: {
+export default function RedactBoxBar({ boxRef, holdBack = false, children }: {
   boxRef: RefObject<HTMLElement>;
+  /** Shown a moment later: the note may be about to take the controls in. */
+  holdBack?: boolean;
   children: ComponentChildren;
 }) {
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -58,7 +60,7 @@ export default function RedactBoxBar({ boxRef, children }: {
   return createPortal(
     <div
       ref={barRef}
-      className={slot ? styles.inNote : `${toolbarStyles.pill} ${styles.bar}`}
+      className={slot ? styles.inNote : `${toolbarStyles.pill} ${styles.bar}${holdBack ? ` ${toolbarStyles['hold-back']}` : ''}`}
       data-editor-actions
       data-redact-box-bar
       onPointerDown={(e) => e.stopPropagation()}
