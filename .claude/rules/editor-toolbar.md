@@ -8,6 +8,7 @@ paths:
   - "src/editor-ui/UndoRedoButtons*"
   - "src/editor-ui/ArmHint*"
   - "src/tools/sign/components/SignToolbar*"
+  - "src/tools/sign/components/toolbar/**"
   - "src/tools/sign/components/IconToolButton*"
   - "src/tools/sign/components/MoreToolsMenu*"
   - "src/tools/sign/components/toolButtonProps*"
