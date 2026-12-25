@@ -52,6 +52,11 @@ export function imageRunAnnouncement(reason: string, unchanged: boolean, t: Comp
   return unchanged ? t.alreadySmallComplete : t.complete;
 }
 
+/** What is said when this browser could not redraw a photo of this size (PDK-253). */
+export function photoTooLargeText({ width, height }: { width: number; height: number }, t: CompressMessages): { title: string; body: string } {
+  return { title: t.photoTooLargeTitle, body: formatMessage(t.photoTooLargeBody, { size: isolateLtr(`${width} × ${height}`, t.dir) }) };
+}
+
 /** Every sentence and flag the result and its Download button derive from one finished run. */
 export function deriveResultView(input: ResultViewInput): ResultView {
   const { t, file, kind, level, targetKB, flatten, isDone, compressedSize, passthrough, unchanged, metTarget, rasterBytes, imageReason, keptBytes, resultImageBytes } = input;

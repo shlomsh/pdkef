@@ -10,7 +10,7 @@ import SlowOpenCard from '#shell/SlowOpenCard.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import { englishSignMessages } from './messages';
 import type { SignMessages } from '#editor/registry/messages.ts';
-import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
+import { editorLoadLines, englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import { SignToolProvider, useDocumentStyle, useSignTool } from './components/SignToolContext.tsx';
 import { SavedSignaturesContext } from './components/SavedSignaturesContext.tsx';
 import PdfWorkspace from './components/PdfWorkspace.tsx';
@@ -68,10 +68,9 @@ function sessionMessages(t: SignMessages, shell?: Partial<ShellMessages>): Edito
     needsPassword: t.protectedNeedsPasswordTitle,
     ownerRestricted: t.protectedOwnerOnlyTitle,
     load: {
+      ...editorLoadLines({ ...englishShellMessages, ...shell }),
       loadFailed: t.pdfLoadFailedGeneric,
       offlineNotReady: t.pdfOfflineNotReady,
-      readerNotLoaded: shell?.readerNotLoaded ?? englishShellMessages.readerNotLoaded,
-      outOfMemory: shell?.outOfMemory ?? englishShellMessages.outOfMemory,
       restoredTemplate: t.pdfRestoredTemplate,
       loadedTemplate: t.pdfLoadedTemplate,
     },
@@ -167,7 +166,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
   });
 
   // The file session (load, add, recents, unique ids, draft, "Open with") is shared with Redact.
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, slowOpen, reloadToRetry } = useEditorFileSession<EditorElement>({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useEditorFileSession<EditorElement>({
     tool: 'sign',
     file,
     pdfDocument,
@@ -297,7 +296,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
             <FillContext.Provider value={enabled ? fillContextValue : FILL_OFF}>
               <PdfWorkspace
                 status={status}
-                errorDetail={errorDetail} loadFailureLine={loadFailureLine}
+                errorDetail={errorDetail} opening={{ failureLine: loadFailureLine, keptLine, stillOpenLine }}
                 fieldNavigation={fieldNavigation}
                 messages={t}
                 document={{ numPages, pageSizes: turned.pageSizes, formRegions: turned.formRegions, pdfDocument }} turned={turned}

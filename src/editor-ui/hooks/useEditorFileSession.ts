@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import { failedToLoadLine, loadFailureLine, loadPdf as loadEditorPdf, type LoadFailure, type PdfLoadController, type PdfLoadMessages } from '#editor/workspace/loadPdf.ts';
+import { failedToLoadLine, loadFailureLine, loadPdf as loadEditorPdf, replacedKeptLine, replacementGoneLine, type LoadFailure, type PdfLoadController, type PdfLoadMessages } from '#editor/workspace/loadPdf.ts';
 import {
   useEditorDraftPersistence,
   type EditorDraftInitialState,
@@ -119,15 +119,46 @@ type SetFailedOpen = (failed: FailedOpen) => void;
 /** The device ran out of memory before pdf.js had the file (PDK-163), or null when it is the file. */
 const shortage = (error: unknown) => (isOutOfMemory(error) ? 'out-of-memory' as const : null);
 
-/** A file that never reached pdf.js: the same "could not be opened" state a failed load ends in. A document already open stays open. */
-function showUnreadable(optionsRef: { current: EditorFileSessionOptions<any> }, setFailedOpen: SetFailedOpen, error?: unknown, size = 0) {
-  const live = optionsRef.current;
+/**
+ * A file that never reached pdf.js: the same "could not be opened" state a failed load ends in. A document already open
+ * stays open, and `setStillOpen` gets the line that says so, with both names (PDK-253).
+ */
+function showUnreadable(
+  optionsRef: { current: EditorFileSessionOptions<any> }, setFailedOpen: SetFailedOpen,
+  { error, picked, setStillOpen }: { error?: unknown; picked?: File; setStillOpen?: (line: string) => void } = {},
+) {
+  const { file, status, messages: { load }, setLoadStatus, setAnnouncement } = optionsRef.current;
+  const size = picked?.size ?? 0;
   const why = shortage(error);
-  if (!live.file || live.status === 'error') {
-    setFailedOpen({ why, size }); // over the reason of the file before it
-    live.setLoadStatus('error');
+  const reason = loadFailureLine(why, load, size);
+  if (file && status !== 'error' && picked) {
+    const line = replacementGoneLine(picked.name, file.name, reason, load);
+    setStillOpen?.(line);
+    setAnnouncement(line);
+    return;
   }
-  live.setAnnouncement(loadFailureLine(why, live.messages.load, size) ?? failedToLoadLine(live.messages.load));
+  if (!file || status === 'error') {
+    setFailedOpen({ why, size }); // over the reason of the file before it
+    setLoadStatus('error');
+  }
+  setAnnouncement(reason ?? failedToLoadLine(load));
+}
+
+/**
+ * PDK-253: the document a new file takes the place of. Its name is kept for the card, should the new file not open, but
+ * only when the document is in recents with its work saved: the card then says it can be found there.
+ */
+function useReplacedDocument(optionsRef: { current: EditorFileSessionOptions<any> }) {
+  const [keptName, setKeptName] = useState<string | null>(null);
+  const inRecentsRef = useRef(false);
+  const saveStateRef = useRef('idle');
+  const leaving = () => {
+    const { file, status } = optionsRef.current;
+    if (!file || status === 'error') return; // nothing on screen to leave: a name kept before still holds
+    const saved = saveStateRef.current === 'idle' || saveStateRef.current === 'saved';
+    setKeptName(inRecentsRef.current && saved ? file.name : null);
+  };
+  return { keptName, inRecentsRef, saveStateRef, leaving };
 }
 
 /**
@@ -137,8 +168,10 @@ function showUnreadable(optionsRef: { current: EditorFileSessionOptions<any> }, 
  */
 function usePickedBytes(optionsRef: { current: EditorFileSessionOptions<any> }, loadStartedRef: { current: boolean }, setFailedOpen: SetFailedOpen) {
   const pickRef = useRef(0);
-  return async (selected: File, picked: File[]): Promise<ArrayBuffer | null> => {
+  const [stillOpenLine, setStillOpen] = useState<string | null>(null);
+  const readPickedBytes = async (selected: File, picked: File[]): Promise<ArrayBuffer | null> => {
     loadStartedRef.current = true;
+    setStillOpen(null);
     const pick = ++pickRef.current;
     try {
       const bytes = await readPickedFile(selected, editorName(optionsRef.current.tool), picked);
@@ -147,10 +180,11 @@ function usePickedBytes(optionsRef: { current: EditorFileSessionOptions<any> }, 
       // expected: readPickedFile has already reported this failure
       if (pick !== pickRef.current) return null;
       loadStartedRef.current = optionsRef.current.file !== null;
-      showUnreadable(optionsRef, setFailedOpen, error, selected.size);
+      showUnreadable(optionsRef, setFailedOpen, { error, picked: selected, setStillOpen });
       return null;
     }
   };
+  return { readPickedBytes, stillOpenLine };
 }
 
 /** The File behind a launch-queue handle, or null when it cannot be had (reported; the person is told). */
@@ -280,10 +314,11 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   // restore that resolves *after* a fast manual pick has already finished editing would otherwise
   // still be "the newer call" and clobber it.
   const loadStartedRef = useRef(false);
-  const readPickedBytes = usePickedBytes(optionsRef, loadStartedRef, setFailedOpen);
+  const { readPickedBytes, stillOpenLine } = usePickedBytes(optionsRef, loadStartedRef, setFailedOpen);
   // Every load takes a ticket before preparing its file; one overtaken by a newer load while it prepared stops.
   const prepareTicketRef = useRef(0);
 
+  const { keptName, inRecentsRef, saveStateRef, leaving } = useReplacedDocument(optionsRef);
   const carry = useCarriedPick(tool);
   const { slowOpen, setSlowOpen, reloadToRetry } = useSlowOpen(options);
   useEffect(() => () => {
@@ -301,6 +336,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     restored = false,
   ) => {
     const ticket = ++prepareTicketRef.current;
+    inRecentsRef.current = false;
     const fresh = preset.elements.length === 0 && preset.actionHistory.length === 0;
     await carry(selected, !!preset.saved, async (stored) => {
       // The bytes pdf.js reads: the source bytes unless a picture was turned into a page.
@@ -340,7 +376,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
             fileName: selected.name,
             fileType: mimeTypeOf(selected) ?? 'application/pdf', // a picture dropped with no type is still a picture
             fileBytes: bytes,
-          }));
+          }).then((kept) => { if (ticket === prepareTicketRef.current) inRecentsRef.current = kept; }));
         },
       });
     });
@@ -353,6 +389,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     const bytes = await readPickedBytes(selected, picked);
     if (!bytes) return;
     recordAction(replacing ? 'replace_file' : 'add_files');
+    leaving();
     await loadPdf(selected, bytes);
   };
 
@@ -378,6 +415,8 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     loadPdf,
   });
 
+  saveStateRef.current = draftSaveState;
+
   // File Handling API (manifest.webmanifest's file_handlers, DEMO-03): an installed PDkef launched
   // with a PDF, e.g. from a file manager's "Open with". Unlike Web Share Target, the browser hands the
   // file straight to this page's JS - no POST, no service worker, no handoff record - so it loads
@@ -397,6 +436,8 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   return {
     handleFilesAdded, loadFailure, slowOpen, reloadToRetry,
     loadFailureLine: loadFailureLine(loadFailure, options.messages.load, failedOpen?.size), // the card's line for a failure with the file fine
+    stillOpenLine, // over the open document: its replacement could not be read
+    keptLine: keptName && replacedKeptLine(keptName, options.messages.load), // on the card: where the replaced document is
     loadPdf,
     /** The source PDF's bytes as last loaded: what draft autosave and export read. */
     fileBytesRef,

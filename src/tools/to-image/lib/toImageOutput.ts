@@ -4,7 +4,7 @@ import type { Built } from '#lib/output/usePreparedOutput.ts';
 import { zipParts } from '#lib/output/zipParts.ts';
 import { type ToImageMessages } from '../messages';
 import { formatMessage } from '#lib/text/formatMessage.ts';
-import { convertPdfToImages } from './toImage.js';
+import { convertPdfToImages, stackedRenderScale } from './toImage.js';
 
 export type ImageFormat = 'image/png' | 'image/jpeg';
 export type ImageLayout = 'separate' | 'concatenated';
@@ -19,6 +19,27 @@ export const autoBuilds = (includedCount: number) => includedCount <= AUTO_BUILD
 export const imagesMade = (includedCount: number, layout: ImageLayout) => (
   layout === 'concatenated' ? Math.min(includedCount, 1) : includedCount
 );
+
+/** pdf.js draws a page at 72 pixels an inch at scale 1. */
+const DPI_AT_SCALE_1 = 72;
+
+/** What the tall image comes out at, and whether one image per page would keep the quality asked. */
+export interface LoweredTallImage { dpi: number; separateKeeps: boolean }
+
+/**
+ * The DPI one tall image of the included pages comes out at when they are too tall for the quality asked, or
+ * null when it keeps that quality. `sizes` are the pages' own, in page order; a sideways turn swaps them.
+ */
+export function loweredTallImageDpi(plan: PlanEntry[], sizes: { width: number; height: number }[], scale: number): LoweredTallImage | null {
+  const stack = plan.filter((entry) => !entry.skipped && sizes[entry.pageIndex]).map((entry) => {
+    const { width, height } = sizes[entry.pageIndex];
+    return entry.rotation % 180 === 0 ? { width, height } : { width: height, height: width };
+  });
+  if (stack.length < 2) return null;
+  const dpi = Math.round(stackedRenderScale(stack, scale) * DPI_AT_SCALE_1);
+  if (dpi >= Math.round(scale * DPI_AT_SCALE_1)) return null;
+  return { dpi, separateKeeps: stack.every((page) => stackedRenderScale([page], scale) === scale) };
+}
 
 /** The format as people write it. */
 export const formatName = (format: ImageFormat) => (format === 'image/jpeg' ? 'JPG' : 'PNG');

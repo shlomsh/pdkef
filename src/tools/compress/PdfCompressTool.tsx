@@ -25,7 +25,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
     actions: { warmBuild, handleLevelChange, handleFlattenChange, handleTargetKBChange, retry },
     file, level, targetKB, flatten, rejectedFiles, needsUnlockBytes, announcement, analysis,
     runCount, retryTap, fresh, meta, passthrough, unchanged, dimensions, rasterBytes, compressedSize,
-    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, view, finishShown, handoffs, detail, note, arrow, sizes, failureLine,
+    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, view, finishShown, handoffs, detail, note, arrow, sizes, failureLine, tooLarge,
   } = useCompressTool(props);
 
   const stripNoteNode = isImageMode ? undefined : <span data-compress-note>{note}</span>;
@@ -104,6 +104,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
             compareCaption={compareCaption(kind, analysis, t)}
             view={view}
             failureLine={failureLine}
+            tooLarge={tooLarge}
           />
           <div class={styles.controls} data-controls>
             {isImageMode ? (

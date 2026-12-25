@@ -189,6 +189,15 @@ describe('PdfImageToPdfTool UI flow', () => {
     el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
   });
 
+  it('names a picture nothing could read, apart from a file refused when it was added (PDK-253)', async () => {
+    mount();
+    await loadFiles(['a.png', unreadableImage('kitchen.png'), makeImageFile('notes.gif', 'image/gif')]);
+    await wait(5000);
+    const notes = () => Array.from(container.querySelectorAll('p[role="status"]'), (p: Element) => p.textContent);
+    await vi.waitFor(() => expect(notes()).toContain('I couldn’t read “kitchen.png”, so it isn’t in the PDF. It may be damaged. Try adding another copy of it.'));
+    expect(notes()).toContain('Skipped “notes.gif” - not a JPG or PNG.');
+  });
+
   it('renders the initial file dropper zone', () => {
     mount();
     const dropzone = container.querySelector('[data-dropzone]');

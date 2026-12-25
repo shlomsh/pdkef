@@ -46,6 +46,9 @@ export interface CompressMessages {
    * for either kind (sizes, "compressing…", the shared shell strings) and is
    * not duplicated. See PdfCompressTool.tsx's `kind` dispatch. */
   imageCompressionFailedBody: string;
+  /** A photo past what this browser can draw. '{size}' is its pixels, as 17000 × 17000. */
+  photoTooLargeTitle: string;
+  photoTooLargeBody: string;
   originalDimensions: string;
   outputDimensions: string;
   imageClosestAchievable: string;
@@ -192,6 +195,8 @@ export const englishCompressMessages: CompressMessages = {
   sharingCanceled: 'Sharing canceled. Your compressed PDF is still ready.',
   shareError: 'Could not open the share sheet. Please try again.',
   imageCompressionFailedBody: 'The file may be corrupted or an unsupported image. Please try another JPG or PNG.',
+  photoTooLargeTitle: 'This photo didn’t compress.',
+  photoTooLargeBody: 'At {size} pixels it may be too large for this browser. Try a smaller copy, or another browser.',
   originalDimensions: 'Original Dimensions',
   outputDimensions: 'Output Dimensions',
   imageClosestAchievable: "Closest achievable size: {size} couldn't be reached on this photo without making it unusable, so this is the smallest result found.",
@@ -327,6 +332,8 @@ export const hebrewCompressMessages: CompressMessages = {
   sharingCanceled: 'השיתוף בוטל. ה-PDF המכווץ עדיין מוכן.',
   shareError: 'לא הצלחנו לפתוח את חלון השיתוף. נסו שוב.',
   imageCompressionFailedBody: 'ייתכן שהקובץ פגום או שזה סוג תמונה לא נתמך. נסו קובץ JPG או PNG אחר.',
+  photoTooLargeTitle: 'התמונה הזו לא כווצה.',
+  photoTooLargeBody: 'בגודל {size} פיקסלים, ייתכן שהיא גדולה מדי לדפדפן הזה. נסו עותק קטן יותר, או דפדפן אחר.',
   originalDimensions: 'מידות מקוריות',
   outputDimensions: 'מידות לאחר כיווץ',
   imageClosestAchievable: 'הגודל הקרוב ביותר שהושג: לא הצלחנו להגיע ל-{size} בתמונה הזו בלי להפוך אותה לבלתי שמישה, אז זו התוצאה הקטנה ביותר שנמצאה.',
@@ -463,6 +470,8 @@ const indonesianCompressMessages: CompressMessages = {
   sharingCanceled: 'Berbagi dibatalkan. PDF hasil kompresi Anda masih siap.',
   shareError: 'Tidak dapat membuka lembar berbagi. Silakan coba lagi.',
   imageCompressionFailedBody: 'File mungkin rusak atau gambar yang tidak didukung. Silakan coba JPG atau PNG lain.',
+  photoTooLargeTitle: 'Foto ini tidak berhasil dikompres.',
+  photoTooLargeBody: 'Dengan ukuran {size} piksel, foto ini mungkin terlalu besar untuk browser ini. Coba salinan yang lebih kecil, atau browser lain.',
   originalDimensions: 'Dimensi Asli',
   outputDimensions: 'Dimensi Hasil',
   imageClosestAchievable: 'Ukuran terdekat yang bisa dicapai: {size} tidak bisa dicapai pada foto ini tanpa membuatnya tidak layak pakai, jadi ini hasil terkecil yang ditemukan.',
