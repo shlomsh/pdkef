@@ -564,15 +564,58 @@ describe('RedactWorkspaceToolbar wiring', () => {
   });
 
   describe('Peek', () => {
-    it('holds while pressed and lets go on release', () => {
+    const on = () => current.editor.arming.peekAll;
+    const send = (el: EventTarget, event: Event) => act(() => { el.dispatchEvent(event); });
+    const press = (el: EventTarget, ms: number) => {
+      const start = Date.now();
+      const now = vi.spyOn(Date, 'now').mockReturnValue(start);
+      send(el, new Event('pointerdown', { bubbles: true, cancelable: true }));
+      expect(on() || el !== peekButton()).toBe(true);
+      now.mockReturnValue(start + ms);
+      send(el, new Event('pointerup', { bubbles: true }));
+      now.mockRestore();
+    };
+    const peekButton = () => q<HTMLButtonElement>('[data-redact-peek]')!;
+
+    it('a long press shows the page as it was only while held', () => {
       mount();
-      const peek = q<HTMLButtonElement>('[data-redact-peek]')!;
-      expect(peek.getAttribute('aria-pressed')).toBe('false');
-      act(() => { peek.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true })); });
-      expect(current.editor.arming.peekAll).toBe(true);
-      expect(peek.getAttribute('aria-pressed')).toBe('true');
-      act(() => { peek.dispatchEvent(new Event('pointerup', { bubbles: true })); });
-      expect(current.editor.arming.peekAll).toBe(false);
+      expect(peekButton().getAttribute('aria-pressed')).toBe('false');
+      press(peekButton(), 1000);
+      expect(on()).toBe(false);
+    });
+
+    it('a short press switches it on, and the next one off (PDK-188)', () => {
+      mount();
+      press(peekButton(), 80);
+      expect(on()).toBe(true);
+      expect(peekButton().getAttribute('aria-pressed')).toBe('true');
+      // Leaving the button after the press is not a release.
+      send(peekButton(), new Event('pointerleave'));
+      expect(on()).toBe(true);
+      press(peekButton(), 80);
+      expect(on()).toBe(false);
+    });
+
+    it('switched on, it ends with whatever is done next, but not with a finger that scrolls', () => {
+      mount();
+      const switchOn = () => { press(peekButton(), 80); expect(on()).toBe(true); };
+      const down = (pointerType: string) => send(document.body, new PointerEvent('pointerdown', { bubbles: true, pointerType }));
+      switchOn();
+      down('touch');
+      expect(on()).toBe(true);
+      send(document.body, new MouseEvent('click', { bubbles: true }));
+      expect(on()).toBe(false);
+      switchOn();
+      down('mouse');
+      expect(on()).toBe(false);
+      switchOn();
+      send(document.body, new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(on()).toBe(false);
+      // With a tool kept on, a finger draws, and never on the page as it was.
+      act(() => { current.editor.arming.setTool('blackout'); });
+      switchOn();
+      down('touch');
+      expect(on()).toBe(false);
     });
   });
 });

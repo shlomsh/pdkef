@@ -24,7 +24,7 @@ export const indonesianRedactMessages: RedactMessages = {
   find: 'Cari',
   findTitle: 'Cari teks untuk disensor',
   peek: 'Intip',
-  peekTitle: 'Tahan untuk melihat apa yang ada di bawah kotak',
+  peekTitle: 'Lihat halaman seperti semula. Tekan lagi untuk kembali, atau tahan',
   sameSpotLabel: 'Posisi sama di semua halaman',
   sameSpotTitle: 'Pasang kotak ini di posisi yang sama di semua halaman, dan perubahannya berlaku di semuanya',
   places: {

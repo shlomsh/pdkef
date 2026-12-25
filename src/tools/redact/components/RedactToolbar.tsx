@@ -130,7 +130,7 @@ interface RedactToolbarProps {
     stripFirst?: boolean;
   };
   peek?: {
-    /** RED-31: the Peek button is held down (or Space is). View state only. */
+    /** RED-31: Peek is switched on or held (or Space is). View state only. */
     active?: boolean;
     onChange?: (on: boolean) => void;
   };

@@ -56,8 +56,8 @@ export default function useRedactArming({ state, dispatch }: {
     dispatch({ type: 'BLUR_STRENGTH_CHOSEN', strength });
     rememberAppStyle({ blurStrength: strength });
   };
-  // RED-31: hold Peek (or Space) to see under every box. View state only.
-  const { peekAll, setPeekAll } = usePeekAll();
+  // RED-31: press or hold Peek (or hold Space) to see under every box. View state only.
+  const { peekAll, setPeekAll } = usePeekAll(state.tool.activeStyle !== null);
 
   return {
     changeBrush, setTool, disarmTool, brushKind, rememberColor, recentColors, rememberRecentColor,

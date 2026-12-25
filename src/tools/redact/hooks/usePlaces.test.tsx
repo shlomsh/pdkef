@@ -400,13 +400,16 @@ describe('PDK-227: the note about the same words elsewhere', () => {
     expect(words()).toBe('All 3 covered');
   });
 
-  it('Peek in the note is the toolbar\'s own: held, it shows what is under every box', async () => {
+  it('Peek in the note is the toolbar\'s own: switched on and off, it shows what is under every box', async () => {
     mount();
     await drawAndRead();
     press('coverAll');
     const peek = note()!.querySelector('[data-places-action="peek"]')!;
     act(() => { peek.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
     expect(m.root.querySelectorAll('[data-redact-box-id][data-peeking]')).toHaveLength(3);
+    act(() => { peek.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });
+    expect(m.root.querySelectorAll('[data-redact-box-id][data-peeking]')).toHaveLength(3);
+    act(() => { peek.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); });
     act(() => { peek.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); });
     expect(m.root.querySelectorAll('[data-redact-box-id][data-peeking]')).toHaveLength(0);
   });

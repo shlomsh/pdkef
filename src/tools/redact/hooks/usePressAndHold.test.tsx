@@ -76,7 +76,7 @@ describe('usePeekAll', () => {
   let container: HTMLElement;
   let state = false;
   function Probe() {
-    state = usePeekAll().peekAll;
+    state = usePeekAll(false).peekAll;
     return <input data-testid="field" />;
   }
   beforeEach(() => {

@@ -379,11 +379,12 @@ test.describe('Whiteout matches the page (RED-51)', () => {
 
     const peek = page.locator('[data-redact-peek]');
     await peek.scrollIntoViewIfNeeded();
-    const peekBox = await getBox(peek, 'Peek button');
-    await page.mouse.move(peekBox.x + peekBox.width / 2, peekBox.y + peekBox.height / 2);
-    await page.mouse.down();
-    await expect(whiteout).toHaveCSS('outline-style', 'dashed');
-    await page.mouse.up();
+    // A quick press switches it, a second one switches it back.
+    await peek.click();
+    await page.mouse.move(2, 2);
+    await expect(whiteout).toHaveCSS('outline-style', 'dotted');
+    await peek.click();
+    await page.mouse.move(2, 2);
     await expect(whiteout).toHaveCSS('outline-style', 'none');
   });
 });

@@ -249,7 +249,7 @@
   visibility: hidden !important;
 }
 
-/* RED-31: peek. The cover is hidden, not removed, and a dashed outline keeps
+/* RED-31: peek. The cover is hidden, not removed, and fine dots keep
    the box findable; a deleted object is back on the page, with the same one. Screen only: it is an attribute on the DOM node, never
    part of the element. touch-callout and user-select stop iOS opening its
    callout or selecting text on a long press. */
@@ -293,11 +293,9 @@
 
 .redact-box[data-peeking],
 .deleted-place[data-peeking] {
-  outline: 2px dashed var(--color-primary);
-}
-
-.redact-box[data-peeking] {
-  outline-offset: -1px;
+  outline: 1px dotted var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
 /* Nothing at all while there is no copy, so a page that is drawn is painted exactly as before PDK-165. */

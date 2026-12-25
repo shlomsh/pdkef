@@ -1,5 +1,5 @@
 import { act } from 'preact/test-utils';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_BLUR_STRENGTH, snapBlurStrength } from '#editor/model/blurStrength.ts';
 import { rememberRecentWhiteoutColor } from '#editor/workspace/preferenceStore.ts';
 import { mountRedactEditor, type MountedRedactEditor } from '../hooks/redactEditor.test-helper.tsx';
@@ -342,7 +342,9 @@ describe('Redact editor page column', () => {
       if (!peek) throw new Error('Expected the Peek button');
       act(() => { peek.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true })); });
       expect(boxEl('a').hasAttribute('data-peeking')).toBe(true);
+      const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
       act(() => { peek.dispatchEvent(new Event('pointerup', { bubbles: true })); });
+      now.mockRestore();
       expect(boxEl('a').hasAttribute('data-peeking')).toBe(false);
     });
   });
