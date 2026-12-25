@@ -456,10 +456,12 @@ in the HTML but hide once files are loaded, like the subhead. (MERGE-24, 2026-10
 
 *(PDK-191, 2026-12-25)*
 
-- **The document sits on mint, whatever you press or type into sits on white.** The stage is
-  `--color-stage` with one inset and one radius (`.surface` and `.stage` in
-  `src/shell/loadedLayout.module.css`); the side panel is white, 320px wide, with no box of its own. On
-  a phone the pages are a full-width mint band and the controls above and below stay white.
+- **Every tool sits in one box, and the pages never sit on white.** The box is the tool card
+  (`src/shell/PdfTool.module.css`): a border, a shadow and a soft fill, `--stage-fill`, a pale mint
+  fading to cream. It runs opposite to the page's own gradient, so the box stays clear on it. On a
+  desktop the controls are a white column, 320px wide and the full height of the box; on a phone
+  the fill runs behind everything, and a pinned row blurs what scrolls under it. Flat mint, a white
+  box and no box were each tried and turned down (Shlomi, 2026-12-25).
 - **Three text sizes.** `--type-ui-small` (12px) for counts, page numbers and the detail under a primary
   button; `--type-ui` (14px) for every label, option and helper line; `--type-ui-strong` (16px) for the
   document's name, inputs and the primary button. 16px is also what keeps iOS from zooming into an input.
