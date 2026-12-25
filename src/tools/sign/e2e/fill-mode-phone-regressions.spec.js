@@ -196,6 +196,25 @@ test.describe('fill mode on a phone, WebKit (SNG-17 regressions, Shlomi 2026-09-
     });
   });
 
+  // iOS works its arrows out as a field takes focus, and leaves out any field whose centre a tap would
+  // miss. Playwright has no iOS keyboard, so this checks that condition; the arrows were checked by hand.
+  test('typing with no tool picked, every empty field stays within reach of the keyboard\'s arrows (PDK-252)', async ({ page }) => {
+    await fillFirstField(page);
+    // Filling the first field un-picked Text, and focus is in the second.
+    await expect(page.getByRole('toolbar', { name: 'PDF annotations' }).getByRole('button', { name: 'Text', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    const next = page.locator('[data-field-slot]').nth(1);
+    const takesTaps = () => next.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      return document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === node;
+    });
+    expect(await takesTaps(), 'while typing').toBe(true);
+
+    // A finger on it still only finishes the typing, and at rest it takes no taps (SIGN-45).
+    await next.tap();
+    await expect(page.locator('[data-fill-input]:focus')).toHaveCount(0);
+    expect(await takesTaps(), 'at rest').toBe(false);
+  });
+
   test('a tap on a filled element\'s edge focuses its own input, not a selection under the next field (1fd881c5)', async ({ page }) => {
     const { element, textarea } = await fillFirstField(page);
     // The next field holds focus (and on a phone, the keyboard).
