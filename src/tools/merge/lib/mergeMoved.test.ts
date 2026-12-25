@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { inspectPdf, mergePdfs } from './merge.js';
 import { readSourceBytes } from './sourceBytes.ts';
+import '#editor/adapters/pdf/keptPages.ts'; // loaded here, not inside a test's timeout
 
 const fixture = (name: string) => {
   const bytes = fs.readFileSync(path.resolve(__dirname, '../../../lib/__fixtures__', name));

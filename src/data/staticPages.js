@@ -49,6 +49,7 @@ export const staticPages = [
         paragraphs: [
           'PDkef is a one-person, open source project, so there is no support ticketing system or call center, just a real way to reach the person who builds it.',
           'Found something broken? <a href="https://github.com/shlomsh/pdkef/issues/new" target="_blank" rel="noopener noreferrer">Report a bug</a>. Have an idea or a question about how a tool works? Start a thread in <a href="https://github.com/shlomsh/pdkef/discussions" target="_blank" rel="noopener noreferrer">Feedback &amp; ideas</a>. Both are the fastest way to get a response, and keep the conversation visible so the same answer can help the next person who runs into it.',
+          'Think you found a security problem? Please <a href="https://github.com/shlomsh/pdkef/security/advisories/new" target="_blank" rel="noopener noreferrer">report it privately on GitHub</a>, so it can be fixed before it is public.',
         ],
       },
       {

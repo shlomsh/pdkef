@@ -26,7 +26,8 @@ const forSize = (px) => (px >= 40 ? art.large : px >= 20 ? art.small : art.tiny)
 const svg = (viewBox, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${body}</svg>`;
 const disc = (px) => svg('-86 -86 172 172', `<circle r="86" fill="${WHITE}"/>${forSize(px)}`);
 // Android may cut any shape, so its bird stays inside the centre 80% circle. An iPhone only rounds the corners,
-// so there it is larger, and a touch lower to sit level under the crest.
+// so there it is larger, and a touch lower to sit level under the crest. A Mac rounds the corners too, but Chrome
+// hands it a maskable icon, the largest one: the 1024 is the Mac's, and Android takes the 768 or smaller.
 const tile = (px, place) => svg('-100 -100 200 200', `<path fill="${WHITE}" d="M-100-100H100V100H-100Z"/><g transform="${place}">${forSize(px)}</g>`);
 const card = svg('0 0 1200 630', `<path fill="${PAGE}" d="M0 0H1200V630H0Z"/><g transform="translate(300 318) scale(2.5)">${art.large}</g>${art.words}`);
 
@@ -58,7 +59,9 @@ const save = (file, data) => {
 
 for (const size of [16, 32]) save(`public/icons/favicon-${size}.png`, await png(disc(size), size));
 for (const size of [192, 512]) save(`public/icons/icon-${size}.png`, await png(disc(size), size));
-save('public/icons/apple-touch-icon.png', await png(tile(180, 'translate(0 3.2) scale(1.064)'), 180));
-save('public/icons/icon-512-maskable.png', await png(tile(512, 'scale(.93)'), 512));
+const ROUNDED = 'translate(0 3.2) scale(1.064)';
+save('public/icons/apple-touch-icon.png', await png(tile(180, ROUNDED), 180));
+save('public/icons/icon-1024-maskable.png', await png(tile(1024, ROUNDED), 1024));
+save('public/icons/icon-768-maskable.png', await png(tile(768, 'scale(.93)'), 768));
 save('public/favicon.ico', ico(await Promise.all([16, 24, 32, 48, 64].map(async (size) => ({ size, data: await png(disc(size), size) })))));
 save('src/assets/og-image.jpg', await sharp(await png(card, 1200)).jpeg({ quality: 90, chromaSubsampling: '4:4:4' }).toBuffer());
