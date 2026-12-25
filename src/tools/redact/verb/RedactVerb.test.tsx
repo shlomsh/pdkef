@@ -18,6 +18,13 @@ describe('RedactVerb', () => {
     expect(frost.querySelectorAll('[data-part="blurred-line"]').length).toBe(2);
   });
 
+  it('paints over a curved line with the brush', () => {
+    const host = mount();
+    const crisp = host.querySelector('[data-part="curve"] path');
+    const painted = host.querySelector('[data-part="brushed"] path');
+    expect(painted?.getAttribute('d')).toBe(crisp?.getAttribute('d'));
+  });
+
   it('has a watermark and a white-out box over the footer', () => {
     const host = mount();
     expect(host.querySelector('[data-part="watermark"]')).not.toBeNull();

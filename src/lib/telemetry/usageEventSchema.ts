@@ -102,8 +102,13 @@ const WHY_KEYS = HOLD_REASONS.map((reason): WhyKey => `why_${reason}`);
 /** `rating_asked`: the ask for a rating opened on screen, so votes can be read beside it. Carries the tool's name. Tool pages only. */
 const RATING_ASKED_EVENT = 'rating_asked';
 
-export type UsageEventName = ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof RATING_ASKED_EVENT | typeof FILE_SIZE_EVENT | typeof CHECK_RESULT_EVENT | typeof HOLD_ANSWER_EVENT;
-const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', RATING_ASKED_EVENT, FILE_SIZE_EVENT, CHECK_RESULT_EVENT, HOLD_ANSWER_EVENT];
+/** `tool_video_played`: a press that opened the tool's video inside the tool, `place` `start` (the empty sheet) or `tip` (beside the first-use tip). Tool pages only. */
+const VIDEO_PLAYED_EVENT = 'tool_video_played';
+const VIDEO_PLACES = ['start', 'tip'] as const;
+export type VideoPlace = (typeof VIDEO_PLACES)[number];
+
+export type UsageEventName = typeof VIDEO_PLAYED_EVENT | ToolLifecycleEvent | DriveSaveEvent | 'worker_downloads' | typeof RATING_ASKED_EVENT | typeof FILE_SIZE_EVENT | typeof CHECK_RESULT_EVENT | typeof HOLD_ANSWER_EVENT;
+const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DRIVE_SAVE_EVENTS, 'worker_downloads', RATING_ASKED_EVENT, VIDEO_PLAYED_EVENT, FILE_SIZE_EVENT, CHECK_RESULT_EVENT, HOLD_ANSWER_EVENT];
 
 /**
  * `build` (DEBT-44): the 7-character commit the page was built from, as in an error report, so a
@@ -208,6 +213,7 @@ export type UsageEvent = Readonly<{
     unmeasured?: true;
     result?: CheckResult;
     answer?: HoldAnswer;
+    place?: VideoPlace;
   } & { [Key in WhyKey]?: true }>;
 }>;
 
@@ -229,7 +235,7 @@ function exactKeys(value: object, keys: readonly string[]): boolean {
   return actual.length === keys.length && [...keys].sort().every((key, i) => key === actual[i]);
 }
 
-const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', ...WHY_KEYS] as const;
+const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'since', 'tools', 'newtool', 'firsttool', 'net', 'local', 'lcp', 'ready', 'ms', 'size', 'pages', 'memory', ...DOWNLOAD_KINDS, 'unmeasured', 'result', 'answer', 'place', ...WHY_KEYS] as const;
 
 /**
  * Accepts exactly `{name, properties: {tool}}` plus any of the optional properties above, each value
@@ -254,6 +260,7 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
   const checked = name === CHECK_RESULT_EVENT;
   const answered = name === HOLD_ANSWER_EVENT;
   const why = WHY_KEYS.filter(on);
+  if (name === VIDEO_PLAYED_EVENT ? !has(VIDEO_PLACES, p.place) : on('place')) return null;
   if (checked ? !has(CHECK_RESULTS, p.result) : on('result')) return null;
   if (answered ? !has(HOLD_ANSWERS, p.answer) : on('answer')) return null;
   // A held copy always has a reason, and nothing else ever does.
@@ -305,6 +312,7 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
       ...(on('unmeasured') ? { unmeasured: true as const } : {}),
       ...(on('result') ? { result: p.result as CheckResult } : {}),
       ...(on('answer') ? { answer: p.answer as HoldAnswer } : {}),
+      ...(on('place') ? { place: p.place as VideoPlace } : {}),
       ...Object.fromEntries(why.map((key) => [key, true])),
     }),
   });

@@ -1,5 +1,6 @@
-import { Check, FileInput, FileSignature, Shrink, type LucideIcon } from 'lucide-preact';
+import { FileInput, FileSignature, Shrink, type LucideIcon } from 'lucide-preact';
 import ExportHandoffs from '#shell/ExportHandoffs.tsx';
+import OpeningLogo from '#shell/OpeningLogo.tsx';
 import { formatFileSize } from '#lib/text/format.js';
 import pdfToolStyles from '#shell/PdfTool.module.css';
 import styles from './RedactDone.module.css';
@@ -51,7 +52,7 @@ export function SavedLead({ facts }: { facts: FinishFacts }) {
   const t = useRedactMessages();
   return (
     <div class={styles.result}>
-      <p class={styles.saved}><Check size={18} stroke-width={2.5} aria-hidden="true" />{t.finish.savedToDevice}</p>
+      <p class={styles.saved}><OpeningLogo size={40} />{t.finish.savedToDevice}</p>
       <DoneNotes facts={facts} />
     </div>
   );

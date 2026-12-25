@@ -99,6 +99,8 @@ interface BasePdfToolProps {
     actionLeads?: boolean;
     /** The pick button's words, when a tool's files are not "files" (Scan's "Choose photos"). */
     pickLabel?: string;
+    /** Under the privacy line in the empty-state sheet. */
+    extra?: ComponentChild;
     /** MOBI-09: opt-in per tool page (currently the Sign tool only - see its
      * ticket for why the Files-app notice is scoped there rather than shown
      * shell-wide). Forwarded to DropzoneEmptyState, which still gates the
@@ -160,7 +162,7 @@ function BasePdfTool({
 }: BasePdfToolProps) {
   const { multiple = true, pickMany = false, accept = 'application/pdf', dropAnywhere = true, needsPdfjs = true } = intake ?? {};
   const { file = null, label: fileLabel, rename: fileRename, meta: fileMeta, metaExtra: fileMetaExtra, note: fileNote, hidden: hideIdentity = false } = identity ?? {};
-  const { message: emptyStateMessage, art: emptyArt, heading: emptyHeading, body: emptyBody, action: emptyAction, actionLeads: emptyActionLeads, pickLabel: emptyPickLabel } = empty ?? {};
+  const { message: emptyStateMessage, art: emptyArt, heading: emptyHeading, body: emptyBody, action: emptyAction, actionLeads: emptyActionLeads, pickLabel: emptyPickLabel, extra: emptyExtra } = empty ?? {};
   const { iosFilesHint: showIosFilesHint = false, cloudDriveHint: showCloudDriveHint = true } = empty ?? {};
   /* True while a tool with draft persistence is still checking IndexedDB for a
      saved draft on mount (see useDraftPersistence.js's `isRestoring`). Renders
@@ -424,7 +426,7 @@ function BasePdfTool({
             art={emptyArt}
             heading={emptyHeading}
             body={emptyBody}
-            action={emptyAction} actionLeads={emptyActionLeads} pickLabel={emptyPickLabel}
+            action={emptyAction} actionLeads={emptyActionLeads} pickLabel={emptyPickLabel} extra={emptyExtra}
           />
         )
       )}

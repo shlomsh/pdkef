@@ -2,10 +2,11 @@
 import ToolPageLayout from '../layouts/ToolPageLayout.astro';
 import PdfRedactTool from '../tools/redact/PdfRedactTool.tsx';
 import { toolsBySlug } from '../data/tools.js';
+import { toolVideos } from '../data/toolVideos.js';
 
 const tool = toolsBySlug['redact'];
 ---
 
 <ToolPageLayout tool={tool}>
-  <PdfRedactTool client:load />
+  <PdfRedactTool client:load video={toolVideos.redact} />
 </ToolPageLayout>

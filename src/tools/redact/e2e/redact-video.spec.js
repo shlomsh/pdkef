@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { waitForIsland } from '../../../../e2e/support/tool.js';
 
 /** The poster is there, and its file loads. */
 async function expectPoster(cover) {
@@ -46,4 +47,35 @@ test('the home video is a card after The O, and plays in place', async ({ page }
   await expectPoster(card);
   await card.getByRole('button', { name: /^Play/ }).click();
   await expect(card.locator('iframe')).toBeVisible();
+});
+
+// The same video, offered inside the tool to someone new.
+test('the empty sheet offers the video in a dialog that loads it only on press', async ({ page }) => {
+  const playerRequests = [];
+  await page.route('https://www.youtube-nocookie.com/**', (route) => {
+    playerRequests.push(route.request().url());
+    return route.fulfill({ contentType: 'text/html', body: '<title>player</title>' });
+  });
+  await page.addInitScript(() => {
+    window.__cspViolations = [];
+    document.addEventListener('securitypolicyviolation', (e) => window.__cspViolations.push(e.blockedURI));
+  });
+
+  await page.goto('/redact/');
+  await waitForIsland(page);
+  const offer = page.locator('[data-video-offer="start"]');
+  await expect(offer).toBeVisible();
+  expect(playerRequests).toEqual([]);
+
+  const playerResponded = page.waitForResponse('https://www.youtube-nocookie.com/**');
+  await offer.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('iframe')).toBeVisible();
+  await playerResponded;
+  expect(playerRequests).toHaveLength(1);
+  expect(await page.evaluate(() => window.__cspViolations)).toEqual([]);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(offer).toBeFocused();
 });

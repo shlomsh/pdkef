@@ -455,3 +455,18 @@ describe('the rating ask', () => {
     expect(parseUsageEvent(ev('rating_asked', 'home'))).toBeNull();
   });
 });
+
+describe('the video offer', () => {
+  const played = (properties: Record<string, unknown>, name = 'tool_video_played') => ({ name, properties });
+  it('accepts a press at either place', () => {
+    for (const place of ['start', 'tip']) expect(parseUsageEvent(played({ tool: 'redact', place }))).toEqual(played({ tool: 'redact', place }));
+  });
+  it.each([
+    ['no place', played({ tool: 'redact' })],
+    ['another place', played({ tool: 'redact', place: 'elsewhere' })],
+    ['a place on another event', played({ tool: 'redact', place: 'start' }, 'tool_result_ready')],
+    ['the home page', played({ tool: 'home', place: 'start' })],
+  ])('rejects %s', (_l, event) => {
+    expect(parseUsageEvent(event)).toBeNull();
+  });
+});
