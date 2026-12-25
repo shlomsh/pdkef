@@ -253,7 +253,7 @@
   font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-primary-text);
-  background: transparent;
+  background: var(--color-surface);
   border: 1.5px dashed var(--color-border-strong);
   border-radius: 6px;
   cursor: pointer;

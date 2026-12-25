@@ -18,10 +18,9 @@
    (`[data-selected]`, set by usePageLongPress.ts) and a tap opens the page
    large (GRID-11, Shlomi, 2026-12-17). */
 
-/* The document is white; only the rail is tinted (Shlomi's reduction, wave
-   2) - the grid carries no fill of its own, so it reads as part of the
-   white document surface. Page cells keep their own border and shadow, so
-   they still read as distinct objects on that white ground.
+/* The pages sit on the mint stage (loadedLayout.module.css): on a desktop the
+   whole document column is the stage, below 1024px the grid is its own
+   full-bleed band. Page cells are white paper with a border and shadow.
 
    One continuous grid (item 1): `repeat(auto-fill, <cell>px)` gives every
    page, across every file, the same column width - `--grid-cell`/
@@ -33,17 +32,15 @@
    right, wrapping in the grid's own auto-fill, with no row-break hack
    needed. SortableJS still works on a grid's children unmodified. */
 .grid {
+  composes: band from '../loadedLayout.module.css';
   position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--grid-cell, 104px));
   gap: var(--grid-gap, 12px);
   align-content: start;
   min-width: 0;
-  margin: 0;
-  padding: 1rem;
+  margin-block: 0;
   list-style: none;
-  background: transparent;
-  border-radius: var(--radius);
   flex: 1;
   min-height: 260px;
 }
@@ -249,7 +246,8 @@
 /* A skipped page stays visible, dimmed, dashed, its number struck, with the
    word "skipped" under it (never an overlay hidden by the thumbnail), so one
    tap brings it back. Nothing is deleted from the source. */
-.page[data-skipped] {
+/* The word stays at full strength: dimmed with the rest it was unreadable on the stage. */
+.page[data-skipped] :is(.cell-tag, .thumb-box, .number) {
   opacity: 0.55;
 }
 
@@ -426,7 +424,7 @@
 .skipped-word {
   margin-top: -0.25rem;
   font-size: var(--type-ui-small);
-  color: var(--color-danger);
+  color: var(--color-danger-ink);
   visibility: hidden;
 }
 
@@ -448,6 +446,20 @@
   }
 }
 
+/* On a desktop the stage pads the grid. */
+@media (min-width: 1024px) {
+  .grid {
+    margin-inline: 0;
+    padding: 0;
+  }
+
+  /* With no padding of its own, the drag's dashed edge sits out in the stage's inset. */
+  :global(html[data-page-dragging]) .grid {
+    outline-offset: 6px;
+    border-radius: var(--radius-sm);
+  }
+}
+
 /* Ungrouped, no cell carries a name, so the reserved strip (and its flex gap)
    collapses; the band alone says which file a page is from. Grouped keeps it
    at 16px: a run's first cell holds its name there. */
@@ -463,13 +475,10 @@
 }
 
 @media (max-width: 767px) {
-  /* The card already pads 12px on a phone (PdfTool.module.css); no padding
-     of the grid's own, so four 72px cells and three 8px gaps (312px, the
-     --grid-gap PageGrid.tsx sets on a phone) fit the 317px the card leaves
-     at 375px: five one-page files land as a row of four and one. */
-  .grid {
-    padding: 0;
-  }
+  /* The band's 12px padding gives back what its bleed takes, so four 72px
+     cells and three 8px gaps (312px, the --grid-gap PageGrid.tsx sets on a
+     phone) still fit the 317px the card leaves at 375px: five one-page files
+     land as a row of four and one. */
 
   .page[data-selected] .thumb {
     box-shadow: 0 0 0 2px var(--color-primary);
@@ -477,8 +486,8 @@
 
   /* A caption (always a run of 4+ pages now - item 1) sticks to the top of
      the document while its pages scroll under it, so you always know whose
-     pages you're looking at. An opaque background is needed since the grid
-     itself is transparent (item 7) - it would otherwise show cells
+     pages you're looking at. It takes the stage's own colour, opaque, since it
+     has none of its own (item 7) - it would otherwise show cells
      scrolling through the "sticky" label; that painted-on-top behaviour
      (critique P0, `z-index: 1`) must stay exactly as is.
 
@@ -504,7 +513,7 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    background: var(--color-surface);
+    background: var(--color-stage);
     pointer-events: none;
   }
 

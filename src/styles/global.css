@@ -108,6 +108,8 @@
   --color-primary-active: #005a5a;
   --color-primary-soft: #eef6f3;
   --color-primary-tint: #c3f0e6;
+  /* The stage under an open document, on the nine page and file tools. */
+  --color-stage: var(--color-primary-tint);
   --color-primary-ring: rgba(0, 121, 121, 0.35);
   /* Hand-drawn callouts in the homepage demo use a deeper teal ink, one step
      below primary so it stays AA on the hero's fuller mint. It remains part of

@@ -1,5 +1,5 @@
 /* The loaded-state grid shared by Compress and Image to PDF: strip, controls,
-   result, sheet on the phone; the result beside a 360px rail from 1024px. */
+   result, sheet on the phone; the result beside a 320px rail (the page workspace's own width) from 1024px. */
 .loaded-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -30,30 +30,69 @@
   }
 }
 
-/* ARCH-41 (Shlomi, 2026-10-28): on a desktop the loaded card is exactly one
-   screen tall. The stage (the result column) is the card's floor less the
-   card's 1rem padding top and bottom and its 1px border: the same uncapped
-   floor the page-grid tools use (PdfTool.module.css), which the tool opts into
-   with `data-fills-stage` on its layout. What the stage holds fits inside it
-   or scrolls inside it, so the card never grows past the window. */
+/* The stage (PDK-191): the document always sits on mint, whatever you press or
+   type into sits on white. This file is the one owner of that surface.
+   - `.surface`: a desktop document column that grows with what it holds (the
+     page workspace).
+   - `.stage`: the same column, exactly one screen tall (the loaded layouts).
+     ARCH-41 (Shlomi, 2026-10-28): the loaded card is one screen tall, and what
+     the stage holds fits inside it or scrolls inside it.
+   - `.band`: below 1024px, the part that holds the document runs mint to the
+     card's edges; names and options stay where the tool puts them.
+   - `.name-line`: the row the document's name sits on, one height everywhere,
+     so the name lands on the same baseline in every tool.
+   --stage-h is the card's floor (PdfTool.module.css) less its 1rem padding top
+   and bottom and its 1px border. */
 @media (min-width: 1024px) {
+  .surface,
   .stage {
     --stage-h: calc(max(600px, 100svh - 3.5rem) - 5.5rem - 2rem - 2px);
     box-sizing: border-box;
+    padding: 12px 20px 20px;
+    background: var(--color-stage);
+    border-radius: var(--radius);
+  }
+
+  .surface {
+    min-height: var(--stage-h);
+  }
+
+  .stage {
     height: var(--stage-h);
+  }
+
+  .name-line {
+    min-height: 2.25rem;
+    line-height: 2.25rem;
+  }
+}
+
+/* The card pads 12px below 768px and 1.5rem up to 1023px. */
+@media (max-width: 1023px) {
+  .band {
+    margin-inline: -12px;
+    padding: 12px;
+    background: var(--color-stage);
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .band {
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
   }
 }
 
 @media (min-width: 1024px) {
   .loaded-layout {
-    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-columns: minmax(0, 1fr) 320px;
     grid-template-areas:
       'result strip'
       'result controls'
       'result sheet'
       'result .';
     grid-template-rows: auto auto auto 1fr;
-    column-gap: 28px;
+    column-gap: 20px;
     row-gap: 0;
   }
 }

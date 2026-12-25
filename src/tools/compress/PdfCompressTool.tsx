@@ -80,7 +80,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
           data-compress-analyzed={analysis ? '' : undefined}
         >
           {/* The output's name over its preview (UX guideline 20). */}
-          <div class={`${styles.document} ${layoutStyles.stage}`}>
+          <div class={`${styles.document} ${layoutStyles.stage} ${layoutStyles.band}`}>
             <OutputHeading output={output} fileName={file.name} passthrough={passthrough} label={t.fileNameLabel} />
           <ResultSection
             labelSizes={false}

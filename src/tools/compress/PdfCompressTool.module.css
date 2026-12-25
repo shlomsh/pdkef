@@ -55,9 +55,6 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  padding: 12px;
-  background: var(--color-surface-sunken);
-  border-radius: 18px;
 }
 
 .result > * {
@@ -80,8 +77,7 @@
   margin-top: 0;
 }
 
-/* Below 1024px the image comes first, and its stage runs to the card's edges, so the image takes the screen's width: the card
-   pads 12px below 768px and 1.5rem up to 1023px. Notes about the file sit
+/* Below 1024px the image comes first, on a stage that runs to the card's edges. Notes about the file sit
    with Download, after the controls, only while there is one. */
 @media (max-width: 1023px) {
   .loaded-layout {
@@ -99,12 +95,6 @@
       'controls'
       'notes'
       'sheet';
-  }
-
-  .result {
-    margin-inline: -12px;
-    padding: 10px 8px;
-    border-radius: 0;
   }
 }
 
@@ -139,22 +129,13 @@
   }
 }
 
-@media (min-width: 768px) and (max-width: 1023px) {
-  .result {
-    margin-inline: -1.5rem;
-    padding-inline: 12px;
-  }
-}
-
 @media (min-width: 1024px) {
   .result-action {
     margin-top: 20px;
   }
 
-  /* The stage's height and --stage-h come from the shared .stage class
-     (loadedLayout.module.css), the card's one-screen floor. */
+  /* The stage around it is the shared one (loadedLayout.module.css). */
   .result {
-    padding: 20px;
     justify-content: center;
   }
 
@@ -241,10 +222,14 @@
     margin-top: 12px;
   }
 
+  /* The panel's first control starts level with the stage, as in the page tools' rail. */
+  .single .controls > * {
+    margin-top: 0;
+  }
+
   /* The name takes its line and the preview the rest of the one-screen stage. */
   .document > .result {
     flex: 1;
-    height: auto;
     min-height: 0;
   }
 }

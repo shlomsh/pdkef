@@ -77,7 +77,7 @@ export default function BatchGrid({ t, rows, summary, targetKB, arrow, thumbnail
     : summary.failed > 0 ? withUnread(t, summary, target)
     : formatMessage(summary.met === summary.total ? t.batchAllMet : t.batchSomeMissed, { met: summary.met, total: summary.total, target });
   return (
-    <section class={`${styles.batch} ${layoutStyles.stage}`} data-batch hidden={hidden} aria-busy={!summary.allFinished || undefined}>
+    <section class={`${styles.batch} ${layoutStyles.stage} ${layoutStyles.band}`} data-batch hidden={hidden} aria-busy={!summary.allFinished || undefined}>
       <div class={styles.head}>
         <p class={styles.heading} data-batch-summary>{heading}</p>
         {notes}

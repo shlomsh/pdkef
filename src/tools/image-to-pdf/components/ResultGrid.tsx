@@ -2,6 +2,7 @@ import type { Ref } from 'preact';
 import OutputName from '#shell/OutputName.tsx';
 import type { ImageToPdfMessages } from '../messages';
 import layoutStyles from '#shell/loadedLayout.module.css';
+import workspaceStyles from '#shell/pageWorkspace/PageWorkspace.module.css';
 import styles from '../PdfImageToPdfTool.module.css';
 import AddImagesTile from './AddImagesTile.tsx';
 import ImageTile from './ImageTile.tsx';
@@ -24,10 +25,10 @@ interface ResultGridProps {
 
 export default function ResultGrid({ t, entries, outputName, listRef, onRename, onTileKeyDown, onRemove }: ResultGridProps) {
   return (
-    <div class={`${styles.result} ${layoutStyles.stage}`}>
-      <p class={styles.heading}>
-        <OutputName name={outputName} label={t.fileNameLabel} onRename={onRename} />
-        <span class={styles['heading-meta']}>· {entries.length} {entries.length === 1 ? t.pageCountOne : t.pageCountOther}</span>
+    <div class={`${styles.result} ${layoutStyles.stage} ${layoutStyles.band}`}>
+      <p class={workspaceStyles['doc-heading']}>
+        <OutputName name={outputName} label={t.fileNameLabel} onRename={onRename} wrapOnPhone />
+        <span class={workspaceStyles['doc-heading-count']}>· {entries.length} {entries.length === 1 ? t.pageCountOne : t.pageCountOther}</span>
       </p>
       <p class="sr-only" id="reorder-hint">
         {t.reorderHint}

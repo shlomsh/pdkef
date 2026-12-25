@@ -140,7 +140,7 @@ export default function ResultSection(props: ResultSectionProps) {
   );
 
   return (
-    <section class={`${styles.result} ${layoutStyles.stage}`} data-result style={aspect ? ({ '--preview-aspect': aspect } as JSX.CSSProperties) : undefined}>
+    <section class={header ? `${styles.result} ${layoutStyles.stage} ${layoutStyles.band}` : styles.result} data-result style={aspect ? ({ '--preview-aspect': aspect } as JSX.CSSProperties) : undefined}>
       {header}
       {status !== 'done' && status !== 'error' && (
         // Keyed apart: reused, the skeleton's own box would move and shrink into the panel's, a

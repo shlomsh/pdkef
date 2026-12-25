@@ -1,5 +1,5 @@
 /* The file list of Merge's rail: a glance-at column of the input files, never
-   the thing you scroll through. The rail itself (its tint, sticky sheet and
+   the thing you scroll through. The rail itself (its sticky sheet and
    scrolling and pinned regions) and the controls a one-file tool shows too
    (quiet buttons, page numbers, hand-off row) are
    src/shell/pageWorkspace/PageWorkspace.module.css. */
@@ -26,6 +26,7 @@
   margin: 0;
   padding: 0;
   background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   overflow: hidden;
 }

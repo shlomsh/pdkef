@@ -6,7 +6,6 @@
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
-  padding-inline: var(--space-4);
 }
 
 .top {

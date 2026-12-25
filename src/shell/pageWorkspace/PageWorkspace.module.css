@@ -4,15 +4,23 @@
    file controls above it. Moved from Merge's MergeDocument.module.css and
    MergeRail.module.css (GRID-02) so every tool that shows a grid of pages
    frames it the same way. Grid (page-cell) rules live in
-   src/shell/pageGrid/PageGrid.module.css. Two surfaces, no card inside a
-   card - and above the first thumbnail there is no UI text except the
-   heading and its page count. */
+   src/shell/pageGrid/PageGrid.module.css. The document column sits on the
+   stage (loadedLayout.module.css), the rail on the white card - and above
+   the first thumbnail there is no UI text except the heading and its page
+   count. */
 
 .layout {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-top: var(--space-3);
+}
+
+/* The bar starts below the card's edge. Not on a desktop: there the stage sits
+   at the card's own inset, as in the loaded layouts. */
+@media (max-width: 1023px) {
+  .layout {
+    margin-top: var(--space-3);
+  }
 }
 
 .main {
@@ -27,17 +35,17 @@
   .main {
     flex-direction: row;
     align-items: flex-start;
+    gap: 20px;
   }
 }
 
 .document {
+  composes: surface from '../loadedLayout.module.css';
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   flex: 1;
   min-width: 0;
-  background: var(--color-surface);
-  border-radius: var(--radius);
 }
 
 .doc-header {
@@ -65,6 +73,7 @@
    `.name` carries `flex: 1 1 auto; min-width: 0`, the `.doc-heading-*`
    siblings carry `flex: none`. */
 .doc-heading {
+  composes: name-line from '../loadedLayout.module.css';
   margin: 0;
   min-width: 0;
   display: flex;
@@ -112,16 +121,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  /* Keep the rail in the theme's mint family, but soften the large field so
-     white controls and status colours retain a clear hierarchy. */
-  background: color-mix(in srgb, var(--color-primary-tint) 78%, var(--color-surface));
-  border-radius: var(--radius);
-  padding: var(--space-3);
 }
 
 /* One vertical rhythm for the whole rail: --space-3 between every block
    (file list, the draft status line, the quiet row, the page-numbers row,
-   Download, the hand-off row) and the same as the rail's own padding.
+   Download, the hand-off row).
    Measured before this: 0px between the list and Sort, 0px between Download
    and the hand-off row, 12px elsewhere. */
 .rail-scroll,
@@ -145,10 +149,10 @@
     top: calc(3.5rem + var(--space-3));
     /* The second cap (QA, 2026-10-24) is the card's first screen before any
        scroll: the card floor (PdfTool.module.css, --first-screen - 5.5rem)
-       less the rail's 29px start inside the card and the card's 16px bottom
+       less the rail's 17px start inside the card and the card's 16px bottom
        padding. Without it 15 files ran the rail to y=978 on a 900px screen,
        Download below the fold until the page scrolled. */
-    max-height: min(calc(100svh - 3.5rem - 2 * var(--space-3)), calc(var(--first-screen) - 5.5rem - 45px));
+    max-height: min(calc(100svh - 3.5rem - 2 * var(--space-3)), calc(var(--first-screen) - 5.5rem - 33px));
   }
 
   /* When the rail outgrows the screen, Merge's file list shrinks first and
@@ -195,16 +199,10 @@
    (QUAL-27: the completion row under the document is the call to action).
    What remains of `.rail` - `.rail-pinned`: page numbers, the Download
    element, the hand-off row - sits in the page flow under the last page, at
-   the card's content width: no sticky, no bleed, no border, no tint. */
+   the card's content width: no sticky, no bleed, no border. */
 @media (max-width: 1023px) {
   .rail-scroll {
     display: none;
-  }
-
-  .rail {
-    padding: 0;
-    background: none;
-    border-radius: 0;
   }
 }
 
@@ -212,7 +210,7 @@
    horizontally scrolling row, replacing the add bar and standing in for the
    rail's file list below 1024px, where the rail becomes the completion row
    under the pages (`.rail` below). Hidden
-   at 1024px and up, where the sticky, tinted desktop rail owns all of this
+   at 1024px and up, where the sticky desktop rail owns all of this
    instead. Review finding (2026-09-14, tablet): this used to hide at 768px,
    leaving 768-1023 with neither the chip row nor the rail's file list.
 
@@ -584,9 +582,9 @@
   font-weight: 600;
   color: var(--color-primary-text);
   background: var(--color-surface);
-  /* MERGE-19: `--color-border` measured 1.09:1 against the rail's tint, so
-     the row's outline all but vanished there; the strong token is the one
-     every other secondary control on this rail (`.quiet-button`) draws. */
+  /* MERGE-19: `--color-border` all but vanished as the row's outline; the
+     strong token is the one every other secondary control on this rail
+     (`.quiet-button`) draws. */
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -612,17 +610,17 @@
 }
 
 /* Unavailable follow-up actions should recede from the status above them,
-   without becoming low-contrast grey shapes on the mint rail. */
+   without becoming low-contrast grey shapes. */
 .handoff-button:disabled {
   color: var(--color-muted);
-  background: color-mix(in srgb, var(--color-surface) 72%, var(--color-primary-tint));
+  background: var(--color-primary-soft);
   border-color: var(--color-border);
   cursor: not-allowed;
 }
 
 @media (hover: hover) {
   .handoff-button:disabled:hover {
-    background: color-mix(in srgb, var(--color-surface) 72%, var(--color-primary-tint));
+    background: var(--color-primary-soft);
   }
 }
 
@@ -644,7 +642,7 @@
 
 /* Shlomi's screenshot (2026-09-13): the Sort select's focus ring read as
    two rings, the site-wide 2px outline sitting 2px outside the control's
-   own light border, with the rail's tint showing between. For the rail's
+   own light border, with the white card showing between. For the rail's
    bordered controls the ring hugs the box and the border takes the same
    colour, so keyboard focus is one ring, not a target. */
 .handoff-button:focus-visible {

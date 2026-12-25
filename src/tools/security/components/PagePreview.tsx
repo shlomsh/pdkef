@@ -56,7 +56,7 @@ export default function PagePreview({ plan, source, failed = false, pending = fa
   const { image, busy: rendering } = usePageImage(source, () => failedRef.current);
   const busy = rendering || pending;
   return (
-    <section class={`${styles.result} ${layoutStyles.stage}`} data-security-preview aria-label={label}>
+    <section class={`${styles.result} ${layoutStyles.band}`} data-security-preview aria-label={label}>
       <span class={styles.tag} data-preview-tag>
         {plan.protectedDone && <Lock size={12} aria-hidden="true" />}
         {plan.tag}

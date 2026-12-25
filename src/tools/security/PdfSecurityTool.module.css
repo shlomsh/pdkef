@@ -36,9 +36,6 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 12px;
-  background: var(--color-surface-sunken);
-  border-radius: 18px;
 }
 
 /* Above the page, not over it: over it, the tag hid the page's own title. */
@@ -119,14 +116,14 @@
 
 @media (min-width: 1024px) {
   .loaded-layout {
-    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-columns: minmax(0, 1fr) 320px;
     grid-template-areas:
       'result controls'
       'result actions'
       'result replace'
       'result .';
     grid-template-rows: auto auto auto 1fr;
-    column-gap: 28px;
+    column-gap: 20px;
     row-gap: 0;
   }
 
@@ -141,7 +138,7 @@
   /* Nothing left to type: the finish starts level with the name. */
   .controls:empty ~ .actions { margin-top: 0; }
   .replace { margin-top: 12px; }
-  .result { flex: 1; min-height: 0; padding: 20px; align-items: center; }
+  .result { flex: 1; min-height: 0; }
   /* The stage is one screen tall (layoutStyles.stage): the page fills what the name and tag leave. */
   .frame { height: auto; flex: 1; min-height: 0; }
 }
@@ -151,6 +148,12 @@
   flex-direction: column;
   gap: 0.5rem;
   margin: 0;
+}
+
+/* Waiting, on the white rail: quiet, not the stage's mint. */
+.unlock-form button:disabled {
+  background: var(--color-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--color-border);
 }
 
 .unlock-label {
