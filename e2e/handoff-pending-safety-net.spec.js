@@ -25,5 +25,6 @@ test('a pending marker with the island blocked still reveals the page within 7s'
   const main = page.locator('.tool-stage main').first();
   await expect(page.locator('html')).toHaveAttribute('data-handoff-pending', '1');
   await expect.poll(() => page.evaluate(() => window.__firstVisibility), 'hidden at first').toBe('hidden');
-  await expect.poll(() => main.evaluate((el) => getComputedStyle(el).visibility), { timeout: 7000 }).toBe('visible');
+  // The default reads settle to one a second, so on a slow runner the last can land before the 6s reveal and the next after 7s.
+  await expect.poll(() => main.evaluate((el) => getComputedStyle(el).visibility), { timeout: 7000, intervals: [250] }).toBe('visible');
 });

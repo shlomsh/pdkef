@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { DRIVE_SAVE_CHANNEL, driveSaveKey, type DriveSaveCancel, type DriveSavePayload } from '#lib/handoff/driveSaveLink.ts';
 import { parkHandoff } from '#lib/handoff/sendHandoff.ts';
-import { downloadableBlob } from '#lib/output/downloadableBlob.ts';
+import { createDownloadUrl } from '#lib/output/homeScreenSave.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { WorkError } from '#lib/telemetry/diagnosedError.ts';
 import { workFailed } from '#lib/telemetry/failed.ts';
@@ -110,7 +110,7 @@ export default function DriveSave({ id, failed }: { id: string; failed: boolean 
       }
     }
     answer(id, 'failed');
-    setDownloads(data.files.map((f) => ({ name: f.fileName, href: URL.createObjectURL(downloadableBlob(new Blob([f.fileBytes], { type: f.fileType }))) })));
+    setDownloads(data.files.map((f) => ({ name: f.fileName, href: createDownloadUrl(new Blob([f.fileBytes], { type: f.fileType })) })));
     setPhase({ name: 'failed', error: result.error });
   };
 

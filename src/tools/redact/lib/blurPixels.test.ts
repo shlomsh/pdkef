@@ -38,6 +38,42 @@ describe('blurPixels', () => {
     expect(Math.max(...inner) - Math.min(...inner)).toBeLessThanOrEqual(3);
   });
 
+  // PDK-249: a wide blur over the whole picture read every pixel many times, and large boxes made a save slow.
+  it('reads each pixel of a wide blur once', () => {
+    const { data, width, height } = picture(120, 90, (x) => (x % 10 < 4 ? 0 : 255));
+    let reads = 0;
+    const counted = new Proxy(data, {
+      get(target, key) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads += 1;
+        const value = Reflect.get(target, key, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    blurPixels({ data: counted, width, height }, 40);
+    expect(reads).toBeGreaterThan(0);
+    expect(reads).toBeLessThanOrEqual(width * height * 3);
+  });
+
+  it('shows no squares in a wide blur, across or down', () => {
+    const [width, height] = [121, 93];
+    const image = picture(width, height, (x, y) => (x + y < (width + height) / 2 ? 0 : 255));
+    blurPixels(image, 40);
+    const steps = Array.from({ length: (width - 1) * (height - 1) }, (_, i) => {
+      const [x, y] = [i % (width - 1), Math.floor(i / (width - 1))];
+      const here = shadeAt(image, x, y);
+      return Math.max(Math.abs(shadeAt(image, x + 1, y) - here), Math.abs(shadeAt(image, x, y + 1) - here));
+    });
+    expect(Math.max(...steps)).toBeLessThanOrEqual(4);
+  });
+
+  it.each([[16, 2.125], [40, 5.25], [100, 13]])('at %spx, stripes near the smaller picture\'s own pixels leave no ripple', (radius, stripe) => {
+    const width = Math.ceil(radius * 14);
+    const image = picture(width, 4, (x) => (Math.floor(x / stripe) % 2 ? 0 : 255));
+    blurPixels(image, radius);
+    const inner = row(image, 2).slice(3 * radius, width - 3 * radius);
+    expect(Math.max(...inner) - Math.min(...inner)).toBeLessThanOrEqual(5);
+  });
+
   it('never hands a picture back as it was, however small the radius', () => {
     const data = picture(20, 20, (x) => (x < 10 ? 0 : 255));
     blurPixels(data, 0.2);

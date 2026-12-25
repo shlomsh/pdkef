@@ -290,10 +290,7 @@ export const englishCompressMessages: CompressMessages = {
   batchLeftOutPdfMany: 'Left out {count} PDFs. Open a PDF on its own to compress it.',
 };
 
-// LOC-03: not yet reviewed by a native speaker in-house (see LOC-03.md's
-// acceptance list, "the island message catalogues for Compress and Merge
-// reviewed in the same pass") - pairs with he/compress.yaml's own draft
-// status. Terminology follows the same SERP-derived vocabulary as that file
+// Pairs with he/compress.yaml; reviewed by Claude 2026-12-25 (PDK-30), at Shlomi's request. Terminology follows the same SERP-derived vocabulary as that file
 // ("כיווץ" as the lead term, "PDF" and file-size units left in Latin script,
 // matching every incumbent on the Hebrew SERPs).
 export const hebrewCompressMessages: CompressMessages = {
@@ -355,7 +352,7 @@ export const hebrewCompressMessages: CompressMessages = {
   flattenHintNoText: 'הגודל הקטן ביותר לסריקות. פרטים קטנים ייראו פחות חדים.',
   slightGainTitle: 'קטן רק במעט',
   slightGainCompactNotice: 'התמונות ב-PDF הזה כבר היו קומפקטיות, אז הקטנה שלהן חסכה {saving}.',
-  slightGainExtremeHint: '"הכי קטן" יכול להקטין עוד, ותמונות נראות מטושטשות בהגדלה.',
+  slightGainExtremeHint: '"הכי קטן" יכול להקטין עוד, אבל התמונות ייראו מטושטשות בהגדלה.',
   slightGainKeptNotice: 'רוב נתוני התמונה ב-PDF הזה שמורים בצורה שאנחנו לא יכולים לדחוס מחדש, אז הם נשארו כמו שהיו וזה חסך {saving}. הפיכת העמודים לתמונות, עם המתג למעלה, יכולה להקטין עוד.',
   imagesTargetMissedNotice: 'הקטנת התמונות הביאה את ה-PDF ל-{size}, מעל היעד של {target}. הפיכת העמודים לתמונות, עם המתג למעלה, יכולה להקטין עוד.',
   imagesNoImagesNotice: 'אין תמונות ב-PDF הזה, אז לא היה מה להקטין. הקובץ המקורי לא השתנה.',
@@ -408,8 +405,8 @@ export const hebrewCompressMessages: CompressMessages = {
   batchMetOf: '{met} מתוך {total} התמונות עכשיו {target} או פחות.',
   batchMissedOne: 'אחת קטנה ככל שהצלחנו.',
   batchMissedMany: '{count} קטנות ככל שהצלחנו.',
-  batchFailedOne: 'את אחת לא הצלחנו לקרוא.',
-  batchFailedMany: 'את {count} לא הצלחנו לקרוא.',
+  batchFailedOne: 'תמונה אחת לא הצלחנו לקרוא.',
+  batchFailedMany: '{count} תמונות לא הצלחנו לקרוא.',
   batchRowWaiting: 'ממתינה',
   batchRowWorking: 'מכווצים…',
   batchRowMet: '{target} או פחות',
@@ -427,7 +424,7 @@ export const hebrewCompressMessages: CompressMessages = {
   batchSharedSuccessfully: 'התמונות המכווצות שותפו.',
   batchSharingCanceled: 'השיתוף בוטל. התמונות המכווצות עדיין מוכנות.',
   batchLeftOutPdfOne: 'השארנו בחוץ את "{name}". פתחו PDF לבד כדי לכווץ אותו.',
-  batchLeftOutPdfMany: 'השארנו בחוץ {count} קבצי PDF. פתחו PDF לבד כדי לכווץ אותו.',
+  batchLeftOutPdfMany: 'השארנו בחוץ {count} קבצי PDF. כדי לכווץ אותם, פתחו כל אחד לבד.',
 };
 
 // LOC-ID pilot: Indonesian UI catalogue, not yet reviewed by a native speaker.

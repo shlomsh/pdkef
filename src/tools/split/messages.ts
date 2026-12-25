@@ -153,8 +153,8 @@ export const englishSplitMessages: SplitMessages = {
   shareLabel: 'Share',
 };
 
-// An AI draft, not reviewed copy: pairs with he/split.yaml's own draft status
-// and awaits Shlomi's read. Terms follow Merge's and Compress's Hebrew
+// Pairs with he/split.yaml. Shlomi signed the page off on 2026-10-22 (PDK-30); reviewed again by Claude on 2026-12-25.
+// Terms follow Merge's and Compress's Hebrew
 // catalogues for shared ideas (הורדה, שיתוף, ביטול, סיבוב עמוד, כיווץ, הסרת נעילה).
 export const hebrewSplitMessages: SplitMessages = {
   lang: 'he',
@@ -218,7 +218,7 @@ export const hebrewSplitMessages: SplitMessages = {
   tipRotate: 'סיבוב',
   tipSkip: 'דילוג',
   allSkipped: 'כל העמודים נסתרים',
-  downloadLabel: 'הורדת PDF יחיד',
+  downloadLabel: 'הורדת PDF אחד',
   buildFailed: 'לא הצלחנו לפצל את ה-PDF הזה',
   preparingPages: '{count} עמודים בעבודה…',
   renderProgress: '{done} מתוך {total} נוצרו',
@@ -226,8 +226,8 @@ export const hebrewSplitMessages: SplitMessages = {
   redo: 'ביצוע מחדש',
   undoLabel: 'ביטול השינוי האחרון',
   redoLabel: 'ביצוע מחדש של השינוי שבוטל',
-  includeAll: 'הוסף הכול',
-  skipAll: 'דלג על הכול',
+  includeAll: 'הוספת הכול',
+  skipAll: 'דילוג על הכול',
   invertPages: 'היפוך',
   documentHeading: 'ה-PDF המפוצל שלכם',
   downloadShort: 'הורדה',

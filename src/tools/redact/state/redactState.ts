@@ -628,8 +628,8 @@ function reduceAction(state: RedactState, action: RedactAction): RedactState {
     case 'SAVE_ASKED': case 'SAVE_ASK_CLOSED': case 'PLACES_LET_GO':
       return selectionReducer(state, action);
 
-    case 'EXPORT_STARTED': case 'EXPORT_MADE': case 'EXPORT_HELD': case 'EXPORT_HOLD_RELEASED': case 'EXPORT_DELIVERED': case 'EXPORT_FAILED':
-    case 'EXPORT_ERROR_CLEARED': case 'EXPORT_OUTDATED': case 'EXPORT_PICTURES_OFFERED': case 'EXPORT_PICTURES_DECLINED':
+    case 'EXPORT_STARTED': case 'EXPORT_MADE': case 'EXPORT_HELD': case 'EXPORT_HOLD_RELEASED': case 'EXPORT_DELIVERED': case 'EXPORT_DECLINED': case 'EXPORT_FAILED':
+    case 'HANDOFF_WAITS': case 'EXPORT_ERROR_CLEARED': case 'EXPORT_OUTDATED': case 'EXPORT_PICTURES_OFFERED': case 'EXPORT_PICTURES_DECLINED':
       return saveReducer(state, action);
     case 'HANDOFF_STARTED': case 'HANDOFF_FAILED': {
       const handoffFailed = action.type === 'HANDOFF_FAILED';

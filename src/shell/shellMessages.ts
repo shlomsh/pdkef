@@ -117,6 +117,10 @@ export interface ShellMessages {
   clearLabel: string;
   clearShort: string;
   clearTitle: string;
+  /** PDK-200: in the installed iPhone app, a file that took a while to make waits for one more tap. */
+  saveReadyTitle: string;
+  saveReadyBody: string;
+  saveReadyConfirm: string;
   cancel: string;
   closeDialog: string;
   replaceDialogTitle: string;
@@ -266,6 +270,9 @@ export const englishShellMessages: ShellMessages = {
   clearLabel: 'Clear all files',
   clearShort: 'Clear',
   clearTitle: 'Remove every file and start again',
+  saveReadyTitle: 'Your file is ready',
+  saveReadyBody: 'Tap Save, then choose Save to Files or an app to send {file} to.',
+  saveReadyConfirm: 'Save',
   cancel: 'Cancel',
   closeDialog: 'Close dialog',
   // MEM-03 (2026-09-15): Replace now always asks, and the question changed
@@ -353,10 +360,11 @@ export const englishShellMessages: ShellMessages = {
   },
 };
 
+// Hebrew reviewed by Claude 2026-12-25 (PDK-30), at Shlomi's request.
 export const hebrewShellMessages: ShellMessages = {
   offlineNotReady: 'אין חיבור לאינטרנט, והכלי עוד לא סיים להתכונן לעבודה בלי רשת. התחברו פעם נוספת ופתחו את הקובץ שוב.',
-  readerNotLoaded: 'PDkef לא הצליח לטעון את החלק שקורא קובצי PDF. הקובץ שלכם תקין ונשאר במכשיר שלכם. בדקו את החיבור לאינטרנט, ואז רעננו ונסו שוב.',
-  outOfMemory: 'נגמר הזיכרון במכשיר הזה. גודל הקובץ שלכם הוא \u2066{size}\u2069, והעבודה עליו דורשת פי כמה מזה. סגרו כרטיסיות ואפליקציות אחרות ונסו שוב. אם זה לא מספיק, השתמשו במכשיר עם יותר זיכרון, או עבדו על חלק קטן יותר של הקובץ.',
+  readerNotLoaded: 'PDkef לא הצליח לטעון את החלק שקורא קבצי PDF. הקובץ שלכם תקין ונשאר במכשיר שלכם. בדקו את החיבור לאינטרנט, ואז רעננו ונסו שוב.',
+  outOfMemory: 'נגמר הזיכרון במכשיר הזה. גודל הקובץ שלכם הוא \u2066{size}\u2069, והעבודה עליו דורשת זיכרון גדול פי כמה מזה. סגרו לשוניות ואפליקציות אחרות ונסו שוב. אם זה לא מספיק, השתמשו במכשיר עם יותר זיכרון, או עבדו על חלק קטן יותר של הקובץ.',
   fileNameEditableLabel: 'שם הקובץ, ניתן לעריכה',
   dropHereMany: 'גררו לכאן קבצי PDF',
   dropHereOne: 'גררו לכאן קובץ PDF',
@@ -373,13 +381,12 @@ export const hebrewShellMessages: ShellMessages = {
   draftSaved: 'הטיוטה נשמרה',
   draftSaving: 'שומרים טיוטה…',
   draftNotSaved: 'הטיוטה לא נשמרה',
-  draftNotSavedInfo: 'השינויים האחרונים שלכם לא נשמרו במכשיר הזה. זה יכול לקרות כשהקובץ גדול מאוד, או כשחסר במכשיר זיכרון או מקום פנוי. הורידו את העבודה שלכם לפני שתסגרו את הכרטיסייה.',
+  draftNotSavedInfo: 'השינויים האחרונים שלכם לא נשמרו במכשיר הזה. זה יכול לקרות כשהקובץ גדול מאוד, או כשחסר במכשיר זיכרון או מקום פנוי. הורידו את העבודה שלכם לפני שתסגרו את הלשונית.',
   draftNewer: 'השינויים לא נשמרים',
   draftNewerInfo: 'העבודה הקודמת על הקובץ נשמרה בגרסה חדשה יותר של PDkef. היא נשארת שמורה, והשינויים כאן לא נשמרים.',
   draftConflict: 'יש טיוטה חדשה יותר בלשונית אחרת. שמירה כאן תחליף אותה',
-  draftUnpersisted: 'הטיוטה נשמרה, אבל הדפדפן עלול לא לשמור אותה - כדאי להוריד ליתר ביטחון',
-  // TODO(MEM-11): AI draft, not reviewed copy - see hebrewRecentFilesMessages' LOC-09 comment for the convention.
-  draftRetentionInfo: 'נשמר רק במכשיר הזה, למשך עד 28 יום, ועבור 6 הקבצים האחרונים שלך.',
+  draftUnpersisted: 'הטיוטה נשמרה, אבל הדפדפן עלול למחוק אותה - כדאי להוריד ליתר ביטחון',
+  draftRetentionInfo: 'נשמר רק במכשיר הזה, למשך עד 28 יום, ועבור 6 הקבצים האחרונים שלכם.',
   addLabel: 'הוספת קבצים',
   addShort: 'הוספה',
   addTitle: 'הוספת קבצים נוספים',
@@ -389,28 +396,29 @@ export const hebrewShellMessages: ShellMessages = {
   reloadLabel: 'רענון',
   reloadShort: 'רענון',
   reloadTitle: 'רענון הדף',
-  slowOpenReader: 'PDkef עדיין טוען את החלק שקורא קובצי PDF. הקובץ שלכם תקין ונשאר במכשיר שלכם. אפשר לרענן ולנסות שוב.',
+  slowOpenReader: 'PDkef עדיין טוען את החלק שקורא קבצי PDF. הקובץ שלכם תקין ונשאר במכשיר שלכם. אפשר לרענן ולנסות שוב.',
   slowOpenFile: 'זה לוקח יותר זמן מהרגיל. הקובץ עדיין נפתח.',
-  slowOpenLargeFile: 'זה קובץ גדול, ולכן הפתיחה לוקחת יותר זמן במכשיר הזה. הקובץ עדיין נפתח. סגירת כרטיסיות אחרות יכולה לעזור.',
+  slowOpenLargeFile: 'זה קובץ גדול, ולכן הפתיחה לוקחת יותר זמן במכשיר הזה. הקובץ עדיין נפתח. סגירת לשוניות אחרות יכולה לעזור.',
   slowOpenNotKept: 'לא הצלחנו לשמור את הקובץ לקראת הרענון. רעננו את הדף ובחרו אותו שוב.',
   clearLabel: 'ניקוי כל הקבצים',
   clearShort: 'ניקוי',
   clearTitle: 'הסרת כל הקבצים והתחלה מחדש',
+  saveReadyTitle: 'הקובץ שלכם מוכן',
+  saveReadyBody: 'לחצו על שמירה, ובחרו אם לשמור את {file} בקבצים או לשלוח אותו לאפליקציה אחרת.',
+  saveReadyConfirm: 'שמירה',
   cancel: 'ביטול',
   closeDialog: 'סגירת החלון',
-  // MEM-03: AI draft, not reviewed copy - the same caveat the rest of this
-  // file's Hebrew catalogues carry, pending Shlomi's read-through.
   replaceDialogTitle: 'לפתוח קובץ אחר?',
   replaceConfirmFile: 'החלפת קובץ',
   replaceConfirmChoose: 'בחירת קובץ',
-  replaceOpening: 'פתיחת {file} סוגרת את {current}. הוא נשאר ברשימת הקבצים האחרונים עם כל מה שעשיתם, כך שתוכלו לחזור אליו מהדף הבית.',
-  replaceChoosing: 'הפעולה הזו סוגרת את {current}. הוא נשאר ברשימת הקבצים האחרונים עם כל מה שעשיתם, כך שתוכלו לחזור אליו מהדף הבית.',
+  replaceOpening: 'פתיחת {file} סוגרת את {current}. הוא נשאר ברשימת הקבצים האחרונים עם כל מה שעשיתם, כך שתוכלו לחזור אליו מדף הבית.',
+  replaceChoosing: 'הפעולה הזו סוגרת את {current}. הוא נשאר ברשימת הקבצים האחרונים עם כל מה שעשיתם, כך שתוכלו לחזור אליו מדף הבית.',
   replaceUnsaved: 'הפעולה הזו סוגרת את {current}. השינויים כאן לא נשמרים, ולכן הם יאבדו.',
   theCurrentPdf: 'ה-PDF הנוכחי',
   severalFiles: '{count} קבצים',
   clearDialogTitle: 'לנקות את כל הקבצים?',
   clearConfirm: 'ניקוי הכול',
-  clearBody: 'הרשימה{of} והסדר שקבעתם יתרוקנו. שום דבר לא נמחק מהמכשיר שלכם.',
+  clearBody: 'הרשימה{of} תתרוקן, והסדר שקבעתם יימחק. שום דבר לא נמחק מהמכשיר שלכם.',
   clearOf: ' של {summary}',
   pageCountOne: '1 עמוד',
   pageCountOther: '{count} עמודים',
@@ -420,7 +428,6 @@ export const hebrewShellMessages: ShellMessages = {
   cloudDriveHint: 'בטלפון, {pick} יכולה לפתוח גם את Google Drive, Dropbox או iCloud.',
   cloudDriveHowTo: '',
   oldBrowserNotice: 'כדי לפתוח קבצי PDF בכלי הזה צריך {browser} {version} ומעלה. עדכון קצר, או דפדפן אחר, יסדרו את זה.',
-  // TODO(SEO-46): AI draft, not reviewed copy - pending Shlomi's read-through.
   ratingQuestion: 'אתם מהמשתמשים הראשונים של PDkef. הוא חדש, חינמי ובקוד פתוח, ודירוג עוזר לאנשים נוספים למצוא אותו.',
   ratingThanksHigh: 'תודה רבה, זה עוזר מאוד. מכירים מישהו שיוכל להשתמש בזה?',
   ratingShare: 'שתפו',
@@ -523,6 +530,9 @@ const indonesianShellMessages: ShellMessages = {
   clearLabel: 'Hapus semua file',
   clearShort: 'Hapus',
   clearTitle: 'Singkirkan semua file dan mulai lagi',
+  saveReadyTitle: 'File Anda siap',
+  saveReadyBody: 'Ketuk Simpan, lalu pilih Simpan ke File atau aplikasi tujuan untuk {file}.',
+  saveReadyConfirm: 'Simpan',
   cancel: 'Batal',
   closeDialog: 'Tutup dialog',
   replaceDialogTitle: 'Buka file lain?',

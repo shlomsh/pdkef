@@ -8,6 +8,7 @@ import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { reportCheckResult, reportHandedOn, reportHoldAnswer, reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
+import { whenSaved, type Saving } from '#lib/output/homeScreenSave.ts';
 import { usePdfShare } from '#lib/output/usePdfShare.js';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
@@ -21,7 +22,7 @@ import { createExportProgress, type ExportProgress } from '../lib/exportProgress
 import { createCheckGate, type CheckGate, type ExportResult, type HeldDecision } from '../lib/checkGate.ts';
 import { cameOutWrong } from '../lib/checkHold.ts';
 import { cleanedKind } from '../lib/cleanDetails.ts';
-import { finishCleanedText } from '../lib/finishState.ts';
+import { finishCleanedText, finishStatusText, finishUnreadText } from '../lib/finishState.ts';
 import type { SavedPlace } from '../lib/check/types.ts';
 import { copyOf, type HeldAction, type SavedExport, type SaveStep } from '../lib/saveStep.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
@@ -115,6 +116,10 @@ async function checkBeforeLeaving({ made, checkable, trace, gate, progress, isCu
     if (checkable) reportCheckResult('redact', verdict, { tookMs });
     return made;
   }
+  if ('unread' in verdict) {
+    reportCheckResult('redact', 'partial', { tookMs });
+    return { ...made, unread: verdict.unread };
+  }
   if (verdict.clean && remake) return remake(verdict.clean);
   reportCheckResult('redact', 'held', { reasons: verdict.found, tookMs });
   // A copy made without its details that still shows a word outside its pages claims no removal.
@@ -155,22 +160,24 @@ const isCopy = (result: ExportResult): result is SavedExport => result !== null 
 function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: SavedExport, { dispatch, prepare, download, t, words }: {
   dispatch: (action: RedactAction) => void;
   prepare: (blob: Blob, name: string) => boolean;
-  download: (blob: Blob, name: string) => void;
+  download: (blob: Blob, name: string) => Saving;
   t: RedactMessages;
   words: Pick<RedactMessages, 'readyShare'>;
-}) {
+}): void {
   if (exportAction === 'handoff') {
     // The chips want the file, not a download: make it, keep it, deliver nothing.
     dispatch({ type: 'EXPORT_DELIVERED', announcement: t.readyHandoff });
     return;
   }
+  const said = (...lines: (string | null)[]) => [...lines, finishUnreadText({ phase: 'saved', unread: saved.unread }, t)].filter(Boolean).join(' ');
   if (exportAction === 'share' && prepare(saved.blob, saved.name)) {
-    dispatch({ type: 'EXPORT_DELIVERED', announcement: words.readyShare });
+    dispatch({ type: 'EXPORT_DELIVERED', announcement: said(words.readyShare) });
   } else {
-    recordAction('download');
-    download(saved.blob, saved.name);
-    const cleaned = finishCleanedText({ phase: 'saved', cleaned: saved.cleaned }, t);
-    dispatch({ type: 'EXPORT_DELIVERED', announcement: cleaned ? `${t.savedStarted} ${cleaned}` : t.savedStarted });
+    whenSaved(download(saved.blob, saved.name), (taken) => {
+      if (!taken) { dispatch({ type: 'EXPORT_DECLINED', announcement: t.downloadDeclined }); return; }
+      recordAction('download');
+      dispatch({ type: 'EXPORT_DELIVERED', announcement: said(t.savedStarted, finishCleanedText({ phase: 'saved', cleaned: saved.cleaned }, t)) });
+    });
   }
   reportToolLifecycleEvent('tool_result_ready', 'redact');
 }
@@ -182,7 +189,7 @@ function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: Sa
  */
 function downloadAction({ dispatch, downloadPrepared, again, onStarted, deliver, make }: {
   dispatch: (action: RedactAction) => void;
-  downloadPrepared: () => boolean;
+  downloadPrepared: () => Saving;
   again: SavedExport | null;
   onStarted: () => void;
   deliver: (saved: SavedExport) => void;
@@ -190,9 +197,13 @@ function downloadAction({ dispatch, downloadPrepared, again, onStarted, deliver,
 }) {
   return () => {
     dispatch({ type: 'EXPORT_ERROR_CLEARED' });
-    if (downloadPrepared()) {
-      onStarted();
-      recordAction('download');
+    const prepared = downloadPrepared();
+    if (prepared) {
+      whenSaved(prepared, (saved) => {
+        if (!saved) return;
+        onStarted();
+        recordAction('download');
+      });
       return;
     }
     if (!again) { make(); return; }
@@ -212,6 +223,17 @@ function countPress({ cleaned }: ExportOverrides) {
 const withoutDetails = (details: readonly SavedPlace[], overrides: ExportOverrides, state: RedactState): ExportOverrides => ({
   ...overrides, removedPlaces: [...details, ...(overrides.removedPlaces ?? selectRemovedPlaces(state))], cleaned: cleanedKind(details),
 });
+
+/**
+ * A copy just made for the next tool stops here when the check could not read all of it, so the person can read what. The
+ * same press again hands on the copy that was kept. False when there is nothing to read.
+ */
+function waitsToBeRead(tool: RedactHandoffTarget, { name, unread }: SavedExport, t: RedactMessages, dispatch: (action: RedactAction) => void) {
+  if (!unread) return false;
+  const said = { phase: 'saved', waitsFor: tool, unread, fileName: name, progress: 1, pageCount: 0, boxCount: 0, deletionCount: 0, fileSize: null } as const;
+  dispatch({ type: 'HANDOFF_WAITS', tool, announcement: `${finishStatusText(said, t)} ${finishUnreadText(said, t)}` });
+  return true;
+}
 
 /** Hands the made file to the next tool. RED-77: the result keeps its input's kind; a picture's Compress lands on Compress Image (same key). */
 async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, isPicture: boolean, pages: number) {
@@ -409,7 +431,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     dispatch({ type: 'HANDOFF_STARTED' });
     try {
       const exported = reusable ?? await exportRedacted('handoff');
-      if (exported === 'stopped') { setHandoffBusy(false); return; }
+      if (exported === 'stopped' || (exported && !reusable && waitsToBeRead(tool, exported, t, dispatch))) { setHandoffBusy(false); return; }
       if (!exported) throw new Error('export');
       await handOnExport(tool, exported, picture !== null, state.document.numPages);
     } catch (err) {

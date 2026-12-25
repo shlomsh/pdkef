@@ -11,6 +11,7 @@ import { redactReducer, type RedactAction, type RedactState } from '../state/red
 import { initialRedactStateFromPreferences } from '../lib/initialRedactState.ts';
 import { finishPhaseOf } from '../state/redactState.ts';
 import type { CheckVerdict } from '../lib/checkGate.ts';
+import { unreadNote } from '../lib/check/checkCopy.ts';
 import { copyOf, isSaving } from '../lib/saveStep.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages } from '../messages.ts';
@@ -398,6 +399,30 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     await act(async () => { verdict.resolve(value); });
     await until(() => clicks.length === 1);
     expect(counted()).toEqual([result({ result: value })]);
+  });
+
+  it('a copy with an unread part goes, says so aloud, and is counted as partial (PDK-251)', async () => {
+    const unread = { structure: true, unusedParts: false, coveredWords: [] };
+    await act(async () => { api.handleDownloadPdf(); });
+    await checking();
+    await act(async () => { verdict.resolve({ unread }); });
+    await until(() => clicks.length === 1);
+    expect(counted()).toEqual([result({ result: 'partial' })]);
+    expect(state.view.announcement).toBe(`${englishRedactMessages.savedStarted} ${unreadNote(unread)}`);
+  });
+
+  it('a hand-off with an unread part waits for the person to read it, and the same press again goes on', async () => {
+    const unread = { structure: true, unusedParts: false, coveredWords: [] };
+    await act(async () => { void api.requestHandoff('compress'); });
+    await checking();
+    await act(async () => { verdict.resolve({ unread }); });
+    await until(() => !api.handoffBusy);
+    expect(sendHandoff).not.toHaveBeenCalled();
+    expect(state.save).toMatchObject({ at: 'saved', waitsFor: 'compress' });
+    expect(state.view.announcement).toBe(`Your file is ready. Press “Compress it” again to go on. ${unreadNote(unread)}`);
+    await act(async () => { await api.requestHandoff('compress'); });
+    expect(sendHandoff).toHaveBeenCalledTimes(1);
+    expect(buildRedactedFile).toHaveBeenCalledTimes(1);
   });
 
   it('counts a hold with its reasons, and "Download anyway" as the answer (PDK-181)', async () => {

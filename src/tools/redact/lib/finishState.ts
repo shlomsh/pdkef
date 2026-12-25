@@ -2,6 +2,9 @@ import { formatFileSize } from '#lib/text/format.js';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages } from '../messages.ts';
 import type { RedactMessages } from '../messages.ts';
+import { unreadNote } from './check/checkCopy.ts';
+import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
+import type { UnreadParts } from './check/types.ts';
 
 // All wording for Redact's finish area, as pure functions of a few facts.
 export type FinishPhase = 'empty' | 'ready' | 'exporting' | 'checking' | 'held' | 'saved' | 'cancelled';
@@ -24,7 +27,14 @@ export interface FinishFacts {
   cleaned?: 'title' | 'details';
   /** The check of the copy could not run: it failed, or PDkef was updated while the page was open. */
   unchecked?: 'failed' | 'updated' | undefined;
+  /** PDK-251: the check ran, but could not read these parts of the copy. */
+  unread?: UnreadParts | null;
+  /** The copy was made for this tool and stopped here, so the person can read what the check could not. */
+  waitsFor?: RedactHandoffTarget | undefined;
 }
+
+/** Each next tool as its button names it. */
+export const handoffLabels = ({ compressIt, signIt, makeItPdf }: RedactMessages): Record<RedactHandoffTarget, string> => ({ compress: compressIt, sign: signIt, 'image-to-pdf': makeItPdf });
 
 
 export function finishStatusText(f: FinishFacts, messages: RedactMessages = englishRedactMessages): string | null {
@@ -39,6 +49,7 @@ export function finishStatusText(f: FinishFacts, messages: RedactMessages = engl
     case 'held':
       return formatMessage(m.held, { name: f.fileName });
     case 'saved': {
+      if (f.waitsFor) return formatMessage(messages.handoffWaits, { action: handoffLabels(messages)[f.waitsFor] });
       const base = f.picture
         ? formatMessage(m.savedPicture, { name: f.fileName })
         : formatMessage(m.saved, { name: f.fileName, pages: f.pageCount === 1 ? m.pageOne : formatMessage(m.pageMany, { count: f.pageCount }) });
@@ -64,6 +75,11 @@ export function finishCountText(f: FinishFacts, messages: RedactMessages = engli
 export function finishLookText(f: Pick<FinishFacts, 'phase' | 'unchecked'>, messages: RedactMessages = englishRedactMessages): string | null {
   if (f.phase !== 'saved') return null;
   return f.unchecked ? messages.check[f.unchecked] : messages.finish.lookOver;
+}
+
+/** What the check could not read, before the line that asks for a look. */
+export function finishUnreadText(f: Pick<FinishFacts, 'phase' | 'unread'>, messages: RedactMessages = englishRedactMessages): string | null {
+  return f.phase === 'saved' && f.unread ? unreadNote(f.unread, messages) : null;
 }
 
 export function finishAttachmentText(f: Pick<FinishFacts, 'phase' | 'attachedFile'>, messages: RedactMessages = englishRedactMessages): string | null {

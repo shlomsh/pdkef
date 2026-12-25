@@ -164,10 +164,10 @@ const UI_BUNDLES = new Set(['widgets', 'islands-tools', 'home-tools']);
 const UI_LIBRARIES = /node_modules[\\/](?:preact[\\/](?:dist|src|jsx-runtime|hooks)|@preact)[\\/]/;
 const UI_DRAFT_HASH = /[\\/]src[\\/]lib[\\/]drafts[\\/]sha256\.ts$/;
 const UI_NO_SIGNALS = /[\\/]scripts[\\/]noSignals\.js$/;
-// PDK-37: the two small modules the Drive panel shares with the tools (the Save to Drive contract and the download
-// blob). As tools-common they made /drive/ download all of that file, so they ride in `ui`, which both already load.
+// PDK-37: the small modules the Drive panel shares with the tools (the Save to Drive contract, and a download's link
+// and save sheet). As tools-common they made /drive/ download all of that file, so they ride in `ui`, which both already load.
 // check-lazy-modules.js fails if /drive/ loads tools-common again.
-const UI_DRIVE_SHARED = /[\\/]src[\\/]lib[\\/](?:handoff[\\/]driveSaveLink|output[\\/]downloadableBlob)\.ts$/;
+const UI_DRIVE_SHARED = /[\\/]src[\\/]lib[\\/](?:handoff[\\/]driveSaveLink\.ts|output[\\/](?:downloadableBlob\.ts|homeScreenSave\.ts|abort\.js))$/;
 const inUi = (id, ctx) => UI_LIBRARIES.test(id) || UI_DRAFT_HASH.test(id) || UI_NO_SIGNALS.test(id) || UI_DRIVE_SHARED.test(id) || (UI_BUNDLES.has(bundleOf(id, ctx)) && isReachedStatically(id, ctx));
 
 // PDK-37: the island renderer's lazy `import('@preact/signals')` put 2.5 KB brotli of a library no island uses
@@ -193,7 +193,9 @@ const clientCodeSplitting = {
     // and check-lazy-modules.js keys on the name.
     // pdf.js is deliberately not a group: naming it once folded Vite's `__vitePreload` helper into it, and
     // since the island bootstrap imports that statically, all 421 KiB became eager on every page.
-    { name: 'pdf-lib', test: /node_modules[\\/]@cantoo[\\/]pdf-lib[\\/]/, priority: 11 },
+    // PDK-258: the page copier rides with it. Every save of Split, Merge, Edit Pages and Redact runs it right after pdf-lib
+    // loads; as late code of several tools it would join tools-common and make pdf-lib eager, and a file of its own is one more request.
+    { name: 'pdf-lib', test: /node_modules[\\/]@cantoo[\\/]pdf-lib[\\/]|[\\/]src[\\/]editor[\\/]adapters[\\/]pdf[\\/](?:keptPages|hiddenPages|formFields|resourceNames|contentStream)\.(?:ts|js)$/, priority: 11 },
     // MEM-46: a same-named second group makes a second chunk, so `site` and `tools-common` are single untagged groups
     // that test `$initial` themselves (isReachedStatically) and also take the late modules folded into them.
     foldedBundle('site', 10, (id) => /[\\/]src[\\/]site-lib[\\/]swInstallReport\.ts$/.test(id)),

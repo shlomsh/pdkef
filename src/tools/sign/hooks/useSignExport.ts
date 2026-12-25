@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { EditorElement } from '#editor/model/editorModel.ts';
 import type { PageTurns } from '#editor/geometry/pageTurn.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
+import { whenSaved } from '#lib/output/homeScreenSave.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
@@ -53,6 +54,15 @@ function useExportStallWatch(fileBytesRef: SignExportOptions['fileBytesRef'], fi
   return { stall, whereRef, bytesNow };
 }
 
+// The background run reports nothing, so a download or share of the file it prepared is the
+// started-and-ready pair; a file made on request reported both when it was made. Reported back to back,
+// the pair has no duration to measure (MEM-45), so it says so.
+function reportPreparedDelivery(prepared: SignedExport | null) {
+  if (!prepared?.speculative) return;
+  reportToolLifecycleEvent('tool_operation_started', 'sign', { untimed: true });
+  reportToolLifecycleEvent('tool_result_ready', 'sign', { untimed: true });
+}
+
 /**
  * The export actions: sign for sharing, download, share, and carrying the signed
  * file on to another tool. The signing run itself is lib/runSignExport.ts.
@@ -68,15 +78,6 @@ export function useSignExport({
   useEffect(() => { share.clearPrepared(); }, [outputName]);
   const named = (made: SignedExport | null) => (made && made.name === outputName ? made : null);
   const [handoffBusy, setHandoffBusy] = useNavigatingAway();
-
-  // The background run reports nothing, so a download or share of the file it prepared is the
-  // started-and-ready pair; a file made on request reported both when it was made. Reported back to back,
-  // the pair has no duration to measure (MEM-45), so it says so.
-  const reportPreparedDelivery = (prepared: SignedExport | null) => {
-    if (!prepared?.speculative) return;
-    reportToolLifecycleEvent('tool_operation_started', 'sign', { untimed: true });
-    reportToolLifecycleEvent('tool_result_ready', 'sign', { untimed: true });
-  };
 
   const { stall, whereRef, bytesNow } = useExportStallWatch(fileBytesRef, file, numPages, elements.length);
 
@@ -97,6 +98,14 @@ export function useSignExport({
     }
   };
 
+  /** The signed file leaves the page. The export is over either way; it only counts as downloaded when it was taken,
+   * and one that was not stays prepared, so the next tap has it at once. */
+  const deliver = (signedBlob: Blob, filename: string, made?: SignedExport) => whenSaved(download(signedBlob, filename), (saved) => {
+    if (saved) recordAction('download');
+    else if (made && prepare(signedBlob, filename)) preparedExportRef.current = made;
+    lifecycleDispatch({ type: 'EXPORT_FINISHED', signedExport: made, announcement: saved ? t.pdfSignedDownloadStarted : t.sharingCanceledStillReady });
+  });
+
   // Apply signing and prepare the PDF for sharing or downloading.
   const handleSavePdf = () => runExport((signedBlob, filename) => {
     const made = { blob: signedBlob, name: filename, revision: documentRevisionRef.current };
@@ -109,32 +118,28 @@ export function useSignExport({
       return;
     }
 
-    recordAction('download');
-    download(signedBlob, filename);
-    lifecycleDispatch({ type: 'EXPORT_FINISHED', announcement: t.pdfSignedDownloadStarted });
+    deliver(signedBlob, filename);
   });
 
   const handleDownloadPdf = () => {
     lifecycleDispatch({ type: 'EXPORT_ERROR_CLEARED' });
-    if (named(preparedExportRef.current) && downloadPrepared()) {
-      recordAction('download');
-      reportPreparedDelivery(preparedExportRef.current);
-      lifecycleDispatch({
-        type: 'EXPORT_DELIVERED',
-        signedExport: exportAtRevision(preparedExportRef.current, documentRevisionRef.current),
-        announcement: t.downloadStarted,
+    const prepared = named(preparedExportRef.current) && downloadPrepared();
+    if (prepared) {
+      whenSaved(prepared, (saved) => {
+        if (!saved) { setAnnouncement(t.sharingCanceledStillReady); return; }
+        recordAction('download');
+        reportPreparedDelivery(preparedExportRef.current);
+        lifecycleDispatch({
+          type: 'EXPORT_DELIVERED',
+          signedExport: exportAtRevision(preparedExportRef.current, documentRevisionRef.current),
+          announcement: t.downloadStarted,
+        });
       });
       return;
     }
 
     void runExport((signedBlob, filename) => { // reason: runExport catches its own failure and shows it
-      recordAction('download');
-      download(signedBlob, filename);
-      lifecycleDispatch({
-        type: 'EXPORT_FINISHED',
-        signedExport: { blob: signedBlob, name: filename, revision: documentRevisionRef.current },
-        announcement: t.pdfSignedDownloadStarted,
-      });
+      deliver(signedBlob, filename, { blob: signedBlob, name: filename, revision: documentRevisionRef.current });
     });
   };
 
