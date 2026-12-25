@@ -108,6 +108,7 @@ If you'd like to contribute code:
 6. Open a Pull Request.
 
 If you find a bug or have an idea for a new feature, please [open an issue](https://github.com/shlomsh/pdkef/issues).
+For a security problem, please use the private way described in [SECURITY.md](./SECURITY.md).
 
 ## License
 
