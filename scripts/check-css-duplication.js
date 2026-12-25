@@ -129,7 +129,7 @@ const readSheet = distSheetReader(distDir);
 // is why `stripComments()` exists below - without it the whole properties
 // layer parses as one dead leaf rule.
 //
-// Limit (scripts/ratchet-limits.json, css.maxFamilyDuplication; ARCH-76 refuses a raise): the smallest two-decimal value above the measured 0.4540x (ARCH-89, 2026-10-27).
+// Limit (scripts/ratchet-limits.json, css.maxFamilyDuplication; ARCH-76 refuses a raise): 0.36, just above the measured 0.34x (2026-12-25; it was 0.46).
 const cssLimits = readRatchetLimits().css;
 const MAX_FAMILY_DUPLICATION = cssLimits.maxFamilyDuplication;
 // Lowered (29,000 -> 27,500) on 2026-08-29 to bank most of two fixes that took
@@ -168,6 +168,8 @@ const MAX_PAGE_DEAD_BYTES = cssLimits.maxPageDeadBytes;
 // costs nine. Still worth watching, and still the number that moves when
 // someone reaches for a one-off utility, but read the failure message with
 // that in mind.
+//
+// Lowered (148 -> 25) on 2026-12-25: 21 measured, so the old limit could not catch anything.
 const MAX_SINGLE_PAGE_UTILITIES = cssLimits.maxSinglePageUtilities;
 
 if (!fs.existsSync(distDir)) {
