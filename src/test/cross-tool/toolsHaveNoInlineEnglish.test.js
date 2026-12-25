@@ -19,7 +19,7 @@ const ALLOWED = {
     KB: 'a file-size unit, the same in every language the app speaks',
     MB: 'a file-size unit, the same in every language the app speaks',
   },
-  'sign/components/DraggableWrapper.tsx': {
+  'sign/components/CompactEditingBar.tsx': {
     Aa: 'a specimen of type on the formatting button, not a word',
   },
   'sign/components/FontPickerMenu.tsx': {
