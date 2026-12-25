@@ -42,8 +42,8 @@ export function ruleKeys(css) {
 
 /* A linked sheet blocks the first paint, so a client sheet stands in only when what it replaces is at least this
    share of it (PDK-191). `tools-common` holds one 14 KB sheet of Compress, Unlock and Scan whole, and linking it
-   there made the first paint wait for 74 KB. */
-const MIN_SHARE_REPLACED = 0.25;
+   there made the first paint wait for 74 KB. At a quarter, Merge still took it for 18 KB of small sheets: 54 KB more (PDK-199). */
+const MIN_SHARE_REPLACED = 0.5;
 const sizeOf = (keys) => [...keys].reduce((sum, key) => sum + key.length, 0);
 
 const isSubset = (small, big) => small.size > 0 && [...small].every((key) => big.has(key));
