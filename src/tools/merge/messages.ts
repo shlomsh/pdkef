@@ -243,10 +243,7 @@ export const englishMergeMessages: MergeMessages = {
   tipBringBack: 'Show',
 };
 
-// LOC-02's own throwaway draft fixture (proves the route end to end for
-// /he/merge/, per LOC-02.md's acceptance list) - not reviewed, not the
-// island catalogue LOC-03 will ship. Do not treat these values as approved
-// copy; the merge.yaml fixture they pair with is a draft for the same reason.
+// Pairs with he/merge.yaml; reviewed by Claude 2026-12-25 (PDK-30), at Shlomi's request.
 export const hebrewMergeMessages: MergeMessages = {
   dir: 'rtl',
   skippedOne: 'דילגנו על "{name}" - זה לא PDF ולא תמונת JPEG או PNG.',
@@ -268,8 +265,6 @@ export const hebrewMergeMessages: MergeMessages = {
   shareError: 'לא הצלחנו לפתוח את חלון השיתוף. נסו שוב.',
   fileSummaryOne: 'קובץ אחד',
   fileSummaryMany: '{count} קבצים',
-  // MERGE-02..12 (2026-09-13): AI draft, not reviewed copy, same caveat as
-  // the rest of this catalogue. Flagged for Shlomi's review in the epic report.
   sortLabel: 'מיון',
   sortFilesLabel: 'סדר הקבצים',
   sortAsAdded: 'לפי סדר ההוספה',
@@ -340,13 +335,11 @@ export const hebrewMergeMessages: MergeMessages = {
   installLink: 'להתקין',
   installIos: 'כדי לשמור אותו במסך הבית, לחצו על שיתוף ואז על הוספה למסך הבית.',
   installOther: 'כדי לשמור אותו במסך הבית, חפשו "התקנה" או "הוספה למסך הבית" בתפריט הדפדפן.',
-  // Direction A (2026-09-13): AI draft, not reviewed copy, same caveat as the
-  // rest of this catalogue.
   pickedUp: 'המשכנו מהמקום שבו הפסקתם',
   draftSaverOff: 'לא ניתן לשמור את המסמך במכשיר כרגע, נדרשת טעינה מחדש של העמוד.',
   startFresh: 'להתחיל מחדש',
   documentHeading: 'ה-PDF המאוחד שלכם',
-  renderedCount: '{count} עומדים לרינדור',
+  renderedCount: 'נוצרו: {count}',
   shortcutsLine: '← → הזזה · R סיבוב · Del דילוג',
   captionPages: 'עמודים {from} עד {to}',
   preparingPages: 'מכינים {count} עמודים…',

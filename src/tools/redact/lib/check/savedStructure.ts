@@ -19,8 +19,8 @@
  * Pure over a pdf-lib document the caller opened.
  */
 import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream, type PDFContext, type PDFDocument, type PDFObject } from '@cantoo/pdf-lib';
-import { formDrawnNames, listedAnnotations, readFieldTree } from '../formFields.ts';
-import { isPageNode, ownContents, pageContentStreams, undrawnNames, usedNames } from '../resourceNames.ts';
+import { formDrawnNames, listedAnnotations, readFieldTree } from '#editor/adapters/pdf/formFields.ts';
+import { isPageNode, ownContents, pageContentStreams, undrawnNames, usedNames } from '#editor/adapters/pdf/resourceNames.ts';
 import type { SavedStructure } from './types.ts';
 
 const N = PDFName.of;

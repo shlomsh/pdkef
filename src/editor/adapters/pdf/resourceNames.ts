@@ -12,7 +12,7 @@
  * Pure over pdf-lib objects; nothing here changes a document.
  */
 import { PDFArray, PDFDict, PDFName, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream, type PDFContext, type PDFObject } from '@cantoo/pdf-lib';
-import { tokenize } from '#editor/adapters/pdf/contentStream.js';
+import { tokenize } from './contentStream.js';
 
 /** Category name to the names drawn from it. */
 export type UsedNames = Map<string, Set<string>>;

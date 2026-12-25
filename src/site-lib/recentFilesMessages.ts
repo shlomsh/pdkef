@@ -69,7 +69,7 @@ const hebrewRecentFilesMessages: RecentFilesMessages = {
   oldestKeptFile: 'הישן מבין {count} קבצים',
   removeAriaLabel: 'הסרת {name} מהקבצים האחרונים',
   removeTitle: 'להסיר את הקובץ?',
-  removeBody: '{name} וכל מה שעשית עליו יימחקו מהמכשיר הזה.',
+  removeBody: '{name} וכל מה שעשיתם עליו יימחקו מהמכשיר הזה.',
   removeConfirm: 'הסרה',
   cancel: 'ביטול',
   closeDialog: 'סגירת החלון',

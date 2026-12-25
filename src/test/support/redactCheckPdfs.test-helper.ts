@@ -4,7 +4,7 @@
  */
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from './realPdfjs.ts';
-import { PDFDocument, type PDFImage, StandardFonts, TextRenderingMode, rgb, setTextRenderingMode } from '@cantoo/pdf-lib';
+import { PDFDocument, type PDFImage, PDFName, StandardFonts, TextRenderingMode, rgb, setTextRenderingMode } from '@cantoo/pdf-lib';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 /** A box in page percent, as the Redact check takes them (structurally its PercentBox). */
@@ -77,6 +77,15 @@ export async function buildPdf(pages: PageSpec[], options: { title?: string; use
     }
   }
   return new Uint8Array(await doc.save({ useObjectStreams: options.useObjectStreams ?? true }));
+}
+
+/** A saved copy whose one page draws a picture but whose /Resources is a number, so pdf-lib refuses to read its structure. */
+export async function buildUnreadableStructure(): Promise<Uint8Array> {
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  const { node } = doc.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+  node.set(PDFName.of('Contents'), doc.context.register(doc.context.flateStream('q 400 0 0 200 0 0 cm /Im0 Do Q')));
+  node.set(PDFName.of('Resources'), doc.context.obj(5));
+  return new Uint8Array(await doc.save());
 }
 
 pointAtLegacyWorker(pdfjs);
