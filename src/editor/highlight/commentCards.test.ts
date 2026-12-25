@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { commentCards, commentCount, hasCommentCards, stackCards } from './commentCards.ts';
+import { newElementComment } from '../comments/newComment.ts';
 import type { CommentElement, EditorElement, HighlightElement } from '../model/editorModel.ts';
 
 const passage = (over: Partial<CommentElement>): CommentElement => ({
@@ -65,6 +66,12 @@ describe('hasCommentCards', () => {
     const placing = pin({ comment: '', left: 0, top: 0, width: 0, height: 0 });
     expect(hasCommentCards([placing], 'pin')).toBe(false);
     expect(commentCards([placing], 0, 'pin')).toEqual([]);
+  });
+  it('is true for a new comment on a text box, which has no stored size: that comment is not being placed', () => {
+    const text = { id: 't', type: 'text', pageIndex: 0, left: 10, top: 20, text: 'Dana' } as EditorElement;
+    const elements = [text, newElementComment(text, 'c')];
+    expect(hasCommentCards(elements, 'c')).toBe(true);
+    expect(commentCards(elements, 0, 'c')).toMatchObject([{ id: 'c', isNew: true, firstBand: { left: 10, top: 20 } }]);
   });
   it('is true for the same empty comment once the gesture gives it a box', () => {
     const placed = pin({ comment: '', left: 0, top: 0, width: 3, height: 3 });
