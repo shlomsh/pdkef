@@ -62,6 +62,13 @@ test('a form is filled, walked back and ticked without a mouse', async ({ page }
     expect(await focusedStop(page)).toBe(filled[i]);
   }
 
+  // Past the last field: its options bar closes, and the first button on the way is Download.
+  const openBar = page.locator('[data-editor-active] [data-editor-actions]');
+  await expect(openBar).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('[data-export-download="page"]')).toBeFocused();
+  await expect(openBar).toHaveCount(0);
+
   // Enter goes from field to field, past the boxes; Space clears a tick.
   await page.locator('[data-fill-input]').first().focus();
   for (const text of filled.filter((key) => !isBox(key)).slice(1)) {

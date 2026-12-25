@@ -991,6 +991,41 @@ describe('SignToolbar Component', () => {
       expect(tip()).toContain('Double-click a text box to edit it');
     });
 
+    it('says a form can be filled with the keys, once fields were found and there is a mouse (PDK-122)', () => {
+      let dispatch!: SignDispatch;
+      const TestConsumer = () => {
+        dispatch = useSignTool().dispatch;
+        return null;
+      };
+      const fields = (hasTickBoxes: boolean) => ({ hasFields: true, hasTickBoxes, hasNext: true, hasPrevious: false, goToNext: () => {}, goToPrevious: () => {}, direction: 'ltr' as const });
+      container = document.createElement('div');
+      document.body.appendChild(container);
+      const show = (hasTickBoxes: boolean, enabled = true) => act(() => {
+        render(
+          <SignToolProvider>
+            <FillContext.Provider value={{ ...FILL_OFF, enabled }}>
+              <SignToolbar fieldNavigation={fields(hasTickBoxes)} />
+            </FillContext.Provider>
+            <TestConsumer />
+          </SignToolProvider>,
+          container
+        );
+      });
+      const tip = () => container.querySelector('[data-help-row][data-shown]').textContent;
+
+      show(true);
+      expect(tip()).toBe('Tip: pick a tool to start. Tab moves to the next field. Space ticks a box.');
+      show(false);
+      expect(tip()).toBe('Tip: pick a tool to start. Tab moves to the next field.');
+      act(() => { dispatch({ type: 'SET_TOOL', payload: 'text' }); });
+      expect(tip()).toContain('Click on a page to place a text box. Tab moves to the next field.');
+      act(() => { dispatch({ type: 'SET_TOOL', payload: 'whiteout' }); });
+      expect(tip()).not.toContain('Tab');
+      act(() => { dispatch({ type: 'SET_TOOL', payload: null }); });
+      show(true, false);
+      expect(tip()).not.toContain('Tab');
+    });
+
     // Repeat placement must be switchable off by tapping, not only by pressing
     // Escape: that key is what made "keep adding" a one-way door on a phone.
     it('holds its label steady and moves only the switch when a tool locks', () => {

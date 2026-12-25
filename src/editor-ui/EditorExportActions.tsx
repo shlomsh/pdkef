@@ -115,6 +115,8 @@ export default function EditorExportActions({
   lang = 'en',
 }: EditorExportActionsProps) {
   const isToolbar = variant === 'toolbar';
+  // The pair below the document says tabIndex 0 out loud: by default Safari's plain Tab passes over a
+  // button that doesn't, so Tab from a form's last field skipped Download (PDK-122).
 
   // The icon and the word swap inside the usual `svg + .label` pair, so every
   // toolbar rule that reads that shape still applies. Both words share one grid
@@ -143,6 +145,7 @@ export default function EditorExportActions({
   const shareButton = canShare && (
     <button
       type="button"
+      tabIndex={isToolbar ? undefined : 0}
       className={isToolbar
         ? `${styles.button} ${styles.share}`
         : `${pdfToolStyles['tool-primary-action']} ${workspaceStyles['export-action']} ${workspaceStyles['export-share']}`}
@@ -168,6 +171,7 @@ export default function EditorExportActions({
   const downloadButton = (
     <button
       type="button"
+      tabIndex={isToolbar ? undefined : 0}
       className={isToolbar
         ? `${styles.button} ${styles.download}${canShare && !keepDownloadOnPhone ? ` ${styles['desktop-download']}` : ''}${shownBadge ? ` ${styles['has-badge']}` : ''}`
         : `${pdfToolStyles['tool-primary-action']} ${workspaceStyles['export-action']}`}

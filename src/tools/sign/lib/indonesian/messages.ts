@@ -41,6 +41,8 @@ export const indonesianSignMessages: SignMessages = {
   lineActionTouch: 'Ketuk dan seret untuk menggambar garis.',
   tipIdle: 'Tips: pilih alat untuk memulai.',
   tipEditText: 'Klik dua kali kotak teks untuk mengeditnya.',
+  tipNextField: 'Tab pindah ke kolom berikutnya.',
+  tipTickBox: 'Spasi mencentang kotak.',
   keepOn: 'Biarkan {button} aktif',
   // Phone width only, beside a sentence that has just named the tool.
   keepOnShort: 'Biarkan aktif',
