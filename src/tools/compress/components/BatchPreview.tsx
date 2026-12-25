@@ -4,7 +4,7 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed } from '#lib/telemetry/failed.ts';
 import type { useComparePreviews } from '../hooks/useComparePreviews.ts';
-import { deriveResultView } from '../lib/resultView.ts';
+import { deriveResultView, photoTooLargeText } from '../lib/resultView.ts';
 import type { CompressMessages } from '../messages';
 import type { BatchRow } from '../state/imageBatch.ts';
 import styles from './BatchPreview.module.css';
@@ -131,6 +131,7 @@ export default function BatchPreview({ t, compare, row, rows, targetKB, arrow, u
       compareCaption={t.compareCaptionImage}
       view={view}
       header={bar}
+      tooLarge={row.tooLarge && photoTooLargeText(row.tooLarge, t)}
     />
   );
 }
