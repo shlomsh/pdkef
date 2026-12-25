@@ -8,6 +8,7 @@ import { planForFile } from '#lib/pages/pagePlan.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { mergePdfs, MergeFileError } from '../lib/merge.js';
 import { usePreparedMerge } from './usePreparedMerge.ts';
+import '#editor/adapters/pdf/keptPages.ts'; // loaded here, not inside a test's faked clock
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 vi.mock('../lib/merge.js', { spy: true });

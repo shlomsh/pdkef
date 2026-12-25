@@ -44,10 +44,10 @@ export async function editPages(
   // Copy the kept pages (in final order) into a new document.
   const outDoc = await PDFDocument.create();
 
-  // Copy all pages we need in one batch for efficiency.
-  // pdf-lib copyPages takes 0-indexed positions in srcDoc.
+  // One batch, 0-indexed. Never pdf-lib's copyPages: it brings removed pages along (PDK-258).
+  const { copyPagesInto } = await import('#editor/adapters/pdf/keptPages.ts');
   const zeroIndexed = orderedPageNums.map((n) => n - 1);
-  const copiedPages = await outDoc.copyPages(srcDoc, zeroIndexed);
+  const copiedPages = await copyPagesInto(srcDoc, outDoc, zeroIndexed);
 
   let font = null;
   if (addPageNumbers) {

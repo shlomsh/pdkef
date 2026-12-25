@@ -21,6 +21,7 @@ import '../components/MergeDraftPersistence.tsx';
 import { setInputFiles } from '../../../test/support/setInputFiles.js';
 import { MERGE_DRAFT_SCHEMA_VERSION, type MergeDraftRestore } from './useMergeDraft.ts';
 import { useMergeTool, type PdfMergeToolProps } from './useMergeTool.ts';
+import '#editor/adapters/pdf/keptPages.ts'; // loaded here, not inside a test's faked clock
 
 vi.mock('../lib/merge.js', { spy: true });
 

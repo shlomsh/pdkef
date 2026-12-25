@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { PDFArray, PDFDocument, PDFDict, PDFName, PDFNull, PDFRef, PDFStream, PDFString, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
 import { assemble } from './redact.js';
-import { copyKeptPages } from './keptPages.ts';
+import { copyKeptPages } from '#editor/adapters/pdf/keptPages.ts';
 
 const JPEG = Uint8Array.from(Buffer.from(
   '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=',
