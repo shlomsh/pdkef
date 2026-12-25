@@ -36,7 +36,7 @@
   background: transparent;
   color: var(--color-muted);
   font: inherit;
-  font-size: .8125rem;
+  font-size: var(--type-ui);
   cursor: pointer;
   transition: color .15s;
 }

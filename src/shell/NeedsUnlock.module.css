@@ -70,7 +70,7 @@
 
 .title {
   margin: 0;
-  font-size: clamp(1.2rem, 1.05rem + 0.5vw, 1.5rem);
+  font-size: var(--type-ui-strong);
   text-wrap: balance;
   font-weight: var(--font-weight-bold);
   letter-spacing: -0.02em;
@@ -89,7 +89,7 @@
   border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
 }
 
 .file svg {
@@ -129,7 +129,7 @@
   border-radius: var(--radius-md);
   font: inherit;
   font-weight: var(--font-weight-semibold);
-  font-size: 1.02rem;
+  font-size: var(--type-ui-strong);
   color: var(--color-surface);
   background: var(--color-primary);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--color-primary) 26%, transparent);

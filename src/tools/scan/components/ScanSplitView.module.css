@@ -10,14 +10,14 @@
 
 .question {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--type-ui-strong);
   font-weight: 700;
   color: var(--color-text);
 }
 
 .hint {
   margin: 0 0 4px;
-  font-size: 0.875rem;
+  font-size: var(--type-ui);
   text-align: center;
   color: var(--color-muted);
 }

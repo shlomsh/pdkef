@@ -70,7 +70,7 @@
   display: flex;
   align-items: baseline;
   flex-wrap: nowrap;
-  font-size: 1rem;
+  font-size: var(--type-ui-strong);
   font-weight: 700;
   color: var(--color-text);
 }
@@ -79,7 +79,7 @@
   flex: none;
   font-weight: 400;
   color: var(--color-muted);
-  font-size: 0.85rem;
+  font-size: var(--type-ui-small);
   /* The ' · ' prefix's leading space collapses in the flex row. */
   margin-inline-start: 0.35em;
 }
@@ -278,13 +278,13 @@
   /* Its own box, aligned to the strip's start: an LTR name stretched to the
      full width sat left in a Hebrew strip while the detail line sat right. */
   align-self: start;
-  font-size: 0.9rem;
+  font-size: var(--type-ui-strong);
   font-weight: 600;
   color: var(--color-text);
 }
 
 .done-strip-detail {
-  font-size: 0.85rem;
+  font-size: var(--type-ui-small);
   color: var(--color-muted);
 }
 
@@ -301,7 +301,7 @@
   min-height: 44px;
   padding: 0 0.75rem;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-text);
   background: var(--color-surface);
@@ -316,7 +316,7 @@
 .chip-note {
   flex-basis: 100%;
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
 }
 
@@ -397,7 +397,7 @@
      16px ink to ink, as above. */
   margin: 3px 0;
   padding: 0;
-  font-size: 0.78rem;
+  font-size: var(--type-ui);
   line-height: 1.35;
   color: var(--color-muted);
 }
@@ -454,7 +454,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
 }
 
 .quiet-button {
@@ -472,7 +472,7 @@
   min-height: 36px;
   padding: 0.35rem 0.7rem;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-text);
   background: var(--color-surface);
@@ -509,7 +509,7 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-text);
   cursor: pointer;
 }
@@ -580,7 +580,7 @@
      runs out and starts squeezing the widest label first. */
   padding: 0.5rem 0.25rem;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-primary-text);
   background: var(--color-surface);
@@ -591,6 +591,18 @@
   border-radius: var(--radius-sm);
   cursor: pointer;
   text-align: center;
+}
+
+/* One control height in the side panel for a mouse: 36px faces, 44px to touch (PDK-191). */
+@media (pointer: fine) {
+  .handoff-button,
+  .page-numbers-row {
+    min-height: 36px;
+  }
+
+  .handoff-button {
+    padding-block: 0;
+  }
 }
 
 @media (hover: hover) {
@@ -679,7 +691,7 @@
   .heading-first .doc-heading {
     display: flex;
     align-items: baseline;
-    font-size: 1.0625rem;
+    font-size: var(--type-ui-strong);
     font-weight: 600;
   }
 

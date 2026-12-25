@@ -13,7 +13,7 @@
 
 .line {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
   color: var(--color-text-secondary);
 }
 
@@ -53,6 +53,6 @@
 .caption {
   margin: 0;
   min-width: 0;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-text-secondary);
 }

@@ -27,7 +27,7 @@
 
 .hint {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
 }
 
@@ -37,7 +37,7 @@
   min-height: 44px;
   padding: 0 var(--space-2);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-primary-text);
   background: transparent;
@@ -70,7 +70,7 @@
 }
 
 .size-label {
-  font-size: 0.9375rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-text);
 }
@@ -79,7 +79,7 @@
 .size-value {
   min-width: 7ch;
   text-align: end;
-  font-size: 1.625rem;
+  font-size: var(--type-ui-title);
   font-weight: 700;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
@@ -87,7 +87,7 @@
 }
 
 .size-value[data-pending] {
-  font-size: 1rem;
+  font-size: var(--type-ui-strong);
   font-weight: 400;
   color: var(--color-muted);
 }
@@ -100,7 +100,7 @@
   min-height: 44px;
   padding: 0 var(--space-3);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
   background: transparent;
   border: 0;
@@ -124,7 +124,7 @@
   width: 100%;
   height: 60px;
   font: inherit;
-  font-size: 1.125rem;
+  font-size: var(--type-ui-strong);
   font-weight: 600;
   color: var(--color-surface);
   background: var(--color-primary);
@@ -183,7 +183,7 @@
   margin: 0;
   padding: 0 var(--space-2);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--type-ui);
   font-weight: 500;
   text-decoration: none;
   color: var(--color-primary-text);

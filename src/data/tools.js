@@ -325,7 +325,7 @@ export const tools = [
     // MERGE-06: on a phone the empty-state hero (H1 + subhead + no-limit note)
     // pushed "Choose files" to ~700 CSS px on a 375-wide viewport, at the
     // bottom edge of the first screen for the most searched tool in the
-    // suite. The existing condensable fold-away (data-hero-condensable, see
+    // suite. The loaded fold (the end of the style in
     // ToolHero.astro) only engages once a file is loaded; this flag renders
     // as `data-hero-phone-condensed` and folds the hero from first paint, on
     // phones only, regardless of whether a file is loaded yet.
@@ -549,7 +549,6 @@ export const tools = [
     // level picker and the before/after result share the first screen, and on a laptop the whole
     // result page fits only with the hero folded to one line (src/tools/compress/e2e/compare-preview.spec.js;
     // the fold's history is in docs/view-density-control-spec.md 4.7).
-    condenseOnLoad: true,
     icon: Shrink,
     gridDescription:
       'Shrink a PDF toward a size limit like 100KB, with quality controls and no daily cap.',
@@ -594,7 +593,6 @@ export const tools = [
     slug: 'compress-image',
     href: '/compress-image/',
     // Same island and loaded layout as compress, so the same fold.
-    condenseOnLoad: true,
     icon: ImageMinus,
     gridDescription: 'Shrink a JPG or PNG toward a size limit like 100KB, for portals that cap a photo separately, with no daily cap.',
     sitemapPriority: '0.8',

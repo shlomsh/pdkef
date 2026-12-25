@@ -42,7 +42,7 @@
   position: absolute;
   top: 0.6rem;
   z-index: 1;
-  font-size: 0.68rem;
+  font-size: var(--type-ui-small);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;

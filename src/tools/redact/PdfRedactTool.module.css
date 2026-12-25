@@ -163,7 +163,7 @@
   max-width: 100%;
   min-width: 0;
   padding: 0.25rem 0.7rem;
-  font-size: 0.8rem;
+  font-size: var(--type-ui);
   white-space: nowrap;
   color: var(--color-text);
   background: var(--color-success-soft);

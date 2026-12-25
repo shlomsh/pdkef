@@ -62,7 +62,7 @@
   gap: 0.55rem;
   min-height: 32px;
   padding: 0.2rem 0;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-text);
   cursor: default;
   /* Shlomi's follow-up (2026-09-13), item 4: measured, a caption's own text
@@ -182,7 +182,7 @@
    diagnosis being complete. */
 .cell-tag-name {
   min-width: 6ch;
-  font-size: 11px;
+  font-size: var(--type-ui-small);
   font-weight: 600;
   color: var(--color-muted);
 }
@@ -380,7 +380,7 @@
 }
 
 .number {
-  font-size: 0.78rem;
+  font-size: var(--type-ui-small);
   font-weight: 600;
   color: var(--color-text);
   transition: opacity 0.25s var(--ease-out);
@@ -416,7 +416,7 @@
 
 :global(html[data-page-dragging]) .grid > .page .number::after {
   content: counter(page);
-  font-size: 0.78rem;
+  font-size: var(--type-ui-small);
 }
 
 :global(html[data-page-dragging]) .grid > :global(.sortable-fallback) .number {
@@ -425,7 +425,7 @@
 
 .skipped-word {
   margin-top: -0.25rem;
-  font-size: 0.7rem;
+  font-size: var(--type-ui-small);
   color: var(--color-danger);
   visibility: hidden;
 }

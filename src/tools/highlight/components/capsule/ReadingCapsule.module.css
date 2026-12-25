@@ -14,7 +14,7 @@
   height: calc(var(--target) + 12px);
   padding: 5px 6px 5px 16px;
   box-sizing: border-box;
-  font: 600 0.88rem/1 var(--font-sans);
+  font: 600 var(--type-ui)/1 var(--font-sans);
   color: var(--color-text);
   /* Two quick taps on a button would otherwise be iOS double-tap zoom. */
   touch-action: manipulation;
@@ -125,7 +125,7 @@
 }
 @media (pointer: coarse) {
   /* iOS zooms into a field set smaller than 16px. */
-  .number { font-size: 16px; }
+  .number { font-size: var(--type-ui-strong); }
 }
 .go {
   appearance: none;
@@ -142,7 +142,7 @@
 .go:hover { background: var(--color-primary-hover); }
 .item,
 .itemText { min-height: var(--target); box-sizing: border-box; }
-.itemText { display: flex; align-items: center; padding: 0 0.75rem; color: var(--color-muted); font-size: 14px; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.itemText { display: flex; align-items: center; padding: 0 0.75rem; color: var(--color-muted); font-size: var(--type-ui); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) {
   .capsule::before,

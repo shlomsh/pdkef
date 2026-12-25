@@ -30,7 +30,7 @@
 /* A left-out PDF or an unreadable file: a quiet line under the status, inside the stage. */
 .note {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
 }
 
@@ -139,7 +139,7 @@ button.open:focus-visible .photo {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   font-variant-numeric: tabular-nums;
   color: var(--color-muted);
 }

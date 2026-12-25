@@ -15,7 +15,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   box-shadow: var(--shadow-pop);
-  font-size: 0.95rem;
+  font-size: var(--type-ui);
   white-space: nowrap;
 }
 

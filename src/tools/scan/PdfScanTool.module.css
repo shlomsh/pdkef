@@ -14,7 +14,7 @@
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-paper);
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
 }
 
 .corners-wait {
@@ -24,7 +24,7 @@
   border-radius: 6px;
   background: var(--color-surface-sunken);
   color: var(--color-muted);
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
 }
 
 /* The corners view: the photo's panel takes the room and one bar of choices sits under it, both one
@@ -64,7 +64,7 @@
   flex: 1 1 0;
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.875rem;
+  font-size: var(--type-ui);
   line-height: 1.3;
   text-wrap: balance;
 }
@@ -189,7 +189,7 @@
     gap: 3px;
     min-height: 54px;
     padding: 6px 2px;
-    font-size: 0.75rem;
+    font-size: var(--type-ui-small);
     line-height: 1.15;
     text-align: center;
     white-space: normal;
@@ -222,7 +222,7 @@
 /* Use these edges (or the answer that moves on): the one primary control of its view. */
 .corners-bar > .done-button,
 .corners-actions .done-button {
-  font-size: 1rem;
+  font-size: var(--type-ui-strong);
   color: var(--color-surface);
   background: var(--color-primary);
   border-color: var(--color-primary);
@@ -250,7 +250,7 @@
   min-height: 60px;
   padding: 6px;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-primary-text);
   background: transparent;
@@ -309,7 +309,7 @@
   margin-inline-end: calc(-1 * var(--space-2));
   padding: 0 var(--space-2);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
   background: transparent;
   border: 0;

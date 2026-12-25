@@ -72,7 +72,7 @@
 
 .buttonWide svg { margin-inline-end: 4px; }
 
-.label { font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.label { font-size: var(--type-ui-small); font-weight: 600; white-space: nowrap; }
 
 /* Labels only where they fit: under 768px (phones, narrow windows) every
    control is an icon, as the editor's own toolbar is when narrow. */

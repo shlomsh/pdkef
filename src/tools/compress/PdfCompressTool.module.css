@@ -44,7 +44,7 @@
 .image-note {
   margin: 0.5rem 0 0;
   min-height: 2lh;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
 }
 
@@ -251,7 +251,7 @@
 
 .stats-title {
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: var(--type-ui-strong);
   color: var(--color-primary-text);
   margin: 0;
   align-self: center;
@@ -273,19 +273,19 @@
 }
 
 .metric-label {
-  font-size: 0.7rem;
+  font-size: var(--type-ui-small);
   color: var(--color-muted);
   font-weight: 500;
 }
 
 .metric-val {
-  font-size: 1.2rem;
+  font-size: var(--type-ui-strong);
   font-weight: 700;
   color: var(--color-text);
 }
 
 .metric-saving {
-  font-size: 1.2rem;
+  font-size: var(--type-ui-strong);
   font-weight: 700;
   color: var(--color-success);
 }
@@ -297,7 +297,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   line-height: 1.5;
   color: var(--color-muted);
 }
@@ -335,7 +335,7 @@
 /* The honest notes (nothing to shrink, already small, under target): styled
    like the file dropzone so they stand out from the mint around them. */
 .honest-note {
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
   line-height: 1.5;
   color: var(--color-text);
   background: var(--color-paper);
@@ -355,7 +355,7 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-primary-text);
   background: var(--color-surface);
@@ -417,7 +417,7 @@
   gap: 0.75rem;
   width: 100%;
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--type-ui-small);
   font-weight: 600;
   line-height: 1.5;
   color: var(--color-muted);
@@ -440,7 +440,7 @@
   height: 36px;
   padding: 0 12px;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-primary-text);
   background: var(--color-surface);
@@ -486,7 +486,7 @@
 }
 
 .compare-status {
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
   margin: 0;
 }
@@ -527,7 +527,7 @@
 }
 
 .compare-caption {
-  font-size: 0.75rem;
+  font-size: var(--type-ui-small);
   color: var(--color-muted);
   text-align: center;
   margin: 0;
@@ -540,7 +540,7 @@
   justify-content: center;
   gap: 0.15rem 0.75rem;
   margin: 0;
-  font-size: 0.78rem;
+  font-size: var(--type-ui);
   line-height: 1.4;
   color: var(--color-muted);
   text-align: center;
@@ -556,7 +556,7 @@
   gap: 12px;
   padding: 12px 0;
   min-height: 44px;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   line-height: 1.45;
   color: var(--color-muted);
   cursor: pointer;
@@ -638,7 +638,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 0.88rem;
+  font-size: var(--type-ui);
 }
 
 .before {
@@ -649,7 +649,7 @@
   background: var(--color-citron);
   color: var(--color-citron-ink);
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: var(--type-ui-small);
   padding: 2px 8px;
   border-radius: 999px;
 }
