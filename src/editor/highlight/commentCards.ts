@@ -30,8 +30,9 @@ function bandToPage(element: PercentBox, band: PercentBox): PercentBox {
 }
 
 const directionOf = (el: CommentElement): 'ltr' | 'rtl' => (el.anchor.kind === 'passage' ? el.anchor.direction ?? 'ltr' : 'ltr');
-/** A comment still being placed (its box is empty until the gesture commits) opens no card, so the rail never reflows the page under a swipe. */
-const isBeingPlaced = (el: CommentElement): boolean => el.comment === '' && el.width === 0 && el.height === 0;
+/** A comment still being placed (its box is empty until the gesture commits) opens no card, so the rail never reflows the page under a swipe.
+ * One on an element is never swiped into place: its box is its target's, and a text box may have no stored size. */
+const isBeingPlaced = (el: CommentElement): boolean => el.anchor.kind !== 'element' && el.comment === '' && el.width === 0 && el.height === 0;
 const cardsOf = (elements: readonly EditorElement[], activeId: string | null): CommentElement[] =>
   resolveCommentBoxes(elements).filter(isComment).filter((el) => !!el.comment.trim() || (el.id === activeId && el.comment === '' && !isBeingPlaced(el)));
 

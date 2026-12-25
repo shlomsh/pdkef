@@ -203,6 +203,55 @@ describe('useFillTap', () => {
     expect(event.stopPropagation).not.toHaveBeenCalled();
   });
 
+  // PDK-252: while typing, empty slots take taps so iOS's keyboard arrows can reach them. A finger still
+  // gets what it got before: with nothing armed, only the slot being typed in is a text target.
+  describe('an empty slot while typing with nothing armed', () => {
+    it('a tap on another slot finishes the typing, and never focuses that slot', () => {
+      const { handlers, overlay, dismiss, delegate } = setup({ tool: 'none', engaged: () => true });
+      appendFillInput(overlay, 'slot-1').focus();
+      const other = appendFillInput(overlay, 'slot-2');
+      const touch = fakeTouch(1, 500, 500);
+      handlers.onTouchStart(touchEvent(overlay, other, [touch], [touch]), 0);
+      const end = touchEvent(overlay, other, [], [touch]);
+      handlers.onTouchEnd(end, 0);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+      expect(end.preventDefault).toHaveBeenCalled();
+      expect(delegate).not.toHaveBeenCalled();
+    });
+
+    it('a mouse press on another slot does not focus it either, and its click finishes the typing', () => {
+      const { handlers, overlay, dismiss } = setup({ tool: 'none', engaged: () => true });
+      appendFillInput(overlay, 'slot-1').focus();
+      const other = appendFillInput(overlay, 'slot-2');
+      const down = mouseEvent(overlay, other, 500, 500);
+      handlers.onMouseDown(down);
+      expect(down.preventDefault).toHaveBeenCalled();
+      handlers.onClickCapture(mouseEvent(overlay, other, 500, 500), 0);
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it('a tap in the slot being typed in, or in text already placed, stays the browser\'s own', () => {
+      const { handlers, overlay, dismiss } = setup({ tool: 'none', engaged: () => true });
+      const typing = appendFillInput(overlay, 'slot-1');
+      typing.focus();
+      const element = document.createElement('div');
+      element.setAttribute('data-editor-element', '');
+      overlay.appendChild(element);
+      const placed = appendFillInput(element, 'el:1');
+      for (const input of [typing, placed]) {
+        const touch = fakeTouch(1, 500, 500);
+        handlers.onTouchStart(touchEvent(overlay, input, [touch], [touch]), 0);
+        const end = touchEvent(overlay, input, [], [touch]);
+        handlers.onTouchEnd(end, 0);
+        expect(end.preventDefault).not.toHaveBeenCalled();
+        const down = mouseEvent(overlay, input, 500, 500);
+        handlers.onMouseDown(down);
+        expect(down.preventDefault).not.toHaveBeenCalled();
+      }
+      expect(dismiss).not.toHaveBeenCalled();
+    });
+  });
+
   it('delegates a click inside an existing element to production, with no corrected point', () => {
     const { handlers, overlay, delegate } = setup();
     const element = document.createElement('div');
