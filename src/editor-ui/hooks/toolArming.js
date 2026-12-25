@@ -112,7 +112,7 @@ function markTouchHintSeen() {
   }
 }
 
-/** How long the touch bubble stays when nothing is pressed. */
+/** How long the touch bubble stays when nothing is pressed. @testSeam */
 export const TOUCH_HINT_MS = 4000;
 
 /**

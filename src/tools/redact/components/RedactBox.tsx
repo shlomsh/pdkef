@@ -114,8 +114,7 @@ const boxStateAttrs = (peeking: boolean, selected: boolean) => ({
 
 export default function RedactBox({
   el,
-  isSelected,
-  justDrawn = false,
+  isSelected, justDrawn = false,
   peekAll = false,
   pageSize = {},
   pointer,

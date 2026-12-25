@@ -152,11 +152,6 @@ Create is a gesture too (click-place or drag-draw), not an exception.
   space to get out of a tool placed a stray element, and with a drag tool `ENSURE_MINIMUM_SIZE`
   promoted a zero-size drag into a default box; Redact used to arrive with `'delete'` armed forever.
 - **The Blur and Whiteout brushes are the one exception** (RED-32): armed in brush mode, they stay armed after each stroke until Stop or Esc, because painting takes several strokes. One stroke is still one committed element.
-- **Redact selects the box a one-shot tool just drew** (PDK-188), so its strength and colour are one press away. Not with a
-  tool kept on or a brush: the selected box's handles and pill would take the next box's press, which is also why arming a
-  tool lets go of a selection. It happens on `PLACES_OFFERED`, after the click that ends the drag, which clears selections.
-- **An unselected whiteout wears a solid hairline, on screen only** (PDK-188, softening RED-51's bare patch): an outline in
-  `PdfRedactTool.module.css`, never a border and never in the export. Dashes mean selected, Peek or Delete.
 - **Repeat placement is opt-in by double-click** (`SET_TOOL` with `{ tool, locked: true }` in Sign;
   `setTool(tool, true)` in Redact). Toggle buttons read `e.detail >= 2` off `onClick`, not
   `ondblclick`, because the second click of a real dblclick would disarm before the lock landed. More
