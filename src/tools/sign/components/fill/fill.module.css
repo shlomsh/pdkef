@@ -64,7 +64,8 @@
   color: var(--color-text);
   /* The caret in the ink it types, not the platform's blue (Shlomi, iPhone):
      `color` is set inline to the element's own colour. .slot-comb below keeps
-     its caret transparent, drawing its own. */
+     its caret transparent, drawing its own. So does any slot while
+     TextCaret.tsx draws its caret ([data-own-caret] below). */
   caret-color: currentColor;
   outline: none;
   /* Nothing of ours sits on top of a slot, but this stays explicit: iOS
@@ -102,6 +103,21 @@
   caret-color: transparent;
 }
 
+/* TextCaret.tsx's copy of a plain slot's text: the slot's own box, from the same
+   inline style, with .slot's padding and line-height. The slot's own caret hides
+   while it shows; over a selected range it stays, as iOS colours the handles from it. */
+.caret-over-slot {
+  position: absolute;
+  box-sizing: border-box;
+  height: calc(1.05em + 2 * var(--text-pad-em, .12em));
+  padding: var(--text-pad-em, .12em) 4px;
+  line-height: 1.05;
+}
+
+.slot[data-own-caret] {
+  caret-color: transparent;
+}
+
 /* The droppable look (docs/sign-fill-mode.md, "Hints"): the target the
    armed tool's own reach (fillReach.ts) would tap next. A free slot (no
    printed field to stay inside) still draws this on the input itself. A
@@ -117,7 +133,8 @@
    site header's 20. */
 .field-frame.focused,
 .slot:focus,
-.slot:focus + .comb-overlay {
+.slot:focus + .comb-overlay,
+.caret-over-slot {
   z-index: 19;
 }
 

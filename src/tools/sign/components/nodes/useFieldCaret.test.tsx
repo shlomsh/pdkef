@@ -1,8 +1,8 @@
 import { render, type ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import { act } from 'preact/test-utils';
-import { describe, it, expect, afterEach } from 'vitest';
-import { useCombCaret } from './useCombCaret.ts';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { useFieldCaret } from './useFieldCaret.ts';
 
 /**
  * A minimal host that wires the hook to a real `<input>`, the same way
@@ -11,7 +11,7 @@ import { useCombCaret } from './useCombCaret.ts';
  */
 function CaretHost({ onCaretIndex }: { onCaretIndex: (index: number | null) => void }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const { caretIndex, caretEvents } = useCombCaret(inputRef, true);
+  const { caretIndex, caretEvents } = useFieldCaret(inputRef, { comb: true, drawn: false });
   onCaretIndex(caretIndex);
   return (
     <input
@@ -34,7 +34,7 @@ function mount(vnode: ComponentChildren): HTMLDivElement {
   return host;
 }
 
-describe('useCombCaret', () => {
+describe('useFieldCaret', () => {
   let host = document.createElement('div');
 
   afterEach(() => {
@@ -97,5 +97,84 @@ describe('useCombCaret', () => {
       input.blur();
     });
     expect(latestCaretIndex).toBeNull();
+  });
+
+  it('gives a plain field its offset, and none while a range is selected, so iOS colours the handles', () => {
+    let latest: number | null = null;
+    function PlainHost() {
+      const inputRef = useRef<HTMLInputElement | null>(null);
+      const { textCaret, caretEvents } = useFieldCaret(inputRef, { comb: false, drawn: true });
+      latest = textCaret;
+      return <input ref={inputRef} {...caretEvents} />;
+    }
+    host = mount(<PlainHost />);
+    const input = host.querySelector('input') as HTMLInputElement;
+    expect(latest).toBeNull();
+
+    const select = (start: number, end: number) => act(() => {
+      input.setSelectionRange(start, end);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    act(() => {
+      input.value = 'Ann Lee';
+      input.focus();
+    });
+    select(3, 3);
+    expect(latest).toBe(3);
+    select(0, 3);
+    expect(latest).toBeNull();
+    select(4, 4);
+    expect(latest).toBe(4);
+    act(() => input.blur());
+    expect(latest).toBeNull();
+  });
+
+  it('hands the caret back on the second touch of a double-tap, before iOS selects the word, and never on a single one', () => {
+    vi.useFakeTimers();
+    try {
+      let latest: number | null = null;
+      function TallHost() {
+        const inputRef = useRef<HTMLInputElement | null>(null);
+        const { textCaret, caretEvents } = useFieldCaret(inputRef, { comb: false, drawn: true });
+        latest = textCaret;
+        return <input ref={inputRef} {...caretEvents} />;
+      }
+      host = mount(<TallHost />);
+      const input = host.querySelector('input') as HTMLInputElement;
+      act(() => {
+        input.value = 'Ann';
+        input.focus();
+        input.setSelectionRange(3, 3);
+        document.dispatchEvent(new Event('selectionchange'));
+      });
+      const touch = () => act(() => { input.dispatchEvent(new Event('touchstart')); });
+      const pass = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+      pass(1000);
+      touch();
+      expect(latest).toBe(3);
+      pass(1000);
+      expect(latest, 'a tap, with no touchend').toBe(3);
+      touch();
+      pass(200);
+      touch();
+      expect(latest, 'the second touch').toBeNull();
+      pass(800);
+      expect(latest, 'nothing was selected').toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves the browser its caret in a face whose own fits', () => {
+    let latest: number | null = 0;
+    function ShortHost() {
+      const inputRef = useRef<HTMLInputElement | null>(null);
+      const { textCaret, caretEvents } = useFieldCaret(inputRef, { comb: false, drawn: false });
+      latest = textCaret;
+      return <input ref={inputRef} {...caretEvents} />;
+    }
+    host = mount(<ShortHost />);
+    act(() => (host.querySelector('input') as HTMLInputElement).focus());
+    expect(latest).toBeNull();
   });
 });
