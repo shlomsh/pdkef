@@ -161,6 +161,9 @@ this is real-browser verification, not something `npm test`/jsdom can prove, per
 
 ### HeroDemo / ScrollDriver (scroll-linked story, `1116svh` span)
 
+(2026-12-25, PDK-192: the span is now 616svh and the share sheet is gone; `storySplit.ts` holds the current
+numbers. The reasoning below still applies.)
+
 **What the invariant protects:** the entire tour is pinned to an exact `1116svh` of scroll travel
 (`index.astro:538`), with `SIGN_END`/`CROSSFADE_START`/`CROSSFADE_END` in `storySplit.ts` (referenced,
 not read in this pass - imported at `ScrollDriver.tsx:2`) expressed as **fractions of that span**. Nothing

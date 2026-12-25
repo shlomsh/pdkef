@@ -5,6 +5,7 @@ vi.mock('#lib/telemetry/maintenanceTelemetry.ts', { spy: true });
 
 import { MergeFileError, inspectPdf, mergePdfs } from './merge.js';
 import { noPagesKey, noRoot } from '../../../test/support/pdfPageTreeFixtures';
+import '#editor/adapters/pdf/keptPages.ts'; // loaded here, not inside a test's timeout
 
 // DEBT-55: a PDF whose catalog lost its /Pages loads in pdf-lib and throws at getPageCount().
 const pdfFile = (bytes: Uint8Array, name: string) => new File([bytes as BlobPart], name, { type: 'application/pdf' });

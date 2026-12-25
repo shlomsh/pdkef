@@ -227,65 +227,6 @@ const signature = signatureFor(locale);
                 </div>
               </div>
             </div>
-
-            <div class={`${styles.layer} ${styles['share-layer']}`}>
-              <div class={styles['share-scrim']} aria-hidden="true"></div>
-              <div class={styles['share-sheet']}>
-                <div class={styles['share-handle']} aria-hidden="true"></div>
-                <span class={styles['share-title']}>{t.signToolChipShare}</span>
-                <div class={styles['share-file-row']}>
-                  <PdfIcon />
-                  <span class={styles['file-meta']}>
-                    <span class={styles['file-name']}><bdi dir={fileNameDir}>{t.signFileName}</bdi></span>
-                    <span class={styles['file-size']}>{t.signFileSizeSigned}</span>
-                  </span>
-                </div>
-                <div class={styles['share-targets']}>
-                  <span class={styles['share-target']}>
-                    <span class={styles['share-target-icon']} aria-hidden="true">
-                      <svg viewBox="0 0 24 24" focusable="false">
-                        <path
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.6"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M4 5h16v10H9l-4 4V5z"
-                        ></path>
-                      </svg>
-                    </span>
-                    <span>{t.signShareMessages}</span>
-                  </span>
-                  <span class={styles['share-target']}>
-                    <span class={styles['share-target-icon']} aria-hidden="true">
-                      <svg viewBox="0 0 24 24" focusable="false">
-                        <rect x="4" y="6" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"
-                        ></rect>
-                        <path
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.6"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          d="M4 7l8 6 8-6"
-                        ></path>
-                      </svg>
-                    </span>
-                    <span>{t.signShareMail}</span>
-                  </span>
-                  <span class={styles['share-target']}>
-                    <span class={styles['share-target-icon']} aria-hidden="true">
-                      <svg viewBox="0 0 24 24" focusable="false">
-                        <circle cx="6" cy="12" r="1.6" fill="currentColor"></circle>
-                        <circle cx="12" cy="12" r="1.6" fill="currentColor"></circle>
-                        <circle cx="18" cy="12" r="1.6" fill="currentColor"></circle>
-                      </svg>
-                    </span>
-                    <span>{t.signShareMore}</span>
-                  </span>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -332,28 +273,19 @@ const signature = signatureFor(locale);
                 <span class={styles['mail-title']}>{t.blurMailHead}</span>
                 <span class={styles['mail-count']}>1</span>
               </div>
-              {/* The new message occupies no height until it arrives, so the
-                  message already in the inbox is pushed down by it rather than
-                  being crossfaded past. It used to fade and translate 10px
-                  inside a row whose height never changed, which is the one
-                  thing a mail app never does - nothing below a new message
-                  stays put. See .email-arriving in the stylesheet for why the
-                  height is a measured custom property and how to redo it. */}
-              <div class={styles['email-arriving']}>
-                <div class={`${styles['email-row']} ${styles['email-row-unread']}`}>
-                  <span class={styles['unread-dot']} aria-hidden="true"></span>
-                  <span class={styles.avatar}>{t.blurAvatarFrontDesk}</span>
-                  <span class={styles['email-meta']}>
-                    <span class={styles['email-line']}>
-                      <span class={styles['email-from']}>{t.blurEmailFromUnread}</span>
-                      <span class={styles['email-time']}>{t.blurEmailTimeUnread}</span>
-                    </span>
-                    <span class={styles['email-subject']}>{t.blurEmailSubjectUnread}</span>
-                    <span class={styles['email-preview']}
-                      >{t.blurEmailPreviewUnread}</span
-                    >
+              <div class={`${styles['email-row']} ${styles['email-row-unread']}`}>
+                <span class={styles['unread-dot']} aria-hidden="true"></span>
+                <span class={styles.avatar}>{t.blurAvatarFrontDesk}</span>
+                <span class={styles['email-meta']}>
+                  <span class={styles['email-line']}>
+                    <span class={styles['email-from']}>{t.blurEmailFromUnread}</span>
+                    <span class={styles['email-time']}>{t.blurEmailTimeUnread}</span>
                   </span>
-                </div>
+                  <span class={styles['email-subject']}>{t.blurEmailSubjectUnread}</span>
+                  <span class={styles['email-preview']}
+                    >{t.blurEmailPreviewUnread}</span
+                  >
+                </span>
               </div>
               <div class={styles['email-row-muted']}>
                 <span class={styles['unread-dot']} aria-hidden="true"></span>

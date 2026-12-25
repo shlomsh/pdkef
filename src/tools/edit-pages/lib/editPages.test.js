@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { editPages } from './editPages.js';
 import { ORIGINAL_WIDTHS, noPagesKey } from '../../../test/support/pdfPageTreeFixtures.ts';
+import '#editor/adapters/pdf/keptPages.ts'; // loaded here, not inside a test's timeout
 
 describe('editPages library integration with real fixtures', () => {
   function getFixtureFile(name) {
