@@ -146,6 +146,8 @@ export interface CompressMessages {
   batchRowKept: string;
   batchRowMissed: string;
   batchRowFailed: string;
+  /** Under a set's photo this browser could not redraw: a tile is narrow, so two lines at most. */
+  batchRowTooLarge: string;
   batchRowSave: string;
   batchRowSaveLabel: string;
   batchRowOpenLabel: string;
@@ -281,6 +283,7 @@ export const englishCompressMessages: CompressMessages = {
   batchRowKept: 'Already under {target}, kept as it was',
   batchRowMissed: 'Over {target}, the smallest I could make',
   batchRowFailed: "Couldn't read this one",
+  batchRowTooLarge: 'Too large here. Try a smaller copy.',
   batchRowSave: 'Save',
   batchRowSaveLabel: 'Save {name}',
   batchRowOpenLabel: 'Compare {name}',
@@ -420,6 +423,7 @@ export const hebrewCompressMessages: CompressMessages = {
   batchRowKept: 'כבר מתחת ל-{target}, נשארה כמו שהיא',
   batchRowMissed: 'מעל {target}, הקטנה ביותר שהצלחנו',
   batchRowFailed: 'לא הצלחנו לקרוא את הקובץ הזה',
+  batchRowTooLarge: 'גדולה מדי כאן. נסו עותק קטן יותר.',
   batchRowSave: 'שמירה',
   batchRowSaveLabel: 'שמירת {name}',
   batchRowOpenLabel: 'השוואה של {name}',
@@ -558,6 +562,7 @@ const indonesianCompressMessages: CompressMessages = {
   batchRowKept: 'Sudah di bawah {target}, dibiarkan apa adanya',
   batchRowMissed: 'Di atas {target}, sekecil yang bisa saya buat',
   batchRowFailed: 'Foto ini tidak bisa dibaca',
+  batchRowTooLarge: 'Terlalu besar di sini. Coba salinan yang lebih kecil.',
   batchRowSave: 'Simpan',
   batchRowSaveLabel: 'Simpan {name}',
   batchRowOpenLabel: 'Bandingkan {name}',

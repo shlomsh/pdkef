@@ -62,6 +62,15 @@ describe('batchReducer', () => {
     expect(s.targetKB).toBe(100);
   });
 
+  it('a photo too large to redraw keeps its size and is counted among the failed, until a new target', () => {
+    const s = chosen('a.jpg', 'big.jpg');
+    const tooLarge = { width: 17000, height: 16000 };
+    const failed = run(s, { type: 'rowFailed', id: 0, run: s.run }, { type: 'rowFailed', id: 1, run: s.run, tooLarge });
+    expect(failed.rows.map((r) => r.tooLarge)).toEqual([null, tooLarge]);
+    expect(summarizeBatch(failed)).toMatchObject({ failed: 2, tooLarge: 1, allFinished: true });
+    expect(batchReducer(failed, { type: 'targetChanged', targetKB: 20 }).rows[1].tooLarge).toBeNull();
+  });
+
   it('rowStarted marks the row working', () => {
     const s = chosen('a.jpg');
     expect(batchReducer(s, { type: 'rowStarted', id: 0, run: s.run }).rows[0].status).toBe('working');
@@ -131,7 +140,7 @@ describe('summarizeBatch', () => {
     s = done(s, 0, blob(), true);
     s = done(s, 1, blob(), false);
     s = batchReducer(s, { type: 'rowFailed', id: 2, run: s.run });
-    expect(summarizeBatch(s)).toEqual({ total: 4, finished: 3, met: 1, missed: 1, failed: 1, allFinished: false });
+    expect(summarizeBatch(s)).toEqual({ total: 4, finished: 3, met: 1, missed: 1, failed: 1, tooLarge: 0, allFinished: false });
     s = done(s, 3);
     expect(summarizeBatch(s).allFinished).toBe(true);
   });

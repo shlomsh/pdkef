@@ -172,6 +172,13 @@ button.open:focus-visible .photo {
   text-overflow: ellipsis;
 }
 
+/* Why a photo has no result: a sentence, so it wraps where a size would be cut. */
+.reason {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .tile[data-outcome='missed'] .caption b,
 .tile[data-outcome='failed'] .caption {
   color: var(--color-danger-ink);

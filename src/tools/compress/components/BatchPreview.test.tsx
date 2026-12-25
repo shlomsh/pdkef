@@ -66,6 +66,11 @@ describe('BatchPreview', () => {
     expect(handlers.onBack).toHaveBeenCalledTimes(1);
   });
 
+  it('an open photo that a new target finds too large to redraw says so', () => {
+    mount(build({ type: 'filesChosen', files: [photo('big.jpg'), photo('b.jpg')], targetKB: 100 }, { type: 'rowFailed', id: 0, run: 1, tooLarge: { width: 17000, height: 16000 } }));
+    expect(host!.querySelector('[data-result]')!.textContent).toContain('At 17000 × 16000 pixels it may be too large for this browser.');
+  });
+
   it("Escape goes back to the set, not while Full screen is open, not on a held key's repeat", () => {
     const handlers = mount(twoDone());
     press(bar(), { repeat: true });
