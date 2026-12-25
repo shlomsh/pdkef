@@ -10,7 +10,7 @@ const place = (kind: PlaceKind, extra: Partial<SavedPlace> = {}): SavedPlace => 
 const inPlace = (places: SavedPlace[], placeIndex: number): Finding => ({ kind: 'in-place', place: places[placeIndex]!.kind, text: 'Haifa', placeIndex, ...(places[placeIndex]!.removable === false ? { removable: false } : {}) });
 const row = (findings: Finding[]): TermResult => ({ term: { label: 'Haifa', source: 'covered', finder: () => [] }, findings });
 const outcome = (places: SavedPlace[], results: TermResult[], extra: Partial<CheckOutcome> = {}) => ({
-  results, unsolidPages: [], structure: SOUND, traces: {} as CheckOutcome['traces'],
+  results, unsolidPages: [], unread: null, structure: SOUND, traces: {} as CheckOutcome['traces'],
   context: { original: [], boxes: [], saved: { pages: [], places, picturePages: [0] } } as unknown as CheckOutcome['context'],
   ...extra,
 });

@@ -84,6 +84,15 @@ describe('useRedactFinish', () => {
     expect(latest.finishFacts).toMatchObject({ phase: 'saved', fileName: 'saved_as.pdf', fileSize: 1234 });
   });
 
+  it('says what the check could not read, and nothing when it read it all (PDK-251)', () => {
+    const unread = { structure: true, unusedParts: false, coveredWords: [] };
+    const done = (over: object) => ({ status: 'done', outcome: { traces: { saved: { attachments: [] } }, unread: null, ...over } }) as unknown as SavedFileCheckState;
+    const show = mount(stateWith([box('a', 0)]), undefined, { check: done({ unread }) });
+    expect(latest.finishFacts.unread).toEqual(unread);
+    show(stateWith([box('a', 0)]), { check: done({}) });
+    expect(latest.finishFacts.unread).toBeNull();
+  });
+
   it('asks how it went only while the file just taken is the one on screen', () => {
     const saved = stateWith([box('a', 0)], withSave({ at: 'saved', copy: { blob: new Blob(), name: 'saved_as.pdf' }, anyway: null }));
     const show = mount(saved);

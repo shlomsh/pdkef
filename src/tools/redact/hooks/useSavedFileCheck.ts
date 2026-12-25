@@ -165,7 +165,7 @@ export default function useSavedFileCheck({
           if (clean) return { found, clean };
           return hasUndeleted(asks) ? { found, undeleted: true } : { found };
         }
-        return 'clean';
+        return outcome.unread ? { unread: outcome.unread } : 'clean';
       } catch (error) {
         // runCheck names its own failures and its stage wins; this covers loading it and reading its answer.
         reportError('redact', documentFailed('RedactCheck', error, { bytes: savedBytes.byteLength, pages: pdfDocument.numPages, stage, original_bytes: heldBytes.byteLength, boxes: boxes.length }), 'check_saved_file');

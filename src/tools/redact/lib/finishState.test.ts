@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { finishCleanedText, finishCountText, finishLookText, finishStatusText, type FinishFacts } from './finishState.ts';
+import { finishCleanedText, finishCountText, finishLookText, finishStatusText, finishUnreadText, type FinishFacts } from './finishState.ts';
 import { englishRedactMessages as t } from '../messages.ts';
 
 const base: FinishFacts = {
@@ -67,6 +67,21 @@ describe('finishLookText', () => {
     for (const phase of ['empty', 'ready', 'exporting', 'checking', 'held', 'cancelled'] as const) {
       expect(finishLookText(f({ phase, unchecked: 'failed' }))).toBeNull();
     }
+  });
+});
+
+describe('finishUnreadText (PDK-251)', () => {
+  const nothing = { structure: false, unusedParts: false, coveredWords: [] };
+  const say = (unread: FinishFacts['unread']) => finishUnreadText(f({ phase: 'saved', unread }));
+  it('names only the parts that were not read', () => {
+    expect(say({ ...nothing, structure: true })).toBe("I couldn't check all of this copy. I didn't get to look for anything hidden behind its pages.");
+    expect(say({ ...nothing, unusedParts: true })).toBe("I couldn't check all of this copy. I didn't get to read the parts of the file no page shows.");
+    expect(say({ ...nothing, coveredWords: [2] })).toBe("I couldn't check all of this copy. I couldn't read the words under your boxes on page 3, so I didn't look for them in the rest of the file.");
+    expect(say({ ...nothing, coveredWords: [2, 6] })).toContain('on pages 3 and 7, so');
+  });
+  it('says nothing when everything was read, or before the save', () => {
+    expect(say(null)).toBeNull();
+    expect(finishUnreadText(f({ phase: 'held', unread: { ...nothing, structure: true } }))).toBeNull();
   });
 });
 
