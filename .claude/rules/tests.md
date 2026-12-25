@@ -58,7 +58,7 @@ order, late ones included, before touching a timeout: hold a response (`twoBuild
 
 Keep the browser layer small (test pyramid): a browser test is only for what Node and jsdom cannot show, on a narrow
 subject, never a tool's whole island suite. Rule and evidence: `docs/landmines/no-test-doubles.md`. `check:fast` never
-runs one; `check:push` runs those the diff reaches and CI runs them all.
+runs one and neither does `check:push`; CI runs them all, so run the ones your change reaches yourself.
 
 A browser test never calls `page.viewport`: a resize can leave Chromium with no idle time, and every later canvas encode
 takes 1s (LAND-04). A desktop-width file goes in `DESKTOP_BROWSER_TESTS` (`vitest.config.js`); one that needs touch or a camera is

@@ -35,16 +35,24 @@ export function normalizeDocumentationSource(value: unknown): string {
   throw new TypeError(`Documentation source must be JSON-like; received ${typeof value}`);
 }
 
+// Every localized page asks for the same few hashes, over a second of BigInt per build without this.
+const hashes = new Map<string, DocumentationSourceHash>();
+
 export function documentationSourceHash(source: unknown): DocumentationSourceHash {
   // FNV-1a is deliberately implemented here instead of importing Node's crypto
   // module: this build-only helper also has fast browser-like unit tests. The
   // hash is a change fingerprint, not a security boundary.
+  const text = normalizeDocumentationSource(source);
+  const known = hashes.get(text);
+  if (known) return known;
   let hash = 0xcbf29ce484222325n;
-  for (const byte of new TextEncoder().encode(normalizeDocumentationSource(source))) {
+  for (const byte of new TextEncoder().encode(text)) {
     hash ^= BigInt(byte);
     hash = BigInt.asUintN(64, hash * 0x100000001b3n);
   }
-  return `fnv1a64:${hash.toString(16).padStart(16, '0')}`;
+  const result: DocumentationSourceHash = `fnv1a64:${hash.toString(16).padStart(16, '0')}`;
+  hashes.set(text, result);
+  return result;
 }
 
 export function documentationFreshness(

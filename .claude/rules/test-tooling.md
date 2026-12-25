@@ -51,7 +51,7 @@ the full suite" and keeps only the tests `vitest related` reaches; an empty diff
 unusable `--since` fails instead of widening. A **core-folder** change (`src/lib/`, `src/editor/`,
 `src/shell/`, `src/pages/`) does not force the whole suite for units; Nx's `CORE_PROJECTS` rule (below)
 still forces `everything` for e2e, font and export scope, which is unrelated. CI narrows units on a push too: `scope` runs `unit-scope.mjs` in `ci` mode, and seeds run `vitest related`
-across the 4 node/jsdom shards and the 2 browser shards run whole (none skips both); `check:fast` and `check:push` select by impact on their own diff.
+across the 4 node/jsdom shards and the 2 browser shards run whole (none skips both); `check:fast` selects by impact on its own diff, and `check:push` runs no unit test.
 
 **What runs where.** Local = the diff (guards, reachable units, `tsc`; `check:fast` runs no browser test). CI push =
 units narrowed as above, `typecheck` as its own job, and e2e, fonts and export guards narrowed by scope. `plan` (beside
@@ -137,17 +137,18 @@ which unit test files run; see the section above for that.
 ## `npm run check:push` (`scripts/check-push.mjs`, ARCH-29)
 
 **Two commands, split by who runs them.** `check:push` is the lead's pre-push gate and has no
-Playwright: guards, unit, typecheck, build and the dist guards, with independent steps run
-concurrently (guards + unit + typecheck + build in one stage, dist guards after the build; output
+Playwright: guards, typecheck, build and the dist guards, with independent steps run
+concurrently (guards + typecheck + build in one stage, dist guards after the build; output
 shown only for a failure, the first failure kills the stage). `npm run check:e2e` is the build plus
 the Playwright projects the diff selects, chromium only (webkit is CI's); `-- --perf` adds the
 wall-clock perf project. Subagents run neither, only `check:fast`. CI still runs the whole unit suite.
-A `src/` diff also counts the browser tests (`browser-test-count`: every file loaded, no test run) and fails above the `browserTests` record, as CI does: move a case to jsdom, never raise it.
+It runs **no unit test**: `check:fast` runs those the diff reaches and CI runs them again, and they were 157s of a 182s gate (2026-12-25). So run `check:fast` on the final code before a push.
+After adding a browser test, `node scripts/check-browser-test-count.mjs --collect <file>` says whether CI will refuse it: move a case to jsdom, never raise the record.
 
 The local pre-push command: computes the same scope as CI, once, then runs only the steps that scope
 needs, stopping at the first failure. It never re-derives the scope itself - it calls
 `affected-scope.mjs`'s own exported `resolveScope`/`runE2eProduct`/`runE2ePerf`/`runFonts`/
-`runExportGuards` and `unit-scope.mjs`'s `resolveUnitScope`/`runUnitByImpact` against one base (the
+`runExportGuards` against one base (the
 merge-base of `origin/main` and `HEAD`) and one file list (the working tree against that base,
 uncommitted and untracked files included, so it works before a commit too). The one question it adds
 that the oracle doesn't answer is whether the diff reaches `dist/` at
@@ -156,14 +157,13 @@ specs, and `scripts/` other than the handful `npm run build` itself invokes) gat
 dist guards; anything not on that allowlist defaults to "reaches dist," same fail-open direction as
 every rule above. A diff that only needs Playwright still triggers a build even when it doesn't reach
 `dist/` on its own - Playwright cannot run against a stale one. QUAL-36: the scripts a dist guard runs, their relative imports, and any `scripts/*.json` (guard data) count as reaching dist. A docs-only diff runs only
-`check:guidance`, as CI does; an empty diff, or no resolvable base, runs the guards and `tsc` only:
-no unit tests and no build, since CI runs both in full.
+`check:guidance`, as CI does; an empty diff, or no resolvable base, runs the guards and `tsc` only.
 
 ARCH-31 (measured 2026-09-26: a `merge.test.js`-only push ran 67s of Playwright, and 50 of the last
 79 pushes ran every spec) narrows three things. A diff of only `*.test.*`/`*.spec.js` files (plus
 docs) runs no Playwright for a unit test and only the changed specs otherwise, with the font and
 export guards only when one of their own specs changed (`narrowTestOnlyChange()`, in `scripts/test-only-scope.mjs`; since QUAL-35 CI applies it too, through `resolveScope`'s `finishScope`); a spec helper or
-fixture keeps the Nx verdict. The local typecheck is always `tsc`; CI's `typecheck` job runs `astro check`. Port 4173 is machine-wide
+fixture keeps the Nx verdict. The local typecheck is always `tsc`; CI's `typecheck` job runs `astro check`. When the diff has an `.astro` file, check:push also runs `astro check` over the `.astro` files alone (`tsconfig.astro.json`, 6s). Port 4173 is machine-wide
 and Playwright reuses whatever holds it locally, so check:push refuses to start when another
 worktree's process (or one whose directory it cannot read) holds it.
 
