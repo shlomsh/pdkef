@@ -105,7 +105,10 @@ contract; change them first, then the pieces.
   the detected tick boxes (no fill input, so no text); Date, the empty detected slots; a mark, the detected tick boxes; any
   other tool, nothing. While a tool other than Text is armed, fill inputs don't take taps
   (`taps-go-to-tool`), so the tap reaches that tool; with nothing armed the empty slots don't take
-  taps either (`taps-skip-slots`), while text already placed stays clickable. Keyboard Tab into a
+  taps either (`taps-skip-slots`), while text already placed stays clickable. On a touch screen they do
+  take taps while a field is being typed in (PDK-252): iOS works out its keyboard's Previous and Next
+  arrows as a field takes focus and leaves out every field a tap would miss. A tap on one still only
+  finishes the typing (`passedOverSlot`, `useFillTap.ts`). Keyboard Tab into a
   detected slot with nothing armed stays allowed (a keyboard user choosing to fill); that focused slot
   takes clicks (`.slot:not(:focus)`), so the caret moves instead of typing being dismissed. Text places
   once: committing a slot with Text armed disarms it (a double-click lock stays), and the Enter hop to

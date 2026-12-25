@@ -51,6 +51,7 @@ describe('runSavedFileCheck', () => {
     expect(out.context.original[1].text.text).toContain('Secret Beta');
     expect(out.context.original[0].geometry).toMatchObject({ width: 400, height: 200 });
     expect(out.context.boxes).toBe(boxes);
+    expect(out.unread).toBeNull();
   });
 
   it('reads the saved file into the context, and keeps the picture pages the export reported', async () => {
@@ -88,6 +89,7 @@ describe('runSavedFileCheck', () => {
       const out = await runSavedFileCheck({ originalDoc: doc, originalBytes, savedBytes: await buildPdf([{}]), boxes: [blackout(0, 0)], extraTerms: [], picturePages: [] });
       expect(out.context.original[0].glyphs).toBeNull();
       expect(out.results).toEqual([]);
+      expect(out.unread).toEqual({ structure: false, unusedParts: false, coveredWords: [0] });
       expect(consoleError.mock.calls).toEqual([["Redact could not read a page's text", expect.objectContaining({ message: 'broken content stream' })]]);
     } finally {
       consoleError.mockRestore();

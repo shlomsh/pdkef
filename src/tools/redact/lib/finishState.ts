@@ -2,6 +2,8 @@ import { formatFileSize } from '#lib/text/format.js';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages } from '../messages.ts';
 import type { RedactMessages } from '../messages.ts';
+import { unreadNote } from './check/checkCopy.ts';
+import type { UnreadParts } from './check/types.ts';
 
 // All wording for Redact's finish area, as pure functions of a few facts.
 export type FinishPhase = 'empty' | 'ready' | 'exporting' | 'checking' | 'held' | 'saved' | 'cancelled';
@@ -24,6 +26,8 @@ export interface FinishFacts {
   cleaned?: 'title' | 'details';
   /** The check of the copy could not run: it failed, or PDkef was updated while the page was open. */
   unchecked?: 'failed' | 'updated' | undefined;
+  /** PDK-251: the check ran, but could not read these parts of the copy. */
+  unread?: UnreadParts | null;
 }
 
 
@@ -64,6 +68,11 @@ export function finishCountText(f: FinishFacts, messages: RedactMessages = engli
 export function finishLookText(f: Pick<FinishFacts, 'phase' | 'unchecked'>, messages: RedactMessages = englishRedactMessages): string | null {
   if (f.phase !== 'saved') return null;
   return f.unchecked ? messages.check[f.unchecked] : messages.finish.lookOver;
+}
+
+/** What the check could not read, before the line that asks for a look. */
+export function finishUnreadText(f: Pick<FinishFacts, 'phase' | 'unread'>, messages: RedactMessages = englishRedactMessages): string | null {
+  return f.phase === 'saved' && f.unread ? unreadNote(f.unread, messages) : null;
 }
 
 export function finishAttachmentText(f: Pick<FinishFacts, 'phase' | 'attachedFile'>, messages: RedactMessages = englishRedactMessages): string | null {

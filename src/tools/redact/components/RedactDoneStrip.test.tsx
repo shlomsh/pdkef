@@ -72,6 +72,11 @@ describe('RedactDoneStrip', () => {
     expect(lines()).toEqual([savedLine, t.check[unchecked]]);
   });
 
+  it('names what the check could not read, before the look-it-over line (PDK-251)', () => {
+    mount(facts({ unread: { structure: true, unusedParts: false, coveredWords: [] } }));
+    expect(lines()).toEqual([savedLine, `${t.check.unread.lead} ${t.check.unread.structure}`, t.finish.lookOver]);
+  });
+
   it('SavedLead says it is on the device, then the same two lines', () => {
     document.body.appendChild(container);
     act(() => render(<SavedLead facts={facts({ cleaned: 'details' })} />, container));

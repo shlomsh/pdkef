@@ -7,7 +7,7 @@ import type { RedactMessages } from '../messages.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { PictureType } from '../lib/pictureType.ts';
-import { finishAttachmentText, finishCleanedText, finishLookText, finishStatusText, type FinishFacts } from '../lib/finishState.ts';
+import { finishAttachmentText, finishCleanedText, finishLookText, finishStatusText, finishUnreadText, type FinishFacts } from '../lib/finishState.ts';
 import { finishHandoffs } from '../lib/finishHandoffs.ts';
 
 /** Each target's words and icon: the icon is the one the target tool carries in `src/data/tools.js` (`redactHandoffIcons.test.tsx`). */
@@ -22,11 +22,13 @@ function DoneNotes({ facts }: { facts: FinishFacts }) {
   const t = useRedactMessages();
   const cleaned = finishCleanedText(facts, t);
   const look = finishLookText(facts, t);
+  const unread = finishUnreadText(facts, t);
   const attached = finishAttachmentText(facts, t);
   return (
     <>
       {cleaned && <p class={styles.line} data-redact-cleaned>{cleaned}</p>}
       {attached && <p class={styles.line} data-redact-attached-file>{attached}</p>}
+      {unread && <p class={styles.line} data-redact-unread>{unread}</p>}
       {look && <p class={styles.line} data-redact-look={facts.unchecked ?? 'over'}>{look}</p>}
     </>
   );

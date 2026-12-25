@@ -35,7 +35,7 @@ import { readSavedStructure } from './savedStructure.ts';
 import { withPage } from '../withPage.ts';
 import { checkBoxesOnPage, paintPage } from './renderBoxes.ts';
 import { markHolding, stillUndeleted, termInSight } from './inSight.ts';
-import type { CheckBox, CheckTerm, SavedFile, SavedStructure, TermResult } from './types.ts';
+import type { CheckBox, CheckTerm, SavedFile, SavedStructure, TermResult, UnreadParts } from './types.ts';
 
 /** A check still running after a minute. */
 class RedactCheckStalled extends DocumentError {
@@ -71,6 +71,8 @@ export interface CheckOutcome {
   traces: { original: DocumentTraces; saved: DocumentTraces };
   /** PDK-176: what the saved file is made of: hidden pages, covered pages that hold more than their picture. */
   structure: SavedStructure;
+  /** PDK-251: what could not be read, for the person to be told; null when everything was. */
+  unread: UnreadParts | null;
 }
 
 const isTextItem = (item: object): item is TextItemLike => typeof (item as TextItemLike).str === 'string';
@@ -82,13 +84,15 @@ const createCanvas = (width: number, height: number) => {
   return canvas;
 };
 
-/** PDK-176: the shape is an addition to the check; a file it cannot read reports and shows no shape finding, and the rest of the check stands. */
-function readStructure(doc: Parameters<typeof readSavedStructure>[0], picturePages: number[], bytes: number): SavedStructure {
+const NO_STRUCTURE_FINDING: SavedStructure = { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] };
+
+/** PDK-176: the shape is an addition to the check; one it cannot read is reported and null, and the rest of the check stands. */
+function readStructure(doc: Parameters<typeof readSavedStructure>[0], picturePages: number[], bytes: number): SavedStructure | null {
   try {
     return readSavedStructure(doc, picturePages);
   } catch (err) {
     reportError('redact', documentFailed('RedactCheckSkippedStructure', err, { bytes, pages: doc.getPageCount(), stage: 'saved_structure' }), 'read_saved_structure');
-    return { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] };
+    return null;
   }
 }
 
@@ -177,6 +181,7 @@ async function checkCopy({
 
   const original: SearchablePage[] = [];
   const coveredPages = [];
+  const unreadCovered: number[] = [];
   let glyphsKept = 0;
   at.stage = 'read_original';
   for (let pageIndex = 0; pageIndex < originalDoc.numPages; pageIndex += 1) {
@@ -195,8 +200,9 @@ async function checkCopy({
     const pageBoxes = boxes.filter((box) => box.pageIndex === pageIndex);
     if (pageBoxes.length === 0) continue;
     // A page whose text can't be read gives no covered term; its boxes still
-    // count for Find's and typed terms, and the page was saved as a picture.
+    // count for Find's and typed terms, the page was saved as a picture, and the person is told (PDK-251).
     if (glyphs) coveredPages.push({ glyphs, geometry, boxes: pageBoxes });
+    else unreadCovered.push(pageIndex);
   }
 
   delete at.page;
@@ -241,6 +247,8 @@ async function checkCopy({
     at.stage = 'sight';
     const results = await withHolds(pdfjs, savedDoc, context, checkSavedFile({ ...context, terms }), savedBytes.byteLength);
     step();
-    return { context, results, unsolidPages, traces, structure };
+    const unread: UnreadParts = { structure: structure === null, unusedParts: saved.unusedPartsUnread === true, coveredWords: unreadCovered };
+    const readAll = !unread.structure && !unread.unusedParts && unreadCovered.length === 0;
+    return { context, results, unsolidPages, traces, structure: structure ?? NO_STRUCTURE_FINDING, unread: readAll ? null : unread };
   } finally { void loadingTask.destroy(); /* reason: destroy is best effort cleanup after the check has finished */ }
 }
