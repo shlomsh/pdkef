@@ -443,6 +443,8 @@ export default function useWorkspaceGestures({
    */
   const handleOverlayPointerDown = (e: PagePointerEvent, pageIndex: number) => {
     if (!selectedTool) return;
+    // Two fingers zoom the page; they draw nothing (PDK-122).
+    if ('touches' in e && (e.touches?.length ?? 0) > 1) return;
     // 'date' is point-mode (see handlePageClick), so it returns below; resolved for the type checker.
     const definition = getElementDefinition(selectedTool === 'date' ? 'text' : selectedTool);
     if (definition.creation.mode !== 'drag' || !definition.creation.create) return;

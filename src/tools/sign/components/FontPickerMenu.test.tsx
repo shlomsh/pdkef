@@ -11,7 +11,7 @@ vi.mock('#shell/Popover.tsx', { spy: true });
 
 // SNG-17: the screen's pointer, which useCoarsePointer reads on mount.
 function setPointer(coarse: boolean) {
-  setScreen(coarse ? { pointer: 'coarse', hover: 'none' } : { pointer: 'fine', hover: 'hover' });
+  setScreen(coarse ? { pointer: 'coarse', hover: 'none', width: 390, height: 664 } : { pointer: 'fine', hover: 'hover' });
 }
 
 describe('FontPickerMenu', () => {
@@ -242,6 +242,20 @@ describe('FontPickerMenu', () => {
       const menu = openMenu('Arimo', 'Hello');
       expect(menu).toBeNull();
       expect(document.body.querySelector('[data-font-picker-sheet]')).not.toBeNull();
+    });
+  });
+
+  describe('on an iPad (coarse pointer, wide screen)', () => {
+    beforeEach(() => setScreen({ pointer: 'coarse', hover: 'none', width: 744, height: 1133 }));
+
+    it('opens the list beside the text, not the phone sheet', () => {
+      expect(openMenu('Arimo', 'Hello')).not.toBeNull();
+      expect(document.body.querySelector('[data-font-picker-sheet]')).toBeNull();
+    });
+
+    it('leaves the search field alone, so opening the list never raises the keyboard', () => {
+      const menu = openMenu('Arimo', 'Hello')!;
+      expect(menu.contains(document.activeElement)).toBe(false);
     });
   });
 

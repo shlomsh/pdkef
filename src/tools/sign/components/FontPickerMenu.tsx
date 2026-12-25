@@ -7,6 +7,7 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import visualViewportClamp, { getStickyToolShellRect } from '#editor-ui/hooks/visualViewportClamp.ts';
 import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
+import usePhoneScreen from '#editor-ui/hooks/usePhoneScreen.ts';
 import { FONT_OPTIONS, computeFontOptions, FontOptionsList } from './FontOptionsList.tsx';
 import FontSheet, { FILL_KEEP_SESSION_ATTR } from './FontSheet.tsx';
 
@@ -54,6 +55,7 @@ export default function FontPickerMenu({
 }) {
   const t: SignMessages = { ...englishSignMessages, ...messages };
   const coarse = useCoarsePointer();
+  const phone = usePhoneScreen();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const previewTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -82,8 +84,8 @@ export default function FontPickerMenu({
   };
 
   useEffect(() => {
-    // The sheet (coarse pointer) never autofocuses its search field - a
-    // person taps it - so this effect only runs the popover's own path.
+    // On touch a person taps the search field: focusing it would bring the
+    // keyboard up over the list.
     if (open && !coarse) searchRef.current?.focus();
   }, [open, coarse]);
 
@@ -101,7 +103,7 @@ export default function FontPickerMenu({
     </button>
   );
 
-  if (coarse) {
+  if (phone) {
     return (
       <FontSheet
         trigger={triggerButton}
