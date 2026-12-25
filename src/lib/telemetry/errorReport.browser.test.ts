@@ -28,28 +28,7 @@ afterEach(() => {
   resetActionTrailForTests();
 });
 
-describe('maintenance events', () => {
-  beforeEach(() => {
-    setReportingEnabledForTests(true);
-    resetErrorReportingForTests();
-  });
-
-  it('posts exactly the maintenance event to /api/report', async () => {
-    resetMaintenanceEventsForTests();
-    const seen = answerInTurn('post', REPORT, ...ANSWERS);
-    beaconMaintenanceTransport(signFormDetectionNotStarted());
-    await seen.arrived(1);
-    expect(seen).toHaveLength(1);
-    expect(new URL(seen[0]!.url).pathname).toBe(REPORT);
-    expect(sentHeaders(seen[0]!)).toEqual({ 'content-type': 'application/json' });
-    expect(await seen[0]!.json()).toEqual({
-      name: 'sign_form_detection',
-      properties: { outcome: 'failure', error_code: 'not_started' },
-    });
-  });
-});
-
-describe('error reports and drops go to the analytics sink only, never to /api/report (PDK-147)', () => {
+describe('events, error reports and drops go to the analytics sink only, never to /api/report (PDK-147, PDK-150)', () => {
   const order: string[] = [];
   const noteOrder = ({ request }: { request: Request }) => {
     const path = new URL(request.url).pathname;
@@ -66,6 +45,15 @@ describe('error reports and drops go to the analytics sink only, never to /api/r
   });
   afterEach(() => {
     worker.events.removeListener('request:start', noteOrder);
+  });
+
+  it('a maintenance event is one capture, and no /api/report request (PDK-150)', async () => {
+    resetMaintenanceEventsForTests();
+    const sink = answerInTurn('post', SINK, ...ANSWERS);
+    beaconMaintenanceTransport(signFormDetectionNotStarted());
+    await sink.arrived(1);
+    expect(order).toEqual(['/i/v0/e/']);
+    expect(JSON.parse(await sink[0]!.text())).toMatchObject({ event: 'sign_form_detection', properties: { outcome: 'failure', error_code: 'not_started' } });
   });
 
   it('an error report is one count with no stack and one $exception, once per distinct report (a repeat is counted), and no /api/report request', async () => {

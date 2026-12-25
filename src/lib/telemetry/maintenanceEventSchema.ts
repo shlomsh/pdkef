@@ -1,22 +1,19 @@
 /**
  * Maintenance events on the wire (DEBT-27, folded in from DEBT-24; Sign's two
- * and the PDF page-tree repair, DEBT-54): the one schema shared by the browser
- * that sends them and `api/report.ts`, which counts them next to error reports.
+ * and the PDF page-tree repair, DEBT-54): the one schema for what the browser
+ * sends to the analytics address. Never to `/api/report` (PDK-150).
  *
  * Why here and not Vercel Analytics: Hobby has no custom events, so
  * `window.va('event', ...)` was dropped on Vercel's side, and two of the four
  * ways Sign ends with no fields (`not_started`, `modules_unavailable`) throw
  * nothing, so no error report can ever show them. These counts are the only
- * place they are visible, and they now sit in the same store `errors:read`
- * reads.
+ * place they are visible.
  *
  * What travels is exactly the event `maintenanceTelemetry.ts` already builds,
  * `{name, properties}`, every value off a closed list below. No duration on a
  * detection, no count, no message, nothing from a document.
  */
 
-// The one import is `toolIds.js` (ARCH-38), itself import-free: `api/report.ts` loads this file in the
-// deployed function (see errorReportSchema.ts and functionImports.test.js), where a `.ts` specifier fails.
 import { TOOL_IDS, type ToolId } from '../app/toolIds.js';
 
 /** @testSeam */
@@ -246,8 +243,7 @@ function parseHighlightScanCheck(p: Record<string, unknown>): HighlightScanCheck
 
 /**
  * Accepts exactly `{name, properties}` with the property set that name and
- * outcome allow, every value off its list, and nothing else. Run on both
- * sides, like `parseErrorReport`.
+ * outcome allow, every value off its list, and nothing else.
  */
 export function parseMaintenanceEvent(value: unknown): MaintenanceEvent | null {
   if (!isPlainObject(value) || !exactKeys(value, ['name', 'properties'])) return null;
@@ -278,17 +274,4 @@ export function parseMaintenanceEvent(value: unknown): MaintenanceEvent | null {
     return parsed && Object.freeze({ name, properties: parsed });
   }
   return null;
-}
-
-/**
- * The counter field an event is stored under, with the browser family the
- * endpoint derived: `sign_form_detection|failure|not_started|document|ios-17`,
- * `sign_export|success|under_5s|chromium-140`,
- * `sw_install|failure|storage|0|chromium-140`. Values in a fixed order, so one
- * outcome is always one field.
- */
-export function maintenanceEventField(event: MaintenanceEvent, engine: string): string {
-  const p = event.properties as Record<string, string>;
-  const detail = [p.field_count_bucket, p.page_kind, p.shape, p.roots, p.tool, p.duration_bucket, p.error_code, p.reason, p.missed, p.long_edge, p.missing].filter(Boolean);
-  return [event.name, p.outcome, ...detail, engine].join('|');
 }

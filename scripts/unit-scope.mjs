@@ -339,12 +339,6 @@ export const WIDEN_RULES = [
     match: (f) => f === 'vercel.json',
     tests: ['src/data/agentDiscovery.test.js', 'scripts/vercel-flags-cache.test.mjs', 'scripts/live-commit.test.mjs'],
   },
-  {
-    id: 'error-report-schema',
-    reason: 'errors-insights.test.mjs reads errorReportSchema.ts as text',
-    match: (f) => f === 'src/lib/telemetry/errorReportSchema.ts',
-    tests: ['scripts/errors-insights.test.mjs'],
-  },
   // QUAL-41: specs that read a whole folder. The guard asks about every tracked file inside it, so each rule
   // matches the whole folder even where the spec only lists names (a conservative extra seed, not a miss).
   {
@@ -506,12 +500,6 @@ export const WIDEN_RULES = [
     reason: 'fontAttribution.test.js reads THIRD_PARTY_LICENSES.md and src/pages/licenses.astro with readFileSync',
     match: (f) => f === 'THIRD_PARTY_LICENSES.md' || f === 'src/pages/licenses.astro',
     tests: ['src/editor/text/fontAttribution.test.js'],
-  },
-  {
-    id: 'errors-read-child-process',
-    reason: 'errors-read.test.mjs runs scripts/errors-read.mjs with execFile, not import; a heading rename broke it unseen (DEBT-54)',
-    match: (f) => f === 'scripts/errors-read.mjs',
-    tests: ['scripts/errors-read.test.mjs'],
   },
 ];
 

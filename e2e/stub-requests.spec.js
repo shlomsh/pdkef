@@ -17,15 +17,12 @@ const SITE_SCRIPT = /^\/(?:site|shared)\/[^/?]+\.js$/;
 function watch(page) {
   // Vercel's own analytics scripts exist only on the host, so locally they would count as failures that are not ours.
   void page.route('**/_vercel/**', (route) => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
-  // The anonymous report beacon is a function on the host; `astro preview` has none. Usage events also arrive here, so
-  // the test reads what was sent: an error report carries an `area`, an event a `name`.
+  // `/api/report` (star ratings) is a function on the host; `astro preview` has none. Nothing here should send to it.
   void page.route('**/api/report', async (route) => {
     seen.reports.push(route.request().postData() ?? '');
     await route.fulfill({ status: 204 });
   });
   const seen = { requests: [], failed: [], bad: [], errors: [], reports: [] };
-  const errorReports = () => seen.reports.filter((body) => 'area' in JSON.parse(body));
-  seen.errorReports = errorReports;
   page.on('request', (request) => seen.requests.push(new URL(request.url()).pathname));
   page.on('requestfailed', (request) => seen.failed.push(`${request.url()} ${request.failure()?.errorText}`));
   page.on('response', (response) => { if (response.status() >= 400) seen.bad.push(`${response.status()} ${response.url()}`); });
@@ -73,7 +70,7 @@ for (const route of ROUTES) {
     expect(seen.failed).toEqual([]);
     expect(seen.bad).toEqual([]);
     expect(seen.errors).toEqual([]);
-    expect(seen.errorReports(), 'no error report was sent').toEqual([]);
+    expect(seen.reports, 'a page load sends nothing to our own endpoint').toEqual([]);
   });
 }
 
@@ -97,7 +94,7 @@ test.describe('a file opened', () => {
       expect(seen.failed).toEqual([]);
       expect(seen.bad).toEqual([]);
       expect(seen.errors).toEqual([]);
-      expect(seen.errorReports(), 'no error report was sent').toEqual([]);
+      expect(seen.reports, 'a page load sends nothing to our own endpoint').toEqual([]);
     });
   }
 });

@@ -133,15 +133,6 @@ describe('selectUnitTests: global config widens (Category 3 of the blind-spot in
 });
 
 describe('selectUnitTests: a core-folder change narrows, it does not force the whole suite (the central ARCH-28 fix)', () => {
-  // DEBT-54: renaming a heading in errors-read.mjs broke errors-read.test.mjs,
-  // which runs the script as a child process, and neither check:fast nor
-  // check:push selected it.
-  it('scripts/errors-read.mjs selects the test that runs it as a child process', () => {
-    const scope = selectUnitTests({ files: [file('scripts/errors-read.mjs')], exists: () => true });
-    expect(scope.all).toBe(false);
-    expect(scope.seeds).toContain('scripts/errors-read.test.mjs');
-  });
-
   // LOC-19: a new src/tools/sign/lib/*.ts holding Indonesian sentences reached main because
   // check:push never ran the guard that reads every tool .ts/.tsx as text.
   it('a tool source file selects the inline-English guard, which reads every tool module as text', () => {
@@ -252,7 +243,6 @@ describe('selectUnitTests: each blind-spot widen rule fires', () => {
       'src/lib/text/format.js',
       'src/components/HeroDemo/HeroDemo.tsx',
       'docs/x.md',
-      'scripts/errors-read.mjs',
       'scripts/check-css-duplication.mjs',
       'e2e/home/project.json',
       '.git-blame-ignore-revs',
@@ -268,7 +258,6 @@ describe('selectUnitTests: each blind-spot widen rule fires', () => {
       'src/editor-ui/SignToolbar.module.css',
       'src/shell/PdfTool.module.css',
       'src/site-lib/FileDropzone.module.css',
-      'src/lib/telemetry/errorReportSchema.ts',
       'patches/some-package+1.0.0.patch',
       'src/i18n/messages.ts',
       'src/content/localized-tools/he/merge.yaml',

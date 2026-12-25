@@ -9,19 +9,7 @@ import { openTool, waitForIsland } from '../support/tool.js';
 
 const fixture = (name) => readFileSync(new URL(`../../src/lib/__fixtures__/encrypted/${name}.pdf`, import.meta.url));
 
-// Anything the page tells the maintenance endpoint: a failed-operation count or an error report is
-// exactly what a protected file used to cause.
-function watchReports(page) {
-  const sent = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/api/report')) sent.push(request.postData() || '');
-  });
-  return sent;
-}
-
-
 test('an owner-only file in Sign goes to Unlock with no prompt and comes back to Sign', async ({ page }) => {
-  const reports = watchReports(page);
   await page.addInitScript(() => localStorage.clear());
   await openTool(page, '/sign/');
   const chooser = page.waitForEvent('filechooser');
@@ -41,6 +29,4 @@ test('an owner-only file in Sign goes to Unlock with no prompt and comes back to
   await waitForIsland(page);
   await expect(page.locator('[class*="page-overlay"]').first()).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('[data-tool-shell]')).toContainText('owner-only_unlocked.pdf');
-
-  expect(reports.filter((body) => /tool_operation_failed|EncryptedPDFError/.test(body))).toEqual([]);
 });

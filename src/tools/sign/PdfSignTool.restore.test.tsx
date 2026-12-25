@@ -92,8 +92,7 @@ describe('Sign reopening saved work while the pdf.js document is missing (PDK-14
   /** Everything recorded about the field check: how it ended, and any error report, which a check that never started sends too. */
   const fieldChecks = async () => {
     await harness.flush();
-    const ended = harness.beacons()
-      .map((beacon) => beacon.payload as { name: string; properties: Record<string, unknown> })
+    const ended = (harness.usageEvents() as unknown as { name: string; properties: Record<string, unknown> }[])
       .filter((event) => event.name === 'sign_form_detection')
       .map((event) => event.properties);
     return [...ended, ...harness.reports().filter((report) => 'area' in report && report.area === 'sign_form_detection')];

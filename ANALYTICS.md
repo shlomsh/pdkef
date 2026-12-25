@@ -1,6 +1,6 @@
 # PDkef analytics approach
 
-Last updated: 2026-11-05
+Last updated: 2026-12-25
 
 ## Purpose
 
@@ -34,6 +34,8 @@ blocked, offline, or unavailable.
 
 - **Web Analytics:** Vercel Web Analytics. Its page views remain configured with
   `beforeSend` to strip query strings and fragments.
+- **Events:** the analytics address, named by build-time variables. Usage and maintenance events go
+  there only, by beacon; with no address configured none is sent. Usage is read there.
 - **Performance:** Vercel Speed Insights. It is enabled in the base layout and
   reports real-user Core Web Vitals; it does not change PDF processing.
 - **Collection:** production only, best effort, no client-side queue, no
@@ -41,23 +43,20 @@ blocked, offline, or unavailable.
   dashboard materially noisier or creates cost pressure.
 
 The six tool lifecycle events (see the vocabulary below, each with `{tool}` and the few closed
-properties listed there) go to
-PDkef's own `/api/report` address as daily counts per event and tool (no browser
-family), kept for 90 days under their own daily cap of 2,400 (`USAGE_DAILY_CAP`), and
-read with `npm run errors:read` under "Tool usage" and "Funnel (page loads)". Vercel Web Analytics is the
+properties listed there) go to the analytics address. Vercel Web Analytics is the
 transport for page views only. Sign's
-two maintenance events (`sign_form_detection`, `sign_export`) are separate events.
-They also go to `/api/report`, like error reports, and are kept
-as daily counts by browser family and version for 90 days. The product does not depend on
-event delivery.
+two maintenance events (`sign_form_detection`, `sign_export`) are separate events that also go to
+the analytics address. PDkef's own `/api/report` stores only star ratings and their comments. The
+product does not depend on event delivery.
 
-Events sent to the optional second analytics destination (`analyticsSink`) also carry four coarse
+Events sent to the analytics address (`analyticsSink`) also carry four coarse
 buckets: `device` (phone, tablet, desktop), `browser` (chrome, edge, firefox, safari, samsung, other),
 `os` (ios, android, windows, mac, linux, other) and `ref` (direct, internal, search, ai, social, other).
-Only the bucket is sent, never the user agent string or the referrer address. It also receives a count
+Only the bucket is sent, never the user agent string or the referrer address. Each event also carries
+a random id that lives only in that page load's memory, and the page's origin and path. The address also receives a count
 for each error report and each dropped report, carrying only area, step, the error's type name, the drop reason, what
 kind of thing was thrown and the build. Each error report also arrives as its full exception event (frames in our own
-built files, a scrubbed message); a dropped report is a count only. Error reports no longer go to the site's own endpoint.
+built files, a scrubbed message); a dropped report is a count only.
 
 An error our own code raises (a time limit, a stall, a file a library cannot parse) also carries a few
 technical facts that say why: limits and elapsed times, counts, phases, whether the tab was hidden, and
@@ -92,7 +91,7 @@ Properties, each from a closed list and only where it says:
   the home page), `handoff` (another tool's done row, with `from` naming that tool on the accepted
   event), `restore` (the tool reopened the work it was on, with nobody asking), and `camera` (the first page of a scan came from the camera, live or the phone's own). Because later
   events carry it too, the fresh lane (everything but `restore`) and the resume lane (`restore`)
-  read apart from daily counts alone.
+  read apart from the counts alone.
 - `visit`, on the page view only: `new`, or returning `today`, `week` (1 to 7 days), `month` (8 to
   30) or `older`. The browser keeps the day it last opened a tool page in its own storage and works
   the bucket out on the device; the day and the key never leave it, and no two events can be tied
@@ -100,8 +99,7 @@ Properties, each from a closed list and only where it says:
 - `since`, on the page view only: `first`, or `day` (the same day as the first view), `week` (1 to 7
   days), `month` (8 to 30), `quarter` (31 to 90) or `older`. The browser keeps the day of its first
   view in its own storage, written once, and works the bucket out on the device; the day and the key
-  never leave it, and no two events can be tied together by it. It rides in the page counter as a
-  seventh part, after `visit`.
+  never leave it, and no two events can be tied together by it.
 - `first`, `nav` and `build` as before.
 
 Sign also emits `sign_form_detection` once per opened document, when the
@@ -127,8 +125,7 @@ Sign performance/compatibility diagnostic, not a second product-event schema.
 
 The Save to Google Drive pilot (MERGE-26) adds four events, each with `{tool}` and the optional
 `build` and `first` (`nav` on a page load's first), nothing from the file or the Google account.
-Only `highlight-pdf` and `redact` send them. They are counted with the lifecycle events and read with
-`npm run errors:read` under "Save to Google Drive (pilot)".
+Only `highlight-pdf` and `redact` send them. They are sent like the lifecycle events.
 
 | Event | When it fires |
 | --- | --- |
@@ -139,37 +136,21 @@ Only `highlight-pdf` and `redact` send them. They are counted with the lifecycle
 
 How to read them: shown says how many people had a finished file while connected. tapped / shown is
 the interest. saved / tapped is whether it works. closed first, tapped minus saved minus failed, is
-people who changed their mind or got stuck at sign-in. The pages columns count page loads (the `first`
-event) next to the run counts.
+people who changed their mind or got stuck at sign-in. Count page loads (the `first` event) next to
+the run counts.
 
 The `tool` values are a closed list: `merge`, `split`, `edit-pdf`, `compress`,
 `pdf-to-image`, `image-to-pdf`, `scan-to-pdf`, `sign`, `redact`, `unlock`, and `protect`.
 
 ## Anonymous error reports (DEBT-17, DEBT-27)
 
-Separate from the analytics provider: when something in our own code breaks in
-a tool, the browser may send one small anonymous report to PDkef's own
-`/api/report` address. It carries the failing area (a fixed list), the error's
-name, the chain of positions in our own published JavaScript that led there (up
-to 8, file name and line number each), a short label our code gives the step it
-was doing (like `export`), the page's path (like `/sign/`, never a query or
-anything after it), whether PDkef is installed as an app, whether a service
-worker served the page, roughly how long the page had been open (under 10
-seconds, under a minute, under 10 minutes, or longer), and the last up to 10
-UI action names (DEBT-31) from a closed list, oldest first, kept in memory until
-an error is reported, and the 7-character commit the page was built from
-(optional). Never the error message,
-anything from a document, a filename, text, an IP address, or an identifier.
-The server keeps daily counts of identical reports, plus the latest full
-example of each distinct error per day with a coarse browser family and
-version (like `ios-26`), in an Upstash Redis database connected through Vercel,
-and deletes them after 90 days. Each distinct report is sent at most once per
-page load, at most 10 per page; nothing is sent offline, and failures are
-ignored. `connect-src 'self'` is unchanged. Details:
-`docs/maintenance-telemetry.md`.
+When something in our own code breaks in a tool, the browser may send one small anonymous report to
+the analytics address. It carries names, numbers, bands and positions in our own published code,
+never anything from a document, a filename, typed text, an IP address or an identifier. Fields,
+limits and the message scrub are in `docs/maintenance-telemetry.md`.
 
-Do not infer an individual funnel from these events. Vercel’s privacy model is
-aggregate and visitors are only recognised for a day. Instead, compare aggregate
+Do not infer an individual funnel from these events. No event is tied to another page
+load. Instead, compare aggregate
 counts in a shared time window: accepted → started → result ready. With current
 traffic, inspect at least a 28-day window before making a product decision.
 
@@ -226,3 +207,4 @@ additions if their question remains unanswered:
 | 2026-12-16 | Error reports may carry a file's size and page count as bands (the size bands the open-timeout facts already used, and pages 0, 1, 2-10, 11-50, 51-200, over 200), never exact, on error reports only. Exact byte counts that had shipped on some errors since 2026-12-15 move to the same bands, and pdf.js loading progress goes as a percentage. | A Redact export reported as stalled could not say whether a large file, a slow device or a hidden tab was the cause. A band is enough to tell those apart; an exact size or page count comes closer to describing one person's document. |
 | 2026-12-18 | The 10-50 MB size band splits into 10-25 MB and 25-50 MB. | Slow saves of 10-50 MB files on a person's device were reported; one band was too coarse to tell a large file from a very large one. |
 | 2026-12-24 | `tool_result_ready` is sent only when a run that was reported as started ends, in every tool that reports a status (PDK-232). | After one Download, each rebuild that followed a failed build was counted as a finished result with nothing delivered (one Merge page load sent 16 for 2 real ones). Ready counts before this date can be too high in Merge, Split, Edit PDF, PDF to Image, Image to PDF and Scan to PDF, on page loads that also have failures; started and failed counts are unchanged. |
+| 2026-12-25 | Usage and maintenance events go only to the analytics address, by beacon (PDK-150). `/api/report` stores star ratings and their comments only, and `errors:read` is removed. | One destination for events. The old daily counts expire on their own within 90 days. |

@@ -106,8 +106,7 @@ describe('PdfSignTool UI flow', () => {
   // The maintenance events the island sent (they travel by the same beacon as usage events), as sent.
   const maintenanceEvents = async (name?: string) => {
     await harness.flush();
-    return harness.beacons()
-      .map((beacon) => beacon.payload as { name: string; properties: Record<string, unknown> })
+    return (harness.usageEvents() as unknown as { name: string; properties: Record<string, unknown> }[])
       .filter((event) => name === undefined || event.name === name);
   };
 

@@ -1,3 +1,4 @@
+import { TOOL_LIFECYCLE_EVENTS } from '#lib/telemetry/usageEventSchema.ts';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,6 +35,8 @@ const { applyPageEdits: realApplyPageEdits } = await vi.importActual<typeof impo
 const { getPdfjs: realGetPdfjs } = await vi.importActual<typeof import('#editor/adapters/pdf/pdfjsLoader.js')>('#editor/adapters/pdf/pdfjsLoader.js');
 const { sendHandoff: realSendHandoff } = await vi.importActual<typeof import('#lib/handoff/sendHandoff.ts')>('#lib/handoff/sendHandoff.ts');
 
+/** The funnel's steps, apart from what else Redact counts (the file's size, the copy check). */
+const FUNNEL: readonly unknown[] = TOOL_LIFECYCLE_EVENTS;
 const fixtureUrls = { 'owner-only.pdf': ownerOnlyUrl, 'needs-password.pdf': needsPasswordUrl };
 
 async function pixelAt(blob: Blob, fromLeft: number, fromTop: number) {
@@ -85,7 +88,7 @@ describe('PdfRedactTool flows', () => {
   const lifecycleAfterTheViewOnce = async () => {
     const events = await lifecycle();
     expect(events.filter(([name]) => name === 'tool_page_viewed')).toEqual([['tool_page_viewed', 'redact']]);
-    return events.filter(([name]) => name !== 'tool_page_viewed');
+    return events.filter(([name]) => name !== 'tool_page_viewed' && FUNNEL.includes(name));
   };
 
   function mountTool() {

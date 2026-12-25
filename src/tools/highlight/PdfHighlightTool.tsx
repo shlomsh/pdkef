@@ -112,7 +112,7 @@ export default withIslandBoundary(function PdfHighlightTool() {
       analytics={{ tool: 'highlight-pdf' }}
       owns={{ shell: true }}
     >
-      <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
+      <div className="sr-only" role="status" aria-live="polite" data-scan-check={scanOffer.checked ?? undefined}>{announcement}</div>
 
       {needsUnlock && (
         <NeedsUnlock kind={needsUnlock} file={file} bytes={session.fileBytesRef.current} from="highlight-pdf" toolName="Highlight PDF" verb="highlight" />

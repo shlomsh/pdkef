@@ -7,8 +7,8 @@
  * `src/data/tools.js` stays the SEO/content registry (titles, copy, FAQ); a unit test
  * (src/test/cross-tool/toolIds.test.ts) fails when the two name different pages.
  *
- * No imports, and none may be added: `api/report.ts` loads this file through the usage and rating
- * schemas in the deployed function (src/site-lib/functionImports.test.js guards the specifier).
+ * No imports, and none may be added: `api/report.ts` loads this file through the rating
+ * schema in the deployed function (src/site-lib/functionImports.test.js guards the specifier).
  * Entries are in `src/data/tools.js` order.
  */
 

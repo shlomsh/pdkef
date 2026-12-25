@@ -34,22 +34,10 @@ async function scanPdf(page, degrees, text = '') {
 
 const offer = (page) => page.locator('[data-scan-offer]');
 const CHECK_MS = 20_000;
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    window.scanChecks = [];
-    const send = navigator.sendBeacon.bind(navigator);
-    navigator.sendBeacon = (url, data) => {
-      void Promise.resolve(typeof data === 'string' ? data : data?.text?.()).then((body) => {
-        if (body?.includes('highlight_scan_check')) window.scanChecks.push(body);
-      });
-      return send(url, data);
-    };
-  });
-});
 
 /** Waits for the silent check on this page to answer `outcome`, so that "no line" proves something. */
 async function checkAnswers(page, outcome) {
-  await expect.poll(() => page.evaluate(() => window.scanChecks.join()), { timeout: CHECK_MS }).toContain(`"outcome":"${outcome}"`);
+  await expect(page.locator(`[data-scan-check="${outcome}"]`)).toHaveCount(1, { timeout: CHECK_MS });
 }
 
 test('a crooked scan is offered Scan once, and Straighten carries the file there', async ({ page }) => {

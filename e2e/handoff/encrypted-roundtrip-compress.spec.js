@@ -10,19 +10,7 @@ import { openTool, waitForIsland } from '../support/tool.js';
 
 const fixture = (name) => readFileSync(new URL(`../../src/lib/__fixtures__/encrypted/${name}.pdf`, import.meta.url));
 
-// Anything the page tells the maintenance endpoint: a failed-operation count or an error report is
-// exactly what a protected file used to cause.
-function watchReports(page) {
-  const sent = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/api/report')) sent.push(request.postData() || '');
-  });
-  return sent;
-}
-
-
 test('a file that needs a password goes to Unlock from Compress and comes back unlocked', async ({ page }) => {
-  const reports = watchReports(page);
   await page.addInitScript(() => localStorage.clear());
   await openTool(page, '/compress/');
 
@@ -48,6 +36,4 @@ test('a file that needs a password goes to Unlock from Compress and comes back u
   await waitForIsland(page);
   await expect(page.locator('[data-tool-shell]')).toContainText('needs-password_unlocked.pdf', { timeout: 10_000 });
   await expect(page.locator('[data-compress-status="done"]')).toBeVisible({ timeout: 60_000 });
-
-  expect(reports.filter((body) => /EncryptedPDFError/.test(body))).toEqual([]);
 });

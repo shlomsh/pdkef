@@ -1,20 +1,16 @@
 /**
- * Tool usage events on the wire (DEBT-28): the one schema shared by the
- * browser that sends them (`productAnalytics.ts`) and `api/report.ts`, which
- * counts them per tool per day.
+ * Tool usage events on the wire (DEBT-28): the one schema for what the browser
+ * (`productAnalytics.ts`) sends to the analytics address. Never to `/api/report` (PDK-150).
  *
  * Why here and not Vercel Analytics: these went out as Vercel custom events,
  * which the Hobby plan does not record, so the per-tool funnel (a file in,
- * started, ready, failed) was never seen by anyone. They now go to our own
- * address, like error reports and Sign's maintenance events.
+ * started, ready, failed) was never seen by anyone.
  *
  * What travels is `{name, properties: {tool}}`: an event off the list below
  * and the tool's name off the list below. Nothing else: no file, no count, no
- * browser, no time finer than the day the endpoint files it under.
+ * browser.
  */
 
-// The imports are `toolIds.js` (ARCH-38) and `errorReportSchema.js`: `api/report.ts` loads this file in the
-// deployed function (see errorReportSchema.ts and functionImports.test.js), where a `.ts` specifier fails.
 import { TOOL_IDS, type ToolId } from '../app/toolIds.js';
 import { OPEN_SIZES, type OpenSize } from './errorReportSchema.js';
 
@@ -34,7 +30,7 @@ const SENDER_PAGES = ['home', 'open', 'drive'] as const;
 export type HandoffSender = AnalyticsTool | (typeof SENDER_PAGES)[number];
 
 /**
- * In funnel order: `errors:read` prints the columns in this order (DEBT-58).
+ * In funnel order (DEBT-58).
  * `tool_page_viewed`: the tool page loaded. `tool_first_edit`: the first deliberate change to the
  * file in front of the person since it arrived (an element added, a page moved, an option changed).
  */
@@ -114,7 +110,7 @@ const USAGE_EVENTS: readonly UsageEventName[] = [...TOOL_LIFECYCLE_EVENTS, ...DR
  * older build, sends `{tool}` alone.
  *
  * `first` (DEBT-48): true on the first event of its kind from this tool in a page load, so the
- * endpoint can also count page loads. Only ever the literal true; it says nothing about the person or file.
+ * counts can also tell page loads apart. Only ever the literal true; it says nothing about the person or file.
  *
  * `nav` (DEBT-57): on a `first` event only, how the page load started, as the browser's own
  * navigation timing names it. 178 page loads opened a file in Redact on 19 Oct 2026 against about 33
@@ -236,8 +232,7 @@ const OPTIONAL_KEYS = ['build', 'first', 'nav', 'source', 'from', 'visit', 'sinc
 
 /**
  * Accepts exactly `{name, properties: {tool}}` plus any of the optional properties above, each value
- * off its list or in its shape, each only where its comment allows, and nothing else. Run on both
- * sides, like `parseErrorReport`.
+ * off its list or in its shape, each only where its comment allows, and nothing else.
  */
 export function parseUsageEvent(value: unknown): UsageEvent | null {
   if (!isPlainObject(value) || !exactKeys(value, ['name', 'properties'])) return null;
@@ -313,41 +308,3 @@ export function parseUsageEvent(value: unknown): UsageEvent | null {
     }),
   });
 }
-
-/**
- * The counter field an event is stored under: `tool_result_ready|merge`, with its build
- * `tool_result_ready|merge|08e10cf`, and with a source `tool_result_ready|merge|08e10cf|restore`
- * (`-` in the build slot when there is none: `tool_result_ready|merge|-|restore`). `errors:read`
- * reads all three shapes.
- */
-export function usageEventField(event: UsageEvent): string {
-  const { tool, build, source } = event.properties;
-  if (source) return `${event.name}|${tool}|${build ?? '-'}|${source}`;
-  return build ? `${event.name}|${tool}|${build}` : `${event.name}|${tool}`;
-}
-
-/**
- * Everything about a page load's first event of its kind, in one counter so it costs one command
- * (DEBT-58, replacing DEBT-48's `once:` and DEBT-57's `nav:` fields, which older days still hold): `pg:<event>|<tool>|<source>|<from>|<nav>|<visit>`,
- * `-` for each one absent, and MEM-45's `|<since>` appended only when the view carries one. Undefined on an event that is not `first`.
- */
-export const usagePageField = (event: UsageEvent): string | undefined => {
-  const { tool, first, source, from, nav, visit, since } = event.properties;
-  if (!first) return undefined;
-  return `pg:${event.name}|${tool}|${source ?? '-'}|${from ?? '-'}|${nav ?? '-'}|${visit ?? '-'}${since ? `|${since}` : ''}`;
-};
-
-
-/**
- * MEM-45: the one counter an event's measures go under, so they cost one command: a page view's
- * `perf:<tool>:<visit>:<net>:<local>:<lcp>:<ready>` (`-` for each one absent; the view's visit rides along so a
- * returning view's requests can be read apart from a new one's) and a timing's
- * `ms:<event>:<tool>:<bucket>`. Undefined when the event carries no measure.
- */
-export const usageMeasureField = (event: UsageEvent): string | undefined => {
-  const { tool, visit, net, local, lcp, ready, ms } = event.properties;
-  if (event.name === 'tool_page_viewed') {
-    return net || local || lcp || ready ? `perf:${tool}:${visit ?? '-'}:${net ?? '-'}:${local ?? '-'}:${lcp ?? '-'}:${ready ?? '-'}` : undefined;
-  }
-  return ms ? `ms:${event.name}:${tool}:${ms}` : undefined;
-};

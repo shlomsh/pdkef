@@ -1,56 +1,36 @@
-// Vercel Function: counts Sign's maintenance events in Upstash Redis (DEBT-17),
-// per-tool usage (counts only, no engine, no sample), anonymous star ratings
-// (SEO-46: a permanent count per tool and star under rating:<tool>, no expiry,
-// no engine, no time, under their own daily cap; SEO-48: each also kept as a
-// record with the country and region Vercel reports, and an optional comment), and every body it
-// refuses (oversize, bad JSON, a shape no parser accepts), by reason and
-// engine under its own small daily cap. The second request-time component after middleware.ts; Astro
-// itself stays output 'static' with no adapter, so this is a plain function
-// under api/. It never sees a PDF byte: an event is identifiers, flags and a bucket.
-// Error reports and drop records now go to the analytics host's error tracking (PDK-147); a body of
-// either kind from an old tab is recognised (parseErrorReport, parseDropRecord), answered 204 and
-// ignored: nothing stored, not counted as a reject.
+// Vercel Function: stores anonymous star ratings in Upstash Redis, and nothing else. A permanent count
+// per tool and star under rating:<tool> (SEO-46), a record of each with the country and region Vercel
+// reports and an optional comment (SEO-48), changes of a vote (PDK-143), all under one daily cap. Any
+// other body, including usage and maintenance events or error reports from a tab on an older build, is
+// ignored without a store call. The second request-time component after middleware.ts; Astro itself
+// stays output 'static' with no adapter, so this is a plain function under api/. It never sees a PDF byte.
 //
 // Shape: Vercel's documented Web-standard form for non-Next projects, one
 // exported function per HTTP method (`export function POST(request: Request)`).
 //
 // Always 204, whatever happens, so the endpoint can never block or break a
-// tool. Stored: counts per day with an engine bucket - no IP (only the country and region Vercel names for
-// a rating), no full user agent, no time finer than the day. Nothing from the request is logged.
-import { MAX_REPORT_BYTES, parseDropRecord, parseErrorReport } from '../src/lib/telemetry/errorReportSchema.js';
-import { parseMaintenanceEvent } from '../src/lib/telemetry/maintenanceEventSchema.js';
-import { parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent } from '../src/lib/telemetry/ratingSchema.js';
-import { parseUsageEvent } from '../src/lib/telemetry/usageEventSchema.js';
+// tool. No IP (only the country and region Vercel names), no user agent, no time finer than the day.
+// Nothing from the request is logged.
 import {
-  DAILY_CAP,
-  REJECT_DAILY_CAP,
-  USAGE_DAILY_CAP,
-  capCommands,
-  dayKey,
-  engineBucket,
-  errorTotalKey,
-  eventCommands,
-  readEnv,
-  rejectCapCommands,
-  rejectCommands,
-  rejectReason,
-  rejectTotalKey,
-  usageCapCommands,
-  usageCommands,
-  usageTotalKey,
-  withDayExpiry,
-  type Command,
-} from '../src/site-lib/errorReportStore.js';
+  REPORT_BYTE_LIMIT,
+  parseRatingChangeEvent,
+  parseRatingCommentEvent,
+  parseRatingEvent,
+} from '../src/lib/telemetry/ratingSchema.js';
 import {
   RATING_DAILY_CAP,
+  RATING_ENTRIES_KEY,
+  dayKey,
   ratingCapCommands,
   ratingChangeCommands,
   ratingCommands,
   ratingEntryCommands,
   ratingGeo,
   ratingTotalKey,
-  RATING_ENTRIES_KEY,
+  readEnv,
   voteKeyHash,
+  withDayExpiry,
+  type Command,
 } from '../src/site-lib/ratingStore.js';
 
 // No @types/node in this repo; the function runtime provides process.env.
@@ -72,107 +52,54 @@ async function pipeline(
 }
 
 // The day the cap was last reached, per warm instance: past it, a flood of
-// forged reports costs no store calls at all.
+// forged votes costs no store calls at all.
 let cappedDay = '';
-let cappedUsageDay = '';
-let cappedRatingDay = '';
-let cappedRejectDay = '';
 
-// Counts a refused body by reason and engine, under its own cap. Errors here are the caller's to swallow.
-async function countReject(
-  store: { url: string; token: string },
-  request: Request,
-  declared: number,
-  body: string | undefined,
-): Promise<void> {
-  const day = dayKey(new Date());
-  if (day === cappedRejectDay) return;
-  const [total] = await pipeline(store, rejectCapCommands(day));
-  if (typeof total?.result !== 'number') return;
-  if (total.result > REJECT_DAILY_CAP) {
-    cappedRejectDay = day;
-    return;
+/** The body as one of the three rating shapes, or null for anything else (oversize and bad JSON included). */
+async function readRating(request: Request) {
+  if (Number(request.headers.get('content-length') ?? 0) > REPORT_BYTE_LIMIT) return null;
+  const body = await request.text();
+  if (body.length > REPORT_BYTE_LIMIT) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    // expected: bad JSON is not a rating, and is ignored like any other body
+    return null;
   }
-  const engine = engineBucket(request.headers.get('user-agent') ?? '');
-  await pipeline(store, withDayExpiry(rejectTotalKey(day), total.result, rejectCommands(rejectReason(declared, body), engine, day)));
+  return parseRatingEvent(json) ?? parseRatingCommentEvent(json) ?? parseRatingChangeEvent(json);
 }
 
 export async function POST(request: Request): Promise<Response> {
   try {
+    const event = await readRating(request);
     const store = readEnv(process.env);
-    const declared = Number(request.headers.get('content-length') ?? 0);
-    if (declared > MAX_REPORT_BYTES) {
-      if (store) await countReject(store, request, declared, undefined);
-      return NO_CONTENT();
-    }
-    const body = await request.text();
-    // An oversize or unparseable body parses as nothing and is counted as a reject below.
-    let json: unknown;
-    if (body.length <= MAX_REPORT_BYTES) {
-      try {
-        json = JSON.parse(body);
-      } catch {
-        // expected: bad JSON is a reject, counted below
-      }
-    }
-    // Old tabs still send these; they are answered and dropped, never stored or counted.
-    if (parseErrorReport(json) || parseDropRecord(json)) return NO_CONTENT();
-    const event = parseMaintenanceEvent(json);
-    const usage = event ? null : parseUsageEvent(json);
-    const rating = event || usage ? null : parseRatingEvent(json);
-    const comment = event || usage || rating ? null : parseRatingCommentEvent(json);
-    const change = event || usage || rating || comment ? null : parseRatingChangeEvent(json);
-    if (!store) return NO_CONTENT();
-    if (!event && !usage && !rating && !comment && !change) {
-      await countReject(store, request, declared, body);
+    if (!event || !store) return NO_CONTENT();
+
+    const day = dayKey(new Date());
+    if (day === cappedDay) return NO_CONTENT();
+    const [total] = await pipeline(store, ratingCapCommands(day));
+    if (typeof total?.result !== 'number') return NO_CONTENT();
+    if (total.result > RATING_DAILY_CAP) {
+      cappedDay = day;
       return NO_CONTENT();
     }
 
-    const day = dayKey(new Date());
-    if (usage) {
-      // A deploy's own *.vercel.app address is Vercel checking the build, not a person.
-      if (new URL(request.url).hostname.endsWith('.vercel.app')) return NO_CONTENT();
-      if (day === cappedUsageDay) return NO_CONTENT();
-      const [total] = await pipeline(store, usageCapCommands(day));
-      if (typeof total?.result === 'number' && total.result > USAGE_DAILY_CAP) cappedUsageDay = day;
-      else if (typeof total?.result === 'number') {
-        await pipeline(store, withDayExpiry(usageTotalKey(day), total.result, usageCommands(usage, day)));
-      }
-      return NO_CONTENT();
+    let counting: Command[];
+    if (event.name === 'tool_rating_change') {
+      const k = await voteKeyHash(event.properties.key);
+      const [entries] = await pipeline(store, [['LRANGE', RATING_ENTRIES_KEY, 0, -1]]);
+      counting = ratingChangeCommands(Array.isArray(entries?.result) ? entries.result : [], k, event.properties);
+    } else {
+      const { key } = event.properties;
+      const k = key ? await voteKeyHash(key) : undefined;
+      const entry = ratingEntryCommands(event, ratingGeo(request.headers), day, k);
+      counting = event.name === 'tool_rating' ? [...ratingCommands(event), ...entry] : entry;
     }
-    if (rating || comment || change) {
-      if (day === cappedRatingDay) return NO_CONTENT();
-      const [total] = await pipeline(store, ratingCapCommands(day));
-      if (typeof total?.result === 'number' && total.result > RATING_DAILY_CAP) cappedRatingDay = day;
-      else if (typeof total?.result === 'number') {
-        const geo = ratingGeo(request.headers);
-        const voted = rating ?? comment;
-        let counting: Command[];
-        if (change) {
-          const k = await voteKeyHash(change.properties.key);
-          const [entries] = await pipeline(store, [['LRANGE', RATING_ENTRIES_KEY, 0, -1]]);
-          counting = ratingChangeCommands(Array.isArray(entries?.result) ? entries.result : [], k, change.properties);
-        } else {
-          const key = voted!.properties.key;
-          const k = key ? await voteKeyHash(key) : undefined;
-          counting = rating
-            ? [...ratingCommands(rating), ...ratingEntryCommands(rating, geo, day, k)]
-            : ratingEntryCommands(comment!, geo, day, k);
-        }
-        await pipeline(store, withDayExpiry(ratingTotalKey(day), total.result, counting));
-      }
-      return NO_CONTENT();
-    }
-    if (day === cappedDay) return NO_CONTENT();
-    const [total] = await pipeline(store, capCommands(day));
-    if (typeof total?.result === 'number' && total.result > DAILY_CAP) cappedDay = day;
-    else if (typeof total?.result === 'number') {
-      const engine = engineBucket(request.headers.get('user-agent') ?? '');
-      await pipeline(store, withDayExpiry(errorTotalKey(day), total.result, eventCommands(event!, engine, day)));
-    }
+    await pipeline(store, withDayExpiry(ratingTotalKey(day), total.result, counting));
   } catch {
-    // expected: this endpoint is the error sink, so it cannot report to itself; the log line is the record and the client always gets 204
-    console.error('error-report: dropped');
+    // expected: a beacon has nobody to answer to; the log line is the record and the client always gets 204
+    console.error('rating: dropped');
   }
   return NO_CONTENT();
 }

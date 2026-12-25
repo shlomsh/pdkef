@@ -5,13 +5,12 @@
  * place tool code can emit lifecycle events, so document-derived values cannot
  * quietly become analytics properties.
  *
- * These go to our own `/api/report` as daily counts per tool (DEBT-28), because
- * Hobby did not record them as Vercel custom events.
+ * These go to the analytics address only, never to our own `/api/report` (PDK-150). With no address
+ * configured nothing is sent, counted or stamped.
  */
 
 import { noteEvent } from './timeline.ts';
-import { readSinkConfig, sendToSink } from './analyticsSink.ts';
-import { sendBeacon } from './errorReport.ts';
+import { sendToSink } from './analyticsSink.ts';
 import { resetFileArrivalForTests, takeArrival, takeArrivalTime, type Arrival } from '../handoff/fileArrival.ts';
 import { collectPageMeasures, navigationType, pageSettled, pageViewMeasures, parseBuildCommit, timeBucket } from './pagePerformance.ts';
 import { parseUsageEvent, type AnalyticsTool, type CheckResult, type HoldAnswer, type HoldReason, type UsageEvent, type UsageEventName, type Since, type ViewOnlyPage, type Visit } from './usageEventSchema';
@@ -122,7 +121,7 @@ function timingBucket(event: UsageEventName, arrival?: { source?: string; at?: n
   return bucket;
 }
 
-/** Hands one funnel event to `/api/report` by beacon; capped per page, never throws. */
+/** Hands one funnel event to the analytics address by beacon; capped per page, never throws. */
 export function reportToolLifecycleEvent(event: UsageEventName, tool: AnalyticsTool, options: { untimed?: true } = {}): void {
   noteEvent(event);
   if (event === 'tool_page_viewed') void reportPageView(tool, now()); // reason: reportPageView catches everything itself
@@ -196,52 +195,39 @@ function report(event: UsageEventName, tool: AnalyticsTool | ViewOnlyPage, measu
       accepted = true;
       editSent = false;
     }
-    if (!parsed || handedOff >= MAX_USAGE_EVENTS_PER_PAGE) return;
-    // The tools-opened values go to the analytics address only, never in the /api/report beacon.
-    const { tools: _t, newtool: _n, firsttool: _f, ...beaconed } = parsed.properties;
-    if (sendBeacon({ ...parsed, properties: beaconed })) {
-      handedOff += 1;
-      seen.add(pair);
-      toolHistory?.commit();
-      if (toolHistory) history = null; // a second view of this page load reads the stamped list
-      sendToSink(parsed, at);
-      if (event === 'tool_page_viewed') watchDownloads(tool);
-    }
+    if (!handOff(parsed, at)) return;
+    seen.add(pair);
+    toolHistory?.commit();
+    if (toolHistory) history = null; // a second view of this page load reads the stamped list
+    if (event === 'tool_page_viewed') watchDownloads(tool);
   } catch {
     // expected: Analytics must never alter an offline or local document workflow.
   }
 }
 
-/** MEM-45: once per page load, after its view went out: the worker's download counts go to the analytics address only, never to /api/report. */
+/** Sends one checked event, counted against the page's cap; false when it was invalid, past the cap or not taken by the browser. */
+function handOff(parsed: UsageEvent | null, at?: Date): boolean {
+  if (!parsed || handedOff >= MAX_USAGE_EVENTS_PER_PAGE || !sendToSink(parsed, at)) return false;
+  handedOff += 1;
+  return true;
+}
+
+/** MEM-45: once per page load, after its view went out: the worker's download counts. */
 function watchDownloads(tool: AnalyticsTool | ViewOnlyPage): void {
-  if (watching || !readSinkConfig()) return;
+  if (watching) return;
   watching = true;
   watchWorkerDownloads((props) => {
-    sinkOnly('worker_downloads', { tool, ...props });
+    handOff(parseUsageEvent({ name: 'worker_downloads', properties: { tool, ...props } }));
   });
 }
 
-/** An event for the analytics address only, never /api/report: schema-checked, counted against the page's cap, never throws. */
-function sinkOnly(name: UsageEventName, properties: Record<string, unknown>): boolean {
-  try {
-    const parsed = parseUsageEvent({ name, properties });
-    if (!parsed || handedOff >= MAX_USAGE_EVENTS_PER_PAGE) return false;
-    handedOff += 1;
-    sendToSink(parsed);
-    return true;
-  } catch {
-    // expected: Analytics must never alter an offline or local document workflow.
-    return false;
-  }
-}
-
 /**
- * PDK-165: a PDF opened in a tool, as bands only (size, pages, the device's memory when the browser tells), to
- * the analytics address only. Never the exact figures. Sets how much memory drawn pages may spend.
+ * PDK-165: a PDF opened in a tool, as bands only (size, pages, the device's memory when the browser tells).
+ * Never the exact figures. Sets how much memory drawn pages may spend.
  */
 export function reportFileSize(tool: AnalyticsTool, file: { bytes: number; pages: number }): void {
   const memory = deviceLimits.memory_gb;
-  sinkFileEvent('tool_file_size', tool, {
+  reportFileEvent('tool_file_size', tool, {
     ...arrivalProps('tool_operation_started', current),
     size: sizeBand(file.bytes),
     pages: pageBand(file.pages),
@@ -253,12 +239,12 @@ const whyFlags = (reasons: readonly HoldReason[]) => Object.fromEntries(reasons.
 
 /**
  * PDK-181: how one check of the saved copy ended, on a hold why (as categories only), and how long it took (as a
- * band). Analytics address only. A hold starts the wait that `reportHoldAnswer` ends.
+ * band). A hold starts the wait that `reportHoldAnswer` ends.
  */
 export function reportCheckResult(tool: AnalyticsTool, result: CheckResult, { reasons = [], tookMs }: { reasons?: readonly HoldReason[]; tookMs?: number } = {}): void {
   if (result === 'held') heldAt = now();
   const ms = timeBucket(tookMs);
-  sinkFileEvent('tool_check_result', tool, { ...arrivalProps('tool_operation_started', current), result, ...whyFlags(reasons), ...(ms ? { ms } : {}) });
+  reportFileEvent('tool_check_result', tool, { ...arrivalProps('tool_operation_started', current), result, ...whyFlags(reasons), ...(ms ? { ms } : {}) });
 }
 
 /** PDK-226: moves the operation's start past the wait on its held copy, so the result's time is only our work. */
@@ -268,26 +254,20 @@ function leaveOutHoldWait(): void {
   heldAt = undefined;
 }
 
-/** PDK-181: what the person did about a held copy, with why it was held. No source: opening another file is itself an answer. Analytics address only. */
+/** PDK-181: what the person did about a held copy, with why it was held. No source: opening another file is itself an answer. */
 export function reportHoldAnswer(tool: AnalyticsTool, answer: HoldAnswer, reasons: readonly HoldReason[]): void {
   leaveOutHoldWait();
-  sinkFileEvent('tool_hold_answer', tool, { answer, ...whyFlags(reasons) });
+  reportFileEvent('tool_hold_answer', tool, { answer, ...whyFlags(reasons) });
 }
 
-/** An analytics-address-only event about the file in front of the person, with the build and `first`. Never throws. */
-function sinkFileEvent(name: UsageEventName, tool: AnalyticsTool, properties: Partial<UsageEvent['properties']>): void {
+/** An event about the file in front of the person, with the build and `first`. Never throws. */
+function reportFileEvent(name: UsageEventName, tool: AnalyticsTool, properties: Partial<UsageEvent['properties']>): void {
   try {
-    if (!readSinkConfig()) return;
     const pair = `${name}|${tool}`;
     const build = parseBuildCommit(navigationEntries());
     const first = !seen.has(pair);
-    const sent = sinkOnly(name, {
-      tool,
-      ...(build ? { build } : {}),
-      ...(first ? { first } : {}),
-      ...properties,
-    });
-    if (sent) seen.add(pair);
+    const parsed = parseUsageEvent({ name, properties: { tool, ...(build ? { build } : {}), ...(first ? { first } : {}), ...properties } });
+    if (handOff(parsed)) seen.add(pair);
   } catch {
     // expected: Analytics must never alter an offline or local document workflow.
   }

@@ -244,7 +244,7 @@ any `failed` on Redact is not this case, and an `EncryptedPDFError` report means
 so that name stays reported (do **not** add it to `IGNORED_ERROR_NAMES`).
 
 What it does not do: count the funnel. Today there are four lifecycle events and `failed` carries no reason
-(`usageEventSchema.ts`; a new event name needs the schema, `scripts/errors-read.mjs`'s hardcoded columns,
+(`usageEventSchema.ts`; a new event name needs the schema,
 `usageEventSchema.test.ts`'s pinned counts of 4 and 44, and the docs that say "four"). A later ticket
 (ENC-10) can add `tool_needed_unlock` (the gate showed) and `tool_returned_unlocked`; for now the funnel is
 readable from `unlock` accepted and `redact` accepted. The scheduled-task prompt

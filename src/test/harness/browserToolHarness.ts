@@ -6,7 +6,7 @@ import { resetUsageEventsForTests } from '#lib/telemetry/productAnalytics.ts';
 import { resetActionTrailForTests } from '#lib/telemetry/actionTrail.ts';
 import { ERROR_REPORT_PATH } from '#lib/telemetry/errorReportSchema.ts';
 import { loadDraft, readRecentFiles, takeHandoff } from '#lib/drafts/draftStore.ts';
-import { reportsFrom, SINK_HOST, SINK_URL } from '../support/sinkEvents.ts';
+import { eventsFrom, reportsFrom, SINK_HOST, SINK_URL } from '../support/sinkEvents.ts';
 import type { BeaconRecord, ToolHarness } from './toolHarness.ts';
 
 export type BrowserToolHarness = Omit<ToolHarness, 'settle' | 'blobForUrl' | 'restore' | 'beaconNamed'> & {
@@ -81,18 +81,17 @@ export async function installBrowserToolHarness() {
   };
   resetUsage();
   setReportingEnabledForTests(true);
-  // Error reports and drops go to the analytics sink only (PDK-147): configure one, so its beacons are recorded.
+  // Events, error reports and drops go to the analytics sink only (PDK-147, PDK-150): configure one, so its beacons are recorded.
   vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
   vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'test');
 
-  const ours = () => records.filter((r) => r.url !== SINK_URL);
-  const payloads = () => ours().map((r) => r.payload).filter((p): p is Record<string, unknown> => typeof p === 'object' && p !== null);
+  const payloads = () => records.map((r) => r.payload);
   const blobs = () => objectUrls.mock.calls.map(([blob]) => blob as Blob);
 
   return {
-    beacons: () => ours(),
-    reports: () => reportsFrom(records.filter((r) => r.url === SINK_URL).map((r) => r.payload)) as unknown as ReturnType<ToolHarness['reports']>,
-    usageEvents: (name) => (payloads().filter((p) => typeof p.name === 'string' && 'properties' in p) as unknown as ReturnType<ToolHarness['usageEvents']>)
+    beacons: () => [...records],
+    reports: () => reportsFrom(payloads()) as unknown as ReturnType<ToolHarness['reports']>,
+    usageEvents: (name) => (eventsFrom(payloads()) as unknown as ReturnType<ToolHarness['usageEvents']>)
       .filter((e) => name === undefined || e.name === name),
     clearBeacons: () => { records.length = 0; },
     resetUsage,

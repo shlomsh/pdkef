@@ -105,7 +105,7 @@ describe('PdfSignTool, a file only pictures can stand in for', () => {
     await drainPromises();
     expect(container.querySelector('[data-workspace]')).not.toBeNull();
     // Held for good: neither a result nor a failure, and nothing sent about it.
-    expect(harness.beacons().map((b) => (b.payload as { name?: string } | undefined)?.name)).not.toContain('sign_form_detection');
+    expect(harness.usageEvents().map((event): string => event.name)).not.toContain('sign_form_detection');
     expect(container.textContent).not.toMatch(/couldn't check|could not check/i);
     // The detector itself never read a page (a spy that observes, not a wording match that could pass vacuously).
     expect(readItems).not.toHaveBeenCalled();

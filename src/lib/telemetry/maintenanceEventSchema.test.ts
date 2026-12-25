@@ -11,7 +11,6 @@ import {
   SW_INSTALL_MISSED_BUCKETS,
   SW_INSTALL_REASONS,
   FORM_DETECTION_ERROR_CODES,
-  maintenanceEventField,
   parseMaintenanceEvent,
 } from './maintenanceEventSchema.ts';
 
@@ -248,9 +247,15 @@ describe('scan_camera_photo', () => {
     expect(parseMaintenanceEvent({ name: 'scan_camera_photo', properties: { ...properties, width: 1 } })).toBeNull();
   });
 
-  it('is counted per bucket and browser', () => {
-    const e = parseMaintenanceEvent({ name: 'scan_camera_photo', properties: { outcome: 'taken', long_edge: '3000_or_more' } })!;
-    expect(maintenanceEventField(e, 'ios-26')).toBe('scan_camera_photo|taken|3000_or_more|ios-26');
+});
+
+describe('values the other cases do not reach', () => {
+  it.each([
+    ['a page tree event naming its tool', { name: 'pdf_page_tree', properties: { outcome: 'failed', shape: 'no_pages_key', roots: 'none', tool: 'compress' } }],
+    ['a sideways scan', { name: 'highlight_scan_check', properties: { outcome: 'sideways' } }],
+    ['a large camera photo', { name: 'scan_camera_photo', properties: { outcome: 'taken', long_edge: '3000_or_more' } }],
+  ])('accepts %s', (_l, event) => {
+    expect(parseMaintenanceEvent(event)).toEqual(event);
   });
 });
 
@@ -262,39 +267,7 @@ describe('highlight_scan_check', () => {
     expect(parseMaintenanceEvent({ name: 'highlight_scan_check', properties: { ...properties, pages: 3 } })).toBeNull();
   });
 
-  it('is counted per verdict and browser', () => {
-    const e = parseMaintenanceEvent({ name: 'highlight_scan_check', properties: { outcome: 'sideways' } })!;
-    expect(maintenanceEventField(e, 'ios-26')).toBe('highlight_scan_check|sideways|ios-26');
-  });
 });
-
-describe('maintenanceEventField', () => {
-  it('page tree', () => {
-    const e = parseMaintenanceEvent(pageTree('repaired', 'no_pages_key', 'one'))!;
-    expect(maintenanceEventField(e, 'chromium-140')).toBe('pdf_page_tree|repaired|no_pages_key|one|chromium-140');
-  });
-  it('page tree, per tool', () => {
-    const e = parseMaintenanceEvent({ name: 'pdf_page_tree', properties: { outcome: 'failed', shape: 'no_pages_key', roots: 'none', tool: 'compress' } })!;
-    expect(maintenanceEventField(e, 'ios-26')).toBe('pdf_page_tree|failed|no_pages_key|none|compress|ios-26');
-  });
-  it('export failure', () => {
-    const e = parseMaintenanceEvent(exportFailure('under_5s', 'processing_failed'))!;
-    expect(maintenanceEventField(e, 'chromium-140')).toBe('sign_export|failure|under_5s|processing_failed|chromium-140');
-  });
-  it('detection success', () => {
-    const e = parseMaintenanceEvent(detectionSuccess('none'))!;
-    expect(maintenanceEventField(e, 'ios-17')).toBe('sign_form_detection|success|none|ios-17');
-  });
-  it('detection success puts the page kind right after the count', () => {
-    const e = parseMaintenanceEvent(detectionWithKind('one_to_five', 'image'))!;
-    expect(maintenanceEventField(e, 'ios-17')).toBe('sign_form_detection|success|one_to_five|image|ios-17');
-  });
-  it('is distinct for every legitimate event', () => {
-    const fields = legit.map((e) => maintenanceEventField(parseMaintenanceEvent(e)!, 'x'));
-    expect(new Set(fields).size).toBe(legit.length);
-  });
-});
-
 
 describe('sw_install (MEM-24)', () => {
   const sw = (properties: Record<string, unknown>) => ({ name: 'sw_install', properties });
@@ -306,12 +279,11 @@ describe('sw_install (MEM-24)', () => {
     ]);
     expect([...SW_INSTALL_MISSED_BUCKETS]).toEqual(['0', '1', '2-5', '6-20', '21+']);
   });
-  it('accepts every reason with every bucket and stores a stable field', () => {
+  it('accepts every reason with every bucket', () => {
     for (const reason of SW_INSTALL_REASONS) {
       for (const missed of SW_INSTALL_MISSED_BUCKETS) {
         const event = sw({ outcome: 'failure', reason, missed });
         expect(parseMaintenanceEvent(event)).toEqual(event);
-        expect(maintenanceEventField(parseMaintenanceEvent(event)!, 'ios-17')).toBe(`sw_install|failure|${reason}|${missed}|ios-17`);
       }
     }
   });

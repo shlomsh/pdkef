@@ -6,11 +6,10 @@
  * text, signatures, IDs, URLs, and exception messages do not fit this schema.
  * The configured transport is optional and best-effort, so editing and export
  * continue unchanged when a browser is offline or a beacon fails. Events travel
- * to our own `/api/report`, never to a third party.
+ * to the analytics address only, never to our own `/api/report` (PDK-150).
  */
 
 import { sendToSink } from './analyticsSink.ts';
-import { sendBeacon } from './errorReport';
 import { isAbortError } from '../output/abort.js';
 import {
   parseMaintenanceEvent,
@@ -187,17 +186,14 @@ export function resetMaintenanceEventsForTests(): void {
 }
 
 /**
- * Sends the event to our own `/api/report` by beacon (Vercel Hobby drops custom
- * events). The event is re-parsed against the shared schema first, so a forged
- * extra property never leaves the browser; at most `MAX_EVENTS_PER_PAGE` per page.
+ * Sends the event to the analytics address by beacon. The event is re-parsed against
+ * the schema first, so a forged extra property never leaves the browser; at most
+ * `MAX_EVENTS_PER_PAGE` per page.
  */
 export const beaconMaintenanceTransport: MaintenanceTransport = (event) => {
   const parsed = parseMaintenanceEvent(event);
   if (!parsed || eventsSent >= MAX_EVENTS_PER_PAGE) return;
-  if (sendBeacon(parsed)) {
-    eventsSent++;
-    sendToSink(parsed);
-  }
+  if (sendToSink(parsed)) eventsSent++;
 };
 
 interface AnalyticsBeforeSendEvent {

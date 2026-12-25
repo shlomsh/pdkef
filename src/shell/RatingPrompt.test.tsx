@@ -3,6 +3,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
+import { eventsFrom, SINK_HOST } from '../test/support/sinkEvents.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
 import RatingPrompt, { resetRatingPromptForTests, useDownloaded } from './RatingPrompt.tsx';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
@@ -50,7 +51,12 @@ describe('RatingPrompt', () => {
   });
 
   describe('counting the ask', () => {
-    const asked = async () => (await rec.bodies()).filter((e) => (e as { name: string }).name === 'rating_asked');
+    beforeEach(() => {
+      vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
+      vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
+    });
+    afterEach(() => { vi.unstubAllEnvs(); });
+    const asked = async () => eventsFrom(await rec.bodies()).filter((event) => event.name === 'rating_asked');
 
     it.each(['compress', 'redact'] as const)('sends one event when the ask opens (%s)', async (tool) => {
       const prompt = () => act(() => render(<RatingPrompt tool={tool} downloaded={true} />, container));
