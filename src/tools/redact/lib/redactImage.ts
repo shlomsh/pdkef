@@ -38,6 +38,6 @@ export async function redactImage(source: { bytes: ArrayBuffer | Uint8Array; typ
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   bitmap.close();
 
-  paintBoxes(ctx, { width: canvas.width, height: canvas.height, scale: 1 }, canvas, elements.filter((el) => !isDeleteElement(el)), onColours);
+  paintBoxes(ctx, { width: canvas.width, height: canvas.height, scale: 1 }, canvas, elements.filter((el) => !isDeleteElement(el)), onColours, trace);
   return canvasToBlob(canvas, source.type, source.type === 'image/jpeg' ? RASTER_JPEG_QUALITY : undefined);
 }

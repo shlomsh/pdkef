@@ -50,8 +50,9 @@ import { withPage } from './withPage.ts';
  * @param {number} w
  * @param {number} h
  * @param {number} radius
+ * @param {import('./exportTrace.ts').ExportTrace} [trace] told how long the blur itself took
  */
-function buildBoxBlur(original, x, y, w, h, radius) {
+function buildBoxBlur(original, x, y, w, h, radius, trace) {
   const margin = Math.ceil(3 * radius);
   const sx = Math.max(0, x - margin);
   const sy = Math.max(0, y - margin);
@@ -67,7 +68,9 @@ function buildBoxBlur(original, x, y, w, h, radius) {
   tctx.drawImage(original, sx, sy, sw, sh, 0, 0, sw, sh);
   // Never the context's own `filter`: Safari ignores it and the words are saved sharp (PDK-203).
   const pixels = tctx.getImageData(0, 0, sw, sh);
+  const started = performance.now();
   blurPixels(pixels, radius);
+  trace?.blurred(performance.now() - started);
   tctx.putImageData(pixels, 0, 0);
 
   return { canvas: temp, sx, sy };
@@ -131,11 +134,12 @@ function traceBox(ctx, { x, y, w, h }, [left, right]) {
  * @param {StrokeInPixels} stroke
  * @param {unknown} strength
  * @param {number} scale
+ * @param {import('./exportTrace.ts').ExportTrace} [trace]
  */
-function buildStrokeBlur(source, stroke, strength, scale) {
+function buildStrokeBlur(source, stroke, strength, scale, trace) {
   const { x, y, w, h } = stroke;
   const radius = blurRadiusPx(strength, stroke.diameter, scale);
-  const { canvas: blurred, sx, sy } = buildBoxBlur(source, x, y, w, h, radius);
+  const { canvas: blurred, sx, sy } = buildBoxBlur(source, x, y, w, h, radius, trace);
   const piece = document.createElement('canvas');
   piece.width = Math.max(1, Math.ceil(w));
   piece.height = Math.max(1, Math.ceil(h));
@@ -164,7 +168,7 @@ async function flattenPage(pdfjsPage, pageElements, onColours, trace) {
   return rasterizePageToJpeg(pdfjsPage, {
     paint: (ctx, viewport, canvas) => {
       trace?.drawing({ canvas_w: canvas.width, canvas_h: canvas.height, scale: viewport.scale });
-      paintBoxes(/** @type {CanvasRenderingContext2D} */ (ctx), viewport, canvas, pageElements, onColours);
+      paintBoxes(/** @type {CanvasRenderingContext2D} */ (ctx), viewport, canvas, pageElements, onColours, trace);
     },
   });
 }
@@ -177,8 +181,9 @@ async function flattenPage(pdfjsPage, pageElements, onColours, trace) {
  * @param {HTMLCanvasElement} canvas
  * @param {readonly PageElement[]} pageElements no `delete` elements: callers filter them out
  * @param {OnColours} [onColours]
+ * @param {import('./exportTrace.ts').ExportTrace} [trace]
  */
-export function paintBoxes(ctx, viewport, canvas, pageElements, onColours) {
+export function paintBoxes(ctx, viewport, canvas, pageElements, onColours, trace) {
   const colours = readColours(/** @type {readonly RedactElement[]} */ (pageElements), (element) => sampleRingColor(canvas, element) ?? '#ffffff');
   if (colours.size > 0) onColours?.(colours);
   // The page may have rendered below RASTER_SCALE (RED-57 canvas cap).
@@ -241,13 +246,13 @@ export function paintBoxes(ctx, viewport, canvas, pageElements, onColours) {
     /** @type {CanvasRenderingContext2D} */ (source.getContext('2d')).drawImage(canvas, 0, 0);
     for (const { instruction, stroke, x, y, w, h } of blurs) {
       if (stroke) {
-        const piece = buildStrokeBlur(source, stroke, instruction.element.strength, scale);
+        const piece = buildStrokeBlur(source, stroke, instruction.element.strength, scale, trace);
         ctx.drawImage(piece, x, y);
         releaseCanvas(piece);
         continue;
       }
       const radius = blurRadiusPx(instruction.element.strength, h, scale);
-      const { canvas: blurred, sx, sy } = buildBoxBlur(source, x, y, w, h, radius);
+      const { canvas: blurred, sx, sy } = buildBoxBlur(source, x, y, w, h, radius, trace);
       ctx.save();
       if (instruction.element.roundEnds) {
         traceBox(ctx, { x, y, w, h }, instruction.element.roundEnds);

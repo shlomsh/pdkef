@@ -11,12 +11,13 @@ describe('drawing that stops', () => {
   const host = document.createElement('div');
   const pdfDocument = {} as PDFDocumentProxy;
   const pageWrapperRefs = { current: [host] as (HTMLElement | null)[] };
+  const sizesRead = { current: 0 };
   let drawing: DrawnPages;
   let heard: unknown[];
   let stop: () => void;
 
   function Probe({ file = pdfDocument, limit = 1024 ** 3 }: { file?: PDFDocumentProxy; limit?: number }) {
-    drawing = useDrawnPages({ pdfDocument: file, numPages: 3, pageSizes: [], pageWrapperRefs, limit });
+    drawing = useDrawnPages({ pdfDocument: file, numPages: 3, pageSizes: [], sizesRead, pageWrapperRefs, limit });
     return null;
   }
   const show = (file?: PDFDocumentProxy, limit?: number) => act(() => render(<Probe file={file} limit={limit} />, host));
@@ -30,6 +31,7 @@ describe('drawing that stops', () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no ResizeObserver.
     vi.stubGlobal('ResizeObserver', Observer);
     heard = [];
+    sizesRead.current = 0;
     stop = onReportedError((error) => heard.push(error));
   });
   afterEach(() => {
@@ -67,12 +69,20 @@ describe('drawing that stops', () => {
       softer_pages: '1',
       before_view_pages: '0',
       in_view_pages: '1',
+      sizes_read_pages: '0',
       // jsdom's observers never answer: no width yet, so the page sizes cannot be costed (a hang in our code, not a slow device).
       width_css: 0,
       sized: false,
       dpr: 1,
       limit_mb: 512,
     });
+  });
+
+  it('says how many page sizes had been read by then, while the hook itself has none yet', () => {
+    show();
+    sizesRead.current = 2; // read after the last render: the hook is handed the sizes only once every page has answered
+    pass(30_500);
+    expect((heard[0] as { facts: Record<string, unknown> }).facts).toMatchObject({ sized: false, sizes_read_pages: '2_10' });
   });
 
   it('waits afresh for another file opened while pages were still being drawn', () => {

@@ -24,12 +24,13 @@ class RedactPagesStalled extends DocumentError {
 const MB = 1024 ** 2;
 
 /**
- * What a stalled drawing looked like, to tell a slow device from a hang in our code: a width of 0 (`sized: false`) means the
- * page was never measured, so the hook could not cost the pages; pages done but some still waiting point at a slow device.
+ * What a stalled drawing looked like, to tell a slow device from a hang in our code. `sized: false` means the pages could not
+ * be costed: with a width of 0 the page was never measured on screen; with a width, not every page size had been read, and
+ * `sizes_read_pages` says how many had. Pages done but some still waiting point at a slow device.
  * Counts of pages carry `_pages` so a report bands them (factBands.ts); nothing here comes from the document's contents.
  */
-function stallFacts({ bytes, numPages, drawn, done, shown, width, sized, softer, limit }: {
-  bytes: number | undefined; numPages: number; drawn: ReadonlySet<number>; done: ReadonlySet<number>; shown: ShownPages; width: number; sized: boolean;
+function stallFacts({ bytes, numPages, drawn, done, shown, width, sized, sizesRead, softer, limit }: {
+  bytes: number | undefined; numPages: number; drawn: ReadonlySet<number>; done: ReadonlySet<number>; shown: ShownPages; width: number; sized: boolean; sizesRead: number;
   softer: ReadonlySet<number>; limit: number;
 }): Facts {
   const finished = [...drawn].filter((page) => done.has(page)).length;
@@ -45,6 +46,7 @@ function stallFacts({ bytes, numPages, drawn, done, shown, width, sized, softer,
     in_view_pages: shown.last - shown.first + 1,
     width_css: width,
     sized,
+    sizes_read_pages: sizesRead,
     dpr: window.devicePixelRatio,
     limit_mb: Math.round(limit / MB),
   };
@@ -54,10 +56,12 @@ function stallFacts({ bytes, numPages, drawn, done, shown, width, sized, softer,
  * PDK-165: decides which pages are drawn, within a fixed amount of memory (pageBudget.ts). It watches which pages are on
  * screen; the viewport is the observer's root, which also holds in full screen, where the workspace scrolls instead.
  */
-export default function useDrawnPages({ pdfDocument, numPages, pageSizes, pageWrapperRefs, limit, bytes }: {
+export default function useDrawnPages({ pdfDocument, numPages, pageSizes, sizesRead, pageWrapperRefs, limit, bytes }: {
   pdfDocument: PDFDocumentProxy | null;
   numPages: number;
   pageSizes: PageSizesPt;
+  /** How many pages have given their size so far, for the stall report. */
+  sizesRead: { current: number };
   pageWrapperRefs: { current: (HTMLElement | null)[] };
   /** The most memory drawn pages may take, in bytes. */
   limit: number;
@@ -126,7 +130,7 @@ export default function useDrawnPages({ pdfDocument, numPages, pageSizes, pageWr
   });
   const drawnRef = useRef(drawn);
   drawnRef.current = drawn;
-  factsRef.current = () => stallFacts({ bytes, numPages, drawn, done: doneRef.current, shown, width, sized: costs !== null, softer, limit });
+  factsRef.current = () => stallFacts({ bytes, numPages, drawn, done: doneRef.current, shown, width, sized: costs !== null, sizesRead: sizesRead.current, softer, limit });
 
   /** Watches for silence: every page that gets done starts the wait again. A re-render does not. */
   const watch = useCallback((again: boolean) => {

@@ -37,7 +37,8 @@ export default function useRedactPages({ state, dispatch }: {
   );
 
   const pageWrapperRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const pageSizesPt = usePageSizesPt(pdfDocument, numPages);
+  const sizesRead = useRef(0);
+  const pageSizesPt = usePageSizesPt(pdfDocument, numPages, sizesRead);
   const pageLimit = usePageLimit({ working: state.document.status === 'loading' || !!pdfDocument, saving: isSaving(state.save), bytes: state.document.file?.size, pages: numPages });
   const { samplePage, handlePagePainted, handlePageReleased } = usePageColours({ elements: state.edits.elements, dispatch, pageWrapperRefs });
   // ENC-02: a protected PDF is not a failed load. It gets one quiet state in place of the editor
@@ -53,7 +54,7 @@ export default function useRedactPages({ state, dispatch }: {
   });
 
   return {
-    workspaceRef, tapOutside, toggleFullscreen, pageWrapperRefs, samplePage, pageSizesPt, pageLimit,
+    workspaceRef, tapOutside, toggleFullscreen, pageWrapperRefs, samplePage, pageSizesPt, sizesRead, pageLimit,
     handlePagePainted, handlePageReleased, needsUnlock, setNeedsUnlock, isFullscreenActive, currentPage,
   };
 }

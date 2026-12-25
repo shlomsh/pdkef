@@ -3,8 +3,8 @@ import { known } from '#lib/telemetry/failed.ts';
 
 type ExportPhase = 'import' | 'parse' | 'delete' | 'pdfjs_open' | 'pages' | 'assemble' | 'save';
 
-/** A step of the build that is timed; `encode` is part of `draw`. */
-export type SaveStage = 'load' | 'open' | 'draw' | 'encode' | 'finish';
+/** A step of the build that is timed; `encode` and `blur` are part of `draw`. */
+export type SaveStage = 'load' | 'open' | 'draw' | 'encode' | 'blur' | 'finish';
 
 /** What one save measured about itself, in raw figures. */
 export type SaveTimings = {
@@ -37,6 +37,8 @@ export type ExportTrace = {
   facts(): Facts & { bytes: number; pages: number | 'unknown' };
   /** One page's picture was encoded, in this many milliseconds (part of the drawing). */
   encoded(ms: number): void;
+  /** One box's pixels were blurred, in this many milliseconds (part of the drawing; the browser handing them over is not in it). */
+  blurred(ms: number): void;
   /** The build returned: the last step ends here. */
   built(): void;
   /** How long each step took, and what was saved; stops watching the tab. */
@@ -76,6 +78,7 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
       canvasMp = Math.max(canvasMp, Math.round((Number(facts.canvas_w ?? 0) * Number(facts.canvas_h ?? 0)) / 1e5) / 10);
     },
     encoded(ms) { add('encode', ms); },
+    blurred(ms) { add('blur', ms); },
     built() { endStep(); building = false; },
     close,
     timings() {

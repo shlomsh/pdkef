@@ -83,7 +83,7 @@ If PostHog did not map a frame, `npm run errors:resolve -- <frames> --build <sha
 ## 5. Slow, but it worked
 
 A Redact save over 4 seconds is reported under its slowest step (`RedactDrawSlow`, `RedactCheckSlow`...). `t_load`, `t_open`, `t_draw`,
-`t_encode` (part of `t_draw`), `t_finish` and `t_check` are time bands, so the report already says **where** the time went.
+`t_encode` and `t_blur` (both part of `t_draw`), `t_finish` and `t_check` are time bands, so the report already says **where** the time went.
 
 ```sql
 SELECT properties.$exception_types[1] AS name, properties.build, properties.device, properties.memory_gb,
