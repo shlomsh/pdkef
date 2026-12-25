@@ -10,6 +10,9 @@ describe('driveMessages', () => {
       expect(driveMessage(failure)).not.toContain('—');
     }
   });
+  it('always says Google Drive in full, as its branding rules ask', () => {
+    for (const failure of ALL) expect(driveMessage(failure)).not.toMatch(/(?<!Google )Drive/);
+  });
   it('treats a denied sign-in and a blocked popup alike', () => {
     expect(driveMessage('blocked')).toBe(driveMessage('denied'));
   });

@@ -36,7 +36,7 @@ describe('DriveSaveMenu', () => {
     const item = document.body.querySelector<HTMLButtonElement>('[role="menuitem"]');
     expect(item?.textContent).toContain(t.save);
     const img = item?.querySelector('img');
-    expect(img?.getAttribute('src')).toBe('/images/brand/google-drive.png');
+    expect(img?.getAttribute('src')).toBe('/images/brand/google-drive-2026.png');
     expect(img?.getAttribute('alt')).toBe('');
     act(() => item?.click());
     expect(save).toHaveBeenCalledTimes(1);
