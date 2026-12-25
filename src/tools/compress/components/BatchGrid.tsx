@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { useFittedColumns } from '../hooks/useFittedColumns.ts';
 import type { BatchRow, BatchSummary } from '../state/imageBatch.ts';
-import { formatBytes, photoTooLargeText } from '../lib/resultView.ts';
+import { formatBytes } from '../lib/resultView.ts';
 import type { CompressMessages } from '../messages';
 import layoutStyles from '#shell/loadedLayout.module.css';
 import styles from './BatchGrid.module.css';
@@ -30,16 +30,9 @@ interface BatchGridProps {
 function rowStatus(t: CompressMessages, row: BatchRow, target: string): string {
   if (row.status === 'waiting') return t.batchRowWaiting;
   if (row.status === 'working') return t.batchRowWorking;
-  if (row.status === 'failed') return t.batchRowFailed;
+  if (row.status === 'failed') return row.tooLarge ? t.batchRowTooLarge : t.batchRowFailed;
   if (row.passthrough) return formatMessage(t.batchRowKept, { target });
   return formatMessage(row.metTarget ? t.batchRowMet : t.batchRowMissed, { target });
-}
-
-/** Why a photo too large for this browser has no result: the single photo's own words, or null. */
-function tooLargeReason(t: CompressMessages, row: BatchRow): string | null {
-  if (!row.tooLarge) return null;
-  const { title, body } = photoTooLargeText(row.tooLarge, t);
-  return `${title} ${body}`;
 }
 
 /** The set's line when some photos failed: the unreadable ones are counted apart from any that only missed.
@@ -57,7 +50,7 @@ function withUnread(t: CompressMessages, summary: BatchSummary, target: string):
 /** The line under a photo: its sizes once it has a result, its original size until then. On a narrow tile
  *  the original size gives way first, so the new one always shows whole. */
 function Caption({ t, row, arrow }: { t: CompressMessages; row: BatchRow; arrow: string }) {
-  if (row.tooLarge) return <span class={styles.reason}>{tooLargeReason(t, row)}</span>;
+  if (row.tooLarge) return <span class={styles.reason}>{t.batchRowTooLarge}</span>;
   if (row.status === 'failed') return <span class={styles.fit}>{t.batchRowFailed}</span>;
   if (row.passthrough) return <span class={styles.fit}>{formatMessage(t.batchTileKept, { size: formatBytes(row.file.size) })}</span>;
   const before = <bdi>{formatBytes(row.file.size)}</bdi>;
@@ -87,7 +80,7 @@ export default function BatchGrid({ t, rows, summary, targetKB, arrow, thumbnail
     : summary.failed > 0 ? withUnread(t, summary, target)
     : formatMessage(summary.met === summary.total ? t.batchAllMet : t.batchSomeMissed, { met: summary.met, total: summary.total, target });
   // A photo too large to redraw is not in the heading's counts, so each is announced by name with its reason.
-  const announcement = [heading, ...rows.filter((row) => row.tooLarge).map((row) => `${row.file.name}: ${tooLargeReason(t, row)}`)].join(' ');
+  const announcement = [heading, ...rows.filter((row) => row.tooLarge).map((row) => `${row.file.name}: ${t.batchRowTooLarge}`)].join(' ');
   return (
     <section class={`${styles.batch} ${layoutStyles.stage}`} data-batch hidden={hidden} aria-busy={!summary.allFinished || undefined}>
       <div class={styles.head}>

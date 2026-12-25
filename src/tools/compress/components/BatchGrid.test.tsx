@@ -60,7 +60,7 @@ describe('BatchGrid', () => {
 
   it('a photo too large to redraw says why under its picture, and is not counted as unreadable', () => {
     const [a, b, c] = [photo('a.jpg'), photo('big.jpg'), photo('c.png')];
-    const reason = 'This photo didn’t compress. At 17000 × 16000 pixels it may be too large for this browser. Try a smaller copy, or another browser.';
+    const reason = 'Too large here. Try a smaller copy.';
     mount(build({ type: 'filesChosen', files: [a, b, c], targetKB: 100 }, done(0, smaller()), { type: 'rowFailed', id: 1, run: 1, tooLarge: { width: 17000, height: 16000 } }, failed(2)));
     expect(captions().slice(1)).toEqual([reason, "Couldn't read this one"]);
     const line = "1 of 3 photos are now 100 KB or less. One couldn't be read.";
@@ -78,8 +78,8 @@ describe('BatchGrid', () => {
     const tooLarge = { width: 17000, height: 16000 };
     mount(build({ type: 'filesChosen', files: [photo('one.jpg'), photo('two.jpg')], targetKB: 100 }, { type: 'rowFailed', id: 0, run: 1, tooLarge }, { type: 'rowFailed', id: 1, run: 1, tooLarge }));
     const spoken = host!.querySelector('[data-batch-live]')!.textContent!;
-    expect(spoken).toContain('one.jpg: This photo didn’t compress.');
-    expect(spoken).toContain('two.jpg: This photo didn’t compress.');
+    expect(spoken).toContain('one.jpg: Too large here. Try a smaller copy.');
+    expect(spoken).toContain('two.jpg: Too large here. Try a smaller copy.');
   });
 
   it('an unchanged photo is named by its name alone, not offered as a comparison', () => {
