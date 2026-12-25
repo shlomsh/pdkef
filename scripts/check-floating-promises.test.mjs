@@ -1,7 +1,10 @@
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { findFloating } from './check-floating-promises.mjs';
+import { findFloating, main } from './check-floating-promises.mjs';
 
 const script = fileURLToPath(new URL('./check-floating-promises.mjs', import.meta.url));
 const n = (src) => findFloating(src).length;
@@ -38,5 +41,17 @@ describe('CLI', () => {
   it('passes on the real tree', () => {
     expect(r.stdout + r.stderr).toMatch(/floating-promises: PASS/);
     expect(r.status).toBe(0);
+  });
+
+  it('main returns 1 and names the line of a floating promise', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'floating-'));
+    try {
+      writeFileSync(join(dir, 'bad.ts'), 'a();\ndoThing().then(f);\n');
+      const out = [];
+      expect(main([], { dir, err: (l) => out.push(String(l)) })).toBe(1);
+      expect(out.join('\n')).toMatch(/bad\.ts:2\n/);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
   });
 });

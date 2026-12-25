@@ -149,11 +149,12 @@ describe.runIf(process.platform === 'linux')('ci-bounded-apt.sh behaviour (GNU t
   // timeout signalled only its direct child, a killed attempt would leave apt holding
   // the dpkg lock and the retry would fail on it. Ubuntu 26.04 ships uutils coreutils,
   // so this proves the process-group kill on the image CI actually uses.
+  // The grandchild lets go of our pipes, or `run` would only return once it had ended by itself.
   it('kills a command that outlives the first bound, grandchildren too, and retries', () => {
     const f = counter();
     const pid = counter();
     // oxlint-disable-next-line landmines/no-cold-start-in-test -- the bash wrapper's timeout and retries are what this runs
-    const r = run(['1', '5', 'bash', '-c', `printf x >> ${f}; [ "$(wc -c < ${f})" -ge 2 ] && exit 0; sleep 10 & echo $! > ${pid}; wait`]);
+    const r = run(['1', '5', 'bash', '-c', `printf x >> ${f}; [ "$(wc -c < ${f})" -ge 2 ] && exit 0; sleep 10 >/dev/null 2>&1 & echo $! > ${pid}; wait`]);
     expect(r.stdout).toContain('attempt 1 of 2 failed (exit 124, bound 1s)');
     expect(r.status).toBe(0);
     expect(count(f)).toBe(2);
