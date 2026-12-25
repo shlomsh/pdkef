@@ -72,6 +72,18 @@ export interface SavedFile {
    * text search can't see what they show. Sorted, zero-based. */
   picturePages: number[];
   attachmentCount: number;
+  /** PDK-251: the parts no page shows could not be read, so `places` says nothing about them. */
+  unusedPartsUnread?: true;
+}
+
+/** PDK-251: what the check could not read. The rest of it stands, but it is no clean check. */
+export interface UnreadParts {
+  /** The saved file's shape (`savedStructure.ts`). */
+  structure: boolean;
+  /** The parts of the saved file no page shows. */
+  unusedParts: boolean;
+  /** Pages, zero-based, where the words under the boxes could not be read, so nothing looked for them elsewhere. */
+  coveredWords: number[];
 }
 
 /** PDK-176: what the saved file is made of (`savedStructure.ts`). Both empty on a file Redact wrote right. */

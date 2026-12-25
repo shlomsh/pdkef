@@ -410,6 +410,7 @@ describe('Redact\'s check of the saved copy (PDK-181)', () => {
   const all = { why_word: true, why_box: true, why_structure: true, why_detail: true };
   it.each([
     ['clean', check({ result: 'clean' })],
+    ['partial (PDK-251)', check({ result: 'partial' })],
     ['unchecked', check({ result: 'unchecked' })],
     ['held for one reason', check({ result: 'held', why_word: true })],
     ['a time band (PDK-226)', check({ result: 'clean', ms: 'gt4s' })],

@@ -52,8 +52,8 @@ export interface HeroDemoMessages {
   // --- Sign story (field trip permission slip) ---------------------------
   signChatHead: string;
   signChatMessage: string;
-  /** Reused for the chat file bubble, the form panel head, and the share
-   * sheet's file row - all three name the same file. */
+  /** Reused for the chat file bubble and the form panel head, which name
+   * the same file. */
   signFileName: string;
   signFileSize: string;
   /** The chat bubble's "Sent" status once the signed file goes out. */
@@ -79,12 +79,6 @@ export interface HeroDemoMessages {
   signToolChipMark: string;
   signToolChipWhiteout: string;
   signToolChipSign: string;
-  signToolChipShare: string;
-  /** The share sheet's file row, once signed. */
-  signFileSizeSigned: string;
-  signShareMessages: string;
-  signShareMail: string;
-  signShareMore: string;
 
   // --- Blur story (utility bill) ------------------------------------------
   blurMailHead: string;
@@ -147,7 +141,7 @@ export interface HeroDemoMessages {
 export const englishHeroDemoMessages: HeroDemoMessages = {
   ariaLabel: 'How PDkef works, shown as two short stories',
   signSrOnly:
-    "A field trip permission slip arrives as a file in a chat message. Tapping it opens the form right there in the chat. The form's printed heading, its sentence naming the trip's destination, date and times, and the checkbox labels are all there from the start, with blank spaces left for the student's name, the parent's name, an emergency contact number, and any allergies or medical notes. As the page scrolls, those four blanks fill in, both permission checkboxes get checked, and a signature draws itself on the line. A share sheet then slides up carrying the signed file, and back in the chat, the signed form goes out and reads as sent.",
+    "A field trip permission slip arrives as a file in a chat message. Tapping it opens the form right there in the chat. The form's printed heading, its sentence naming the trip's destination, date and times, and the checkbox labels are all there from the start, with blank spaces left for the student's name, the parent's name, an emergency contact number, and any allergies or medical notes. As the page scrolls, those four blanks fill in, both permission checkboxes get checked, and a signature draws itself on the line. Back in the chat, the signed form goes out and reads as sent.",
   blurSrOnly:
     "An email asks for a copy of a utility bill. Opening it shows several lines of billing details. As the page scrolls, the customer ID blurs until it can't be read, the account number is blacked out, one line is erased to blank paper, and an unrelated row is deleted, leaving blank space. The cleaned-up document is then attached to a reply and sent.",
   signCaption: { before: 'Fill, ', marker: 'sign', after: ',', line2: 'send it back.' },
@@ -180,11 +174,6 @@ export const englishHeroDemoMessages: HeroDemoMessages = {
   signToolChipMark: 'Mark',
   signToolChipWhiteout: 'Whiteout',
   signToolChipSign: 'Sign',
-  signToolChipShare: 'Share',
-  signFileSizeSigned: 'Signed - 248 KB',
-  signShareMessages: 'Messages',
-  signShareMail: 'Mail',
-  signShareMore: 'More',
 
   blurMailHead: 'Inbox',
   blurEmailFromUnread: 'Front Desk',
@@ -234,9 +223,7 @@ export const englishHeroDemoMessages: HeroDemoMessages = {
   blurSentLabel: 'Sent',
 };
 
-// LOC-16: an AI draft, not yet reviewed by a native speaker - the same
-// caveat hebrewSignMessages (src/editor/registry/signMessages.ts) and hebrewFileDropzoneMessages
-// carry. Pending Shlomi's read-through. Story one is an Israeli school
+// LOC-16; reviewed by Claude 2026-12-25 (PDK-30), at Shlomi's request. Story one is an Israeli school
 // setting (a parents' class group, a field-trip permission slip, an
 // Israeli-style class name and date); story two keeps the same Front
 // Desk / utility-bill shape with Israeli names, address and billing terms.
@@ -248,7 +235,7 @@ export const englishHeroDemoMessages: HeroDemoMessages = {
 export const hebrewHeroDemoMessages: HeroDemoMessages = {
   ariaLabel: 'איך PDkef עובד, בשני סיפורים קצרים',
   signSrOnly:
-    'טופס אישור הורים לטיול שכבתי מגיע כקובץ בהודעת צ׳אט. הקשה עליו פותחת את הטופס בתוך הצ׳אט עצמו. הכותרת המודפסת של הטופס, המשפט שמפרט את יעד הטיול, התאריך והשעות, ותוויות תיבות הסימון, מופיעים מההתחלה, עם מקומות ריקים לשם התלמידה, שם ההורה, מספר טלפון לשעת חירום והערות על אלרגיות או מידע רפואי. תוך כדי גלילה, ארבעת השדות הריקים מתמלאים, שתי תיבות האישור מסומנות, וחתימה מצטיירת על הקו. אז עולה חלונית שיתוף שנושאת את הקובץ החתום, ובחזרה בצ׳אט, הטופס החתום נשלח ומסומן כנשלח.',
+    'טופס אישור הורים לטיול שכבתי מגיע כקובץ בהודעת צ׳אט. הקשה עליו פותחת את הטופס בתוך הצ׳אט עצמו. הכותרת המודפסת של הטופס, המשפט שמפרט את יעד הטיול, התאריך והשעות, ותוויות תיבות הסימון, מופיעים מההתחלה, עם מקומות ריקים לשם התלמידה, שם ההורה, מספר טלפון לשעת חירום והערות על אלרגיות או מידע רפואי. תוך כדי גלילה, ארבעת השדות הריקים מתמלאים, שתי תיבות האישור מסומנות, וחתימה מצטיירת על הקו. בחזרה בצ׳אט, הטופס החתום נשלח ומסומן כנשלח.',
   blurSrOnly:
     'הודעת דוא"ל מבקשת עותק של חשבון חשמל. פתיחתה מציגה כמה שורות של פרטי חיוב. תוך כדי גלילה, מספר הלקוח מיטשטש עד שאי אפשר לקרוא אותו, מספר החשבון מושחר, שורה אחת נמחקת לנייר ריק, ושורה לא קשורה נמחקת ומשאירה רווח ריק. המסמך הנקי מצורף אז לתשובה ונשלח.',
   signCaption: { before: 'מילוי, ', marker: 'חתימה', after: ',', line2: 'ושליחה בחזרה.' },
@@ -281,11 +268,6 @@ export const hebrewHeroDemoMessages: HeroDemoMessages = {
   signToolChipMark: 'סימון',
   signToolChipWhiteout: 'טיפקס',
   signToolChipSign: 'חתימה',
-  signToolChipShare: 'שיתוף',
-  signFileSizeSigned: 'חתום - 248 ק״ב',
-  signShareMessages: 'הודעות',
-  signShareMail: 'דואר',
-  signShareMore: 'עוד',
 
   blurMailHead: 'דואר נכנס',
   blurEmailFromUnread: 'קבלה',
@@ -344,7 +326,7 @@ export const hebrewHeroDemoMessages: HeroDemoMessages = {
 export const indonesianHeroDemoMessages: HeroDemoMessages = {
   ariaLabel: 'Cara kerja PDkef, dalam dua cerita singkat',
   signSrOnly:
-    'Surat izin karyawisata sekolah masuk sebagai file di pesan obrolan. Mengetuknya membuka formulir langsung di dalam obrolan. Judul cetak formulir, kalimat yang menyebut tujuan, tanggal, dan jam karyawisata, serta label kotak centang sudah ada sejak awal, dengan ruang kosong untuk nama siswa, nama orang tua, nomor kontak darurat, dan catatan alergi atau kesehatan. Saat halaman digulir, keempat isian kosong itu terisi, kedua kotak izin tercentang, dan tanda tangan tergambar di garisnya. Lembar bagikan lalu muncul membawa file yang sudah ditandatangani, dan kembali di obrolan, formulir yang sudah ditandatangani terkirim dan tampil sebagai terkirim.',
+    'Surat izin karyawisata sekolah masuk sebagai file di pesan obrolan. Mengetuknya membuka formulir langsung di dalam obrolan. Judul cetak formulir, kalimat yang menyebut tujuan, tanggal, dan jam karyawisata, serta label kotak centang sudah ada sejak awal, dengan ruang kosong untuk nama siswa, nama orang tua, nomor kontak darurat, dan catatan alergi atau kesehatan. Saat halaman digulir, keempat isian kosong itu terisi, kedua kotak izin tercentang, dan tanda tangan tergambar di garisnya. Kembali di obrolan, formulir yang sudah ditandatangani terkirim dan tampil sebagai terkirim.',
   blurSrOnly:
     'Sebuah email meminta salinan tagihan listrik. Saat dibuka, tampak beberapa baris rincian tagihan. Saat halaman digulir, ID pelanggan diburamkan hingga tidak terbaca, nomor akun dihitamkan, satu baris dihapus menjadi kertas kosong, dan satu baris yang tidak terkait dibuang, menyisakan ruang kosong. Dokumen yang sudah dibersihkan lalu dilampirkan ke balasan dan dikirim.',
   signCaption: { before: 'Isi, ', marker: 'tanda tangani', after: ',', line2: 'kirim kembali.' },
@@ -377,11 +359,6 @@ export const indonesianHeroDemoMessages: HeroDemoMessages = {
   signToolChipMark: 'Centang',
   signToolChipWhiteout: 'Tipe-X',
   signToolChipSign: 'Tanda tangan',
-  signToolChipShare: 'Bagikan',
-  signFileSizeSigned: 'Bertanda tangan - 248 KB',
-  signShareMessages: 'Pesan',
-  signShareMail: 'Email',
-  signShareMore: 'Lainnya',
 
   blurMailHead: 'Kotak Masuk',
   blurEmailFromUnread: 'Resepsionis',

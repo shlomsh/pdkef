@@ -21,7 +21,7 @@ import { createExportProgress, type ExportProgress } from '../lib/exportProgress
 import { createCheckGate, type CheckGate, type ExportResult, type HeldDecision } from '../lib/checkGate.ts';
 import { cameOutWrong } from '../lib/checkHold.ts';
 import { cleanedKind } from '../lib/cleanDetails.ts';
-import { finishCleanedText } from '../lib/finishState.ts';
+import { finishCleanedText, finishUnreadText } from '../lib/finishState.ts';
 import type { SavedPlace } from '../lib/check/types.ts';
 import { copyOf, type HeldAction, type SavedExport, type SaveStep } from '../lib/saveStep.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
@@ -115,6 +115,10 @@ async function checkBeforeLeaving({ made, checkable, trace, gate, progress, isCu
     if (checkable) reportCheckResult('redact', verdict, { tookMs });
     return made;
   }
+  if ('unread' in verdict) {
+    reportCheckResult('redact', 'partial', { tookMs });
+    return { ...made, unread: verdict.unread };
+  }
   if (verdict.clean && remake) return remake(verdict.clean);
   reportCheckResult('redact', 'held', { reasons: verdict.found, tookMs });
   // A copy made without its details that still shows a word outside its pages claims no removal.
@@ -164,13 +168,13 @@ function deliverExport(exportAction: 'download' | 'share' | 'handoff', saved: Sa
     dispatch({ type: 'EXPORT_DELIVERED', announcement: t.readyHandoff });
     return;
   }
+  const said = (...lines: (string | null)[]) => [...lines, finishUnreadText({ phase: 'saved', unread: saved.unread }, t)].filter(Boolean).join(' ');
   if (exportAction === 'share' && prepare(saved.blob, saved.name)) {
-    dispatch({ type: 'EXPORT_DELIVERED', announcement: words.readyShare });
+    dispatch({ type: 'EXPORT_DELIVERED', announcement: said(words.readyShare) });
   } else {
     recordAction('download');
     download(saved.blob, saved.name);
-    const cleaned = finishCleanedText({ phase: 'saved', cleaned: saved.cleaned }, t);
-    dispatch({ type: 'EXPORT_DELIVERED', announcement: cleaned ? `${t.savedStarted} ${cleaned}` : t.savedStarted });
+    dispatch({ type: 'EXPORT_DELIVERED', announcement: said(t.savedStarted, finishCleanedText({ phase: 'saved', cleaned: saved.cleaned }, t)) });
   }
   reportToolLifecycleEvent('tool_result_ready', 'redact');
 }

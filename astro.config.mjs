@@ -194,7 +194,9 @@ const clientCodeSplitting = {
     // and check-lazy-modules.js keys on the name.
     // pdf.js is deliberately not a group: naming it once folded Vite's `__vitePreload` helper into it, and
     // since the island bootstrap imports that statically, all 421 KiB became eager on every page.
-    { name: 'pdf-lib', test: /node_modules[\\/]@cantoo[\\/]pdf-lib[\\/]/, priority: 11 },
+    // PDK-258: the page copier rides with it. Every save of Split, Merge, Edit Pages and Redact runs it right after pdf-lib
+    // loads; as late code of several tools it would join tools-common and make pdf-lib eager, and a file of its own is one more request.
+    { name: 'pdf-lib', test: /node_modules[\\/]@cantoo[\\/]pdf-lib[\\/]|[\\/]src[\\/]editor[\\/]adapters[\\/]pdf[\\/](?:keptPages|hiddenPages|formFields|resourceNames|contentStream)\.(?:ts|js)$/, priority: 11 },
     // MEM-46: a same-named second group makes a second chunk, so `site` and `tools-common` are single untagged groups
     // that test `$initial` themselves (isReachedStatically) and also take the late modules folded into them.
     foldedBundle('site', 10, (id) => /[\\/]src[\\/]site-lib[\\/]swInstallReport\.ts$/.test(id)),

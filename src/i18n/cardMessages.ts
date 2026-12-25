@@ -193,7 +193,7 @@ const hebrewGuideCards: Record<string, CardCopy> = {
   },
   'how-to-open-a-pdf-from-google-drive': {
     title: 'פתיחת PDF מ-Google Drive',
-    description: 'פתיחה באמצעות ב-Drive, או בוחר הקבצים של המכשיר. הקובץ עובר למכשיר שלכם ולשום מקום אחר.',
+    description: '"פתיחה באמצעות" ב-Drive, או בוחר הקבצים של המכשיר. הקובץ עובר למכשיר שלכם ולשום מקום אחר.',
   },
   'sign-pdf-in-your-language': {
     title: 'חתימה בשפה שלכם',

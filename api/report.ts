@@ -1,16 +1,17 @@
 // Vercel Function: stores anonymous star ratings in Upstash Redis, and nothing else. A permanent count
 // per tool and star under rating:<tool> (SEO-46), a record of each with the country and region Vercel
-// reports and an optional comment (SEO-48), changes of a vote (PDK-143), all under one daily cap. Any
-// other body, including usage and maintenance events or error reports from a tab on an older build, is
-// ignored without a store call. The second request-time component after middleware.ts; Astro itself
+// reports and an optional comment (SEO-48), changes of a vote (PDK-143), all under one daily cap and a
+// smaller one per sender (PDK-197). Any other body, including usage and maintenance events or error reports
+// from a tab on an older build, is ignored without a store call. The second request-time component after middleware.ts; Astro itself
 // stays output 'static' with no adapter, so this is a plain function under api/. It never sees a PDF byte.
 //
 // Shape: Vercel's documented Web-standard form for non-Next projects, one
 // exported function per HTTP method (`export function POST(request: Request)`).
 //
 // Always 204, whatever happens, so the endpoint can never block or break a
-// tool. No IP (only the country and region Vercel names), no user agent, no time finer than the day.
-// Nothing from the request is logged.
+// tool. No IP is stored (only the country and region Vercel names), no user agent, no time finer than the
+// day. The per-sender count reads the IP and keeps it in memory only. Nothing from
+// the request is logged.
 import {
   REPORT_BYTE_LIMIT,
   parseRatingChangeEvent,
@@ -32,6 +33,7 @@ import {
   withDayExpiry,
   type Command,
 } from '../src/site-lib/ratingStore.js';
+import { createSenderLimit, senderOf } from '../src/site-lib/senderLimit.js';
 
 // No @types/node in this repo; the function runtime provides process.env.
 declare const process: { env: Record<string, string | undefined> };
@@ -54,6 +56,7 @@ async function pipeline(
 // The day the cap was last reached, per warm instance: past it, a flood of
 // forged votes costs no store calls at all.
 let cappedDay = '';
+const senderMayFile = createSenderLimit();
 
 /** The body as one of the three rating shapes, or null for anything else (oversize and bad JSON included). */
 async function readRating(request: Request) {
@@ -78,6 +81,8 @@ export async function POST(request: Request): Promise<Response> {
 
     const day = dayKey(new Date());
     if (day === cappedDay) return NO_CONTENT();
+    // Before the day's total, so what a noisy sender sends past its limit takes nothing from everyone else's.
+    if (!senderMayFile(senderOf(request.headers), day)) return NO_CONTENT();
     const [total] = await pipeline(store, ratingCapCommands(day));
     if (typeof total?.result !== 'number') return NO_CONTENT();
     if (total.result > RATING_DAILY_CAP) {

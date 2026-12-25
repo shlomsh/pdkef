@@ -123,7 +123,7 @@ describe('hero demo messages', () => {
     for (const key of Object.keys(flatEnglish)) {
       if (universal.has(key) || NESTED_UNIVERSAL_KEYS.has(key)) continue;
       // Loanwords written the same in both languages (the file size unit, "Blur", "Email").
-      if (['signFileSize', 'blurToolChipBlur', 'signShareMail', 'blurBillUsageValue', 'signDateValue', 'signFieldStudentValue', 'blurAvatarTeam'].includes(key)) continue;
+      if (['signFileSize', 'blurToolChipBlur', 'blurBillUsageValue', 'signDateValue', 'signFieldStudentValue', 'blurAvatarTeam'].includes(key)) continue;
       if (flatEnglish[key] === '') continue; // an empty join (blurCaption.after) has nothing to translate
       expect(flatIndonesian[key], key).not.toBe(flatEnglish[key]);
     }
