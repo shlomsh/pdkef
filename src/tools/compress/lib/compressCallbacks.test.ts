@@ -70,6 +70,7 @@ function setup(fileName = 'photo.png', { gateOpen = true, online = true, chunkFa
     optionsRef: { current: { level: 'medium', targetKB: 5, flatten: false } },
     setAnnouncement: setAnnouncement as never,
     offlineNotReady: 'offline line',
+    outOfMemory: 'no memory for {size}',
     onOffline,
     isOnline: () => online,
     chunkFailureTarget,
@@ -140,6 +141,14 @@ describe('createCompressCallbacks', () => {
     const raw = new Error('boom');
     callbacks.fail(raw);
     expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.objectContaining({ name: 'CompressPhotoFailed', cause: raw }), 'compress');
+  });
+
+  it('fail names a shortage of memory with the file size, and reports it by name (PDK-163)', () => {
+    const { callbacks, setAnnouncement } = setup();
+    vi.mocked(reportError).mockClear();
+    callbacks.fail(new RangeError('Array buffer allocation failed'));
+    expect(setAnnouncement).toHaveBeenCalledExactlyOnceWith('no memory for 100 B');
+    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.objectContaining({ name: 'CompressPhotoOutOfMemory' }), 'compress');
   });
 
   // MEM-44: the PDF engine chunk failing to load with no connection is not a bad file.

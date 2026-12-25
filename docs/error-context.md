@@ -2,7 +2,7 @@
 
 A guideline set by the owner on 2026-12-20, after a draft save ran out of memory (PDK-161) and the report
 could not say how big the file was. Start with the questions, every time an error is looked at. "The rule"
-is for writing a failure path. "Guiding the person" is still being discussed: nothing in it is built.
+is for writing a failure path. "Guiding the person" says what is built and what waits for data.
 
 ## The questions to ask about every error (owner, 2026-12-20)
 
@@ -89,7 +89,15 @@ the stack of the code that reported it (`stack_from: reporter`).
 
 Reading one, and what to do when it falls short: [error-triage.md](./error-triage.md).
 
-## Guiding the person (under discussion)
+## Guiding the person
+
+Built (PDK-163, 2026-12-25, the owner's choice: a quick honest message first, bigger changes only if reports show a real
+problem). When the browser says memory ran out (`isOutOfMemory`, `src/lib/telemetry/outOfMemory.ts`), Sign, Redact, Highlight
+and Compress say so on a failed open or save, with the file's size as the reason and what to do next. "Draft not saved" says to
+download before closing the tab, in every tool. Each of these is reported by name (`*OutOfMemory`, `*StorageFull`). A tab the
+browser kills runs no code, so it shows nothing; Redact alone reports it, when the same tab loads again (`RedactTabKilled*`).
+
+Waiting for data:
 
 Out of memory on a large file: urge them to compress it before they go on. On a small file (tens of
 kilobytes) compression cannot help, so the advice has to differ.

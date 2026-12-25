@@ -64,6 +64,8 @@ export interface ShellMessages {
   offlineNotReady: string;
   /** PDK-177: the part that reads PDFs did not load, after the one automatic reload. The file is fine. */
   readerNotLoaded: string;
+  /** PDK-163: opening, saving or compressing a file ran out of memory. Filled by `outOfMemoryLine`. */
+  outOfMemory: string;
   /** aria-label of the editable output name on Sign and Redact, which set none of their own. */
   fileNameEditableLabel: string;
   dropHereMany: string;
@@ -82,6 +84,8 @@ export interface ShellMessages {
   draftSaved: string;
   draftSaving: string;
   draftNotSaved: string;
+  /** PDK-163: what to do about it, from the info icon beside it (Scan's own line shows it whole). */
+  draftNotSavedInfo: string;
   draftConflict: string;
   /** PDK-195: the file's saved work is from a newer version, so this one saves nothing over it. Short: the file line never wraps. */
   draftNewer: string;
@@ -223,6 +227,7 @@ export interface ShellMessages {
 export const englishShellMessages: ShellMessages = {
   offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
   readerNotLoaded: "PDkef couldn't load the part that reads PDFs. Your file is fine and stays on your device. Check your connection, then reload to try again.",
+  outOfMemory: 'This device ran out of memory. Your file is {size}, and working on it takes several times that. Close other tabs and apps, then try again. If that is not enough, use a device with more memory, or work on a smaller part of the file.',
   fileNameEditableLabel: 'File name, editable',
   dropHereMany: 'Drop PDFs here',
   dropHereOne: 'Drop PDF here',
@@ -239,6 +244,7 @@ export const englishShellMessages: ShellMessages = {
   draftSaved: 'Draft saved',
   draftSaving: 'Saving draft…',
   draftNotSaved: 'Draft not saved',
+  draftNotSavedInfo: "Your latest changes aren't saved on this device. The file may be too large, or the device may be short on memory or space. Download your work before you close this tab.",
   draftNewer: 'Changes are not saved',
   draftNewerInfo: 'Earlier work on this file was saved by a newer version of PDkef. It is kept, and changes here are not saved.',
   draftConflict: 'Newer draft in another tab - saving here will replace it',
@@ -350,6 +356,7 @@ export const englishShellMessages: ShellMessages = {
 export const hebrewShellMessages: ShellMessages = {
   offlineNotReady: 'אין חיבור לאינטרנט, והכלי עוד לא סיים להתכונן לעבודה בלי רשת. התחברו פעם נוספת ופתחו את הקובץ שוב.',
   readerNotLoaded: 'PDkef לא הצליח לטעון את החלק שקורא קובצי PDF. הקובץ שלכם תקין ונשאר במכשיר שלכם. בדקו את החיבור לאינטרנט, ואז רעננו ונסו שוב.',
+  outOfMemory: 'נגמר הזיכרון במכשיר הזה. גודל הקובץ שלכם הוא \u2066{size}\u2069, והעבודה עליו דורשת פי כמה מזה. סגרו כרטיסיות ואפליקציות אחרות ונסו שוב. אם זה לא מספיק, השתמשו במכשיר עם יותר זיכרון, או עבדו על חלק קטן יותר של הקובץ.',
   fileNameEditableLabel: 'שם הקובץ, ניתן לעריכה',
   dropHereMany: 'גררו לכאן קבצי PDF',
   dropHereOne: 'גררו לכאן קובץ PDF',
@@ -366,6 +373,7 @@ export const hebrewShellMessages: ShellMessages = {
   draftSaved: 'הטיוטה נשמרה',
   draftSaving: 'שומרים טיוטה…',
   draftNotSaved: 'הטיוטה לא נשמרה',
+  draftNotSavedInfo: 'השינויים האחרונים שלכם לא נשמרו במכשיר הזה. ייתכן שהקובץ גדול מדי, או שחסר במכשיר זיכרון או מקום פנוי. הורידו את העבודה שלכם לפני שתסגרו את הכרטיסייה.',
   draftNewer: 'השינויים לא נשמרים',
   draftNewerInfo: 'העבודה הקודמת על הקובץ נשמרה בגרסה חדשה יותר של PDkef. היא נשארת שמורה, והשינויים כאן לא נשמרים.',
   draftConflict: 'יש טיוטה חדשה יותר בלשונית אחרת. שמירה כאן תחליף אותה',
@@ -476,6 +484,7 @@ export const hebrewShellMessages: ShellMessages = {
 const indonesianShellMessages: ShellMessages = {
   offlineNotReady: 'Anda sedang offline, dan alat ini belum selesai bersiap untuk bekerja tanpa internet. Sambungkan sekali lagi, lalu buka filenya lagi.',
   readerNotLoaded: 'PDkef tidak dapat memuat bagian yang membaca PDF. File Anda baik-baik saja dan tetap di perangkat Anda. Periksa koneksi Anda, lalu muat ulang untuk mencoba lagi.',
+  outOfMemory: 'Perangkat ini kehabisan memori. Ukuran file Anda {size}, dan mengerjakannya butuh memori beberapa kali lipat dari itu. Tutup tab dan aplikasi lain, lalu coba lagi. Jika belum cukup, gunakan perangkat dengan memori lebih besar, atau kerjakan bagian file yang lebih kecil.',
   fileNameEditableLabel: 'Nama file, bisa diedit',
   dropHereMany: 'Letakkan PDF di sini',
   dropHereOne: 'Letakkan PDF di sini',
@@ -492,6 +501,7 @@ const indonesianShellMessages: ShellMessages = {
   draftSaved: 'Draf tersimpan',
   draftSaving: 'Menyimpan draf…',
   draftNotSaved: 'Draf tidak tersimpan',
+  draftNotSavedInfo: 'Perubahan terakhir Anda belum tersimpan di perangkat ini. File mungkin terlalu besar, atau perangkat kekurangan memori atau ruang. Unduh hasil kerja Anda sebelum menutup tab ini.',
   draftNewer: 'Perubahan tidak disimpan',
   draftNewerInfo: 'Pekerjaan sebelumnya pada file ini disimpan oleh versi PDkef yang lebih baru. Pekerjaan itu tetap tersimpan, dan perubahan di sini tidak disimpan.',
   draftConflict: 'Ada draf yang lebih baru di tab lain - menyimpan di sini akan menggantinya',

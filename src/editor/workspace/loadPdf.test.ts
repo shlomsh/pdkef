@@ -53,6 +53,19 @@ function options(overrides: Record<string, unknown> = {}) {
 
 const stepCodes = (diary: string) => diary.split(' ').filter(Boolean).map((token) => token.slice(0, -2));
 
+describe('an open that runs out of memory (PDK-163)', () => {
+  it('says so with the file size, does not blame the file, and is reported by name', async () => {
+    vi.spyOn(console, 'error');
+    vi.mocked(reportError).mockClear();
+    const setLoadFailure = vi.fn();
+    const config = options({ setLoadFailure, onDocument: async () => { throw new RangeError('Array buffer allocation failed'); } });
+    await loadPdf(config);
+    expect(config.setAnnouncement).toHaveBeenLastCalledWith(expect.stringContaining('ran out of memory. Your file is 8 B'));
+    expect(setLoadFailure).toHaveBeenLastCalledWith('out-of-memory');
+    expect(vi.mocked(reportError).mock.calls[0]![1].name).toMatch(/OpenOutOfMemory$/);
+  });
+});
+
 describe('loadPdf writes its steps to the diary (PDK-146)', () => {
   const only = (codes: string[], keep: string[]) => codes.filter((c) => keep.includes(c));
 

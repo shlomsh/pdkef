@@ -95,6 +95,15 @@ describe('runSignExport', () => {
     expect(error).toMatchObject({ name: 'SignExportFailed', facts: { bytes: 'under_1mb', pages: '11_50', marks: 0, stage: 'open', progress_pct: 0 } });
   });
 
+  // PDK-163: the person hears the reason, and the report counts it by name.
+  it('a save that runs out of memory says so with the file size, and is reported by name', async () => {
+    const { deps, lifecycleDispatch } = await setup();
+    vi.mocked(reportError).mockClear();
+    await runSignExport({ ...deps, exportBytes: async () => { throw new RangeError('Array buffer allocation failed'); } }, vi.fn());
+    expect(vi.mocked(reportError).mock.calls[0]![1]).toMatchObject({ name: 'SignExportOutOfMemory' });
+    expect(lifecycleDispatch).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'EXPORT_FAILED', detail: expect.stringMatching(/ran out of memory\. Your file is \d/) }));
+  });
+
   it('commits nothing once the run has been superseded', async () => {
     const { deps, exportRun, tickets } = await setup();
     const onSigned = vi.fn();

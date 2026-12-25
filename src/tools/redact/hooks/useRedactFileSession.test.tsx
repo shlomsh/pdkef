@@ -31,7 +31,7 @@ describe('useRedactFileSession file size report (PDK-165)', () => {
     function Probe() {
       session = useRedactFileSession({
         state: initialRedactStateFromPreferences(), dispatch: vi.fn(), setAnnouncement: vi.fn(), setNeedsUnlock: vi.fn(),
-        resetForNewFile: vi.fn(), shellLines: { offlineNotReady: '', readerNotLoaded: '' },
+        resetForNewFile: vi.fn(), shellLines: { offlineNotReady: '', readerNotLoaded: '', outOfMemory: 'no memory for {size}' },
       });
       return null;
     }

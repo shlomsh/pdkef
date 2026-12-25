@@ -71,7 +71,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
   const { workspaceRef, needsUnlock, setNeedsUnlock, isFullscreenActive, currentPage } = pages;
 
   const exp = useRedactExport({
-    state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current
+    state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current, outOfMemory: shell.outOfMemory,
   });
 
   const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, slowOpen, reloadToRetry } = useRedactFileSession({

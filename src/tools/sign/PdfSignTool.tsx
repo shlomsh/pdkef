@@ -61,7 +61,7 @@ export default withIslandBoundary(function PdfSignTool({ shellMessages, messages
   );
 }, 'PdfSignTool');
 
-/** The shared file session's announcements, in Sign's words; the reader line is the shell's (PDK-177). */
+/** The shared file session's announcements, in Sign's words; the reader and memory lines are the shell's (PDK-177, PDK-163). */
 function sessionMessages(t: SignMessages, shell?: Partial<ShellMessages>): EditorSessionMessages {
   return {
     invalidPdf: t.invalidPdfFile,
@@ -71,6 +71,7 @@ function sessionMessages(t: SignMessages, shell?: Partial<ShellMessages>): Edito
       loadFailed: t.pdfLoadFailedGeneric,
       offlineNotReady: t.pdfOfflineNotReady,
       readerNotLoaded: shell?.readerNotLoaded ?? englishShellMessages.readerNotLoaded,
+      outOfMemory: shell?.outOfMemory ?? englishShellMessages.outOfMemory,
       restoredTemplate: t.pdfRestoredTemplate,
       loadedTemplate: t.pdfLoadedTemplate,
     },
@@ -228,7 +229,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
 
   const { runExport, handleSavePdf, handleDownloadPdf, handleSharePdf, requestHandoff, handoffBusy, outputName, identityRename } = useSignExport({
     file, fileBytesRef, exportBytes: turned.picturesOnly.exportBytes, elements, numPages, pageTurns, exportRun, activeExportSpeculativeRef, documentRevisionRef, preparedExportRef,
-    signedExport, share, lifecycleDispatch, setAnnouncement, messages: t,
+    signedExport, share, lifecycleDispatch, setAnnouncement, messages: t, outOfMemory: shellMessages?.outOfMemory,
   });
 
   // Whether the current elements contain text no bundled font can draw. Mirrors

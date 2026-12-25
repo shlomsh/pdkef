@@ -30,6 +30,8 @@ import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { pictureTypeOf, savedExtension } from '../lib/pictureType.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
+import { englishShellMessages } from '#shell/shellMessages.ts';
 import type { RedactMessages } from '../messages.ts';
 import { announceShareResult } from '../lib/shareResult.ts';
 import { selectDetailEdits, selectRemovedPlaces, type RedactAction, type RedactState } from '../state/redactState.ts';
@@ -228,16 +230,25 @@ async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, is
 }
 
 /**
+ * Why a save failed, for the person. A tab left open across a deploy asks for chunks the new deploy no longer serves, so
+ * a retry fails the same way (seen 2026-10-22: one tab, four tries). A reload fixes it and restores the draft.
+ */
+const failureDetail = (err: unknown, lines: { updated: string; outOfMemory: string; other: string }) =>
+  dropCause(err) === 'module_load' ? lines.updated : isOutOfMemory(err) ? lines.outOfMemory : lines.other;
+
+/**
  * The export Download, Share and the hand-off chips all run, and the retirement
  * of an export the document has moved on from (DEBT-18, RED-36). It owns the
  * share state and the hand-off busy flag, and reads the reducer state it exports.
  */
-export default function useRedactExport({ state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes }: {
+export default function useRedactExport({ state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes, outOfMemory = englishShellMessages.outOfMemory }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   setNeedsUnlock: (kind: NeedsUnlockKind | null) => void;
   getFileBytes: () => ArrayBuffer | null;
+  /** PDK-163: the shell's line for a save that ran out of memory. */
+  outOfMemory?: string;
 }) {
   const { file, picturesOnly } = state.document;
   // RED-77: a picture opened is a picture saved, by every exit.
@@ -356,9 +367,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       // failure are still there to fix, instead of unmounting the editor
       // behind a dead-end error screen (status='error' is reserved for a
       // failed document load, which never gets this far).
-      // A tab left open across a deploy asks for chunks the new deploy no longer serves, so a retry
-      // fails the same way (seen 2026-10-22: one tab, four tries). A reload fixes it and restores the draft.
-      const detail = dropCause(err) === 'module_load' ? t.exportUpdated : words.exportFailed;
+      const detail = failureDetail(err, { updated: t.exportUpdated, outOfMemory: outOfMemoryLine(outOfMemory, file?.size ?? 0), other: words.exportFailed });
       dispatch({ type: 'EXPORT_FAILED', detail, announcement: formatMessage(t.downloadStoppedDetail, { detail }) });
       return null;
     } finally {

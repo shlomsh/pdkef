@@ -7,6 +7,8 @@ import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import { placeOf } from '#editor/export/exportPlace.ts';
 import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
+import { englishShellMessages } from '#shell/shellMessages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import {
   beaconMaintenanceTransport,
@@ -23,7 +25,7 @@ import type { SignLifecycleAction } from '../state/signState.ts';
 // precisely; other failures explain that the user can retry without losing
 // their edits. Document-load errors use the workspace's separate default copy.
 /** @testSeam */
-export function describeSignFailure(err: unknown, t: SignMessages): string {
+export function describeSignFailure(err: unknown, t: SignMessages, bytes = 0, outOfMemory = englishShellMessages.outOfMemory): string {
   if (err instanceof Error && err.name === 'UnrepresentableTextError') {
     // Worded by src/tools/sign/components/textMessages.ts, the same UI message module the
     // while-typing warning
@@ -38,7 +40,7 @@ export function describeSignFailure(err: unknown, t: SignMessages): string {
       ? formatMessage(t.fontNotReadyTemplate, { family })
       : t.defaultFontUnavailable;
   }
-  return t.exportGenericFailure;
+  return isOutOfMemory(err) ? outOfMemoryLine(outOfMemory, bytes) : t.exportGenericFailure;
 }
 
 /** @testSeam */
@@ -60,6 +62,8 @@ export interface RunSignExportDeps {
   activeExportSpeculativeRef: { current: boolean };
   lifecycleDispatch: (action: SignLifecycleAction) => void;
   messages: SignMessages;
+  /** PDK-163: the shell's line for a save that ran out of memory. */
+  outOfMemory?: string;
   /** Kept up to date with where the run is and how far, for a stall report. */
   whereRef?: { current: Facts };
 }
@@ -134,7 +138,7 @@ export async function runSignExport(
       lifecycleDispatch({ type: 'EXPORT_NEEDS_UNLOCK', announcement: t.protectedOwnerOnlyTitle });
       return;
     }
-    const detail = describeSignFailure(err, t);
+    const detail = describeSignFailure(err, t, file?.size, deps.outOfMemory);
     lifecycleDispatch({ type: 'EXPORT_FAILED', detail, announcement: `${t.signingStoppedLabel} ${detail}` });
   }
 }

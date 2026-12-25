@@ -7,6 +7,7 @@ import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import type { Reportable } from '#lib/telemetry/diagnosedError.ts';
+import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { compressPdf, compressPdfToTarget } from './compress.js';
 import { stuckPdfjsImport } from '#lib/pdf/pdfjsImportDeadline.ts';
@@ -149,6 +150,8 @@ interface CompressCallbacksInput {
   setAnnouncement: Dispatch<StateUpdater<string>>;
   /** MEM-44: the line a failed PDF-engine fetch shows offline, and how the browser's connection is read (a test supplies it). */
   offlineNotReady?: string;
+  /** PDK-163: the shell's line for a build that ran out of memory. */
+  outOfMemory?: string;
   /** Told the failure the moment it is judged offline, so the card reads that verdict instead of deciding again at render. */
   onOffline?: (err: unknown) => void;
   isOnline?: () => boolean;
@@ -167,7 +170,7 @@ export interface CompressCallbacks {
 }
 
 /** The build, failure and landing callbacks usePreparedOutput is handed; the island assigns them each render. */
-export function createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement, offlineNotReady, onOffline, isOnline = () => navigator.onLine, chunkFailureTarget, onChunkReload }: CompressCallbacksInput): CompressCallbacks {
+export function createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement, offlineNotReady, outOfMemory, onOffline, isOnline = () => navigator.onLine, chunkFailureTarget, onChunkReload }: CompressCallbacksInput): CompressCallbacks {
   const traces = new WeakMap<object, Trace>();
 
   // One build: reads the options and the file through refs (the render that carries them may not have
@@ -220,7 +223,8 @@ export function createCompressCallbacks({ t, machine, compare, currentFileRef, o
       stage: stage ?? 'unknown',
       ...(page ? { page } : {}), ...(pictures ? { pictures } : {}), ...(picture === undefined ? {} : { picture_index: picture }),
     }), 'compress');
-    setAnnouncement(currentFileRef.current && deriveFileKind(currentFileRef.current) === 'image' ? t.imageFailed : t.failed);
+    if (outOfMemory && isOutOfMemory(err)) setAnnouncement(outOfMemoryLine(outOfMemory, file?.size ?? 0));
+    else setAnnouncement(currentFileRef.current && deriveFileKind(currentFileRef.current) === 'image' ? t.imageFailed : t.failed);
   };
 
   // A build landed, fresh or from the cache (usePreparedOutput drops one for any other key).
