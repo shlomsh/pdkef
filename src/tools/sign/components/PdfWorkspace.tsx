@@ -1,60 +1,23 @@
 import { useRef, useCallback, useEffect, useMemo } from 'preact/hooks';
-import { PAGE_WIDTH_DEFAULT_PTS, PAGE_HEIGHT_DEFAULT_PTS, DEFAULT_COLOR_BLUE, DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE_PT } from '#editor/model/signGeometry.js';
-import PdfPageCanvas from '#editor-ui/PdfPageCanvas.tsx';
-import { recordAction } from '#lib/telemetry/actionTrail.ts';
-import ErrorMessage from '#shell/ErrorMessage.tsx';
+import { DEFAULT_COLOR_BLUE } from '#editor/model/signGeometry.js';
 import StillOpenNote from '#editor-ui/StillOpenNote.tsx';
-import EditorPageHeader from '#editor-ui/EditorPageHeader.tsx';
-import DraggableWrapper from './DraggableWrapper.tsx';
-import { createElementRenderers } from '#editor/registry/renderers.ts';
-import TextNode from './nodes/TextNode.tsx';
-import ShapeNode from './nodes/ShapeNode.tsx';
-import LineNode from './nodes/LineNode.tsx';
-import SignatureNode from './nodes/SignatureNode.tsx';
-import MarkNode from './nodes/MarkNode.tsx';
-import WhiteoutNode from './nodes/WhiteoutNode.tsx';
-import HighlightNode from '#editor-ui/highlight/HighlightNode.tsx';
-import CommentNode from './CommentNode.tsx';
 import { CommentNumbersScope } from '#editor-ui/comments/commentNumbersContext.tsx';
 import { useCommentsView } from '#editor-ui/comments/useCommentsView.tsx';
-import { autoColorChanges, followsPage } from '#editor-ui/whiteout/pageColor.ts';
-import { samplePageColor } from '../lib/whiteoutPageColor.ts';
-import type { EditorElement, EditorElementPatch, TextElement, WhiteoutElement } from '#editor/model/editorModel.ts';
 import { useDocumentStyle, useSignTool } from './SignToolContext.tsx';
-import { chooseStyle } from '../lib/chooseStyle.ts';
-import { resolveCommentBoxes } from '#editor/comments/anchors.ts';
-import { deletedWith } from '#editor/model/elementsReducer.ts';
 import { useCommentActions } from '#editor-ui/comments/useCommentActions.ts';
 import { useSavedSignatures } from './SavedSignaturesContext.tsx';
 import SignToolbar from './SignToolbar.tsx';
-import EditorExportActions from '#editor-ui/EditorExportActions.tsx';
-import ExportHandoffs from '#shell/ExportHandoffs.tsx';
-import { Eraser, Shrink } from 'lucide-preact';
-import FormFieldHints from './FormFieldHints.tsx';
+import { NOOP_FIELD_NAVIGATION } from './toolbar/toolbarStatus.ts';
 import { describeFormDetectionFailure } from '../lib/formDetectionDetail.ts';
-import type { FieldNavigation } from '../hooks/useFieldNavigation.ts';
 import useWorkspaceGestures from '../hooks/useWorkspaceGestures.ts';
-import { formatDate, isDateFormatId } from '#editor/text/dateFormat.ts';
-import { topKeepingInkCentre } from '../lib/combPlacement.ts';
 import { useAutoFontProvisioning } from '../hooks/useAutoFontProvisioning.js';
 import { getSignExportReadiness } from '../lib/signExportReadiness.ts';
-import { createPageGeometry } from '#editor/geometry/coords.ts';
-import type { PageGeometry } from '#editor/geometry/coords.ts';
-import {
-  captureAddedElement,
-  captureElementSnapshots,
-} from '#editor/model/actionHistory.ts';
-import { createUpdateEntry } from '#editor/model/updateKind.ts';
-import { uniqueId } from '#editor/model/ids.ts';
 import { englishSignMessages } from '../messages';
-import { signElementTypeLabel, signUpdateDescription } from '#editor/registry/signLabels.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
-import { formatMessage } from '#lib/text/formatMessage.ts';
-import pdfToolStyles from '#shell/PdfTool.module.css';
 import workspaceStyles from '#editor-ui/Workspace.module.css';
 import { useTouchTapDeselect } from '../hooks/useTouchTapDeselect.ts';
+import { useElementActions } from '../hooks/useElementActions.ts';
 import { useFill } from './fill/FillContext.tsx';
-import FillLayer from './fill/FillLayer.tsx';
 import FocusProxy from './fill/FocusProxy.tsx';
 import useFillTap from '../hooks/fill/useFillTap.ts';
 import { useFillPages } from '../hooks/fill/useFillPages.ts';
@@ -62,63 +25,14 @@ import { useSlotTyping } from '../hooks/fill/useSlotTyping.ts';
 import { useSolidPictures } from '../hooks/fill/useSolidPictures.ts';
 import { fillToolOf } from '../lib/fill/fillTap.ts';
 import { tickBoxControls } from '../lib/fill/tickBoxes.ts';
-import { paintLayers } from '../lib/fill/paintLayers.ts';
 import { slotFramesShown } from '../lib/fill/fillWorkspace.ts';
-import { fillKeyOf, focusNextFillInput } from '../lib/fill/fillDom.ts';
+import { fillKeyOf } from '../lib/fill/fillDom.ts';
 import fillStyles from './fill/fill.module.css';
 import type { OpeningLines, PdfWorkspaceProps } from './pdfWorkspaceProps.ts';
-import { FileActions } from '#shell/ToolShell.tsx';
-
-const DEFAULT_PAGE_GEOMETRY = createPageGeometry({
-  cropBox: { x: 0, y: 0, width: PAGE_WIDTH_DEFAULT_PTS, height: PAGE_HEIGHT_DEFAULT_PTS },
-});
-
-
-// PdfSignTool.tsx builds the real one (it owns the state useFieldNavigation
-// needs); this is only what a caller that never detected any fields - or a
-// unit test that mounts PdfWorkspace on its own - falls back to, so
-// SignToolbar always has something to read rather than an optional prop it
-// has to guard everywhere.
-const NOOP_HANDOFF = () => {};
-
-const NOOP_FIELD_NAVIGATION: FieldNavigation = {
-  hasFields: false,
-  hasTickBoxes: false,
-  hasNext: false,
-  hasPrevious: false,
-  direction: 'ltr',
-  goToNext: () => {},
-  goToPrevious: () => {},
-};
-
-// Sign's own map of the seven node components it draws, built once at module
-// load. Redact never builds this map with anything - its whiteout/blackout/
-// blur elements always take the `renderTarget: 'redact'` branch inside
-// createElementRenderers(), which is core-only and never touches a supplied
-// component.
-const ELEMENT_RENDERERS = createElementRenderers({
-  text: TextNode,
-  rectangle: ShapeNode,
-  ellipse: ShapeNode,
-  line: LineNode,
-  symbol: MarkNode,
-  signature: SignatureNode,
-  whiteout: WhiteoutNode,
-  highlight: HighlightNode,
-  comment: CommentNode,
-});
-
-/**
- * Which action an element patch is, by its keys alone (DEBT-31): a position-only patch is a move, a
- * size or line-endpoint patch a resize, anything else (text, font, colour, format) an edit.
- */
-const MOVE_KEYS = new Set(['left', 'top']);
-function editActionOf(fields: object): 'move_mark' | 'resize_mark' | 'edit_mark' {
-  const keys = Object.keys(fields);
-  if (keys.length > 0 && keys.every((k) => MOVE_KEYS.has(k))) return 'move_mark';
-  if (keys.some((k) => k === 'width' || k === 'height' || k === 'x2' || k === 'y2')) return 'resize_mark';
-  return 'edit_mark';
-}
+import WorkspacePage, { type WorkspacePageFill } from './workspace/WorkspacePage.tsx';
+import type { ElementRenderContext } from './workspace/renderWorkspaceElement.tsx';
+import WorkspaceCompletion from './workspace/WorkspaceCompletion.tsx';
+import WorkspaceStatus from './workspace/WorkspaceStatus.tsx';
 
 /**
  * FORM-11: every region the detector published for this file, counted. It is deliberately the same
@@ -140,20 +54,6 @@ function formDetectionSummary(formRegions: NonNullable<PdfWorkspaceProps['docume
 }
 
 const NO_OPENING_LINES: OpeningLines = { failureLine: null, keptLine: null, stillOpenLine: null };
-
-/**
- * MEM-44: when the engine could not load offline the card is that one line; otherwise the usual lead-in. A failed open
- * has no toolbar, so the card carries Replace itself (PDK-144).
- */
-function ErrorCard({ t, errorDetail, opening }: { t: SignMessages; errorDetail: string | null; opening: OpeningLines | null }) {
-  if (errorDetail || !opening) return <ErrorMessage title={t.signingStoppedLabel} fullWidth>{errorDetail}{opening && <FileActions />}</ErrorMessage>;
-  return (
-    <ErrorMessage title={opening.failureLine ? '' : t.pdfDidntOpenTitle} fullWidth>
-      {opening.failureLine ?? t.pdfDidntOpenBody} {opening.keptLine}
-      <FileActions />
-    </ErrorMessage>
-  );
-}
 
 export default function PdfWorkspace({
   status,
@@ -177,7 +77,6 @@ export default function PdfWorkspace({
   const { isPseudo: isPseudoFullscreen, active: isFullscreen, toggle: toggleFullscreen } = fullscreen;
   const { log: logAction, undo: onUndo, redo: onRedo } = history;
   const { save: handleSavePdf, download: handleDownloadPdf, share: handleSharePdf, canShare: canSharePdf = false, shareReady = false } = output;
-  const { exportReady: handoffExport = false, busy: handoffBusy = false, failed: handoffFailed = false, onHandoff = NOOP_HANDOFF } = handoff ?? {};
   const { hold: setTempPlacement, showDialog: setDialogOpen, placeAt: placeSignatureAt } = signature;
   const t: SignMessages = { ...englishSignMessages, ...messages };
   const placementGestureRef = useRef<(() => void) | null>(null);
@@ -197,7 +96,7 @@ export default function PdfWorkspace({
   const exportReadiness = useMemo(() => getSignExportReadiness(elements), [elements]);
 
   // --- Gesture handlers (extracted) ---
-  const { handlePageClick, handleOverlayPointerDown } = useWorkspaceGestures({
+  const gestures = useWorkspaceGestures({
     formRegions,
     elements,
     selectedTool,
@@ -230,13 +129,15 @@ export default function PdfWorkspace({
     messages,
   });
 
+  const { handlePageClick } = gestures;
+
   // --- Fill mode (SNG-15, docs/sign-fill-mode.md). Inert unless ?next=1. ---
   // Slots take the document's resolved font and size (SIGN-35), never the
   // selected element's, so empty fields never re-layout as focus moves between
   // filled ones; a commit places exactly what a tap would.
   const fill = useFill();
   const fillTool = fillToolOf(selectedTool);
-  const { live, slotElementOf, typeInSlot, leaveSlot } = useSlotTyping({
+  const slotTyping = useSlotTyping({
     elements,
     dispatch,
     baseOf: (slot, id) => {
@@ -247,121 +148,16 @@ export default function PdfWorkspace({
     textArmed: fillTool === 'text',
     messages: t,
   });
-  const { fillPages, reachTargetsByPage, enterKeyHintOf } = useFillPages({
-    enabled: fill.enabled, tool: fillTool, freeAt: fill.freeAt, live, elements, formRegions, style, numPages, pageSizeOf, directionOfPage,
+  const fillPagesState = useFillPages({
+    enabled: fill.enabled, tool: fillTool, freeAt: fill.freeAt, live: slotTyping.live, elements, formRegions, style, numPages, pageSizeOf, directionOfPage,
   });
   const solidPictures = useSolidPictures(elements, fill.enabled);
 
-  // --- Stable element mutation callbacks (hoisted out of the map loop) ---
-  // Hoisted so the map loop does not allocate a closure per element; several
-  // of these depend on `elements` and so change identity when it does.
-
-  // A new id per text edit session, so a session's typing is one Undo step.
-  const editSession = useMemo(() => uniqueId(), [editingElementId]);
-
-  // Every move, resize, style change and keystroke passes through here; one
-  // gesture commits once (src/lib/gestures/controller.ts), typing groups by
-  // edit session, pushCommand folds bursts.
-  const updateElement = useCallback((id: string, changes: EditorElementPatch) => {
-    const element = elements.find((e) => e.id === id);
-    // SIGN-39: a font change is committed here, the one choke point every UX
-    // path (toolbar font picker, phone bottom sheet's Done, fill mode) shares,
-    // so re-topping it here covers all of them without duplicating the call.
-    // A preview (ElementToolbar's onPreviewFont) never reaches this function -
-    // it only sets DraggableWrapper's local previewFontFamily for rendering -
-    // so reverting a preview never touched top in the first place.
-    const fontFamilyChange = element?.type === 'text'
-      ? (changes as EditorElementPatch<TextElement>).fontFamily
-      : undefined;
-    const patch = (element?.type === 'text' && typeof fontFamilyChange === 'string'
-      && fontFamilyChange !== element.fontFamily)
-      ? {
-        ...changes,
-        top: topKeepingInkCentre(element.top, {
-          fontSize: element.fontSize ?? DEFAULT_FONT_SIZE_PT,
-          pageHeightPoints: pageSizeOf(element.pageIndex).height,
-          fromFamily: element.fontFamily ?? DEFAULT_FONT_FAMILY,
-          toFamily: fontFamilyChange,
-          text: element.text,
-        }),
-      }
-      : changes;
-    // An auto whiteout re-samples the page when it moves or resizes, or when Auto is
-    // tapped: the colour joins this same update, so it is one history entry.
-    const followed = element ? autoColorChanges(element as WhiteoutElement, patch as Partial<WhiteoutElement>, samplePageColor) : {};
-    const withColor = { ...patch, ...followed };
-    dispatch({ type: 'UPDATE_ELEMENT', payload: { id, changes: withColor } });
-    const entry = element && createUpdateEntry(
-      element,
-      withColor as Partial<EditorElement>,
-      (kind) => signUpdateDescription(t, kind, element.type),
-      editingElementId === id ? editSession : undefined,
-    );
-    if (entry) dispatch({ type: 'ADD_ACTION_HISTORY', payload: entry });
-  }, [dispatch, elements, editingElementId, editSession, t, pageSizeOf]);
-
-  const deleteElement = useCallback((id: string) => {
-    const el = elements.find(e => e.id === id);
-    const snapshots = captureElementSnapshots(elements, deletedWith(id));
-    dispatch({ type: 'DELETE_ELEMENT', payload: id });
-    dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: null });
-    if (el) logAction('delete', 'DELETE_ELEMENT', el.pageIndex, formatMessage(t.deletedElementDescriptionTemplate, { label: signElementTypeLabel(t, el.type) }), snapshots);
-    recordAction('delete_mark');
-    setAnnouncement(t.removedElement);
-  }, [dispatch, setAnnouncement, elements, logAction, t]);
-
-  // Factory: returns a stable onChange handler for DraggableWrapper / TextNode.
-  // Defined with useCallback so the factory reference is stable; the returned
-  // function closes over the element id captured at call time.
-  const makeOnChange = useCallback((id: string) => (fields: EditorElementPatch) => {
-    const element = elements.find(e => e.id === id);
-    // Typing over a placed date field's own text detaches it from the format
-    // control (ElementToolbar's cycle button reads dateFormatId/dateValue) -
-    // otherwise a later click on that control would silently discard whatever
-    // was retyped. Only a plain text write does this; the cycle action itself
-    // always sends dateFormatId alongside text, so it passes through.
-    const patch = (element?.type === 'text' && isDateFormatId(element.dateFormatId) && element.dateValue
-      && !('dateFormatId' in fields) && 'text' in fields && fields.text !== undefined
-      && fields.text !== formatDate(element.dateValue, element.dateFormatId))
-      ? { ...fields, dateFormatId: undefined, dateValue: undefined }
-      : fields;
-    updateElement(id, patch);
-    // SIGN-33: whatever the person sets on an element (colour, font, A-/A+ or
-    // a resize drag, direction, alignment, bold, italic, date format, mark
-    // mark and size, line thickness, whiteout colour, signature width) becomes
-    // this document's carried style, so the next element starts in it. A
-    // placement's own fit-shrink never comes through here, so it never
-    // carries. SIGN-35: the same explicit change also writes the app-wide
-    // style, so a new document starts from it too - see chooseStyle.ts.
-    if (element) chooseStyle(element, fields, dispatch);
-    recordAction(editActionOf(fields));
-  }, [updateElement, elements, dispatch]);
+  const elementActions = useElementActions({ elements, editingElementId, dispatch, t, pageSizeOf, logAction, setAnnouncement });
+  const { deleteElement, makeOnChange, clearPage } = elementActions;
 
   const commentActions = useCommentActions({ elements, dispatch, logAction, messages: t, deleteElement, makeOnChange });
   const comments = useCommentsView({ elements, activeElementId, messages: t, onSelect: (id) => dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: id }), ...commentActions });
-
-  const makeOnSelect = useCallback((id: string) => (e: Event) => {
-    e.stopPropagation();
-    dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: id });
-  }, [dispatch]);
-
-  // Opening an edit session selects first, so the reducer's guard (editing must
-  // match the selection) holds even when the double-click lands on an element
-  // that was not the selected one.
-  const makeOnBeginEdit = useCallback((id: string) => () => {
-    dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: id });
-    dispatch({ type: 'SET_EDITING_ELEMENT_ID', payload: id });
-  }, [dispatch]);
-
-  const cloneElement = useCallback((original: EditorElement) => {
-    // A copy of an auto whiteout sits somewhere else on the page, so it matches what is there.
-    const sampled = original.type === 'whiteout' && followsPage(original) ? samplePageColor(original.pageIndex, original) : null;
-    const cloneInfo = sampled ? { ...original, color: sampled } : original;
-    dispatch({ type: 'ADD_ELEMENT', payload: cloneInfo });
-    dispatch({ type: 'SET_ACTIVE_ELEMENT_ID', payload: cloneInfo.id });
-    logAction('add', 'DUPLICATE_ELEMENT', cloneInfo.pageIndex, formatMessage(t.duplicatedElementDescriptionTemplate, { label: signElementTypeLabel(t, cloneInfo.type) }), [captureAddedElement(cloneInfo, elements.length)]);
-    recordAction('place_mark');
-  }, [dispatch, elements.length, logAction, t]);
 
   const { deactivateAll, ...touchTap } = useTouchTapDeselect({ workspaceRef, selectedTool, dispatch });
 
@@ -369,7 +165,7 @@ export default function PdfWorkspace({
   // Fill mode: the page overlay's taps and hover (useFillTap decides nothing itself).
   const fillTap = useFillTap({
     tool: fillTool, tickBoxToggle: tickBoxes.toggle,
-    targetsOf: (pageIndex) => reachTargetsByPage.get(pageIndex) ?? [],
+    targetsOf: (pageIndex) => fillPagesState.reachTargetsByPage.get(pageIndex) ?? [],
     pageGeometryOf: (pageIndex) => pageSizes[pageIndex],
     engaged: () => fillKeyOf(document.activeElement) !== null,
     selected: () => activeElementId !== null,
@@ -377,52 +173,15 @@ export default function PdfWorkspace({
     dismiss: deactivateAll,
   });
 
-  // One element, drawn as production draws it; fill mode draws text through FillLayer, the rest here.
-  const renderElement = (el: EditorElement, size: PageGeometry, layer?: number) => (
-    <DraggableWrapper
-      key={el.id}
-      layer={layer} barOffTab={tickBoxes.barOffTab(el)}
-      element={el}
-      isActive={activeElementId === el.id}
-      isEditing={editingElementId === el.id}
-      onBeginEdit={makeOnBeginEdit(el.id)}
-      onSelect={makeOnSelect(el.id)}
-      onChange={makeOnChange(el.id)}
-      onDelete={() => deleteElement(el.id)}
-      onClone={cloneElement}
-      pageWidthPoints={size.width}
-      pageGeometry={size}
-      messages={messages}
-      /* MOBI-16: only the element actually in the edit
-         session gets a fieldNav, and only when the
-         document has a detected field to walk at all -
-         same `hasFields` gate SignToolbar.tsx uses for
-         the top toolbar's copy of this control, so a
-         free-placed box in a document with no detected
-         fields still gets today's full toolbar rather
-         than a Previous/Next pair with nowhere to go.
-         Every other wrapper's prop stays the stable
-         `null` default, so this never re-renders a
-         wrapper that isn't about to collapse its
-         toolbar. Off in fill mode: the platform's own
-         next and previous do the hopping there. */
-      fieldNav={!fill.enabled && fieldNavigation.hasFields && editingElementId === el.id ? {
-        hasNext: fieldNavigation.hasNext,
-        hasPrevious: fieldNavigation.hasPrevious,
-        onNext: fieldNavigation.goToNext,
-        onPrevious: fieldNavigation.goToPrevious,
-        direction: fieldNavigation.direction,
-      } : null}
-    >
-      {ELEMENT_RENDERERS[el.type]({
-        element: el,
-        onChange: makeOnChange(el.id),
-        onSelect: makeOnSelect(el.id),
-        pageWidthPoints: size.width,
-        messages,
-      })}
-    </DraggableWrapper>
-  );
+  const elementContext: ElementRenderContext = {
+    selection: { activeElementId, editingElementId },
+    actions: elementActions,
+    tickBoxes, fillEnabled: fill.enabled, fieldNavigation, messages,
+  };
+  const pageFill: WorkspacePageFill = {
+    enabled: fill.enabled, aimedKey: fill.aimedKey, tool: fillTool, tap: fillTap,
+    pages: fillPagesState, typing: slotTyping, solidPictures,
+  };
 
   const reviewExportIssues = useCallback(() => {
     const firstIssueId = exportReadiness.blockingElementIds[0];
@@ -438,26 +197,6 @@ export default function PdfWorkspace({
       target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }, [dispatch, exportReadiness.blockingElementIds, setAnnouncement]);
-
-  // "Clear page" (the page header, same action the Redact editor has): removes
-  // one page's annotations and leaves every other page alone. Logged with the
-  // removed elements and original indexes as one command, so it restores the
-  // whole page atomically without changing layer order.
-  const clearPage = useCallback((pageIndex: number) => {
-    const removed = elements.filter(el => el.pageIndex === pageIndex);
-    if (removed.length === 0) return;
-    const snapshots = captureElementSnapshots(elements, (element) => element.pageIndex === pageIndex);
-    dispatch({ type: 'CLEAR_PAGE', payload: pageIndex });
-    logAction(
-      'delete',
-      'CLEAR_PAGE',
-      pageIndex,
-      formatMessage(removed.length === 1 ? t.clearedPageDescriptionOne : t.clearedPageDescriptionOther, { count: removed.length, page: pageIndex + 1 }),
-      snapshots
-    );
-    recordAction('delete_mark');
-    setAnnouncement(formatMessage(t.clearedPageAnnouncementTemplate, { page: pageIndex + 1 }));
-  }, [elements, dispatch, logAction, setAnnouncement, t]);
 
   return (
     <CommentNumbersScope elements={elements} directionOfPage={directionOfPage}><div
@@ -509,139 +248,33 @@ export default function PdfWorkspace({
             onTouchEnd={touchTap.onTouchEnd}
             onTouchCancel={touchTap.onTouchCancel}
           >
-            {Array.from({ length: numPages }).map((_, pageIdx) => {
-              const size = pageSizes[pageIdx] || DEFAULT_PAGE_GEOMETRY;
-
-              const pageElements = resolveCommentBoxes(elements).filter((el) => el.pageIndex === pageIdx);
-              const layers = fill.enabled ? paintLayers(pageElements, size.height, solidPictures) : null;
-
-              return (
-                <div key={pageIdx} data-editor-page-card className={comments.cardClass}>
-                  <EditorPageHeader
-                    pageNumber={pageIdx + 1}
-                    onClear={pageElements.length > 0 ? () => clearPage(pageIdx) : null}
-                    clearTitle={t.clearPageTitle}
-                    pageLabel={formatMessage(t.pageLabel, { number: pageIdx + 1 })}
-                    clearLabel={t.clearPageLabel} note={comments.headerNote(pageIdx)} {...rotateProps(pageIdx)}
-                    lang={t.lang}
-                    dir={t.dir}
-                  />
-                  <div
-                    ref={(el) => { pageWrapperRefs.current[pageIdx] = el; }}
-                    data-sign-page-surface={pageIdx}
-                    data-eyedropper-surface
-                    className={workspaceStyles['page-wrapper']}
-                    data-page-wrapper
-                    style={{ aspectRatio: `${size.width} / ${size.height}` }}
-                  >
-                    <PdfPageCanvas
-                      pdfDocument={pdfDocument}
-                      pageNum={pageIdx + 1}
-                      pageGeometry={size}
-                    />
-
-                    <div
-                      data-page-overlay
-                      className={`${workspaceStyles['page-overlay']}${fill.enabled ? ` ${fillStyles['tab-stops']}` : ''}${fill.enabled && fillTool !== 'text' ? ` ${fillStyles[fillTool === 'none' ? 'taps-skip-slots' : 'taps-go-to-tool']}` : ''}`}
-                      // Capture sees a tap on an existing checkbox mark before
-                      // its wrapper consumes the bubble event, so the same
-                      // detected square remains a real toggle target. Fill mode
-                      // asks fillTapDecision first (useFillTap).
-                      onClickCapture={(e) => (fill.enabled ? fillTap.onClickCapture(e, pageIdx) : handlePageClick(e, pageIdx))}
-                      // Capture: an element's own press stops propagation (makeOnSelect), and
-                      // fill mode must see one on a mark: a tap unticks its box, a drag does not.
-                      onMouseDownCapture={fill.enabled ? fillTap.onMouseDown : undefined}
-                      onMouseDown={(e) => handleOverlayPointerDown(e, pageIdx)}
-                      onTouchStartCapture={fill.enabled ? (e) => fillTap.onTouchStart(e, pageIdx) : undefined}
-                      onTouchStart={(e) => handleOverlayPointerDown(e, pageIdx)}
-                      onTouchEnd={fill.enabled ? (e) => fillTap.onTouchEnd(e, pageIdx) : undefined}
-                      onTouchCancel={fill.enabled ? fillTap.onTouchCancel : undefined}
-                      onPointerMove={fill.enabled ? (e) => fillTap.onPointerMove(e, pageIdx) : undefined}
-                      onPointerLeave={fill.enabled ? fillTap.onPointerLeave : undefined}
-                    >
-                      {/* In fill mode a slot draws its own frame over a comb or cell. */}
-                      {!fill.enabled && (selectedTool === 'text' || selectedTool === 'date') && (
-                        <>
-                          <FormFieldHints regions={formRegions.combs} kind="comb" pageIndex={pageIdx} />
-                          <FormFieldHints regions={formRegions.cells} kind="cell" pageIndex={pageIdx} />
-                        </>
-                      )}
-                      {selectedTool === 'symbol' && (
-                        <FormFieldHints regions={formRegions.checkboxes} kind="checkbox" pageIndex={pageIdx} aimedKey={fill.aimedKey} />
-                      )}
-                      {fill.enabled ? (
-                        <>
-                          {pageElements.filter((el) => el.type !== 'text').map((el) => renderElement(el, size, layers?.get(el.id)))}
-                          {/* Last, in reading order; paintLayers puts what was drawn over a text above it. */}
-                          <FillLayer
-                            items={fillPages[pageIdx] ?? []}
-                            pageWidthPoints={size.width}
-                            enterKeyHintOf={enterKeyHintOf}
-                            slotLabel={t.textButton} tickBoxLabel={t.markButton} isTicked={tickBoxes.isTicked}
-                            renderText={(el) => renderElement(el, size, layers?.get(el.id))}
-                            onEnter={focusNextFillInput}
-                            onTypeSlot={typeInSlot}
-                            onCommitSlot={leaveSlot}
-                            slotElementOf={slotElementOf}
-                          />
-                        </>
-                      ) : pageElements.map((el) => renderElement(el, size))}
-                    </div>
-                  </div>
-                  {comments.rail(pageIdx)}
-                </div>
-              );
-            })}
+            {Array.from({ length: numPages }).map((_, pageIdx) => (
+              <WorkspacePage
+                key={pageIdx}
+                pageIndex={pageIdx}
+                geometry={pageSizes[pageIdx]}
+                pdfDocument={pdfDocument}
+                pageWrappers={pageWrapperRefs}
+                rotateProps={rotateProps}
+                elements={elements}
+                formRegions={formRegions}
+                selectedTool={selectedTool}
+                elementContext={elementContext}
+                fill={pageFill}
+                gestures={gestures}
+                comments={comments}
+                onClearPage={clearPage}
+                t={t}
+              />
+            ))}
           </div>
           {comments.sheet}
 
-          {/* Complete signing button */}
-          <EditorExportActions
-            variant="completion"
-            canShare={canSharePdf}
-            shareReady={shareReady}
-            disabled={status === 'signing' || exportReadiness.blocked}
-            onDownload={handleDownloadPdf}
-            onPrepareShare={handleSavePdf}
-            onShare={handleSharePdf}
-            shareLabel={t.shareButton}
-            downloadLabel={t.downloadButton}
-            dir={t.dir}
-            lang={t.lang}
-            describedBy={exportReadiness.blocked ? 'sign-export-readiness' : undefined}
-          />
-          {handoffExport && (
-            <>
-              <ExportHandoffs
-                items={[
-                  { tool: 'compress', label: t.compressItHandoff, Icon: Shrink },
-                  { tool: 'redact', label: t.redactItHandoff, Icon: Eraser },
-                ]}
-                busy={handoffBusy}
-                onHandoff={onHandoff}
-              />
-              {handoffFailed && (
-                <p className={`${pdfToolStyles['hint-message']} ${pdfToolStyles.danger}`} role="status">{t.handoffFailed}</p>
-              )}
-            </>
-          )}
+          <WorkspaceCompletion status={status} output={output} handoff={handoff} exportBlocked={exportReadiness.blocked} t={t} />
         </>
       )}
 
-      {/* Signing state */}
-      {status === 'signing' && (
-        <div className={pdfToolStyles['status-block--compact']}>
-          <span className={`${pdfToolStyles['tool-primary-action-progress']} ${pdfToolStyles['tool-primary-action-progress--standalone']}`}>
-            <svg className={pdfToolStyles['progress-ring']} width="22" height="22" viewBox="0 0 40 40">
-              <circle className={pdfToolStyles['progress-ring-track']} cx="20" cy="20" r="18" stroke="var(--color-border-strong)" />
-            </svg>
-            {t.savingDocumentLayers}
-          </span>
-        </div>
-      )}
-
-      {/* Error Message */}
-      {(status === 'error' || errorDetail) && <ErrorCard t={t} errorDetail={errorDetail} opening={status === 'error' ? opening : null} />}
+      <WorkspaceStatus status={status} errorDetail={errorDetail} opening={opening} t={t} />
     </div></CommentNumbersScope>
   );
 }

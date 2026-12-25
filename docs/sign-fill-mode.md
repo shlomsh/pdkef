@@ -183,7 +183,7 @@ All new files are in `src/tools/sign/{components,hooks,lib}/fill/`. They are sin
 
 Existing files change only at their seams:
 - `PdfSignTool.tsx`: the flag, mounting the hooks, and turning off the Tab navigation.
-- `PdfWorkspace.tsx`: splits text into `FillLayer`.
+- `WorkspacePage.tsx`: splits text into `FillLayer`.
 - `TextNode.tsx` and `DraggableWrapper.tsx`: read `TextFillContext`.
 - `useWorkspaceGestures.ts`: `handlePageClick` takes an optional corrected point.
 - `PdfWorkspace.tsx` also: a click on a fill input never deselects, and `deactivateAll` blurs a focused
@@ -228,7 +228,7 @@ These are the only places the pieces meet. Each is written down in code: `fillTy
   - Its focus no longer selects: `useFillFocus` does that.
   - `DraggableWrapper` renders its element options bar and `TextNode` its resize handles exactly as
     production does, whether or not `TextFillContext` is set - `.quick-field-nav` stays off in fill
-    mode only because `fieldNav` is never supplied there (PdfWorkspace.tsx). The one thing
+    mode only because `fieldNav` is never supplied there (renderWorkspaceElement.tsx). The one thing
     `TextFillContext` on a coarse pointer (`useFill().coarse`) still changes is `DraggableWrapper`'s own
     `nativeFocus`: a tap on the textarea is left to native focus instead of MOBI-21's synchronous-focus
     dance, since fill mode's textarea is already focusable and writable.
