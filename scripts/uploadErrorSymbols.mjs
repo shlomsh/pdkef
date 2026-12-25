@@ -35,9 +35,9 @@ export function listMaps(relativePaths) {
 }
 
 
-/** The inject command: every built JS file except the content-named ones under /_astro/. */
+/** The inject command: every built JS file except the content-named ones under /_astro/ and the bundler's 150-byte helper, which an id would double for nothing to trace. */
 export function injectArgs(dist) {
-  return ['sourcemap', 'inject', '--directory', dist, '--exclude', '**/_astro/**'];
+  return ['sourcemap', 'inject', '--directory', dist, '--exclude', '**/_astro/**', '--exclude', '**/rolldown-runtime.js'];
 }
 
 const LABEL = /\/\/# chunkId=|_posthogChunkIds/;

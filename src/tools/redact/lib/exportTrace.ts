@@ -1,4 +1,5 @@
 import type { Facts } from '#lib/telemetry/diagnosedError.ts';
+import { known } from '#lib/telemetry/failed.ts';
 
 type ExportPhase = 'import' | 'parse' | 'delete' | 'pdfjs_open' | 'pages' | 'assemble' | 'save';
 
@@ -12,6 +13,8 @@ export type SaveTimings = {
   bytes: number;
   pages: number;
   covered: number;
+  /** The largest page picture drawn, in megapixels; 0 when none was. */
+  canvasMp: number;
   boxes: number;
   blur: boolean;
   deleted: boolean;
@@ -31,7 +34,7 @@ export type ExportTrace = {
   page(done: number): void;
   /** What is being drawn right now: the page, its size, the canvas. Forgotten once it is done. */
   drawing(facts: Facts): void;
-  facts(): Facts & { bytes: number };
+  facts(): Facts & { bytes: number; pages: number | 'unknown' };
   /** One page's picture was encoded, in this many milliseconds (part of the drawing). */
   encoded(ms: number): void;
   /** The build returned: the last step ends here. */
@@ -43,10 +46,11 @@ export type ExportTrace = {
 };
 
 /** A trace of one export. The watchdog owns hidden time (pdf.js renders on requestAnimationFrame, which a hidden tab pauses). */
-export function exportTrace(start: { bytes: number; elements: number; pictures: boolean; blur?: boolean; deleted?: boolean }, now: () => number = Date.now): ExportTrace {
+export function exportTrace(start: { bytes: number; pages: number; elements: number; pictures: boolean; blur?: boolean; deleted?: boolean }, now: () => number = Date.now): ExportTrace {
   let current: ExportPhase = 'import';
   let total = 0;
   let covered = 0;
+  let canvasMp = 0;
   let done = 0;
   let current_drawing: Facts = {};
   let lastSign = now();
@@ -67,13 +71,16 @@ export function exportTrace(start: { bytes: number; elements: number; pictures: 
   const close = () => globalThis.document?.removeEventListener?.('visibilitychange', watch);
   return {
     phase(phase) { endStep(); current = phase; current_drawing = {}; sign(); },
-    drawing(facts) { Object.assign(current_drawing, facts); },
+    drawing(facts) {
+      Object.assign(current_drawing, facts);
+      canvasMp = Math.max(canvasMp, Math.round((Number(facts.canvas_w ?? 0) * Number(facts.canvas_h ?? 0)) / 1e5) / 10);
+    },
     encoded(ms) { add('encode', ms); },
     built() { endStep(); building = false; },
     close,
     timings() {
       close();
-      return { ms: { ...spent }, bytes: start.bytes, pages: total, covered, boxes: start.elements, blur: !!start.blur, deleted: !!start.deleted, pictures: start.pictures, hidden };
+      return { ms: { ...spent }, bytes: start.bytes, pages: total || start.pages, covered, canvasMp, boxes: start.elements, blur: !!start.blur, deleted: !!start.deleted, pictures: start.pictures, hidden };
     },
     pages(count, coveredCount) { total = count; covered = coveredCount; done = 0; sign(); },
     page(count) { done = count; current_drawing = {}; sign(); },
@@ -83,7 +90,9 @@ export function exportTrace(start: { bytes: number; elements: number; pictures: 
         phase: current,
         progress_pct: total > 0 ? Math.round((done / total) * 100) : 0,
         silent_ms: t - lastSign,
-        ...(total > 0 ? { pages: total, covered_pages: covered } : {}),
+        // The document's own count until the export has read it, so a stall while opening says it too.
+        pages: known(total || start.pages),
+        ...(total > 0 ? { covered_pages: covered } : {}),
         bytes: start.bytes,
         elements: start.elements,
         pictures: start.pictures,

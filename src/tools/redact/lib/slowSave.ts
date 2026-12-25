@@ -5,10 +5,14 @@
 import { CodeError, DocumentError, type DocumentFacts } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { known } from '#lib/telemetry/failed.ts';
-import { coresBand, stageBand } from '#lib/telemetry/factBands.ts';
+import { coresBand } from '#lib/telemetry/factBands.ts';
 import type { SaveStage, SaveTimings } from './exportTrace.ts';
 
 const SLOW_MS = 4000;
+
+const STAGE_BANDS: [upTo: number, band: string][] = [[250, 'le250ms'], [1000, 'le1s'], [2500, 'le2.5s'], [4000, 'le4s'], [10_000, 'le10s'], [30_000, 'le30s'], [60_000, 'le60s']];
+/** A closed band for one step of a save, in milliseconds; upper bounds included. */
+const stageBand = (ms: number) => STAGE_BANDS.find(([upTo]) => ms <= upTo)?.[1] ?? 'gt60s';
 
 class RedactCodeLoadSlow extends CodeError {
   constructor(facts: DocumentFacts) {
@@ -65,6 +69,7 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
     bytes: save.bytes,
     pages: known(save.pages),
     covered_pages: save.covered,
+    ...(save.canvasMp > 0 ? { canvas_mp: save.canvasMp } : {}),
     elements: save.boxes,
     pictures: save.pictures,
     has_blur: save.blur,

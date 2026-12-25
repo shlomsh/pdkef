@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { exportTrace } from './exportTrace.ts';
 
-const START = { bytes: 5000, elements: 3, pictures: false };
+const START = { bytes: 5000, pages: 9, elements: 3, pictures: false };
 
 describe('exportTrace', () => {
   it('reports the phase, progress and silence in a fixed key order', () => {
@@ -9,8 +9,8 @@ describe('exportTrace', () => {
     const trace = exportTrace(START, () => t);
     trace.phase('parse');
     t = 1500;
-    expect(Object.keys(trace.facts())).toEqual(['phase', 'progress_pct', 'silent_ms', 'bytes', 'elements', 'pictures']);
-    expect(trace.facts()).toMatchObject({ phase: 'parse', progress_pct: 0, silent_ms: 500, bytes: 5000, elements: 3, pictures: false });
+    expect(Object.keys(trace.facts())).toEqual(['phase', 'progress_pct', 'silent_ms', 'pages', 'bytes', 'elements', 'pictures']);
+    expect(trace.facts()).toMatchObject({ phase: 'parse', progress_pct: 0, silent_ms: 500, pages: 9, bytes: 5000, elements: 3, pictures: false });
     trace.pages(4, 1);
     trace.phase('pages');
     t = 2000;
@@ -28,12 +28,13 @@ describe('exportTrace', () => {
     t = 150; trace.phase('parse');
     t = 170; trace.phase('pdfjs_open');
     t = 200; trace.pages(4, 2); trace.phase('pages');
+    trace.drawing({ canvas_w: 5000, canvas_h: 3000 }); trace.drawing({ canvas_w: 1000, canvas_h: 1000 });
     trace.encoded(30); trace.encoded(20);
     t = 700; trace.phase('assemble');
     t = 750; trace.phase('save');
     t = 900; trace.built();
     t = 5000; trace.built();
-    expect(trace.timings()).toEqual({ ms: { load: 100, open: 70, draw: 500, encode: 50, finish: 230 }, bytes: 5000, pages: 4, covered: 2, boxes: 3, blur: true, deleted: false, pictures: false, hidden: false });
+    expect(trace.timings()).toEqual({ ms: { load: 100, open: 70, draw: 500, encode: 50, finish: 230 }, bytes: 5000, pages: 4, covered: 2, canvasMp: 15, boxes: 3, blur: true, deleted: false, pictures: false, hidden: false });
   });
 
   it('leaves out a step that did not happen', () => {
@@ -42,6 +43,14 @@ describe('exportTrace', () => {
     t = 10; trace.phase('delete');
     t = 30; trace.built();
     expect(trace.timings().ms).toEqual({ load: 10, finish: 20 });
+  });
+});
+
+describe('exportTrace before the page count is read', () => {
+  it('says the document\'s own count, or that nobody knows it', () => {
+    expect(exportTrace(START).facts().pages).toBe(9);
+    expect(exportTrace(START).timings().pages).toBe(9);
+    expect(exportTrace({ ...START, pages: 0 }).facts().pages).toBe('unknown');
   });
 });
 

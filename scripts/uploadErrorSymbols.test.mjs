@@ -39,8 +39,8 @@ describe('cliEnv', () => {
 // Launch, 2026-12-15: a file named by its content (/_astro/) must never change after the build names it, or a
 // device that saved it under that name keeps different bytes (the stale-copy wave of 2026-12-14). Labelling skips them.
 describe('injectArgs', () => {
-  it('labels the build but leaves every content-named /_astro/ file alone', () => {
-    expect(injectArgs('/d')).toEqual(['sourcemap', 'inject', '--directory', '/d', '--exclude', '**/_astro/**']);
+  it('labels the build but leaves every content-named /_astro/ file, and the bundler helper, alone', () => {
+    expect(injectArgs('/d')).toEqual(['sourcemap', 'inject', '--directory', '/d', '--exclude', '**/_astro/**', '--exclude', '**/rolldown-runtime.js']);
   });
 });
 

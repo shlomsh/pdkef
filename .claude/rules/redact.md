@@ -5,7 +5,8 @@ paths:
 
 # Redact
 
-Loaded with any Redact file, beside `editor.md`. It holds the two decisions every Redact change goes through (PDK-233).
+Loaded with any Redact file, beside `editor.md`. It holds the two decisions every Redact change goes through (PDK-233). A slow or stalled save:
+[docs/error-triage.md](../../docs/error-triage.md), section 5.
 
 - **What has been done about a place is decided in `lib/placeState.ts` and nowhere else.** The note beside a box and the
   count on Download read it and say only which states they take as an answer. Find, the check of the copy and Fix it ask
