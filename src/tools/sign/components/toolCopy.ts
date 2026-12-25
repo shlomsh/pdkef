@@ -16,3 +16,24 @@ export const buildToolCopy = (t: SignMessages): Record<SignToolType, ToolCopy> =
   highlight: { action: t.highlightAction, actionTouch: t.highlightActionTouch, button: t.highlightLabel },
   comment:   { action: t.commentAction,   actionTouch: t.commentActionTouch,   button: t.commentToolLabel },
 });
+
+/**
+ * The tip line: `copy` for the armed tool, null when none is (or it has no copy), and `idle` at rest.
+ * How to re-edit a text box is only worth saying once one exists. `fields` is the form's detected fields
+ * when the keys can fill them (fill mode with a mouse, so most likely a keyboard too), which nothing else
+ * on screen gives away (PDK-122).
+ */
+export function toolbarTips({ t, armed, hasTextElement, fields }: {
+  t: SignMessages;
+  armed: SignToolType | null;
+  hasTextElement: boolean;
+  fields: { hasFields: boolean; hasTickBoxes: boolean } | null;
+}): { copy: ToolCopy | null; idle: string } {
+  const keys = fields?.hasFields ? [t.tipNextField, ...(fields.hasTickBoxes ? [t.tipTickBox] : [])] : [];
+  const copy = armed ? buildToolCopy(t)[armed] ?? null : null;
+  const rest = keys.length > 0 ? keys : hasTextElement ? [t.tipEditText] : [];
+  return {
+    copy: copy && armed === 'text' ? { ...copy, action: [copy.action, ...keys].join(' ') } : copy,
+    idle: [t.tipIdle, ...rest].join(' '),
+  };
+}

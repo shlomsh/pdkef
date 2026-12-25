@@ -260,3 +260,13 @@
 .taps-skip-slots .slot:not(:focus) {
   pointer-events: none;
 }
+
+/* Except on a touch screen while a field is being typed in (PDK-252): iOS works out
+   its keyboard's arrows as a field takes focus, and leaves out every field a tap at
+   its centre would miss, so the arrows went grey. useFillTap.ts keeps what a finger
+   gets: a tap on another empty slot still only finishes the typing. */
+@media (pointer: coarse) {
+  .slots-quiet:has([data-fill-input]:focus) .taps-skip-slots .slot {
+    pointer-events: auto;
+  }
+}

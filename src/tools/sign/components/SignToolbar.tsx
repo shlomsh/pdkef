@@ -5,7 +5,7 @@ import { signFeedbackUrl } from './SignFeedbackButton.tsx';
 import MoreToolsMenu, { isMoreTool, moreLabelFor } from './MoreToolsMenu.tsx';
 import FullscreenButton from '#editor-ui/FullscreenButton.tsx';
 import Popover from '#shell/Popover.tsx';
-import { buildToolCopy } from './toolCopy.ts';
+import { buildToolCopy, toolbarTips } from './toolCopy.ts';
 import EditorToolStatus from '#editor-ui/EditorToolStatus.tsx';
 import ArmHint from '#editor-ui/ArmHint.tsx';
 import ExportReadinessNotice from './ExportReadinessNotice.tsx';
@@ -65,6 +65,7 @@ export interface FormDetection {
 
 const NOOP_FIELD_NAVIGATION: FieldNavigation = {
   hasFields: false,
+  hasTickBoxes: false,
   hasNext: false,
   hasPrevious: false,
   direction: 'ltr',
@@ -214,13 +215,11 @@ export default function SignToolbar({
     dispatch({ type: 'SET_TOOL', payload: tool });
   };
 
-  // Absent when no tool is armed, which is also what a tool missing from
-  // TOOL_COPY looks like: the status line falls back to the idle tip rather
-  // than rendering a half-built sentence or throwing.
-  const activeToolCopy = selectedTool ? TOOL_COPY[selectedTool] : null;
-  // How to re-edit a text box is only worth saying once one exists. Before that
-  // the idle tip has one job, which is to get you to pick a tool.
-  const hasTextElement = state.elements.some((el) => el.type === 'text');
+  // What the tip line says, at rest and with a tool armed (toolCopy.ts).
+  const tips = toolbarTips({
+    t, armed: selectedTool, hasTextElement: state.elements.some((el) => el.type === 'text'),
+    fields: enabled && !isCoarsePointer ? fieldNavigation : null,
+  });
 
   // One-shot arming, double-click to lock. The gesture itself lives in
   // editor-ui/hooks/toolArming.js so this toolbar and Redact's cannot drift on it.
@@ -369,10 +368,10 @@ export default function SignToolbar({
   // a locked tool a phone actually has.
   const statusLine = (
     <EditorToolStatus
-      copy={activeToolCopy}
+      copy={tips.copy}
       locked={toolLocked}
       onToggleKeepOn={() => selectedTool && (toolLocked ? unlockTool(selectedTool) : lockTool(selectedTool))}
-      idle={`${t.tipIdle}${hasTextElement ? ` ${t.tipEditText}` : ''}`}
+      idle={tips.idle}
       reserveCopies={Object.values(TOOL_COPY)}
       fieldSummary={fieldSummary}
       fieldNav={fieldNav}
