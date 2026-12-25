@@ -382,9 +382,9 @@ test.describe('Whiteout matches the page (RED-51)', () => {
     // A quick press switches it, a second one switches it back.
     await peek.click();
     await page.mouse.move(2, 2);
-    await expect(whiteout).toHaveCSS('outline-style', 'dotted');
+    await expect(whiteout.locator('[class*="peek-dots"]')).toBeVisible();
     await peek.click();
     await page.mouse.move(2, 2);
-    await expect(whiteout).toHaveCSS('outline-style', 'none');
+    await expect(whiteout.locator('[class*="peek-dots"]')).toBeHidden();
   });
 });

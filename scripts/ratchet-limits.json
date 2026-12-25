@@ -31,7 +31,7 @@
       "src/tools/image-to-pdf/PdfImageToPdfTool.tsx#PdfImageToPdfTool": 279,
       "src/tools/merge/lib/merge.js#mergePdfs": 183,
       "src/tools/redact/components/FindBar.tsx#FindBar": 163,
-      "src/tools/redact/components/RedactBox.tsx#RedactBox": 256,
+      "src/tools/redact/components/RedactBox.tsx#RedactBox": 247,
       "src/tools/redact/components/RedactToolbar.tsx#RedactToolbar": 219,
       "src/tools/redact/hooks/useRedactExport.ts#useRedactExport": 184,
       "src/tools/security/PdfSecurityTool.tsx#PdfSecurityTool": 269,

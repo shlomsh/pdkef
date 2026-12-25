@@ -14,6 +14,7 @@ import useElementResize from '#editor-ui/hooks/useElementResize.js';
 import useVisualViewportScale from '#editor-ui/hooks/useVisualViewportScale.ts';
 import visualViewportClamp, { toolbarScaleOriginCss, getStickyToolShellRect } from '#editor-ui/hooks/visualViewportClamp.ts';
 import elementStyles from '#editor-ui/EditorElement.module.css';
+import PeekDots from './PeekDots.tsx';
 import styles from '../PdfRedactTool.module.css';
 import { pressOnBox } from '../lib/pressOnBox.ts';
 import { boxKeyIntent, boxMovePatch, boxAriaLabel } from '../lib/boxKeys.ts';
@@ -110,6 +111,28 @@ const boxStateAttrs = (peeking: boolean, selected: boolean) => ({
   'data-peeking': peeking || undefined,
   'data-selected': selected || undefined,
 });
+
+/** What a box looks like: its fill, and the dots that stand in for it in Peek. */
+function BoxSurface({ el, pageWidthPoints, pageHeightPoints }: {
+  el: RedactElement;
+  pageWidthPoints?: number;
+  pageHeightPoints?: number;
+}) {
+  const surface = ELEMENT_RENDERERS[el.type as ElementType]({
+    element: el,
+    onChange: () => {},
+    onSelect: () => {},
+    pageWidthPoints: pageWidthPoints ?? 0,
+    pageHeightPoints,
+    renderTarget: 'redact',
+  });
+  return (
+    <>
+      <div className={styles['redact-surface-host']}>{surface}</div>
+      <PeekDots />
+    </>
+  );
+}
 
 export default function RedactBox({
   el,
@@ -250,16 +273,7 @@ export default function RedactBox({
       if (patch) onChange(el.id, patch);
     }
   };
-  const surface = ELEMENT_RENDERERS[el.type as ElementType]({
-    element: el,
-    onChange: () => {},
-    onSelect: () => {},
-    pageWidthPoints: pageWidthPoints ?? 0,
-    pageHeightPoints,
-    renderTarget: 'redact',
-  });
-
-  // Fill/blur/border for every redaction type is owned solely by `surface`
+  // Fill/blur/border for every redaction type is owned solely by BoxSurface
   // (renderRedactionSurface, via createElementRenderers()) - the host div
   // below carries only geometry, interaction chrome, and a selection class
   // (E7.4). Whiteout's outline depends on hover and selection, so that part
@@ -332,7 +346,7 @@ export default function RedactBox({
         zIndex: isSelected ? 50 : el.type === 'blur' ? 9 : 10
       }}
     >
-      <div className={styles['redact-surface-host']}>{surface}</div>
+      <BoxSurface el={el} pageWidthPoints={pageWidthPoints} pageHeightPoints={pageHeightPoints} />
       {isStroke ? null : (
         <ElementResizers
           element={el}

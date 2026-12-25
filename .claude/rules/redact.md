@@ -21,5 +21,5 @@ Loaded with any Redact file, beside `editor.md`. It holds the decisions every Re
   tool lets go of a selection. Such a box is `byDrawing`: the toolbar's Delete is still the tool then. It happens on
   `PLACES_OFFERED`, after the click that ends the drag, which clears selections.
 - **At rest the page looks like the saved file** (Shlomi, PDK-188): a whiteout or a deleted object leaves no mark. A thin
-  line shows it under the mouse, dashes when selected, fine dots in Peek: outlines in `PdfRedactTool.module.css`, never a
+  line shows it under the mouse, dashes when selected, fine round dots in Peek (`PeekDots.tsx`): never a
   border and never in the export. Peek is a before and after: a short press switches it, a long one holds it.
