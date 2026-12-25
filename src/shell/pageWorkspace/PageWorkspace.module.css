@@ -218,7 +218,7 @@
    which accompany it remain a separate, compact horizontal toolbar below. --- */
 .chip-bar {
   /* MERGE-24 (2026-10-23): sticky under the site's app bar (AppBar.astro,
-     sticky top-0 z-20, h-14 = 3.5rem), on the card's white surface, so the
+     sticky top-0 z-20, h-14 = 3.5rem), so the
      files and the quiet Download stay in reach on a long merge. It bleeds to
      the card's inner edges (12px on a phone, 1.5rem from 768px, see the
      media rules below), so scrolled pages pass cleanly under it. */
@@ -232,13 +232,33 @@
   gap: 0.4rem;
   margin-inline: -12px;
   padding: 0.25rem 12px;
-  background: var(--color-surface);
 }
 
 @media (min-width: 768px) {
   .chip-bar {
     margin-inline: -1.5rem;
     padding-inline: 1.5rem;
+  }
+}
+
+/* The pinned rows draw no box, so at rest the tool's own fill runs through
+   them, and what scrolls under blurs. It is its own layer: a backdrop-filter
+   on the row would capture its fixed descendants (ToolShell.module.css). */
+.chip-bar::before,
+.heading-first .doc-header::before,
+.heading-first .pinned-head::before,
+.head-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+@media (min-width: 1024px) {
+  .heading-first .doc-header::before {
+    content: none;
   }
 }
 
@@ -683,7 +703,6 @@
     min-height: 44px;
     margin-inline: -12px;
     padding: 0.25rem 12px;
-    background: var(--color-surface);
   }
 
   .heading-first .heading-row,
@@ -740,13 +759,16 @@
     z-index: 10;
     margin-inline: -12px;
     padding: 0 12px 6px;
-    background: var(--color-surface);
   }
 
   .heading-first .pinned-head .doc-header {
     position: static;
     margin-inline: 0;
     padding-inline: 0;
+  }
+
+  .heading-first .pinned-head .doc-header::before {
+    content: none;
   }
 }
 

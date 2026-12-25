@@ -84,7 +84,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
           data-compress-analyzed={analysis ? '' : undefined}
         >
           {/* The output's name over its preview (UX guideline 20). */}
-          <div class={`${styles.document} ${layoutStyles.stage} ${layoutStyles.band}`}>
+          <div class={`${styles.document} ${layoutStyles.stage}`}>
             {!stacked && heading}
           <ResultSection
             labelSizes={false}

@@ -18,9 +18,8 @@
    (`[data-selected]`, set by usePageLongPress.ts) and a tap opens the page
    large (GRID-11, Shlomi, 2026-12-17). */
 
-/* The pages sit on the mint stage (loadedLayout.module.css): on a desktop the
-   whole document column is the stage, below 1024px the grid is its own
-   full-bleed band. Page cells are white paper with a border and shadow.
+/* The pages sit on the box's soft fill (`--stage-fill`, PdfTool.module.css). Page
+   cells are white paper with a border and shadow.
 
    One continuous grid (item 1): `repeat(auto-fill, <cell>px)` gives every
    page, across every file, the same column width - `--grid-cell`/
@@ -32,7 +31,6 @@
    right, wrapping in the grid's own auto-fill, with no row-break hack
    needed. SortableJS still works on a grid's children unmodified. */
 .grid {
-  composes: band from '../loadedLayout.module.css';
   position: relative;
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--grid-cell, 104px));
@@ -40,6 +38,7 @@
   align-content: start;
   min-width: 0;
   margin-block: 0;
+  padding: 0;
   list-style: none;
   flex: 1;
   min-height: 260px;
@@ -486,9 +485,8 @@
 
   /* A caption (always a run of 4+ pages now - item 1) sticks to the top of
      the document while its pages scroll under it, so you always know whose
-     pages you're looking at. It takes the stage's own colour, opaque, since it
-     has none of its own (item 7) - it would otherwise show cells
-     scrolling through the "sticky" label; that painted-on-top behaviour
+     pages you're looking at. What scrolls under it blurs (`::before`), so cells
+     never show through the "sticky" label; that painted-on-top behaviour
      (critique P0, `z-index: 1`) must stay exactly as is.
 
      Review finding (2026-09-14): the base rule's negative bottom margin
@@ -513,7 +511,6 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    background: var(--color-stage);
     pointer-events: none;
   }
 
@@ -522,6 +519,9 @@
     position: absolute;
     inset: 0;
     bottom: calc(16px - 0.6rem);
+    z-index: -1;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
     pointer-events: auto;
   }
 }

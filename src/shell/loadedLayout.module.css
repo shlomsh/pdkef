@@ -30,15 +30,14 @@
   }
 }
 
-/* The stage (PDK-191): the document always sits on mint, whatever you press or
-   type into sits on white. This file is the one owner of that surface.
+/* The stage (PDK-191): the column a loaded document sits in. It has no fill of
+   its own: the card is the box, and paints what is behind the pages and the
+   white column of controls (PdfTool.module.css).
    - `.surface`: a desktop document column that grows with what it holds (the
      page workspace).
    - `.stage`: the same column, exactly one screen tall (the loaded layouts).
      ARCH-41 (Shlomi, 2026-10-28): the loaded card is one screen tall, and what
      the stage holds fits inside it or scrolls inside it.
-   - `.band`: below 1024px, the part that holds the document runs mint to the
-     card's edges; names and options stay where the tool puts them.
    - `.name-line`: the row the document's name sits on, one height everywhere,
      so the name lands on the same baseline in every tool.
    --stage-h is the card's floor (PdfTool.module.css) less its 1rem padding top
@@ -48,9 +47,7 @@
   .stage {
     --stage-h: calc(max(600px, 100svh - 3.5rem) - 5.5rem - 2rem - 2px);
     box-sizing: border-box;
-    padding: 12px 20px 20px;
-    background: var(--color-stage);
-    border-radius: var(--radius);
+    padding-inline: 8px 20px;
   }
 
   .surface {
@@ -64,22 +61,6 @@
   .name-line {
     min-height: 2.25rem;
     line-height: 2.25rem;
-  }
-}
-
-/* The card pads 12px below 768px and 1.5rem up to 1023px. */
-@media (max-width: 1023px) {
-  .band {
-    margin-inline: -12px;
-    padding: 12px;
-    background: var(--color-stage);
-  }
-}
-
-@media (min-width: 768px) and (max-width: 1023px) {
-  .band {
-    margin-inline: -1.5rem;
-    padding-inline: 1.5rem;
   }
 }
 

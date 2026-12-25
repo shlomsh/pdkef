@@ -23,7 +23,7 @@ interface ResultGridProps {
 
 export default function ResultGrid({ t, entries, heading, listRef, onTileKeyDown, onRemove }: ResultGridProps) {
   return (
-    <div class={`${styles.result} ${layoutStyles.stage} ${layoutStyles.band}`}>
+    <div class={`${styles.result} ${layoutStyles.stage}`}>
       {heading}
       <p class="sr-only" id="reorder-hint">
         {t.reorderHint}

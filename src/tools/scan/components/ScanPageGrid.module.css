@@ -1,9 +1,9 @@
 /* The pages as a numbered grid of 3:4 tiles, each holding its page on its real paper, ending in Add pages. */
 
 .grid {
-  composes: band from '../../../shell/loadedLayout.module.css';
   list-style: none;
-  margin-block: 0;
+  margin: 0;
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-2);
@@ -11,8 +11,6 @@
 
 @media (min-width: 1024px) {
   .grid {
-    margin-inline: 0;
-    padding: 0;
     grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
     gap: var(--space-4);
   }
@@ -23,7 +21,7 @@
   min-width: 0;
 }
 
-/* The stage is the mint the white paper reads against, so the tile draws none of its own. */
+/* The box's soft fill is what the white paper reads against, so the tile draws none of its own. */
 .tile {
   position: relative;
   display: grid;

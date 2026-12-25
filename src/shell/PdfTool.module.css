@@ -22,7 +22,9 @@
      capped form, one line), and its phone card shrank to 219-249px. */
   width: 100%;
   max-width: 100%;
-  background: var(--color-surface);
+  /* The box around the tool (PDK-191). A loaded document sits on the box's own
+     soft fill, `--stage-fill`. */
+  background: var(--stage-fill);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
@@ -69,6 +71,18 @@
 @media (min-width: 1024px) {
   .tool-card {
     padding: 1rem;
+  }
+}
+
+/* The controls beside a document (320px and the card's padding on either side)
+   are a white column, the full height of the box. */
+@media (min-width: 1024px) {
+  .tool-card[data-tool-loaded]:has([data-rail], [data-fills-stage]) {
+    background: linear-gradient(var(--color-surface) 0 0) right / calc(320px + 2rem) 100% no-repeat, var(--stage-fill);
+  }
+
+  :global([dir='rtl']) .tool-card[data-tool-loaded]:has([data-rail], [data-fills-stage]) {
+    background-position: left, 0 0;
   }
 }
 
