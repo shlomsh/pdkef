@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setScreen } from '../../../test/support/screen.ts';
+import { setScreen } from '../../test/support/screen.ts';
 import { useMediaQuery } from './useMediaQuery.ts';
 
 describe('useMediaQuery', () => {

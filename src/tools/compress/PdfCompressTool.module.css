@@ -29,13 +29,6 @@
   gap: 8px;
 }
 
-.plain-name {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .replace-slot {
   grid-area: replace;
   min-width: 0;

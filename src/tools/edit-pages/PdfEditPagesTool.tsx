@@ -167,21 +167,11 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
 
       {file && loadStatus === 'idle' && !needsUnlock && (
         <PageWorkspace
-          phoneBar={(
-            <div class={workspaceStyles['chip-bar']}>
-              <PhoneFinish
-                flow={downloadFlow}
-                prepared={prepared}
-                fileName={fileName}
-                detail={detail}
-                handoffs={handoffs}
-                labels={{ download: t.downloadShort, ready: t.readyAnnouncement, closeStrip: t.closeStrip, handoffFailed: t.handoffFailed, nothing: t.allSkipped }}
-              />
-            </div>
-          )}
+          headingFirst
           phoneControls={(
             <div class={workspaceStyles['mobile-file-controls']}>
               {bulkRow}
+              <HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo} labels={t} icons />
             </div>
           )}
           touchHint={plan.length > 1 && t.touchDragHint}
@@ -193,7 +183,6 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
                 label={t.fileNameEditableLabel}
                 onRename={renameOutput}
                 onEditingChange={setIsRenamingOutputName}
-                wrapOnPhone
               >
                 <span class={workspaceStyles['doc-heading-count']}>
                   {' · '}{pagesLabel(outputCount, sm)}
@@ -202,7 +191,23 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
               </OutputName>
             </h2>
           )}
-          headerStatus={<HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo} labels={t} />}
+          headerStatus={(
+            <>
+              <div class={workspaceStyles['phone-download']}>
+                <PhoneFinish
+                  flow={downloadFlow}
+                  prepared={prepared}
+                  fileName={fileName}
+                  detail={detail}
+                  handoffs={handoffs}
+                  labels={{ download: t.downloadShort, ready: t.readyAnnouncement, closeStrip: t.closeStrip, handoffFailed: t.handoffFailed, nothing: t.allSkipped }}
+                />
+              </div>
+              <div class={workspaceStyles['header-history']}>
+                <HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo} labels={t} />
+              </div>
+            </>
+          )}
           railContent={(
             <>
               {/* In order of consequence (UX guideline 20): what the output is, then which pages. */}

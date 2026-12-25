@@ -1,7 +1,7 @@
+import FileName from '#shell/FileName.tsx';
 import OutputName from '#shell/OutputName.tsx';
 import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
 import type { CompressOutputName } from '../hooks/useCompressOutputName.ts';
-import styles from '../PdfCompressTool.module.css';
 
 interface OutputHeadingProps {
   output: CompressOutputName;
@@ -17,9 +17,9 @@ export default function OutputHeading({ output, fileName, passthrough, label }: 
   return (
     <h2 class={workspaceStyles['doc-heading']} data-output-heading>
       {passthrough ? (
-        <bdi class={styles['plain-name']}>{fileName}</bdi>
+        <FileName name={fileName} />
       ) : (
-        <OutputName name={output.name} extension={output.extension} label={label} onRename={output.rename} onEditingChange={output.setRenaming} wrapOnPhone />
+        <OutputName name={output.name} extension={output.extension} label={label} onRename={output.rename} onEditingChange={output.setRenaming} />
       )}
     </h2>
   );

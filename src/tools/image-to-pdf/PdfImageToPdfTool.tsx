@@ -15,6 +15,8 @@ import pdfToolStyles from '#shell/PdfTool.module.css';
 import styles from './PdfImageToPdfTool.module.css';
 import ImageToPdfVerb from './verb/ImageToPdfVerb.tsx';
 import { ImageToPdfFinish, ImageToPdfPhoneBar } from './components/ImageToPdfFinish.tsx';
+import OutputHeading from './components/OutputHeading.tsx';
+import { useStacked } from '#shell/pageWorkspace/PhoneHeadRow.tsx';
 import ResultGrid from './components/ResultGrid.tsx';
 import { toHandoffFiles } from './lib/handoffFiles';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
@@ -270,6 +272,17 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
   const sm = { ...englishShellMessages, ...shellMessages };
   const detail = downloadDetail(prepared, entries.length, sm, t.dir);
 
+  // One heading: in the pinned first row below 1024px, over the pages from there.
+  const stacked = useStacked();
+  const heading = (
+    <OutputHeading
+      t={t}
+      name={outputName}
+      pageCount={entries.length}
+      onRename={(next) => setCustomName(next.length > 0 && next !== defaultOutputName(entries) ? next : null)}
+    />
+  );
+
   return (
     <BasePdfTool
       hasFiles={hasFiles}
@@ -295,7 +308,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
 
       {hasFiles && (
         <div class={layoutStyles['finish-frame']}>
-          <ImageToPdfPhoneBar t={t} flow={downloadFlow} prepared={prepared} fileName={fileName} detail={detail} />
+          <ImageToPdfPhoneBar t={t} flow={downloadFlow} prepared={prepared} fileName={fileName} detail={detail} heading={stacked && heading} />
           <div class={layoutStyles['loaded-layout']} data-fills-stage>
             <div class={styles.strip}>
               <ToolShell flush>
@@ -312,9 +325,8 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
             <ResultGrid
               t={t}
               entries={entries}
-              outputName={outputName}
+              heading={!stacked && heading}
               listRef={listRef}
-              onRename={(next) => setCustomName(next.length > 0 && next !== defaultOutputName(entries) ? next : null)}
               onTileKeyDown={onTileKeyDown}
               onRemove={removeEntry}
             />

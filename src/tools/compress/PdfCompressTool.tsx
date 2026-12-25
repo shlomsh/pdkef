@@ -11,7 +11,7 @@ import ResultSheet from './components/ResultSheet.tsx';
 import ResultNotes, { hasResultNotes } from './components/ResultNotes.tsx';
 import StripSizes from './components/StripSizes.tsx';
 import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
-import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
+import PhoneHeadRow, { useStacked } from '#shell/pageWorkspace/PhoneHeadRow.tsx';
 import layoutStyles from '#shell/loadedLayout.module.css';
 import { compressHandoffTools } from './lib/handoffs.ts';
 import { IMAGE_TARGET_SIZE_PRESETS_KB, useCompressTool, type PdfCompressToolProps } from './hooks/useCompressTool.ts';
@@ -32,6 +32,10 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
   // A set keeps its strip and its before/after line; one file states its result on Download alone.
   const sizesExtra = batch.active && sizes && <StripSizes t={t} arrow={arrow} {...sizes} />;
   const intakeNotes = (className?: string) => <IntakeNotes t={t} rejected={rejectedFiles} leftOutPdfs={batch.leftOutPdfs} className={className} />;
+
+  // One heading: in the pinned first row below 1024px, over the preview from there.
+  const stacked = useStacked();
+  const heading = file && <OutputHeading output={output} fileName={file.name} passthrough={passthrough} label={t.fileNameLabel} />;
 
   return (
     <BasePdfTool
@@ -60,8 +64,8 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
       ) : hasFiles && file ? (
         <div class={layoutStyles['finish-frame']}>
           {/* ARCH-41: the phone's sticky bar spans the whole loaded state (the frame), not one grid cell. */}
-          {finishShown && (
-            <div class={workspaceStyles['chip-bar']}>
+          <PhoneHeadRow heading={stacked && heading}>
+            {finishShown && (
               <PhoneFinish
                 flow={flow}
                 prepared={{ status: prepared.status, url: prepared.url, prepareNow: warmBuild }}
@@ -70,8 +74,8 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
                 handoffs={handoffs}
                 labels={{ download: t.downloadShort, ready: t.readyAnnouncement, closeStrip: t.closeStrip, handoffFailed: t.handoffFailed }}
               />
-            </div>
-          )}
+            )}
+          </PhoneHeadRow>
         <div
           data-fills-stage
           class={`${styles['loaded-layout']} ${styles.single}${hasResultNotes({ view, isDone, passthrough }) ? ` ${styles['has-notes']}` : ''}`}
@@ -81,7 +85,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
         >
           {/* The output's name over its preview (UX guideline 20). */}
           <div class={`${styles.document} ${layoutStyles.stage} ${layoutStyles.band}`}>
-            <OutputHeading output={output} fileName={file.name} passthrough={passthrough} label={t.fileNameLabel} />
+            {!stacked && heading}
           <ResultSection
             labelSizes={false}
             t={t}

@@ -258,7 +258,8 @@
    blurred cards and text behind it read as stray shapes. Under Merge's
    pinned rows (`heading-first`) it hangs from the pinned block's foot. */
 .chip-bar .done-strip,
-.heading-first .done-strip {
+.heading-first .done-strip,
+.head-row .done-strip {
   background: var(--color-surface);
 }
 
@@ -656,13 +657,20 @@
    quiet Download at its end. The header's right slot gives its children to
    the header's own row, so the tool decides what shows on a phone. The
    phone bar, the hint and the phone controls follow inside the column. */
+/* PhoneHeadRow: the same row for a tool with no page workspace. */
+.head-row {
+  display: none;
+}
+
 /* The pinned block gives its children to the column until a phone pins it. */
 .pinned-head {
   display: contents;
 }
 
 @media (max-width: 1023px) {
-  .heading-first .doc-header {
+  .heading-first .doc-header,
+  .head-row {
+    display: flex;
     position: sticky;
     /* Under the app bar (AppBar.astro, h-14 plus its 0.5px border). */
     top: calc(3.5rem + 0.5px);
@@ -676,7 +684,8 @@
     background: var(--color-surface);
   }
 
-  .heading-first .heading-row {
+  .heading-first .heading-row,
+  .head-row .heading-row {
     flex: 1 1 0;
     min-width: 0;
   }
@@ -685,8 +694,21 @@
     display: contents;
   }
 
+  /* The tool row under a pinned name is a touch tighter, so three bulk
+     actions and the Undo and Redo arrows share one line at 390px. */
+  .heading-first .mobile-file-controls,
+  .heading-first .mobile-file-controls .quiet-row {
+    column-gap: 6px;
+  }
+
+  .heading-first .mobile-file-controls .quiet-button {
+    padding-inline: 0.5rem;
+  }
+
   /* One line beside Download: the name ellipsises. */
-  .heading-first .doc-heading {
+  .heading-first .doc-heading,
+  .head-row .doc-heading {
+    margin: 0;
     display: flex;
     align-items: baseline;
     font-size: var(--type-ui-strong);
@@ -697,7 +719,9 @@
      and shows a hidden one, and a tap on the name renames it, so the page
      count and the pencil give it their room. */
   .heading-first .doc-heading-count,
-  .heading-first .doc-heading > svg {
+  .heading-first .doc-heading > svg,
+  .head-row .doc-heading-count,
+  .head-row .doc-heading > svg {
     display: none;
   }
 }
@@ -724,6 +748,37 @@
   }
 }
 
+/* Download beside the name: 44px (the touch target), 14px in, a 1.5px primary border, radius 10. */
+.phone-download {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.phone-download a[data-quiet-download] {
+  padding: 0 14px;
+  font-size: var(--type-ui);
+  color: var(--color-primary-text);
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+}
+
+/* Undo and Redo in a header: below 1024px they are in the tool row under it. */
+.header-history {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .phone-download {
+    display: none;
+  }
+
+  .header-history {
+    display: contents;
+  }
+}
+
 /* A passing note (the restore sentence) takes the hint's line on a phone,
    and a kept line holds its height once the note is gone (QUAL-10), on any
    pointer: the line shows the touch hint only on a touch screen. */
@@ -745,7 +800,8 @@
 
 @media (min-width: 768px) and (max-width: 1023px) {
   .heading-first .doc-header,
-  .heading-first .pinned-head {
+  .heading-first .pinned-head,
+  .head-row {
     margin-inline: -1.5rem;
     padding-inline: 1.5rem;
   }

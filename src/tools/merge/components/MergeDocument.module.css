@@ -170,15 +170,6 @@
   }
 }
 
-/* Download beside the name: 44px (the touch target), 14px in, a 1.5px primary border, radius 10. */
-.phone-download a[data-quiet-download] {
-  padding: 0 14px;
-  font-size: var(--type-ui);
-  color: var(--color-primary-text);
-  border: 1.5px solid var(--color-primary);
-  border-radius: var(--radius-sm);
-}
-
 @media (min-width: 1024px) {
   .tool-row {
     display: none;
@@ -191,25 +182,9 @@
   margin-block-start: -2px;
 }
 
-.phone-download {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.header-history {
-  display: none;
-}
-
 @media (min-width: 1024px) {
-  .chip-block,
-  .phone-download {
+  .chip-block {
     display: none;
-  }
-
-  .header-history {
-    display: contents;
   }
 }
 

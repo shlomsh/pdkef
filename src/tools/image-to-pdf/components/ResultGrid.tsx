@@ -1,8 +1,6 @@
-import type { Ref } from 'preact';
-import OutputName from '#shell/OutputName.tsx';
+import type { ComponentChildren, Ref } from 'preact';
 import type { ImageToPdfMessages } from '../messages';
 import layoutStyles from '#shell/loadedLayout.module.css';
-import workspaceStyles from '#shell/pageWorkspace/PageWorkspace.module.css';
 import styles from '../PdfImageToPdfTool.module.css';
 import AddImagesTile from './AddImagesTile.tsx';
 import ImageTile from './ImageTile.tsx';
@@ -16,20 +14,17 @@ interface GridEntry {
 interface ResultGridProps {
   t: ImageToPdfMessages;
   entries: GridEntry[];
-  outputName: string;
+  /** The output name over the pages; absent below 1024px, where the first row has it. */
+  heading?: ComponentChildren;
   listRef: Ref<HTMLUListElement>;
-  onRename: (next: string) => void;
   onTileKeyDown: (event: KeyboardEvent, id: number) => void;
   onRemove: (id: number) => void;
 }
 
-export default function ResultGrid({ t, entries, outputName, listRef, onRename, onTileKeyDown, onRemove }: ResultGridProps) {
+export default function ResultGrid({ t, entries, heading, listRef, onTileKeyDown, onRemove }: ResultGridProps) {
   return (
     <div class={`${styles.result} ${layoutStyles.stage} ${layoutStyles.band}`}>
-      <p class={workspaceStyles['doc-heading']}>
-        <OutputName name={outputName} label={t.fileNameLabel} onRename={onRename} wrapOnPhone />
-        <span class={workspaceStyles['doc-heading-count']}>· {entries.length} {entries.length === 1 ? t.pageCountOne : t.pageCountOther}</span>
-      </p>
+      {heading}
       <p class="sr-only" id="reorder-hint">
         {t.reorderHint}
       </p>
