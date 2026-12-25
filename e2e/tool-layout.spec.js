@@ -169,9 +169,9 @@ test('uses the hydrated Sign/Redact editor-toolbar geometry for a validated firs
       }
       if (editorToolbar && !document.querySelector('[data-test-editor-toolbar]')) {
         const control = document.createElement('div');
-        control.setAttribute('data-tool-shell', '');
+        control.setAttribute('data-editor-toolbar', '');
         control.dataset.testEditorToolbar = '1';
-        document.querySelector('.tool-stage').appendChild(control);
+        document.body.appendChild(control);
       }
 
       const hero = document.querySelector('.tool-hero');
@@ -193,7 +193,7 @@ test('uses the hydrated Sign/Redact editor-toolbar geometry for a validated firs
         markers: {
           draftHint: root.hasAttribute('data-draft-hint'),
           editorRestore: root.hasAttribute('data-editor-restore'),
-          control: !!document.querySelector('[data-tool-shell]'),
+          control: !!document.querySelector('[data-editor-toolbar]'),
         },
       };
     },

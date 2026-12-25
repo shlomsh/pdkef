@@ -465,9 +465,8 @@ in the HTML but hide once files are loaded, like the subhead. (MERGE-24, 2026-10
   document's name, inputs and the primary button. 16px is also what keeps iOS from zooming into an input.
   `scripts/check-type-scale.mjs` fails any other size; the labels under the icons of a phone toolbar are
   fitted to their button and listed there with the other exceptions.
-- **One title rule.** With a file open every tool shows its short name (`h1Name`), at one size, at every
-  width. The rest of the h1 is visually hidden, never removed. On a phone the app bar's crumb steps aside,
-  since it repeats the title right under it.
+- **The page titles are not part of this.** They are written with SEO experts, and what each tool shows of
+  its h1 stays as it is (Shlomi, 2026-12-25).
 - **One rhythm in the side panel:** 12px between rows, 36px faces for a mouse and 44px for a finger.
 - **On a phone the first row is the file name with a quiet Download at its end**, sticky. Split and PDF
   to Image keep their mode control in that row (section 15).

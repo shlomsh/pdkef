@@ -254,7 +254,7 @@
    rather than on width - a tablet with a mouse should get it and a large phone
    should not. display:none also keeps it out of the accessibility tree, so it
    is not read out to someone who cannot act on it. */
-.status-hint { display: none; font-size: var(--type-ui); color: var(--color-muted); }
+.status-hint { display: none; font-size: var(--type-ui-small); color: var(--color-muted); }
 /* A grid rather than a line of text, so both hints share one cell and the slot
    is always as wide as the longer of them - see the note in EditorToolStatus.jsx
    for why a slot that resized on toggle moved the switch itself. `visibility`,
@@ -353,7 +353,7 @@
    of them with ragged edges on both sides once either wrapped. The logical
    keyword rather than the physical one so a right-to-left UI reads correctly
    without a second rule. */
-.hint { max-width: 220px; padding: .5rem .7rem; background: var(--color-text); color: var(--color-surface); font-size: var(--type-ui); font-weight: 400; line-height: 1.4; text-align: start; border-radius: var(--radius-sm); box-shadow: var(--shadow-pop); pointer-events: none; }
+.hint { max-width: 250px; padding: .5rem .7rem; background: var(--color-text); color: var(--color-surface); font-size: var(--type-ui); font-weight: 400; line-height: 1.4; text-align: start; border-radius: var(--radius-sm); box-shadow: var(--shadow-pop); pointer-events: none; }
 /* The button's name, on its own line above the action: the one thing an icon-only button cannot show itself. */
 .hint-title { display: block; font-weight: 600; margin-bottom: .15rem; }
 /* Below 920px every control is the same icon-only square, so they all carry identical content and
