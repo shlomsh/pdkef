@@ -50,4 +50,4 @@ There is no PWA build plugin (`vite-plugin-pwa` and `@vite-pwa/astro` were both 
 
 The MEM-24 install-failure record lives in the cache `maint-sw-v1`, which sits outside `CACHE_PREFIX`/`isOwnCache` on purpose, so cleanup and the critical-version checks never touch it. Keep it that way if the prefix changes.
 
-Icons referenced in the manifest are generated and live in `public/icons/` (`icon-192`, `icon-512`, `icon-512-maskable`, `apple-touch-icon`, plus `favicon-16`/`favicon-32`).
+Icons referenced in the manifest are generated and live in `public/icons/` (`icon-192`, `icon-512`, `icon-768-maskable` for Android, `icon-1024-maskable` for the Mac, `apple-touch-icon`, plus `favicon-16`/`favicon-32`).
