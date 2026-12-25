@@ -1669,26 +1669,28 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
     expect(counts).toEqual([1, 2, 3, 4]);
   });
 
-  // One gesture that would place each kind of mark: a click for these, a drag for the drawn ones.
-  it.each([
-    ['date', 0], ['symbol', 0], ['whiteout', 90], ['line', 90], ['ellipse', 90], ['rectangle', 90],
-  ] as const)('one Undo takes back a placed %s, and a move of it on its own', (tool, dx) => {
+  // One gesture that places each kind of mark: a click for the first two, a drag for the drawn ones.
+  const clicked = [['date', 0], ['symbol', 0], ['whiteout', 90], ['ellipse', 90], ['rectangle', 90]] as const;
+  const undo = () => act(() => { dispatchRef.current({ type: 'UNDO' }); });
+
+  it.each([...clicked, ['line', 90], ['highlight', 90]] as const)('one Undo takes back a placed %s', (tool, dx) => {
+    mountPage({ selectedTool: tool });
+    mousePress(overlay(), blankSpots[0], dx);
+    expect(stateRef.current.elements).toHaveLength(1);
+    undo();
+    expect(stateRef.current.elements).toEqual([]);
+  });
+
+  // A line is left out: its box is the whole page, and only its drawing takes the press.
+  it.each(clicked)('one Undo puts a moved %s back, and leaves it on the page', (tool, dx) => {
     mountPage({ selectedTool: tool });
     mousePress(overlay(), blankSpots[0], dx);
     const placed = stateRef.current.elements;
-    expect(placed).toHaveLength(1);
-    const undo = () => act(() => { dispatchRef.current({ type: 'UNDO' }); });
-
-    // A line's box is the whole page and only its svg takes the press.
-    if (tool !== 'line') {
-      act(() => { vi.setSystemTime(Date.now() + 1000); });
-      mousePress(required(host!.querySelector('[data-editor-element]'), 'the mark'), blankSpots[0], 60, 600);
-      expect(stateRef.current.elements).not.toEqual(placed);
-      undo();
-      expect(stateRef.current.elements).toEqual(placed);
-    }
+    vi.setSystemTime(Date.now() + 1000);
+    mousePress(required(host!.querySelector('[data-editor-element]'), 'the mark'), blankSpots[0], 60, 600);
+    expect(stateRef.current.elements).not.toEqual(placed);
     undo();
-    expect(stateRef.current.elements).toEqual([]);
+    expect(stateRef.current.elements).toEqual(placed);
   });
 
   // docs/sign-next-gen.md section 1, regression 2: zooming in with two fingers moved or drew things.
