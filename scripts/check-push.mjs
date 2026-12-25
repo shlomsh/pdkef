@@ -13,18 +13,17 @@
 // agent may run this before committing) - see resolveBase()/changedFiles()
 // in change-scope.mjs, which affected-scope.mjs's resolveScope() already
 // calls this same way. Every step below either calls a function exported
-// from affected-scope.mjs (Nx-decided e2e, font and export scope) or
-// scripts/unit-scope.mjs (ARCH-28: unit tests, by Vitest's own module graph,
-// against that one already-resolved base) against a once-computed scope
-// object, or runs the exact npm script ci.yml's `checks`/`build` jobs run -
+// from affected-scope.mjs (Nx-decided e2e, font and export scope) against a
+// once-computed scope object, or runs the exact npm script ci.yml's `checks`/`build` jobs run -
 // never a second narrowing decision.
 //
-// Local runs never widen (QUAL-24): units are `vitest related` over the diff,
-// typecheck is tsc (after `astro sync` when types are missing) plus `astro
+// No unit test runs here: check:fast runs those the diff reaches and CI runs them
+// again, and on two product changes they were 157s and 177s of a gate of 182s and
+// 198s (2026-12-25). Local runs never widen (QUAL-24): typecheck is tsc (after `astro sync` when types are missing) plus `astro
 // check` when the diff reaches an .astro file (QUAL-31), and an empty diff
 // runs the guards only. CI carries the full suite.
 //
-// Usage: npm run check:push          guards + unit + typecheck + build + dist
+// Usage: npm run check:push          guards + typecheck + build + dist
 //                                     guards, concurrently where independent;
 //                                     no Playwright
 //        npm run check:e2e [-- --perf]  the build and the Playwright projects
@@ -37,11 +36,9 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { delimiter, dirname, join, resolve as resolvePath } from 'node:path';
 import { RATCHET_FILE_GUARDS, resolveGuardCommand } from './run-guards.mjs';
-import { resolveBase, changedFiles, classify, isDocsOnly } from './change-scope.mjs';
+import { resolveBase, changedFiles, changedFilesWithStatus, classify, isDocsOnly } from './change-scope.mjs';
 import { resolveScope, runE2eProduct, runE2ePerf, runFonts, runExportGuards } from './affected-scope.mjs';
-import { resolveUnitScope, runUnitByImpact } from './unit-scope.mjs';
-import { typecheckSteps, runTypecheck } from './check-fast.mjs';
-import { main as checkBrowserTestCount } from './check-browser-test-count.mjs';
+import { typecheckSteps, runTypecheck, lintCommand, lintScope } from './check-fast.mjs';
 import { recordGate, treeOf } from './pushGate.mjs';
 import { scriptClosure } from './script-closure.mjs';
 
@@ -96,6 +93,11 @@ const BUILD_INVOKED_SCRIPTS = new Set([
   'scripts/generate-language-acceptance.mjs',
   'scripts/generate-precache-manifest.mjs',
   'scripts/buildId.mjs',
+  'scripts/analyticsOrigin.mjs', // astro.config.mjs imports this and the next four
+  'scripts/buildJsx.mjs',
+  'scripts/chunkInterfaceGuard.mjs',
+  'scripts/lucideDeepImports.mjs',
+  'scripts/pdfLibTrim.mjs',
   'scripts/cspHashOrder.mjs',
   'scripts/minifyServiceWorker.mjs',
   'scripts/noSignals.js', // astro.config.mjs builds it into ui.js (PDK-37)
@@ -151,7 +153,7 @@ export function reachesDist(files, guardScripts) {
 // QUAL-35: resolveScope already applied the test-only narrowing (finishScope),
 // so check:push only adds its local facts and must not narrow a second time.
 export function localScope(nxScope, files, docsOnly) {
-  return { ...nxScope, docsOnly, reachesDist: reachesDist(files), touchesAstro: touchesAstro(files), browserTestCount: canChangeBrowserTestCount(files) };
+  return { ...nxScope, docsOnly, reachesDist: reachesDist(files), touchesAstro: touchesAstro(files) };
 }
 
 // ARCH-31: Playwright reuses whatever listens on its port (4173, or
@@ -167,8 +169,8 @@ export function portOwnerVerdict({ ownerCwd, root }) {
 
 // ---------------------------------------------------------------------------
 // The always-on cheap source guards: everything ci.yml's `checks` job runs
-// besides the unit suite and typecheck (those two are scope-narrowed and
-// docs_only-gated separately - see planSteps below), in the same order.
+// besides the unit suite (not run here) and typecheck (see planSteps below),
+// in the same order.
 export const ALWAYS_GUARD_STEPS = [
   'check:guidance',
   'check:never-say',
@@ -211,16 +213,6 @@ export function touchesAstro(files) {
   return files.some((file) => file.endsWith('.astro'));
 }
 
-// CI refuses more browser tests than scripts/ratchet-limits.json records, and `unit` runs only the ones the
-// diff reaches, so it cannot see the total. Any src/ file counts, not only a *.browser.test.* one: an
-// it.each may read its table from a product module. Not another test or spec: nothing imports one.
-// It runs beside `unit`; measured with a build in the plan, it added nothing to the total.
-const BROWSER_TEST_COUNT_FILES = new Set(['vitest.config.js', 'package.json', 'package-lock.json', 'scripts/ratchet-limits.json', 'scripts/check-browser-test-count.mjs']);
-export function canChangeBrowserTestCount(files) {
-  const otherTest = (file) => /\.(test|spec)\.[^/]+$/.test(file) && !/\.browser\.test\.[^/]+$/.test(file);
-  return files.some((file) => (file.startsWith('src/') && !otherTest(file)) || BROWSER_TEST_COUNT_FILES.has(file));
-}
-
 // The dist guards ci.yml's `build` job runs after `astro build`, in order.
 export const DIST_GUARD_STEPS = ['test:csp', 'test:seo', 'test:redirects', 'test:css', 'test:weight', 'test:request-count', 'test:lazy-modules', 'test:precache-budget', 'test:stable-names'];
 
@@ -235,12 +227,12 @@ export const DIST_GUARD_STEPS = ['test:csp', 'test:seo', 'test:redirects', 'test
 export const DOCS_ONLY_STEPS = ['check:guidance'];
 
 // Two modes. 'gate' (the default, `check:push`) is everything but Playwright:
-// guards, unit, typecheck, build and the dist guards. 'e2e' (`check:e2e`) is
+// guards, typecheck, build and the dist guards. 'e2e' (`check:e2e`) is
 // the build Playwright needs plus the scoped Playwright projects, nothing
 // else. CI runs the full Playwright suite either way; locally it is opt-in so
 // a pre-push gate stays short enough for any agent. `perf` is opt-in too: it
 // runs alone on one worker and asserts wall-clock budgets.
-export function planSteps({ docsOnly, everything, e2e_paths, fonts, export_guards, reachesDist: build, touchesAstro: astro, browserTestCount }, { mode = 'gate', perf = false, astroTypesExist = true } = {}) {
+export function planSteps({ docsOnly, everything, e2e_paths, fonts, export_guards, reachesDist: build, touchesAstro: astro }, { mode = 'gate', perf = false, astroTypesExist = true } = {}) {
   if (docsOnly) return mode === 'gate' ? [...DOCS_ONLY_STEPS] : [];
   const e2eProductSelected = Boolean(everything) || Boolean(e2e_paths && e2e_paths.trim());
   const e2eSelected = e2eProductSelected || Boolean(fonts) || Boolean(export_guards);
@@ -255,31 +247,28 @@ export function planSteps({ docsOnly, everything, e2e_paths, fonts, export_guard
     return steps;
   }
 
-  const steps = [...ALWAYS_GUARD_STEPS, 'unit', 'typecheck'];
+  const steps = [...ALWAYS_GUARD_STEPS, 'typecheck'];
   if (!astroTypesExist) steps.unshift('astro-sync');
-  if (browserTestCount) steps.push('browser-test-count');
   if (astro) steps.push('astro-check');
   if (build) steps.push('build', ...DIST_GUARD_STEPS);
   return steps;
 }
 
 // Which stages run together. Everything in a stage is independent of the rest
-// of it: guards, unit, typecheck and build all read the tree and write nothing
+// of it: guards, typecheck and build all read the tree and write nothing
 // the others read; the dist guards need the build; Playwright steps share one
-// preview port and one dist/, so they run one after another. `astro check` and
-// `astro build` both sync and write .astro/, so when planned, astro-check runs
-// alone after that stage and the build moves to its own stage after it.
+// preview port and one dist/, so they run one after another. `astro build`
+// rewrites the types in .astro/ that astro-check reads, so astro-check waits
+// for the build and runs beside the dist guards.
 // A fresh worktree has no .astro/ types, so `astro sync` is its own first stage
 // (it writes .astro/ too), then everything else runs as usual.
 export function stageSteps(steps) {
   const dist = new Set(DIST_GUARD_STEPS);
-  const solo = steps.includes('astro-check');
+  const late = (id) => dist.has(id) || id === 'astro-check';
   const stages = [
     steps.filter((id) => id === 'astro-sync'),
-    steps.filter((id) => id !== 'astro-sync' && !dist.has(id) && !id.startsWith('e2e:') && id !== 'astro-check' && !(solo && id === 'build')),
-    steps.filter((id) => id === 'astro-check'),
-    steps.filter((id) => solo && id === 'build'),
-    steps.filter((id) => dist.has(id)),
+    steps.filter((id) => id !== 'astro-sync' && !late(id) && !id.startsWith('e2e:')),
+    steps.filter(late),
     ...steps.filter((id) => id.startsWith('e2e:')).map((id) => [id]),
   ];
   return stages.filter((stage) => stage.length > 0);
@@ -311,7 +300,8 @@ export const STEP_RUNNERS = {
   'check-orphaned-selectors': () => spawnSync('node', ['scripts/check-orphaned-selectors.mjs'], { stdio: 'inherit', cwd: ROOT }).status ?? 1,
   'check-class-resolution': () => spawnSync('node', ['scripts/check-class-resolution.js'], { stdio: 'inherit', cwd: ROOT }).status ?? 1,
   'astro-sync': () => runTypecheck('astro-sync'),
-  'astro-check': () => runNpm('typecheck'),
+  // tsc reads the .ts files, so this reads only the .astro ones: 6s where CI's `astro check` takes 45s.
+  'astro-check': () => spawnSync('npx', ['astro', 'check', '--noSync', '--tsconfig', 'tsconfig.astro.json'], { stdio: 'inherit', cwd: ROOT }).status ?? 1,
   build: () => runNpm('build'),
 };
 // Every listed guard is an npm script of the same name, so a new one in either list needs no row here.
@@ -319,20 +309,16 @@ for (const script of [...ALWAYS_GUARD_STEPS, ...DIST_GUARD_STEPS]) {
   if (!(script in STEP_RUNNERS)) STEP_RUNNERS[script] = () => runNpm(script);
 }
 
-function printScope({ base, dirty, scope, unitScope }) {
+function printScope({ base, dirty, scope, mode }) {
   const lines = [
     `check:push scope (base ${base ? base.slice(0, 7) : '(none)'})${dirty ? ' - working tree has uncommitted/untracked changes; scope includes them' : ''}:`,
     `  docs_only:      ${scope.docsOnly}`,
-    `  everything:     ${scope.everything}  (${scope.reason})  [e2e, font and export scope, Nx-decided]`,
-    // ARCH-28: unit selection is a separate mechanism (scripts/unit-scope.mjs,
-    // Vitest's own module graph) from the Nx-decided everything/e2e_paths
-    // above - a core-project (`everything: true`) verdict no longer implies
-    // the unit step runs everything too.
-    `  unit:           ${unitScope.seeds.length === 0 ? '(none)' : `${unitScope.seeds.length} seed(s): ${unitScope.seeds.join(' ')}`}`,
-    `  unit_reason:    ${unitScope.reasons.join('; ')}`,
-    `  e2e_paths:      ${scope.e2e_paths || (scope.everything ? '(full suite)' : '(none)')}`,
-    `  fonts:          ${scope.fonts}`,
-    `  export_guards:  ${scope.export_guards}`,
+    ...(mode === 'e2e' ? [
+      `  everything:     ${scope.everything}  (${scope.reason})  [e2e, font and export scope, Nx-decided]`,
+      `  e2e_paths:      ${scope.e2e_paths || (scope.everything ? '(full suite)' : '(none)')}`,
+      `  fonts:          ${scope.fonts}`,
+      `  export_guards:  ${scope.export_guards}`,
+    ] : []),
     `  build:          ${scope.reachesDist}  (reaches dist/? - see fileCannotReachDist's allowlist in this script)`,
   ];
   if (!scope.docsOnly) {
@@ -365,9 +351,7 @@ function previewOwnerCwd() {
 // One step, run synchronously with inherited stdio. The parent spawns this
 // script once per step (`--step <id>`) so a stage can run steps concurrently
 // without any runner needing an async twin.
-function runStep(id, { files, scope, unitScope, typecheck }) {
-  if (id === 'unit') return runUnitByImpact(unitScope);
-  if (id === 'browser-test-count') return checkBrowserTestCount(['--collect', ...files]);
+function runStep(id, { scope, typecheck }) {
   if (id === 'typecheck') return typecheck.filter((tool) => tool !== 'astro-sync').reduce((status, tool) => status || runTypecheck(tool), 0);
   // Locally Playwright runs chromium only; webkit is CI's.
   if (id === 'e2e:product') return runE2eProduct(scope, ['chromium']);
@@ -377,16 +361,16 @@ function runStep(id, { files, scope, unitScope, typecheck }) {
   return STEP_RUNNERS[id]();
 }
 
-function computeScope() {
+// Only check:e2e needs the Nx verdict, which costs a project graph (2s); the gate plans from the file list.
+function computeScope(mode) {
   const base = resolveBase(undefined);
   const dirty = isTreeDirty();
   const files = base ? changedFiles(base) : [];
   const docsOnly = classify(files).docs_only;
-  const nxScope = resolveScope({ explicitBase: base ?? undefined });
-  const unitScope = resolveUnitScope({ explicitBase: base ?? undefined, mode: 'local' });
+  const nxScope = mode === 'e2e' ? resolveScope({ explicitBase: base ?? undefined }) : {};
   const scope = localScope(nxScope, files, docsOnly);
   const typecheck = typecheckSteps({ astroTypesExist: existsSync(join(ROOT, '.astro', 'types.d.ts')) });
-  return { base, dirty, files, scope, unitScope, typecheck };
+  return { base, dirty, scope, typecheck };
 }
 
 // Stage children run in their own process group (`detached`), so a guard's compound command
@@ -430,7 +414,7 @@ export function installStopHandlers(proc = process) {
 // (stdout/stderr emitters, kill(), a `close` event) so the close handling is
 // testable without real subprocesses.
 // `laneOf(id)` names a lane and `laneLimits[lane]` caps how many of that lane run at once, beside
-// the overall `limit`: cheap guards get a small lane so the unit step and the build keep the cores.
+// the overall `limit`: cheap guards get a small lane so the typecheck and the build keep the cores.
 // A queued step whose lane is full is skipped past, not waited for.
 export function runStageWith(ids, { spawnStep, limit = Math.max(2, availableParallelism()), log = console.error, laneOf = () => 'step', laneLimits = {} } = {}) {
   return new Promise((resolve) => {
@@ -481,7 +465,8 @@ export function runStageWith(ids, { spawnStep, limit = Math.max(2, availablePara
 const GUARD_LANE_LIMIT = 3;
 const LONGEST_GUARD = 'test:spec-file-reads';
 
-export function guardCommand(id, scripts) {
+export function guardCommand(id, scripts, lint = null) {
+  if (id === 'lint:landmines') return lintCommand(lint);
   if (id === 'check-orphaned-selectors') return 'node scripts/check-orphaned-selectors.mjs';
   if (id === 'check-class-resolution') return 'node scripts/check-class-resolution.js';
   try {
@@ -503,14 +488,15 @@ export function guardLane(id, isGuard) {
   return RATCHET_FILE_GUARDS.includes(id) ? 'ratchet' : 'guard';
 }
 
-function runStage(ids, passthroughArgs) {
+function runStage(ids, passthroughArgs, lint) {
   const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  const commands = new Map(ids.filter((id) => ALWAYS_GUARD_STEPS.includes(id)).map((id) => [id, guardCommand(id, scripts)]).filter(([, command]) => command));
+  const commands = new Map(ids.filter((id) => ALWAYS_GUARD_STEPS.includes(id) || DIST_GUARD_STEPS.includes(id)).map((id) => [id, guardCommand(id, scripts, lint)]).filter(([, command]) => command));
   const env = { ...process.env, PATH: [join(ROOT, 'node_modules', '.bin'), process.env.PATH].filter(Boolean).join(delimiter) };
   const spawnStep = (id) => (commands.has(id)
     ? spawnGroup(commands.get(id), { shell: true, cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] })
     : spawnGroup('node', [fileURLToPath(import.meta.url), '--step', id, ...passthroughArgs], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }));
-  const isGuard = (id) => commands.has(id);
+  // A dist guard runs after everything else, so it needs no lane to stay out of the way.
+  const isGuard = (id) => commands.has(id) && !DIST_GUARD_STEPS.includes(id);
   return runStageWith(orderStage(ids, isGuard), { spawnStep, laneOf: (id) => guardLane(id, isGuard), laneLimits: { guard: GUARD_LANE_LIMIT, ratchet: 1 } });
 }
 
@@ -520,16 +506,17 @@ async function main() {
   const mode = argv.includes('--e2e') ? 'e2e' : 'gate';
   const perf = argv.includes('--perf');
   const passthrough = argv.filter((a) => a === '--e2e' || a === '--perf');
-  const ctx = computeScope();
+  const ctx = computeScope(mode);
 
   const stepIndex = argv.indexOf('--step');
   if (stepIndex !== -1) process.exit(runStep(argv[stepIndex + 1], ctx));
 
   const startAll = Date.now();
   const testedTree = mode === 'gate' && ctx.base && !ctx.dirty ? treeOf(ROOT) : null;
-  const { base, dirty, scope, unitScope, typecheck } = ctx;
-  printScope({ base, dirty, scope, unitScope });
+  const { base, dirty, scope, typecheck } = ctx;
+  printScope({ base, dirty, scope, mode });
 
+  const lint = base ? lintScope(changedFilesWithStatus(base)) : null;
   const steps = planSteps(scope, { mode, perf, astroTypesExist: !typecheck.includes('astro-sync') });
   const note = steps.includes('astro-check') ? ' + astro check' : ' (CI runs astro check)';
   console.error(`  typecheck:      ${typecheck.join(' + ')}${note}`);
@@ -553,7 +540,7 @@ async function main() {
   const timings = [];
   let failed = null;
   for (const stage of stageSteps(steps)) {
-    const r = await runStage(stage, passthrough);
+    const r = await runStage(stage, passthrough, lint);
     timings.push(...r.results);
     if (r.failed) {
       failed = r.results.find((t) => t.status !== 0)?.id ?? stage[0];

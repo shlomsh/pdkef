@@ -8,7 +8,7 @@
 //   npx vitest run --project=browser --reporter=default --reporter=json --outputFile.json=test-results/browser.json
 //   node scripts/check-browser-test-count.mjs test-results/browser.json   (or one report per shard)
 //
-// check:push asks the same question before the push, without running a test (COLLECT_FLAGS, 5s on an idle machine):
+// To ask the same question before a push, without running a test (COLLECT_FLAGS, 10s):
 //   node scripts/check-browser-test-count.mjs --collect <changed file>...
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
