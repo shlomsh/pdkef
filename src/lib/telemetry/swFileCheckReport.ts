@@ -1,5 +1,5 @@
 import { reportError } from './errorReport.ts';
-import { CodeError, type Facts } from './diagnosedError.ts';
+import { CodeError, type CodeFacts } from './diagnosedError.ts';
 
 // Tool pages only: the service worker records which saved code files differed from the build, and a tool
 // page sends them. Kept out of the site-wide script on purpose (its size budget has no room).
@@ -9,7 +9,7 @@ const KIND = /^(?:pdfjs_worker|pdfjs|wasm|css|other)$/;
 const CHECK = /^([0-9a-f]{16}):(\d+)$/;
 
 // A served stale file ran; a kept one will run (its fresh download failed). Anything else is not reported.
-type StaleFacts = { file: string; facts: Facts };
+type StaleFacts = { file: string; facts: CodeFacts };
 
 /** A saved copy of one of our code files, different from this build, was served to a page. */
 class StaleCodeFileServed extends CodeError {
@@ -46,6 +46,7 @@ function staleCodeError(hit: Hit): CodeError {
   return new CASES[hit.outcome]!({
     file: hit.file,
     facts: {
+      asset: 'sw_file',
       ...(typeof hit.from_commit === 'string' ? { from_commit: hit.from_commit } : {}),
       ...(typeof hit.from === 'string' ? { from_build: hit.from } : {}),
       ...(typeof hit.to === 'string' ? { to_build: hit.to } : {}),

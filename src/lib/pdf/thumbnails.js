@@ -19,7 +19,7 @@ import { deriveFileKind } from '../handoff/fileKind.js';
 /** A thumbnail render() was called after its source's destroy(). */
 class ThumbnailRenderAfterDestroy extends CodeError {
   constructor({ pageIndex, source }) {
-    super('ThumbnailRenderAfterDestroy', 'thumbnail render() called after destroy()', { page_index: pageIndex, source });
+    super('ThumbnailRenderAfterDestroy', 'thumbnail render() called after destroy()', { asset: 'pdfjs', page_index: pageIndex, source });
   }
 }
 

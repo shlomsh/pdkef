@@ -29,6 +29,8 @@ export type ExportTrace = {
   pages(total: number, covered: number): void;
   /** Pages finished so far in the current pass. */
   page(done: number): void;
+  /** What is being drawn right now: the page, its size, the canvas. Forgotten once it is done. */
+  drawing(facts: Facts): void;
   facts(): Facts & { bytes: number };
   /** One page's picture was encoded, in this many milliseconds (part of the drawing). */
   encoded(ms: number): void;
@@ -46,6 +48,7 @@ export function exportTrace(start: { bytes: number; elements: number; pictures: 
   let total = 0;
   let covered = 0;
   let done = 0;
+  let current_drawing: Facts = {};
   let lastSign = now();
   const sign = () => { lastSign = now(); };
   const spent: SaveTimings['ms'] = {};
@@ -63,7 +66,8 @@ export function exportTrace(start: { bytes: number; elements: number; pictures: 
   globalThis.document?.addEventListener?.('visibilitychange', watch);
   const close = () => globalThis.document?.removeEventListener?.('visibilitychange', watch);
   return {
-    phase(phase) { endStep(); current = phase; sign(); },
+    phase(phase) { endStep(); current = phase; current_drawing = {}; sign(); },
+    drawing(facts) { Object.assign(current_drawing, facts); },
     encoded(ms) { add('encode', ms); },
     built() { endStep(); building = false; },
     close,
@@ -72,7 +76,7 @@ export function exportTrace(start: { bytes: number; elements: number; pictures: 
       return { ms: { ...spent }, bytes: start.bytes, pages: total, covered, boxes: start.elements, blur: !!start.blur, deleted: !!start.deleted, pictures: start.pictures, hidden };
     },
     pages(count, coveredCount) { total = count; covered = coveredCount; done = 0; sign(); },
-    page(count) { done = count; sign(); },
+    page(count) { done = count; current_drawing = {}; sign(); },
     facts() {
       const t = now();
       return {
@@ -83,6 +87,7 @@ export function exportTrace(start: { bytes: number; elements: number; pictures: 
         bytes: start.bytes,
         elements: start.elements,
         pictures: start.pictures,
+        ...current_drawing,
       };
     },
   };

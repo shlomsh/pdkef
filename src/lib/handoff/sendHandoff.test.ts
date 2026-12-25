@@ -107,7 +107,7 @@ describe('sendHandoff', () => {
   it('throws and stays put when the store did not take it', async () => {
     // A function in the payload fails the real write: structured clone refuses it and the store answers false.
     const uncloneable = { ...payload(), fileName: (() => 'a.pdf') as unknown as string };
-    await expect(sendHandoff('compress', uncloneable, { navigate })).rejects.toThrow('handoff');
+    await expect(sendHandoff('compress', uncloneable, { navigate })).rejects.toMatchObject({ name: 'HandoffNotStored' });
     expect(navigate).not.toHaveBeenCalled();
   });
 

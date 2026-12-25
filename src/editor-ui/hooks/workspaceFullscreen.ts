@@ -1,6 +1,8 @@
 import { useEffect } from 'preact/hooks';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { codeFailed } from '#lib/telemetry/failed.ts';
+import { editorName } from '#editor/workspace/editorName.ts';
 
 /** How long a real fullscreen request may go unanswered before the pseudo full screen takes over. @testSeam */
 export const FULLSCREEN_ANSWER_MS = 3000;
@@ -10,7 +12,7 @@ let waiting: { abandon(): void } | null = null;
 let latest: object | null = null;
 
 const exitRealFullscreen = () =>
-  Promise.resolve(document.exitFullscreen()).catch((err) => reportError('pdf_tool_run', err, 'exit_fullscreen'));
+  Promise.resolve(document.exitFullscreen()).catch((err) => reportError('pdf_tool_run', codeFailed(`${editorName()}ExitFullscreen`, err, { asset: 'ui' }), 'exit_fullscreen'));
 
 /**
  * ARCH-37: the editors' fullscreen toggle, once. Real fullscreen when the browser allows it on the

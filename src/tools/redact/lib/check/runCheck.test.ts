@@ -212,11 +212,12 @@ describe('runSavedFileCheck', () => {
     }
   });
 
-  it('still throws when the original fails for another reason', async () => {
+  it('still throws when the original fails for another reason, naming the stage', async () => {
     const savedBytes = await buildPdf([SECRET]);
     const { doc, close } = await openOriginal(await buildPdf([SECRET]), PDFJS_WASM_URL);
     try {
-      await expect(runSavedFileCheck({ originalDoc: doc, originalBytes: new Uint8Array(), savedBytes, boxes: [], extraTerms: [], picturePages: [] })).rejects.toThrow();
+      await expect(runSavedFileCheck({ originalDoc: doc, originalBytes: new Uint8Array(), savedBytes, boxes: [], extraTerms: [], picturePages: [] }))
+        .rejects.toMatchObject({ name: expect.stringMatching(/^RedactCheck/), facts: { stage: 'original_traces', pages: '1' } });
     } finally {
       await close();
     }

@@ -6,11 +6,12 @@ import { bucketWidth, pageRenderScale } from '#editor/adapters/pdf/pageRenderSca
 import workspaceStyles from './Workspace.module.css';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
-import { readFailed } from '#lib/pdf/fileFailed.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
+import { editorName } from '#editor/workspace/editorName.ts';
 
 /** The browser gave no drawing surface for a page: the device is out of room for canvases. */
 class PageCanvasRefused extends DocumentError {
-  constructor(facts: { softer: boolean; width_px: number; height_px: number; dpr: number; pages: number }) {
+  constructor(facts: { bytes: 'unknown'; pages: number; softer: boolean; width_px: number; height_px: number; dpr: number }) {
     super('PageCanvasRefused', 'the browser gave no canvas for a page', facts);
   }
 }
@@ -85,7 +86,7 @@ export default function PdfPageCanvas({
 
         const context = getPdfRenderContext(renderTarget);
         if (!context) {
-          const refused = new PageCanvasRefused({ softer, width_px: renderTarget.width, height_px: renderTarget.height, dpr: window.devicePixelRatio, pages: pdfDocument.numPages });
+          const refused = new PageCanvasRefused({ bytes: 'unknown', softer, width_px: renderTarget.width, height_px: renderTarget.height, dpr: window.devicePixelRatio, pages: pdfDocument.numPages });
           if (paintFailedRef.current) throw refused;
           if (active && !refusalReportedRef.current) {
             refusalReportedRef.current = true;
@@ -122,7 +123,9 @@ export default function PdfPageCanvas({
         // Cancellation is the normal teardown path when a document/page is
         // replaced or this canvas unmounts; only report real render failures.
         if (active && !pdfDocument.loadingTask?.destroyed && (!(err instanceof Error) || err.name !== 'RenderingCancelledException')) {
-          reportError('pdf_render', readFailed(err, { pages: pdfDocument.numPages }), 'render_page');
+          reportError('pdf_render', documentFailed(`${editorName()}DrawPage`, err, {
+            bytes: 'unknown', pages: pdfDocument.numPages, page: pageNum, repaint: paintedRef.current, softer,
+          }), 'render_page');
           console.error(`Error rendering page ${pageNum}:`, err);
           paintFailedRef.current?.(err);
         }

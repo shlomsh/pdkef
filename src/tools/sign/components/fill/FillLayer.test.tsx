@@ -7,7 +7,7 @@ import { FillContext, FILL_OFF, useTextFill } from './FillContext.tsx';
 // Fixture parent: production finds the page with closest() on this class, so the test must carry it.
 // Asserts the aimed and proxy state classes.
 import { FILL_INPUT_ATTR, FILL_KEY_ATTR, textFillKey } from '../../lib/fill/fillTypes.ts';
-import type { FillItem, FillSlot, EnterKeyHint } from '../../lib/fill/fillTypes.ts';
+import type { FillLayerItem, FillItem, FillSlot, EnterKeyHint } from '../../lib/fill/fillTypes.ts';
 
 /**
  * FillLayer.tsx's own unit tests (SNG-15): item order, per-item hint and aimed
@@ -90,7 +90,8 @@ describe('FillLayer component', () => {
   });
 
   function renderLayer(props: {
-    items: FillItem[];
+    items: FillLayerItem[];
+    isTicked?: () => boolean;
     aimedKey?: string | null;
     pendingFocusKey?: string | null;
     enterKeyHintOf?: (key: string) => EnterKeyHint;
@@ -120,6 +121,8 @@ describe('FillLayer component', () => {
           pageWidthPoints={600}
           enterKeyHintOf={props.enterKeyHintOf ?? (() => 'next')}
           slotLabel="Fill field"
+          tickBoxLabel="Mark"
+          isTicked={props.isTicked ?? (() => false)}
           renderText={() => <TextStub />}
           onEnter={onEnter}
           onCommitSlot={onCommitSlot}
@@ -129,6 +132,31 @@ describe('FillLayer component', () => {
     );
     return { setPendingFocusKey, closeFreeSlot, onEnter, onCommitSlot };
   }
+
+  it('a tick box is a checkbox stop between the fields: Space clicks it once, Enter moves on (PDK-122)', () => {
+    const region = { pageIndex: 0, left: 10, top: 20, width: 2, height: 2 };
+    const { onEnter } = renderLayer({ items: [slotItem('slot:a'), { kind: 'box', key: 'box:1', region }, slotItem('slot:b')], isTicked: () => true });
+    const box = requireElement<HTMLElement>(host, '[role="checkbox"]');
+    expect(box.tabIndex).toBe(0);
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    expect(box.getAttribute('aria-label')).toBe('Mark');
+    expect(box.hasAttribute(FILL_INPUT_ATTR)).toBe(false);
+
+    const clicked = vi.fn();
+    box.addEventListener('click', clicked);
+    const press = (key: string, repeat = false) => {
+      const event = new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
+      act(() => { box.dispatchEvent(event); });
+      return event.defaultPrevented;
+    };
+    expect(press(' ')).toBe(true);
+    expect(press(' ', true)).toBe(true);
+    expect(clicked).toHaveBeenCalledTimes(1);
+    expect(press('Tab')).toBe(false);
+    expect(onEnter).not.toHaveBeenCalled();
+    press('Enter');
+    expect(onEnter).toHaveBeenCalledWith('box:1');
+  });
 
   it('renders items in the given order', () => {
     const items = [slotItem('slot:a'), textItem('el-1'), slotItem('slot:b')];

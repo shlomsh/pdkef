@@ -10,17 +10,17 @@ describe('draftIdb', () => {
   afterEach(() => { vi.mocked(reportError).mockClear(); });
 
   it('does not report the two environment errors', () => {
-    reportStoreError('drafts', Object.assign(new Error('x'), { name: 'InvalidStateError' }), 'open');
-    reportStoreError('drafts', Object.assign(new Error('x'), { name: 'UnknownError' }), 'open');
+    reportStoreError('drafts', Object.assign(new Error('x'), { name: 'InvalidStateError' }), 'open', 'DraftSave', { op: 'write', bytes: 1 });
+    reportStoreError('drafts', Object.assign(new Error('x'), { name: 'UnknownError' }), 'open', 'DraftSave', { op: 'write', bytes: 1 });
     // a DraftStoreOpenTimedOut was already reported by withDeadline under its own step (PDK-147)
-    reportStoreError('drafts', new DraftStoreOpenTimedOut({ limitMs: 10_000, dbVersion: 1 }), 'save');
+    reportStoreError('drafts', new DraftStoreOpenTimedOut({ limitMs: 10_000, dbVersion: 1 }), 'save', 'DraftSave', { op: 'write', bytes: 1 });
     expect(reportError).not.toHaveBeenCalled();
   });
 
   it('reports any other error', () => {
     const error = new Error('boom');
-    reportStoreError('drafts', error, 'step');
-    expect(reportError).toHaveBeenCalledWith('drafts', error, 'step');
+    reportStoreError('drafts', error, 'step', 'DraftSave', { op: 'write', bytes: 1 });
+    expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'DraftSaveFailed', cause: error }), 'step');
   });
 
   describe('deadlines (PDK-147)', () => {
@@ -248,14 +248,14 @@ describe('a request the store refuses', () => {
 
   it('is wrapped with how much was being written, in bands', async () => {
     await expect(withStore('readwrite', withPut('DataCloneError'))).rejects.toMatchObject({
-      name: 'DraftStoreFailed',
+      name: 'DraftStoreWriteNotCloneable',
       cause: { name: 'DataCloneError' },
       facts: { failed_with: 'DataCloneError', mode: 'readwrite', writes: 1, deletes: 0, put_bytes: 'under_10mb' },
     });
   });
 
   it('is wrapped when the disk is full, a limit the person has to hear about', async () => {
-    await expect(withStore('readwrite', withPut('QuotaExceededError'))).rejects.toMatchObject({ name: 'DraftStoreFailed' });
+    await expect(withStore('readwrite', withPut('QuotaExceededError'))).rejects.toMatchObject({ name: 'DraftStoreWriteStorageFull' });
   });
 
   it('keeps its own name when it is the environment: a closing page, a closed, blocked or lost store', async () => {
@@ -266,6 +266,34 @@ describe('a request the store refuses', () => {
 
   it('keeps the error of a write that is refused after it was queued, as a full disk is', async () => {
     const twice = (store: IDBObjectStore) => { store.add({ tool: 'same' }); store.add({ tool: 'same' }); };
-    await expect(withStore('readwrite', twice)).rejects.toMatchObject({ name: 'DraftStoreFailed', cause: { name: 'ConstraintError' } });
+    await expect(withStore('readwrite', twice)).rejects.toMatchObject({ name: 'DraftStoreWriteFailed', cause: { name: 'ConstraintError' } });
+  });
+});
+
+// PDK-243: after the store has opened once, a lost store is not "blocked storage", so it is named.
+describe('a store that stops working after it opened', () => {
+  afterEach(() => { vi.mocked(reportError).mockClear(); });
+
+  it('is reported once per job, and stays quiet while the page closes', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: node has no window, an EventTarget carries the pagehide this is about
+    vi.stubGlobal('window', new EventTarget());
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a fresh store per test, node has none of its own
+    vi.stubGlobal('indexedDB', new IDBFactory());
+    vi.resetModules();
+    const store = await import('./draftIdb.ts');
+    const reports = vi.mocked((await import('../telemetry/errorReport.ts')).reportError);
+    reports.mockClear();
+    const lost = Object.assign(new Error('x'), { name: 'UnknownError' });
+    const report = () => store.reportStoreError('drafts', lost, 'save_draft', 'DraftSave', { op: 'write', bytes: 1 });
+    await store.withStore('readonly', () => 1);
+
+    window.dispatchEvent(new Event('pagehide'));
+    report();
+    expect(reports).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event('pageshow'));
+    report();
+    report();
+    expect(reports.mock.calls).toEqual([['drafts', expect.objectContaining({ name: 'DraftSaveFailed' }), 'save_draft']]);
+    vi.unstubAllGlobals();
   });
 });

@@ -26,7 +26,7 @@ export default function RedactPages({ state, dispatch, pages, arming, editing, f
   const { tapOutside, pageSizesPt, pageWrapperRefs, pageLimit } = pages;
   const { numPages, pdfDocument } = state.document;
   const [controlsSlot, setControlsSlot] = useState<HTMLElement | null>(null);
-  const drawing = useDrawnPages({ pdfDocument, numPages, pageSizes: pageSizesPt, pageWrapperRefs, limit: pageLimit });
+  const drawing = useDrawnPages({ pdfDocument, numPages, pageSizes: pageSizesPt, pageWrapperRefs, limit: pageLimit, bytes: state.document.file?.size });
   return (
     <div
       className={`${workspaceStyles['pages-container']} ${styles['pages-column']}`}

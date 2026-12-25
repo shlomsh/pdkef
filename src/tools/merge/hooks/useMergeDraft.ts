@@ -5,7 +5,10 @@ import { noteDraftTooLarge } from '#lib/drafts/draftTooLarge.ts';
 import { useDraftRestore, useDraftSave } from '#lib/drafts/useDraftLifecycle.ts';
 import { mimeTypeOf } from '#lib/handoff/fileKind.js';
 import { outputPageCount, type PlanEntry } from '#lib/pages/pagePlan.ts';
-import { goneCauseOf } from '../lib/sourceFileGone.ts';
+import { goneCauseOf } from '#lib/files/sourceFileGone.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { WorkError } from '#lib/telemetry/diagnosedError.ts';
+import { known } from '#lib/telemetry/failed.ts';
 import { keepSourceBytes, readSourceBytes } from '../lib/sourceBytes.ts';
 
 // MERGE-13: draft persistence for the Merge tool, on the shared store (draftStore.ts's 'merge'
@@ -116,6 +119,23 @@ function parseRestorableRecord(stored: unknown): MergeDraftRestore | null {
   const options = { addPageNumbers: record.options?.addPageNumbers === true };
   const outputName = typeof record.outputName === 'string' ? record.outputName : null;
   return { files, plan: record.plan as PlanEntry[], options, outputName };
+}
+
+/** A stored set failed the checks above and is about to be deleted: the person's set does not come back. */
+class MergeDraftInvalid extends WorkError {
+  constructor(stored: unknown) {
+    const record = stored as StoredMergeRecord;
+    const files = Array.isArray(record.files) ? record.files as (StoredMergeFile | null)[] : [];
+    const bytes = files.reduce((sum, file) => sum + ((file?.fileBytes as ArrayBuffer | undefined)?.byteLength ?? 0), 0);
+    let failed = 'plan';
+    if (files.length === 0) failed = 'files';
+    else if (record.schemaVersion !== MERGE_DRAFT_SCHEMA_VERSION) failed = 'schema';
+    else if (!files.every((file) => file?.fileBytes)) failed = 'file_bytes';
+    super('MergeDraftInvalid', 'a stored set did not pass its checks and was deleted', {
+      op: 'remove', bytes: known(bytes), failed_check: failed, files: files.length,
+      plan_pages: Array.isArray(record.plan) ? record.plan.length : 'unknown',
+    });
+  }
 }
 
 // One signature string per distinct snapshot of entries/plan/options/title.
@@ -232,7 +252,10 @@ export function useMergeDraft({
       }
       // A record that loaded but failed this module's validation (an out-of-range fileId, say)
       // needs deleting by hand: only this module knows the plan is broken. A newer version's record is kept (PDK-195).
-      if (record && !isFromNewerVersion(record, MERGE_DRAFT_SCHEMA_VERSION)) await deleteDraft(TOOL, undefined, { version: MERGE_DRAFT_SCHEMA_VERSION });
+      if (record && !isFromNewerVersion(record, MERGE_DRAFT_SCHEMA_VERSION)) {
+        reportError('drafts', new MergeDraftInvalid(record), 'restore_merge_draft');
+        await deleteDraft(TOOL, undefined, { version: MERGE_DRAFT_SCHEMA_VERSION });
+      }
       return false;
     },
   });

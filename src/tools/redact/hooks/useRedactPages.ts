@@ -3,6 +3,7 @@ import { toggleWorkspaceFullscreen, useFullscreenChange } from '#editor-ui/hooks
 import useCurrentPage from '#editor-ui/hooks/useCurrentPage.js';
 import type { NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import { isFullscreenActive as isFullscreenActiveOf, type RedactAction, type RedactState } from '../state/redactState.ts';
+import { isSaving } from '../lib/saveStep.ts';
 import usePageColours from './usePageColours.ts';
 import usePageLimit from './usePageLimit.ts';
 import usePageSizesPt from './usePageSizesPt.ts';
@@ -37,7 +38,7 @@ export default function useRedactPages({ state, dispatch }: {
 
   const pageWrapperRefs = useRef<(HTMLDivElement | null)[]>([]);
   const pageSizesPt = usePageSizesPt(pdfDocument, numPages);
-  const pageLimit = usePageLimit({ working: state.document.status === 'loading' || !!pdfDocument });
+  const pageLimit = usePageLimit({ working: state.document.status === 'loading' || !!pdfDocument, saving: isSaving(state.save), bytes: state.document.file?.size, pages: numPages });
   const { samplePage, handlePagePainted, handlePageReleased } = usePageColours({ elements: state.edits.elements, dispatch, pageWrapperRefs });
   // ENC-02: a protected PDF is not a failed load. It gets one quiet state in place of the editor
   // (src/shell/NeedsUnlock.tsx), reset whenever a new file is chosen.

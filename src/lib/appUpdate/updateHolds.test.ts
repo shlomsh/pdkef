@@ -10,6 +10,9 @@ import {
   onUpdateHoldChange,
   registerBeforeUpdateReload,
 } from './updateHolds.ts';
+import { reportError } from '../telemetry/errorReport.ts';
+
+vi.mock('../telemetry/errorReport.ts', { spy: true });
 
 // The registry is module-scoped, so every test releases what it takes.
 const cleanups: Array<() => void> = [];
@@ -196,5 +199,14 @@ describe('whenReloadCalledOff', () => {
     whenReloadCalledOff(calledOff)();
     setReloadPending(false);
     expect(calledOff).not.toHaveBeenCalled();
+  });
+});
+
+describe('a save still running at the reload (PDK-243)', () => {
+  it('is named', async () => {
+    vi.mocked(reportError).mockClear();
+    track(registerBeforeUpdateReload(() => new Promise<void>(() => {})));
+    await flushBeforeUpdateReload(5);
+    expect(vi.mocked(reportError).mock.calls.map(([, error]) => error.name)).toEqual(['DraftFlushTimedOut']);
   });
 });

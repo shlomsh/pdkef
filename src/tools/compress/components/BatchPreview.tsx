@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import FileName from '#shell/FileName.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import type { useComparePreviews } from '../hooks/useComparePreviews.ts';
 import { deriveResultView } from '../lib/resultView.ts';
 import type { CompressMessages } from '../messages';
@@ -50,7 +51,7 @@ export default function BatchPreview({ t, compare, row, rows, targetKB, arrow, u
   }, [file]);
   useEffect(() => {
     compare.clear();
-    if (blob && !passthrough) compare.open(file, blob).catch((err) => reportError('pdf_render', err, 'compare_open'));
+    if (blob && !passthrough) compare.open(file, blob).catch((err) => reportError('pdf_render', documentFailed('CompressPreview', err, { bytes: file.size, pages: 'unknown' }), 'compare_open'));
   }, [blob]);
 
   // On a phone the set may have scrolled the page well past the preview's top: show the bar it opens under.

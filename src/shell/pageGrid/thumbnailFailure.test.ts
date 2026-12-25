@@ -6,13 +6,13 @@ const entry = (size: number, pageCount: number | null) => ({ file: { size } as F
 
 describe('thumbnailFailure', () => {
   it('says how big the file was and how many pages it had', () => {
-    const failure = thumbnailFailure(new Error('Invalid page request.'), entry(3 * 1024 ** 2, 12));
-    expect(failure).toMatchObject({ name: 'PdfReadFailed', cause: { message: 'Invalid page request.' } });
-    expect(diagnosisOf(failure)?.facts).toMatchObject({ failed_with: 'Error', pages: '11_50' });
+    const failure = thumbnailFailure('SplitDrawThumbnail', new Error('Invalid page request.'), entry(3 * 1024 ** 2, 12), 2);
+    expect(failure).toMatchObject({ name: 'SplitDrawThumbnailFailed', cause: { message: 'Invalid page request.' } });
+    expect(diagnosisOf(failure)?.facts).toMatchObject({ failed_with: 'Error', pages: '11_50', page: '2_10' });
     expect(Object.keys(diagnosisOf(failure)?.facts ?? {})).toContain('bytes');
   });
 
-  it('leaves the page count out when the file was not read that far', () => {
-    expect(Object.keys(diagnosisOf(thumbnailFailure(new Error('x'), entry(10, null)))?.facts ?? {})).not.toContain('pages');
+  it('says unknown when the file was not read that far', () => {
+    expect(diagnosisOf(thumbnailFailure('SplitDrawThumbnail', new Error('x'), entry(10, null), 0))?.facts).toMatchObject({ pages: 'unknown' });
   });
 });

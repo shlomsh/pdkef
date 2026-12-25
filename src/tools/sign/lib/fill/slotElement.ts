@@ -45,7 +45,7 @@ export interface SlotElementBase {
 /** The text element definition has no create(), so a slot cannot become an element. */
 class SignSlotMissingCreate extends CodeError {
   constructor({ slot }: { slot: 'field' | 'free' }) {
-    super('SignSlotMissingCreate', 'the text element definition has no create()', { slot });
+    super('SignSlotMissingCreate', 'the text element definition has no create()', { asset: 'editor', slot });
   }
 }
 

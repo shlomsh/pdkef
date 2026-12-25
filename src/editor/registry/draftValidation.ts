@@ -289,7 +289,12 @@ function migrateLegacyCarried(extra: Record<string, unknown>, carried: Partial<D
 interface ValidatedElements<TElement extends HistoryElement = DraftElement> {
   valid: TElement[];
   droppedCount: number;
+  /** Set when something was dropped: the closed type names and the checks that failed, for the report. */
+  dropped?: { types: string[]; checks: string[] };
 }
+
+/** A stored type as a report may name it: one of ours, else `unknown` (a corrupt record can hold anything). */
+const typeName = (value: unknown): string => (value === 'delete' || (ELEMENT_TYPES as readonly unknown[]).includes(value) ? value as string : 'unknown');
 
 /**
  * Drops any element that isn't a recognized, well-formed shape instead of
@@ -305,22 +310,27 @@ export function validateDraftElements<TElement extends HistoryElement = DraftEle
   const seenIds = new Set<string>();
   const valid: TElement[] = [];
   const droppedTypes: string[] = [];
+  const failedChecks = new Set<string>();
+  const drop = (type: unknown, check: string) => {
+    droppedTypes.push(typeName(type));
+    failedChecks.add(check);
+  };
 
   for (const element of elements) {
     if (!isRecord(element)) {
-      droppedTypes.push(typeof element);
+      drop(undefined, 'not_object');
       continue;
     }
     if (!hasNumber(element, 'pageIndex') || !Number.isInteger(element.pageIndex) || (element.pageIndex as number) < 0) {
-      droppedTypes.push(String(element.type ?? 'unknown'));
+      drop(element.type, 'bad_page');
       continue;
     }
     if (!hasString(element, 'id') || !(element.id as string) || seenIds.has(element.id as string)) {
-      droppedTypes.push(String(element.type ?? 'unknown'));
+      drop(element.type, 'bad_id');
       continue;
     }
     if (!isElement(element)) {
-      droppedTypes.push(String(element.type ?? 'unknown'));
+      drop(element.type, 'bad_shape');
       continue;
     }
     seenIds.add(element.id as string);
@@ -328,10 +338,9 @@ export function validateDraftElements<TElement extends HistoryElement = DraftEle
   }
 
   const droppedCount = droppedTypes.length;
-  if (droppedCount > 0) {
-    console.error(`draftValidation: dropped ${droppedCount} invalid element(s):`, droppedTypes);
-  }
-  return { valid, droppedCount };
+  if (droppedCount === 0) return { valid, droppedCount };
+  console.error(`draftValidation: dropped ${droppedCount} invalid element(s):`, droppedTypes);
+  return { valid, droppedCount, dropped: { types: [...new Set(droppedTypes)], checks: [...failedChecks] } };
 }
 
 /**
@@ -390,6 +399,8 @@ interface ValidatedDraftRecord<TElement extends HistoryElement = DraftElement> {
   elements: TElement[];
   /** The document's carried style (SIGN-33) is Sign-only; a Redact record
    * simply never carries one, and it comes back undefined for it. */
+  /** Set when the restore left something behind, so the caller can report it. */
+  dropped?: DraftDrops;
   extra?: {
     actionHistory?: ActionHistoryEntry<TElement>[];
     carried?: Partial<DocumentStyle>;
@@ -400,6 +411,21 @@ interface ValidatedDraftRecord<TElement extends HistoryElement = DraftElement> {
     /** SIGN-43: clockwise quarter turns by page index; Sign only. */
     pageTurns?: PageTurns;
   };
+}
+
+/** What a restore left behind: counts, closed type names and the checks that failed. */
+export interface DraftDrops {
+  marks: number;
+  types: string[];
+  checks: string[];
+  undoSteps: number;
+}
+
+/** Which top-level check makes a record unusable as a draft, or null when it can be restored. */
+export function draftRecordProblem(record: unknown): 'not_a_record' | 'no_file_name' | 'no_file_bytes' | null {
+  if (!isRecord(record)) return 'not_a_record';
+  if (!hasString(record, 'fileName') || !(record.fileName as string)) return 'no_file_name';
+  return isNonEmptyArrayBuffer(record.fileBytes) ? null : 'no_file_bytes';
 }
 
 /** SIGN-43: an object of integer page index -> 1|2|3; any other entry is dropped, a non-record is `{}`. */
@@ -463,12 +489,10 @@ export function validateDraftRecord<TElement extends HistoryElement = DraftEleme
   record: unknown,
   isElement: (value: unknown) => value is TElement = isDraftElement as unknown as (value: unknown) => value is TElement,
 ): ValidatedDraftRecord<TElement> | null {
-  if (!isRecord(record)) return null;
-  if (!hasString(record, 'fileName') || !(record.fileName as string)) return null;
-  if (!isNonEmptyArrayBuffer(record.fileBytes)) return null;
+  if (!isRecord(record) || draftRecordProblem(record)) return null;
 
   const elements = Array.isArray(record.elements) ? record.elements : [];
-  const { valid } = validateDraftElements(elements, isElement);
+  const { valid, droppedCount, dropped } = validateDraftElements(elements, isElement);
   const rawHistory = isRecord(record.extra) && Array.isArray(record.extra.actionHistory)
     ? record.extra.actionHistory
     : [];
@@ -485,6 +509,7 @@ export function validateDraftRecord<TElement extends HistoryElement = DraftEleme
   // against the walked element state before a later undo/redo can write them
   // onto a live element.
   const safeHistory = dropUnsafeUpdates(valid, actionHistory, isElement);
+  const undoSteps = rawHistory.length - safeHistory.length;
   // The depth cap pushCommand keeps is applied here too, so a draft saved
   // before UNDO-04 capped it comes back no deeper than one saved after.
   safeHistory.splice(MAX_HISTORY_DEPTH);
@@ -502,8 +527,9 @@ export function validateDraftRecord<TElement extends HistoryElement = DraftEleme
   return {
     fileName: record.fileName as string,
     fileType: typeof record.fileType === 'string' ? record.fileType : undefined,
-    fileBytes: record.fileBytes,
+    fileBytes: record.fileBytes as ArrayBuffer,
     elements: valid,
+    ...(droppedCount || undoSteps ? { dropped: { marks: droppedCount, types: dropped?.types ?? [], checks: dropped?.checks ?? [], undoSteps } } : {}),
     extra: isRecord(record.extra)
       ? { actionHistory: safeHistory, carried, details, skipped: validateSkipped(record.extra.skipped), pageTurns: validatePageTurns(record.extra.pageTurns) }
       : undefined,

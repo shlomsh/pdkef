@@ -12,6 +12,9 @@ import type { CommentElement, EditorElement, HighlightBand, HighlightElement } f
 import { DEFAULT_HIGHLIGHT_COLOR } from '../model/highlightColors.ts';
 import { UNDERLINE_WIDTH } from '../model/underlineInk.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
+import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import { uniqueId } from '../model/ids.ts';
 import { pageGeometryFromPdfLibPage } from '../adapters/pdf/pdfLibGeometry.ts';
 import { pinBox } from './pinBox.ts';
@@ -203,13 +206,19 @@ const numbersOf = (object: PDFObject | undefined, lookup: (o: PDFObject) => PDFO
  * A page list the latest revision lost is repaired (DEBT-55), and counted here: every fresh open in Sign and Highlight
  * runs this first, and once highlights are stripped the bytes handed on are already repaired, so no later read sees it.
  */
-export async function importStandardAnnotations(bytes: ArrayBuffer): Promise<{ bytes: ArrayBuffer; elements: EditorElement[] }> {
+export async function importStandardAnnotations(bytes: ArrayBuffer, tool = 'Editor'): Promise<{ bytes: ArrayBuffer; elements: EditorElement[] }> {
   const untouched = { bytes, elements: [] as EditorElement[] };
+  // Where a failure happened, for its report.
+  const size = bytes.byteLength;
+  let stage = 'open';
+  let pages = 0;
   try {
     // No metadata update: the same file always strips to the same bytes, so drafts and recents find it again.
     const { doc } = await openPdfDoc(bytes, { updateMetadata: false, repair: true });
     const lookup = (o: PDFObject) => doc.context.lookup(o);
+    stage = 'read';
     const pdfPages = doc.getPages();
+    pages = pdfPages.length;
     const rawPages: RawPage[] = [];
     const refOf = new Map<RawAnnotation, PDFRef>();
     pdfPages.forEach((page, pageIndex) => {
@@ -242,8 +251,10 @@ export async function importStandardAnnotations(bytes: ArrayBuffer): Promise<{ b
       rawPages.push({ pageIndex, geometry: pageGeometryFromPdfLibPage(page), annots });
     });
 
+    stage = 'convert';
     const { elements, remove } = annotationsToElements(rawPages, uniqueId);
     if (!remove.size) return untouched;
+    stage = 'strip';
     const gone = new Set(Array.from(remove, (a) => refOf.get(a)));
     pdfPages.forEach((page) => {
       const list = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
@@ -252,10 +263,14 @@ export async function importStandardAnnotations(bytes: ArrayBuffer): Promise<{ b
       page.node.set(PDFName.of('Annots'), doc.context.obj(kept));
     });
     gone.forEach((ref) => { if (ref) doc.context.delete(ref); });
+    stage = 'save';
     const saved = await doc.save();
     return { bytes: saved.buffer.slice(saved.byteOffset, saved.byteOffset + saved.byteLength) as ArrayBuffer, elements };
-  } catch {
-    // expected: encrypted or unreadable files stay exactly as they were
+  } catch (error) {
+    // expected: an encrypted file stays exactly as it was, the unlock gate handles it
+    if (isEncryptedPdfError(error)) return untouched;
+    // The file still opens, but its highlights and comments cannot be edited.
+    reportError('pdf_tool_run', documentFailed(`${tool}ReadComments`, error, { bytes: size, pages: known(pages), stage }), 'read_comments');
     return untouched;
   }
 }

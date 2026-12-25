@@ -379,6 +379,7 @@ describe('what the island reports (DEBT-44)', () => {
       await pick(new EngineMissingFile(['x'], 'b.pdf', { type: 'application/pdf' }), target);
       await waitUntil(() => alertText() !== undefined);
       expect(alertText()).toContain('"b.pdf" could not be read');
+      await harness.flush();
       expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'inspect_pdf' }]);
     });
 

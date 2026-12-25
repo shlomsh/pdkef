@@ -1,11 +1,13 @@
 import { useRef, useState } from 'preact/hooks';
-import { protectPdf, unlockPdf, UnreadablePdfError, WrongPasswordError } from './lib/security.js';
+import { protectPdf, ProtectFailed, unlockPdf, UnlockFailed, unreadablePick, unsupportedEncryption, WrongPasswordError } from './lib/security.js';
 import { isPdfFile } from '#lib/handoff/fileKind.js';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
 import { classifyOpenFailure, describeRunFailure } from './lib/openFailure.ts';
+import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { exportFailed, openFailed } from '#lib/pdf/fileFailed.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
+import { readPickedFile } from '#lib/files/readPickedFile.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { useObjectUrls } from '#lib/output/useObjectUrls.js';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
@@ -28,6 +30,37 @@ import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { outputFileName } from './lib/outputName.ts';
 import { englishSecurityMessages, type SecurityMessages } from './messages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
+
+/**
+ * How to show a failed unlock or protect, and the error to report for it, if any. `kind` is null when a newer file
+ * has replaced this one, so nothing is shown. That is still a failure, so it is still reported.
+ */
+function judgeRunFailure(err: unknown, run: { sourceMode: string; bytes: number; current: boolean; isOnline: () => boolean; target?: EventTarget }) {
+  const { sourceMode, bytes, current, isOnline, target } = run;
+  const wrongPassword = err instanceof WrongPasswordError;
+  // What security.js threw carries the named error underneath.
+  const named = (superseded: boolean) => documentFailed(sourceMode === 'unlock' ? 'Unlock' : 'Protect',
+    err instanceof ProtectFailed || err instanceof UnlockFailed ? err.cause ?? err : err,
+    { bytes, pages: 'unknown', ...(superseded ? { superseded } : {}) });
+  if (!current) return { kind: null, report: !wrongPassword && !isOfflineEngineFailure(err, isOnline()) ? named(true) : null };
+  const kind = classifyOpenFailure(err, { online: isOnline(), target });
+  return { kind, report: !wrongPassword && kind === 'error' ? named(false) : null };
+}
+
+/** The error to report for a failed encryption check. `bytes` is null when the read itself failed. */
+async function checkFailure(err: unknown, tool: 'Protect' | 'Unlock', bytes: ArrayBuffer | null, size: number) {
+  // pdf.js answers an encryption it does not know with UnknownErrorException.
+  const unsupported = bytes && (err as Error)?.name === 'UnknownErrorException' ? await unsupportedEncryption(err, new Uint8Array(bytes)) : null;
+  return unsupported ?? documentFailed(`${tool}Check`, err, { bytes: size, pages: 'unknown' });
+}
+
+/** The download flow's four lines for the mode in hand. */
+const flowMessages = (t: SecurityMessages, unlocked: boolean) => ({
+  ready: unlocked ? t.readyUnlocked : t.readyProtected,
+  shared: unlocked ? t.sharedUnlocked : t.sharedProtected,
+  canceled: t.canceled,
+  shareError: t.shareError,
+});
 
 export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', navigate = (href) => { window.location.href = href; }, messages, shellMessages, isOnline = () => navigator.onLine, chunkFailureTarget }: {
   intent?: string;
@@ -69,12 +102,7 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
     fileName,
     blocked: null,
     announce: setAnnouncement,
-    messages: {
-      ready: unlocked ? t.readyUnlocked : t.readyProtected,
-      shared: unlocked ? t.sharedUnlocked : t.sharedProtected,
-      canceled: t.canceled,
-      shareError: t.shareError,
-    },
+    messages: flowMessages(t, unlocked),
     navigate,
   });
   const { reset: resetDownloadFlow } = downloadFlow;
@@ -115,20 +143,17 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
       setAnnouncement(sourceMode === 'unlock' ? t.readyUnlocked : t.readyProtected);
     } catch (err) {
       console.error(err);
-      // Same rule on the way out: a failure for a file nobody is looking at
-      // any more must not put the loaded one into an error state.
-      if (!run.isCurrent()) return;
-      const kind = classifyOpenFailure(err, { online: isOnline(), target: chunkFailureTarget });
+      // Same rule on the way out: a failure for a file nobody is looking at must not put the loaded one in error.
+      const { kind, report } = judgeRunFailure(err, { sourceMode, bytes: sourceFile.size, current: run.isCurrent(), isOnline, target: chunkFailureTarget });
+      if (report) reportError('pdf_tool_run', report, sourceMode);
+      if (kind === null) return;
       if (kind === 'reloading') { run.settle(); backToEmpty(); return; }
-      const wrongPassword = err instanceof WrongPasswordError;
-      // A file that would not open wraps what pdf-lib threw; report that, it is the frame that says where.
-      if (!wrongPassword && kind === 'error') reportError('pdf_tool_run', exportFailed(err instanceof UnreadablePdfError && err.cause instanceof Error ? err.cause : err, { bytes: sourceFile.size }), sourceMode);
       run.settle();
       setStatus('error');
       const failure = describeRunFailure(err, sourceMode, kind, { ...t, offline: OFFLINE_NOT_READY });
       setErrorText(failure.text);
       setAnnouncement(failure.announcement);
-      if (wrongPassword) {
+      if (err instanceof WrongPasswordError) {
         passwordRef.current?.focus();
         passwordRef.current?.select();
       }
@@ -153,16 +178,20 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
     setAnnouncement(formatMessage(t.checkingFile, { name: selectedFile.name }));
 
     const run = fileRun.begin();
+    const tool = intent === 'protect' ? 'Protect' : 'Unlock';
     let protection: Awaited<ReturnType<typeof probeEncryption>>;
+    let bytes: ArrayBuffer | null = null;
     try {
-      protection = await probeEncryption(await selectedFile.arrayBuffer());
+      bytes = await readPickedFile(selectedFile, tool);
+      protection = await probeEncryption(bytes);
     } catch (err) {
       console.error(err);
       if (!run.isCurrent()) return;
       const kind = classifyOpenFailure(err, { online: isOnline(), target: chunkFailureTarget });
       if (kind === 'reloading') { run.settle(); backToEmpty(); return; }
       const offline = kind === 'offline';
-      if (!offline) reportError('pdf_tool_run', openFailed(err, { bytes: selectedFile.size }), 'check_encryption');
+      if (!offline) reportError('pdf_tool_run', await checkFailure(err, tool, bytes, selectedFile.size), 'check_encryption');
+      if (!run.isCurrent()) return;
       run.settle();
       const message = offline ? OFFLINE_NOT_READY : t.openFailed;
       setReadError(message);
@@ -176,6 +205,7 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
     if (!run.isCurrent()) return;
     run.settle();
     if (protection === 'unreadable') {
+      void unreadablePick(tool, bytes).then((named) => { if (named) reportError('pdf_tool_run', named, 'check_encryption'); }); // reason: unreadablePick never rejects
       const message = t.unreadable;
       setReadError(message);
       setStatus('error');
@@ -300,4 +330,4 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
 
     </BasePdfTool>
   );
-});
+}, 'PdfSecurityTool');

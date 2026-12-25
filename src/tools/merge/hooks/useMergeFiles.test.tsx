@@ -1,12 +1,12 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deviceLimits } from '#lib/telemetry/deviceLimits.ts';
 import { resetEnvironmentForTest } from '#lib/telemetry/environmentSteps.ts';
 import { recentSteps, resetStepsForTest } from '#lib/telemetry/stepDiary.ts';
 import { EMPTY_MODEL, toEntry } from '../lib/mergeModel.ts';
 import { useMergeFiles } from './useMergeFiles.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 
@@ -43,11 +43,8 @@ describe('useMergeFiles', () => {
     }
     host = document.createElement('div');
     act(() => render(<Host />, host!));
-    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's user agent names no browser version
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone) Version/27.1 Safari/604.1');
     await api.inspectEntry(toEntry(new File(['x'], 'a.pdf', { type: 'application/pdf' })));
     window.dispatchEvent(new Event('offline'));
-    expect(deviceLimits.browser_version).toBe(27);
     expect(recentSteps()).toContain('net_off');
     vi.restoreAllMocks();
   });
@@ -73,5 +70,45 @@ describe('useMergeFiles', () => {
     expect(vi.mocked(reportError)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(reportError).mock.calls[0][2]).toBe('merge_source_gone');
     expect(props.amendModel).toHaveBeenCalled();
+  });
+
+  describe('what a report says about an added file', () => {
+    const mountWith = (entry: ReturnType<typeof toEntry>) => {
+      const props = { model: { ...EMPTY_MODEL, entries: [entry] }, commitModel: vi.fn(), amendModel: vi.fn(), dispatch: vi.fn(), announce: vi.fn(), takeDropPosition: () => ({ fileIndex: 0, planIndex: 0 }), t: {} as never };
+      let api!: ReturnType<typeof useMergeFiles>;
+      function Host() {
+        api = useMergeFiles(props);
+        return null;
+      }
+      host = document.createElement('div');
+      act(() => render(<Host />, host!));
+      return api;
+    };
+    const reported = (step: string) => vi.mocked(reportError).mock.calls.find(([, , where]) => where === step)?.[1];
+
+    it('names a file that cannot be parsed, with its size, place and kind', async () => {
+      vi.mocked(reportError).mockClear();
+      const entry = toEntry(new File(['%PDF-1.4 not really'], 'broken.pdf', { type: 'application/pdf' }));
+      await mountWith(entry).inspectEntry(entry);
+      expect(reported('inspect_pdf')?.name).toBe('PdfPageListLost');
+      expect(diagnosisOf(reported('inspect_pdf'))?.facts).toMatchObject({ bytes: 'under_1mb', kind: 'pdf', file_index: 0, files: '1', job: 'MergeAddFile' });
+    });
+
+    it('reports a read that does not answer, saying it was still reading', async () => {
+      vi.mocked(reportError).mockClear();
+      vi.useFakeTimers();
+      try {
+        const stuck = new (class extends File {
+          override arrayBuffer(): Promise<ArrayBuffer> { return new Promise(() => {}); }
+        })(['x'], 'cloud.pdf', { type: 'application/pdf' });
+        const entry = toEntry(stuck);
+        void mountWith(entry).inspectEntry(entry);
+        await vi.advanceTimersByTimeAsync(31_000);
+        expect(reported('stall_add_file')?.name).toBe('MergeAddFileStalled');
+        expect(diagnosisOf(reported('stall_add_file'))?.facts).toMatchObject({ stage: 'read' });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

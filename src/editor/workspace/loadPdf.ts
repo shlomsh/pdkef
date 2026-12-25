@@ -15,7 +15,8 @@ import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import { visibleTimeout } from '#lib/telemetry/watchdog.ts';
 import { PdfjsImportFailed, PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
-import { openFailed } from '#lib/pdf/fileFailed.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
+import { editorName } from './editorName.ts';
 import { slowOpenReason, type SlowOpen } from '#lib/pdf/slowOpen.ts';
 
 /** How long an editor open may take before the page says why it is slow, and we hear of it (PDK-140, PDK-144). */
@@ -51,6 +52,9 @@ const englishPdfLoadMessages: Required<PdfLoadMessages> = {
   offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
   readerNotLoaded: "PDkef couldn't load the part that reads PDFs. Your file is fine and stays on your device. Check your connection, then reload to try again.",
 };
+
+/** The line for a file that could not be opened, in the given words or this module's English. */
+export const failedToLoadLine = (messages?: PdfLoadMessages): string => ({ ...englishPdfLoadMessages, ...messages }).loadFailed;
 
 /** The line for a failed load's reason, in the given words or this module's English. */
 export function loadFailureLine(failure: LoadFailure | null, messages?: PdfLoadMessages): string | null {
@@ -124,7 +128,11 @@ function reportSlowOpen(open: { bytes: number; stage: OpenStage; restored: boole
  */
 function failedOpen(error: unknown, open: { bytes: number; pages?: number; stage: OpenStage; restored: boolean; waitedMs: number; slowShown: boolean }) {
   const { waitedMs, slowShown, ...file } = open;
-  if (open.stage !== 'pdfjs_import' || !(error instanceof Error) || !hasChunkLoadFailure(error)) return openFailed(error, file);
+  if (open.stage !== 'pdfjs_import' || !(error instanceof Error) || !hasChunkLoadFailure(error)) {
+    return documentFailed(`${editorName()}Open`, error, {
+      bytes: file.bytes, pages: known(file.pages), stage: file.stage, restored: file.restored, elapsed_ms: Math.round(waitedMs), slow_shown: slowShown,
+    });
+  }
   return new PdfjsImportFailed(error, {
     failed_with: errorName(error), stage: open.stage, bytes: open.bytes, restored: open.restored,
     elapsed_ms: Math.round(waitedMs), slow_shown: slowShown, ...codeLoadFacts('pdfjs'),

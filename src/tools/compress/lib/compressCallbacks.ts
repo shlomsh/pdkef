@@ -5,6 +5,8 @@ import { deriveFileKind } from '#lib/handoff/fileKind.js';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
+import type { Reportable } from '#lib/telemetry/diagnosedError.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { compressPdf, compressPdfToTarget } from './compress.js';
 import { stuckPdfjsImport } from '#lib/pdf/pdfjsImportDeadline.ts';
@@ -33,13 +35,23 @@ export interface CompressMeta {
   announcement: string;
 }
 
+/** What a failed build's report is called. */
+export const buildJob = (file: File | null, flatten: boolean): string => {
+  if (file && deriveFileKind(file) === 'image') return 'CompressPhoto';
+  return flatten ? 'CompressFlatten' : 'CompressPictures';
+};
+
 /** The build is superseded: usePreparedOutput drops an AbortError without reporting it. */
 export const superseded = (): never => {
   throwIfAborted(AbortSignal.abort());
   throw new Error('unreachable');
 };
 
+/** Where a build had got to, written by the compress functions for the report of its failure. */
+interface Trace { stage?: string; page?: number; pages?: number; picture?: number; pictures?: number }
+
 interface BuildStep {
+  trace: Trace;
   activeFile: File;
   targetKB: number;
   level: string;
@@ -73,11 +85,11 @@ async function buildImage({ activeFile, targetKB, onProgress, isCurrent, t }: Bu
   };
 }
 
-async function buildPdfImages({ activeFile, targetKB, level, onProgress, isCurrent, t }: BuildStep): Promise<Built<CompressMeta>> {
+async function buildPdfImages({ activeFile, targetKB, level, onProgress, isCurrent, t, trace }: BuildStep): Promise<Built<CompressMeta>> {
   const { compressPdfImages, compressPdfImagesToTarget, IMAGE_LEVELS } = await import('./compressImages.js');
   const result: { blob: Blob; metTarget?: boolean; reason: string; keptBytes?: number; imageBytes?: number } = level === 'target'
-    ? await compressPdfImagesToTarget(activeFile, { targetKB, onProgress })
-    : await compressPdfImages(activeFile, { ...IMAGE_LEVELS[level as 'high' | 'medium' | 'low'], onProgress });
+    ? await compressPdfImagesToTarget(activeFile, { targetKB, onProgress, trace })
+    : await compressPdfImages(activeFile, { ...IMAGE_LEVELS[level as 'high' | 'medium' | 'low'], onProgress, trace });
   if (!isCurrent()) throw superseded();
   const imageBlob = result.blob;
   const resultType = imageBlob.type || 'application/pdf';
@@ -102,7 +114,7 @@ async function buildPdfImages({ activeFile, targetKB, level, onProgress, isCurre
   };
 }
 
-async function buildPdfFlattened({ activeFile, targetKB, level, onProgress, isCurrent, t }: BuildStep): Promise<Built<CompressMeta>> {
+async function buildPdfFlattened({ activeFile, targetKB, level, onProgress, isCurrent, t, trace }: BuildStep): Promise<Built<CompressMeta>> {
   // Flattening renders with pdf.js. When the protection check's wait on pdf.js already ran out and the download is
   // still stuck, fail now with that timeout rather than wait a second limit on it. The default build needs no pdf.js.
   const stuck = stuckPdfjsImport();
@@ -111,12 +123,12 @@ async function buildPdfFlattened({ activeFile, targetKB, level, onProgress, isCu
   let didMeetTarget = true;
   let resultRasterBytes: number | null = null;
   if (level === 'target') {
-    const result = await compressPdfToTarget(activeFile, { targetKB, onProgress });
+    const result = await compressPdfToTarget(activeFile, { targetKB, onProgress, trace });
     compressedBlob = result.blob;
     didMeetTarget = result.metTarget;
     resultRasterBytes = result.rasterBytes;
   } else {
-    const result = await compressPdf(activeFile, { level, onProgress });
+    const result = await compressPdf(activeFile, { level, onProgress, trace });
     compressedBlob = result.blob;
     resultRasterBytes = result.rasterBytes;
   }
@@ -148,7 +160,7 @@ interface CompressCallbacksInput {
 
 export interface CompressCallbacks {
   build: (signal: AbortSignal, onProgress: (fraction: number) => void) => Promise<Built<CompressMeta>>;
-  fail: (err: unknown, reportable?: unknown) => void;
+  fail: (err: unknown, reportable?: Reportable) => void;
   /** What a failed build tells the report about its input (PDK-168): the active file's size and the chosen level. */
   facts: () => { bytes: number; level: string };
   land: (built: Built<CompressMeta>) => void;
@@ -156,6 +168,8 @@ export interface CompressCallbacks {
 
 /** The build, failure and landing callbacks usePreparedOutput is handed; the island assigns them each render. */
 export function createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement, offlineNotReady, onOffline, isOnline = () => navigator.onLine, chunkFailureTarget, onChunkReload }: CompressCallbacksInput): CompressCallbacks {
+  const traces = new WeakMap<object, Trace>();
+
   // One build: reads the options and the file through refs (the render that carries them may not have
   // happened yet), and touches no state but the run counter. It returns what to land.
   const build = async (signal: AbortSignal, reportProgress: (fraction: number) => void): Promise<Built<CompressMeta>> => {
@@ -173,14 +187,20 @@ export function createCompressCallbacks({ t, machine, compare, currentFileRef, o
     recordAction('export');
     machine.send({ type: 'buildStarted' });
 
-    const step: BuildStep = { activeFile, targetKB, level, onProgress, isCurrent, t };
-    if (isImage) return buildImage(step);
-    return flatten ? buildPdfFlattened(step) : buildPdfImages(step);
+    const trace: Trace = {};
+    const step: BuildStep = { activeFile, targetKB, level, onProgress, isCurrent, t, trace };
+    try {
+      if (isImage) return await buildImage(step);
+      return await (flatten ? buildPdfFlattened(step) : buildPdfImages(step));
+    } catch (err) {
+      if (err && typeof err === 'object') traces.set(err, trace);
+      throw err;
+    }
   };
 
   const facts = () => ({ bytes: currentFileRef.current?.size ?? 0, level: optionsRef.current.level });
 
-  const fail = (err: unknown, reportable: unknown = err) => {
+  const fail = (err: unknown, reportable?: Reportable) => {
     // PDK-134: a stale build's missing chunk, online: the page is reloading, so no error and no report.
     if (handOffChunkFailure(err, { online: isOnline(), target: chunkFailureTarget, onlyThisFileOpen: true })) {
       onChunkReload?.();
@@ -192,7 +212,14 @@ export function createCompressCallbacks({ t, machine, compare, currentFileRef, o
       setAnnouncement(offlineNotReady);
       return;
     }
-    reportError('pdf_tool_run', reportable, 'compress');
+    const file = currentFileRef.current;
+    const { stage, page, pages, picture, pictures } = (err && typeof err === 'object' ? traces.get(err) : undefined) ?? {};
+    // `reportable` is already named after the build's job; this adds where it had got to.
+    reportError('pdf_tool_run', documentFailed(buildJob(file, optionsRef.current.flatten), reportable ?? err, {
+      bytes: file?.size ?? 'unknown', pages: known(pages), level: optionsRef.current.level,
+      stage: stage ?? 'unknown',
+      ...(page ? { page } : {}), ...(pictures ? { pictures } : {}), ...(picture === undefined ? {} : { picture_index: picture }),
+    }), 'compress');
     setAnnouncement(currentFileRef.current && deriveFileKind(currentFileRef.current) === 'image' ? t.imageFailed : t.failed);
   };
 
@@ -203,7 +230,8 @@ export function createCompressCallbacks({ t, machine, compare, currentFileRef, o
     setAnnouncement(built.meta.announcement);
     compare.clear();
     // Open by default (SEO-25, 2026-09-12). Not for a passthrough, whose slider would hold the same bytes on both sides.
-    if (!built.meta.passthrough) compare.open(currentFileRef.current, built.blob).catch((err) => reportError('pdf_render', err, 'compare_open'));
+    if (!built.meta.passthrough) compare.open(currentFileRef.current, built.blob).catch((err) => reportError('pdf_render',
+      documentFailed('CompressPreview', err, { bytes: built.blob.size, pages: 'unknown' }), 'compare_open'));
   };
   return { build, fail, facts, land };
 }

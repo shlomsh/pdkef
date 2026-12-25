@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { EditorElement } from '#editor/model/editorModel.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { isSolidPicture } from '../../lib/fill/solidPicture.ts';
 
 /**
@@ -20,7 +21,7 @@ export function useSolidPictures(elements: EditorElement[], enabled: boolean): R
       askedRef.current.add(dataUrl);
       isSolidPicture(dataUrl).then((isSolid) => {
         if (isSolid) setSolid((known) => new Set(known).add(dataUrl));
-      }, (err: unknown) => reportError('pdf_tool_run', err, 'measure_signature'));
+      }, (err: unknown) => reportError('pdf_tool_run', documentFailed('SignMeasureSignature', err, { bytes: dataUrl.length, pages: 'unknown' }), 'measure_signature'));
     }
   }, [elements, enabled]);
 

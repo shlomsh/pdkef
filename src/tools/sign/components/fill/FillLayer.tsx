@@ -1,6 +1,6 @@
 /**
  * Fill mode's page layer (SNG-15): renders one page's fill items, a FieldSlot for an
- * empty slot or a text element (through TextFillContext) for one already placed, in
+ * empty slot, a TickBox for a detected tick box, or a text element (through TextFillContext) for one already placed, in
  * the order `items` already carries (fillOrder), so DOM order is reading order and
  * "next" (fillDom.ts's focusNextFillInput) is simply the next fill input after this
  * one. A Fragment on purpose: no wrapper box, so the children position against the
@@ -12,11 +12,12 @@
  */
 import { useEffect } from 'preact/hooks';
 import FieldSlot from './FieldSlot.tsx';
+import TickBox from './TickBox.tsx';
 import { useFill, TextFillContext } from './FillContext.tsx';
-import { focusFillInput } from '../../lib/fill/fillDom.ts';
+import { focusFillInput, focusPreviousStop } from '../../lib/fill/fillDom.ts';
 import type { FillLayerProps } from '../../lib/fill/fillTypes.ts';
 
-export default function FillLayer({ items, pageWidthPoints, enterKeyHintOf, slotLabel, renderText, onEnter, onTypeSlot, onCommitSlot, slotElementOf }: FillLayerProps) {
+export default function FillLayer({ items, pageWidthPoints, enterKeyHintOf, slotLabel, tickBoxLabel, isTicked, renderText, onEnter, onTypeSlot, onCommitSlot, slotElementOf }: FillLayerProps) {
   const { aimedKey, pendingFocusKey, setPendingFocusKey, closeFreeSlot } = useFill();
   // A slot a tap just opened takes focus from the focus proxy once it renders (docs/sign-fill-mode.md, "The focus proxy").
   useEffect(() => {
@@ -31,8 +32,10 @@ export default function FillLayer({ items, pageWidthPoints, enterKeyHintOf, slot
           elementOf={(text) => slotElementOf(item.slot, text)}
           onType={(text) => onTypeSlot?.(item.slot, text)}
           onCommit={(text) => onCommitSlot(item.slot, text)} onLeave={item.slot.field === null ? closeFreeSlot : undefined} />
+      ) : item.kind === 'box' ? (
+        <TickBox key={item.key} boxKey={item.key} region={item.region} ticked={isTicked(item.region)} label={tickBoxLabel} onEnter={() => onEnter(item.key)} />
       ) : (
-        <TextFillContext.Provider key={item.key} value={{ fillKey: item.key, enterKeyHint: enterKeyHintOf(item.key), onEnter: () => onEnter(item.key) }}>
+        <TextFillContext.Provider key={item.key} value={{ fillKey: item.key, enterKeyHint: enterKeyHintOf(item.key), onEnter: () => onEnter(item.key), onBack: () => focusPreviousStop(item.key) }}>
           {renderText(item.element)}
         </TextFillContext.Provider>
       )))}

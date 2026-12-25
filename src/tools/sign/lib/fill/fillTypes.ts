@@ -12,7 +12,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import type { TextElement } from '#editor/model/editorModel.ts';
-import type { PercentBox, TypableField } from '../combPlacement.ts';
+import type { FieldRegion, PercentBox, TypableField } from '../combPlacement.ts';
 
 /** A point on a page in page-percent (0-100), top-left origin, like every region. */
 export interface PagePoint {
@@ -58,6 +58,19 @@ export interface LiveSlot {
 export type FillItem =
   | { kind: 'slot'; key: string; slot: FillSlot }
   | { kind: 'text'; key: string; element: TextElement };
+
+/**
+ * A detected tick box, between the fill items in reading order: a stop for Tab (PDK-122), never a
+ * field to type in, so nothing that counts or walks fill inputs sees it.
+ */
+interface TickBoxItem {
+  kind: 'box';
+  key: string;
+  region: FieldRegion;
+}
+
+/** What one page's fill layer renders: the fill items, and the tick boxes between them. */
+export type FillLayerItem = FillItem | TickBoxItem;
 
 /** The keyboard's return key for a fill input: "next" everywhere but the last, "done" there. */
 export type EnterKeyHint = 'next' | 'done';
@@ -124,6 +137,8 @@ export interface TextFillProps {
   enterKeyHint: EnterKeyHint;
   /** Enter, without Shift and not composing: move to the next fill input. */
   onEnter: () => void;
+  /** Shift+Tab: move to the stop before this one. False when there is none, so the browser moves. */
+  onBack: () => boolean;
 }
 
 /** DOM contract: every fill input carries both attributes. */
@@ -140,6 +155,9 @@ export const FILL_INPUT_ATTR = 'data-fill-input';
 export const AUTOCORRECT_OFF = false as unknown as string;
 export const FILL_KEY_ATTR = 'data-fill-key';
 
+/** DOM contract: a tick box's own Tab stop, carrying its `boxKey`. Never a fill input. */
+export const TICK_BOX_ATTR = 'data-tick-box';
+
 /** The fill key of a placed text element's input. */
 export function textFillKey(elementId: string): string {
   return `el:${elementId}`;
@@ -152,8 +170,8 @@ export function textFillKey(elementId: string): string {
  * closeFreeSlot, from FillContext itself.
  */
 export interface FillLayerProps {
-  /** This page's fill items, already in reading order (fillOrder). */
-  items: FillItem[];
+  /** This page's fill items and tick boxes, already in reading order (withTickBoxes). */
+  items: FillLayerItem[];
   /** The page's width in PDF points, for sizing slot text like the element it becomes. */
   pageWidthPoints: number;
   /** The keyboard hint for an item, from its place in the whole document's order. */
@@ -162,6 +180,9 @@ export interface FillLayerProps {
   slotLabel: string;
   /** Renders a text element exactly as production does (DraggableWrapper and TextNode). */
   renderText: (element: TextElement) => ComponentChildren;
+  /** The accessible label every tick box reads out. */
+  tickBoxLabel: string;
+  isTicked: (region: FieldRegion) => boolean;
   onEnter: (key: string) => void;
   /** Every change to a slot's text, trimmed; blank when it was emptied. */
   onTypeSlot?: (slot: FillSlot, text: string) => void;

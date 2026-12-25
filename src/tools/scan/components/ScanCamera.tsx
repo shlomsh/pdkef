@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { codeFailed } from '#lib/telemetry/failed.ts';
 import { loadViewfinder } from '../lib/camera/loadCamera.ts';
 import type { ViewfinderProps } from '../lib/camera/types.ts';
 
@@ -11,7 +12,7 @@ export default function ScanCamera(props: ViewfinderProps) {
   useEffect(() => {
     let alive = true;
     loadViewfinder().then((m) => { if (alive) setViewfinder(() => m.default); }, (err) => {
-      reportError('pdf_tool_run', err, 'scan_camera_load');
+      reportError('pdf_tool_run', codeFailed('ScanLoadCamera', err, { asset: 'camera' }), 'scan_camera_load');
       if (alive) props.onClose();
     });
     return () => { alive = false; };

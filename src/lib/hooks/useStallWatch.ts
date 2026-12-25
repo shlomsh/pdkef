@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import type { ErrorArea } from '../telemetry/errorReportSchema.ts';
+import type { ReportArea } from '../telemetry/errorReport.ts';
 import { watchStep } from '../telemetry/watchdog.ts';
 import type { Facts, TimedError } from '../telemetry/diagnosedError.ts';
 
@@ -10,7 +10,7 @@ import type { Facts, TimedError } from '../telemetry/diagnosedError.ts';
  * `stalled` makes the case's own error for each run (a ToolRunStalled...), so each run's stack is its own.
  * `facts`, if given, is read when the time is up and adds what the caller knows then to the report.
  */
-export function useStallWatch(area: ErrorArea, step: string, stalled: () => TimedError, facts?: () => Facts): { arm(): () => void; disarm(): void } {
+export function useStallWatch(area: ReportArea, step: string, stalled: () => TimedError, facts?: () => Facts): { arm(): () => void; disarm(): void } {
   const watch = useRef<{ done(): void } | null>(null);
   const handle = useRef({
     arm() {

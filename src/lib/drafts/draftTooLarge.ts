@@ -8,7 +8,7 @@ const MERGE_DRAFT_MAX_BYTES = 200 * 1024 * 1024;
 /** Merge or Scan files over the size a multi-file draft may keep: saveDraft refuses them, so the work is not kept. */
 class DraftTooLarge extends WorkError {
   constructor(facts: { bytes: number; files: number; limit_mb: number; tool: string }) {
-    super('DraftTooLarge', 'the files are over the size a multi-file draft may keep, so it is not saved', facts);
+    super('DraftTooLarge', 'the files are over the size a multi-file draft may keep, so it is not saved', { op: 'write', ...facts });
   }
 }
 

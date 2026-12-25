@@ -16,6 +16,7 @@ import {
 import { http, HttpResponse } from 'msw';
 import { serveFonts } from '#editor/adapters/pdf/fontServer.test-helper.ts';
 import { server } from '../../../test/support/network.ts';
+import { placeOf } from '#editor/export/exportPlace.ts';
 import { hasFillableAcroForm } from '#editor/adapters/pdf/pdfObjects.js';
 import { getEffectiveTextDirection } from '#editor/text/textDirection.js';
 import { hexToRgbFractions } from '#editor/text/imageTint.js';
@@ -287,10 +288,10 @@ describe('sign.js signPdf', () => {
       text: 'Signed offline', fontFamily: 'Pacifico', fontSize: 20, color: '#000000',
     };
 
-    await expect(signPdf(file, [element])).rejects.toMatchObject({
-      name: 'FontUnavailableError',
-      family: 'Pacifico',
-    });
+    const refused = await signPdf(file, [element]).catch((error) => error);
+    expect(refused).toMatchObject({ name: 'FontUnavailableError', family: 'Pacifico' });
+    // The export's report says why the font could not be had.
+    expect(placeOf(refused)).toMatchObject({ stage: 'fonts', font: 'Pacifico', font_why: 'http_status', status: 503 });
     expect(FontUnavailableError.prototype).toBeInstanceOf(Error);
     expect(fonts.requested().some((name) => name.includes('Arimo-Regular.ttf'))).toBe(false);
   });

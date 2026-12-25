@@ -1,5 +1,6 @@
 import { DRIVE_CLIENT_ID, DRIVE_SCOPE, GSI_SRC } from './driveConfig.ts';
 import type { DriveTokenResult } from './types.ts';
+import { reportDriveFailure } from './driveFailures.ts';
 
 // The slice of Google Identity Services this app uses; no dependency, the script is loaded on demand.
 type TokenResponse = { access_token?: string; expires_in?: number | string; error?: string };
@@ -30,6 +31,7 @@ function loadGsi(): Promise<boolean> {
       script.onerror = () => {
         scriptLoad = null; // a later try may succeed once the connection is back
         script.remove();
+        reportDriveFailure('DriveSignInCodeNotLoaded', "Google's sign-in script did not load", 'load');
         resolve(false);
       };
       document.head.appendChild(script);
@@ -44,7 +46,10 @@ function loadGsi(): Promise<boolean> {
 export async function requestDriveToken(loginHint?: string): Promise<DriveTokenResult> {
   if (!(await loadGsi())) return { ok: false, error: 'script' };
   const google = (window as unknown as { google?: GoogleGlobal }).google;
-  if (!google) return { ok: false, error: 'script' };
+  if (!google) {
+    reportDriveFailure('DriveSignInCodeBroke', "Google's sign-in script loaded without its API", 'load');
+    return { ok: false, error: 'script' };
+  }
   return new Promise((resolve) => {
     const client = google.accounts.oauth2.initTokenClient({
       client_id: DRIVE_CLIENT_ID,

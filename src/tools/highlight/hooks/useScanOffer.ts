@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { sourceIdForBytes } from '#lib/drafts/draftSourceId.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import type { ScanVerdict } from '../lib/enhance/scanCheck.ts';
 import { claimScanOffer, isCrooked, type CrookedVerdict } from '../lib/enhance/scanOffer.ts';
@@ -53,7 +54,7 @@ export function useScanOffer({ verdict, file, bytes, hasMarks, onOffer }: ScanOf
       setOffered(verdict);
       onOfferRef.current?.(verdict);
     };
-    claim().catch((err) => { if (live) reportError('pdf_tool_run', err, 'scan_offer'); });
+    claim().catch((err) => { if (live) reportError('pdf_tool_run', documentFailed('HighlightScanOffer', err, { bytes: known(bytesRef.current()?.byteLength), pages: 'unknown' }), 'scan_offer'); });
     return () => { live = false; };
   }, [verdict]);
 
@@ -71,7 +72,7 @@ export function useScanOffer({ verdict, file, bytes, hasMarks, onOffer }: ScanOf
       // Back from Scan can restore this very page, so it must not come back stuck on busy.
       .then(() => setBusy(false))
       .catch(() => {
-        // expected: the hand-off store already reported it; the person just sees the quiet failure line
+        // expected: sendHandoff and the store report their own failures; the person just sees the quiet failure line
         setFailed(true);
         setBusy(false);
       });
@@ -82,5 +83,5 @@ export function useScanOffer({ verdict, file, bytes, hasMarks, onOffer }: ScanOf
 
 /** The silent check on the open document, and what Highlight offers from its verdict. */
 export function useOpenScanOffer(pdfDocument: PDFDocumentProxy | null, input: Omit<ScanOfferInput, 'verdict'>) {
-  return useScanOffer({ ...input, verdict: useScanCheck(pdfDocument) });
+  return useScanOffer({ ...input, verdict: useScanCheck(pdfDocument, input.bytes) });
 }

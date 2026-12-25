@@ -156,10 +156,16 @@ function buildStrokeBlur(source, stroke, strength, scale) {
  * @param {PDFPageProxy} pdfjsPage
  * @param {readonly PageElement[]} pageElements
  * @param {OnColours} [onColours]
+ * @param {import('./exportTrace.ts').ExportTrace} [trace] told the page and canvas, for the report of a page that fails
  */
-async function flattenPage(pdfjsPage, pageElements, onColours) {
+async function flattenPage(pdfjsPage, pageElements, onColours, trace) {
+  const size = pdfjsPage.getViewport({ scale: 1 });
+  trace?.drawing({ page: pdfjsPage.pageNumber, page_w: Math.round(size.width), page_h: Math.round(size.height) });
   return rasterizePageToJpeg(pdfjsPage, {
-    paint: (ctx, viewport, canvas) => paintBoxes(/** @type {CanvasRenderingContext2D} */ (ctx), viewport, canvas, pageElements, onColours),
+    paint: (ctx, viewport, canvas) => {
+      trace?.drawing({ canvas_w: canvas.width, canvas_h: canvas.height, scale: viewport.scale });
+      paintBoxes(/** @type {CanvasRenderingContext2D} */ (ctx), viewport, canvas, pageElements, onColours);
+    },
   });
 }
 
@@ -317,7 +323,7 @@ export async function redactPdf(file, elements, onProgress, options = {}) {
   for (let i = 0; i < pageCount; i++) {
     const pageElements = elements.filter((el) => el.pageIndex === i);
     if (pageElements.length > 0) {
-      const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours));
+      const picture = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, options.onColours, options.trace));
       options.trace?.encoded(picture.encodeMs);
       covered.set(i, picture);
     }
@@ -362,7 +368,7 @@ export async function redactPdfAsPictures(file, elements, onProgress, { trace, o
     trace?.phase('pages');
     for (let i = 0; i < pageCount; i++) {
       const pageElements = elements.filter((el) => el.pageIndex === i);
-      const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours));
+      const page = await withPage(pdfjsDoc, i + 1, (pdfjsPage) => flattenPage(pdfjsPage, pageElements, onColours, trace));
       trace?.encoded(page.encodeMs);
       await buildImageOnlyPage(newDoc, page.jpeg, page.width, page.height);
       onProgress?.((i + 1) / pageCount);

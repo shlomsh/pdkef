@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { TestBroke } from '#lib/telemetry/namedError.test-helper.ts';
 import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { cacheRecentFile, saveDraft, saveHandoff } from '#lib/drafts/draftStore.ts';
 import { ENTRIES_REMOVED_KEY, noteTabEntry, wasRemoved } from '#lib/drafts/draftRemovalWatch.ts';
@@ -49,7 +50,7 @@ describe('installToolHarness', () => {
   });
 
   it('records an error report instead of sending it', async () => {
-    reportError('pdf_tool_run', new Error('boom'), 'a_step');
+    reportError('pdf_tool_run', new TestBroke('TestBroke', 'boom'), 'a_step');
     await harness.flush();
     expect(harness.beacons()).toEqual([]);
     expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'a_step' }]);

@@ -120,3 +120,30 @@ describe('compressImageToTarget', () => {
     expect(result.blob.type).toBe('image/jpeg');
   });
 });
+
+describe('a photo canvas the browser will not give', () => {
+  const original = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  beforeAll(() => {
+    // Forced: jsdom cannot load a blob: URL into an Image, so the decode is swapped.
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      configurable: true,
+      set() {
+        Object.defineProperty(this, 'naturalWidth', { value: 40, configurable: true });
+        Object.defineProperty(this, 'naturalHeight', { value: 30, configurable: true });
+        this.onload?.();
+      },
+    });
+  });
+  afterAll(() => { if (original) Object.defineProperty(HTMLImageElement.prototype, 'src', original); });
+  const file = () => new File([new Uint8Array(5000)], 'p.jpg', { type: 'image/jpeg' });
+
+  it('is named when getContext refuses', async () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: only a browser past its canvas limit refuses a context
+    const spy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    try {
+      await expect(compressImageToTarget(file(), { targetKB: 1 })).rejects.toMatchObject({ name: 'CompressPhotoCanvasRefused' });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

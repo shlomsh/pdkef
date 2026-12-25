@@ -109,10 +109,9 @@ describe('removeRecentEntry (fake-indexeddb)', () => {
 
     expect(await removeRecentEntry(id)).toBe(false);
 
-    expect(report).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'VersionError' }), 'remove_recent_entry');
-    const failure = report.mock.calls[0][1];
-    expect(failure).toBeInstanceOf(DOMException);
-    expect(quiet).toHaveBeenCalledWith('draftStore.remove_recent_entry failed:', failure);
+    expect(report).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'RecentFileRemoveFailed' }), 'remove_recent_entry');
+    // jsdom's DOMException is no Error, so the cause is not checked here.
+    expect(quiet).toHaveBeenCalledWith('draftStore.remove_recent_entry failed:', expect.objectContaining({ name: 'VersionError' }));
     expect(readRecentFiles().map((e) => e.id)).toEqual([id]);
     expect(readCurrentEntryId('sign')).toBe(id);
     expect(signalOf('sign')?.kind).toBe('saved');

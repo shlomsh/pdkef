@@ -52,30 +52,42 @@ quiet today stay quiet.
 Find out as early as we can, so nobody works for a long time and then loses it. Opening a file already
 tries to store it, so a device that cannot keep the work is known before the first mark (PDK-163).
 
-## How to add it: wrap the error in one of ours
+## How to add it: name the error
 
-Catch at the step that has the facts, and throw or report one of our own errors with the original as
-its `cause`. The hierarchy already exists in `src/lib/telemetry/diagnosedError.ts`: `DocumentError`
-(the person's file), `CodeError` (our code and the browser) and `WorkError` (their changes and the
-on-device store). Each case is its own class, takes its facts in the constructor, and passes
-`{ cause }` on. A report then carries our name and facts, with the original under it (`chain`, up to
-three levels).
+`reportError` takes only an error with a name of ours (PDK-243): a caught value does not compile, and
+`npm run test:swallowed-errors` refuses one that slips through as `any`. The name says which job failed and why, so a list
+of names reads as a list of what happened. Two ways to get one, both on the three pillars in
+`src/lib/telemetry/diagnosedError.ts`: `DocumentError` (the person's file), `CodeError` (our code and the browser) and
+`WorkError` (their changes and the on-device store).
+
+**A caught error** goes through `src/lib/telemetry/failed.ts`. You name the job; the helper adds the cause:
 
 ```ts
-class DraftStoreFailed extends WorkError {
-  constructor(cause: Error, facts: Facts) {
-    super('DraftStoreFailed', 'a transaction on the on-device store failed', { failed_with: cause.name, ...facts }, { cause });
-  }
+} catch (err) {
+  // SignExportOutOfMemory, SignExportCodeNotLoaded, SignExportFailed...
+  reportError('sign_export', documentFailed('SignExport', err, { bytes, pages: known(pageCount), marks }), 'export');
 }
 ```
 
-Three things to watch:
+**A case we can recognise ourselves** (a wait that ran out, a file that moved, a page that came out wrong) is its own class with its
+own literal name. Never `constructor.name`: the build shortens it.
 
-- The report keeps the original's frames when it has any of ours, and the wrapper's when it has none.
-- Filters go by name, and a wrapper has a new one, so an error that was quietly ignored
-  (`IGNORED_NAMES`, a cancelled render for one) starts being reported. Decide which to leave unwrapped.
-- Pass the original's name as `failed_with`: errors with different causes then stay separate issues.
-- Facts with `bytes` or `pages` in their names are sent as bands.
+- Each pillar demands its facts: `bytes` and `pages` for a document, `asset` for code, `op` and `bytes` for saved work. One nobody can
+  know there is written `'unknown'`, so leaving it out is a decision somebody can see.
+- Ending in `Failed` means the cause has no name yet. When one shows up in production, add its word to `CAUSES`.
+- A picked file is read only with `readPickedFile` (`src/lib/files/readPickedFile.ts`): it tells a file that moved from one that could
+  not be read, and reports it.
+- An error already ours keeps its name and gains the facts it lacked. A cancellation, a refused permission and a protected PDF pass
+  through unreported, by name.
+- The original stays as the `cause`, with its own stack. Facts with `bytes` or `pages` in their names are sent as bands.
+- An uncaught error keeps the name it was thrown with (`reportUncaught`).
+
+Every report also says, without the call site doing anything (`src/lib/telemetry/pageFacts.ts`): the browser and its version, the engine, cores,
+memory, network, whether the page was visible or had been thrown away, which files were in hand and for how long, and
+`timeline`, the chain of actions, steps and earlier failures with the second of each. An error that arrives with no stack is sent with
+the stack of the code that reported it (`stack_from: reporter`).
+
+Reading one, and what to do when it falls short: [error-triage.md](./error-triage.md).
 
 ## Guiding the person (under discussion)
 
@@ -98,24 +110,22 @@ Open questions:
 
 ## What a report carries today
 
-From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
+From a read of the code on 2026-12-20; nothing here was reproduced in a browser. PDK-243 (2026-12-24) replaced the
+`PdfOpenFailed` / `PdfReadFailed` / `PdfExportFailed` names below with one per tool and job, and sends the device facts from page load.
 
 - Carried: error name, frames, scrubbed message, step, tool, what the person did, phone or computer,
   browser and system family. Since PDK-162, browser version, device memory and free storage too, once a
   file is open; since PDK-168 in every tool (`useFileAccepted.ts` calls `environmentSteps.ts`).
 - A slow but successful Redact save is a report too, named for its slowest step (`slow_save` in [maintenance-telemetry.md](./maintenance-telemetry.md)).
-- A size reaches a report only through our own diagnosed errors. Since PDK-162 a failed save
-  (`DraftStoreFailed` in `src/lib/drafts/draftIdb.ts`), a failed Redact, Sign or Highlight export and a file
-  that fails to open (`src/lib/pdf/fileFailed.ts`) are wrapped in one. Since PDK-168 so is every other tool's
-  failed build (`usePreparedOutput` wraps it with the tool's `facts` and `progress_pct`; Compress, Merge and
-  Protect/Unlock too), a page render, a thumbnail, Redact's previews and text readers (`readFailed`), and the
-  read of a saved file before a hand-off in Redact and Sign (`read_handoff_bytes`). File counts travel in the
-  page bands (`files`). Any other throw from the browser or a library carries no size or page count.
+- A size reaches a report only through our own diagnosed errors. Since PDK-243 every
+  caught error becomes one before it is reported (`documentFailed`, `codeFailed`, `workFailed` in
+  `src/lib/telemetry/failed.ts`), named for the job and the cause, and carries its size and pages or says
+  `unknown`. File counts travel in the page bands (`files`). Only an error nobody caught has no size of its own;
+  its report still says which files were open.
 - An editor open that passes 20 s is reported once, while it keeps going, and says who was at fault (PDK-144, `src/editor/workspace/stallFacts.ts`): `worker` is whether
   pdf.js's worker ever replied, and `probe` is how a tiny built-in PDF did in the same reader. `probe: opened` points at
   the person's file; `no_answer` or `failed` at our reader, how it reached the device, or the device. `probe_ms` and
   `elapsed_ms` against `away_ms` say how the device was doing.
-- `reportError` takes no extra facts except `open`, so a call site cannot attach a size to such an error.
 - Since PDK-170 a message is cut only between whole facts, ending ` (+N more)`, and a report holds up to 24 facts (it was
   12, which Merge's report and the editor's slow open had both reached). A report also names up to three failures the
   page saw in the ten minutes before it, sent or dropped (`before`, `NotReadableError@render_preview_page:under_1m`):
@@ -159,10 +169,10 @@ The privacy page promises that nothing in a note says who the person is or what 
 Each has the size or page count in hand and does not send it. Ranked by judgement, not measured.
 
 1. Done in PDK-162: draft save and recent-file cache (`src/lib/drafts/draftStore.ts`).
-2. Done in PDK-162: export in Redact, Sign and Highlight, through `exportFailed` (`src/lib/pdf/fileFailed.ts`).
+2. Done in PDK-162: export in Redact, Sign and Highlight, now through `documentFailed` (`src/lib/telemetry/failed.ts`).
 3. Done in PDK-162 and PDK-168: hand-off to another tool. A failed `save_handoff` carries its size, and since
    PDK-168 so does reading the saved file back first (`read_handoff_bytes`, Redact and Sign).
-4. Done in PDK-162: editor open (`src/editor/workspace/loadPdf.ts`), through `openFailed`: size, stage, and
+4. Done in PDK-162: editor open (`src/editor/workspace/loadPdf.ts`), now through `documentFailed`: size, stage, and
    pages once known.
 5. Done in PDK-168: Redact's delete preview and text readers (`useDeletePreviews.ts`, `useDeletableObjects.js`,
    `usePageTexts.ts`): size, page count, pages read.

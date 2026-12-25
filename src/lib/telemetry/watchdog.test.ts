@@ -8,14 +8,14 @@ class TestStalled extends CodeError {
   declare readonly limitMs: number;
 
   constructor(limitMs: number) {
-    super('TestStalled', 'test step did not finish', {}, { limitMs });
+    super('TestStalled', 'test step did not finish', { asset: 'test' }, { limitMs });
   }
 }
 class TestTimedOut extends CodeError {
   declare readonly limitMs: number;
 
   constructor(limitMs: number) {
-    super('TestTimedOut', 'test work hit its time limit', {}, { limitMs });
+    super('TestTimedOut', 'test work hit its time limit', { asset: 'test' }, { limitMs });
   }
 }
 
@@ -48,7 +48,7 @@ describe('watchStep', () => {
     expect(area).toBe('sign_form_detection');
     expect(step).toBe('stall_fields');
     expect((error as Error).name).toBe('TestStalled');
-    expect((error as Error).message).toBe('test step did not finish: limit_ms=1000 elapsed_ms=1000 away_ms=0');
+    expect((error as Error).message).toBe('test step did not finish: limit_ms=1000 asset=test elapsed_ms=1000 away_ms=0');
     expect(error).toBeInstanceOf(CodeError);
   });
 
@@ -265,7 +265,7 @@ describe('the facts a time limit reports (launch)', () => {
     c.set(1200);
     vi.advanceTimersByTime(1000);
     const error = vi.mocked(reportError).mock.calls[0][1] as CodeError;
-    expect(error.facts).toEqual({ limit_ms: 1000, elapsed_ms: 1200, away_ms: 0, pages: '2_10' });
+    expect(error.facts).toEqual({ limit_ms: 1000, asset: 'test', elapsed_ms: 1200, away_ms: 0, pages: '2_10' });
   });
 
   it('withDeadline on silence: elapsed, silent time, restarts, the last progress and the caller\'s facts', async () => {
@@ -282,8 +282,8 @@ describe('the facts a time limit reports (launch)', () => {
     c.set(1900); vi.advanceTimersByTime(1000);
     const error = await p.catch((e: unknown) => e) as CodeError;
     expect(error).toBeInstanceOf(CodeError);
-    expect(error.facts).toEqual({ limit_ms: 1000, by: 'silence', elapsed_ms: 1900, away_ms: 0, silent_ms: 1000, restarts: 2, loaded_pct: 4, bytes: 'under_1mb' });
-    expect(error.message).toBe('test work hit its time limit: limit_ms=1000 by=silence elapsed_ms=1900 away_ms=0 silent_ms=1000 restarts=2 loaded_pct=4 bytes=under_1mb');
+    expect(error.facts).toEqual({ limit_ms: 1000, asset: 'test', by: 'silence', elapsed_ms: 1900, away_ms: 0, silent_ms: 1000, restarts: 2, loaded_pct: 4, bytes: 'under_1mb' });
+    expect(error.message).toBe('test work hit its time limit: limit_ms=1000 asset=test by=silence elapsed_ms=1900 away_ms=0 silent_ms=1000 restarts=2 loaded_pct=4 bytes=under_1mb');
   });
 
   it('watchStep still reports, with elapsed_ms, when the caller\'s facts throw', () => {
@@ -292,7 +292,7 @@ describe('the facts a time limit reports (launch)', () => {
     c.set(1200);
     vi.advanceTimersByTime(1000);
     expect(reportError).toHaveBeenCalledTimes(1);
-    expect((vi.mocked(reportError).mock.calls[0][1] as CodeError).facts).toEqual({ limit_ms: 1000, elapsed_ms: 1200, away_ms: 0 });
+    expect((vi.mocked(reportError).mock.calls[0][1] as CodeError).facts).toEqual({ limit_ms: 1000, asset: 'test', elapsed_ms: 1200, away_ms: 0 });
   });
 
   it('withDeadline at the ceiling says so', async () => {

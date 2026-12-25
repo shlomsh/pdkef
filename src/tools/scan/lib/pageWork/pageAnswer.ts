@@ -1,7 +1,7 @@
 // What the page worker answers to a request (SCAN-21), apart from the worker's own scope, so it runs wherever
 // OffscreenCanvas does and says no where it does not. page.worker.ts wires it to `self`.
 import { withOrientation6 } from './exifProbe.ts';
-import type { PageJob, PageReply, PageRequest } from './protocol.ts';
+import type { PageJob, PageReply, PageRequest, WorkerFailure } from './protocol.ts';
 import { guessWith, inspectWith, processWith, splitWith, traceWith, type CanvasKit } from './steps.ts';
 
 const kit: CanvasKit = {
@@ -46,8 +46,11 @@ async function canWork(): Promise<boolean> {
   }
 }
 
-/** An error the main thread can receive: Error and DOMException clone; anything else becomes one. */
-const cloneable = (error: unknown) => (error instanceof Error || error instanceof DOMException ? error : new Error(String(error)));
+/** An error as the main thread receives it, in pieces: a clone keeps only the built-in names. */
+function described(error: unknown): WorkerFailure {
+  const { name, message, stack } = error instanceof Error || error instanceof DOMException ? error : new Error(String(error));
+  return { name, message, stack };
+}
 
 async function run(job: PageJob): Promise<unknown> {
   if (job.kind === 'probe') return canWork();
@@ -56,7 +59,7 @@ async function run(job: PageJob): Promise<unknown> {
   if (job.kind === 'trace') return traceWith(kit, job.image, job.quad, job.pins);
   if (job.kind === 'split') return splitWith(kit, job.image, job.spine);
   const done = await processWith(kit, job.photo, job.quad, job.filter, job.paperEdges, job.pins, job.fine);
-  return { ...done, measureError: done.measureError && cloneable(done.measureError) };
+  return { ...done, measureError: done.measureError && described(done.measureError) };
 }
 
 /** The reply to one request: the job's value, or the error it failed with. */
@@ -65,6 +68,6 @@ export async function answer({ id, job }: PageRequest): Promise<PageReply> {
     return { id, ok: true, value: await run(job) };
   } catch (error) {
     // expected: the main thread runs the job itself, and reports this error only when it succeeds there
-    return { id, ok: false, error: cloneable(error) };
+    return { id, ok: false, error: described(error) };
   }
 }

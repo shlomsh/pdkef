@@ -1,6 +1,7 @@
 import { useEffect, type Dispatch, type MutableRef, type StateUpdater } from 'preact/hooks';
 import { isAbortError } from '#lib/output/abort.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { isCurrentKey, resultKey } from '../lib/scanPages.ts';
 import type { ProcessedPage } from '../lib/scanPipeline.ts';
 import type { PageResult, ScanPage, ScanWork } from '../state/scanWork.ts';
@@ -52,7 +53,9 @@ function watchResult(page: ScanPage, host: ResultHost) {
     work.watching.delete(key);
     // expected: work superseded before its turn is skipped on purpose, not a failure
     if (isAbortError(err)) return;
-    reportError('pdf_tool_run', err, 'scan_process_page');
+    reportError('pdf_tool_run', documentFailed('ScanProcessPage', err, {
+      bytes: page.file.size, pages: work.pages.length, page: work.pages.findIndex((p) => p.id === page.id) + 1, filter: page.filter, turns: page.turns, sheet: page.sheet,
+    }), 'scan_process_page');
     // The page went while this ran: a failure with no page to remove would hold the PDF back for good.
     if (work.removed.has(page.id) || work.removal?.page.id === page.id) return;
     dispatch({ type: 'pageFailed', id: page.id });

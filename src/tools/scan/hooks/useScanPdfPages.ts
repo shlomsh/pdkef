@@ -3,7 +3,9 @@ import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
 import { isAbortError } from '#lib/output/abort.js';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
-import { reportError } from '#lib/telemetry/errorReport.ts';
+import { isReported, reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
+import type { SheetTrace } from '../lib/pdfSheets.ts';
 import { SCAN_DRAFT_TOOL } from '../lib/scanDraft.ts';
 import type { SkippedFile } from '../components/ScanSkippedNotice.tsx';
 import { newPage } from '../lib/scanPages.ts';
@@ -45,13 +47,17 @@ export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skippe
     const { signal } = work.pdfImport;
     // MEM-44: an engine chunk that could not be fetched offline is not a damaged file, and not reported.
     /** Returns true when the import is over (aborted, unmounted, or the page is reloading onto the current build), so the caller stops. */
-    const failed = (err: unknown, name: string): boolean => {
+    const failed = (err: unknown, pdf: File, trace: SheetTrace): boolean => {
       if (isAbortError(err) || signal.aborted || unmountedRef.current) return true;
       // PDK-134: a stale-build chunk failure reloads the page: no notice, no report.
       if (handOffChunkFailure(err, { online: isOnline(), target: chunkFailureTarget })) return true;
       const offline = isOfflineEngineFailure(err, isOnline());
-      if (!offline) reportError('pdf_tool_run', err, 'scan_open_pdf');
-      skipped([{ name, reason: offline ? 'offline' : 'pdf' }]);
+      // A file that could not be read has said so itself (readPickedFile).
+      if (!offline && !isReported(err)) {
+        const job = trace.stage === 'open' ? 'ScanOpen' : 'ScanDrawSheet';
+        reportError('pdf_tool_run', documentFailed(job, err, { bytes: pdf.size, pages: known(trace.pages), page: known(trace.page), stage: trace.stage }), 'scan_open_pdf');
+      }
+      skipped([{ name: pdf.name, reason: offline ? 'offline' : 'pdf' }]);
       return false;
     };
     let pdfSheets: typeof import('../lib/pdfSheets.ts').pdfSheets;
@@ -59,13 +65,14 @@ export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skippe
       ({ pdfSheets } = await import('../lib/pdfSheets.ts'));
     } catch (err) {
       // expected: failed() reports it, except offline where the chunk is simply not there yet (MEM-44)
-      failed(err, pdfs[0].name);
+      failed(err, pdfs[0], { stage: 'open' });
       return;
     }
     let first = true;
     for (const pdf of pdfs) {
+      const trace: SheetTrace = { stage: 'open' };
       try {
-        for await (const { file, quads, question } of pdfSheets(pdf, signal)) {
+        for await (const { file, quads, question } of pdfSheets(pdf, signal, undefined, trace)) {
           if (unmountedRef.current || signal.aborted) return;
           const added = quads.map((quad) => ({ ...newPage(file, work.defaultFilter), quad, pins: null, guessed: true, found: true, edited: true, sheet: true, fine: false, opened: quad, question: quads.length === 1 ? question : null }));
           setPages((current) => [...current, ...added]);
@@ -75,7 +82,7 @@ export function useScanPdfPages({ work, unmountedRef, setPages, dispatch, skippe
         }
       } catch (err) {
         // expected: failed() reports it, except offline where the chunk is simply not there yet (MEM-44)
-        if (failed(err, pdf.name)) return;
+        if (failed(err, pdf, trace)) return;
       }
     }
   }

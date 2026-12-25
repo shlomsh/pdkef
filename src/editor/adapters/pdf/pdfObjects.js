@@ -14,6 +14,7 @@ import { walkContentStream } from './contentStreamWalk.js';
 import { closedMark } from './pdkefMark.js';
 import { collectCheckboxGlyphs } from './checkboxGlyphs.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 
 // The public surface of this module stays here; the pieces live in sibling modules (ARCH-55).
 export { ContentStreamDecodeError, getPageContentBytes, collectCheckboxGlyphs };
@@ -288,7 +289,7 @@ export function extractPageObjects(page, pageIndex = 0) {
       objects.length = before;
       // expected: the form's own stream is damaged in the person's file, like a page stream that will not decode
       if (err instanceof ContentStreamDecodeError) return;
-      reportError('redact', err, 'walk_form_stream');
+      reportError('redact', documentFailed('RedactWalkForm', err, { bytes: 'unknown', pages: 'unknown', page: pageIndex + 1, depth: path.length }), 'walk_form_stream');
       console.error(`Could not read Form XObject ${ref.tag} on page ${pageIndex + 1}`, err);
     }
   }

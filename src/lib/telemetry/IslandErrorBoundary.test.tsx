@@ -8,7 +8,7 @@ import './errorReport.ts';
 
 // The real reporter runs; the spy only watches which errors reach it.
 vi.mock('./errorReport.ts', { spy: true });
-let reportError: MockInstance;
+let reportUncaught: MockInstance;
 
 function Boom({ error }: { error: unknown }): null {
   throw error;
@@ -29,7 +29,7 @@ afterEach(() => {
 // Each test gets fresh modules, so the boundary and the spied reporter it calls come from one import.
 async function load() {
   const mod = await import('./IslandErrorBoundary.tsx');
-  reportError = vi.mocked((await import('./errorReport.ts')).reportError);
+  reportUncaught = vi.mocked((await import('./errorReport.ts')).reportUncaught);
   return mod;
 }
 
@@ -38,8 +38,8 @@ describe('IslandErrorBoundary', () => {
     const Boundary = (await load()).default;
     const error = new Error('render failed');
     expect(() => render(<Boundary><Boom error={error} /></Boundary>, container!)).toThrow(error);
-    expect(reportError).toHaveBeenCalledTimes(1);
-    expect(reportError.mock.calls[0][1]).toBe(error);
+    expect(reportUncaught).toHaveBeenCalledTimes(1);
+    expect(reportUncaught.mock.calls[0][0]).toBe(error);
   });
 
   it('installs the window handlers once however many boundaries mount', async () => {
@@ -60,16 +60,16 @@ describe('IslandErrorBoundary', () => {
     const Boundary = (await load()).default;
     const error = new Error('render failed');
     expect(() => render(<Boundary><Boundary><Boom error={error} /></Boundary></Boundary>, container!)).toThrow(error);
-    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(reportUncaught).toHaveBeenCalledTimes(1);
   });
 
   it('does not report again when the same error reaches the window handler', async () => {
     const Boundary = (await load()).default;
     const error = new Error('render failed');
     expect(() => render(<Boundary><Boom error={error} /></Boundary>, container!)).toThrow(error);
-    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(reportUncaught).toHaveBeenCalledTimes(1);
     window.dispatchEvent(new ErrorEvent('error', { error }));
-    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(reportUncaught).toHaveBeenCalledTimes(1);
   });
 
   it('reports once for a throwing hook in a wrapped island, even inside another boundary', async () => {
@@ -80,8 +80,9 @@ describe('IslandErrorBoundary', () => {
       useState(() => { throw error; });
       return null;
     }
-    const Wrapped = mod.withIslandBoundary(Island);
+    const Wrapped = mod.withIslandBoundary(Island, 'Island');
     expect(() => render(<Boundary><Wrapped /></Boundary>, container!)).toThrow(error);
-    expect(reportError).toHaveBeenCalledTimes(1);
+    expect(reportUncaught).toHaveBeenCalledTimes(1);
+    expect(reportUncaught.mock.calls[0].slice(1)).toEqual(['island_render', { island: 'Island' }]);
   });
 });

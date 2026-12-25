@@ -92,7 +92,7 @@ describe('runSignExport', () => {
     await runSignExport({ ...deps, fileBytes: garbageBytes(), pages: 40 }, vi.fn());
     const [, error, step] = vi.mocked(reportError).mock.calls[0]!;
     expect(step).toBe('export');
-    expect(error).toMatchObject({ name: 'PdfExportFailed', facts: { bytes: 'under_1mb', pages: '11_50', marks: 0 } });
+    expect(error).toMatchObject({ name: 'SignExportFailed', facts: { bytes: 'under_1mb', pages: '11_50', marks: 0, stage: 'open', progress_pct: 0 } });
   });
 
   it('commits nothing once the run has been superseded', async () => {

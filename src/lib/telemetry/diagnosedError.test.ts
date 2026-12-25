@@ -1,19 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { CodeError, DocumentError, WorkError, diagnosisOf, type Facts } from './diagnosedError.ts';
+import { CodeError, DocumentError, WorkError, diagnosisOf, type CodeFacts, type Facts } from './diagnosedError.ts';
 
 class Sample extends CodeError {
   constructor(name: string, what: string, facts: Facts = {}, options?: ErrorOptions) {
-    super(name, what, facts, options);
+    // The base is tested with facts of any shape, the pillar's required ones left out included.
+    super(name, what, facts as CodeFacts, options);
   }
 }
 class SampleOpenTimedOut extends DocumentError {
   constructor({ limitMs, bytes }: { limitMs: number; bytes: number }) {
-    super('SampleOpenTimedOut', 'sample open hit its time limit', { bytes }, { limitMs });
+    super('SampleOpenTimedOut', 'sample open hit its time limit', { bytes, pages: 'unknown' }, { limitMs });
   }
 }
 class SampleStoreStalled extends WorkError {
   constructor() {
-    super('SampleStoreStalled', 'sample store did not finish');
+    super('SampleStoreStalled', 'sample store did not finish', { op: 'write', bytes: 'unknown' });
   }
 }
 const cleanFacts = (facts: unknown) => new Sample('X', 'x', facts as never).facts;
@@ -51,7 +52,7 @@ describe('the pillar bases', () => {
     expect(timedOut.pillar).toBe('document');
     expect(timedOut.name).toBe('SampleOpenTimedOut');
     expect(timedOut.limitMs).toBe(60000);
-    expect(timedOut.message).toBe('sample open hit its time limit: limit_ms=60000 bytes=under_1mb');
+    expect(timedOut.message).toBe('sample open hit its time limit: limit_ms=60000 bytes=under_1mb pages=unknown');
     const stalled = new SampleStoreStalled();
     expect(stalled.pillar).toBe('work');
     expect(stalled.limitMs).toBeUndefined();

@@ -50,7 +50,8 @@ contract; change them first, then the pieces.
 - **Focus decides what is edited.**
   - When a text element's input gets focus, by an arrow, a tap or Tab, it becomes active and editing
     (`SET_ACTIVE_ELEMENT_ID`, then `SET_EDITING_ELEMENT_ID`).
-  - When focus leaves every fill input, editing ends. A text element left empty is deleted.
+  - When focus leaves every fill input, or reaches a tick box, editing ends. Once another stop has focus,
+    `TextNode` never takes it back: two fields trading it froze the page (PDK-122). A text element left empty is deleted.
   - The reducer's invariant (editing is null or equals active) holds throughout.
 - **Native focus, not quiet chrome.** On a touch screen a focused text element shows production's own
   element options bar and resize handles, exactly as production does - parity with production is the
@@ -117,9 +118,20 @@ contract; change them first, then the pieces.
   Marks armed. The target a tap would reach for the armed tool
   (`FillTool`) gets a distinct "droppable" look (never with nothing armed: no text target is droppable then) while the mouse hovers or a finger is down near it.
   With nothing in reach there is no preview.
-- **Keys.**
+- **Keys** (PDK-122: a form can be filled without a mouse).
+  - Tab and Shift+Tab stop at every fill input and every detected tick box, in reading order. Between two
+    pages the browser's own Tab also passes the page header's buttons.
+  - A tick box's stop (`TickBox.tsx`, `data-tick-box`) sits between the fill items in the DOM
+    (`withTickBoxes`), which never changes the order of the fields themselves. It takes no pointer. Space
+    clicks it, and the overlay runs that click as the same toggle a tap makes, leaving nothing selected
+    and any armed tool armed.
+    It is not a fill input, so Enter and the phone's Next go past it.
+  - A filled text's options bar comes before its input in the DOM. So its Shift+Tab is ours
+    (`focusPreviousStop`), Alt+F10 goes into the bar, and the invisible bar of an unselected text or tick
+    is `inert`. Other elements' bars keep their place in the tab order: nothing else reaches them yet.
+  - A stop reached by a key is scrolled clear of the sticky toolbar (`revealStop`, fine pointers only).
   - `enterkeyhint` is "next" on every fill input but the last, where it is "done".
-  - Enter moves to the next fill input and lets the platform scroll it into view (Chrome on iOS has
+  - Enter, from a fill input or a tick box, moves to the next fill input and lets the platform scroll it into view (Chrome on iOS has
     no ∧ ∨, so this is its only hop), or on the last one ends typing.
   - Esc ends typing (production's global handler already does this).
 - **Off in fill mode:** production's own field navigation (the desktop Tab handler, `.field-nav`,
@@ -146,10 +158,13 @@ All new files are in `src/tools/sign/{components,hooks,lib}/fill/`. They are sin
 | `fillReach.ts` | pure | `reachTarget(point, targets, pxPerPercent, options?)` |
 | `fillTap.ts` | pure | `fillTapDecision(input)`, `fillToolOf(selectedTool)` |
 | `elementPress.ts` | pure | `movedPress(press, x, y)`: how far a press on an element got; `pressWasDrag(press, now, holdLimitMs)`: whether it was a drag |
+| `tickBoxes.ts` | pure | `markIsInCheckbox`, and what a press on a tick box's keyboard stop does |
+| `fillTextKeys.ts` | pure | `handleFillTextKey`: Enter, Shift+Tab and Alt+F10 in a filled text |
 | `paintLayers.ts` | pure | `paintLayers(elements, pageHeightPoints)`: which element paints over which |
 | `fillWorkspace.ts` | pure | `documentFillItems(input)`, `fillReachTargets(tool, items, checkboxes, boxOf)`, `fillItemsByPage`, `boxOf`, `fillItemIndex` |
 | `FieldSlot.tsx` | component | the slot input: placement style, `enterkeyhint`, Enter, every letter to `onType` |
 | `FillLayer.tsx` | component | one page's fill items in order: `FieldSlot`, or a caller-supplied render for text |
+| `TickBox.tsx` | component | a detected tick box's keyboard stop: Space, Enter, its focus line |
 | `FocusProxy.tsx` | component | the hidden input a free-slot tap focuses first |
 | `useFillFocus.ts` | hook | focus-driven editing |
 | `useSlotTyping.ts` | hook | the text being typed into a slot, kept in the document |

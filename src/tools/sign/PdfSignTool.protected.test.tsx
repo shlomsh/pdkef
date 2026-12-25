@@ -83,6 +83,14 @@ describe('a protected PDF in Sign (ENC-07)', () => {
     expect(container.textContent).toContain('Replace');
   });
 
+  it('says so when the picked file cannot be read, instead of showing nothing', async () => {
+    const file = fixture('owner-only.pdf');
+    Object.defineProperty(file, 'arrayBuffer', { value: async () => { throw new RangeError('Array buffer allocation failed'); } });
+    await pick(file);
+    await waitUntil(() => container.textContent?.includes('Choose another') || container.textContent?.includes('Signing stopped') || false);
+    expect(container.textContent).toContain('Signing stopped');
+  });
+
   it('Unlock it parks the file for Unlock, then navigates there', async () => {
     await pick(fixture('owner-only.pdf'));
     await stateShown();

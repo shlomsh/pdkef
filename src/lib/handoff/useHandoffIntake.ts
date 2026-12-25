@@ -6,6 +6,16 @@ import { consumeRecentOpen, markArrival } from './fileArrival.ts';
 import { isHandoffSender } from '../telemetry/usageEventSchema.ts';
 import { settleHandoff } from './settleHandoff.ts';
 import { clearHandoffPending, releaseHandoffPending, releaseHandoffPendingWhenLoaded } from './handoffPending.ts';
+import { reportError } from '../telemetry/errorReport.ts';
+import { WorkError } from '../telemetry/diagnosedError.ts';
+import { workFailed } from '../telemetry/failed.ts';
+
+/** The page was held for a hand-off and none was there: the file the person sent did not arrive. */
+class HandoffArrivedEmpty extends WorkError {
+  constructor(tool: string) {
+    super('HandoffArrivedEmpty', 'a hand-off was expected and no file arrived', { op: 'read', bytes: 'unknown', tool });
+  }
+}
 
 type HandoffFile = { fileName: string; fileType?: string; fileBytes: ArrayBuffer };
 type HandoffRecord = Partial<HandoffFile> & { files?: Partial<HandoffFile>[]; from?: string };
@@ -99,7 +109,11 @@ export function useHandoffFilesIntake(tool: string, onFiles: (files: File[], fro
       const record = value as HandoffRecord | null;
       const handed = record ? filesFromHandoff(record) : [];
       if (record && handed.length > 0) await settleHandoff(tool, record);
-      else clearHandoffPending(tool);
+      else {
+        clearHandoffPending(tool);
+        // Not for a key two pages share: the record may be waiting for the other one.
+        if (!kinds && document.documentElement.hasAttribute('data-handoff-pending')) reportError('handoff', new HandoffArrivedEmpty(tool), 'handoff_intake');
+      }
       // A pending hand-off is a file picked one navigation ago, so it outranks the tile. The tile's entry is
       // already durable, so it has nothing to settle.
       const files = handed.length > 0 || !fromTile ? handed : await recentFiles(tool, fits);
@@ -121,6 +135,9 @@ export function useHandoffFilesIntake(tool: string, onFiles: (files: File[], fro
       }
       markHandoffArrival(record?.from);
       onFilesRef.current(files, record?.from);
+    }).catch((error: unknown) => {
+      releaseHandoffPending();
+      reportError('handoff', workFailed('HandoffIntake', error, { op: 'read', bytes: 'unknown', tool }), 'handoff_intake');
     });
 
     return () => {

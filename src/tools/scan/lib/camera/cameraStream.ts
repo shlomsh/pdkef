@@ -1,5 +1,6 @@
 // The camera stream and the photo (SCAN-08). DOM.
 import { CodeError } from '#lib/telemetry/diagnosedError.ts';
+import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { CAMERA_SIZES, INITIAL_PACE, restartWindow, stepPace, stopJudging } from './cameraPace.ts';
 
 interface ImageCaptureLike { takePhoto(): Promise<Blob> }
@@ -8,7 +9,7 @@ declare const ImageCapture: { new (track: MediaStreamTrack): ImageCaptureLike };
 /** The browser has no camera API here (an insecure page, or a browser without one). */
 class CameraUnavailable extends CodeError {
   constructor({ secureContext, hasMediaDevices }: { secureContext: boolean; hasMediaDevices: boolean }) {
-    super('CameraUnavailable', 'navigator.mediaDevices is not available', { secure_context: secureContext, has_media_devices: hasMediaDevices });
+    super('CameraUnavailable', 'navigator.mediaDevices is not available', { asset: 'camera', secure_context: secureContext, has_media_devices: hasMediaDevices });
   }
 }
 
@@ -35,9 +36,23 @@ export function attachStream(el: HTMLVideoElement | null, stream: MediaStream | 
   el.play().catch(() => {});
 }
 
+/** A photo that takes longer than this is given up, so the shutter comes back. @testSeam */
+export const PHOTO_LIMIT_MS = 10_000;
+
+/** The browser never answered a request for a photo. */
+export class ScanCameraPhotoTimedOut extends CodeError {
+  declare readonly limitMs: number;
+
+  constructor({ limitMs }: { limitMs: number }) {
+    super('ScanCameraPhotoTimedOut', 'the camera did not give a photo in time', { asset: 'camera' }, { limitMs });
+  }
+}
+
 /** The photo. On an iPhone it comes at the track's size (SCAN-16), so the track runs at CAMERA_SIZES. */
 export function takePhoto(track: MediaStreamTrack): Promise<Blob> {
-  return new ImageCapture(track).takePhoto();
+  return withDeadline(new ImageCapture(track).takePhoto(), new ScanCameraPhotoTimedOut({ limitMs: PHOTO_LIMIT_MS }), 'pdf_tool_run', 'deadline_scan_camera_photo', {
+    facts: () => ({ track_state: track.readyState }),
+  });
 }
 
 /** Watches the checks a running camera finishes and acts on stepPace's verdict; `track` is whatever runs now. */

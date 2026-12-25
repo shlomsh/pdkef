@@ -10,11 +10,19 @@ import type { CheckBox, CheckTerm } from '../lib/check/types.ts';
 import type { MeasureText } from '../lib/find/matchBoxes.ts';
 import { dropCause, reportError } from '#lib/telemetry/errorReport.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
 
 /** A detail marked for removal was still in the saved file. */
 class RedactTraceSurvivedExport extends DocumentError {
-  constructor({ labels, traces, picturePages, heldBytes, savedBytes, boxes }: { labels: number; traces: number; picturePages: number; heldBytes: number; savedBytes: number; boxes: number }) {
-    super('RedactTraceSurvivedExport', 'trace survived export', { labels, traces, picture_pages: picturePages, held_bytes: heldBytes, saved_bytes: savedBytes, same_size: heldBytes === savedBytes, boxes });
+  constructor({ labels, traces, pages, picturePages, heldBytes, savedBytes, boxes }: { labels: number; traces: number; pages: number; picturePages: number; heldBytes: number; savedBytes: number; boxes: number }) {
+    super('RedactTraceSurvivedExport', 'trace survived export', { bytes: savedBytes, pages, labels, traces, picture_pages: picturePages, held_bytes: heldBytes, saved_bytes: savedBytes, same_size: heldBytes === savedBytes, boxes });
+  }
+}
+
+/** The check had nothing to read the copy against, so it left unchecked. */
+class RedactCheckNoDocument extends DocumentError {
+  constructor(facts: { bytes: number; pages: number | 'unknown'; has_document: boolean; has_bytes: boolean }) {
+    super('RedactCheckNoDocument', 'a copy left unchecked: the open file was not there to check against', { stage: 'start', ...facts });
   }
 }
 import { changesSummary, survivedAlways, survivedDetails, survivorLabel } from '../lib/details/describeDetails.ts';
@@ -103,7 +111,11 @@ export default function useSavedFileCheck({
   useEffect(() => {
     const check: CheckRun = async (blob, onProgress) => {
       const { pdfDocument, heldBytes, boxes, deletedWords, picturePages, measure, uncounted, skipped } = latest.current;
-      if (!pdfDocument || !heldBytes) return 'unchecked';
+      if (!pdfDocument || !heldBytes) {
+        // A picture holds no PDF bytes and has no check to run.
+        if (!blob.type.startsWith('image/')) reportError('redact', new RedactCheckNoDocument({ bytes: blob.size, pages: known(pdfDocument?.numPages), has_document: !!pdfDocument, has_bytes: !!heldBytes }), 'check_no_document');
+        return 'unchecked';
+      }
       const mine = ++runRef.current;
       checkedRef.current = blob;
       const current = () => runRef.current === mine;
@@ -113,23 +125,22 @@ export default function useSavedFileCheck({
       try {
         savedBytes = new Uint8Array(await blob.arrayBuffer());
       } catch (error) {
-        // expected: NotReadableError on a Blob we hold is the environment, not our code. The check did not run, so
-        // say nothing and let the copy go.
-        if ((error as { name?: string } | null)?.name === 'NotReadableError') {
-          if (current()) setState({ status: 'idle' });
-          return 'unchecked';
-        }
-        reportError('redact', error, 'check_saved_file');
-        console.error('Redact could not read the saved file', error);
-        if (current()) setState({ status: 'failed' });
+        reportError('redact', documentFailed('RedactCheckReadCopy', error, { bytes: blob.size, pages: pdfDocument.numPages, stage: 'read_copy' }), 'check_saved_file');
+        // NotReadableError on a Blob we hold is the environment: the check did not run, so say nothing and let the copy go.
+        const gone = (error as { name?: string } | null)?.name === 'NotReadableError';
+        if (!gone) console.error('Redact could not read the saved file', error);
+        if (current()) setState({ status: gone ? 'idle' : 'failed' });
         return 'unchecked';
       }
       // A view, not a copy: the check only reads it.
       const originalBytes = new Uint8Array(heldBytes);
+      let stage = 'load_code';
       try {
         const { runSavedFileCheck } = await import('../lib/check/runCheck.ts');
+        stage = 'run';
         const outcome = await runSavedFileCheck({ originalDoc: pdfDocument, savedBytes, originalBytes, boxes, extraTerms: deletedWords, picturePages, measure, onProgress });
         if (!current()) return 'unchecked';
+        stage = 'verdict';
         const asks = undecided(outcome, uncounted, skipped);
         setState({ status: 'done', outcome: asks });
         const { detailEdits, detailRows, announce, t } = latest.current;
@@ -142,7 +153,7 @@ export default function useSavedFileCheck({
         const changes = changesSummary(detailRows, detailEdits, t);
         if (labels.length > 0) {
           announce?.(detailsSurvivedAnnouncement(labels.join(', '), t));
-          reportError('redact', new RedactTraceSurvivedExport({ labels: labels.length, traces: survivedIds.length, picturePages: picturePages.length, heldBytes: heldBytes.byteLength, savedBytes: savedBytes.byteLength, boxes: boxes.length }), 'export_trace_survived');
+          reportError('redact', new RedactTraceSurvivedExport({ labels: labels.length, traces: survivedIds.length, pages: outcome.context.saved.pages.length, picturePages: picturePages.length, heldBytes: heldBytes.byteLength, savedBytes: savedBytes.byteLength, boxes: boxes.length }), 'export_trace_survived');
         } else if (changes) {
           announce?.(detailsChangedAnnouncement(changes, t));
         }
@@ -156,10 +167,12 @@ export default function useSavedFileCheck({
         }
         return 'clean';
       } catch (error) {
-        reportError('redact', error, 'check_saved_file');
+        // runCheck names its own failures and its stage wins; this covers loading it and reading its answer.
+        reportError('redact', documentFailed('RedactCheck', error, { bytes: savedBytes.byteLength, pages: pdfDocument.numPages, stage, original_bytes: heldBytes.byteLength, boxes: boxes.length }), 'check_saved_file');
         console.error('Redact could not check the saved file', error);
         // A tab left open across a deploy asks for chunks the new deploy no longer serves; a reload fixes it.
-        if (current()) setState({ status: dropCause(error) === 'module_load' ? 'updated' : 'failed' });
+        const notLoaded = [error, (error as Error | null)?.cause].some((e) => dropCause(e) === 'module_load');
+        if (current()) setState({ status: notLoaded ? 'updated' : 'failed' });
         return 'unchecked';
       }
     };

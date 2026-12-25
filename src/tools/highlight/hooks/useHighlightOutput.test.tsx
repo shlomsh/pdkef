@@ -42,4 +42,15 @@ describe('useHighlightOutput download', () => {
     expect(await Promise.all(both)).toEqual([null, 'highlighted_book.pdf']);
     expect(saved).toEqual(['highlighted_book.pdf']);
   });
+
+  // PDK-243: a failed Download showed the person nothing.
+  it('says a download failed until the next one', async () => {
+    const good = bytes;
+    bytes = new ArrayBuffer(1);
+    await act(async () => { expect(await api.download()).toBeNull(); });
+    expect(api.downloadFailed).toBe(true);
+    bytes = good;
+    await act(async () => { await api.download(); });
+    expect(api.downloadFailed).toBe(false);
+  });
 });

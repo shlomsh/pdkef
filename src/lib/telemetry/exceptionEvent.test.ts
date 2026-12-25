@@ -88,18 +88,30 @@ describe('toExceptionEvent', () => {
     const full = toExceptionEvent({ ...REPORT, build: 'abc1234', translated: true, diary: 'x.1' }, ORIGIN, new Map()).properties;
     expect(full).toMatchObject({ $exception_release: 'abc1234', build: 'abc1234', translated: true, diary: 'x.1' });
   });
+  it('adds each cause as its own entry, and shows where a wrapped error was caught', () => {
+    const list = toExceptionEvent(REPORT, ORIGIN, new Map(), {
+      causes: [{ name: 'RangeError', message: 'deep', stack: ['Inner.js:1:2'] }, { name: 'DOMException', message: '', stack: [] }],
+      own: ['Outer.js:3:4'],
+    }).properties.$exception_list as { type: string; value: string; mechanism: { type: string }; stacktrace?: { frames: { filename: string }[] } }[];
+    expect(list.map((entry) => [entry.type, entry.value, entry.mechanism.type])).toEqual([
+      ['TypeError', 'TypeError', 'generic'], ['RangeError', 'deep', 'chained'], ['DOMException', 'DOMException', 'chained'],
+    ]);
+    expect(list[0].stacktrace?.frames[0].filename).toContain('Outer.js');
+    expect(list[1].stacktrace?.frames[0].filename).toContain('Inner.js');
+    expect(list[2]).not.toHaveProperty('stacktrace');
+  });
   it('says what the device had (PDK-162)', () => {
     const limits = { browser_version: 156, memory_gb: 4, free_storage: 'under_1gb' as const };
-    expect(toExceptionEvent(REPORT, ORIGIN, new Map(), undefined, limits).properties).toMatchObject(limits);
+    expect(toExceptionEvent(REPORT, ORIGIN, new Map(), { facts: limits }).properties).toMatchObject(limits);
   });
   it('keeps failures of the same step with different causes apart (PDK-162)', () => {
-    const of = (failed_with: string) => toExceptionEvent(REPORT, ORIGIN, new Map(), { pillar: 'work', what: 'x', facts: { failed_with } }).properties;
+    const of = (failed_with: string) => toExceptionEvent(REPORT, ORIGIN, new Map(), { diagnosis: { pillar: 'work', what: 'x', facts: { failed_with } } }).properties;
     expect(of('DataCloneError').$exception_fingerprint).toBe('TypeError|export|sign|DataCloneError');
     expect(of('QuotaExceededError').$exception_fingerprint).not.toBe(of('DataCloneError').$exception_fingerprint);
   });
   it('groups a diagnosed error by name, step and tool, names the issue, and sends its facts', () => {
     const diagnosis = { pillar: 'document' as const, what: 'stall_run did not finish', facts: { limit_ms: 60000, elapsed_ms: 61000 } };
-    const p = toExceptionEvent({ ...REPORT, name: 'StepStalled', step: 'stall_run', tool: '/he/pdf-to-image/' }, ORIGIN, new Map(), diagnosis).properties;
+    const p = toExceptionEvent({ ...REPORT, name: 'StepStalled', step: 'stall_run', tool: '/he/pdf-to-image/' }, ORIGIN, new Map(), { diagnosis }).properties;
     expect(p.$exception_fingerprint).toBe('StepStalled|stall_run|pdf-to-image');
     expect(p.$issue_name).toBe('StepStalled at stall_run on pdf-to-image');
     expect(p.$issue_description).toBe('stall_run did not finish');
@@ -107,7 +119,7 @@ describe('toExceptionEvent', () => {
     expect(p.pillar).toBe('document');
   });
   it('names the home page tool and leaves a library error to the default grouping', () => {
-    const home = toExceptionEvent({ ...REPORT, tool: '/' }, ORIGIN, new Map(), { pillar: 'code', what: 'w', facts: {} }).properties;
+    const home = toExceptionEvent({ ...REPORT, tool: '/' }, ORIGIN, new Map(), { diagnosis: { pillar: 'code', what: 'w', facts: {} } }).properties;
     expect(home.$exception_fingerprint).toBe('TypeError|export|home');
     expect('facts' in home).toBe(false);
     const plain = toExceptionEvent(REPORT, ORIGIN, new Map()).properties;

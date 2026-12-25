@@ -35,7 +35,7 @@ describe('readGlyphs on a page of a destroyed document', () => {
     const page = await destroyedPage();
 
     expect(await readGlyphs(pdfjs, page, undefined, () => false)).toBeNull();
-    expect(reportError).toHaveBeenCalledWith('redact', expect.any(TypeError), 'read_glyphs');
+    expect(reportError).toHaveBeenCalledWith('redact', expect.objectContaining({ name: 'RedactReadPageGlyphsCodeBroke' }), 'read_glyphs');
     expect(console.error).toHaveBeenCalledTimes(1);
   });
 });

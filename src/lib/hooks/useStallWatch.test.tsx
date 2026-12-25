@@ -9,7 +9,7 @@ class TestStalled extends CodeError {
   declare readonly limitMs: number;
 
   constructor() {
-    super('TestStalled', 'test step did not finish', {}, { limitMs: 1000 });
+    super('TestStalled', 'test step did not finish', { asset: 'test' }, { limitMs: 1000 });
   }
 }
 

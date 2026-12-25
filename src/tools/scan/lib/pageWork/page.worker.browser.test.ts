@@ -85,8 +85,8 @@ describe('page worker', () => {
     const failed = await ask({ kind: 'inspect', photo: brokenPhoto('x.jpg') });
     expect(failed, 'job it cannot do').toMatchObject({ ok: false });
     const { error } = failed as { error: unknown };
-    expect(error, 'error').toBeInstanceOf(Error);
-    expect(error, 'error name').toMatchObject({ name: 'InvalidStateError' });
+    // In pieces: a clone would lose the name of an error of ours.
+    expect(error, 'error').toMatchObject({ name: 'InvalidStateError', message: expect.any(String) });
 
     const image = await bowedPage();
     const pins: Pins = [[{ k: 7, at: { x: 0.5, y: 0.16 } }], [], [], []];

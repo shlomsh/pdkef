@@ -7,6 +7,7 @@ import { fitScanToBudget, type FitResult } from './scanBudget.ts';
 import { canvasToBlob } from '#lib/images/canvasBlob.js';
 import { ScanPageJobTimedOut } from './pageWork/pageWorkErrors.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { codeFailed, documentFailed } from '#lib/telemetry/failed.ts';
 import { throwIfAborted } from '#lib/output/abort.js';
 import { imagesToPdf } from '#lib/images/imagesToPdf.js';
 import { placeImage } from '#lib/images/imagePage.js';
@@ -76,9 +77,18 @@ async function offThreadOr<J extends PageJob>(job: J, here: () => Promise<PageJo
     // expected: run here below; reported after that only when it succeeds here, where the worker did not
     workerError = err;
   }
-  const done = await here();
+  let done: PageJobResult<J>;
+  try {
+    done = await here();
+  } catch (error) {
+    // Both failed: the worker's own error rides under this one, so the report shows both.
+    if (workerError && error && typeof error === 'object' && !('cause' in error && error.cause)) Object.assign(error, { cause: workerError });
+    throw error;
+  }
   // A worker that ran out of time was already reported by its deadline and its retirement.
-  if (workerError && !(workerError instanceof ScanPageJobTimedOut)) reportError('pdf_tool_run', workerError, 'scan_page_worker');
+  if (workerError && !(workerError instanceof ScanPageJobTimedOut)) {
+    reportError('pdf_tool_run', codeFailed('ScanPageWorkerJob', workerError, { asset: 'worker', job_kind: job.kind }), 'scan_page_worker');
+  }
   return done;
 }
 
@@ -132,7 +142,7 @@ export async function processPage(photo: Blob, quad: Quad, filter: ScanFilter, p
     { kind: 'process', photo, quad, filter, paperEdges, pins, fine },
     () => processWith(pageKit, photo, quad, filter, paperEdges, pins, fine),
   );
-  if (measureError) reportError('pdf_tool_run', measureError, 'scan_measure_bend');
+  if (measureError) reportError('pdf_tool_run', documentFailed('ScanMeasureBend', measureError, { bytes: photo.size, pages: 'unknown', filter }), 'scan_measure_bend');
   return page;
 }
 
@@ -142,14 +152,19 @@ const FIT_DPI = 200;
 /** One step of the search: every page at this scale and quality, one canvas at a time. */
 async function encodePages(pages: ProcessedPage[], scale: number, quality: number, pageSize: PageSize, signal?: AbortSignal): Promise<BuiltPage[]> {
   const out: BuiltPage[] = [];
-  for (const page of pages) {
+  for (const [i, page] of pages.entries()) {
     throwIfAborted(signal);
-    const surface = drawCapped(pageKit, await pageKit.decode(page.blob), OUTPUT_LONG_EDGE, scale);
     try {
-      const blob = await surface.toBlob('image/jpeg', quality);
-      out.push({ blob, place: placeImage(surface.canvas.width, surface.canvas.height, pageSize, 72 / FIT_DPI / scale) });
-    } finally {
-      surface.free();
+      const surface = drawCapped(pageKit, await pageKit.decode(page.blob), OUTPUT_LONG_EDGE, scale);
+      try {
+        const blob = await surface.toBlob('image/jpeg', quality);
+        out.push({ blob, place: placeImage(surface.canvas.width, surface.canvas.height, pageSize, 72 / FIT_DPI / scale) });
+      } finally {
+        surface.free();
+      }
+    } catch (error) {
+      const bytes = pages.reduce((sum, p) => sum + p.blob.size, 0);
+      throw documentFailed('ScanExportEncodePage', error, { bytes, pages: pages.length, page: i + 1, photo_bytes: page.blob.size, scale, quality });
     }
   }
   return out;
@@ -171,7 +186,9 @@ export async function buildScanPdf(
     build: async (scale, quality) => {
       const encoded = await encodePages(pages, scale, quality, pageSize, signal);
       const files = encoded.map((page, i) => new File([page.blob], `page-${i + 1}.jpg`, { type: 'image/jpeg' }));
-      const pdf = await imagesToPdf(files, undefined, signal, { pageSize, pointsPerPixel: 72 / FIT_DPI / scale });
+      const pdf = await imagesToPdf(files, undefined, signal, { pageSize, pointsPerPixel: 72 / FIT_DPI / scale }).catch((error: unknown) => {
+        throw documentFailed('ScanExportAssemble', error, { bytes: files.reduce((sum, file) => sum + file.size, 0), pages: files.length });
+      });
       latest = { pdf, pages: encoded };
       built += 1;
       // The search runs at most a few dozen builds; the bar moves fast, then waits on the last.

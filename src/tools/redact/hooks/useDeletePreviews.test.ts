@@ -182,7 +182,7 @@ describe('useDeletePreviews failure report (PDK-168)', () => {
     await waitUntil(() => expect(reportError).toHaveBeenCalled(), { timeout: 3000 });
     const [, reported, step] = vi.mocked(reportError).mock.calls[0]!;
     expect(step).toBe('render_delete_preview');
-    expect((reported as Error).name).toBe('PdfReadFailed');
+    expect((reported as Error).name).toBe('RedactDrawDeletePreviewFailed');
     expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb', changed_pages: '1' });
   });
 });

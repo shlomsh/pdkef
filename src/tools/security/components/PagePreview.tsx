@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { FileText, Lock } from 'lucide-preact';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { readFailed } from '#lib/pdf/fileFailed.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import styles from '../PdfSecurityTool.module.css';
 import layoutStyles from '#shell/loadedLayout.module.css';
 import type { planPreview } from '../lib/previewPlan.js';
@@ -31,7 +31,7 @@ function usePageImage(source: Blob | null, quiet: () => boolean): { image: strin
       } catch (err) {
         // The old image or the placeholder stays; the preview is never worth an error in the person's way.
         if (!current) return;
-        if (!quiet()) reportError('pdf_render', readFailed(err, { bytes: source.size }), 'render_security_preview');
+        if (!quiet()) reportError('pdf_render', documentFailed('SecurityDrawPreview', err, { bytes: source.size, pages: 'unknown' }), 'render_security_preview');
         setSettled(source);
       }
     })();

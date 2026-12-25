@@ -13,10 +13,12 @@ import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { flushBeforeUpdateReload, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
 import { saveCarried, unparking } from '#lib/handoff/carryOnReload.ts';
 import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
+import * as errorReport from '#lib/telemetry/errorReport.ts';
 import { uniqueId } from '#editor/model/ids.ts';
 import { buildPdf } from '../../test/support/redactCheckPdfs.test-helper.ts';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 // Spy-through: the real loader, draft persistence and recents store run (on fake-indexeddb, the shipped pdf.js);
 // the spies show what they were handed.
 vi.mock('#editor/workspace/loadPdf.ts', { spy: true });
@@ -200,11 +202,68 @@ describe('useEditorFileSession', () => {
     };
     const { session } = mount({ prepareFile });
     const first = session().handleFilesAdded([pdf('old.pdf')]);
+    await waitUntil(() => picks === 1);
     await act(async () => { await session().handleFilesAdded([pdf('new.pdf')]); });
     releaseFirst();
     await act(async () => { await first; });
     expect(mockedLoad).toHaveBeenCalledTimes(1);
     expect(mockedLoad.mock.calls[0][0].file.name).toBe('new.pdf');
+  });
+
+  it('says a picked file could not be read, names it, and gives the load slot back', async () => {
+    const report = vi.spyOn(errorReport, 'reportError');
+    const gone = pdf('gone.pdf');
+    (gone as any).arrayBuffer = async () => { throw new RangeError('Array buffer allocation failed'); };
+    const { spies, session } = mount({ tool: 'sign' });
+    await act(async () => { await session().handleFilesAdded([gone]); });
+    expect(mockedLoad).not.toHaveBeenCalled();
+    expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
+    expect(spies.setAnnouncement).toHaveBeenCalledWith('Failed to load PDF file.');
+    expect(session().loadStartedRef.current).toBe(false);
+    expect((report.mock.calls[0][1] as Error).name).toBe('SignFileReadOutOfMemory');
+  });
+
+  it('keeps the open document when its replacement cannot be read', async () => {
+    const gone = pdf('gone.pdf');
+    (gone as any).arrayBuffer = async () => { throw new RangeError('Array buffer allocation failed'); };
+    const { spies, session } = mount({ file: pdf('open.pdf'), status: 'editing' });
+    await act(async () => { await session().handleFilesAdded([gone]); });
+    expect(spies.setLoadStatus).not.toHaveBeenCalled();
+    expect(spies.setAnnouncement).toHaveBeenCalledWith('Failed to load PDF file.');
+    expect(session().loadStartedRef.current).toBe(true);
+  });
+
+  it('ignores a slow read that fails after a newer file was picked', async () => {
+    let fail!: (error: Error) => void;
+    const slow = pdf('slow.pdf');
+    (slow as any).arrayBuffer = () => new Promise((_, reject) => { fail = reject; });
+    const { spies, session } = mount();
+    const first = session().handleFilesAdded([slow]);
+    await act(async () => { await session().handleFilesAdded([pdf('new.pdf')]); });
+    fail(new RangeError('Array buffer allocation failed'));
+    await act(async () => { await first; });
+    expect(spies.setLoadStatus).not.toHaveBeenCalledWith('error');
+    expect(session().loadStartedRef.current).toBe(true);
+  });
+
+  it('names a launched file whose handle cannot be opened', async () => {
+    const report = vi.spyOn(errorReport, 'reportError');
+    let consumer!: (params: { files?: any[] }) => Promise<void>;
+    (window as any).launchQueue = { setConsumer: (fn: typeof consumer) => { consumer = fn; } };
+    const { spies } = mount();
+    await act(async () => { await consumer({ files: [{ getFile: async () => { throw Object.assign(new Error('no'), { name: 'NotFoundError' }); } }] }); });
+    expect((report.mock.calls[0][1] as Error).name).toBe('RedactOpenLaunchedFileFileNotFound');
+    expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
+  });
+
+  it('reports a comment read-back that never answers', async () => {
+    vi.useFakeTimers();
+    const report = vi.spyOn(errorReport, 'reportError');
+    const { session } = mount({ tool: 'sign', prepareFile: () => new Promise(() => {}) });
+    void session().handleFilesAdded([pdf()]);
+    await vi.advanceTimersByTimeAsync(21_000);
+    vi.useRealTimers();
+    expect(report.mock.calls.map((call) => (call[1] as Error).name)).toContain('SignReadCommentsStalled');
   });
 
   it('seeds the unique ids from a restored draft so a new mark never reuses one', async () => {
@@ -328,6 +387,7 @@ describe('useEditorFileSession', () => {
       mockedConvert.mockImplementationOnce(async (file, bytes) => { await held; return real.imageToPdfBytes(file, bytes); });
       const { session } = mount({ opensImages: true });
       const first = session().handleFilesAdded([picture('old.png')]);
+      await waitUntil(() => mockedConvert.mock.calls.length === 1);
       await act(async () => { await session().handleFilesAdded([picture('new.png')]); });
       release();
       await act(async () => { await first; });

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { workFailed } from '#lib/telemetry/failed.ts';
 import { driveOpenHref, DRIVE_HOME_HANDOFF } from './drive/driveIntent.ts';
 import styles from './FileDropzone.module.css';
 
@@ -18,15 +20,15 @@ export default function DriveLink({ label, onFiles }: { label: string; onFiles: 
   }, []);
   useEffect(() => {
     let cancelled = false;
-    // oxlint-disable-next-line landmines/no-silent-catch -- no draft store (private mode) means nothing came back from the hand-off
     void import('#lib/drafts/draftStore.ts').then(async ({ takeHandoff }) => { // reason: the catch below covers a failed read
       const record = await takeHandoff(DRIVE_HOME_HANDOFF);
       if (cancelled || !record) return;
       const files = (record.files ?? [record]).filter(item => item?.fileBytes).map(item =>
         new File([item.fileBytes as ArrayBuffer], item.fileName ?? 'document.pdf', { type: item.fileType }));
       if (files.length) void onFiles(files); // reason: readCopies settles every read and handOff catches its own failure
-    }).catch(() => {
-      // expected: no store (private mode) means nothing came back
+    }).catch((err) => {
+      // A blocked store reads as null; this is the store's code or the read itself failing, and the picked file is lost.
+      reportError('handoff', workFailed('DriveTakeArrival', err, { op: 'read', bytes: 'unknown' }), 'take_drive_arrival');
     });
     return () => { cancelled = true; };
   }, []);

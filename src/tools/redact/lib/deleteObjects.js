@@ -9,6 +9,8 @@ import { dropHiddenPages } from './hiddenPages.ts';
 import { applyDetailEdits } from './documentTraces.js';
 import { linksOverDeleted } from './linksOverDeleted.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { savePace } from '#lib/pdf/pdfLibPace.ts';
 
@@ -31,6 +33,14 @@ import { savePace } from '#lib/pdf/pdfLibPace.ts';
  * @typedef {{ resources: PDFDict, xobjects: PDFDict }} Level
  * @typedef {Level & { ref: PDFRef, dict: PDFDict, bytes: Uint8Array }} CopyLevel
  */
+
+/** A span to delete sits in a form that does not resolve, so what it marked stays. */
+class RedactDeletionNotApplied extends DocumentError {
+  /** @param {{ bytes: number | 'unknown', pages: number, deletions: number, missed_spans: number }} facts */
+  constructor(facts) {
+    super('RedactDeletionNotApplied', 'a deletion found nothing to take out', { kind: 'form_path', ...facts });
+  }
+}
 
 /**
  * Removes chosen drawing operations from a PDF by rewriting the affected page
@@ -78,6 +88,7 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
   /** What the edits replace or stop drawing: old content streams, deleted images, and forms with their copies. */
   const replaced = /** @type {Replaced} */ (new Map());
   const pageIndexes = [...byPage.keys()].sort((a, b) => a - b);
+  let missed = 0;
   for (const [step, pageIndex] of pageIndexes.entries()) {
     const page = doc.getPage(pageIndex);
 
@@ -97,10 +108,15 @@ export async function deleteObjectsFromPdf(file, deletions, onProgress, options 
       spans.push(...resolved);
     }
 
-    rewritePageContent(doc, page, spans, replaced);
+    missed += rewritePageContent(doc, page, spans, replaced);
     removeLinksOverDeleted(doc, page, deletedBoxes);
 
     onProgress?.((step + 1) / pageIndexes.length);
+  }
+
+  if (missed > 0) {
+    const bytes = 'byteLength' in file ? file.byteLength : file.size;
+    reportError('redact', new RedactDeletionNotApplied({ bytes, pages: doc.getPageCount(), deletions: deletions.length, missed_spans: missed }), 'delete_export');
   }
 
   // Everything nothing reaches goes (RED-49): what the edits replaced (RED-26, RED-48) and any leftover the source
@@ -266,6 +282,7 @@ function removeLinksOverDeleted(doc, page, deletedBoxes) {
  * @param {Span[]} spans
  * @param {Replaced} [replaced] collects the original Forms a copy replaced and the
  *   page's old `/Contents` streams, for `dropUndrawn` (RED-48)
+ * @returns {number} how many spans named a form that does not resolve, so nothing was cut for them
  */
 export function rewritePageContent(doc, page, spans, replaced = new Map()) {
   const pageSpans = spans.filter((span) => !span.formPath?.length);
@@ -278,7 +295,7 @@ export function rewritePageContent(doc, page, spans, replaced = new Map()) {
     // computed against the merged buffer, so the two must agree.
     page.node.set(PDFName.of('Contents'), doc.context.register(doc.context.flateStream(rewritten)));
   }
-  if (formSpans.length > 0) rewriteFormContent(doc, page, formSpans, replaced);
+  return formSpans.length > 0 ? rewriteFormContent(doc, page, formSpans, replaced) : 0;
 }
 
 /**
@@ -354,6 +371,7 @@ function openResources(context, effective) {
  * @param {PDFPage} page
  * @param {Span[]} spans
  * @param {Replaced} replaced
+ * @returns {number} spans left in place because their path does not resolve
  */
 function rewriteFormContent(doc, page, spans, replaced) {
   const { context } = doc;
@@ -372,6 +390,7 @@ function rewriteFormContent(doc, page, spans, replaced) {
 
   /** @type {Array<{ level: CopyLevel, group: Span[] }>} */
   const owners = [];
+  let missed = 0;
   for (const [, group] of groups) {
     const path = /** @type {string[]} */ (group[0].formPath);
     /** @type {Level | undefined} */
@@ -385,6 +404,7 @@ function rewriteFormContent(doc, page, spans, replaced) {
     }
     // A path that does not resolve in this document offers nothing to delete.
     if (level && level !== root) owners.push({ level: /** @type {CopyLevel} */ (level), group });
+    else missed += group.length;
   }
 
   for (const { level, group } of owners) {
@@ -396,6 +416,7 @@ function rewriteFormContent(doc, page, spans, replaced) {
     for (const [key, value] of level.dict.entries()) stream.dict.set(key, value);
     context.assign(level.ref, stream);
   }
+  return missed;
 }
 
 /**
@@ -460,7 +481,10 @@ export async function buildDeletePreviewPage(sourceDoc, pageIndex, spans) {
   previewDoc.addPage(copiedPage);
   const resolved = resolveDeletions(sourceDoc.getPage(pageIndex), pageIndex, spans).flatMap((r) => r.spans);
   const translated = translateFormPaths(sourceDoc, sourceDoc.getPage(pageIndex), previewDoc, copiedPage, resolved);
-  rewritePageContent(previewDoc, copiedPage, translated);
+  const missed = resolved.length - translated.length + rewritePageContent(previewDoc, copiedPage, translated);
+  if (missed > 0) {
+    reportError('redact', new RedactDeletionNotApplied({ bytes: 'unknown', pages: sourceDoc.getPageCount(), deletions: spans.length, missed_spans: missed }), 'delete_preview');
+  }
   dropUnreachable(previewDoc);
   return previewDoc.save();
 }
@@ -586,7 +610,8 @@ export async function listDeletableObjects(file) {
     } catch (err) {
       // expected: a damaged content stream is the person's file, not our bug; the page just offers nothing to click.
       if (err instanceof ContentStreamDecodeError) continue;
-      reportError('redact', err, 'list_objects');
+      const bytes = 'byteLength' in file ? file.byteLength : file.size;
+      reportError('redact', documentFailed('RedactListPageObjects', err, { bytes: known(bytes), pages: doc.getPageCount(), page: i + 1 }), 'list_objects');
       console.error(`Could not read deletable objects on page ${i + 1}`, err);
     }
   }

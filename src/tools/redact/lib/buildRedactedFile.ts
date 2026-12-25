@@ -34,7 +34,7 @@ export async function buildRedactedFile(opts: {
     // The source is what the session read at load, or the file itself read once more when it kept none.
     trace?.pages(1, 1);
     trace?.phase('pages');
-    const blob = await redactImage({ bytes: await toBytes(source), type: picture }, elements, onColours);
+    const blob = await redactImage({ bytes: await toBytes(source), type: picture }, elements, onColours, trace);
     trace?.page(1);
     onProgress(1);
     return blob;

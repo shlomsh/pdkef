@@ -4,16 +4,14 @@ import { answerInTurn, answerNetwork, sentHeaders, worker } from '../../test/sup
 import { reportError, resetErrorReportingForTests, setReportingEnabledForTests } from './errorReport.ts';
 import { resetActionTrailForTests } from './actionTrail.ts';
 import { resetSinkForTests } from './analyticsSink.ts';
+import { errorOfOurs, TestBroke } from './namedError.test-helper.ts';
 import { beaconMaintenanceTransport, resetMaintenanceEventsForTests, signFormDetectionNotStarted } from './maintenanceTelemetry.ts';
 
 answerNetwork();
 
-function errorAt(frame: string, message = 'boom', name?: string): Error {
-  const e = new TypeError(message);
-  if (name) e.name = name;
-  e.stack = `${e.name}: ${message}\n    at f (https://pdkef.com/_astro/${frame})`;
-  return e;
-}
+const errorAt = errorOfOurs;
+/** No frame anywhere, its own or the caller's (a test file is not our built output): counted as a drop. */
+const frameless = () => new TestBroke('TestBroke', 'boom', '');
 
 const REPORT = '/api/report';
 const SINK_HOST = 'https://e.example.test';
@@ -70,14 +68,14 @@ describe('error reports and drops go to the analytics sink only, never to /api/r
     worker.events.removeListener('request:start', noteOrder);
   });
 
-  it('an error report is one count with no stack and one $exception, once per distinct report, and no /api/report request', async () => {
+  it('an error report is one count with no stack and one $exception, once per distinct report (a repeat is counted), and no /api/report request', async () => {
     const sink = answerInTurn('post', SINK, ...ANSWERS);
     reportError('drafts', errorAt('SecretFrame.Zz9.js:1:2'), 'save_draft');
     reportError('drafts', errorAt('SecretFrame.Zz9.js:1:2'), 'save_draft');
-    reportError('redact', 'boom', 'export');
+    reportError('redact', frameless(), 'export');
     reportControl();
-    await sink.arrived(5);
-    expect(order).toEqual(Array(5).fill('/i/v0/e/'));
+    await sink.arrived(6);
+    expect(order).toEqual(Array(6).fill('/i/v0/e/'));
     expect(sentHeaders(sink[0]!)).toEqual({ 'content-type': 'text/plain' });
     const text = await sink[0]!.text();
     expect(JSON.parse(text)).toMatchObject({ event: 'error_reported', properties: { area: 'drafts', step: 'save_draft', error: 'TypeError' } });
@@ -85,7 +83,8 @@ describe('error reports and drops go to the analytics sink only, never to /api/r
     // the second event is the $exception: frames to source, with the scrubbed message as its value (PDK-147)
     const exception = JSON.parse(await sink[1]!.text());
     expect(exception).toMatchObject({ event: '$exception', properties: { area: 'drafts', step: 'save_draft', $exception_level: 'error' } });
-    expect(exception.properties.$exception_list[0].value).toBe('boom');
-    expect(JSON.parse(await sink[2]!.text())).toMatchObject({ event: 'error_dropped', properties: { area: 'redact', step: 'export' } });
+    expect(exception.properties.$exception_list[0].value).toBe('boom: asset=test');
+    expect(JSON.parse(await sink[2]!.text())).toMatchObject({ event: 'error_repeated', properties: { times: 2 } });
+    expect(JSON.parse(await sink[3]!.text())).toMatchObject({ event: 'error_dropped', properties: { area: 'redact', step: 'export' } });
   });
 });

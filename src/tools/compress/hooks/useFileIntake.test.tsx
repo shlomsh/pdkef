@@ -212,17 +212,11 @@ describe('useFileIntake', () => {
       return heard;
     };
 
-    // A real File whose read fails the way the probe's engine load does: the catch in checkEncryption sees `error`.
+    // The probe's engine load failing for this one pick. A failed read cannot stand in for it: that is reported as a read.
     const unreadablePdf = (error: Error) => {
-      const file = pdf('doc.pdf');
-      const read = file.arrayBuffer.bind(file);
-      let first = true; // only the encryption probe's read fails; later reads (analysis, the run) see the real bytes
-      file.arrayBuffer = () => {
-        if (!first) return read();
-        first = false;
-        return Promise.reject(error);
-      };
-      return file;
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a missing engine chunk cannot be produced with real bytes.
+      vi.mocked(probeEncryption).mockRejectedValueOnce(error);
+      return pdf('doc.pdf');
     };
 
     it('online, a reload that takes it reports nothing and leaves the empty state', async () => {
@@ -305,10 +299,11 @@ describe('useFileIntake', () => {
       await act(async () => { await a.started; });
       await add(pdf('b.pdf', await pdfBytes(3)));
       await waitUntil(() => api.current!.analysis?.pageCount === 3);
-      const aOpened = vi.mocked(openPdfDoc).mock.calls.findIndex(([opened]) => opened === a);
       await act(async () => {
         a.release();
-        await vi.mocked(openPdfDoc).mock.results[aOpened].value;
+        // a's analysis opens its bytes only now, after b's.
+        await waitUntil(() => vi.mocked(openPdfDoc).mock.results.length === 2);
+        await vi.mocked(openPdfDoc).mock.results[1].value;
         await drainPromises();
       });
       expect(api.current!.analysis?.pageCount).toBe(3);

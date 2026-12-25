@@ -5,8 +5,11 @@ import styles from './Dropzone.module.css';
 import { englishShellMessages, type ShellMessages } from './shellMessages';
 import { isAndroidDevice, isIOSDevice } from '#lib/app/platform.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { droppedFolderFailed } from './droppedFolderFailed.ts';
 
 interface DropzoneEmptyStateProps {
+  /** Names a failed folder read. */
+  tool?: string;
   multiple?: boolean;
   accept?: string;
   message?: string;
@@ -37,6 +40,7 @@ interface DropzoneEmptyStateProps {
 
 /** Empty-state file picker shared by the PDF tool pages. */
 export default function DropzoneEmptyState({
+  tool,
   multiple = true,
   accept = 'application/pdf',
   message,
@@ -105,7 +109,7 @@ export default function DropzoneEmptyState({
     // MERGE-10: a dropped folder yields its files (walked, sorted by name);
     // a plain drop keeps the synchronous path.
     if (dropHasDirectory(event.dataTransfer)) {
-      filesFromDataTransfer(event.dataTransfer).then((files) => onFiles(files, 'drop')).catch((err) => reportError('pdf_tool_run', err, 'read_dropped_folder'));
+      filesFromDataTransfer(event.dataTransfer).then((files) => onFiles(files, 'drop')).catch((err) => reportError('pdf_tool_run', droppedFolderFailed(tool, err), 'read_dropped_folder'));
       return;
     }
     onFiles(event.dataTransfer.files, 'drop');

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { findSwallowed, main, scan } from './check-swallowed-errors.mjs';
+import { findSwallowed, findUnnamed, main, scan } from './check-swallowed-errors.mjs';
 
 const script = fileURLToPath(new URL('./check-swallowed-errors.mjs', import.meta.url));
 const n = (src) => findSwallowed(src).length;
@@ -45,6 +45,45 @@ describe('findSwallowed', () => {
     expect(n('p.catch((e) => { if (x) throw e })')).toBe(1));
   it('does not count a report inside a never-called nested function', () =>
     expect(n("try { a() } catch (e) { const f = () => reportError('a', e, 's') }")).toBe(1));
+});
+
+describe('findUnnamed', () => {
+  const u = (src) => findUnnamed(src).length;
+  const report = (x) => `reportError('drafts', ${x}, 'save')`;
+  it('flags a catch variable', () => expect(u(`try { a() } catch (e) { ${report('e')} }`)).toBe(1));
+  it('flags it through m.reportError in a nested function', () =>
+    expect(u(`try { a() } catch (e) { load().then((m) => m.${report('e')}) }`)).toBe(1));
+  it('flags a .catch parameter', () => expect(u(`p.catch((err) => ${report('err')})`)).toBe(1));
+  it('flags a second .then argument parameter', () => expect(u(`p.then(ok, function (err) { ${report('err')} })`)).toBe(1));
+  it('accepts a first .then argument parameter', () => expect(u(`p.then((v) => ${report('v')})`)).toBe(0));
+  it('accepts another function parameter', () => expect(u(`function f(error) { ${report('error')} }`)).toBe(0));
+  it('accepts a parameter that hides a caught name', () =>
+    expect(u(`try { a() } catch (e) { list.map((e) => ${report('e')}) }`)).toBe(0));
+  it('accepts a local that hides a caught name', () =>
+    expect(u(`try { a() } catch (e) { { const e = named(); ${report('e')} } }`)).toBe(0));
+  it('accepts a wrapped caught error', () =>
+    expect(u(`try { a() } catch (e) { ${report("codeFailed('Load', e, facts)")} }`)).toBe(0));
+  it.each(['e as any', 'e as Error', 'e!', '(e)', '((e as unknown) as Error)!'])('sees through %s', (x) =>
+    expect(u(`try { a() } catch (e) { ${report(x)} }`)).toBe(1));
+  it.each(["new Error('x')", "new TypeError('x')", "new DOMException('x')"])('flags %s written in place', (x) =>
+    expect(u(report(x))).toBe(1));
+  it('accepts a named error class of our own', () => expect(u(report("new DocumentError('x', 'y', facts)"))).toBe(0));
+  it('reports the 1-based line', () => expect(findUnnamed(`a()\n${report("new Error('x')")}`)).toEqual([2]));
+  it('fails the run for src/ only, with the fix in the message', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'unnamed-'));
+    fs.mkdirSync(path.join(dir, 'api'));
+    fs.mkdirSync(path.join(dir, 'src'));
+    for (const f of ['api/x.ts', 'src/a.ts', 'src/a.test.ts']) fs.writeFileSync(path.join(dir, f), `${report("new Error('x')")}\n`);
+    const errs = [];
+    expect(main([], { base: dir, log: () => {}, err: (l) => errs.push(l) })).toBe(1);
+    expect(errs.filter((l) => /:\d+ /.test(l))).toEqual([
+      'src/a.ts:1 name it: documentFailed / codeFailed / workFailed (src/lib/telemetry/failed.ts)',
+    ]);
+    const out = [];
+    expect(main(['--list'], { base: dir, log: (l) => out.push(l), err: () => {} })).toBe(0);
+    expect(out.at(-1)).toBe('swallowed-errors: 1 findings of an unnamed error in 1 files');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 });
 
 describe('expected reasons and walk', () => {

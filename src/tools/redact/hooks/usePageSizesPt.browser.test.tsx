@@ -8,6 +8,7 @@ import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { answerInTurn, answerNetwork } from '../../../test/support/network.browser.ts';
 import { reportError, resetErrorReportingForTests, setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { SINK_HOST, SINK_URL } from '../../../test/support/sinkEvents.ts';
 import usePageSizesPt from './usePageSizesPt.ts';
 
@@ -69,7 +70,7 @@ describe('usePageSizesPt', () => {
   it('reports nothing when the island closes the document while its sizes are read', async () => {
     const reports = answerInTurn('post', SINK_URL, accepted);
     await readWhileClosing({ unmount: true });
-    reportError('redact', new Error('sent after the read settled'), 'after_the_read');
+    reportError('redact', documentFailed('RedactAfter', new Error('sent after the read settled'), { bytes: 'unknown', pages: 'unknown' }), 'after_the_read');
     await reports.arrived(1);
     expect(await stepOf(reports[0]!)).toBe('after_the_read');
   });

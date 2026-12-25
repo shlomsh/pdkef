@@ -87,7 +87,7 @@ describe('useRedactExport stall watchdog (PDK-146)', () => {
     act(() => { void api.handleSavePdf('handoff' as 'download'); });
     await pastDeadline();
     const facts = diagnosisOf(stalls()[0]![1] as Error)?.facts;
-    expect(Object.keys(facts ?? {})).toEqual(['limit_ms', 'elapsed_ms', 'away_ms', 'phase', 'progress_pct', 'silent_ms', 'pages', 'covered_pages', 'bytes', 'elements', 'pictures']);
+    expect(Object.keys(facts ?? {})).toEqual(['limit_ms', 'bytes', 'pages', 'elapsed_ms', 'away_ms', 'phase', 'progress_pct', 'silent_ms', 'covered_pages', 'elements', 'pictures']);
     expect(facts).toMatchObject({ phase: 'pages', progress_pct: 0, pages: '1', covered_pages: '1', bytes: 'under_1mb', elements: 1, away_ms: 0, pictures: false });
   });
 

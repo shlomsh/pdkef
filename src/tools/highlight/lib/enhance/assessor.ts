@@ -7,7 +7,12 @@ import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import type { GrayImage } from '#lib/pageEnhance/quad.ts';
 
 export interface AssessRequest { id: number; gray: GrayImage }
-export type AssessReply = { id: number; ok: true; value: Assessment } | { id: number; ok: false; error: string };
+/** An error as it crosses back from the worker: a clone would lose a name of ours, so it travels in pieces. */
+interface WorkerFailure { name: string; message: string; stack?: string }
+export type AssessReply = { id: number; ok: true; value: Assessment } | { id: number; ok: false; error: WorkerFailure };
+
+/** What is known of the file the sheets come from, for a report. */
+export interface AssessedFile { bytes: number | 'unknown'; pages: number | 'unknown' }
 
 export interface Assessor {
   assess(gray: GrayImage): Promise<Assessment>;
@@ -24,8 +29,8 @@ const JOB_DEADLINE_MS = 60_000;
 class HighlightPageCheckTimedOut extends DocumentError {
   declare readonly limitMs: number;
 
-  constructor({ limitMs, width, height }: { limitMs: number; width: number; height: number }) {
-    super('HighlightPageCheckTimedOut', 'the scan check timed out', { width, height }, { limitMs });
+  constructor({ limitMs, width, height, bytes, pages }: { limitMs: number; width: number; height: number } & AssessedFile) {
+    super('HighlightPageCheckTimedOut', 'the scan check timed out', { bytes, pages, width, height }, { limitMs });
   }
 }
 
@@ -33,6 +38,7 @@ class HighlightPageCheckTimedOut extends DocumentError {
 class HighlightPageCheckWorkerRetired extends CodeError {
   constructor({ cause, waiting, width, height }: { cause: string; waiting: number; width?: number; height?: number }) {
     super('HighlightPageCheckWorkerRetired', 'the scan check worker was retired', {
+      asset: 'worker',
       cause,
       waiting,
       ...(width !== undefined ? { width } : {}),
@@ -54,7 +60,7 @@ function startWorker(): Worker | null {
 /** Lets the page paint between two sheets read on the main thread. */
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-export function openAssessor(): Assessor {
+export function openAssessor(file: AssessedFile = { bytes: 'unknown', pages: 'unknown' }): Assessor {
   let worker = startWorker();
   let waiting: { id: number; resolve(a: Assessment): void; reject(e: unknown): void } | null = null;
   let nextId = 0;
@@ -76,7 +82,7 @@ export function openAssessor(): Assessor {
       const job = waiting;
       waiting = null;
       if (reply.ok) job.resolve(reply.value);
-      else job.reject(new Error(reply.error));
+      else job.reject(Object.assign(new Error(reply.error.message), { name: reply.error.name, stack: reply.error.stack }));
     };
     worker.onerror = (event) => {
       event.preventDefault?.();
@@ -94,7 +100,7 @@ export function openAssessor(): Assessor {
       const answer = new Promise<Assessment>((resolve, reject) => { waiting = { id, resolve, reject }; });
       worker.postMessage({ id, gray } satisfies AssessRequest, [gray.data.buffer]);
       // A minute with no reply retires the worker; the page is then read again, on the main thread (WorkerLostError).
-      return withDeadline(answer, new HighlightPageCheckTimedOut({ limitMs: JOB_DEADLINE_MS, width: gray.width, height: gray.height }), 'pdf_tool_run', 'deadline_assessor_job', {
+      return withDeadline(answer, new HighlightPageCheckTimedOut({ limitMs: JOB_DEADLINE_MS, width: gray.width, height: gray.height, ...file }), 'pdf_tool_run', 'deadline_assessor_job', {
         facts: () => ({ waiting: waiting ? 1 : 0, width: gray.width, height: gray.height }),
       }).catch((error: unknown) => {
         if (error instanceof HighlightPageCheckTimedOut) {

@@ -7,6 +7,10 @@ import { moveEntry } from '#lib/pages/pageOrder.js';
 import { renderThumbnail } from '#lib/pdf/thumbnails.js';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { watchStep } from '#lib/telemetry/watchdog.ts';
+import { readSourceBytes } from '../lib/sourceBytes.ts';
 import { isOfflineEngineFailure } from '#lib/pdf/offlineEngineFailure.ts';
 import { handOffChunkFailure } from '#lib/app/chunkFailureHandoff.ts';
 import { whenReloadCalledOff } from '#lib/appUpdate/updateHolds.ts';
@@ -53,23 +57,48 @@ const browserOnline = () => navigator.onLine;
 
 type AmendModel = Options['amendModel'];
 
-// An inspection that failed: handed to the reload path (PDK-134), shown offline (MEM-44), or unreadable.
-/** PDK-169: so a report here says what the device had, and whether the person left or lost the connection. Noted once per page. */
-function inspectWatched(file: File) {
-  recordEnvironment();
-  watchPageSignals();
-  return inspectPdf(file);
+const SLOW_ADD_MS = 30_000;
+
+/** Reading or parsing an added file has not answered: a cloud folder still fetching it, a very big file, a slow device. */
+class MergeAddFileStalled extends DocumentError {
+  constructor(facts: { bytes: number; kind: string; file_index: number; files: number }) {
+    super('MergeAddFileStalled', 'adding a file is taking longer than expected', { ...facts, pages: 'unknown' }, { limitMs: SLOW_ADD_MS });
+  }
+  declare readonly limitMs: number;
 }
 
+/** What a report says about one file in the list: its place, size and kind, never its name. */
+const placeOf = (entry: FileEntry, list: FileEntry[]) => ({
+  bytes: entry.file.size,
+  kind: deriveFileKind(entry.file) ?? 'other',
+  file_index: list.findIndex((e) => e.id === entry.id),
+  files: list.length,
+});
+
+/** PDK-169: so a report here says what the device had, and whether the person left or lost the connection. Noted once per page. */
+function inspectWatched(entry: FileEntry, list: FileEntry[]) {
+  recordEnvironment();
+  watchPageSignals();
+  let stage = 'read';
+  const watch = watchStep('pdf_tool_run', 'stall_add_file', new MergeAddFileStalled(placeOf(entry, list)), undefined, () => ({ stage }));
+  // The same read inspectPdf waits for (sourceBytes.ts keeps it).
+  // oxlint-disable-next-line landmines/no-silent-catch -- inspectPdf meets the same failure and reports it
+  readSourceBytes(entry.file).then(() => { stage = 'parse'; }, () => {});
+  return inspectPdf(entry.file).finally(() => watch.done());
+}
+
+// An inspection that failed: handed to the reload path (PDK-134), shown offline (MEM-44), or unreadable.
 function handleInspectFailure(
   err: unknown,
-  id: number,
+  entry: FileEntry,
+  entriesRef: { current: FileEntry[] },
   amendModel: AmendModel,
   pendingPlanIndexRef: { current: Map<number, number> },
   isOnline: () => boolean,
   chunkFailureTarget: EventTarget | undefined,
   flagEntryMoved: (id: number, read: unknown) => void,
 ) {
+  const { id } = entry;
   // A file the browser can no longer read is the person's to add again, not a damaged one: it keeps its place and says so.
   if (err instanceof MergeFileError && err.reason === 'moved') {
     flagEntryMoved(id, err.cause);
@@ -89,7 +118,8 @@ function handleInspectFailure(
     return;
   }
   const offline = isOfflineEngineFailure(cause, isOnline());
-  if (cause && !offline) reportError('pdf_tool_run', cause, 'inspect_pdf');
+  // The list is read again here: it may have changed while the file was being read.
+  if (cause && !offline) reportError('pdf_tool_run', documentFailed('MergeAddFile', cause, { ...placeOf(entry, entriesRef.current), pages: 'unknown' }), 'inspect_pdf');
   amendModel((snapshot) => ({
     ...snapshot,
     entries: snapshot.entries.map((e) => (e.id === id ? { ...e, error: 'unreadable' as const, offline } : e)),
@@ -120,7 +150,7 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
   // thumbnail that lands after an edit survives undoing past that edit (and a
   // file removed before its count arrived still gets its pages on Undo).
   const inspectEntry = useCallback((entry: FileEntry) => {
-    const inspection = inspectWatched(entry.file)
+    const inspection = inspectWatched(entry, entriesRef.current)
       .then((result) => {
         // Read once: the mapper below runs on every snapshot, and the bookkeeping
         // for files dropped together must happen exactly once.
@@ -129,7 +159,7 @@ export function useMergeFiles({ model, commitModel, amendModel, dispatch, announ
         pendingPlanIndexRef.current = settlePendingPlanIndexes(pendingPlanIndexRef.current, entry.id, result);
       })
       // expected: handleInspectFailure reports it, or hands a stale build's chunk failure to the reload
-      .catch((err) => handleInspectFailure(err, entry.id, amendModel, pendingPlanIndexRef, isOnline, chunkFailureTarget, flagEntryMoved));
+      .catch((err) => handleInspectFailure(err, entry, entriesRef, amendModel, pendingPlanIndexRef, isOnline, chunkFailureTarget, flagEntryMoved));
     // Thumbnails are nice-to-have, not blocking: render as they resolve
     // instead of waiting before the file appears.
     const thumbnail = renderThumbnail(entry.file)

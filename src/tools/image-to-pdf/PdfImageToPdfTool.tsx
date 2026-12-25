@@ -90,7 +90,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
     key: key === '' ? null : key,
     quietPolicy,
     build: (signal, onProgress) => buildImagesPdf(entriesRef.current.map((entry) => entry.file), onProgress, signal, setUnreadableFiles),
-    facts: () => imagesFacts(entriesRef.current), onBuildError: reportBuildError,
+    facts: () => imagesFacts(entriesRef.current), onBuildError: reportBuildError, job: 'ImagesToPdfBuild',
   });
   const fresh = prepared.status === 'ready';
   const failed = prepared.status === 'error';
@@ -259,7 +259,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
       const files = await toHandoffFiles(entriesRef.current.map(({ file }) => file));
       await sendHandoff('scan-to-pdf', { files, from: 'image-to-pdf' }, { navigate });
     } catch {
-      // expected: saveHandoff reports its own failure; this shows the status line
+      // expected: the read (readPickedFile) and the store (saveHandoff) report their own failures; this shows the status line
       setScanFailed(true);
       setScanBusy(false);
     }
@@ -342,4 +342,4 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
       </p>
     </BasePdfTool>
   );
-});
+}, 'PdfImageToPdfTool');

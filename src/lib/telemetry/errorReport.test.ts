@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordStep, resetStepsForTest } from './stepDiary.ts';
 import { WorkError } from './diagnosedError.ts';
+import { codeFailed, documentFailed } from './failed.ts';
+import { errorOfOurs, TestBroke } from './namedError.test-helper.ts';
 import { parseBuildCommit } from './pagePerformance.ts';
 import {
   ACTIONS,
@@ -36,7 +38,7 @@ it('a full disk is reported, not ignored: it is a limit the person hit (PDK-162)
 // PDK-162: our own error around a caught one is made in the catch, so the original's frames say where it broke.
 describe('an error of ours wrapped around a caught one', () => {
   class Refused extends WorkError {
-    constructor(cause: unknown) { super('Refused', 'the store said no', { put_bytes: 1 }, { cause }); }
+    constructor(cause: unknown) { super('Refused', 'the store said no', { op: 'write', bytes: 1 }, { cause }); }
   }
   const at = <E extends Error>(e: E, line: string) => Object.assign(e, { stack: `x\n    at f (${line})` });
   const wrapper = (cause: Error) => at(new Refused(cause), 'https://pdkef.com/_astro/Wrap.js:9:9');
@@ -189,6 +191,11 @@ describe('stack frames, as the review attacked them', () => {
     const e = new TypeError('x');
     e.stack = `TypeError: x\n    at f (https://pdkef.com/_astro/${'a'.repeat(130)}.js:1:1)\n    at g (https://pdkef.com/_astro/Ok.2.js:3:4)`;
     expect(toErrorReport('drafts', e, 'save_draft', CTX)?.stack).toEqual(['Ok.2.js:3:4']);
+  });
+  it('reads a V8 frame after an await, with and without a function name', () => {
+    const e = new TypeError('x');
+    e.stack = 'TypeError: x\n    at async https://pdkef.com/_astro/Sign.1.js:9:9\n    at async open (https://pdkef.com/_astro/Sign.1.js:2:3)';
+    expect(toErrorReport('drafts', e, 'save_draft', CTX)?.stack).toEqual(['Sign.1.js:9:9', 'Sign.1.js:2:3']);
   });
   it('reads WebKit and Gecko frames', () => {
     const e = new TypeError('x');
@@ -539,13 +546,13 @@ describe('toErrorCount and toDropCount (MEM-45)', () => {
     const count = sent(toErrorCount(toErrorReport('drafts', errorAt('A.js:1:2'), 'save_draft', CTX)!));
     expect(Object.keys(count.properties).sort()).toEqual(['area', 'error', 'step']);
   });
-  it('an error name with spaces, punctuation or over 40 characters becomes other', () => {
-    for (const bad of ['Type Error', 'Type-Error', 'a.b', '9Error', 'A'.repeat(41)]) {
+  it('an error name with spaces, punctuation or over 64 characters becomes other', () => {
+    for (const bad of ['Type Error', 'Type-Error', 'a.b', '9Error', 'A'.repeat(65)]) {
       const report = { ...toErrorReport('drafts', errorAt('A.js:1:2'), 'save_draft', CTX)!, name: bad };
       expect(toErrorCount(report).properties.error).toBe('other');
     }
-    const ok = { ...toErrorReport('drafts', errorAt('A.js:1:2'), 'save_draft', CTX)!, name: 'A'.repeat(40) };
-    expect(toErrorCount(ok).properties.error).toBe('A'.repeat(40));
+    const ok = { ...toErrorReport('drafts', errorAt('A.js:1:2'), 'save_draft', CTX)!, name: 'A'.repeat(64) };
+    expect(toErrorCount(ok).properties.error).toBe('A'.repeat(64));
   });
   it('toDropCount carries area, step, reason, the kind of throw, the sanitised error name and build', () => {
     const record = toDropRecord('redact', new RangeError('x'), 'export', 'abc1234')!;
@@ -603,7 +610,7 @@ describe('an earlier failure on the page travels with the next report', () => {
   const at = (ms: number) => { vi.advanceTimersByTime(ms - clock); clock = ms; };
   beforeEach(() => { vi.useFakeTimers({ toFake: ['performance'] }); clock = 0; });
   afterEach(() => { vi.useRealTimers(); });
-  const unreadable = () => Object.assign(new DOMException('The file could not be read', 'NotReadableError'), { stack: '' });
+  const unreadable = () => new TestBroke('NotReadableError', 'The file could not be read', '');
 
   it('names a dropped failure, its step and how long before', async () => {
     const { reportError, resetErrorReportingForTests } = await import('./errorReport.ts');
@@ -617,10 +624,10 @@ describe('an earlier failure on the page travels with the next report', () => {
     const { reportError, resetErrorReportingForTests } = await import('./errorReport.ts');
     resetErrorReportingForTests();
     at(0);
-    reportError('drafts', errorAt('A.js:1:1'), 'too_old');
+    reportError('drafts', errorOfOurs('A.js:1:1'), 'too_old');
     at(700_000);
-    for (const step of ['one', 'two', 'three', 'four']) reportError('drafts', errorAt('A.js:1:1'), step);
-    reportError('drafts', Object.assign(new Error('x'), { name: 'AbortError' }), 'cancelled');
+    for (const step of ['one', 'two', 'three', 'four']) reportError('drafts', errorOfOurs('A.js:1:1'), step);
+    reportError('drafts', codeFailed('SignKeepWork', Object.assign(new Error('x'), { name: 'AbortError' }), { asset: 'ui' }), 'cancelled');
     at(705_000);
     expect(readPageContext().before).toEqual(['TypeError@two:under_10s', 'TypeError@three:under_10s', 'TypeError@four:under_10s']);
   });
@@ -629,7 +636,7 @@ describe('an earlier failure on the page travels with the next report', () => {
     const { reportError, resetErrorReportingForTests } = await import('./errorReport.ts');
     resetErrorReportingForTests();
     at(1000);
-    reportError('drafts', errorAt('A.js:1:1'), 'first_cause');
+    reportError('drafts', errorOfOurs('A.js:1:1'), 'first_cause');
     for (let i = 0; i < 5; i++) reportError('pdf_render', unreadable(), 'render_preview_page');
     at(40_000);
     reportError('pdf_render', unreadable(), 'render_preview_page');
@@ -637,19 +644,19 @@ describe('an earlier failure on the page travels with the next report', () => {
     expect(readPageContext().before).toEqual(['TypeError@first_cause:under_1m', 'NotReadableError@render_preview_page:under_10s']);
   });
   it("never names a window error from outside our code (an extension's), which is not reported either", async () => {
-    const { reportError, resetErrorReportingForTests } = await import('./errorReport.ts');
+    const { reportError, reportUncaught, resetErrorReportingForTests } = await import('./errorReport.ts');
     resetErrorReportingForTests();
     reportError('pdf_render', unreadable(), 'render_preview_page');
     for (const noise of [null, 'x', Object.assign(new Error('ext'), { stack: 'Error\n    at f (chrome-extension://abc/x.js:1:1)' })]) {
-      reportError('uncaught', noise, 'window_error');
+      reportUncaught(noise, 'window_error');
     }
-    reportError('uncaught', errorAt('Ours.js:1:1'), 'window_error');
+    reportUncaught(errorAt('Ours.js:1:1'), 'window_error');
     expect(readPageContext().before).toEqual(['NotReadableError@render_preview_page:under_10s', 'TypeError@window_error:under_10s']);
   });
   it("never names an encrypted PDF, which is the person's file, not a failure", async () => {
     const { reportError, resetErrorReportingForTests } = await import('./errorReport.ts');
     resetErrorReportingForTests();
-    reportError('pdf_tool_run', Object.assign(errorAt('A.js:1:1', 'Input document to `PDFDocument.load` is encrypted'), { name: 'fm' }), 'merge');
+    reportError('pdf_tool_run', documentFailed('Merge', Object.assign(errorAt('A.js:1:1', 'Input document to `PDFDocument.load` is encrypted'), { name: 'fm' }), { bytes: 1, pages: 'unknown' }), 'merge');
     expect(readPageContext()).not.toHaveProperty('before');
   });
   it('rides in the report, and a malformed one costs only itself', () => {
@@ -663,3 +670,14 @@ describe('an earlier failure on the page travels with the next report', () => {
   });
 });
 
+
+describe('reportCodeNotLoaded', () => {
+  it('names the failed chunk under one name, whatever the browser threw', async () => {
+    const { reportCodeNotLoaded, onReportedError } = await import('./errorReport.ts');
+    const seen: unknown[] = [];
+    const stop = onReportedError((error) => seen.push(error));
+    reportCodeNotLoaded(new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/Big.Ab1.js'), 'import_sign');
+    stop();
+    expect(seen).toMatchObject([{ name: 'PageCodeNotLoaded', facts: { asset: 'chunk', chunk: 'Big.Ab1.js', failed_with: 'TypeError' } }]);
+  });
+});

@@ -2,6 +2,7 @@ import { getPdfLib } from '../pdf/pdfLib.js';
 import { addImagePage, UnreadableImageError, UnsupportedImageError } from './imagePage.js';
 import { mimeTypeOf } from '../handoff/fileKind.js';
 import { throwIfAborted } from '../output/abort.js';
+import { readPickedFile } from '../files/readPickedFile.ts';
 
 /** @testSeam */
 export { UnreadableImageError, UnsupportedImageError };
@@ -17,10 +18,10 @@ export { UnreadableImageError, UnsupportedImageError };
  * @param {File[]} files
  * @param {((fraction: number) => void) | undefined} [onProgress]
  * @param {AbortSignal} [signal]
- * @param {{ pageSize?: string, pointsPerPixel?: number, onSkip?: (name: string) => void }} [options]
+ * @param {{ pageSize?: string, pointsPerPixel?: number, onSkip?: (name: string) => void, tool?: string }} [options] `tool` starts a read error's name.
  * @returns {Promise<Blob>}
  */
-export async function imagesToPdf(files, onProgress, signal, { pageSize = 'fit', pointsPerPixel = 1, onSkip } = {}) {
+export async function imagesToPdf(files, onProgress, signal, { pageSize = 'fit', pointsPerPixel = 1, onSkip, tool = 'ImageToPdf' } = {}) {
   const { PDFDocument } = await getPdfLib();
   const pdf = await PDFDocument.create();
   let unreadable = null;
@@ -28,7 +29,7 @@ export async function imagesToPdf(files, onProgress, signal, { pageSize = 'fit',
   for (let i = 0; i < files.length; i += 1) {
     throwIfAborted(signal);
     const file = files[i];
-    const bytes = await file.arrayBuffer();
+    const bytes = await readPickedFile(file, tool, files);
 
     try {
       await addImagePage(pdf, bytes, mimeTypeOf(file), file.name, { pageSize, pointsPerPixel });

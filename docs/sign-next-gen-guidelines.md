@@ -99,8 +99,8 @@ Open a form on a phone. The keyboard's own next and previous hop between fields,
 
 | Input | Outcome |
 |---|---|
-| Tab / Shift+Tab | Hops between fields, detected and added alike, in reading order (§3): the platform's native tab order over real, focusable inputs. Otherwise native tab order elsewhere on the page. |
-| Return, in a single-line field on a printed line | On touch, native: the keyboard's own return key reads "next", "done" on the last, because the field is a real single-line `<input>` in reading order (SNG-14). On desktop, Return does not hop; Tab and Shift+Tab do (row above). |
+| Tab / Shift+Tab | Hops between fields, detected and added alike, in reading order (§3): the platform's native tab order over real, focusable inputs. Tick boxes are stops too, and Space ticks or clears one (PDK-122). Otherwise native tab order elsewhere on the page. |
+| Return, in a single-line field on a printed line | On touch, native: the keyboard's own return key reads "next", "done" on the last, because the field is a real single-line `<input>` in reading order (SNG-14). On desktop, Return moves to the next field too (PDK-122). |
 | Return, in a box on open space | New line. |
 | Escape | One level per press: editing (ends typing), then selected (handles) if the element still shows them, then idle; armed, then idle. |
 | Delete / Backspace | Deletes the element selected with handles, unless focus is in a text input. |
@@ -170,7 +170,7 @@ Reaching the finish is not part of the hop. Leaving the last field (Done, or a t
 
 - **After a deletion,** the selection clears and focus resumes from "nothing selected."
 
-**The return key.** On touch, it reads "next" on every field and "done" on the last, natively, because each field is a real single-line input in reading order (SNG-14): no interception is needed, and none is possible, since a plain `<input>` cannot hold a line break in the first place. On desktop, Return does not hop; Tab and Shift+Tab do.
+**The return key.** On touch, it reads "next" on every field and "done" on the last, natively, because each field is a real single-line input in reading order (SNG-14): no interception is needed, and none is possible, since a plain `<input>` cannot hold a line break in the first place. On desktop, Return moves to the next field as well (PDK-122).
 
 **The keyboard.** The text keyboard, always; digits are reached through its 123 key, never a guessed number pad. Dates are typed like any other text.
 

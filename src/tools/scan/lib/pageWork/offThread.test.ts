@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as errorReport from '#lib/telemetry/errorReport.ts';
 import { NO_WORKER, offThread, resetPageWorker } from './offThread.ts';
+import { inspectPhoto } from '../scanPipeline.ts';
 import type { PageRequest } from './protocol.ts';
 
 // offThread.ts's own wiring of workerSupervisor (the probe's answer, the OffscreenCanvas check, the probe
@@ -123,5 +124,27 @@ describe('offThread', () => {
     await vi.advanceTimersByTimeAsync(15_000);
     expect(await job).toBe(NO_WORKER);
     expect(workers[0].terminated).toBe(true);
+  });
+});
+
+// PDK-243: the worker's own error was lost when the main thread's retry failed too, and when the worker died.
+describe('the worker\'s own error', () => {
+  const probeThen = (reply: ReturnType<Answer>) => {
+    answer = (request) => (request.job.kind === 'probe' ? { ok: true, value: true } : reply);
+  };
+
+  it('rides under the main thread\'s error when both fail', async () => {
+    probeThen({ ok: false, error: { name: 'RangeError', message: 'worker boom' } });
+    // node has no <img>, so the retry here fails too
+    await expect(inspectPhoto(photo)).rejects.toMatchObject({ cause: { name: 'RangeError', message: 'worker boom' } });
+  });
+
+  it('is what a crashed worker\'s waiting job is rejected with', async () => {
+    probeThen(null);
+    const job = offThread({ kind: 'inspect', photo });
+    const settled = expect(job).rejects.toMatchObject({ name: 'TypeError', stack: expect.stringContaining('page.js:3:7') });
+    await vi.waitFor(() => expect(requests.map((r) => r.job.kind)).toContain('inspect'));
+    workers[0].onerror!({ preventDefault() {}, message: 'Uncaught TypeError: x is not a function', filename: 'https://app.invalid/_astro/page.js', lineno: 3, colno: 7 } as never);
+    await settled;
   });
 });

@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'preact/hooks';
 import type { FileEntry, Model } from '../lib/mergeModel.ts';
 import { markEntryMoved } from '../lib/mergePlan.ts';
-import { reportSourceFileGone } from '../lib/sourceFileGone.ts';
+import { reportSourceFileGone } from '#lib/files/sourceFileGone.ts';
 
 type AmendModel = (update: (snapshot: Model) => Model) => void;
 
@@ -18,7 +18,7 @@ function flagMoved(entriesRef: { current: FileEntry[] }, reportedRef: { current:
   // An entry that is not listed (yet) is still flagged, just not reported, and may be flagged again.
   if (index !== -1) {
     reportedRef.current.add(entryId);
-    void reportSourceFileGone(read, entries[index].file, entries.map((e) => e.file)); // reason: evidence only, a failed look at the file is one of its answers
+    reportSourceFileGone(read, entries[index].file, entries.map((e) => e.file));
   }
   amendModel((snapshot) => markEntryMoved(snapshot, entryId));
 }

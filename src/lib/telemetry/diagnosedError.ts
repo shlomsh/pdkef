@@ -13,6 +13,13 @@ import { bandFact } from './factBands.ts';
 type Fact = string | number | boolean;
 export type Facts = Record<string, Fact>;
 
+/** What an error of each pillar must say. A fact nobody can know where it is raised is written `'unknown'`, so leaving one out is a decision somebody can see. */
+export type DocumentFacts = Facts & { bytes: number | 'unknown'; pages: number | 'unknown' };
+/** `asset`: which part of our code: `pdfjs`, `pdf_lib`, `worker`, `font`, `camera`, `editor`, `sw_file`, `ui`... */
+export type CodeFacts = Facts & { asset: string };
+/** `op`: what was being done to the on-device store. */
+export type WorkFacts = Facts & { op: 'open' | 'read' | 'write' | 'remove' | 'check'; bytes: number | 'unknown' };
+
 const KEY = /^[a-z][a-z0-9_]{0,31}$/;
 const TEXT = /^[\w.:+-]{1,64}$/;
 // Was 12 until PDK-170: Merge's report and the editor's slow open both reached it, so a new fact vanished unsaid.
@@ -72,26 +79,32 @@ abstract class DiagnosedError extends Error {
   }
 }
 
+/**
+ * What `reportError` takes: an error of ours, or one the helpers in `failed.ts` handed back untouched. A caught value is
+ * neither, so it does not compile until it has a name.
+ */
+export type Reportable = DiagnosedError;
+
 /** A case that is a time limit, as `withDeadline` and `watchStep` take it. */
 export type TimedError = DiagnosedError & { readonly limitMs: number };
 
 /** Pillar one, the person's file: opening, reading, rendering or writing a PDF or picture they gave us. */
 export abstract class DocumentError extends DiagnosedError {
-  protected constructor(name: string, what: string, facts: Facts = {}, options: Options = {}) {
+  protected constructor(name: string, what: string, facts: DocumentFacts, options: Options = {}) {
     super('document', name, what, facts, options);
   }
 }
 
 /** Pillar two, our code: the code itself, how it reached the device (cached files, workers, fonts) and the browser it runs in. */
 export abstract class CodeError extends DiagnosedError {
-  protected constructor(name: string, what: string, facts: Facts = {}, options: Options = {}) {
+  protected constructor(name: string, what: string, facts: CodeFacts, options: Options = {}) {
     super('code', name, what, facts, options);
   }
 }
 
 /** Pillar three, the person's work: the changes they made and the on-device store that keeps them across a pause. */
 export abstract class WorkError extends DiagnosedError {
-  protected constructor(name: string, what: string, facts: Facts = {}, options: Options = {}) {
+  protected constructor(name: string, what: string, facts: WorkFacts, options: Options = {}) {
     super('work', name, what, facts, options);
   }
 }

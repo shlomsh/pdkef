@@ -7,10 +7,69 @@ import { HANDWRITING_FONTS, resolveFontFamily, textBoxPaddingEm } from '#editor/
 import { DEFAULT_LINE_HEIGHT_EM } from '#editor/model/signGeometry.js';
 import { getEditorPreference, setEditorPreference, subscribeToEditorPreference } from '#editor/workspace/preferenceStore.ts';
 import { encodeSignatureCanvas, typedSignatureFontPx, TYPED_SIGNATURE_MIN_FONT_PX } from '../lib/signatureImagePolicy.ts';
+import { readPickedFile } from '#lib/files/readPickedFile.ts';
+import { DocumentError, type Reportable } from '#lib/telemetry/diagnosedError.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { englishSignMessages } from '../messages';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import styles from './SignatureDialog.module.css';
 import dialogStyles from '#shell/Dialog.module.css';
+
+/** The browser could not decode the picture picked for a signature. */
+class SignPictureUndecodable extends DocumentError {
+  constructor({ bytes, mime }: { bytes: number; mime: string }) {
+    super('SignPictureUndecodable', 'the browser could not decode the signature picture', { bytes, pages: 1, mime });
+  }
+}
+
+type PickedPicture = { bytes: number; mime: string };
+
+/** Hands `loaded` the picked picture as a data URL, noting its size and type for a later report. */
+async function readSignaturePicture(file: File, pickedRef: { current: PickedPicture }, loaded: (dataUrl: string) => void) {
+  // Also the ticket: a slow read never replaces a newer pick.
+  const mine = { bytes: file.size, mime: file.type.split('/')[1] };
+  pickedRef.current = mine;
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await readPickedFile(file, 'Sign');
+  } catch {
+    // expected: readPickedFile reported it; the dialog has no line for it, the drop zone stays
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    if (pickedRef.current === mine) loaded((e.target as FileReader).result as string);
+  };
+  reader.readAsDataURL(new Blob([bytes], { type: file.type }));
+}
+
+/**
+ * Decodes `src` and runs `process` on it. Without a way out, a picture that cannot be processed said "Processing"
+ * for good: it is reported and `giveUp` goes back to the picker.
+ */
+function processSignaturePicture(
+  src: string,
+  pickedRef: { current: PickedPicture },
+  process: (img: HTMLImageElement) => void,
+  giveUp: () => void,
+) {
+  const img = new Image();
+  const fail = (error: Reportable) => {
+    reportError('pdf_tool_run', error, 'signature_picture');
+    giveUp();
+  };
+  img.onerror = () => fail(new SignPictureUndecodable(pickedRef.current));
+  img.onload = () => {
+    try {
+      process(img);
+    } catch (error) {
+      // expected: not swallowed, reported; a full-size canvas can be refused or run out of memory
+      fail(documentFailed('SignProcessPicture', error, { bytes: pickedRef.current.bytes, pages: 1, width: img.naturalWidth, height: img.naturalHeight }));
+    }
+  };
+  img.src = src;
+}
 
 export default function SignatureDialog({
   isOpen,
@@ -40,6 +99,7 @@ export default function SignatureDialog({
   const [penThickness, setPenThickness] = useState(2.5);
 
   // Upload signature state
+  const pickedRef = useRef<PickedPicture>({ bytes: 0, mime: 'none' });
   const [uploadImage, setUploadImage] = useState<string | null>(null);
   const [processedUploadImage, setProcessedUploadImage] = useState<string | null>(null);
   const [uploadAspectRatio, setUploadAspectRatio] = useState(1);
@@ -219,8 +279,7 @@ export default function SignatureDialog({
       setProcessedUploadImage(null);
       return;
     }
-    const img = new Image();
-    img.onload = () => {
+    processSignaturePicture(uploadImage, pickedRef, (img) => {
       const canvas = document.createElement('canvas');
       canvas.width = img.naturalWidth || img.width;
       canvas.height = img.naturalHeight || img.height;
@@ -234,24 +293,19 @@ export default function SignatureDialog({
       const { dataUrl, aspectRatio } = trimCanvas(canvas);
       setProcessedUploadImage(dataUrl);
       setUploadAspectRatio(aspectRatio);
-    };
-    img.src = uploadImage;
+    }, () => setUploadImage(null));
   }, [uploadImage, removeBg]);
 
   // Handle image upload input & drag/drop
-  const handleUploadFile = (file: File | null | undefined) => {
+  const handleUploadFile = async (file: File | null | undefined) => {
     if (!file || !file.type.startsWith('image/')) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      setUploadImage((e.target as FileReader).result as string);
-    };
-    reader.readAsDataURL(file);
+    await readSignaturePicture(file, pickedRef, setUploadImage);
   };
 
   const handleUploadChange = (e: Event) => {
     const files = (e.target as HTMLInputElement).files;
     if (files && files.length > 0) {
-      handleUploadFile(files[0]);
+      void handleUploadFile(files[0]); // reason: it catches its own read failure
     }
   };
 
@@ -259,7 +313,7 @@ export default function SignatureDialog({
     e.preventDefault();
     const files = e.dataTransfer?.files;
     if (files && files.length > 0) {
-      handleUploadFile(files[0]);
+      void handleUploadFile(files[0]); // reason: it catches its own read failure
     }
   };
 

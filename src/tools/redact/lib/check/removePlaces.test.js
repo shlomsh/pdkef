@@ -3,6 +3,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { pointAtLegacyWorker } from '../../../../test/support/realPdfjs.ts';
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFStream, PDFString, StandardFonts } from '@cantoo/pdf-lib';
 import { readSavedFile } from './readSavedFile.ts';
+import { onReportedError } from '#lib/telemetry/errorReport.ts';
 import { removePlaces } from './removePlaces.ts';
 import { dropUnreachable } from '../reachability.js';
 import { locatePlaces } from './placeLocator.ts';
@@ -323,6 +324,18 @@ describe('removePlaces, saved the way an export saves', () => {
 const labels = (doc) => locatePlaces(doc).map((l) => `${l.place.kind}|${l.place.pageIndex ?? ''}|${l.place.text}`);
 
 describe('removePlaces on an open document', () => {
+  it('reports a chosen place that was never in the file, not one an earlier removal took', async () => {
+    const reported = [];
+    const stop = onReportedError((error) => reported.push(error.name));
+    const doc = await PDFDocument.load(await buildFixture(), { updateMetadata: false });
+    const title = { kind: 'title', text: 'title-secret' };
+    expect(removePlaces(doc, [title, title])).toBe(1);
+    expect(reported).toEqual([]);
+    removePlaces(doc, [{ kind: 'author', text: 'nobody' }]);
+    stop();
+    expect(reported).toEqual(['RedactPlaceNotRemoved']);
+  });
+
   it('removes each removable kind and counts them', async () => {
     const doc = await PDFDocument.load(await buildFixture(), { updateMetadata: false });
     const wanted = [
@@ -347,7 +360,13 @@ describe('removePlaces on an open document', () => {
   it('skips a place that is no longer there, quietly', async () => {
     const doc = await PDFDocument.load(await buildFixture(), { updateMetadata: false });
     const before = labels(doc);
+    const reported = [];
+    const stop = onReportedError((error) => reported.push(error));
     expect(removePlaces(doc, [{ kind: 'title', text: 'not there' }, { kind: 'comment', text: 'comment-secret', pageIndex: 5 }])).toBe(0);
+    stop();
+    expect(reported.map((error) => error.name)).toEqual(['RedactPlaceNotRemoved']);
+    expect(reported[0].facts).toMatchObject({ wanted: 2, missed: 1, kinds: 'title' });
+    expect(reported[0].message).not.toContain('secret');
     expect(labels(doc)).toEqual(before);
     expect(removePlaces(doc, [{ kind: 'title', text: 'title-secret' }, { kind: 'title', text: 'title-secret' }])).toBe(1);
   });

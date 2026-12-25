@@ -13,7 +13,7 @@ vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 describe('useScanExport', () => {
   afterEach(() => { vi.mocked(reportError).mockClear(); });
 
-  it('a failed build is reported as PdfExportFailed with the photos total size and count in bands (PDK-168)', async () => {
+  it('a failed build names the page, with the photos total size and count in bands (PDK-168)', async () => {
     const pages = [
       { ...newPage(new File([new Uint8Array(600 * 1024)], 'a.jpg', { type: 'image/jpeg' }), 'document'), guessed: true },
       { ...newPage(new File([new Uint8Array(600 * 1024)], 'b.jpg', { type: 'image/jpeg' }), 'document'), guessed: true },
@@ -33,8 +33,8 @@ describe('useScanExport', () => {
     await waitUntil(() => expect(vi.mocked(reportError)).toHaveBeenCalled());
     const [area, reported, step] = vi.mocked(reportError).mock.calls[0];
     expect([area, step]).toEqual(['pdf_tool_run', 'prepare_scan']);
-    expect(reported).toMatchObject({ name: 'PdfExportFailed' });
-    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_10mb', pages: '2_10', files: '2_10' });
+    expect(reported).toMatchObject({ name: 'ScanExportPageFailed' });
+    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_10mb', pages: '2_10', files: '2_10', page: '1', photo_bytes: 'under_1mb' });
     act(() => { render(null, host); });
   });
 });

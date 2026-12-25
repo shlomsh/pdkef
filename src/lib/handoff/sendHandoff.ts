@@ -1,4 +1,16 @@
 import { handoffHrefOf, handoffKeyOf } from '../app/toolIds.ts';
+import { markReported, reportError } from '../telemetry/errorReport.ts';
+import { WorkError } from '../telemetry/diagnosedError.ts';
+import { codeFailed, known } from '../telemetry/failed.ts';
+
+/** The on-device store would not take a file on its way to another tool. The store reports why; blocked storage is quiet. */
+class HandoffNotStored extends WorkError {
+  constructor(target: string, bytes: number | 'unknown') {
+    super('HandoffNotStored', 'the file for the next tool was not stored', { op: 'write', bytes, target });
+  }
+}
+
+const sizeOf = (payload: HandoffPayload) => ('files' in payload ? payload.files : [payload]).reduce((sum, file) => sum + file.fileBytes.byteLength, 0);
 
 /** What travels: one file, or a `files` list in pick order; `from` names the sending tool for a detour; `unopened`, a pick carried through a reload (carryOnReload.ts). */
 type HandoffFile = { fileName: string; fileType?: string; fileBytes: ArrayBuffer };
@@ -43,7 +55,10 @@ async function inPageLanguage(href: string, device: Device): Promise<string> {
 /** Park without going anywhere, for a receiver that is already open (MERGE-26's Drive tab). Throws when the store would not take the file. */
 export async function parkHandoff(target: string, payload: HandoffPayload): Promise<void> {
   const { saveHandoff } = await import('../drafts/draftStore.ts');
-  if (!(await saveHandoff(handoffKeyOf(target), payload))) throw new Error('handoff');
+  if (await saveHandoff(handoffKeyOf(target), payload)) return;
+  const error = new HandoffNotStored(target, known(sizeOf(payload)));
+  markReported(error); // the store reported why, so a caller that reports what it catches adds no second one
+  throw error;
 }
 
 /** Take back what `parkHandoff` parked when nothing will open it (carryOnReload.ts: a reload called off after its flush). The store reports its own failure. */
@@ -63,9 +78,17 @@ export async function unparkHandoff(target: string): Promise<void> {
  * out of the eager graph of every tool.
  */
 export async function sendHandoff(target: string, payload: HandoffPayload, options: SendHandoffOptions = {}): Promise<boolean> {
-  await parkHandoff(target, payload);
-  if (options.proceed && !options.proceed()) return false;
-  const href = await inPageLanguage(options.href ?? handoffHrefOf(target) ?? `/${target}/`, options.device ?? thisDevice);
-  (options.navigate ?? ((to: string) => { window.location.href = to; }))(href);
-  return true;
+  try {
+    await parkHandoff(target, payload);
+    if (options.proceed && !options.proceed()) return false;
+    const href = await inPageLanguage(options.href ?? handoffHrefOf(target) ?? `/${target}/`, options.device ?? thisDevice);
+    (options.navigate ?? ((to: string) => { window.location.href = to; }))(href);
+    return true;
+  } catch (error) {
+    if (error instanceof HandoffNotStored) throw error;
+    // The store's chunk, the offline cache or the page's language table: every caller only shows its failure line.
+    reportError('handoff', codeFailed('HandoffSend', error, { asset: 'handoff', bytes: known(sizeOf(payload)), target }), 'send_handoff');
+    markReported(error);
+    throw error;
+  }
 }

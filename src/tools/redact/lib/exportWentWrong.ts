@@ -2,12 +2,12 @@
  * PDK-181: a saved copy our own export made wrong. That should never happen, so the check reports it. A word that
  * still appears elsewhere is the check helping, not a fault, and a surviving detail has its own report.
  */
-import { DocumentError, type Facts } from '#lib/telemetry/diagnosedError.ts';
+import { DocumentError, type DocumentFacts } from '#lib/telemetry/diagnosedError.ts';
 import type { CheckOutcome } from './check/runCheck.ts';
 import type { DocumentTraces } from './documentTraces.js';
 
 class RedactExportWentWrong extends DocumentError {
-  constructor(facts: Facts) {
+  constructor(facts: DocumentFacts) {
     super('RedactExportWentWrong', 'the saved copy is not what the export should make', facts);
   }
 }
@@ -30,5 +30,5 @@ export function exportFault({ unsolidPages, structure, traces, context }: CheckO
     form_part: structure.unshownFormParts.length > 0,
   };
   if (!Object.values(kinds).includes(true)) return null;
-  return new RedactExportWentWrong({ ...kinds, pages: context.saved.pages.length, picture_pages: picturePages, held_bytes: heldBytes, saved_bytes: savedBytes });
+  return new RedactExportWentWrong({ ...kinds, bytes: savedBytes, pages: context.saved.pages.length, picture_pages: picturePages, held_bytes: heldBytes, saved_bytes: savedBytes });
 }

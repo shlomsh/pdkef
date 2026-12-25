@@ -5,21 +5,21 @@ import {
   MAX_DROPS_PER_PAGE,
   MAX_REPORTS_PER_PAGE,
   reportError,
+  reportUncaught,
   resetErrorReportingForTests,
   sendBeacon,
   setReportingEnabledForTests,
 } from './errorReport.ts';
 import { recordAction, resetActionTrailForTests } from './actionTrail.ts';
 import { resetSinkForTests } from './analyticsSink.ts';
+import { codeFailed } from './failed.ts';
+import { errorOfOurs, TestBroke } from './namedError.test-helper.ts';
 
 type Body = Record<string, unknown>;
 
-function errorAt(frame: string, message = 'boom', name?: string): Error {
-  const e = new TypeError(message);
-  if (name) e.name = name;
-  e.stack = `${e.name}: ${message}\n    at f (https://pdkef.com/_astro/${frame})`;
-  return e;
-}
+const errorAt = errorOfOurs;
+/** No frame anywhere, its own or the caller's (a test file is not our built output): counted as a drop. */
+const frameless = () => new TestBroke('TestBroke', 'boom', '');
 
 const REPORT = '/api/report';
 const SINK_HOST = 'https://e.example.test';
@@ -78,27 +78,71 @@ describe('reportError', () => {
   it('sends one defect once, even when it also escapes as uncaught', async () => {
     const e = errorAt('B.js:1:2');
     reportError('drafts', e, 'save_draft');
-    reportError('uncaught', e, 'save_draft');
-    reportError('uncaught', e, 'unhandled_rejection');
+    reportUncaught(e, 'save_draft');
+    reportUncaught(e, 'unhandled_rejection');
     expect(await counts('error_reported')).toHaveLength(1);
     expect(await exceptions()).toHaveLength(1);
   });
   it('drops pdf.js cancellation as a report, leaving only a drop count', async () => {
-    reportError('pdf_render', errorAt('C.js:1:2', 'x', 'RenderingCancelledException'), 'save_draft');
+    reportError('pdf_render', codeFailed('SignDrawPage', errorAt('C.js:1:2', 'x', 'RenderingCancelledException'), { asset: 'pdfjs' }), 'save_draft');
     expect(beacons.calls).toHaveLength(1);
     expect((await sinkBodies())[0]).toMatchObject({ event: 'error_dropped', properties: { reason: 'ignored' } });
   });
-  it('caps the total per page', async () => {
+  it('past the cap only the count goes, so it is still known which error it was', async () => {
     for (let i = 0; i < MAX_REPORTS_PER_PAGE + 5; i++) reportError('drafts', errorAt(`A.js:${i + 1}:1`), 'save_draft');
-    reportError('redact', 'control', CONTROL);
-    expect(await counts('error_reported')).toHaveLength(MAX_REPORTS_PER_PAGE);
-    expect((await counts('error_dropped')).at(-1)).toMatchObject({ properties: { step: CONTROL } });
+    expect(await counts('error_reported')).toHaveLength(MAX_REPORTS_PER_PAGE + 5);
+    expect(await exceptions()).toHaveLength(MAX_REPORTS_PER_PAGE);
   });
-  it('does nothing offline or outside production', async () => {
+  it('tells a repeat at 2, 5, 15 and 50, with how many times', async () => {
+    const e = errorAt('R.js:1:2');
+    for (let i = 0; i < 60; i++) reportError('drafts', e, 'save_draft');
+    expect((await counts('error_repeated')).map((body) => props(body).times)).toEqual([2, 5, 15, 50]);
+    expect(await exceptions()).toHaveLength(1);
+  });
+  it('keeps an error met offline and sends it, with the time it happened, once back online', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-01-02T03:04:05Z'));
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser that reports it is offline cannot be put in that state on cue
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     reportError('drafts', errorAt('A.js:1:1'), 'save_draft');
+    expect(beacons.calls).toHaveLength(0);
+    vi.setSystemTime(new Date('2026-01-02T03:14:05Z'));
     online.mockRestore();
+    window.dispatchEvent(new Event('online'));
+    expect((await sinkBodies()).map((body) => [body.event, body.timestamp])).toEqual([
+      ['error_reported', '2026-01-02T03:04:05.000Z'],
+      ['$exception', '2026-01-02T03:04:05.000Z'],
+    ]);
+    window.dispatchEvent(new Event('online'));
+    expect(beacons.calls).toHaveLength(2);
+    vi.useRealTimers();
+  });
+  it('says nothing of a request that failed because the device is offline, and still reports one that failed online', async () => {
+    const lost = () => codeFailed('HomeLoadSample', new TypeError('Failed to fetch'), { asset: 'sample' });
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a browser that reports it is offline cannot be put in that state on cue
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    reportError('handoff', lost(), 'load_sample');
+    online.mockRestore();
+    window.dispatchEvent(new Event('online'));
+    expect(beacons.calls).toHaveLength(0);
+    reportError('handoff', lost(), 'load_sample');
+    expect(beacons.calls.length).toBeGreaterThan(0);
+  });
+  it('a frameless error of ours is sent with the frames of the code that reported it, and says so', async () => {
+    const stub = (target: object) => { (target as Error).stack = 'Error\n    at save (https://pdkef.com/_astro/Caller.js:7:8)'; };
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a test file's own frames are not in our built output
+    vi.spyOn(Error as unknown as { captureStackTrace(target: object): void }, 'captureStackTrace').mockImplementation(stub);
+    reportError('drafts', new TestBroke('SignReadStoreUnreadable', 'x', ''), 'load_draft');
+    const [event] = await exceptions();
+    expect(props(event!).stack_from).toBe('reporter');
+    expect(JSON.stringify(props(event!).$exception_list)).toContain('Caller.js');
+  });
+  it("never sends an uncaught error whose stack is an extension's", async () => {
+    reportUncaught(Object.assign(new Error('ext'), { stack: 'Error\n    at f (chrome-extension://abc/x.js:1:1)' }), 'window_error');
+    for (const stack of ['', 'Error: ext', 'Error: ext\n    at <anonymous>:1:23', '@user-script:3:10']) reportUncaught(Object.assign(new Error('ext'), { stack }), 'unhandled_rejection');
+    expect(beacons.calls).toHaveLength(0);
+  });
+  it('does nothing outside production', async () => {
     setReportingEnabledForTests(false);
     reportError('drafts', errorAt('A.js:1:1'), 'save_draft');
     setReportingEnabledForTests(true);
@@ -119,40 +163,39 @@ describe('reportError', () => {
       throw new Error('nope');
     });
     expect(() => reportError('drafts', errorAt('A.js:1:1'), 'save_draft')).not.toThrow();
-    expect(() => reportError('redact', 'boom', 'export')).not.toThrow();
+    expect(() => reportUncaught('boom', 'window_error')).not.toThrow();
   });
-  it('sends nothing new for a deduplicated report', () => {
+  it('sends no new report for a deduplicated one', () => {
     const e = errorAt('D.js:1:2');
-    reportError('drafts', e, 'save_draft');
-    reportError('drafts', e, 'save_draft');
-    // one count and one $exception
-    expect(beacons.calls).toHaveLength(2);
+    for (let i = 0; i < 3; i++) reportError('drafts', e, 'save_draft');
+    // one count, one $exception and the one repeat
+    expect(beacons.calls).toHaveLength(3);
   });
 });
 
 describe('reportError drop records (DEBT-44)', () => {
-  it('sends one error_dropped count for a string throw', async () => {
-    reportError('redact', 'boom', 'export');
-    expect(await sinkBodies()).toMatchObject([{ event: 'error_dropped', properties: { area: 'redact', step: 'export', reason: 'non_error' } }]);
+  it('sends one error_dropped count for an error with no frame at all', async () => {
+    reportError('redact', frameless(), 'export');
+    expect(await sinkBodies()).toMatchObject([{ event: 'error_dropped', properties: { area: 'redact', step: 'export', reason: 'no_frame' } }]);
   });
   it('sends each distinct drop once per page', () => {
-    reportError('redact', 'a', 'export');
-    reportError('redact', 'b', 'export');
-    reportError('redact', 'c', 'other_step');
+    reportError('redact', frameless(), 'export');
+    reportError('redact', frameless(), 'export');
+    reportError('redact', frameless(), 'other_step');
     expect(beacons.calls).toHaveLength(2);
   });
   it('caps drops per page', () => {
-    for (let i = 0; i < MAX_DROPS_PER_PAGE + 5; i++) reportError('redact', 's', `step_${String.fromCharCode(97 + i)}`);
+    for (let i = 0; i < MAX_DROPS_PER_PAGE + 5; i++) reportError('redact', frameless(), `step_${String.fromCharCode(97 + i)}`);
     expect(beacons.calls).toHaveLength(MAX_DROPS_PER_PAGE);
   });
   it('still sends a drop count once the page has used its report cap', async () => {
     for (let i = 0; i < MAX_REPORTS_PER_PAGE; i++) reportError('drafts', errorAt(`A.js:${i + 1}:1`), 'save_draft');
-    reportError('redact', 'boom', 'export');
+    reportError('redact', frameless(), 'export');
     expect(await counts('error_reported')).toHaveLength(MAX_REPORTS_PER_PAGE);
-    expect(await counts('error_dropped')).toMatchObject([{ properties: { area: 'redact', reason: 'non_error' } }]);
+    expect(await counts('error_dropped')).toMatchObject([{ properties: { area: 'redact', reason: 'no_frame' } }]);
   });
   it('sends no drop count for an uncaught error outside our code (extension noise has no failure to explain)', async () => {
-    reportError('uncaught', 'boom', 'unhandled_rejection');
+    reportUncaught('boom', 'unhandled_rejection');
     reportControl();
     expect(await counts('error_dropped')).toHaveLength(0);
     expect((await exceptions()).map((body) => props(body).step)).toEqual([CONTROL]);
@@ -165,11 +208,11 @@ describe('error reports and drops go to the analytics sink only, never to /api/r
     expect(beacons.urls()).toEqual([SINK, SINK]);
   });
   it('a drop is one error_dropped, and no /api/report request', async () => {
-    reportError('redact', 'boom', 'export');
+    reportError('redact', frameless(), 'export');
     reportControl();
     expect(reportRequests()).toEqual([]);
     expect(beacons.urls()).toEqual([SINK, SINK, SINK]);
-    expect((await sinkBodies())[0]).toMatchObject({ event: 'error_dropped', properties: { area: 'redact', step: 'export', reason: 'non_error' } });
+    expect((await sinkBodies())[0]).toMatchObject({ event: 'error_dropped', properties: { area: 'redact', step: 'export', reason: 'no_frame' } });
   });
   it('a repeated error sends no second count: the page\'s de-duplication bounds the sink too', async () => {
     const error = errorAt('A.js:1:2');
@@ -183,7 +226,7 @@ describe('error reports and drops go to the analytics sink only, never to /api/r
     vi.stubEnv('PUBLIC_ANALYTICS_HOST', '');
     vi.stubEnv('PUBLIC_ANALYTICS_KEY', '');
     reportError('drafts', errorAt('A.js:1:2'), 'save_draft');
-    reportError('redact', 'boom', 'export');
+    reportError('redact', frameless(), 'export');
     reportControl();
     expect(beacons.urls()).toEqual([]);
   });

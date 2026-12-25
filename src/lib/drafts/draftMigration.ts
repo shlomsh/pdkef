@@ -41,7 +41,7 @@ export function ensureMigrated(): Promise<void> {
         await migrateLegacyDraft(tool);
       }
     })().catch((e) => {
-      reportStoreError('drafts', e, 'migrate_legacy_drafts');
+      reportStoreError('drafts', e, 'migrate_legacy_drafts', 'DraftMigrate', { op: 'write', bytes: 'unknown' });
       console.error('draftStore.migrateLegacyDrafts failed:', e);
     });
   }
@@ -63,7 +63,7 @@ async function migrateLegacyDraft(tool: string): Promise<void> {
     // Stored but not an object: no usable `savedAt`, so it is cleared and deleted as expired below.
     legacy = parseLegacyRecord(stored) ?? (stored ? ({} as LegacyRecord) : null);
   } catch (e) {
-    reportStoreError('drafts', e, 'read_legacy_draft');
+    reportStoreError('drafts', e, 'read_legacy_draft', 'LegacyDraftRead', { op: 'read', bytes: 'unknown' });
     console.error('draftStore.migrateLegacyDraft failed to read:', e);
     return;
   }
@@ -131,7 +131,7 @@ async function migrateLegacyDraft(tool: string): Promise<void> {
       });
     });
   } catch (e) {
-    reportStoreError('drafts', e, 'write_legacy_draft');
+    reportStoreError('drafts', e, 'write_legacy_draft', 'LegacyDraftWrite', { op: 'write', bytes: 'unknown' });
     console.error('draftStore.migrateLegacyDraft failed to write:', e);
     return;
   }

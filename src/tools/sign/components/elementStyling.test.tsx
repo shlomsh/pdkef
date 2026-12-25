@@ -52,7 +52,7 @@ function textNode(props: { element: TextElement; isActive?: boolean; isEditing?:
 }
 
 function fillProps(overrides: Partial<TextFillProps> = {}): TextFillProps {
-  return { fillKey: 'el:text-1', enterKeyHint: 'next', onEnter: vi.fn(), ...overrides };
+  return { fillKey: 'el:text-1', enterKeyHint: 'next', onEnter: vi.fn(), onBack: () => false, ...overrides };
 }
 
 function fillSlot(): FillSlot {

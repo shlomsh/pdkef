@@ -5,8 +5,7 @@
  * everything), so a person who looks away is never reported and their work is never failed for it. Imported
  * only by the code that arms one; never by errorReport.ts or stepDiary.ts.
  */
-import { reportError } from './errorReport.ts';
-import type { ErrorArea } from './errorReportSchema.ts';
+import { reportError, type ReportArea } from './errorReport.ts';
 import type { Facts, TimedError } from './diagnosedError.ts';
 
 const LATE_FIRE_MS = 5_000;
@@ -124,7 +123,7 @@ export function visibleTimeout(limitMs: number, up: (time: { elapsed_ms: number;
  * time allowed. `facts` is read when the time is up and adds what the caller knows then.
  */
 export function watchStep(
-  area: ErrorArea,
+  area: ReportArea,
   step: string,
   stalled: TimedError,
   now: () => number = () => performance.now(),
@@ -181,7 +180,7 @@ export function watchStep(
 export function withDeadline<T>(
   work: Promise<T>,
   exceeded: TimedError,
-  area: ErrorArea,
+  area: ReportArea,
   step: string,
   {
     now = () => performance.now(),

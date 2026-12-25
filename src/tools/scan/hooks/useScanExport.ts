@@ -6,6 +6,7 @@ import { usePreparedOutput } from '#lib/output/usePreparedOutput.ts';
 import { buildFailureReport } from '#lib/output/buildFailureReport.ts';
 import { useSaveToDrive } from '#shell/pageWorkspace/useSaveToDrive.ts';
 import { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { loadPipeline } from '../lib/loadPipeline.ts';
 import { exportKeyFor } from '../lib/scanPages.ts';
 import { SIZE_LIMITS, type SizeLimitId } from '../lib/scanBudget.ts';
@@ -34,11 +35,14 @@ interface ScanExportInput {
 async function buildScan(input: ScanExportInput, signal: AbortSignal, onProgress: (fraction: number) => void) {
   const { work, processed, unmountedRef, bumpBuilt } = input;
   const { pages: current, pageSize: size, limit: chosen, key: builtKey } = work.inputs;
-  const made = await Promise.all(current.map((page) => processed(page)));
+  const made = await Promise.all(current.map((page, i) => processed(page).catch((err: unknown) => {
+    const bytes = current.reduce((sum, p) => sum + p.file.size, 0);
+    throw documentFailed('ScanExportPage', err, { bytes, pages: current.length, page: i + 1, photo_bytes: page.file.size });
+  })));
   throwIfAborted(signal);
   const budgetBytes = SIZE_LIMITS.find((l) => l.id === chosen)?.bytes ?? null;
   // Through the queue like every decode: a phone holds one photo's worth of pixels at a time.
-  const fit = await work.enqueue(async () => (await loadPipeline()).buildScanPdf(made, { pageSize: size, budgetBytes, onProgress, signal }));
+  const fit = await work.enqueue(async () => (await loadPipeline()).buildScanPdf(made, { pageSize: size, budgetBytes, onProgress, signal }), 'export');
   throwIfAborted(unmountedRef.current ? AbortSignal.abort() : signal);
   const builtAs = builtKey as string;
   if (fit.metTarget) work.missedKeys.delete(builtAs);
