@@ -349,6 +349,19 @@ describe('Redact editor page column', () => {
       act(() => { peek.dispatchEvent(new Event('pointerup', { bubbles: true })); });
       expect(boxEl('a').hasAttribute('data-peeking')).toBe(false);
     });
+
+    it.each([
+      ['a finger on a box', () => new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })],
+      ['an arrow key on a box', () => new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })],
+    ])('switched on, Peek ends with %s, so no box moves unseen', (_, event) => {
+      mount({ elements: [box('a', 0)] });
+      const peek = document.querySelector<HTMLElement>('[data-redact-peek]')!;
+      act(() => { peek.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true })); });
+      act(() => { peek.dispatchEvent(new Event('pointerup', { bubbles: true })); });
+      expect(boxEl('a').hasAttribute('data-peeking')).toBe(true);
+      act(() => { boxEl('a').dispatchEvent(event()); });
+      expect(boxEl('a').hasAttribute('data-peeking')).toBe(false);
+    });
   });
 
   describe('Clear page', () => {
