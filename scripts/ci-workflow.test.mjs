@@ -319,7 +319,7 @@ describe('ci.yml builds once (QUAL-42, ARCH-138)', () => {
   });
 
   it('every job that runs playwright or a dist guard needs plan, downloads dist and does not build', () => {
-    const distGuard = /playwright test|test:(csp|seo|redirects|css|weight|lazy-modules|precache-budget|stable-names)\b/;
+    const distGuard = /playwright test|test:(csp|seo|redirects|css|weight|request-count|lazy-modules|precache-budget|stable-names)\b/;
     const consumers = Object.keys(jobs).filter((j) => runs(j).some((r) => distGuard.test(r)));
     expect(consumers.sort()).toEqual([...PLAN_CONSUMERS].sort());
     for (const j of consumers) {

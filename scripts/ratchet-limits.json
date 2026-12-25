@@ -6,9 +6,9 @@
     "ci": 156
   },
   "css": {
-    "maxFamilyDuplication": 0.46,
+    "maxFamilyDuplication": 0.36,
     "maxPageDeadBytes": 7600,
-    "maxSinglePageUtilities": 148
+    "maxSinglePageUtilities": 25
   },
   "functionSize": {
     "functions": {

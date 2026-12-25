@@ -61,13 +61,10 @@ test.describe('compress tool - before/after preview', () => {
 
     console.log(`[SEO-25] compare panel opened in ${elapsedMs}ms under 4x CPU throttling at a 390x844 viewport`);
 
-    // Generous on purpose: this is a CI-runner/CDP-throttled measurement,
-    // not a real device, so it only needs to rule out "unusably slow," not
-    // hit a tight budget. Two page-1 previews rendering in single-digit
-    // seconds under 4x throttling is the affordability bar CLAUDE.md's
-    // mobile-cost constraint asked for.
+    // Five CI runs read 5 to 205 ms (December 2026; it was 8,000 until then). The room is for a slow runner and for
+    // expect()'s own polling, which can add up to a second.
     // oxlint-disable-next-line landmines/no-elapsed-time-bound -- mobile-cost budget, runs alone in PERF_BUDGETS
-    expect(elapsedMs).toBeLessThan(8_000);
+    expect(elapsedMs).toBeLessThan(2_000);
 
     // Drag the handle and confirm it actually moved - proves the gesture
     // (and not just the initial render) works under the same throttling.

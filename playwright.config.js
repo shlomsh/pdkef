@@ -94,7 +94,7 @@ const FONT_GUARDS_SHARD_1 = [
 ];
 
 // The specs that assert a wall-clock budget (Download ready under 1.6s,
-// thumbnails within 2.5s, the compress preview under 8s at 4x CPU throttle, the hero's
+// thumbnails within 2.5s, the compress preview under 2s at 4x CPU throttle, the hero's
 // zero layout shift at 6x).
 // A budget measured while another worker is burning the same CPUs is noise:
 // merge-ready-time read 1838ms on CI's 4 vCPUs with two workers against a

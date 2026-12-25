@@ -5,6 +5,8 @@ paths:
   - "scripts/change-scope*"
   - "scripts/check-fast*"
   - "scripts/check-push*"
+  - "scripts/pushGate*"
+  - ".githooks/**"
   - "scripts/import-graph*"
   - "scripts/test-only-scope*"
   - "scripts/e2e-shard-plan*"
@@ -79,6 +81,11 @@ output through `tail`. check:push keeps the whole-branch base. Measured on
 2026-09-26 (ARCH-30): the unit step has a floor near 9s for any Sign edit because
 `PdfSignTool.test.tsx` alone takes 6s, and 3 parallel runs nearly double it, so one check per task
 beats several.
+
+**Pushing to main needs a pass (`scripts/pushGate.mjs`).** `check:push` on a clean tree records its verdict, and the
+`.githooks/pre-push` hook refuses a push to main unless the last one passed on exactly that tree. Commit first, then
+run it. `--no-verify` is only for a commit CI is already green on. Never set a limit from a guess: `test:precache-budget` refuses a
+build without PostHog's chunk ids, which read about 600 bytes low on `/open/` (2026-12-25).
 
 ## Nx-decided scope (`scripts/affected-scope.mjs`, `docs/nx-affected-ci.md`) - e2e, fonts, export guards
 
