@@ -7,16 +7,95 @@
  * the same everywhere and a test in one engine speaks for the others.
  *
  * Three box blurs each way come within a few percent of a Gaussian, and a running sum makes the cost the
- * same at any radius. Past an edge the edge pixel repeats, so a flat colour stays flat up to it.
+ * same at any radius. Past an edge the edge pixel (of the smaller picture, for a wide blur) repeats, so a flat colour stays flat up to it.
  *
  * Both ways walk the pixels in the order memory holds them: going down one column at a time read a new row at every
  * step, and most of a page-sized box's time went there.
+ *
+ * A wide blur leaves no detail finer than itself, so it is worked out on a smaller picture and stretched back (PDK-249).
  */
-export function blurPixels({ data, width, height }: Pick<ImageData, 'data' | 'width' | 'height'>, radius: number): void {
+export function blurPixels(picture: Picture, radius: number): void {
+  const cell = Math.max(1, Math.floor(radius / CELLS_PER_RADIUS));
+  if (cell === 1) { blurEveryPixel(picture, radius); return; }
+  const small = shrink(picture, cell);
+  blurEveryPixel(small, radius / cell);
+  stretch(small, picture, cell);
+}
+
+type Picture = Pick<ImageData, 'data' | 'width' | 'height'>;
+
+/**
+ * How many of the smaller picture's pixels a radius spans at least. With 4, stripes about as wide as a pixel of the smaller
+ * picture came back as a faint ripple (up to 9 levels of 255) that the full-size blur had removed.
+ */
+const CELLS_PER_RADIUS = 8;
+
+function blurEveryPixel({ data, width, height }: Picture, radius: number): void {
   const other = new Uint8ClampedArray(data.length);
   for (const reach of boxReaches(radius)) {
     blurAcross(data, other, width, height, reach);
     blurDown(other, data, width, height, reach);
+  }
+}
+
+/** The picture with every `cell` by `cell` square as one pixel, their mean; the last row and column may hold fewer. */
+function shrink({ data, width, height }: Picture, cell: number): Picture {
+  const small = { width: Math.ceil(width / cell), height: Math.ceil(height / cell) };
+  const out = new Uint8ClampedArray(small.width * small.height * 4);
+  const sums = new Uint32Array(small.width * 4);
+  for (let y = 0; y < small.height; y += 1) {
+    sums.fill(0);
+    const bottom = Math.min(height, (y + 1) * cell);
+    for (let from = y * cell; from < bottom; from += 1) {
+      let at = from * width * 4;
+      for (let x = 0; x < width; x += 1, at += 4) {
+        const to = Math.floor(x / cell) * 4;
+        sums[to] += data[at]; sums[to + 1] += data[at + 1]; sums[to + 2] += data[at + 2];
+      }
+    }
+    for (let x = 0; x < small.width; x += 1) {
+      const count = (Math.min(width, (x + 1) * cell) - x * cell) * (bottom - y * cell);
+      const to = (y * small.width + x) * 4;
+      for (let channel = 0; channel < 3; channel += 1) out[to + channel] = sums[x * 4 + channel] / count;
+      out[to + 3] = 255;
+    }
+  }
+  return { data: out, ...small };
+}
+
+/** Where a full-size row or column falls between two of the smaller picture's, and how far towards the second. */
+function between(at: number, cell: number, count: number) {
+  const place = Math.min(count - 1, Math.max(0, (at + 0.5) / cell - 0.5));
+  const first = Math.floor(place);
+  return { first, second: Math.min(count - 1, first + 1), share: place - first };
+}
+
+/** Draws `small` over the whole of `picture`, blending evenly from each of its pixels to the next, so no square shows. */
+function stretch(small: Picture, picture: Picture, cell: number): void {
+  const { data, width, height } = picture;
+  const row = width * 4;
+  const columns = Array.from({ length: width }, (_, x) => between(x, cell, small.width));
+  /** One of the smaller picture's rows, as wide as the picture. */
+  const widened = (y: number) => {
+    const out = new Float32Array(row);
+    const start = y * small.width * 4;
+    columns.forEach(({ first, second, share }, x) => {
+      for (let channel = 0; channel < 4; channel += 1) {
+        const from = small.data[start + first * 4 + channel];
+        out[x * 4 + channel] = from + (small.data[start + second * 4 + channel] - from) * share;
+      }
+    });
+    return out;
+  };
+  let upper = widened(0);
+  let lower = upper;
+  let [upperAt, lowerAt] = [0, 0];
+  for (let y = 0; y < height; y += 1) {
+    const { first, second, share } = between(y, cell, small.height);
+    if (first !== upperAt) { upper = first === lowerAt ? lower : widened(first); upperAt = first; }
+    if (second !== lowerAt) { lower = second === upperAt ? upper : widened(second); lowerAt = second; }
+    const at = y * row;
+    for (let x = 0; x < row; x += 1) data[at + x] = upper[x] + (lower[x] - upper[x]) * share;
   }
 }
 
