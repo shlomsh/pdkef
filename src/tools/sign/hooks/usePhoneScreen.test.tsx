@@ -1,7 +1,7 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
-import { setScreen } from '../../test/support/screen.ts';
+import { setScreen } from '../../../test/support/screen.ts';
 import usePhoneScreen from './usePhoneScreen.ts';
 
 const TOUCH = { pointer: 'coarse', hover: 'none' } as const;

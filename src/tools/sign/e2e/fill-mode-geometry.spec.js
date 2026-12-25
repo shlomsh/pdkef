@@ -52,6 +52,9 @@ const FORM_101 = path.join(REPO, 'src', 'tools', 'sign', 'lib', 'fields', 'corpu
 // 390px-wide page is only about 7px tall.
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 
+// An iPad mini: touch, with room to spare (usePhoneScreen).
+const IPAD = { viewport: { width: 744, height: 1026 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
+
 // Practice-form slot keys (fillSlots.ts's slotKey: page, then the detected
 // region's own left and top in page percent). Stable across viewports.
 const FULL_NAME = 'slot:0:8.07:16.15';
@@ -187,9 +190,6 @@ async function findInk(page, clip, ink) {
 const rgbOf = (css) => css.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
 
 /** A rect shrunk by `by` px on every side: inside a printed cell's own border. */
-// An iPad mini: touch, with room to spare (usePhoneScreen).
-const IPAD = { viewport: { width: 744, height: 1026 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
-
 const inset = (r, by) => ({ x: r.x + by, y: r.y + by, width: r.width - 2 * by, height: r.height - 2 * by });
 
 const intersects = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;

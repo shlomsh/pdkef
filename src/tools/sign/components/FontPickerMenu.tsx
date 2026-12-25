@@ -8,7 +8,7 @@ import type { SignMessages } from '#editor/registry/messages.ts';
 import { VISUAL_VIEWPORT_CLAMP_MARGIN_PX } from '#editor/model/signGeometry.js';
 import visualViewportClamp, { getStickyToolShellRect, visibleViewportOrigin } from '#editor-ui/hooks/visualViewportClamp.ts';
 import useCoarsePointer from '#editor-ui/hooks/useCoarsePointer.ts';
-import usePhoneScreen from '#editor-ui/hooks/usePhoneScreen.ts';
+import usePhoneScreen from '../hooks/usePhoneScreen.ts';
 import { FONT_OPTIONS, computeFontOptions, FontOptionsList } from './FontOptionsList.tsx';
 import FontSheet, { FILL_KEEP_SESSION_ATTR } from './FontSheet.tsx';
 
@@ -28,6 +28,10 @@ const FONT_MENU_MIDDLEWARE = [
   offset(8),
   flip({ fallbackPlacements: ['left-start', 'bottom-start', 'top-start'], crossAxis: false }),
   shift({ crossAxis: true, mainAxis: false, padding: 5 }),
+];
+
+const TOUCH_FONT_MENU_MIDDLEWARE = [
+  ...FONT_MENU_MIDDLEWARE,
   // An iPad's keyboard leaves less room than the list is tall: the fonts scroll inside what is left of the
   // visible page under the tool card (PDK-122). `size` re-measures the list after `apply`.
   size({
@@ -38,13 +42,16 @@ const FONT_MENU_MIDDLEWARE = [
   visualViewportClamp({ counterScaled: false, getExcludedRect: getStickyToolShellRect }),
 ];
 
+/** The search field and three fonts: the list never gets shorter than this, however little room there is. */
+const LEAST_ROOM_PX = 200;
+
 /** How tall a popover can be between the tool card and the bottom of the visible page. */
 function visibleRoom(): number {
   const vv = window.visualViewport;
   if (!vv) return window.innerHeight;
   const top = visibleViewportOrigin(vv).top;
   const cardBottom = getStickyToolShellRect()?.bottom ?? top;
-  return Math.round(top + vv.height - Math.max(top, cardBottom)) - 2 * VISUAL_VIEWPORT_CLAMP_MARGIN_PX;
+  return Math.max(LEAST_ROOM_PX, Math.round(top + vv.height - Math.max(top, cardBottom)) - 2 * VISUAL_VIEWPORT_CLAMP_MARGIN_PX);
 }
 
 export default function FontPickerMenu({
@@ -148,13 +155,13 @@ export default function FontPickerMenu({
       // above swaps to the other side there instead.
       anchorClosest="[data-editor-element]"
       placement="right-start"
-      middleware={FONT_MENU_MIDDLEWARE}
+      middleware={coarse ? TOUCH_FONT_MENU_MIDDLEWARE : FONT_MENU_MIDDLEWARE}
       trigger={triggerButton}
       content={
         <div
           className={`${styles.popover} ${styles['font-menu']}`}
           data-font-picker-menu
-          // Portaled to <body> and autofocuses its search field below; in
+          // Portaled to <body> and on a mouse autofocuses its search field; in
           // fill mode that focus must not read as a blur-to-body that ends
           // the edit session (see FILL_KEEP_SESSION_ATTR's doc in
           // FontSheet.tsx, shared with the phone sheet for the same reason).

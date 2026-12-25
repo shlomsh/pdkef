@@ -1,4 +1,4 @@
-import useMediaMatch from './useMediaMatch.ts';
+import useMediaMatch from '#editor-ui/hooks/useMediaMatch.ts';
 
 /**
  * A touch screen with a phone's room: narrow, or a phone held sideways (short). An iPad is neither, unless its app is

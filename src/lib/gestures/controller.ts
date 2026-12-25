@@ -10,8 +10,8 @@ interface GestureControllerOptions<P> {
 }
 
 /** Fingers on the screen. Zero for a mouse: a real MouseEvent has no `touches`, and Preact's synthetic one has null. */
-function fingersDown(event: GestureEvent): number {
-  return 'touches' in event ? event.touches?.length ?? 0 : 0;
+export function fingersDown(event: { touches?: ArrayLike<unknown> | null }): number {
+  return event.touches?.length ?? 0;
 }
 
 /**

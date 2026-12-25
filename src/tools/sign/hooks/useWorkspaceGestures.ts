@@ -1,5 +1,5 @@
 import usePdfCoordinates from '#editor-ui/hooks/usePdfCoordinates.ts';
-import { startGesture } from '#lib/gestures/controller.ts';
+import { fingersDown, startGesture } from '#lib/gestures/controller.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import type { GestureEvent } from '#lib/gestures/controller.ts';
 import { createElementId } from '#editor/model/ids.ts';
@@ -442,9 +442,7 @@ export default function useWorkspaceGestures({
    * for the duration of the drag gesture, then cleans them up on pointer-up.
    */
   const handleOverlayPointerDown = (e: PagePointerEvent, pageIndex: number) => {
-    if (!selectedTool) return;
-    // Two fingers zoom the page; they draw nothing (PDK-122).
-    if ('touches' in e && (e.touches?.length ?? 0) > 1) return;
+    if (!selectedTool || fingersDown(e) > 1) return; // two fingers zoom the page, they draw nothing (PDK-122)
     // 'date' is point-mode (see handlePageClick), so it returns below; resolved for the type checker.
     const definition = getElementDefinition(selectedTool === 'date' ? 'text' : selectedTool);
     if (definition.creation.mode !== 'drag' || !definition.creation.create) return;

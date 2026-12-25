@@ -1698,14 +1698,18 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
       target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: down, changedTouches: changed }));
     });
     /** Finger one lands and drags, finger two lands, finger one lifts: no move ever carries both. */
-    const pinch = (target: Element) => {
-      const [one, two] = points(120, 260);
+    const press = (target: Element) => {
+      const [one] = points(120);
       touch(target, 'touchstart', [one]);
       touch(target, 'touchmove', [{ ...one, clientX: 150 }]);
-      const under = target.isConnected ? target : overlay();
-      touch(under, 'touchstart', [{ ...one, clientX: 150 }, two], [two]);
-      touch(under, 'touchend', [two], [one]);
-      touch(under, 'touchend', [], [two]);
+      return { ...one, clientX: 150 };
+    };
+    const pinch = (target: Element) => {
+      const one = press(target);
+      const [, two] = points(120, 260);
+      touch(overlay(), 'touchstart', [one, two], [two]);
+      touch(overlay(), 'touchend', [two], [one]);
+      touch(overlay(), 'touchend', [], [two]);
     };
 
     it('and never move the mark under the first one', () => {
@@ -1713,9 +1717,16 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
       mousePress(overlay(), blankSpots[0], 90);
       const placed = stateRef.current.elements;
       const steps = stateRef.current.actionHistory.length;
-      pinch(required(host!.querySelector('[data-editor-element]'), 'the shape'));
+      // Only a selected mark moves under a finger.
+      act(() => { dispatchRef.current({ type: 'SET_ACTIVE_ELEMENT_ID', payload: placed[0].id }); });
+      const shape = required(host!.querySelector<HTMLElement>('[data-editor-element]'), 'the shape');
+      pinch(shape);
       expect(stateRef.current.elements).toEqual(placed);
       expect(stateRef.current.actionHistory).toHaveLength(steps);
+
+      const one = press(shape);
+      touch(shape, 'touchend', [], [one]);
+      expect(stateRef.current.elements, 'one finger does move it').not.toEqual(placed);
     });
 
     it.each(['whiteout', 'line', 'ellipse', 'rectangle', 'highlight'] as const)('and draw nothing with %s armed', (tool) => {
