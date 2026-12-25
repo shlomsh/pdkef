@@ -8,7 +8,8 @@
      (0.3rem) plus the thumbnail-relative 0.55rem the original design called
      for; ungrouped there is no strip above the thumbnail, so 0.55rem. */
   position: absolute;
-  top: var(--cell-actions-top, 0.55rem);
+  /* --cell-lift: the blank above a squeezed landscape page (PageGrid.tsx). */
+  top: calc(var(--cell-actions-top, 0.55rem) + var(--cell-lift, 0px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;

@@ -24,23 +24,41 @@ export interface StageFitInput {
   max: number;
 }
 
-/* Rows the items fill, packed the way the grid auto-places them: in order, a
-   span-2 item that does not fit the rest of a row starts a new one (leaving a
-   hole), and `breakBefore` always does. A span-2 item in a 1-column grid takes
-   one row. */
-export function rowsFor(items: FitItem[], columns: number): number {
+/* The columns `repeat(auto-fill, <cell>px)` makes in this width. Infinity
+   before the grid has a width, so every page keeps its own span. */
+export function columnsFor(width: number, cell: number, gap: number): number {
+  return width > 0 ? Math.max(1, Math.floor((width + gap) / (cell + gap))) : Infinity;
+}
+
+/* The items placed as the grid auto-places them: in order, `breakBefore` on a
+   fresh row. A landscape page with one column left in a row that also holds a
+   portrait takes that column (drawn smaller, still whole) rather than leave it
+   empty. A row of only landscape pages wraps instead, so a deck of slides stays
+   one size with the same margin on every row. */
+function pack(items: FitItem[], columns: number): { spans: (1 | 2)[]; rows: number } {
   let rows = 0;
   let used = columns;
-  for (const { span, breakBefore } of items) {
-    const width = Math.min(span, columns);
-    if (breakBefore || used + width > columns) {
+  let hasPortrait = false;
+  const spans = items.map(({ span, breakBefore }) => {
+    let width = Math.min(span, columns) as 1 | 2;
+    if (!breakBefore && hasPortrait && width === 2 && columns - used === 1) width = 1;
+    if (breakBefore || rows === 0 || used + width > columns) {
       rows += 1;
       used = 0;
+      hasPortrait = false;
     }
     used += width;
-  }
-  return rows;
+    hasPortrait ||= span === 1;
+    return width;
+  });
+  return { spans, rows };
 }
+
+/* The columns each item is rendered across: what the grid is given and what
+   the fit counts, so the two cannot disagree. */
+export const spansFor = (items: FitItem[], columns: number): (1 | 2)[] => pack(items, columns).spans;
+
+export const rowsFor = (items: FitItem[], columns: number): number => pack(items, columns).rows;
 
 /* The widest cell (capped at `max`) whose rows all fit above the floor. Tries
    one column count at a time, fewest columns first, so the first fit is the
@@ -51,7 +69,8 @@ export function fitCellWidth({ items, width, height, gap, labelHeight, ratio, mi
   for (let columns = 1; columns <= units; columns += 1) {
     const cell = Math.min(max, (width - (columns - 1) * gap) / columns);
     if (cell < min) break;
-    const rows = rowsFor(items, columns);
+    // A capped or floored cell can leave room for more columns than asked for.
+    const rows = rowsFor(items, columnsFor(width, Math.floor(cell), gap));
     if (rows * (cell / ratio + labelHeight) + (rows - 1) * gap <= height) return Math.floor(cell);
   }
   return min;

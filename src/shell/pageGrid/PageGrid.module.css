@@ -117,8 +117,8 @@
 
 /* --- Page cell: a grid item, one column wide (portrait) or two (a
    landscape/rotated page - PageGrid.tsx sets `grid-column: span 2` so it
-   keeps a real, un-scaled footprint rather than being squeezed into one
-   column). --- */
+   keeps a real, un-scaled footprint; one column only where the row has just
+   that left, see stageFit.spansFor). --- */
 .page {
   position: relative;
   /* Bottom-aligned so a landscape cell's number lines up with its portrait
@@ -290,6 +290,8 @@
      neighbours. */
   max-width: 100%;
   height: var(--cell-h, 138px);
+  /* A landscape page squeezed into one column is shorter: keep the cell's height. */
+  margin-top: var(--cell-lift, 0);
   display: flex;
   align-items: center;
   justify-content: center;

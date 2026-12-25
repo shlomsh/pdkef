@@ -19,11 +19,11 @@ import { watchStep } from '#lib/telemetry/watchdog.ts';
 import { codeFailed } from '#lib/telemetry/failed.ts';
 import { toolJobName } from '../toolJobName.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
-import { CELL_RATIO, MIN_CELL, useStageFit } from './useStageFit.ts';
+import { CELL_RATIO, MIN_CELL, useColumns, useStageFit } from './useStageFit.ts';
 import { usePageAspects } from './usePageAspects.ts';
 import { useKeyboardModality } from './useKeyboardModality.ts';
 import { useThumbnailSources, type GridSource, type ReadBytes } from './useThumbnailSources.ts';
-import { FIT_PATIENCE_MS, fitSettled, rasterWidthForItem, type FitItem } from './stageFit.ts';
+import { FIT_PATIENCE_MS, fitSettled, rasterWidthForItem, spansFor, type FitItem } from './stageFit.ts';
 
 /** A fourth control in a cell's cluster: a link that saves something for that one page. */
 export interface CellAction {
@@ -574,6 +574,7 @@ export default function PageGrid({
   const filePosition = new Map(entries.map((e, i) => [e.id, i + 1]));
   const gridBase = baseCellSize(desktopCell);
   const { cell: gridCell, gap: gridGap } = gridMetrics(desktopCell);
+  const spans = spansFor(fitList, useColumns(gridRef, gridCell, gridGap));
   let outputCounter = 0;
   const items: JSX.Element[] = [];
   plan.forEach((entry, index) => {
@@ -640,13 +641,18 @@ export default function PageGrid({
     const displayedAspect = aspect != null
       ? (rotated90 ? 1 / aspect : aspect)
       : gridBase.h / gridBase.w;
+    // Squeezed into one column (spansFor): the box takes the page's own shape at
+    // the column's width and stands on the row's baseline.
+    const squeezed = finalLandscape && spans[index] === 1;
+    const boxHeight = squeezed ? Math.round(gridBase.w / displayedAspect) : gridBase.h;
     const cellStyle = {
-      '--cell-w': `${finalLandscape ? Math.round(gridBase.h * displayedAspect) : gridBase.w}px`,
-      '--cell-h': `${gridBase.h}px`,
+      '--cell-w': `${finalLandscape && !squeezed ? Math.round(gridBase.h * displayedAspect) : gridBase.w}px`,
+      '--cell-h': `${boxHeight}px`,
+      '--cell-lift': squeezed ? `${gridBase.h - boxHeight}px` : undefined,
       // A landscape cell is roughly two portrait columns wide; span two grid
       // tracks so it keeps a real (never 75%-scaled) footprint instead of
-      // being squeezed into one column's width.
-      gridColumn: finalLandscape ? 'span 2' : undefined,
+      // being squeezed into one column's width, unless that would leave a hole.
+      gridColumn: spans[index] === 2 ? 'span 2' : undefined,
     } as any;
     const thumbStyle = rotated90
       ? { width: 'var(--cell-h)', height: 'var(--cell-w)', transform: `rotate(${entry.rotation}deg)` }
