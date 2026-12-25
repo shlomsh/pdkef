@@ -3,7 +3,8 @@ import { useObjectUrls } from './useObjectUrls.js';
 import { isAbortError } from './abort.js';
 import { downloadableBlob } from './downloadableBlob.ts';
 import { createQuietPreparer, type QuietPolicy } from './quietPrepare.ts';
-import { exportFailed } from '../pdf/fileFailed.ts';
+import { documentFailed, known as knownFact } from '../telemetry/failed.ts';
+import type { Reportable } from '../telemetry/diagnosedError.ts';
 
 /* Guideline §2, "Quiet means quiet": the output blob is built in the
    background once the person has gone quiet (src/lib/output/quietPrepare.ts decides
@@ -28,10 +29,12 @@ interface PreparedOutputInput<M = unknown> {
    * caller keeps current, so it is only ever called for the latest key. */
   build: (signal: AbortSignal, onProgress: (fraction: number) => void) => Promise<Built<M>>;
   /** Turns a failed build into a reportable cause and reports it, or ignores it. `reportable` is the error
-   * wrapped with `facts` and how far the build got (PDK-168), or the error itself when the tool gives no facts:
+   * named after `job`, with `facts` and how far the build got (PDK-168):
    * report that one, and read `error` for anything the person sees. `wrap` does the same to another error, for a
    * tool that reports an inner cause (Merge). */
-  onBuildError?: (error: unknown, reportable: unknown, wrap: (cause: unknown) => unknown) => void;
+  onBuildError?: (error: unknown, reportable: Reportable, wrap: (cause: unknown) => Reportable) => void;
+  /** What a failed build is called: the tool, then the job (`SplitBuild`). */
+  job?: string;
   /** What a failure report says about the input, read when a build fails: its size, and its page or file count
    * where known. Sent as bands. */
   facts?: () => { bytes: number; pages?: number; files?: number };
@@ -80,13 +83,16 @@ function revokeAll(urls: { current: string[] }): void {
   urls.current = [];
 }
 
-/** Wraps a failed build's error with the tool's facts and how far the build got (PDK-168); unchanged with no facts. */
-function failureWrap(known: ReturnType<NonNullable<PreparedOutputInput['facts']>> | undefined, progress: number) {
-  return (cause: unknown) => (known ? exportFailed(cause, { ...known, progress_pct: Math.round(progress * 100) }) : cause);
+/** Names a failed build's error after the job, with the tool's facts and how far the build got (PDK-168). */
+function failureWrap(job: string, facts: ReturnType<NonNullable<PreparedOutputInput['facts']>> | undefined, progress: number) {
+  const { bytes, pages, files } = facts ?? {};
+  return (cause: unknown) => documentFailed(job, cause, {
+    bytes: knownFact(bytes), pages: knownFact(pages), ...(files === undefined ? {} : { files }), progress_pct: Math.round(progress * 100),
+  });
 }
 
 export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): PreparedOutput<M> {
-  const { key, build, onBuildError, onReady, facts, quietPolicy, autoBuild = true, cacheScope } = input;
+  const { key, build, onBuildError, onReady, facts, job = 'PdfExport', quietPolicy, autoBuild = true, cacheScope } = input;
   const { url, setBlob, clear } = useObjectUrls();
   const [state, setState] = useState<{
     status: PreparedStatus; blob: Blob | null; parts: PreparedPart[] | null; pageCount: number; meta: M | null; error: Error | null; generation: number;
@@ -104,8 +110,8 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
   const partUrlsRef = useRef<string[]>([]);
   const revokePartUrls = () => revokeAll(partUrlsRef);
   /** The preparer is made once, so it reaches the latest callbacks through this. */
-  const callbacksRef = useRef({ build, onBuildError, onReady, facts });
-  callbacksRef.current = { build, onBuildError, onReady, facts };
+  const callbacksRef = useRef({ build, onBuildError, onReady, facts, job });
+  callbacksRef.current = { build, onBuildError, onReady, facts, job };
 
   useEffect(() => {
     const preparer = createQuietPreparer<Built<M>>({
@@ -135,7 +141,7 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
           }
           return;
         }
-        const wrap = failureWrap(callbacksRef.current.facts?.(), progressRef.current);
+        const wrap = failureWrap(callbacksRef.current.job, callbacksRef.current.facts?.(), progressRef.current);
         callbacksRef.current.onBuildError?.(error, wrap(error), wrap);
         console.error(error);
         revokePartUrls();

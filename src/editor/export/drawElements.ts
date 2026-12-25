@@ -13,6 +13,8 @@ import { baselineOffsetEmFromMetrics } from '../text/fonts.js';
 import { HELVETICA_BASELINE_OFFSET_EM, DEFAULT_LINE_HEIGHT_EM } from '../model/signGeometry.js';
 import { pageGeometryFromPdfLibPage } from '../adapters/pdf/pdfLibGeometry.ts';
 import type { EditorElement } from '../model/editorModel.ts';
+import { notePlace } from './exportPlace.ts';
+import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import { turnsOf } from '../geometry/pageTurn.ts';
 import type { PageTurns } from '../geometry/pageTurn.ts';
 
@@ -25,6 +27,8 @@ interface DrawElementsOptions {
   pageTurns?: PageTurns;
   /** Called after each drawn element with the fraction done, in 0..1. */
   onProgress?: (progress: number) => void;
+  /** Called before each element with its kind and 1-based page, for a stall report. */
+  onMark?: (mark: string, page: number) => void;
 }
 
 function baselineOffsetEm(pdfFont: PDFFont | null, lineHeightEm = DEFAULT_LINE_HEIGHT_EM): number {
@@ -53,10 +57,27 @@ const noFontLoader: LoadCustomFont = async () => {
  * Bakes each element into `pdfDoc` through its registry owner, in one tool-agnostic pass.
  * Document opening, fonts, page handling and saving stay with the caller.
  */
-export async function drawElements(
+export async function drawElements(pdfDoc: PDFDocument, sourceElements: EditorElement[], options: DrawElementsOptions): Promise<void> {
+  let at: Facts = {};
+  try {
+    await drawEach(pdfDoc, sourceElements, {
+      ...options,
+      onMark: (mark, page) => {
+        at = { mark, page };
+        options.onMark?.(mark, page);
+      },
+    });
+  } catch (error) {
+    // expected: not swallowed, rethrown unchanged; which mark and page it was is kept beside it for the report
+    notePlace(error, at);
+    throw error;
+  }
+}
+
+async function drawEach(
   pdfDoc: PDFDocument,
   sourceElements: EditorElement[],
-  { loadCustomFont = noFontLoader, pageTurns, onProgress }: DrawElementsOptions,
+  { loadCustomFont = noFontLoader, pageTurns, onProgress, onMark }: DrawElementsOptions,
 ): Promise<void> {
   // SIGN-44: a comment anchored to a highlight lives in that highlight's own annotation, not in one of its own.
   const elements = resolveCommentBoxes(sourceElements);
@@ -71,6 +92,7 @@ export async function drawElements(
   const drawn = elements.filter((el) => !(isComment(el) && el.anchor.kind === 'element' && highlightIds.has(el.anchor.elementId)));
   for (let i = 0; i < drawn.length; i++) {
     const element = drawn[i];
+    onMark?.(element.type, element.pageIndex + 1);
     const anchored = highlightComments.get(element.id);
     const page = pdfDoc.getPage(element.pageIndex);
     const pageGeometry = pageGeometryFromPdfLibPage(page);

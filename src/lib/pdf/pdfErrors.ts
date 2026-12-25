@@ -19,6 +19,7 @@ export class PdfOpenTimedOut extends DocumentError {
       {
         purpose,
         bytes,
+        pages: 'unknown',
         ...(stage !== undefined ? { stage } : {}),
         ...(restored !== undefined ? { restored } : {}),
         ...(taskStarted !== undefined ? { task_started: taskStarted } : {}),
@@ -35,7 +36,7 @@ export class PdfOpenTimedOut extends DocumentError {
  */
 export class PdfjsImportFailed extends CodeError {
   constructor(cause: Error, facts: Facts) {
-    super('PdfjsImportFailed', "pdf.js's code did not load", facts, { cause });
+    super('PdfjsImportFailed', "pdf.js's code did not load", { asset: 'pdfjs', ...facts }, { cause });
   }
 }
 
@@ -46,7 +47,7 @@ export class PdfjsImportFailed extends CodeError {
  */
 export class PdfjsImportStuck extends CodeError {
   constructor(cause: PdfOpenTimedOut, facts: Facts) {
-    super('PdfjsImportStuck', "pdf.js's code was still on its way", facts, { cause });
+    super('PdfjsImportStuck', "pdf.js's code was still on its way", { asset: 'pdfjs', ...facts }, { cause });
   }
 }
 
@@ -153,6 +154,7 @@ export class PdfParseFailed extends DocumentError {
         ...(cause instanceof Error ? { library_error: cause.name } : {}),
         ...(at ? positionFacts(Number(at[1]), Number(at[3]), bytes.byteLength) : {}),
         ...shapeOf(bytes),
+        pages: 'unknown',
         ...(producerFamily ? { producer_family: producerFamily } : {}),
         ...(creatorFamily ? { creator_family: creatorFamily } : {}),
       },
@@ -185,6 +187,7 @@ export class PdfPageListLost extends DocumentError {
       'PdfPageListLost',
       "the PDF's page list could not be read",
       {
+        pages: 'unknown', // the page list is what was lost
         shape,
         roots,
         unread_object_streams: unreadObjectStreams,

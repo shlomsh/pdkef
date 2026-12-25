@@ -91,7 +91,7 @@ describe('useScanPdfPages', () => {
     await open(notAPdf('b.pdf'));
     expect(skipped.mock.calls).toEqual([[[{ name: 'a.pdf', reason: 'pdf' }]], [[{ name: 'b.pdf', reason: 'pdf' }]]]);
     await harness.flush();
-    expect(harness.reports()).toMatchObject([{ step: 'scan_open_pdf', name: 'InvalidPDFException' }]);
+    expect(harness.reports()).toMatchObject([{ step: 'scan_open_pdf', name: 'ScanOpenPdfDamaged' }]);
   });
 });
 

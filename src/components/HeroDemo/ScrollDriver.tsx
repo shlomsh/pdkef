@@ -323,4 +323,4 @@ function ScrollDriver({ rootSelector }: { rootSelector: string }) {
   return null;
 }
 
-export default withIslandBoundary(ScrollDriver);
+export default withIslandBoundary(ScrollDriver, 'ScrollDriver');

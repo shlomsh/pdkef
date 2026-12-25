@@ -14,7 +14,9 @@ import { getPdfjs } from '#editor/adapters/pdf/pdfjsLoader.js';
 import { readGlyphs } from '../readGlyphs.js';
 import { pageGeometryFromPdfJsPage } from '#editor/geometry/coords.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
-import { withDeadline } from '#lib/telemetry/watchdog.ts';
+import { watchStep, withDeadline } from '#lib/telemetry/watchdog.ts';
+import { DocumentError, type Facts } from '#lib/telemetry/diagnosedError.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import { PdfOpenTimedOut, PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
@@ -34,6 +36,18 @@ import { withPage } from '../withPage.ts';
 import { checkBoxesOnPage, paintPage } from './renderBoxes.ts';
 import { markHolding, stillUndeleted, termInSight } from './inSight.ts';
 import type { CheckBox, CheckTerm, SavedFile, SavedStructure, TermResult } from './types.ts';
+
+/** A check still running after a minute. */
+class RedactCheckStalled extends DocumentError {
+  declare readonly limitMs: number;
+
+  constructor(bytes: number, pages: number) {
+    super('RedactCheckStalled', 'the check of a saved copy is taking longer than expected', { bytes, pages }, { limitMs: 60_000 });
+  }
+}
+
+/** Where a check is, for the report of one that fails or stalls. */
+type CheckAt = Facts & { stage: string; done_pages: number };
 
 const NO_TRACES: DocumentTraces = {
   title: null, author: null, subject: null, keywords: null, creator: null, producer: null,
@@ -69,11 +83,11 @@ const createCanvas = (width: number, height: number) => {
 };
 
 /** PDK-176: the shape is an addition to the check; a file it cannot read reports and shows no shape finding, and the rest of the check stands. */
-function readStructure(doc: Parameters<typeof readSavedStructure>[0], picturePages: number[]): SavedStructure {
+function readStructure(doc: Parameters<typeof readSavedStructure>[0], picturePages: number[], bytes: number): SavedStructure {
   try {
     return readSavedStructure(doc, picturePages);
   } catch (err) {
-    reportError('redact', err, 'read_saved_structure');
+    reportError('redact', documentFailed('RedactCheckSkippedStructure', err, { bytes, pages: doc.getPageCount(), stage: 'saved_structure' }), 'read_saved_structure');
     return { hiddenPages: 0, notOnlyPicture: [], undrawnParts: [], unshownFormParts: [] };
   }
 }
@@ -82,33 +96,48 @@ function readStructure(doc: Parameters<typeof readSavedStructure>[0], picturePag
 const SIGHT_PAGES = 20;
 
 /** Of `terms`, those the saved page does not show. A page that cannot be painted shows none: that holds the copy. */
-async function unseenOn(pdfjs: Awaited<ReturnType<typeof getPdfjs>>, savedDoc: PDFDocumentProxy, saved: SearchablePage, terms: CheckTerm[], measure?: MeasureText): Promise<Set<CheckTerm>> {
+async function unseenOn(pdfjs: Awaited<ReturnType<typeof getPdfjs>>, savedDoc: PDFDocumentProxy, saved: SearchablePage, terms: CheckTerm[], bytes: number, measure?: MeasureText): Promise<Set<CheckTerm>> {
   try {
     // The invisible letters too, so a word is looked for where it really is.
-    const [glyphs, painted] = await withPage(savedDoc, saved.text.pageIndex + 1, async (page) => [await readGlyphs(pdfjs, page, { invisibleText: true }), await paintPage(page, createCanvas)] as const);
+    const [glyphs, painted] = await withPage(savedDoc, saved.text.pageIndex + 1, async (page) => [await readGlyphs(pdfjs, page, { invisibleText: true }, undefined, { job: 'RedactCheckSkippedSightText', bytes, pages: savedDoc.numPages }), await paintPage(page, createCanvas)] as const);
     return new Set(terms.filter((term) => !termInSight({ ...saved, glyphs }, painted, term, measure)));
   } catch (err) {
-    reportError('redact', err, 'paint_saved_page');
+    reportError('redact', documentFailed('RedactCheckSkippedPageLook', err, { bytes, pages: savedDoc.numPages, page: saved.text.pageIndex + 1, stage: 'sight', words: terms.length }), 'paint_saved_page');
     console.error('Redact could not draw a saved page to check it', err);
     return new Set(terms);
   }
 }
 
 /** PDK-204: marks which words left in the saved pages' text hold the copy. Each page is painted once for all its words. */
-async function withHolds(pdfjs: Awaited<ReturnType<typeof getPdfjs>>, savedDoc: PDFDocumentProxy, { original, saved, measure }: CheckContext, results: TermResult[]): Promise<TermResult[]> {
+async function withHolds(pdfjs: Awaited<ReturnType<typeof getPdfjs>>, savedDoc: PDFDocumentProxy, { original, saved, measure }: CheckContext, results: TermResult[], bytes: number): Promise<TermResult[]> {
   const termsOn = new Map<number, CheckTerm[]>();
   for (const { term, findings } of results) {
     for (const { pageIndex } of findings.filter((finding) => finding.kind === 'in-text').slice(0, SIGHT_PAGES)) termsOn.set(pageIndex!, [...(termsOn.get(pageIndex!) ?? []), term]);
   }
   const unseen = new Map<number, Set<CheckTerm>>();
-  for (const [pageIndex, terms] of termsOn) unseen.set(pageIndex, await unseenOn(pdfjs, savedDoc, saved.pages[pageIndex]!, terms, measure));
+  for (const [pageIndex, terms] of termsOn) unseen.set(pageIndex, await unseenOn(pdfjs, savedDoc, saved.pages[pageIndex]!, terms, bytes, measure));
   return markHolding(results, (term, pageIndex) => {
     if (stillUndeleted(term, original[pageIndex], saved.pages[pageIndex]!)) return 'undeleted';
     return unseen.get(pageIndex)?.has(term) ? 'unseen' : undefined;
   });
 }
 
-export async function runSavedFileCheck({
+/** Runs the check under a time watch; a failure leaves here named, with the stage it was at. */
+export async function runSavedFileCheck(input: Parameters<typeof checkCopy>[0]): Promise<CheckOutcome> {
+  const { originalDoc, savedBytes, originalBytes, boxes } = input;
+  const at: CheckAt = { stage: 'load_pdfjs', done_pages: 0 };
+  const facts = () => ({ bytes: savedBytes.byteLength, pages: originalDoc.numPages, original_bytes: originalBytes.byteLength, boxes: boxes.length, ...at });
+  const watch = watchStep('redact', 'stall_check', new RedactCheckStalled(savedBytes.byteLength, originalDoc.numPages), undefined, facts);
+  try {
+    return await checkCopy(input, at);
+  } catch (error) {
+    throw documentFailed('RedactCheck', error, facts());
+  } finally {
+    watch.done();
+  }
+}
+
+async function checkCopy({
   originalDoc,
   savedBytes,
   originalBytes,
@@ -130,7 +159,7 @@ export async function runSavedFileCheck({
   measure?: MeasureText;
   /** PDK-179: the share of the check done, 0..1, so the wait before a download shows a percent. */
   onProgress?: (fraction: number) => void;
-}): Promise<CheckOutcome> {
+}, at: CheckAt): Promise<CheckOutcome> {
   const pdfjs = await getPdfjs();
 
   // One step per original page, per saved page, per page with a solid box, and one at the end.
@@ -140,6 +169,7 @@ export async function runSavedFileCheck({
   const solidBoxPages = [...new Set(boxes.filter((box) => box.type !== 'blur').map((box) => box.pageIndex))];
   const step = () => {
     done += 1;
+    at.done_pages = done;
     // The total firms up once the saved file opens; the share shown never goes back.
     reported = Math.max(reported, Math.min(1, done / (originalDoc.numPages + savedPages + solidBoxPages.length + 1)));
     onProgress?.(reported);
@@ -148,13 +178,15 @@ export async function runSavedFileCheck({
   const original: SearchablePage[] = [];
   const coveredPages = [];
   let glyphsKept = 0;
+  at.stage = 'read_original';
   for (let pageIndex = 0; pageIndex < originalDoc.numPages; pageIndex += 1) {
+    at.page = pageIndex + 1;
     const { geometry, items, glyphs } = await withPage(originalDoc, pageIndex + 1, async (page) => {
       const pageGeometry = pageGeometryFromPdfJsPage(page);
       const pageItems = (await readTextItems(page)).filter(isTextItem);
       // RED-15: every page's glyphs (within the budget), so a repeat the check
       // offers to cover is boxed on its real letters, as Find boxes it.
-      const pageGlyphs = glyphsKept < GLYPH_BUDGET || boxes.some((box) => box.pageIndex === pageIndex) ? await readGlyphs(pdfjs, page) : null;
+      const pageGlyphs = glyphsKept < GLYPH_BUDGET || boxes.some((box) => box.pageIndex === pageIndex) ? await readGlyphs(pdfjs, page, undefined, undefined, { job: 'RedactCheckSkippedPageText', bytes: originalBytes.byteLength, pages: originalDoc.numPages }) : null;
       return { geometry: pageGeometry, items: pageItems, glyphs: pageGlyphs };
     });
     step();
@@ -167,6 +199,8 @@ export async function runSavedFileCheck({
     if (glyphs) coveredPages.push({ glyphs, geometry, boxes: pageBoxes });
   }
 
+  delete at.page;
+  at.stage = 'open_saved';
   const loadingTask = pdfjs.getDocument({ data: savedBytes.slice(), wasmUrl: PDFJS_WASM_URL });
   try {
     const savedDoc = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'redact_check', limitMs: 60_000, bytes: savedBytes.byteLength }), 'pdf_render', 'deadline_redact_check_open', {
@@ -174,30 +208,38 @@ export async function runSavedFileCheck({
       facts: () => ({ original_bytes: originalBytes.byteLength, boxes: boxes.length, ...codeLoadFacts('pdfjs_worker') }),
     });
     savedPages = savedDoc.numPages;
+    at.stage = 'read_saved';
     const saved = await readSavedFile(pdfjs, savedDoc, { picturePages, bytes: savedBytes, onPage: step });
 
     const unsolidPages: number[] = [];
+    at.stage = 'box_solidity';
     for (const pageIndex of solidBoxPages) {
+      at.page = pageIndex + 1;
       const solidity = await withPage(savedDoc, pageIndex + 1, (page) => checkBoxesOnPage(page, boxes.filter((box) => box.pageIndex === pageIndex), createCanvas));
       if (solidity.some((entry) => !entry.solid)) unsolidPages.push(pageIndex);
       step();
     }
 
+    delete at.page;
+    at.stage = 'match_terms';
     const context = { original, boxes, saved, measure };
     const terms = uniqueTerms([...coveredTerms(coveredPages), ...extraTerms]);
     // The original may have lost its page list (DEBT-55): repair it, quietly, since its open already reported it.
     // The saved file is our own output and opens as it is.
     const openLib = async (bytes: Uint8Array, repair = false) => (await openPdfDoc(bytes, { updateMetadata: false, fast: true, repair, report: false })).doc;
     // A file pdf-lib cannot parse was saved as pictures only; it has no traces to read, so the check runs against the saved file alone.
+    at.stage = 'original_traces';
     const originalTraces = await openLib(originalBytes, true).then(readDocumentTraces, (error: unknown) => {
       if (error instanceof PdfParseFailed) return NO_TRACES;
       throw error;
     });
+    at.stage = 'saved_traces';
     const savedLib = await openLib(savedBytes);
     const traces = { original: originalTraces, saved: readDocumentTraces(savedLib) };
     // The pages the export saved as pictures are the covered ones.
-    const structure = readStructure(savedLib, picturePages);
-    const results = await withHolds(pdfjs, savedDoc, context, checkSavedFile({ ...context, terms }));
+    const structure = readStructure(savedLib, picturePages, savedBytes.byteLength);
+    at.stage = 'sight';
+    const results = await withHolds(pdfjs, savedDoc, context, checkSavedFile({ ...context, terms }), savedBytes.byteLength);
     step();
     return { context, results, unsolidPages, traces, structure };
   } finally { void loadingTask.destroy(); /* reason: destroy is best effort cleanup after the check has finished */ }

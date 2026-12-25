@@ -30,7 +30,7 @@ describe('downloadHandler', () => {
     const save = vi.fn();
     const saved = await downloadHandler({ outputName: 'highlighted_a.pdf', bytes: () => bytes, elements: [], pageTurns: { 0: 1 }, save })();
     expect(saved).toBe('highlighted_a.pdf');
-    expect(exportHighlighted).toHaveBeenCalledWith(bytes, [], { 0: 1 });
+    expect(exportHighlighted).toHaveBeenCalledWith(bytes, [], { 0: 1 }, expect.anything());
     expect(save).toHaveBeenCalledWith(expect.any(Blob), 'highlighted_a.pdf');
     expect((await reopened(save.mock.calls[0][0])).getPage(0).getRotation().angle).toBe(90);
     expect(vi.mocked(reportToolLifecycleEvent).mock.calls).toEqual([['tool_operation_started', 'highlight-pdf'], ['tool_result_ready', 'highlight-pdf']]);
@@ -52,10 +52,12 @@ describe('downloadHandler', () => {
 
   it('a failed download reports the size and page count', async () => {
     vi.mocked(reportError).mockClear();
-    await downloadHandler({ outputName: 'a.pdf', bytes: corrupt, pages: 12, elements: [], pageTurns: {}, save: vi.fn() })();
+    const onFailed = vi.fn();
+    await downloadHandler({ outputName: 'a.pdf', bytes: corrupt, pages: 12, elements: [], pageTurns: {}, save: vi.fn(), onFailed })();
+    expect(onFailed).toHaveBeenCalledOnce();
     const [, error, step] = vi.mocked(reportError).mock.calls[0]!;
     expect(step).toBe('export_highlighted');
-    expect(error).toMatchObject({ name: 'PdfExportFailed', facts: { bytes: 'under_1mb', pages: '11_50', marks: 0 } });
+    expect(error).toMatchObject({ name: expect.stringMatching(/^HighlightExport(?!Stalled)/), facts: { bytes: 'under_1mb', pages: '11_50', marks: 0, stage: 'open' } });
   });
 
   it('returns null when the export throws', async () => {
@@ -63,6 +65,15 @@ describe('downloadHandler', () => {
     expect(await downloadHandler({ outputName: 'highlighted_a.pdf', bytes: corrupt, elements: [], pageTurns: {}, save })()).toBeNull();
     expect(save).not.toHaveBeenCalled();
     expect(vi.mocked(reportToolLifecycleEvent).mock.calls).toEqual([['tool_operation_started', 'highlight-pdf'], ['tool_operation_failed', 'highlight-pdf']]);
+  });
+});
+
+describe('a mark that cannot be drawn', () => {
+  it('names the stage, the mark and its page', async () => {
+    vi.mocked(reportError).mockClear();
+    const broken = { id: 'h', type: 'highlight', pageIndex: 0, style: 'pencil', color: '#fde047', left: 0, top: 0, width: 10, height: 10, bands: null } as never;
+    await downloadHandler({ outputName: 'a.pdf', bytes: () => real, elements: [broken], pageTurns: {}, save: vi.fn() })();
+    expect(vi.mocked(reportError).mock.calls[0]![1]).toMatchObject({ facts: { stage: 'draw', kind: 'highlight.pencil', page: '1', progress_pct: 0 } });
   });
 });
 

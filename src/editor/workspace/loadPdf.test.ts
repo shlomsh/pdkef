@@ -671,7 +671,7 @@ describe('loadPdf lifecycle', () => {
       vi.mocked(getPdfjs).mockRejectedValueOnce(new RangeError('Array buffer allocation failed'));
       await loadPdf(options());
       expect(vi.mocked(reportError).mock.calls[0]).toMatchObject(['pdf_render', {
-        name: 'PdfOpenFailed', facts: { failed_with: 'RangeError', bytes: 'under_1mb', stage: 'pdfjs_import', restored: false },
+        name: 'EditorOpenOutOfMemory', facts: { failed_with: 'RangeError', bytes: 'under_1mb', stage: 'pdfjs_import', restored: false },
       }, 'load_document']);
     });
 

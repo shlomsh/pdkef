@@ -7,6 +7,7 @@ import { pageTextDirection } from '#editor/text/textDirection.js';
 import { readTextItems } from '#lib/pdf/pdfTextItems.ts';
 import { describeFormDetectionFailure } from '../lib/formDetectionDetail.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { codeFailed, documentFailed } from '#lib/telemetry/failed.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import type { PageKind, FormDetectionMissing } from '#lib/telemetry/maintenanceEventSchema.ts';
 
@@ -203,6 +204,32 @@ function warnNotStarted(reason: string, missing: FormDetectionMissing, facts: { 
   reportError('sign_form_detection', notStarted, `not_started_${missing}`);
 }
 
+/** The named error and step a detection that threw is reported under, or null when there is nothing to report. */
+function nameDetectionFailure(
+  error: unknown,
+  detectorLoaded: boolean,
+  facts: { bytes: number; pages: number; stage: string; page: number | 'none' },
+) {
+  if (detectorLoaded) return { named: documentFailed('SignDetectFields', error, facts), step: 'detect_fields' };
+  // Offline is the expected way for the chunk not to come; online it is a stale or broken build.
+  if (navigator.onLine === false) return null;
+  return { named: codeFailed('SignLoadFieldDetector', error, { asset: 'field_detector' }), step: 'load_detector' };
+}
+
+/**
+ * Says in the console that detection threw: the sanitised line first, so what a person can relay from the Feedback
+ * report and what an engineer reads in the console are the same string; the error object after it, because a console
+ * stays on the device and a stack is worth having there.
+ */
+function warnDetectionFailure(error: unknown, detectorLoaded: boolean): void {
+  console.warn(
+    detectorLoaded
+      ? `Form field detection did not complete for this document. ${describeFormDetectionFailure(error)}`
+      : `Form field detection could not be loaded - this page may be a stale cached copy. ${describeFormDetectionFailure(error)}`,
+    error,
+  );
+}
+
 /** The page's own text runs, in `formCells.js`'s page-percent shape. Only the
  * opening of the document differs between this caller and the scored corpus,
  * so the conversion itself lives in `textRuns.js` and both perform the
@@ -278,6 +305,8 @@ export default function useFormFieldRegions(
       // contain that syntax either), so the two phases are told apart with a
       // flag rather than by splitting the block in two.
       let detectorLoaded = false;
+      let stage = 'load_code';
+      let page: number | 'none' = 'none';
       try {
         const [
           { getPdfLib },
@@ -296,6 +325,7 @@ export default function useFormFieldRegions(
         // when one page tree survives; pdf.js reads such files on its own, so
         // only pdf-lib's view needed the repair. Encryption is ignored as before.
         // Not counted here: the comment read-back counted it when the file opened.
+        stage = 'open';
         const { doc: document } = await loadPdfWithPages(sourceBytes.slice(0), { report: false });
         if (!current) return;
 
@@ -308,6 +338,8 @@ export default function useFormFieldRegions(
         const textRuns: Array<Array<{ str: string } & PercentBox>> = [];
         const pageDirections: Array<TextDirection | undefined> = [];
         for (let pageIndex = 0; pageIndex < document.getPageCount(); pageIndex += 1) {
+          stage = 'page_text';
+          page = pageIndex + 1;
           const pdfLibPage = document.getPage(pageIndex);
           // `pageGeometry` is the same function `detectFormFields` calls
           // internally for this same page - see its own docstring - so this
@@ -321,6 +353,8 @@ export default function useFormFieldRegions(
           pageDirections[pageIndex] = pageTextDirection(items.map((item) => item.str));
         }
 
+        stage = 'detect';
+        page = 'none';
         const detected = await detectFormFields(document, { textRuns });
         if (!current) return;
         const found: FormFieldRegions = {
@@ -346,19 +380,11 @@ export default function useFormFieldRegions(
         // debugging a "it does not detect my form" report gets the throw
         // itself instead of a blank. The reason is never shown on screen -
         // the status line says only which of the two happened.
-        // The sanitised line first, so what a person can relay from the
-        // Feedback report and what an engineer reads in the console are the
-        // same string; the error object after it, because a console stays on
-        // the device and a stack is worth having there.
-        if (detectorLoaded) reportError('sign_form_detection', error, 'detect_fields');
+        const failure = nameDetectionFailure(error, detectorLoaded, { bytes: sourceBytes.byteLength, pages: numPages, stage, page });
+        if (failure) reportError('sign_form_detection', failure.named, failure.step);
+        warnDetectionFailure(error, detectorLoaded);
         const outcome = detectorLoaded ? FAILED : UNAVAILABLE;
         issueRef.current.issue = describeFormDetectionFailure(error);
-        console.warn(
-          detectorLoaded
-            ? `Form field detection did not complete for this document. ${describeFormDetectionFailure(error)}`
-            : `Form field detection could not be loaded - this page may be a stale cached copy. ${describeFormDetectionFailure(error)}`,
-          error,
-        );
         if (current) setRegions({ ...outcome, detectionError: error, detectionIssue: issueRef.current.issue });
       }
     })();

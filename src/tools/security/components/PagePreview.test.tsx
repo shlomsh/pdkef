@@ -89,7 +89,7 @@ describe('PagePreview', () => {
     expect(await reports()).toMatchObject([{ area: 'pdf_render', step: 'render_security_preview' }]);
     // PDK-168: the report says how big the file was, in a band.
     const reported = vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'render_security_preview').at(-1)?.[1];
-    expect(reported).toMatchObject({ name: 'PdfReadFailed' });
+    expect(reported).toMatchObject({ name: 'SecurityDrawPreviewPdfDamaged' });
     expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb', failed_with: 'InvalidPDFException' });
     expect(container.querySelector('[data-page-frame] img')).toBeNull();
     expect(placeholderIcon()).toContain('lucide-file-text');

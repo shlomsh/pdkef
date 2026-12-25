@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { readFailed } from '#lib/pdf/fileFailed.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import type { Picture } from '../lib/find/picturePlaces.ts';
@@ -23,7 +23,7 @@ export default function usePictures(file: File | null, fileBytes: ArrayBuffer | 
       .then((found) => done(found.flatMap(({ kind, imageRef, ...rest }) => (kind === 'image' && imageRef ? [{ ...rest, imageRef }] : []))))
       .catch((err) => {
         // expected: a file pdf-lib cannot parse is reported once, by the details read (useDocumentDetails).
-        if (!(err instanceof PdfParseFailed)) reportError('redact', readFailed(err, { bytes: fileBytes.byteLength }), 'list_pictures');
+        if (!(err instanceof PdfParseFailed)) reportError('redact', documentFailed('RedactListPictures', err, { bytes: fileBytes.byteLength, pages: 'unknown' }), 'list_pictures');
         done([]);
       });
     return () => { cancelled = true; };

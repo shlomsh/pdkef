@@ -1,6 +1,7 @@
 // DRIVE-01: Google's Picker, the file chooser Drive draws itself. Loaded on demand, only on /drive/.
 import { DRIVE_APP_ID, DRIVE_PICKER_KEY, PICKER_SRC } from './driveConfig.ts';
 import type { PickerLabels } from './driveMessages.ts';
+import { reportDriveFailure } from './driveFailures.ts';
 import type { DrivePickedDoc, DrivePickResult } from './types.ts';
 
 type PickerData = { action: string; docs?: DrivePickedDoc[] };
@@ -25,6 +26,7 @@ export function loadPicker(): Promise<boolean> {
       const fail = (script: HTMLScriptElement) => {
         load = null; // a later try may succeed once the connection is back
         script.remove();
+        reportDriveFailure('DrivePickerCodeNotLoaded', "Google's file picker did not load", 'load');
         resolve(false);
       };
       const script = document.createElement('script');

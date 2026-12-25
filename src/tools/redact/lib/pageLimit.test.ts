@@ -60,7 +60,7 @@ describe('the limit a device starts with and learns', () => {
 });
 
 describe('isDeviceTrouble', () => {
-  class Wrapped extends WorkError { constructor(cause: unknown) { super('RedactExportFailed', 'the export failed', {}, { cause }); } }
+  class Wrapped extends WorkError { constructor(cause: unknown) { super('RedactExportFailed', 'the export failed', { op: 'write', bytes: 'unknown' }, { cause }); } }
   const named = (name: string, facts?: object) => Object.assign(new Error('x'), { name, facts });
 
   it.each([

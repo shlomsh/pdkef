@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HttpResponse, type JsonBodyType } from 'msw';
 import { answerInTurn, answerNetwork, sentHeaders } from '../../test/support/network.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
 import { createDriveFolder, saveToDrive, uploadDriveFile } from './driveUpload.ts';
 
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
@@ -9,6 +10,7 @@ const FILES = 'https://www.googleapis.com/drive/v3/files';
 const FILES_QUERY = `${FILES}?fields=id,webViewLink`;
 const SESSION = 'https://up.example/:id';
 
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 answerNetwork();
 
 const file = { fileName: 'a.pdf', fileType: 'application/pdf', fileBytes: new Uint8Array([1, 2, 3]).buffer };
@@ -100,5 +102,23 @@ describe('saveToDrive', () => {
     const posts = route('post', UPLOAD, status(401));
     expect(await saveToDrive(fetch, 't', { files: [file, file] })).toEqual({ ok: false, error: 'unauthorized' });
     expect(posts).toHaveLength(1);
+  });
+});
+
+describe('a Drive failure is reported by name', () => {
+  const reported = () => vi.mocked(reportError).mock.calls.map(([, error]) => error);
+
+  it('says which status refused the upload and how big it was', async () => {
+    vi.mocked(reportError).mockClear();
+    route('post', UPLOAD, status(500));
+    await uploadDriveFile(fetch, 't', file);
+    expect(reported()).toEqual([expect.objectContaining({ name: 'DriveUploadRefused', facts: expect.objectContaining({ status: 500, stage: 'start', bytes: 'under_1mb' }) })]);
+  });
+
+  it('stays quiet for a token that ran out', async () => {
+    vi.mocked(reportError).mockClear();
+    route('post', UPLOAD, status(401));
+    await uploadDriveFile(fetch, 't', file);
+    expect(reported()).toEqual([]);
   });
 });

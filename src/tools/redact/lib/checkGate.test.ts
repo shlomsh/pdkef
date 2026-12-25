@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { onReportedError } from '#lib/telemetry/errorReport.ts';
 import { createCheckGate } from './checkGate.ts';
 
 describe('createCheckGate (PDK-179)', () => {
   it('calls a file unchecked while no check is wired in', async () => {
     const gate = createCheckGate();
     expect(await gate.verify(new Blob(['x']), () => {})).toBe('unchecked');
+  });
+
+  it('names a PDF that left with no check attached, and says nothing for a picture', async () => {
+    const reported: string[] = [];
+    const stop = onReportedError((error) => reported.push((error as Error).name));
+    const gate = createCheckGate();
+    await gate.verify(new Blob(['p'], { type: 'image/png' }), () => {});
+    await gate.verify(new Blob(['x'], { type: 'application/pdf' }), () => {});
+    stop();
+    expect(reported).toEqual(['RedactCheckNotAttached']);
   });
 
   it('asks the wired check and passes its progress through', async () => {

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { dropCause, reportError } from '#lib/telemetry/errorReport.ts';
 import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
-import { exportFailed } from '#lib/pdf/fileFailed.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
@@ -23,7 +23,7 @@ import { cameOutWrong } from '../lib/checkHold.ts';
 import { cleanedKind } from '../lib/cleanDetails.ts';
 import { finishCleanedText } from '../lib/finishState.ts';
 import type { SavedPlace } from '../lib/check/types.ts';
-import type { HeldAction, SavedExport, SaveStep } from '../lib/saveStep.ts';
+import { copyOf, type HeldAction, type SavedExport, type SaveStep } from '../lib/saveStep.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
 import { reportSlowSave } from '../lib/slowSave.ts';
 import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
@@ -39,7 +39,8 @@ class RedactExportStalled extends DocumentError {
   declare readonly limitMs: number;
 
   constructor({ limitMs }: { limitMs: number }) {
-    super('RedactExportStalled', 'a redact export is taking longer than expected', {}, { limitMs });
+    // The trace's facts replace these when the time is up.
+    super('RedactExportStalled', 'a redact export is taking longer than expected', { bytes: 'unknown', pages: 'unknown' }, { limitMs });
   }
 }
 
@@ -211,13 +212,13 @@ const withoutDetails = (details: readonly SavedPlace[], overrides: ExportOverrid
 });
 
 /** Hands the made file to the next tool. RED-77: the result keeps its input's kind; a picture's Compress lands on Compress Image (same key). */
-async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, isPicture: boolean) {
+async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, isPicture: boolean, pages: number) {
   const href = finishHandoffHref(tool, isPicture);
   let fileBytes: ArrayBuffer;
   try {
     fileBytes = await exported.blob.arrayBuffer();
   } catch (err) {
-    reportError('redact', exportFailed(err, { bytes: exported.blob.size }), 'read_handoff_bytes');
+    reportError('redact', documentFailed('RedactReadSavedCopy', err, { bytes: exported.blob.size, pages: known(pages), stage: 'handoff' }), 'read_handoff_bytes');
     throw err;
   }
   await sendHandoff(tool, { fileName: exported.name, fileType: exported.blob.type || 'application/pdf', fileBytes, from: 'redact' }, {
@@ -333,7 +334,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       if (isCopy(saved)) deliverExport(exportAction, saved, { dispatch, prepare, download, t, words });
       return saved;
     } catch (err) {
-      reportError('redact', exportFailed(err, trace.facts()), 'export');
+      reportError('redact', documentFailed('RedactExport', err, { pages: known(state.document.numPages), ...trace.facts() }), 'export');
       console.error(err);
       // ENC-02: the load gate should have caught a protected file, so this is reported above (a gate
       // miss), but the person gets the way on rather than a Try again that can never work.
@@ -386,7 +387,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     return isCopy(exported) ? { blob: exported.blob, fileName: exported.name } : exported;
   };
 
-  const handleSharePdf = async () => announceShareResult(await sharePrepared(), setAnnouncement, words, t);
+  const handleSharePdf = async () => announceShareResult(await sharePrepared(), setAnnouncement, words, t, copyOf(state.save)?.blob.size);
 
   // Hands the redacted bytes to the next tool (RED-79's list) without re-picking, the same one-shot baton Merge's own
   // hand-off uses (sendHandoff.ts, taken by useHandoffIntake.ts). The chips show whenever Download is enabled: an export
@@ -401,7 +402,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       const exported = reusable ?? await exportRedacted('handoff');
       if (exported === 'stopped') { setHandoffBusy(false); return; }
       if (!exported) throw new Error('export');
-      await handOnExport(tool, exported, picture !== null);
+      await handOnExport(tool, exported, picture !== null, state.document.numPages);
     } catch (err) {
       // expected: the read-back and saveHandoff report their own failures, this shows the handoff-failed state
       console.error(err);

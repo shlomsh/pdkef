@@ -21,6 +21,12 @@ vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 // PDK-168: what the last report under {step} carried, so a test can say it names the failure and the file's size band.
 const reportedUnder = (step: string) => vi.mocked(reportError).mock.calls.filter(([, , reportedStep]) => reportedStep === step).at(-1)?.[1];
 
+// An engine step failing for one run. A read of the file cannot stand in for it: that is reported as a read.
+// oxlint-disable-next-line landmines/no-test-doubles -- Forced: a missing or broken engine chunk cannot be produced with real bytes.
+const failCheck = (error: Error) => vi.mocked(probeEncryption).mockRejectedValueOnce(error);
+// oxlint-disable-next-line landmines/no-test-doubles -- Forced: a broken engine step cannot be produced with real bytes either.
+const failRun = (error: Error) => vi.mocked(unlockPdf).mockRejectedValueOnce(error);
+
 // A real file whose encryption reads as {kind} but whose "%PDF" header is broken, so opening it for real fails.
 const withBrokenHeader = (kind: 'needs-password' | 'owner-restricted') => {
   const bytes = BYTES[kind].slice();
@@ -69,13 +75,22 @@ describe('PdfSecurityTool', () => {
   });
 
   it('reports a failed encryption check with the file size in a band (PDK-168)', async () => {
+    failCheck(new ReferenceError('x is not defined'));
+    s.mount();
+    await s.load(realFile('open'));
+    await s.harness.flush();
+    expect(reportedUnder('check_encryption')).toMatchObject({ name: 'UnlockCheckCodeBroke' });
+    expect(diagnosisOf(reportedUnder('check_encryption'))?.facts).toMatchObject({ bytes: 'under_1mb', failed_with: 'ReferenceError' });
+  });
+
+  it('a file that cannot be read at the pick shows the read error and is reported as a read', async () => {
     const file = realFile('open');
-    file.arrayBuffer = () => Promise.reject(new ReferenceError('x is not defined'));
+    file.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotReadableError'));
     s.mount();
     await s.load(file);
     await s.harness.flush();
-    expect(reportedUnder('check_encryption')).toMatchObject({ name: 'PdfOpenFailed' });
-    expect(diagnosisOf(reportedUnder('check_encryption'))?.facts).toMatchObject({ bytes: 'under_1mb', failed_with: 'ReferenceError' });
+    expect(s.container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(reportedUnder('check_encryption')).toMatchObject({ name: 'UnlockSourceFileGone' });
   });
 
   it('does not count an unreadable file as a failed operation (DEBT-44)', async () => {
@@ -171,37 +186,28 @@ describe('PdfSecurityTool', () => {
   });
 
   it('counts a failure that is not the password as failed, and does not blame the file for our own error', async () => {
-    const file = realFile('needs-password');
-    const original = file.arrayBuffer.bind(file);
-    let failNext = false;
-    file.arrayBuffer = () => {
-      if (!failNext) return original();
-      failNext = false;
-      return Promise.reject(new ReferenceError('x is not defined'));
-    };
     s.mount();
-    await s.load(file);
-    failNext = true;
+    await s.load(realFile('needs-password'));
+    failRun(new ReferenceError('x is not defined'));
     await s.submitPassword(UNLOCK_PASSWORD);
     expect(s.text()).toContain('Something went wrong while unlocking this file. Please try again.');
     expect(s.text()).not.toContain('It may be damaged.');
     expect(s.harness.usageEvents('tool_operation_failed')).toMatchObject([{ properties: { tool: 'unlock' } }]);
     expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'unlock' }]);
-    expect(reportedUnder('unlock')).toMatchObject({ name: 'PdfExportFailed' });
+    expect(reportedUnder('unlock')).toMatchObject({ name: 'UnlockCodeBroke' });
     expect(diagnosisOf(reportedUnder('unlock'))?.facts).toMatchObject({ bytes: 'under_1mb', failed_with: 'ReferenceError' });
   });
 
   // MEM-44: the PDF engine chunk failing to load with no connection is not a bad file.
   describe('the PDF engine could not be fetched', () => {
     const OFFLINE_LINE = "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.";
-    const chunkFailure = () => Promise.reject(new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js'));
+    const chunkFailure = () => new TypeError('Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js');
     const alertText = () => s.text();
 
     it('offline, while checking the file: shows only the offline line and reports nothing', async () => {
-      const file = realFile('needs-password');
-      file.arrayBuffer = chunkFailure;
+      failCheck(chunkFailure());
       s.mount({ isOnline: () => false });
-      await s.load(file);
+      await s.load(realFile('needs-password'));
       await waitUntil(() => expect(alertText()).toContain(OFFLINE_LINE));
       expect(alertText()).not.toContain('Could not read');
       expect(alertText()).not.toContain('damaged');
@@ -209,13 +215,9 @@ describe('PdfSecurityTool', () => {
     });
 
     it('offline, while unlocking: shows only the offline line and reports nothing', async () => {
-      const file = realFile('needs-password');
-      const original = file.arrayBuffer.bind(file);
-      let failNext = false;
-      file.arrayBuffer = () => { if (!failNext) return original(); failNext = false; return chunkFailure(); };
       s.mount({ isOnline: () => false });
-      await s.load(file);
-      failNext = true;
+      await s.load(realFile('needs-password'));
+      failRun(chunkFailure());
       await s.submitPassword(UNLOCK_PASSWORD);
       expect(alertText()).toContain(OFFLINE_LINE);
       expect(alertText()).not.toContain('Something went wrong while unlocking');
@@ -234,13 +236,9 @@ describe('PdfSecurityTool', () => {
     });
 
     it('online: the same failure keeps the generic message and is reported', async () => {
-      const file = realFile('needs-password');
-      const original = file.arrayBuffer.bind(file);
-      let failNext = false;
-      file.arrayBuffer = () => { if (!failNext) return original(); failNext = false; return chunkFailure(); };
       s.mount({ isOnline: () => true });
-      await s.load(file);
-      failNext = true;
+      await s.load(realFile('needs-password'));
+      failRun(chunkFailure());
       await s.submitPassword(UNLOCK_PASSWORD);
       expect(alertText()).toContain('Something went wrong while unlocking this file. Please try again.');
       expect(alertText()).not.toContain(OFFLINE_LINE);
@@ -251,7 +249,7 @@ describe('PdfSecurityTool', () => {
   // PDK-134: online, a chunk failure means the page is a stale build; MEM-38's reload path takes it over.
   describe('a stale-build chunk failure, online', () => {
     const CHUNK_MESSAGE = 'Failed to fetch dynamically imported module: https://pdkef.com/_astro/pdf.js';
-    const chunkFailure = () => Promise.reject(new TypeError(CHUNK_MESSAGE));
+    const chunkFailure = () => new TypeError(CHUNK_MESSAGE);
     const listener = (accept: boolean) => {
       const target = new EventTarget();
       const calls: Event[] = [];
@@ -259,18 +257,9 @@ describe('PdfSecurityTool', () => {
       return { target, calls };
     };
     const emptyState = () => s.container.querySelector('[role="alert"]') === null && s.form() === null && !s.text().includes('test.pdf');
-    // A file whose first arrayBuffer() (the encryption check) works and whose next one fails like a stale chunk.
-    const failingOnSecondRead = () => {
-      const file = realFile('needs-password');
-      const original = file.arrayBuffer.bind(file);
-      let failNext = false;
-      file.arrayBuffer = () => { if (!failNext) return original(); failNext = false; return chunkFailure(); };
-      return { file, failNext: () => { failNext = true; } };
-    };
-
     it('while checking the file: handed off, back to the empty state, no error, no report', async () => {
+      failCheck(chunkFailure());
       const file = realFile('needs-password');
-      file.arrayBuffer = chunkFailure;
       const l = listener(true);
       s.mount({ isOnline: () => true, chunkFailureTarget: l.target });
       await s.pick(file); // not load(): that waits for an announcement, and the empty state announces nothing
@@ -287,12 +276,8 @@ describe('PdfSecurityTool', () => {
       // The carry is per page (module state), and a test page never leaves: let go between tests.
       afterEach(() => { setReloadPending(false); carryOnReload('unlock', null); });
       const failOnceThenRead = (name: string) => {
-        const file = realFile('needs-password', name);
-        const original = file.arrayBuffer.bind(file);
-        let failed = false;
-        // At once: the file must be carried from the pick, before any render could carry it.
-        file.arrayBuffer = async () => { if (failed) return original(); failed = true; return chunkFailure(); };
-        return file;
+        failCheck(chunkFailure());
+        return realFile('needs-password', name);
       };
       const reloadingListener = () => {
         const target = new EventTarget();
@@ -327,8 +312,8 @@ describe('PdfSecurityTool', () => {
     });
 
     it('while checking the file: the listener declines, so the read error shows as before', async () => {
+      failCheck(chunkFailure());
       const file = realFile('needs-password');
-      file.arrayBuffer = chunkFailure;
       const l = listener(false);
       s.mount({ isOnline: () => true, chunkFailureTarget: l.target });
       await s.load(file);
@@ -339,11 +324,10 @@ describe('PdfSecurityTool', () => {
     });
 
     it('while unlocking: handed off, back to the empty state, no error, no report', async () => {
-      const f = failingOnSecondRead();
       const l = listener(true);
       s.mount({ isOnline: () => true, chunkFailureTarget: l.target });
-      await s.load(f.file);
-      f.failNext();
+      await s.load(realFile('needs-password'));
+      failRun(chunkFailure());
       await s.submitPassword(UNLOCK_PASSWORD);
       expect(l.calls).toHaveLength(1);
       expect(emptyState()).toBe(true);
@@ -364,11 +348,10 @@ describe('PdfSecurityTool', () => {
     });
 
     it('while unlocking: the listener declines, so the generic error shows and is reported as before', async () => {
-      const f = failingOnSecondRead();
       const l = listener(false);
       s.mount({ isOnline: () => true, chunkFailureTarget: l.target });
-      await s.load(f.file);
-      f.failNext();
+      await s.load(realFile('needs-password'));
+      failRun(chunkFailure());
       await s.submitPassword(UNLOCK_PASSWORD);
       expect(l.calls).toHaveLength(1);
       expect(s.text()).toContain('Something went wrong while unlocking this file. Please try again.');
@@ -394,11 +377,10 @@ describe('PdfSecurityTool', () => {
     });
 
     it('offline: the offline line, and the listener is not called', async () => {
-      const f = failingOnSecondRead();
       const l = listener(true);
       s.mount({ isOnline: () => false, chunkFailureTarget: l.target });
-      await s.load(f.file);
-      f.failNext();
+      await s.load(realFile('needs-password'));
+      failRun(chunkFailure());
       await s.submitPassword(UNLOCK_PASSWORD);
       expect(s.text()).toContain("You're offline");
       expect(l.calls).toHaveLength(0);
@@ -415,7 +397,8 @@ describe('PdfSecurityTool', () => {
       await s.load(withBrokenHeader('needs-password'));
       await s.submitPassword('whatever');
       expect(s.text()).toContain('This file could not be unlocked. It may be damaged.');
-      expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'unlock', name: 'PdfExportFailed', stack: ['MissingPDFHeaderError.js:1:1'] }]);
+      expect(s.harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'unlock', name: 'UnlockOpenFailed' }]);
+      expect((reportedUnder('unlock') as Error).cause).toMatchObject({ name: 'MissingPDFHeaderError' });
     } finally {
       Error.prepareStackTrace = prepare;
     }

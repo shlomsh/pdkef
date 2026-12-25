@@ -1,8 +1,11 @@
+import { useRef, useState } from 'preact/hooks';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { useSaveToDrive } from '#shell/pageWorkspace/useSaveToDrive.ts';
 import { usePdfShare } from '#lib/output/usePdfShare.js';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
+import { known } from '#lib/telemetry/failed.ts';
+import type { ExportTrace } from '../lib/export/exportTrace.ts';
 import { useDownloadDone } from '../components/DownloadDone.tsx';
 import { buildHandler, downloadHandler, shareHandler, type BuildInput } from '../lib/export/download.ts';
 import { HighlightExportStalled } from '../lib/export/highlightExportStalled.ts';
@@ -14,10 +17,13 @@ export function useHighlightOutput(file: File | null, revision: number, source: 
   const share = usePdfShare();
   const latest = useLatestRun();
   const done = useDownloadDone(file, revision);
-  const input = { ...source, outputName: file ? parts.fileName : undefined };
+  const trace = useRef<ExportTrace>({ stage: 'load_code' }).current;
+  const input = { ...source, outputName: file ? parts.fileName : undefined, trace };
+  // A Download that made nothing says so, until the next one or the next change.
+  const [failedAt, setFailedAt] = useState<{ file: File | null; revision: number } | null>(null);
   // PDK-168: a download, share or Drive save still being made after a minute is reported.
-  const stall = useStallWatch('pdf_tool_run', 'stall_export_highlighted', () => new HighlightExportStalled({ limitMs: 60_000 }),
-    () => ({ bytes: source.bytes()?.byteLength ?? file?.size ?? 0, pages: source.pages ?? 0, marks: source.elements.length }));
+  const stall = useStallWatch('pdf_tool_run', 'stall_export_highlighted', () => new HighlightExportStalled({ limitMs: 60_000, bytes: known(source.bytes()?.byteLength ?? file?.size), pages: known(source.pages) }),
+    () => ({ marks: source.elements.length, ...(trace as object) }));
   const watched = <A extends unknown[], R>(run: (...args: A) => Promise<R>) => async (...args: A): Promise<R> => {
     const release = stall.arm();
     try {
@@ -33,5 +39,11 @@ export function useHighlightOutput(file: File | null, revision: number, source: 
     setAnnouncement,
   });
   const drive = useSaveToDrive({ tool: 'highlight-pdf', build: watched(buildHandler(input)), generation: revision, ready: !!file });
-  return { parts, identityRename, done, download: watched(downloadHandler({ ...input, save: share.download, latest })), shareProps, drive };
+  const save = watched(downloadHandler({ ...input, save: share.download, latest, onFailed: () => setFailedAt({ file, revision }) }));
+  const download = () => {
+    setFailedAt(null);
+    return save();
+  };
+  const downloadFailed = failedAt?.file === file && failedAt.revision === revision;
+  return { parts, identityRename, done, download, downloadFailed, shareProps, drive };
 }

@@ -19,12 +19,13 @@ import { kbToBytes } from '#lib/text/format.js';
  * @param {Object} options
  * @param {string} [options.level='medium'] - 'low' | 'medium' | 'high'
  * @param {Function} [options.onProgress] - Callback for progress (0 to 1).
+ * @param {{ stage?: string, page?: number, pages?: number }} [options.trace] - written as the run goes, so a failure can say where it was.
  * @returns {Promise<{ blob: Blob, rasterBytes: number }>} `rasterBytes` is the
  *   byte length of the rasterised PDF that was built; `blob` is that copy, or
  *   `file` itself when `rasterBytes >= file.size` (re-rendering would not
  *   make it smaller).
  */
-export async function compressPdf(file, { level = 'medium', onProgress } = {}) {
+export async function compressPdf(file, { level = 'medium', onProgress, trace = {} } = {}) {
   // Determine scale (DPI) and image quality based on compression level
   // Low compression -> high quality/DPI
   // High compression -> low quality/DPI
@@ -39,9 +40,12 @@ export async function compressPdf(file, { level = 'medium', onProgress } = {}) {
     quality = 0.8;
   }
 
+  trace.stage = 'read';
   const bytes = await toBytes(file);
+  trace.stage = 'load_code';
   const lib = await pdfjsWithinLimit(getPdfjs(), { purpose: 'compress', bytes: bytes.byteLength });
   const { PDFDocument } = await getPdfLib();
+  trace.stage = 'open';
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
   const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'compress', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_compress_open', {
     progress: pdfjsProgress(loadingTask),
@@ -52,8 +56,11 @@ export async function compressPdf(file, { level = 'medium', onProgress } = {}) {
 
   try {
     const totalPages = pdf.numPages;
+    trace.pages = totalPages;
 
     for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
+      trace.page = pageNumber;
+      trace.stage = 'draw';
       const page = await pdf.getPage(pageNumber);
       
       // Viewport at scale 1 to set the new PDF page size in points (1 point = 1/72 inch)
@@ -61,6 +68,7 @@ export async function compressPdf(file, { level = 'medium', onProgress } = {}) {
 
       // Rendered at the selected scale (lowered on a huge page) over white: JPEG has no transparency
       const canvas = await renderPageToCanvas(page, { scale });
+      trace.stage = 'encode';
       const blob = await canvasToBlob(canvas, 'image/jpeg', quality);
       const imgBytes = await blob.arrayBuffer();
 
@@ -77,6 +85,8 @@ export async function compressPdf(file, { level = 'medium', onProgress } = {}) {
       onProgress?.(pageNumber / totalPages);
     }
 
+    trace.stage = 'save';
+    trace.page = undefined;
     const compressedBytes = await pdfDoc.save();
     // A small or mostly-vector PDF is already leaner than a picture of each
     // page, so re-rendering it can only grow it. Hand the input back (same
@@ -177,12 +187,13 @@ function releaseRenderedCanvases(rendered) {
  * @param {Object} options
  * @param {number} options.targetKB - Target output size, in kilobytes.
  * @param {Function} [options.onProgress] - Callback for progress (0 to 1).
+ * @param {{ stage?: string, page?: number, pages?: number }} [options.trace] - as in compressPdf.
  * @returns {Promise<{ blob: Blob, metTarget: boolean, rasterBytes: number | null }>}
  *   `blob` is `file` itself when already under target, or when no rasterised
  *   copy is smaller. `rasterBytes` is the rasterised PDF's byte length, or
  *   null when nothing was rasterised (already under target).
  */
-export async function compressPdfToTarget(file, { targetKB, onProgress } = {}) {
+export async function compressPdfToTarget(file, { targetKB, onProgress, trace = {} } = {}) {
   const targetBytes = kbToBytes(targetKB);
 
   // Already under target - don't degrade quality for nothing.
@@ -191,9 +202,12 @@ export async function compressPdfToTarget(file, { targetKB, onProgress } = {}) {
     return { blob: file, metTarget: true, rasterBytes: null };
   }
 
+  trace.stage = 'read';
   const bytes = await toBytes(file);
+  trace.stage = 'load_code';
   const lib = await pdfjsWithinLimit(getPdfjs(), { purpose: 'compress_reopen', bytes: bytes.byteLength });
   const { PDFDocument } = await getPdfLib();
+  trace.stage = 'open';
   const loadingTask = lib.getDocument({ data: bytes, wasmUrl: PDFJS_WASM_URL });
   const pdf = await withDeadline(loadingTask.promise, new PdfOpenTimedOut({ purpose: 'compress_reopen', limitMs: 60_000, bytes: bytes.byteLength }), 'pdf_render', 'deadline_compress_reopen', {
     progress: pdfjsProgress(loadingTask),
@@ -202,6 +216,8 @@ export async function compressPdfToTarget(file, { targetKB, onProgress } = {}) {
 
   try {
     const totalPages = pdf.numPages;
+    trace.pages = totalPages;
+    trace.stage = 'measure';
     const deadline = Date.now() + MAX_SEARCH_MS;
 
     // One pass to collect every page's native (scale-1) viewport, cheap
@@ -228,6 +244,8 @@ export async function compressPdfToTarget(file, { targetKB, onProgress } = {}) {
     const renderAtScale = async (scale, scaleIndex) => {
       const rendered = [];
       for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
+        trace.stage = 'draw';
+        trace.page = pageNumber;
         const page = await pdf.getPage(pageNumber);
         const nativeViewport = nativeViewports[pageNumber - 1];
         const canvas = await renderPageToCanvas(page, { scale });
@@ -239,6 +257,8 @@ export async function compressPdfToTarget(file, { targetKB, onProgress } = {}) {
     };
 
     const encode = async (rendered, quality) => {
+      trace.stage = 'encode';
+      trace.page = undefined;
       const blobs = await mapWithConcurrency(rendered, ENCODE_CONCURRENCY, (r) =>
         canvasToBlob(r.canvas, 'image/jpeg', quality),
       );
@@ -257,6 +277,8 @@ export async function compressPdfToTarget(file, { targetKB, onProgress } = {}) {
       releaseHandle: releaseRenderedCanvases,
     });
 
+    trace.stage = 'save';
+    trace.page = undefined;
     const pdfDoc = await PDFDocument.create();
     for (let i = 0; i < best.handle.length; i += 1) {
       const imgBytes = await best.encoded.blobs[i].arrayBuffer();

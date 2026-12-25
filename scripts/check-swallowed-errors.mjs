@@ -23,6 +23,11 @@ import { isEntry } from './is-entry.mjs';
 // least 4 words of 2 or more letters (so `ditto` or `x` fail).
 // The walk covers src/, api/ and middleware.ts.
 // Any finding fails, printed as path:line. `--list` prints them and exits 0.
+//
+// A second check, src/ only, also zero tolerance: `reportError(area, X, step)` must not get
+// a raw error. X fails when it is bound by `catch (X)` or is a parameter of a `.catch(...)` /
+// second-argument `.then(...)` function (TypeScript lets an `any` through), or is a
+// `new Error` / `new TypeError` / `new DOMException` written in place.
 
 const __filename = fileURLToPath(import.meta.url);
 const root = path.join(path.dirname(__filename), '..');
@@ -104,6 +109,52 @@ export function findSwallowed(text, fileName = 'x.ts') {
   return [...new Set(found)].sort((a, b) => a - b);
 }
 
+const NAME_IT = 'name it: documentFailed / codeFailed / workFailed (src/lib/telemetry/failed.ts)';
+const RAW_CLASSES = new Set(['Error', 'TypeError', 'DOMException']);
+
+function unwrap(e) {
+  while (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e)
+    || ts.isTypeAssertionExpression(e) || ts.isSatisfiesExpression(e)) e = e.expression;
+  return e;
+}
+
+function isRejectionHandler(fn) {
+  let node = fn;
+  while (ts.isParenthesizedExpression(node.parent)) node = node.parent;
+  const call = node.parent;
+  if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) return false;
+  const method = call.expression.name.text;
+  return (method === 'catch' && call.arguments[0] === node) || (method === 'then' && call.arguments[1] === node);
+}
+
+/** True when the nearest binding of `id` is a caught error: a `catch` variable or a rejection handler's parameter. */
+function isCaught(id) {
+  const binds = (d) => ts.isIdentifier(d.name) && d.name.text === id.text;
+  for (let n = id.parent; n; n = n.parent) {
+    if (ts.isCatchClause(n) && n.variableDeclaration && binds(n.variableDeclaration)) return true;
+    if (isFn(n) && n.parameters.some(binds)) return isRejectionHandler(n);
+    // A local of the same name hides an outer caught error.
+    if (ts.isBlock(n) && n.statements.some((s) => ts.isVariableStatement(s) && s.declarationList.declarations.some(binds))) return false;
+  }
+  return false;
+}
+
+/** Line numbers (1-based) of every `reportError` call in `text` that is handed a raw error. */
+export function findUnnamed(text, fileName = 'x.ts') {
+  const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+  const found = [];
+  const visit = (n) => {
+    if (ts.isCallExpression(n) && calleeName(n) === 'reportError' && n.arguments[1]) {
+      const x = unwrap(n.arguments[1]);
+      const raw = ts.isNewExpression(x) && ts.isIdentifier(x.expression) && RAW_CLASSES.has(x.expression.text);
+      if (raw || (ts.isIdentifier(x) && isCaught(x))) found.push(sf.getLineAndCharacterOfPosition(x.getStart(sf)).line + 1);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return [...new Set(found)].sort((a, b) => a - b);
+}
+
 const SKIP_FILE = /\.(test|spec)\.[^/]*$/;
 function collect(root, dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -119,7 +170,7 @@ function collect(root, dir, out = []) {
   return out;
 }
 
-export function scan(base = root) {
+export function scan(base = root, find = findSwallowed) {
   const result = {};
   const files = [];
   for (const d of ['src', 'api']) {
@@ -129,25 +180,40 @@ export function scan(base = root) {
   const mw = path.join(base, 'middleware.ts');
   if (fs.existsSync(mw)) files.push({ full: mw, rel: 'middleware.ts' });
   for (const { full, rel } of files) {
-    const lines = findSwallowed(fs.readFileSync(full, 'utf8'), full);
+    const lines = find(fs.readFileSync(full, 'utf8'), full);
     if (lines.length) result[rel] = lines;
   }
   return result;
 }
 
 export function main(argv = [], { base = root, log = console.log, err = console.error } = {}) {
-  const found = scan(base);
-  const files = Object.keys(found).sort();
-  const total = files.reduce((n, f) => n + found[f].length, 0);
   const list = argv.includes('--list');
-  if (total === 0) {
+  const out = list ? log : err;
+  const report = (found, header, line, summary) => {
+    const files = Object.keys(found).sort();
+    const total = files.reduce((n, f) => n + found[f].length, 0);
+    if (total === 0) return 0;
+    if (!list) out(header);
+    for (const f of files) for (const l of found[f]) out(line(f, l));
+    out(`swallowed-errors: ${total} findings ${summary}in ${files.length} files`);
+    return total;
+  };
+  const swallowed = report(
+    scan(base),
+    'swallowed-errors: each catch must report with reportError(area, err, step), rethrow, or carry "// expected: <why>". Findings:',
+    (f, l) => `${f}:${l}`,
+    '',
+  );
+  const unnamed = report(
+    Object.fromEntries(Object.entries(scan(base, findUnnamed)).filter(([f]) => f.startsWith('src/'))),
+    'swallowed-errors: reportError must get a named error, not a raw one. Findings:',
+    (f, l) => `${f}:${l} ${NAME_IT}`,
+    'of an unnamed error ',
+  );
+  if (swallowed + unnamed === 0) {
     log('swallowed-errors: PASS (0 findings)');
     return 0;
   }
-  const out = list ? log : err;
-  if (!list) out('swallowed-errors: each catch must report with reportError(area, err, step), rethrow, or carry "// expected: <why>". Findings:');
-  for (const f of files) for (const l of found[f]) out(`${f}:${l}`);
-  out(`swallowed-errors: ${total} findings in ${files.length} files`);
   if (!list) {
     err('swallowed-errors: FAIL');
     return 1;

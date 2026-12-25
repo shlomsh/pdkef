@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
+import { readPickedFile } from '#lib/files/readPickedFile.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { workFailed } from '#lib/telemetry/failed.ts';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import { pdfFromLaunch, type LaunchParams } from './openWithLaunch.ts';
 import styles from './OpenWithChooser.module.css';
@@ -44,10 +47,11 @@ function OpenWithChooser({ file: given, arriving = false, from = 'open' }: { fil
     sending.current = true;
     const handOver = async () => {
       try {
-        const fileBytes = await file.arrayBuffer();
+        const fileBytes = await readPickedFile(file, from === 'drive' ? 'Drive' : 'OpenWith');
         await sendHandoff(chosen, { fileName: file.name, fileType: 'application/pdf', fileBytes, from });
-      } catch {
-        // expected: saveHandoff reports its own failure; the person gets a line and can try again
+      } catch (err) {
+        // A read failure is already reported, and reportError skips it.
+        reportError('handoff', workFailed('OpenWithHandoff', err, { op: 'write', bytes: file.size, target: chosen, from }), 'open_with_handoff');
         sending.current = false;
         setFailed(true);
         setChosen(null);
@@ -95,4 +99,4 @@ function OpenWithChooser({ file: given, arriving = false, from = 'open' }: { fil
   );
 }
 
-export default withIslandBoundary(OpenWithChooser);
+export default withIslandBoundary(OpenWithChooser, 'OpenWithChooser');

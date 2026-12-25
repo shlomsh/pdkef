@@ -138,7 +138,7 @@ function parseOpen(value: unknown): OpenFacts | null {
 export const STEP_CODES = [
   'open_new', 'open_saved', 'pdfjs_req', 'pdfjs_ok', 'pdfjs_err', 'doc_req', 'doc_data', 'doc_ok', 'doc_err',
   'open_ok', 'open_stall', 'tab_hidden', 'tab_shown', 'net_off', 'net_on', 'sw_new',
-  'mem_low', 'disk_low', 'net_slow', 'sw_waiting',
+  'mem_low', 'disk_low', 'net_slow', 'sw_waiting', 'page_back',
 ] as const;
 export type StepCode = (typeof STEP_CODES)[number];
 export const MAX_STEPS = 20;
@@ -369,6 +369,8 @@ const DROP_CAUSE_SET: ReadonlySet<string> = new Set(DROP_CAUSES);
 const DROP_REASON_SET: ReadonlySet<string> = new Set(DROP_REASONS);
 const DROP_TYPE_SET: ReadonlySet<string> = new Set(DROP_TYPES);
 const DROP_NAME_SET: ReadonlySet<string> = new Set(DROP_NAMES);
+/** A name written in our code (PDK-243, `SignExportOutOfMemory`); the reporter sends one only for an error of ours. */
+const OUR_NAME = /^[A-Z][A-Za-z0-9]{3,63}$/;
 
 /**
  * Accepts exactly a drop record: the five required keys, optional `name`, `build`, `cause`, and `chunk`, nothing else.
@@ -383,7 +385,7 @@ export function parseDropRecord(value: unknown): DropRecord | null {
   if (typeof step !== 'string' || !STEP.test(step)) return null;
   if (typeof reason !== 'string' || !DROP_REASON_SET.has(reason)) return null;
   if (typeof type !== 'string' || !DROP_TYPE_SET.has(type)) return null;
-  if ('name' in value && (typeof name !== 'string' || !DROP_NAME_SET.has(name))) return null;
+  if ('name' in value && (typeof name !== 'string' || !(DROP_NAME_SET.has(name) || (type === 'custom' && OUR_NAME.test(name))))) return null;
   if ('build' in value && (typeof build !== 'string' || !BUILD.test(build))) return null;
   if ('cause' in value && (typeof cause !== 'string' || !DROP_CAUSE_SET.has(cause))) return null;
   if ('chunk' in value && (typeof chunk !== 'string' || !CHUNK_FILE.test(chunk))) return null;

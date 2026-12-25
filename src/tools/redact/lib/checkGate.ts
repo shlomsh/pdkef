@@ -3,6 +3,8 @@
  * the check's verdict, and on a finding for the person's answer. The check lives with the details hook, which is
  * made after the export hook, so it plugs itself in through `check` rather than an argument.
  */
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
 import type { HoldReason } from '#lib/telemetry/usageEventSchema.ts';
 import type { SavedPlace } from './check/types.ts';
 import type { SavedExport } from './saveStep.ts';
@@ -31,11 +33,23 @@ export interface CheckGate {
   decide(decision: HeldDecision): void;
 }
 
+/** A copy asked for its check before the check had plugged itself in, so it left unchecked. */
+class RedactCheckNotAttached extends DocumentError {
+  constructor(bytes: number) {
+    super('RedactCheckNotAttached', 'a copy left unchecked: no check was attached', { bytes, pages: 'unknown', stage: 'attach' });
+  }
+}
+
 export function createCheckGate(): CheckGate {
   let answer: ((decision: HeldDecision) => void) | null = null;
   const gate: CheckGate = {
     check: null,
-    verify: (blob, onProgress) => (gate.check ? gate.check(blob, onProgress) : Promise.resolve('unchecked')),
+    verify: (blob, onProgress) => {
+      if (gate.check) return gate.check(blob, onProgress);
+      // A picture has no check to run.
+      if (!blob.type.startsWith('image/')) reportError('redact', new RedactCheckNotAttached(blob.size), 'check_not_attached');
+      return Promise.resolve('unchecked');
+    },
     hold() {
       gate.decide({ kind: 'stale' });
       return new Promise((resolve) => { answer = resolve; });

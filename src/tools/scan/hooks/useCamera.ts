@@ -2,12 +2,13 @@
 // machine, and the shot. DOM plumbing around the pure modules in lib/capture and viewfinderModel.ts.
 import { useCallback, useEffect, useRef, useState, type MutableRef } from 'preact/hooks';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { codeFailed } from '#lib/telemetry/failed.ts';
 import type { Quad } from '#lib/pageEnhance/quad.ts';
 import { INITIAL_CAPTURE_STATE, keepTaken, markTaken, searchAgain, stepCapture } from '../lib/capture/captureMachine.ts';
 import { DEFAULT_CAPTURE_PARAMS, type CaptureState, type FrameObservation } from '../lib/capture/types.ts';
 import { autoMayShoot, INITIAL_SHOT_POLICY, nextShotPolicy, type ShotEffect, type ShotEvent } from '../lib/camera/shotPolicy.ts';
-import { cameraStatusFor } from '../lib/camera/cameraErrors.ts';
-import { attachStream, cameraPacer, openCamera, stopCamera, stopCameraAfter, takePhoto } from '../lib/camera/cameraStream.ts';
+import { cameraStatusFor, hasNoCamera } from '../lib/camera/cameraErrors.ts';
+import { attachStream, cameraPacer, openCamera, stopCamera, stopCameraAfter, takePhoto, ScanCameraPhotoTimedOut } from '../lib/camera/cameraStream.ts';
 import { frameGrabber, snapshot } from '../lib/camera/frameGrab.ts';
 import { IDLE_VIEW, type CameraHandle, type Rect, type CameraStatus, type TakenPage } from '../lib/camera/types.ts';
 import { nextView, toFrame, WHOLE_FRAME } from '../lib/camera/viewfinderModel.ts';
@@ -34,7 +35,7 @@ async function captureShot(track: MediaStreamTrack, video: HTMLVideoElement) {
 /** A worker that fails on a frame is reported, not surfaced: the next frame tries again. */
 function reportObserveFailure(event: ErrorEvent) {
   event.preventDefault();
-  reportError('pdf_tool_run', event.error ?? new Error(event.message), 'scan_camera_observe');
+  reportError('pdf_tool_run', codeFailed('ScanCameraObserve', event.error ?? new Error(event.message), { asset: 'worker', line: event.lineno ?? 0 }), 'scan_camera_observe');
 }
 
 /** Keeps `setSize` on the video's intrinsic size; a rotated phone swaps it without a new loadedmetadata. */
@@ -140,7 +141,10 @@ export async function attemptShot({ stateRef, keptRef, pending, lastObs, lastVie
   } catch (err) {
     pending.current = null;
     restoreUntaken(stateRef, keptRef, pending);
-    for (const effect of onFailed(running())) reportError('pdf_tool_run', err, effect.step);
+    const effects = onFailed(running());
+    // A photo that timed out was reported by its own limit.
+    if (err instanceof ScanCameraPhotoTimedOut) return;
+    for (const effect of effects) reportError('pdf_tool_run', codeFailed('ScanTakePhoto', err, { asset: 'camera', by_shutter: byShutter }), effect.step);
   }
 }
 
@@ -258,8 +262,12 @@ export function useCamera(input: UseCameraInput): CameraHandle & { shooting: boo
         cancelAnimationFrame(frame);
         frame = requestAnimationFrame(tick);
       } catch (err) {
-        // expected: a refused or missing camera is a status the viewfinder shows, with the photo fallback
-        if (alive) setStatus(cameraStatusFor(err));
+        // A refused or missing camera is a status the viewfinder shows, with the photo fallback. A refusal is the
+        // person's choice and stays quiet; a camera that would not start is reported with the browser's reason.
+        if (!alive) return;
+        const why = cameraStatusFor(err);
+        if (why === 'unavailable' && !hasNoCamera(err)) reportError('pdf_tool_run', codeFailed('ScanStartCamera', err, { asset: 'camera' }), 'scan_camera_start');
+        setStatus(why);
       } finally {
         starting = false;
       }

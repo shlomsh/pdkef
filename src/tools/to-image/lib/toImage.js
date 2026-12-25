@@ -2,6 +2,8 @@
 // Loaded lazily (dynamic import) so it never blocks the initial page paint.
 // The worker is a same-origin bundled asset, never fetched from a CDN (see loadPdfjs.js).
 import { PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import { canvasToBlob } from '#lib/images/canvasBlob.js';
 import { withDeadline } from '#lib/telemetry/watchdog.ts';
@@ -15,6 +17,15 @@ import { throwIfAborted } from '#lib/output/abort.js';
 import { toBytes } from '#lib/output/toBytes.js';
 import { clampScaleToCanvas } from '#lib/images/canvasLimits.js';
 import { outputBase, withAffixes } from '#lib/output/outputName.ts';
+
+/** "One tall image" would pass the canvas limits, so every page was drawn smaller than asked. */
+class ToImageScaleLowered extends DocumentError {
+  constructor(facts) {
+    super('ToImageScaleLowered', 'one tall image was drawn at a lower scale than asked', facts);
+  }
+}
+// Once per file: the quiet build runs again on every change.
+const lowered = new WeakSet();
 
 const EXTENSION_BY_FORMAT = { 'image/png': 'png', 'image/jpeg': 'jpg' };
 
@@ -132,6 +143,10 @@ export async function convertPdfToImages(
         unitSizes.push(page.getViewport({ scale: 1, rotation: turnedBy(page, rotations[pageNumber]) }));
       }
       renderScale = stackedRenderScale(unitSizes, scale);
+      if (renderScale < scale && !lowered.has(file)) {
+        lowered.add(file);
+        reportError('pdf_render', new ToImageScaleLowered({ bytes: file.size, pages: pageNumbers.length, asked_scale: scale, used_scale: Math.round(renderScale * 100) / 100 }), 'stack_scale');
+      }
     }
     const canvases = [];
     const images = [];

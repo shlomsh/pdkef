@@ -1,6 +1,8 @@
 import { noteDraftTooLarge } from '#lib/drafts/draftTooLarge.ts';
 import { attachDraftPreview, deleteDraft, readCurrentEntryId, saveDraft, sourceIdForFiles } from '#lib/drafts/draftStore.ts';
-import { reportError } from '#lib/telemetry/errorReport.ts';
+import { isReported, reportError } from '#lib/telemetry/errorReport.ts';
+import { workFailed } from '#lib/telemetry/failed.ts';
+import { readPickedFile } from '#lib/files/readPickedFile.ts';
 import {
   scanSnapshotKey, SCAN_DRAFT_SCHEMA_VERSION, SCAN_DRAFT_TOOL as TOOL, storedPage, type ScanDraftSettings,
 } from '../lib/scanDraft.ts';
@@ -60,10 +62,11 @@ export class ScanDraftSession {
   save({ pages, settings, key }: ScanSnapshot): Promise<boolean | 'newer'> {
     const run = this.chain.then(async () => {
       if (key === this.savedKey) return true;
+      const photos = pages.map((page) => page.file);
       const files = await Promise.all(pages.map(async (page) => ({
         fileName: page.file.name,
         fileType: page.file.type || 'image/jpeg',
-        fileBytes: await this.bytesOf(page.file),
+        fileBytes: await this.bytesOf(page.file, photos),
       })));
       noteDraftTooLarge(TOOL, files.map((file) => file.fileBytes.byteLength));
       // The id this write addresses, worked out here rather than read back from the pointer, which another
@@ -92,7 +95,11 @@ export class ScanDraftSession {
       }
       return saved;
     }).catch((err) => {
-      reportError('drafts', err, 'save_scan_draft');
+      // A photo that could not be read has said so itself (readPickedFile).
+      if (!isReported(err)) {
+        const bytes = pages.reduce((sum, page) => sum + page.file.size, 0);
+        reportError('drafts', workFailed('ScanSaveDraft', err, { op: 'write', bytes, pages: pages.length }), 'save_scan_draft');
+      }
       return false;
     });
     this.chain = run;
@@ -126,11 +133,16 @@ export class ScanDraftSession {
     return this.chain;
   }
 
-  private bytesOf(file: File): Promise<ArrayBuffer> {
+  private bytesOf(file: File, others: File[]): Promise<ArrayBuffer> {
     let bytes = this.bytes.get(file);
     if (!bytes) {
-      bytes = file.arrayBuffer();
-      this.bytes.set(file, bytes);
+      const read = readPickedFile(file, 'Scan', others);
+      bytes = read;
+      this.bytes.set(file, read);
+      read.catch(() => {
+        // expected: the save reports it; dropping a failed read lets the next save read again
+        if (this.bytes.get(file) === read) this.bytes.delete(file);
+      });
     }
     return bytes;
   }

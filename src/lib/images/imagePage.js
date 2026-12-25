@@ -1,8 +1,11 @@
 import { redrawPng } from './pngRedraw.ts';
+import { reportError } from '../telemetry/errorReport.ts';
+import { documentFailed } from '../telemetry/failed.ts';
 
 export class UnsupportedImageError extends Error {
   constructor(fileName) {
-    super(`Unsupported image type: ${fileName}`);
+    // The name stays out of the message, which an error report carries.
+    super('Unsupported image type');
     this.name = 'UnsupportedImageError';
     this.fileName = fileName;
   }
@@ -168,8 +171,12 @@ async function embedPngOrRedraw(pdfDoc, bytes, label) {
   }
   try {
     return await pdfDoc.embedPng(await redrawPng(bytes));
-  } catch {
-    // expected: neither decoder can read the person's file; the caller leaves it out
+  } catch (error) {
+    // EncodingError: the browser cannot decode the person's file either. Anything else (memory, a canvas) is ours to know.
+    if (error?.name !== 'EncodingError') {
+      reportError('pdf_tool_run', documentFailed('PictureRedraw', error, { bytes: bytes.byteLength, pages: 'unknown' }), 'redraw_png');
+    }
+    // The caller leaves the picture out.
     throw new UnreadableImageError(label);
   }
 }

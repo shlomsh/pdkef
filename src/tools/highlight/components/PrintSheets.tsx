@@ -20,6 +20,7 @@ import { useMeasuredHeights } from '../hooks/useMeasuredHeights.ts';
 import { useEndNotes } from '../hooks/useEndNotes.ts';
 import { NOTE_FONT_PT, printPlan, type PagePrintPlan, type PrintNote } from '../lib/print/printPlan.ts';
 import styles from './PrintSheets.module.css';
+import type { PrintProgress } from '../lib/print/printProgress.ts';
 
 interface Props {
   pdfDocument: PDFDocumentProxy;
@@ -30,6 +31,8 @@ interface Props {
   pageTurns?: PageTurns;
   /** Once every page image has loaded and the sheets are laid out: the moment to call `window.print()`. */
   onReady(): void;
+  /** Filled as the pages are drawn and loaded, for a print that never gets ready. */
+  progress?: PrintProgress;
 }
 
 type NoteSeed = Omit<PrintNote, 'height'>;
@@ -168,7 +171,7 @@ function Sheet({ plan, pageName, turns, image, highlights, texts, marks, onSettl
  * `printPlan` after the cards are measured at their real width. Hidden on screen, the only thing
  * shown in print (see the module's @media print rules).
  */
-export default function PrintSheets({ pdfDocument, elements, notes, pageTurns = NO_TURNS, onReady }: Props) {
+export default function PrintSheets({ pdfDocument, elements, notes, pageTurns = NO_TURNS, onReady, progress }: Props) {
   const withNotes = notes === 'beside';
 
   // Only a page that carries a note needs its ink read; the rest print whole.
@@ -180,7 +183,7 @@ export default function PrintSheets({ pdfDocument, elements, notes, pageTurns = 
 
   const basePlan = useMemo(() => printPlan(pages, withNotes ? [] : null), [pages, withNotes]);
 
-  const { images, onSettled } = usePageImages(pdfDocument, pages, basePlan, pageTurns, onReady);
+  const { images, onSettled } = usePageImages(pdfDocument, pages, basePlan, pageTurns, onReady, progress);
 
   const seeds = useMemo(() => (withNotes && pages.length > 0 ? printNotes(elements, pages) : null), [withNotes, elements, pages]);
   const marks = markColors(elements);

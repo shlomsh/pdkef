@@ -3,6 +3,7 @@ import type { PreparedOutput, PreparedStatus } from '#lib/output/usePreparedOutp
 import { DEFAULT_QUIET } from '#lib/output/quietPrepare.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { codeFailed, documentFailed } from '#lib/telemetry/failed.ts';
 import { compressImageToTarget } from '../lib/compressImage.js';
 import { useBatchFile } from './useBatchFile.ts';
 import { usePhotoThumbnails } from './usePhotoThumbnails.ts';
@@ -29,7 +30,7 @@ export function useImageBatch() {
   // as a set lands, so every photo shows before the second one compresses. A job that throws never stalls
   // the jobs behind it.
   const enqueue = (job: () => Promise<void>) => {
-    tailRef.current = tailRef.current.then(job).catch((err) => reportError('pdf_tool_run', err, 'compress_batch_queue'));
+    tailRef.current = tailRef.current.then(job).catch((err) => reportError('pdf_tool_run', codeFailed('CompressPhotoQueue', err, { asset: 'ui' }), 'compress_batch_queue'));
   };
   const next = nextRow(state);
   useEffect(() => {
@@ -46,7 +47,9 @@ export function useImageBatch() {
         const { blob, metTarget, width, height, originalWidth, originalHeight } = result;
         dispatch({ type: 'rowDone', id, run, blob, metTarget, dimensions: { width, height, originalWidth, originalHeight } });
       } catch (err) {
-        reportError('pdf_tool_run', err, 'compress_batch_image');
+        reportError('pdf_tool_run', documentFailed('CompressPhotoInSet', err, {
+          bytes: row.file.size, pages: 'unknown', picture_index: current.rows.indexOf(row), pictures: current.rows.length,
+        }), 'compress_batch_image');
         dispatch({ type: 'rowFailed', id, run });
       }
     });

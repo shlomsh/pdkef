@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { HighlightElement } from '#editor/model/editorModel.ts';
 import { bandRectsPts } from '#editor-ui/highlight/HighlightNode.tsx';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { codeFailed } from '#lib/telemetry/failed.ts';
 import { hatchInkAttrs, hatchPathD } from '#editor/geometry/hatchInk.ts';
 import { hatchIfLoaded, loadHatch } from '../lib/outline/hatchLoader.ts';
 import styles from './MarkHatch.module.css';
@@ -15,7 +16,7 @@ export default function MarkHatch({ mark, boxPts }: { mark: HighlightElement; bo
   useEffect(() => {
     if (hatch) return;
     let current = true;
-    loadHatch().then((m) => { if (current) setHatch(m); }).catch((err) => reportError('pdf_render', err, 'draw_mark_hatch'));
+    loadHatch().then((m) => { if (current) setHatch(m); }).catch((err) => reportError('pdf_render', codeFailed('HighlightLoadPencil', err, { asset: 'editor', page: mark.pageIndex + 1, stage: 'screen' }), 'draw_mark_hatch'));
     return () => { current = false; };
   }, [hatch]);
   if (!hatch) return null;

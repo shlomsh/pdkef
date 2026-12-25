@@ -48,6 +48,17 @@ describe('ScanDraftSession', () => {
     expect(reportError).toHaveBeenCalledWith('drafts', expect.objectContaining({ name: 'DraftTooLarge' }), 'draft_too_large');
   });
 
+  // PDK-243: a rejected read used to stay cached, so every later save failed.
+  it('reads a photo again after a read that failed', async () => {
+    const session = new ScanDraftSession();
+    const a = page('a.jpg');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a read that fails once cannot be had from a real File
+    vi.spyOn(a.file, 'arrayBuffer').mockRejectedValueOnce(new DOMException('gone', 'NotReadableError'));
+    expect(await session.save(snapshot(session, [a]))).toBe(false);
+    expect(await session.save(snapshot(session, [a]))).toBe(true);
+    expect((await loadDraft('scan-to-pdf'))?.files?.map((f) => f.fileName)).toEqual(['a.jpg']);
+  });
+
   it('does not write a snapshot it already holds', async () => {
     const session = new ScanDraftSession();
     const a = page('a.jpg');

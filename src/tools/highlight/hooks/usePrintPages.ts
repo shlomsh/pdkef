@@ -3,6 +3,8 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { turnsOf, type PageTurns } from '#editor/geometry/pageTurn.ts';
 import { renderPageToCanvas } from '#lib/pdf/renderPage.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
+import type { PrintProgress } from '../lib/print/printProgress.ts';
 import { readPageInk } from './readInkBounds.ts';
 import { turnedPageBox } from '../lib/zoom/turnedBox.ts';
 import type { PagePrintPlan, PrintPage } from '../lib/print/printPlan.ts';
@@ -23,9 +25,11 @@ export function usePrintPages(pdfDocument: PDFDocumentProxy, pageTurns: PageTurn
   useEffect(() => {
     let current = true;
     (async () => {
+      let reading = 0;
       try {
         const sizes: PrintPage[] = [];
         for (let n = 1; n <= pdfDocument.numPages; n++) {
+          reading = n;
           const page = await pdfDocument.getPage(n);
           const rotation = turnedRotation(page, pageTurns, n - 1);
           const { width, height } = page.getViewport({ scale: 1, rotation });
@@ -39,7 +43,7 @@ export function usePrintPages(pdfDocument: PDFDocumentProxy, pageTurns: PageTurn
         }
         if (current) setPages(sizes);
       } catch (error) {
-        if (current) reportError('pdf_render', error, 'print_page_sizes');
+        if (current) reportError('pdf_render', documentFailed('HighlightPrintPageSizes', error, { bytes: 'unknown', pages: pdfDocument.numPages, page: reading }), 'print_page_sizes');
       }
     })();
     return () => { current = false; };
@@ -52,7 +56,7 @@ export function usePrintPages(pdfDocument: PDFDocumentProxy, pageTurns: PageTurn
  * READ-06: each page rendered to an image at twice its printed size, and `onSettled(i)` for each image's load;
  * once every image has settled, `onReady` fires once for that set of images.
  */
-export function usePageImages(pdfDocument: PDFDocumentProxy, pages: PrintPage[], basePlan: PagePrintPlan[], pageTurns: PageTurns, onReady: () => void) {
+export function usePageImages(pdfDocument: PDFDocumentProxy, pages: PrintPage[], basePlan: PagePrintPlan[], pageTurns: PageTurns, onReady: () => void, progress?: PrintProgress) {
   const [images, setImages] = useState<string[] | null>(null);
   const settled = useRef(new Set<number>());
   const fired = useRef<string[] | null>(null);
@@ -63,21 +67,26 @@ export function usePageImages(pdfDocument: PDFDocumentProxy, pages: PrintPage[],
     if (pages.length === 0) return undefined;
     let current = true;
     setImages(null);
+    if (progress) Object.assign(progress, { stage: 'draw', drawn: 0, total: pages.length, loaded: 0 });
     (async () => {
+      const at = { page: 0, width: 0, height: 0 };
       try {
         const urls: string[] = [];
         for (let i = 0; i < pages.length; i++) {
           const scale = PRINT_OVERSAMPLE * (basePlan[i].pageBox.width / pages[i].width) * CSS_PX_PER_PT;
+          Object.assign(at, { page: i + 1, width: Math.round(pages[i].width * scale), height: Math.round(pages[i].height * scale) });
           const page = await pdfDocument.getPage(i + 1);
           const canvas = await renderPageToCanvas(page, { scale, rotation: turnedRotation(page, pageTurns, i) });
           urls.push(canvas.toDataURL('image/png'));
           canvas.width = 0;
           if (!current) return;
+          if (progress) progress.drawn = i + 1;
         }
+        if (progress) progress.stage = 'load_images';
         settled.current = new Set();
         setImages(urls);
       } catch (error) {
-        if (current) reportError('pdf_render', error, 'print_render');
+        if (current) reportError('pdf_render', documentFailed('HighlightPrintDrawPage', error, { bytes: 'unknown', pages: pages.length, ...at }), 'print_render');
       }
     })();
     return () => { current = false; };
@@ -85,6 +94,7 @@ export function usePageImages(pdfDocument: PDFDocumentProxy, pages: PrintPage[],
 
   const onSettled = (index: number) => {
     settled.current.add(index);
+    if (progress) progress.loaded = settled.current.size;
     if (images && settled.current.size === images.length && fired.current !== images) {
       fired.current = images;
       onReadyRef.current();

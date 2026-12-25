@@ -53,6 +53,12 @@ export interface PdfSplitToolProps {
   quietPolicy?: QuietPolicy;
 }
 
+const buildFromInputs = (
+  { workingFile, plan, mode }: { workingFile: Blob | null; plan: Parameters<typeof buildSplit>[1]; mode: SplitMode },
+  signal: AbortSignal,
+  onProgress: (fraction: number) => void,
+) => buildSplit(workingFile as File, plan, mode, onProgress, signal);
+
 export default withIslandBoundary(function PdfSplitTool({
   messages: messagesProp,
   shellMessages,
@@ -94,7 +100,7 @@ export default withIslandBoundary(function PdfSplitTool({
   });
   const { plan } = present;
   useHoldUpdate(file !== null, 'open');
-  const PageGrid = useLazyPageGrid(file !== null);
+  const PageGrid = useLazyPageGrid(file !== null, 'split');
 
   const outputCount = outputPageCount(plan);
   const skippedCount = plan.length - outputCount;
@@ -114,10 +120,7 @@ export default withIslandBoundary(function PdfSplitTool({
     cacheScope: loadId,
     key,
     quietPolicy,
-    build: (signal, onProgress) => {
-      const { workingFile: source, plan: current, mode: chosen } = inputsRef.current;
-      return buildSplit(source as File, current, chosen, onProgress, signal);
-    },
+    build: (signal, onProgress) => buildFromInputs(inputsRef.current, signal, onProgress),
     ...buildFailureReport('pdf_tool_run', 'prepare_split', () => ({ bytes: inputsRef.current.workingFile?.size ?? 0, pages: inputsRef.current.pageCount })),
   });
 
@@ -276,6 +279,7 @@ export default withIslandBoundary(function PdfSplitTool({
 
           {PageGrid && plan.length > 0 && (
             <PageGrid
+              tool="split"
               sources={sources}
               plan={plan}
               onPlanChange={onPlanChange}
@@ -297,4 +301,4 @@ export default withIslandBoundary(function PdfSplitTool({
       </p>
     </BasePdfTool>
   );
-});
+}, 'PdfSplitTool');

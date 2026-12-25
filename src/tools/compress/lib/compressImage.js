@@ -2,11 +2,36 @@ import { MIN_QUALITY, MAX_QUALITY, QUALITY_SEARCH_STEPS, MAX_SEARCH_MS, searchTa
 import { canvasToBlob } from '#lib/images/canvasBlob.js';
 import { kbToBytes } from '#lib/text/format.js';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
 
 /** The browser could not decode the photo. */
 class CompressPhotoDecodeFailed extends DocumentError {
   constructor({ bytes, type }) {
     super('CompressPhotoDecodeFailed', 'Image decode failed', { bytes, type: (type || 'unknown').replace('/', '_') });
+  }
+}
+
+/** The browser would not hand out a 2D context for the canvas the photo is redrawn on. */
+class CompressPhotoCanvasRefused extends DocumentError {
+  constructor(facts) {
+    super('CompressPhotoCanvasRefused', 'the browser refused the canvas the photo is redrawn on', facts);
+  }
+}
+
+/** The canvas came back empty after being painted: past the browser's limit it draws nothing and says nothing. */
+class CompressPhotoCanvasBlank extends DocumentError {
+  constructor(facts) {
+    super('CompressPhotoCanvasBlank', 'the canvas the photo was redrawn on came back blank', facts);
+  }
+}
+
+// It was just filled opaque white, so a transparent pixel means nothing was painted.
+function isBlank(ctx) {
+  try {
+    return ctx.getImageData(0, 0, 1, 1).data[3] === 0;
+  } catch {
+    // expected: a canvas that cannot be read back tells us nothing either way
+    return false;
   }
 }
 
@@ -125,11 +150,14 @@ export async function compressImageToTarget(file, { targetKB, onProgress } = {})
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext('2d');
+      const facts = { bytes: file.size, pages: 'unknown', width, height };
+      if (!ctx) throw new CompressPhotoCanvasRefused(facts);
       // JPEG has no transparency - fill white first so a transparent PNG
       // doesn't turn black.
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, width, height);
       decoded.drawTo(ctx, width, height);
+      if (isBlank(ctx)) reportError('pdf_tool_run', new CompressPhotoCanvasBlank(facts), 'compress_photo_canvas');
       onProgress?.((scaleIndex + 0.5) / IMAGE_SCALE_LADDER.length);
       return { canvas, width, height };
     };

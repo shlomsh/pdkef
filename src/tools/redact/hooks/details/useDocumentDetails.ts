@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { DocumentTraces } from '../../lib/documentTraces.js';
 import { PdfParseFailed } from '#lib/pdf/pdfErrors.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import { readDetails } from '../../lib/details/readDetails.ts';
 
 /**
@@ -10,7 +11,7 @@ import { readDetails } from '../../lib/details/readDetails.ts';
  * so a protected file (which pdf-lib refuses) never reaches PDFDocument.load.
  * `onPicturesOnly` is called when pdf-lib cannot parse the file (the failure is still reported).
  */
-export function useDocumentDetails(bytes: ArrayBuffer | null, opened: boolean, onPicturesOnly?: () => void): DocumentTraces | null {
+export function useDocumentDetails(bytes: ArrayBuffer | null, opened: boolean, onPicturesOnly?: () => void, pages?: number): DocumentTraces | null {
   const [traces, setTraces] = useState<DocumentTraces | null>(null);
   const onPicturesOnlyRef = useRef(onPicturesOnly);
   onPicturesOnlyRef.current = onPicturesOnly;
@@ -21,7 +22,7 @@ export function useDocumentDetails(bytes: ArrayBuffer | null, opened: boolean, o
     readDetails(bytes).then(
       (read) => { if (current) setTraces(read); },
       (err) => {
-        reportError('redact', err, 'details_read');
+        reportError('redact', documentFailed('RedactReadDetails', err, { bytes: bytes.byteLength, pages: known(pages) }), 'details_read');
         if (!current) return;
         setTraces(null);
         if (err instanceof PdfParseFailed) onPicturesOnlyRef.current?.();

@@ -10,7 +10,7 @@ import type { SearchablePage } from '../lib/find/findMatches.ts';
 import type { TextItemLike } from '../lib/find/types.ts';
 import { withPage } from '../lib/withPage.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { readFailed } from '#lib/pdf/fileFailed.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 
 type PageTextsState =
   | { status: 'idle' | 'reading'; pages: SearchablePage[] }
@@ -50,7 +50,7 @@ export default function usePageTexts(
           const read = await withPage(pdfDocument, pageIndex + 1, async (page) => {
             const items = (await readTextItems(page)).filter(isTextItem);
             // Null where the page's glyphs can't be read: its boxes are estimated.
-            const glyphs = glyphsKept < GLYPH_BUDGET ? await readGlyphs(pdfjs, page) : null;
+            const glyphs = glyphsKept < GLYPH_BUDGET ? await readGlyphs(pdfjs, page, undefined, undefined, { pages: numPages }) : null;
             return { items, glyphs, geometry: pageGeometryFromPdfJsPage(page) };
           });
           if (!current) return;
@@ -61,7 +61,7 @@ export default function usePageTexts(
         finished = true;
         if (current) setState({ status: 'ready', pages });
       } catch (error) {
-        reportError('redact', readFailed(error, { pages: numPages, read_pages: pages.length }), 'read_page_text');
+        reportError('redact', documentFailed('RedactFindReadText', error, { bytes: 'unknown', pages: numPages, read_pages: pages.length, page: pages.length + 1 }), 'read_page_text');
         console.error('Find could not read the page text', error);
         if (current) setState({ status: 'failed', pages });
       }

@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDFDocument, PDFName, PDFRef, PDFStream, decodePDFRawStream } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { onReportedError } from '#lib/telemetry/errorReport.ts';
 import { buildDeletePreviewPage, deleteObjectsFromPdf } from './deleteObjects.js';
 import { buildFormXObjectPdf } from '#editor/adapters/pdf/formXObjectFixture.test-helper.js';
 
@@ -164,6 +165,20 @@ describe('deleting an image inside a Form XObject', () => {
     expect(await imageCount(out)).toBe(0);
     const after = await pageTexts(out);
     expect(after.map((t) => t.includes('Keep'))).toEqual([true, true, true]);
+  });
+});
+
+describe('a deletion whose form path does not resolve', () => {
+  it('is reported once for the run, in the export and the preview', async () => {
+    const source = await buildFormXObjectPdf({ pages: 2 });
+    const lost = { ...(await runDeletion(source, 0, ['Xf1'], 'Secret 0')), formPath: ['999 0 R'] };
+    const reported = [];
+    const stop = onReportedError((error) => reported.push(error));
+    await deleteObjectsFromPdf(source, [lost, { ...lost, start: lost.start + 1 }]);
+    await buildDeletePreviewPage(await PDFDocument.load(source), 0, [lost]);
+    stop();
+    expect(reported.map((error) => error.name)).toEqual(['RedactDeletionNotApplied', 'RedactDeletionNotApplied']);
+    expect(reported[0].facts).toMatchObject({ kind: 'form_path', deletions: 2, missed_spans: 2, pages: '2_10' });
   });
 });
 

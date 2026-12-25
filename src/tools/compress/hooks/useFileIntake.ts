@@ -9,6 +9,8 @@ import { useHandoffIntake } from '#lib/handoff/useHandoffIntake.ts';
 import type { LatestRun } from '#lib/hooks/useLatestRun.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
+import { readPickedFile } from '#lib/files/readPickedFile.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
@@ -44,6 +46,30 @@ interface FileIntakeInput {
   /** Test-only, with the same meaning as in useCompressTool (PDK-134). */
   isOnline?: () => boolean;
   chunkFailureTarget?: EventTarget;
+}
+
+// A page count is only a fact for the report; a damaged page list makes the getter throw.
+const pagesOf = (doc: { getPageCount: () => number }) => {
+  try {
+    return doc.getPageCount();
+  } catch {
+    // expected: a page count that cannot be read is written into the report as unknown
+    return undefined;
+  }
+};
+
+/** The PDF's make-up, or undefined when reading it failed; that failure is reported here. */
+async function analyzeDoc(doc: Awaited<ReturnType<typeof openPdfDoc>>['doc'], totalBytes: number, fileBytes: number) {
+  let stage = 'load_code';
+  try {
+    // Dynamic: analyzePdf.js pulls in pdf-lib, which must not ride in the first download (DEBT-20).
+    const { analyzePdf } = await import('../lib/analyzePdf.js');
+    stage = 'walk';
+    return analyzePdf(doc, { totalBytes });
+  } catch (err) {
+    reportError('pdf_tool_run', documentFailed('CompressAnalyze', err, { bytes: fileBytes, pages: known(pagesOf(doc)), stage }), 'analyze_pdf');
+    return undefined;
+  }
 }
 
 /** Everything that happens when a file is picked, dropped or handed off: accept, check, analyse, open the gate. */
@@ -93,8 +119,9 @@ export function useFileIntake(input: FileIntakeInput) {
       setAnnouncement(formatMessage(deriveFileKind(next) === 'image' ? t.imageLoaded : t.loaded, { name: next.name }));
       recordAction('add_files');
       if (deriveFileKind(next) === 'pdf') {
-        void checkEncryption(next); // reason: checkEncryption catches and reports its own failure
-        void analyze(next); // reason: analyze catches and reports its own failure
+        const read = readPickedFile(next, 'Compress'); // one read at the pick; it reports its own failure
+        void checkEncryption(next, read); // reason: checkEncryption catches and reports its own failure
+        void analyze(next, read); // reason: analyze catches its own failure
       } else {
         compare.loadOriginal(next);
         openGate();
@@ -103,41 +130,35 @@ export function useFileIntake(input: FileIntakeInput) {
   };
 
   // Reads the PDF's make-up for the strip's note on its images. A newer file wins: a stale result is dropped.
-  const analyze = async (pdf: File) => {
+  const analyze = async (pdf: File, read: Promise<ArrayBuffer>) => {
     const token = machine.read().analysisToken;
-    await analyzeInner(pdf, token);
+    await analyzeInner(pdf, read, token);
   };
 
-  const analyzeInner = async (pdf: File, token: number) => {
+  const analyzeInner = async (pdf: File, read: Promise<ArrayBuffer>, token: number) => {
     let doc;
     let totalBytes = 0;
     try {
       // A restricted PDF opens with an empty password so text detection sees plaintext, not ciphertext.
       // repair: a page list the latest revision lost is rebuilt (DEBT-55). This read runs on every pick, so it is the one that reports it.
-      const opened = await openPdfDoc(pdf, { encryption: 'empty-password', updateMetadata: false, repair: true });
+      const opened = await openPdfDoc(await read, { encryption: 'empty-password', updateMetadata: false, repair: true });
       doc = opened.doc;
       totalBytes = opened.bytes.byteLength;
     } catch {
-      // expected: a PDF pdf-lib can't parse just gets no analysis note
+      // expected: a PDF pdf-lib can't parse just gets no analysis note (a failed read reports itself)
       return;
     }
-    try {
-      // Dynamic: analyzePdf.js pulls in pdf-lib, which must not ride in the first download (DEBT-20).
-      const { analyzePdf } = await import('../lib/analyzePdf.js');
-      const result = analyzePdf(doc, { totalBytes });
-      if (isCurrentAnalysis(machine.read(), token)) setAnalysis(result);
-    } catch (err) {
-      reportError('pdf_tool_run', err, 'analyze_pdf');
-    }
+    const result = await analyzeDoc(doc, totalBytes, pdf.size);
+    if (result && isCurrentAnalysis(machine.read(), token)) setAnalysis(result);
   };
 
   // A password-protected PDF is a precondition, not a failure: it is parked for Unlock instead of failing
   // later with generic copy (a small one would even come back untouched as "compressed"). Only
   // 'needs-password' is gated; an owner-password-only file compresses correctly. A newer pick wins.
-  const checkEncryption = async (pdf: File) => {
+  const checkEncryption = async (pdf: File, read: Promise<ArrayBuffer>) => {
     const run = encryptionCheck.begin();
     try {
-      const bytes = await pdf.arrayBuffer();
+      const bytes = await read;
       const protection = await probeEncryption(bytes);
       if (!run.isCurrent()) return;
       run.settle();
@@ -167,7 +188,7 @@ export function useFileIntake(input: FileIntakeInput) {
         resetSingle(null);
         return;
       }
-      reportError('pdf_tool_run', err, 'check_encryption');
+      reportError('pdf_tool_run', documentFailed('CompressCheck', err, { bytes: pdf.size, pages: 'unknown' }), 'check_encryption');
       compare.loadOriginal(pdf);
       openGate();
     }

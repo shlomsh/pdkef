@@ -172,4 +172,4 @@ export default withIslandBoundary(function PdfScanTool({ quietPolicy, navigate }
       <p class="sr-only" role="status" aria-live="polite">{board.announcement}</p>
     </BasePdfTool>
   );
-});
+}, 'PdfScanTool');

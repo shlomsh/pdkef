@@ -26,4 +26,4 @@ export default withIslandBoundary(function PdfMergeTool(props: PdfMergeToolProps
       {rating.belowWorkspace && ratingPrompt}
     </BasePdfTool>
   );
-});
+}, 'PdfMergeTool');

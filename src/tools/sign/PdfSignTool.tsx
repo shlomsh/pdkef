@@ -59,7 +59,7 @@ export default withIslandBoundary(function PdfSignTool({ shellMessages, messages
       <PdfSignToolInner shellMessages={shellMessages} messages={messages} />
     </SignToolProvider>
   );
-});
+}, 'PdfSignTool');
 
 /** The shared file session's announcements, in Sign's words; the reader line is the shell's (PDK-177). */
 function sessionMessages(t: SignMessages, shell?: Partial<ShellMessages>): EditorSessionMessages {
@@ -285,7 +285,7 @@ function PdfSignToolInner({ shellMessages, messages }: { shellMessages?: Partial
         />
       )}
 
-      {!needsUnlock && hasFiles && status !== 'loading' && (
+      {!needsUnlock && (hasFiles || status === 'error') && status !== 'loading' && (
           <SavedSignaturesContext.Provider
             value={{ savedSignatures, activeSignature, setActiveSignature, onDeleteSavedSignature: deleteSavedSignature }}
           >

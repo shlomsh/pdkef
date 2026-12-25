@@ -4,6 +4,7 @@ import { isFromNewerVersion } from '#lib/drafts/draftPolicy.js';
 import { useDraftRestore, useDraftSave } from '#lib/drafts/useDraftLifecycle.ts';
 import { markArrival } from '#lib/handoff/fileArrival.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { englishShellMessages as sm } from '#shell/shellMessages.ts';
 import { parseScanDraft, storedPdf, SCAN_DRAFT_SCHEMA_VERSION, SCAN_DRAFT_TOOL as TOOL, type ScanDraftRestore, type ScanDraftSettings } from '../lib/scanDraft.ts';
 import { recentPreview } from '../lib/recentPreview.ts';
@@ -51,7 +52,7 @@ function useRecentPreview(session: ScanDraftSession, pages: ScanPage[], results:
       session.attachPreview();
     }, (err) => {
       // A missing thumbnail costs the tile its picture, never the scan.
-      reportError('drafts', err, 'scan_recent_preview');
+      reportError('drafts', documentFailed('ScanRecentPreview', err, { bytes: thumb.size, pages: pages.length, page: 1 }), 'scan_recent_preview');
     });
     return () => { cancelled = true; };
   }, [thumb]);

@@ -11,7 +11,7 @@ import { adoptResult, isAdoptable, useScanResults } from './useScanResults.ts';
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 let container: HTMLElement | null = null;
-beforeEach(() => vi.mocked(reportError).mockClear());
+beforeEach(() => { vi.mocked(reportError).mockClear(); }); // braces: a returned mock would run as teardown
 afterEach(() => {
   if (container) { act(() => render(null, container!)); container.remove(); container = null; }
 });

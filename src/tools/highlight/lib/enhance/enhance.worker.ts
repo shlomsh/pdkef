@@ -9,7 +9,8 @@ self.onmessage = (e: MessageEvent<AssessRequest>) => {
     reply = { id, ok: true, value: assess(gray) };
   } catch (error) {
     // expected: the main thread learns the sheet could not be read, and the check ends there
-    reply = { id, ok: false, error: String(error) };
+    const { name, message, stack } = error instanceof Error ? error : new Error(String(error));
+    reply = { id, ok: false, error: { name, message, stack } };
   }
   self.postMessage(reply);
 };

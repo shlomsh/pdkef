@@ -53,7 +53,7 @@ describe('useScanView turned preview', () => {
     const page = { ...newPage(new File(['x'], 'a.jpg'), 'document'), turns: 1, guessed: true, preview: 'blob:p' };
     const turned = await mount(page);
     await harness.flush();
-    expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'scan_turn_preview', type: 'DOMException' }]);
+    expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'scan_turn_preview', type: 'custom', name: expect.stringMatching(/^ScanTurnPreview/) }]);
     expect(turned()[`${page.id}|1`]).toBe('blob:p');
   });
 });

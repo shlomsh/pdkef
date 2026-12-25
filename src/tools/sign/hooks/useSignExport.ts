@@ -1,4 +1,4 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import type { EditorElement } from '#editor/model/editorModel.ts';
 import type { PageTurns } from '#editor/geometry/pageTurn.ts';
 import type { SignMessages } from '#editor/registry/messages.ts';
@@ -7,7 +7,8 @@ import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
 import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
-import { exportFailed } from '#lib/pdf/fileFailed.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
+import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import type { LatestRun } from '#lib/hooks/useLatestRun.ts';
 import type { usePdfShare } from '#lib/output/usePdfShare.js';
 import { exportAtRevision, exportToHandOff, type SignedExport } from '../lib/exportHandoff.ts';
@@ -39,6 +40,18 @@ interface SignExportOptions {
 }
 
 /**
+ * PDK-168: an export still running after a minute is reported. A background one stays quiet: nobody waits on it.
+ * `whereRef` is where the run under way says how far it got; `bytesNow` is the size any export report carries.
+ */
+function useExportStallWatch(fileBytesRef: SignExportOptions['fileBytesRef'], file: File | null, numPages: number, marks: number) {
+  const whereRef = useRef<Facts>({});
+  const bytesNow = () => known(fileBytesRef.current?.byteLength ?? file?.size);
+  const stall = useStallWatch('sign_export', 'stall_export', () => new SignExportStalled({ limitMs: 60_000, bytes: bytesNow(), pages: known(numPages) }),
+    () => ({ bytes: bytesNow(), pages: known(numPages), marks, ...whereRef.current }));
+  return { stall, whereRef, bytesNow };
+}
+
+/**
  * The export actions: sign for sharing, download, share, and carrying the signed
  * file on to another tool. The signing run itself is lib/runSignExport.ts.
  */
@@ -63,9 +76,7 @@ export function useSignExport({
     reportToolLifecycleEvent('tool_result_ready', 'sign', { untimed: true });
   };
 
-  // PDK-168: an export still running after a minute is reported. A background one stays quiet: nobody waits on it.
-  const stall = useStallWatch('sign_export', 'stall_export', () => new SignExportStalled({ limitMs: 60_000 }),
-    () => ({ bytes: fileBytesRef.current?.byteLength ?? file?.size ?? 0, pages: numPages, marks: elements.length }));
+  const { stall, whereRef, bytesNow } = useExportStallWatch(fileBytesRef, file, numPages, elements.length);
 
   const runExport = async (
     onSigned: (signedBlob: Blob, filename: string) => void,
@@ -75,7 +86,7 @@ export function useSignExport({
     const release = options.speculative ? () => {} : stall.arm();
     try {
       await runSignExport(
-        { file, outputName, fileBytes: fileBytesRef.current, exportBytes, elements, pages: numPages, pageTurns, exportRun, activeExportSpeculativeRef, lifecycleDispatch, messages: t },
+        { file, outputName, fileBytes: fileBytesRef.current, exportBytes, elements, pages: numPages, pageTurns, exportRun, activeExportSpeculativeRef, lifecycleDispatch, messages: t, ...(options.speculative ? {} : { whereRef }) },
         onSigned,
         options,
       );
@@ -138,6 +149,7 @@ export function useSignExport({
     } else if (result.status === 'canceled') {
       setAnnouncement(t.sharingCanceledStillReady);
     } else if (result.status === 'error') {
+      reportError('sign_export', documentFailed('SignShare', result.error, { bytes: bytesNow(), pages: known(numPages) }), 'share');
       console.error(result.error);
       setAnnouncement(t.shareOpenFailed);
     }
@@ -151,7 +163,7 @@ export function useSignExport({
       try {
         fileBytes = await current.blob.arrayBuffer();
       } catch (err) {
-        reportError('sign_export', exportFailed(err, { bytes: current.blob.size }), 'read_handoff_bytes');
+        reportError('sign_export', documentFailed('SignReadSignedFile', err, { bytes: current.blob.size, pages: known(numPages) }), 'read_handoff_bytes');
         throw err; // the catch below shows the failed state
       }
       await sendHandoff(

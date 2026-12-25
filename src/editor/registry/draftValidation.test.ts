@@ -7,6 +7,7 @@ import {
   validateDocumentStyle,
   validateDraftElements,
   validateDraftRecord,
+  draftRecordProblem,
   type DraftElement,
 } from './draftValidation.ts';
 import { applyHistoryEntries, revertHistoryEntries } from '../model/actionHistory.ts';
@@ -158,6 +159,13 @@ describe('migrateDraftRecord', () => {
 });
 
 describe('validateDraftRecord', () => {
+  it('says what a restore left behind, with closed type names only', () => {
+    const record = { fileName: 'a.pdf', fileBytes: new ArrayBuffer(4), elements: [{ id: 'x', type: 'typed by someone', pageIndex: 0 }], extra: { actionHistory: [{ nope: true }] } };
+    expect(validateDraftRecord(record)?.dropped).toEqual({ marks: 1, types: ['unknown'], checks: ['bad_shape'], undoSteps: 1 });
+    expect(validateDraftRecord({ ...record, elements: [], extra: {} })?.dropped).toBeUndefined();
+    expect(draftRecordProblem({ fileName: 'a.pdf' })).toBe('no_file_bytes');
+  });
+
   it('RED-03: keeps a restored history command that added boxes across several pages', () => {
     const copies = [1, 2, 3].map((pageIndex) => ({ ...goodBlackout, id: `blackout-p${pageIndex}`, pageIndex }));
     const repeat = {

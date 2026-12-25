@@ -20,6 +20,7 @@ import { withPage } from '../withPage.ts';
 import { unusedPartsText } from './unusedParts.ts';
 import { openPdfDoc } from '#lib/pdf/openPdfDoc.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
 import type { PdfDocument, PdfjsModule } from '#lib/pdf/pdfTypes.ts';
 
 interface ReadSavedFileOptions {
@@ -137,7 +138,7 @@ async function unusedPlaces(doc: PdfDocument, bytes: Uint8Array | undefined): Pr
     const text = unusedPartsText(lib);
     return isNonBlank(text) ? [{ kind: 'unused', text, removable: true }] : [];
   } catch (err) {
-    reportError('redact', err, 'read_unused_parts');
+    reportError('redact', documentFailed('RedactCheckSkippedUnusedParts', err, { bytes: known(bytes?.byteLength), pages: doc.numPages, stage: 'unused_parts' }), 'read_unused_parts');
     return [];
   }
 }

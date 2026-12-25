@@ -6,7 +6,7 @@ import { reportError } from '#lib/telemetry/errorReport.ts';
 import { pdfLibCannotParse } from '../../../test/support/pdfLibCannotParse.ts';
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
-beforeEach(() => vi.mocked(reportError).mockClear());
+beforeEach(() => { vi.mocked(reportError).mockClear(); }); // a returned mock would run as cleanup, with no error
 
 async function build(): Promise<Uint8Array> {
   const doc = await PDFDocument.create();

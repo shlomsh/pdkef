@@ -38,8 +38,8 @@ describe('openAssessor', () => {
     vi.stubGlobal('Worker', FakeWorker);
     const asked = openAssessor().assess({ ...SHEET, data: new Uint8ClampedArray(SHEET.data) });
     const worker = FakeWorker.last;
-    worker.onmessage?.({ data: { id: worker.sent[0].id, ok: false, error: 'boom' } });
-    await expect(asked).rejects.toThrow('boom');
+    worker.onmessage?.({ data: { id: worker.sent[0].id, ok: false, error: { name: 'RangeError', message: 'boom', stack: 'RangeError: boom\n    at https://app.invalid/_astro/enhance.js:1:2' } } });
+    await expect(asked).rejects.toMatchObject({ name: 'RangeError', message: 'boom', stack: expect.stringContaining('enhance.js:1:2') });
   });
 
   it('retires a worker that never answers after a minute, reports it once, and reads on the main thread', async () => {

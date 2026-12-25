@@ -46,6 +46,14 @@ export interface PdfToImageToolProps {
   quietPolicy?: QuietPolicy;
 }
 
+function buildFromInputs(
+  { file, plan, ...options }: { file: Blob | null; plan: PlanEntry[] } & Parameters<typeof buildImages>[2],
+  signal: AbortSignal,
+  onProgress: (fraction: number) => void,
+) {
+  return buildImages(file as File, plan, options, onProgress, signal);
+}
+
 export default withIslandBoundary(function PdfToImageTool({ messages: messagesProp, shellMessages, quietPolicy }: PdfToImageToolProps = {}) {
   const t: ToImageMessages = { ...englishToImageMessages, ...messagesProp };
   const sm: ShellMessages = { ...englishShellMessages, ...shellMessages };
@@ -81,7 +89,7 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
   });
   const { plan } = present;
   useHoldUpdate(file !== null, 'open');
-  const PageGrid = useLazyPageGrid(file !== null);
+  const PageGrid = useLazyPageGrid(file !== null, 'pdf-to-image');
 
   const included = includedPageNumbers(plan);
   const includedCount = included.length;
@@ -107,10 +115,7 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
     key,
     quietPolicy,
     autoBuild: autoBuilds(includedCount),
-    build: (signal, onProgress) => {
-      const { file: source, plan: current, ...options } = inputsRef.current;
-      return buildImages(source as File, current, options, onProgress, signal);
-    },
+    build: (signal, onProgress) => buildFromInputs(inputsRef.current, signal, onProgress),
     ...buildFailureReport('pdf_tool_run', 'convert', () => ({ bytes: inputsRef.current.file?.size ?? 0, pages: inputsRef.current.plan.length })),
   });
 
@@ -254,6 +259,7 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
         >
           {PageGrid && plan.length > 0 && (
             <PageGrid
+              tool="pdf-to-image"
               sources={sources}
               plan={plan}
               onPlanChange={onPlanChange}
@@ -276,4 +282,4 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
       </p>
     </BasePdfTool>
   );
-});
+}, 'PdfToImageTool');

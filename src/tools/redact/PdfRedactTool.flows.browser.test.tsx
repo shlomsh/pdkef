@@ -406,7 +406,7 @@ describe('PdfRedactTool flows', () => {
     await act(async () => { downloadButton().click(); });
     await settleUntil('the failure', () => s.container.textContent.includes('The download stopped.'));
     expect(s.container.textContent).not.toContain('Saved redacted');
-    // PDK-162: the report is our own error, which carries the file's size and pages (fileFailed.test.ts).
+    // PDK-162: the report is our own error, which carries the file's size and pages (failed.test.ts).
     await s.harness.flush();
     expect(s.harness.reports()).toMatchObject([{ area: 'redact', step: 'export', type: 'custom' }]);
     expect(downloadButton().disabled).toBe(false);

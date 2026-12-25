@@ -155,4 +155,4 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
       </p>
     </BasePdfTool>
   );
-});
+}, 'PdfCompressTool');

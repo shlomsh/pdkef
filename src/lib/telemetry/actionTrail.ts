@@ -5,6 +5,7 @@
  * by itself; only `reportError` reads it, when something already broke.
  */
 import { ACTIONS, MAX_ACTIONS, type ActionName } from './errorReportSchema.ts';
+import { noteEvent } from './timeline.ts';
 
 const trail: ActionName[] = [];
 const listeners = new Set<(name: ActionName) => void>();
@@ -23,6 +24,7 @@ export function recordAction(name: ActionName): void {
       // expected: a listener must never break the tool that recorded the action
     }
   }
+  noteEvent(name);
   if (trail[trail.length - 1] === name) return;
   trail.push(name);
   if (trail.length > MAX_ACTIONS) trail.shift();

@@ -6,7 +6,6 @@
 
 import type { ErrorReport } from './errorReportSchema.ts';
 import type { Diagnosis } from './diagnosedError.ts';
-import type { DeviceLimits } from './deviceLimits.ts';
 
 declare global {
   // Set by the chunk-id snippet every built JS file carries: an `Error().stack` string -> chunk id.
@@ -41,6 +40,17 @@ function toFrame(frame: string, origin: string, chunkIds: Map<string, string>) {
   };
 }
 
+/** One error under the reported one: its name, scrubbed message and frames, top first. */
+export type ExceptionCause = { name: string; message: string; stack: readonly string[] };
+type Context = {
+  diagnosis?: Diagnosis;
+  /** What the page, the device and the files were like (pageFacts.ts), and the chain of events. */
+  facts?: Record<string, unknown>;
+  causes?: readonly ExceptionCause[];
+  /** The reported error's own frames; the report's stack stands in when there are none. */
+  own?: readonly string[];
+};
+
 /** The tool a page path names, without its language: `/he/merge/` -> `merge`, `/` -> `home`. Pure. */
 const toolSlug = (path: string): string => path.split('/').filter(Boolean).pop() ?? 'home';
 
@@ -55,11 +65,12 @@ export function toExceptionEvent(
   report: ErrorReport,
   origin: string,
   chunkIds: Map<string, string>,
-  diagnosis?: Diagnosis,
-  limits?: DeviceLimits,
+  { diagnosis, facts, causes = [], own = [] }: Context = {},
 ): { name: '$exception'; properties: Record<string, unknown> } {
   // Error tracking reads oldest call first, the throwing frame last.
-  const frames = [...report.stack].reverse().map((frame) => toFrame(frame, origin, chunkIds));
+  const trace = (stack: readonly string[]) => ({ type: 'raw', frames: [...stack].reverse().map((frame) => toFrame(frame, origin, chunkIds)) });
+  // With frames of its own under it, a wrapped error shows where it was caught and its cause where it was thrown.
+  const told = causes.some((cause) => cause.stack.length) && own.length ? own : report.stack;
   const { area, step, tool, installed, sw, age, actions, build, translated, open, diary, message, chain, before } = report;
   return {
     name: '$exception',
@@ -69,8 +80,14 @@ export function toExceptionEvent(
           type: report.name,
           value: message ?? report.name,
           mechanism: { handled: area !== 'uncaught', synthetic: false, type: 'generic' },
-          stacktrace: { type: 'raw', frames },
+          stacktrace: trace(told),
         },
+        ...causes.map((cause) => ({
+          type: cause.name,
+          value: cause.message || cause.name,
+          mechanism: { handled: area !== 'uncaught', synthetic: false, type: 'chained' },
+          ...(cause.stack.length ? { stacktrace: trace(cause.stack) } : {}),
+        })),
       ],
       $exception_level: 'error',
       ...(build ? { $exception_release: build } : {}),
@@ -81,7 +98,7 @@ export function toExceptionEvent(
       ...(diary ? { diary } : {}),
       ...(chain ? { chain } : {}),
       ...(before ? { before } : {}),
-      ...limits,
+      ...facts,
       ...(diagnosis ? grouping(report, diagnosis) : {}),
     },
   };

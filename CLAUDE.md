@@ -7,7 +7,7 @@ short: it holds what every agent needs in every session. Everything else is load
   matching file. Each starts with a one-paragraph summary; the table at the end of this file says which
   rule covers what. If you are working from a prompt alone, open the relevant rule before editing.
 - **[docs/troubleshooting.md](./docs/troubleshooting.md)** - read *before* debugging a silent island, a Playwright suite all red at once, or hydration dying on `'__H'`.
-- **[docs/error-context.md](./docs/error-context.md)** - six questions to answer about **every** production error; read it *before* looking at one.
+- **[docs/error-context.md](./docs/error-context.md)** - six questions to answer about **every** production error; read it *before* looking at one. [docs/error-triage.md](./docs/error-triage.md) is how to trace it.
 - **Linear** (workspace PDkef, team `PDK`, through the Linear MCP connector) - every task. No task state in the repo.
 - **[README.md](./README.md)** - for humans and the GitHub landing page, not agent guidance.
 - **`docs/`** - design records for individual pieces of work, linked from the rule that needs them.

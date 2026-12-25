@@ -2,6 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { isAbortError } from './abort.js';
 import { downloadableBlob } from './downloadableBlob.ts';
 import { downloadOnThisTap } from './onePerTap.ts';
+import { reportError } from '../telemetry/errorReport.ts';
+import { CodeError } from '../telemetry/diagnosedError.ts';
+
+// A class of our own: the browser's NotAllowedError is a name reporting leaves out, and here it lost the share.
+class ShareRefused extends CodeError {
+  constructor(cause, files) {
+    super('ShareRefused', 'the browser refused or failed to share the file', {
+      asset: 'share',
+      failed_with: cause?.name ?? 'unknown',
+      files: files.length,
+      bytes: files.reduce((sum, file) => sum + file.size, 0),
+    }, { cause });
+  }
+}
 
 function canShareFiles(files) {
   if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return false;
@@ -83,8 +97,10 @@ export function usePdfShare() {
       await navigator.share({ files: preparedFiles });
       return { status: 'shared' };
     } catch (error) {
-      // expected: the error is returned to the caller in the result, not discarded
-      return { status: isAbortError(error) ? 'canceled' : 'error', error };
+      // expected: the person closed the share sheet
+      if (isAbortError(error)) return { status: 'canceled', error };
+      reportError('pdf_tool_run', new ShareRefused(error, preparedFiles), 'share_files');
+      return { status: 'error', error };
     } finally {
       sharingRef.current = false;
     }

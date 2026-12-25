@@ -2,7 +2,7 @@ import { isDraftExpired } from './draftPolicy.js';
 import { RECENT_FILES_META_KEY } from './recentFilesKey.js';
 import { isObject } from './draftRecords.ts';
 import type { DraftEntry } from './draftRecords.ts';
-import { reqToPromise, withStore } from './draftIdb.ts';
+import { reportStoreError, reqToPromise, withStore } from './draftIdb.ts';
 
 // Which entry a tool currently considers "the one it's on", by id. Replaces
 // the old has-draft/draft-meta pair: those said "a draft exists for this
@@ -60,11 +60,16 @@ export const recentFileKey = (id: string) => `${RECENT_FILE_PREFIX}${id}`;
 export const workRecordKey = (id: string) => `${WORK_PREFIX}${id}`;
 
 export function writeRecentFiles(entries: DraftEntry[]) {
+  let json = '';
   try {
-    localStorage.setItem(RECENT_FILES_META_KEY, JSON.stringify(entries));
-  } catch {
-    // expected: Recent documents are a convenience. A quota failure must not prevent a
-    // PDF from opening or interfere with a tool's own work on it.
+    json = JSON.stringify(entries);
+    localStorage.setItem(RECENT_FILES_META_KEY, json);
+  } catch (error) {
+    // expected: blocked storage is quiet, and no failure here may stop a PDF from opening. A full one loses
+    // the recent tiles, so it is reported.
+    if ((error as Error).name === 'QuotaExceededError') {
+      reportStoreError('drafts', error, 'write_recent_index', 'RecentIndexWrite', { op: 'write', bytes: json.length });
+    }
   }
 }
 
@@ -170,8 +175,9 @@ export async function pruneOrphans(keptEntries: DraftEntry[]) {
       }
     }));
   } catch (e) {
-    // expected: a legacy key we cannot remove is harmless and ignored, already reported with console.error
+    // expected: the next save prunes again; reported so a store that only grows is seen
     console.error('draftStore.pruneOrphans failed:', e);
+    reportStoreError('drafts', e, 'prune_orphans', 'DraftPrune', { op: 'remove', bytes: 'unknown' });
   }
 }
 

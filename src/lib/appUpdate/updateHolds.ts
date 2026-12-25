@@ -30,6 +30,9 @@
  * registry per page.
  */
 
+import { reportError } from '../telemetry/errorReport.ts';
+import { WorkError } from '../telemetry/diagnosedError.ts';
+
 type Listener = (held: boolean) => void;
 type Flush = () => unknown;
 
@@ -140,6 +143,13 @@ export function registerBeforeUpdateReload(flush: Flush): () => void {
   return () => flushes.delete(flush);
 }
 
+/** Saving was still running when the tab had to reload, so the latest edit may be lost. */
+class DraftFlushTimedOut extends WorkError {
+  constructor(limitMs: number, flushes: number) {
+    super('DraftFlushTimedOut', 'saving was not done before the reload', { op: 'write', bytes: 'unknown', flushes, limit_ms: limitMs });
+  }
+}
+
 /**
  * Runs every registered flush and resolves once all have settled, or after
  * `timeoutMs`, whichever is first: a write that never settles must not leave
@@ -148,7 +158,9 @@ export function registerBeforeUpdateReload(flush: Flush): () => void {
 export async function flushBeforeUpdateReload(timeoutMs = 3000): Promise<void> {
   const settled = Promise.allSettled([...flushes].map(async (flush) => flush()));
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<void>((resolve) => { timer = setTimeout(resolve, timeoutMs); });
-  await Promise.race([settled, timeout]);
+  const timeout = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(true), timeoutMs); });
+  const count = flushes.size;
+  const late = await Promise.race([settled.then(() => false), timeout]);
   clearTimeout(timer);
+  if (late) reportError('drafts', new DraftFlushTimedOut(timeoutMs, count), 'flush_before_reload');
 }

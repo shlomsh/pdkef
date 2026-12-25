@@ -1,15 +1,13 @@
 import fs from 'fs';
 import path from 'path';
 import { describe, expect, it, vi } from 'vitest';
-import { reportError } from '#lib/telemetry/errorReport.ts';
 import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 import { PDFDocument, PDFName, PDFString, PDFHexString, PDFInvalidObject } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { probeEncryption } from '#lib/pdf/pdfEncryption.ts';
-import { unlockPdf, protectPdf, WrongPasswordError, SecurityError, UnreadablePdfError } from './security.js';
+import { unlockPdf, protectPdf, WrongPasswordError, ProtectFailed, UnreadablePdfError } from './security.js';
 import { laterRevisionLostPages, noRoot, withLaterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
 
-vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 describe('security.js', () => {
   function getFixtureFile(name = 'num-1.pdf') {
@@ -106,20 +104,39 @@ describe('security.js', () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no real file makes pdf-lib's encrypt throw once the document loaded
     const encrypt = vi.spyOn(PDFDocument.prototype, 'encrypt').mockImplementation(() => { throw new RangeError('boom'); });
     try {
-      await expect(protectPdf(getFixtureFile(), 'pw')).rejects.toThrow(SecurityError);
+      const error = await protectPdf(getFixtureFile(), 'pw').catch((err) => err);
+      expect(error).toBeInstanceOf(ProtectFailed);
+      expect(error.cause).toMatchObject({ name: 'ProtectSaveCodeBroke' });
+      expect(diagnosisOf(error.cause)?.facts).toMatchObject({ bytes: 'under_1mb', pages: '1', stage: 'encrypt', failed_with: 'RangeError' });
     } finally {
       encrypt.mockRestore();
     }
-    const reported = vi.mocked(reportError).mock.calls.filter(([, , step]) => step === 'protect').at(-1)?.[1];
-    expect(reported).toMatchObject({ name: 'PdfExportFailed' });
-    expect(diagnosisOf(reported)?.facts).toMatchObject({ bytes: 'under_1mb', pages: '1', failed_with: 'RangeError' });
+
+  });
+
+  it('names a PDF/A file, which forbids encryption', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage();
+    doc.convertToPDFA();
+    const file = new File([await doc.save()], 'archive.pdf', { type: 'application/pdf' });
+    const error = await protectPdf(file, 'pw').catch((err) => err);
+    expect(error.cause).toMatchObject({ name: 'ProtectPdfARefused' });
+  });
+
+  it('names an encryption it cannot open, with the handler and versions', async () => {
+    const bytes = new Uint8Array(await (await createEncryptedPdfBlob('secret', { useObjectStreams: false })).arrayBuffer());
+    const text = Buffer.from(bytes).toString('latin1');
+    const file = new File([Buffer.from(text.replace('/Filter /Standard', '/Filter /Adobe.Ps'), 'latin1')], 'other.pdf', { type: 'application/pdf' });
+    const error = await unlockPdf(file, 'secret').catch((err) => err);
+    expect(error.cause).toMatchObject({ name: 'UnlockEncryptionNotSupported' });
+    expect(diagnosisOf(error.cause)?.facts).toMatchObject({ filter: 'Adobe.Ps' });
   });
 
   it('fails to protect an already encrypted PDF', async () => {
     const blob = await createEncryptedPdfBlob('secret');
     const file = new File([blob], 'test.pdf', { type: 'application/pdf' });
     
-    await expect(protectPdf(file, 'newpass')).rejects.toThrow(SecurityError);
+    await expect(protectPdf(file, 'newpass')).rejects.toThrow(ProtectFailed);
   });
 
   it('unlocks an encrypted PDF with correct password', async () => {
@@ -259,7 +276,7 @@ describe('security.js', () => {
     it('says Protect failed, not that the file may be encrypted, when the page list cannot be rebuilt', async () => {
       const file = new File([noRoot()], 'lost.pdf', { type: 'application/pdf' });
       const error = await protectPdf(file, 'pw').catch((err) => err);
-      expect(error).toBeInstanceOf(SecurityError);
+      expect(error).toBeInstanceOf(ProtectFailed);
       expect(error.message).toBe('Failed to protect the PDF.');
       expect(error.cause).toBeInstanceOf(Error);
     });

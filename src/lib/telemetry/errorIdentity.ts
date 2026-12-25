@@ -25,7 +25,7 @@ const SAFE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
  * Gecko's `async*fn@...`, `@https://...` or a bare URL.
  */
 const FRAME_LINE =
-  /^\s*(?:at\s+(?:[^()]*\()?|(?:async\s+)?[^\s@()]*@)?https?:\/\/[^/\s]+\/(?:_astro|(site|shared))\/([A-Za-z0-9_.-]{1,120}\.m?js):(\d{1,7}):(\d{1,7})\)?\s*$/;
+  /^\s*(?:at\s+(?:async\s+)?(?:[^()]*\()?|(?:async\s+)?[^\s@()]*@)?https?:\/\/[^/\s]+\/(?:_astro|(site|shared))\/([A-Za-z0-9_.-]{1,120}\.m?js)(?:\?[^:\s]*)?:(\d{1,7}):(\d{1,7})\)?\s*$/;
 
 /** V8 is the engine that opens its stack with the message. */
 const V8_FRAME = /\n\s+at /;

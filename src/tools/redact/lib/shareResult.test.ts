@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { onReportedError } from '#lib/telemetry/errorReport.ts';
 import { englishRedactMessages as t } from '../messages.ts';
 import { announceShareResult } from './shareResult.ts';
 
@@ -12,6 +13,18 @@ describe('announceShareResult', () => {
     expect(say.mock.calls.map(([text]) => text)).toEqual([t.shared, t.shareCanceled, t.shareError]);
     expect(error.mock.calls).toEqual([[expect.objectContaining({ message: 'no' })]]);
     error.mockRestore();
+  });
+
+  it('reports a share that failed by name, and not a cancel or a refusal', () => {
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the function logs the failure by design, and the suite fails on a console error
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const reported: string[] = [];
+    const stop = onReportedError((error) => reported.push((error as Error).name));
+    announceShareResult({ status: 'canceled' }, vi.fn());
+    announceShareResult({ status: 'error', error: new TypeError('no') }, vi.fn());
+    stop();
+    expect(reported).toEqual(['RedactShareCodeBroke']);
+    vi.restoreAllMocks();
   });
 
   it('says nothing when there was nothing to share', () => {

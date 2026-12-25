@@ -1,6 +1,7 @@
 import { useCallback, type Dispatch, type MutableRef, type StateUpdater } from 'preact/hooks';
 import { throwIfAborted } from '#lib/output/abort.js';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { beaconMaintenanceTransport, reportMaintenanceEvent, scanCameraPhoto } from '#lib/telemetry/maintenanceTelemetry.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
@@ -48,12 +49,14 @@ type InspectHost = Pick<ScanPagesInput, 'work' | 'unmountedRef' | 'dispatch' | '
 function inspectPage(page: ScanPage, { work, unmountedRef, dispatch, setPages, setRejectedFiles, isOnline = () => navigator.onLine, chunkFailureTarget }: InspectHost, { fromCamera = false, restored = false } = {}) {
   // PDK-134: a stale-build chunk failure reloads the page; the photo is not marked failed meanwhile.
   let reloading = false;
-  work.enqueue(async () => (work.removed.has(page.id) ? null : (await loadPipeline()).inspectPhoto(page.file)))
+  work.enqueue(async () => (work.removed.has(page.id) ? null : (await loadPipeline()).inspectPhoto(page.file)), 'inspect')
     .then((seen) => seen, (err) => {
       if (handOffChunkFailure(err, { online: isOnline(), target: chunkFailureTarget })) { reloading = true; return null; }
       // MEM-44: the pipeline chunk could not be fetched offline: say so, rather than blame the photo, and report nothing.
       if (isOfflineEngineFailure(err, isOnline())) setRejectedFiles((current) => addSkipped(current, [{ name: page.file.name, reason: 'offline' }]));
-      else reportError('pdf_tool_run', err, 'scan_inspect_photo');
+      else reportError('pdf_tool_run', documentFailed('ScanInspectPhoto', err, {
+        bytes: page.file.size, pages: work.pages.length, page: work.pages.findIndex((p) => p.id === page.id) + 1, restored, from_camera: fromCamera,
+      }), 'scan_inspect_photo');
       return null;
     })
     .then((seen) => {
@@ -83,7 +86,7 @@ export function useScanPages(input: ScanPagesInput) {
       // A corner moved again, the look changed or the page went while this waited: skip the decode and warp.
       throwIfAborted({ aborted: !isCurrentKey(work.pages, key) });
       return (await loadPipeline()).processPage(...processArgs(page));
-    });
+    }, 'process');
     work.processing.set(key, run);
     run.then(() => {
       if (!isCurrentKey(work.pages, key)) work.processing.delete(key);

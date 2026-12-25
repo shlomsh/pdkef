@@ -38,7 +38,7 @@ let announce: Mock<OpenPageDocumentOptions['announce']>;
 
 function mount(extra: Partial<OpenPageDocumentOptions> = {}) {
   function Probe() {
-    current = useOpenPageDocument({ loader: repairedPdfLoader, unlockKinds: ['needs-password', 'owner-restricted'], messages, announce, onPick, onLoaded, ...extra });
+    current = useOpenPageDocument({ tool: 'split', loader: repairedPdfLoader, unlockKinds: ['needs-password', 'owner-restricted'], messages, announce, onPick, onLoaded, ...extra });
     return null;
   }
   act(() => render(<Probe />, host));
@@ -166,14 +166,52 @@ describe('useOpenPageDocument', () => {
       'pdf_tool_run',
       // pdf-lib's errors carry their real names since the launch fixes (2026-12-15); this one arrived as "Error".
       expect.objectContaining({
-        name: 'PdfOpenFailed',
-        facts: { failed_with: 'MissingPDFHeaderError', bytes: 'under_1mb' },
+        name: 'SplitOpenFailed',
+        facts: { failed_with: 'MissingPDFHeaderError', bytes: 'under_1mb', pages: 'unknown', stage: 'parse' },
         cause: expect.objectContaining({ name: 'MissingPDFHeaderError', message: 'Failed to parse PDF document (line:0 col:34 offset=17): No PDF header found' }),
       }),
       'load_document',
     );
     expect(current.loadStatus).toBe('error');
     expect(announce).toHaveBeenLastCalledWith('failed');
+  });
+
+  it('settles a file with no pages to the failed state and says so', async () => {
+    vi.spyOn(console, 'error');
+    mount({ loader: { area: 'pdf_tool_run', run: async () => ({ pageCount: 0 }) } });
+    await act(async () => { current.open(await pdfOfPages('a.pdf', 1)); });
+    await waitUntil(() => current.loadStatus === 'error');
+    expect(announce).toHaveBeenLastCalledWith('failed');
+    expect(onLoaded).not.toHaveBeenCalled();
+    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.objectContaining({ name: 'SplitOpenNoPages' }), 'load_document');
+  });
+
+  it('reports a picked file that can no longer be read, by name', async () => {
+    vi.spyOn(console, 'error');
+    const gone = new File(['x'], 'a.pdf', { type: 'application/pdf' });
+    gone.arrayBuffer = () => Promise.reject(new DOMException('gone', 'NotFoundError'));
+    mount();
+    await act(async () => { current.open(gone); });
+    await waitUntil(() => current.loadStatus === 'error');
+    expect(announce).toHaveBeenLastCalledWith('failed');
+    expect(probeEncryption).not.toHaveBeenCalled();
+  });
+
+  it('reports an open still loading after half a minute, with where it was', async () => {
+    vi.useFakeTimers();
+    try {
+      mount({ loader: { area: 'pdf_tool_run', run: () => new Promise(() => {}) } });
+      const f = await pdfOfPages('a.pdf', 1);
+      await act(async () => { current.open(f); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(31_000); });
+      expect(reportError).toHaveBeenCalledWith(
+        'pdf_tool_run',
+        expect.objectContaining({ name: 'PageDocumentOpenStalled', facts: expect.objectContaining({ stage: 'parse', tool: 'Split' }) }),
+        'stall_open_document',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('records a replacement when a file is already open', async () => {

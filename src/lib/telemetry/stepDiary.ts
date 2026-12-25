@@ -5,6 +5,7 @@
  * the page by itself; only `reportError` reads it.
  */
 import { MAX_STEPS, STEP_CODES, stepTimeDigit, type StepCode } from './errorReportSchema.ts';
+import { noteEvent } from './timeline.ts';
 
 const KNOWN: ReadonlySet<string> = new Set(STEP_CODES);
 const steps: { code: StepCode; digit: string }[] = [];
@@ -16,6 +17,7 @@ let watching = false;
 export function recordStep(code: StepCode, now: number = performance.now()): void {
   // Cannot throw: an unknown code is ignored and stepTimeDigit answers any number, NaN included.
   if (!KNOWN.has(code)) return;
+  noteEvent(code, now);
   const entry = { code, digit: stepTimeDigit(now) };
   if (steps.length && steps[steps.length - 1].code === code) steps[steps.length - 1] = entry;
   else {
@@ -40,6 +42,8 @@ export function watchPageSignals(): void {
     document.addEventListener('visibilitychange', () => {
       recordStep(document.visibilityState === 'hidden' ? 'tab_hidden' : 'tab_shown');
     });
+    // The browser froze the page on the way out and brought it back as it was.
+    window.addEventListener('pageshow', (event) => { if (event.persisted) recordStep('page_back'); });
     window.addEventListener('offline', () => recordStep('net_off'));
     window.addEventListener('online', () => recordStep('net_on'));
     // Last, so a browser without service workers keeps the other signals.

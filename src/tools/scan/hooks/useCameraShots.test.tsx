@@ -5,6 +5,9 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FrameObservation } from '../lib/capture/types.ts';
 import { useCamera } from './useCamera.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom's video has no frames
 vi.mock('../lib/camera/frameGrab.ts', () => ({ frameGrabber: () => () => null, snapshot: async () => null }));
@@ -144,5 +147,41 @@ describe('the camera closing while a photo is taken', () => {
     await settle();
     expect(onTaken).toHaveBeenCalledTimes(1);
     expect(running.stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a camera that does not start', () => {
+  const open = async (name: string) => {
+    // jsdom's DOMException is not an Error, a browser's is
+    const failure = Object.assign(new Error('no camera'), { name });
+    close();
+    vi.mocked(reportError).mockClear();
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no camera, a rejected open stands for one that will not start
+    camera.openCamera.mockReset().mockRejectedValue(failure);
+    container = document.createElement('div');
+    function Host() {
+      handle = useCamera({ onTaken, scanFiles: [] });
+      return null;
+    }
+    await act(async () => { render(<Host />, container!); });
+    await settle();
+  };
+
+  it('is reported by name with the browser\'s reason', async () => {
+    await open('NotReadableError');
+    expect(handle.status).toBe('unavailable');
+    expect(reportError).toHaveBeenCalledWith('pdf_tool_run', expect.objectContaining({ name: 'ScanStartCameraUnreadable', facts: expect.objectContaining({ failed_with: 'NotReadableError' }) }), 'scan_camera_start');
+  });
+
+  it('stays quiet when the device has no camera', async () => {
+    await open('NotFoundError');
+    expect(handle.status).toBe('unavailable');
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('stays quiet when the person refused it', async () => {
+    await open('NotAllowedError');
+    expect(handle.status).toBe('refused');
+    expect(reportError).not.toHaveBeenCalled();
   });
 });

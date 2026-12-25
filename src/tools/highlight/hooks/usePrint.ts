@@ -5,6 +5,8 @@ import type { EditorElement } from '#editor/model/editorModel.ts';
 import type { PageTurns } from '#editor/geometry/pageTurn.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { codeFailed } from '#lib/telemetry/failed.ts';
+import { newPrintProgress, type PrintProgress } from '../lib/print/printProgress.ts';
 
 import { reportToolLifecycleEvent } from '#lib/telemetry/productAnalytics.ts';
 import { hatchIfLoaded, loadHatch } from '../lib/outline/hatchLoader.ts';
@@ -13,8 +15,11 @@ import PrintSheets from '../components/PrintSheets.tsx';
 
 /** The print sheets were not ready within their time limit. */
 class HighlightPrintSheetsNotReady extends DocumentError {
-  constructor({ limitMs, elements, pages, pageTurns, hasPencil }: { limitMs: number; elements: number; pages: number; pageTurns: number; hasPencil: boolean }) {
-    super('HighlightPrintSheetsNotReady', 'The print sheets were not ready in time', { elements, pages, page_turns: pageTurns, has_pencil: hasPencil }, { limitMs });
+  constructor({ limitMs, elements, pages, pageTurns, hasPencil, progress }: { limitMs: number; elements: number; pages: number; pageTurns: number; hasPencil: boolean; progress: PrintProgress }) {
+    const { stage, drawn, total, loaded } = progress;
+    super('HighlightPrintSheetsNotReady', 'The print sheets were not ready in time', {
+      bytes: 'unknown', pages, stage, drawn_pages: drawn, total_pages: total, loaded_pages: loaded, elements, page_turns: pageTurns, has_pencil: hasPencil,
+    }, { limitMs });
   }
 }
 
@@ -36,6 +41,7 @@ export function usePrint({ pdfDocument, elements, pageTurns }: { pdfDocument: PD
 
   // Each job has its own id, which keys the sheets: a repeat print remounts them, so they render and report ready afresh.
   const jobs = useRef(0);
+  const progress = useRef(newPrintProgress()).current;
 
   // A job is open from its request until its sheets come away, so a request made meanwhile is ignored (and unreported).
   const open = useRef(false);
@@ -43,6 +49,7 @@ export function usePrint({ pdfDocument, elements, pageTurns }: { pdfDocument: PD
   const begin = useCallback((notes: PrintNotes) => {
     if (printed.current) {
       printed.current = false;
+      Object.assign(progress, newPrintProgress());
       setReady(false);
       setJob({ notes, id: ++jobs.current });
       reportToolLifecycleEvent('tool_operation_started', 'highlight-pdf');
@@ -50,6 +57,7 @@ export function usePrint({ pdfDocument, elements, pageTurns }: { pdfDocument: PD
     }
     if (open.current) return;
     open.current = true;
+    Object.assign(progress, newPrintProgress());
     reportToolLifecycleEvent('tool_operation_started', 'highlight-pdf');
     setJob({ notes, id: ++jobs.current });
   }, []);
@@ -62,7 +70,7 @@ export function usePrint({ pdfDocument, elements, pageTurns }: { pdfDocument: PD
     if (loadingHatch.current) return;
     if (!hasPencil.current || hatchIfLoaded()) { begin(notes); return; }
     loadingHatch.current = true;
-    loadHatch().catch((err) => reportError('pdf_render', err, 'draw_mark_hatch')).finally(() => { loadingHatch.current = false; begin(notes); });
+    loadHatch().catch((err) => reportError('pdf_render', codeFailed('HighlightLoadPencil', err, { asset: 'editor', stage: 'print' }), 'draw_mark_hatch')).finally(() => { loadingHatch.current = false; begin(notes); });
   }, [begin]);
 
   // What the timeout reports, read when it fires, so a new edit does not restart the timer.
@@ -73,7 +81,7 @@ export function usePrint({ pdfDocument, elements, pageTurns }: { pdfDocument: PD
   useEffect(() => {
     if (!job || ready) return;
     const timer = window.setTimeout(() => {
-      reportError('pdf_render', new HighlightPrintSheetsNotReady({ limitMs: PRINT_TIMEOUT_MS, elements: latest.current.elements.length, pages: latest.current.pages, pageTurns: latest.current.turns, hasPencil: hasPencil.current }), 'print_timeout');
+      reportError('pdf_render', new HighlightPrintSheetsNotReady({ limitMs: PRINT_TIMEOUT_MS, elements: latest.current.elements.length, pages: latest.current.pages, pageTurns: latest.current.turns, hasPencil: hasPencil.current, progress }), 'print_timeout');
       reportToolLifecycleEvent('tool_operation_failed', 'highlight-pdf');
       open.current = false;
       setJob(null);
@@ -94,6 +102,6 @@ export function usePrint({ pdfDocument, elements, pageTurns }: { pdfDocument: PD
   }, [job, ready]);
 
   const onReady = useCallback(() => setReady(true), []);
-  const sheets = job ? h(PrintSheets, { key: job.id, pdfDocument, elements, pageTurns, notes: job.notes, onReady }) : null;
+  const sheets = job ? h(PrintSheets, { key: job.id, pdfDocument, elements, pageTurns, notes: job.notes, onReady, progress }) : null;
   return { print, sheets };
 }

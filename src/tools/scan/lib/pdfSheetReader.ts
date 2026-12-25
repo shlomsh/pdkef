@@ -9,6 +9,7 @@ import { withDeadline } from '#lib/telemetry/watchdog.ts';
 import { codeLoadFacts } from '#lib/telemetry/codeLoadFacts.ts';
 import { pdfjsProgress } from '#lib/pdf/pdfjsProgress.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { readPickedFile } from '#lib/files/readPickedFile.ts';
 import { toGray } from '#lib/pageEnhance/dewarp/index.ts';
 import { readsRightToLeft, type SheetBorder, type SheetReader } from './pdfSheets.ts';
 
@@ -51,21 +52,23 @@ function withBorder(sheet: HTMLCanvasElement, { left, top, right, bottom }: Shee
 
 /** The browser could not encode a scanned sheet as a JPEG. */
 class ScanSheetEncodeFailed extends DocumentError {
-  constructor({ width, height, quality }: { width: number; height: number; quality: number }) {
-    super('ScanSheetEncodeFailed', 'the sheet could not be encoded', { width, height, quality });
+  constructor({ width, height, quality, bytes, pages, page }: { width: number; height: number; quality: number; bytes: number; pages: number; page: number }) {
+    super('ScanSheetEncodeFailed', 'the sheet could not be encoded', { bytes, pages, page, width, height, quality });
   }
 }
 
-const toJpeg = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) => {
-  canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new ScanSheetEncodeFailed({ width: canvas.width, height: canvas.height, quality: JPEG_QUALITY }))), 'image/jpeg', JPEG_QUALITY);
+const toJpeg = (canvas: HTMLCanvasElement, of: { bytes: number; pages: number; page: number }) => new Promise<Blob>((resolve, reject) => {
+  canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new ScanSheetEncodeFailed({ width: canvas.width, height: canvas.height, quality: JPEG_QUALITY, ...of }))), 'image/jpeg', JPEG_QUALITY);
 });
 
 /** Opens `pdf` with pdf.js. A protected file rejects here, with pdf.js's PasswordException. */
 export async function openPdfSheetReader(pdf: File, signal?: AbortSignal): Promise<SheetReader> {
-  const data = new Uint8Array(await pdf.arrayBuffer());
-  const { getDocument } = await pdfjsWithinLimit(getPdfjs(), { purpose: 'scan_sheets', bytes: data.byteLength });
+  const data = new Uint8Array(await readPickedFile(pdf, 'Scan'));
+  // pdf.js moves the buffer to its worker, so the size is read before.
+  const bytes = data.byteLength;
+  const { getDocument } = await pdfjsWithinLimit(getPdfjs(), { purpose: 'scan_sheets', bytes });
   const task = getDocument({ data, wasmUrl: PDFJS_WASM_URL });
-  const doc: PDFDocumentProxy = await withDeadline(task.promise, new PdfOpenTimedOut({ purpose: 'scan_sheets', limitMs: 60_000, bytes: data.byteLength }), 'pdf_render', 'deadline_scan_pdf_open', {
+  const doc: PDFDocumentProxy = await withDeadline(task.promise, new PdfOpenTimedOut({ purpose: 'scan_sheets', limitMs: 60_000, bytes }), 'pdf_render', 'deadline_scan_pdf_open', {
     progress: pdfjsProgress(task),
     facts: () => codeLoadFacts('pdfjs_worker'),
   });
@@ -86,7 +89,7 @@ export async function openPdfSheetReader(pdf: File, signal?: AbortSignal): Promi
       const canvas = withBorder(await draw(await doc.getPage(pageNumber), longEdge, extraTurns, signal), border);
       const { width, height } = canvas;
       try {
-        return { blob: await toJpeg(canvas), width, height };
+        return { blob: await toJpeg(canvas, { bytes, pages: doc.numPages, page: pageNumber }), width, height };
       } finally {
         canvas.width = 0;
       }

@@ -38,6 +38,15 @@ type PageJob = 'organize' | 'rotate' | 'remove' | 'numbers';
 const VERBS = { organize: EditPagesVerb, rotate: RotatePagesVerb, remove: RemovePagesVerb, numbers: PageNumbersVerb };
 
 
+async function buildEdited(
+  { workingFile, plan, addPageNumbers }: { workingFile: Blob | null; plan: Parameters<typeof outputPageCount>[0]; addPageNumbers: boolean },
+  signal: AbortSignal,
+  onProgress: (fraction: number) => void,
+) {
+  const blob = await editPages(workingFile as File, { ...editOptionsFromPlan(plan), addPageNumbers }, onProgress, signal);
+  return { blob, pageCount: outputPageCount(plan) };
+}
+
 export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }: { job?: PageJob }) {
   const Verb = VERBS[job];
   // The download flow is made after this callback, so it reaches its reset through a ref.
@@ -73,7 +82,7 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
   });
   const { plan } = present;
   useHoldUpdate(file !== null, 'open');
-  const PageGrid = useLazyPageGrid(file !== null);
+  const PageGrid = useLazyPageGrid(file !== null, 'edit-pdf');
 
   const outputCount = outputPageCount(plan);
   const skippedCount = plan.length - outputCount;
@@ -89,11 +98,7 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
   const prepared = usePreparedOutput({
     cacheScope: loadId,
     key,
-    build: async (signal, onProgress) => {
-      const { workingFile: source, plan: current, addPageNumbers: numbers } = inputsRef.current;
-      const blob = await editPages(source as File, { ...editOptionsFromPlan(current), addPageNumbers: numbers }, onProgress, signal);
-      return { blob, pageCount: outputPageCount(current) };
-    },
+    build: (signal, onProgress) => buildEdited(inputsRef.current, signal, onProgress),
     ...buildFailureReport('pdf_tool_run', 'apply_page_edits', () => ({ bytes: inputsRef.current.workingFile?.size ?? 0, pages: inputsRef.current.pageCount })),
   });
 
@@ -224,6 +229,7 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
 
           {PageGrid && plan.length > 0 && (
             <PageGrid
+              tool="edit-pdf"
               sources={sources}
               plan={plan}
               onPlanChange={onPlanChange}
@@ -244,4 +250,4 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
       </p>
     </BasePdfTool>
   );
-});
+}, 'PdfEditPagesTool');

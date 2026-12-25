@@ -17,8 +17,11 @@ import {
 } from './compressImages.js';
 import { withLaterRevisionLostPages } from '../../../test/support/pdfPageTreeFixtures.ts';
 import { reportMaintenanceEvent } from '#lib/telemetry/maintenanceTelemetry.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
 
 vi.mock('#lib/telemetry/maintenanceTelemetry.ts', { spy: true });
+vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
 const JPEG_1X1_BASE64 = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==';
 const jpeg1x1 = () => Uint8Array.from(atob(JPEG_1X1_BASE64), (c) => c.charCodeAt(0));
@@ -552,5 +555,19 @@ describe('compressPdfImages on encrypted files', () => {
     const result = await compressPdfImages(fixture('scan.pdf'), opts(fakeEncoder));
     const doc = await PDFDocument.load(new Uint8Array(await result.blob.arrayBuffer()), { updateMetadata: false });
     expect(doc.isEncrypted).toBe(false);
+  });
+});
+
+describe('pictures left unshrunk by a failure', () => {
+  it('are reported once per run, with the counts', async () => {
+    vi.mocked(reportError).mockClear();
+    await compressPdfImages(fixture('mixed.pdf'), {
+      maxLongSidePx: 1000, quality: 0.7,
+      encodeImage: async ({ onFail }) => { onFail(new RangeError('Array buffer allocation failed')); return null; },
+    });
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const [, error] = vi.mocked(reportError).mock.calls[0];
+    expect(error.name).toBe('CompressShrinkPictureOutOfMemory');
+    expect(diagnosisOf(error).facts).toMatchObject({ picture_index: 0 });
   });
 });

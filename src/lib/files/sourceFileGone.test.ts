@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { noteFileArrival } from '#lib/handoff/fileArrival.ts';
-import { diagnosisOf } from '#lib/telemetry/diagnosedError.ts';
-import { reportError } from '#lib/telemetry/errorReport.ts';
-import { drainPromises } from '../../../test/support/drainPromises.ts';
+import { noteFileArrival } from '../handoff/fileArrival.ts';
+import { diagnosisOf } from '../telemetry/diagnosedError.ts';
+import { reportError } from '../telemetry/errorReport.ts';
+import { drainPromises } from '../../test/support/drainPromises.ts';
 import { goneCauseOf, reportSourceFileGone } from './sourceFileGone.ts';
 
-vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
+vi.mock('../telemetry/errorReport.ts', { spy: true });
 
 describe('goneCauseOf', () => {
   it('names the two reads a browser refuses for a file that moved or changed, and nothing else', () => {
@@ -54,7 +54,7 @@ describe('reportSourceFileGone', () => {
 
   it('says which file, how many and how big, never the name', async () => {
     const file = new GoneFile();
-    void reportSourceFileGone(gone, file, [fine(), fine(), file]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, file, [fine(), fine(), file]);
     await settle();
     expect(reportError).toHaveBeenCalledTimes(1);
     expect(vi.mocked(reportError).mock.calls[0][2]).toBe('merge_source_gone');
@@ -67,7 +67,7 @@ describe('reportSourceFileGone', () => {
     [Infinity, { again: 'not_found', again_later: 'not_found' }],
   ])('says whether the file came back: %s failed reads after the first', async (failures, expected) => {
     const file = new GoneFile(failures - 1);
-    void reportSourceFileGone(gone, file, [file]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, file, [file]);
     await settle();
     expect(facts()).toMatchObject(expected);
   });
@@ -77,7 +77,7 @@ describe('reportSourceFileGone', () => {
     big.arrayBuffer = () => { throw new Error('read again'); };
     const other = new GoneFile(0, {}, [new Uint8Array(51 * 1024 * 1024)]);
     other.arrayBuffer = () => { throw new Error('read again'); };
-    void reportSourceFileGone(gone, big, [big, other]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, big, [big, other]);
     await settle();
     expect(facts()).toMatchObject({ again: 'too_big', others: 'too_big' });
     expect(facts()).not.toHaveProperty('again_later');
@@ -85,7 +85,7 @@ describe('reportSourceFileGone', () => {
 
   it('does not look a second time when the first look works', async () => {
     const file = new GoneFile(0);
-    void reportSourceFileGone(gone, file, [file]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, file, [file]);
     await settle();
     expect(facts()).toMatchObject({ again: 'ok' });
     expect(facts()).not.toHaveProperty('again_later');
@@ -99,7 +99,7 @@ describe('reportSourceFileGone', () => {
     ['all_gone', () => [new GoneFile(), new GoneFile()]],
   ])('says whether the other files can still be read: %s', async (others, make) => {
     const file = new GoneFile();
-    void reportSourceFileGone(gone, file, [file, ...make()]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, file, [file, ...make()]);
     await settle();
     expect(facts()).toMatchObject({ others });
   });
@@ -108,13 +108,13 @@ describe('reportSourceFileGone', () => {
     const file = new GoneFile();
     noteFileArrival([file], 'pick');
     await vi.advanceTimersByTimeAsync(40);
-    void reportSourceFileGone(gone, file, [file]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, file, [file]);
     await settle();
     expect(facts()).toMatchObject({ arrived_by: 'pick', since_added_ms: 40 });
 
     vi.mocked(reportError).mockClear();
     const unnoted = new GoneFile();
-    void reportSourceFileGone(gone, unnoted, [unnoted]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, unnoted, [unnoted]);
     await settle();
     expect(facts()).toMatchObject({ arrived_by: 'unknown' });
     expect(facts()).not.toHaveProperty('since_added_ms');
@@ -128,26 +128,26 @@ describe('reportSourceFileGone', () => {
   ])('says roughly when the file was last changed, never the time itself: %s', async (modified, ago) => {
     const at = Date.now() - ago;
     const file = new GoneFile(Infinity, { lastModified: at });
-    void reportSourceFileGone(gone, file, [file]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, file, [file]);
     await settle();
     expect(facts()).toMatchObject({ modified });
     expect(JSON.stringify(sent())).not.toContain(String(at));
   });
 
-  it('keeps every fact: a report holds eleven', async () => {
+  it('keeps every fact: a report holds twelve', async () => {
     const file = new GoneFile();
     noteFileArrival([file], 'drop');
-    void reportSourceFileGone(gone, file, [file, fine()]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, file, [file, fine()]);
     await settle();
     expect(Object.keys(facts() ?? {}).sort()).toEqual([
-      'again', 'again_later', 'arrived_by', 'bytes', 'cause', 'file_index', 'files', 'kind', 'modified', 'others', 'since_added_ms',
+      'again', 'again_later', 'arrived_by', 'bytes', 'cause', 'file_index', 'files', 'kind', 'modified', 'others', 'pages', 'since_added_ms',
     ]);
   });
 
   it('a read that never answers still gets its report', async () => {
     const file = new GoneFile();
     file.answers = false;
-    void reportSourceFileGone(gone, file, [file]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, file, [file]);
     await settle();
     await settle();
     expect(reportError).toHaveBeenCalledTimes(1);
@@ -163,7 +163,7 @@ describe('reportSourceFileGone', () => {
     }],
   ])('reports at once, once, when the person %s before the second look', async (_, leave) => {
     const file = new GoneFile();
-    void reportSourceFileGone(gone, file, [file]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, file, [file]);
     await drainPromises();
     expect(reportError).not.toHaveBeenCalled();
     leave();
@@ -177,14 +177,14 @@ describe('reportSourceFileGone', () => {
 
   it('leaves no timer running once the report is out', async () => {
     const file = new GoneFile(0);
-    void reportSourceFileGone(gone, file, [file, fine(), fine()]); // reason: the test waits for the report itself
+    reportSourceFileGone(gone, file, [file, fine(), fine()]);
     await drainPromises();
     expect(reportError).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it('reports nothing for a read failure that is not a gone file', async () => {
-    void reportSourceFileGone(new TypeError('x'), fine(), [fine()]); // reason: the test waits for the report itself
+    reportSourceFileGone(new TypeError('x'), fine(), [fine()]);
     await settle();
     expect(reportError).not.toHaveBeenCalled();
   });

@@ -5,6 +5,8 @@ import { NEW_BOOK, type Book } from '#lib/pageEnhance/photoPage.ts';
 import type { GrayImage, Quad } from '#lib/pageEnhance/quad.ts';
 import { spineInBorder, type Spine } from '#lib/pageEnhance/spine.ts';
 import { throwIfAborted } from '#lib/output/abort.js';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { watchStep } from '#lib/telemetry/watchdog.ts';
 import { FULL_QUAD } from './quad.ts';
 import { SOURCE_LONG_EDGE } from './pageWork/steps.ts';
 import { shortLineCounts } from './lineEnds.ts';
@@ -17,6 +19,21 @@ const READ_LONG_EDGE = 1000;
 
 /** How far past a crooked sheet a bent page's flattening reaches, as a share of the sheet: 3% on the worst Adobe Scan pages. */
 const BEND_ROOM = 0.05;
+
+/** Where the read of a PDF has got to, for a failure's report. */
+export interface SheetTrace { stage: 'open' | 'read' | 'draw'; page?: number; pages?: number }
+
+/** A sheet that is not drawn after this long is reported; the read goes on. */
+const SHEET_STALL_MS = 60_000;
+
+/** One sheet of an opened PDF is not drawn yet. */
+class ScanSheetRenderStalled extends DocumentError {
+  declare readonly limitMs: number;
+
+  constructor({ limitMs, bytes, pages, page }: { limitMs: number; bytes: number; pages: number; page: number }) {
+    super('ScanSheetRenderStalled', 'a PDF sheet is taking longer than expected to draw', { bytes, pages, page }, { limitMs });
+  }
+}
 
 /** Paper tone added around a sheet, each side a share of the sheet's own width or height. */
 export interface SheetBorder { left: number; top: number; right: number; bottom: number }
@@ -104,12 +121,28 @@ const inBorder = (quad: Quad, { left, top, right, bottom }: SheetBorder) => quad
 
 const baseName = (file: File) => file.name.replace(/\.pdf$/i, '');
 
+/** One sheet drawn: its picture, its book pages' corners in it, and the question it asks. `seen` counts the short lines over the file so far. */
+async function drawSheet(sheets: SheetReader, n: number, book: Book, seen: { left: number; right: number }, trace: SheetTrace) {
+  const { quads, turns, possibleSpine, lines, book: read } = await quadsOf(sheets, n, book);
+  seen.left += lines.left;
+  seen.right += lines.right;
+  const rtl = (quads.length > 1 || !!possibleSpine) && (await sheets.rightToLeft(n) ?? seen.right > seen.left);
+  const border = borderFor(quads, !!possibleSpine);
+  trace.stage = 'draw';
+  const { blob } = await sheets.jpegOf(n, SOURCE_LONG_EDGE, turns, border);
+  const placed = quads.map((quad) => inBorder(quad, border));
+  const question = possibleSpine ? { spine: spineInBorder(possibleSpine, border), rightToLeft: rtl } : null;
+  return { blob, quads: quads.length > 1 && rtl ? placed.reverse() : placed, question, book: read };
+}
+
 /** The sheets of `pdf`, one at a time. `reader` is for tests; otherwise pdf.js reads the file. */
 export async function* pdfSheets(
   pdf: File,
   signal?: AbortSignal,
   reader?: SheetReader,
+  trace: SheetTrace = { stage: 'open' },
 ): AsyncGenerator<PdfSheet> {
+  Object.assign(trace, { stage: 'open', page: undefined, pages: undefined });
   const sheets = reader ?? await openPdfSheetReader(pdf, signal);
   // Over the whole file so far, as one sheet says too little, and a book's list of English sources says the wrong thing.
   const seen = { ...NO_LINES };
@@ -118,18 +151,14 @@ export async function* pdfSheets(
   try {
     for (let n = 1; n <= sheets.pageCount; n += 1) {
       throwIfAborted(signal);
-      const { quads, turns, possibleSpine, lines, book: read } = await quadsOf(sheets, n, book);
+      Object.assign(trace, { stage: 'read', page: n, pages: sheets.pageCount });
+      const watch = watchStep('pdf_render', 'stall_scan_sheet', new ScanSheetRenderStalled({ limitMs: SHEET_STALL_MS, bytes: pdf.size, pages: sheets.pageCount, page: n }));
+      // The watch ends before the yield: what the caller does with the sheet is not the sheet's time.
+      const { blob, quads, question, book: read } = await drawSheet(sheets, n, book, seen, trace).finally(watch.done);
       book = read;
-      seen.left += lines.left;
-      seen.right += lines.right;
-      const rtl = (quads.length > 1 || !!possibleSpine) && (await sheets.rightToLeft(n) ?? seen.right > seen.left);
-      const border = borderFor(quads, !!possibleSpine);
-      const { blob } = await sheets.jpegOf(n, SOURCE_LONG_EDGE, turns, border);
       throwIfAborted(signal);
       const file = new File([blob], `${baseName(pdf)}-${n}.jpg`, { type: 'image/jpeg' });
-      const placed = quads.map((quad) => inBorder(quad, border));
-      const question = possibleSpine ? { spine: spineInBorder(possibleSpine, border), rightToLeft: rtl } : null;
-      yield { file, quads: quads.length > 1 && rtl ? placed.reverse() : placed, question };
+      yield { file, quads, question };
     }
   } finally {
     sheets.close();

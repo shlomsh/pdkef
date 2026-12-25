@@ -160,7 +160,7 @@ describe('useFormFieldRegions detection state', () => {
     const errorReport = await import('#lib/telemetry/errorReport.ts');
 
     const regions = await detect([garbageBytes(), 1, pdfDocument]);
-    expect(errorReport.reportError).toHaveBeenCalledWith('sign_form_detection', regions.detectionError, 'detect_fields');
+    expect(errorReport.reportError).toHaveBeenCalledWith('sign_form_detection', expect.objectContaining({ name: 'SignDetectFieldsFailed', cause: regions.detectionError }), 'detect_fields');
     expect((regions.detectionError as Error).message).toMatch(/^Failed to parse PDF document/);
   });
 

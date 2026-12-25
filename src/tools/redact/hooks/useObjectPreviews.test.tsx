@@ -130,6 +130,6 @@ describe('useObjectPreviews', () => {
     await waitUntil(() => expect(report).toHaveBeenCalledWith('redact', expect.any(Error), 'read_object_previews'), { timeout: 3000 });
     // The error reported is the one pdf.js really threw for the page.
     expect(getPage.mock.results[0]).toMatchObject({ type: 'throw' });
-    expect(report.mock.calls[0][1]).toBe(getPage.mock.results[0].value);
+    expect(report.mock.calls[0][1].cause).toBe(getPage.mock.results[0].value);
   });
 });

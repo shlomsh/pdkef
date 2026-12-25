@@ -5,6 +5,7 @@ import { turnedPageBox } from '../lib/zoom/turnedBox.ts';
 import { turnsOf, type PageTurns } from '#editor/geometry/pageTurn.ts';
 import { readInkBounds } from './readInkBounds.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 
 const NO_TURNS: PageTurns = {};
 
@@ -20,16 +21,18 @@ export function usePageSizes(pdfDocument: PDFDocumentProxy | null, pageTurns?: P
     setSizes([]);
     if (!pdfDocument) return;
     let live = true;
+    let reading = 0;
     void (async () => {
       const boxes: Array<{ width: number; height: number }> = [];
       for (let n = 1; n <= pdfDocument.numPages; n++) {
+        reading = n;
         const page = await pdfDocument.getPage(n);
         if (!live) return;
         const { width, height } = page.getViewport({ scale: 1 });
         boxes.push({ width, height });
       }
       setSizes(boxes);
-    })().catch((err) => { if (live) reportError('pdf_render', err, 'read_page_sizes'); });
+    })().catch((err) => { if (live) reportError('pdf_render', documentFailed('HighlightPageSizes', err, { bytes: 'unknown', pages: pdfDocument.numPages, page: reading }), 'read_page_sizes'); });
     return () => { live = false; };
   }, [pdfDocument]);
 
@@ -39,7 +42,7 @@ export function usePageSizes(pdfDocument: PDFDocumentProxy | null, pageTurns?: P
     if (!pdfDocument) return;
     let live = true;
     void readInkBounds(pdfDocument, () => live, turns).then((bounds) => { if (live) setInk(bounds); })
-      .catch((err) => { if (live) reportError('pdf_render', err, 'read_ink_bounds'); });
+      .catch((err) => { if (live) reportError('pdf_render', documentFailed('HighlightReadInk', err, { bytes: 'unknown', pages: pdfDocument.numPages }), 'read_ink_bounds'); });
     return () => { live = false; };
   }, [pdfDocument, turnsKey]);
 

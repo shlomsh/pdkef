@@ -8,7 +8,7 @@ import { addImagePage, hasImageSignature } from '#lib/images/imagePage.js';
 import { hasPdfHeader } from '#lib/pdf/pdfHeader.ts';
 import { isEncryptedPdfError } from '#lib/pdf/encryptedPdfError.ts';
 import { deriveFileKind, mimeTypeOf } from '#lib/handoff/fileKind.js';
-import { goneCauseOf } from './sourceFileGone.ts';
+import { goneCauseOf } from '#lib/files/sourceFileGone.ts';
 import { readSourceBytes } from './sourceBytes.ts';
 
 export { mergedFileName };

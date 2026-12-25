@@ -80,6 +80,8 @@ describe('useSavedFileCheck: a Delete that did not come out', () => {
   });
 });
 
+const reportedNames = () => vi.mocked(reportError).mock.calls.map(([, error]) => error.name);
+
 describe('useSavedFileCheck read errors', () => {
   beforeEach(() => {
     vi.mocked(reportError).mockClear();
@@ -88,10 +90,10 @@ describe('useSavedFileCheck read errors', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('treats a NotReadableError on the saved blob as the environment: no report, no failed state', async () => {
+  it('names a NotReadableError on the saved blob, with no failed state', async () => {
     const saved = Object.assign(new Blob(['x']), { arrayBuffer: () => Promise.reject(unreadable()) });
     const state = await run(saved);
-    expect(reportError).not.toHaveBeenCalled();
+    expect(reportedNames()).toEqual(['RedactCheckReadCopyFileUnreadable']);
     expect(state.status).toBe('idle');
     expect(state.verdict).toBe('unchecked');
   });
@@ -99,7 +101,7 @@ describe('useSavedFileCheck read errors', () => {
   it('still reports any other read error and shows the failed state', async () => {
     const saved = Object.assign(new Blob(['x']), { arrayBuffer: () => Promise.reject(new TypeError('boom')) });
     const state = await run(saved);
-    expect(reportError).toHaveBeenCalledWith('redact', expect.any(TypeError), 'check_saved_file');
+    expect(reportedNames()).toEqual(['RedactCheckReadCopyCodeBroke']);
     expect(state.status).toBe('failed');
     // A check that could not run never holds the download.
     expect(state.verdict).toBe('unchecked');
@@ -119,9 +121,18 @@ describe('useSavedFileCheck read errors', () => {
     vi.mocked(runSavedFileCheck).mockRejectedValueOnce(new TypeError('Importing a module script failed.'));
     const saved = exportOf(savedPlain);
     const state = await run(saved);
-    expect(reportError).toHaveBeenCalledWith('redact', expect.any(TypeError), 'check_saved_file');
+    expect(reportedNames()).toEqual(['RedactCheckCodeNotLoaded']);
     expect(state.status).toBe('updated');
     expect(state.verdict).toBe('unchecked');
+  });
+
+  it('names a check that had nothing to read against, and not for a picture', async () => {
+    const state = await run(exportOf(savedPlain), null);
+    expect(state.verdict).toBe('unchecked');
+    expect(reportedNames()).toEqual(['RedactCheckNoDocument']);
+    vi.mocked(reportError).mockClear();
+    await run(new Blob(['p'], { type: 'image/png' }), null);
+    expect(reportError).not.toHaveBeenCalled();
   });
 
   // DEBT-51: the File may have moved on disk; the bytes read at load are what the check compares.
@@ -166,7 +177,7 @@ describe('useSavedFileCheck says why it holds, and reports an export of ours tha
     const state = await run(savedWithWord, undefined, { deletedWords: [word], picturePages: [0] });
     expect(state.verdict).toEqual({ found: ['word', 'structure'] });
     expect(reportError).toHaveBeenCalledTimes(1);
-    const [tool, error, step] = vi.mocked(reportError).mock.calls[0]! as [string, Error & { facts: object }, string];
+    const [tool, error, step] = vi.mocked(reportError).mock.calls[0]! as unknown as [string, Error & { facts: object }, string];
     expect([tool, error.name, step]).toEqual(['redact', 'RedactExportWentWrong', 'export_went_wrong']);
     expect(error.facts).toMatchObject({ more_than_picture: true, box_not_solid: false, pages: '1', picture_pages: '1' });
     expect(JSON.stringify([error.message, error.facts])).not.toMatch(/Zebrafish|Secret|Held title/);

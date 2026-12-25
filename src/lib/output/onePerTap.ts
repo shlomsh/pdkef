@@ -1,13 +1,13 @@
 import { reportError } from '../telemetry/errorReport.ts';
+import { CodeError } from '../telemetry/diagnosedError.ts';
 
 /* A browser lets a page start one download per tap. Chrome holds the next one back and never says so, so on
    2026-12-23 PDF to Image saved page 1 of 2 while the button said both were saved, and no report could show it.
    What the page can see is itself starting a second download with no tap in between, which is always our bug. */
 
-class SecondDownloadInOneTap extends Error {
+class SecondDownloadInOneTap extends CodeError {
   constructor() {
-    super('A second download started from one tap');
-    this.name = 'SecondDownloadInOneTap';
+    super('SecondDownloadInOneTap', 'A second download started from one tap', { asset: 'ui' });
   }
 }
 

@@ -19,35 +19,35 @@
       "src/editor-ui/hooks/useElementResize.js#useElementResize": 263,
       "src/editor-ui/hooks/useElementResize.js#useElementResize.handleResizeStart": 232,
       "src/lib/drafts/useDraftPersistence.js#useDraftPersistence": 156,
-      "src/shell/BasePdfTool.tsx#BasePdfTool": 376,
+      "src/shell/BasePdfTool.tsx#BasePdfTool": 371,
       "src/shell/DownloadElement.tsx#DownloadElement": 194,
-      "src/shell/pageGrid/PageGrid.tsx#PageGrid": 616,
+      "src/shell/pageGrid/PageGrid.tsx#PageGrid": 609,
       "src/shell/pageGrid/PageGrid.tsx#PageGrid.(anonymous)~25": 194,
-      "src/shell/pageWorkspace/useDownloadFlow.ts#useDownloadFlow": 178,
+      "src/shell/pageWorkspace/useDownloadFlow.ts#useDownloadFlow": 172,
       "src/site-lib/FileDropzone.tsx#FileDropzone": 302,
       "src/site-lib/appUpdate.ts#startAppUpdates": 240,
       "src/tools/compress/hooks/useComparePreviews.ts#useComparePreviews": 177,
-      "src/tools/edit-pages/PdfEditPagesTool.tsx#PdfEditPagesTool": 207,
+      "src/tools/edit-pages/PdfEditPagesTool.tsx#PdfEditPagesTool": 204,
       "src/tools/image-to-pdf/PdfImageToPdfTool.tsx#PdfImageToPdfTool": 279,
       "src/tools/merge/lib/merge.js#mergePdfs": 188,
       "src/tools/redact/components/FindBar.tsx#FindBar": 163,
       "src/tools/redact/components/RedactBox.tsx#RedactBox": 256,
       "src/tools/redact/components/RedactToolbar.tsx#RedactToolbar": 219,
       "src/tools/redact/hooks/useRedactExport.ts#useRedactExport": 184,
-      "src/tools/security/PdfSecurityTool.tsx#PdfSecurityTool": 272,
+      "src/tools/security/PdfSecurityTool.tsx#PdfSecurityTool": 269,
       "src/tools/sign/PdfSignTool.tsx#PdfSignToolInner": 274,
       "src/tools/sign/components/DraggableWrapper.tsx#DraggableWrapper": 386,
       "src/tools/sign/components/ElementToolbar.tsx#ElementToolbar": 360,
       "src/tools/sign/components/PdfWorkspace.tsx#PdfWorkspace": 490,
       "src/tools/sign/components/SignToolbar.tsx#SignToolbar": 579,
-      "src/tools/sign/components/SignatureDialog.tsx#SignatureDialog": 537,
+      "src/tools/sign/components/SignatureDialog.tsx#SignatureDialog": 532,
       "src/tools/sign/components/fill/FieldSlot.tsx#FieldSlot": 207,
       "src/tools/sign/components/nodes/TextNode.tsx#TextNode": 356,
       "src/tools/sign/hooks/fill/useFillTap.ts#useFillTap": 240,
       "src/tools/sign/hooks/useWorkspaceGestures.ts#useWorkspaceGestures": 423,
       "src/tools/sign/hooks/useWorkspaceGestures.ts#useWorkspaceGestures.handlePageClick": 227,
-      "src/tools/split/PdfSplitTool.tsx#PdfSplitTool": 245,
-      "src/tools/to-image/PdfToImageTool.tsx#PdfToImageTool": 231
+      "src/tools/split/PdfSplitTool.tsx#PdfSplitTool": 243,
+      "src/tools/to-image/PdfToImageTool.tsx#PdfToImageTool": 229
     },
     "threshold": 150
   },
@@ -55,7 +55,7 @@
     "fileThreshold": 10,
     "files": {
       "src/shell/BasePdfTool.tsx": {
-        "effects": 4,
+        "effects": 3,
         "hooks": 21
       },
       "src/shell/OutputName.tsx": {
@@ -63,8 +63,8 @@
         "hooks": 12
       },
       "src/shell/pageGrid/PageGrid.tsx": {
-        "effects": 9,
-        "hooks": 37
+        "effects": 8,
+        "hooks": 36
       },
       "src/tools/edit-pages/PdfEditPagesTool.tsx": {
         "effects": 0,
@@ -129,6 +129,6 @@
   "unusedExports": {
     "neverUsed": 0,
     "ownFileOnly": 142,
-    "testOnly": 167
+    "testOnly": 166
   }
 }

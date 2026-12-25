@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed, known } from '#lib/telemetry/failed.ts';
+import type { ScanCheckTrace } from '../lib/enhance/readScan.ts';
 import { beaconMaintenanceTransport, highlightScanCheck, reportMaintenanceEvent } from '#lib/telemetry/maintenanceTelemetry.ts';
 import { isAbortError } from '#lib/output/abort.js';
 import type { ScanVerdict } from '../lib/enhance/scanCheck.ts';
@@ -25,7 +27,7 @@ function afterPaint(task: () => void): () => void {
  * has painted and never waited on by the open; null until it is known, and for good if the check fails. The
  * verdict is reported once per document, as itself and nothing else.
  */
-export function useScanCheck(pdfDocument: PDFDocumentProxy | null): ScanVerdict | null {
+export function useScanCheck(pdfDocument: PDFDocumentProxy | null, bytes?: () => ArrayBuffer | null): ScanVerdict | null {
   const [verdict, setVerdict] = useState<ScanVerdict | null>(null);
 
   useEffect(() => {
@@ -33,15 +35,17 @@ export function useScanCheck(pdfDocument: PDFDocumentProxy | null): ScanVerdict 
     if (!pdfDocument) return;
     let live = true;
     const controller = new AbortController();
+    const size = known(bytes?.()?.byteLength);
+    const trace: ScanCheckTrace = { stage: 'load_code' };
     const check = async () => {
       const { readScan } = await import('../lib/enhance/readScan.ts');
-      const result = await readScan(pdfDocument, () => live, controller.signal);
+      const result = await readScan(pdfDocument, () => live, controller.signal, trace, size);
       if (!live || !result) return;
       setVerdict(result);
       reportMaintenanceEvent(highlightScanCheck(result), beaconMaintenanceTransport);
     };
     const cancel = afterPaint(() => {
-      check().catch((err) => { if (live && !isAbortError(err)) reportError('pdf_tool_run', err, 'scan_check'); });
+      check().catch((err) => { if (live && !isAbortError(err)) reportError('pdf_tool_run', documentFailed('HighlightScanCheck', err, { bytes: size, pages: pdfDocument.numPages, ...(trace as object) }), 'scan_check'); });
     });
     return () => { live = false; controller.abort(); cancel(); };
   }, [pdfDocument]);

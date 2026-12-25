@@ -1,5 +1,6 @@
 import type { HighlightElement } from '#editor/model/editorModel.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { codeFailed } from '#lib/telemetry/failed.ts';
 import type { Band } from '#lib/pageLayout/bands.ts';
 import { bandRectsPts, sketchMark, underlineVars } from '#editor-ui/highlight/HighlightNode.tsx';
 import styles from '#editor-ui/highlight/HighlightNode.module.css';
@@ -30,7 +31,7 @@ export function paintMarkDraft(
     if (!hatch) {
       // rough.js is fetched on the first Pencil swipe: paint once it is here, if this is still the latest paint.
       loadHatch().then(() => { if (latest.get(node) === paint) paintMarkDraft(node, element, bands, boxPts, turns); })
-        .catch((err) => reportError('pdf_render', err, 'draw_mark_hatch'));
+        .catch((err) => reportError('pdf_render', codeFailed('HighlightLoadPencil', err, { asset: 'editor', page: element.pageIndex + 1, stage: 'swipe' }), 'draw_mark_hatch'));
       return;
     }
     const svg = doc.createElementNS(SVG_NS, 'svg');

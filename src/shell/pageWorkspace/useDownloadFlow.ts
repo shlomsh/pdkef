@@ -4,6 +4,9 @@ import { usePdfShare } from '#lib/output/usePdfShare.js';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
+import { reportError } from '#lib/telemetry/errorReport.ts';
+import { workFailed } from '#lib/telemetry/failed.ts';
+import { toolJobName } from '../toolJobName.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { reportHandedOn } from '#lib/telemetry/productAnalytics.ts';
 import type { HandoffTargetId, ToolId } from '#lib/app/toolIds.ts';
@@ -63,6 +66,21 @@ function useStaleOutput({ status, generation }: DownloadFlowInput['prepared'], o
   }, [status, generation]);
 }
 
+/** A fresh blob is what Share hands out; an invalidated one is cleared so
+ * the sheet never offers a stale order. */
+function useSharedOutput(
+  prepared: DownloadFlowInput['prepared'],
+  fileName: string,
+  { prepare, prepareFiles, clearPrepared }: Pick<ReturnType<typeof usePdfShare>, 'prepare' | 'prepareFiles' | 'clearPrepared'>,
+) {
+  useEffect(() => {
+    if (prepared.status === 'ready' && prepared.parts) {
+      prepareFiles(prepared.parts.map((part) => ({ blob: part.blob, filename: part.filename, type: part.blob.type || 'application/pdf' })));
+    } else if (prepared.status === 'ready' && prepared.blob) prepare(prepared.blob, fileName, prepared.blob.type || 'application/pdf');
+    else clearPrepared();
+  }, [prepared.status, prepared.generation, fileName]);
+}
+
 /** The finish flow both page tools share: Download (prepared in the
  * background), the phone's done strip, hand-offs to Compress/Sign, Share. */
 export function useDownloadFlow(input: DownloadFlowInput) {
@@ -86,14 +104,7 @@ export function useDownloadFlow(input: DownloadFlowInput) {
 
   useStaleOutput(prepared, () => dispatch({ type: 'OUTPUT_STALE' }));
 
-  // A fresh blob is what Share hands out; an invalidated one is cleared so
-  // the sheet never offers a stale order.
-  useEffect(() => {
-    if (prepared.status === 'ready' && prepared.parts) {
-      prepareFiles(prepared.parts.map((part) => ({ blob: part.blob, filename: part.filename, type: part.blob.type || 'application/pdf' })));
-    } else if (prepared.status === 'ready' && prepared.blob) prepare(prepared.blob, fileName, prepared.blob.type || 'application/pdf');
-    else clearPrepared();
-  }, [prepared.status, prepared.generation, fileName]);
+  useSharedOutput(prepared, fileName, { prepare, prepareFiles, clearPrepared });
 
   // Whichever way the file reached the person, it counts as a download (the rating ask waits on this).
   const delivered = () => { onDelivered?.(); announce(messages.ready); recordAction('download'); };
@@ -139,8 +150,9 @@ export function useDownloadFlow(input: DownloadFlowInput) {
         { navigate, proceed: () => run === handoffRunRef.current && (reportHandedOn(from), true) },
       );
       if (!sent && run === handoffRunRef.current) setHandoffBusy(false);
-    } catch {
-      // expected: saveHandoff reports its own failure, this shows the handoffFailed state
+    } catch (err) {
+      // The store reports its own failure; reading the output or loading the store's code would otherwise say nothing.
+      reportError('handoff', workFailed(`${toolJobName(from)}HandoffOutput`, err, { op: 'write', bytes: prepared.blob.size, target: tool }), 'handoff_output');
       if (run === handoffRunRef.current) {
         dispatch({ type: 'HANDOFF_FAILED' });
         setHandoffBusy(false);

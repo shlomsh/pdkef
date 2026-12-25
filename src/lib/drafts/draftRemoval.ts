@@ -30,7 +30,7 @@ export async function removeRecentEntry(id: string): Promise<boolean> {
       await ensureMigrated();
       await withStore('readwrite', (store) => { deleteEntry(store, id); store.delete(handoffs()); });
     } catch (e) {
-      reportStoreError('drafts', e, 'remove_recent_entry');
+      reportStoreError('drafts', e, 'remove_recent_entry', 'RecentFileRemove', { op: 'remove', bytes: 'unknown' });
       console.error('draftStore.remove_recent_entry failed:', e);
       return false;
     }

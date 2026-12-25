@@ -12,7 +12,7 @@ import { englishCompressMessages, type CompressMessages } from '../messages';
 import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import { type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
 import { useCompressMachine } from '../state/useCompressMachine.ts';
-import { createCompressCallbacks, superseded, type CompressCallbacks, type CompressMeta } from '../lib/compressCallbacks.ts';
+import { createCompressCallbacks, superseded, type CompressCallbacks, type CompressMeta, buildJob } from '../lib/compressCallbacks.ts';
 import { useFileIntake, type PdfAnalysis } from './useFileIntake.ts';
 import { useRunActions } from './useRunActions.ts';
 import { buildKey } from '../lib/buildKey.ts';
@@ -99,6 +99,7 @@ export function useCompressTool({
   // by key, so a state already built is instant. The first build of a file starts at once (below).
   const prepared = usePreparedOutput<CompressMeta>({
     cacheScope: fileSeq,
+    job: buildJob(file, flatten),
     // Registered at once so the gate can start it with no render in between; behind a closed gate nothing builds.
     key: file ? buildKey(fileSeq, level, targetKB, flatten) : null,
     autoBuild: runnable,

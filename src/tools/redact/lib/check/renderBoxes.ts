@@ -6,6 +6,7 @@
  * context.
  */
 import { getPdfRenderContext } from '#lib/pdf/pdfRender.js';
+import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
 import { boxSolidity } from './boxSolidity.ts';
 import type { PdfPage, PdfRenderParameters } from '#lib/pdf/pdfTypes.ts';
 import type { BoxSolidity, CheckBox } from './types.ts';
@@ -14,11 +15,19 @@ const RENDER_SCALE = 2;
 
 type CreateCanvas = (w: number, h: number) => HTMLCanvasElement | OffscreenCanvas;
 
+/** The browser gave no canvas to look at a saved page with. */
+class RedactCheckCanvasRefused extends DocumentError {
+  constructor(facts: { page: number; canvas_w: number; canvas_h: number; scale: number }) {
+    super('RedactCheckCanvasRefused', 'the check had no canvas to draw a saved page on', { bytes: 'unknown', pages: 'unknown', ...facts });
+  }
+}
+
 /** The page as painted, at `RENDER_SCALE` pixels per point. */
 export async function paintPage(page: PdfPage, createCanvas: CreateCanvas): Promise<ImageData> {
   const viewport = page.getViewport({ scale: RENDER_SCALE });
   const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
   const ctx = getPdfRenderContext(canvas as HTMLCanvasElement);
+  if (!ctx) throw new RedactCheckCanvasRefused({ page: page.pageNumber, canvas_w: canvas.width, canvas_h: canvas.height, scale: RENDER_SCALE });
 
   await page.render({ canvasContext: ctx, viewport } as PdfRenderParameters).promise;
 

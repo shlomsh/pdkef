@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type Dispatch, type MutableRef, typ
 import type { RefObject } from 'preact';
 import type { Quad } from '#lib/pageEnhance/quad.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
+import { documentFailed } from '#lib/telemetry/failed.ts';
 import { playFlatten, relativeBox, type FlattenFrom } from '../lib/flattenAnimation.ts';
 import { loadPipeline } from '../lib/loadPipeline.ts';
 import { turnedQuad } from '../lib/quad.ts';
@@ -42,7 +43,9 @@ function makeTurnedPreview(page: ScanPage, turnKey: string, { work, unmountedRef
     if (unmountedRef.current || work.removed.has(id)) return;
     setTurnedPreviews((map) => (map[turnKey] ? map : { ...map, [turnKey]: URL.createObjectURL(turned) }));
   }, (err) => {
-    reportError('pdf_tool_run', err, 'scan_turn_preview');
+    reportError('pdf_tool_run', documentFailed('ScanTurnPreview', err, {
+      bytes: blob.size, pages: work.pages.length, page: work.pages.findIndex((p) => p.id === id) + 1, turns,
+    }), 'scan_turn_preview');
     // Blank is a dead end: the unturned photo keeps the corners box usable, and the person can still go on.
     if (unmountedRef.current || work.removed.has(id) || !page.preview) return;
     const fallback = page.preview;
