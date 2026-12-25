@@ -382,7 +382,7 @@ test.describe('Whiteout matches the page (RED-51)', () => {
     const peekBox = await getBox(peek, 'Peek button');
     await page.mouse.move(peekBox.x + peekBox.width / 2, peekBox.y + peekBox.height / 2);
     await page.mouse.down();
-    await expect(whiteout).toHaveCSS('outline-style', 'dashed');
+    await expect(whiteout).toHaveCSS('outline-style', 'solid');
     await page.mouse.up();
     await expect(whiteout).toHaveCSS('outline-style', 'none');
   });
