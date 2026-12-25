@@ -140,7 +140,7 @@ export default function RedactWorkspaceToolbar({ state, dispatch, setAnnouncemen
           />
         )),
         // PDK-204: on touch, an armed Blur or Whiteout must not hide what the person has to read.
-        stripFirst: Boolean(ask) || (showStrip && Boolean(hold || facts.unchecked || facts.cleaned)),
+        stripFirst: Boolean(ask) || (showStrip && Boolean(hold || facts.unchecked || facts.unread || facts.cleaned)),
       }}
       peek={{ active: arming.peekAll, onChange: arming.setPeekAll }}
     />
