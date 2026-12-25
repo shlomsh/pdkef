@@ -69,11 +69,8 @@ async function openInSign(page) {
   await page.locator('.home-dock a[data-tool="sign"][data-fits]').click();
 }
 
-// Writes a draft the way the Sign tool's autosave would, so the "there is
-// something to lose" branch can be set up without driving a whole signing
-// session first. Mirrors useDraftPersistence's buildRecord shape exactly - if
-// that shape drifts, this seeds a record the tool will refuse to restore and the
-// test says so rather than passing quietly.
+// Stores a file with Sign work on it, its row in the recents index and Sign's pointer to it, so a
+// drop has something it could lose without driving a whole signing session first.
 async function seedSignDraft(page, { fileName, bytes }) {
   await page.evaluate(
     ([name, byteArray]) =>
@@ -89,19 +86,21 @@ async function seedSignDraft(page, { fileName, bytes }) {
         open.onsuccess = () => {
           const db = open.result;
           const tx = db.transaction('workspace', 'readwrite');
+          const id = 'sha256:seeded-draft';
+          const savedAt = Date.now();
           tx.objectStore('workspace').put({
-            tool: 'sign',
+            tool: `recent:${id}`,
+            id,
             fileName: name,
-            fileSize: byteArray.length,
-            fileLastModified: Date.now(),
             fileType: 'application/pdf',
             fileBytes: new Uint8Array(byteArray).buffer,
-            elements: [],
-            extra: { actionHistory: [] },
-            savedAt: Date.now(),
+            savedAt,
+            work: { sign: { elements: [], extra: { actionHistory: [] }, revision: 1, updatedAt: savedAt, writerId: 'seed' } },
           });
           tx.oncomplete = () => {
             db.close();
+            localStorage.setItem('pdf-toolkit:workspace:recent-files', JSON.stringify([{ id, tool: 'sign', fileName: name, savedAt, hasWork: ['sign'] }]));
+            localStorage.setItem('pdf-toolkit:workspace:current:sign', id);
             resolve();
           };
           tx.onerror = () => reject(tx.error);
@@ -199,21 +198,23 @@ test.describe('home page hands a dropped PDF to the Sign tool', () => {
     await page.waitForURL('**/sign/');
     await expect(identity(page)).toContainText('dropped-on-home.pdf');
 
-    // The whole point: the file this replaced is not gone. MEM-01 folds a
-    // legacy per-tool draft into the shared recents entry on first access, so
-    // it shows up back on the home page as its own tile, still there to
-    // resume - not silently destroyed the way the original bug destroyed it.
-    // That first access is the tool's own fire-and-forget cacheRecentFile
-    // (after a dynamic import and a page render), so wait for the migrated
-    // row to reach the recents index before leaving the page.
-    await page.waitForFunction(() => {
-      try {
-        return (localStorage.getItem('pdf-toolkit:workspace:recent-files') || '').includes('half-signed-lease.pdf');
-      } catch {
-        return false;
-      }
-    });
+    // The whole point: the file this replaced is not gone. It shows up back on
+    // the home page as its own tile, beside the dropped one once that is stored
+    // (a fire-and-forget cacheRecentFile, so wait for its row before leaving).
+    await page.waitForFunction(() => (localStorage.getItem('pdf-toolkit:workspace:recent-files') || '').includes('dropped-on-home.pdf'));
     await page.goto('/');
     await expect(page.locator('#home-files li').filter({ hasText: 'half-signed-lease.pdf' })).toHaveCount(1);
+    // The tile comes from the index alone, so the stored file and its work are read too.
+    expect(await page.evaluate(() => new Promise((resolve, reject) => {
+      const open = indexedDB.open('pdf-toolkit-workspace', 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const get = open.result.transaction('workspace').objectStore('workspace').get('recent:sha256:seeded-draft');
+        get.onsuccess = () => {
+          open.result.close();
+          resolve({ hasFile: get.result?.fileBytes?.byteLength > 0, tools: Object.keys(get.result?.work ?? {}) });
+        };
+      };
+    }))).toEqual({ hasFile: true, tools: ['sign'] });
   });
 });

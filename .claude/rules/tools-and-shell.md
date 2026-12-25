@@ -36,8 +36,8 @@ touches only the small `work:<id>` (PDK-167, `draftWork.ts`), never the PDF.** O
 (`setCurrentEntry`/`readCurrentEntryId`/`hasDraftHint`/`readDraftMeta`), not a fixed slot - opening a
 different file moves the pointer and touches nothing else. Eviction is recency only, six entries,
 regardless of whether an entry carries work; age expiry stays 28 days per entry
-(`draftPolicy.js`, one `savedAt`). No-op without IndexedDB. A pre-MEM-01 per-tool
-record is folded into its entry on first access (`migrateLegacyDraft`).
+(`draftPolicy.js`, one `savedAt`). No-op without IndexedDB. A row from
+before 2026-09-15 (keyed by tool name) is only ever deleted (`oldDrafts.ts`).
 
 `useDraftPersistence.js` debounce-saves while `status === 'editing'`, flushes on
 `visibilitychange`/`pagehide`, restores silently on mount by following the pointer (the entry is the

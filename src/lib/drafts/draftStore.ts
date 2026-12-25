@@ -16,7 +16,7 @@ import { clearCurrentEntry, pruneOrphans, readCurrentEntryId, readIndexEntries, 
 import { sourceIdForBytes, sourceIdForFiles } from './draftSourceId.ts';
 import { deleteEntry, noteFileLost, readEntry, readWork, writeEntry } from './draftWork.ts';
 import type { WorkRecord } from './draftWork.ts';
-import { ensureMigrated } from './draftMigration.ts';
+import { clearOldDrafts } from './oldDrafts.ts';
 import { noteTabEntry, noteWrite, wasRemoved } from './draftRemovalWatch.ts';
 
 export type {
@@ -255,7 +255,7 @@ export function readRecentFiles(): DraftEntry[] {
  */
 export async function cacheRecentFile(tool: string, record: DraftSaveRecord | null | undefined): Promise<boolean> {
   if (!hasIndexedDB() || !record?.fileBytes) return false;
-  await ensureMigrated();
+  await clearOldDrafts();
   // expected: the bytes cannot be hashed (reported in draftSourceId.ts), returns false
   const id = await sourceIdForBytes(record.fileBytes).catch(() => null);
   if (!id || wasRemoved(id)) return false;
@@ -305,7 +305,7 @@ export async function cacheRecentFile(tool: string, record: DraftSaveRecord | nu
  * cached source - see this file's header comment. */
 export async function loadRecentFile(id: unknown): Promise<RecentFileRecord | null> {
   if (!hasIndexedDB() || typeof id !== 'string') return null;
-  await ensureMigrated();
+  await clearOldDrafts();
   const meta = readIndexEntries().find((item) => item.id === id);
   if (!meta) return null;
   try {
@@ -461,7 +461,7 @@ function indexIsParseable() {
 //
 // Fires on the first successful `saveDraft`, not on every `openDb` (this used
 // to live there). Two reasons: `openDb` also runs for a plain read -
-// `loadDraft`, `cacheRecentFile`, the legacy migration - so a visitor who
+// `loadDraft`, `cacheRecentFile` - so a visitor who
 // never saves anything would trigger a permission request for nothing; and on
 // a browser that does show a prompt for this, it now appears immediately
 // after the app has just said it saved something, which is the one moment
@@ -507,7 +507,7 @@ export async function isStoragePersisted(): Promise<boolean | 'unknown'> {
   }
 }
 
-// Shared by saveDraft and the legacy migration: given the work currently
+// Given the work currently
 // committed for this tool on an entry (or undefined/null if there is none
 // yet), compute the next revision/updatedAt/writerId triple. Pulled out as a
 // pure function, not a behaviour change, so every place that assigns a
@@ -549,7 +549,7 @@ function nextDraftRevision(old: Partial<ToolWork> | null | undefined, writerId: 
  */
 export async function saveDraft(tool: string, record: DraftSaveRecord, { supersedes }: { supersedes?: string | null } = {}): Promise<boolean | 'newer'> {
   if (!hasIndexedDB()) return false;
-  await ensureMigrated();
+  await clearOldDrafts();
   const recordFiles = record.files;
   const isMulti = Array.isArray(recordFiles);
   if (isMulti) {
@@ -679,7 +679,7 @@ export async function loadDraft(tool: string): Promise<DraftRecord | null> {
     clearCurrentEntry(tool);
     return null;
   }
-  await ensureMigrated();
+  await clearOldDrafts();
   const id = readCurrentEntryId(tool);
   if (!id) return null;
   try {
@@ -740,7 +740,7 @@ export async function loadDraft(tool: string): Promise<DraftRecord | null> {
  */
 export async function deleteDraft(tool: string, entryId?: string, { version = Infinity }: { version?: number } = {}): Promise<boolean> {
   if (!hasIndexedDB()) return false;
-  await ensureMigrated();
+  await clearOldDrafts();
   const id = entryId ?? readCurrentEntryId(tool);
   if (!id) {
     clearCurrentEntry(tool);

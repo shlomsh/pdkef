@@ -70,8 +70,7 @@ export function reportStoreError(
 // request. Fields may be added to a record without changing an IndexedDB
 // object store, so this database never needs one; MEM-01's entry model is
 // itself such a change (same DB, same store, same keyPath, just richer
-// records under the keys already in use) and the legacy per-tool records
-// are folded into it by `migrateLegacyDraft` below, not by a version bump.
+// records under the keys already in use), not a version bump.
 const DB_NAME = 'pdf-toolkit-workspace';
 const STORE_NAME = 'workspace';
 const DB_VERSION = 1;

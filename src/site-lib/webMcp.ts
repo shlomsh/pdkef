@@ -6,8 +6,10 @@
  * product's privacy contract, and the reason there is no "merge these bytes"
  * tool here.
  *
- * The tool list is rendered at build time into a JSON data block
- * (`BaseLayout.astro`), so this module imports no icons and no copy.
+ * The tool list is one built file, `/webmcp-tools.json`
+ * (`src/pages/webmcp-tools.json.ts`), read only in a browser that has the API.
+ * It is never written into a page: one changed description would then make
+ * every returning visitor download every page again (PDK-44).
  */
 
 interface WebMcpEntry {
@@ -40,16 +42,15 @@ const text = (value: string, isError = false): ToolResult => ({
 });
 
 /** @testSeam */
-export function parseEntries(raw: string | null | undefined): WebMcpEntry[] {
-  try {
-    const parsed: unknown = JSON.parse(raw ?? '[]');
-    return Array.isArray(parsed)
-      ? parsed.filter((e): e is WebMcpEntry => !!e && typeof e.slug === 'string' && typeof e.url === 'string')
-      : [];
-  } catch {
-    // expected: a missing or malformed data block means no tools to offer
-    return [];
-  }
+export function parseEntries(parsed: unknown): WebMcpEntry[] {
+  return Array.isArray(parsed)
+    ? parsed.filter((e): e is WebMcpEntry => !!e && typeof e.slug === 'string' && typeof e.url === 'string')
+    : [];
+}
+
+async function readToolList(): Promise<unknown> {
+  const response = await fetch('/webmcp-tools.json');
+  return response.ok ? response.json() : [];
 }
 
 /**
@@ -57,16 +58,17 @@ export function parseEntries(raw: string | null | undefined): WebMcpEntry[] {
  * from `document`: an agent-readiness scanner reads the built bundle without
  * running it, and credits no tool registered through a list or a parameter.
  */
-export async function startWebMcp(navigate = (url: string) => location.assign(url)): Promise<void> {
+export async function startWebMcp(navigate = (url: string) => location.assign(url), readList = readToolList): Promise<void> {
   // `document` is where the draft and Chrome 150+ put it; `navigator` is the older alias.
   const modelContext =
     (document as Document & { modelContext?: ModelContextLike }).modelContext
     ?? (navigator as Navigator & { modelContext?: ModelContextLike }).modelContext;
   if (!modelContext?.registerTool) return;
 
-  // The block holds root-relative paths so a preview or LAN build opens
+  // The list holds root-relative paths so a preview or LAN build opens
   // itself, not production.
-  const entries = parseEntries(document.getElementById('pdkef-webmcp-tools')?.textContent)
+  // expected: offline or a malformed file means no tools to offer
+  const entries = parseEntries(await readList().catch(() => []))
     .map((e) => ({ ...e, url: new URL(e.url, location.origin).href }));
   if (entries.length === 0) return;
   const slugs = entries.map((e) => e.slug);
