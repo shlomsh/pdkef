@@ -123,6 +123,10 @@ export interface ShellMessages {
   clearLabel: string;
   clearShort: string;
   clearTitle: string;
+  /** PDK-200: in the installed iPhone app, a file that took a while to make waits for one more tap. */
+  saveReadyTitle: string;
+  saveReadyBody: string;
+  saveReadyConfirm: string;
   cancel: string;
   closeDialog: string;
   replaceDialogTitle: string;
@@ -282,6 +286,9 @@ export const englishShellMessages: ShellMessages = {
   clearLabel: 'Clear all files',
   clearShort: 'Clear',
   clearTitle: 'Remove every file and start again',
+  saveReadyTitle: 'Your file is ready',
+  saveReadyBody: 'Tap Save, then choose Save to Files or an app to send {file} to.',
+  saveReadyConfirm: 'Save',
   cancel: 'Cancel',
   closeDialog: 'Close dialog',
   // MEM-03 (2026-09-15): Replace now always asks, and the question changed
@@ -416,6 +423,9 @@ export const hebrewShellMessages: ShellMessages = {
   clearLabel: 'ניקוי כל הקבצים',
   clearShort: 'ניקוי',
   clearTitle: 'הסרת כל הקבצים והתחלה מחדש',
+  saveReadyTitle: 'הקובץ שלכם מוכן',
+  saveReadyBody: 'לחצו על שמירה, ובחרו אם לשמור את {file} בקבצים או לשלוח אותו לאפליקציה אחרת.',
+  saveReadyConfirm: 'שמירה',
   cancel: 'ביטול',
   closeDialog: 'סגירת החלון',
   replaceDialogTitle: 'לפתוח קובץ אחר?',
@@ -544,6 +554,9 @@ const indonesianShellMessages: ShellMessages = {
   clearLabel: 'Hapus semua file',
   clearShort: 'Hapus',
   clearTitle: 'Singkirkan semua file dan mulai lagi',
+  saveReadyTitle: 'File Anda siap',
+  saveReadyBody: 'Ketuk Simpan, lalu pilih Simpan ke File atau aplikasi tujuan untuk {file}.',
+  saveReadyConfirm: 'Simpan',
   cancel: 'Batal',
   closeDialog: 'Tutup dialog',
   replaceDialogTitle: 'Buka file lain?',

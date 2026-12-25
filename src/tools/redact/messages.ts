@@ -5,6 +5,7 @@
  * around it and the component supplies the link.
  */
 import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
+import type { DeletedMessages, LinkedMessages } from './lib/deletionMessages';
 import { indonesianRedactMessages } from './lib/indonesian/messages.ts';
 
 export interface RedactToolCopy {
@@ -125,6 +126,7 @@ export interface RedactMessages {
   exportSaving: string;
   exportDeleting: string;
   savedStarted: string;
+  downloadDeclined: string;
   pdfProtected: string;
   downloadStopped: string;
   downloadStoppedDetail: string;
@@ -384,36 +386,6 @@ interface AskMessages {
   deleteThem: string;
 }
 
-export interface DeletedMessages {
-  summary: string;
-  and: string;
-  textAlone: string;
-  textOne: string;
-  textMany: string;
-  imageAlone: string;
-  imageOne: string;
-  imageMany: string;
-  markAlone: string;
-  markOne: string;
-  markMany: string;
-  sharedImageOne: string;
-  sharedImageMany: string;
-  everyPageMessage: string;
-  everyPageLabel: string;
-}
-
-export interface LinkedMessages {
-  duplicated: string;
-  duplicatedRepeat: string;
-  unlinked: string;
-  removedOtherOne: string;
-  removedOtherMany: string;
-  clearedOne: string;
-  clearedMany: string;
-  addedMoreOne: string;
-  addedMoreMany: string;
-}
-
 export const englishRedactMessages: RedactMessages = {
   toolCopy: {
     delete: { action: 'Click text or an image to delete it, or drag across several.', actionTouch: 'Tap outlined text or an image to delete it.', button: 'Delete' },
@@ -543,6 +515,7 @@ export const englishRedactMessages: RedactMessages = {
   exportSaving: 'Saving the redacted PDF…',
   exportDeleting: 'Deleting what you chose…',
   savedStarted: 'Saved. Download started.',
+  downloadDeclined: 'Nothing was saved. Download again when ready.',
   pdfProtected: 'This PDF is protected.',
   downloadStopped: 'The download stopped.',
   downloadStoppedDetail: 'The download stopped. {detail}',

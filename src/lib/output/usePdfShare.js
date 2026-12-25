@@ -1,21 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { isAbortError } from './abort.js';
-import { downloadableBlob } from './downloadableBlob.ts';
+import { createDownloadUrl, revokeDownloadUrl, savesThroughSheet, saveThroughSheet, ShareRefused } from './homeScreenSave.ts';
 import { downloadOnThisTap } from './onePerTap.ts';
 import { reportError } from '../telemetry/errorReport.ts';
-import { CodeError } from '../telemetry/diagnosedError.ts';
-
-// A class of our own: the browser's NotAllowedError is a name reporting leaves out, and here it lost the share.
-class ShareRefused extends CodeError {
-  constructor(cause, files) {
-    super('ShareRefused', 'the browser refused or failed to share the file', {
-      asset: 'share',
-      failed_with: cause?.name ?? 'unknown',
-      files: files.length,
-      bytes: files.reduce((sum, file) => sum + file.size, 0),
-    }, { cause });
-  }
-}
 
 function canShareFiles(files) {
   if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return false;
@@ -60,21 +47,27 @@ export function usePdfShare() {
 
   const clearPrepared = useCallback(() => setPreparedFiles([]), []);
 
+  /** Answers with a `Saving`: read it with `whenSaved`. */
   const download = useCallback((blob, filename) => {
-    const url = URL.createObjectURL(downloadableBlob(blob));
+    if (savesThroughSheet(blob, filename)) return saveThroughSheet(blob, filename);
+    const url = createDownloadUrl(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
     document.body.appendChild(link);
-    downloadOnThisTap(() => link.click());
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    try {
+      downloadOnThisTap(() => link.click());
+    } finally {
+      document.body.removeChild(link);
+      revokeDownloadUrl(url);
+    }
+    return true;
   }, []);
 
+  /** The file prepared for Share, downloaded: false when there is none, otherwise what `download` answers. */
   const downloadPrepared = useCallback(() => {
     if (preparedFiles.length !== 1) return false;
-    download(preparedFiles[0], preparedFiles[0].name);
-    return true;
+    return download(preparedFiles[0], preparedFiles[0].name);
   }, [download, preparedFiles]);
 
   const sharingRef = useRef(false);

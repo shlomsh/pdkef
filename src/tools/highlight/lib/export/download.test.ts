@@ -36,6 +36,10 @@ describe('downloadHandler', () => {
     expect(vi.mocked(reportToolLifecycleEvent).mock.calls).toEqual([['tool_operation_started', 'highlight-pdf'], ['tool_result_ready', 'highlight-pdf']]);
   });
 
+  it('says nothing was saved when the save sheet was closed (PDK-200)', async () => {
+    expect(await downloadHandler({ outputName: 'a.pdf', bytes: () => real, elements: [], pageTurns: {}, save: () => Promise.resolve(false) })()).toBeNull();
+  });
+
   it('saves under the name the person typed, not a derived one', async () => {
     const save = vi.fn();
     const saved = await downloadHandler({ outputName: 'Lecture notes.pdf', bytes: () => real, elements: [], pageTurns: {}, save })();

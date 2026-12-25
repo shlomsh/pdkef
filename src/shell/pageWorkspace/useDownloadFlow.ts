@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef } from 'preact/hooks';
 import type { PreparedOutput } from '#lib/output/usePreparedOutput.ts';
 import { usePdfShare } from '#lib/output/usePdfShare.js';
+import { whenSaved, type Saving } from '#lib/output/homeScreenSave.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { useNavigatingAway } from '#lib/hooks/useNavigatingAway.ts';
 import { sendHandoff } from '#lib/handoff/sendHandoff.ts';
@@ -11,7 +12,7 @@ import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { reportHandedOn } from '#lib/telemetry/productAnalytics.ts';
 import type { HandoffTargetId, ToolId } from '#lib/app/toolIds.ts';
 import type { DownloadElementState } from '../DownloadElement.tsx';
-import { downloadFlowReducer, initialDownloadFlow } from './downloadFlowState.ts';
+import { downloadFlowReducer, initialDownloadFlow, type DownloadFlowEvent } from './downloadFlowState.ts';
 import { shareOutcome } from './shareAnnouncement.ts';
 
 /** The tool ids a finished output can be handed to (the ids draftStore keys a hand-off by). */
@@ -81,6 +82,16 @@ function useSharedOutput(
   }, [prepared.status, prepared.generation, fileName]);
 }
 
+/** The answer to a waiting tap's download. A save sheet ends the tap when it opens, and counts only once the file was taken. */
+function deliverWaiting(saving: Saving, openStrip: boolean, dispatch: (event: DownloadFlowEvent) => void, delivered: () => void, declined: () => void) {
+  if (saving !== true) dispatch({ type: 'SHEET_OPENED' });
+  whenSaved(saving, (saved) => {
+    if (!saved) { declined(); return; }
+    dispatch({ type: 'OUTPUT_DELIVERED', openStrip });
+    delivered();
+  });
+}
+
 /** The finish flow both page tools share: Download (prepared in the
  * background), the phone's done strip, hand-offs to Compress/Sign, Share. */
 export function useDownloadFlow(input: DownloadFlowInput) {
@@ -113,9 +124,8 @@ export function useDownloadFlow(input: DownloadFlowInput) {
   // exists. One file per tap, always: a browser may hold back a second download (zipParts.ts).
   useEffect(() => {
     if (!pendingDownload || prepared.status !== 'ready' || !prepared.blob) return;
-    dispatch({ type: 'OUTPUT_DELIVERED' });
-    download(prepared.blob, fileName);
-    delivered();
+    const openStrip = flow.tap === 'processing' && !!flow.waiting?.openStrip;
+    deliverWaiting(download(prepared.blob, fileName), openStrip, dispatch, delivered, () => announce(messages.canceled));
   }, [pendingDownload, prepared.status, prepared.generation]);
 
   // A tap goes stale when the plan changes mid-build: the build is aborted and, with
