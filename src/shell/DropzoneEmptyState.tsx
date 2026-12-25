@@ -36,6 +36,8 @@ interface DropzoneEmptyStateProps {
   actionLeads?: boolean;
   /** The pick button's words, when a tool's files are not "files" (Scan's "Choose photos"). */
   pickLabel?: string;
+  /** Under the privacy line (Redact's video offer). */
+  extra?: ComponentChild;
 }
 
 /** Empty-state file picker shared by the PDF tool pages. */
@@ -52,7 +54,7 @@ export default function DropzoneEmptyState({
   art,
   heading,
   body,
-  action, actionLeads = false, pickLabel,
+  action, actionLeads = false, pickLabel, extra,
 }: DropzoneEmptyStateProps) {
   const [isDragOver, setIsDragOver] = useState(false);
   // `false` on the server and on this component's first client render, same
@@ -166,6 +168,8 @@ export default function DropzoneEmptyState({
       {action ? <div class={styles['pick-row']} data-pick-row data-action-leads={actionLeads || undefined}>{actionLeads ? [action, pickerEl] : [pickerEl, action]}</div> : pickerEl}
 
       <PrivacyLine>{twoWidths(messages.privacyLine, body)}</PrivacyLine>
+
+      {extra}
 
       {isIOS && (
         <p class={styles['ios-files-hint']}>{messages.iosFilesHint}</p>

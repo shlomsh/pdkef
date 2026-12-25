@@ -180,6 +180,20 @@ sections:
           pixels can still hint at a short or predictable value.
       - kind: 'prose'
         text: >-
+          Not everything sits in a neat rectangle. To blur handwriting, a signature or
+          <strong>curved text in a PDF</strong>, switch Blur from Box to Brush, pick a size, and paint
+          along the shape with your mouse or finger. Whiteout has the same brush.
+      - kind: 'image'
+        src: '/images/redaction-guide/brush-curve.svg'
+        alt: 'The Blur brush going round a handwritten note that curves over a birthday cake, leaving the note blurred'
+        width: 720
+        height: 450
+        moving: true
+        caption: >-
+          <strong>One stroke of the brush, all the way round the curve.</strong> The cake under it
+          stays exactly as it was.
+      - kind: 'prose'
+        text: >-
           Blur is a design choice rather than a substitute for Blackout. Choose the result that fits
           your document: softened context with Blur, an explicit solid cover with Blackout, a clean
           patch with Whiteout, or actual element removal with Delete.

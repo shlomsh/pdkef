@@ -1,4 +1,5 @@
-/* Base styles are the LAST frame: two blurred lines under the frost box, the footer whited out.
+/* Base styles are the LAST frame: two blurred lines under the frost box, the curved line
+   painted over, the footer whited out.
    Sketch lengths (docs/tool-hero-sketch/sign-redact-verbs.html, R1) times 1.15, in --u. */
 .pg {
   --s: calc(1.15 * var(--u));
@@ -159,6 +160,47 @@
   border-radius: calc(2 * var(--s));
 }
 
+/* A curved line of words and the brush that goes round it: crisp words, then paper and a haze
+   drawn along the same arc, so the words soften behind the brush. */
+.curve {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-linecap: round;
+}
+
+.words {
+  stroke: var(--color-border-strong);
+  stroke-width: 3.5;
+  stroke-dasharray: 13 8 21 8 9 8 23 8;
+}
+
+.painted {
+  stroke-dasharray: 1 2;
+}
+
+.paper {
+  stroke: var(--color-surface);
+  stroke-width: 11;
+}
+
+.haze {
+  stroke: color-mix(in srgb, var(--color-night) 42%, transparent);
+  stroke-width: 4.5;
+  filter: blur(calc(1.9 * var(--s)));
+}
+
+/* Turned about the arc's own centre, (66, 158) on the 132 by 172 sheet. */
+.brush {
+  stroke: var(--color-primary);
+  stroke-width: 0.9;
+  transform-origin: 50% 91.86%;
+  transform: rotate(55deg);
+  opacity: 0;
+}
+
 /* White-out: paper-coloured, with a neutral dashed outline. */
 .whiteout {
   left: calc(9 * var(--s));
@@ -183,12 +225,38 @@
   }
 }
 
+@keyframes paint {
+  from {
+    stroke-dashoffset: 1.12;
+  }
+}
+
+@keyframes turn-brush {
+  0% {
+    opacity: 0;
+    transform: rotate(-55deg);
+  }
+
+  6%,
+  94% {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .frost {
     animation: sweep-frost 1.2s var(--ease-emphasized) 0.4s both;
   }
 
   .whiteout {
-    animation: sweep-whiteout 0.8s var(--ease-emphasized) 1.8s both;
+    animation: sweep-whiteout 0.8s var(--ease-emphasized) 2.8s both;
+  }
+
+  .painted {
+    animation: paint 1.1s cubic-bezier(0.45, 0.1, 0.55, 0.9) 1.7s both;
+  }
+
+  .brush {
+    animation: turn-brush 1.1s cubic-bezier(0.45, 0.1, 0.55, 0.9) 1.7s both;
   }
 }

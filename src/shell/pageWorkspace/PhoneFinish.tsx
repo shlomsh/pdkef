@@ -51,6 +51,7 @@ export default function PhoneFinish({ flow, prepared, fileName, detail, handoffs
           label={labels.ready}
           closeLabel={labels.closeStrip}
           onClose={flow.closeStrip}
+          saved
           className={styles['done-strip']}
         >
           <p class={styles['done-strip-result']}>

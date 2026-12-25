@@ -13,6 +13,7 @@ import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
 import RatingPrompt from '#shell/RatingPrompt.tsx';
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
+import VideoOffer, { type OfferedVideo } from './components/VideoOffer.tsx';
 import { DetailsSheet } from './components/details/DetailsSheet.tsx';
 import RedactWorkspaceToolbar from './components/RedactWorkspaceToolbar.tsx';
 import RedactPages from './components/RedactPages.tsx';
@@ -41,22 +42,24 @@ interface PdfRedactToolProps {
   messages?: Partial<RedactMessages>;
   editorMessages?: Partial<SignMessages>;
   shellMessages?: Partial<ShellMessages>;
+  /** Offered to someone new, on the English page only. */
+  video?: OfferedVideo;
 }
 
 /** Merges each table over its English one, so a partial edition falls back word by word. */
-export default withIslandBoundary(function PdfRedactTool({ messages, editorMessages, shellMessages }: PdfRedactToolProps = {}) {
+export default withIslandBoundary(function PdfRedactTool({ messages, editorMessages, shellMessages, video }: PdfRedactToolProps = {}) {
   return (
     <RedactMessagesProvider
       messages={{ ...englishRedactMessages, ...messages }}
       editorMessages={{ ...englishSignMessages, ...editorMessages }}
       shellMessages={{ ...englishShellMessages, ...shellMessages }}
     >
-      <PdfRedactToolInner shellMessages={shellMessages} />
+      <PdfRedactToolInner shellMessages={shellMessages} video={video} />
     </RedactMessagesProvider>
   );
 }, 'PdfRedactTool');
 
-function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMessages> }) {
+function PdfRedactToolInner({ shellMessages, video }: Pick<PdfRedactToolProps, 'shellMessages' | 'video'>) {
   const t = useRedactMessages();
   const shell: ShellMessages = { ...englishShellMessages, ...shellMessages };
   // SNG-08: the island's state lives in redactState.ts; the preferences it
@@ -110,7 +113,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
         // RED-77: a picture is one page by nature, so its line is the size alone.
         meta: describeFile(file, isPicture ? 0 : numPages, isFullscreenActive ? currentPage : null, shell),
       }}
-      empty={{ art: <RedactVerb />, message: t.emptyMessage }}
+      empty={{ art: <RedactVerb />, message: t.emptyMessage, extra: video && <VideoOffer video={video} place="start" tool="redact" /> }}
       draft={{ saveState: draftSaveState, checking: isRestoring }}
       analytics={{ tool: 'redact' }}
       owns={{ shell: true, rating: true }}
@@ -138,7 +141,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
         >
           <RedactWorkspaceToolbar
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
-            editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
+            editing={editing} findKit={findKit} exp={exp} finish={finish} video={video} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
           />
           <StillOpenNote line={stillOpenLine} />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />

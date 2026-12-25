@@ -153,7 +153,7 @@ export default function EditorToolStatus({
   locked: boolean;
   onToggleKeepOn: () => void;
   showKeepOn?: boolean;
-  idle: string;
+  idle: ComponentChildren;
   reserveCopies?: ToolCopy[];
   override?: ComponentChildren;
   keepOnLabel?: string;

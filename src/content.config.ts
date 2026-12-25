@@ -106,6 +106,8 @@ const blocks = z.discriminatedUnion('kind', [
     width: z.number().int().positive(),
     height: z.number().int().positive(),
     caption: inline(20, 400),
+    // An SVG that moves by itself and has a still drawing at #still (ContentImage.astro).
+    moving: z.boolean().optional(),
   }),
   z.strictObject({
     kind: z.literal('table'),

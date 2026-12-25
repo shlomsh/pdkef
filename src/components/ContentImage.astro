@@ -7,14 +7,19 @@ interface Props {
   width: number;
   height: number;
   caption: string;
+  /** The file moves by itself and holds a still drawing at #still, for people who asked for less motion. */
+  moving?: boolean;
 }
 
-const { src, alt, width, height, caption } = Astro.props;
+const { src, alt, width, height, caption, moving = false } = Astro.props;
 ---
 
 <figure>
   <a href={src} aria-label={`Open full-size image: ${alt}`}>
-    <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
+    <picture>
+      {moving && <source srcset={`${src}#still`} media="(prefers-reduced-motion: reduce)" />}
+      <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
+    </picture>
   </a>
   <figcaption set:html={renderInline(caption, 'muted')} />
 </figure>

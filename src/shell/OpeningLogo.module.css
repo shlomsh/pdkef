@@ -1,0 +1,64 @@
+/* The saved bird: it pops in and its crest opens feather by feather, once. */
+.root {
+  display: inline-block;
+  flex: none;
+  inline-size: var(--opening-logo-size, var(--logo-size));
+  block-size: var(--opening-logo-size, var(--logo-size));
+  line-height: 0;
+}
+
+/* Folded feathers reach a little past the viewBox. */
+.root svg {
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: visible;
+}
+
+/* The crest's feathers, back to front. The end angles repeat logo.svg's own
+   (OpeningLogo.test.tsx holds them together), turned about the group's origin. */
+.root svg > g:first-of-type > g {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.root svg > g:first-of-type > g:nth-of-type(1) { transform: rotate(-79deg); }
+.root svg > g:first-of-type > g:nth-of-type(2) { transform: rotate(-62.5deg); }
+.root svg > g:first-of-type > g:nth-of-type(3) { transform: rotate(-46deg); }
+.root svg > g:first-of-type > g:nth-of-type(4) { transform: rotate(-30deg); }
+.root svg > g:first-of-type > g:nth-of-type(5) { transform: rotate(-7deg); }
+.root svg > g:first-of-type > g:nth-of-type(6) { transform: rotate(10deg); }
+.root svg > g:first-of-type > g:nth-of-type(7) { transform: rotate(29deg); }
+.root svg > g:first-of-type > g:nth-of-type(8) { transform: rotate(47deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .root {
+    animation: pop 0.24s var(--ease-out) both;
+  }
+
+  .root svg > g:first-of-type > g {
+    animation: open 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .root svg > g:first-of-type > g:nth-of-type(1) { --folded: -84deg; animation-delay: 0.15s; }
+  .root svg > g:first-of-type > g:nth-of-type(2) { --folded: -82.5deg; animation-delay: 0.197s; }
+  .root svg > g:first-of-type > g:nth-of-type(3) { --folded: -81deg; animation-delay: 0.244s; }
+  .root svg > g:first-of-type > g:nth-of-type(4) { --folded: -79.5deg; animation-delay: 0.291s; }
+  .root svg > g:first-of-type > g:nth-of-type(5) { --folded: -78deg; animation-delay: 0.338s; }
+  .root svg > g:first-of-type > g:nth-of-type(6) { --folded: -76.5deg; animation-delay: 0.385s; }
+  .root svg > g:first-of-type > g:nth-of-type(7) { --folded: -75deg; animation-delay: 0.432s; }
+  .root svg > g:first-of-type > g:nth-of-type(8) { --folded: -73.5deg; animation-delay: 0.479s; }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+/* No end frame: each feather lands on its own angle above. */
+@keyframes open {
+  from {
+    transform: rotate(var(--folded));
+  }
+}
