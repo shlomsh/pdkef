@@ -14,9 +14,11 @@ import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import UnlockVerb from './verb/UnlockVerb.tsx';
 import PagePreview from './components/PagePreview.tsx';
-import SecurityActions, { SecurityPhoneBar, SubmitButton, returnToolOf } from './components/SecurityActions.tsx';
+import DocumentHeading, { useOutputTitle } from './components/DocumentHeading.tsx';
+import PasswordForm from './components/PasswordForm.tsx';
+import SecurityActions, { SecurityPhoneBar, returnToolOf } from './components/SecurityActions.tsx';
 import { planPreview, placeholderPlan } from './lib/previewPlan.js';
-import ToolShell, { FileActions } from '#shell/ToolShell.tsx';
+import ReplaceFileLine from '#shell/pageWorkspace/ReplaceFileLine.tsx';
 import styles from './PdfSecurityTool.module.css';
 import layoutStyles from '#shell/loadedLayout.module.css';
 import { formatFileSize, isolateLtr } from '#lib/text/format.js';
@@ -27,7 +29,6 @@ import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { describeFile } from '#lib/text/format.js';
 import { useHandoffIntake } from '#lib/handoff/useHandoffIntake.ts';
 import { carryOnReload } from '#lib/handoff/carryOnReload.ts';
-import { outputFileName } from './lib/outputName.ts';
 import { englishSecurityMessages, type SecurityMessages } from './messages.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 
@@ -75,7 +76,6 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
   const WRONG_PASSWORD = t.wrongPassword;
   const OFFLINE_NOT_READY = shellMessages?.offlineNotReady ?? englishShellMessages.offlineNotReady;
   const [file, setFile] = useState<File | null>(null);
-  const [password, setPassword] = useState('');
   const [status, setStatus] = useState('idle'); // idle | processing | done | error
   useHoldUpdate(status === 'processing');
   useHoldUpdate(file !== null, 'open');
@@ -96,7 +96,8 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
   // the finished result the shared flow shares, counts, and hands off.
   const unlocked = mode === 'unlock';
   const prepared = { status: outputBlob && status === 'done' ? 'ready' as const : 'idle' as const, blob: outputBlob, url: downloadUrl, parts: null, generation: outputGenerationRef.current, prepareNow: () => {} };
-  const fileName = file && mode ? outputFileName(file.name, mode) : '';
+  const output = useOutputTitle(file, mode);
+  const { fileName } = output;
   const downloadFlow = useDownloadFlow({
     prepared, from: mode === 'protect' ? 'protect' : 'unlock',
     fileName,
@@ -168,7 +169,6 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
     if (incoming.length === 0) return;
     const selectedFile = incoming[0];
     setFile(selectedFile); carryOnReload('unlock', selectedFile); // PDK-158: rides a reload as a hand-off, from the pick (the failure can land before a render)
-    setPassword('');
     resetOutput();
     setMode(null);
     setReadError(null);
@@ -228,14 +228,10 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
 
   useHandoffIntake('unlock', (handedOff, from) => { void handleFilesAdded([handedOff], from ?? null); /* reason: handleFilesAdded catches and shows its own failure */ });
 
-  const handlePasswordChange = (event: Event) => {
-    setPassword((event.currentTarget as HTMLInputElement).value);
-    if (status !== 'idle') resetOutput();
-  };
+  const handlePasswordEdit = () => { if (status !== 'idle') resetOutput(); };
 
-  const handleSubmit = async (event: Event) => {
-    event.preventDefault();
-    if (!file || !password || !mode) return;
+  const handleSubmit = async (password: string) => {
+    if (!file || !mode) return;
     recordAction('export');
     await runSecurity(file, mode, password);
   };
@@ -269,10 +265,12 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
         <div class={layoutStyles['finish-frame']}>
         {phoneBar}
         <div class={`${styles['loaded-layout']}${returnTool ? ` ${styles['return-first']}` : ''}`} data-fills-stage>
-          <div class={styles.strip}>
-            <ToolShell flush>
-              <FileActions />
-            </ToolShell>
+          {/* Below 1024px this wrapper is no box, so the password form sits between the name and the preview. */}
+          <div class={`${styles.document} ${layoutStyles.stage}`}>
+            <DocumentHeading t={t} output={mode ? output : null} pickedName={file?.name} />
+            {preview ? <PagePreview plan={preview} source={previewSource} failed={status === 'error'} label={t.firstPageLabel} /> : (
+              <PagePreview plan={placeholderPlan(t, !!readError)} source={null} pending={!readError} label={t.firstPageLabel} />
+            )}
           </div>
           <div class={styles.controls}>
           {!mode && status === 'error' && readError && (
@@ -289,37 +287,16 @@ export default withIslandBoundary(function PdfSecurityTool({ intent = 'unlock', 
           ) : !(mode === 'unlock' && status === 'done') && (
             // Once unlocked, the password has done its job and the form goes. Protect keeps its field:
             // there the password is a setting of the output, and changing it starts over.
-            <form class={styles['unlock-form']} onSubmit={handleSubmit}>
-              <label class={styles['unlock-label']} htmlFor="security-password">
-                {mode === 'unlock' ? t.passwordLabelUnlock : t.passwordLabelProtect}
-              </label>
-              <input
-                ref={passwordRef}
-                id="security-password"
-                class={styles['unlock-password-input']}
-                type="password"
-                value={password}
-                onInput={handlePasswordChange}
-                placeholder={mode === 'unlock' ? t.passwordPlaceholderUnlock : t.passwordPlaceholderProtect}
-                autoComplete={mode === 'unlock' ? "off" : "new-password"}
-                autoFocus
-              />
-
-              {/* One primary control with states: when the output exists, Download takes its place. */}
-              {status !== 'done' && (
-                <SubmitButton processing={status === 'processing'} disabled={!password} label={mode === 'unlock' ? t.unlockPdf : t.protectPdf} busyLabel={mode === 'unlock' ? t.unlocking : t.protecting} />
-              )}
-            </form>
+            <PasswordForm t={t} mode={mode} status={status} inputRef={passwordRef} onEdit={handlePasswordEdit} announce={setAnnouncement} onSubmit={handleSubmit} />
           ))}
 
           {mode && status === 'error' && <ErrorMessage title={errorText === OFFLINE_NOT_READY ? '' : undefined}>{errorText}</ErrorMessage>}
           </div>
 
-          {preview ? <PagePreview plan={preview} source={previewSource} failed={status === 'error'} label={t.firstPageLabel} /> : (
-            <PagePreview plan={placeholderPlan(t, !!readError)} source={null} pending={!readError} label={t.firstPageLabel} />
-          )}
-
-          <SecurityActions t={t} mode={mode} finished={finished} prepared={prepared} flow={downloadFlow} detail={finished ? isolateLtr(formatFileSize(outputBlob.size), t.dir) : ''} fileName={fileName} returnTool={returnTool} />
+          <SecurityActions t={t} mode={mode} finished={finished} prepared={prepared} flow={downloadFlow} detail={finished ? isolateLtr(formatFileSize(outputBlob.size), t.dir) : ''} fileName={fileName} returnTool={returnTool} renaming={output.renaming} />
+          <div class={styles.replace}>
+            <ReplaceFileLine />
+          </div>
         </div>
         </div>
       )}

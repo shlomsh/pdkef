@@ -5,7 +5,7 @@ import { DEFAULT_QUIET } from '#lib/output/quietPrepare.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { codeFailed, documentFailed } from '#lib/telemetry/failed.ts';
-import { compressImageToTarget } from '../lib/compressImage.js';
+import { compressImageToTarget, photoTooLargeToDraw } from '../lib/compressImage.js';
 import { useBatchFile } from './useBatchFile.ts';
 import { usePhotoThumbnails } from './usePhotoThumbnails.ts';
 import { batchCover, batchStrip } from '../lib/batchView.ts';
@@ -51,7 +51,7 @@ export function useImageBatch() {
         reportError('pdf_tool_run', documentFailed('CompressPhotoInSet', err, {
           bytes: row.file.size, pages: 'unknown', picture_index: current.rows.indexOf(row), pictures: current.rows.length,
         }), 'compress_batch_image');
-        dispatch({ type: 'rowFailed', id, run });
+        dispatch({ type: 'rowFailed', id, run, tooLarge: photoTooLargeToDraw(err) });
       }
     });
   }, [next?.id, state.run]);

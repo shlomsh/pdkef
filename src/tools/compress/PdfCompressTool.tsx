@@ -1,7 +1,8 @@
 import NeedsUnlock from '#shell/NeedsUnlock.tsx';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
-import ToolShell, { FileActions } from '#shell/ToolShell.tsx';
+import ReplaceFileLine from '#shell/pageWorkspace/ReplaceFileLine.tsx';
+import OutputHeading from './components/OutputHeading.tsx';
 import CompressVerb from './verb/CompressVerb.tsx';
 import styles from './PdfCompressTool.module.css';
 import LevelPicker, { TargetSizePanel } from './components/LevelPicker.tsx';
@@ -10,7 +11,7 @@ import ResultSheet from './components/ResultSheet.tsx';
 import ResultNotes, { hasResultNotes } from './components/ResultNotes.tsx';
 import StripSizes from './components/StripSizes.tsx';
 import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
-import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
+import PhoneHeadRow, { useStacked } from '#shell/pageWorkspace/PhoneHeadRow.tsx';
 import layoutStyles from '#shell/loadedLayout.module.css';
 import { compressHandoffTools } from './lib/handoffs.ts';
 import { IMAGE_TARGET_SIZE_PRESETS_KB, useCompressTool, type PdfCompressToolProps } from './hooks/useCompressTool.ts';
@@ -24,20 +25,24 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
     t, analyticsTool, compare, prepared, last, flow, batch, batchName, handleFilesAdded,
     actions: { warmBuild, handleLevelChange, handleFlattenChange, handleTargetKBChange, retry },
     file, level, targetKB, flatten, rejectedFiles, needsUnlockBytes, announcement, analysis,
-    runCount, retryTap, fresh, meta, passthrough, unchanged, dimensions, rasterBytes, compressedSize,
-    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, view, finishShown, handoffs, detail, note, arrow, sizes, failureLine, tooLarge,
+    runCount, retryTap, fresh, passthrough, unchanged, dimensions, rasterBytes, compressedSize,
+    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, output, view, finishShown, handoffs, detail, note, arrow, sizes, failureLine, tooLarge,
   } = useCompressTool(props);
 
-  const stripNoteNode = isImageMode ? undefined : <span data-compress-note>{note}</span>;
-  const sizesExtra = sizes && <StripSizes t={t} arrow={arrow} {...sizes} />;
+  // A set keeps its strip and its before/after line; one file states its result on Download alone.
+  const sizesExtra = batch.active && sizes && <StripSizes t={t} arrow={arrow} {...sizes} />;
   const intakeNotes = (className?: string) => <IntakeNotes t={t} rejected={rejectedFiles} leftOutPdfs={batch.leftOutPdfs} className={className} />;
+
+  // One heading: in the pinned first row below 1024px, over the preview from there.
+  const stacked = useStacked();
+  const heading = file && <OutputHeading output={output} fileName={file.name} passthrough={passthrough} label={t.fileNameLabel} />;
 
   return (
     <BasePdfTool
       hasFiles={hasFiles}
       onFilesAdded={handleFilesAdded}
       intake={{ multiple: false, pickMany, accept: 'application/pdf,image/jpeg,image/png', needsPdfjs: needsPdfjs(isImageMode, batch.active) }}
-      identity={batch.active ? { file: batch.cover, label: batchName, metaExtra: sizesExtra, hidden: true } : { file, label: file?.name, metaExtra: sizesExtra, note: stripNoteNode, hidden: true }}
+      identity={batch.active ? { file: batch.cover, label: batchName, metaExtra: sizesExtra, hidden: true } : { file, label: file?.name, hidden: true }}
       empty={{ art: <CompressVerb subject={analyticsTool === 'compress-image' ? 'photo' : 'page'} />, message: emptyStateMessage ?? t.dropHint }}
       analytics={{ tool: analyticsTool, status: analyticsStatus(batch.active, batch.phase, status, flow.tap, retryTap) }}
       shellMessages={shellMessages}
@@ -59,34 +64,30 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
       ) : hasFiles && file ? (
         <div class={layoutStyles['finish-frame']}>
           {/* ARCH-41: the phone's sticky bar spans the whole loaded state (the frame), not one grid cell. */}
-          {finishShown && (
-            <div class={workspaceStyles['chip-bar']}>
+          <PhoneHeadRow heading={stacked && heading}>
+            {finishShown && (
               <PhoneFinish
                 flow={flow}
                 prepared={{ status: prepared.status, url: prepared.url, prepareNow: warmBuild }}
-                fileName={meta?.filename ?? ''}
+                fileName={output.fileName}
                 detail={detail ?? ''}
                 handoffs={handoffs}
                 labels={{ download: t.downloadShort, ready: t.readyAnnouncement, closeStrip: t.closeStrip, handoffFailed: t.handoffFailed }}
               />
-            </div>
-          )}
+            )}
+          </PhoneHeadRow>
         <div
           data-fills-stage
-          class={`${styles['loaded-layout']}${hasResultNotes({ view, isDone, passthrough }) ? ` ${styles['has-notes']}` : ''}`}
+          class={`${styles['loaded-layout']} ${styles.single}${hasResultNotes({ view, isDone, passthrough }) ? ` ${styles['has-notes']}` : ''}`}
           data-compress-status={statusAttr(status, fresh)}
           data-compress-run={runCount}
           data-compress-analyzed={analysis ? '' : undefined}
         >
-          {/* The shell's own strip, placed here rather than above the card so a
-              desktop shows it in the rail beside the result (UX guidelines §18
-              rule 3). Its content still comes from the props above. */}
-          <div class={styles.strip} data-strip>
-            <ToolShell flush>
-              <FileActions />
-            </ToolShell>
-          </div>
+          {/* The output's name over its preview (UX guideline 20). */}
+          <div class={`${styles.document} ${layoutStyles.stage}`}>
+            {!stacked && heading}
           <ResultSection
+            labelSizes={false}
             t={t}
             compare={compare}
             file={file}
@@ -106,6 +107,7 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
             failureLine={failureLine}
             tooLarge={tooLarge}
           />
+          </div>
           <div class={styles.controls} data-controls>
             {isImageMode ? (
               <TargetSizePanel
@@ -127,6 +129,8 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
                 presets={targetSizePresets}
               />
             )}
+            {/* How much of this PDF can get smaller. Its two lines are kept so it never moves Download. */}
+            {!isImageMode && <p class={styles['image-note']} data-compress-note>{note}</p>}
             {view.showFlatten && (
               <label class={styles['flatten-switch']} data-flatten-switch>
                 <input type="checkbox" checked={flatten} onChange={(e) => handleFlattenChange(e.currentTarget.checked)} />
@@ -139,14 +143,18 @@ export default withIslandBoundary(function PdfCompressTool(props: PdfCompressToo
             t={t}
             flow={flow}
             prepared={prepared}
-            fileName={meta?.filename ?? ''}
+            fileName={output.fileName}
             detail={detail}
             handoffTools={compressHandoffTools(kind)}
             shown={finishShown}
             presetKB={isImageMode || level === 'target' ? targetKB : null}
             warmBuild={warmBuild}
             retry={retry}
+            renaming={output.renaming}
           />
+          <div class={styles['replace-slot']}>
+            <ReplaceFileLine />
+          </div>
         </div>
         </div>
       ) : null}

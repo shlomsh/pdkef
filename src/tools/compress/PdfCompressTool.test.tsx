@@ -56,9 +56,15 @@ describe('PdfCompressTool strip', () => {
     expect(container!.querySelector('[data-stats-grid]')).toBeNull();
   });
 
-  it('shows the original size in the strip', async () => {
-    const file = await pickPdf('pictures');
-    await waitUntil(() => expect(container!.querySelector('[data-compress-sizes]')?.textContent).toMatch(new RegExp(`^${formatBytes(file.size)}`)));
+  it('shows the original size on Download before the first result, with no card above', async () => {
+    // The first build is held on its read, so there is no result yet.
+    const held = new HeldFile(BYTES.textOnly, 'doc.pdf', { passReads: 2 });
+    await pickPdf('textOnly', { quietPolicy: { baseMs: 3_600_000, stepMs: 0, maxMs: 3_600_000, burstWindowMs: 3_600_000 } }, held);
+    await act(() => held.started);
+    await waitUntil(() => expect(container!.querySelector('[data-result-action] [data-state]')?.textContent).toContain(formatBytes(held.size)));
+    expect(container!.querySelector('[data-compress-sizes]')).toBeNull();
+    held.release();
+    await waitUntil(() => container!.querySelector('[data-honest-note]') !== null);
   });
 });
 

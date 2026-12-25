@@ -234,7 +234,7 @@ describe('PdfCompressTool flows in a real browser', () => {
   const flattenHint = () => $('[data-flatten-switch]')!.textContent!;
   const result = () => $('[data-result]')!;
   const resultText = () => [result(), $('[data-result-notes]')].filter(Boolean).map((p) => p!.textContent).join(' ');
-  const stripName = () => $('[data-tool-shell]')!.textContent!;
+  const outputName = () => $('[data-output-heading]')!.textContent!;
   const downloadButton = () => $('[data-result-action] a[data-state]');
   const shareButton = () => $$('button').find((b) => b.textContent!.includes('Share'));
   const handoffLabels = () => $$('[data-result-action] button').map((b) => b.textContent!.trim());
@@ -291,7 +291,7 @@ describe('PdfCompressTool flows in a real browser', () => {
     expect(compressLib.compressPdf).not.toHaveBeenCalled();
     expect(statusOf()).toBe('processing');
     expect(radio('Balanced').getAttribute('aria-checked')).toBe('true');
-    expect(stripName()).toContain('test_doc.pdf');
+    expect(outputName()).toContain('test_doc-compressed.pdf');
     // The sheet already holds Download in its ready look, with the size it knows: the build is silent.
     expect($('[data-result-sheet]')!.contains(downloadButton())).toBe(true);
     expect(downloadButton()!.textContent).toContain(formatBytes(file.size));
@@ -308,7 +308,7 @@ describe('PdfCompressTool flows in a real browser', () => {
     expect(statusOf()).toBe('processing');
     expect(await isPngPreview(result().querySelector('img')!)).toBe(true);
     expect($('[data-compare-skeleton]')).toBeNull();
-    expect($('[data-compare-labels]')!.textContent).toContain(`Original · ${formatBytes(file.size)}`);
+    expect($('[data-compare-labels]')!.textContent).toContain('Original');
     expect($('[data-compare-labels]')!.textContent).toContain('Compressing');
 
     await act(async () => { run.release(); });
@@ -320,15 +320,13 @@ describe('PdfCompressTool flows in a real browser', () => {
     expect($('[data-result-sheet]')!.contains(downloadButton())).toBe(true);
     noCompressButton();
 
-    // The strip: before, arrow, after and the percent.
-    const sizes = $('[data-tool-shell] [data-compress-sizes]')!.textContent!;
+    // Download says it once: before, arrow, after and the percent.
+    const sizes = downloadButton()!.textContent!;
     expect(sizes).toContain(formatBytes(file.size));
     expect(sizes).toContain('→');
     expect(sizes).toContain(formatBytes(out.size));
     expect(sizes).toContain(`${percentSmaller(file.size, out.size)}% smaller`);
     expect(result().querySelector('[data-stats-title]')).toBeNull();
-    expect(downloadButton()!.textContent).toContain(formatBytes(out.size));
-    expect(downloadButton()!.textContent).not.toContain('smaller');
 
     // Two real PNG pages; the original was rendered once, the compressed page once.
     await bothPagesDrawn();
@@ -338,7 +336,19 @@ describe('PdfCompressTool flows in a real browser', () => {
     expect(renders).toHaveLength(2);
     expect(renders.filter(([source]) => source === file)).toHaveLength(1);
     expect(renders.filter(([source]) => source instanceof Blob && !(source instanceof File))).toHaveLength(1);
-    expect($('[data-compare-labels]')!.textContent).toContain(`Compressed · ${formatBytes(out.size)}`);
+    expect($('[data-compare-labels]')!.textContent).toBe('CompressedOriginal');
+    // The heading names the output; a name typed there is what Download saves it as, with no rebuild.
+    expect(outputName()).toContain('test_doc-compressed.pdf');
+    const name = $('[data-output-heading] [aria-label^="Output file name"]')!;
+    await act(async () => { name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    await act(async () => { name.textContent = 'For the landlord'; name.blur(); });
+    await waitUntil(() => downloadButton()!.getAttribute('download') === 'For the landlord.pdf');
+    expect(imagesLib.compressPdfImages).toHaveBeenCalledTimes(1);
+    // Emptied, it goes back to the automatic name.
+    const renamed = $('[data-output-heading] [aria-label^="Output file name"]')!;
+    await act(async () => { renamed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    await act(async () => { renamed.textContent = ''; renamed.blur(); });
+    await waitUntil(() => downloadButton()!.getAttribute('download') === 'test_doc-compressed.pdf');
     expect(container!.textContent).toContain('Drag to compare page 1 with the original.');
     expect(container!.textContent).not.toContain('rest of the document');
 
@@ -421,7 +431,7 @@ describe('PdfCompressTool flows in a real browser', () => {
     // B lands while A's pages are still loading, through the no-confirm path a Replace pick takes;
     // forced: B's run is held open, so B's own original is what shows meanwhile.
     const runB = hold(imagesLib.compressPdfImages, actualImages.compressPdfImages);
-    await pick(makePdfFile('preview_b.pdf', 'photoWide'), () => result().querySelector('img') !== null && stripName().includes('preview_b.pdf'));
+    await pick(makePdfFile('preview_b.pdf', 'photoWide'), () => result().querySelector('img') !== null && outputName().includes('preview_b-compressed.pdf'));
     await act(async () => { await runB.started; });
     const shownOriginal = async () => {
       const { width, height } = await decodedSize(result().querySelector('img')!.getAttribute('src')!);
@@ -449,7 +459,7 @@ describe('PdfCompressTool flows in a real browser', () => {
     });
     await pageLanded(1);
     expect(await orientation()).toEqual(['landscape', 'landscape']);
-    expect(stripName()).toContain('preview_b.pdf');
+    expect(outputName()).toContain('preview_b-compressed.pdf');
   });
 
   it('a file replaced mid-run by a locked PDF never compresses, a level click during the probe builds nothing, and a file with no PDF header is skipped', async () => {
@@ -473,7 +483,7 @@ describe('PdfCompressTool flows in a real browser', () => {
     vi.mocked(imagesLib.compressPdfImages).mockClear();
     // The encryption probe reads the file first, so a held file holds the probe until the test lets it answer
     const probing = heldPdf('photo', 'probing.pdf');
-    await pick(probing, () => $('[data-tool-shell]') !== null);
+    await pick(probing, () => $('[data-output-heading]') !== null);
     await act(async () => { await probing.started; });
     // The quiet timer (FAST_QUIET.baseMs, 5) is the product timer that would build after the click: fake only
     // setTimeout from here, so one advance reaches it (afterEach restores the real ones).
@@ -513,10 +523,10 @@ describe('PdfCompressTool flows in a real browser', () => {
     // The first run is held open by hold(), so no result exists yet
     const run = hold(imagesLib.compressPdfImages, actualImages.compressPdfImages);
     const file = await pick(makePdfFile('big_scan.pdf'), run.started);
-    expect($('[data-compress-sizes]')!.textContent).toBe(formatBytes(file.size));
+    expect(downloadButton()!.textContent).toContain(formatBytes(file.size));
     await act(async () => { run.release(); });
     await settled();
-    const sizes = () => $('[data-compress-sizes]')!.textContent!;
+    const sizes = () => downloadButton()!.textContent!;
     expect(sizes()).toContain('←');
     expect(sizes()).not.toContain('→');
     expect(downloadButton()!.textContent).toMatch(/⁦[^⁦⁩]*\d[^⁦⁩]*⁩/);
@@ -607,7 +617,7 @@ describe('PdfCompressTool flows in a real browser', () => {
 
     // The level picker is PDF-only; the photo runs at the 100 KB default.
     expect($('[role="radiogroup"]')).toBeNull();
-    expect(stripName()).toContain('photo.jpg');
+    expect(outputName()).toContain('photo-compressed.jpg');
     expect(compressImageLib.compressImageToTarget).toHaveBeenCalledTimes(1);
     expect(compressImageLib.compressImageToTarget).toHaveBeenLastCalledWith(photo, expect.objectContaining({ targetKB: 100 }));
     expect($$('[data-controls] button[aria-pressed]').map((b) => b.textContent)).toEqual(['50 KB', '100 KB', '200 KB', '500 KB']);

@@ -1,4 +1,6 @@
 import type { ComponentChildren } from 'preact';
+import FileName from '#shell/FileName.tsx';
+import PhoneHeadRow from '#shell/pageWorkspace/PhoneHeadRow.tsx';
 import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
 import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
 import type { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
@@ -45,7 +47,8 @@ export default function BatchWorkspace({ t, batch, compare, flow, notes, targetK
   const fileName = batchFileName(t.batchLabel, batch.summary.total, prepared.parts);
   return (
     <div class={layoutStyles['finish-frame']}>
-      <div class={workspaceStyles['chip-bar']}>
+      {/* The set's one output name is the zip's; it is not renameable. */}
+      <PhoneHeadRow heading={<p class={workspaceStyles['doc-heading']}><FileName name={fileName} /></p>}>
         <PhoneFinish
           flow={flow}
           prepared={prepared}
@@ -54,7 +57,7 @@ export default function BatchWorkspace({ t, batch, compare, flow, notes, targetK
           handoffs={[]}
           labels={{ download: t.downloadShort, ready: t.readyAnnouncement, closeStrip: t.closeStrip, handoffFailed: t.handoffFailed }}
         />
-      </div>
+      </PhoneHeadRow>
       <div data-fills-stage class={`${styles['loaded-layout']} ${styles['batch-layout']}`} data-compress-status={batch.phase} data-compress-batch>
         <div class={styles.strip} data-strip>
           <ToolShell flush>

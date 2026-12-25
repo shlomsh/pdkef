@@ -39,7 +39,7 @@
   padding-inline: 10px;
   border-radius: var(--radius-sm);
   color: var(--color-primary-text);
-  font: 500 0.8125rem/1 var(--font-sans);
+  font: 500 var(--type-ui)/1 var(--font-sans);
 }
 
 /* Coarse: every target is 44 px tall and the whole row, Comment's word included, fits on one line from a 375 px phone. The same sizes
@@ -57,5 +57,5 @@
   .track [data-highlight-swatch] { flex: 1 1 var(--swatch-w); width: auto; min-width: 1.75rem; max-width: var(--cell); }
   .track [data-more-colors] { flex: 1 0 auto; max-width: 2.5rem; }
   .act:not(.comment) { width: 2.25rem; border-radius: var(--radius-sm); }
-  .comment { padding-inline: 6px; }
+  .comment { gap: 4px; padding-inline: 4px; }
 }

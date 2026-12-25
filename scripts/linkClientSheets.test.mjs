@@ -27,6 +27,11 @@ describe('planSheets', () => {
   it('leaves a client sheet alone when it holds no linked sheet whole', () => {
     expect(planSheets(['/shared/a.css'], ['/shared/partial.css'], keysOf)).toEqual({ add: [], drop: [] });
   });
+  it('leaves a client sheet alone when it is many times the size of what it would replace', () => {
+    const big = keys('.a{x:1}', ...Array.from({ length: 9 }, (_, i) => `.z${i}{x:${i}}`));
+    const k = (url) => (url === '/shared/big.css' ? big : keys('.a{x:1}'));
+    expect(planSheets(['/shared/l.css'], ['/shared/big.css'], k)).toEqual({ add: [], drop: [] });
+  });
   it('never links two client sheets to replace one linked sheet', () => {
     const k = (url) => ({ '/shared/l.css': keys('.a{x:1}'), '/shared/c1.css': keys('.a{x:1}'), '/shared/c2.css': keys('.a{x:1}') })[url];
     expect(planSheets(['/shared/l.css'], ['/shared/c1.css', '/shared/c2.css'], k)).toEqual({ add: ['/shared/c1.css'], drop: ['/shared/l.css'] });

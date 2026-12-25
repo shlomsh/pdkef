@@ -78,6 +78,8 @@ interface ResultSectionProps {
   rasterBytes: number | null;
   dimensions: Dimensions | null;
   compressedSize: number | null;
+  /** Off where Download already states the sizes (the single file); a set's open photo keeps them. */
+  labelSizes?: boolean;
   compareCaption: string;
   view: ResultView;
   /** MEM-44: set when the PDF engine could not be fetched offline; shown alone instead of the failure. */
@@ -92,7 +94,7 @@ interface ResultSectionProps {
  *  Notes about a compressed file sit beside Download instead (ResultNotes). */
 export default function ResultSection(props: ResultSectionProps) {
   const { t, compare, file, lastBlob, status, kind, arrow, isDone, showCompare, passthrough, unchanged, rasterBytes,
-    dimensions, compressedSize, compareCaption, view, header, failureLine, tooLarge } = props;
+    dimensions, compressedSize, compareCaption, view, header, failureLine, tooLarge, labelSizes = true } = props;
   const { savingsPercent, resultTitle, resultNotice, showFigures } = view;
   // The page's width over height, measured from the first image of this file to load: the column sizes the
   // preview to its real shape. Until then the image and its caption stay hidden, so the stage never paints them
@@ -112,7 +114,7 @@ export default function ResultSection(props: ResultSectionProps) {
   const labelRow = (afterName: string, afterSize: string | null) => (
     <p class={styles['compare-labels']} data-compare-labels>
       {side(afterName, afterSize, styles['compare-label-after'])}
-      {side(t.compareBeforeLabel, formatBytes(file.size))}
+      {side(t.compareBeforeLabel, labelSizes ? formatBytes(file.size) : null)}
     </p>
   );
   // The image as large as the stage allows, its labels right above it, Full screen on its corner and the
@@ -140,7 +142,7 @@ export default function ResultSection(props: ResultSectionProps) {
   );
 
   return (
-    <section class={`${styles.result} ${layoutStyles.stage}`} data-result style={aspect ? ({ '--preview-aspect': aspect } as JSX.CSSProperties) : undefined}>
+    <section class={header ? `${styles.result} ${layoutStyles.stage}` : styles.result} data-result style={aspect ? ({ '--preview-aspect': aspect } as JSX.CSSProperties) : undefined}>
       {header}
       {status !== 'done' && status !== 'error' && (
         // Keyed apart: reused, the skeleton's own box would move and shrink into the panel's, a
@@ -193,7 +195,7 @@ export default function ResultSection(props: ResultSectionProps) {
                   sliderLabel={t.compareSliderLabel}
                   onAspect={onAspect}
                 />,
-                labelRow(t.compareAfterLabel, formatBytes(compressedSize ?? 0)),
+                labelRow(t.compareAfterLabel, labelSizes ? formatBytes(compressedSize ?? 0) : null),
                 // Beside the slider, not in it, so a press here never starts a drag.
                 <button type="button" class={styles['compare-expand']} onClick={() => { compare.openFullscreen(file, lastBlob).catch((err) => reportError('pdf_render', documentFailed('CompressPreview', err, { bytes: file?.size ?? 'unknown', pages: 'unknown', side: 'full_screen' }), 'compare_open_fullscreen')); }}>
                   <Expand size={16} aria-hidden="true" />

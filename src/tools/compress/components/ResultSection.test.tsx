@@ -288,7 +288,7 @@ describe('ResultSection', () => {
       expect(result().querySelector('[data-stats-title]')!.textContent).toBe(title);
       expect(result().textContent).toContain('None, original kept');
       expect(result().textContent).not.toContain('As images');
-      expect(result().textContent).toContain('Original Size');
+      expect(result().textContent).toContain('Original size');
       expect(result().querySelector('[data-honest-note]')).not.toBeNull();
       expect(fullScreenButton()).toBeUndefined();
       expect(notes()).toBeNull();

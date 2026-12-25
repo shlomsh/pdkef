@@ -7,7 +7,7 @@
   min-height: 36px;
   padding: 0.4rem 0.6rem;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   text-align: start;
   color: var(--color-text);
@@ -59,7 +59,7 @@
   min-height: 40px;
   padding: 0.5rem 0.65rem;
   font: inherit;
-  font-size: 0.86rem;
+  font-size: var(--type-ui);
   text-align: start;
   color: var(--color-text);
   background: transparent;
@@ -97,6 +97,6 @@
    in the phone popover alike - "As added" alone does not say it orders the
    files. */
 .sort-label {
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
 }
