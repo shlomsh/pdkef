@@ -130,7 +130,7 @@ export default function useSavedFileCheck({
         const gone = (error as { name?: string } | null)?.name === 'NotReadableError';
         if (!gone) console.error('Redact could not read the saved file', error);
         if (current()) setState({ status: gone ? 'idle' : 'failed' });
-        return 'unchecked';
+        return gone ? 'unchecked' : { unchecked: 'failed' };
       }
       // A view, not a copy: the check only reads it.
       const originalBytes = new Uint8Array(heldBytes);
@@ -172,8 +172,9 @@ export default function useSavedFileCheck({
         console.error('Redact could not check the saved file', error);
         // A tab left open across a deploy asks for chunks the new deploy no longer serves; a reload fixes it.
         const notLoaded = [error, (error as Error | null)?.cause].some((e) => dropCause(e) === 'module_load');
-        if (current()) setState({ status: notLoaded ? 'updated' : 'failed' });
-        return 'unchecked';
+        const unchecked = notLoaded ? 'updated' : 'failed';
+        if (current()) setState({ status: unchecked });
+        return { unchecked };
       }
     };
     gate.check = check;

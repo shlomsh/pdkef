@@ -9,6 +9,9 @@ import type { UnreadParts } from './check/types.ts';
 /** What the person asked for. */
 export type HeldAction = 'download' | 'share' | 'handoff';
 
+/** Why the check of a copy could not run, when the person is told: it failed, or PDkef was updated while the page was open. */
+export type UncheckedReason = 'failed' | 'updated';
+
 export interface SavedExport {
   blob: Blob;
   name: string;
@@ -16,6 +19,8 @@ export interface SavedExport {
   cleaned?: 'title' | 'details';
   /** PDK-251: what the check could not read of this copy, set once it is let go. */
   unread?: UnreadParts;
+  /** Set, like `unread`, once a copy the check could not run on is let go. */
+  unchecked?: UncheckedReason;
 }
 
 export type SaveStep =
