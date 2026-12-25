@@ -4,6 +4,61 @@ import { combCharacters } from '#editor/text/comb.js';
 
 type TextField = HTMLInputElement | HTMLTextAreaElement;
 
+/** Longer than a tap, shorter than the half second iOS waits before its magnifier. */
+const HOLD_MS = 300;
+/** iOS can take a touch over without ever saying it ended: over once the caret has rested this long. */
+const REST_MS = 1000;
+
+/**
+ * Whether a finger is held on the field. iOS then moves a cursor of its own
+ * under the finger, painted in `caret-color`, so ours gives way to it.
+ */
+function useFingerHeld(ref: RefObject<TextField>, enabled: boolean): boolean {
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!enabled || !el) return undefined;
+    let hold = 0;
+    let rest = 0;
+    let takenOver = false;
+    const end = () => {
+      clearTimeout(hold);
+      clearTimeout(rest);
+      takenOver = false;
+      setHeld(false);
+    };
+    const start = () => {
+      end();
+      hold = window.setTimeout(() => setHeld(true), HOLD_MS);
+    };
+    const waitForRest = () => {
+      clearTimeout(rest);
+      rest = window.setTimeout(end, REST_MS);
+    };
+    const cancel = () => {
+      takenOver = true;
+      waitForRest();
+    };
+    const moved = () => {
+      if (takenOver) waitForRest();
+    };
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', cancel);
+    el.addEventListener('input', end);
+    document.addEventListener('selectionchange', moved);
+    return () => {
+      end();
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchend', end);
+      el.removeEventListener('touchcancel', cancel);
+      el.removeEventListener('input', end);
+      document.removeEventListener('selectionchange', moved);
+    };
+  }, [enabled]);
+  return held;
+}
+
 /**
  * Tracks the live caret of a text field that draws its own, shared by
  * TextNode.tsx (a placed text box) and FieldSlot.tsx (an empty slot) so the
@@ -15,6 +70,7 @@ type TextField = HTMLInputElement | HTMLTextAreaElement;
  * - `textCaret`, for any other field: the offset TextCaret.tsx draws at. Null
  *   while a range is selected: a selection has no caret, and iOS paints its
  *   handles in `caret-color`, so the browser's colour has to come back then.
+ *   Null while a finger is held on the field too (useFingerHeld).
  *
  * `selectionchange` is what catches a caret moved by something none of the
  * element's own events cover (a keyboard's suggestion bar, the iOS loupe).
@@ -68,9 +124,11 @@ export function useFieldCaret(ref: RefObject<TextField>, comb: boolean): {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused, comb]);
 
+  const held = useFingerHeld(ref, focused && !comb);
+
   return {
     caretIndex,
-    textCaret,
+    textCaret: held ? null : textCaret,
     caretEvents: { onFocus: sync, onBlur: hide, onKeyUp: sync, onClick: sync, onSelect: sync },
     sync,
   };

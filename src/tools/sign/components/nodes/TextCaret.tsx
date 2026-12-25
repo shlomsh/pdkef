@@ -94,11 +94,15 @@ function DrawnCaret({ field, offset, text, direction, className, style }: TextCa
     };
   });
 
+  // Something to stand on where the last line is empty, and only there: after a letter, iOS reports the
+  // letter's end about 2px short of where it draws it (iPhone simulator, iOS 27.2).
+  const emptyLastLine = text === '' || text.endsWith('\n');
+
   return (
     <div ref={boxRef} aria-hidden="true" dir={direction} className={`${elementStyles['text-caret-copy']} ${className}`} style={style}>
       {/* Keyed by where it is, so it starts its blink again, visible, at every move, as the platform's does. */}
       <i key={`${offset}:${text.length}`} ref={caretRef} className={elementStyles['text-caret']} data-text-part="caret" />
-      <span ref={textRef}>{`${text}\u200B`}</span>
+      <span ref={textRef}>{emptyLastLine ? `${text}\u200B` : text}</span>
     </div>
   );
 }

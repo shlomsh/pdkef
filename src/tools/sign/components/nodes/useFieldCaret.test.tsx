@@ -1,7 +1,7 @@
 import { render, type ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import { act } from 'preact/test-utils';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { useFieldCaret } from './useFieldCaret.ts';
 
 /**
@@ -127,5 +127,52 @@ describe('useFieldCaret', () => {
     expect(latest).toBe(4);
     act(() => input.blur());
     expect(latest).toBeNull();
+  });
+
+  it('gives way to the iPhone cursor while a finger is held, and comes back when it lifts or iOS keeps the touch', () => {
+    vi.useFakeTimers();
+    try {
+      let latest: number | null = null;
+      function PlainHost() {
+        const inputRef = useRef<HTMLInputElement | null>(null);
+        const { textCaret, caretEvents } = useFieldCaret(inputRef, false);
+        latest = textCaret;
+        return <input ref={inputRef} {...caretEvents} />;
+      }
+      host = mount(<PlainHost />);
+      const input = host.querySelector('input') as HTMLInputElement;
+      act(() => {
+        input.value = 'Ann';
+        input.focus();
+        input.setSelectionRange(3, 3);
+        document.dispatchEvent(new Event('selectionchange'));
+      });
+      const touch = (type: string) => act(() => { input.dispatchEvent(new Event(type)); });
+      const pass = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+
+      touch('touchstart');
+      pass(100);
+      touch('touchend');
+      pass(1000);
+      expect(latest, 'a tap never hides it').toBe(3);
+
+      touch('touchstart');
+      pass(400);
+      expect(latest, 'held').toBeNull();
+      touch('touchend');
+      expect(latest, 'lifted').toBe(3);
+
+      touch('touchstart');
+      pass(400);
+      touch('touchcancel');
+      pass(800);
+      act(() => { document.dispatchEvent(new Event('selectionchange')); });
+      pass(800);
+      expect(latest, 'iOS is still moving the caret').toBeNull();
+      pass(300);
+      expect(latest, 'the caret has come to rest').toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
