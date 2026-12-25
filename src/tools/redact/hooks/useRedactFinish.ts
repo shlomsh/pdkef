@@ -34,6 +34,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
     fileSize: copy?.blob.size ?? null,
     picture: pictureTypeOf(file) !== null,
     cleaned: copy?.cleaned,
+    waitsFor: state.save.at === 'saved' ? state.save.waitsFor : undefined,
     attachedFile: savedCheck.state.status === 'done' && savedCheck.state.outcome.traces.saved.attachments.length > 0,
     unread: savedCheck.state.status === 'done' ? savedCheck.state.outcome.unread : null,
     unchecked: status === 'failed' || status === 'updated' ? status : undefined,
@@ -49,7 +50,7 @@ export default function useRedactFinish({ state, handleDownloadPdf, buildForDriv
   const drive = useSaveToDrive({ tool: 'redact', build: buildForDrive, generation: state.edits.documentRevision, ready: elements.length > 0 && !isSaving(state.save) && finishPhase !== 'held' });
 
   // The closing question is about the file just taken: whoever goes on covering is asked after the next one.
-  const askHow = taken !== null && finishPhase === 'saved';
+  const askHow = taken !== null && finishPhase === 'saved' && !finishFacts.waitsFor;
 
   return { drive, finishFacts, showStrip, downloadConfirmed, closeStrip, followFix: finishStrip.followFix, handleToolbarDownload, taken, askHow };
 }

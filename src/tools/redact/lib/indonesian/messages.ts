@@ -152,6 +152,7 @@ export const indonesianRedactMessages: RedactMessages = {
   loadErrorUnlock: 'Unlock',
   loadErrorTail: 'terlebih dahulu.',
   handoffFailed: 'Tidak dapat meneruskan file ini. Unduh saja, lalu buka di sana.',
+  handoffWaits: 'File Anda siap. Tekan “{action}” sekali lagi untuk melanjutkan.',
   compressIt: 'Kompres',
   signIt: 'Tanda tangani',
   makeItPdf: 'Jadikan PDF',

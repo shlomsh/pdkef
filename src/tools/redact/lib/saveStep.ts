@@ -3,6 +3,7 @@
  * something, saved. Every part that shows a save reads this one step, so no two of them can disagree. Pure.
  */
 
+import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { UnreadParts } from './check/types.ts';
 
 /** What the person asked for. */
@@ -24,8 +25,9 @@ export type SaveStep =
   | { at: 'checking'; copy: SavedExport }
   /** The check found something: the copy waits for the person's answer. */
   | { at: 'held'; copy: SavedExport; action: HeldAction }
-  /** `anyway`: what a copy the check had stopped was let go for. Any other use of it makes and checks a new one. */
-  | { at: 'saved'; copy: SavedExport; anyway: HeldAction | null }
+  /** `anyway`: what a copy the check had stopped was let go for. Any other use of it makes and checks a new one.
+   * `waitsFor`: the tool it was made for, when the person has something to read before going there. */
+  | { at: 'saved'; copy: SavedExport; anyway: HeldAction | null; waitsFor?: RedactHandoffTarget }
   /** The document changed while a copy was being made or checked. */
   | { at: 'cancelled' }
   /** The person can try again; `detail` is empty where something else on screen says what happened. */
@@ -44,6 +46,7 @@ export type SaveAction =
   | { type: 'EXPORT_DELIVERED'; announcement: string }
   /** The person closed the sheet the copy was to be saved through (PDK-200): a copy saved before stays saved. */
   | { type: 'EXPORT_DECLINED'; announcement: string }
+  | { type: 'HANDOFF_WAITS'; tool: RedactHandoffTarget; announcement: string }
   | { type: 'EXPORT_FAILED'; detail: string; announcement: string }
   | { type: 'EXPORT_ERROR_CLEARED' }
   /** The document, or the name to save it under, is not the one the last copy was made from. Announced only when that stopped a save. */
@@ -76,6 +79,8 @@ export function saveAfter(step: SaveStep, action: SaveAction): SaveStep {
       return step.at === 'held' ? { at: 'saved', copy: step.copy, anyway: step.action } : step;
     case 'EXPORT_DECLINED':
       return step.at === 'saved' ? step : NOTHING_SAVED;
+    case 'HANDOFF_WAITS':
+      return step.at === 'saved' ? { ...step, waitsFor: action.tool } : step;
     case 'EXPORT_FAILED':
       return { at: 'failed', detail: action.detail };
     case 'EXPORT_ERROR_CLEARED':

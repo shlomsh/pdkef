@@ -22,7 +22,7 @@ import { createExportProgress, type ExportProgress } from '../lib/exportProgress
 import { createCheckGate, type CheckGate, type ExportResult, type HeldDecision } from '../lib/checkGate.ts';
 import { cameOutWrong } from '../lib/checkHold.ts';
 import { cleanedKind } from '../lib/cleanDetails.ts';
-import { finishCleanedText, finishUnreadText } from '../lib/finishState.ts';
+import { finishCleanedText, finishStatusText, finishUnreadText } from '../lib/finishState.ts';
 import type { SavedPlace } from '../lib/check/types.ts';
 import { copyOf, type HeldAction, type SavedExport, type SaveStep } from '../lib/saveStep.ts';
 import { exportTrace, type ExportTrace } from '../lib/exportTrace.ts';
@@ -224,6 +224,17 @@ const withoutDetails = (details: readonly SavedPlace[], overrides: ExportOverrid
   ...overrides, removedPlaces: [...details, ...(overrides.removedPlaces ?? selectRemovedPlaces(state))], cleaned: cleanedKind(details),
 });
 
+/**
+ * A copy just made for the next tool stops here when the check could not read all of it, so the person can read what. The
+ * same press again hands on the copy that was kept. False when there is nothing to read.
+ */
+function waitsToBeRead(tool: RedactHandoffTarget, { name, unread }: SavedExport, t: RedactMessages, dispatch: (action: RedactAction) => void) {
+  if (!unread) return false;
+  const said = { phase: 'saved', waitsFor: tool, unread, fileName: name, progress: 1, pageCount: 0, boxCount: 0, deletionCount: 0, fileSize: null } as const;
+  dispatch({ type: 'HANDOFF_WAITS', tool, announcement: `${finishStatusText(said, t)} ${finishUnreadText(said, t)}` });
+  return true;
+}
+
 /** Hands the made file to the next tool. RED-77: the result keeps its input's kind; a picture's Compress lands on Compress Image (same key). */
 async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, isPicture: boolean, pages: number) {
   const href = finishHandoffHref(tool, isPicture);
@@ -420,7 +431,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     dispatch({ type: 'HANDOFF_STARTED' });
     try {
       const exported = reusable ?? await exportRedacted('handoff');
-      if (exported === 'stopped') { setHandoffBusy(false); return; }
+      if (exported === 'stopped' || (exported && !reusable && waitsToBeRead(tool, exported, t, dispatch))) { setHandoffBusy(false); return; }
       if (!exported) throw new Error('export');
       await handOnExport(tool, exported, picture !== null, state.document.numPages);
     } catch (err) {
