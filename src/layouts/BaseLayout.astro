@@ -89,10 +89,7 @@ const ogImageURL = new URL(ogImage.src, Astro.site);
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/icons/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="/icons/favicon-16.png" type="image/png" sizes="16x16" />
-    {/* Was /favicon.png, a byte-identical duplicate of this file. The 512px
-        master now lives in src/assets/logo.png and is served through Astro's
-        image pipeline wherever it is actually rendered (AppBar, home hero);
-        this link needs a stable unhashed path, so it points at the icon set. */}
+    {/* Every icon here is drawn from src/assets/logo/ by scripts/generate-logo-icons.mjs. */}
     <link rel="icon" href="/icons/icon-512.png" type="image/png" sizes="512x512" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
 

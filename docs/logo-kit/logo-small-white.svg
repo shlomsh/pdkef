@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-86 -86 172 172" role="img" aria-label="PDkef">
+  <defs>
+    <clipPath id="round"><circle r="66"/></clipPath>
+    <clipPath id="bird"><path d="M21.5 -2.5C20 -10 11 -17 -2 -17C-14 -17 -21 -10 -21 0C-21 11 -21.4 17.6 -24 23.4C-28.2 32.8 -38.4 39.8 -49.6 47C-57.4 52 -62 59 -65 68L-52 72H13.5C11.4 60 9.6 50 9.6 40C9.6 28 11.8 20.8 16.8 14.2C18.9 11.4 21 8.5 21.9 5.4C22.6 2.8 22.4 0 21.5 -2.5Z"/></clipPath>
+    <g id="tips" transform="translate(-6 3)">
+      <path transform="rotate(-77)" d="M-10.8 -54.6L-11.1 -59L-12.2 -77.8L8.5 -64.5L8.8 -59.4Z"/>
+      <path transform="rotate(-57)" d="M-11.3 -55.5L-11.6 -59.7L-12.7 -79L8.8 -66.3L9.1 -61.3Z"/>
+      <path transform="rotate(-37)" d="M-11.4 -58.8L-11.7 -62.5L-12.9 -81L8.7 -67.9L9 -63.6Z"/>
+      <path transform="rotate(-12)" d="M-12 -59.6L-12.3 -64L-13.6 -83.8L8.9 -71.6L9.2 -66.4Z"/>
+      <path transform="rotate(10)" d="M-10.7 -53.1L-11.2 -60.7L-12.4 -80L8.4 -67.3L8.9 -58.9Z"/>
+      <path transform="rotate(36)" d="M-7.9 -39.1L-8.7 -42.8L-9.4 -60L7.7 -47.2L7.3 -42.9Z"/>
+    </g>
+    <path id="bill" d="M10 -8.6C36 1 64 12.6 81.8 25C60 15 36 7 10 6.6Z"/>
+    <!-- white keeps ink, black cuts it away -->
+    <mask id="coin" maskUnits="userSpaceOnUse" x="-86" y="-86" width="172" height="172">
+      <circle r="66" fill="#fff"/>
+      <g transform="translate(-6 3)" stroke="#fff" stroke-width="2.4">
+        <path transform="rotate(-77)" d="M-9.2 -44.9L-10.9 -55.5L8.7 -60.5L8.1 -48.3Z"/>
+        <path transform="rotate(-57)" d="M-9.5 -46L-11.3 -56.4L9.1 -62.4L8.3 -50Z"/>
+        <path transform="rotate(-37)" d="M-10.1 -49L-11.5 -59.7L8.9 -64.7L8.7 -52.6Z"/>
+        <path transform="rotate(-12)" d="M-10.5 -50.1L-12 -60.5L9.2 -67.5L9 -55.1Z"/>
+        <path transform="rotate(10)" d="M-8.9 -43.6L-10.8 -54L8.8 -60L8 -47.6Z"/>
+        <path transform="rotate(36)" d="M-5.8 -29.9L-8.1 -40L7.4 -44L5.6 -31.3Z"/>
+      </g>
+      <g transform="translate(-6 3)">
+        <path transform="rotate(-77)" d="M-9.2 -44.9L-10.9 -55.5L8.7 -60.5L8.1 -48.3Z"/>
+        <path transform="rotate(-57)" d="M-9.5 -46L-11.3 -56.4L9.1 -62.4L8.3 -50Z"/>
+        <path transform="rotate(-37)" d="M-10.1 -49L-11.5 -59.7L8.9 -64.7L8.7 -52.6Z"/>
+        <path transform="rotate(-12)" d="M-10.5 -50.1L-12 -60.5L9.2 -67.5L9 -55.1Z"/>
+        <path transform="rotate(10)" d="M-8.9 -43.6L-10.8 -54L8.8 -60L8 -47.6Z"/>
+        <path transform="rotate(36)" d="M-5.8 -29.9L-8.1 -40L7.4 -44L5.6 -31.3Z"/>
+      </g>
+      <use href="#tips" stroke="#000" stroke-width="4"/>
+      <use href="#bill"/>
+      <path d="M21.5 -2.5C20 -10 11 -17 -2 -17C-14 -17 -21 -10 -21 0C-21 11 -21.4 17.6 -24 23.4C-28.2 32.8 -38.4 39.8 -49.6 47C-57.4 52 -62 59 -65 68L-52 72H13.5C11.4 60 9.6 50 9.6 40C9.6 28 11.8 20.8 16.8 14.2C18.9 11.4 21 8.5 21.9 5.4C22.6 2.8 22.4 0 21.5 -2.5Z" stroke="#000" stroke-width="3"/>
+      <g clip-path="url(#round)"><g clip-path="url(#bird)" fill="#fff">
+        <path d="M-70 38.5L1 59.1L-8 75L-70 66Z"/>
+        <path d="M-70 7.9L-13 41L-22 43.5L-70 23.3Z"/>
+      </g></g>
+      <circle cx="9.9" cy="-4.2" r="3.8" fill="#fff"/>
+    </mask>
+    <mask id="outside" maskUnits="userSpaceOnUse" x="-86" y="-86" width="172" height="172"><path fill="#fff" d="M-86 -86H86V86H-86Z"/><circle r="66"/></mask>
+  </defs>
+  <g fill="#fffdf8">
+    <path d="M-66 -66H66V66H-66Z" mask="url(#coin)"/>
+    <use href="#tips"/>
+    <use href="#bill" mask="url(#outside)"/>
+  </g>
+</svg>

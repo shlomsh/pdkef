@@ -97,7 +97,8 @@ if (!isMainThread) {
  *   serves them as-is, so brotli-ing them here would report a number no
  *   visitor ever experiences. The doc and JS stay brotli because those really
  *   are served compressed. The columns therefore mix units on purpose: each
- *   one is the bytes that actually cross the wire.
+ *   one is the bytes that actually cross the wire. An SVG is text, which Vercel
+ *   does serve compressed, so it counts as brotli for the same reason.
  *
  *   The largest srcset candidate, not the src. A browser downloads exactly one
  *   candidate, and on the retina displays most visitors have that is the 2x. A
@@ -181,12 +182,11 @@ if (!isMainThread) {
 // again unnoticed.
 const MAX_FIRST_LOAD_BROTLI = 400_000;
 
-// Worst measured page is / at 4,586 raw bytes: the app bar logo (1,342 at 2x)
-// plus the home hero logo (3,244 at 2x). Every other page carries the app bar
-// alone. The limit is deliberately close - roughly 3x headroom - because this
-// site has no photography by design, so the realistic ways this number moves
-// are a genuine new asset (raise it, and say what shipped) or an unoptimised
-// one landing on the critical path (the regression). For scale, the defect
+// Worst measured page is /redact/: its video poster (12,898) plus the app bar
+// logo, an SVG every page carries (1,273 brotli), 14,171 in all. The limit is
+// deliberately close: this site has no photography by design, so the realistic
+// ways this number moves are a genuine new asset (raise it, and say what
+// shipped) or an unoptimised one landing on the critical path (the regression). For scale, the defect
 // this was written after would have blown it by more than 10x.
 const MAX_EAGER_IMAGE_BYTES = 15_000;
 
@@ -342,7 +342,7 @@ function eagerImages(html, distDir) {
       if (!url.startsWith('/')) continue; // data: URIs and off-origin: not our bytes
       const assetPath = path.join(distDir, url.split('?')[0]);
       if (!assetPath.startsWith(distDir) || !fs.existsSync(assetPath)) continue;
-      const bytes = fs.statSync(assetPath).size;
+      const bytes = assetPath.endsWith('.svg') ? brotliOf(assetPath) : fs.statSync(assetPath).size;
       if (bytes > worstBytes) {
         worstBytes = bytes;
         worstPath = assetPath;
@@ -418,7 +418,7 @@ export async function main(_argv = [], { cwd = path.join(__dirname, '..'), log =
       if (!jsFileSizes.has(f)) jsFileSizes.set(f, fs.statSync(f).size);
     }
 
-    // Raw, not brotli: images are already compressed and served as-is.
+    // As served: an SVG at its brotli size, every other image raw (it is already compressed).
     const images = eagerImages(html, distDir);
     let imgBytes = 0;
     for (const bytes of images.values()) imgBytes += bytes;
@@ -468,8 +468,8 @@ export async function main(_argv = [], { cwd = path.join(__dirname, '..'), log =
   const worstImage = rows.reduce((a, b) => (b.img > a.img ? b : a));
 
   log(
-    `First-load weight, ${rows.length} pages. Document and JS are brotli; images are raw ` +
-      '(already compressed, served as-is):',
+    `First-load weight, ${rows.length} pages. Document, JS and SVGs are brotli; ` +
+      'other images are raw (already compressed, served as-is):',
   );
   for (const row of rows) {
     log(
