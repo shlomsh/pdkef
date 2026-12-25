@@ -183,10 +183,8 @@ describe('installChunkReload', () => {
   });
   it('reloads after the flush, records the time and reports once', async () => {
     const s = setup();
-    const event = preloadEvent();
-    s.listeners.get('vite:preloadError')!(event);
+    s.listeners.get('vite:preloadError')!(preloadEvent());
     await flushMicrotasks();
-    expect(event.preventDefault).toHaveBeenCalledTimes(1);
     expect(s.calls.indexOf('flush')).toBeGreaterThanOrEqual(0);
     expect(s.calls.indexOf('flush')).toBeLessThan(s.calls.indexOf('reload'));
     expect(s.win.location.reload).toHaveBeenCalledTimes(1);
@@ -370,20 +368,30 @@ describe('installChunkReload', () => {
     s.listeners.get('vite:preloadError')!(second);
     release();
     await flushMicrotasks();
-    return { s, first, second };
+    return { s };
   };
 
-  it('two failures in one settle window, about to reload, are both default-prevented and reload once', async () => {
-    const { s, first, second } = await twoInOneWindow({});
-    expect(first.preventDefault).toHaveBeenCalledTimes(1);
-    expect(second.preventDefault).toHaveBeenCalledTimes(1);
+  // Vite resolves a default-prevented import() to undefined, and the tool then calls the person's file damaged.
+  it('a preload error that reloads is left to fail the import, so the tool can hand the failure over', async () => {
+    const s = setup();
+    const event = preloadEvent();
+    s.listeners.get('vite:preloadError')!(event);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    const handedOver = { detail: { error: event.payload, onlyThisFileOpen: false }, preventDefault: vi.fn() };
+    s.listeners.get('pdkef:chunk-failure')!(handedOver);
+    await flushMicrotasks();
+    expect(handedOver.preventDefault).toHaveBeenCalledTimes(1);
+    expect(s.win.location.reload).toHaveBeenCalledTimes(1);
+    expect(s.report).toHaveBeenCalledTimes(1);
+  });
+
+  it('two failures in one settle window, about to reload, reload once', async () => {
+    const { s } = await twoInOneWindow({});
     expect(s.win.location.reload).toHaveBeenCalledTimes(1);
   });
 
-  it.each([['held', { held: true }], ['offline', { online: false }]])('two failures in one settle window while %s are not default-prevented and report once', async (_name, opts) => {
-    const { s, first, second } = await twoInOneWindow(opts);
-    expect(first.preventDefault).not.toHaveBeenCalled();
-    expect(second.preventDefault).not.toHaveBeenCalled();
+  it.each([['held', { held: true }], ['offline', { online: false }]])('two failures in one settle window while %s report once and do not reload', async (_name, opts) => {
+    const { s } = await twoInOneWindow(opts);
     expect(s.report).toHaveBeenCalledTimes(1);
     expect(s.win.location.reload).not.toHaveBeenCalled();
   });
@@ -404,7 +412,7 @@ describe('installChunkReload', () => {
       const event = { payload: mismatch(), preventDefault: vi.fn() };
       s.listeners.get('vite:preloadError')!(event);
       await flushMicrotasks();
-      expect(event.preventDefault).toHaveBeenCalledTimes(1);
+      expect(event.preventDefault).not.toHaveBeenCalled();
       expect(s.calls.indexOf('flush')).toBeLessThan(s.calls.indexOf('reload'));
       expect(s.win.location.reload).toHaveBeenCalledTimes(1);
     });

@@ -234,8 +234,7 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
   }
 
   /**
-   * Whether the page will reload, so the caller knows to keep the browser's own error handling off.
-   * The decision waits for `settle()`: WebKit rejects the module loads a navigation cancels with the
+   * Whether the page will reload, so a tool that handed the failure over shows nothing. The decision waits for `settle()`: WebKit rejects the module loads a navigation cancels with the
    * same message as a missing chunk, and reloading then would take the person back to the page they
    * were leaving. Once the page is gone the timer never fires; if it is still leaving, nothing happens.
    */
@@ -271,8 +270,10 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
     clearStaleName(now());
     if (event.persisted) leaving = false;
   });
+  // Never preventDefault here: Vite then resolves the import() to undefined, the tool reads a module out of it, and
+  // the person is told their file is damaged. Left to throw, the tool's catch can hand the failure over (PDK-134).
   win.addEventListener('vite:preloadError', (event: Event) => {
-    if (handle((event as Event & { payload?: unknown }).payload)) event.preventDefault();
+    handle((event as Event & { payload?: unknown }).payload);
   });
   // PDK-134: a failure a tool caught at a file open; preventDefault tells it the page will reload.
   win.addEventListener(CHUNK_FAILURE_EVENT, (event: Event) => {
