@@ -53,8 +53,8 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   `!element.hasAttribute("ssr")` bail kept that from a second mount.
 - **Which element pins differs per breakpoint, by design.** Desktop pins the whole hero
   (`position: sticky`); mobile pins only `.home-frame` after the first screen scrolls away. Both give
-  exactly **1116svh** of travel, which `SIGN_END` / `CROSSFADE_START` / `CROSSFADE_END` in
-  `ScrollDriver.tsx` are fractions of. `ScrollDriver` finds the live pin by asking which
+  exactly **616svh** of travel (`TOUR_SVH` in `storySplit.ts`, which divides it between the two stories;
+  1116svh until PDK-192). Guard: `heroDemoStageDefaults.test.js`. `ScrollDriver` finds the live pin by asking which
   `[data-demo-pin]` computes to `sticky` and pairs it with its `[data-demo-track]`; never re-test the
   breakpoint in JS. Re-resolve on resize, or a stale pin reads an unpinned element's `top`.
 - **The pin's breakpoint and the layout's breakpoint are one number: 1024px.** The mobile grid is
@@ -62,12 +62,12 @@ conditions for re-opening it are in DEMO-05 (git history: `git log -- backlog/ta
   pin rules sat in a `max-width: 767px` block for months. In between (a phone in landscape, every tablet
   in portrait) the layout was mobile with no pin under it: `.home-hero` had dropped out of `sticky`,
   `.home-frame` had not entered it, `ScrollDriver` found no `[data-demo-pin]` computing to `sticky`, and
-  the unpinned frame kept `height: 100%` of the 1216svh demo row - so `HeroDemo`'s size container made
+  the unpinned frame kept `height: 100%` of the whole demo row - so `HeroDemo`'s size container made
   `.phone`'s `100cqh` resolve against 4,742px and painted a phone taller than four screens across the
   hero. Anything gated on "is this the mobile layout" belongs at 1023/1024; only genuinely
   phone-width things (the dock's `4.5`-card `flex-basis`, the launcher's single-column padding) go at 767.
 - **The first screen may grow; it may never be squeezed.** `.home-hero` is `min-height:
-  calc(100svh + 1216svh)` with `min-content` header and dock rows and `1fr` for the launcher, not a hard
+  calc(100svh + 716svh)` with `min-content` header and dock rows and `1fr` for the launcher, not a hard
   `height`. Six recents in three columns is taller than the launcher's share of a short screen (579px of
   content in a 208px row on a landscape iPhone), and a fixed height has nowhere to put that: the dock -
   a scroll container at these widths, so its automatic minimum size is *zero* - was cut from 111px to

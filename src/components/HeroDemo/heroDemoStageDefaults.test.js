@@ -39,6 +39,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { TRACKS, localProgressForTrack, computeStageBeats, computeTrackVisibility } from './ScrollDriver.tsx';
+import { TOUR_SVH } from './storySplit.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -148,6 +149,19 @@ describe('HeroDemo track defaults match ScrollDriver at scroll position 0 (DEMO-
       defaults['story-opacity'],
       `--story-opacity: CSS default is ${defaults['story-opacity']}, but ScrollDriver writes ${storyVisible} at scroll position 0.`,
     ).toBe(storyVisible);
+  });
+});
+
+describe('the page gives the demo exactly the scroll its stories are paced for', () => {
+  it('HomeHero.astro travels TOUR_SVH at both breakpoints', () => {
+    const page = readFileSync(join(__dirname, '..', 'home', 'HomeHero.astro'), 'utf8');
+    const desktop = page.match(/\.home-tour \{ height: calc\(100svh \+ (\d+)svh\)/);
+    const mobileRow = page.match(/grid-template-rows: min-content 1fr min-content (\d+)svh;/);
+    const mobileHeight = page.match(/min-height: calc\(100svh \+ (\d+)svh\)/);
+    expect(Number(desktop?.[1])).toBe(TOUR_SVH);
+    // The mobile pin is a screen tall inside its own row.
+    expect(Number(mobileRow?.[1])).toBe(TOUR_SVH + 100);
+    expect(Number(mobileHeight?.[1])).toBe(TOUR_SVH + 100);
   });
 });
 
