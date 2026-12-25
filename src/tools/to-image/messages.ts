@@ -168,8 +168,8 @@ export const englishToImageMessages: ToImageMessages = {
   shareLabel: 'Share',
 };
 
-// An AI draft, not reviewed copy: pairs with he/pdf-to-image.yaml and awaits
-// Shlomi's read. Terms follow Merge's, Compress's and Split's Hebrew
+// Pairs with he/pdf-to-image.yaml. Shlomi signed the page off on 2026-10-22 (PDK-30); reviewed again by Claude on 2026-12-25.
+// Terms follow Merge's, Compress's and Split's Hebrew
 // catalogues for shared ideas (הורדה, שיתוף, עמודים, הסרת נעילה).
 export const hebrewToImageMessages: ToImageMessages = {
   lang: 'he',
@@ -248,8 +248,8 @@ export const hebrewToImageMessages: ToImageMessages = {
   redo: 'ביצוע מחדש',
   undoLabel: 'ביטול השינוי האחרון',
   redoLabel: 'ביצוע מחדש של השינוי שבוטל',
-  includeAll: 'הוסף הכול',
-  skipAll: 'דלג על הכול',
+  includeAll: 'הוספת הכול',
+  skipAll: 'דילוג על הכול',
   invertPages: 'היפוך',
   skippedOne: 'דילגנו על "{name}" - זה לא קובץ PDF.',
   skippedMany: 'דילגנו על {count} קבצים - הם לא קבצי PDF.',
