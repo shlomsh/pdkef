@@ -4,6 +4,7 @@ import { useReducer } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
+import { HOLD_DELAY_MS } from '../hooks/usePressAndHold.ts';
 import { getPdfjs } from '#lib/pdf/loadPdfjs.js';
 import { PDFJS_WASM_URL } from '#lib/pdf/pdfjsWasm.js';
 import '../../../test/support/realPdfjs.ts';
@@ -77,6 +78,7 @@ describe('RedactWorkspaceToolbar wiring', () => {
     stopHearing = onAction((name) => heard.push(name));
   });
   afterEach(() => {
+    vi.useRealTimers();
     stopHearing();
     act(() => render(null, root));
     root.remove();
@@ -566,39 +568,40 @@ describe('RedactWorkspaceToolbar wiring', () => {
   describe('Peek', () => {
     const on = () => current.editor.arming.peekAll;
     const send = (el: EventTarget, event: Event) => act(() => { el.dispatchEvent(event); });
-    const press = (el: EventTarget, ms: number) => {
-      const start = Date.now();
-      const now = vi.spyOn(Date, 'now').mockReturnValue(start);
-      send(el, new Event('pointerdown', { bubbles: true, cancelable: true }));
-      expect(on() || el !== peekButton()).toBe(true);
-      now.mockReturnValue(start + ms);
-      send(el, new Event('pointerup', { bubbles: true }));
-      now.mockRestore();
-    };
     const peekButton = () => q<HTMLButtonElement>('[data-redact-peek]')!;
+    const press = () => {
+      send(peekButton(), new Event('pointerdown', { bubbles: true, cancelable: true }));
+      expect(on()).toBe(true);
+    };
+    const release = () => send(peekButton(), new Event('pointerup', { bubbles: true }));
 
     it('a long press shows the page as it was only while held', () => {
       mount();
+      vi.useFakeTimers({ toFake: ['Date'] });
       expect(peekButton().getAttribute('aria-pressed')).toBe('false');
-      press(peekButton(), 1000);
+      press();
+      vi.advanceTimersByTime(HOLD_DELAY_MS);
+      release();
       expect(on()).toBe(false);
     });
 
     it('a short press switches it on, and the next one off (PDK-188)', () => {
       mount();
-      press(peekButton(), 80);
+      press();
+      release();
       expect(on()).toBe(true);
       expect(peekButton().getAttribute('aria-pressed')).toBe('true');
       // Leaving the button after the press is not a release.
       send(peekButton(), new Event('pointerleave'));
       expect(on()).toBe(true);
-      press(peekButton(), 80);
+      press();
+      release();
       expect(on()).toBe(false);
     });
 
     it('switched on, it ends with whatever is done next, but not with a finger that scrolls', () => {
       mount();
-      const switchOn = () => { press(peekButton(), 80); expect(on()).toBe(true); };
+      const switchOn = () => { press(); release(); expect(on()).toBe(true); };
       const down = (pointerType: string) => send(document.body, new PointerEvent('pointerdown', { bubbles: true, pointerType }));
       switchOn();
       down('touch');

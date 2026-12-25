@@ -1,5 +1,6 @@
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HOLD_DELAY_MS } from '../hooks/usePressAndHold.ts';
 import { DEFAULT_BLUR_STRENGTH, snapBlurStrength } from '#editor/model/blurStrength.ts';
 import { rememberRecentWhiteoutColor } from '#editor/workspace/preferenceStore.ts';
 import { mountRedactEditor, type MountedRedactEditor } from '../hooks/redactEditor.test-helper.tsx';
@@ -15,6 +16,7 @@ describe('Redact editor page column', () => {
   let mounted: MountedRedactEditor | undefined;
   beforeEach(() => { localStorage.clear(); });
   afterEach(() => {
+    vi.useRealTimers();
     mounted?.unmount();
     mounted = undefined;
   });
@@ -337,14 +339,14 @@ describe('Redact editor page column', () => {
     });
 
     it('holding Peek marks every box as peeking, and releasing clears it', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
       mount({ elements: [box('a', 0)] });
       const peek = document.querySelector<HTMLElement>('[data-redact-peek]');
       if (!peek) throw new Error('Expected the Peek button');
       act(() => { peek.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true })); });
       expect(boxEl('a').hasAttribute('data-peeking')).toBe(true);
-      const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+      vi.advanceTimersByTime(HOLD_DELAY_MS);
       act(() => { peek.dispatchEvent(new Event('pointerup', { bubbles: true })); });
-      now.mockRestore();
       expect(boxEl('a').hasAttribute('data-peeking')).toBe(false);
     });
   });
