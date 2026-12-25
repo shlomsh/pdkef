@@ -96,7 +96,7 @@ const besideHungRow = (button: Element) => {
  * and the file's name.
  *
  * Every armable button gets this, Shapes and Sign included, with no special
- * case for the two that own a dropdown. Their menus open downward while this
+ * case for the two that own a dropdown. With a mouse their menus open downward while this
  * opens upward, so the two never contend for the same space and both can be on
  * screen at once. An earlier arrangement had the tooltip opening downward too,
  * which did collide - and the escape hatch for that (suppressing the tooltip
@@ -140,7 +140,7 @@ export default function ArmHint({ tool, label, action, locked, autoShowTool, hin
   const { refs, floatingStyles, context } = useFloating({
     open,
     onOpenChange: setHoverOpen,
-    // Above the button, deliberately opposite to the Shapes/Sign menus, which
+    // On touch under the toolbar card (see above). With a mouse above the button, deliberately opposite to the Shapes/Sign menus, which
     // drop down. Two reasons, and the second is the load-bearing one:
     // downward put the bubble over the top edge of page one - the thing you are
     // about to click, and the only thing on screen that is the user's own work -

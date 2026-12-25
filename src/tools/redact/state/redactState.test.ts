@@ -383,7 +383,8 @@ describe('selection', () => {
       load(), { type: 'TOOL_ARMED', tool: 'blur', locked }, addCommit([box('a')]),
       { type: 'PLACEMENT_COMMITTED' }, { type: 'PLACES_OFFERED', markId: 'a' },
     ));
-    expect(once!.selection).toEqual({ activeBoxId: 'a', selectedBoxId: 'a' });
+    expect(once!.selection).toEqual({ activeBoxId: 'a', selectedBoxId: 'a', byDrawing: true });
+    expect(run(once!, { type: 'BOX_SELECTED', id: 'a' }).selection).toEqual({ activeBoxId: 'a', selectedBoxId: 'a' });
     expect(once!.places).toMatchObject({ markId: 'a', offering: true });
     expect(kept!.selection.selectedBoxId).toBeNull();
   });

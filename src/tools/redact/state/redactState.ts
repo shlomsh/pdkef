@@ -102,6 +102,8 @@ export interface RedactState {
     activeBoxId: string | null;
     /** The sticky, click-set selection (its colour-picker toolbar). */
     selectedBoxId: string | null;
+    /** Selected by being drawn, not picked: the toolbar's Delete is then still the tool, not this box's bin (PDK-188). */
+    byDrawing?: boolean;
   };
   /** PDK-227: the note about the same words elsewhere, under the box just drawn; null when there is none. */
   places: PlacesWalk | null;
@@ -460,7 +462,7 @@ function selectionReducer(state: RedactState, action: Extract<RedactAction, { ty
     case 'BOX_UNHOVERED':
       return state.selection.activeBoxId === action.id ? { ...state, selection: { ...state.selection, activeBoxId: null } } : state;
     case 'BOX_SELECTED':
-      if (state.selection.activeBoxId === action.id && state.selection.selectedBoxId === action.id) return state;
+      if (state.selection.activeBoxId === action.id && state.selection.selectedBoxId === action.id && !state.selection.byDrawing) return state;
       return { ...state, selection: { activeBoxId: action.id, selectedBoxId: action.id } };
     // Moving on to the next place lets go of the box at this one, and so does the question before a save.
     case 'SELECTION_CLEARED': case 'SAVE_ASKED':
@@ -472,7 +474,7 @@ function selectionReducer(state: RedactState, action: Extract<RedactAction, { ty
     case 'PLACES_OFFERED': {
       const mark = state.edits.elements.find(({ id }) => id === action.markId);
       if (state.tool.activeStyle !== null || !mark || !isCover(mark)) return selectionCleared(state);
-      return { ...state, selection: { activeBoxId: mark.id, selectedBoxId: mark.id } };
+      return { ...state, selection: { activeBoxId: mark.id, selectedBoxId: mark.id, byDrawing: true } };
     }
     case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED': case 'SAVE_ASK_CLOSED':
       return state;

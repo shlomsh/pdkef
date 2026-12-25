@@ -29,12 +29,13 @@
   z-index: 10;
 }
 
-/* PDK-188: a box just drawn. If its words are elsewhere too, the note takes these controls in within a moment, and shown
-   before that they would jump. The animation's own values win over the wrapper's inline opacity. */
-.hold-back { animation: hold-back 120ms 250ms var(--ease-out) backwards; }
+/* PDK-188: a box just drawn. If its words are elsewhere too, the note takes these controls in, and shown before that they
+   would jump. The class goes as soon as that is known; a long file still being read holds them a second at most. The
+   animation's own values win over the wrapper's inline opacity. */
+.hold-back { animation: hold-back 120ms 1s var(--ease-out) backwards; }
 
 @keyframes hold-back {
-  from { opacity: 0; }
+  from { opacity: 0; visibility: hidden; }
 }
 
 /* No gap inside a group: every control is already a 44px box, so its icon

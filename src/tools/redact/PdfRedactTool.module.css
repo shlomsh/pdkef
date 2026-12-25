@@ -26,7 +26,7 @@
   outline: 1px solid var(--whiteout-edge);
 }
 
-/* A brush stroke's line follows the paint, not the box around it. */
+/* A brush stroke's line follows the paint, not the box around it, and stays when that box is selected: it is the only sign of the shape. */
 .redact-box--whiteout:not([data-editor-shape]) .redact-surface-host svg {
   overflow: visible;
   filter:
@@ -313,4 +313,12 @@
 /* PDK-227: the note under a box is placed in this column, so it scrolls with the pages. */
 .pages-column {
   position: relative;
+}
+
+/* PDK-188: the handles of a box at the page's edge stand past it, and on a phone past the screen, which made the whole page
+   wider and let it slide sideways. */
+@media (pointer: coarse) {
+  :global(.tool-stage):has(.pages-column) {
+    overflow-x: clip;
+  }
 }
