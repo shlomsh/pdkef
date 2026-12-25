@@ -19,6 +19,35 @@
   min-width: 0;
 }
 
+/* One file: the output's name over its preview, then the choice, Download and
+   Share, and Replace file last (ux guideline 20). The set keeps the strip. */
+.document {
+  grid-area: result;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plain-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.replace-slot {
+  grid-area: replace;
+  min-width: 0;
+}
+
+.image-note {
+  margin: 0.5rem 0 0;
+  min-height: 2lh;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
 .result {
   grid-area: result;
   min-width: 0;
@@ -76,6 +105,25 @@
     margin-inline: -12px;
     padding: 10px 8px;
     border-radius: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  .loaded-layout.single {
+    grid-template-areas:
+      'result'
+      'controls'
+      'sheet'
+      'replace';
+  }
+
+  .loaded-layout.single.has-notes {
+    grid-template-areas:
+      'result'
+      'controls'
+      'notes'
+      'sheet'
+      'replace';
   }
 }
 
@@ -169,6 +217,38 @@
   }
 }
 
+@media (min-width: 1024px) {
+  .loaded-layout.single {
+    grid-template-areas:
+      'result controls'
+      'result sheet'
+      'result replace'
+      'result .';
+    grid-template-rows: auto auto auto 1fr;
+  }
+
+  .loaded-layout.single.has-notes {
+    grid-template-areas:
+      'result controls'
+      'result sheet'
+      'result notes'
+      'result replace'
+      'result .';
+    grid-template-rows: auto auto auto auto 1fr;
+  }
+
+  .single .replace-slot {
+    margin-top: 12px;
+  }
+
+  /* The name takes its line and the preview the rest of the one-screen stage. */
+  .document > .result {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+}
+
 .stats-title {
   font-weight: 600;
   font-size: 0.95rem;
@@ -195,8 +275,6 @@
 .metric-label {
   font-size: 0.7rem;
   color: var(--color-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   font-weight: 500;
 }
 
@@ -554,7 +632,7 @@
   text-align: start;
 }
 
-/* Before to after sizes on the shell strip's meta line, with the citron tag. */
+/* Before to after sizes on a set's strip meta line, with the citron tag. */
 .sizes {
   display: inline-flex;
   flex-wrap: wrap;

@@ -72,21 +72,30 @@ describe('PdfCompressTool with nothing picked, and with a pick that needs no eng
     expect(container.querySelector('[data-compress-status]')).toBeNull();
   });
 
-  it('the loaded state is the shell strip, then the result, the controls and the sheet, in that order, with the run counter', async () => {
+  const heading = () => container.querySelector('[data-output-heading]');
+  const done = () => waitUntil(() => expect(loaded()?.getAttribute('data-compress-status')).toBe('done'));
+
+  it('the loaded state is the name and preview, the controls, Download, then Replace file, with the run counter and no file card', async () => {
     mount();
     await pick(await textPdf('order.pdf'));
-    await waitUntil(() => expect(loaded()?.getAttribute('data-compress-status')).toBe('done'));
+    await done();
     const layout = container.querySelector('[data-compress-run]')!;
-    const kids = Array.from(layout.children);
+    const kids = Array.from(layout.children).filter((kid) => !kid.matches('[data-result-notes]'));
     expect(kids).toHaveLength(4);
-    expect(kids[0].hasAttribute('data-strip')).toBe(true);
-    expect(kids[0].querySelector('[data-tool-shell]')).not.toBeNull();
-    expect(container.querySelectorAll('[data-tool-shell]')).toHaveLength(1);
-    expect(kids[1].hasAttribute('data-result')).toBe(true);
-    expect(kids[2].hasAttribute('data-controls')).toBe(true);
-    expect(kids[3].hasAttribute('data-result-action')).toBe(true);
+    expect(kids[0].firstElementChild?.matches('[data-output-heading]')).toBe(true);
+    expect(kids[0].querySelector('[data-result]')).not.toBeNull();
+    expect(kids[1].hasAttribute('data-controls')).toBe(true);
+    expect(kids[2].hasAttribute('data-result-action')).toBe(true);
+    expect(kids[3].querySelector('[data-replace-line]')).not.toBeNull();
+    expect(layout.lastElementChild).toBe(kids[3]);
+    expect(container.querySelector('[data-tool-shell]')).toBeNull();
     expect(layout.getAttribute('data-compress-run')).toBe('1');
-    expect(layout.getAttribute('data-compress-status')).toBe('done');
+  });
+
+  it('a photo is named with the extension it downloads with', async () => {
+    mount();
+    await pick(new File([new Uint8Array(150_000)], 'photo.png', { type: 'image/png' }));
+    expect(heading()!.textContent).toContain('photo-compressed.jpg');
   });
 
   describe('the old browser notice', () => {
@@ -110,7 +119,6 @@ describe('PdfCompressTool with nothing picked, and with a pick that needs no eng
     await pick(photo('photo.jpg'));
     expect(loaded()).not.toBeNull();
     expect(container.querySelector('[data-compress-note]')).toBeNull();
-    expect(container.querySelector('[data-tool-shell] [data-note]')).toBeNull();
   });
 
   it('rejects a file that is not a PDF, JPG or PNG', async () => {

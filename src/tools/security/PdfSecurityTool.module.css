@@ -1,24 +1,30 @@
-/* The loaded state: the document's first page is the centre, the strip, the
-   form and the done controls are a rail beside it (ux guidelines 18). On the
-   phone the grid areas read strip, controls, result, actions: the form sits above
-   the preview so the keyboard never hides it, and once done the finish block
-   (Download, Share, hand-offs) closes the layout below the page (ARCH-41). */
+/* The loaded state (ux guidelines 18 and 20): the output's name over the
+   document's first page is the centre, the password and the finish are a rail
+   beside it, and Replace file ends it. On the phone the grid areas read name,
+   form, page, actions: the form sits above the preview so the keyboard never
+   hides it, and once done the finish block (Download, Share, hand-offs) closes
+   the layout below the page (ARCH-41). */
 .loaded-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    'strip'
+    'heading'
     'controls'
     'result'
-    'actions';
+    'actions'
+    'replace';
   row-gap: 16px;
   align-items: start;
   text-align: start;
 }
 
-.strip { grid-area: strip; min-width: 0; }
+/* No box below 1024px: its name and page are placed by the grid on their own. */
+.document { display: contents; }
+.heading { grid-area: heading; min-width: 0; }
+.plain-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .controls { grid-area: controls; min-width: 0; display: flex; flex-direction: column; gap: 0.75rem; }
 .actions { grid-area: actions; min-width: 0; }
+.replace { grid-area: replace; min-width: 0; }
 .controls:empty { display: none; }
 .actions:empty { display: none; }
 
@@ -100,10 +106,11 @@
 @media (max-width: 1023.98px) {
   .loaded-layout.return-first {
     grid-template-areas:
-      'strip'
+      'heading'
       'controls'
       'actions'
-      'result';
+      'result'
+      'replace';
   }
 }
 
@@ -114,19 +121,28 @@
   .loaded-layout {
     grid-template-columns: minmax(0, 1fr) 360px;
     grid-template-areas:
-      'result strip'
       'result controls'
       'result actions'
+      'result replace'
       'result .';
     grid-template-rows: auto auto auto 1fr;
     column-gap: 28px;
     row-gap: 0;
   }
 
-  .strip { margin-bottom: 16px; }
+  .document {
+    grid-area: result;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
   .actions { margin-top: 20px; }
-  .result { padding: 20px; min-height: 420px; align-items: center; }
-  /* The stage is one screen tall (layoutStyles.stage): the page fills what the tag leaves. */
+  /* Nothing left to type: the finish starts level with the name. */
+  .controls:empty ~ .actions { margin-top: 0; }
+  .replace { margin-top: 12px; }
+  .result { flex: 1; min-height: 0; padding: 20px; align-items: center; }
+  /* The stage is one screen tall (layoutStyles.stage): the page fills what the name and tag leave. */
   .frame { height: auto; flex: 1; min-height: 0; }
 }
 
