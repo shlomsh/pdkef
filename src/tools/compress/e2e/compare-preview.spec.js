@@ -99,7 +99,7 @@ test.describe('compress tool - before/after preview', () => {
       const inline = page.locator('[class*="compare-slider"]').first();
       await expect(inline).toBeVisible({ timeout: 15_000 });
       // The result column (UX guideline 18) sizes the slider so a whole
-      // portrait page fits in the first screen beside the 360px rail; it used
+      // portrait page fits in the first screen beside the 320px rail; it used
       // to be a wide strip below the old quality cards (> 700px) that ran off
       // the screen.
       // The loaded card is one first screen, as on every tool (PdfTool.module.css's floor), and the preview

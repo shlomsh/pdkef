@@ -26,4 +26,6 @@ Then the page grid.
 - The chip rows scroll up and down, never sideways (Shlomi, on his iPhone: sideways in two rows felt
   strange). `src/tools/merge/hooks/useChipRows.ts` keeps the fade; the tap's scroll is
   `src/tools/merge/lib/revealPage.ts`.
-- The layout is `headingFirst` on `PageWorkspace`. Only Merge opts in. Split, Edit pages and PDF to Image keep their phone bar.
+- The layout is `headingFirst` on `PageWorkspace`. Merge and Organize PDF opt in. Compress, Compress
+  Image and Image to PDF have the same first row through `PhoneHeadRow`; below 1024px their name is there
+  and not over the preview. Split and PDF to Image keep their phone bar, which holds the mode control.

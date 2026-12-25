@@ -71,7 +71,8 @@ export interface ToolHarness {
    * Resolves once no IndexedDB connection is open: every read or write a mounted island started (a draft
    * restore, a hand-off take) has finished and its continuation has run. `await` it in `afterEach`, after
    * unmounting and before the file ends: work still in flight then lands after jsdom is torn down and
-   * fails the shard with an unhandled `document is not defined`, which names a different test file.
+   * fails the shard with an unhandled `document is not defined`, which names a different test file. Landing in the
+   * next test instead, it points that test's current draft at a file its fresh store never had, so `storedDraft` stays null (PDK-15).
    * Only exists on `installToolHarness({ trackIndexedDb: true })`; other suites keep a plain IndexedDB.
    */
   settle(): Promise<void>;

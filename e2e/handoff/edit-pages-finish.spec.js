@@ -43,7 +43,7 @@ test.describe('desktop', () => {
     await expect(page.getByRole('link', { name: /Download/ }).first()).toHaveAttribute('href', /^blob:/, { timeout: 15_000 });
     await page.getByRole('button', { name: 'Compress', exact: true }).click();
     await page.waitForURL(/\/compress\/?(?:\?.*)?$/);
-    await expect(page.locator('[data-tool-shell]')).toContainText('_modified', { timeout: 15_000 });
+    await expect(page.locator('[data-output-heading]').first()).toContainText('_modified', { timeout: 15_000 });
   });
 });
 

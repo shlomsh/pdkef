@@ -45,7 +45,7 @@
   border: none;
   background: transparent;
   color: var(--color-primary-text);
-  font-size: .9rem;
+  font-size: var(--type-ui);
   font-weight: 500;
   padding: .4rem .5rem;
   min-height: 44px;
@@ -63,7 +63,7 @@
 }
 
 .title {
-  font-size: .9rem;
+  font-size: var(--type-ui-strong);
   font-weight: 600;
   color: var(--color-text);
 }

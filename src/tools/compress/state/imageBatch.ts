@@ -23,9 +23,12 @@ export interface BatchRow {
   filename: string | null;
   /** Once done: the photo's size in pixels before and after, for its preview's caption. */
   dimensions: BatchDimensions | null;
+  /** Once failed: the photo's size in pixels when this browser could not redraw one that large, else null. */
+  tooLarge: PhotoSize | null;
 }
 
-interface BatchDimensions { width: number; height: number; originalWidth: number; originalHeight: number }
+interface PhotoSize { width: number; height: number }
+interface BatchDimensions extends PhotoSize { originalWidth: number; originalHeight: number }
 
 /** @testSeam */
 export interface BatchState {
@@ -42,7 +45,7 @@ export type BatchEvent =
   | { type: 'cleared' }
   | { type: 'rowStarted'; id: number; run: number }
   | { type: 'rowDone'; id: number; run: number; blob: Blob; metTarget: boolean; dimensions?: BatchDimensions }
-  | { type: 'rowFailed'; id: number; run: number };
+  | { type: 'rowFailed'; id: number; run: number; tooLarge?: PhotoSize | null };
 
 export const emptyBatch: BatchState = { rows: [], targetKB: 100, run: 0 };
 
@@ -54,6 +57,7 @@ const waiting = (row: BatchRow): BatchRow => ({
   passthrough: false,
   filename: null,
   dimensions: null,
+  tooLarge: null,
 });
 
 /** `name`, or `name (2)`, `name (3)`... before the last extension, until no taken name matches (case-insensitive). */
@@ -89,7 +93,7 @@ export function batchReducer(state: BatchState, event: BatchEvent): BatchState {
       if (!row) return state;
       let next: BatchRow;
       if (event.type === 'rowStarted') next = { ...row, status: 'working' };
-      else if (event.type === 'rowFailed') next = { ...row, status: 'failed' };
+      else if (event.type === 'rowFailed') next = { ...row, status: 'failed', tooLarge: event.tooLarge ?? null };
       else {
         const passthrough = event.blob === row.file;
         const base = passthrough ? row.file.name : compressedFileName(row.file.name, event.blob.type || 'image/jpeg');
@@ -124,6 +128,8 @@ export interface BatchSummary {
   /** Done but over the target: the smallest result found. */
   missed: number;
   failed: number;
+  /** The failed ones that were too large to redraw; the rest of them could not be read. */
+  tooLarge: number;
   allFinished: boolean;
 }
 
@@ -131,10 +137,11 @@ export function summarizeBatch(state: BatchState): BatchSummary {
   const count = (pick: (r: BatchRow) => boolean) => state.rows.filter(pick).length;
   const total = state.rows.length;
   const failed = count((r) => r.status === 'failed');
+  const tooLarge = count((r) => r.status === 'failed' && !!r.tooLarge);
   const met = count((r) => r.status === 'done' && !!r.metTarget);
   const missed = count((r) => r.status === 'done' && !r.metTarget);
   const finished = met + missed + failed;
-  return { total, finished, met, missed, failed, allFinished: total > 0 && finished === total };
+  return { total, finished, met, missed, failed, tooLarge, allFinished: total > 0 && finished === total };
 }
 
 /** Every done row's result, in row order, under its unique save name. */

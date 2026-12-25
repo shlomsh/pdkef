@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import PdfSignTool from './PdfSignTool.tsx';
 import { overlayHost } from '#editor-ui/whiteout/overlayHost.ts';
 import * as signModule from './lib/sign.js';
+import { DEFAULT_QUIET } from '#lib/output/quietPrepare.ts';
 import { resetMaintenanceEventsForTests } from '#lib/telemetry/maintenanceTelemetry.ts';
 import { installToolHarness, type ToolHarness } from '../../test/harness/toolHarness.ts';
 import { widthPercentToHeightPercent, pxToPercent, pxDeltaToPercent } from '#editor/geometry/coords.ts';
@@ -486,6 +487,9 @@ describe('PdfSignTool UI flow', () => {
       const overlay = query<HTMLElement>(container, '[data-page-overlay]');
       const pageRect = { left: 0, top: 0, width: 600, height: 800, right: 600, bottom: 800, x: 0, y: 0, toJSON() {} };
       overlay.getBoundingClientRect = () => pageRect;
+      // From before the first change, so the quiet time each export waits for is advanced past, not sat out (PDK-15).
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      const goQuiet = () => act(async () => { await vi.advanceTimersByTimeAsync(DEFAULT_QUIET.maxMs); });
       await act(async () => {
         findButton(container, 'Text').click();
       });
@@ -497,9 +501,11 @@ describe('PdfSignTool UI flow', () => {
         textInput.value = 'Placed text';
         textInput.dispatchEvent(new Event('input', { bubbles: true }));
       });
+      expect(sign).not.toHaveBeenCalled();
 
       // No click on Share/Download anywhere in this test - the export must
       // start on its own once the debounce elapses.
+      await goQuiet();
       await act(async () => { await calledTimes(1); });
       expect(sign).toHaveBeenCalledTimes(1);
 
@@ -515,9 +521,7 @@ describe('PdfSignTool UI flow', () => {
       expect((await maintenanceEvents()).map((event) => event.name)).not.toContain('sign_export');
 
       // Once the background export lands, Share is ready with no prior tap.
-      await vi.waitFor(() => {
-        expect(container.querySelector('button[title="Share the signed PDF"]')).not.toBeNull();
-      }, { timeout: 3000, interval: 50 });
+      await waitUntil(() => query(container, 'button[title="Share the signed PDF"]'));
 
       // Editing again must invalidate the speculative export: Share falls
       // back to "not ready" until a fresh background export lands, so what
@@ -528,13 +532,13 @@ describe('PdfSignTool UI flow', () => {
       });
       expect(container.querySelector('button[title="Save your changes to share the signed PDF"]')).not.toBeNull();
 
+      await goQuiet();
       await act(async () => { await calledTimes(2); });
       expect(sign).toHaveBeenCalledTimes(2);
-      await vi.waitFor(() => {
-        expect(container.querySelector('button[title="Share the signed PDF"]')).not.toBeNull();
-      }, { timeout: 3000, interval: 50 });
+      await waitUntil(() => query(container, 'button[title="Share the signed PDF"]'));
       expect((await maintenanceEvents()).map((event) => event.name)).not.toContain('sign_export');
     } finally {
+      vi.useRealTimers();
       if (originalShare) Object.defineProperty(navigator, 'share', originalShare);
       else Reflect.deleteProperty(navigator, 'share');
       if (originalCanShare) Object.defineProperty(navigator, 'canShare', originalCanShare);

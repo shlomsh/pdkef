@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { RefObject } from 'preact';
-import { fitCellWidth, type FitItem } from './stageFit.ts';
+import { columnsFor, fitCellWidth, spansFor, type FitItem } from './stageFit.ts';
 import { cardFloor } from '../pageWorkspace/cardFloor.ts';
 import styles from './PageGrid.module.css';
 
@@ -27,7 +27,8 @@ function measureLabelHeight(grid: HTMLElement): number {
   for (const cell of Array.from(grid.querySelectorAll<HTMLElement>('li[data-key]'))) {
     const thumb = cell.querySelector<HTMLElement>(`.${styles['thumb-box']}`);
     if (!thumb) continue;
-    const extra = cell.getBoundingClientRect().height - thumb.getBoundingClientRect().height;
+    // A squeezed landscape page's margin stands in for the box height it lost.
+    const extra = cell.getBoundingClientRect().height - thumb.getBoundingClientRect().height - px(getComputedStyle(thumb).marginTop);
     if (extra > 0) return extra;
   }
   return grid.hasAttribute('data-grouped') ? GROUPED_LABEL_HEIGHT : LABEL_HEIGHT;
@@ -43,6 +44,9 @@ function measureCaptionRows(grid: HTMLElement): number {
   return total;
 }
 
+const contentWidth = (grid: HTMLElement, style: CSSStyleDeclaration) =>
+  grid.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
+
 /* Reads the stage from the DOM. The floor is the card's MIN-HEIGHT, never its
    content height, so bigger pages can never feed back into the measurement.
    No card or no min-height (jsdom has no layout) keeps today's size. */
@@ -53,7 +57,7 @@ function measureCell(grid: HTMLElement, items: FitItem[]): number {
   const contentTop = grid.getBoundingClientRect().top + px(gridStyle.paddingTop);
   return fitCellWidth({
     items,
-    width: grid.clientWidth - px(gridStyle.paddingLeft) - px(gridStyle.paddingRight),
+    width: contentWidth(grid, gridStyle),
     height: card.floor - contentTop - px(gridStyle.paddingBottom) - card.paddingBottom - measureCaptionRows(grid),
     gap: GRID_GAP,
     labelHeight: measureLabelHeight(grid),
@@ -67,7 +71,7 @@ function measureCell(grid: HTMLElement, items: FitItem[]): number {
    keep the tablet and phone sizes). `items` are the grid items the pages
    occupy. Re-measures on a resize of the grid, the card or the window,
    coalesced to one frame, and sets state only when the width changes. */
-export function useStageFit(gridRef: RefObject<HTMLElement>, items: FitItem[]): number | null {
+function useStageFit(gridRef: RefObject<HTMLElement>, items: FitItem[]): number | null {
   const [cell, setCell] = useState<number | null>(null);
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -127,4 +131,30 @@ export function useStageFit(gridRef: RefObject<HTMLElement>, items: FitItem[]): 
   useEffect(() => { measureRef.current(); }, [signature]);
 
   return cell;
+}
+
+/* The grid's whole fit: the desktop cell, the cell and gap in use at this
+   viewport, and the columns each page is drawn across. */
+export function useGridFit(gridRef: RefObject<HTMLElement>, items: FitItem[], metrics: (desktopCell: number | null) => { cell: number; gap: number }) {
+  const desktopCell = useStageFit(gridRef, items);
+  const { cell, gap } = metrics(desktopCell);
+  const spans = spansFor(items, useColumns(gridRef, cell, gap));
+  return { desktopCell, cell, gap, spans };
+}
+
+/* How many columns the grid has at this cell size, at every viewport; measured
+   before paint and again when the grid's width changes. */
+function useColumns(gridRef: RefObject<HTMLElement>, cell: number, gap: number): number {
+  const [columns, setColumns] = useState(Infinity);
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return undefined;
+    const measure = () => setColumns(columnsFor(contentWidth(grid, getComputedStyle(grid)), cell, gap));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [gridRef, cell, gap]);
+  return columns;
 }

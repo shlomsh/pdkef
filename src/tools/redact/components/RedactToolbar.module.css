@@ -21,7 +21,7 @@
   .bar.bar.bar button {
     flex-direction: column;
     gap: 2px;
-    font-size: 0.72rem;
+    font-size: var(--type-ui-small);
     line-height: 1.1;
     padding-inline: 0.25rem;
   }
@@ -76,5 +76,5 @@
    its line. */
 @media (max-width: 480px), (max-width: 919px) and (max-height: 500px) {
   .bar.bar.bar button { container-type: inline-size; padding-inline: 0.125rem; }
-  .bar.bar.bar button > span:last-child { font-size: min(0.66rem, calc((100cqi - 2px) / 5.2)); }
+  .bar.bar.bar button > span:last-child { font-size: min(var(--type-ui-small), calc((100cqi - 2px) / 5.2)); }
 }

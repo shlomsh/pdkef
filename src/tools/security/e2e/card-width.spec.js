@@ -21,9 +21,7 @@ async function openAndPick(page, name, buffer) {
   await (await chooser).setFiles({ name, mimeType: 'application/pdf', buffer });
 }
 
-// The card itself, found from the shell (which now sits in the card's rail, HERO-07, so its own width is
-// the rail's, not the card's).
-const shellWidth = (page) => page.locator('[data-tool-shell]').evaluate((el) => el.closest('[data-tool-loaded]').getBoundingClientRect().width);
+const shellWidth = (page) => page.locator('[data-tool-loaded]').evaluate((el) => el.getBoundingClientRect().width);
 
 test('the card is full width at 375 in every Unlock and Protect state', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });

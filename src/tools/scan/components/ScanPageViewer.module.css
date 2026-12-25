@@ -74,7 +74,7 @@
 
 .title {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--type-ui-strong);
   font-weight: 600;
 }
 
@@ -88,7 +88,7 @@
   max-width: 36rem;
   text-align: center;
   color: var(--color-muted);
-  font-size: 0.875rem;
+  font-size: var(--type-ui);
 }
 
 .notFound {
@@ -161,7 +161,7 @@
   background: var(--color-primary);
   color: var(--color-surface);
   font: inherit;
-  font-size: 17px;
+  font-size: var(--type-ui-strong);
   font-weight: 600;
   cursor: pointer;
 }

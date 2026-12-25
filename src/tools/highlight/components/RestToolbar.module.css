@@ -27,7 +27,7 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
   color: var(--color-muted);
-  font: 12px/1.3 var(--font-sans);
+  font: var(--type-ui)/1.3 var(--font-sans);
   white-space: nowrap;
   pointer-events: none;
   animation: hint-in 220ms var(--ease-out);

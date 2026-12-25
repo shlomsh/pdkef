@@ -5,8 +5,7 @@
  * of their rules. Vite skips a preload dependency only when a `<link rel=stylesheet>` with the exact same
  * URL is on the page. So, after the build, a page links a client sheet that holds every rule of one of its
  * linked sheets, and drops that linked sheet: the same rules arrive in one request, and the install has one
- * sheet fewer to fetch. Not when the client sheet is mostly other rules: Merge took a 70 KB sheet in place of a 6 KB
- * one, and nearly all of it was already on the page (PDK-199). Nothing is merged or rewritten inside a sheet.
+ * sheet fewer to fetch. Nothing is merged or rewritten inside a sheet.
  *
  * Pure decisions first, one thin function that reads dist and writes the pages, then the check over the
  * final dist: no page's install fetches a client sheet whose rules its linked sheets already hold.
@@ -41,13 +40,17 @@ export function ruleKeys(css) {
   return keys;
 }
 
+/* A linked sheet blocks the first paint, so a client sheet stands in only when what it replaces is at least this
+   share of it (PDK-191). `tools-common` holds one 14 KB sheet of Compress, Unlock and Scan whole, and linking it
+   there made the first paint wait for 74 KB. */
+const MIN_SHARE_REPLACED = 0.25;
 const sizeOf = (keys) => [...keys].reduce((sum, key) => sum + key.length, 0);
 
 const isSubset = (small, big) => small.size > 0 && [...small].every((key) => big.has(key));
 
 /**
  * What to change on one page. `linked` and `client` are sheet URLs; `keysOf(url)` is a sheet's rule set. A client
- * sheet is added when it holds a linked sheet whole and the sheets it replaces are at least half of it, and each linked sheet is dropped for the first client sheet that does.
+ * sheet is added when it holds a linked sheet whole and is not many times its size, and each linked sheet is dropped for the first client sheet that does.
  */
 export function planSheets(linked, client, keysOf) {
   const add = [];
@@ -55,7 +58,8 @@ export function planSheets(linked, client, keysOf) {
   for (const sheet of client) {
     const held = keysOf(sheet);
     const covers = linked.filter((l) => !drop.includes(l) && isSubset(keysOf(l), held));
-    if (covers.length === 0 || sizeOf(new Set(covers.flatMap((l) => [...keysOf(l)]))) * 2 < sizeOf(held)) continue;
+    if (covers.length === 0) continue;
+    if (covers.reduce((sum, l) => sum + sizeOf(keysOf(l)), 0) < MIN_SHARE_REPLACED * sizeOf(held)) continue;
     add.push(sheet);
     drop.push(...covers);
   }

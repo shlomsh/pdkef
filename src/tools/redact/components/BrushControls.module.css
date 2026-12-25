@@ -64,7 +64,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   cursor: pointer;
 }
 
@@ -79,7 +79,7 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-text);
 }
 

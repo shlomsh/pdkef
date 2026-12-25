@@ -10,7 +10,7 @@ implementation; it moves to `src/shell/` and the other tools adopt it.
 
 | | Merge (`PageStrip`) | Edit Pages (`PageGrid.module.css`) |
 | --- | --- | --- |
-| Cell | fitted to the stage on desktop, 104 to 240px; 104x138 tablet; 72x96 phone; landscape spans 2 | fixed 80x104 thumb, landscape cropped by `object-fit: cover` |
+| Cell | fitted to the stage on desktop, 104 to 240px; 104x138 tablet; 72x96 phone; landscape spans 2, or 1 when one column is left beside a portrait page, so a row has no hole (PDK-191, `spansFor`) | fixed 80x104 thumb, landscape cropped by `object-fit: cover` |
 | Grid | document scrolls, no inner scroll box | `max-height: 440px; overflow-y: auto` |
 | Thumbnails | lazy near the viewport, raster follows the cell | all pages up front, 150px PNG, stored in undo history |
 | Actions | rotate, skip, preview in a hover cluster on the thumbnail; tap reveals it on a phone | rotate left/right under the number, a keep/remove badge, a 44px drag bar |

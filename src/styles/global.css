@@ -108,6 +108,8 @@
   --color-primary-active: #005a5a;
   --color-primary-soft: #eef6f3;
   --color-primary-tint: #c3f0e6;
+  /* What is behind the pages of an open document, inside the tool's box. */
+  --stage-fill: color-mix(in srgb, var(--color-primary-tint) 60%, var(--color-surface));
   --color-primary-ring: rgba(0, 121, 121, 0.35);
   /* Hand-drawn callouts in the homepage demo use a deeper teal ink, one step
      below primary so it stays AA on the hero's fuller mint. It remains part of
@@ -245,6 +247,14 @@
   --type-card-size: clamp(1rem, 0.9398rem + 0.247vw, 1.125rem);
   --type-lead-size: clamp(0.9375rem, 0.8773rem + 0.247vw, 1.0625rem);
   --type-body-size: clamp(0.875rem, 0.8449rem + 0.123vw, 0.9375rem);
+
+  /* The text sizes of a tool screen with a file open (PDK-191), and no others:
+     small for counts and details, ui for every label and helper line, strong
+     for names, inputs and the primary button. `test:css` enforces it. */
+  --type-ui-small: 0.75rem;
+  --type-ui: 0.875rem;
+  --type-ui-strong: 1rem;
+  --type-ui-title: 1.375rem;
 
   /* Vertical rhythm (DEMO-01). Four tokens, each driving exactly one
      logical-property axis via the one-line utilities below: section-block
@@ -462,6 +472,10 @@ main {
 }
 
 @media (min-width: 768px) {
+  :root {
+    --type-ui-title: 1.625rem;
+  }
+
   body {
     display: flex;
     flex-direction: column;

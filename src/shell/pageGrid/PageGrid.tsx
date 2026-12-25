@@ -19,11 +19,11 @@ import { watchStep } from '#lib/telemetry/watchdog.ts';
 import { codeFailed } from '#lib/telemetry/failed.ts';
 import { toolJobName } from '../toolJobName.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
-import { CELL_RATIO, MIN_CELL, useStageFit } from './useStageFit.ts';
+import { CELL_RATIO, MIN_CELL, useGridFit } from './useStageFit.ts';
 import { usePageAspects } from './usePageAspects.ts';
 import { useKeyboardModality } from './useKeyboardModality.ts';
 import { useThumbnailSources, type GridSource, type ReadBytes } from './useThumbnailSources.ts';
-import { FIT_PATIENCE_MS, fitSettled, rasterWidthForItem, type FitItem } from './stageFit.ts';
+import { FIT_PATIENCE_MS, cellBox, fitSettled, rasterWidthForItem, type FitItem } from './stageFit.ts';
 
 /** A fourth control in a cell's cluster: a link that saves something for that one page. */
 export interface CellAction {
@@ -224,7 +224,7 @@ export default function PageGrid({
   // Without source labels there are no runs to caption or tag.
   const labelled = labelSources && grouped;
   const fitList = fitItems(plan, aspects.current, labelled);
-  const desktopCell = useStageFit(gridRef, fitList);
+  const { desktopCell, cell: gridCell, gap: gridGap, spans } = useGridFit(gridRef, fitList, gridMetrics);
   const spanSignature = fitList.map((item) => item.span).join('');
   // On desktop, wait for the first fitted cell so a page is never rendered twice.
   const fitPending = desktopCell == null && isDesktopViewport();
@@ -573,7 +573,6 @@ export default function PageGrid({
 
   const filePosition = new Map(entries.map((e, i) => [e.id, i + 1]));
   const gridBase = baseCellSize(desktopCell);
-  const { cell: gridCell, gap: gridGap } = gridMetrics(desktopCell);
   let outputCounter = 0;
   const items: JSX.Element[] = [];
   plan.forEach((entry, index) => {
@@ -627,27 +626,7 @@ export default function PageGrid({
     const rotated90 = entry.rotation === 90 || entry.rotation === 270;
     const sourceLandscape = aspect != null && aspect >= 1;
     const finalLandscape = rotated90 ? !sourceLandscape : sourceLandscape;
-    // Review P1/D2: every cell keeps the SAME fixed height (the portrait
-    // box's height) so rows stay level; a landscape or rotated-to-landscape
-    // page takes a landscape WIDTH for that height instead of being squeezed
-    // into (or, the old bug, shrinking the whole box into) a portrait
-    // footprint. `aspect` is the un-rotated source image's own width/height
-    // (measured from the rendered thumbnail, before any user rotation); a
-    // 90/270 rotation swaps what the DISPLAYED aspect is, so invert it there.
-    // Before a thumbnail has rendered (aspect unknown) a landscape page still
-    // needs a size: fall back to the previous implicit ratio (portrait
-    // height / portrait width), the same footprint this cell had before.
-    const displayedAspect = aspect != null
-      ? (rotated90 ? 1 / aspect : aspect)
-      : gridBase.h / gridBase.w;
-    const cellStyle = {
-      '--cell-w': `${finalLandscape ? Math.round(gridBase.h * displayedAspect) : gridBase.w}px`,
-      '--cell-h': `${gridBase.h}px`,
-      // A landscape cell is roughly two portrait columns wide; span two grid
-      // tracks so it keeps a real (never 75%-scaled) footprint instead of
-      // being squeezed into one column's width.
-      gridColumn: finalLandscape ? 'span 2' : undefined,
-    } as any;
+    const cellStyle = cellBox({ aspect, rotated90, landscape: finalLandscape, span: spans[index], base: gridBase });
     const thumbStyle = rotated90
       ? { width: 'var(--cell-h)', height: 'var(--cell-w)', transform: `rotate(${entry.rotation}deg)` }
       : entry.rotation === 180 ? { transform: 'rotate(180deg)' } : undefined;
