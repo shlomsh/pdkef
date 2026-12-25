@@ -30,10 +30,15 @@ async function markerAt(session, slot, x, y) {
   return { [W3C_ID]: id };
 }
 
+/** Taps the client point (x, y), the frame `getBoundingClientRect` and `elementFromPoint` use.
+ * The driver takes `visualViewport.offsetTop` off the marker's own y, and with the keyboard up Safari
+ * can report 236 there while the page has not moved, so a tap landed 236px too high (PDK-231). The
+ * marker goes that much lower to cancel it. */
 export async function tapAt(session, x, y, slot = 0) {
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const origin = await markerAt(session, slot, x, y);
+      const shift = await session.js('return visualViewport.offsetTop');
+      const origin = await markerAt(session, slot, x, y + shift);
       await session.actions([{
         type: 'pointer', id: `finger${slot}`, parameters: { pointerType: 'touch' },
         actions: [
@@ -55,47 +60,6 @@ export async function tapAt(session, x, y, slot = 0) {
 export async function pinch(session, { scale = 2.5, velocity = 1.5 } = {}) {
   const webviewEl = await session.native(async () => (await session.findAll('class name', 'XCUIElementTypeWebView'))[0]);
   await session.js('mobile: pinch', { scale, velocity, elementId: webviewEl });
-}
-
-export async function rectOfSelector(session, selector) {
-  return session.js(
-    `const el=document.querySelector(${JSON.stringify(selector)}); if(!el) return null; const r=el.getBoundingClientRect(); return {x:r.x,y:r.y,w:r.width,h:r.height};`,
-  );
-}
-
-/**
- * `visualViewport.offsetTop` is nonzero once the keyboard (or Safari's own retracting chrome)
- * has shrunk the visible screen band within the layout viewport: an element above that band is
- * covered by native UI and genuinely off-screen, which WDA reports as "out of view" on a tap
- * (measured live: a field left focused before `native Next` moved focus elsewhere scrolled
- * behind the top chrome once the keyboard settled). `getBoundingClientRect`/`elementFromPoint`
- * stay layout-viewport-based regardless, so centering the target within `[offsetTop, offsetTop +
- * height]` before every risky tap - never assuming the app's own auto-scroll already did it -
- * is what makes a real screen tap resolve at all.
- */
-export async function ensureVisible(session, selector) {
-  await session.js(`
-    const el = document.querySelector(${JSON.stringify(selector)});
-    if (!el) return;
-    const vv = visualViewport;
-    const r = el.getBoundingClientRect();
-    // 100px of headroom above the element's own top: an editor element's floating toolbar
-    // (ElementToolbar/DraggableWrapper's "top-start") renders above the element itself, so
-    // centring the element alone can still leave the toolbar poking above the visible band -
-    // measured live (element in-band, its own toolbar rect at half the band's own offsetTop).
-    const desiredTop = vv.offsetTop + 100;
-    if (r.top < desiredTop || r.bottom > vv.offsetTop + vv.height - 10) {
-      window.scrollBy(0, r.top - desiredTop);
-    }
-  `);
-  await new Promise((r) => setTimeout(r, 400));
-}
-
-export async function tapSelector(session, selector, slot = 0) {
-  await ensureVisible(session, selector);
-  const rect = await rectOfSelector(session, selector);
-  if (!rect) throw new Error(`no element for ${selector}`);
-  await tapAt(session, rect.x + rect.w / 2, rect.y + rect.h / 2, slot);
 }
 
 /** Real key actions - a JS `.value =` write never exercises the
@@ -160,6 +124,17 @@ export async function loadFillMode(session, baseUrl) {
     await new Promise((r) => setTimeout(r, 500));
   }
   await waitForSel(session, '[data-fill-input]');
+  await pickText(session);
+}
+
+/** Sign opens with no tool picked (SIGN-45), and a field takes a tap only once Text is. */
+export async function pickText(session) {
+  const text = await session.find('xpath', "//*[@role='toolbar' and @aria-label='PDF annotations']//button[normalize-space(.)='Text']");
+  const at = await session.js(
+    'const r = arguments[0].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 };', { [W3C_ID]: text },
+  );
+  await tapAt(session, at.x, at.y);
+  await waitForSel(session, '[aria-label="PDF annotations"] button[aria-pressed="true"]', 5000);
 }
 
 /** Every `[data-fill-input]` currently in the DOM, in document order, each with its rect and
@@ -178,30 +153,25 @@ export async function screenshotTo(session, dir, name) {
   return file;
 }
 
-/** A viewport point that is not on any control - the page background beside/below the
- * rendered PDF page, or an app chrome margin - by sampling candidates and rejecting any whose
- * `elementFromPoint` closest match is a link, button, input, textarea or editor/fill element.
- * Blind coordinates risk landing on a header link and navigating away. */
-export async function findOutsideTapPoint(session) {
-  const result = await session.js(`
-    const vv = visualViewport;
-    // Every candidate's y is offsetTop-relative (visible-band-relative): the raw layout y of the
-    // visible band's own top edge shifts with the keyboard, so a bare vv.height fraction can land
-    // above the visible band and read as "outside" while actually being off-screen (see
-    // ensureVisible's own doc in this file for the same visualViewport.offsetTop hazard).
-    const candidates = [
-      [vv.width - 6, vv.offsetTop + vv.height * 0.5],
-      [6, vv.offsetTop + vv.height * 0.5],
-      [vv.width * 0.5, vv.offsetTop + vv.height - 6],
-      [vv.width * 0.5, vv.offsetTop + 6],
-    ];
-    const bad = 'a, button, input, textarea, select, [data-fill-input], [data-editor-element], [data-editor-actions], [data-editor-resizer], nav, header, dialog';
-    for (const [x, y] of candidates) {
-      const el = document.elementFromPoint(x, y);
-      if (el && !el.closest(bad)) return { x, y };
+/** The blank spot on the PDF page farthest from every field, tick box and placed element, in the
+ * band above the keyboard. On the page, not in the strip beside it (PDK-231): there Sign relies on the
+ * click iOS makes from a finger's tap, which iOS moves onto the page for a real finger but often never
+ * makes for Appium's. On the page Sign ends the typing itself, on touchend. */
+export async function findBlankPagePoint(session) {
+  const best = await session.js(`
+    const spots = [...document.querySelectorAll('[data-fill-input], [data-tick-box], [data-editor-element]')].map((el) => el.getBoundingClientRect());
+    let best = null;
+    for (let y = 10; y < visualViewport.height - 10; y += 8) {
+      for (let x = 10; x < innerWidth - 10; x += 12) {
+        const el = document.elementFromPoint(x, y);
+        if (!el || !el.matches('[data-page-overlay]')) continue;
+        const room = Math.min(...spots.map((r) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom))));
+        if (!best || room > best.room) best = { x, y, room };
+      }
     }
-    return null;
+    return best;
   `);
-  if (!result) throw new Error('no safe outside-tap point found');
-  return result;
+  // A field reaches 22px around itself (docs/sign-fill-mode.md), and its printed label counts too.
+  if (!best || best.room < 40) throw new Error(`no blank spot on the page to tap (best ${JSON.stringify(best)})`);
+  return best;
 }
