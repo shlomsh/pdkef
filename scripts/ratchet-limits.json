@@ -21,8 +21,7 @@
       "src/lib/drafts/useDraftPersistence.js#useDraftPersistence": 156,
       "src/shell/BasePdfTool.tsx#BasePdfTool": 371,
       "src/shell/DownloadElement.tsx#DownloadElement": 194,
-      "src/shell/pageGrid/PageGrid.tsx#PageGrid": 588,
-      "src/shell/pageGrid/PageGrid.tsx#PageGrid.(anonymous)~25": 174,
+      "src/shell/pageGrid/PageGrid.tsx#PageGrid": 215,
       "src/shell/pageWorkspace/useDownloadFlow.ts#useDownloadFlow": 171,
       "src/site-lib/FileDropzone.tsx#FileDropzone": 302,
       "src/site-lib/appUpdate.ts#startAppUpdates": 240,
@@ -63,8 +62,8 @@
         "hooks": 12
       },
       "src/shell/pageGrid/PageGrid.tsx": {
-        "effects": 8,
-        "hooks": 36
+        "effects": 2,
+        "hooks": 16
       },
       "src/tools/edit-pages/PdfEditPagesTool.tsx": {
         "effects": 0,
