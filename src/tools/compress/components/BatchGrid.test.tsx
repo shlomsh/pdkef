@@ -58,6 +58,30 @@ describe('BatchGrid', () => {
     expect(host!.querySelector('[data-batch-summary]')!.textContent).toBe("1 of 2 photos are now 100 KB or less. One couldn't be read.");
   });
 
+  it('a photo too large to redraw says why under its picture, and is not counted as unreadable', () => {
+    const [a, b, c] = [photo('a.jpg'), photo('big.jpg'), photo('c.png')];
+    const reason = 'Too large here. Try a smaller copy.';
+    mount(build({ type: 'filesChosen', files: [a, b, c], targetKB: 100 }, done(0, smaller()), { type: 'rowFailed', id: 1, run: 1, tooLarge: { width: 17000, height: 16000 } }, failed(2)));
+    expect(captions().slice(1)).toEqual([reason, "Couldn't read this one"]);
+    const line = "1 of 3 photos are now 100 KB or less. One couldn't be read.";
+    expect(host!.querySelector('[data-batch-summary]')!.textContent).toBe(line);
+    expect(host!.querySelector('[data-batch-live]')!.textContent).toBe(`${line} big.jpg: ${reason}`);
+  });
+
+  it('a set whose only failure is a too-large photo never says one could not be read', () => {
+    const [a, b] = [photo('a.jpg'), photo('big.jpg')];
+    mount(build({ type: 'filesChosen', files: [a, b], targetKB: 100 }, done(0, smaller()), { type: 'rowFailed', id: 1, run: 1, tooLarge: { width: 17000, height: 16000 } }));
+    expect(host!.querySelector('[data-batch-summary]')!.textContent).toBe('1 of 2 photos are now 100 KB or less.');
+  });
+
+  it('announces every photo that was too large, by name', () => {
+    const tooLarge = { width: 17000, height: 16000 };
+    mount(build({ type: 'filesChosen', files: [photo('one.jpg'), photo('two.jpg')], targetKB: 100 }, { type: 'rowFailed', id: 0, run: 1, tooLarge }, { type: 'rowFailed', id: 1, run: 1, tooLarge }));
+    const spoken = host!.querySelector('[data-batch-live]')!.textContent!;
+    expect(spoken).toContain('one.jpg: Too large here. Try a smaller copy.');
+    expect(spoken).toContain('two.jpg: Too large here. Try a smaller copy.');
+  });
+
   it('an unchanged photo is named by its name alone, not offered as a comparison', () => {
     const [a, b] = [photo('a.jpg'), photo('b.jpg', 287)];
     mount(build({ type: 'filesChosen', files: [a, b], targetKB: 100 }, done(0, smaller()), done(1, b)));

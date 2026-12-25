@@ -4,7 +4,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import type { MockInstance } from 'vitest';
 import { unzipSync } from 'fflate';
 import { isUpdateHeld } from '#lib/appUpdate/updateHolds.ts';
-import { compressImageToTarget } from '../lib/compressImage.js';
+import { compressImageToTarget, photoTooLargeToDraw } from '../lib/compressImage.js';
 import { waitUntil } from '../../../test/support/waitUntil.ts';
 import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { useImageBatch } from './useImageBatch.ts';
@@ -78,6 +78,17 @@ describe('useImageBatch', () => {
     expect(api.current!.prepared.blob).toBeNull();
     await flush();
     expect(revokeUrl).toHaveBeenCalledWith(url);
+  });
+
+  it('a photo this browser could not redraw keeps its size on its row', async () => {
+    const refused = new Error('blank canvas');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: only a browser past its canvas limit fails this way.
+    vi.mocked(compressImageToTarget).mockImplementationOnce(() => Promise.reject(refused));
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the size is recorded by that same failure, inside the real compressor.
+    vi.mocked(photoTooLargeToDraw).mockImplementationOnce((err) => (err === refused ? { width: 17000, height: 16000 } : null));
+    act(() => api.current!.choose([photo('big.jpg'), photo('b.jpg')], 50));
+    await waitUntil(() => expect(api.current!.phase).toBe('done'));
+    expect(api.current!.state.rows.map((row) => row.tooLarge)).toEqual([{ width: 17000, height: 16000 }, null]);
   });
 
   it('a set where one photo worked saves that photo as it is', async () => {
