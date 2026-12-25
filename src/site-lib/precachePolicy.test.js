@@ -69,6 +69,6 @@ describe('precache manifest delivery policy', () => {
     expect(shouldPrecache('images/redaction-guide/how-to-blur-text-in-pdf-video.webp', names)).toBe(false);
     expect(shouldPrecache('images/scan-guide/step-1.jpg', names)).toBe(false);
     expect(shouldPrecache('pdfjs-dist-wasm/openjpeg.wasm', names)).toBe(false);
-    expect(shouldPrecache('images/brand/google-drive.png', names)).toBe(true);
+    expect(shouldPrecache('images/brand/google-drive-2026.png', names)).toBe(true);
   });
 });

@@ -47,6 +47,7 @@ const held = () => {
 };
 const arrived = (c: HTMLElement) => c.textContent!.includes('a.pdf');
 const button = (container: HTMLElement) => container.querySelector<HTMLButtonElement>('button');
+const signInButton = (container: HTMLElement) => container.querySelector('button img[alt="Sign in with Google"]');
 
 const chooserShown = (c: HTMLElement) => c.textContent!.includes('Black out private parts');
 const flush = () => act(async () => { await drainPromises(); });
@@ -109,7 +110,7 @@ describe('DriveOpen', () => {
     await flush();
     expect(toGoogle).not.toHaveBeenCalled();
     expect(seen).toHaveLength(0);
-    expect(button(container)?.textContent).toContain('Sign in with Google');
+    expect(signInButton(container)).not.toBeNull();
   });
 
   it('remembers the token from the popup so the next Open with needs no tap', async () => {
@@ -167,6 +168,6 @@ describe('DriveOpen', () => {
 
     hold.release();
     await waitUntil(() => expect(chooserShown(container)).toBe(false));
-    expect(button(container)?.textContent).toContain('Sign in with Google');
+    expect(signInButton(container)).not.toBeNull();
   });
 });

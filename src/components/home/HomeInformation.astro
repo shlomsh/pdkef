@@ -55,9 +55,9 @@ const closingVariantGroups = locale === 'en' ? variantGroups(tools) : [];
       });
     </script>
     <FaqCard faqKicker={faqKicker} faq={faq} messages={messages} />
-    <PrivacyOpenSourceCard privacyOpenSource={privacyOpenSource} />
+    <PrivacyOpenSourceCard privacyOpenSource={privacyOpenSource} trademark={messages.googleDriveTrademark} />
     <ClosingCard closing={closing} dropzoneMessages={dropzoneMessages} recentFilesMessages={recentFilesMessages} signToolDisplayName={signToolDisplayName} toolHrefs={toolHrefs} variantGroups={closingVariantGroups} />
-    <Footer variants={variants} locale={locale} labels={messages} />
+    <Footer variants={variants} locale={locale} labels={messages} showTrademark={false} />
   </div>
 </div>
 

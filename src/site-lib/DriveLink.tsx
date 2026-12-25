@@ -33,6 +33,6 @@ export default function DriveLink({ label, onFiles }: { label: string; onFiles: 
     return () => { cancelled = true; };
   }, []);
   return <a class={styles.drive} href={driveOpenHref({ returnTo })} hidden={!online}>
-    <img src="/images/brand/google-drive.png" alt="" width="20" height="20" />{label}
+    <img src="/images/brand/google-drive-2026.png" alt="" width="20" height="20" />{label}
   </a>;
 }

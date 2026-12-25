@@ -6,8 +6,10 @@ import { renderInline } from '../../site-lib/contentMarkup';
 
 interface Props {
   privacyOpenSource: any;
+  /** The Google Drive logo sits in the first screen; its trademark line closes this card. */
+  trademark: string;
 }
-const { privacyOpenSource } = Astro.props;
+const { privacyOpenSource, trademark } = Astro.props;
 ---
 <FeatureCard variant="highlight" class="relative isolate overflow-hidden">
   <CardDecor sketch="arcs" icon={ShieldCheck} iconPos="cl" iconSize={300} parallax />
@@ -27,5 +29,6 @@ const { privacyOpenSource } = Astro.props;
         <span class="mt-[1.1rem] inline-flex items-center rounded-[var(--radius-pill)] bg-[var(--color-success-soft)] px-3 py-[0.3rem] text-[0.78rem] font-bold text-[var(--color-success)]">{privacyOpenSource.openSourcePill}</span>
       </div>
     </div>
+    <p class="mb-0 mt-3 text-[0.78rem] text-[var(--color-muted)]">{trademark}</p>
   </div>
 </FeatureCard>

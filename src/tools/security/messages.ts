@@ -73,6 +73,7 @@ export interface SecurityMessages {
   returnCompress: string;
   returnEditPdf: string;
   returnMerge: string;
+  returnScan: string;
 }
 
 export const englishSecurityMessages: SecurityMessages = {
@@ -140,4 +141,5 @@ export const englishSecurityMessages: SecurityMessages = {
   returnCompress: 'Compress',
   returnEditPdf: 'Organize PDF',
   returnMerge: 'Merge',
+  returnScan: 'Scan',
 };
