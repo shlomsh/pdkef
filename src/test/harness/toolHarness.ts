@@ -29,7 +29,7 @@ import { resetActionTrailForTests } from '#lib/telemetry/actionTrail.ts';
 import { loadDraft, readRecentFiles, takeHandoff } from '#lib/drafts/draftStore.ts';
 import { forgetTabEntry } from '#lib/drafts/draftRemovalWatch.ts';
 import { installBeaconRecorder, type RecordedBeacon } from '../support/beaconRecorder.ts';
-import { reportsFrom, SINK_HOST, SINK_URL } from '../support/sinkEvents.ts';
+import { eventsFrom, reportsFrom, SINK_HOST } from '../support/sinkEvents.ts';
 import type { UsageEvent } from '#lib/telemetry/usageEventSchema.ts';
 import type { DropRecord, ErrorReport } from '#lib/telemetry/errorReportSchema.ts';
 
@@ -40,14 +40,14 @@ export interface BeaconRecord {
 }
 
 export interface ToolHarness {
-  /** Every beacon sent to our own endpoint so far, in order (completed reads only, see `flush`); the analytics sink's are in `reports()`. */
+  /** Every beacon sent so far, in order and as sent (completed reads only, see `flush`); `usageEvents()` and `reports()` read the analytics sink's. */
   beacons(): BeaconRecord[];
   /**
    * The error reports (`reportError`) the analytics sink received, as its `$exception` events carry them. A test run
    * has no app stack frames, so a thrown Error arrives as a `kind: 'dropped'` record that still carries `area` and `step`.
    */
   reports(): (ErrorReport | DropRecord)[];
-  /** The beacons that are usage events (`tool_operation_failed`, ...), optionally only one `name`. */
+  /** The usage and maintenance events (`tool_operation_failed`, `sign_export`, ...) the analytics sink received, optionally only one `name`. */
   usageEvents(name?: string): UsageEvent[];
   /** Forget the beacons so far (usage state such as "first edit sent" is not reset, see `resetUsage`). */
   clearBeacons(): void;
@@ -55,7 +55,7 @@ export interface ToolHarness {
   resetUsage(): void;
   /** Resolves once every beacon sent so far has been read; `await` it before asserting on beacons. */
   flush(): Promise<void>;
-  /** Resolves with the first beacon whose payload is named `name`, as each beacon is sent; rejects, naming it, if none comes in `within` ms. */
+  /** Resolves with the first beacon that carries the event `name`, as each beacon is sent; rejects, naming it, if none comes in `within` ms. */
   beaconNamed(name: string, within?: number): Promise<BeaconRecord>;
   /** The blobs passed to `URL.createObjectURL` so far, in order: what a download or preview was built from. */
   createdBlobs(): Blob[];
@@ -147,22 +147,22 @@ export function installToolHarness({ trackIndexedDb = false }: { trackIndexedDb?
   };
   resetUsage();
   setReportingEnabledForTests(true);
-  // Error reports and drops go to the analytics sink only (PDK-147): configure one, so its beacons are recorded.
+  // Events, error reports and drops go to the analytics sink only (PDK-147, PDK-150): configure one, so its beacons are recorded.
   vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
   vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'test');
 
-  const payloads = () => records().filter((r) => r.url !== SINK_URL).map((r) => r.payload).filter((p): p is Record<string, unknown> => typeof p === 'object' && p !== null);
+  const payloads = () => records().map((r) => r.payload);
 
   return {
-    beacons: () => records().filter((r) => r.url !== SINK_URL),
-    reports: () => reportsFrom(records().filter((r) => r.url === SINK_URL).map((r) => r.payload)) as unknown as (ErrorReport | DropRecord)[],
-    usageEvents: (name) => (payloads().filter((p) => typeof p.name === 'string' && 'properties' in p) as unknown as UsageEvent[])
+    beacons: () => records(),
+    reports: () => reportsFrom(payloads()) as unknown as (ErrorReport | DropRecord)[],
+    usageEvents: (name) => (eventsFrom(payloads()) as unknown as UsageEvent[])
       .filter((e) => name === undefined || e.name === name),
     clearBeacons: () => { recorder.calls.length = 0; },
     resetUsage,
     flush: async () => { records(); await Promise.all(reading.values()); },
     beaconNamed: async (name, within = 5000) => {
-      const named = () => records().find((r) => (r.payload as { name?: unknown } | undefined)?.name === name);
+      const named = () => records().find((r) => (r.payload as { event?: unknown } | undefined)?.event === name);
       let late: ReturnType<typeof setTimeout> | undefined;
       const deadline = new Promise<never>((_, fail) => { late = setTimeout(() => fail(new Error(`no "${name}" beacon was sent within ${within} ms`)), within); });
       try {

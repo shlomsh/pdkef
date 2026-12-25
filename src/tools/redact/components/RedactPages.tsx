@@ -23,10 +23,10 @@ export default function RedactPages({ state, dispatch, pages, arming, editing, f
   /** PDK-227: the note under the box just drawn, while there is one. */
   places: PlacesNoteState | null;
 }) {
-  const { tapOutside, pageSizesPt, pageWrapperRefs, pageLimit } = pages;
+  const { tapOutside, pageSizesPt, sizesRead, pageWrapperRefs, pageLimit } = pages;
   const { numPages, pdfDocument } = state.document;
   const [controlsSlot, setControlsSlot] = useState<HTMLElement | null>(null);
-  const drawing = useDrawnPages({ pdfDocument, numPages, pageSizes: pageSizesPt, pageWrapperRefs, limit: pageLimit, bytes: state.document.file?.size });
+  const drawing = useDrawnPages({ pdfDocument, numPages, pageSizes: pageSizesPt, sizesRead, pageWrapperRefs, limit: pageLimit, bytes: state.document.file?.size });
   return (
     <div
       className={`${workspaceStyles['pages-container']} ${styles['pages-column']}`}

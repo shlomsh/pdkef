@@ -1,12 +1,15 @@
+import { readFileSync } from 'node:fs';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import Sortable from 'sortablejs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PdfScanTool from './PdfScanTool.tsx';
 import { loadViewfinder } from './lib/camera/loadCamera.ts';
+import { cacheRecentFile } from '#lib/drafts/draftStore.ts';
 import { takeArrival } from '#lib/handoff/fileArrival.ts';
 import { installToolHarness, type ToolHarness } from '../../test/harness/toolHarness.ts';
 import { brokenPhoto, heicPhoto } from '../../test/support/scanPhotos.ts';
+import '../../test/support/realPdfjs.ts';
 import { drainPromises } from '../../test/support/drainPromises.ts';
 import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { waitUntil as waitFor } from '../../test/support/waitUntil.ts';
@@ -123,6 +126,58 @@ describe('PdfScanTool island', () => {
       await pick([brokenPhoto('p.jpg')]);
       await looked(1);
       expect(await accepted()).toEqual(['pick']);
+    });
+  });
+
+  // PDK-45: a password is the person's file, not a failure: Scan explains it and offers Unlock, as Split and Compress do.
+  describe('a PDF that needs a password', () => {
+    const encrypted = (name: string) => new File([new Uint8Array(readFileSync(`${process.cwd()}/src/lib/__fixtures__/encrypted/${name}.pdf`))], `${name}.pdf`, { type: 'application/pdf' });
+
+    it('alone: stands in place of the empty state, with Unlock and Replace, and reports nothing', async () => {
+      mount();
+      await pick([encrypted('needs-password')]);
+      await waitUntil(() => expect(text()).toContain('This PDF has a password'));
+      expect(text()).toContain('needs-password.pdf');
+      expect(text()).not.toContain('could not be opened');
+      expect(container.querySelector('[data-dropzone]')).toBeNull();
+      expect(container.querySelector('[data-replace-line]')).not.toBeNull();
+      await harness.flush();
+      expect(harness.reports()).toEqual([]);
+      await click(one('[data-unlock]'));
+      await harness.settle();
+      const parked = await harness.takeHandoff('unlock');
+      expect(parked).toMatchObject({ fileName: 'needs-password.pdf', from: 'scan-to-pdf' });
+    });
+
+    it('from its Recents tile: opens, rather than an empty page', async () => {
+      const file = encrypted('needs-password');
+      await cacheRecentFile('scan-to-pdf', { fileName: file.name, fileType: file.type, fileBytes: await file.arrayBuffer() });
+      mount();
+      await waitUntil(() => expect(text()).toContain('This PDF has a password'));
+    });
+
+    it('two at once: both are named, and the empty state stays', async () => {
+      mount();
+      await pick([encrypted('needs-password'), encrypted('needs-password-object-streams')]);
+      await waitUntil(() => expect(text()).toContain('needs-password.pdf, needs-password-object-streams.pdf are password-protected'));
+      expect(container.querySelector('[data-dropzone]')).not.toBeNull();
+    });
+
+    it('a new pick replaces it', async () => {
+      mount();
+      await pick([encrypted('needs-password')]);
+      await waitUntil(() => expect(text()).toContain('This PDF has a password'));
+      await pick([brokenPhoto('a.jpg')]);
+      await looked(1);
+      expect(text()).not.toContain('password');
+    });
+
+    it('beside a photo: the page stays and a line names the locked file', async () => {
+      mount();
+      await pick([brokenPhoto('a.jpg'), encrypted('needs-password')]);
+      await waitUntil(() => expect(text()).toContain('"needs-password.pdf" is password-protected'));
+      await looked(1);
+      expect(container.querySelector('[data-needs-unlock]')).toBeNull();
     });
   });
 

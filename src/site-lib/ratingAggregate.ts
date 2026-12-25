@@ -2,8 +2,7 @@
 // {average, count} (SEO-58: search results rate the app, not a tool). Pure `summarize`, one guarded read in `loadAppRating`.
 // A build must never fail or slow down for want of the store, so every failure is "no ratings".
 import { RATING_TOOLS, STARS } from '#lib/telemetry/ratingSchema.ts';
-import { readEnv } from './errorReportStore.js';
-import { countriesFromResult, entriesReadCommands, ratingCountsFromResults, ratingReadCommands } from './ratingStore.js';
+import { countriesFromResult, entriesReadCommands, ratingCountsFromResults, ratingReadCommands, readEnv } from './ratingStore.js';
 
 /**
  * No page shows a rating or carries markup below this many real votes, across all tools together.

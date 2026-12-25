@@ -12,6 +12,9 @@ import {
   ratingReadCommands,
   ratingTotalKey,
   voteKeyHash,
+  dayKey,
+  readEnv,
+  withDayExpiry,
   notesFromResults,
   notesReadCommands,
 } from './ratingStore.js';
@@ -243,5 +246,28 @@ describe('ratingStore', () => {
       expect(notes.length).toBe(1);
       for (const n of notes) expect(n).not.toHaveProperty('k');
     });
+  });
+});
+
+describe('dayKey', () => {
+  it('is the UTC date', () => {
+    expect(dayKey(new Date('2026-10-01T23:59:59-05:00'))).toBe('2026-10-02');
+  });
+});
+
+describe('readEnv', () => {
+  it('accepts either variable family and nothing partial', () => {
+    expect(readEnv({ KV_REST_API_URL: 'https://a/', KV_REST_API_TOKEN: 't' })).toEqual({ url: 'https://a', token: 't' });
+    expect(readEnv({ UPSTASH_REDIS_REST_URL: 'https://b', UPSTASH_REDIS_REST_TOKEN: 'u' })).toEqual({ url: 'https://b', token: 'u' });
+    expect(readEnv({ KV_REST_API_URL: 'https://a' })).toBeNull();
+    expect(readEnv({})).toBeNull();
+  });
+});
+
+describe('withDayExpiry', () => {
+  const counting = [['HINCRBY', 'k', 'f', 1]] as const;
+  it('puts the total expiry, 90 days, first on the first count of the day only', () => {
+    expect(withDayExpiry('rating:total:d', 1, [...counting])).toEqual([['EXPIRE', 'rating:total:d', 7776000], ...counting]);
+    expect(withDayExpiry('rating:total:d', 7, [...counting])).toEqual(counting);
   });
 });

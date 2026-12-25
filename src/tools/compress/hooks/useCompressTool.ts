@@ -9,6 +9,7 @@ import { compressHandoffItems } from '../lib/handoffs.ts';
 import { useLastResult } from './useLastResult.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { englishCompressMessages, type CompressMessages } from '../messages';
+import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
 import { englishShellMessages, type ShellMessages } from '#shell/shellMessages.ts';
 import { type AnalyticsTool } from '#lib/telemetry/productAnalytics.ts';
 import { useCompressMachine } from '../state/useCompressMachine.ts';
@@ -145,10 +146,12 @@ export function useCompressTool({
   });
 
   const offlineLine = shellMessages?.offlineNotReady ?? englishShellMessages.offlineNotReady;
-  callbacksRef.current = createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement, offlineNotReady: offlineLine, onOffline: setOfflineError, isOnline, chunkFailureTarget, onChunkReload: resetToEmpty });
+  const outOfMemory = shellMessages?.outOfMemory ?? englishShellMessages.outOfMemory;
+  callbacksRef.current = createCompressCallbacks({ t, machine, compare, currentFileRef, optionsRef, setAnnouncement, offlineNotReady: offlineLine, outOfMemory, onOffline: setOfflineError, isOnline, chunkFailureTarget, onChunkReload: resetToEmpty });
   // MEM-44: decided once, at the catch (createCompressCallbacks), so the card and the announcement agree and
   // reconnecting does not turn the line into the generic failure.
-  const offlineNotReady = prepared.error && prepared.error === offlineError ? offlineLine : null;
+  const failureLine = prepared.error && prepared.error === offlineError ? offlineLine
+    : isOutOfMemory(prepared.error) ? outOfMemoryLine(outOfMemory, file?.size ?? 0) : null;
 
   const { warmBuild, handleLevelChange, handleFlattenChange, handleTargetKBChange, retry } = useRunActions({
     analyticsTool, machine, compare, flow, prepared, fresh, passthrough, retryTap,
@@ -178,6 +181,6 @@ export function useCompressTool({
     actions: { warmBuild, handleLevelChange, handleFlattenChange, handleTargetKBChange, retry },
     file, level, targetKB, flatten, rejectedFiles, announcement, needsUnlockBytes, analysis,
     runnable, runCount, retryTap, fresh, meta, passthrough, unchanged, dimensions, rasterBytes, compressedSize,
-    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, view, finishShown, handoffs, detail, note, arrow, sizes, offlineNotReady,
+    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, view, finishShown, handoffs, detail, note, arrow, sizes, failureLine,
   };
 }

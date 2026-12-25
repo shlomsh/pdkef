@@ -30,6 +30,8 @@ import { finishHandoffHref, finishHandoffs } from '../lib/finishHandoffs.ts';
 import { useOutputNameOverride } from '#shell/useOutputNameOverride.ts';
 import { pictureTypeOf, savedExtension } from '../lib/pictureType.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
+import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
+import { englishShellMessages } from '#shell/shellMessages.ts';
 import type { RedactMessages } from '../messages.ts';
 import { announceShareResult } from '../lib/shareResult.ts';
 import { selectDetailEdits, selectRemovedPlaces, type RedactAction, type RedactState } from '../state/redactState.ts';
@@ -51,9 +53,9 @@ class RedactExportStalled extends DocumentError {
 function useExportStall() {
   const traceRef = useRef<ExportTrace | null>(null);
   const stall = useStallWatch('redact', 'stall_export', () => new RedactExportStalled({ limitMs: 60_000 }), () => traceRef.current?.facts() ?? {});
-  const arm = (source: ArrayBuffer | File, elements: { type: string }[], pictures: boolean) => {
+  const arm = (source: ArrayBuffer | File, elements: { type: string }[], pictures: boolean, pages: number) => {
     const has = (type: string) => elements.some((el) => el.type === type);
-    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, elements: elements.length, pictures, blur: has('blur'), deleted: has('delete') });
+    const trace = traceRef.current = exportTrace({ bytes: 'byteLength' in source ? source.byteLength : source.size, pages, elements: elements.length, pictures, blur: has('blur'), deleted: has('delete') });
     const release = stall.arm();
     // Released when the build returns, which is where its last step ends.
     return { trace, releaseStall: () => { trace.built(); release(); } };
@@ -228,16 +230,25 @@ async function handOnExport(tool: RedactHandoffTarget, exported: SavedExport, is
 }
 
 /**
+ * Why a save failed, for the person. A tab left open across a deploy asks for chunks the new deploy no longer serves, so
+ * a retry fails the same way (seen 2026-10-22: one tab, four tries). A reload fixes it and restores the draft.
+ */
+const failureDetail = (err: unknown, lines: { updated: string; outOfMemory: string; other: string }) =>
+  dropCause(err) === 'module_load' ? lines.updated : isOutOfMemory(err) ? lines.outOfMemory : lines.other;
+
+/**
  * The export Download, Share and the hand-off chips all run, and the retirement
  * of an export the document has moved on from (DEBT-18, RED-36). It owns the
  * share state and the hand-off busy flag, and reads the reducer state it exports.
  */
-export default function useRedactExport({ state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes }: {
+export default function useRedactExport({ state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes, outOfMemory = englishShellMessages.outOfMemory }: {
   state: RedactState;
   dispatch: (action: RedactAction) => void;
   setAnnouncement: (message: string) => void;
   setNeedsUnlock: (kind: NeedsUnlockKind | null) => void;
   getFileBytes: () => ArrayBuffer | null;
+  /** PDK-163: the shell's line for a save that ran out of memory. */
+  outOfMemory?: string;
 }) {
   const { file, picturesOnly } = state.document;
   // RED-77: a picture opened is a picture saved, by every exit.
@@ -315,7 +326,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
     const sourceBytes = getFileBytes() ?? sourceFile;
 
     const pictures = exportsAsPictures({ asked: overrides.pictures, picturesOnly, elements });
-    const { trace, releaseStall } = armStall(sourceBytes, elements, pictures);
+    const { trace, releaseStall } = armStall(sourceBytes, elements, pictures, state.document.numPages);
     try {
       const redactedBlob = await buildRedactedFile({
         picture, source: sourceBytes, elements,
@@ -334,7 +345,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       if (isCopy(saved)) deliverExport(exportAction, saved, { dispatch, prepare, download, t, words });
       return saved;
     } catch (err) {
-      reportError('redact', documentFailed('RedactExport', err, { pages: known(state.document.numPages), ...trace.facts() }), 'export');
+      reportError('redact', documentFailed('RedactExport', err, trace.facts()), 'export');
       console.error(err);
       // ENC-02: the load gate should have caught a protected file, so this is reported above (a gate
       // miss), but the person gets the way on rather than a Try again that can never work.
@@ -356,9 +367,7 @@ export default function useRedactExport({ state, dispatch, setAnnouncement, setN
       // failure are still there to fix, instead of unmounting the editor
       // behind a dead-end error screen (status='error' is reserved for a
       // failed document load, which never gets this far).
-      // A tab left open across a deploy asks for chunks the new deploy no longer serves, so a retry
-      // fails the same way (seen 2026-10-22: one tab, four tries). A reload fixes it and restores the draft.
-      const detail = dropCause(err) === 'module_load' ? t.exportUpdated : words.exportFailed;
+      const detail = failureDetail(err, { updated: t.exportUpdated, outOfMemory: outOfMemoryLine(outOfMemory, file?.size ?? 0), other: words.exportFailed });
       dispatch({ type: 'EXPORT_FAILED', detail, announcement: formatMessage(t.downloadStoppedDetail, { detail }) });
       return null;
     } finally {

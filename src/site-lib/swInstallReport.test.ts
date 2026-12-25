@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBeaconRecorder, type BeaconRecorder } from '../test/support/beaconRecorder.ts';
+import { eventsFrom, SINK_HOST } from '../test/support/sinkEvents.ts';
 import { setReportingEnabledForTests } from '#lib/telemetry/errorReport.ts';
 import { beaconMaintenanceTransport, reportMaintenanceEvent, resetMaintenanceEventsForTests } from '#lib/telemetry/maintenanceTelemetry.ts';
 import type { MaintenanceEvent } from '#lib/telemetry/maintenanceEventSchema.ts';
@@ -36,11 +37,14 @@ const send = (event: MaintenanceEvent) => reportMaintenanceEvent(event, beaconMa
 let beacons: BeaconRecorder;
 beforeEach(() => {
   beacons = installBeaconRecorder();
+  vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
+  vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
   setReportingEnabledForTests(true);
   resetMaintenanceEventsForTests();
 });
 afterEach(() => {
   beacons.restore();
+  vi.unstubAllEnvs();
   setReportingEnabledForTests(false);
   comeOnline();
 });
@@ -65,8 +69,8 @@ describe('reportSwInstallFailures', () => {
     const { caches, store } = fakeCaches({ [REC + 'b1']: rec('b1', { reason: 'files_missed', missed: '2-5' }) });
     await reportSwInstallFailures({ caches, send });
     expect(beacons.calls).toHaveLength(1);
-    expect(await beacons.bodies()).toEqual([{ name: 'sw_install', properties: { outcome: 'failure', reason: 'files_missed', missed: '2-5' } }]);
-    expect(JSON.stringify(await beacons.bodies())).not.toContain('b1');
+    expect(eventsFrom(await beacons.bodies())).toEqual([{ name: 'sw_install', properties: { outcome: 'failure', reason: 'files_missed', missed: '2-5' } }]);
+    expect(JSON.stringify(eventsFrom(await beacons.bodies()))).not.toContain('b1');
     expect(store.has(SENT + 'b1')).toBe(true);
   });
 

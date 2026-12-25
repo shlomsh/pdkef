@@ -7,8 +7,8 @@
  * `src/data/tools.js` stays the SEO/content registry (titles, copy, FAQ); a unit test
  * (src/test/cross-tool/toolIds.test.ts) fails when the two name different pages.
  *
- * No imports, and none may be added: `api/report.ts` loads this file through the usage and rating
- * schemas in the deployed function (src/site-lib/functionImports.test.js guards the specifier).
+ * No imports, and none may be added: `api/report.ts` loads this file through the rating
+ * schema in the deployed function (src/site-lib/functionImports.test.js guards the specifier).
  * Entries are in `src/data/tools.js` order.
  */
 
@@ -65,7 +65,7 @@ export const TOOL_PAGES = [
   { slug: 'merge', href: '/merge/', id: 'merge', folder: 'merge', label: 'Merge PDF', accepts: { kinds: ['pdf', 'image'], several: true, needsPdf: true }, localizedIsland: true, restoresFileList: true, unlimitedNote: true, unlockReturn: true, handoffTarget: true, restoresDraft: true },
   { slug: 'pdf-to-image', href: '/pdf-to-image/', id: 'pdf-to-image', folder: 'to-image', label: 'PDF to Image', accepts: { kinds: PDF, several: false }, localizedIsland: true },
   { slug: 'image-to-pdf', href: '/image-to-pdf/', id: 'image-to-pdf', folder: 'image-to-pdf', label: 'Image to PDF', accepts: { kinds: IMAGE, several: true }, localizedIsland: true, handoffTarget: true },
-  { slug: 'scan-to-pdf', href: '/scan-to-pdf/', id: 'scan-to-pdf', folder: 'scan', label: 'Scan to PDF', restoresDraft: true },
+  { slug: 'scan-to-pdf', href: '/scan-to-pdf/', id: 'scan-to-pdf', folder: 'scan', label: 'Scan to PDF', unlockReturn: true, handoffTarget: true, restoresDraft: true },
   { slug: 'split', href: '/split/', id: 'split', folder: 'split', label: 'Split PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true },
   { slug: 'extract-pdf-pages', href: '/extract-pdf-pages/', id: 'split', folder: 'split', label: 'Extract PDF Pages', variantOf: 'split' },
   { slug: 'compress', href: '/compress/', id: 'compress', folder: 'compress', label: 'Compress PDF', accepts: { kinds: PDF, several: false }, localizedIsland: true, unlockReturn: true, handoffTarget: true },

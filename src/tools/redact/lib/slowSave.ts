@@ -5,10 +5,14 @@
 import { CodeError, DocumentError, type DocumentFacts } from '#lib/telemetry/diagnosedError.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { known } from '#lib/telemetry/failed.ts';
-import { coresBand, stageBand } from '#lib/telemetry/factBands.ts';
+import { coresBand } from '#lib/telemetry/factBands.ts';
 import type { SaveStage, SaveTimings } from './exportTrace.ts';
 
 const SLOW_MS = 4000;
+
+const STAGE_BANDS: [upTo: number, band: string][] = [[250, 'le250ms'], [1000, 'le1s'], [2500, 'le2.5s'], [4000, 'le4s'], [10_000, 'le10s'], [30_000, 'le30s'], [60_000, 'le60s']];
+/** A closed band for one step of a save, in milliseconds; upper bounds included. */
+const stageBand = (ms: number) => STAGE_BANDS.find(([upTo]) => ms <= upTo)?.[1] ?? 'gt60s';
 
 class RedactCodeLoadSlow extends CodeError {
   constructor(facts: DocumentFacts) {
@@ -52,7 +56,7 @@ const SLOWEST = { load: RedactCodeLoadSlow, open: RedactOpenSlow, draw: RedactDr
 export function reportSlowSave(save: SaveTimings, checkMs: number): void {
   const ms: Partial<Record<SaveStage | 'check', number>> = { ...save.ms, check: checkMs };
   const steps = ['load', 'open', 'draw', 'finish', 'check'] as const;
-  // Encode is part of draw, so it is never added to the total.
+  // Encode and blur are part of draw, so they are never added to the total.
   const total = steps.reduce((sum, step) => sum + (ms[step] ?? 0), 0);
   if (total <= SLOW_MS || save.hidden) return;
   const slowest = steps.reduce((worst, step) => ((ms[step] ?? 0) > (ms[worst] ?? 0) ? step : worst));
@@ -60,11 +64,12 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
   const cores = globalThis.navigator?.hardwareConcurrency;
   reportError('redact', new Slow({
     t_total: stageBand(total),
-    ...Object.fromEntries((['load', 'open', 'draw', 'encode', 'finish', 'check'] as const)
+    ...Object.fromEntries((['load', 'open', 'draw', 'encode', 'blur', 'finish', 'check'] as const)
       .flatMap((step) => (ms[step] === undefined ? [] : [[`t_${step}`, stageBand(ms[step])]]))),
     bytes: save.bytes,
     pages: known(save.pages),
     covered_pages: save.covered,
+    ...(save.canvasMp > 0 ? { canvas_mp: save.canvasMp } : {}),
     elements: save.boxes,
     pictures: save.pictures,
     has_blur: save.blur,

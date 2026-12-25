@@ -452,8 +452,7 @@ export function canSend(): boolean {
  * Hands one JSON payload to `ERROR_REPORT_PATH` with `navigator.sendBeacon`:
  * production builds only, nothing when offline. Never throws. Returns whether
  * the browser accepted it; callers must not change their flow on the answer.
- * Error reports and drops do not use it (they go to the analytics sink); it
- * carries maintenance and rating events.
+ * Only star ratings use it; everything else goes to the analytics sink.
  */
 export function sendBeacon(payload: object): boolean {
   try {

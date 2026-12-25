@@ -332,10 +332,21 @@ describe('redactPdf library integration with real fixtures', () => {
     expect(progressValues).toEqual([0.2, 0.4, 0.6, 0.8, 1]);
   });
 
+  it.each([
+    ['a blur box', { type: 'blur', left: 10, top: 10, width: 30, height: 20 }, 1],
+    ['a blur brush stroke', { type: 'blurStroke', left: 10, top: 40, width: 40, height: 10, points: [[20, 45], [40, 45]], sizePt: 40, strength: 'strong' }, 1],
+    ['a solid box', { type: 'blackout', left: 10, top: 10, width: 30, height: 20, color: '#000000' }, 0],
+  ])('times the blur of %s, and nothing without one', async (_, element, blurred) => {
+    const trace = exportTrace({ bytes: 1, pages: 1, elements: 1, pictures: false });
+    await redactPdf(getFixtureFile('num-5.pdf'), [{ id: 'r1', pageIndex: 3, ...element }], undefined, { trace });
+    expect(blurRadii()).toHaveLength(blurred);
+    expect(Object.keys(trace.timings().ms).filter((step) => step === 'blur')).toHaveLength(blurred);
+  });
+
   it('leaves a trace that ends at save, all pages done, with the covered count', async () => {
     const doc = await PDFDocument.create();
     for (let i = 0; i < 3; i++) doc.addPage([200, 200]);
-    const trace = exportTrace({ bytes: 1, elements: 1, pictures: false });
+    const trace = exportTrace({ bytes: 1, pages: 1, elements: 1, pictures: false });
     await redactPdf(await doc.save(), [{ id: 'r1', type: 'blackout', pageIndex: 1, left: 10, top: 10, width: 30, height: 20, color: '#000000' }], undefined, { trace });
     expect(trace.facts()).toMatchObject({ phase: 'save', progress_pct: 100, pages: 3, covered_pages: 1 });
   });

@@ -17,13 +17,15 @@ export interface BuildInput {
   pageTurns: PageTurns;
   /** Filled as the export goes, so a stall or a failure says where it was. */
   trace?: ExportTrace;
+  /** Told what stopped the export, before it answers null. */
+  onError?(error: unknown): void;
 }
 
 /**
  * The export step Download and Save to Drive share: the bytes the session holds (the file with its old
  * highlights already read out of it), turned as the person turned the pages, with the marks written on top.
  */
-export function buildHandler({ outputName, bytes, pages, elements, pageTurns, trace: shared }: BuildInput) {
+export function buildHandler({ outputName, bytes, pages, elements, pageTurns, trace: shared, onError }: BuildInput) {
   return async (): Promise<{ blob: Blob; fileName: string } | null> => {
     const source = bytes();
     if (!outputName || !source) return null;
@@ -39,20 +41,22 @@ export function buildHandler({ outputName, bytes, pages, elements, pageTurns, tr
       // cleanFacts drops the ones still undefined.
       reportError('pdf_tool_run', documentFailed('HighlightExport', err, { bytes: source.byteLength, pages: known(pages), marks: elements.length, ...(trace as object) }), 'export_highlighted');
       reportToolLifecycleEvent('tool_operation_failed', 'highlight-pdf');
+      onError?.(err);
       return null;
     }
   };
 }
 
 /** Download: the built file, saved to the device. A tap while an earlier one is still being made takes its place (`latest`). */
-export function downloadHandler({ save, latest, onFailed, ...input }: BuildInput & { save(blob: Blob, name: string): void; latest?: LatestRun; onFailed?(): void }) {
-  const build = buildHandler(input);
+export function downloadHandler({ save, latest, onFailed, ...input }: BuildInput & { save(blob: Blob, name: string): void; latest?: LatestRun; onFailed?(error?: unknown): void }) {
+  let error: unknown;
+  const build = buildHandler({ ...input, onError: (err) => { error = err; } });
   /** The saved file name, or null when nothing was saved. */
   return async (): Promise<string | null> => {
     const ticket = latest?.begin();
     const built = await build();
     if (ticket?.isCurrent() === false) return null;
-    if (!built) { onFailed?.(); return null; }
+    if (!built) { onFailed?.(error); return null; }
     recordAction('download');
     save(built.blob, built.fileName);
     reportToolLifecycleEvent('tool_result_ready', 'highlight-pdf');

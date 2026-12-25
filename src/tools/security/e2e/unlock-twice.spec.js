@@ -7,7 +7,7 @@ import { makeEncryptedPdf } from '../../../../e2e/support/pdf.js';
    for any document holding an object pdf-lib could not parse. Vitest runs on Node, where `Buffer` exists,
    so only a real browser against the built bundle can see it. The failure follows the file, not the run:
    a clean file unlocks, is downloaded, and the next file in the same tab (one with an unparseable object)
-   must unlock just as well, and nothing may be reported to the maintenance endpoint. */
+   must unlock just as well. */
 
 const PASSWORD = 'pw';
 
@@ -29,10 +29,6 @@ async function unlock(page, file, { replace }) {
 }
 
 test('two files unlocked one after the other in one tab, the second holding an unparseable object', async ({ page }) => {
-  const reports = [];
-  page.on('request', (request) => {
-    if (request.url().includes('/api/report')) reports.push(request.postData() || '');
-  });
   await page.addInitScript(() => localStorage.clear());
   await page.goto('/unlock/');
   await waitForIsland(page);
@@ -48,6 +44,4 @@ test('two files unlocked one after the other in one tab, the second holding an u
   await unlock(page, pdf('odd.pdf', await protectedPdf({ unparseableObject: true })), { replace: true });
   await expect(download).toHaveAttribute('href', /^blob:/, { timeout: 15_000 });
   await expect(page.getByText(/could not be unlocked/i)).toHaveCount(0);
-
-  expect(reports.filter((body) => /tool_operation_failed|"area":"pdf_tool_run"|ReferenceError/.test(body))).toEqual([]);
 });

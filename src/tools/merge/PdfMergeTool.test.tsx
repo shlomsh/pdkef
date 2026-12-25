@@ -428,7 +428,7 @@ describe('the island from the first file to the download', () => {
     expect(seen.filter((state) => state.startsWith('ready'))).toEqual(['ready:4']);
   });
 
-  it('says "Draft not saved" with no retention hint when the draft cannot be written (M53)', async () => {
+  it('says "Draft not saved", and what to do instead of the retention hint, when the draft cannot be written (M53)', async () => {
     // A store already at a newer version: the product's own open fails with a real VersionError, so the draft write answers false.
     await openNewerStore();
     start();
@@ -436,10 +436,10 @@ describe('the island from the first file to the download', () => {
     // The save is scheduled once the files are read; only then does the clock have it to run.
     await waitUntil(() => q('[data-testid="draft-status-row"]') !== null, { dueFakeTimers: true });
     await advance(DEFAULT_QUIET.maxMs);
-    await waitUntil(() => expect(q('[data-testid="draft-status-row"]')?.textContent).toBe('Draft not saved'), { dueFakeTimers: true });
+    await waitUntil(() => expect(q('[data-testid="draft-status-row"]')?.textContent).toContain('Draft not saved'), { dueFakeTimers: true });
     const row = q('[data-testid="draft-status-row"]') as HTMLElement;
     expect(host.textContent).not.toContain('Draft saved');
-    expect(row.querySelector('[tabindex="0"][aria-describedby]')).toBeNull();
+    expect(row.querySelector('[role="tooltip"]')?.textContent).toContain('Download your work before you close this tab');
   });
 
   describe('a file name inside a Hebrew sentence is bidi-isolated (M80)', () => {

@@ -10,7 +10,8 @@
  */
 
 // The one import is `toolIds.js` (ARCH-38), itself import-free: `api/report.ts` loads this file in the
-// deployed function (see errorReportSchema.ts and functionImports.test.js), where a `.ts` specifier fails.
+// deployed function, where Vercel compiles each file on its own and keeps import paths as written. A `./x.ts`
+// import works in every local check and fails every request in production (`npm run test:function-imports`).
 import { TOOL_IDS, type ToolId } from '../app/toolIds.js';
 
 /** The same tools as `ANALYTICS_TOOLS`: the registry's ids (src/lib/app/toolIds.ts). */
@@ -83,10 +84,7 @@ export function isMeaningfulComment(raw: string): boolean {
  * @testSeam
  */
 export const MAX_COMMENT_LENGTH = 500;
-/**
- * The endpoint's body limit, MAX_REPORT_BYTES in errorReportSchema.ts (no import here; a test keeps them equal).
- * @testSeam
- */
+/** The largest body the endpoint reads. */
 export const REPORT_BYTE_LIMIT = 4096;
 
 export interface RatingCommentEvent {

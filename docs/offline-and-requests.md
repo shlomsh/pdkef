@@ -44,7 +44,7 @@ byte file cost the same.
 | Kind of request | Counts toward the 1,000,000? | How sure |
 | --- | --- | --- |
 | A static file, whoever asks (page or worker) | Yes | Vercel docs: "Static assets and functions all incur CDN Requests" |
-| A call to our function `/api/report` | Yes, and it is a function invocation too | Same sentence |
+| A call to our function `/api/report` (star ratings) | Yes, and it is a function invocation too | Same sentence |
 | A 304 "has it changed?" re-check | Yes, very likely | The docs list 304s as something to reduce; no explicit sentence |
 | Vercel's own analytics script and pings (`/_vercel/...`) | Probably | The docs are silent |
 | A file answered by the worker or the browser cache | No | It never reaches Vercel |

@@ -7,7 +7,7 @@ short: it holds what every agent needs in every session. Everything else is load
   matching file. Each starts with a one-paragraph summary; the table at the end of this file says which
   rule covers what. If you are working from a prompt alone, open the relevant rule before editing.
 - **[docs/troubleshooting.md](./docs/troubleshooting.md)** - read *before* debugging a silent island, a Playwright suite all red at once, or hydration dying on `'__H'`.
-- **[docs/error-context.md](./docs/error-context.md)** - six questions to answer about **every** production error; read it *before* looking at one. [docs/error-triage.md](./docs/error-triage.md) is how to trace it.
+- **[docs/error-context.md](./docs/error-context.md)** - six questions to answer about **every** production error; read it *before* looking at one. [docs/error-triage.md](./docs/error-triage.md) is how to trace it, or a slow save.
 - **Linear** (workspace PDkef, team `PDK`, through the Linear MCP connector) - every task. No task state in the repo.
 - **[README.md](./README.md)** - for humans and the GitHub landing page, not agent guidance.
 - **`docs/`** - design records for individual pieces of work, linked from the rule that needs them.
@@ -100,7 +100,7 @@ npm run test:e2e:product  # the product specs on the current dist/ (~45s); test:
   `src/editor-ui/`; the rules between them are `docs/module-boundaries.md`, enforced by
   `test:module-boundaries`. `pdfjs-dist`'s worker is bundled as a same-origin asset, never from a CDN.
 - Two request-time exceptions to "no server", none ever sees a PDF byte: `middleware.ts` negotiates
-  `Accept: text/markdown`; `api/report.ts` receives anonymous reports.
+  `Accept: text/markdown`; `api/report.ts` receives star ratings.
 - Styling is a scoped hybrid: Tailwind utilities for the static `.astro` surface, CSS Modules for the
   editor, inline styles only for per-element runtime geometry. `global.css` holds tokens and element defaults only.
 

@@ -1,7 +1,6 @@
 /**
  * Anonymous error reports (DEBT-17, DEBT-27): the one schema a defect may be described
- * in, shared by the browser that sends it and the same-origin endpoint
- * (`api/report.ts`) that receives it.
+ * in before the browser sends it to the analytics address.
  *
  * Why: nothing that happens on a person's device was observable to us at all,
  * and a detector throwing on one iPhone took a day and five wrong theories to
@@ -52,16 +51,9 @@
  *   dropped, oldest first, each `Name@step:band`: the error's name, the step its call site wrote, and how long before
  *   (`under_10s`, `under_1m`, `under_10m`). Page-wide: nothing ties it to a file. A malformed entry is left out,
  *   the rest and the report kept.
- *
- * The browser posts only to its own origin, so `connect-src 'self'` and the privacy page's sentence about it
- * stay literally true.
  */
 
-// No imports, and none may be added: `api/report.ts` loads this file in the
-// deployed function, where Vercel compiles each file on its own and keeps
-// import paths as written. A `./x.ts` import here works in every local check
-// and fails every request in production (src/site-lib/functionImports.test.js guards it).
-
+/** Our own endpoint, `api/report.ts`. Since PDK-150 only star ratings are sent to it. */
 export const ERROR_REPORT_PATH = '/api/report';
 
 /**
@@ -191,7 +183,7 @@ export type ErrorReport = Readonly<{
 /** The page facts a report carries, read once per report in the browser. */
 export type PageContext = Pick<ErrorReport, 'tool' | 'installed' | 'sw' | 'age' | 'actions' | 'build' | 'translated' | 'open' | 'diary' | 'before'>;
 
-/** The largest body the endpoint accepts. The largest valid report, with every optional field, is under 4KB. */
+/** The largest error report the browser builds. The largest valid report, with every optional field, is under 4KB. */
 export const MAX_REPORT_BYTES = 4096;
 
 /**

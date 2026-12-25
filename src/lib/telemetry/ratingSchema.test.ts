@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_REPORT_BYTES } from './errorReportSchema.js';
-import { MAX_COMMENT_LENGTH, RATING_TOOLS, REPORT_BYTE_LIMIT, isMeaningfulComment, parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent } from './ratingSchema.js';
+import { MAX_COMMENT_LENGTH, RATING_TOOLS, isMeaningfulComment, parseRatingChangeEvent, parseRatingCommentEvent, parseRatingEvent } from './ratingSchema.js';
 import { ANALYTICS_TOOLS } from './usageEventSchema.js';
 
 const ok = { name: 'tool_rating', properties: { tool: 'merge', stars: 4 } };
@@ -46,9 +45,6 @@ describe('parseRatingCommentEvent', () => {
   });
   it.each(['d', 'Hhhhhhh', 'asdfgh', '👌 😁', '1234', 'ok', '  ....  '])('rejects the meaningless comment %s', (comment) => {
     expect(parseRatingCommentEvent({ ...note, properties: { ...note.properties, comment } })).toBeNull();
-  });
-  it('mirrors the endpoint body limit', () => {
-    expect(REPORT_BYTE_LIMIT).toBe(MAX_REPORT_BYTES);
   });
   it('fits the 4,096-byte report limit even for the worst-encoding comment', () => {
     const control = `good job${'\u0001'.repeat(MAX_COMMENT_LENGTH - 8)}`; // 6 bytes each once JSON-encoded: about 2,950

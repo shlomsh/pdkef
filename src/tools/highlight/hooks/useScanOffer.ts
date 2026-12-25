@@ -83,5 +83,6 @@ export function useScanOffer({ verdict, file, bytes, hasMarks, onOffer }: ScanOf
 
 /** The silent check on the open document, and what Highlight offers from its verdict. */
 export function useOpenScanOffer(pdfDocument: PDFDocumentProxy | null, input: Omit<ScanOfferInput, 'verdict'>) {
-  return useScanOffer({ ...input, verdict: useScanCheck(pdfDocument, input.bytes) });
+  const checked = useScanCheck(pdfDocument, input.bytes);
+  return { ...useScanOffer({ ...input, verdict: checked }), checked };
 }

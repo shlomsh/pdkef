@@ -43,7 +43,7 @@ describe('installBrowserToolHarness', () => {
   it('records an error report from the real beacon that reached the network', async () => {
     reportError('pdf_tool_run', new TestBroke('TestBroke', 'boom'), 'a_step');
     await harness.flush();
-    expect(harness.beacons()).toEqual([]);
+    expect(harness.beacons().map((beacon) => beacon.url)).not.toContain('/api/report');
     expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'a_step' }]);
     expect(harness.usageEvents()).toEqual([]);
   });

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
-import { sendBeacon, setReportingEnabledForTests } from './errorReport.ts';
+import { eventsFrom, SINK_HOST, SINK_URL } from '../../test/support/sinkEvents.ts';
+import { setReportingEnabledForTests } from './errorReport.ts';
 import {
   beaconMaintenanceTransport,
   MAX_EVENTS_PER_PAGE,
@@ -15,16 +16,31 @@ let beacons: BeaconRecorder;
 
 beforeEach(() => {
   beacons = installBeaconRecorder();
+  vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
+  vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
   setReportingEnabledForTests(true);
   resetMaintenanceEventsForTests();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   beacons.restore();
 });
 
+const sent = async () => eventsFrom(await beacons.bodies());
+
 describe('beaconMaintenanceTransport', () => {
+  it('sends to the analytics address only, never to /api/report (PDK-150)', async () => {
+    beaconMaintenanceTransport(signFormDetectionNotStarted());
+    expect(beacons.urls()).toEqual([SINK_URL]);
+    expect(await sent()).toEqual([NOT_STARTED]);
+  });
+  it('sends nothing with no analytics address', () => {
+    vi.unstubAllEnvs();
+    beaconMaintenanceTransport(signFormDetectionNotStarted());
+    expect(beacons.calls).toHaveLength(0);
+  });
   it('sends nothing for a forged extra property', async () => {
     const forged = {
       name: 'sign_form_detection',
@@ -33,23 +49,16 @@ describe('beaconMaintenanceTransport', () => {
     beaconMaintenanceTransport(forged);
     beaconMaintenanceTransport(signFormDetectionNotStarted());
     expect(beacons.calls).toHaveLength(1);
-    expect(await beacons.bodies()).toEqual([NOT_STARTED]);
+    expect(await sent()).toEqual([NOT_STARTED]);
   });
-  it('sends nothing past the per-page cap', async () => {
+  it('sends nothing past the per-page cap', () => {
     for (let i = 0; i < MAX_EVENTS_PER_PAGE + 1; i++) beaconMaintenanceTransport(signFormDetectionNotStarted());
-    sendBeacon({ control: 'control_step' });
-    const sent = await beacons.bodies();
-    expect(sent).toHaveLength(MAX_EVENTS_PER_PAGE + 1);
-    expect(sent.at(-1)).toEqual({ control: 'control_step' });
-    for (const body of sent.slice(0, -1)) expect(body).toMatchObject({ name: 'sign_form_detection' });
+    expect(beacons.calls).toHaveLength(MAX_EVENTS_PER_PAGE);
   });
-  it('sends nothing when reporting is disabled', async () => {
+  it('sends nothing when reporting is disabled', () => {
     setReportingEnabledForTests(false);
     beaconMaintenanceTransport(signFormDetectionNotStarted());
-    setReportingEnabledForTests(true);
-    sendBeacon({ control: 'control_step' });
-    expect(beacons.calls).toHaveLength(1);
-    expect(await beacons.bodies()).toEqual([{ control: 'control_step' }]);
+    expect(beacons.calls).toHaveLength(0);
   });
   it('does not throw when sendBeacon throws', () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a sendBeacon that throws cannot be produced on cue

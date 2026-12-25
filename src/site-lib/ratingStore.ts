@@ -1,12 +1,32 @@
 // Pure pieces of the star-rating path (SEO-46): which keys a vote lands in and how the counts are read
-// back. Unlike every other count in errorReportStore.ts, a rating is permanent: one hash per tool,
-// `rating:<tool>`, a count per star value, never given an expiry. Only the day's cap total expires.
+// back, plus what the endpoint needs around them (the day key, the store's address). A rating is permanent:
+// one hash per tool, `rating:<tool>`, a count per star value, never given an expiry. Only the day's cap total expires.
 import type { RatingChangeEvent, RatingCommentEvent, RatingEvent } from '../lib/telemetry/ratingSchema.js';
-import type { Command } from './errorReportStore.js';
 import { NOTES_KEY, NOTES_MAX, parseNote, type PinnedNote } from './pinnedNote.js';
 
-/** Ratings counted per UTC day, apart from the other caps. A rating costs 1 command (2 on the day's first). */
+export type Command = readonly (string | number)[];
+
+/** Ratings counted per UTC day. Past it, a request costs 1 command until an instance caches the cap. */
 export const RATING_DAILY_CAP = 300;
+
+const TOTAL_TTL_SECONDS = 90 * 24 * 60 * 60;
+
+export function dayKey(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/** The day's first count (INCR returned 1) also sets the total's expiry, once; later counts add nothing. */
+export function withDayExpiry(totalKey: string, total: number, commands: Command[]): Command[] {
+  return total === 1 ? [['EXPIRE', totalKey, TOTAL_TTL_SECONDS], ...commands] : commands;
+}
+
+export function readEnv(
+  env: Readonly<Record<string, string | undefined>>,
+): { url: string; token: string } | null {
+  const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL;
+  const token = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? { url: url.replace(/\/+$/, ''), token } : null;
+}
 
 export const ratingTotalKey = (day: string) => `rating:total:${day}`;
 

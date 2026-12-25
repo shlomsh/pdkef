@@ -15,20 +15,20 @@ import {
 import { errorName } from './errorIdentity.ts';
 import { IGNORED_ERROR_NAMES, dropCause, isPdfLibEncryptedError } from './errorReport.ts';
 
-/** Why it failed: the word that ends the name, and what a reader sees. The first that fits wins. Kept short: every page carries this (budget: /open/). */
-const CAUSES: [word: string, says: string, fits: (name: string, cause: string | undefined) => boolean][] = [
-  ['CodeNotLoaded', 'a code file did not load', (_, cause) => cause === 'module_load'],
-  ['OutOfMemory', 'no memory left', (_, cause) => cause === 'memory'],
-  ['FileNotFound', 'the file is gone', (name) => name === 'NotFoundError'],
-  ['FileUnreadable', 'the file could not be read', (name, cause) => name === 'NotReadableError' || cause === 'file_read'],
-  ['StorageFull', 'no room left', (name) => name === 'QuotaExceededError'],
-  ['PdfDamaged', 'the PDF is damaged', (name) => /^(?:InvalidPDF|MissingPDF)Exception$|^FormatError$/.test(name)],
-  ['PictureUndecodable', 'the picture could not be decoded', (name) => name === 'EncodingError'],
-  ['NotCloneable', 'a value could not be copied', (name) => name === 'DataCloneError'],
-  ['WrongState', 'closed or not ready', (name) => /^(?:InvalidState|TransactionInactive|InvalidAccess)Error$/.test(name)],
-  ['NetworkFailed', 'a request failed', (name, cause) => name === 'NetworkError' || cause === 'network'],
-  ['TimedOut', 'it took too long', (name) => name === 'TimeoutError'],
-  ['CodeBroke', 'the code threw', (name) => /^(?:Type|Range|Reference|Syntax)Error$/.test(name)],
+/** Why it failed: the word that ends the name, which also writes the sentence a reader sees (`OutOfMemory`, out of memory). The first that fits wins. */
+const CAUSES: [word: string, fits: (name: string, cause: string | undefined) => boolean][] = [
+  ['CodeNotLoaded', (_, cause) => cause === 'module_load'],
+  ['OutOfMemory', (_, cause) => cause === 'memory'],
+  ['FileNotFound', (name) => name === 'NotFoundError'],
+  ['FileUnreadable', (name, cause) => name === 'NotReadableError' || cause === 'file_read'],
+  ['StorageFull', (name) => name === 'QuotaExceededError'],
+  ['PdfDamaged', (name) => /^(?:InvalidPDF|MissingPDF)Exception$|^FormatError$/.test(name)],
+  ['PictureUndecodable', (name) => name === 'EncodingError'],
+  ['NotCloneable', (name) => name === 'DataCloneError'],
+  ['WrongState', (name) => /^(?:InvalidState|TransactionInactive|InvalidAccess)Error$/.test(name)],
+  ['NetworkFailed', (name, cause) => name === 'NetworkError' || cause === 'network'],
+  ['TimedOut', (name) => name === 'TimeoutError'],
+  ['CodeBroke', (name) => /^(?:Type|Range|Reference|Syntax)Error$/.test(name)],
 ];
 
 const JOB = /^[A-Z][A-Za-z0-9]{2,39}$/;
@@ -36,13 +36,13 @@ const toError = (thrown: unknown): Error => (thrown instanceof Error ? thrown : 
 
 function named(job: string, error: Error, facts: Facts, ofFile = false): [name: string, what: string, facts: Facts, options: ErrorOptions] {
   const failedWith = errorName(error);
-  const hit = CAUSES.find(([, , fits]) => fits(failedWith, dropCause(error)));
+  const hit = CAUSES.find(([, fits]) => fits(failedWith, dropCause(error)));
   // Only a document job knows the missing thing was the file; the store and the page throw the same names.
-  const about = hit && !ofFile && hit[0].startsWith('File') ? [hit[0].slice(4), 'something it needed was missing'] : hit;
-  const chunk = hit?.[0] === 'CodeNotLoaded' ? chunkFileName(error) : undefined;
+  const why = ofFile ? hit?.[0] : hit?.[0].replace('File', '');
+  const chunk = why === 'CodeNotLoaded' ? chunkFileName(error) : undefined;
   return [
-    `${JOB.test(job) ? job : 'Job'}${about?.[0] ?? 'Failed'}`,
-    about?.[1] ?? 'no name for this yet',
+    `${JOB.test(job) ? job : 'Job'}${why ?? 'Failed'}`,
+    why?.replace(/\B[A-Z]/g, ' $&').toLowerCase() ?? 'no name for this yet',
     { ...facts, failed_with: failedWith, ...(chunk ? { chunk } : {}) },
     { cause: error },
   ];

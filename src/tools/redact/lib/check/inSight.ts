@@ -5,7 +5,7 @@
  *
  * Text under a photo reads as in sight, since the photo is not one colour. The person is still told about the word.
  */
-import { findMatches, type SearchablePage } from '../find/findMatches.ts';
+import { findMatches, rangesIn, type SearchablePage } from '../find/findMatches.ts';
 import type { MeasureText } from '../find/matchBoxes.ts';
 import type { PercentBox } from '../find/types.ts';
 import type { CheckTerm, Finding, TermResult } from './types.ts';
@@ -51,13 +51,13 @@ function showsInk(page: PaintedPage, box: PercentBox): boolean {
 /** Whether every place the page's text holds the term shows it. A place that cannot be found on the page does not. */
 export function termInSight(page: SearchablePage, painted: PaintedPage, term: CheckTerm, measure?: MeasureText): boolean {
   const matches = findMatches([page], term.finder, measure, 'core');
-  return matches.length === term.finder(page.text.text).length && matches.every((match) => match.boxes.every((box) => showsInk(painted, box)));
+  return matches.length === rangesIn(page.text, term.finder).length && matches.every((match) => match.boxes.every((box) => showsInk(painted, box)));
 }
 
 /** Whether a deletion on this page did not come out: the saved page still holds more of the term than the original's less the deleted ones. */
 export function stillUndeleted(term: CheckTerm, original: SearchablePage | undefined, saved: SearchablePage): boolean {
   const deleted = term.deletedOn?.filter((pageIndex) => pageIndex === saved.text.pageIndex).length ?? 0;
-  return deleted > 0 && original !== undefined && term.finder(saved.text.text).length > term.finder(original.text.text).length - deleted;
+  return deleted > 0 && original !== undefined && rangesIn(saved.text, term.finder).length > rangesIn(original.text, term.finder).length - deleted;
 }
 
 type TextFinding = Extract<Finding, { kind: 'in-text' }>;

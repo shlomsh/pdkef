@@ -173,7 +173,7 @@ describe('ToolShell editor variant', () => {
     expect(tooltip!.textContent).toBe(englishShellMessages.draftRetentionInfo);
   });
 
-  it('does not show the retention tooltip for an error draft state', () => {
+  it('says what to do, not how long drafts are kept, for an error draft state (PDK-163)', () => {
     const file = new File(['%PDF-1.4'], 'form.pdf', { type: 'application/pdf' });
     act(() => {
       render(
@@ -192,7 +192,7 @@ describe('ToolShell editor variant', () => {
       );
     });
 
-    expect(container.querySelector('[tabindex="0"][aria-describedby]')).toBeNull();
+    expect(container.querySelector('[role="tooltip"]')?.textContent).toContain('Download your work before you close this tab');
   });
 });
 

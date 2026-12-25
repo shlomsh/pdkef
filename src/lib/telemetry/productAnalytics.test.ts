@@ -6,6 +6,7 @@ import { drainPromises } from '../../test/support/drainPromises.ts';
 import { installBeaconRecorder, type BeaconRecorder } from '../../test/support/beaconRecorder.ts';
 import { markArrival } from '../handoff/fileArrival.ts';
 import { finishLoading, startLoading } from './loadingPage.test-helper.ts';
+import { eventsFrom, SINK_HOST, SINK_URL } from '../../test/support/sinkEvents.ts';
 import { sendToSink } from './analyticsSink.ts';
 import * as pagePerformance from './pagePerformance.ts';
 const { navigationType, pageViewMeasures, parseBuildCommit } = pagePerformance;
@@ -39,8 +40,11 @@ function freshBeacon(options?: { returns?: boolean }) {
   rec.restore();
   rec = installBeaconRecorder(options);
 }
-const texts = () => Promise.all(rec.calls.map((c) => c.blob.text()));
-const sentEvents = async () => (await rec.bodies()) as { name: string; properties: Record<string, any> }[];
+/** The events as the tool sent them, without what the sink adds to each. */
+const sentEvents = async () => eventsFrom(await rec.bodies()) as { name: string; properties: Record<string, any> }[];
+/** What a view carries on a browser's first tool ever: that tool, and that it is new. */
+const firstTool = (tool: AnalyticsTool) => ({ tools: '1', newtool: true, firsttool: tool });
+const texts = async () => (await sentEvents()).map((event) => JSON.stringify(event));
 // One page view goes out after the load event and the measures settle, a few microtasks on.
 const settleTick = () => drainPromises();
 
@@ -49,6 +53,8 @@ beforeEach(() => {
   rec = installBeaconRecorder();
   setReportingEnabledForTests(true);
   resetUsageEventsForTests();
+  vi.stubEnv('PUBLIC_ANALYTICS_HOST', SINK_HOST);
+  vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
   vi.mocked(sendToSink).mockClear();
 });
 
@@ -61,48 +67,35 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-describe('analytics sink', () => {
-  it('sends a page view to /api/report, then to the sink address when one is configured', async () => {
-    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
-    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
+describe('where usage events go (PDK-150)', () => {
+  it('every kind goes to the analytics address once, and nothing goes to /api/report', async () => {
     reportToolLifecycleEvent('tool_page_viewed', 'merge');
     await settleTick();
-    expect(rec.calls).toHaveLength(2);
-    expect(rec.urls()[0]).toBe('/api/report');
-    expect(rec.urls()[1]).toBe('https://e.example.test/i/v0/e/');
-  });
-});
-
-describe('analytics sink follows the first beacon', () => {
-  const SINK = 'https://e.example.test/i/v0/e/';
-  beforeEach(() => {
-    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
-    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
+    reportToolLifecycleEvent('tool_file_accepted', 'merge');
+    reportFileSize('redact', { bytes: 100, pages: 1 });
+    expect((await sentEvents()).map((event) => event.name)).toEqual(['tool_page_viewed', 'tool_file_accepted', 'tool_file_size']);
+    expect(new Set(rec.urls())).toEqual(new Set([SINK_URL]));
   });
 
-  it('makes no second call when the first beacon is refused', () => {
+  it('with no analytics address sends nothing, and does not add the tool to the tools-opened list', async () => {
+    vi.unstubAllEnvs();
+    reportToolLifecycleEvent('tool_page_viewed', 'merge');
+    await settleTick();
+    reportToolLifecycleEvent('tool_file_accepted', 'merge');
+    expect(rec.calls).toHaveLength(0);
+    expect(localStorage.getItem('pdkef:tools-opened')).toBeNull();
+  });
+
+  it('a refused event does not use up the per-page cap', () => {
     freshBeacon({ returns: false });
-    reportToolLifecycleEvent('tool_result_ready', 'merge');
-    expect(rec.calls).toHaveLength(1);
-  });
-
-  it('sends nothing to the sink past the per-page cap', () => {
     for (let i = 0; i < MAX_USAGE_EVENTS_PER_PAGE + 3; i++) reportToolLifecycleEvent('tool_file_accepted', 'split');
-    const urls = rec.urls();
-    expect(urls.filter((u) => u === SINK)).toHaveLength(MAX_USAGE_EVENTS_PER_PAGE);
-    expect(urls.filter((u) => u === '/api/report')).toHaveLength(MAX_USAGE_EVENTS_PER_PAGE);
+    freshBeacon();
+    for (let i = 0; i < MAX_USAGE_EVENTS_PER_PAGE + 3; i++) reportToolLifecycleEvent('tool_file_accepted', 'split');
+    expect(rec.calls).toHaveLength(MAX_USAGE_EVENTS_PER_PAGE);
   });
 });
 
 describe('reportToolLifecycleEvent', () => {
-  it('posts one JSON blob to /api/report', async () => {
-    reportToolLifecycleEvent('tool_result_ready', 'merge');
-    expect(rec.calls).toHaveLength(1);
-    const { url, blob } = rec.calls[0];
-    expect(url).toBe('/api/report');
-    expect(await blob.text()).toBe('{"name":"tool_result_ready","properties":{"tool":"merge","first":true}}');
-  });
-
   it('marks the first event of a kind per tool in a page load with first: true', async () => {
     const bodies = texts;
     reportToolLifecycleEvent('tool_operation_failed', 'redact');
@@ -147,7 +140,7 @@ describe('reportToolLifecycleEvent', () => {
     expect(rec.calls).toHaveLength(1);
     freshBeacon();
     reportToolLifecycleEvent('tool_result_ready', 'merge');
-    expect(await rec.calls[0].blob.text()).toContain('"first":true');
+    expect((await texts())[0]).toContain('"first":true');
   });
 
   it('sends nothing for an unknown tool or event', () => {
@@ -184,7 +177,7 @@ describe('reportToolLifecycleEvent', () => {
     expect(parseBuildCommit([])).toBeUndefined();
     // A test page carries no Server-Timing header, so the shell sends no build.
     reportToolLifecycleEvent('tool_result_ready', 'merge');
-    expect(JSON.parse(await rec.calls[0].blob.text()).properties).toEqual({ tool: 'merge', first: true });
+    expect((await sentEvents())[0].properties).toEqual({ tool: 'merge', first: true });
   });
 });
 
@@ -204,7 +197,6 @@ describe('the funnel (DEBT-58)', () => {
     }
     return rest;
   });
-  // What went to the analytics address, which alone carries the tools-opened values.
   const sinkProps = () => vi.mocked(sendToSink).mock.calls.map(([e]) => (e as { properties: Record<string, unknown> }).properties);
 
   it('DEBT-61: the home page view carries the visit, and a tool page opened later that day reads today', async () => {
@@ -215,7 +207,7 @@ describe('the funnel (DEBT-58)', () => {
     await settleTick();
     expect(await props()).toEqual([
       { tool: 'home', first: true, visit: 'new', since: 'first' },
-      { tool: 'sign', first: true, visit: 'today', since: 'day' },
+      { tool: 'sign', first: true, visit: 'today', since: 'day', ...firstTool('sign') },
     ]);
   });
 
@@ -224,8 +216,7 @@ describe('the funnel (DEBT-58)', () => {
     reportToolLifecycleEvent('tool_page_viewed', 'sign');
     await settleTick();
     const [a, b] = await props();
-    expect(a).toEqual({ tool: 'sign', first: true, visit: 'new', since: 'first' });
-    expect(sinkProps()[0]).toMatchObject({ tools: '1', newtool: true, firsttool: 'sign' });
+    expect(a).toEqual({ tool: 'sign', first: true, visit: 'new', since: 'first', ...firstTool('sign') });
     expect(b.visit).toBe('new');
     expect(b.since).toBe('first');
     expect(localStorage.getItem('pdkef:last-tool-visit')).not.toBeNull();
@@ -279,13 +270,6 @@ describe('the funnel (DEBT-58)', () => {
       const [a, b] = sinkProps();
       expect(history(a)).toEqual({ tools: '1', newtool: true, firsttool: 'sign' });
       expect(history(b)).toEqual({ tools: '1', newtool: undefined, firsttool: 'sign' });
-    });
-    it('sends the tools-opened values only to the analytics address, never in the /api/report beacon', async () => {
-      const sent = await load('sign');
-      expect(history(sent)).toEqual({ tools: '1', newtool: true, firsttool: 'sign' });
-      const [beaconed] = await props();
-      expect(history(beaconed)).toEqual(none);
-      expect(beaconed.visit).toBe('new');
     });
     it('puts nothing on the home page view', async () => {
       expect(history(await load('home'))).toEqual(none);
@@ -380,7 +364,7 @@ describe('performance measures (MEM-45)', () => {
     expect(rec.calls).toHaveLength(1);
     expect(pagePerformance.collectPageMeasures).toHaveBeenCalledTimes(1);
     // A test page lists no requests and no paint, so the shell sends ready alone.
-    expect((await sent())[0].properties).toEqual({ tool: 'sign', first: true, visit: 'new', since: 'first', ready: 'le2.5s' });
+    expect((await sent())[0].properties).toEqual({ tool: 'sign', first: true, visit: 'new', since: 'first', ready: 'le2.5s', ...firstTool('sign') });
   });
 
   it('the sent bodies carry nav and the build commit off the navigation entry, and net, local and lcp off the page load', async () => {
@@ -423,7 +407,7 @@ describe('performance measures (MEM-45)', () => {
     expect(pageViewMeasures({}, 'merge', undefined)).toEqual({});
     reportToolLifecycleEvent('tool_page_viewed', 'merge');
     await settleTick();
-    expect((await sent())[0].properties).toEqual({ tool: 'merge', first: true, visit: 'new', since: 'first', ready: 'le1s' });
+    expect((await sent())[0].properties).toEqual({ tool: 'merge', first: true, visit: 'new', since: 'first', ready: 'le1s', ...firstTool('merge') });
   });
 
   it('tool_file_accepted carries the time since the arrival was marked', async () => {
@@ -461,7 +445,7 @@ describe('performance measures (MEM-45)', () => {
     await finishLoading(); // a late load changes nothing
     await settleTick();
     expect(rec.calls).toHaveLength(1);
-    expect((await sent())[0].properties).toEqual({ tool: 'sign', first: true, visit: 'new', since: 'first', ready: 'le1s' });
+    expect((await sent())[0].properties).toEqual({ tool: 'sign', first: true, visit: 'new', since: 'first', ready: 'le1s', ...firstTool('sign') });
     expect(pagePerformance.collectPageMeasures).not.toHaveBeenCalled();
   });
 
@@ -597,8 +581,6 @@ describe('worker downloads (MEM-45)', () => {
   const sunk = () => vi.mocked(sendToSink).mock.calls.map(([e]) => e as { name: string; properties: Record<string, unknown> });
   const onReport = () => vi.mocked(watchWorkerDownloads).mock.calls[0][0];
   beforeEach(() => {
-    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
-    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
     vi.mocked(watchWorkerDownloads).mockClear();
     vi.mocked(sendToSink).mockClear();
   });
@@ -628,16 +610,15 @@ describe('worker downloads (MEM-45)', () => {
     expect(watchWorkerDownloads).toHaveBeenCalledOnce();
   });
 
-  it('sends the report to the analytics address only, with the page tool, never to /api/report', async () => {
+  it('sends the report with the page tool', async () => {
     reportToolLifecycleEvent('tool_page_viewed', 'sign');
     await settleTick();
     freshBeacon();
     vi.mocked(sendToSink).mockClear();
     onReport()({ install: '2-5', unmeasured: true });
     expect(sunk()).toEqual([{ name: 'worker_downloads', properties: { tool: 'sign', install: '2-5', unmeasured: true } }]);
-    expect(rec.urls().filter((url) => url === '/api/report')).toEqual([]);
     expect(rec.calls).toHaveLength(1);
-    expect(rec.urls()[0]).toBe('https://e.example.test/i/v0/e/');
+    expect(rec.urls()[0]).toBe(SINK_URL);
   });
 
   it('names the home page as the tool', async () => {
@@ -670,8 +651,6 @@ describe('file size (PDK-165)', () => {
   const MiB = 1024 * 1024;
   const sunk = () => vi.mocked(sendToSink).mock.calls.map(([e]) => e as { name: string; properties: Record<string, unknown> });
   beforeEach(() => {
-    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
-    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
     resetEnvironmentForTest();
   });
   afterEach(() => resetEnvironmentForTest());
@@ -682,11 +661,10 @@ describe('file size (PDK-165)', () => {
     recordEnvironment();
   };
 
-  it('sends the size and page bands, with the memory band when the browser tells, to the analytics address only', () => {
+  it('sends the size and page bands, with the memory band when the browser tells', () => {
     withMemory(8);
     reportFileSize('redact', { bytes: 12 * MiB + 345, pages: 37 });
     expect(sunk()).toEqual([{ name: 'tool_file_size', properties: { tool: 'redact', first: true, size: 'under_25mb', pages: '11_50', memory: 'up_to_8gb' } }]);
-    expect(rec.urls().filter((url) => url === '/api/report')).toEqual([]);
   });
 
   it('leaves memory out when the browser does not say', () => {
@@ -706,7 +684,6 @@ describe('file size (PDK-165)', () => {
   it('sends nothing without an analytics address, and never throws', () => {
     vi.unstubAllEnvs();
     expect(() => reportFileSize('redact', { bytes: 100, pages: 1 })).not.toThrow();
-    expect(sunk()).toEqual([]);
     expect(rec.calls).toHaveLength(0);
   });
 
@@ -729,12 +706,7 @@ describe('file size (PDK-165)', () => {
 
 describe('the check of the saved copy (PDK-181)', () => {
   const sunk = () => vi.mocked(sendToSink).mock.calls.map(([e]) => e as { name: string; properties: Record<string, unknown> });
-  beforeEach(() => {
-    vi.stubEnv('PUBLIC_ANALYTICS_HOST', 'https://e.example.test');
-    vi.stubEnv('PUBLIC_ANALYTICS_KEY', 'k');
-  });
-
-  it('sends the result, the reasons and the answer to the analytics address only', () => {
+  it('sends the result, the reasons and the answer', () => {
     reportCheckResult('redact', 'clean');
     reportCheckResult('redact', 'held', { reasons: ['word', 'structure'] });
     reportHoldAnswer('redact', 'anyway', ['word', 'structure']);
@@ -743,7 +715,6 @@ describe('the check of the saved copy (PDK-181)', () => {
       { name: 'tool_check_result', properties: { tool: 'redact', result: 'held', why_word: true, why_structure: true } },
       { name: 'tool_hold_answer', properties: { tool: 'redact', first: true, answer: 'anyway', why_word: true, why_structure: true } },
     ]);
-    expect(rec.urls().filter((url) => url === '/api/report')).toEqual([]);
   });
 
   it('a result says how its file arrived; an answer does not, since the next file may already be in front', () => {
@@ -792,14 +763,6 @@ describe('the check of the saved copy (PDK-181)', () => {
       expect(await readyMs()).toEqual(['le1s']);
     });
 
-    it('is left out with no analytics address too, since our own counts carry the time', async () => {
-      vi.unstubAllEnvs();
-      heldThenThinking();
-      reportHoldAnswer('redact', 'anyway', ['word']);
-      reportToolLifecycleEvent('tool_result_ready', 'redact');
-      expect(await readyMs()).toEqual(['le1s']);
-    });
-
     it('does not shorten a new export that let the held one go: its own work counts in full', async () => {
       heldThenThinking();
       reportToolLifecycleEvent('tool_operation_started', 'redact');
@@ -814,9 +777,8 @@ describe('the check of the saved copy (PDK-181)', () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- Forced: the real sink catches its own failures, so only a double can throw here
     vi.mocked(sendToSink).mockImplementationOnce(() => { throw new Error('boom'); });
     expect(() => reportCheckResult('redact', 'clean')).not.toThrow();
-    vi.mocked(sendToSink).mockClear();
     vi.unstubAllEnvs();
     reportHoldAnswer('redact', 'fix', ['word']);
-    expect(sunk()).toEqual([]);
+    expect(rec.calls).toHaveLength(0);
   });
 });

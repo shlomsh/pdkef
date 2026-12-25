@@ -14,11 +14,14 @@ const NONE: PageSizesPt = [];
  * Each page's size in PDF points, as displayed (rotation applied). PDK-165: a page that is not drawn holds its place with
  * it, so every page is asked, its size only. RED-24 sizes a blur from its own height in points, RED-32 keeps a brush
  * stroke round on any page, and RED-43's arrow keys move a box by points.
+ *
+ * `sizesRead` counts the sizes read so far, failed reads left out, for the report of a drawing that stalls: the sizes themselves come all at once.
  */
-export default function usePageSizesPt(pdfDocument: PDFDocumentProxy | null, numPages: number): PageSizesPt {
+export default function usePageSizesPt(pdfDocument: PDFDocumentProxy | null, numPages: number, sizesRead: { current: number }): PageSizesPt {
   const [read, setRead] = useState<{ document: PDFDocumentProxy | null; sizes: PageSizesPt }>({ document: null, sizes: NONE });
 
   useEffect(() => {
+    sizesRead.current = 0;
     if (!pdfDocument) return;
     let current = true;
     void (async () => { // reason: each page's read catches and reports its own failure
@@ -39,6 +42,7 @@ export default function usePageSizesPt(pdfDocument: PDFDocumentProxy | null, num
           sizes.push(undefined);
         }
         if (!current) return;
+        if (sizes[pageNum - 1]) sizesRead.current += 1;
       }
       setRead({ document: pdfDocument, sizes });
     })();

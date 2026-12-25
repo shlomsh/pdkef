@@ -50,6 +50,7 @@ function Probe({ pages }: { pages: ScanPage[] }) {
       pageSize: 'fit', limit: 'none', defaultFilter: 'document', customName: null, defaultName: 'Scan', restoreSettings: vi.fn(),
     },
     restorePages,
+    openPdf: vi.fn(),
     work: work as unknown as ScanWork,
   });
   return <p data-draft-line>{out.status?.label ?? ''}</p>;

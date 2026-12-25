@@ -1,6 +1,6 @@
 /**
- * PDK-147: error reports and drops go to the analytics sink only, so a harness reads them from the sink's
- * captures: an `error_dropped` count for a drop, a `$exception` for a report. Frames travel reversed and
+ * Error reports and drops (PDK-147), usage and maintenance events (PDK-150) go to the analytics sink only, so a harness
+ * reads them from the sink's captures: an `error_dropped` count for a drop, a `$exception` for a report. Frames travel reversed and
  * as URLs; this turns them back into the strings a report carries, so a test asserts on the same fields as before.
  */
 
@@ -19,6 +19,18 @@ const isCapture = (payload: unknown): payload is SinkCapture =>
 
 export const sinkCaptures = (payloads: unknown[], event?: string): SinkCapture[] =>
   payloads.filter(isCapture).filter((capture) => event === undefined || capture.event === event);
+
+/** What the sink adds to every event (`toCapture`): `$` keys and the client buckets. */
+const ADDED = new Set(['device', 'browser', 'os', 'ref']);
+
+/** The usage and maintenance events the captures carry, as the tool sent them: errors and what the sink adds left out. */
+export const eventsFrom = (payloads: unknown[]): { name: string; properties: Record<string, unknown> }[] =>
+  sinkCaptures(payloads)
+    .filter(({ event }) => event !== '$exception' && !event.startsWith('error_'))
+    .map(({ event, properties }) => ({
+      name: event,
+      properties: Object.fromEntries(Object.entries(properties).filter(([key]) => !key.startsWith('$') && !ADDED.has(key))),
+    }));
 
 const frameText = ({ filename, lineno, colno }: Frame) => `${filename.replace(/^https?:\/\/[^/]+\/(?:_astro\/)?/, '')}:${lineno}:${colno}`;
 

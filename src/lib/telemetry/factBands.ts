@@ -36,17 +36,7 @@ export function memoryBand(gb: number): MemoryBand {
   return gb <= 16 ? 'up_to_16gb' : 'over_16gb';
 }
 
-type StageBand = 'le250ms' | 'le1s' | 'le2.5s' | 'le4s' | 'le10s' | 'gt10s';
 type CoreBand = 'up_to_2' | 'up_to_4' | 'up_to_8' | 'over_8';
-
-/** A closed band for one step of a save, in milliseconds; upper bounds included. Pure. */
-export function stageBand(ms: number): StageBand {
-  if (ms <= 250) return 'le250ms';
-  if (ms <= 1000) return 'le1s';
-  if (ms <= 2500) return 'le2.5s';
-  if (ms <= 4000) return 'le4s';
-  return ms <= 10_000 ? 'le10s' : 'gt10s';
-}
 
 /** A closed band for the processor cores the browser reports. Pure. */
 export function coresBand(cores: number): CoreBand {

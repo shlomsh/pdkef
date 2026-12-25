@@ -5,7 +5,9 @@ import { usePdfShare } from '#lib/output/usePdfShare.js';
 import { useLatestRun } from '#lib/hooks/useLatestRun.ts';
 import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { known } from '#lib/telemetry/failed.ts';
+import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
 import type { ExportTrace } from '../lib/export/exportTrace.ts';
+import { englishShellMessages } from '#shell/shellMessages.ts';
 import { useDownloadDone } from '../components/DownloadDone.tsx';
 import { buildHandler, downloadHandler, shareHandler, type BuildInput } from '../lib/export/download.ts';
 import { HighlightExportStalled } from '../lib/export/highlightExportStalled.ts';
@@ -20,7 +22,7 @@ export function useHighlightOutput(file: File | null, revision: number, source: 
   const trace = useRef<ExportTrace>({ stage: 'load_code' }).current;
   const input = { ...source, outputName: file ? parts.fileName : undefined, trace };
   // A Download that made nothing says so, until the next one or the next change.
-  const [failedAt, setFailedAt] = useState<{ file: File | null; revision: number } | null>(null);
+  const [failedAt, setFailedAt] = useState<{ file: File | null; revision: number; outOfMemory: boolean } | null>(null);
   // PDK-168: a download, share or Drive save still being made after a minute is reported.
   const stall = useStallWatch('pdf_tool_run', 'stall_export_highlighted', () => new HighlightExportStalled({ limitMs: 60_000, bytes: known(source.bytes()?.byteLength ?? file?.size), pages: known(source.pages) }),
     () => ({ marks: source.elements.length, ...(trace as object) }));
@@ -39,11 +41,12 @@ export function useHighlightOutput(file: File | null, revision: number, source: 
     setAnnouncement,
   });
   const drive = useSaveToDrive({ tool: 'highlight-pdf', build: watched(buildHandler(input)), generation: revision, ready: !!file });
-  const save = watched(downloadHandler({ ...input, save: share.download, latest, onFailed: () => setFailedAt({ file, revision }) }));
+  const save = watched(downloadHandler({ ...input, save: share.download, latest, onFailed: (error) => setFailedAt({ file, revision, outOfMemory: isOutOfMemory(error) }) }));
   const download = () => {
     setFailedAt(null);
     return save();
   };
   const downloadFailed = failedAt?.file === file && failedAt.revision === revision;
-  return { parts, identityRename, done, download, downloadFailed, shareProps, drive };
+  const downloadFailure = downloadFailed && failedAt.outOfMemory ? outOfMemoryLine(englishShellMessages.outOfMemory, file?.size ?? 0) : null;
+  return { parts, identityRename, done, download, downloadFailed, downloadFailure, shareProps, drive };
 }

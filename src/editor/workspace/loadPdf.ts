@@ -16,6 +16,7 @@ import type { Facts } from '#lib/telemetry/diagnosedError.ts';
 import { visibleTimeout } from '#lib/telemetry/watchdog.ts';
 import { PdfjsImportFailed, PdfOpenTimedOut } from '#lib/pdf/pdfErrors.ts';
 import { documentFailed, known } from '#lib/telemetry/failed.ts';
+import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
 import { editorName } from './editorName.ts';
 import { slowOpenReason, type SlowOpen } from '#lib/pdf/slowOpen.ts';
 
@@ -40,10 +41,12 @@ export interface PdfLoadMessages {
   offlineNotReady?: string;
   /** PDK-177: the PDF engine did not load online, and the reload path did not take it; the file is fine. */
   readerNotLoaded?: string;
+  /** PDK-163: the browser ran out of memory opening the file. */
+  outOfMemory?: string;
 }
 
-/** Why a load failed, where the card needs more than the status (MEM-44, PDK-177). */
-export type LoadFailure = 'offline-not-ready' | 'reader-not-loaded';
+/** Why a load failed, where the card needs more than the status (MEM-44, PDK-177, PDK-163). */
+export type LoadFailure = 'offline-not-ready' | 'reader-not-loaded' | 'out-of-memory';
 
 const englishPdfLoadMessages: Required<PdfLoadMessages> = {
   loadFailed: 'Failed to load PDF file.',
@@ -51,16 +54,17 @@ const englishPdfLoadMessages: Required<PdfLoadMessages> = {
   loadedTemplate: 'Loaded PDF "{name}" with {pages} pages.',
   offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
   readerNotLoaded: "PDkef couldn't load the part that reads PDFs. Your file is fine and stays on your device. Check your connection, then reload to try again.",
+  outOfMemory: 'This device ran out of memory. Your file is {size}, and working on it takes several times that. Close other tabs and apps, then try again. If that is not enough, use a device with more memory, or work on a smaller part of the file.',
 };
 
 /** The line for a file that could not be opened, in the given words or this module's English. */
 export const failedToLoadLine = (messages?: PdfLoadMessages): string => ({ ...englishPdfLoadMessages, ...messages }).loadFailed;
 
-/** The line for a failed load's reason, in the given words or this module's English. */
-export function loadFailureLine(failure: LoadFailure | null, messages?: PdfLoadMessages): string | null {
+/** The line for a failed load's reason, naming the file's size where that is the reason, in the given words or this module's English. */
+export function loadFailureLine(failure: LoadFailure | null, messages?: PdfLoadMessages, bytes = 0): string | null {
   if (!failure) return null;
   const t = { ...englishPdfLoadMessages, ...messages };
-  return failure === 'offline-not-ready' ? t.offlineNotReady : t.readerNotLoaded;
+  return { 'offline-not-ready': t.offlineNotReady, 'reader-not-loaded': t.readerNotLoaded, 'out-of-memory': outOfMemoryLine(t.outOfMemory, bytes) }[failure];
 }
 
 function formatPdfLoadMessage(template: string, params: Record<string, string | number>): string {
@@ -139,6 +143,10 @@ function failedOpen(error: unknown, open: { bytes: number; pages?: number; stage
   });
 }
 
+/** PDK-177, PDK-163: the reader or the device failed, so the card does not blame the file. Null when it is the file. */
+const failureOf = (failed: unknown, error: unknown): LoadFailure | null =>
+  failed instanceof PdfjsImportFailed ? 'reader-not-loaded' : isOutOfMemory(error) ? 'out-of-memory' : null;
+
 /**
  * An open document keeps its loading task for life. Left in place, the task's callback would keep this load, the load the
  * screen it came from, and that screen the document before it: every file opened in a tab stayed in memory (PDK-165).
@@ -211,7 +219,7 @@ export async function loadPdf({
     if (!isCurrent()) return;
     if (failure) setLoadFailure?.(failure);
     setStatus('error');
-    setAnnouncement(loadFailureLine(failure, t) ?? t.loadFailed);
+    setAnnouncement(loadFailureLine(failure, t, file.size) ?? t.loadFailed);
   };
 
   // Where the open is waiting, so the report of a slow open can say which stage it was at.
@@ -292,7 +300,7 @@ export async function loadPdf({
     const failed = failedOpen(error, { bytes: bytes.byteLength, pages: document?.numPages, stage, restored, waitedMs: watch.waitedMs(), slowShown: slow });
     reportError('pdf_render', failed, 'load_document');
     console.error(error);
-    fail(failed instanceof PdfjsImportFailed ? 'reader-not-loaded' : null); // PDK-177: the reader failed, not the file
+    fail(failureOf(failed, error));
   } finally {
     for (const running of [limit, watch, reader]) running.stop();
     forgetLoad(loadingTask);

@@ -7,7 +7,7 @@ import { beaconMaintenanceTransport, reportMaintenanceEvent, scanCameraPhoto } f
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { useHandoffFilesIntake } from '#lib/handoff/useHandoffIntake.ts';
 import { markArrival } from '#lib/handoff/fileArrival.ts';
-import { addSkipped, type SkippedFile } from '../components/ScanSkippedNotice.tsx';
+import { addSkipped, loneLocked, type SkippedFile } from '../components/ScanSkippedNotice.tsx';
 import { PDF_TYPE, SCAN_ACCEPTED_TYPES } from '../lib/scanAccept.ts';
 import { loadPipeline } from '../lib/loadPipeline.ts';
 import { isCurrentKey, newPage, pageFromDraft, partitionFiles, processArgs, replacePage, resultKey, withInspection } from '../lib/scanPages.ts';
@@ -97,7 +97,10 @@ export function useScanPages(input: ScanPagesInput) {
     return run;
   }, []);
 
-  const addPdfs = useScanPdfPages({ ...input, skipped: (files) => setRejectedFiles((current) => addSkipped(current, files)), inspect: (page) => inspectPage(page, input) });
+  const addPdfs = useScanPdfPages({ ...input, skipped: (files) => {
+    setRejectedFiles((current) => addSkipped(current, files));
+    if (loneLocked(files, work.pages.length)) announce(t.protectedNeedsPasswordTitle);
+  }, inspect: (page) => inspectPage(page, input) });
 
   const addFiles = useCallback((fileList: FileList | File[], from?: { fromCamera: boolean }) => {
     const { accepted: all, rejectedNames } = partitionFiles(Array.from(fileList), SCAN_ACCEPTED_TYPES);
@@ -147,7 +150,7 @@ export function useScanPages(input: ScanPagesInput) {
 
   useScanResults({ ...input, processed });
   // SCAN-18: the scan is kept on the device as it changes, and comes back on the next visit or from Recents.
-  const draft = useScanDraft({ pages: input.pages, results: input.results, settings: input.settings, restorePages, work });
+  const draft = useScanDraft({ pages: input.pages, results: input.results, settings: input.settings, restorePages, openPdf: (pdf) => addFiles([pdf]), work });
   /** A page made here (a sheet split in two) through the queue, for its preview and size. */
   const inspect = useCallback((page: ScanPage) => inspectPage(page, input), []);
   return { processed, addFiles, addCameraFiles, retakeFile, inspect, draft };

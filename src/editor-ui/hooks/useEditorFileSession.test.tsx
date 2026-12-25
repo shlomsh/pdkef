@@ -218,7 +218,9 @@ describe('useEditorFileSession', () => {
     await act(async () => { await session().handleFilesAdded([gone]); });
     expect(mockedLoad).not.toHaveBeenCalled();
     expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
-    expect(spies.setAnnouncement).toHaveBeenCalledWith('Failed to load PDF file.');
+    // PDK-163: a shortage of memory is not the file's fault, so the line says which it was.
+    expect(session().loadFailureLine).toMatch(/ran out of memory\. Your file is \d+ B/);
+    expect(spies.setAnnouncement).toHaveBeenCalledWith(session().loadFailureLine);
     expect(session().loadStartedRef.current).toBe(false);
     expect((report.mock.calls[0][1] as Error).name).toBe('SignFileReadOutOfMemory');
   });
@@ -229,8 +231,19 @@ describe('useEditorFileSession', () => {
     const { spies, session } = mount({ file: pdf('open.pdf'), status: 'editing' });
     await act(async () => { await session().handleFilesAdded([gone]); });
     expect(spies.setLoadStatus).not.toHaveBeenCalled();
-    expect(spies.setAnnouncement).toHaveBeenCalledWith('Failed to load PDF file.');
+    expect(spies.setAnnouncement).toHaveBeenCalledWith(expect.stringContaining('ran out of memory'));
+    expect(session().loadFailure).toBeNull();
     expect(session().loadStartedRef.current).toBe(true);
+  });
+
+  it('a file that fails after one that ran out of memory does not keep its reason (PDK-163)', async () => {
+    const failing = (name: string, error: Error) => Object.assign(pdf(name), { arrayBuffer: async () => { throw error; } });
+    const { spies, session } = mount({ file: pdf('a.pdf'), status: 'error' });
+    await act(async () => { await session().handleFilesAdded([failing('a.pdf', new RangeError('Array buffer allocation failed'))]); });
+    expect(session().loadFailure).toBe('out-of-memory');
+    await act(async () => { await session().handleFilesAdded([failing('b.pdf', new Error('no'))]); });
+    expect(session().loadFailureLine).toBeNull();
+    expect(spies.setAnnouncement).toHaveBeenLastCalledWith('Failed to load PDF file.');
   });
 
   it('ignores a slow read that fails after a newer file was picked', async () => {
@@ -377,6 +390,15 @@ describe('useEditorFileSession', () => {
       expect(mockedLoad).not.toHaveBeenCalled();
       expect(spies.setLoadStatus).toHaveBeenLastCalledWith('error');
       expect(spies.setAnnouncement).toHaveBeenCalledWith('Bad picture');
+    });
+
+    it('says memory ran out, not that the picture is bad (PDK-163)', async () => {
+      // oxlint-disable-next-line landmines/no-test-doubles -- Forced: a real shortage of memory cannot be provoked in jsdom.
+      mockedConvert.mockRejectedValueOnce(new RangeError('Array buffer allocation failed'));
+      const { spies, session } = mount({ opensImages: true });
+      await act(async () => { await session().handleFilesAdded([picture('huge.png')]); });
+      expect(session().loadFailure).toBe('out-of-memory');
+      expect(spies.setAnnouncement).toHaveBeenLastCalledWith(expect.stringContaining('ran out of memory'));
     });
 
     it('a newer pick wins over a picture still being converted', async () => {

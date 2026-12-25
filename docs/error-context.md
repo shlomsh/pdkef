@@ -2,7 +2,7 @@
 
 A guideline set by the owner on 2026-12-20, after a draft save ran out of memory (PDK-161) and the report
 could not say how big the file was. Start with the questions, every time an error is looked at. "The rule"
-is for writing a failure path. "Guiding the person" is still being discussed: nothing in it is built.
+is for writing a failure path. "Guiding the person" says what is built and what waits for data.
 
 ## The questions to ask about every error (owner, 2026-12-20)
 
@@ -89,7 +89,16 @@ the stack of the code that reported it (`stack_from: reporter`).
 
 Reading one, and what to do when it falls short: [error-triage.md](./error-triage.md).
 
-## Guiding the person (under discussion)
+## Guiding the person
+
+Built (PDK-163, 2026-12-25, the owner's choice: a quick honest message first, bigger changes only if reports show a real
+problem). When the browser says memory ran out (`isOutOfMemory`, `src/lib/telemetry/outOfMemory.ts`), Sign, Redact and Highlight
+say so when a file fails to open or download, and Compress when one file fails: what happened, the file's size as the reason,
+what to do. The same test names the report `*OutOfMemory`, so what is shown is counted. "Draft not saved" says to download before
+closing the tab, in every tool. Not covered: Highlight's Share, a Compress photo set, and the other tools' own failure lines. A tab
+the browser kills runs no code, so it shows nothing; Redact alone reports it, when the same tab loads again (`RedactTabKilled*`).
+
+Waiting for data:
 
 Out of memory on a large file: urge them to compress it before they go on. On a small file (tens of
 kilobytes) compression cannot help, so the advice has to differ.
@@ -143,9 +152,12 @@ From a read of the code on 2026-12-20; nothing here was reproduced in a browser.
   limit yet, so nothing reports them.
 - Since 2026-12-21 Redact's `RedactPagesStalled` (no page drawn for 30 s while some wait) says how the drawing stood
   (`useDrawnPages.ts`): `pages`, `wanted_pages`, `done_pages`, `waiting_pages`, `softer_pages`, `before_view_pages` and
-  `in_view_pages` as bands, `width_css`, `sized`, `dpr` and `limit_mb`. `sized: false` (`width_css: 0`) means the page was never
-  measured, a hang in our code; pages done with some still waiting point at a slow device. Whether the file was restored
-  is not carried: the `tool_file_accepted` event's `source` has it.
+  `in_view_pages` as bands, `width_css`, `sized`, `dpr` and `limit_mb`. `sized: false` means the pages could not be
+  costed: with `width_css: 0` the page was never measured on screen, a hang in our code; with a width, not every page size
+  had been read from the PDF, and `sizes_read_pages` says how many had. None: the reader stopped answering, or every read
+  failed, which `RedactReadPageSize...` reports by itself. Some: it is slow, or stopped part way. Pages done with some still
+  waiting point at a slow device. Whether the file was restored is not carried: the `tool_file_accepted` event's `source`
+  has it.
 - Since PDK-242 a PDF whose page list cannot be rebuilt (`PdfPageListLost`) says what the file looks like: its `shape` and `roots`,
   whether it ends (`eof: false` is a download cut short), how many object streams pdf-lib could not read
   (`unread_object_streams`: the file may well open in pdf.js) and whether it `mentions_encrypt`.

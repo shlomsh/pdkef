@@ -91,7 +91,8 @@ From the same thread. Answer with what PDkef does, never by running another proj
 
 - **Nowhere.** No code path sends file content off the device, except `/drive/` (below). Every `fetch`
   in `src` is a same-origin GET (fonts, a sample PDF) or a Drive call; every `sendBeacon` sends a small
-  JSON event: to `api/report.ts` (which rejects anything over 2 KB) or to the usage-count endpoint below.
+  JSON event: star ratings to `api/report.ts` (which ignores anything over 4 KB), everything else to the
+  usage-count endpoint below.
 - The CSP backs it up. The live production `connect-src` on pdkef.com is `'self' https://e.pdkef.com`
   (the site and its own usage-count subdomain; read with curl, 2026-12-08; `astro.config.mjs:319` adds
   that host only when the build sets it, and `/drive/` adds Google's hosts). The pdf.js worker is served from the same
@@ -107,8 +108,8 @@ From the same thread. Answer with what PDkef does, never by running another proj
   PDkef sets no cookies (no `document.cookie` anywhere in `src`); Google's sign-in on `/drive/` and the
   pressed video frame are Google's own code.
 - **Server code** is two pieces and neither sees a PDF: `middleware.ts` (serves Markdown to clients that
-  ask for it) and `api/report.ts` (anonymous counts, error reports and star ratings, kept in a hosted
-  key-value store; bodies over 2 KB are rejected, `errorReportSchema.ts:111`). A rating can carry a
+  ask for it) and `api/report.ts` (star ratings only, kept in a hosted
+  key-value store; bodies over 4 KB are ignored, `REPORT_BYTE_LIMIT` in `ratingSchema.ts`). A rating can carry a
   comment the person types, up to 500 characters (`ratingSchema.ts:50`), shown on the site only if they
   send it with "Send and show them"; the server adds the country and region Vercel reports, never the IP.
 - **Google Drive** is opt-in on `/drive/` only: `drive.file` scope, the token stays on the device, and
@@ -132,7 +133,7 @@ From the same thread. Answer with what PDkef does, never by running another proj
   The sender is `src/lib/telemetry/analyticsSink.ts`.
 - Vercel's page-view analytics also runs, same-origin, with queries and fragments stripped
   (`BaseLayout.astro:108-125`).
-- Error reports carry the error name and PDkef's own stack frames, never the message.
+- Error reports carry the error name, a message scrubbed on the device, and PDkef's own stack frames.
 - There is no opt-out, and Do Not Track / Global Privacy Control are not read. If someone asks, that is
   the true answer today.
 - The English home page and `/redact/` have a short video in a `youtube-nocookie.com` frame that loads
