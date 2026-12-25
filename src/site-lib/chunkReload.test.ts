@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { hasChunkLoadFailure } from '#lib/app/chunkLoadFailure.ts';
 
 vi.mock('#lib/telemetry/errorReport.ts', { spy: true });
 
@@ -383,6 +384,27 @@ describe('installChunkReload', () => {
     expect(handedOver.preventDefault).toHaveBeenCalledTimes(1);
     expect(s.win.location.reload).toHaveBeenCalledTimes(1);
     expect(s.report).toHaveBeenCalledTimes(1);
+  });
+
+  it('a cut-off code file, whose error names no import, is still handed over when the page reloads for it', () => {
+    const s = setup();
+    const payload = new SyntaxError('Unexpected end of input');
+    s.listeners.get('vite:preloadError')!({ payload, preventDefault: vi.fn() });
+    expect(hasChunkLoadFailure(new Error('open failed', { cause: payload }))).toBe(true);
+  });
+
+  it('the same error is left as it is on a tab that will not reload', () => {
+    const s = setup({ held: true });
+    const payload = new SyntaxError('Unexpected end of input');
+    s.listeners.get('vite:preloadError')!({ payload, preventDefault: vi.fn() });
+    expect(hasChunkLoadFailure(payload)).toBe(false);
+  });
+
+  it('a stylesheet that fails to preload is prevented, so its module still loads before the reload', () => {
+    const s = setup();
+    const event = { payload: new Error('Unable to preload CSS for /shared/x.css'), preventDefault: vi.fn() };
+    s.listeners.get('vite:preloadError')!(event);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
   });
 
   it('two failures in one settle window, about to reload, reload once', async () => {

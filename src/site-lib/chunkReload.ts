@@ -24,7 +24,7 @@
  * (appUpdate.ts does the same): every page carries this file, few ever need it.
  */
 import { CHUNK_FAILURE_EVENT, type ChunkFailureDetail } from '#lib/app/chunkFailureHandoff.ts';
-import { isChunkLoadFailure } from '#lib/app/chunkLoadFailure.ts';
+import { isChunkLoadFailure, markChunkLoadFailure } from '#lib/app/chunkLoadFailure.ts';
 import { flushBeforeUpdateReload, isExportInFlight, isUpdateHeld, setReloadPending } from '#lib/appUpdate/updateHolds.ts';
 
 /** @testSeam */
@@ -270,10 +270,14 @@ export function installChunkReload(deps: ChunkReloadDeps = {}): void {
     clearStaleName(now());
     if (event.persisted) leaving = false;
   });
-  // Never preventDefault here: Vite then resolves the import() to undefined, the tool reads a module out of it, and
-  // the person is told their file is damaged. Left to throw, the tool's catch can hand the failure over (PDK-134).
+  // Never preventDefault a failed import(): Vite then resolves it to undefined, the tool reads a module out of nothing
+  // and tells the person their file is damaged. It is left to throw, marked so a tool's catch hands it over (PDK-134).
+  // A stylesheet is the exception: prevented, Vite goes on to import the module, unstyled until the reload.
   win.addEventListener('vite:preloadError', (event: Event) => {
-    handle((event as Event & { payload?: unknown }).payload);
+    const error = (event as Event & { payload?: unknown }).payload;
+    if (!handle(error)) return;
+    if (error instanceof Error && error.message.startsWith('Unable to preload CSS')) event.preventDefault();
+    else markChunkLoadFailure(error);
   });
   // PDK-134: a failure a tool caught at a file open; preventDefault tells it the page will reload.
   win.addEventListener(CHUNK_FAILURE_EVENT, (event: Event) => {
