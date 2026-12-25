@@ -1,6 +1,5 @@
 // PDK-258: a page someone took out must not stay inside the saved file. A link, a form field or a shared resource
 // list on a kept page used to bring it along, out of sight but readable.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFStream, PDFString, StandardFonts, decodePDFRawStream, type PDFObject, type PDFPage, type PDFRawStream } from '@cantoo/pdf-lib';
 import { editPages } from '../../tools/edit-pages/lib/editPages.js';
@@ -9,6 +8,8 @@ import { splitPdf } from '../../tools/split/lib/split.js';
 
 const SECRET = 'SECRET_PAGE_TWO';
 const N = PDFName.of;
+/** One grey pixel. */
+const JPEG = Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', 'base64'));
 type Mutate = (doc: PDFDocument, pages: PDFPage[]) => void;
 
 /** Three pages; the second says the secret. */
@@ -155,7 +156,7 @@ it.each(tools)('%s: the labels of a radio group stay with their buttons', async 
 });
 
 it('Merge: a photo keeps its picture', async () => {
-  const photo = new File([readFileSync('src/lib/__fixtures__/photo-1.jpg')], 'photo-1.jpg', { type: 'image/jpeg' });
+  const photo = new File([JPEG], 'photo.jpg', { type: 'image/jpeg' });
   const saved = await load(await mergePdfs([photo, await source(linked)], {}, undefined, undefined));
   expect(saved.getPage(0).node.Resources()!.lookup(N('XObject'), PDFDict).keys()).toHaveLength(1);
 });
