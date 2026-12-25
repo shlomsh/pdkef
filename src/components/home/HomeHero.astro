@@ -90,7 +90,7 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
        hidden: hidden would make the pinned hero a scroll container. */
     overflow-x: clip;
     /* The hero is the first 100svh of a much taller .home-tour on both
-       breakpoints (sticky-pinned on desktop, static-then-1216svh-tall on
+       breakpoints (sticky-pinned on desktop, static-then-716svh-tall on
        mobile - see the mobile override below). Sizing the gradient to one
        screen and repeating nothing keeps it from stretching across the
        whole tour; the flat color underneath is what the rest of the tour
@@ -205,15 +205,11 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
     margin-inline: calc(50% - 50vw);
     background: var(--home-workspace);
   }
-  /* 1116svh. The original extra room buys the dwell on the finished first
-     story; the added 176svh pauses the second story on its initial inbox,
-     request tap, cleaned reply, and sent confirmation without slowing the
-     redactions. Scroll can scrub through this same timeline, while the demo
-     now plays through it independently when in view.
-     If this number changes, re-derive SIGN_END / CROSSFADE_START /
-     CROSSFADE_END against it - they are fractions of this span, so a shorter
-     tour speeds both stories up silently. */
-  .home-tour { height: calc(100svh + 1116svh); }
+  /* 616svh of travel: TOUR_SVH in HeroDemo/storySplit.ts, which says how the
+     two stories share it. The mobile demo row below is the same travel plus the
+     one screen the pin itself takes. Changing one alone re-paces both stories
+     silently; heroDemoStageDefaults.test.js holds them together. */
+  .home-tour { height: calc(100svh + 616svh); }
   .workspace-launcher { justify-self: start; width: 100%; max-width: 440px; padding-block: 24px; box-sizing: border-box; }
   /* A reserved recents row never gets shorter than a readable tile: the
      preview's 40px floor plus its padding, name and two sub lines (MOBI-36). */
@@ -267,7 +263,7 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
     /* min-height, and specifically min-content, because `overflow-y: hidden`
        makes the dock a scroll container, and a scroll container's automatic
        minimum size is zero. The dock sits in an `auto` grid row inside a hero
-       of fixed `100svh + 1216svh`, so with a zero floor that row shrank to
+       of fixed `100svh + 716svh`, so with a zero floor that row shrank to
        whatever the launcher left over and the dock silently clipped its own
        tiles and labels: 31px of a 100px row on a 844x390 landscape iPhone.
        min-content restores the content height as the row's floor, so a first
@@ -366,12 +362,12 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
        has scrolled past - not the whole hero, which is why .home-hero drops
        out of sticky here and instead lays its four sections out as one tall
        column: a real 100svh first screen (header/launcher/dock), followed
-       by the 1216svh row that .home-frame travels through. */
+       by the 716svh row that .home-frame travels through. */
     .home-hero {
       position: static;
       /* min-height, not height, and min-content for the header and dock rows.
          The first screen must be *at least* 100svh and the demo track exactly
-         1216svh, but the three rows above it also have a floor of their own:
+         716svh, but the three rows above it also have a floor of their own:
          the recents grid is six documents in three columns, which is taller
          than the launcher's share of a short screen (579px of content in a
          208px row on a 844x390 landscape iPhone). With a fixed height those
@@ -389,10 +385,10 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
          everything fits the launcher row is still the one that stretches and
          the layout is unchanged to the pixel. */
       height: auto;
-      min-height: calc(100svh + 1216svh);
+      min-height: calc(100svh + 716svh);
       display: grid;
       grid-template-columns: 1fr;
-      grid-template-rows: min-content 1fr min-content 1216svh;
+      grid-template-rows: min-content 1fr min-content 716svh;
       grid-template-areas: "header" "launcher" "dock" "demo";
     }
     .home-header :global([data-home-bar] > div) { min-height: 3.5rem; padding-block: 6px; gap: 6px; }
@@ -432,7 +428,7 @@ const { h1Prefix, h1Accent, subhead, dir, locale, messages, homeTools, dropzoneM
      under it: .home-hero drops out of `sticky` at 1023px and .home-frame only
      entered it at 767px, so nothing matched ScrollDriver's "which
      [data-demo-pin] computes to sticky" lookup and the demo never pinned.
-     Worse, an unpinned .home-frame keeps `height: 100%` of the 1216svh demo
+     Worse, an unpinned .home-frame keeps `height: 100%` of the whole demo
      row: HeroDemo's .root is a size container, so `.phone`'s
      `calc(100cqh - 32px)` resolved against 4,742px and drew a phone taller
      than four screens across the hero. That is the rotate-to-landscape bug. */

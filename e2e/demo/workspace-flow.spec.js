@@ -59,7 +59,7 @@ test('complete stories, information, session handoff, and real bundled sample en
   const before = await draftSnapshot(page);
   await expect(page.locator('#home-files').getByRole('button',{name:/Open bundled sample PDF/})).toContainText(letter.fileName);
   await expect(page.locator(`#home-files img[src="${letter.preview}"]`)).toBeVisible();
-  for (const [key, fraction, beat] of [['sign',.55,'fill-allergies'], ['sign',.81,'sign'], ['sign',.93,'share'], ['blur',.37,'blur'], ['blur',.5,'blackout'], ['blur',.64,'whiteout'], ['blur',.78,'delete']]) {
+  for (const [key, fraction, beat] of [['sign',.55,'fill-allergies'], ['sign',.84,'sign'], ['blur',.37,'blur'], ['blur',.5,'blackout'], ['blur',.64,'whiteout'], ['blur',.78,'delete']]) {
     await scrollStory(page,key,fraction);
     await expect.poll(() => stageLocator(page,key).evaluate((el,beat) => Number(el.style.getPropertyValue(`--p-${beat}`)),beat)).toBe(1);
   }
@@ -100,7 +100,7 @@ test('the complete form fits above the dock on a laptop and iPhone-sized viewpor
   for (const viewport of [{width:1280,height:720},{width:390,height:844}]) {
     await page.setViewportSize(viewport);
     await page.goto('/');
-    await scrollStory(page,'sign',.81);
+    await scrollStory(page,'sign',.6);
     const stage = stageLocator(page,'sign');
     const screen = await stage.locator('[class*="_screen_"]').boundingBox();
     const date = await stage.locator('[class*="_date-line_"]').boundingBox();
@@ -120,7 +120,7 @@ test('the complete form fits above the dock on a laptop and iPhone-sized viewpor
 test('the complete form fits above the dock on a laptop and iPhone-sized viewport, the phone is flat and the dock is a rail at 390px', async ({ page }) => {
   await page.setViewportSize({width:390,height:844});
   await page.goto('/');
-  await scrollStory(page,'sign',.81);
+  await scrollStory(page,'sign',.6);
   const stage = stageLocator(page,'sign');
   await expect(stage.locator('[class*="_phone_"]')).toHaveCSS('box-shadow','none');
   const dock = page.locator('.home-dock');
@@ -191,7 +191,7 @@ test('mobile always shows the file workspace before the live demo', async ({ pag
   });
   await expect.poll(order).toEqual({ heroContainsFiles: true, filesFirst: true, dockOutsideDemo: true });
   await expect(page.locator('#home-files [data-home-picker]')).toBeInViewport();
-  await scrollStory(page, 'sign', .81);
+  await scrollStory(page, 'sign', .6);
   const stage = stageLocator(page, 'sign');
   const screen = await stage.locator('[class*="_screen_"]').boundingBox();
   const date = await stage.locator('[class*="_date-line_"]').boundingBox();
@@ -220,7 +220,7 @@ test('mobile always shows the file workspace before the live demo', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator('.home-hero > #home-files')).toHaveCount(1);
-  await scrollStory(page, 'sign', .81);
+  await scrollStory(page, 'sign', .6);
 });
 
 test('desktop keeps one compact launcher and live demo after completion', async ({ page }) => {
@@ -235,5 +235,5 @@ test('desktop keeps one compact launcher and live demo after completion', async 
   expect(returned.x).toBe(initial.x);
   await scrollStory(page, 'blur', .64);
   await page.reload();
-  await scrollStory(page, 'sign', .81);
+  await scrollStory(page, 'sign', .6);
 });

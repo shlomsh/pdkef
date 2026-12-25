@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpResponse } from 'msw';
 import { POST, GET } from '../../api/report.ts';
 import { answerInTurn, answerNetwork } from '../test/support/network.ts';
+import { SENDER_DAILY_LIMIT } from './senderLimit.ts';
 
 // The endpoint's whole contract with the person using a tool: whatever happens
 // on our side - the store over quota, down, slow to answer garbage, or not
@@ -188,6 +189,24 @@ describe('/api/report stays silent', () => {
         const commands = (await sentPipelines(seen)).flat();
         expect(commands.filter(([name]) => !['INCR', 'LRANGE', 'EXPIRE'].includes(name))).toEqual([]);
       });
+    });
+
+    it('stops one sender at its own limit, before the shared total, and keeps no address', async () => {
+      const seen = storeAnswers(...Array(SENDER_DAILY_LIMIT * 2 + 2).fill(answerTotal(7)));
+      const send = (address) => {
+        const request = jsonRequest(rating);
+        request.headers.set('x-vercel-forwarded-for', address);
+        return POST(request);
+      };
+      for (let i = 0; i < SENDER_DAILY_LIMIT; i++) await send('203.0.113.7');
+      const filed = seen.length;
+      expect(filed).toBe(SENDER_DAILY_LIMIT * 2);
+      expect((await send('203.0.113.7')).status).toBe(204);
+      expect(seen).toHaveLength(filed);
+      await send('203.0.113.8');
+      expect(seen).toHaveLength(filed + 2);
+      expect(JSON.stringify(await sentPipelines(seen))).not.toContain('203.0.113');
+      expect(errorSpy).not.toHaveBeenCalled();
     });
 
     it('stores nothing for a comment over 500 characters', async () => {

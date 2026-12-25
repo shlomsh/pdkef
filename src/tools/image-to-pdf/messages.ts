@@ -120,8 +120,8 @@ export const englishImageToPdfMessages: ImageToPdfMessages = {
   scanHandoffFailed: 'Could not open Scan to PDF. Try again.',
 };
 
-// An AI draft, not reviewed copy: pairs with he/image-to-pdf.yaml and awaits
-// Shlomi's read. Terms follow Merge's and PDF to Image's Hebrew catalogues
+// Pairs with he/image-to-pdf.yaml. Shlomi signed the page off on 2026-10-22 (PDK-30); reviewed again by Claude on 2026-12-25.
+// Terms follow Merge's and PDF to Image's Hebrew catalogues
 // for shared ideas (מיון, הורדה, שיתוף, עמודים, מכינים).
 export const hebrewImageToPdfMessages: ImageToPdfMessages = {
   lang: 'he',
@@ -143,7 +143,7 @@ export const hebrewImageToPdfMessages: ImageToPdfMessages = {
   reorderHint: 'גררו עמוד כדי לסדר מחדש, או התמקדו בעמוד ולחצו על מקשי החיצים כדי להזיז אותו.',
   tileLabel: '{name}, עמוד {position} מתוך {total}. גררו, או לחצו על מקש חץ כדי להזיז.',
   removeLabel: 'הסרת {name}',
-  imageCountOne: '{count} תמונה',
+  imageCountOne: 'תמונה אחת',
   imageCountOther: '{count} תמונות',
   buildFailed: 'ייתכן שאחד הקבצים פגום. הסירו אותו ונסו שוב.',
   tryAgain: 'ניסיון חוזר',
@@ -161,7 +161,7 @@ export const hebrewImageToPdfMessages: ImageToPdfMessages = {
   handoffCompress: 'כיווץ',
   handoffSign: 'חתימה',
   handoffFailed: 'לא הצלחנו להעביר את הקובץ. הורידו אותו במקום.',
-  announceAddedOne: '{count} תמונה נוספה.',
+  announceAddedOne: 'תמונה אחת נוספה.',
   announceAddedMany: '{count} תמונות נוספו.',
   announceRemoved: '{name} הוסר.',
   announceCleared: 'הכול נוקה. הוסיפו תמונות כדי להתחיל מחדש.',
@@ -174,7 +174,7 @@ export const hebrewImageToPdfMessages: ImageToPdfMessages = {
   announceShareCanceled: 'השיתוף בוטל. ה-PDF עדיין מוכן.',
   announceShareError: 'לא הצלחנו לפתוח את חלון השיתוף. נסו שוב.',
   scanHandoff: 'לנקות כסריקה',
-  scanHandoffFailed: 'לא הצלחנו לפתוח את סריקה ל-PDF. נסו שוב.',
+  scanHandoffFailed: 'לא הצלחנו לפתוח את כלי הסריקה ל-PDF. נסו שוב.',
 };
 
 const imageToPdfMessages: Partial<Record<DocumentationLocaleId, ImageToPdfMessages>> = {

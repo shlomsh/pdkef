@@ -8,7 +8,7 @@ import path from 'path';
 import { describe, expect, it } from 'vitest';
 import { PDFArray, PDFDocument, PDFName, PDFNull, PDFStream, PDFString, StandardFonts, decodePDFRawStream } from '@cantoo/pdf-lib';
 import { deleteObjectsFromPdf, listDeletableObjects } from './deleteObjects.js';
-import { dropHiddenPages } from './hiddenPages.ts';
+import { dropHiddenPages } from '#editor/adapters/pdf/hiddenPages.ts';
 import { dropUnreachable } from './reachability.js';
 import { withPreviews } from './objectPreviews.test-helper.js';
 import { readSavedStructure } from './check/savedStructure.ts';

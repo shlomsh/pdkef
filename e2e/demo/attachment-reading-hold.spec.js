@@ -20,21 +20,20 @@ test('the completed permission-slip attachment holds before the PDF opens', asyn
   const chat = stage.locator('[class*="chat-layer_"]');
   const form = stage.locator('[class*="form-layer_"]');
 
-  // The message has already appeared by 10% progress. The PDF is still
-  // closed for the added reading hold, which begins its crossfade just after
-  // 13% progress.
+  // The message is there from the start, and the PDF stays closed while it is
+  // read: it begins to open at 18% progress.
   await scrollStory(page, 'sign', 0.1);
   await expect(chat).toHaveCSS('opacity', '1');
   await expect(form).toHaveCSS('opacity', '0');
 
   // Once the hold has passed, the form is the sole visible story layer.
-  await scrollStory(page, 'sign', 0.21);
+  await scrollStory(page, 'sign', 0.35);
   await expect(chat).toHaveCSS('opacity', '0');
   await expect(form).toHaveCSS('opacity', '1');
 });
 
 // A screen that opens or closes over another one stays solid, so two screens are
-// never printed over each other and the signed page never fades behind the sheet.
+// never printed over each other.
 test('screens slide over each other, never showing through', async ({ page }) => {
   await page.goto('/');
   const stage = stageLocator(page, 'sign');
@@ -43,12 +42,13 @@ test('screens slide over each other, never showing through', async ({ page }) =>
   const form = stage.locator('[class*="form-layer_"]');
 
   // Halfway through the slip opening.
-  await scrollStory(page, 'sign', 0.162);
+  await scrollStory(page, 'sign', 0.23);
   await expect(chat).toHaveCSS('opacity', '1');
   await expect(form).toHaveCSS('opacity', '1');
 
-  // Halfway up with the share sheet.
-  await scrollStory(page, 'sign', 0.843);
+  // Halfway away again, once signed, uncovering the chat.
+  await scrollStory(page, 'sign', 0.91);
+  await expect(chat).toHaveCSS('opacity', '1');
   await expect(form).toHaveCSS('opacity', '1');
 });
 

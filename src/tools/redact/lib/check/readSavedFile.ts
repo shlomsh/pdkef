@@ -130,8 +130,8 @@ async function attachmentPlaces(pdfDoc: PdfDocument): Promise<{ places: SavedPla
 /** RED-49: the one 'unused' place, when the file holds readable text in parts
  * no page shows. pdf.js only follows what a page reaches, so this reads the
  * raw objects with pdf-lib, through the same `unusedPartsText` that Remove it's
- * locator uses. A file pdf-lib can't open has nothing to report here. */
-async function unusedPlaces(doc: PdfDocument, bytes: Uint8Array | undefined): Promise<SavedPlace[]> {
+ * locator uses. Null when they could not be read. */
+async function unusedPlaces(doc: PdfDocument, bytes: Uint8Array | undefined): Promise<SavedPlace[] | null> {
   try {
     const data = bytes ?? (await doc.getData());
     const { doc: lib } = await openPdfDoc(data, { updateMetadata: false, encryption: 'ignore', fast: true });
@@ -139,7 +139,7 @@ async function unusedPlaces(doc: PdfDocument, bytes: Uint8Array | undefined): Pr
     return isNonBlank(text) ? [{ kind: 'unused', text, removable: true }] : [];
   } catch (err) {
     reportError('redact', documentFailed('RedactCheckSkippedUnusedParts', err, { bytes: known(bytes?.byteLength), pages: doc.numPages, stage: 'unused_parts' }), 'read_unused_parts');
-    return [];
+    return null;
   }
 }
 
@@ -183,9 +183,10 @@ export async function readSavedFile(pdfjs: PdfjsModule, doc: PdfDocument, option
 
   const { places: attachmentSavedPlaces, attachmentCount } = await attachmentPlaces(doc);
   places.push(...attachmentSavedPlaces);
-  places.push(...(await unusedPlaces(doc, options.bytes)));
+  const unused = await unusedPlaces(doc, options.bytes);
+  places.push(...(unused ?? []));
 
   const picturePages = [...new Set([...options.picturePages, ...detectedPicturePages])].sort((a, b) => a - b);
 
-  return { pages, places, picturePages, attachmentCount };
+  return { pages, places, picturePages, attachmentCount, ...(unused === null ? { unusedPartsUnread: true } : {}) };
 }

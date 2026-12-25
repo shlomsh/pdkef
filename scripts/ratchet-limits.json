@@ -29,7 +29,7 @@
       "src/tools/compress/hooks/useComparePreviews.ts#useComparePreviews": 177,
       "src/tools/edit-pages/PdfEditPagesTool.tsx#PdfEditPagesTool": 204,
       "src/tools/image-to-pdf/PdfImageToPdfTool.tsx#PdfImageToPdfTool": 279,
-      "src/tools/merge/lib/merge.js#mergePdfs": 188,
+      "src/tools/merge/lib/merge.js#mergePdfs": 183,
       "src/tools/redact/components/FindBar.tsx#FindBar": 163,
       "src/tools/redact/components/RedactBox.tsx#RedactBox": 256,
       "src/tools/redact/components/RedactToolbar.tsx#RedactToolbar": 219,
