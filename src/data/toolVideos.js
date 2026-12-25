@@ -4,8 +4,8 @@
 /** @type {Record<string, { label: string; embed: string; poster: string }>} */
 export const toolVideos = {
   redact: {
-    label: 'How to blur text in a PDF, a one-minute video',
-    embed: 'https://www.youtube-nocookie.com/embed/6s03GAb_CoI?autoplay=1&rel=0',
-    poster: '/images/redaction-guide/how-to-blur-text-in-pdf-video.webp',
+    label: 'How to blur text in a PDF, a short video',
+    embed: 'https://www.youtube-nocookie.com/embed/JqY4qt17P4o?autoplay=1&rel=0',
+    poster: '/images/redaction-guide/how-to-blur-text-in-pdf-video.svg',
   },
 };
