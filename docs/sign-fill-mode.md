@@ -151,7 +151,9 @@ contract; change them first, then the pieces.
   mode's own keyboard Next/Previous already moves between fields.
 - **On an iPad (PDK-122):** the font list opens beside the text, as on a desktop, and stays between the tool card
   and the keyboard. `usePhoneScreen` (touch, and narrow or short) decides who gets the phone's font sheet; an iPad
-  app squeezed into a narrow column does. The one-row bar is still every touch screen's.
+  app squeezed into a narrow column does. The same split decides the options bar: a phone gets the Aa row, an
+  iPad the desktop's whole bar in one row. Word, Google Docs, Pages and Acrobat all do this: the desktop's
+  layout and small floating panels on an iPad, bottom sheets on a phone (App Store pictures, 2026-12-25).
 - **Zoom stays native in this slice.** The page layout is fit-width with no horizontal overflow, so iOS
   only ever zooms in on a small input. The app-owned camera (a locked scale, layout zoom, framing, a
   canvas re-render) is SNG-16.

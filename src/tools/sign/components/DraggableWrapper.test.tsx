@@ -475,8 +475,8 @@ describe('DraggableWrapper fill mode (SNG-15)', () => {
     expect(wrapper.querySelector('[data-editor-resizer]')).not.toBeNull();
   });
 
-  it('SNG-17: collapses to Aa alone (no Previous/Next) in fill mode while editing on a coarse pointer', () => {
-    setScreen({ pointer: 'coarse', hover: 'none' });
+  it('SNG-17: collapses to Aa alone (no Previous/Next) in fill mode while editing on a phone', () => {
+    setScreen({ width: 390, height: 664, pointer: 'coarse', hover: 'none' });
     const wrapper = document.createElement('div');
     wrapper.setAttribute('data-page-wrapper', '');
     wrapper.getBoundingClientRect = pageRect;

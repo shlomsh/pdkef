@@ -304,8 +304,18 @@ test.describe('fill mode on an iPad', () => {
     const textarea = element.locator('textarea');
     await textarea.tap();
     await expect(textarea).toBeFocused();
-    const formatting = element.getByRole('button', { name: 'Formatting options', expanded: false });
-    if (await formatting.count()) await formatting.tap();
+    // The whole formatting bar at once, in one row on the screen, as on a desktop.
+    await expect(element.getByRole('button', { name: 'Formatting options' })).toHaveCount(0);
+    const bar = await element.locator('[data-editor-actions]').boundingBox();
+    expect(bar.height, 'the bar is one row').toBeLessThan(60);
+    const fontButton = await element.locator('button[title^="Font:"]').boundingBox();
+    expect(fontButton.width, 'a button wide enough for a finger').toBeGreaterThanOrEqual(36);
+    // Each button's touch target stops short of the next button, so the edge of A- is A-'s.
+    const smaller = element.getByRole('button', { name: 'A-' });
+    const edge = await smaller.boundingBox();
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, [edge.x + edge.width - 2, edge.y + edge.height / 2]);
+    expect(hit, 'what a tap on the right edge of A- reaches').toBe('A-');
+    expect(bar.x >= 0 && bar.x + bar.width <= 744, `bar ${JSON.stringify(bar)} on the screen`).toBe(true);
     await element.locator('button[title^="Font:"]').tap();
     const menu = page.locator('[data-font-picker-menu]');
     await expect(menu).toBeVisible();

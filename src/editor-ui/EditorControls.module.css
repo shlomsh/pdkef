@@ -10,6 +10,12 @@
 @media (pointer: coarse) {
   .element-button::before { content: ''; position: absolute; inset: -8px; }
 }
+/* An iPad has the width for bigger buttons in one row (PDK-122): 36 + 2*4 = 44, and with the bar's 4px gap no
+   target reaches into the next button. The opposite of `usePhoneScreen`'s query. */
+@media (pointer: coarse) and (min-width: 600px) and (min-height: 500px) {
+  .element-button { min-width: 36px; height: 36px; }
+  .element-button::before { inset: -4px; }
+}
 /* The dark pill (`.actions`) sets --toolbar-hover-fill from the palette; elsewhere the old fill stays. */
 .element-button:hover { background: var(--toolbar-hover-fill, var(--color-white-15)); }
 .element-button.active { background: var(--color-primary); }

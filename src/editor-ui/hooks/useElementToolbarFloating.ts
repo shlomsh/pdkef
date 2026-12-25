@@ -7,7 +7,7 @@ import visualViewportClamp, { toolbarScaleOriginCss, getStickyToolShellRect } fr
 // button itself: `::before { inset: -8px }` in EditorControls.module.css. Kept
 // beside the offset it corrects rather than exported from the stylesheet,
 // because a CSS Module cannot export a number; if that inset ever changes,
-// this has to change with it.
+// this has to change with it. An iPad's inset is 4px and keeps this 8: the bar just sits a little higher.
 const COARSE_HIT_OVERHANG_PX = 8;
 
 /** Floating UI middleware for the element toolbar. Module level so the hook body stays short. */

@@ -16,18 +16,24 @@
 // ~80px-tall block that covers the two form rows beneath it. The compact
 // row is just as needed there, minus the Previous/Next pair fieldNav would
 // have driven.
+//
+// PDK-122: an iPad has the width for the whole bar in one row, so in fill mode
+// it gets the desktop's bar. Outside fill mode every touch screen keeps the
+// compact row, which is where Previous and Next live.
 export default function compactBarFor({
   isText,
   isEditing,
   coarse,
+  phone,
   hasFieldNav,
   fillMode,
 }: {
   isText: boolean;
   isEditing: boolean;
   coarse: boolean;
+  phone: boolean;
   hasFieldNav: boolean;
   fillMode: boolean;
 }): boolean {
-  return isText && isEditing && coarse && (hasFieldNav || fillMode);
+  return isText && isEditing && (fillMode ? phone : coarse && hasFieldNav);
 }

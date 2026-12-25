@@ -14,6 +14,8 @@ import controlStyles from '#editor-ui/EditorControls.module.css';
 import { revealFieldAfterKeyboard } from '../hooks/useFieldNavigation.ts';
 import { useFill, useTextFill } from './fill/FillContext.tsx';
 import { keepFillFocus } from '../lib/fill/fillDom.ts';
+import usePhoneScreen from '../hooks/usePhoneScreen.ts';
+import CompactEditingBar, { type FieldNav } from './CompactEditingBar.tsx';
 import compactBarFor from './compactBar.ts';
 
 import { cloneElement, toChildArray } from 'preact';
@@ -35,14 +37,6 @@ type DraggableChildProps = {
   handlePointerDown?: (event: MouseEvent | TouchEvent) => void;
   isSpanResizing?: boolean;
 };
-
-interface FieldNav {
-  hasNext: boolean;
-  hasPrevious: boolean;
-  onNext: () => void;
-  onPrevious: () => void;
-  direction: 'ltr' | 'rtl';
-}
 
 interface DraggableWrapperProps<T extends EditorElement> {
   element: T;
@@ -105,6 +99,7 @@ export default function DraggableWrapper<T extends EditorElement>({
   // form as ~84px of document. Desktop (a fine pointer) never sees this - the
   // full toolbar renders exactly as before.
   const isCoarsePointer = useCoarsePointer();
+  const isPhoneScreen = usePhoneScreen();
   // SNG-15: on a coarse pointer, a focused fill input needs no MOBI-21
   // synchronous-focus dance (docs/sign-fill-mode.md) - a tap there is already
   // native focus, since fill mode's textarea is focusable and writable with
@@ -130,7 +125,7 @@ export default function DraggableWrapper<T extends EditorElement>({
     if (!isEditing) setShowFormatting(false);
   }, [isEditing]);
   // Whether this element could show the one-row bar at all - typing on a
-  // touch device, on the one element actually in the edit session (fieldNav
+  // touch device (in fill mode, on a phone), on the one element actually in the edit session (fieldNav
   // is null for every other DraggableWrapper - see the prop doc above).
   // SNG-17: also eligible in fill mode, which never supplies a fieldNav
   // (docs/sign-fill-mode.md - the keyboard's own Next/Previous covers it
@@ -140,6 +135,7 @@ export default function DraggableWrapper<T extends EditorElement>({
     isText: element.type === 'text',
     isEditing,
     coarse: isCoarsePointer,
+    phone: isPhoneScreen,
     hasFieldNav: !!fieldNav,
     fillMode: fillContext.enabled,
   });
@@ -340,13 +336,8 @@ export default function DraggableWrapper<T extends EditorElement>({
       onTouchStart={!isLine ? handlePointerDown : undefined}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Element options bar. SNG-15: rendered exactly as production does,
-          fill mode or not - parity with production's own chrome is the
-          product goal (docs/sign-fill-mode.md). `fieldNav` (and so the
-          compact Previous/Next/Aa bar and `.quick-field-nav` below) is
-          already off in fill mode: PdfWorkspace.tsx never supplies it while
-          `fill.enabled`, so `compactEditingEligible` is false there and this
-          renders `ElementToolbar` same as production. */}
+      {/* Element options bar: the same one in and out of fill mode (SNG-15,
+          docs/sign-fill-mode.md). `compactBarFor` decides who gets the one-row form. */}
       <div
         ref={(node) => {
           actionsRef.current = node;
@@ -372,49 +363,7 @@ export default function DraggableWrapper<T extends EditorElement>({
         } : toolbar.style}
       >
         {useCompactEditingBar ? (
-          <>
-            {fieldNav && (
-              <>
-                <span className={elementStyles['quick-field-nav']} dir={fieldNav.direction}>
-                  <button
-                    type="button"
-                    className={controlStyles['element-button']}
-                    onClick={fieldNav.onPrevious}
-                    disabled={!fieldNav.hasPrevious}
-                    aria-label={t.previousFieldLabel}
-                    title={t.previousFieldLabel}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polyline points="15 18 9 12 15 6" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    className={controlStyles['element-button']}
-                    onClick={fieldNav.onNext}
-                    disabled={!fieldNav.hasNext}
-                    aria-label={t.nextFieldLabel}
-                    title={t.nextFieldLabel}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polyline points="9 18 15 12 9 6" />
-                    </svg>
-                  </button>
-                </span>
-                <div className={controlStyles.divider} />
-              </>
-            )}
-            <button
-              type="button"
-              className={[controlStyles['element-button'], controlStyles['font-trigger']].join(' ')}
-              onClick={() => setShowFormatting(true)}
-              aria-expanded={false}
-              aria-label={t.formattingOptionsTitle}
-              title={t.formattingOptionsTitle}
-            >
-              Aa
-            </button>
-          </>
+          <CompactEditingBar fieldNav={fieldNav} onExpand={() => setShowFormatting(true)} messages={messages} />
         ) : (
           <>
             {compactEditingEligible && (
