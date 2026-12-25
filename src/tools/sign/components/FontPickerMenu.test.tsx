@@ -1,6 +1,7 @@
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { drainPromises } from '../../../test/support/drainPromises.ts';
 import { setScreen } from '../../../test/support/screen.ts';
 import Popover from '#shell/Popover.tsx';
 import FontPickerMenu, { FONT_PREVIEW_DELAY_MS } from './FontPickerMenu.tsx';
@@ -11,7 +12,7 @@ vi.mock('#shell/Popover.tsx', { spy: true });
 
 // SNG-17: the screen's pointer, which useCoarsePointer reads on mount.
 function setPointer(coarse: boolean) {
-  setScreen(coarse ? { pointer: 'coarse', hover: 'none' } : { pointer: 'fine', hover: 'hover' });
+  setScreen(coarse ? { pointer: 'coarse', hover: 'none', width: 390, height: 664 } : { pointer: 'fine', hover: 'hover' });
 }
 
 describe('FontPickerMenu', () => {
@@ -211,7 +212,7 @@ describe('FontPickerMenu', () => {
     expect(props.stablePosition).toBeUndefined();
 
     const middlewareNames = props.middleware.map((entry: { name: string }) => entry.name);
-    expect(middlewareNames).toEqual(['offset', 'flip', 'shift', 'visualViewportClamp']);
+    expect(middlewareNames).toEqual(['offset', 'flip', 'shift']);
     const flipEntry = props.middleware.find((entry: { name: string }) => entry.name === 'flip');
     expect(flipEntry.options[0].fallbackPlacements).toEqual(['left-start', 'bottom-start', 'top-start']);
     expect(flipEntry.options[0].crossAxis).toBe(false);
@@ -242,6 +243,43 @@ describe('FontPickerMenu', () => {
       const menu = openMenu('Arimo', 'Hello');
       expect(menu).toBeNull();
       expect(document.body.querySelector('[data-font-picker-sheet]')).not.toBeNull();
+    });
+  });
+
+  describe('on an iPad (coarse pointer, wide screen)', () => {
+    beforeEach(() => setScreen({ pointer: 'coarse', hover: 'none', width: 744, height: 1133 }));
+
+    it('opens the list beside the text, not the phone sheet', () => {
+      expect(openMenu('Arimo', 'Hello')).not.toBeNull();
+      expect(document.body.querySelector('[data-font-picker-sheet]')).toBeNull();
+    });
+
+    describe('with the keyboard up', () => {
+      const show = (height: number, cardBottom: number) => {
+        // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom has no visualViewport, and no keyboard to shrink one.
+        vi.stubGlobal('visualViewport', Object.assign(new EventTarget(), { scale: 1, offsetLeft: 0, offsetTop: 0, pageLeft: 0, pageTop: 0, width: 1133, height }));
+        const card = document.createElement('div');
+        card.dataset.toolShell = '';
+        card.getBoundingClientRect = () => new DOMRect(0, 0, 1133, cardBottom);
+        document.body.appendChild(card);
+      };
+      afterEach(() => { vi.unstubAllGlobals(); });
+
+      it.each([
+        ['the room between the tool card and the keyboard', 354, 130, '216px'],
+        ['never less than a few fonts', 200, 130, '200px'],
+      ])('gives the list %s', async (_name, height, cardBottom, room) => {
+        show(height, cardBottom);
+        const menu = openMenu('Arimo', 'Hello')!;
+        await act(drainPromises);
+        const popover = menu.closest<HTMLElement>('[data-editor-popover]')!;
+        expect(popover.style.getPropertyValue('--font-menu-room')).toBe(room);
+      });
+    });
+
+    it('leaves the search field alone, so opening the list never raises the keyboard', () => {
+      const menu = openMenu('Arimo', 'Hello')!;
+      expect(menu.contains(document.activeElement)).toBe(false);
     });
   });
 

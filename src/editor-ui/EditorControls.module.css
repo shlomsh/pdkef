@@ -10,6 +10,12 @@
 @media (pointer: coarse) {
   .element-button::before { content: ''; position: absolute; inset: -8px; }
 }
+/* An iPad has the width for bigger buttons in one row (PDK-122): 36 + 2*4 = 44, and with the bar's 4px gap no
+   target reaches into the next button. The opposite of `usePhoneScreen`'s query. */
+@media (pointer: coarse) and (min-width: 600px) and (min-height: 500px) {
+  .element-button { min-width: 36px; height: 36px; }
+  .element-button::before { inset: -4px; }
+}
 /* The dark pill (`.actions`) sets --toolbar-hover-fill from the palette; elsewhere the old fill stays. */
 .element-button:hover { background: var(--toolbar-hover-fill, var(--color-white-15)); }
 .element-button.active { background: var(--color-primary); }
@@ -45,7 +51,9 @@
 .font-menu { gap: .45rem; width: min(11rem, calc(100vw - 20px)); max-width: calc(100vw - 20px); white-space: normal; }
 .font-menu-search { width: 100%; min-height: 2.25rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); padding: .45rem .6rem; font: 400 var(--type-ui-strong)/1.2 system-ui, sans-serif; outline: none; }
 .font-menu-search:focus { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary-soft); }
-.font-menu-options { display: flex; flex-direction: column; gap: 2px; max-height: min(22rem, 52vh); overflow-y: auto; }
+/* 3.75rem: the search field, the gap and the menu's own padding. */
+.font-menu-options { display: flex; flex-direction: column; gap: 2px; max-height: min(22rem, 52vh, calc(var(--font-menu-room, 100vh) - 3.75rem)); overflow-y: auto; }
+@media (pointer: coarse) { .font-menu .font-menu-item { min-height: 44px; flex-shrink: 0; } }
 .font-menu-item { display: block; width: 100%; text-align: left; border: none; background: transparent; color: var(--color-text); font-size: var(--type-ui); padding: .4rem .6rem; border-radius: var(--radius-sm); cursor: pointer; }
 .font-menu-item:hover { background: var(--color-surface-sunken); }
 .font-menu-item.active { background: var(--color-primary-soft); color: var(--color-primary-text); font-weight: 600; }

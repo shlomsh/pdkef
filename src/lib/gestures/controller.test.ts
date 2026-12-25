@@ -78,11 +78,13 @@ describe('startGesture', () => {
       return { writeDOM, commit, cancel };
     }
 
-    function touchMoveWith(touches: number) {
-      const event = new Event('touchmove');
+    // `touches` is every finger still on the screen, whatever the event is about.
+    function touchEventWith(type: string, touches: number) {
+      const event = new Event(type);
       Object.defineProperty(event, 'touches', { value: new Array(touches).fill({}) });
       window.dispatchEvent(event);
     }
+    const touchMoveWith = (touches: number) => touchEventWith('touchmove', touches);
 
     function setVisibility(state: 'hidden' | 'visible') {
       // oxlint-disable-next-line landmines/no-test-doubles -- Forced: jsdom cannot hide a page
@@ -100,6 +102,25 @@ describe('startGesture', () => {
       expect(cancel).toHaveBeenCalledTimes(1);
       expect(commit).not.toHaveBeenCalled();
       expect(writeDOM).toHaveBeenCalledTimes(1);
+    });
+
+    // docs/sign-next-gen.md section 1, regression 2: a pinch dragged or resized what the first finger was on.
+    it('cancels the moment a second finger lands, before either has moved', () => {
+      const commit = vi.fn();
+      const cancel = vi.fn();
+      startGesture({ computePatch: () => 'patch', writeDOM: vi.fn(), commit, cancel, target: window });
+      touchMoveWith(1);
+      touchEventWith('touchstart', 2);
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(commit).not.toHaveBeenCalled();
+    });
+
+    it('cancels when a finger lifts while another is still down, even if no move ever carried both', () => {
+      const { commit, cancel } = interruptedDrag(() => touchEventWith('touchend', 1));
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(commit).not.toHaveBeenCalled();
     });
 
     it('keeps a one-finger touch drag going', () => {

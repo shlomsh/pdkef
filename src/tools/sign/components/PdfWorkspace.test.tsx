@@ -18,6 +18,7 @@ import type { RectangleElement, MarkElement, TextElement } from '#editor/model/e
 import { SignToolContext, reducer, useSignTool, type SignToolAction, type SignToolState } from './SignToolContext.tsx';
 import { useTurnedPages } from '../hooks/useTurnedPages.ts';
 import { englishSignMessages } from '../messages';
+import { useSignHistory } from '../hooks/useSignHistory.ts';
 import { FillContext, FILL_OFF } from './fill/FillContext.tsx';
 import { SavedSignaturesContext, type SavedSignaturesContextValue } from './SavedSignaturesContext.tsx';
 
@@ -218,10 +219,11 @@ function StatefulWorkspace({ initialState, stateRef, props = {}, savedSignatures
   const [state, dispatch] = useReducer(reducer, initialState);
   stateRef.current = state;
   if (dispatchRef) dispatchRef.current = dispatch;
+  const { logAction } = useSignHistory({ dispatch, actionHistory: state.actionHistory, redoHistory: state.redoHistory, setAnnouncement: () => {}, messages: englishSignMessages });
   return (
     <SignToolContext.Provider value={{ state, dispatch }}>
       <SavedSignaturesContext.Provider value={defaultSavedSignatures(savedSignatures)}>
-        <TurnedWorkspace {...defaultProps(props)} />
+        <TurnedWorkspace {...defaultProps({ logAction, ...props })} />
       </SavedSignaturesContext.Provider>
     </SignToolContext.Provider>
   );
@@ -1665,6 +1667,85 @@ describe('PdfWorkspace fill mode: a drag is not a tap, and an armed tool places 
     mountPage({ selectedTool: tool, toolLocked: true });
     const counts = blankSpots.map((spot) => { mousePress(overlay(), spot); return stateRef.current.elements.length; });
     expect(counts).toEqual([1, 2, 3, 4]);
+  });
+
+  // One gesture that places each kind of mark: a click for the first two, a drag for the drawn ones.
+  const clicked = [['date', 0], ['symbol', 0], ['whiteout', 90], ['ellipse', 90], ['rectangle', 90]] as const;
+  const undo = () => act(() => { dispatchRef.current({ type: 'UNDO' }); });
+
+  it.each([...clicked, ['line', 90], ['highlight', 90]] as const)('one Undo takes back a placed %s', (tool, dx) => {
+    mountPage({ selectedTool: tool });
+    mousePress(overlay(), blankSpots[0], dx);
+    expect(stateRef.current.elements).toHaveLength(1);
+    undo();
+    expect(stateRef.current.elements).toEqual([]);
+  });
+
+  // A line is left out: its box is the whole page, and only its drawing takes the press.
+  it.each(clicked)('one Undo puts a moved %s back, and leaves it on the page', (tool, dx) => {
+    mountPage({ selectedTool: tool });
+    mousePress(overlay(), blankSpots[0], dx);
+    const placed = stateRef.current.elements;
+    vi.setSystemTime(Date.now() + 1000);
+    mousePress(required(host!.querySelector('[data-editor-element]'), 'the mark'), blankSpots[0], 60, 600);
+    expect(stateRef.current.elements).not.toEqual(placed);
+    undo();
+    expect(stateRef.current.elements).toEqual(placed);
+  });
+
+  // docs/sign-next-gen.md section 1, regression 2: zooming in with two fingers moved or drew things.
+  describe('two fingers zoom the page', () => {
+    const points = (...xs: number[]) => xs.map((clientX, identifier) => ({ identifier, clientX, clientY: 400 }));
+    const touch = (target: Element, type: string, down: ReturnType<typeof points>, changed = down) => act(() => {
+      target.dispatchEvent(Object.assign(new Event(type, { bubbles: true, cancelable: true }), { touches: down, changedTouches: changed }));
+    });
+    /** Finger one lands and drags, finger two lands, finger one lifts: no move ever carries both. */
+    const press = (target: Element) => {
+      const [one] = points(120);
+      touch(target, 'touchstart', [one]);
+      touch(target, 'touchmove', [{ ...one, clientX: 150 }]);
+      return { ...one, clientX: 150 };
+    };
+    const pinch = (target: Element) => {
+      const one = press(target);
+      const [, two] = points(120, 260);
+      touch(overlay(), 'touchstart', [one, two], [two]);
+      touch(overlay(), 'touchend', [two], [one]);
+      touch(overlay(), 'touchend', [], [two]);
+    };
+
+    it('and never move the mark under the first one', () => {
+      mountPage({ selectedTool: 'rectangle' });
+      mousePress(overlay(), blankSpots[0], 90);
+      const placed = stateRef.current.elements;
+      const steps = stateRef.current.actionHistory.length;
+      // Only a selected mark moves under a finger.
+      act(() => { dispatchRef.current({ type: 'SET_ACTIVE_ELEMENT_ID', payload: placed[0].id }); });
+      const shape = required(host!.querySelector<HTMLElement>('[data-editor-element]'), 'the shape');
+      pinch(shape);
+      expect(stateRef.current.elements).toEqual(placed);
+      expect(stateRef.current.actionHistory).toHaveLength(steps);
+
+      const one = press(shape);
+      touch(shape, 'touchend', [], [one]);
+      expect(stateRef.current.elements, 'one finger does move it').not.toEqual(placed);
+    });
+
+    it.each(['whiteout', 'line', 'ellipse', 'rectangle', 'highlight'] as const)('and draw nothing with %s armed', (tool) => {
+      mountPage({ selectedTool: tool });
+      pinch(overlay());
+      expect(stateRef.current.elements).toEqual([]);
+      expect(stateRef.current.actionHistory).toEqual([]);
+      expect(stateRef.current.selectedTool).toBe(tool);
+    });
+
+    it('and draw nothing when both land at once', () => {
+      mountPage({ selectedTool: 'whiteout' });
+      const both = points(120, 260);
+      touch(overlay(), 'touchstart', both);
+      touch(overlay(), 'touchend', [], both);
+      expect(stateRef.current.elements).toEqual([]);
+    });
   });
 
   it('Mark pressed again and clicked elsewhere places a second mark, with the first still selected', () => {

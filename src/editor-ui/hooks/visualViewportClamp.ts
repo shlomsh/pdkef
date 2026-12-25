@@ -157,7 +157,6 @@ export default function visualViewportClamp({
       if (!vv) return {};
       const { x, y, rects, elements, placement } = state;
       const referenceEl = elements.reference;
-      if (!(referenceEl instanceof Element)) return {};
 
       // offsetParent-relative (Floating UI's own `x`/`y`, `rects.reference`)
       // -> viewport-relative (`visualViewport`, `getBoundingClientRect()`):

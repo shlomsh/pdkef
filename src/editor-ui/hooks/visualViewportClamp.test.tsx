@@ -144,6 +144,19 @@ describe('visualViewportClamp', () => {
     expect(runClamp(scenario)).toEqual({});
   });
 
+  // PDK-122: Floating UI hands a position reference over as a plain object, never the element itself, so the
+  // font list, which is placed beside the element being styled, was never kept above an iPad's keyboard.
+  it('keeps a box inside for a position reference that is not an Element', () => {
+    installVisualViewport({ scale: 1, offsetLeft: 0, offsetTop: 0, width: 1194, height: 354 });
+    const rect = { left: 415, top: 248, width: 336, height: 33 };
+    const state = middlewareState({
+      x: 759, y: 248, floatingWidth: 176, floatingHeight: 210,
+      referenceRect: { x: 415, y: 248 }, referenceViewportRect: rect, placement: 'right-start',
+    });
+    state.elements.reference = { getBoundingClientRect: () => elementAt(rect).getBoundingClientRect() };
+    expect(visualViewportClamp({ counterScaled: false }).fn(state)).toEqual({ x: 759, y: 354 - 4 - 210 });
+  });
+
   it('pulls a bar hanging off the right edge back inside, using the VISIBLE (scaled-down) width, not the layout width', () => {
     // Reproduces the real repro this ticket is about: a wide (340px layout)
     // RTL bar, pinch-zoomed 3x so only a ~147px-wide slice is visible, its

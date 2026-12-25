@@ -42,6 +42,7 @@ It comes out of one day of work:
    - Until the second finger's first move, the element visibly follows finger 1.
    - 3d231e3a (09-14) gave every resize handle a 44px hit square. On a 4px checkbox, the four squares merge into a pad about 130 times the box's area.
    - The create path (`useWorkspaceGestures.ts:369`) has no multi-touch guard at all.
+   - Fixed 2026-12-25 (PDK-122): `controller.ts` checks for a second finger at touchstart, move and release, and two fingers never start a drawing. Guards: `controller.test.ts` and "two fingers zoom the page" in `PdfWorkspace.test.tsx`.
 3. **Undo does not cover an accidental move.**
    - `HistoryOperation` is `'add' | 'delete'`.
    - Moves, resizes, typing and styling all pass through `updateElement` (`PdfWorkspace.tsx:229`), which never logs. This is UNDO-04. Redact has the same gap at `PdfRedactTool.tsx:591`.
