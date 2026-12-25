@@ -146,7 +146,7 @@ The `tool` values are a closed list: `merge`, `split`, `edit-pdf`, `compress`,
 
 When something in our own code breaks in a tool, the browser may send one small anonymous report to
 the analytics address. It carries names, numbers, bands and positions in our own published code,
-never anything from a document, a filename, typed text, an IP address or an identifier. Fields,
+never anything from a document, a filename, typed text, an IP address or anything that names a person. Fields,
 limits and the message scrub are in `docs/maintenance-telemetry.md`.
 
 Do not infer an individual funnel from these events. No event is tied to another page

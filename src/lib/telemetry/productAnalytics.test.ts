@@ -77,7 +77,7 @@ describe('where usage events go (PDK-150)', () => {
     expect(new Set(rec.urls())).toEqual(new Set([SINK_URL]));
   });
 
-  it('with no analytics address sends nothing, and leaves no trace of a view it did not send', async () => {
+  it('with no analytics address sends nothing, and does not add the tool to the tools-opened list', async () => {
     vi.unstubAllEnvs();
     reportToolLifecycleEvent('tool_page_viewed', 'merge');
     await settleTick();

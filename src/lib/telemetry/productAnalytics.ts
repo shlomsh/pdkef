@@ -6,7 +6,7 @@
  * quietly become analytics properties.
  *
  * These go to the analytics address only, never to our own `/api/report` (PDK-150). With no address
- * configured nothing is sent, counted or stamped.
+ * configured nothing is sent or counted.
  */
 
 import { noteEvent } from './timeline.ts';
@@ -20,7 +20,7 @@ import { prepareToolHistory } from './toolHistory.ts';
 import { readAndStampVisits } from './visitRecency.ts';
 import { watchWorkerDownloads } from './workerDownloads.ts';
 
-// The event and tool lists live in the import-free schema the endpoint shares (DEBT-28).
+// The event and tool lists live in the schema (DEBT-28).
 export {
   ANALYTICS_TOOLS,
   TOOL_LIFECYCLE_EVENTS,

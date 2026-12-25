@@ -24,7 +24,7 @@ import type {
   ScanCheckOutcome,
 } from './maintenanceEventSchema';
 
-// The event shapes live in the import-free schema the endpoint shares (DEBT-27).
+// The event shapes live in the schema (DEBT-27).
 export {
   parseMaintenanceEvent,
   type ExportDurationBucket,
