@@ -19,6 +19,7 @@ import { imageToPdfBytes } from '#lib/images/imageToPdfBytes.ts';
 import { editorName } from '#editor/workspace/editorName.ts';
 import { readPickedFile } from '#lib/files/readPickedFile.ts';
 import { DocumentError } from '#lib/telemetry/diagnosedError.ts';
+import { isOutOfMemory } from '#lib/telemetry/outOfMemory.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { documentFailed } from '#lib/telemetry/failed.ts';
 import { watchStep } from '#lib/telemetry/watchdog.ts';
@@ -111,11 +112,22 @@ function prepareWatched<TElement extends HistoryElement>(
   return prepareFile(bytes, name).finally(() => watch.done());
 }
 
+/** Why the last open failed and the size of that file, for the card. */
+type FailedOpen = { why: LoadFailure | null; size: number } | null;
+type SetFailedOpen = (failed: FailedOpen) => void;
+
+/** The device ran out of memory before pdf.js had the file (PDK-163), or null when it is the file. */
+const shortage = (error: unknown) => (isOutOfMemory(error) ? 'out-of-memory' as const : null);
+
 /** A file that never reached pdf.js: the same "could not be opened" state a failed load ends in. A document already open stays open. */
-function showUnreadable(optionsRef: { current: EditorFileSessionOptions<any> }) {
+function showUnreadable(optionsRef: { current: EditorFileSessionOptions<any> }, setFailedOpen: SetFailedOpen, error?: unknown, size = 0) {
   const live = optionsRef.current;
-  if (!live.file) live.setLoadStatus('error');
-  live.setAnnouncement(failedToLoadLine(live.messages.load));
+  const why = shortage(error);
+  if (!live.file || live.status === 'error') {
+    setFailedOpen({ why, size }); // over the reason of the file before it
+    live.setLoadStatus('error');
+  }
+  live.setAnnouncement(loadFailureLine(why, live.messages.load, size) ?? failedToLoadLine(live.messages.load));
 }
 
 /**
@@ -123,7 +135,7 @@ function showUnreadable(optionsRef: { current: EditorFileSessionOptions<any> }) 
  * was read, or it cannot be read (readPickedFile reports it; the person is told). With nothing open the slot is then
  * given back, so saved work can still come.
  */
-function usePickedBytes(optionsRef: { current: EditorFileSessionOptions<any> }, loadStartedRef: { current: boolean }) {
+function usePickedBytes(optionsRef: { current: EditorFileSessionOptions<any> }, loadStartedRef: { current: boolean }, setFailedOpen: SetFailedOpen) {
   const pickRef = useRef(0);
   return async (selected: File, picked: File[]): Promise<ArrayBuffer | null> => {
     loadStartedRef.current = true;
@@ -131,11 +143,11 @@ function usePickedBytes(optionsRef: { current: EditorFileSessionOptions<any> }, 
     try {
       const bytes = await readPickedFile(selected, editorName(optionsRef.current.tool), picked);
       return pick === pickRef.current ? bytes : null;
-    } catch {
+    } catch (error) {
       // expected: readPickedFile has already reported this failure
       if (pick !== pickRef.current) return null;
       loadStartedRef.current = optionsRef.current.file !== null;
-      showUnreadable(optionsRef);
+      showUnreadable(optionsRef, setFailedOpen, error, selected.size);
       return null;
     }
   };
@@ -145,12 +157,13 @@ function usePickedBytes(optionsRef: { current: EditorFileSessionOptions<any> }, 
 async function launchedFile(
   handle: { getFile: () => Promise<File> },
   optionsRef: { current: EditorFileSessionOptions<any> },
+  setFailedOpen: SetFailedOpen,
 ): Promise<File | null> {
   try {
     return await handle.getFile();
   } catch (error) {
     reportError('pdf_tool_run', documentFailed(`${editorName(optionsRef.current.tool)}OpenLaunchedFile`, error, { bytes: 'unknown', pages: 'unknown' }), 'open_launched_file');
-    showUnreadable(optionsRef);
+    showUnreadable(optionsRef, setFailedOpen);
     return null;
   }
 }
@@ -165,6 +178,7 @@ async function pictureAsPdf(
   ticket: number,
   ticketRef: { current: number },
   optionsRef: { current: EditorFileSessionOptions<any> },
+  setFailedOpen: SetFailedOpen,
 ): Promise<ArrayBuffer | null> {
   try {
     const converted = await imageToPdfBytes(selected, bytes);
@@ -177,8 +191,10 @@ async function pictureAsPdf(
     }), 'open_picture');
     if (ticket !== ticketRef.current) return null;
     const live = optionsRef.current;
+    const why = shortage(error);
+    setFailedOpen({ why, size: selected.size });
     live.setLoadStatus('error');
-    live.setAnnouncement(live.messages.invalidImage ?? live.messages.invalidPdf);
+    live.setAnnouncement(loadFailureLine(why, live.messages.load, selected.size) ?? live.messages.invalidImage ?? live.messages.invalidPdf);
     return null;
   }
 }
@@ -254,7 +270,8 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   optionsRef.current = revealingEveryEnd(options);
 
   const fileBytesRef = useRef<ArrayBuffer | null>(null);
-  const [loadFailure, setLoadFailure] = useState<LoadFailure | null>(null); // why the load failed, for the card
+  const [failedOpen, setFailedOpen] = useState<FailedOpen>(null);
+  const loadFailure = failedOpen?.why ?? null;
   const retireDocument = useDocumentRetirement(pdfDocument);
   const loadIdRef = useRef(0);
   const loadControllerRef = useRef<PdfLoadController | null>(null);
@@ -263,7 +280,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
   // restore that resolves *after* a fast manual pick has already finished editing would otherwise
   // still be "the newer call" and clobber it.
   const loadStartedRef = useRef(false);
-  const readPickedBytes = usePickedBytes(optionsRef, loadStartedRef);
+  const readPickedBytes = usePickedBytes(optionsRef, loadStartedRef, setFailedOpen);
   // Every load takes a ticket before preparing its file; one overtaken by a newer load while it prepared stops.
   const prepareTicketRef = useRef(0);
 
@@ -289,7 +306,7 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
       // The bytes pdf.js reads: the source bytes unless a picture was turned into a page.
       let pdfBytes: ArrayBuffer | null = null;
       if (optionsRef.current.opensImages && deriveFileKind(selected) === 'image') {
-        pdfBytes = await pictureAsPdf(selected, bytes, ticket, prepareTicketRef, optionsRef);
+        pdfBytes = await pictureAsPdf(selected, bytes, ticket, prepareTicketRef, optionsRef, setFailedOpen);
         if (!pdfBytes) return;
       } else if (fresh && optionsRef.current.prepareFile) {
         const prepared = await prepareWatched(optionsRef.current.prepareFile, bytes, tool);
@@ -300,7 +317,8 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
       const live = optionsRef.current;
       const m = live.messages;
       await loadEditorPdf({
-        file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, setLoadFailure, setSlowOpen,
+        file: selected, bytes: pdfBytes ?? bytes, restored, loadIdRef, loadControllerRef, retireDocument, setSlowOpen,
+        setLoadFailure: (why) => setFailedOpen({ why, size: selected.size }),
         setStatus: live.setLoadStatus,
         setAnnouncement: live.setAnnouncement,
         messages: pdfBytes && m.pictureLoadedTemplate ? { ...m.load, loadedTemplate: m.pictureLoadedTemplate } : m.load,
@@ -371,14 +389,14 @@ export function useEditorFileSession<TElement extends HistoryElement>(options: E
     if (!launchQueue) return;
     launchQueue.setConsumer(async (launchParams: { files?: any[] }) => {
       if (loadStartedRef.current || !launchParams.files || launchParams.files.length === 0) return;
-      const selected = await launchedFile(launchParams.files[0], optionsRef);
+      const selected = await launchedFile(launchParams.files[0], optionsRef, setFailedOpen);
       if (selected) await loadFreshFileRef.current(selected);
     });
   }, []);
 
   return {
     handleFilesAdded, loadFailure, slowOpen, reloadToRetry,
-    loadFailureLine: loadFailureLine(loadFailure, options.messages.load, file?.size), // the card's line for a failure with the file fine
+    loadFailureLine: loadFailureLine(loadFailure, options.messages.load, failedOpen?.size), // the card's line for a failure with the file fine
     loadPdf,
     /** The source PDF's bytes as last loaded: what draft autosave and export read. */
     fileBytesRef,

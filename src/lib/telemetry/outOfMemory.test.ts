@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { documentFailed } from './failed.ts';
 import { isOutOfMemory, outOfMemoryLine } from './outOfMemory.ts';
 
 describe('isOutOfMemory (PDK-163)', () => {
   it.each([
     new RangeError('Array buffer allocation failed'),
     new Error('Data cannot be cloned, out of memory.'),
-    new Error('could not save', { cause: new RangeError('Out of memory') }),
-  ])('knows a shortage the browser names, wrapped or not: %s', (error) => {
+    documentFailed('SignFileRead', new RangeError('Array buffer allocation failed'), { bytes: 9, pages: 'unknown' }),
+  ])('knows a shortage the browser names, and our own report of it: %s', (error) => {
     expect(isOutOfMemory(error)).toBe(true);
   });
 
