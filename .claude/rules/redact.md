@@ -20,6 +20,6 @@ Loaded with any Redact file, beside `editor.md`. It holds the decisions every Re
   tool kept on or a brush: the selected box's handles and pill would take the next box's press, which is also why arming a
   tool lets go of a selection. Such a box is `byDrawing`: the toolbar's Delete is still the tool then. It happens on
   `PLACES_OFFERED`, after the click that ends the drag, which clears selections.
-- **At rest the page looks like the saved file** (Shlomi, PDK-188): a whiteout or a deleted object leaves no mark. One
-  thin line shows it under the mouse and in Peek, dashes when selected: outlines in `PdfRedactTool.module.css`, never a
+- **At rest the page looks like the saved file** (Shlomi, PDK-188): a whiteout or a deleted object leaves no mark. A thin
+  line shows it under the mouse, dashes when selected or in Peek: outlines in `PdfRedactTool.module.css`, never a
   border and never in the export.
