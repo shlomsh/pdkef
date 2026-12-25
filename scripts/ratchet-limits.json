@@ -28,7 +28,7 @@
       "src/site-lib/appUpdate.ts#startAppUpdates": 240,
       "src/tools/compress/hooks/useComparePreviews.ts#useComparePreviews": 177,
       "src/tools/edit-pages/PdfEditPagesTool.tsx#PdfEditPagesTool": 204,
-      "src/tools/image-to-pdf/PdfImageToPdfTool.tsx#PdfImageToPdfTool": 279,
+      "src/tools/image-to-pdf/PdfImageToPdfTool.tsx#PdfImageToPdfTool": 272,
       "src/tools/merge/lib/merge.js#mergePdfs": 183,
       "src/tools/redact/components/FindBar.tsx#FindBar": 163,
       "src/tools/redact/components/RedactBox.tsx#RedactBox": 247,
@@ -40,14 +40,14 @@
       "src/tools/sign/components/ElementToolbar.tsx#ElementToolbar": 360,
       "src/tools/sign/components/PdfWorkspace.tsx#PdfWorkspace": 490,
       "src/tools/sign/components/SignToolbar.tsx#SignToolbar": 577,
-      "src/tools/sign/components/SignatureDialog.tsx#SignatureDialog": 532,
+      "src/tools/sign/components/SignatureDialog.tsx#SignatureDialog": 504,
       "src/tools/sign/components/fill/FieldSlot.tsx#FieldSlot": 207,
       "src/tools/sign/components/nodes/TextNode.tsx#TextNode": 356,
       "src/tools/sign/hooks/fill/useFillTap.ts#useFillTap": 240,
       "src/tools/sign/hooks/useWorkspaceGestures.ts#useWorkspaceGestures": 423,
       "src/tools/sign/hooks/useWorkspaceGestures.ts#useWorkspaceGestures.handlePageClick": 227,
       "src/tools/split/PdfSplitTool.tsx#PdfSplitTool": 243,
-      "src/tools/to-image/PdfToImageTool.tsx#PdfToImageTool": 229
+      "src/tools/to-image/PdfToImageTool.tsx#PdfToImageTool": 228
     },
     "threshold": 150
   },

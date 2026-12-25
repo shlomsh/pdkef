@@ -5,17 +5,17 @@ import { PngRedrawHasNoPixels } from './imageErrors.ts';
 // An <img> decodes what it has of a file cut short; createImageBitmap rejects the same file
 // (measured in Chromium, DEBT-75), so the image element is the decoder here.
 function decodeImage(bytes: Uint8Array | ArrayBuffer): Promise<{ image: HTMLImageElement; release: () => void }> {
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'image/png' }));
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart]));
   const release = () => URL.revokeObjectURL(url);
   const image = new Image();
   image.src = url;
   return image.decode().then(() => ({ image, release }), (err) => { release(); throw err; });
 }
 
-// A PNG redrawn through the browser's own decoder, as fresh PNG bytes. For a file pdf-lib's
+// A picture redrawn through the browser's own decoder, as fresh PNG bytes. For a file pdf-lib's
 // decoder cannot read (a truncated or oddly encoded one) that the browser still shows:
 // decode, draw on a canvas, encode again. Rejects when the browser cannot decode it either.
-export async function redrawPng(bytes: Uint8Array | ArrayBuffer): Promise<Uint8Array> {
+export async function redrawAsPng(bytes: Uint8Array | ArrayBuffer): Promise<Uint8Array> {
   const { image, release } = await decodeImage(bytes);
   try {
     const { naturalWidth: width, naturalHeight: height } = image;

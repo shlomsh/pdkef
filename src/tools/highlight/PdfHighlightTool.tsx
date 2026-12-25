@@ -3,7 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
 import SlowOpenCard from '#shell/SlowOpenCard.tsx';
-import { englishShellMessages } from '#shell/shellMessages.ts';
+import { editorLoadLines, englishShellMessages } from '#shell/shellMessages.ts';
 import NeedsUnlock, { type NeedsUnlockKind } from '#shell/NeedsUnlock.tsx';
 import { FileActions } from '#shell/ToolShell.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
@@ -60,7 +60,7 @@ export default withIslandBoundary(function PdfHighlightTool() {
     status,
     setLoadStatus: setStatus,
     setAnnouncement,
-    messages: { invalidPdf: t.invalidPdf, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted, load: { offlineNotReady: englishShellMessages.offlineNotReady, readerNotLoaded: englishShellMessages.readerNotLoaded, outOfMemory: englishShellMessages.outOfMemory } },
+    messages: { invalidPdf: t.invalidPdf, needsPassword: t.needsPassword, ownerRestricted: t.ownerRestricted, load: editorLoadLines(englishShellMessages) },
     onNeedsUnlock: setNeedsUnlock,
     prepareFile: readBackAnnotations,
     initialize: ({ file: selected, preset }) => {
@@ -120,7 +120,7 @@ export default withIslandBoundary(function PdfHighlightTool() {
 
       {!needsUnlock && status === 'editing' && pdfDocument && (
         <HighlightWorkspace
-          pdfDocument={pdfDocument} numPages={numPages} fileName={file ? parts.fileName : ''} zoom={zoom}
+          stillOpenLine={session.stillOpenLine} pdfDocument={pdfDocument} numPages={numPages} fileName={file ? parts.fileName : ''} zoom={zoom}
           marks={marks} undo={undo} redo={redo} comments={comments} dispatch={room.dispatch} setAnnouncement={setAnnouncement} onDownload={handleDownload} downloadFailed={downloadFailed} downloadFailure={downloadFailure} doneName={done.name} onCloseDone={done.close} drive={drive} shareProps={shareProps}
           workspaceRef={workspaceRef} columnRef={columnRef} fullscreen={fullscreen} pseudoFullscreen={pseudoFullscreen} fullscreenSeen={fullscreenSeen}
           onToggleFullscreen={toggleFullscreen}
@@ -133,12 +133,12 @@ export default withIslandBoundary(function PdfHighlightTool() {
       {status === 'error' && !needsUnlock && (
         session.loadFailureLine ? (
           <ErrorMessage title="" fullWidth>
-            {session.loadFailureLine}
+            {session.loadFailureLine} {session.keptLine}
             <FileActions />
           </ErrorMessage>
         ) : (
           <ErrorMessage title={t.didntOpen} fullWidth>
-            <LoadErrorBody />
+            <LoadErrorBody keptLine={session.keptLine} />
           </ErrorMessage>
         )
       )}
@@ -146,10 +146,10 @@ export default withIslandBoundary(function PdfHighlightTool() {
   );
 }, 'PdfHighlightTool');
 
-function LoadErrorBody() {
+function LoadErrorBody({ keptLine }: { keptLine: string | null }) {
   return (
     <>
-      {t.loadErrorLead} <a href="/unlock/">{t.loadErrorUnlock}</a> {t.loadErrorTail}
+      {t.loadErrorLead} <a href="/unlock/">{t.loadErrorUnlock}</a> {t.loadErrorTail} {keptLine}
       <FileActions />
     </>
   );

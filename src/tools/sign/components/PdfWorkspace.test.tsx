@@ -4,6 +4,7 @@ import { useReducer } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setScreen } from '../../../test/support/screen.ts';
+import type { OpeningLines } from './pdfWorkspaceProps.ts';
 import PdfWorkspace from './PdfWorkspace.tsx';
 import { ToolShellContext } from '#shell/ToolShell.tsx';
 import { rememberRecentWhiteoutColor } from '#editor/workspace/preferenceStore.ts';
@@ -113,7 +114,7 @@ type FlatProps = {
   handoffFailed?: boolean;
   onHandoff?: (tool: string) => void;
   errorDetail?: string | null;
-  loadFailureLine?: string | null;
+  opening?: OpeningLines;
   fieldNavigation?: ComponentProps<typeof PdfWorkspace>['fieldNavigation'];
   messages?: ComponentProps<typeof PdfWorkspace>['messages'];
 };
@@ -144,7 +145,7 @@ function defaultProps(overrides: Partial<FlatProps> = {}): Omit<ComponentProps<t
   return {
     status: f.status,
     errorDetail: f.errorDetail,
-    loadFailureLine: f.loadFailureLine,
+    opening: f.opening,
     fieldNavigation: f.fieldNavigation,
     messages: f.messages,
     document: { numPages: f.numPages, pageSizes: f.pageSizes, formRegions: f.formRegions, pdfDocument: f.pdfDocument },
@@ -249,25 +250,32 @@ describe('PdfWorkspace Component', () => {
 
   // MEM-44 offline, PDK-177 a reader that did not load: the file is fine, so the card is that one line.
   it('shows only the line for why the open failed, when there is one', () => {
-    host = mountWorkspace({ state: testState(), props: { status: 'error', loadFailureLine: 'The reader did not load.' } });
+    host = mountWorkspace({ state: testState(), props: { status: 'error', opening: { failureLine: 'The reader did not load.', keptLine: null, stillOpenLine: null } } });
     const card = host.querySelector('[role="alert"]')!;
     expect(card.textContent).toContain('The reader did not load.');
     expect(card.textContent).not.toContain(englishSignMessages.signingStoppedLabel);
-    expect(card.textContent).not.toContain(englishSignMessages.pdfMayBeProtectedOrEncrypted);
+    expect(card.textContent).not.toContain(englishSignMessages.pdfDidntOpenBody);
   });
 
-  it('keeps the generic error line for any other failed load', () => {
-    host = mountWorkspace({ state: testState(), props: { status: 'error', loadFailureLine: null } });
-    expect(host.querySelector('[role="alert"]')!.textContent).toContain(englishSignMessages.pdfMayBeProtectedOrEncrypted);
+  it('says a PDF that did not open may be damaged, and where the one it replaced is (PDK-253)', () => {
+    host = mountWorkspace({ state: testState(), props: { status: 'error', opening: { failureLine: null, keptLine: 'lease.pdf is in your recent files.', stillOpenLine: null } } });
+    const text = host.querySelector('[role="alert"]')!.textContent;
+    expect(text).toContain('This PDF didn’t open. The file may be damaged. Try a fresh copy of it. lease.pdf is in your recent files.');
+    expect(text).not.toContain(englishSignMessages.signingStoppedLabel);
+  });
+
+  it('says over the open document that its replacement did not open (PDK-253)', () => {
+    host = mountWorkspace({ state: testState(), props: { opening: { failureLine: null, keptLine: null, stillOpenLine: 'lease.pdf is still open.' } } });
+    expect(host.querySelector('[data-still-open]')!.textContent).toBe('lease.pdf is still open.');
   });
 
   // PDK-144: the toolbar, which holds Replace, never mounts after a failed open, and the saved file is reopened on
   // every visit, so without this a file that cannot open leaves no way to another one.
-  it.each(['Offline.', null] as const)('a failed open (%s) offers another file', (loadFailureLine) => {
+  it.each(['Offline.', null] as const)('a failed open (%s) offers another file', (failureLine) => {
     const requestReplace = vi.fn();
     host = mount(
       <ToolShellContext.Provider value={{ requestReplace, requestClear: vi.fn() }}>
-        {workspaceTree({ state: testState(), props: { status: 'error', loadFailureLine } })}
+        {workspaceTree({ state: testState(), props: { status: 'error', opening: { failureLine, keptLine: null, stillOpenLine: null } } })}
       </ToolShellContext.Provider>,
     );
     act(() => required(host!.querySelector<HTMLButtonElement>('[role="alert"] button'), 'the Replace button').click());

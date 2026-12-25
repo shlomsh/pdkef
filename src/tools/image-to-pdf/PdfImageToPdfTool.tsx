@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { defaultOutputName, moveEntry, orderKey, reorderEntries, sortEntries } from '#lib/pages/pageOrder.js';
-import { buildImagesPdf, imagesFacts, isBuildFailure, reportBuildError, skippedNames } from './lib/buildImagesPdf.ts';
+import LeftOutNotes from './components/LeftOutNotes.tsx';
+import { buildImagesPdf, imagesFacts, isBuildFailure, reportBuildError, stillListed } from './lib/buildImagesPdf.ts';
 import { usePreparedOutput } from '#lib/output/usePreparedOutput.ts';
 import { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
 import { downloadDetail } from '#shell/pageWorkspace/pageCounts.ts';
@@ -11,7 +12,6 @@ import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import ToolShell, { FileActions } from '#shell/ToolShell.tsx';
 import SortMenu from '#shell/SortMenu.tsx';
-import pdfToolStyles from '#shell/PdfTool.module.css';
 import styles from './PdfImageToPdfTool.module.css';
 import ImageToPdfVerb from './verb/ImageToPdfVerb.tsx';
 import { ImageToPdfFinish, ImageToPdfPhoneBar } from './components/ImageToPdfFinish.tsx';
@@ -72,8 +72,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
   const [sortMode, setSortMode] = useState('custom');
   const [customName, setCustomName] = useState<string | null>(null);
   const [rejectedFiles, setRejectedFiles] = useState<string[]>([]);
-  const [unreadableFiles, setUnreadableFiles] = useState<string[]>([]);
-  const skipped = skippedNames(rejectedFiles, unreadableFiles, entries);
+  const [unreadableFiles, setUnreadableFiles] = useState<File[]>([]);
   const [announcement, setAnnouncement] = useState('');
   // Repeats of the same sentence must still be announced: alternate a trailing no-break space.
   const announce = useCallback((text: string) => {
@@ -285,13 +284,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
       analytics={{ tool: 'image-to-pdf', status }}
       shellMessages={shellMessages}
     >
-      {skipped.length > 0 && (
-        <p class={pdfToolStyles['hint-message']} role="status">
-          {skipped.length === 1
-            ? formatMessage(t.skippedOne, { name: skipped[0] })
-            : formatMessage(t.skippedMany, { count: skipped.length })}
-        </p>
-      )}
+      <LeftOutNotes refused={rejectedFiles} unreadable={stillListed(unreadableFiles, entries)} t={t} />
 
       {hasFiles && (
         <div class={layoutStyles['finish-frame']}>

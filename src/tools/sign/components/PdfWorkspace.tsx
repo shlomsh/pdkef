@@ -3,6 +3,7 @@ import { PAGE_WIDTH_DEFAULT_PTS, PAGE_HEIGHT_DEFAULT_PTS, DEFAULT_COLOR_BLUE, DE
 import PdfPageCanvas from '#editor-ui/PdfPageCanvas.tsx';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import ErrorMessage from '#shell/ErrorMessage.tsx';
+import StillOpenNote from '#editor-ui/StillOpenNote.tsx';
 import EditorPageHeader from '#editor-ui/EditorPageHeader.tsx';
 import DraggableWrapper from './DraggableWrapper.tsx';
 import { createElementRenderers } from '#editor/registry/renderers.ts';
@@ -65,7 +66,7 @@ import { paintLayers } from '../lib/fill/paintLayers.ts';
 import { slotFramesShown } from '../lib/fill/fillWorkspace.ts';
 import { fillKeyOf, focusNextFillInput } from '../lib/fill/fillDom.ts';
 import fillStyles from './fill/fill.module.css';
-import type { PdfWorkspaceProps } from './pdfWorkspaceProps.ts';
+import type { OpeningLines, PdfWorkspaceProps } from './pdfWorkspaceProps.ts';
 import { FileActions } from '#shell/ToolShell.tsx';
 
 const DEFAULT_PAGE_GEOMETRY = createPageGeometry({
@@ -138,16 +139,18 @@ function formDetectionSummary(formRegions: NonNullable<PdfWorkspaceProps['docume
   };
 }
 
+const NO_OPENING_LINES: OpeningLines = { failureLine: null, keptLine: null, stillOpenLine: null };
+
 /**
  * MEM-44: when the engine could not load offline the card is that one line; otherwise the usual lead-in. A failed open
  * has no toolbar, so the card carries Replace itself (PDK-144).
  */
-function ErrorCard({ t, errorDetail, loadFailed, failureLine }: { t: SignMessages; errorDetail: string | null; loadFailed: boolean; failureLine: string | null }) {
-  const line = errorDetail ? null : failureLine;
+function ErrorCard({ t, errorDetail, opening }: { t: SignMessages; errorDetail: string | null; opening: OpeningLines | null }) {
+  if (errorDetail || !opening) return <ErrorMessage title={t.signingStoppedLabel} fullWidth>{errorDetail}{opening && <FileActions />}</ErrorMessage>;
   return (
-    <ErrorMessage title={line ? '' : t.signingStoppedLabel} fullWidth>
-      {line ?? (errorDetail || t.pdfMayBeProtectedOrEncrypted)}
-      {loadFailed && <FileActions />}
+    <ErrorMessage title={opening.failureLine ? '' : t.pdfDidntOpenTitle} fullWidth>
+      {opening.failureLine ?? t.pdfDidntOpenBody} {opening.keptLine}
+      <FileActions />
     </ErrorMessage>
   );
 }
@@ -155,7 +158,7 @@ function ErrorCard({ t, errorDetail, loadFailed, failureLine }: { t: SignMessage
 export default function PdfWorkspace({
   status,
   errorDetail = null,
-  loadFailureLine = null,
+  opening = NO_OPENING_LINES,
   fieldNavigation = NOOP_FIELD_NAVIGATION,
   messages,
   document: documentProps,
@@ -467,7 +470,6 @@ export default function PdfWorkspace({
     >
       {(status === 'editing' || status === 'signing') && (
         <>
-          {/* Floating Toolbar Component */}
           <SignToolbar
             setAnnouncement={setAnnouncement}
             setDialogOpen={setDialogOpen}
@@ -491,6 +493,7 @@ export default function PdfWorkspace({
             messages={messages}
           />
 
+          <StillOpenNote line={opening.stillOpenLine} />
           {fill.enabled && <FocusProxy />}
 
           {/* PDF Pages rendering container */}
@@ -638,7 +641,7 @@ export default function PdfWorkspace({
       )}
 
       {/* Error Message */}
-      {(status === 'error' || errorDetail) && <ErrorCard t={t} errorDetail={errorDetail} loadFailed={status === 'error'} failureLine={status === 'error' ? loadFailureLine : null} />}
+      {(status === 'error' || errorDetail) && <ErrorCard t={t} errorDetail={errorDetail} opening={status === 'error' ? opening : null} />}
     </div></CommentNumbersScope>
   );
 }

@@ -118,7 +118,7 @@ describe('useSavedFileCheck read errors', () => {
     expect(reportedNames()).toEqual(['RedactCheckReadCopyCodeBroke']);
     expect(state.status).toBe('failed');
     // A check that could not run never holds the download.
-    expect(state.verdict).toBe('unchecked');
+    expect(state.verdict).toEqual({ unchecked: 'failed' });
   });
 
   it('still reports an error from the check itself', async () => {
@@ -137,7 +137,7 @@ describe('useSavedFileCheck read errors', () => {
     const state = await run(saved);
     expect(reportedNames()).toEqual(['RedactCheckCodeNotLoaded']);
     expect(state.status).toBe('updated');
-    expect(state.verdict).toBe('unchecked');
+    expect(state.verdict).toEqual({ unchecked: 'updated' });
   });
 
   it('names a check that had nothing to read against, and not for a picture', async () => {

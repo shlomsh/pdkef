@@ -159,7 +159,7 @@ Open before the next wave:
 | `src/tools/edit-pages/PdfEditPagesTool.open.test.tsx:77` | unsure | Replace-file on a real detached grid in Chromium; share the PageGrid browser test (shellPageGrid 112) so Sortable.destroy runs for real. |
 | `src/tools/highlight/components/NoteWriter.test.tsx:37` | yes | Real Chromium dialog showModal/close for writing a note. One NoteWriter browser test (open, type, save, discard) covers both lines. |
 | `src/tools/highlight/components/NoteWriter.test.tsx:38` | yes | Real Chromium dialog showModal/close for writing a note. One NoteWriter browser test (open, type, save, discard) covers both lines. |
-| `src/tools/merge/lib/merge.test.js:471` | yes | Real redrawPng in Chromium; shares one image-redraw browser test file with imagePage and imagesToPdf sites (truncated PNG rescued). |
+| `src/tools/merge/lib/merge.test.js:471` | yes | Real redrawAsPng in Chromium; shares one image-redraw browser test file with imagePage and imagesToPdf sites (truncated PNG rescued). |
 | `src/tools/redact/PdfRedactTool.flows.browser.test.tsx:581` | yes | Playwright e2e of the real Redact to Unlock hand-off navigation; one test for all hand-off sites |
 | `src/tools/sign/lib/fontOfflinePacks.test.js:14` | yes | Real sw.js registered in Chromium, real message round trip; one test can serve all three sites (offline Sign fonts). |
 | `src/tools/sign/lib/fontOfflinePacks.test.js:17` | yes | Same real service worker test, controller property is real there. |
