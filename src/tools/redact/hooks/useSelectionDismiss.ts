@@ -18,15 +18,17 @@ export default function useSelectionDismiss({ activeStyle, activeBoxId, selected
   noteOpen: boolean;
   dispatch: (action: RedactAction) => void;
 }) {
+  // Read through a ref: an effect's listener is a moment behind the screen, so an Escape pressed just as
+  // a box's toolbar appeared was lost (PDK-199).
+  const canEscapeRef = useRef(false);
+  canEscapeRef.current = Boolean(activeStyle || activeBoxId || selectedBoxId || noteOpen);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (!activeStyle && !activeBoxId && !selectedBoxId && !noteOpen) return;
-      dispatch({ type: 'ESCAPED' });
+      if (e.key === 'Escape' && canEscapeRef.current) dispatch({ type: 'ESCAPED' });
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeStyle, activeBoxId, selectedBoxId, noteOpen]);
+  }, []);
 
   // With no tool armed, a tap on blank page area is the phone's way out of a
   // selection (the tool disarms after one placement, so this is the usual state

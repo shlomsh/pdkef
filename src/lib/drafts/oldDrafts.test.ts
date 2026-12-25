@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ensureMigrated } from './draftMigration.ts';
+import { clearOldDrafts } from './oldDrafts.ts';
 
-describe('ensureMigrated', () => {
+describe('clearOldDrafts', () => {
   it('resolves immediately when IndexedDB is unavailable', async () => {
     // Live control: Node really has no IndexedDB.
     expect(typeof indexedDB).toBe('undefined');
-    await expect(ensureMigrated()).resolves.toBeUndefined();
+    await expect(clearOldDrafts()).resolves.toBeUndefined();
   });
 });

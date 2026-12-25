@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDraftRecord, parseHandoff, parseLegacyRecord, parseStoredEntry } from './draftRecords.ts';
+import { parseDraftRecord, parseHandoff, parseStoredEntry } from './draftRecords.ts';
 
 const bytes = new ArrayBuffer(4);
 const work = (extra: Record<string, unknown> = {}) => ({ revision: 2, updatedAt: 5, writerId: 'w', ...extra });
@@ -11,7 +11,6 @@ const single = (over: Record<string, unknown> = {}) => ({
 describe.each([
   ['parseStoredEntry', parseStoredEntry],
   ['parseHandoff', parseHandoff],
-  ['parseLegacyRecord', parseLegacyRecord],
 ])('%s', (_name, parse) => {
   it('gives null for anything that is not an object', () => {
     for (const raw of [undefined, null, 'x', 3, true]) expect(parse(raw)).toBeNull();

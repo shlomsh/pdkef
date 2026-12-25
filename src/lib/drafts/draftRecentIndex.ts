@@ -114,10 +114,7 @@ export function removeRecentMeta(id: string) {
 /**
  * Upsert one entry's row in the recency index and cap it at MAX_RECENT_FILES,
  * ordered by `savedAt` alone - no ranking by whether an entry carries work
- * (see this file's header comment). The row is sorted in rather than
- * prepended: a save or open passes `Date.now()` and lands first anyway, but
- * a migrated legacy draft keeps its own, possibly days-old `savedAt`, and
- * must not push out something touched more recently. Returns the kept rows so
+ * (see this file's header comment). Returns the kept rows so
  * callers can prune IndexedDB records that fell out of them.
  */
 export function upsertIndexEntry({ id, tool, fileName, fileType, savedAt, preview, pageCount, fileCount, hasWork }: DraftEntry): DraftEntry[] {
@@ -158,8 +155,7 @@ export function updateIndexHasWork(id: string, hasWorkKeys: string[]) {
 }
 
 /** Delete IndexedDB entry records that fell out of the recency index -
- * pulled out so saveDraft,
- * cacheRecentFile and the legacy migration all bound binary storage to the
+ * pulled out so saveDraft and cacheRecentFile both bound binary storage to the
  * same six PDFs the index already promises. Runs in its own transaction
  * (this is a best-effort convenience cache, not the source of truth for
  * content, so it does not need to share a transaction with the write that

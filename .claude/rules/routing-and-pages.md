@@ -129,7 +129,8 @@ Middleware, which is unrelated to Astro's own (SSR-only, inactive here) middlewa
   `verify-seo.js` fails a missing, wrong or dead one. The home page also sends a `Link` header (`vercel.json`).
 - **Agent files say only what exists** (PDK-225): no A2A card, MCP server entry, API catalog or postal address, because
   PDkef has none, whatever a readiness scanner asks for. The two WebMCP tools (`src/site-lib/webMcp.ts`) register
-  on `document.modelContext` with literals at the call, since scanners read the bundle without running it.
+  on `document.modelContext` with literals at the call, since scanners read the bundle without running it. Their tool list is the
+  one file `/webmcp-tools.json`, never written into a page (`verify-seo.js` checks).
 - `middleware.ts` (project root, Edge runtime) decides with the unit-tested `acceptQuality()` and
   `negotiateRepresentation()` in `src/site-lib/acceptNegotiation.js` (RFC 9110 precedence: exact type >
   `type/*` > `*/*`; Markdown only on a *strict* preference, because curl's `*/*` once got Markdown).

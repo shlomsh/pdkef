@@ -311,7 +311,7 @@ regardless of which single tool a commit narrows to (DEBT-01).
 
 ## The project table vs. the histogram
 
-`scripts/nx-affected-histogram.mjs` classifies each of the last 200 commits on `HEAD`
+A one-off script (`nx-affected-histogram.mjs`, removed 2026-12-25 and kept in git history) classified each of the last 200 commits on `HEAD`
 (`1120dd1..6c87309`, re-run after the cross-tool move) with the real `affected-scope.mjs` logic - no pre-move regex table, unlike its
 `arch-20-prep` predecessor, which needed one because the folders did not exist yet on that branch:
 

@@ -25,8 +25,7 @@ const bytesOf = (value) => new TextEncoder().encode(value).buffer;
 // Writes directly against the same database/store/keyPath draftStore.js
 // itself opens, bypassing every one of its own writers. Used to seed shapes
 // draftStore's public API can no longer produce on its own: a raw corrupt
-// entry, or the pre-MEM-01 per-tool record shape a legacy browser profile
-// would still have lying around. Those three literals are deliberately not
+// entry, or a row from the layout before 2026-09-15. Those three literals are deliberately not
 // imported: draftStoreServiceWorkerSync.test.js already guards
 // DB_NAME/STORE_NAME/DB_VERSION against drifting out of sync with sw.js, and
 // this lane's brief holds them fixed, so re-typing them here carries no real
@@ -687,13 +686,9 @@ describe('saveDraft / loadDraft / deleteDraft / cacheRecentFile (IndexedDB, fake
   });
 });
 
-// Exercises migrateLegacyDraft (the pre-MEM-01 per-tool record, keyed
-// literally by tool name, folding into the new recents entry). Each test
-// resets the module so ensureMigrated's one-time memoisation - deliberate in
-// production, so a legacy record can never race a later write - does not
-// carry a "already migrated" result over from a previous test's completely
-// different IndexedDB/localStorage state.
-describe('legacy per-tool draft migration', () => {
+// Before 2026-09-15 a tool kept its one file under its own name. The module is
+// reset so the once-per-load clearing runs again for this test's own database.
+describe('rows left by the layout before 2026-09-15', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
@@ -701,122 +696,26 @@ describe('legacy per-tool draft migration', () => {
     vi.resetModules();
   });
 
-  async function freshStore() {
-    return import('./draftStore.ts');
-  }
-
-  it('folds a legacy single-file (Sign) draft into a fresh entry, sets the pointer, and clears the legacy keys', async () => {
-    const fileBytes = bytesOf('%PDF-1.4 legacy sign');
-    const sourceId = await sourceIdForBytes(fileBytes);
-    localStorage.setItem('pdf-toolkit:workspace:has-draft:sign', '1');
-    localStorage.setItem('pdf-toolkit:workspace:draft-meta:sign', JSON.stringify({ fileName: 'contract.pdf', savedAt: Date.now() }));
-    await putRawRecord({
-      tool: 'sign', fileName: 'contract.pdf', fileType: 'application/pdf', fileBytes, sourceId,
-      elements: [{ id: 'sig-1' }], extra: {}, schemaVersion: 2, savedAt: Date.now(), revision: 3, updatedAt: Date.now(), writerId: 'legacy-tab',
-    });
-
-    const store = await freshStore();
-    const record = await store.loadDraft('sign');
-
-    expect(record.elements).toEqual([{ id: 'sig-1' }]);
-    expect(record.revision).toBe(3);
-    expect(record.sourceId).toBe(sourceId);
-    expect(store.readCurrentEntryId('sign')).toBe(sourceId);
-    expect(await getRawRecord('sign')).toBeUndefined();
-    expect(localStorage.getItem('pdf-toolkit:workspace:has-draft:sign')).toBeNull();
-    expect(localStorage.getItem('pdf-toolkit:workspace:draft-meta:sign')).toBeNull();
-  });
-
-  it('folds a legacy draft into an entry that already exists for the same content, alongside the other tool\'s work', async () => {
-    // Simulates a browser that had already saved a redact entry under the
-    // new schema in one session (no legacy record around yet, so migration
-    // found nothing to do), while a legacy sign draft for the *same* content
-    // was still sitting untouched from before the MEM-01 upgrade - the two
-    // only ever meet on a later session's migration pass, which is what the
-    // second freshStore() below stands in for.
-    const fileBytes = bytesOf('%PDF-1.4 shared with redact');
-    const firstSession = await freshStore();
-    await firstSession.saveDraft('redact', { fileName: 'form.pdf', fileType: 'application/pdf', fileBytes, elements: [{ id: 'box-1' }] });
-    const sourceId = await sourceIdForBytes(fileBytes);
-
-    await putRawRecord({
-      tool: 'sign', fileName: 'form.pdf', fileType: 'application/pdf', fileBytes, sourceId,
-      elements: [{ id: 'sig-1' }], extra: {}, schemaVersion: 2, savedAt: Date.now(), revision: 1, updatedAt: Date.now(), writerId: 'legacy-tab',
-    });
-
-    vi.resetModules();
-    const secondSession = await freshStore();
-    const signRecord = await secondSession.loadDraft('sign');
-    const redactRecord = await secondSession.loadDraft('redact');
-    expect(signRecord.elements).toEqual([{ id: 'sig-1' }]);
-    expect(redactRecord.elements).toEqual([{ id: 'box-1' }]);
-    expect(signRecord.sourceId).toBe(redactRecord.sourceId);
-    expect(secondSession.readRecentFiles()).toHaveLength(1);
-  });
-
-  it('folds a legacy multi-file (Merge) draft into a fresh entry, preserving its plan and options', async () => {
-    const files = [{ fileName: 'a.pdf', fileType: 'application/pdf', fileBytes: bytesOf('A') }];
-    const sourceId = await sourceIdForFiles(files);
-    await putRawRecord({
-      tool: 'merge', fileName: 'a.pdf', files, plan: [{ key: '0:0', fileId: 0, pageIndex: 0, rotation: 0, skipped: false }],
-      options: { addPageNumbers: true }, outputName: null, pageCount: 1, fileCount: 1, sourceId, schemaVersion: 1,
-      savedAt: Date.now(), revision: 2, updatedAt: Date.now(), writerId: 'legacy-tab',
-    });
-
-    const store = await freshStore();
-    const record = await store.loadDraft('merge');
-
-    expect(record.files.map((file) => text(file.fileBytes))).toEqual(['A']);
-    expect(record.plan).toEqual([{ key: '0:0', fileId: 0, pageIndex: 0, rotation: 0, skipped: false }]);
-    expect(record.options).toEqual({ addPageNumbers: true });
-    expect(store.readDraftMeta('merge')).toMatchObject({ fileName: 'a.pdf', pageCount: 1, fileCount: 1 });
-  });
-
-  it('keeps a migrated legacy draft at its own age in the index, so it cannot evict a file touched more recently', async () => {
-    // Six entries saved under the new schema, then a legacy sign draft from
-    // ten days ago turns up on the next session. Recency is by savedAt alone:
-    // the old draft is the least recently touched, so it is the one that does
-    // not fit, not the newest of the six.
-    const firstSession = await freshStore();
-    const start = Date.now();
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(start);
-    try {
-      for (let i = 0; i < 6; i += 1) {
-        vi.setSystemTime(start + i * 1000);
-        await firstSession.cacheRecentFile('sign', { fileName: `fresh-${i}.pdf`, fileType: 'application/pdf', fileBytes: bytesOf(`%PDF fresh ${i}`) });
-      }
-      const legacyBytes = bytesOf('%PDF-1.4 ten days old');
-      const legacyId = await sourceIdForBytes(legacyBytes);
-      await putRawRecord({
-        tool: 'sign', fileName: 'old.pdf', fileType: 'application/pdf', fileBytes: legacyBytes, sourceId: legacyId,
-        elements: [{ id: 'sig-1' }], extra: {}, schemaVersion: 2, savedAt: start - 10 * 24 * 60 * 60 * 1000,
-        revision: 1, updatedAt: start, writerId: 'legacy-tab',
-      });
-
-      vi.resetModules();
-      const secondSession = await freshStore();
-      await secondSession.loadDraft('sign');
-      const names = secondSession.readRecentFiles().map((entry) => entry.fileName);
-      expect(names).toHaveLength(6);
-      expect(names).not.toContain('old.pdf');
-      expect(names[0]).toBe('fresh-5.pdf');
-    } finally {
-      vi.useRealTimers();
+  it('are deleted with the file they hold and their hints, and never offered back', async () => {
+    for (const tool of ['sign', 'redact', 'merge']) {
+      await putRawRecord({ tool, fileName: 'old.pdf', fileType: 'application/pdf', fileBytes: bytesOf('%PDF-1.4 old'), elements: [{ id: 'sig-1' }], savedAt: Date.now() });
+      localStorage.setItem(`pdf-toolkit:workspace:has-draft:${tool}`, '1');
+      localStorage.setItem(`pdf-toolkit:workspace:draft-meta:${tool}`, '{}');
     }
+    const store = await import('./draftStore.ts');
+    expect(await store.loadDraft('sign')).toBeNull();
+    expect(store.readRecentFiles()).toEqual([]);
+    for (const tool of ['sign', 'redact', 'merge']) expect(await getRawRecord(tool)).toBeUndefined();
+    expect(Object.keys(localStorage).filter((key) => /has-draft|draft-meta/.test(key))).toEqual([]);
   });
 
-  it('deletes an expired legacy draft outright instead of migrating it', async () => {
-    const fileBytes = bytesOf('%PDF-1.4 old legacy sign');
-    await putRawRecord({
-      tool: 'sign', fileName: 'stale.pdf', fileType: 'application/pdf', fileBytes,
-      elements: [], extra: {}, schemaVersion: 2, savedAt: Date.now() - MAX_AGE_MS - 1000,
-      revision: 1, updatedAt: Date.now(), writerId: 'legacy-tab',
-    });
-
-    const store = await freshStore();
-    expect(await store.loadDraft('sign')).toBeNull();
-    expect(store.readRecentFiles()).toHaveLength(0);
+  it('go without touching work saved under the current layout', async () => {
+    const first = await import('./draftStore.ts');
+    await first.saveDraft('sign', { fileName: 'now.pdf', fileType: 'application/pdf', fileBytes: bytesOf('%PDF-1.4 now'), elements: [{ id: 'sig-2' }] });
+    await putRawRecord({ tool: 'sign', fileName: 'old.pdf', fileBytes: bytesOf('%PDF-1.4 old'), savedAt: Date.now() });
+    vi.resetModules();
+    const next = await import('./draftStore.ts');
+    expect((await next.loadDraft('sign')).elements).toEqual([{ id: 'sig-2' }]);
     expect(await getRawRecord('sign')).toBeUndefined();
   });
 });
@@ -1177,15 +1076,6 @@ describe('a stored value that is not an object is cleaned up, not left behind', 
     expect(await getRawRecord(`recent:${id}`)).toBeUndefined();
     expect(readRecentFiles()).toEqual([]);
   });
-
-  it('the legacy migration deletes the record and clears its localStorage hint', async () => {
-    localStorage.setItem('pdf-toolkit:workspace:has-draft:sign', '1');
-    await plantNonObject('sign');
-    const store = await import('./draftStore.ts');
-    await store.loadDraft('sign');
-    expect(await getRawRecord('sign')).toBeUndefined();
-    expect(localStorage.getItem('pdf-toolkit:workspace:has-draft:sign')).toBeNull();
-  });
 });
 
 // PDK-161: a put() the browser refuses inside a read's success callback (in production, "out of memory") has to
@@ -1252,16 +1142,16 @@ describe('a write refused inside a read callback (PDK-161)', () => {
     expect(report.mock.calls).toEqual([['drafts', refused, 'delete_draft']]);
   });
 
-  it('a legacy record that cannot be rewritten is kept, and reported once', async () => {
-    await putRawRecord({ tool: 'sign', fileBytes: bytesOf('%PDF-1.4 legacy'), fileName: 'old.pdf', savedAt: Date.now() });
-    refuseEveryPut();
+  it('an old row that cannot be deleted does not stop a save', async () => {
+    await putRawRecord({ tool: 'sign', fileBytes: bytesOf('%PDF-1.4 old'), savedAt: 1 });
     vi.resetModules();
     const fresh = await import('./draftStore.ts');
-    const freshReport = vi.spyOn(await import('../telemetry/errorReport.ts'), 'reportError');
+    // oxlint-disable-next-line landmines/no-test-doubles -- Forced: no stored value can make a delete throw.
+    const remove = vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(() => { throw new Error('refused'); });
     await fresh.loadDraft('sign');
-    expect(freshReport.mock.calls).toEqual([['drafts', refused, 'write_legacy_draft']]);
-    vi.restoreAllMocks();
+    remove.mockRestore();
     expect(await getRawRecord('sign')).toBeDefined();
+    expect(await fresh.saveDraft('sign', { fileBytes: bytesOf('%PDF-1.4 new') })).toBe(true);
   });
 });
 

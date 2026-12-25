@@ -159,7 +159,7 @@ describe('fileCannotReachDist / reachesDist', () => {
   });
 
   it('a script no build step and no dist guard runs still cannot reach dist', () => {
-    expect(reachesDist(['scripts/nx-affected-histogram.mjs'])).toBe(false);
+    expect(reachesDist(['scripts/flake-report.mjs'])).toBe(false);
   });
 
   it.each(['vercel.json', 'package.json', 'astro.config.mjs', 'middleware.ts', 'src/lib/text/format.js', 'public/fonts/Kalam-Regular.ttf'])(

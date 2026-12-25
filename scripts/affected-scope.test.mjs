@@ -110,7 +110,7 @@ describe('ownerOf', () => {
     ['e2e/csp-smoke.spec.js', 'site-e2e'],
     // ARCH-22: a flat scripts/ file is owned by `tooling`; the three
     // pre-existing subfolders still win by longest-prefix match.
-    ['scripts/nx-affected-histogram.mjs', 'tooling'],
+    ['scripts/flake-report.mjs', 'tooling'],
     ['scripts/affected-scope.mjs', 'tooling'],
     ['scripts/spike/mobi-10/cells.mjs', 'sign-spike-mobi10'],
     ['scripts/fixtures/editor-dependency-directions/valid/a.ts', 'editor-dependency-directions-fixtures'],
