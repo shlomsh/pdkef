@@ -30,11 +30,12 @@ describe('exportTrace', () => {
     t = 200; trace.pages(4, 2); trace.phase('pages');
     trace.drawing({ canvas_w: 5000, canvas_h: 3000 }); trace.drawing({ canvas_w: 1000, canvas_h: 1000 });
     trace.encoded(30); trace.encoded(20); trace.blurred(40); trace.blurred(25);
+    trace.rendered(200); trace.rendered(50); trace.pixelsRead(70); trace.pixelsRead(20);
     t = 700; trace.phase('assemble');
     t = 750; trace.phase('save');
     t = 900; trace.built();
     t = 5000; trace.built();
-    expect(trace.timings()).toEqual({ ms: { load: 100, open: 70, draw: 500, encode: 50, blur: 65, finish: 230 }, bytes: 5000, pages: 4, covered: 2, canvasMp: 15, boxes: 3, blur: true, deleted: false, pictures: false, hidden: false });
+    expect(trace.timings()).toEqual({ ms: { load: 100, open: 70, draw: 500, render: 250, pixels: 90, encode: 50, blur: 65, finish: 230 }, bytes: 5000, pages: 4, covered: 2, canvasMp: 15, boxes: 3, blur: true, deleted: false, pictures: false, hidden: false });
   });
 
   it('leaves out a step that did not happen', () => {

@@ -3,8 +3,8 @@ import { known } from '#lib/telemetry/failed.ts';
 
 type ExportPhase = 'import' | 'parse' | 'delete' | 'pdfjs_open' | 'pages' | 'assemble' | 'save';
 
-/** A step of the build that is timed; `encode` and `blur` are part of `draw`. */
-export type SaveStage = 'load' | 'open' | 'draw' | 'encode' | 'blur' | 'finish';
+/** A step of the build that is timed; `render`, `pixels`, `encode` and `blur` are part of `draw`. */
+export type SaveStage = 'load' | 'open' | 'draw' | 'render' | 'pixels' | 'encode' | 'blur' | 'finish';
 
 /** What one save measured about itself, in raw figures. */
 export type SaveTimings = {
@@ -35,9 +35,13 @@ export type ExportTrace = {
   /** What is being drawn right now: the page, its size, the canvas. Forgotten once it is done. */
   drawing(facts: Facts): void;
   facts(): Facts & { bytes: number; pages: number | 'unknown' };
+  /** pdf.js drew one page, in this many milliseconds (part of the drawing). */
+  rendered(ms: number): void;
+  /** The browser handed over one blurred box's pixels, in this many milliseconds (part of the drawing). */
+  pixelsRead(ms: number): void;
   /** One page's picture was encoded, in this many milliseconds (part of the drawing). */
   encoded(ms: number): void;
-  /** One box's pixels were blurred, in this many milliseconds (part of the drawing; the browser handing them over is not in it). */
+  /** One box's pixels were blurred, in this many milliseconds (part of the drawing). */
   blurred(ms: number): void;
   /** The build returned: the last step ends here. */
   built(): void;
@@ -77,6 +81,8 @@ export function exportTrace(start: { bytes: number; pages: number; elements: num
       Object.assign(current_drawing, facts);
       canvasMp = Math.max(canvasMp, Math.round((Number(facts.canvas_w ?? 0) * Number(facts.canvas_h ?? 0)) / 1e5) / 10);
     },
+    rendered(ms) { add('render', ms); },
+    pixelsRead(ms) { add('pixels', ms); },
     encoded(ms) { add('encode', ms); },
     blurred(ms) { add('blur', ms); },
     built() { endStep(); building = false; },
