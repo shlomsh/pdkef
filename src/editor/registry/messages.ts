@@ -104,6 +104,9 @@ export interface SignMessages {
   tipIdle: string;
   /** No leading space - EditorToolStatus's idle tip composes `${tipIdle} ${tipEditText}` itself. */
   tipEditText: string;
+  /** The keyboard hint (PDK-122), added to the idle tip and Text's own sentence when a form's fields were found and there is a mouse. */
+  tipNextField: string;
+  tipTickBox: string;
   keepOn: string;
   keepOnShort: string;
   keepOnTitleOn: string;
