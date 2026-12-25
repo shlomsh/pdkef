@@ -1,5 +1,5 @@
 /* The file list of Merge's rail: a glance-at column of the input files, never
-   the thing you scroll through. The rail itself (its tint, sticky sheet and
+   the thing you scroll through. The rail itself (its sticky sheet and
    scrolling and pinned regions) and the controls a one-file tool shows too
    (quiet buttons, page numbers, hand-off row) are
    src/shell/pageWorkspace/PageWorkspace.module.css. */
@@ -26,6 +26,7 @@
   margin: 0;
   padding: 0;
   background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   overflow: hidden;
 }
@@ -42,7 +43,7 @@
   border-top: 0;
   width: 100%;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-text);
   text-align: start;
   cursor: pointer;
@@ -152,7 +153,7 @@
   gap: 3px;
   flex-shrink: 0;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--type-ui-small);
 }
 
 .file-pages svg {
@@ -194,7 +195,7 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: nowrap;
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
 }
 
@@ -242,7 +243,7 @@
    it for free. */
 .draft-status-row {
   /* 13px, not a rem: the card scales its root a little and 0.8125rem measured 12.48px. */
-  font-size: 13px;
+  font-size: var(--type-ui-small);
   color: var(--color-muted);
   /* QUAL-10: the row is as tall with plain text as with the Start fresh
      button (36px), so the sentence timing out and "Draft saved" taking its
@@ -262,7 +263,7 @@
 .start-again {
   align-self: center;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
   background: none;
   border: 0;
@@ -274,7 +275,7 @@
 
 .install-line {
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--type-ui);
   line-height: 1.5;
   color: var(--color-muted);
 }

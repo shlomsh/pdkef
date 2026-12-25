@@ -32,7 +32,7 @@ import type { DocumentStyle } from '#editor/model/documentStyle.ts';
 import type { RedactToolType } from '#editor/model/editorModel.ts';
 import type { BrushSettings } from '../components/BrushControls.tsx';
 import type { FinishPhase } from '../lib/finishState.ts';
-import type { RedactElement } from '../lib/redactElements.ts';
+import { isCover, type RedactElement } from '../lib/redactElements.ts';
 import { hasUnreadColour } from '../lib/unreadColour.ts';
 import type { DetailEdit, DetailEdits } from '../lib/documentTraces.js';
 import { placesAfter, quietAfter, type PlacesWalk, type PlacesWalkAction } from '../lib/placesWalk.ts';
@@ -102,6 +102,8 @@ export interface RedactState {
     activeBoxId: string | null;
     /** The sticky, click-set selection (its colour-picker toolbar). */
     selectedBoxId: string | null;
+    /** Selected by being drawn, not picked: the toolbar's Delete is then still the tool, not this box's bin (PDK-188). */
+    byDrawing?: boolean;
   };
   /** PDK-227: the note about the same words elsewhere, under the box just drawn; null when there is none. */
   places: PlacesWalk | null;
@@ -414,7 +416,8 @@ function withColours(state: RedactState, colours: ReadonlyMap<string, string>): 
 function toolReducer(state: RedactState, action: Extract<RedactAction, { type: 'TOOL_ARMED' | 'TOOL_DISARMED' | 'PLACEMENT_COMMITTED' | 'COLOR_CHOSEN' | 'BLUR_STRENGTH_CHOSEN' | 'BRUSH_CHOSEN' | 'EYEDROPPER_TOGGLED' | 'EYEDROPPER_STOPPED' | 'DRAW_STARTED' | 'DRAW_ENDED' }>): RedactState {
   switch (action.type) {
     case 'TOOL_ARMED':
-      return withTool(state, { activeStyle: action.tool, toolLocked: action.locked });
+      // A selected box's handles and controls would take the press that starts the next one (PDK-188).
+      return selectionCleared(withTool(state, { activeStyle: action.tool, toolLocked: action.locked }));
     case 'TOOL_DISARMED':
       return disarmed(state);
     case 'PLACEMENT_COMMITTED':
@@ -459,16 +462,20 @@ function selectionReducer(state: RedactState, action: Extract<RedactAction, { ty
     case 'BOX_UNHOVERED':
       return state.selection.activeBoxId === action.id ? { ...state, selection: { ...state.selection, activeBoxId: null } } : state;
     case 'BOX_SELECTED':
-      if (state.selection.activeBoxId === action.id && state.selection.selectedBoxId === action.id) return state;
+      if (state.selection.activeBoxId === action.id && state.selection.selectedBoxId === action.id && !state.selection.byDrawing) return state;
       return { ...state, selection: { activeBoxId: action.id, selectedBoxId: action.id } };
     // Moving on to the next place lets go of the box at this one, and so does the question before a save.
     case 'SELECTION_CLEARED': case 'SAVE_ASKED':
       return selectionCleared(state);
     case 'PLACE_REACHED':
       return selectionCleared(action.skipped === undefined ? state : withSkipped(state, [action.skipped]));
-    // The note is about what was just drawn or deleted, so a box selected before that is let go.
-    case 'PLACES_OFFERED':
-      return state.selection.selectedBoxId === action.markId ? state : selectionCleared(state);
+    // The note is about what was just drawn or deleted, so a box selected before that is let go. A box drawn with a tool that
+    // is off again is selected, ready to adjust (PDK-188). With a tool still on, its handles would take the next box's press.
+    case 'PLACES_OFFERED': {
+      const mark = state.edits.elements.find(({ id }) => id === action.markId);
+      if (state.tool.activeStyle !== null || !mark || !isCover(mark)) return selectionCleared(state);
+      return { ...state, selection: { activeBoxId: mark.id, selectedBoxId: mark.id, byDrawing: true } };
+    }
     case 'PLACES_RESUMED': case 'PLACES_SETTLED': case 'PLACES_CLOSED': case 'SAVE_ASK_CLOSED':
       return state;
     case 'PLACES_LET_GO':
@@ -628,8 +635,8 @@ function reduceAction(state: RedactState, action: RedactAction): RedactState {
     case 'SAVE_ASKED': case 'SAVE_ASK_CLOSED': case 'PLACES_LET_GO':
       return selectionReducer(state, action);
 
-    case 'EXPORT_STARTED': case 'EXPORT_MADE': case 'EXPORT_HELD': case 'EXPORT_HOLD_RELEASED': case 'EXPORT_DELIVERED': case 'EXPORT_FAILED':
-    case 'EXPORT_ERROR_CLEARED': case 'EXPORT_OUTDATED': case 'EXPORT_PICTURES_OFFERED': case 'EXPORT_PICTURES_DECLINED':
+    case 'EXPORT_STARTED': case 'EXPORT_MADE': case 'EXPORT_HELD': case 'EXPORT_HOLD_RELEASED': case 'EXPORT_DELIVERED': case 'EXPORT_DECLINED': case 'EXPORT_FAILED':
+    case 'HANDOFF_WAITS': case 'EXPORT_ERROR_CLEARED': case 'EXPORT_OUTDATED': case 'EXPORT_PICTURES_OFFERED': case 'EXPORT_PICTURES_DECLINED':
       return saveReducer(state, action);
     case 'HANDOFF_STARTED': case 'HANDOFF_FAILED': {
       const handoffFailed = action.type === 'HANDOFF_FAILED';

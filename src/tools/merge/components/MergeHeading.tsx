@@ -70,7 +70,7 @@ export function MergeHeaderStatus({
     <>
       {phoneDownload}
       {/* Below 1024px, Undo and Redo are icons in the tool row under the chips. */}
-      <div class={docStyles['header-history']}>
+      <div class={workspaceStyles['header-history']}>
         <HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} labels={t} />
       </div>
       {/* The phone's restore sentence is MergeChipBar's (2026-12-17): the

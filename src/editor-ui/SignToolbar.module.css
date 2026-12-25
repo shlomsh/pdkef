@@ -67,12 +67,12 @@
 
 .dropdown { position: relative; display: flex; }
 .toolbar .dropdown > .button { width: 100%; flex: 1 1 auto; }
-.button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--btn-min-size, 2.75rem); padding: var(--btn-padding); font: inherit; font-size: .88rem; font-weight: 600; white-space: nowrap; overflow: hidden; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer; text-decoration: none; box-shadow: var(--shadow-xs); transition: background-color .15s var(--ease-out), border-color .15s var(--ease-out), color .15s var(--ease-out), transform .1s var(--ease-spring); }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: var(--btn-min-size, 2.75rem); padding: var(--btn-padding); font: inherit; font-size: var(--type-ui); font-weight: 600; white-space: nowrap; overflow: hidden; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); cursor: pointer; text-decoration: none; box-shadow: var(--shadow-xs); transition: background-color .15s var(--ease-out), border-color .15s var(--ease-out), color .15s var(--ease-out), transform .1s var(--ease-spring); }
 .button svg { flex-shrink: 0; }
 /* PDK-186: a count pill hanging over Download's top corner. Out of flow, so the button keeps its
    size; `has-badge` makes the button its containing block and stops clipping it. */
 .has-badge { position: relative; overflow: visible; }
-.badge { position: absolute; z-index: 1; inset-block-start: -.7rem; inset-inline-end: -.5rem; padding: 0 .35rem; font-size: .68rem; font-weight: 700; line-height: 1.1rem; white-space: nowrap; color: var(--color-surface); background: var(--color-primary); border-radius: var(--radius-pill); box-shadow: 0 0 0 2px var(--color-surface); pointer-events: none; }
+.badge { position: absolute; z-index: 1; inset-block-start: -.7rem; inset-inline-end: -.5rem; padding: 0 .35rem; font-size: var(--type-ui-small); font-weight: 700; line-height: 1.1rem; white-space: nowrap; color: var(--color-surface); background: var(--color-primary); border-radius: var(--radius-pill); box-shadow: 0 0 0 2px var(--color-surface); pointer-events: none; }
 /* QUAL-13: --color-surface-sunken (mint) became the app's page ground in the
    Mint and paper retheme, so a hover using it now reads stronger than the
    surface the button sits on. --color-primary-soft is the theme's own tinted-
@@ -131,7 +131,7 @@
    it stays visible where the label is hidden (the 1299px block, Redact and
    Highlight; Sign's finish block below sets its own). */
 .chevron { flex-shrink: 0; margin-inline-start: -2px; }
-.help { margin: 0; color: var(--color-muted); font-size: .83rem; display: flex; align-items: center; }
+.help { margin: 0; color: var(--color-muted); font-size: var(--type-ui); display: flex; align-items: center; }
 /* The idle tip and every tool's armed row (icon+sentence+pill+hint) are all
    rendered at once here, stacked in one grid cell like `.status-hint` below -
    only one is `.help-shown`, the rest are `.help-spare` (visibility, so each
@@ -187,7 +187,7 @@
      line for the longest sentences.
    - The info glyph goes: 14px plus a gap that the sentence needs more. */
 @media (max-width: 559px) {
-  .help { font-size: .78rem; }
+  .help { font-size: var(--type-ui); }
   .help-idle { display: none; }
   /* A count goes the same way the idle tip does, and for the same reason:
      this cell is the filename's, and the file's own name is worth more than
@@ -234,7 +234,7 @@
    of text, which is the case WCAG 2.5.5 excepts, and the identity row it rides
    in is sticky - every pixel of it comes straight off the visible document on a
    phone. It still clears WCAG 2.2 AA's 24px minimum with room to spare. */
-.status-action { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; padding: .2rem .6rem .2rem .45rem; font: inherit; font-size: .78rem; font-weight: 600; white-space: nowrap; color: var(--color-primary-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-pill); cursor: pointer; transition: background-color .15s var(--ease-out), border-color .15s var(--ease-out); }
+.status-action { display: inline-flex; align-items: center; gap: .4rem; min-height: 2rem; padding: .2rem .6rem .2rem .45rem; font: inherit; font-size: var(--type-ui); font-weight: 600; white-space: nowrap; color: var(--color-primary-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-pill); cursor: pointer; transition: background-color .15s var(--ease-out), border-color .15s var(--ease-out); }
 .status-action:hover { background: var(--color-primary-soft); border-color: var(--color-primary); }
 .status-action:focus-visible { outline: none; box-shadow: var(--shadow-focus); }
 /* The knob is the whole state display, which is why the pill only tints when on
@@ -254,7 +254,7 @@
    rather than on width - a tablet with a mouse should get it and a large phone
    should not. display:none also keeps it out of the accessibility tree, so it
    is not read out to someone who cannot act on it. */
-.status-hint { display: none; font-size: .75rem; color: var(--color-muted); }
+.status-hint { display: none; font-size: var(--type-ui-small); color: var(--color-muted); }
 /* A grid rather than a line of text, so both hints share one cell and the slot
    is always as wide as the longer of them - see the note in EditorToolStatus.jsx
    for why a slot that resized on toggle moved the switch itself. `visibility`,
@@ -353,7 +353,7 @@
    of them with ragged edges on both sides once either wrapped. The logical
    keyword rather than the physical one so a right-to-left UI reads correctly
    without a second rule. */
-.hint { max-width: 220px; padding: .5rem .7rem; background: var(--color-text); color: var(--color-surface); font-size: .74rem; font-weight: 400; line-height: 1.4; text-align: start; border-radius: var(--radius-sm); box-shadow: var(--shadow-pop); pointer-events: none; }
+.hint { max-width: 320px; padding: .5rem .7rem; background: var(--color-text); color: var(--color-surface); font-size: var(--type-ui); font-weight: 400; line-height: 1.4; text-align: start; border-radius: var(--radius-sm); box-shadow: var(--shadow-pop); pointer-events: none; }
 /* The button's name, on its own line above the action: the one thing an icon-only button cannot show itself. */
 .hint-title { display: block; font-weight: 600; margin-bottom: .15rem; }
 /* Below 920px every control is the same icon-only square, so they all carry identical content and
@@ -771,7 +771,7 @@
    its words rather than overflowing. More's chevron leaves the flow and
    sits in the corner, so it does not stack as a third line under the word. */
 @media (max-width: 480px) {
-  .toolbar .button { position: relative; flex-direction: column; gap: 2px; line-height: 1.1; padding-inline: 0.125rem; font-size: min(0.66rem, calc(((100cqi - (var(--controls-per-row, 6) - 1) * var(--toolbar-gap)) / var(--controls-per-row, 6) - 8px) / 5.2)); }
+  .toolbar .button { position: relative; flex-direction: column; gap: 2px; line-height: 1.1; padding-inline: 0.125rem; font-size: min(var(--type-ui-small), calc(((100cqi - (var(--controls-per-row, 6) - 1) * var(--toolbar-gap)) / var(--controls-per-row, 6) - 8px) / 5.2)); }
   .toolbar .label, .toolbar .button[data-icon-only] .label { position: static; width: auto; height: auto; margin: 0; padding: 0; overflow: visible; clip: auto; white-space: normal; text-align: center; border-width: 0; }
   .toolbar .chevron { position: absolute; inset-block-start: 3px; inset-inline-end: 3px; margin: 0; }
 }
@@ -823,7 +823,7 @@
   .toolbar[data-finish="strip"] { --toolbar-gap: 2px; }
   /* Natural widths: the free room is the flexible space before Full screen. */
   .toolbar[data-finish="strip"] > * { flex: 0 0 auto; }
-  .toolbar[data-finish="strip"] .button { gap: 7px; min-height: 44px; height: 44px; padding: 0 10px; font-size: 14px; overflow: visible; }
+  .toolbar[data-finish="strip"] .button { gap: 7px; min-height: 44px; height: 44px; padding: 0 10px; font-size: var(--type-ui); overflow: visible; }
   .toolbar[data-finish="strip"] .button[data-icon-only] { width: 40px; padding: 0; }
   /* Full screen, Replace and Share sit a step smaller, as in the design. */
   .toolbar[data-finish="strip"] > :has(+ [data-replace]), .toolbar[data-finish="strip"] > [data-replace], .toolbar[data-finish="strip"] > .share { min-height: 40px; height: 40px; padding: 0 10px; }
@@ -882,7 +882,7 @@
 @media (min-width: 920px) {
   .toolbar[data-finish="strip"][data-labels="stack"] .button:not([data-icon-only]) .label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
   @container toolbar (width < 1160px) {
-    .toolbar[data-finish="strip"][data-labels="stack"] .button { flex-direction: column; gap: 3px; min-height: 54px; height: 54px; padding: 0 6px; font-size: 12px; line-height: 1.1; }
+    .toolbar[data-finish="strip"][data-labels="stack"] .button { flex-direction: column; gap: 3px; min-height: 54px; height: 54px; padding: 0 6px; font-size: var(--type-ui-small); line-height: 1.1; }
     .toolbar[data-finish="strip"][data-labels="stack"] .button[data-icon-only] { width: 40px; padding: 0; }
     .toolbar[data-finish="strip"][data-labels="stack"] .button.download { min-height: 54px; height: 54px; padding: 0 12px; }
     .toolbar.toolbar[data-finish="strip"][data-labels="stack"] > [data-drive-arrow][data-drive-arrow] { min-height: 54px; height: 54px; }

@@ -114,17 +114,17 @@ function collect(dir, out = []) {
   return out;
 }
 
-function scan() {
+function scan(dir) {
   const result = {};
-  for (const { full, rel } of collect(srcDir)) {
+  for (const { full, rel } of collect(dir)) {
     const lines = findFloating(fs.readFileSync(full, 'utf8'), full);
     if (lines.length) result[rel] = lines;
   }
   return result;
 }
 
-export function main(argv = [], { log = console.log, err = console.error } = {}) {
-  const found = scan();
+export function main(argv = [], { log = console.log, err = console.error, dir = srcDir } = {}) {
+  const found = scan(dir);
   const files = Object.keys(found).sort();
   const total = files.reduce((n, f) => n + found[f].length, 0);
   const list = argv.includes('--list');

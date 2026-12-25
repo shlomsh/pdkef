@@ -1,10 +1,11 @@
 import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
 import type { PreparedOutput, PreparedStatus } from '#lib/output/usePreparedOutput.ts';
+import { createDownloadUrl, revokeDownloadUrl } from '#lib/output/homeScreenSave.ts';
 import { DEFAULT_QUIET } from '#lib/output/quietPrepare.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { reportError } from '#lib/telemetry/errorReport.ts';
 import { codeFailed, documentFailed } from '#lib/telemetry/failed.ts';
-import { compressImageToTarget } from '../lib/compressImage.js';
+import { compressImageToTarget, photoTooLargeToDraw } from '../lib/compressImage.js';
 import { useBatchFile } from './useBatchFile.ts';
 import { usePhotoThumbnails } from './usePhotoThumbnails.ts';
 import { batchCover, batchStrip } from '../lib/batchView.ts';
@@ -50,7 +51,7 @@ export function useImageBatch() {
         reportError('pdf_tool_run', documentFailed('CompressPhotoInSet', err, {
           bytes: row.file.size, pages: 'unknown', picture_index: current.rows.indexOf(row), pictures: current.rows.length,
         }), 'compress_batch_image');
-        dispatch({ type: 'rowFailed', id, run });
+        dispatch({ type: 'rowFailed', id, run, tooLarge: photoTooLargeToDraw(err) });
       }
     });
   }, [next?.id, state.run]);
@@ -70,7 +71,7 @@ export function useImageBatch() {
   const urlFor = (blob: Blob) => {
     let url = urlsRef.current.get(blob);
     if (!url) {
-      url = URL.createObjectURL(blob);
+      url = createDownloadUrl(blob);
       urlsRef.current.set(blob, url);
     }
     return url;
@@ -81,11 +82,11 @@ export function useImageBatch() {
     const live = new Set([...state.rows.map((r) => r.blob), file]);
     for (const [blob, url] of urlsRef.current) {
       if (live.has(blob)) continue;
-      URL.revokeObjectURL(url);
+      revokeDownloadUrl(url);
       urlsRef.current.delete(blob);
     }
   });
-  useEffect(() => () => { for (const url of urlsRef.current.values()) URL.revokeObjectURL(url); }, []);
+  useEffect(() => () => { for (const url of urlsRef.current.values()) revokeDownloadUrl(url); }, []);
 
   // There is no draft behind a set: an update reload would drop every photo and result, so hold it.
   useHoldUpdate(summary.total > 0, 'open');

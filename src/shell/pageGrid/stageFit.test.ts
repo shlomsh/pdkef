@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitCellWidth, fitSettled, rasterWidthFor, rasterWidthForItem, rowsFor, type FitItem, type StageFitInput } from './stageFit.ts';
+import { columnsFor, fitCellWidth, fitSettled, rasterWidthFor, rasterWidthForItem, rowsFor, spansFor, type FitItem, type StageFitInput } from './stageFit.ts';
 
 const singles = (n: number): FitItem[] => Array.from({ length: n }, () => ({ span: 1, breakBefore: false }));
 
@@ -64,6 +64,54 @@ describe('rowsFor', () => {
 
   it('puts a span-2 item on one row in a 1-column grid', () => {
     expect(rowsFor([{ span: 2, breakBefore: false }, ...singles(1)], 1)).toBe(2);
+  });
+});
+
+/* A landscape page that does not fit the rest of a row takes the one column
+   left instead of wrapping and leaving it empty. */
+describe('spansFor', () => {
+  const items = (spans: string): FitItem[] => [...spans].map((span) => ({ span: span === '2' ? 2 : 1, breakBefore: false }));
+  const spans = (natural: string, columns: number) => spansFor(items(natural), columns).join('');
+
+  it.each([
+    ['111211', 4, '111111'],
+    ['111211', 5, '111211'],
+    ['12', 2, '11'],
+    ['1121', 3, '1111'],
+    ['21211', 4, '21111'],
+  ])('%s in %i columns renders %s', (natural, columns, expected) => {
+    expect(spans(natural, columns)).toBe(expected);
+  });
+
+  it('keeps a deck of landscape pages one size, leaving the same margin on every row', () => {
+    expect(spans('22222', 5)).toBe('22222');
+    expect(rowsFor(items('22222'), 5)).toBe(3);
+    expect(spans('222', 3)).toBe('222');
+  });
+
+  it('counts the rows of the spans it gives', () => {
+    expect(rowsFor(items('111211'), 4)).toBe(2);
+  });
+
+  it('does not squeeze into the row before a run break', () => {
+    expect(spansFor([...items('111'), { span: 2, breakBefore: true }], 4)).toEqual([1, 1, 1, 2]);
+  });
+
+  it('is one column in a one-column grid, and natural before the grid is measured', () => {
+    expect(spans('21', 1)).toBe('11');
+    expect(spans('1112', columnsFor(0, 72, 8))).toBe('1112');
+  });
+});
+
+describe('columnsFor', () => {
+  it.each([
+    [317, 72, 8, 4],
+    [312, 72, 8, 4],
+    [311, 72, 8, 3],
+    [50, 72, 8, 1],
+    [0, 72, 8, Infinity],
+  ])('a %ipx grid of %ipx cells and %ipx gaps has %s columns', (width, cell, gap, expected) => {
+    expect(columnsFor(width, cell, gap)).toBe(expected);
   });
 });
 

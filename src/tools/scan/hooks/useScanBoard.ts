@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
+import { useAnnouncer } from '#lib/hooks/useAnnouncer.ts';
 import type { SkippedFile } from '../components/ScanSkippedNotice.tsx';
 import { partitionTurned } from '../lib/scanPages.ts';
 import type { HeldRemoval, PageResult } from '../state/scanWork.ts';
@@ -13,11 +14,7 @@ export function useScanBoard() {
   const [, setBuilt] = useState(0);
   /** The removal Undo is offered for (state/scanWork.ts holds the page itself). */
   const [removal, setRemoval] = useState<HeldRemoval | null>(null);
-  const [announcement, setAnnouncement] = useState('');
-
-  const announce = useCallback((text: string) => {
-    setAnnouncement((previous) => (previous === text ? `${text} ` : text));
-  }, []);
+  const { announcement, setAnnouncement, announce } = useAnnouncer();
   const forgetTurned = (match: (key: string) => boolean) => {
     setTurnedPreviews((map) => {
       const { kept, dropped } = partitionTurned(map, match);

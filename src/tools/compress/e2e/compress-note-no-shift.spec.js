@@ -4,8 +4,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { drawn, ownAppTime, passAppTime } from '../../../../e2e/support/appTime.js';
 
-// DEBT-52 - the note arrives after analyze() has read the PDF, inside the file strip. Whatever it
-// turns out to be, the level options below must not move, and the strip must not change height.
+// DEBT-52 - the note arrives after analyze() has read the PDF, under the level options. Whatever it
+// turns out to be, the level options must not move, and the note must not change height.
 // Layout shift needs a real layout engine.
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -16,7 +16,7 @@ const CASES = [
   { name: 'scan.pdf', buf: read('src/tools/compress/__fixtures__/scan.pdf'), note: true },
 ];
 
-// The level group's top edge and the strip's height, sampled every frame once they exist. A shift
+// The level group's top edge and the note's height, sampled every frame once they exist. A shift
 // from the note arriving shows up as a second distinct value. Sampling rects rather than
 // layout-shift entries keeps it independent of the 500ms "recent input" exemption and of the
 // empty-state -> loaded swap, which is not this ticket's.
@@ -26,7 +26,7 @@ async function open(page) {
     window.__heights = [];
     const loop = () => {
       const el = document.querySelector('[role="radiogroup"]');
-      const strip = document.querySelector('[data-tool-shell]');
+      const strip = document.querySelector('[data-compress-note]');
       if (el && strip && !document.querySelector('[data-empty-state]')) {
         const t = Math.round(el.getBoundingClientRect().top + window.scrollY);
         if (window.__tops[window.__tops.length - 1] !== t) window.__tops.push(t);
@@ -67,7 +67,7 @@ async function waitForDone(page, level) {
 
 test.describe('compress note does not shift the options (DEBT-52)', () => {
   for (const c of CASES) {
-    test(`${c.name}: the options stay put and the strip keeps its height from file set to note settled`, async ({ page }) => {
+    test(`${c.name}: the options stay put and the note keeps its height from file set to note settled`, async ({ page }) => {
       await open(page);
       await load(page, c);
       expect(spread(await sample(page, '__tops'))).toBeLessThanOrEqual(1);

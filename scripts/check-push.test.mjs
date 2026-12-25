@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { runStageWith, touchesAstro, canChangeBrowserTestCount, fileCannotReachDist, reachesDist, planSteps, stageSteps, localScope, portOwnerVerdict, ALWAYS_GUARD_STEPS, DIST_GUARD_STEPS, DOCS_ONLY_STEPS, distGuardScripts, STEP_RUNNERS, guardCommand, guardLane, orderStage, spawnGroup, killGroup } from './check-push.mjs';
+import { runStageWith, touchesAstro, fileCannotReachDist, reachesDist, planSteps, stageSteps, localScope, portOwnerVerdict, ALWAYS_GUARD_STEPS, DIST_GUARD_STEPS, DOCS_ONLY_STEPS, distGuardScripts, STEP_RUNNERS, guardCommand, guardLane, orderStage, spawnGroup, killGroup } from './check-push.mjs';
 import { deriveScope, wide, finishScope } from './affected-scope.mjs';
 import { narrowTestOnlyChange } from './test-only-scope.mjs';
 import { classify } from './change-scope.mjs';
@@ -151,8 +151,15 @@ describe('fileCannotReachDist / reachesDist', () => {
     expect(distGuardScripts(pkg, read, [step]).size).toBeGreaterThan(0);
   });
 
+  it('every script astro.config.mjs imports reaches dist', () => {
+    const config = readFileSync(new URL('../astro.config.mjs', import.meta.url), 'utf8');
+    const imported = [...config.matchAll(/from '\.\/(scripts\/[^']+)'/g)].map((m) => m[1]);
+    expect(imported).toContain('scripts/buildJsx.mjs');
+    expect(imported.filter((file) => fileCannotReachDist(file))).toEqual([]);
+  });
+
   it('a script no build step and no dist guard runs still cannot reach dist', () => {
-    expect(reachesDist(['scripts/nx-affected-histogram.mjs'])).toBe(false);
+    expect(reachesDist(['scripts/flake-report.mjs'])).toBe(false);
   });
 
   it.each(['vercel.json', 'package.json', 'astro.config.mjs', 'middleware.ts', 'src/lib/text/format.js', 'public/fonts/Kalam-Regular.ttf'])(
@@ -191,39 +198,20 @@ describe('planSteps', () => {
     expect(plan(ts)).not.toContain('astro-check');
   });
 
-  it('a diff that can change how many browser tests exist also plans browser-test-count; another does not', () => {
-    const plan = (files) => {
-      const scope = localScope(wide([], 'x'), files, false);
-      return { gate: planSteps(scope), e2e: planSteps(scope, { mode: 'e2e' }) };
-    };
-    // A product module counts too: an it.each may read its table from one.
-    const counts = ['src/shell/ConfirmDialog.browser.test.tsx', 'src/test/support/scanTool.browser.tsx', 'src/data/tools.js', 'vitest.config.js', 'package-lock.json', 'scripts/ratchet-limits.json'];
-    const doesNot = ['src/lib/text/format.test.js', 'src/tools/merge/e2e/merge.spec.js', 'scripts/check-fast.mjs', 'e2e/home/home.spec.js', 'vercel.json', 'public/sw.js'];
-    for (const file of counts) {
-      expect(canChangeBrowserTestCount([file]), file).toBe(true);
-      expect(plan(['docs/x.md', file]).gate, file).toContain('browser-test-count');
-      expect(plan([file]).e2e, file).not.toContain('browser-test-count');
-    }
-    for (const file of doesNot) {
-      expect(canChangeBrowserTestCount([file]), file).toBe(false);
-      expect(plan([file]).gate, file).not.toContain('browser-test-count');
-    }
-  });
-
-  it('browser-test-count runs beside the unit step, not after it', () => {
-    const files = ['src/shell/ConfirmDialog.browser.test.tsx'];
-    expect(stageSteps(planSteps(localScope(wide([], 'x'), files, false)))[0]).toEqual(expect.arrayContaining(['browser-test-count', 'unit']));
+  it('plans no unit test: check:fast and CI run those', () => {
+    const steps = planSteps(localScope(wide([], 'x'), ['src/shell/ConfirmDialog.browser.test.tsx', 'src/data/tools.js'], false));
+    expect(steps).toEqual([...ALWAYS_GUARD_STEPS, 'typecheck', 'build', ...DIST_GUARD_STEPS]);
   });
 
   it('the ratchet guards run on every diff (ARCH-76)', () => {
     expect(ALWAYS_GUARD_STEPS).toEqual(expect.arrayContaining(['test:ratchet-raises', 'test:size-ratchet']));
   });
 
-  it('a scripts-only diff (tooling, no build script touched): unit + typecheck, no build, no e2e', () => {
+  it('a scripts-only diff (tooling, no build script touched): typecheck, no build, no e2e', () => {
     const files = ['scripts/check-fast.mjs'];
     const scope = deriveScope({ files, affected: ['tooling'], roots: ROOTS });
     const steps = planSteps({ ...scope, docsOnly: classify(files).docs_only, reachesDist: reachesDist(files) });
-    expect(steps).toEqual([...ALWAYS_GUARD_STEPS, 'unit', 'typecheck']);
+    expect(steps).toEqual([...ALWAYS_GUARD_STEPS, 'typecheck']);
   });
 
   it('a src/tools/sign/ source change: reaches dist and its own e2e/export-guards are selected', () => {
@@ -234,20 +222,19 @@ describe('planSteps', () => {
     const steps = planSteps({ ...scope, docsOnly: classify(files).docs_only, reachesDist: reachesDist(files) });
     expect(steps).toEqual([
       ...ALWAYS_GUARD_STEPS,
-      'unit',
       'typecheck',
       'build',
       ...DIST_GUARD_STEPS,
     ]);
   });
 
-  it('a sign *.test.* -only change (ARCH-31): unit tests only, no build, no Playwright', () => {
+  it('a sign *.test.* -only change (ARCH-31): guards and typecheck only, no build, no Playwright', () => {
     const files = ['src/tools/sign/PdfSignTool.test.tsx'];
     // Nx is directory-scoped: the test file still affects tool-sign and,
     // through its coarse edge, export-guards. narrowTestOnlyChange drops both.
     const nx = deriveScope({ files, affected: ['tool-sign', 'export-guards'], roots: ROOTS, toolE2eExists: () => true });
     const scope = narrowTestOnlyChange({ ...nx, docsOnly: classify(files).docs_only, reachesDist: reachesDist(files) }, files);
-    expect(planSteps(scope)).toEqual([...ALWAYS_GUARD_STEPS, 'unit', 'typecheck']);
+    expect(planSteps(scope)).toEqual([...ALWAYS_GUARD_STEPS, 'typecheck']);
   });
 
   it('a docs + src/lib mix: docs_only is false (not every file is docs) and the core project widens to everything', () => {
@@ -260,7 +247,6 @@ describe('planSteps', () => {
     const steps = planSteps({ ...scope, docsOnly: false, reachesDist: reachesDist(files) });
     expect(steps).toEqual([
       ...ALWAYS_GUARD_STEPS,
-      'unit',
       'typecheck',
       'build',
       ...DIST_GUARD_STEPS,
@@ -275,7 +261,6 @@ describe('planSteps', () => {
     const steps = planSteps({ ...scope, docsOnly: false, reachesDist: true });
     expect(steps).toEqual([
       ...ALWAYS_GUARD_STEPS,
-      'unit',
       'typecheck',
       'build',
       ...DIST_GUARD_STEPS,
@@ -290,7 +275,7 @@ describe('planSteps', () => {
     const scope = narrowTestOnlyChange({ ...nx, docsOnly: false, reachesDist: false }, files);
     expect(scope.e2e_paths).toBe('e2e/home/handoff.spec.js');
     const steps = planSteps(scope);
-    expect(steps).toEqual([...ALWAYS_GUARD_STEPS, 'unit', 'typecheck']);
+    expect(steps).toEqual([...ALWAYS_GUARD_STEPS, 'typecheck']);
     expect(planSteps(scope, { mode: 'e2e' })).toEqual(['build', 'e2e:product']);
   });
 
@@ -302,7 +287,6 @@ describe('planSteps', () => {
     const steps = planSteps({ ...scope, docsOnly: false, reachesDist: true });
     expect(steps).toEqual([
       ...ALWAYS_GUARD_STEPS,
-      'unit',
       'typecheck',
       'build',
       ...DIST_GUARD_STEPS,
@@ -337,13 +321,10 @@ describe('check:e2e mode and stages', () => {
     expect(planSteps(wideScope).some((id) => id.startsWith('e2e:'))).toBe(false);
   });
 
-  it('astro-check runs alone, in a stage before the build (both write .astro/) (QUAL-31)', () => {
+  it('astro-check runs after the build, which rewrites the .astro/ types it reads (QUAL-31)', () => {
     const stages = stageSteps(planSteps({ ...wideScope, touchesAstro: true }));
-    const checkAt = stages.findIndex((stage) => stage.includes('astro-check'));
-    const buildAt = stages.findIndex((stage) => stage.includes('build'));
-    expect(stages[checkAt]).toEqual(['astro-check']);
-    expect(checkAt).toBeGreaterThan(stages.findIndex((stage) => stage.includes('typecheck')));
-    expect(checkAt).toBeLessThan(buildAt);
+    expect(stages.at(-1)).toEqual(['astro-check', ...DIST_GUARD_STEPS]);
+    expect(stages.at(-2)).toContain('build');
   });
 
   it('missing .astro types: astro-sync runs alone before the build and typecheck (both write .astro/)', () => {
@@ -355,7 +336,7 @@ describe('check:e2e mode and stages', () => {
 
   it('stages: independent steps together, dist guards after the build, each Playwright step alone', () => {
     const stages = stageSteps(planSteps(wideScope));
-    expect(stages).toEqual([[...ALWAYS_GUARD_STEPS, 'unit', 'typecheck', 'build'], DIST_GUARD_STEPS]);
+    expect(stages).toEqual([[...ALWAYS_GUARD_STEPS, 'typecheck', 'build'], DIST_GUARD_STEPS]);
     expect(stageSteps(planSteps(wideScope, { mode: 'e2e' }))).toEqual([['build'], ['e2e:product'], ['e2e:fonts'], ['e2e:export-guards']]);
   });
 });
@@ -459,6 +440,11 @@ describe('guard lane', () => {
   it('orderStage starts long steps first, then the longest guard, then guards in plan order', () => {
     const isGuard = (id) => id.startsWith('t') || id === 'test:spec-file-reads';
     expect(orderStage(['t1', 't2', 'test:spec-file-reads', 'unit', 'build'], isGuard)).toEqual(['unit', 'build', 'test:spec-file-reads', 't1', 't2']);
+  });
+
+  it('oxlint lints only the files it is given, and the whole tree when it is given none', () => {
+    expect(guardCommand('lint:landmines', {}, ['src/a.ts'])).toContain("'src/a.ts'");
+    expect(guardCommand('lint:landmines', {}, null)).toBe('oxlint');
   });
 
   it('guardCommand resolves the package.json command without npm, and null when npm is needed', () => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { useObjectUrls } from './useObjectUrls.js';
 import { isAbortError } from './abort.js';
-import { downloadableBlob } from './downloadableBlob.ts';
+import { createDownloadUrl, revokeDownloadUrl } from './homeScreenSave.ts';
 import { createQuietPreparer, type QuietPolicy } from './quietPrepare.ts';
 import { documentFailed, known as knownFact } from '../telemetry/failed.ts';
 import type { Reportable } from '../telemetry/diagnosedError.ts';
@@ -79,7 +79,7 @@ export type Built<M = unknown> = { blob: Blob; parts?: OutputPart[]; pageCount: 
 
 /** Revokes every object URL in `urls` and empties it. */
 function revokeAll(urls: { current: string[] }): void {
-  for (const partUrl of urls.current) URL.revokeObjectURL(partUrl);
+  for (const partUrl of urls.current) revokeDownloadUrl(partUrl);
   urls.current = [];
 }
 
@@ -124,7 +124,7 @@ export function usePreparedOutput<M = unknown>(input: PreparedOutputInput<M>): P
         if (readyKey !== keyRef.current) return;
         callbacksRef.current.onReady?.(built);
         revokePartUrls();
-        const parts = built.parts?.map((part) => ({ ...part, url: URL.createObjectURL(downloadableBlob(part.blob)) })) ?? null;
+        const parts = built.parts?.map((part) => ({ ...part, url: createDownloadUrl(part.blob) })) ?? null;
         partUrlsRef.current = parts?.map((part) => part.url) ?? [];
         setBlob(built.blob);
         setState((current) => ({ status: 'ready', blob: built.blob, parts, pageCount: built.pageCount, meta: built.meta ?? null, error: null, generation: current.generation + 1 }));

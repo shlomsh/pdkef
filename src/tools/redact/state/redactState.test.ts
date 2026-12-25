@@ -378,6 +378,27 @@ describe('selection', () => {
     expect(redactReducer(s, { type: 'BOX_HOVERED', id: 'a' })).toBe(s);
   });
 
+  it('a box just drawn is selected once its tool is off, and only then (PDK-188)', () => {
+    const [once, kept] = [false, true].map((locked) => run(
+      load(), { type: 'TOOL_ARMED', tool: 'blur', locked }, addCommit([box('a')]),
+      { type: 'PLACEMENT_COMMITTED' }, { type: 'PLACES_OFFERED', markId: 'a' },
+    ));
+    expect(once!.selection).toEqual({ activeBoxId: 'a', selectedBoxId: 'a', byDrawing: true });
+    expect(run(once!, { type: 'BOX_SELECTED', id: 'a' }).selection).toEqual({ activeBoxId: 'a', selectedBoxId: 'a' });
+    expect(once!.places).toMatchObject({ markId: 'a', offering: true });
+    expect(kept!.selection.selectedBoxId).toBeNull();
+  });
+
+  it('a deletion selects nothing, and lets go of the box selected before it', () => {
+    const s = run(load(), addCommit([box('a'), { ...box('d'), type: 'delete' } as RedactElement]), { type: 'BOX_SELECTED', id: 'a' }, { type: 'PLACES_OFFERED', markId: 'd' });
+    expect(s.selection.selectedBoxId).toBeNull();
+  });
+
+  it('arming a tool lets go of the selected box, whose handles would take the next press (PDK-188)', () => {
+    const s = run(load(), addCommit([box('a')]), { type: 'BOX_SELECTED', id: 'a' }, { type: 'TOOL_ARMED', tool: 'whiteout', locked: false });
+    expect(s.selection.selectedBoxId).toBeNull();
+  });
+
   it('BOX_UNHOVERED clears the hover only when it is that box', () => {
     const s = redactReducer(fresh(), { type: 'BOX_HOVERED', id: 'a' });
     expect(redactReducer(s, { type: 'BOX_UNHOVERED', id: 'b' })).toBe(s);

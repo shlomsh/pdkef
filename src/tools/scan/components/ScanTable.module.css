@@ -9,6 +9,6 @@
 
 .hint {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
 }

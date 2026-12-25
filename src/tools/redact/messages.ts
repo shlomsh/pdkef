@@ -5,6 +5,7 @@
  * around it and the component supplies the link.
  */
 import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
+import type { DeletedMessages, LinkedMessages } from './lib/deletionMessages';
 import { indonesianRedactMessages } from './lib/indonesian/messages.ts';
 
 export interface RedactToolCopy {
@@ -125,6 +126,7 @@ export interface RedactMessages {
   exportSaving: string;
   exportDeleting: string;
   savedStarted: string;
+  downloadDeclined: string;
   pdfProtected: string;
   downloadStopped: string;
   downloadStoppedDetail: string;
@@ -148,6 +150,7 @@ export interface RedactMessages {
   loadErrorTail: string;
   /* Done and finish rows, saved-file check. */
   handoffFailed: string;
+  handoffWaits: string;
   compressIt: string;
   signIt: string;
   /** RED-79: a picture result's hand-off to Image to PDF. */
@@ -240,8 +243,7 @@ export interface CheckMessages {
   undrawnPartsMany: string;
   /** PDK-180: the saved file's form holds a field no page shows, a font no field uses, or an XFA form. */
   unshownForm: string;
-  /** PDK-251: what the check could not read: the lead, then one sentence for each part. */
-  unread: Record<'lead' | 'structure' | 'unused' | 'coveredOne' | 'coveredMany', string>;
+  unread: Record<'lead' | 'structure' | 'unused' | 'coveredOne' | 'coveredMany', string>; // PDK-251: what the check could not read
 }
 
 export interface DetailsMessages {
@@ -384,36 +386,6 @@ interface AskMessages {
   deleteThem: string;
 }
 
-export interface DeletedMessages {
-  summary: string;
-  and: string;
-  textAlone: string;
-  textOne: string;
-  textMany: string;
-  imageAlone: string;
-  imageOne: string;
-  imageMany: string;
-  markAlone: string;
-  markOne: string;
-  markMany: string;
-  sharedImageOne: string;
-  sharedImageMany: string;
-  everyPageMessage: string;
-  everyPageLabel: string;
-}
-
-export interface LinkedMessages {
-  duplicated: string;
-  duplicatedRepeat: string;
-  unlinked: string;
-  removedOtherOne: string;
-  removedOtherMany: string;
-  clearedOne: string;
-  clearedMany: string;
-  addedMoreOne: string;
-  addedMoreMany: string;
-}
-
 export const englishRedactMessages: RedactMessages = {
   toolCopy: {
     delete: { action: 'Click text or an image to delete it, or drag across several.', actionTouch: 'Tap outlined text or an image to delete it.', button: 'Delete' },
@@ -436,7 +408,7 @@ export const englishRedactMessages: RedactMessages = {
   find: 'Find',
   findTitle: 'Find text to redact',
   peek: 'Peek',
-  peekTitle: 'Hold to see what is under the boxes',
+  peekTitle: 'See the page as it was. Press again to go back, or hold',
   sameSpotLabel: 'Same spot on all pages',
   sameSpotTitle: 'Put this box in the same spot on all pages, kept in sync',
   places: {
@@ -543,6 +515,7 @@ export const englishRedactMessages: RedactMessages = {
   exportSaving: 'Saving the redacted PDF…',
   exportDeleting: 'Deleting what you chose…',
   savedStarted: 'Saved. Download started.',
+  downloadDeclined: 'Nothing was saved. Download again when ready.',
   pdfProtected: 'This PDF is protected.',
   downloadStopped: 'The download stopped.',
   downloadStoppedDetail: 'The download stopped. {detail}',
@@ -562,6 +535,7 @@ export const englishRedactMessages: RedactMessages = {
   loadErrorUnlock: 'Unlock',
   loadErrorTail: 'first.',
   handoffFailed: 'Could not hand this off. Download it instead and open it there.',
+  handoffWaits: 'Your file is ready. Press “{action}” again to go on.',
   compressIt: 'Compress it',
   signIt: 'Sign it',
   makeItPdf: 'Make it a PDF',

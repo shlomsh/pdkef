@@ -7,22 +7,22 @@ import { mimeTypeOf } from '#lib/handoff/fileKind.js';
 
 /**
  * The PDF for the pictures in their current order. A picture neither pdf-lib nor the browser can
- * decode is left out (DEBT-75): its name goes to `onUnreadable`, and `pageCount` counts what was kept.
+ * decode is left out (DEBT-75): it goes to `onUnreadable`, and `pageCount` counts what was kept.
  */
 export async function buildImagesPdf(
   files: File[],
   onProgress: (fraction: number) => void,
   signal: AbortSignal,
-  onUnreadable: (names: string[]) => void,
+  onUnreadable: (files: File[]) => void,
 ): Promise<{ blob: Blob; pageCount: number }> {
-  const unreadable: string[] = [];
+  const unreadable: File[] = [];
   // Outside the try: the engine not loading is nobody's picture.
   await getPdfLib();
   // imagesToPdf reports progress once per picture, so this is also the index of the one in hand.
   let done = 0;
   let blob: Blob;
   try {
-    blob = await imagesToPdf(files, (fraction: number) => { done += 1; onProgress(fraction); }, signal, { onSkip: (name: string) => unreadable.push(name) });
+    blob = await imagesToPdf(files, (fraction: number) => { done += 1; onProgress(fraction); }, signal, { onSkip: (file: File) => unreadable.push(file) });
   } catch (err) {
     if (err instanceof UnreadableImageError) throw err;
     throw buildFailure(err, files, done);
@@ -59,11 +59,7 @@ export function imagesFacts(entries: { file: { size: number } }[]): { bytes: num
   return { bytes: entries.reduce((sum, entry) => sum + entry.file.size, 0), files: entries.length };
 }
 
-/**
- * The names the "skipped" note speaks of: files refused at intake (not a JPG or PNG) and pictures
- * the build left out because nothing could decode them. A left-out picture the person has since
- * removed from the list is no longer named.
- */
-export function skippedNames(rejected: string[], unreadable: string[], entries: { file: { name: string } }[]): string[] {
-  return [...rejected, ...unreadable.filter((name) => entries.some((entry) => entry.file.name === name))];
+/** Names of the pictures the build left out that are still in the list. By file, not by name: two photos can share one. */
+export function stillListed(unreadable: File[], entries: { file: File }[]): string[] {
+  return unreadable.filter((file) => entries.some((entry) => entry.file === file)).map((file) => file.name);
 }

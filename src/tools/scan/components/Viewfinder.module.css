@@ -60,7 +60,7 @@
   flex: 1;
   margin: 0;
   text-align: center;
-  font-size: 1rem;
+  font-size: var(--type-ui-strong);
   font-weight: 600;
 }
 
@@ -213,7 +213,7 @@
   right: -8px;
   min-width: 22px;
   padding: 0 6px;
-  font-size: 0.75rem;
+  font-size: var(--type-ui-small);
   font-weight: 700;
   line-height: 22px;
   text-align: center;

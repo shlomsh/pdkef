@@ -194,6 +194,10 @@ test.describe('Redact editor browser guardrails', () => {
 
     // Nothing shows before selection, for any of the three types - and
     // hovering (blackout/blur's old cue) is not enough on its own either.
+    // The one drawn last is selected (PDK-188), so let it go first,
+    // once it is: an Escape before that has nothing to let go of.
+    await expect(blur.locator('[data-editor-actions]')).toHaveCount(1);
+    await page.keyboard.press('Escape');
     for (const [name, redaction] of [['whiteout', whiteout], ['blackout', blackout], ['blur', blur]]) {
       await expect(redaction.locator('[data-editor-actions]'), `${name} should show no toolbar before selection`).toHaveCount(0);
     }
@@ -698,6 +702,17 @@ test.describe('delete shows the page as it will be saved (RED-13)', () => {
     // The unrelated run must be untouched by rewriting the other one out.
     const keepAfterDelete = await canvasRegionStats(pageCard, keepRatio);
     expect(keepAfterDelete.dark).toBeGreaterThan(keepBefore.dark * 0.8);
+
+    // PDK-188: like a whiteout, no mark at rest, a line under the mouse, dots in Peek.
+    const place = pageCard.locator('[data-deleted-place]');
+    await place.hover();
+    await expect(place).toHaveCSS('outline-style', 'solid');
+    await page.mouse.move(2, 2);
+    await expect(place).toHaveCSS('outline-style', 'none');
+    await expect(place.locator('[class*="peek-dots"]')).toBeHidden();
+    await page.keyboard.down('Space');
+    await expect(place.locator('[class*="peek-dots"]')).toBeVisible();
+    await page.keyboard.up('Space');
 
     await expect(page.getByText('Deleted text', { exact: true })).toBeVisible();
     await page.locator('[role="toolbar"][aria-label="PDF redaction"]').getByRole('button', { name: 'Undo' }).click();

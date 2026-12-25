@@ -40,11 +40,17 @@ export function ruleKeys(css) {
   return keys;
 }
 
+/* A linked sheet blocks the first paint, so a client sheet stands in only when what it replaces is at least this
+   share of it (PDK-191). `tools-common` holds one 14 KB sheet of Compress, Unlock and Scan whole, and linking it
+   there made the first paint wait for 74 KB. At a quarter, Merge still took it for 18 KB of small sheets: 54 KB more (PDK-199). */
+const MIN_SHARE_REPLACED = 0.5;
+const sizeOf = (keys) => [...keys].reduce((sum, key) => sum + key.length, 0);
+
 const isSubset = (small, big) => small.size > 0 && [...small].every((key) => big.has(key));
 
 /**
  * What to change on one page. `linked` and `client` are sheet URLs; `keysOf(url)` is a sheet's rule set. A client
- * sheet is added when it holds a linked sheet whole, and each linked sheet is dropped for the first client sheet that does.
+ * sheet is added when it holds a linked sheet whole and is not many times its size, and each linked sheet is dropped for the first client sheet that does.
  */
 export function planSheets(linked, client, keysOf) {
   const add = [];
@@ -53,6 +59,7 @@ export function planSheets(linked, client, keysOf) {
     const held = keysOf(sheet);
     const covers = linked.filter((l) => !drop.includes(l) && isSubset(keysOf(l), held));
     if (covers.length === 0) continue;
+    if (covers.reduce((sum, l) => sum + sizeOf(keysOf(l)), 0) < MIN_SHARE_REPLACED * sizeOf(held)) continue;
     add.push(sheet);
     drop.push(...covers);
   }

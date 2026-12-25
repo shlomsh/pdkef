@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { availableParallelism } from 'node:os';
 import { distSheetReader, pageCssBlocks } from './pageCss.mjs';
@@ -10,6 +11,7 @@ import { isEntry } from './is-entry.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const BROTLI_PARAMS = { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 };
 
 // This file is also its own worker: `runCompressionPool` below respawns it via
 // `new Worker(new URL(import.meta.url), ...)`, so importing it re-runs every
@@ -182,8 +184,9 @@ if (!isMainThread) {
 // again unnoticed.
 const MAX_FIRST_LOAD_BROTLI = 400_000;
 
-// Worst measured page is /redact/: its video poster (12,898) plus the app bar
-// logo, an SVG every page carries (1,273 brotli), 14,171 in all. The limit is
+// Worst measured page was /redact/ while its video poster was a photo file:
+// 12,898 plus the app bar logo, an SVG every page carries (1,273 brotli),
+// 14,171 in all. The poster is an SVG now, 6,112 brotli. The limit is
 // deliberately close: this site has no photography by design, so the realistic
 // ways this number moves are a genuine new asset (raise it, and say what
 // shipped) or an unoptimised one landing on the critical path (the regression). For scale, the defect
@@ -208,9 +211,7 @@ function getHtmlFiles(dir, fileList = []) {
 // is safe to run these across worker threads: which thread does a given call,
 // or in what order, cannot change a single reported byte count.
 function brotli(buffer) {
-  return zlib.brotliCompressSync(buffer, {
-    params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11 },
-  }).length;
+  return zlib.brotliCompressSync(buffer, { params: BROTLI_PARAMS }).length;
 }
 
 // Every brotli result this run produces, keyed by a job id: an absolute JS
@@ -255,6 +256,34 @@ function runWorker(jobs) {
   });
 }
 
+// A size depends only on the bytes, so sizes are kept between runs by content hash: a second run on the same
+// or a nearly unchanged dist/ compresses only what changed (3.3s of four cores for all of it, 2026-12-25).
+const sizeCacheFile = (root) => path.join(root, 'node_modules', '.cache', 'pdkef', 'page-weight-brotli.json');
+const SIZE_KEY = `${process.versions.node};${process.versions.brotli};${JSON.stringify(BROTLI_PARAMS)};`;
+const bytesOf = (job) => (job.kind === 'file' ? fs.readFileSync(job.path) : Buffer.from(job.text, 'utf8'));
+
+function readSizeCache(root) {
+  try {
+    return JSON.parse(fs.readFileSync(sizeCacheFile(root), 'utf8')) ?? {};
+  } catch {
+    return {}; // no cache, or an unreadable one: everything is compressed
+  }
+}
+
+async function measureSizes(jobs, root) {
+  resultCache.clear(); // keyed by path, so a second run in one process must not read the first one's
+  const known = readSizeCache(root);
+  const hashes = new Map(jobs.map((job) => [job.id, createHash('sha256').update(SIZE_KEY).update(bytesOf(job)).digest('hex')]));
+  for (const [id, hash] of hashes) if (Number.isInteger(known[hash])) resultCache.set(id, known[hash]);
+  await runCompressionPool(jobs.filter((job) => !resultCache.has(job.id)));
+  try {
+    fs.mkdirSync(path.dirname(sizeCacheFile(root)), { recursive: true });
+    fs.writeFileSync(sizeCacheFile(root), JSON.stringify(Object.fromEntries([...hashes].map(([id, hash]) => [hash, resultCache.get(id)]))));
+  } catch {
+    // a cache that cannot be written is a slower next run, never a failure
+  }
+}
+
 // Runs every compression job across up to 8 workers (or fewer, capped to the
 // machine's core count and to the job count itself) and fills resultCache.
 // Jobs are dealt out largest-first (longest-processing-time-first
@@ -266,7 +295,7 @@ async function runCompressionPool(jobs) {
   const poolSize = Math.max(1, Math.min(availableParallelism(), 8, jobs.length));
   if (poolSize === 1) {
     for (const job of jobs) {
-      resultCache.set(job.id, brotli(job.kind === 'file' ? fs.readFileSync(job.path) : Buffer.from(job.text, 'utf8')));
+      resultCache.set(job.id, brotli(bytesOf(job)));
     }
     return;
   }
@@ -438,7 +467,7 @@ export async function main(_argv = [], { cwd = path.join(__dirname, '..'), log =
     jobs.push({ id: `${p.file}::doc`, kind: 'file', path: p.file, size: p.buffer.length });
     if (p.css) jobs.push({ id: `${p.file}::css`, kind: 'text', text: p.css, size: Buffer.byteLength(p.css, 'utf8') });
   }
-  await runCompressionPool(jobs);
+  await measureSizes(jobs, cwd);
 
   // Phase 3: assemble rows exactly as before - the only difference is that
   // every brotli byte count below is now a cache read, not a fresh call.

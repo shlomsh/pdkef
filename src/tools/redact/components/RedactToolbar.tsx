@@ -130,7 +130,7 @@ interface RedactToolbarProps {
     stripFirst?: boolean;
   };
   peek?: {
-    /** RED-31: the Peek button is held down (or Space is). View state only. */
+    /** RED-31: Peek is switched on or held (or Space is). View state only. */
     active?: boolean;
     onChange?: (on: boolean) => void;
   };
@@ -228,7 +228,7 @@ export default function RedactToolbar({
   );
 
   const armableTool = (tool: RedactToolType, Icon: ComponentType<{ size?: number }>) => (
-    <ArmHint tool={tool} label={TOOL_COPY[tool].button} action={TOOL_COPY[tool].action} locked={activeStyle === tool && toolLocked} autoShowTool={autoShowTool} hintTemplate={editorText.armHint} touchHintTemplate={editorText.armHintTouch}>
+    <ArmHint tool={tool} label={TOOL_COPY[tool].button} action={TOOL_COPY[tool].action} locked={activeStyle === tool && (toolLocked || brushArmed)} autoShowTool={autoShowTool} hintTemplate={editorText.armHint} touchHintTemplate={editorText.armHintTouch}>
       <button
         type="button"
         className={`${styles.button}${activeStyle === tool ? ` ${styles.active}` : ''}${activeStyle === tool && toolLocked ? ` ${styles.locked}` : ''}`}

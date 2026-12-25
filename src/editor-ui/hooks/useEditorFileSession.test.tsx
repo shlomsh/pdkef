@@ -231,9 +231,48 @@ describe('useEditorFileSession', () => {
     const { spies, session } = mount({ file: pdf('open.pdf'), status: 'editing' });
     await act(async () => { await session().handleFilesAdded([gone]); });
     expect(spies.setLoadStatus).not.toHaveBeenCalled();
-    expect(spies.setAnnouncement).toHaveBeenCalledWith(expect.stringContaining('ran out of memory'));
+    expect(spies.setAnnouncement).toHaveBeenCalledWith(expect.stringMatching(/ran out of memory.*open\.pdf is still open\.$/));
     expect(session().loadFailure).toBeNull();
     expect(session().loadStartedRef.current).toBe(true);
+  });
+
+  it('says what happened to both files when the replacement is gone, until the next pick (PDK-253)', async () => {
+    const gone = Object.assign(pdf('offer.pdf'), { arrayBuffer: async () => { throw new DOMException('gone', 'NotFoundError'); } });
+    const { spies, session } = mount({ file: pdf('lease.pdf'), status: 'editing' });
+    await act(async () => { await session().handleFilesAdded([gone]); });
+    const line = 'offer.pdf didn’t open. It may have been moved or deleted since you picked it. lease.pdf is still open.';
+    expect(session().stillOpenLine).toBe(line);
+    expect(spies.setAnnouncement).toHaveBeenLastCalledWith(line);
+    expect(spies.setLoadStatus).not.toHaveBeenCalled();
+    await act(async () => { await session().handleFilesAdded([pdf('next.pdf')]); });
+    expect(session().stillOpenLine).toBeNull();
+  });
+
+  describe('where the replaced document is, when the new file does not open (PDK-253)', () => {
+    const damaged = () => pdf('damaged.pdf', new Uint8Array([1, 2, 3]));
+
+    it('names it once it is in recents', async () => {
+      const { session } = mount({ file: pdf('lease.pdf'), status: 'editing' });
+      await act(async () => { await session().handleFilesAdded([pdf('lease.pdf')]); });
+      await waitUntil(() => vi.mocked(cacheRecentFile).mock.settledResults.at(-1)?.value === true);
+      expect(session().keptLine).toBeNull();
+      await act(async () => { await session().handleFilesAdded([damaged()]); });
+      expect(session().keptLine).toBe('lease.pdf is in your recent files on the home page, with everything you’ve done.');
+    });
+
+    it('claims nothing when this browser could not store it', async () => {
+      indexedDB = undefined as unknown as IDBFactory;
+      const { session } = mount({ file: pdf('lease.pdf'), status: 'editing' });
+      await act(async () => { await session().handleFilesAdded([pdf('lease.pdf')]); });
+      await act(async () => { await session().handleFilesAdded([damaged()]); });
+      expect(session().keptLine).toBeNull();
+    });
+
+    it('claims nothing for a first file that does not open', async () => {
+      const { session } = mount();
+      await act(async () => { await session().handleFilesAdded([damaged()]); });
+      expect(session().keptLine).toBeNull();
+    });
   });
 
   it('a file that fails after one that ran out of memory does not keep its reason (PDK-163)', async () => {

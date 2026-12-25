@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import useMediaMatch from './useMediaMatch.ts';
 
 const COARSE_POINTER_QUERY = '(pointer: coarse)';
 
@@ -31,24 +31,5 @@ const COARSE_POINTER_QUERY = '(pointer: coarse)';
  * prerender, so there is no hydration flash to mismatch.
  */
 export default function useCoarsePointer(): boolean {
-  const [coarse, setCoarse] = useState(
-    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(COARSE_POINTER_QUERY).matches,
-  );
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
-    const query = window.matchMedia(COARSE_POINTER_QUERY);
-    setCoarse(query.matches);
-    const onChange = (event: MediaQueryListEvent) => setCoarse(event.matches);
-    // Safari below 14 has no addEventListener on a MediaQueryList. The tool must
-    // not fail to mount because a browser only has the deprecated listener API.
-    if (typeof query.addEventListener === 'function') {
-      query.addEventListener('change', onChange);
-      return () => query.removeEventListener('change', onChange);
-    }
-    query.addListener(onChange);
-    return () => query.removeListener(onChange);
-  }, []);
-
-  return coarse;
+  return useMediaMatch(COARSE_POINTER_QUERY);
 }

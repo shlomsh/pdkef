@@ -1,4 +1,5 @@
 import { formatMessage } from '#lib/text/formatMessage.ts';
+import { isolateLtr } from '#lib/text/format.js';
 import { deriveResultView, formatBytes, type ResultView } from './resultView.ts';
 import type { CompressMeta } from './compressCallbacks.ts';
 import { englishCompressMessages, type CompressMessages } from '../messages';
@@ -26,9 +27,24 @@ export function compareCaption(kind: 'pdf' | 'image' | null, analysis: { pageCou
   return kind === 'image' ? t.compareCaptionImage : analysis?.pageCount === 1 ? t.compareCaptionPdfSingle : t.compareCaptionPdf;
 }
 
-/** Before the first result the build is silent: Download shows the original size in its ready look. */
-export function finishDetail(downloadDetail: string | undefined, file: { size: number } | null, compressedSize: number | null): string | undefined {
-  return downloadDetail ?? (file && compressedSize == null ? formatBytes(file.size) : undefined);
+/**
+ * The one statement of the size result, on Download: "1.33 MB → 92.5 KB, 93% smaller". Before the first
+ * result the build is silent and it is the original size alone, in Download's ready look.
+ */
+export function finishDetail(
+  t: CompressMessages,
+  { downloadDetail, savingsPercent }: Pick<ResultView, 'downloadDetail' | 'savingsPercent'>,
+  file: { size: number } | null,
+  compressedSize: number | null,
+): string | undefined {
+  if (!file) return downloadDetail;
+  const before = formatBytes(file.size);
+  if (downloadDetail === undefined) return compressedSize == null ? isolateLtr(before, t.dir) : undefined;
+  const after = compressedSize == null ? '' : formatBytes(compressedSize);
+  const line = `${isolateLtr(before, t.dir)} ${arrowFor(t.dir)} ${downloadDetail}`;
+  // A missed target's wording stands on its own; a percentage beside it would read as a success.
+  const plain = downloadDetail === after || downloadDetail === isolateLtr(after, t.dir);
+  return plain && savingsPercent > 0 ? `${line}, ${formatMessage(t.percentSmaller, { percent: savingsPercent })}` : line;
 }
 
 /** Download is on screen from the first build on (silent, in its ready look), and Try again after a failure; a passthrough has nothing to deliver. */

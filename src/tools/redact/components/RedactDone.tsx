@@ -7,14 +7,14 @@ import type { RedactMessages } from '../messages.ts';
 import { useRedactMessages } from '../state/redactMessagesContext.tsx';
 import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { PictureType } from '../lib/pictureType.ts';
-import { finishAttachmentText, finishCleanedText, finishLookText, finishStatusText, finishUnreadText, type FinishFacts } from '../lib/finishState.ts';
+import { finishAttachmentText, finishCleanedText, finishLookText, finishStatusText, finishUnreadText, handoffLabels, type FinishFacts } from '../lib/finishState.ts';
 import { finishHandoffs } from '../lib/finishHandoffs.ts';
 
 /** Each target's words and icon: the icon is the one the target tool carries in `src/data/tools.js` (`redactHandoffIcons.test.tsx`). */
 const handoffFace = (t: RedactMessages) => ({
-  compress: { label: t.compressIt, Icon: Shrink },
-  sign: { label: t.signIt, Icon: FileSignature },
-  'image-to-pdf': { label: t.makeItPdf, Icon: FileInput },
+  compress: { label: handoffLabels(t).compress, Icon: Shrink },
+  sign: { label: handoffLabels(t).sign, Icon: FileSignature },
+  'image-to-pdf': { label: handoffLabels(t)['image-to-pdf'], Icon: FileInput },
 } satisfies Record<RedactHandoffTarget, { label: string; Icon: LucideIcon }>);
 
 /** What to know about the saved copy: any file detail that went with the words, and to look it over. */

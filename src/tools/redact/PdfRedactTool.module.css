@@ -1,11 +1,32 @@
-/* RED-51: whiteout is correction fluid. No border at rest or on hover: a
-   transparent 1px border used to inset the fill and leave a sliver of the
-   page around it. Selection draws an outline, which takes no space, so the
-   fill always covers the box exactly. Peek's outline below still finds every
-   patch. */
+/* RED-51: whiteout is correction fluid. Never a border: a transparent 1px
+   border used to inset the fill and leave a sliver of the page around it. An
+   outline takes no space, so the fill always covers the box exactly.
+   PDK-188: at rest the page looks like the file you will get, so a whiteout
+   and a deleted object leave no mark. A thin line shows where one is under the
+   mouse; Peek shows them all. Screen only: the export paints from the
+   elements, never from this. Outside the fill, which covers an inset outline.
+   `:where` leaves the keyboard's focus ring on top. */
+@media (hover: hover) {
+  :where(.redact-box--whiteout[data-editor-shape]:hover, .deleted-place:hover) {
+    outline: 1px solid var(--color-primary);
+  }
+}
+
+/* An object's own box is as tight as its letters, which Peek brings back, so its line stands clear of them. */
+.deleted-place {
+  outline-offset: 2px;
+}
+
+/* A brush stroke's line follows the paint, not the box around it, and stays while it is selected: it is the only sign of the shape. */
+.redact-box--whiteout:not([data-editor-shape]):is(:hover, :focus-visible, .selected) .redact-surface-host svg {
+  overflow: visible;
+  filter:
+    drop-shadow(1px 0 0 var(--color-primary)) drop-shadow(-1px 0 0 var(--color-primary))
+    drop-shadow(0 1px 0 var(--color-primary)) drop-shadow(0 -1px 0 var(--color-primary));
+}
+
 .redact-box--whiteout.selected {
   outline: 1px dashed var(--color-primary);
-  outline-offset: -1px;
   box-shadow: 0 0 0 1px var(--color-primary-ring);
 }
 
@@ -163,7 +184,7 @@
   max-width: 100%;
   min-width: 0;
   padding: 0.25rem 0.7rem;
-  font-size: 0.8rem;
+  font-size: var(--type-ui);
   white-space: nowrap;
   color: var(--color-text);
   background: var(--color-success-soft);
@@ -228,8 +249,8 @@
   visibility: hidden !important;
 }
 
-/* RED-31: peek. The cover is hidden, not removed, and a dashed outline keeps
-   the box findable. Screen only: it is an attribute on the DOM node, never
+/* RED-31: peek. The cover is hidden, not removed, and fine dots keep
+   the box findable; a deleted object is back on the page, with the same one. Screen only: it is an attribute on the DOM node, never
    part of the element. touch-callout and user-select stop iOS opening its
    callout or selecting text on a long press. */
 .redact-box {
@@ -270,9 +291,30 @@
   visibility: hidden;
 }
 
-.redact-box[data-peeking] {
-  outline: 2px dashed var(--color-primary);
-  outline-offset: -1px;
+.redact-box[data-peeking],
+.deleted-place[data-peeking] {
+  outline: none;
+  box-shadow: none;
+}
+
+.peek-dots {
+  display: none;
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 1.25px;
+  stroke-linecap: round;
+  stroke-dasharray: 0 3.5px;
+}
+
+[data-peeking] > .peek-dots {
+  display: block;
 }
 
 /* Nothing at all while there is no copy, so a page that is drawn is painted exactly as before PDK-165. */
@@ -283,4 +325,12 @@
 /* PDK-227: the note under a box is placed in this column, so it scrolls with the pages. */
 .pages-column {
   position: relative;
+}
+
+/* PDK-188: the handles of a box at the page's edge stand past it, and on a phone past the screen, which made the whole page
+   wider and let it slide sideways. */
+@media (pointer: coarse) {
+  :global(.tool-stage):has(.pages-column) {
+    overflow-x: clip;
+  }
 }

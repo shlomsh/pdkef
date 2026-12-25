@@ -3,7 +3,7 @@ import path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { addImagePage, jpegOrientation, jpegAsStored, pngAsStored, placeImage, PAGE_SIZES, UnreadableImageError, UnsupportedImageError } from './imagePage.js';
-import { redrawPng } from './pngRedraw.ts';
+import { redrawAsPng } from './pngRedraw.ts';
 
 // The damaged-PNG cases that need the browser's redraw run in src/test/cross-tool/pngRedraw.browser.test.ts; here the spy only sees it is not called.
 vi.mock('./pngRedraw.ts', { spy: true });
@@ -25,17 +25,23 @@ describe('addImagePage', () => {
   });
 
   describe('a PNG pdf-lib cannot decode (DEBT-75)', () => {
-    beforeEach(() => { vi.mocked(redrawPng).mockReset(); });
+    beforeEach(() => { vi.mocked(redrawAsPng).mockReset(); });
 
     it('leaves a good PNG alone', async () => {
       const doc = await PDFDocument.create();
       await addImagePage(doc, fixture('photo-2.png'), 'image/png');
-      expect(redrawPng).not.toHaveBeenCalled();
+      expect(redrawAsPng).not.toHaveBeenCalled();
     });
 
     it('is a kind of UnsupportedImageError, so a caller that skips unsupported files skips it too', () => {
       expect(new UnreadableImageError('x.png')).toBeInstanceOf(UnsupportedImageError);
     });
+  });
+
+  it('names a JPEG nothing can read, and adds no page for it (PDK-253)', async () => {
+    const doc = await PDFDocument.create();
+    await expect(addImagePage(doc, new Uint8Array([1, 2, 3]), 'image/jpeg', 'kitchen.jpg')).rejects.toMatchObject({ name: 'UnreadableImageError', fileName: 'kitchen.jpg' });
+    expect(doc.getPageCount()).toBe(0);
   });
 
   it('throws UnsupportedImageError for any other type', async () => {

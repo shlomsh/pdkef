@@ -4,6 +4,7 @@ import styles from './Dropzone.module.css';
 import pdfToolStyles from './PdfTool.module.css';
 import dialogStyles from './Dialog.module.css';
 import ConfirmDialog from './ConfirmDialog.tsx';
+import SaveReadyDialog from './SaveReadyDialog.tsx';
 import DropzoneEmptyState from './DropzoneEmptyState.tsx';
 import ToolShell, { FileActions, ToolShellContext, type IdentityRename } from './ToolShell.tsx';
 import { useOldBrowser } from './useOldBrowser.ts';
@@ -459,7 +460,7 @@ function BasePdfTool({
         </p>
       )}
 
-      {children}
+      {children}<SaveReadyDialog messages={sm} />
 
       {/* SEO-46: the once-per-device rating ask, under whatever the tool's done state shows.
           A tool that sets `ownsRating` (Redact, RED-66) mounts it beside its hand-offs instead. */}

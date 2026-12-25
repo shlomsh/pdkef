@@ -691,6 +691,20 @@ describe('TextNode fill mode (SNG-15)', () => {
     next.remove();
   });
 
+  it('leaves focus on Download when a fast Tab from the last field already reached it (PDK-122)', () => {
+    const download = document.createElement('button');
+    document.body.appendChild(download);
+    download.focus();
+    host = mount(
+      <TextFillContext.Provider value={fillProps()}>
+        <TextNode element={{ text: 'Hello', fontSize: 12 }} isActive isEditing onChange={() => {}} onSelect={() => {}}
+          onBeginEdit={() => {}} onResizeStart={() => {}} pageWidthPoints={600} />
+      </TextFillContext.Provider>,
+    );
+    expect(document.activeElement).toBe(download);
+    download.remove();
+  });
+
   it('turns the textarea into a real fill input, with no edit session open', () => {
     const fill = fillProps({ fillKey: 'el:text-7', enterKeyHint: 'done' });
     host = mountFilled(fill);

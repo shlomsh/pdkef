@@ -49,7 +49,7 @@
    target without the shell's lifted call-to-action look - no shadow, no hover
    lift, less padding. `.tool-primary-action` itself is untouched; Merge and
    the other tools keep it. Guard: e2e/handoff/editor-finish-compact.spec.js. */
-.export-actions .export-action { min-height: 44px; padding: .55rem .75rem; font-size: .95rem; box-shadow: none; border-radius: var(--radius-sm); }
+.export-actions .export-action { min-height: 44px; padding: .55rem .75rem; font-size: var(--type-ui-strong); box-shadow: none; border-radius: var(--radius-sm); }
 .export-actions .export-action:hover:not(:disabled), .export-actions .export-action:active:not(:disabled) { box-shadow: none; transform: none; }
 /* Doubled class on purpose. Share is the quieter half of the finish pair, but
    it also carries `.tool-primary-action`, whose sheet EditorExportActions

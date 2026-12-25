@@ -4,7 +4,7 @@ import { appWideStyleOf, type DocumentStyle } from '#editor/model/documentStyle.
 /**
  * SIGN-33: what an explicit change to an element carries forward to the
  * document's remembered style (`SignToolState.carried`, `documentStyle.ts`).
- * Mirrors `PdfWorkspace.tsx`'s `makeOnChange`
+ * Mirrors `useElementActions.ts`'s `makeOnChange`
  * (`src/tools/sign/components/PdfWorkspace.tsx`) field by field, so it can
  * replace that function's one `remember*` call per key with one mapping.
  * Geometry-only patches (left/top, height, resize deltas that don't touch a

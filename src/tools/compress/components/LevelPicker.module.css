@@ -5,7 +5,7 @@
 .target-label {
   display: block;
   margin-bottom: 0.4rem;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-text);
 }
@@ -47,7 +47,7 @@
   border: none;
   background: none;
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--type-ui-strong);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
@@ -72,7 +72,7 @@
 
 /* The same small unit the shortcuts carry. */
 .target-unit {
-  font-size: 0.7rem;
+  font-size: var(--type-ui-small);
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--color-muted);
@@ -92,13 +92,13 @@
 }
 
 .preset-number {
-  font-size: 1rem;
-  font-weight: 650;
+  font-size: var(--type-ui);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .preset-unit {
-  font-size: 0.7rem;
+  font-size: var(--type-ui-small);
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--color-muted);

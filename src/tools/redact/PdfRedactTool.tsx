@@ -25,6 +25,7 @@ import useRedactPages from './hooks/useRedactPages.ts';
 import useRedactExport from './hooks/useRedactExport.ts';
 import useRedactFileSession from './hooks/useRedactFileSession.ts';
 import useRedactEditor from './hooks/useRedactEditor.ts';
+import StillOpenNote from '#editor-ui/StillOpenNote.tsx';
 import PicturesOnlyNotice from '#editor-ui/PicturesOnlyNotice.tsx';
 import useRedactDetails from './hooks/useRedactDetails.ts';
 import useRedactFinish from './hooks/useRedactFinish.ts';
@@ -74,7 +75,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
     state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current, outOfMemory: shell.outOfMemory,
   });
 
-  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, slowOpen, reloadToRetry } = useRedactFileSession({
+  const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock,
     resetForNewFile: () => editor.resetForNewFile(), shellLines: shell,
   });
@@ -139,6 +140,7 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
             state={state} dispatch={dispatch} setAnnouncement={setAnnouncement} pages={pages} arming={arming}
             editing={editing} findKit={findKit} exp={exp} finish={finish} hold={hold} ask={ask?.at === 'toolbar' ? note : null} first={first} left={left}
           />
+          <StillOpenNote line={stillOpenLine} />
           <RedactPages state={state} dispatch={dispatch} pages={pages} arming={arming} editing={editing} findKit={findKit} places={places} />
           <RedactFinishRegion state={state} exp={exp} finish={finish} details={details} hold={hold} rating={rating} ask={ask?.at === 'page' ? note : null} first={first} />
         </div>
@@ -168,12 +170,12 @@ function PdfRedactToolInner({ shellMessages }: { shellMessages?: Partial<ShellMe
       {status === 'error' && !needsUnlock && (
         loadFailureLine ? (
           <ErrorMessage title="" fullWidth>
-            {loadFailureLine}
+            {loadFailureLine} {keptLine}
             <FileActions />
           </ErrorMessage>
         ) : (
           <ErrorMessage title={t.didntOpen} fullWidth>
-            <LoadErrorBody />
+            <LoadErrorBody keptLine={keptLine} />
           </ErrorMessage>
         )
       )}

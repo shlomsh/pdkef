@@ -14,6 +14,7 @@ import useElementResize from '#editor-ui/hooks/useElementResize.js';
 import useVisualViewportScale from '#editor-ui/hooks/useVisualViewportScale.ts';
 import visualViewportClamp, { toolbarScaleOriginCss, getStickyToolShellRect } from '#editor-ui/hooks/visualViewportClamp.ts';
 import elementStyles from '#editor-ui/EditorElement.module.css';
+import PeekDots from './PeekDots.tsx';
 import styles from '../PdfRedactTool.module.css';
 import { pressOnBox } from '../lib/pressOnBox.ts';
 import { boxKeyIntent, boxMovePatch, boxAriaLabel } from '../lib/boxKeys.ts';
@@ -43,6 +44,8 @@ const ELEMENT_RENDERERS = createElementRenderers({});
 interface RedactBoxProps {
   el: RedactBoxElement | RedactStrokeElement;
   isSelected: boolean;
+  /** Its words are being looked up elsewhere: the controls hold back a moment, so they do not jump into the note (PDK-188). */
+  justDrawn?: boolean;
   /** RED-31: view state only - every box shows what is under it. */
   peekAll?: boolean;
   /** The page's size in points: a blur's on-screen radius (RED-24), a stroke's
@@ -99,9 +102,7 @@ interface RedactBoxProps {
 // Floating UI middleware as src/tools/sign/components/DraggableWrapper.tsx so it flips below the box
 // instead of clipping off-screen near the top of a page; the same 8-handle resize UI as
 // ElementResizers renders for shapes (`.sign-element--shape .sign-element-resizer` in
-// global.css); and a border that stays transparent at rest so the box reads as a true
-// erase, only appearing on hover/selection (mirrors `.sign-element` / `.sign-element.active`
-// in global.css). Blackout/blur used to carry their own inline red delete button instead
+// global.css); and an outline on selection, none at rest (PDK-188). Blackout/blur used to carry their own inline red delete button instead
 // of this toolbar; a design review found the mismatch (different icon, colour and
 // position, the position itself moving between the resize-handles-shown and hidden
 // states) confusing enough to remove it in favour of one shared selection chrome for
@@ -111,9 +112,31 @@ const boxStateAttrs = (peeking: boolean, selected: boolean) => ({
   'data-selected': selected || undefined,
 });
 
+/** What a box looks like: its fill, and the dots that stand in for it in Peek. */
+function BoxSurface({ el, pageWidthPoints, pageHeightPoints }: {
+  el: RedactElement;
+  pageWidthPoints?: number;
+  pageHeightPoints?: number;
+}) {
+  const surface = ELEMENT_RENDERERS[el.type as ElementType]({
+    element: el,
+    onChange: () => {},
+    onSelect: () => {},
+    pageWidthPoints: pageWidthPoints ?? 0,
+    pageHeightPoints,
+    renderTarget: 'redact',
+  });
+  return (
+    <>
+      <div className={styles['redact-surface-host']}>{surface}</div>
+      <PeekDots />
+    </>
+  );
+}
+
 export default function RedactBox({
   el,
-  isSelected,
+  isSelected, justDrawn = false,
   peekAll = false,
   pageSize = {},
   pointer,
@@ -250,19 +273,10 @@ export default function RedactBox({
       if (patch) onChange(el.id, patch);
     }
   };
-  const surface = ELEMENT_RENDERERS[el.type as ElementType]({
-    element: el,
-    onChange: () => {},
-    onSelect: () => {},
-    pageWidthPoints: pageWidthPoints ?? 0,
-    pageHeightPoints,
-    renderTarget: 'redact',
-  });
-
-  // Fill/blur/border for every redaction type is owned solely by `surface`
+  // Fill/blur/border for every redaction type is owned solely by BoxSurface
   // (renderRedactionSurface, via createElementRenderers()) - the host div
   // below carries only geometry, interaction chrome, and a selection class
-  // (E7.4). Whiteout's border is selection/hover-state-driven, so that part
+  // (E7.4). Whiteout's outline depends on hover and selection, so that part
   // lives in PdfRedactTool.module.css's `.redact-box--whiteout` rules rather
   // than a JS-computed color.
   const className = [
@@ -332,7 +346,7 @@ export default function RedactBox({
         zIndex: isSelected ? 50 : el.type === 'blur' ? 9 : 10
       }}
     >
-      <div className={styles['redact-surface-host']}>{surface}</div>
+      <BoxSurface el={el} pageWidthPoints={pageWidthPoints} pageHeightPoints={pageHeightPoints} />
       {isStroke ? null : (
         <ElementResizers
           element={el}
@@ -341,14 +355,14 @@ export default function RedactBox({
         />
       )}
       {isSelected && inBar && (
-        <RedactBoxBar boxRef={elementRef}>
+        <RedactBoxBar boxRef={elementRef} holdBack={justDrawn}>
           {toolbar}
         </RedactBoxBar>
       )}
       {isSelected && !inBar && (
         <div
           ref={refs.setFloating}
-          className={`${toolbarStyles.pill} ${toolbarStyles.floating}`}
+          className={`${toolbarStyles.pill} ${toolbarStyles.floating}${justDrawn ? ` ${toolbarStyles['hold-back']}` : ''}`}
           data-editor-actions
           style={{
             ...floatingStyles,

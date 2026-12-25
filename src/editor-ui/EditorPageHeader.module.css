@@ -33,7 +33,7 @@
   align-items: center;
   gap: 0.25rem;
   font: inherit;
-  font-size: 0.83rem;
+  font-size: var(--type-ui);
   font-weight: 500;
   color: var(--color-muted);
   background: none;
@@ -69,6 +69,6 @@
 }
 
 .page-note {
-  font-size: 0.83rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
 }

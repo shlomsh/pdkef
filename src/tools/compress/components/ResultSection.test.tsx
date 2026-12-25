@@ -7,7 +7,7 @@ import ResultSection from './ResultSection.tsx';
 import ResultNotes from './ResultNotes.tsx';
 import { useComparePreviews } from '../hooks/useComparePreviews.ts';
 import { resultViewFor, showCompare } from '../lib/islandView.ts';
-import { formatBytes } from '../lib/resultView.ts';
+import { formatBytes, photoTooLargeText } from '../lib/resultView.ts';
 import { metaOf } from '../lib/compressMeta.test-helper.ts';
 import { englishCompressMessages, type CompressMessages } from '../messages';
 import { HeldFile } from '../../../test/support/heldFile.ts';
@@ -32,6 +32,7 @@ interface Case {
   compressedSize?: number | null;
   dimensions?: Dimensions | null;
   failureLine?: string | null;
+  tooLarge?: { title: string; body: string } | null;
 }
 
 const pdfFile = (name = 'doc.pdf', bytes = 400_000) => new File([new Uint8Array(bytes)], name, { type: 'application/pdf' });
@@ -74,6 +75,7 @@ function Stage({ apiRef, c }: { apiRef: { current: Compare | null }; c: Case }) 
         compareCaption={t.compareCaptionPdf}
         view={view}
         failureLine={c.failureLine}
+        tooLarge={c.tooLarge}
       />
       <ResultNotes view={view} isDone={isDone} passthrough={passthrough} />
     </>
@@ -123,6 +125,11 @@ describe('ResultSection', () => {
       mountStage({ file: photoFile(), kind: 'image', status: 'error' });
       expect(host!.querySelector('[role="alert"]')!.textContent).toContain(englishCompressMessages.imageCompressionFailedBody);
     });
+  });
+
+  it('says the size of a photo this browser cannot draw, in place of "corrupted" (PDK-253)', () => {
+    mountStage({ file: photoFile(), kind: 'image', status: 'error', tooLarge: photoTooLargeText({ width: 17000, height: 17000 }, englishCompressMessages) });
+    expect(host!.querySelector('[role="alert"]')!.textContent).toBe('This photo didn’t compress. At 17000 × 17000 pixels it may be too large for this browser. Try a smaller copy, or another browser.');
   });
 
   describe('the comparison', () => {
@@ -281,7 +288,7 @@ describe('ResultSection', () => {
       expect(result().querySelector('[data-stats-title]')!.textContent).toBe(title);
       expect(result().textContent).toContain('None, original kept');
       expect(result().textContent).not.toContain('As images');
-      expect(result().textContent).toContain('Original Size');
+      expect(result().textContent).toContain('Original size');
       expect(result().querySelector('[data-honest-note]')).not.toBeNull();
       expect(fullScreenButton()).toBeUndefined();
       expect(notes()).toBeNull();

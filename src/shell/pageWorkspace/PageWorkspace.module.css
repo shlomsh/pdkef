@@ -4,15 +4,23 @@
    file controls above it. Moved from Merge's MergeDocument.module.css and
    MergeRail.module.css (GRID-02) so every tool that shows a grid of pages
    frames it the same way. Grid (page-cell) rules live in
-   src/shell/pageGrid/PageGrid.module.css. Two surfaces, no card inside a
-   card - and above the first thumbnail there is no UI text except the
-   heading and its page count. */
+   src/shell/pageGrid/PageGrid.module.css. The document column sits on the
+   stage (loadedLayout.module.css), the rail on the white card - and above
+   the first thumbnail there is no UI text except the heading and its page
+   count. */
 
 .layout {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  margin-top: var(--space-3);
+}
+
+/* The bar starts below the card's edge. Not on a desktop: there the stage sits
+   at the card's own inset, as in the loaded layouts. */
+@media (max-width: 1023px) {
+  .layout {
+    margin-top: var(--space-3);
+  }
 }
 
 .main {
@@ -27,17 +35,17 @@
   .main {
     flex-direction: row;
     align-items: flex-start;
+    gap: 20px;
   }
 }
 
 .document {
+  composes: surface from '../loadedLayout.module.css';
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   flex: 1;
   min-width: 0;
-  background: var(--color-surface);
-  border-radius: var(--radius);
 }
 
 .doc-header {
@@ -65,12 +73,13 @@
    `.name` carries `flex: 1 1 auto; min-width: 0`, the `.doc-heading-*`
    siblings carry `flex: none`. */
 .doc-heading {
+  composes: name-line from '../loadedLayout.module.css';
   margin: 0;
   min-width: 0;
   display: flex;
   align-items: baseline;
   flex-wrap: nowrap;
-  font-size: 1rem;
+  font-size: var(--type-ui-strong);
   font-weight: 700;
   color: var(--color-text);
 }
@@ -79,7 +88,7 @@
   flex: none;
   font-weight: 400;
   color: var(--color-muted);
-  font-size: 0.85rem;
+  font-size: var(--type-ui-small);
   /* The ' · ' prefix's leading space collapses in the flex row. */
   margin-inline-start: 0.35em;
 }
@@ -112,16 +121,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  /* Keep the rail in the theme's mint family, but soften the large field so
-     white controls and status colours retain a clear hierarchy. */
-  background: color-mix(in srgb, var(--color-primary-tint) 78%, var(--color-surface));
-  border-radius: var(--radius);
-  padding: var(--space-3);
 }
 
 /* One vertical rhythm for the whole rail: --space-3 between every block
    (file list, the draft status line, the quiet row, the page-numbers row,
-   Download, the hand-off row) and the same as the rail's own padding.
+   Download, the hand-off row).
    Measured before this: 0px between the list and Sort, 0px between Download
    and the hand-off row, 12px elsewhere. */
 .rail-scroll,
@@ -145,10 +149,10 @@
     top: calc(3.5rem + var(--space-3));
     /* The second cap (QA, 2026-10-24) is the card's first screen before any
        scroll: the card floor (PdfTool.module.css, --first-screen - 5.5rem)
-       less the rail's 29px start inside the card and the card's 16px bottom
+       less the rail's 17px start inside the card and the card's 16px bottom
        padding. Without it 15 files ran the rail to y=978 on a 900px screen,
        Download below the fold until the page scrolled. */
-    max-height: min(calc(100svh - 3.5rem - 2 * var(--space-3)), calc(var(--first-screen) - 5.5rem - 45px));
+    max-height: min(calc(100svh - 3.5rem - 2 * var(--space-3)), calc(var(--first-screen) - 5.5rem - 33px));
   }
 
   /* When the rail outgrows the screen, Merge's file list shrinks first and
@@ -195,16 +199,10 @@
    (QUAL-27: the completion row under the document is the call to action).
    What remains of `.rail` - `.rail-pinned`: page numbers, the Download
    element, the hand-off row - sits in the page flow under the last page, at
-   the card's content width: no sticky, no bleed, no border, no tint. */
+   the card's content width: no sticky, no bleed, no border. */
 @media (max-width: 1023px) {
   .rail-scroll {
     display: none;
-  }
-
-  .rail {
-    padding: 0;
-    background: none;
-    border-radius: 0;
   }
 }
 
@@ -212,7 +210,7 @@
    horizontally scrolling row, replacing the add bar and standing in for the
    rail's file list below 1024px, where the rail becomes the completion row
    under the pages (`.rail` below). Hidden
-   at 1024px and up, where the sticky, tinted desktop rail owns all of this
+   at 1024px and up, where the sticky desktop rail owns all of this
    instead. Review finding (2026-09-14, tablet): this used to hide at 768px,
    leaving 768-1023 with neither the chip row nor the rail's file list.
 
@@ -220,7 +218,7 @@
    which accompany it remain a separate, compact horizontal toolbar below. --- */
 .chip-bar {
   /* MERGE-24 (2026-10-23): sticky under the site's app bar (AppBar.astro,
-     sticky top-0 z-20, h-14 = 3.5rem), on the card's white surface, so the
+     sticky top-0 z-20, h-14 = 3.5rem), so the
      files and the quiet Download stay in reach on a long merge. It bleeds to
      the card's inner edges (12px on a phone, 1.5rem from 768px, see the
      media rules below), so scrolled pages pass cleanly under it. */
@@ -234,13 +232,32 @@
   gap: 0.4rem;
   margin-inline: -12px;
   padding: 0.25rem 12px;
-  background: var(--color-surface);
 }
 
 @media (min-width: 768px) {
   .chip-bar {
     margin-inline: -1.5rem;
     padding-inline: 1.5rem;
+  }
+}
+
+/* The pinned rows draw no box, so at rest the tool's own fill runs through
+   them, and what scrolls under blurs. It is its own layer: a backdrop-filter
+   on the row would capture its fixed descendants (ToolShell.module.css). */
+.chip-bar::before,
+.heading-first .doc-header::before,
+.head-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+@media (min-width: 1024px) {
+  .heading-first .doc-header::before {
+    content: none;
   }
 }
 
@@ -260,7 +277,8 @@
    blurred cards and text behind it read as stray shapes. Under Merge's
    pinned rows (`heading-first`) it hangs from the pinned block's foot. */
 .chip-bar .done-strip,
-.heading-first .done-strip {
+.heading-first .done-strip,
+.head-row .done-strip {
   background: var(--color-surface);
 }
 
@@ -278,13 +296,13 @@
   /* Its own box, aligned to the strip's start: an LTR name stretched to the
      full width sat left in a Hebrew strip while the detail line sat right. */
   align-self: start;
-  font-size: 0.9rem;
+  font-size: var(--type-ui-strong);
   font-weight: 600;
   color: var(--color-text);
 }
 
 .done-strip-detail {
-  font-size: 0.85rem;
+  font-size: var(--type-ui-small);
   color: var(--color-muted);
 }
 
@@ -301,7 +319,7 @@
   min-height: 44px;
   padding: 0 0.75rem;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-text);
   background: var(--color-surface);
@@ -316,7 +334,7 @@
 .chip-note {
   flex-basis: 100%;
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
 }
 
@@ -397,7 +415,9 @@
      16px ink to ink, as above. */
   margin: 3px 0;
   padding: 0;
-  font-size: 0.78rem;
+  /* The small size: Merge's sentence must hold one line on a phone, or the
+     page moves when the restore note that shares this line leaves. */
+  font-size: var(--type-ui-small);
   line-height: 1.35;
   color: var(--color-muted);
 }
@@ -454,7 +474,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
 }
 
 .quiet-button {
@@ -472,7 +492,7 @@
   min-height: 36px;
   padding: 0.35rem 0.7rem;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-text);
   background: var(--color-surface);
@@ -509,7 +529,7 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   color: var(--color-text);
   cursor: pointer;
 }
@@ -580,17 +600,29 @@
      runs out and starts squeezing the widest label first. */
   padding: 0.5rem 0.25rem;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-primary-text);
   background: var(--color-surface);
-  /* MERGE-19: `--color-border` measured 1.09:1 against the rail's tint, so
-     the row's outline all but vanished there; the strong token is the one
-     every other secondary control on this rail (`.quiet-button`) draws. */
+  /* MERGE-19: `--color-border` all but vanished as the row's outline; the
+     strong token is the one every other secondary control on this rail
+     (`.quiet-button`) draws. */
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
   text-align: center;
+}
+
+/* One control height in the side panel for a mouse: 36px faces, 44px to touch (PDK-191). */
+@media (pointer: fine) {
+  .handoff-button,
+  .page-numbers-row {
+    min-height: 36px;
+  }
+
+  .handoff-button {
+    padding-block: 0;
+  }
 }
 
 @media (hover: hover) {
@@ -600,17 +632,17 @@
 }
 
 /* Unavailable follow-up actions should recede from the status above them,
-   without becoming low-contrast grey shapes on the mint rail. */
+   without becoming low-contrast grey shapes. */
 .handoff-button:disabled {
   color: var(--color-muted);
-  background: color-mix(in srgb, var(--color-surface) 72%, var(--color-primary-tint));
+  background: var(--color-primary-soft);
   border-color: var(--color-border);
   cursor: not-allowed;
 }
 
 @media (hover: hover) {
   .handoff-button:disabled:hover {
-    background: color-mix(in srgb, var(--color-surface) 72%, var(--color-primary-tint));
+    background: var(--color-primary-soft);
   }
 }
 
@@ -632,7 +664,7 @@
 
 /* Shlomi's screenshot (2026-09-13): the Sort select's focus ring read as
    two rings, the site-wide 2px outline sitting 2px outside the control's
-   own light border, with the rail's tint showing between. For the rail's
+   own light border, with the white card showing between. For the rail's
    bordered controls the ring hugs the box and the border takes the same
    colour, so keyboard focus is one ring, not a target. */
 .handoff-button:focus-visible {
@@ -646,13 +678,20 @@
    quiet Download at its end. The header's right slot gives its children to
    the header's own row, so the tool decides what shows on a phone. The
    phone bar, the hint and the phone controls follow inside the column. */
+/* PhoneHeadRow: the same row for a tool with no page workspace. */
+.head-row {
+  display: none;
+}
+
 /* The pinned block gives its children to the column until a phone pins it. */
 .pinned-head {
   display: contents;
 }
 
 @media (max-width: 1023px) {
-  .heading-first .doc-header {
+  .heading-first .doc-header,
+  .head-row {
+    display: flex;
     position: sticky;
     /* Under the app bar (AppBar.astro, h-14 plus its 0.5px border). */
     top: calc(3.5rem + 0.5px);
@@ -663,10 +702,10 @@
     min-height: 44px;
     margin-inline: -12px;
     padding: 0.25rem 12px;
-    background: var(--color-surface);
   }
 
-  .heading-first .heading-row {
+  .heading-first .heading-row,
+  .head-row .heading-row {
     flex: 1 1 0;
     min-width: 0;
   }
@@ -675,11 +714,24 @@
     display: contents;
   }
 
+  /* The tool row under a pinned name is a touch tighter, so three bulk
+     actions and the Undo and Redo arrows share one line at 390px. */
+  .heading-first .mobile-file-controls,
+  .heading-first .mobile-file-controls .quiet-row {
+    column-gap: 6px;
+  }
+
+  .heading-first .mobile-file-controls .quiet-button {
+    padding-inline: 0.5rem;
+  }
+
   /* One line beside Download: the name ellipsises. */
-  .heading-first .doc-heading {
+  .heading-first .doc-heading,
+  .head-row .doc-heading {
+    margin: 0;
     display: flex;
     align-items: baseline;
-    font-size: 1.0625rem;
+    font-size: var(--type-ui-strong);
     font-weight: 600;
   }
 
@@ -687,7 +739,9 @@
      and shows a hidden one, and a tap on the name renames it, so the page
      count and the pencil give it their room. */
   .heading-first .doc-heading-count,
-  .heading-first .doc-heading > svg {
+  .heading-first .doc-heading > svg,
+  .head-row .doc-heading-count,
+  .head-row .doc-heading > svg {
     display: none;
   }
 }
@@ -704,13 +758,56 @@
     z-index: 10;
     margin-inline: -12px;
     padding: 0 12px 6px;
-    background: var(--color-surface);
+  }
+
+  .heading-first .pinned-head::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
   }
 
   .heading-first .pinned-head .doc-header {
     position: static;
     margin-inline: 0;
     padding-inline: 0;
+  }
+
+  .heading-first .pinned-head .doc-header::before {
+    content: none;
+  }
+}
+
+/* Download beside the name: 44px (the touch target), 14px in, a 1.5px primary border, radius 10. */
+.phone-download {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.phone-download a[data-quiet-download] {
+  padding: 0 14px;
+  font-size: var(--type-ui);
+  color: var(--color-primary-text);
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-sm);
+}
+
+/* Undo and Redo in a header: below 1024px they are in the tool row under it. */
+.header-history {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .phone-download {
+    display: none;
+  }
+
+  .header-history {
+    display: contents;
   }
 }
 
@@ -735,7 +832,8 @@
 
 @media (min-width: 768px) and (max-width: 1023px) {
   .heading-first .doc-header,
-  .heading-first .pinned-head {
+  .heading-first .pinned-head,
+  .head-row {
     margin-inline: -1.5rem;
     padding-inline: 1.5rem;
   }

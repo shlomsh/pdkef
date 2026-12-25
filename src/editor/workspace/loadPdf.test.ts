@@ -831,6 +831,18 @@ describe('loadPdf lifecycle', () => {
       expect(config.setAnnouncement).toHaveBeenLastCalledWith('Failed to load PDF file.');
     });
 
+    it('a protection pdf.js does not know is named as that, not as damage (PDK-253)', async () => {
+      vi.spyOn(console, 'error');
+      const bytes = new Uint8Array(fixture('needs-password'));
+      const at = new TextDecoder('latin1').decode(bytes).indexOf('/Standard');
+      bytes.set(new TextEncoder().encode('/Unheard0'), at);
+      const setLoadFailure = vi.fn();
+      const config = options({ bytes: toBuffer(bytes), onNeedsUnlock: vi.fn(), setLoadFailure });
+      await loadPdf(config);
+      expect(setLoadFailure).toHaveBeenLastCalledWith('unknown-protection');
+      expect(config.setAnnouncement).toHaveBeenLastCalledWith(expect.stringContaining('a kind of protection'));
+    });
+
     it('offline: a password file still reaches the unlock callback', async () => {
       const onNeedsUnlock = vi.fn();
       const config = options({ bytes: toBuffer(fixture('needs-password')), onNeedsUnlock, isOnline: () => false });

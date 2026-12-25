@@ -1,8 +1,9 @@
+import type { ComponentChildren } from 'preact';
 import { FileSignature, Shrink } from 'lucide-preact';
 import DownloadElement from '#shell/DownloadElement.tsx';
 import FinishRow from '#shell/pageWorkspace/FinishRow.tsx';
 import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
-import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
+import PhoneHeadRow from '#shell/pageWorkspace/PhoneHeadRow.tsx';
 import type { useDownloadFlow, HandoffTool } from '#shell/pageWorkspace/useDownloadFlow.ts';
 import type { PreparedOutput } from '#lib/output/usePreparedOutput.ts';
 import pdfToolStyles from '#shell/PdfTool.module.css';
@@ -26,10 +27,10 @@ const handoffItems = (t: ImageToPdfMessages) => [
   { tool: 'sign' as HandoffTool, label: t.handoffSign, Icon: FileSignature },
 ];
 
-/** The phone's sticky bar: the quiet Download, then the done strip with the hand-offs. */
-export function ImageToPdfPhoneBar({ t, flow, prepared, fileName, detail }: FinishProps) {
+/** The phone's first row: the name, the quiet Download, then the done strip with the hand-offs. */
+export function ImageToPdfPhoneBar({ t, flow, prepared, fileName, detail, heading }: FinishProps & { heading: ComponentChildren }) {
   return (
-    <div class={workspaceStyles['chip-bar']}>
+    <PhoneHeadRow heading={heading}>
       <PhoneFinish
         flow={flow}
         prepared={prepared}
@@ -38,7 +39,7 @@ export function ImageToPdfPhoneBar({ t, flow, prepared, fileName, detail }: Fini
         handoffs={handoffItems(t)}
         labels={{ download: t.downloadShort, ready: t.readyAnnouncement, closeStrip: t.closeStrip, handoffFailed: t.handoffFailed, nothing: t.allSkipped }}
       />
-    </div>
+    </PhoneHeadRow>
   );
 }
 

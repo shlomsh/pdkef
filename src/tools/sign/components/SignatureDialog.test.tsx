@@ -29,5 +29,7 @@ describe('SignatureDialog upload', () => {
     act(() => { input.dispatchEvent(new Event('change', { bubbles: true })); });
     await waitUntil(() => report.mock.calls.length > 0 && !!host.querySelector('[data-editor-upload-dropzone]'));
     expect(report.mock.calls[0][1]).toMatchObject({ name: 'SignPictureUndecodable', facts: { mime: 'heic' } });
+    // PDK-253
+    expect(host.querySelector('[role="status"]')!.textContent).toBe('This picture didn’t open. It may be damaged, or a type this browser can’t show. Try a PNG or JPG.');
   });
 });

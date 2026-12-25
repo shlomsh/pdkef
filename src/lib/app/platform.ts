@@ -15,6 +15,8 @@ export interface NavigatorPlatformInfo {
   platform?: string;
   userAgent?: string;
   maxTouchPoints?: number;
+  /** iOS only: true in an app opened from its Home Screen icon. */
+  standalone?: boolean;
 }
 
 const IOS_DEVICE_PATTERN = /iPad|iPhone|iPod/;
@@ -45,4 +47,10 @@ export function isAndroidDevice(nav: NavigatorPlatformInfo | null | undefined): 
  * a browser that copies them adds its own name, before them (Chrome's desktop site), between (Edge) or after. */
 export function isIOSSafari(nav: NavigatorPlatformInfo | null | undefined): boolean {
   return isIOSDevice(nav) && /\(KHTML, like Gecko\) Version\/[\d.]+ (?:Mobile\/\w+ )?Safari\/[\d.]+$/.test(nav?.userAgent || '');
+}
+
+/** PDkef opened from its Home Screen icon on an iPhone or iPad. On iOS 27.2 its
+ * user agent is Safari's own, so only `navigator.standalone` tells the two apart. */
+export function isIOSHomeScreenApp(nav: NavigatorPlatformInfo | null | undefined): boolean {
+  return isIOSDevice(nav) && nav?.standalone === true;
 }

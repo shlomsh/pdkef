@@ -1,5 +1,5 @@
 .notice { z-index: 11; touch-action: auto; }
-.detail { width: max-content; max-width: min(23rem, calc(100vw - 24px)); padding: .55rem .7rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-md); font: 400 .8rem/1.5 system-ui, sans-serif; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: default; user-select: text; }
+.detail { width: max-content; max-width: min(23rem, calc(100vw - 24px)); padding: .55rem .7rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-md); font: 400 var(--type-ui)/1.5 system-ui, sans-serif; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: default; user-select: text; }
 .detail.warning { border-color: var(--color-danger); }
 .detail p { margin: 0; }
 .marker { width: 24px; height: 24px; }

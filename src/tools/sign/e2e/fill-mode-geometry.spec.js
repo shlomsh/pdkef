@@ -55,6 +55,9 @@ const FORM_101 = path.join(REPO, 'src', 'tools', 'sign', 'lib', 'fields', 'corpu
 // 390px-wide page is only about 7px tall.
 const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 
+// An iPad mini: touch, with room to spare (usePhoneScreen).
+const IPAD = { viewport: { width: 744, height: 1026 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true };
+
 // Practice-form slot keys (fillSlots.ts's slotKey: page, then the detected
 // region's own left and top in page percent). Stable across viewports.
 const FULL_NAME = 'slot:0:8.07:16.15';
@@ -288,6 +291,50 @@ async function typeAndCommitPlainField(page) {
   const after = await inkBox(page, clip, ink);
   return { before, after };
 }
+
+test.describe('fill mode on an iPad', () => {
+  test.use(IPAD);
+
+  test('the font list opens beside the text, on the screen, and the field stays open (PDK-122)', async ({ page }) => {
+    await openInFillMode(page, PRACTICE_FORM, 'practice-form.pdf');
+    const slot = page.locator(`[data-fill-key="${DATE_OF_BIRTH}"]`);
+    await slot.scrollIntoViewIfNeeded();
+    await slot.focus();
+    await page.keyboard.type('29/10/1990');
+    await slot.evaluate((node) => node.blur());
+
+    const element = page.locator('[data-editor-element]').filter({ has: page.locator('textarea') });
+    const textarea = element.locator('textarea');
+    await textarea.tap();
+    await expect(textarea).toBeFocused();
+    // The whole formatting bar at once, in one row on the screen, as on a desktop.
+    await expect(element.getByRole('button', { name: 'Formatting options' })).toHaveCount(0);
+    const bar = await element.locator('[data-editor-actions]').boundingBox();
+    expect(bar.height, 'the bar is one row').toBeLessThan(60);
+    const fontButton = await element.locator('button[title^="Font:"]').boundingBox();
+    expect(fontButton.width, 'a button wide enough for a finger').toBeGreaterThanOrEqual(36);
+    // Each button's touch target stops short of the next button, so the edge of A- is A-'s.
+    const smaller = element.getByRole('button', { name: 'A-' });
+    const edge = await smaller.boundingBox();
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent, [edge.x + edge.width - 2, edge.y + edge.height / 2]);
+    expect(hit, 'what a tap on the right edge of A- reaches').toBe('A-');
+    expect(bar.x >= 0 && bar.x + bar.width <= 744, `bar ${JSON.stringify(bar)} on the screen`).toBe(true);
+    await element.locator('button[title^="Font:"]').tap();
+    const menu = page.locator('[data-font-picker-menu]');
+    await expect(menu).toBeVisible();
+    await expect(page.locator('[data-font-picker-sheet]')).toHaveCount(0);
+
+    const box = await element.boundingBox();
+    const list = await menu.boundingBox();
+    expect(intersects(list, box), `font list ${JSON.stringify(list)} over element ${JSON.stringify(box)}`).toBe(false);
+    expect(list.x >= 0 && list.y >= 0 && list.x + list.width <= 744 && list.y + list.height <= 1026, `font list ${JSON.stringify(list)} on the screen`).toBe(true);
+
+    await menu.locator('[data-font-name="Cousine"]').tap();
+    await expect(menu).toHaveCount(0);
+    await expect.poll(() => textarea.evaluate((node) => getComputedStyle(node).fontFamily)).toContain('Cousine');
+    await expect(textarea).toBeFocused();
+  });
+});
 
 test.describe('fill mode on a desktop', () => {
   // The suite's desktop viewport, at a device scale that resolves ink to a third of a pixel.

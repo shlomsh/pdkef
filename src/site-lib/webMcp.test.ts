@@ -28,20 +28,13 @@ function offer(target: Document | Navigator, modelContext: unknown) {
   Object.defineProperty(target, 'modelContext', { value: modelContext, configurable: true });
 }
 
-function dataBlock(content = JSON.stringify(entries)) {
-  const block = document.createElement('script');
-  block.type = 'application/json';
-  block.id = 'pdkef-webmcp-tools';
-  block.textContent = content;
-  document.body.replaceChildren(block);
-}
+const readList = async (): Promise<unknown> => entries;
 
 async function start() {
   const host = new ModelContext();
   const visited: string[] = [];
   offer(document, host);
-  dataBlock();
-  await startWebMcp((url) => visited.push(url));
+  await startWebMcp((url) => visited.push(url), readList);
   const [list, open] = host.tools;
   return { list, open, visited };
 }
@@ -49,15 +42,14 @@ async function start() {
 afterEach(() => {
   offer(document, undefined);
   offer(navigator, undefined);
-  document.body.replaceChildren();
   vi.useRealTimers();
 });
 
 describe('webMcp', () => {
-  it('parses the data block and survives garbage', () => {
-    expect(parseEntries(JSON.stringify(entries))).toEqual(entries);
-    expect(parseEntries('not json')).toEqual([]);
-    expect(parseEntries(null)).toEqual([]);
+  it('reads the list and survives garbage', () => {
+    expect(parseEntries(entries)).toEqual(entries);
+    expect(parseEntries({ slug: 'sign' })).toEqual([]);
+    expect(parseEntries([null, { slug: 1 }])).toEqual([]);
   });
 
   it('registers both tools on document.modelContext, the current entry point', async () => {
@@ -65,8 +57,7 @@ describe('webMcp', () => {
     const older = new ModelContext();
     offer(document, current);
     offer(navigator, older);
-    dataBlock();
-    await startWebMcp();
+    await startWebMcp(undefined, readList);
     expect(current.tools.map((t) => t.name)).toEqual(['list_pdf_tools', 'open_pdf_tool']);
     expect(older.tools).toEqual([]);
   });
@@ -74,32 +65,36 @@ describe('webMcp', () => {
   it('falls back to navigator.modelContext in a browser that has only that', async () => {
     const older = new ModelContext();
     offer(navigator, older);
-    dataBlock();
-    await startWebMcp();
+    await startWebMcp(undefined, readList);
     expect(older.tools).toHaveLength(2);
   });
 
+  it('does not ask for the list in a browser without the API', async () => {
+    let reads = 0;
+    await startWebMcp(undefined, async () => { reads += 1; return entries; });
+    expect(reads).toBe(0);
+  });
+
   it('does nothing without the API, or without tools to offer', async () => {
-    dataBlock();
-    await expect(startWebMcp()).resolves.toBeUndefined();
+    await expect(startWebMcp(undefined, readList)).resolves.toBeUndefined();
     offer(document, {});
-    await expect(startWebMcp()).resolves.toBeUndefined();
+    await expect(startWebMcp(undefined, readList)).resolves.toBeUndefined();
     const host = new ModelContext();
     offer(document, host);
-    dataBlock('[]');
-    await startWebMcp();
+    await startWebMcp(undefined, async () => []);
+    expect(host.tools).toEqual([]);
+    await startWebMcp(undefined, async () => { throw new TypeError('Failed to fetch'); });
     expect(host.tools).toEqual([]);
   });
 
   it('a refused registration never reaches the page, rejected or thrown', async () => {
     const host = new ModelContext();
     offer(document, host);
-    dataBlock();
-    await startWebMcp();
-    await expect(startWebMcp()).resolves.toBeUndefined();
+    await startWebMcp(undefined, readList);
+    await expect(startWebMcp(undefined, readList)).resolves.toBeUndefined();
     expect(host.tools).toHaveLength(2);
     offer(document, { registerTool() { throw new Error('NotAllowedError'); } });
-    await expect(startWebMcp()).resolves.toBeUndefined();
+    await expect(startWebMcp(undefined, readList)).resolves.toBeUndefined();
   });
 
   it('lists every tool with its full address, and says it only reads', async () => {

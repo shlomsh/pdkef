@@ -130,10 +130,64 @@ function lastCommitIso(logArgs, cwd) {
   }
 }
 
+// One `git log` per file took 7s of every build (2026-12-25), so one log of all of src/ answers for the
+// files it can: those whose newest commit left them as they are now, and no older commit did. The rest (a
+// version a merge dropped, the same edit on two branches, a path outside src/) keep their own lookup, which
+// follows merges the way git does.
+const historyCache = new Map();
+
+const gitLines = (args, cwd) =>
+  execSync(`git ${args}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 30, ...(cwd ? { cwd } : {}) });
+
+function readSrcHistory(cwd) {
+  const blobNow = new Map(
+    gitLines('ls-tree -r -z HEAD src', cwd).split('\0').filter(Boolean).map((entry) => {
+      const [info, file] = entry.split('\t');
+      return [file, info.split(' ')[2]];
+    }),
+  );
+  const ignored = ignoredRevs(cwd);
+  // Every [file, blob it left, date], newest first. --full-history keeps the merged branches git would leave
+  // out of a log of all of src/, so an edit made on two of them is seen twice.
+  const touches = gitLines('log --format=%x01%H%x09%cI --raw --no-abbrev --no-renames --full-history -z HEAD -- src', cwd)
+    .split('\x01')
+    .slice(1)
+    .flatMap((block) => {
+      const [head, ...raw] = block.split('\0');
+      const [hash, dateIso] = head.trim().split('\t');
+      if (ignored.has(hash)) return [];
+      return raw.flatMap((info, i) => (i % 2 === 0 && raw[i + 1] ? [[raw[i + 1], info.trim().split(' ')[3], dateIso]] : []));
+    });
+  const dates = new Map();
+  for (const [file, blob, dateIso] of touches) {
+    const asNow = blob === blobNow.get(file);
+    if (!dates.has(file)) dates.set(file, asNow ? new Date(dateIso).toISOString() : null);
+    else if (asNow) dates.set(file, null);
+  }
+  return dates;
+}
+
+/** @testSeam */
+export function srcHistory(cwd) {
+  const key = cwd ?? '';
+  if (!historyCache.has(key)) {
+    let dates = new Map();
+    try {
+      dates = readSrcHistory(cwd);
+    } catch {
+      // expected: build-time script, no history here means every file keeps its own lookup
+    }
+    historyCache.set(key, dates);
+  }
+  return historyCache.get(key);
+}
+
 export function gitFileLastModifiedIso(file, { cwd } = {}) {
   const key = `${cwd ?? ''}\0${file}`;
   if (gitDateCache.has(key)) return gitDateCache.get(key);
-  const iso = lastCommitIso(`-- "${file}"`, cwd);
+  // A shallow clone's boundary commit needs the per-file check, so it never reads the shared log.
+  const shared = isShallowRepository() ? null : srcHistory(cwd).get(file);
+  const iso = shared ?? lastCommitIso(`-- "${file}"`, cwd);
   gitDateCache.set(key, iso);
   return iso;
 }

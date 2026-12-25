@@ -93,6 +93,11 @@ describe('useRedactFinish', () => {
     expect(latest.finishFacts.unread).toBeNull();
   });
 
+  it('says which tool the copy waits for', () => {
+    mount(stateWith([box('a', 0)], withSave({ at: 'saved', copy: { blob: new Blob(), name: 'x.pdf' }, anyway: null, waitsFor: 'sign' })));
+    expect(latest.finishFacts.waitsFor).toBe('sign');
+  });
+
   it('asks how it went only while the file just taken is the one on screen', () => {
     const saved = stateWith([box('a', 0)], withSave({ at: 'saved', copy: { blob: new Blob(), name: 'saved_as.pdf' }, anyway: null }));
     const show = mount(saved);
@@ -103,6 +108,9 @@ describe('useRedactFinish', () => {
     expect(latest.askHow).toBe(false);
     show(saved);
     expect(latest.askHow).toBe(true);
+    // A copy that waits for the next tool was not taken.
+    show(stateWith([box('a', 0)], withSave({ at: 'saved', copy: { blob: new Blob(), name: 'saved_as.pdf' }, anyway: null, waitsFor: 'sign' })));
+    expect(latest.askHow).toBe(false);
   });
 
   it('has no file size before a save, and is ready with a box and empty without one', () => {

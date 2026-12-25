@@ -670,9 +670,7 @@ function summaryMarkdown(scope) {
 // project-level scope (a core-project verdict here would otherwise force
 // all ~193 unit files, exactly the thing ARCH-28 replaces). `runUnit` is now
 // a thin wrapper around scripts/unit-scope.mjs's own `resolveUnitScope`/
-// `runUnitByImpact` - the same functions check-push.mjs calls directly
-// against its own once-computed unit scope, so CI's `--run unit` and a local
-// `check:push` never resolve two different diffs. Takes `{ explicitBase,
+// `runUnitByImpact`. Takes `{ explicitBase,
 // explicitHead }` rather than this file's `scope` object on purpose: unit
 // selection resolves its own (identically-based) scope internally instead of
 // reading anything Nx decided.

@@ -11,6 +11,7 @@ import {
   offset,
   flip,
   shift,
+  size,
   autoUpdate
 } from '@floating-ui/react';
 import styles from './SignToolbar.module.css';
@@ -24,14 +25,29 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
  * only passing through. Closing is not delayed - once the pointer has actually
  * left, a lingering bubble is just in the way.
  *
- * Two paths skip it, and neither is a hover: keyboard focus (never accidental
- * the way a passing cursor is) and the once-per-session auto-show, which is an
- * introduction rather than a response to a pause.
+ * Keyboard focus skips it: it is never accidental the way a passing cursor is.
  */
 export const HOVER_OPEN_DELAY_MS = 1000;
 
 const DEFAULT_HINT_TEMPLATE = 'Double-click to keep {label} on';
 const DEFAULT_TOUCH_HINT_TEMPLATE = 'Double-tap to keep {label} on';
+
+const GAP = 8;
+const HINT_MAX_WIDTH = 220;
+
+/** Touch: how far under the button the toolbar card ends. */
+const toCardBottom = (button: Element) => (
+  Math.max(0, (button.closest('[data-tool-shell]')?.getBoundingClientRect().bottom ?? 0) - button.getBoundingClientRect().bottom)
+);
+
+/** Touch: a row that hangs under the card for the armed tool (Redact's Box / Brush) keeps its side; the bubble goes beside it. */
+const besideHungRow = (button: Element) => {
+  const row = button.closest('[data-tool-shell]')?.querySelector('[data-shell-hung]')?.getBoundingClientRect();
+  const side = { top: GAP, bottom: GAP, left: GAP, right: GAP };
+  if (!row) return side;
+  const after = window.innerWidth - row.right;
+  return after >= row.left ? { ...side, left: row.right + GAP } : { ...side, right: window.innerWidth - row.left + GAP };
+};
 
 /**
  * The one hover tooltip an armable tool button gets - the button's name first,
@@ -56,11 +72,7 @@ const DEFAULT_TOUCH_HINT_TEMPLATE = 'Double-tap to keep {label} on';
  *
  * The hover delay (500ms) and the "stays open while focused" behavior come
  * from Floating UI's own `useHover`/`useFocus` rather than a CSS
- * transition-delay: a CSS-only version needed a hand-computed specificity
- * workaround so the once-per-session auto-show could skip the delay even
- * though a just-clicked button is by definition still under the pointer.
- * `useHover`'s delay governs only its own open calls, so the forced-open state
- * never fights it here.
+ * transition-delay.
  *
  * Hover and focus are gated on `(hover: hover) and (pointer: fine)`, computed
  * once: there is no hover on touch. The one path that does reach a touch
@@ -78,12 +90,13 @@ const DEFAULT_TOUCH_HINT_TEMPLATE = 'Double-tap to keep {label} on';
  * nothing left to teach - the gesture that got it there is done - and its
  * action line is already in the always-visible status line above.
  *
- * `autoShowTool` (from `useAutoArmHint`) forces the bubble open for the tool
- * that was just armed, independent of hover: once per session with a mouse,
- * once per device on touch.
+ * `autoShowTool` (from `useAutoArmHint`) opens the bubble on touch for the tool
+ * that was just armed, once per device. There it hangs under the whole toolbar
+ * card (PDK-188): above the button it covered the "Keep on" switch it teaches,
+ * and the file's name.
  *
  * Every armable button gets this, Shapes and Sign included, with no special
- * case for the two that own a dropdown. Their menus open downward while this
+ * case for the two that own a dropdown. With a mouse their menus open downward while this
  * opens upward, so the two never contend for the same space and both can be on
  * screen at once. An earlier arrangement had the tooltip opening downward too,
  * which did collide - and the escape hatch for that (suppressing the tooltip
@@ -127,15 +140,22 @@ export default function ArmHint({ tool, label, action, locked, autoShowTool, hin
   const { refs, floatingStyles, context } = useFloating({
     open,
     onOpenChange: setHoverOpen,
-    // Above the button, deliberately opposite to the Shapes/Sign menus, which
+    // On touch under the toolbar card (see above). With a mouse above the button, deliberately opposite to the Shapes/Sign menus, which
     // drop down. Two reasons, and the second is the load-bearing one:
     // downward put the bubble over the top edge of page one - the thing you are
     // about to click, and the only thing on screen that is the user's own work -
     // and it put the tooltip on the same side as those menus, so the two had to
     // take turns. Opposite directions means they can simply coexist.
-    placement: 'top',
+    placement: canHover ? 'top' : 'bottom',
     whileElementsMounted: autoUpdate,
-    middleware: [offset(8), flip({ fallbackAxisSideDirection: 'end' }), shift({ padding: 8 })]
+    middleware: canHover ? [offset(GAP), flip({ fallbackAxisSideDirection: 'end' }), shift({ padding: GAP })] : [
+      offset(({ elements }) => GAP + toCardBottom(elements.reference as Element)),
+      shift(({ elements }) => ({ padding: besideHungRow(elements.reference as Element) })),
+      size(({ elements }) => ({
+        padding: besideHungRow(elements.reference as Element),
+        apply: ({ availableWidth }) => { elements.floating.style.maxWidth = `${Math.min(HINT_MAX_WIDTH, availableWidth)}px`; },
+      })),
+    ]
   });
 
   const hover = useHover(context, { delay: { open: HOVER_OPEN_DELAY_MS, close: 0 }, enabled: !inert });
@@ -145,9 +165,7 @@ export default function ArmHint({ tool, label, action, locked, autoShowTool, hin
   // keystroke that closed it (stopPropagation), which is right for something
   // like Popover.tsx's dropdowns but wrong here: it silently ate the Escape
   // press that PdfSignTool.tsx's/PdfRedactTool.tsx's own global handler uses to
-  // clear the active tool and selection, whenever this hint's once-per-session
-  // auto-show happened to still be open - exactly the moment right after
-  // arming a tool, which is also exactly when these tests press Escape.
+  // clear the active tool and selection, whenever this hint was open.
   const dismiss = useDismiss(context, { bubbles: { escapeKey: true } });
   const role = useRole(context, { role: 'tooltip' });
 

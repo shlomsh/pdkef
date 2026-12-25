@@ -14,6 +14,10 @@ export interface ImageToPdfMessages {
   /** '{name}' is the skipped file's name. */
   skippedOne: string;
   skippedMany: string;
+  /** A picture in the list that is not in the PDF, because nothing could read it. '{names}' are quotedName, joined by commas. */
+  unreadableOne: string;
+  unreadableMany: string;
+  quotedName: string;
   sortLabel: string;
   sortAriaLabel: string;
   sortCustom: string;
@@ -73,6 +77,9 @@ export const englishImageToPdfMessages: ImageToPdfMessages = {
   addImages: 'Add images',
   skippedOne: 'Skipped \u201c{name}\u201d - not a JPG or PNG.',
   skippedMany: 'Skipped {count} files - not JPG or PNG.',
+  unreadableOne: 'I couldn’t read “{name}”, so it isn’t in the PDF. It may be damaged. Try adding another copy of it.',
+  unreadableMany: 'I couldn’t read {names}, so they aren’t in the PDF. They may be damaged. Try adding other copies of them.',
+  quotedName: '“{name}”',
   sortLabel: 'Order',
   sortAriaLabel: 'Order images',
   sortCustom: 'Your order',
@@ -130,6 +137,9 @@ export const hebrewImageToPdfMessages: ImageToPdfMessages = {
   addImages: 'הוספת תמונות',
   skippedOne: 'דילגנו על "{name}" - זה לא JPG או PNG.',
   skippedMany: 'דילגנו על {count} קבצים - הם לא JPG או PNG.',
+  unreadableOne: 'לא הצלחנו לקרוא את "{name}", ולכן היא לא נכללת ב-PDF. ייתכן שהתמונה פגומה. נסו להוסיף עותק אחר שלה.',
+  unreadableMany: 'לא הצלחנו לקרוא את {names}, ולכן הן לא נכללות ב-PDF. ייתכן שהתמונות פגומות. נסו להוסיף עותקים אחרים שלהן.',
+  quotedName: '"{name}"',
   sortLabel: 'סדר',
   sortAriaLabel: 'סדר התמונות',
   sortCustom: 'הסדר שלכם',

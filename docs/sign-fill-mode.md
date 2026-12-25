@@ -149,6 +149,11 @@ contract; change them first, then the pieces.
 - **On a phone (SNG-17):** editing a text element still gets production's compact one-row bar (the
   Aa disclosure that expands the full formatting row), just without the Previous/Next pair, since fill
   mode's own keyboard Next/Previous already moves between fields.
+- **On an iPad (PDK-122):** the font list opens beside the text, as on a desktop, and stays between the tool card
+  and the keyboard. `usePhoneScreen` (touch, and narrow or short) decides who gets the phone's font sheet; an iPad
+  app squeezed into a narrow column does. The same split decides the options bar: a phone gets the Aa row, an
+  iPad the desktop's whole bar in one row. Word, Google Docs, Pages and Acrobat all do this: the desktop's
+  layout and small floating panels on an iPad, bottom sheets on a phone (App Store pictures, 2026-12-25).
 - **Zoom stays native in this slice.** The page layout is fit-width with no horizontal overflow, so iOS
   only ever zooms in on a small input. The app-owned camera (a locked scale, layout zoom, framing, a
   canvas re-render) is SNG-16.
@@ -183,7 +188,7 @@ All new files are in `src/tools/sign/{components,hooks,lib}/fill/`. They are sin
 
 Existing files change only at their seams:
 - `PdfSignTool.tsx`: the flag, mounting the hooks, and turning off the Tab navigation.
-- `PdfWorkspace.tsx`: splits text into `FillLayer`.
+- `WorkspacePage.tsx`: splits text into `FillLayer`.
 - `TextNode.tsx` and `DraggableWrapper.tsx`: read `TextFillContext`.
 - `useWorkspaceGestures.ts`: `handlePageClick` takes an optional corrected point.
 - `PdfWorkspace.tsx` also: a click on a fill input never deselects, and `deactivateAll` blurs a focused
@@ -228,7 +233,7 @@ These are the only places the pieces meet. Each is written down in code: `fillTy
   - Its focus no longer selects: `useFillFocus` does that.
   - `DraggableWrapper` renders its element options bar and `TextNode` its resize handles exactly as
     production does, whether or not `TextFillContext` is set - `.quick-field-nav` stays off in fill
-    mode only because `fieldNav` is never supplied there (PdfWorkspace.tsx). The one thing
+    mode only because `fieldNav` is never supplied there (renderWorkspaceElement.tsx). The one thing
     `TextFillContext` on a coarse pointer (`useFill().coarse`) still changes is `DraggableWrapper`'s own
     `nativeFocus`: a tap on the textarea is left to native focus instead of MOBI-21's synchronous-focus
     dance, since fill mode's textarea is already focusable and writable.

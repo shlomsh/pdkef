@@ -19,7 +19,6 @@ import PageBulkRow from '#shell/pageWorkspace/PageBulkRow.tsx';
 import PageLoadStatus from '#shell/pageWorkspace/PageLoadStatus.tsx';
 import PageRailFinish from '#shell/pageWorkspace/PageRailFinish.tsx';
 import SkippedFilesNote from '#shell/pageWorkspace/SkippedFilesNote.tsx';
-import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
 import PageNumbersRow from '#shell/pageWorkspace/PageNumbersRow.tsx';
 import { downloadDetail, pagesLabel, skippedLabel } from '#shell/pageWorkspace/pageCounts.ts';
 import PageWorkspace, { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
@@ -27,6 +26,7 @@ import { useDownloadFlow, type HandoffTool } from '#shell/pageWorkspace/useDownl
 import { repairedPdfLoader } from '#shell/pageWorkspace/useOpenPageDocument.ts';
 import { usePageToolSession } from '#shell/pageWorkspace/usePageToolSession.ts';
 import { useLazyPageGrid } from '#shell/pageWorkspace/useLazyPageGrid.ts';
+import HeaderStatus from './components/HeaderStatus.tsx';
 import EditPagesVerb from './verb/EditPagesVerb.tsx';
 import PageNumbersVerb from './verb/PageNumbersVerb.tsx';
 import RemovePagesVerb from './verb/RemovePagesVerb.tsx';
@@ -167,21 +167,11 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
 
       {file && loadStatus === 'idle' && !needsUnlock && (
         <PageWorkspace
-          phoneBar={(
-            <div class={workspaceStyles['chip-bar']}>
-              <PhoneFinish
-                flow={downloadFlow}
-                prepared={prepared}
-                fileName={fileName}
-                detail={detail}
-                handoffs={handoffs}
-                labels={{ download: t.downloadShort, ready: t.readyAnnouncement, closeStrip: t.closeStrip, handoffFailed: t.handoffFailed, nothing: t.allSkipped }}
-              />
-            </div>
-          )}
+          headingFirst
           phoneControls={(
             <div class={workspaceStyles['mobile-file-controls']}>
               {bulkRow}
+              <HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo} labels={t} icons />
             </div>
           )}
           touchHint={plan.length > 1 && t.touchDragHint}
@@ -193,7 +183,6 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
                 label={t.fileNameEditableLabel}
                 onRename={renameOutput}
                 onEditingChange={setIsRenamingOutputName}
-                wrapOnPhone
               >
                 <span class={workspaceStyles['doc-heading-count']}>
                   {' · '}{pagesLabel(outputCount, sm)}
@@ -202,7 +191,7 @@ export default withIslandBoundary(function PdfEditPagesTool({ job = 'organize' }
               </OutputName>
             </h2>
           )}
-          headerStatus={<HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={handleUndo} onRedo={handleRedo} labels={t} />}
+          headerStatus={<HeaderStatus finish={{ flow: downloadFlow, prepared, fileName, detail, handoffs }} history={{ canUndo, canRedo, onUndo: handleUndo, onRedo: handleRedo }} />}
           railContent={(
             <>
               {/* In order of consequence (UX guideline 20): what the output is, then which pages. */}

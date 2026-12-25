@@ -19,6 +19,28 @@
   min-width: 0;
 }
 
+/* One file: the output's name over its preview, then the choice, Download and
+   Share, and Replace file last (ux guideline 20). The set keeps the strip. */
+.document {
+  grid-area: result;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.replace-slot {
+  grid-area: replace;
+  min-width: 0;
+}
+
+.image-note {
+  margin: 0.5rem 0 0;
+  min-height: 2lh;
+  font-size: var(--type-ui);
+  color: var(--color-muted);
+}
+
 .result {
   grid-area: result;
   min-width: 0;
@@ -26,9 +48,6 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  padding: 12px;
-  background: var(--color-surface-sunken);
-  border-radius: 18px;
 }
 
 .result > * {
@@ -51,8 +70,7 @@
   margin-top: 0;
 }
 
-/* Below 1024px the image comes first, and its stage runs to the card's edges, so the image takes the screen's width: the card
-   pads 12px below 768px and 1.5rem up to 1023px. Notes about the file sit
+/* Below 1024px the image comes first, on a stage that runs to the card's edges. Notes about the file sit
    with Download, after the controls, only while there is one. */
 @media (max-width: 1023px) {
   .loaded-layout {
@@ -71,11 +89,24 @@
       'notes'
       'sheet';
   }
+}
 
-  .result {
-    margin-inline: -12px;
-    padding: 10px 8px;
-    border-radius: 0;
+@media (max-width: 1023px) {
+  .loaded-layout.single {
+    grid-template-areas:
+      'result'
+      'controls'
+      'sheet'
+      'replace';
+  }
+
+  .loaded-layout.single.has-notes {
+    grid-template-areas:
+      'result'
+      'controls'
+      'notes'
+      'sheet'
+      'replace';
   }
 }
 
@@ -91,22 +122,13 @@
   }
 }
 
-@media (min-width: 768px) and (max-width: 1023px) {
-  .result {
-    margin-inline: -1.5rem;
-    padding-inline: 12px;
-  }
-}
-
 @media (min-width: 1024px) {
   .result-action {
     margin-top: 20px;
   }
 
-  /* The stage's height and --stage-h come from the shared .stage class
-     (loadedLayout.module.css), the card's one-screen floor. */
+  /* The stage around it is the shared one (loadedLayout.module.css). */
   .result {
-    padding: 20px;
     justify-content: center;
   }
 
@@ -169,9 +191,45 @@
   }
 }
 
+@media (min-width: 1024px) {
+  .loaded-layout.single {
+    grid-template-areas:
+      'result controls'
+      'result sheet'
+      'result replace'
+      'result .';
+    grid-template-rows: auto auto auto 1fr;
+  }
+
+  .loaded-layout.single.has-notes {
+    grid-template-areas:
+      'result controls'
+      'result sheet'
+      'result notes'
+      'result replace'
+      'result .';
+    grid-template-rows: auto auto auto auto 1fr;
+  }
+
+  .single .replace-slot {
+    margin-top: 12px;
+  }
+
+  /* The panel's first control starts level with the stage, as in the page tools' rail. */
+  .single .controls > * {
+    margin-top: 0;
+  }
+
+  /* The name takes its line and the preview the rest of the one-screen stage. */
+  .document > .result {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
 .stats-title {
   font-weight: 600;
-  font-size: 0.95rem;
+  font-size: var(--type-ui-strong);
   color: var(--color-primary-text);
   margin: 0;
   align-self: center;
@@ -193,21 +251,19 @@
 }
 
 .metric-label {
-  font-size: 0.7rem;
+  font-size: var(--type-ui-small);
   color: var(--color-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   font-weight: 500;
 }
 
 .metric-val {
-  font-size: 1.2rem;
+  font-size: var(--type-ui-strong);
   font-weight: 700;
   color: var(--color-text);
 }
 
 .metric-saving {
-  font-size: 1.2rem;
+  font-size: var(--type-ui-strong);
   font-weight: 700;
   color: var(--color-success);
 }
@@ -219,7 +275,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   line-height: 1.5;
   color: var(--color-muted);
 }
@@ -257,7 +313,7 @@
 /* The honest notes (nothing to shrink, already small, under target): styled
    like the file dropzone so they stand out from the mint around them. */
 .honest-note {
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
   line-height: 1.5;
   color: var(--color-text);
   background: var(--color-paper);
@@ -277,7 +333,7 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 44px;
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-primary-text);
   background: var(--color-surface);
@@ -339,7 +395,7 @@
   gap: 0.75rem;
   width: 100%;
   margin: 0;
-  font-size: 0.8rem;
+  font-size: var(--type-ui-small);
   font-weight: 600;
   line-height: 1.5;
   color: var(--color-muted);
@@ -362,7 +418,7 @@
   height: 36px;
   padding: 0 12px;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-primary-text);
   background: var(--color-surface);
@@ -408,7 +464,7 @@
 }
 
 .compare-status {
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
   margin: 0;
 }
@@ -449,7 +505,7 @@
 }
 
 .compare-caption {
-  font-size: 0.75rem;
+  font-size: var(--type-ui-small);
   color: var(--color-muted);
   text-align: center;
   margin: 0;
@@ -462,7 +518,7 @@
   justify-content: center;
   gap: 0.15rem 0.75rem;
   margin: 0;
-  font-size: 0.78rem;
+  font-size: var(--type-ui);
   line-height: 1.4;
   color: var(--color-muted);
   text-align: center;
@@ -478,7 +534,7 @@
   gap: 12px;
   padding: 12px 0;
   min-height: 44px;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   line-height: 1.45;
   color: var(--color-muted);
   cursor: pointer;
@@ -554,13 +610,13 @@
   text-align: start;
 }
 
-/* Before to after sizes on the shell strip's meta line, with the citron tag. */
+/* Before to after sizes on a set's strip meta line, with the citron tag. */
 .sizes {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 0.88rem;
+  font-size: var(--type-ui);
 }
 
 .before {
@@ -571,7 +627,7 @@
   background: var(--color-citron);
   color: var(--color-citron-ink);
   font-weight: 700;
-  font-size: 0.75rem;
+  font-size: var(--type-ui-small);
   padding: 2px 8px;
   border-radius: 999px;
 }

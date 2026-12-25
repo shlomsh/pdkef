@@ -66,6 +66,12 @@ export interface ShellMessages {
   readerNotLoaded: string;
   /** PDK-163: opening, saving or compressing a file ran out of memory. Filled by `outOfMemoryLine`. */
   outOfMemory: string;
+  /** PDK-253, for the editors (loadPdf.ts): a protection pdf.js does not know; a replacement that could not be read; where the replaced document is. */
+  unknownProtection: string;
+  replacementGone: string;
+  /** After it, or after another reason: the document that stays. */
+  stillOpen: string;
+  replacedKept: string;
   /** aria-label of the editable output name on Sign and Redact, which set none of their own. */
   fileNameEditableLabel: string;
   dropHereMany: string;
@@ -117,6 +123,10 @@ export interface ShellMessages {
   clearLabel: string;
   clearShort: string;
   clearTitle: string;
+  /** PDK-200: in the installed iPhone app, a file that took a while to make waits for one more tap. */
+  saveReadyTitle: string;
+  saveReadyBody: string;
+  saveReadyConfirm: string;
   cancel: string;
   closeDialog: string;
   replaceDialogTitle: string;
@@ -224,10 +234,20 @@ export interface ShellMessages {
   saveToDrive: { save: string; saving: string; saved: string; open: string; openShort: string; more: string; failed: string };
 }
 
+/** What the editors' file session says of a file that did not open for a reason of its own (loadPdf.ts). */
+export type EditorLoadLines = Pick<ShellMessages, 'offlineNotReady' | 'readerNotLoaded' | 'outOfMemory' | 'unknownProtection' | 'replacementGone' | 'stillOpen' | 'replacedKept'>;
+
+export const editorLoadLines = ({ offlineNotReady, readerNotLoaded, outOfMemory, unknownProtection, replacementGone, stillOpen, replacedKept }: EditorLoadLines): EditorLoadLines =>
+  ({ offlineNotReady, readerNotLoaded, outOfMemory, unknownProtection, replacementGone, stillOpen, replacedKept });
+
 export const englishShellMessages: ShellMessages = {
   offlineNotReady: "You're offline, and this tool hadn't finished getting ready to work offline. Connect once more, then open the file again.",
   readerNotLoaded: "PDkef couldn't load the part that reads PDFs. Your file is fine and stays on your device. Check your connection, then reload to try again.",
   outOfMemory: 'This device ran out of memory. Your file is {size}, and working on it takes several times that. Close other tabs and apps, then try again. If that is not enough, use a device with more memory, or work on a smaller part of the file.',
+  unknownProtection: "This PDF has a kind of protection PDkef can't open. Open it in the app it came from, save a copy without the protection, then try that copy.",
+  replacementGone: '{name} didn’t open. It may have been moved or deleted since you picked it.',
+  stillOpen: '{open} is still open.',
+  replacedKept: '{name} is in your recent files on the home page, with everything you’ve done.',
   fileNameEditableLabel: 'File name, editable',
   dropHereMany: 'Drop PDFs here',
   dropHereOne: 'Drop PDF here',
@@ -266,6 +286,9 @@ export const englishShellMessages: ShellMessages = {
   clearLabel: 'Clear all files',
   clearShort: 'Clear',
   clearTitle: 'Remove every file and start again',
+  saveReadyTitle: 'Your file is ready',
+  saveReadyBody: 'Tap Save, then choose Save to Files or an app to send {file} to.',
+  saveReadyConfirm: 'Save',
   cancel: 'Cancel',
   closeDialog: 'Close dialog',
   // MEM-03 (2026-09-15): Replace now always asks, and the question changed
@@ -358,6 +381,10 @@ export const hebrewShellMessages: ShellMessages = {
   offlineNotReady: 'אין חיבור לאינטרנט, והכלי עוד לא סיים להתכונן לעבודה בלי רשת. התחברו פעם נוספת ופתחו את הקובץ שוב.',
   readerNotLoaded: 'PDkef לא הצליח לטעון את החלק שקורא קבצי PDF. הקובץ שלכם תקין ונשאר במכשיר שלכם. בדקו את החיבור לאינטרנט, ואז רעננו ונסו שוב.',
   outOfMemory: 'נגמר הזיכרון במכשיר הזה. גודל הקובץ שלכם הוא \u2066{size}\u2069, והעבודה עליו דורשת זיכרון גדול פי כמה מזה. סגרו לשוניות ואפליקציות אחרות ונסו שוב. אם זה לא מספיק, השתמשו במכשיר עם יותר זיכרון, או עבדו על חלק קטן יותר של הקובץ.',
+  unknownProtection: 'ל-PDF הזה יש סוג הגנה ש-PDkef לא יכול לפתוח. פתחו אותו בתוכנה שממנה הוא הגיע, שמרו עותק בלי ההגנה, ונסו את העותק.',
+  replacementGone: 'הקובץ \u2068{name}\u2069 לא נפתח. ייתכן שהוא הועבר או נמחק מאז שבחרתם אותו.',
+  stillOpen: '\u2068{open}\u2069 עדיין פתוח.',
+  replacedKept: '\u2068{name}\u2069 נמצא ברשימת הקבצים האחרונים בדף הבית, עם כל מה שעשיתם.',
   fileNameEditableLabel: 'שם הקובץ, ניתן לעריכה',
   dropHereMany: 'גררו לכאן קבצי PDF',
   dropHereOne: 'גררו לכאן קובץ PDF',
@@ -396,6 +423,9 @@ export const hebrewShellMessages: ShellMessages = {
   clearLabel: 'ניקוי כל הקבצים',
   clearShort: 'ניקוי',
   clearTitle: 'הסרת כל הקבצים והתחלה מחדש',
+  saveReadyTitle: 'הקובץ שלכם מוכן',
+  saveReadyBody: 'לחצו על שמירה, ובחרו אם לשמור את {file} בקבצים או לשלוח אותו לאפליקציה אחרת.',
+  saveReadyConfirm: 'שמירה',
   cancel: 'ביטול',
   closeDialog: 'סגירת החלון',
   replaceDialogTitle: 'לפתוח קובץ אחר?',
@@ -482,6 +512,10 @@ const indonesianShellMessages: ShellMessages = {
   offlineNotReady: 'Anda sedang offline, dan alat ini belum selesai bersiap untuk bekerja tanpa internet. Sambungkan sekali lagi, lalu buka filenya lagi.',
   readerNotLoaded: 'PDkef tidak dapat memuat bagian yang membaca PDF. File Anda baik-baik saja dan tetap di perangkat Anda. Periksa koneksi Anda, lalu muat ulang untuk mencoba lagi.',
   outOfMemory: 'Perangkat ini kehabisan memori. Ukuran file Anda {size}, dan mengerjakannya butuh memori beberapa kali lipat dari itu. Tutup tab dan aplikasi lain, lalu coba lagi. Jika belum cukup, gunakan perangkat dengan memori lebih besar, atau kerjakan bagian file yang lebih kecil.',
+  unknownProtection: 'PDF ini memakai jenis perlindungan yang tidak bisa dibuka PDkef. Buka di aplikasi asalnya, simpan salinan tanpa perlindungan itu, lalu coba salinan tersebut.',
+  replacementGone: '{name} tidak dapat dibuka. File itu mungkin sudah dipindahkan atau dihapus sejak Anda memilihnya.',
+  stillOpen: '{open} masih terbuka.',
+  replacedKept: '{name} ada di daftar file terbaru Anda di halaman utama, lengkap dengan semua yang sudah Anda kerjakan.',
   fileNameEditableLabel: 'Nama file, bisa diedit',
   dropHereMany: 'Letakkan PDF di sini',
   dropHereOne: 'Letakkan PDF di sini',
@@ -520,6 +554,9 @@ const indonesianShellMessages: ShellMessages = {
   clearLabel: 'Hapus semua file',
   clearShort: 'Hapus',
   clearTitle: 'Singkirkan semua file dan mulai lagi',
+  saveReadyTitle: 'File Anda siap',
+  saveReadyBody: 'Ketuk Simpan, lalu pilih Simpan ke File atau aplikasi tujuan untuk {file}.',
+  saveReadyConfirm: 'Simpan',
   cancel: 'Batal',
   closeDialog: 'Tutup dialog',
   replaceDialogTitle: 'Buka file lain?',

@@ -72,7 +72,7 @@ export function SecurityPhoneBar({ t, mode, flow, prepared, fileName, size, retu
 }
 
 /** The done state's controls: Download, Share and the hand-offs, or the way back to the tool that sent the file. */
-export default function SecurityActions({ t, mode, finished, prepared, flow, detail, fileName, returnTool }: {
+export default function SecurityActions({ t, mode, finished, prepared, flow, detail, fileName, returnTool, renaming }: {
   t: SecurityMessages;
   mode: string | null;
   finished: boolean;
@@ -81,6 +81,8 @@ export default function SecurityActions({ t, mode, finished, prepared, flow, det
   detail: string;
   fileName: string;
   returnTool: ReturnTool | null;
+  /** The output name is being edited: Download must not take the focus. */
+  renaming?: boolean;
 }) {
   const { handoffBusy, handoffFailed, requestHandoff, onDownloadTap, handleShare, shareReady } = flow;
   const goBack = returnTool && mode === 'unlock';
@@ -110,6 +112,7 @@ export default function SecurityActions({ t, mode, finished, prepared, flow, det
               messages={t}
               onPreparingTap={flow.onRowPreparingTap}
               onDownloadClick={onDownloadTap}
+              isOutputNameBeingRenamed={renaming}
             />
             <FinishRow
               ready
@@ -150,13 +153,13 @@ function ContinueButton({ tool, name, label, disabled, onClick }: { tool: Return
 }
 
 /** The form's one primary control: Unlock or Protect, then the busy label while it runs. */
-export function SubmitButton({ processing, disabled, label, busyLabel }: { processing: boolean; disabled: boolean; label: string; busyLabel: string }) {
+export function SubmitButton({ processing, label, busyLabel }: { processing: boolean; label: string; busyLabel: string }) {
   return (
     <button
       type="submit"
       class={`${pdfToolStyles['tool-primary-action']}${processing ? ` ${pdfToolStyles['is-processing']}` : ''}`}
       data-processing={processing || undefined}
-      disabled={disabled || processing}
+      disabled={processing}
     >
       {processing ? busyLabel : label}
     </button>

@@ -8,6 +8,7 @@ import vercelConfig from '../vercel.json';
 import { describe, expect, it } from 'vitest';
 import {
   MIN_SCRIPT_PURITY,
+  inlinedToolDescription,
   markdownLinkProblem,
   pagesMissingMarkdownTwin,
   TARGET_SCRIPTS,
@@ -253,5 +254,17 @@ describe('markdownLinkProblem', () => {
   it('a page kept out of search carries none', () => {
     expect(problem('/licenses/', undefined, true)).toBeNull();
     expect(problem('/licenses/', 'https://pdkef.com/licenses.md', true)).toMatch(/noindex/);
+  });
+});
+
+describe('inlinedToolDescription', () => {
+  const list = [{ description: 'Combine PDFs.' }, { description: 'Sign a PDF.' }];
+  const page = (body) => new JSDOM(body).window.document;
+  it('finds a tool description in a data block or a script', () => {
+    expect(inlinedToolDescription(page(`<script type="application/json">${JSON.stringify(list)}</script>`), list)).toBe('Combine PDFs.');
+    expect(inlinedToolDescription(page('<script>const d = "Sign a PDF.";</script>'), list)).toBe('Sign a PDF.');
+  });
+  it('allows the text a page shows and its structured data', () => {
+    expect(inlinedToolDescription(page('<p>Sign a PDF.</p><script type="application/ld+json">{"description":"Sign a PDF."}</script>'), list)).toBeNull();
   });
 });

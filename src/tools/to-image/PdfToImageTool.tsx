@@ -22,6 +22,7 @@ import { skippedLabel } from '#shell/pageWorkspace/pageCounts.ts';
 import PageWorkspace, { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
 import { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
 import { imageOptionRows } from './components/ImageOptionRows.tsx';
+import { useLoweredTallImage } from './hooks/useLoweredTallImage.ts';
 import PageRangeField from '#shell/pageWorkspace/PageRangeField.tsx';
 import type { CellAction } from '#shell/pageGrid/PageGrid.tsx';
 import { thumbnailPdfLoader } from '#shell/pageWorkspace/useOpenPageDocument.ts';
@@ -103,7 +104,6 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
   const fileName = imageFileName(baseName, singleImage ? extension : 'zip');
   const outputName = singleImage ? fileName : imageFileName(baseName, extension, 'N');
   const singlePage = pageCount === 1;
-
   const key = file && loadStatus === 'idle' && !needsUnlock && includedCount > 0
     ? `${loadId}|${planKey(plan)}|${format}|${scale}|${layout}`
     : null;
@@ -130,7 +130,7 @@ export default withIslandBoundary(function PdfToImageTool({ messages: messagesPr
   const { tap, onPartSaved, reset: resetDownloadFlow } = downloadFlow;
   resetDownloadFlowRef.current = resetDownloadFlow;
 
-  const { formatRow, qualityRow, layoutRow } = imageOptionRows(t, { format, scale, layout, setFormat, setScale, setLayout });
+  const { formatRow, qualityRow, layoutRow } = imageOptionRows(t, { format, scale, layout, pages: includedCount, lowered: useLoweredTallImage({ file: key ? file : null, plan, scale, layout }), setFormat, setScale, setLayout });
 
   const imagesLabel = (n: number) => (n === 1 ? t.imageCountOne : formatMessage(t.imageCountOther, { count: n }));
   // Above the auto-build limit nothing builds until the tap: say so where the size goes.

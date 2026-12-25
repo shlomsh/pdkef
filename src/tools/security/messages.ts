@@ -14,6 +14,11 @@ export interface SecurityMessages {
   tagRestricted: string;
   tagLocked: string;
   firstPageLabel: string;
+  /** aria-label of the editable output name above the preview. */
+  fileNameLabel: string;
+  /* Pressing Unlock or Protect with nothing typed. */
+  passwordMissingUnlock: string;
+  passwordMissingProtect: string;
   /* Errors. */
   wrongPassword: string;
   damaged: string;
@@ -86,6 +91,9 @@ export const englishSecurityMessages: SecurityMessages = {
   tagRestricted: 'Restricted',
   tagLocked: 'Locked',
   firstPageLabel: 'First page',
+  fileNameLabel: 'Output file name',
+  passwordMissingUnlock: "Enter the PDF's password first.",
+  passwordMissingProtect: 'Enter a new password first.',
   wrongPassword: 'The password may be incorrect.',
   damaged: 'This file could not be unlocked. It may be damaged.',
   unlockFailed: 'Something went wrong while unlocking this file. Please try again.',
@@ -114,7 +122,7 @@ export const englishSecurityMessages: SecurityMessages = {
   noPasswordTakesOff: 'No password needed. This takes the protection off.',
   noPasswordProcessing: 'No password needed. This takes the protection off. Unlocking…',
   passwordLabelUnlock: 'PDF password',
-  passwordLabelProtect: 'Set Password',
+  passwordLabelProtect: 'Set password',
   passwordPlaceholderUnlock: "Enter the PDF's password",
   passwordPlaceholderProtect: 'Enter a new password',
   unlocking: 'Unlocking…',

@@ -11,7 +11,7 @@
 }
 .pane[data-writing] { visibility: hidden; }
 .header { display: flex; align-items: center; gap: 4px; min-height: 48px; padding-inline: 8px; }
-.count { color: var(--color-muted); font-size: 14px; }
+.count { color: var(--color-muted); font-size: var(--type-ui-small); }
 .close { margin-inline-start: auto; }
 .icon {
   display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
@@ -31,9 +31,9 @@
   border: 1px solid var(--color-border); border-radius: 16px; padding: 12px 14px;
 }
 .card[data-active] { border-color: var(--color-border-strong); }
-.meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: var(--color-muted); font-size: 13px; }
+.meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: var(--color-muted); font-size: var(--type-ui-small); }
 .swatch { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.chip { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; min-height: 44px; font-size: 14px; }
+.chip { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; min-height: 44px; font-size: var(--type-ui); }
 .undo { min-height: 44px; padding: 0 12px; border: none; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 @keyframes rise { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .pane { animation: none; } }

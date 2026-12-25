@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { defaultOutputName, moveEntry, orderKey, reorderEntries, sortEntries } from '#lib/pages/pageOrder.js';
-import { buildImagesPdf, imagesFacts, isBuildFailure, reportBuildError, skippedNames } from './lib/buildImagesPdf.ts';
+import LeftOutNotes from './components/LeftOutNotes.tsx';
+import { buildImagesPdf, imagesFacts, isBuildFailure, reportBuildError, stillListed } from './lib/buildImagesPdf.ts';
 import { usePreparedOutput } from '#lib/output/usePreparedOutput.ts';
 import { useDownloadFlow } from '#shell/pageWorkspace/useDownloadFlow.ts';
 import { downloadDetail } from '#shell/pageWorkspace/pageCounts.ts';
@@ -11,12 +12,13 @@ import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import ToolShell, { FileActions } from '#shell/ToolShell.tsx';
 import SortMenu from '#shell/SortMenu.tsx';
-import pdfToolStyles from '#shell/PdfTool.module.css';
 import styles from './PdfImageToPdfTool.module.css';
 import ImageToPdfVerb from './verb/ImageToPdfVerb.tsx';
 import { ImageToPdfFinish, ImageToPdfPhoneBar } from './components/ImageToPdfFinish.tsx';
+import { useOutputHeading } from './components/OutputHeading.tsx';
 import ResultGrid from './components/ResultGrid.tsx';
 import { toHandoffFiles } from './lib/handoffFiles';
+import { useAnnouncer } from '#lib/hooks/useAnnouncer.ts';
 import { useHoldUpdate } from '#lib/hooks/useHoldUpdate.ts';
 import { formatFileSize, isolateLtr } from '#lib/text/format.js';
 import { useHandoffFilesIntake } from '#lib/handoff/useHandoffIntake.ts';
@@ -70,15 +72,9 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
   const [scanFailed, setScanFailed] = useState(false);
   const [entries, setEntries] = useState<ImageEntry[]>([]);
   const [sortMode, setSortMode] = useState('custom');
-  const [customName, setCustomName] = useState<string | null>(null);
   const [rejectedFiles, setRejectedFiles] = useState<string[]>([]);
-  const [unreadableFiles, setUnreadableFiles] = useState<string[]>([]);
-  const skipped = skippedNames(rejectedFiles, unreadableFiles, entries);
-  const [announcement, setAnnouncement] = useState('');
-  // Repeats of the same sentence must still be announced: alternate a trailing no-break space.
-  const announce = useCallback((text: string) => {
-    setAnnouncement((previous) => (previous === text ? `${text}\u00A0` : text));
-  }, []);
+  const [unreadableFiles, setUnreadableFiles] = useState<File[]>([]);
+  const { announcement, setAnnouncement, announce } = useAnnouncer();
 
   const entriesRef = useRef(entries);
   entriesRef.current = entries;
@@ -105,8 +101,8 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
     }
   }, [key]);
 
-  const outputName = customName ?? defaultOutputName(entries);
-  const fileName = `${outputName}.pdf`;
+  const heading = useOutputHeading(t, defaultOutputName(entries), entries.length);
+  const fileName = `${heading.name}.pdf`;
 
   const downloadFlow = useDownloadFlow({
     prepared, from: 'image-to-pdf',
@@ -187,7 +183,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
     setEntries(left);
     if (left.length === 0) {
       resetTap();
-      setCustomName(null);
+      heading.resetName();
       setSortMode('custom');
     }
     recordAction('remove_file');
@@ -199,7 +195,7 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
       return [];
     });
     setSortMode('custom');
-    setCustomName(null);
+    heading.resetName();
     resetTap();
     setRejectedFiles([]);
     setUnreadableFiles([]);
@@ -269,7 +265,6 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
   const fileSummary = imageCount(t, entries.length);
   const sm = { ...englishShellMessages, ...shellMessages };
   const detail = downloadDetail(prepared, entries.length, sm, t.dir);
-
   return (
     <BasePdfTool
       hasFiles={hasFiles}
@@ -285,17 +280,11 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
       analytics={{ tool: 'image-to-pdf', status }}
       shellMessages={shellMessages}
     >
-      {skipped.length > 0 && (
-        <p class={pdfToolStyles['hint-message']} role="status">
-          {skipped.length === 1
-            ? formatMessage(t.skippedOne, { name: skipped[0] })
-            : formatMessage(t.skippedMany, { count: skipped.length })}
-        </p>
-      )}
+      <LeftOutNotes refused={rejectedFiles} unreadable={stillListed(unreadableFiles, entries)} t={t} />
 
       {hasFiles && (
         <div class={layoutStyles['finish-frame']}>
-          <ImageToPdfPhoneBar t={t} flow={downloadFlow} prepared={prepared} fileName={fileName} detail={detail} />
+          <ImageToPdfPhoneBar t={t} flow={downloadFlow} prepared={prepared} fileName={fileName} detail={detail} heading={heading.phone} />
           <div class={layoutStyles['loaded-layout']} data-fills-stage>
             <div class={styles.strip}>
               <ToolShell flush>
@@ -312,9 +301,8 @@ export default withIslandBoundary(function PdfImageToPdfTool({ quietPolicy, mess
             <ResultGrid
               t={t}
               entries={entries}
-              outputName={outputName}
+              heading={heading.stage}
               listRef={listRef}
-              onRename={(next) => setCustomName(next.length > 0 && next !== defaultOutputName(entries) ? next : null)}
               onTileKeyDown={onTileKeyDown}
               onRemove={removeEntry}
             />

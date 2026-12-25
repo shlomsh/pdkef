@@ -6,11 +6,11 @@ import { useRedactMessages } from '../state/redactMessagesContext.tsx';
  * Replace lives in the toolbar that never mounted. It renders inside BasePdfTool, so the shell's own Replace
  * (FileActions, through useToolShell().requestReplace) is in reach.
  */
-export default function LoadErrorBody() {
+export default function LoadErrorBody({ keptLine }: { keptLine: string | null }) {
   const t = useRedactMessages();
   return (
     <>
-      {t.loadErrorLead} <a href="/unlock/">{t.loadErrorUnlock}</a> {t.loadErrorTail}
+      {t.loadErrorLead} <a href="/unlock/">{t.loadErrorUnlock}</a> {t.loadErrorTail} {keptLine}
       <FileActions />
     </>
   );

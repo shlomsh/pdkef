@@ -9,6 +9,11 @@ interface GestureControllerOptions<P> {
   target?: Window;
 }
 
+/** Fingers on the screen. Zero for a mouse: a real MouseEvent has no `touches`, and Preact's synthetic one has null. */
+export function fingersDown(event: object): number {
+  return 'touches' in event ? (event.touches as TouchList | null)?.length ?? 0 : 0;
+}
+
 /**
  * One lifecycle for editor gestures: calculate and paint imperatively on every
  * move, then hand the last patch to application state exactly once on release.
@@ -26,20 +31,20 @@ export function startGesture<P>({
   let latestPatch: P | undefined;
   let finished = false;
 
+  // MOBI-31: a second touch point joining mid-gesture means the person
+  // meant to pinch-zoom, not to keep dragging/resizing with the first
+  // finger. Cancelling here - through the same `cancel` every interruption
+  // (touchcancel, blur, tab hidden) already goes through - is the one
+  // place every gesture consumer (drag, resize, create, CompareSlider)
+  // gets this for free, rather than each caller re-deriving it inside its
+  // own `computePatch`. All three touch events are read (PDK-122): a finger can
+  // land and the first one lift with no move between them.
+  const onSecondFinger = (event: TouchEvent) => {
+    if (fingersDown(event) > 1) cancel();
+  };
+
   const onMove = (event: GestureEvent) => {
-    // MOBI-31: a second touch point joining mid-gesture means the person
-    // meant to pinch-zoom, not to keep dragging/resizing with the first
-    // finger. `'touches' in event` alone is not enough to tell a real touch
-    // event apart from one of Preact's synthetic mouse events, which expose
-    // `touches: null` (see the same feature-detection note in
-    // src/editor/gestures/pointer.ts) - `event.touches?.length` guards that.
-    // This never fires for a real MouseEvent (no `touches` property at all).
-    // Cancelling here - through the same `cancel` every interruption
-    // (touchcancel, blur, tab hidden) already goes through - is the one
-    // place every gesture consumer (drag, resize, create, CompareSlider)
-    // gets this for free, rather than each caller re-deriving it inside its
-    // own `computePatch`.
-    if ('touches' in event && (event.touches?.length ?? 0) > 1) {
+    if (fingersDown(event) > 1) {
       cancel();
       return;
     }
@@ -50,6 +55,7 @@ export function startGesture<P>({
   const cleanup = () => {
     target.removeEventListener('mousemove', onMove);
     target.removeEventListener('mouseup', finish);
+    target.removeEventListener('touchstart', onSecondFinger, true);
     target.removeEventListener('touchmove', onMove);
     target.removeEventListener('touchend', finish);
     target.removeEventListener('touchcancel', cancel);
@@ -57,8 +63,13 @@ export function startGesture<P>({
     target.document?.removeEventListener('visibilitychange', onVisibilityChange);
   };
 
-  const finish = () => {
+  const finish = (event: GestureEvent) => {
     if (finished) return;
+    // `touches` no longer holds the finger that lifted, so any left are a second one.
+    if (fingersDown(event) > 0) {
+      cancel();
+      return;
+    }
     finished = true;
     cleanup();
     commit(latestPatch);
@@ -77,6 +88,8 @@ export function startGesture<P>({
 
   target.addEventListener('mousemove', onMove);
   target.addEventListener('mouseup', finish);
+  // Capture: the element under the second finger may stop its own touchstart.
+  target.addEventListener('touchstart', onSecondFinger, { capture: true, passive: true });
   target.addEventListener('touchmove', onMove, { passive: false });
   target.addEventListener('touchend', finish);
   target.addEventListener('touchcancel', cancel);
