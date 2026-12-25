@@ -55,7 +55,7 @@ export async function splitPdf(file, { pageNumbers, mode = 'combined', rotations
     const merged = await PDFDocument.create();
     const indices = pageNumbers.map((n) => n - 1);
 
-    const pages = copyPagesInto(source, merged, indices);
+    const pages = await copyPagesInto(source, merged, indices);
     for (let i = 0; i < pages.length; i += 1) {
       throwIfAborted(signal);
       applyRotation(pages[i], rotations[pageNumbers[i]]);
@@ -78,7 +78,7 @@ export async function splitPdf(file, { pageNumbers, mode = 'combined', rotations
       throwIfAborted(signal);
       const pageNum = pageNumbers[i];
       const singleDoc = await PDFDocument.create();
-      const [copiedPage] = copyPagesInto(source, singleDoc, [pageNum - 1]);
+      const [copiedPage] = await copyPagesInto(source, singleDoc, [pageNum - 1]);
       applyRotation(copiedPage, rotations[pageNum]);
       singleDoc.addPage(copiedPage);
       const docBytes = await singleDoc.save();

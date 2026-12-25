@@ -47,7 +47,7 @@ export async function editPages(
   // One batch, 0-indexed. Never pdf-lib's copyPages: it brings removed pages along (PDK-258).
   const { copyPagesInto } = await import('#editor/adapters/pdf/keptPages.ts');
   const zeroIndexed = orderedPageNums.map((n) => n - 1);
-  const copiedPages = copyPagesInto(srcDoc, outDoc, zeroIndexed);
+  const copiedPages = await copyPagesInto(srcDoc, outDoc, zeroIndexed);
 
   let font = null;
   if (addPageNumbers) {

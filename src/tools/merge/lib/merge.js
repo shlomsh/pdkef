@@ -250,13 +250,13 @@ export async function mergePdfs(files, options = {}, onProgress, signal) {
 
     if (hasExplicitPlan) {
       const keptEntries = keptEntriesByFileIndex.get(fileIndex) ?? [];
-      const copiedPages = copyPagesInto(source, merged, keptEntries.map((entry) => entry.pageIndex), { form: false });
+      const copiedPages = await copyPagesInto(source, merged, keptEntries.map((entry) => entry.pageIndex), { form: false });
       copiedPagesByFileIndex.set(fileIndex, copiedPages);
     } else {
       // No explicit plan: every page of every file, in file order - which
       // is exactly the order this loop already visits files and pages in,
       // so pages can be added directly here without a second pass.
-      const copiedPages = copyPagesInto(source, merged, source.getPageIndices(), { form: false });
+      const copiedPages = await copyPagesInto(source, merged, source.getPageIndices(), { form: false });
       if (copiedPages.length > 0) {
         firstOutputPageIndexByFile.set(fileIndex, merged.getPageCount());
       }

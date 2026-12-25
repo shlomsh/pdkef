@@ -96,19 +96,42 @@ function carryForm(sourceDoc: PDFDocument, newDoc: PDFDocument, reached: (ref: P
   newDoc.catalog.set(N('AcroForm'), dest.register(form));
 }
 
-/** Whether a widget is a button, by its own /FT or the nearest field above it that has one. */
-function isButton(context: PDFContext, ref: PDFRef): boolean {
-  const seen = new Set<string>();
-  let at: PDFObject | undefined = ref;
-  while (at instanceof PDFRef && !seen.has(at.tag)) {
-    seen.add(at.tag);
-    const node: PDFObject | undefined = context.lookup(at);
+/** Whether a field or widget is a button, by its own /FT or the nearest field above it that has one. */
+function isButton(context: PDFContext, field: PDFRef | PDFDict): boolean {
+  const seen = new Set<PDFObject>();
+  let at: PDFObject | undefined = field;
+  while (at !== undefined && !seen.has(at)) {
+    seen.add(at);
+    const node: PDFObject | undefined = at instanceof PDFRef ? context.lookup(at) : at;
     if (!(node instanceof PDFDict)) return false;
     const type = node.get(N('FT'));
     if (type !== undefined) return type === N('Btn');
     at = node.get(N('Parent'));
   }
   return false;
+}
+
+/**
+ * Deletes the `made` objects nothing leads to from the kept pages or the form. A field left behind was copied entry by
+ * entry before that was known, so its value could stay as an object of its own: unreachable, but saved.
+ */
+function dropOrphans(newDoc: PDFDocument, pages: PDFDict[], made: PDFRef[]): void {
+  const context = newDoc.context;
+  const form = newDoc.catalog.get(N('AcroForm'));
+  const reached = new Set<string>();
+  const stack: PDFObject[] = form === undefined ? [...pages] : [...pages, form];
+  while (stack.length > 0) {
+    const value = stack.pop()!;
+    if (value instanceof PDFRef) {
+      if (reached.has(value.tag)) continue;
+      reached.add(value.tag);
+      const target = context.lookup(value);
+      if (target !== undefined) stack.push(target);
+    } else if (value instanceof PDFStream) stack.push(value.dict);
+    else if (value instanceof PDFDict) stack.push(...value.values());
+    else if (value instanceof PDFArray) stack.push(...value.asArray());
+  }
+  for (const ref of made) if (!reached.has(ref.tag)) context.delete(ref);
 }
 
 /**
@@ -164,7 +187,7 @@ interface CopyOptions {
 /** Redact's copy: every page without a picture, each inserted at its own place. */
 export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictures: Map<number, PDFPage>): void {
   const indices = sourceDoc.getPageIndices().filter((i) => !pictures.has(i));
-  copyPagesInto(sourceDoc, newDoc, indices, { pictures }).forEach((page, i) => newDoc.insertPage(indices[i]!, page));
+  copyPages(sourceDoc, newDoc, indices, { pictures }).forEach((page, i) => newDoc.insertPage(indices[i]!, page));
 }
 
 /**
@@ -173,7 +196,13 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
  *
  * @returns the copies, for the caller to add to the page list
  */
-export function copyPagesInto(sourceDoc: PDFDocument, newDoc: PDFDocument, indices: readonly number[], { pictures, form = true }: CopyOptions = {}): PDFPage[] {
+export async function copyPagesInto(sourceDoc: PDFDocument, newDoc: PDFDocument, indices: readonly number[], options: Pick<CopyOptions, 'form'> = {}): Promise<PDFPage[]> {
+  // As pdf-lib's own: a source built here (Merge's page for a photo) holds its picture back until it is flushed.
+  await sourceDoc.flush();
+  return copyPages(sourceDoc, newDoc, indices, options);
+}
+
+function copyPages(sourceDoc: PDFDocument, newDoc: PDFDocument, indices: readonly number[], { pictures, form = true }: CopyOptions = {}): PDFPage[] {
   const src = sourceDoc.context;
   const dest = newDoc.context;
   const sourcePages = sourceDoc.getPages();
@@ -186,6 +215,8 @@ export function copyPagesInto(sourceDoc: PDFDocument, newDoc: PDFDocument, indic
   const leftBehind = new Set<string>();
   /** New-document refs handed out while their object was being copied, then left behind: taken out once every page is copied. */
   const withdrawn = new Map<string, PDFRef | null>();
+  /** Every object made by a copy, for `dropOrphans`. */
+  const made: PDFRef[] = [];
   const kept: Array<{ page: PDFPage; ref: PDFRef }> = [];
   const annotTags = (page: PDFPage): string[] => {
     const list = src.lookup(page.node.get(N('Annots')));
@@ -216,6 +247,7 @@ export function copyPagesInto(sourceDoc: PDFDocument, newDoc: PDFDocument, indic
     // A page or page tree node not in the page list: never copied.
     if (obj === undefined || isPageNode(obj)) return LEFT_BEHIND;
     const target = dest.nextRef();
+    made.push(target);
     copied.set(ref.tag, target);
     const value = copy(obj);
     if (value === LEFT_BEHIND) {
@@ -259,6 +291,16 @@ export function copyPagesInto(sourceDoc: PDFDocument, newDoc: PDFDocument, indic
     return next === LEFT_BEHIND || next === GONE ? undefined : next;
   };
 
+  /** A button group's /Opt names its /Kids one by one, so a widget left behind takes its label with it. */
+  const keepOwnLabels = (field: PDFDict, target: PDFDict): void => {
+    const kids = src.lookup(field.get(N('Kids')));
+    const labels = src.lookup(field.get(N('Opt')));
+    if (!(kids instanceof PDFArray) || !(labels instanceof PDFArray) || labels.size() !== kids.size() || !isButton(src, field)) return;
+    const staying = kids.asArray().flatMap((kid, i) => (kid instanceof PDFRef && leftBehind.has(kid.tag) ? [] : [labels.get(i)]));
+    if (staying.length === kids.size()) return;
+    target.set(N('Opt'), dest.obj(staying.flatMap((label) => keep(label) ?? [])));
+  };
+
   const copy = (value: PDFObject): Copied => {
     if (value instanceof PDFRef) return copyRef(value);
     if (value instanceof PDFStream) {
@@ -272,6 +314,7 @@ export function copyPagesInto(sourceDoc: PDFDocument, newDoc: PDFDocument, indic
       // A form field (it has a name or a type) whose every widget or sub-field was left behind.
       const isField = value.has(N('T')) || value.has(N('FT'));
       if (isField && size(src, value.get(N('Kids'))) > 0 && size(dest, dict.get(N('Kids'))) === 0) return LEFT_BEHIND;
+      if (isField) keepOwnLabels(value, dict);
       return isGoTo(value) && value.has(N('D')) && !dict.has(N('D')) ? GONE : dict;
     }
     if (value instanceof PDFArray) {
@@ -309,5 +352,6 @@ export function copyPagesInto(sourceDoc: PDFDocument, newDoc: PDFDocument, indic
   if (withdrawn.size > 0) replaceRefsEverywhere(newDoc, withdrawn);
   const coveredPages = sourcePages.filter((_, i) => !keptIndices.has(i)).map((page) => page.node);
   forgetSplitPicks(src, dest, kept.map(({ page }) => page.node), coveredPages, (ref) => copied.get(ref.tag), pictures === undefined);
+  dropOrphans(newDoc, copies.map((page) => page.node), made);
   return copies;
 }

@@ -1,5 +1,6 @@
 // PDK-258: a page someone took out must not stay inside the saved file. A link, a form field or a shared resource
 // list on a kept page used to bring it along, out of sight but readable.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFStream, PDFString, StandardFonts, decodePDFRawStream, type PDFObject, type PDFPage, type PDFRawStream } from '@cantoo/pdf-lib';
 import { editPages } from '../../tools/edit-pages/lib/editPages.js';
@@ -68,6 +69,18 @@ const form: Mutate = (doc, pages) => {
   setAnnots(doc, pages[1]!, [removed]);
   setForm(doc, [parent]);
 };
+/** A field above its widget, its value an object of its own: withdrawn after that value was copied. */
+const indirectValue: Mutate = (doc, pages) => {
+  const kept = textField(doc, 'kept', 'Dana');
+  const widget = doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Widget', Rect: [0, 0, 90, 20] }));
+  const removed = doc.context.register(doc.context.obj({ FT: 'Tx', T: PDFString.of('removed'), V: doc.context.register(PDFString.of(SECRET)), Kids: [widget] }));
+  doc.context.lookup(widget, PDFDict).set(N('Parent'), removed);
+  const parent = doc.context.register(doc.context.obj({ T: PDFString.of('person'), Kids: [removed, kept] }));
+  for (const ref of [kept, removed]) doc.context.lookup(ref, PDFDict).set(N('Parent'), parent);
+  setAnnots(doc, pages[0]!, [kept]);
+  setAnnots(doc, pages[1]!, [widget]);
+  setForm(doc, [parent]);
+};
 /** Every page naming one resource list, which holds a form only the removed page draws. */
 const sharedResources: Mutate = (doc, pages) => {
   const stamp = doc.context.register(doc.context.stream(`BT (${SECRET}) Tj ET`, { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 9, 9] }));
@@ -77,7 +90,7 @@ const sharedResources: Mutate = (doc, pages) => {
 };
 
 describe.each(tools)('%s: a page that was taken out', (_name, run) => {
-  it.each([['a link', linked], ['a form', form], ['a shared resource list', sharedResources]])('is not in the saved file when %s leads to it', async (_how, mutate) => {
+  it.each([['a link', linked], ['a form', form], ['a field value of its own', indirectValue], ['a shared resource list', sharedResources]])('is not in the saved file when %s leads to it', async (_how, mutate) => {
     const file = await source(mutate);
     expect(holdsSecret(await load(file))).toBe(true);
     const saved = await load(await run(file));
@@ -125,9 +138,32 @@ describe('a form on a kept page', () => {
   });
 });
 
+it.each(tools)('%s: the labels of a radio group stay with their buttons', async (_name, run) => {
+  const saved = await load(await run(await source((doc, pages) => {
+    const group = doc.context.nextRef();
+    // The removed page's button comes first, so its label would be read as the kept button's.
+    const buttons = [1, 0].map((page, i) => {
+      const ref = doc.context.register(doc.context.obj({ Type: 'Annot', Subtype: 'Widget', Parent: group, Rect: [0, 0, 9, 9], AS: i === 1 ? '1' : 'Off' }));
+      setAnnots(doc, pages[page]!, [ref]);
+      return ref;
+    });
+    doc.context.assign(group, doc.context.obj({ FT: 'Btn', Ff: 32768, T: PDFString.of('choice'), V: '1', Kids: buttons, Opt: [PDFString.of(SECRET), PDFString.of('Kept')] }));
+    setForm(doc, [group]);
+  })));
+  expect(holdsSecret(saved)).toBe(false);
+  expect(String(annots(saved, 0)[0]!.lookup(N('Parent'), PDFDict).lookup(N('Opt')))).toBe('[ (Kept) ]');
+});
+
+it('Merge: a photo keeps its picture', async () => {
+  const photo = new File([readFileSync('src/lib/__fixtures__/photo-1.jpg')], 'photo-1.jpg', { type: 'image/jpeg' });
+  const saved = await load(await mergePdfs([photo, await source(linked)], {}, undefined, undefined));
+  expect(saved.getPage(0).node.Resources()!.lookup(N('XObject'), PDFDict).keys()).toHaveLength(1);
+});
+
 it('Split, one file per page: no file holds another page', async () => {
-  const [first] = await splitPdf(await source(linked), { pageNumbers: [1, 3], mode: 'separate' } as never);
-  expect(holdsSecret(await load(first!.blob))).toBe(false);
+  const files = await splitPdf(await source(linked), { pageNumbers: [1, 3], mode: 'separate' } as never);
+  expect(files).toHaveLength(2);
+  for (const { blob } of files) expect(holdsSecret(await load(blob))).toBe(false);
 });
 
 it('Edit Pages: a link follows its page when pages change order', async () => {
