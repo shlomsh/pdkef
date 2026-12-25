@@ -3,6 +3,7 @@ import { formatMessage } from '#lib/text/formatMessage.ts';
 import { englishRedactMessages } from '../messages.ts';
 import type { RedactMessages } from '../messages.ts';
 import { unreadNote } from './check/checkCopy.ts';
+import type { RedactHandoffTarget } from '#lib/app/toolIds.ts';
 import type { UnreadParts } from './check/types.ts';
 
 // All wording for Redact's finish area, as pure functions of a few facts.
@@ -28,7 +29,12 @@ export interface FinishFacts {
   unchecked?: 'failed' | 'updated' | undefined;
   /** PDK-251: the check ran, but could not read these parts of the copy. */
   unread?: UnreadParts | null;
+  /** The copy was made for this tool and stopped here, so the person can read what the check could not. */
+  waitsFor?: RedactHandoffTarget | undefined;
 }
+
+/** Each next tool as its button names it. */
+export const handoffLabels = ({ compressIt, signIt, makeItPdf }: RedactMessages): Record<RedactHandoffTarget, string> => ({ compress: compressIt, sign: signIt, 'image-to-pdf': makeItPdf });
 
 
 export function finishStatusText(f: FinishFacts, messages: RedactMessages = englishRedactMessages): string | null {
@@ -43,6 +49,7 @@ export function finishStatusText(f: FinishFacts, messages: RedactMessages = engl
     case 'held':
       return formatMessage(m.held, { name: f.fileName });
     case 'saved': {
+      if (f.waitsFor) return formatMessage(messages.handoffWaits, { action: handoffLabels(messages)[f.waitsFor] });
       const base = f.picture
         ? formatMessage(m.savedPicture, { name: f.fileName })
         : formatMessage(m.saved, { name: f.fileName, pages: f.pageCount === 1 ? m.pageOne : formatMessage(m.pageMany, { count: f.pageCount }) });

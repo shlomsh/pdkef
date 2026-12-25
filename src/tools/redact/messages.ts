@@ -148,6 +148,7 @@ export interface RedactMessages {
   loadErrorTail: string;
   /* Done and finish rows, saved-file check. */
   handoffFailed: string;
+  handoffWaits: string;
   compressIt: string;
   signIt: string;
   /** RED-79: a picture result's hand-off to Image to PDF. */
@@ -240,8 +241,7 @@ export interface CheckMessages {
   undrawnPartsMany: string;
   /** PDK-180: the saved file's form holds a field no page shows, a font no field uses, or an XFA form. */
   unshownForm: string;
-  /** PDK-251: what the check could not read: the lead, then one sentence for each part. */
-  unread: Record<'lead' | 'structure' | 'unused' | 'coveredOne' | 'coveredMany', string>;
+  unread: Record<'lead' | 'structure' | 'unused' | 'coveredOne' | 'coveredMany', string>; // PDK-251: what the check could not read
 }
 
 export interface DetailsMessages {
@@ -562,6 +562,7 @@ export const englishRedactMessages: RedactMessages = {
   loadErrorUnlock: 'Unlock',
   loadErrorTail: 'first.',
   handoffFailed: 'Could not hand this off. Download it instead and open it there.',
+  handoffWaits: 'Your file is ready. Press “{action}” again to go on.',
   compressIt: 'Compress it',
   signIt: 'Sign it',
   makeItPdf: 'Make it a PDF',
