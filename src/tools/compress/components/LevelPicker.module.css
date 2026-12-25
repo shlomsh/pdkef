@@ -92,8 +92,8 @@
 }
 
 .preset-number {
-  font-size: var(--type-ui-strong);
-  font-weight: 650;
+  font-size: var(--type-ui);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 

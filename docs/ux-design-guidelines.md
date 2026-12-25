@@ -452,6 +452,31 @@ in the HTML but hide once files are loaded, like the subhead. (MERGE-24, 2026-10
   the way the hand-offs do. (Shlomi, 2026-10-26) The rail sits at the end of the reading line, after the pages: they are what a
   person checks first, and Download closes the path. (Shlomi, 2026-10-25)
 
+## 21. Twelve tools, one product
+
+*(PDK-191, 2026-12-25)*
+
+- **The document sits on mint, whatever you press or type into sits on white.** The stage is
+  `--color-stage` with one inset and one radius (`.surface` and `.stage` in
+  `src/shell/loadedLayout.module.css`); the side panel is white, 320px wide, with no box of its own. On
+  a phone the pages are a full-width mint band and the controls above and below stay white.
+- **Three text sizes.** `--type-ui-small` (12px) for counts, page numbers and the detail under a primary
+  button; `--type-ui` (14px) for every label, option and helper line; `--type-ui-strong` (16px) for the
+  document's name, inputs and the primary button. 16px is also what keeps iOS from zooming into an input.
+  `scripts/check-type-scale.mjs` fails any other size; the labels under the icons of a phone toolbar are
+  fitted to their button and listed there with the other exceptions.
+- **One title rule.** With a file open every tool shows its short name (`h1Name`), at one size, at every
+  width. The rest of the h1 is visually hidden, never removed. On a phone the app bar's crumb steps aside,
+  since it repeats the title right under it.
+- **One rhythm in the side panel:** 12px between rows, 36px faces for a mouse and 44px for a finger.
+- **On a phone the first row is the file name with a quiet Download at its end**, sticky. Split and PDF
+  to Image keep their mode control in that row (section 15).
+- **A one-file tool names its output above the preview** and has no file card in the side panel. Compress
+  and Unlock follow section 20's order since this pass; section 18's rule 2 now describes only a batch of
+  photos.
+- **A primary button is never disabled without a reason.** With no password typed, Protect PDF moves to
+  the field and says what is missing.
+
 ## The review questions
 
 Every tool review answers these.
