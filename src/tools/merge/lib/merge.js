@@ -157,6 +157,8 @@ export async function mergePdfs(files, options = {}, onProgress, signal) {
   throwIfAborted(signal);
 
   const { PDFDocument } = await getPdfLib();
+  // Never pdf-lib's copyPages: it brings skipped pages along (PDK-258).
+  const { copyPagesInto } = await import('#editor/adapters/pdf/keptPages.ts');
   const merged = await PDFDocument.create();
 
   let font = null;
@@ -171,10 +173,10 @@ export async function mergePdfs(files, options = {}, onProgress, signal) {
   // For an explicit plan, loading happens in file order (below) but the
   // final page order must follow the PLAN's order, which can interleave
   // files (MERGE-09's cross-file drag). So this is two passes: load each
-  // referenced file once and copyPages() its kept (non-skipped) pages in
+  // referenced file once and copyPagesInto() its kept (non-skipped) pages in
   // one batch per file, recording that batch; then walk the plan itself in
   // its own order to addPage() - see the per-file cursor below, which
-  // consumes each file's batch in the same order copyPages() produced it.
+  // consumes each file's batch in the same order copyPagesInto() produced it.
   //
   // Grouped up front so a fileIndex absent from this map (no key at all, as
   // opposed to an empty array) means the plan never mentions that file, so
@@ -235,10 +237,10 @@ export async function mergePdfs(files, options = {}, onProgress, signal) {
       });
     }
 
-    // Checked before copyPages(): that call is where an encrypted file
+    // Checked before copyPagesInto(): that call is where an encrypted file
     // blows up today (see MERGE-04), so we surface a precise "this file is
     // encrypted" error here rather than let pdf-lib throw a generic parse
-    // error from inside copyPages.
+    // error from inside the copy.
     if (source.isEncrypted) {
       throw new MergeFileError(`File at index ${fileIndex} is password protected`, {
         fileIndex,
@@ -248,20 +250,13 @@ export async function mergePdfs(files, options = {}, onProgress, signal) {
 
     if (hasExplicitPlan) {
       const keptEntries = keptEntriesByFileIndex.get(fileIndex) ?? [];
-      const copiedPages =
-        keptEntries.length > 0
-          ? await merged.copyPages(
-              source,
-              keptEntries.map((entry) => entry.pageIndex),
-            )
-          : [];
+      const copiedPages = copyPagesInto(source, merged, keptEntries.map((entry) => entry.pageIndex), { form: false });
       copiedPagesByFileIndex.set(fileIndex, copiedPages);
     } else {
       // No explicit plan: every page of every file, in file order - which
       // is exactly the order this loop already visits files and pages in,
       // so pages can be added directly here without a second pass.
-      const pageIndices = source.getPageIndices();
-      const copiedPages = pageIndices.length > 0 ? await merged.copyPages(source, pageIndices) : [];
+      const copiedPages = copyPagesInto(source, merged, source.getPageIndices(), { form: false });
       if (copiedPages.length > 0) {
         firstOutputPageIndexByFile.set(fileIndex, merged.getPageCount());
       }
@@ -281,7 +276,7 @@ export async function mergePdfs(files, options = {}, onProgress, signal) {
     throwIfAborted(signal);
     // Second pass: add pages in the plan's own order, consuming each file's
     // copied-page batch with a per-file cursor (plan order can interleave
-    // files, but within one file it always matches copyPages()'s order).
+    // files, but within one file it always matches copyPagesInto()'s order).
     const cursorByFileIndex = new Map();
     for (const entry of options.plan) {
       if (entry.skipped) continue;

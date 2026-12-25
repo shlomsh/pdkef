@@ -3,13 +3,15 @@ import { isDestination, isGoTo, replaceRefsEverywhere } from './hiddenPages.ts';
 import { CARRIED_FORM_KEYS, formDrawnNames, listedAnnotations, pruneUnshownFields, readFieldTree } from './formFields.ts';
 import { NAMED_CATEGORIES, categoryDict, isPageNode, keepsName, ownContents, pageContentStreams, usedNames, type UsedNames } from './resourceNames.ts';
 
-// PDK-176: copies the pages Redact keeps into the new document. pdf-lib's
+// PDK-176: copies the pages a tool keeps into the new document, for Redact, and
+// since PDK-258 for Split, Edit Pages and Merge. pdf-lib's
 // `copyPages` follows every reference out of a page, so a link, a bead or a
-// form widget aimed at a covered page brought that page's original objects
+// form widget aimed at a page left out brought that page's original objects
 // along, text and all, out of sight but in the file. Here one copy walks
 // every kept page, and a reference to a page of the source becomes a
 // reference to that page in the new document: a kept page's own copy, or a
-// covered page's picture. A covered page's annotations, and any page outside
+// covered page's picture. A page left out with no picture is left behind, and a
+// link to it leads nowhere. Its annotations, a covered page's annotations, and any page outside
 // the source's page list, are left behind, and taken out of the array or
 // dictionary that named them (a field's /Kids keeps its other widgets). A form
 // field whose widgets were all left behind goes with them, value and all.
@@ -65,8 +67,9 @@ function copyUsedResources(src: PDFContext, dest: PDFContext, dict: PDFDict, use
  *
  * @param reached the new document's copy of a source field, if a kept page reached it
  * @param listed the annotations the kept pages list, as the new document's ref tags
+ * @param setForm false to stop once the fields are pruned
  */
-function carryForm(sourceDoc: PDFDocument, newDoc: PDFDocument, reached: (ref: PDFRef) => PDFRef | undefined, listed: ReadonlySet<string>, keep: Keep): void {
+function carryForm(sourceDoc: PDFDocument, newDoc: PDFDocument, reached: (ref: PDFRef) => PDFRef | undefined, listed: ReadonlySet<string>, keep: Keep, setForm: boolean): void {
   const src = sourceDoc.context;
   const dest = newDoc.context;
   const sourceForm = src.lookup(sourceDoc.catalog.get(N('AcroForm')));
@@ -77,7 +80,7 @@ function carryForm(sourceDoc: PDFDocument, newDoc: PDFDocument, reached: (ref: P
     return target ? [target] : [];
   });
   const roots = pruneUnshownFields(dest, copies, listed);
-  if (roots.length === 0) return;
+  if (roots.length === 0 || !setForm) return;
   const form = PDFDict.withContext(dest);
   form.set(N('Fields'), dest.obj(roots));
   for (const key of CARRIED_FORM_KEYS) {
@@ -117,9 +120,10 @@ function isButton(context: PDFContext, ref: PDFRef): boolean {
  * field is the one holding the widgets as its /Kids, never a container above
  * it, so check boxes that only share a container are left as they came.
  *
- * @param kept the source's kept pages; @param covered its covered pages
+ * @param kept the source's kept pages; @param covered its covered or left out pages
+ * @param keepShown leaves a field alone when a kept widget shows the pick: the page says it anyway
  */
-function forgetSplitPicks(src: PDFContext, dest: PDFContext, kept: PDFDict[], covered: PDFDict[], copyOf: (ref: PDFRef) => PDFRef | undefined): void {
+function forgetSplitPicks(src: PDFContext, dest: PDFContext, kept: PDFDict[], covered: PDFDict[], copyOf: (ref: PDFRef) => PDFRef | undefined, keepShown: boolean): void {
   // Widgets that are kids of a field: no name of their own, a field as /Parent.
   const kidWidgets = (pages: PDFDict[]) => pages.flatMap((page) => {
     const annots = src.lookup(page.get(N('Annots')));
@@ -132,6 +136,12 @@ function forgetSplitPicks(src: PDFContext, dest: PDFContext, kept: PDFDict[], co
   const keptWidgets = kidWidgets(kept);
   const keptTags = new Set(keptWidgets.map((widget) => widget.tag));
   const split = new Set(kidWidgets(covered).filter((widget) => !keptTags.has(widget.tag)).map((widget) => fieldOf(widget).tag));
+  if (keepShown) {
+    for (const widget of keptWidgets) {
+      const state = src.lookup(widget, PDFDict).get(N('AS'));
+      if (state !== undefined && state !== N('Off')) split.delete(fieldOf(widget).tag);
+    }
+  }
   for (const widget of keptWidgets) {
     if (!split.has(fieldOf(widget).tag) || !isButton(src, widget)) continue;
     for (const ref of [fieldOf(widget), widget]) {
@@ -144,38 +154,59 @@ function forgetSplitPicks(src: PDFContext, dest: PDFContext, kept: PDFDict[], co
   }
 }
 
-/**
- * @param newDoc already holding the picture of each covered page
- * @param pictures covered source page index to its picture page
- */
+interface CopyOptions {
+  /** Redact: covered source page index to its picture page, already in the new document. Its form and resources are always cut to what the kept pages draw. */
+  pictures?: Map<number, PDFPage>;
+  /** False when other files share the new document (Merge): two forms can't both be its form. The fields still lose what no kept page shows. */
+  form?: boolean;
+}
+
+/** Redact's copy: every page without a picture, each inserted at its own place. */
 export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictures: Map<number, PDFPage>): void {
+  const indices = sourceDoc.getPageIndices().filter((i) => !pictures.has(i));
+  copyPagesInto(sourceDoc, newDoc, indices, { pictures }).forEach((page, i) => newDoc.insertPage(indices[i]!, page));
+}
+
+/**
+ * Copies the source's pages at `indices` into the new document, in that order, with nothing of the pages left out.
+ * Use it wherever pdf-lib's `copyPages` would write a file someone keeps.
+ *
+ * @returns the copies, for the caller to add to the page list
+ */
+export function copyPagesInto(sourceDoc: PDFDocument, newDoc: PDFDocument, indices: readonly number[], { pictures, form = true }: CopyOptions = {}): PDFPage[] {
   const src = sourceDoc.context;
   const dest = newDoc.context;
   const sourcePages = sourceDoc.getPages();
+  const keptIndices = new Set(indices);
+  // With every page kept there is nothing to hide, so the resources go as they are and no content is read. Redact's always are cut: its check of the saved file expects it.
+  const cutsResources = pictures !== undefined || sourcePages.some((_, i) => !keptIndices.has(i));
 
   /** Source ref tag to the new document's ref, set before anything is copied. */
   const copied = new Map<string, PDFRef>();
   const leftBehind = new Set<string>();
   /** New-document refs handed out while their object was being copied, then left behind: taken out once every page is copied. */
   const withdrawn = new Map<string, PDFRef | null>();
-  const kept: Array<{ index: number; page: PDFPage; ref: PDFRef }> = [];
+  const kept: Array<{ page: PDFPage; ref: PDFRef }> = [];
   const annotTags = (page: PDFPage): string[] => {
     const list = src.lookup(page.node.get(N('Annots')));
     return list instanceof PDFArray ? list.asArray().filter((item) => item instanceof PDFRef).map((item) => (item as PDFRef).tag) : [];
   };
   // An annotation a kept page also lists stays: it shows there anyway.
-  const onKeptPages = new Set(sourcePages.filter((_, i) => !pictures.has(i)).flatMap(annotTags));
+  const onKeptPages = new Set(sourcePages.filter((_, i) => keptIndices.has(i)).flatMap(annotTags));
   sourcePages.forEach((page, i) => {
-    const picture = pictures.get(i);
-    if (picture) {
-      copied.set(page.ref.tag, picture.ref);
-      for (const tag of annotTags(page)) if (!onKeptPages.has(tag)) leftBehind.add(tag);
-    } else {
-      const ref = dest.nextRef();
-      copied.set(page.ref.tag, ref);
-      kept.push({ index: i, page, ref });
-    }
+    if (keptIndices.has(i)) return;
+    const picture = pictures?.get(i);
+    if (picture) copied.set(page.ref.tag, picture.ref);
+    else leftBehind.add(page.ref.tag);
+    for (const tag of annotTags(page)) if (!onKeptPages.has(tag)) leftBehind.add(tag);
   });
+  for (const index of indices) {
+    const page = sourcePages[index]!;
+    const ref = dest.nextRef();
+    // A page asked for twice: links go to its first copy.
+    if (!copied.has(page.ref.tag)) copied.set(page.ref.tag, ref);
+    kept.push({ page, ref });
+  }
 
   const copyRef = (ref: PDFRef): Copied => {
     if (leftBehind.has(ref.tag)) return LEFT_BEHIND;
@@ -206,7 +237,7 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
   /** `to` may start as a shallow clone of `from` (a stream's dict), so an entry left behind is deleted, not skipped. */
   const copyEntries = (from: PDFDict, to: PDFDict, contents?: PDFStream[]): void => {
     for (const [key, value] of from.entries()) {
-      const next = key === N('Resources') && contents ? copyResources(value, contents) : copy(value);
+      const next = cutsResources && key === N('Resources') && contents ? copyResources(value, contents) : copy(value);
       if (next === LEFT_BEHIND || next === GONE) to.delete(key);
       else to.set(key, next);
     }
@@ -258,7 +289,7 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
     return value.clone();
   };
 
-  for (const { index, page, ref } of kept) {
+  const copies = kept.map(({ page, ref }) => {
     // As pdf-lib's copyPages: inherited entries move onto the page, and the
     // source's page tree stays behind.
     const node = PDFPageLeaf.fromMapWithContext(new Map(), dest);
@@ -271,11 +302,12 @@ export function copyKeptPages(sourceDoc: PDFDocument, newDoc: PDFDocument, pictu
     source.delete(N('Parent'));
     copyEntries(source, node, pageContentStreams(src, source));
     dest.assign(ref, node);
-    newDoc.insertPage(index, PDFPage.of(node, ref, newDoc));
-  }
+    return PDFPage.of(node, ref, newDoc);
+  });
   const listed = listedAnnotations(dest, kept.map(({ ref }) => dest.lookup(ref, PDFDict)));
-  carryForm(sourceDoc, newDoc, (ref) => copied.get(ref.tag), listed, keep);
+  carryForm(sourceDoc, newDoc, (ref) => copied.get(ref.tag), listed, keep, form);
   if (withdrawn.size > 0) replaceRefsEverywhere(newDoc, withdrawn);
-  const coveredPages = sourcePages.filter((_, i) => pictures.has(i)).map((page) => page.node);
-  forgetSplitPicks(src, dest, kept.map(({ page }) => page.node), coveredPages, (ref) => copied.get(ref.tag));
+  const coveredPages = sourcePages.filter((_, i) => !keptIndices.has(i)).map((page) => page.node);
+  forgetSplitPicks(src, dest, kept.map(({ page }) => page.node), coveredPages, (ref) => copied.get(ref.tag), pictures === undefined);
+  return copies;
 }
