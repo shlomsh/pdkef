@@ -47,6 +47,10 @@ describe('downloadFlowReducer', () => {
     expect(failed.handoffFailed).toBe(true);
     expect(run(failed, { type: 'HANDOFF_STARTED' }).handoffFailed).toBe(false);
   });
+  it('SHEET_OPENED ends the waiting tap without counting a download; taking the file then opens the strip', () => {
+    expect(run(waitingQuiet, { type: 'SHEET_OPENED' }, { type: 'OUTPUT_DELIVERED', openStrip: true })).toMatchObject({ tap: 'done', stripOpen: true, downloadedOnce: true });
+    expect(run(waitingQuiet, { type: 'SHEET_OPENED' })).toEqual({ tap: 'done', stripOpen: false, downloadedOnce: false, handoffFailed: false });
+  });
   it('STRIP_CLOSED closes the strip', () => {
     const open = run(initialDownloadFlow, { type: 'DOWNLOAD_TAPPED', openStrip: true });
     expect(run(open, { type: 'STRIP_CLOSED' }).stripOpen).toBe(false);

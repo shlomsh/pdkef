@@ -132,6 +132,7 @@ export const indonesianRedactMessages: RedactMessages = {
   exportSaving: 'Menyimpan PDF yang sudah disensor…',
   exportDeleting: 'Menghapus yang Anda pilih…',
   savedStarted: 'Tersimpan. Unduhan dimulai.',
+  downloadDeclined: 'Tidak ada yang disimpan. Unduh lagi saat siap.',
   pdfProtected: 'PDF ini dilindungi.',
   downloadStopped: 'Unduhan dihentikan.',
   downloadStoppedDetail: 'Unduhan dihentikan. {detail}',
