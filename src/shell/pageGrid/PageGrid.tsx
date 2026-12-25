@@ -23,7 +23,7 @@ import { CELL_RATIO, MIN_CELL, useColumns, useStageFit } from './useStageFit.ts'
 import { usePageAspects } from './usePageAspects.ts';
 import { useKeyboardModality } from './useKeyboardModality.ts';
 import { useThumbnailSources, type GridSource, type ReadBytes } from './useThumbnailSources.ts';
-import { FIT_PATIENCE_MS, fitSettled, rasterWidthForItem, spansFor, type FitItem } from './stageFit.ts';
+import { FIT_PATIENCE_MS, cellBox, fitSettled, rasterWidthForItem, spansFor, type FitItem } from './stageFit.ts';
 
 /** A fourth control in a cell's cluster: a link that saves something for that one page. */
 export interface CellAction {
@@ -628,32 +628,7 @@ export default function PageGrid({
     const rotated90 = entry.rotation === 90 || entry.rotation === 270;
     const sourceLandscape = aspect != null && aspect >= 1;
     const finalLandscape = rotated90 ? !sourceLandscape : sourceLandscape;
-    // Review P1/D2: every cell keeps the SAME fixed height (the portrait
-    // box's height) so rows stay level; a landscape or rotated-to-landscape
-    // page takes a landscape WIDTH for that height instead of being squeezed
-    // into (or, the old bug, shrinking the whole box into) a portrait
-    // footprint. `aspect` is the un-rotated source image's own width/height
-    // (measured from the rendered thumbnail, before any user rotation); a
-    // 90/270 rotation swaps what the DISPLAYED aspect is, so invert it there.
-    // Before a thumbnail has rendered (aspect unknown) a landscape page still
-    // needs a size: fall back to the previous implicit ratio (portrait
-    // height / portrait width), the same footprint this cell had before.
-    const displayedAspect = aspect != null
-      ? (rotated90 ? 1 / aspect : aspect)
-      : gridBase.h / gridBase.w;
-    // Squeezed into one column (spansFor): the box takes the page's own shape at
-    // the column's width and stands on the row's baseline.
-    const squeezed = finalLandscape && spans[index] === 1;
-    const boxHeight = squeezed ? Math.round(gridBase.w / displayedAspect) : gridBase.h;
-    const cellStyle = {
-      '--cell-w': `${finalLandscape && !squeezed ? Math.round(gridBase.h * displayedAspect) : gridBase.w}px`,
-      '--cell-h': `${boxHeight}px`,
-      '--cell-lift': squeezed ? `${gridBase.h - boxHeight}px` : undefined,
-      // A landscape cell is roughly two portrait columns wide; span two grid
-      // tracks so it keeps a real (never 75%-scaled) footprint instead of
-      // being squeezed into one column's width, unless that would leave a hole.
-      gridColumn: spans[index] === 2 ? 'span 2' : undefined,
-    } as any;
+    const cellStyle = cellBox({ aspect, rotated90, landscape: finalLandscape, span: spans[index], base: gridBase });
     const thumbStyle = rotated90
       ? { width: 'var(--cell-h)', height: 'var(--cell-w)', transform: `rotate(${entry.rotation}deg)` }
       : entry.rotation === 180 ? { transform: 'rotate(180deg)' } : undefined;

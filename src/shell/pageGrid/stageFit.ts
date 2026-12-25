@@ -113,3 +113,31 @@ export function fitSettled(input: { known: number; total: number; elapsed: numbe
   if (input.elapsed >= FIT_PATIENCE_MS) return true;
   return input.measured && (input.known >= input.total || input.probing === false);
 }
+
+interface CellBoxInput {
+  /** The un-rotated page's width over height, once its thumbnail has rendered. */
+  aspect: number | null | undefined;
+  rotated90: boolean;
+  landscape: boolean;
+  span: 1 | 2;
+  base: { w: number; h: number };
+}
+
+/* The box a page is drawn in, as the cell's CSS variables. Review P1/D2: every
+   cell keeps the same height so rows stay level, and a landscape page takes a
+   landscape width for that height, across two columns. Before a thumbnail has
+   rendered it falls back to the portrait box's own ratio. Squeezed into one
+   column (`spansFor`, where two would leave a hole), the box takes the page's
+   own shape at the column's width and stands on the row's baseline. */
+export function cellBox({ aspect, rotated90, landscape, span, base }: CellBoxInput): Record<string, string | undefined> {
+  const upright = aspect ?? null;
+  const displayed = upright === null ? base.h / base.w : rotated90 ? 1 / upright : upright;
+  const squeezed = landscape && span === 1;
+  const height = squeezed ? Math.round(base.w / displayed) : base.h;
+  return {
+    '--cell-w': `${landscape && !squeezed ? Math.round(base.h * displayed) : base.w}px`,
+    '--cell-h': `${height}px`,
+    '--cell-lift': squeezed ? `${base.h - height}px` : undefined,
+    gridColumn: span === 2 ? 'span 2' : undefined,
+  };
+}
