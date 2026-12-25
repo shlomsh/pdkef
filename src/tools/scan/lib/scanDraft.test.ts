@@ -21,7 +21,7 @@ describe('storedPage', () => {
     expect(storedPage({ ...page, sheet: true }).sheet).toBe(true);
     expect(storedPage({ ...page, fine: true }).fine).toBe(true);
     expect(storedPage({ ...page, opened: QUAD }).opened).toEqual(QUAD);
-    const question = { spine: { top: 0.4, bottom: 0.6 }, rightToLeft: false };
+    const question = { spine: { top: 0.4, bottom: 0.6 }, rightToLeft: false, axis: 'x' as const };
     expect(storedPage({ ...page, question }).question).toEqual(question);
   });
 });
@@ -43,7 +43,7 @@ describe('fine in parseScanDraft', () => {
 describe('scanSnapshotKey', () => {
   it('changes when a split question is answered', () => {
     const page = { ...newPage(new File(['x'], 'a.jpg'), 'document'), sheet: true };
-    const asking = { ...page, question: { spine: { top: 0.4, bottom: 0.6 }, rightToLeft: false } };
+    const asking = { ...page, question: { spine: { top: 0.4, bottom: 0.6 }, rightToLeft: false, axis: 'x' as const } };
     expect(scanSnapshotKey([asking], settings, () => 7)).not.toBe(scanSnapshotKey([page], settings, () => 7));
   });
   it('ignores the edge guess and changes with anything stored', () => {
@@ -85,8 +85,17 @@ describe('parseScanDraft', () => {
     expect(odd?.settings).toEqual({});
   });
 
+  it('keeps an unknown reading order and the axis, and reads an old question with no axis as x', () => {
+    const base = { filter: 'document', turns: 0, quad: null, sheet: false };
+    const parse = (question: unknown) => parseScanDraft({ files, schemaVersion: SCAN_DRAFT_SCHEMA_VERSION, pages: [{ ...base, question }, base] })?.pages[0].question;
+    const spine = { top: 0.5, bottom: 0.5 };
+    expect(parse({ spine, rightToLeft: null, axis: 'y' })).toEqual({ spine, rightToLeft: null, axis: 'y' });
+    expect(parse({ spine, rightToLeft: true })).toEqual({ spine, rightToLeft: true, axis: 'x' });
+    expect(parse({ spine, rightToLeft: false, axis: 'z' })).toBeNull();
+  });
+
   it('keeps an unanswered split question, and drops one that is malformed', () => {
-    const question = { spine: { top: 0.45, bottom: 0.55 }, rightToLeft: true };
+    const question = { spine: { top: 0.45, bottom: 0.55 }, rightToLeft: true, axis: 'x' as const };
     const restore = parseScanDraft({
       files, schemaVersion: SCAN_DRAFT_SCHEMA_VERSION,
       pages: [{ filter: 'document', turns: 0, quad: null, sheet: true, question }, { filter: 'document', turns: 0, quad: null, sheet: true, question: { spine: { top: 'x', bottom: 2 }, rightToLeft: 1 } }],

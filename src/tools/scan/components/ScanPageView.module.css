@@ -10,10 +10,10 @@
   max-width: 32rem;
 }
 
-/* Six equal items, icon above label. Each is a 44px target at least; the input of Retake is out of flow. */
+/* Seven equal items, icon above label. Each is a 44px target at least; the input of Retake is out of flow. */
 .actions {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
   width: min(100%, 36rem);
 }

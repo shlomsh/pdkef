@@ -3,15 +3,16 @@
 import type { ScanFilter } from '../filters.ts';
 import type { Quad } from '#lib/pageEnhance/quad.ts';
 import type { Spine } from '#lib/pageEnhance/spine.ts';
+import type { SplitAxis } from '../../state/scanWork.ts';
 import type { Pins, Sides } from '../edges/follow.ts';
-import type { InspectedPhoto, ProcessedWithReport } from './steps.ts';
+import type { InspectedPhoto, ProcessedWithReport, SplitResult } from './steps.ts';
 
 export type PageJob =
   | { kind: 'probe' }
   | { kind: 'inspect'; photo: Blob }
   | { kind: 'guess'; image: Blob }
   | { kind: 'trace'; image: Blob; quad: Quad; pins: Pins | null }
-  | { kind: 'split'; image: Blob; spine: Spine }
+  | { kind: 'split'; image: Blob; spine: Spine; turns: number; axis: SplitAxis; paper: Quad | null }
   | { kind: 'process'; photo: Blob; quad: Quad; filter: ScanFilter; paperEdges: boolean; pins: Pins | null; fine: boolean };
 
 /** What each job answers: the probe whether this worker can do the work as the main thread would. A
@@ -20,7 +21,7 @@ export type PageJobResult<J extends PageJob> = J extends { kind: 'probe' } ? boo
   : J extends { kind: 'inspect' } ? InspectedPhoto
   : J extends { kind: 'guess' } ? Quad | null
   : J extends { kind: 'trace' } ? Sides | null
-  : J extends { kind: 'split' } ? Quad[]
+  : J extends { kind: 'split' } ? SplitResult
   : ProcessedWithReport;
 
 export interface PageRequest { id: number; job: PageJob }

@@ -1,7 +1,7 @@
 /* Entry stylesheet for the tool pages (/merge/, /split/, /compress/,
    /compress-image/, /organize-pdf/, /pdf-to-image/, /unlock/, /image-to-pdf/,
    /scan-to-pdf/, /redact/, /sign/, /highlight-pdf/, and the landing pages /rotate-pdf/, /remove-pages/,
-   /add-page-numbers-to-pdf/, /extract-pdf-pages/), imported by ToolPageLayout.astro.
+   /add-page-numbers-to-pdf/, /extract-pdf-pages/, /scan-book-to-pdf/), imported by ToolPageLayout.astro.
  *
  * ------------------------------------------------------------------------
  * CSS OWNERSHIP (ARCH-13). Four tiers, and which file owns each:
@@ -68,6 +68,7 @@
 @source "../pages/pdf-to-image.astro";
 @source "../pages/redact.astro";
 @source "../pages/scan-to-pdf.astro";
+@source "../pages/scan-book-to-pdf.astro";
 @source "../pages/sign.astro";
 @source "../pages/split.astro";
 @source "../pages/unlock.astro";

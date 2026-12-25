@@ -20,6 +20,7 @@
 import { highlightPdfEntry } from './toolEntries/highlightPdf.js';
 import { redactEntry } from './toolEntries/redact.js';
 import { scanToPdfEntry } from './toolEntries/scanToPdf.js';
+import { scanBookToPdfEntry } from './toolEntries/scanBookToPdf.js';
 import { labelOf } from '#lib/app/toolIds.ts';
 import {
   FileSignature,
@@ -462,8 +463,7 @@ export const tools = [
     ],
   },
 
-  scanToPdfEntry,
-
+  scanToPdfEntry, scanBookToPdfEntry,
   {
     slug: 'split',
     href: '/split/',

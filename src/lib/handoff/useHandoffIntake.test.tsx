@@ -502,8 +502,9 @@ describe('a recent tile opens its file on a tool that restores no draft', () => 
     ? { name: 'recent.png', type: 'image/png', text: 'png recent' }
     : { name: 'recent.pdf', type: 'application/pdf', text: '%PDF-1.7 recent' });
 
-  const noRestore = [...new Set((TOOL_PAGES as readonly ToolPage[]).filter((p) => !p.restoresDraft).map((p) => handoffKeyOf(p.slug)))];
+  // A variant page never sets the flag (its key is the parent island's), so a key restores when any page on it does.
   const restoring = [...new Set((TOOL_PAGES as readonly ToolPage[]).filter((p) => p.restoresDraft).map((p) => handoffKeyOf(p.slug)))];
+  const noRestore = [...new Set((TOOL_PAGES as readonly ToolPage[]).map((p) => handoffKeyOf(p.slug)))].filter((k) => !restoring.includes(k));
 
   it('covers the six tools named in the outage follow-up', () => {
     expect(noRestore.sort()).toEqual(['compress', 'edit-pdf', 'image-to-pdf', 'pdf-to-image', 'split', 'unlock']);

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { photo as paperPhoto, quarter, textRows } from '#lib/pageEnhance/dewarp/orientation.test-helper.ts';
 import { type Quad } from '#lib/pageEnhance/quad.ts';
 import type { Pins } from '../edges/follow.ts';
-import { FULL_QUAD } from '../quad.ts';
+import { FULL_QUAD, unturnedQuad } from '../quad.ts';
 import { inspectWith, processWith, splitWith, traceWith, type CanvasKit } from './steps.ts';
 
 // The real modules run; the spies show what they were handed.
@@ -141,7 +141,7 @@ describe('splitWith and inspectWith', () => {
   const spine = { top: 0.5, bottom: 0.5 };
 
   it('splitWith reads a copy no longer than 1000 px for the spine the person placed, and lets go of the decoded photo and the canvas, and inspectWith makes a preview no longer than 1600 px, reports the photo\'s own size, and frees what it made', async () => {
-    const quads = await splitWith(kit, await gray(3000, 2000), spine);
+    const { quads } = await splitWith(kit, await gray(3000, 2000), spine);
     expect(quads, 'split quads').toHaveLength(2);
     expect(spreadQuads, 'spine read').toHaveBeenLastCalledWith(expect.objectContaining({ width: 1000, height: 667 }), spine);
     expect(surfaces.map(({ width, height }) => Math.max(width, height)), 'split surfaces').toEqual([1000]);
@@ -160,7 +160,7 @@ describe('splitWith and inspectWith', () => {
         ctx.restore();
       }
     });
-    const held = await splitWith(kit, spread, spine);
+    const { quads: held } = await splitWith(kit, spread, spine);
     const raw = vi.mocked(spreadQuads).mock.results.at(-1)!.value.flat() as { x: number; y: number }[];
     expect(raw.some(({ x, y }) => Math.min(x, y) < 0 || Math.max(x, y) > 1), 'a leaning spread reads corners off the picture').toBe(true);
     held.flat().forEach(({ x, y }, i) => {
@@ -183,6 +183,57 @@ describe('splitWith and inspectWith', () => {
     expect(inspected.quad).toBeNull();
     expect(vi.mocked(uprightTurns).mock.lastCall?.[1]).toEqual(FULL_QUAD);
     expect(inspected.turns).toBe(3);
+  });
+});
+
+/** A landscape spread: two blocks of print with a dark fold between them, on white. */
+const spreadPixel = (W: number, H: number): Pixel => (x, y) => {
+  const fold = Math.abs(x - W / 2) < 2;
+  const left = x > W * 0.06 && x < W * 0.44;
+  const right = x > W * 0.56 && x < W * 0.94;
+  const row = y > 40 && y < H - 40 && y % 14 < 7;
+  return fold || ((left || right) && row) ? [0, 0, 0] : [255, 255, 255];
+};
+
+describe('the split learns page turns and a top-bottom split', () => {
+  const spine = { top: 0.5, bottom: 0.5 };
+  const near = (a: Quad, b: Quad) => a.forEach((p, i) => {
+    expect(p.x, 'x').toBeCloseTo(b[i].x, 2);
+    expect(p.y, 'y').toBeCloseTo(b[i].y, 2);
+  });
+
+  it('inspectWith asks about a spread photo and not about a plain one', async () => {
+    const asked = await inspectWith(kit, await photoOf(1000, 700, spreadPixel(1000, 700)));
+    expect(asked.question?.axis).toBe('x');
+    expect(asked.question?.spine.top).toBeCloseTo(0.5, 1);
+    const plain = await inspectWith(kit, await photoOf(1000, 700, (x, y) => (x > 60 && x < 940 && y > 40 && y < 660 && y % 14 < 7 ? [0, 0, 0] : [255, 255, 255])));
+    expect(plain.question).toBeNull();
+  });
+
+  it('splitWith with turns holds the corners on the photo as photographed: the turned picture\'s corners turned back', async () => {
+    const [W, H] = [1000, 700];
+    const upright = await photoOf(W, H, spreadPixel(W, H));
+    // The same spread photographed a quarter turn anticlockwise: it must be shown turned one quarter clockwise.
+    const sideways = await photoOf(H, W, (x, y) => spreadPixel(W, H)(W - 1 - y, x));
+    const base = (await splitWith(kit, upright, spine)).quads;
+    const { quads } = await splitWith(kit, sideways, spine, 1);
+    expect(quads).toHaveLength(2);
+    quads.forEach((quad, i) => near(quad, unturnedQuad(base[i], 1)));
+  });
+
+  it('splitWith across a portrait picture gives the top document first', async () => {
+    const [W, H] = [700, 1000];
+    const blocks = await photoOf(W, H, (x, y) => {
+      const line = Math.abs(y - H / 2) < 2;
+      const block = x > 60 && x < W - 60 && ((y > 60 && y < 440) || (y > 560 && y < 940));
+      return line || (block && y % 14 < 7) ? [0, 0, 0] : [255, 255, 255];
+    });
+    const { quads, lines } = await splitWith(kit, blocks, { top: 0.5, bottom: 0.5 }, 0, 'y');
+    expect(quads).toHaveLength(2);
+    const mid = (quad: Quad) => quad.reduce((sum, p) => sum + p.y, 0) / 4;
+    expect(mid(quads[0]), 'the first is above the second').toBeLessThan(mid(quads[1]));
+    expect(mid(quads[0])).toBeLessThan(0.5);
+    expect(lines).toEqual({ left: 0, right: 0 });
   });
 });
 

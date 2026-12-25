@@ -51,7 +51,7 @@
         super(...a);
         this.addEventListener('message', (m) => {
           const d = m.data && (m.data.result || m.data.value || m.data);
-          if (d && typeof d === 'object' && 'turns' in d && 'width' in d) ev('inspected', { turns: d.turns, turnUnsure: d.turnUnsure, w: d.width, h: d.height, quad: d.quad ? d.quad.map((p) => [+p.x.toFixed(3), +p.y.toFixed(3)]) : null });
+          if (d && typeof d === 'object' && 'turns' in d && 'width' in d) ev('inspected', { turns: d.turns, turnUnsure: d.turnUnsure, w: d.width, h: d.height, quad: d.quad ? d.quad.map((p) => [+p.x.toFixed(3), +p.y.toFixed(3)]) : null, question: d.question ?? null });
         });
       }
     };

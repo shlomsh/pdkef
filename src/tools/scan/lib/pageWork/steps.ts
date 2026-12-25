@@ -6,7 +6,11 @@ import { guessCorners } from '../edges/index.ts';
 import { repairGuess } from '../edges/repair.ts';
 import { traceSides, type Pins, type Sides } from '../edges/follow.ts';
 import type { Spine } from '#lib/pageEnhance/spine.ts';
-import { FULL_QUAD } from '../quad.ts';
+import { turnedClockwise } from '#lib/pageEnhance/dewarp/orientation.ts';
+import { FULL_QUAD, turnedQuad, unturnedQuad } from '../quad.ts';
+import { shortLineCounts } from '../lineEnds.ts';
+import { paperLines, sheetQuestion, spineMiddle, turnedSpine } from '../photoSpread.ts';
+import type { SplitAxis, SplitQuestion } from '../../state/scanWork.ts';
 import { uprightTurns } from './upright.ts';
 import { processPixels, splitFromGray, traceGray } from './processPixels.ts';
 import type { ScanFilter } from '../filters.ts';
@@ -52,6 +56,14 @@ export interface InspectedPhoto {
   preview: Blob;
   /** Quarter turns clockwise that stand the page upright (upright.ts); 0 when no corners were found. */
   turns: number;
+  /** The line a spread photo asks about, in the picture as shown (turned by `turns`); null when it shows no sure spine. */
+  question: SplitQuestion | null;
+}
+
+/** The two pages' (or documents') corners for a line, and the short lines either side of it. */
+export interface SplitResult {
+  quads: Quad[];
+  lines: { left: number; right: number };
 }
 
 /** A processed page, and the error measuring its bend threw, if it did: the page is then flattened by
@@ -138,23 +150,51 @@ export async function traceWith(kit: CanvasKit, image: Blob, quad: Quad, pins: P
   }
 }
 
-/** The two pages' corners (left page first, 0 to 1 of the picture) for a line the person placed: each page read on its own,
- * as a sheet split on its own is. Corners are held on the picture, where the corner editor can reach them. */
-export async function splitWith(kit: CanvasKit, image: Blob, spine: Spine): Promise<Quad[]> {
-  const decoded = await kit.decode(image);
-  let surface: Surface;
+/** A gray copy of `image` no longer than SPLIT_LONG_EDGE, drawn the way the split reads it. */
+function splitGray(kit: CanvasKit, image: Decoded): GrayImage {
+  const surface = drawCapped(kit, image, SPLIT_LONG_EDGE);
   try {
-    surface = drawCapped(kit, decoded, SPLIT_LONG_EDGE);
-  } finally {
-    decoded.close();
-  }
-  let gray: GrayImage;
-  try {
-    gray = luma(pixelsOf(surface).data, surface.canvas.width, surface.canvas.height);
+    return luma(pixelsOf(surface).data, surface.canvas.width, surface.canvas.height);
   } finally {
     surface.free();
   }
-  return splitFromGray(gray, spine);
+}
+
+/** The two pages' corners (left page first, or top document first for a line across) for a line the person placed on the
+ * picture as shown, turned `turns` quarters clockwise: each page read on its own, as a sheet split on its own is. Corners are
+ * held on the photo as photographed, where the corner editor can reach them, and `lines` counts the short lines either side
+ * of a line down (nothing for a line across). */
+export async function splitWith(kit: CanvasKit, image: Blob, spine: Spine, turns = 0, axis: SplitAxis = 'x', paper: Quad | null = null): Promise<SplitResult> {
+  const decoded = await kit.decode(image);
+  let gray: GrayImage;
+  try {
+    gray = splitGray(kit, decoded);
+  } finally {
+    decoded.close();
+  }
+  const shown = turnedClockwise(gray, turns);
+  let quads: Quad[];
+  let lines = { left: 0, right: 0 };
+  if (axis === 'x') {
+    quads = splitFromGray(shown, spine);
+    // Counted on the paper the person framed (on the photo as photographed), not on the table round it.
+    lines = paper ? paperLines(shown, turnedQuad(paper, turns), spine) : shortLineCounts(shown, spineMiddle(spine));
+  } else {
+    // A line across: turn the picture so it runs down, split, then the top document is the right one.
+    quads = splitFromGray(turnedClockwise(shown, 1), turnedSpine(spine)).reverse().map((quad) => unturnedQuad(quad, 1));
+  }
+  return { quads: quads.map((quad) => unturnedQuad(quad, turns)), lines };
+}
+
+/** The spread question of the photo as shown, turned `turns` quarters: read from a small copy of its preview, inside the
+ * sheet's corners when they were found. */
+async function questionOf(kit: CanvasKit, preview: Blob, turns: number, quad: Quad | null): Promise<SplitQuestion | null> {
+  const decoded = await kit.decode(preview);
+  try {
+    return sheetQuestion(turnedClockwise(splitGray(kit, decoded), turns), quad && turnedQuad(quad, turns));
+  } finally {
+    decoded.close();
+  }
 }
 
 /** One decode of a new photo: its corners, its upright size, and the preview the screen shows. The
@@ -178,7 +218,8 @@ export async function inspectWith(kit: CanvasKit, photo: Blob): Promise<Inspecte
     surface.free();
   }
   const quad = await guessWith(kit, preview);
-  return { quad, width, height, preview, turns: uprightTurns(pixels, quad ?? FULL_QUAD) };
+  const turns = uprightTurns(pixels, quad ?? FULL_QUAD);
+  return { quad, width, height, preview, turns, question: await questionOf(kit, preview, turns, quad) };
 }
 
 /** One page: flattened to its corners, given its look, kept as a high-quality JPEG and a thumb. */

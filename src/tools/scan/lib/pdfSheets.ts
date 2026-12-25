@@ -128,7 +128,7 @@ export async function* pdfSheets(
       throwIfAborted(signal);
       const file = new File([blob], `${baseName(pdf)}-${n}.jpg`, { type: 'image/jpeg' });
       const placed = quads.map((quad) => inBorder(quad, border));
-      const question = possibleSpine ? { spine: spineInBorder(possibleSpine, border), rightToLeft: rtl } : null;
+      const question = possibleSpine ? { spine: spineInBorder(possibleSpine, border), rightToLeft: rtl, axis: 'x' as const } : null;
       yield { file, quads: quads.length > 1 && rtl ? placed.reverse() : placed, question };
     }
   } finally {

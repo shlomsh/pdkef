@@ -7,6 +7,7 @@ import { ScanWork, type ScanPage } from './scanWork.ts';
 import type { Quad } from '#lib/pageEnhance/quad.ts';
 import type { Pins } from '../lib/edges/follow.ts';
 import { newPage } from '../lib/scanPages.ts';
+import { paperHalves } from '../lib/photoSpread.ts';
 import { loadPipeline } from '../lib/loadPipeline.ts';
 import { englishScanMessages as t } from '../messages.ts';
 import { recordAction, resetActionTrailForTests } from '#lib/telemetry/actionTrail.ts';
@@ -176,7 +177,7 @@ describe('createPageActions', () => {
 
 describe('the split question (SCAN-67)', () => {
   const SPINE = { top: 0.45, bottom: 0.55 };
-  const asking = (rightToLeft: boolean, file: File): ScanPage => ({ ...newPage(file, 'grayscale'), sheet: true, edited: true, question: { spine: SPINE, rightToLeft } });
+  const asking = (rightToLeft: boolean, file: File): ScanPage => ({ ...newPage(file, 'grayscale'), sheet: true, edited: true, question: { spine: SPINE, rightToLeft, axis: 'x' } });
 
   function splitSetup(rightToLeft = false, source: File = spread) {
     const [before, page, after] = [newPage(photo(), 'document'), asking(rightToLeft, source), newPage(photo(), 'document')];
@@ -192,7 +193,7 @@ describe('the split question (SCAN-67)', () => {
     const preview = ctx.work.previewBlobs.get(page.id);
     actions.answerTwoPages(SPINE);
     await finished(splitQuads);
-    const [left, right]: Quad[] = await read(splitQuads, 0);
+    const { quads: [left, right] } = await read(splitQuads, 0);
     expect(meanX(left), 'left page').toBeLessThan(0.5);
     expect(meanX(right), 'right page').toBeGreaterThan(0.5);
     const now = pagesNow();
@@ -217,8 +218,31 @@ describe('the split question (SCAN-67)', () => {
     const rtl = splitSetup(true);
     rtl.actions.answerTwoPages(SPINE);
     await finished(splitQuads);
-    const [rtlLeft, rtlRight]: Quad[] = await read(splitQuads, 0);
+    const { quads: [rtlLeft, rtlRight] } = await read(splitQuads, 0);
     expect(rtl.pagesNow().slice(1, 3).map((p) => p.quad), 'right-to-left order').toEqual([rtlRight, rtlLeft]);
+  });
+
+  it('hands the page\'s turns and the question\'s axis to the split, and the halves keep the turns (SEO-69)', async () => {
+    const turned: ScanPage = { ...asking(false, spread), turns: 1 };
+    const { ctx, pagesNow } = setup([turned]);
+    const actions = createEditActions({ ...ctx, selected: turned, selectedIndex: 0, failedIds: [], setDefaultFilter: vi.fn(), showResult: vi.fn(), inspect: vi.fn(), retakeFile: vi.fn(), removePage: vi.fn() });
+    ctx.work.previewBlobs.set(turned.id, spread.slice(0, spread.size, 'image/jpeg'));
+    actions.answerTwoPages(SPINE);
+    await finished(splitQuads);
+    expect(vi.mocked(splitQuads).mock.calls[0].slice(1), 'spine, turns, axis, and no paper on a whole-picture sheet').toEqual([SPINE, 1, 'x', null]);
+    expect(pagesNow().map((p) => p.turns), 'halves keep the turns').toEqual([1, 1]);
+  });
+
+  it('splits a photo at the paper it framed, so a book on a table loses the table from both halves (SEO-69)', async () => {
+    const paper: Quad = [{ x: 0.1, y: 0.2 }, { x: 0.9, y: 0.2 }, { x: 0.9, y: 0.8 }, { x: 0.1, y: 0.8 }];
+    const framed: ScanPage = { ...asking(false, spread), quad: paper, sheet: false };
+    const { ctx, pagesNow } = setup([framed]);
+    const actions = createEditActions({ ...ctx, selected: framed, selectedIndex: 0, failedIds: [], setDefaultFilter: vi.fn(), showResult: vi.fn(), inspect: vi.fn(), retakeFile: vi.fn(), removePage: vi.fn() });
+    ctx.work.previewBlobs.set(framed.id, spread.slice(0, spread.size, 'image/jpeg'));
+    actions.answerTwoPages({ top: 0.5, bottom: 0.5 });
+    await finished(splitQuads);
+    expect(vi.mocked(splitQuads).mock.calls[0][4], 'the paper, for its reading order').toEqual(paper);
+    expect(pagesNow().map((p) => p.quad), 'the paper cut at the line').toEqual(paperHalves(paper, { top: 0.5, bottom: 0.5 }, 0, 'x'));
   });
 
   it('keeps the sheet and its question when the split fails, and reports it, and leaves the list alone when the sheet was answered while the split ran', async () => {
@@ -236,7 +260,7 @@ describe('the split question (SCAN-67)', () => {
     answered.actions.answerTwoPages(SPINE);
     answered.ctx.work.pages = answered.ctx.work.pages.map((p) => ({ ...p, question: null }));
     await finished(splitQuads);
-    expect(await read(splitQuads, 0), 'answered split quads').toHaveLength(2);
+    expect((await read(splitQuads, 0)).quads, 'answered split quads').toHaveLength(2);
     expect(answered.pagesNow(), 'list alone').toHaveLength(3);
   });
 });

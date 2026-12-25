@@ -311,7 +311,7 @@ describe('createEditActions', () => {
   });
 });
 
-const asking = (rightToLeft = false): ScanPage => ({ ...newPage(photo(), 'grayscale'), sheet: true, edited: true, question: { spine: SPINE, rightToLeft } });
+const asking = (rightToLeft = false): ScanPage => ({ ...newPage(photo(), 'grayscale'), sheet: true, edited: true, question: { spine: SPINE, rightToLeft, axis: 'x' } });
 
 describe('the split question (SCAN-67)', () => {
   function splitSetup() {
@@ -352,6 +352,30 @@ describe('the split question (SCAN-67)', () => {
     expect(pagesNow()).toEqual([plain]);
   });
 
+  it('Two pages on a page with no question asks one with a middle line, across the way the page is shown', () => {
+    const wide = { ...newPage(photo(), 'document'), quad: [{ x: 0, y: 0.25 }, { x: 1, y: 0.25 }, { x: 1, y: 0.75 }, { x: 0, y: 0.75 }] as Quad };
+    const tall = { ...newPage(photo(), 'document'), quad: [{ x: 0.25, y: 0 }, { x: 0.75, y: 0 }, { x: 0.75, y: 1 }, { x: 0.25, y: 1 }] as Quad };
+    const flat = editSetup([wide, tall], 0);
+    flat.actions.markTwoPages();
+    expect(flat.pagesNow()[0].question).toEqual({ spine: { top: 0.5, bottom: 0.5 }, rightToLeft: null, axis: 'x' });
+    expect(flat.ctx.dispatch).toHaveBeenLastCalledWith({ type: 'splitAsked', id: wide.id });
+    const upright = editSetup([wide, tall], 1);
+    upright.actions.markTwoPages();
+    expect(upright.pagesNow()[1].question).toMatchObject({ axis: 'y', rightToLeft: null });
+    // The same page turned a quarter is shown the other way up.
+    const turned = editSetup([{ ...tall, turns: 1 }], 0);
+    turned.actions.markTwoPages();
+    expect(turned.pagesNow()[0].question).toMatchObject({ axis: 'x' });
+  });
+
+  it('Two pages on a page that already asks just opens its question', () => {
+    const page = asking();
+    const { actions, pagesNow, ctx } = editSetup([page], 0);
+    actions.markTwoPages();
+    expect(pagesNow()[0]).toBe(page);
+    expect(ctx.dispatch).toHaveBeenLastCalledWith({ type: 'splitAsked', id: page.id });
+  });
+
   it('moving a corner or turning the sheet answers it as one page', () => {
     const { actions, pagesNow, page } = splitSetup();
     actions.commitCorners(page.id, QUAD);
@@ -387,6 +411,8 @@ describe('pageViewActions', () => {
     const page = asking();
     const { actions, ctx, pagesNow, showResult } = viewSetup([page], page);
     actions.onAskSplit();
+    expect(ctx.dispatch).toHaveBeenLastCalledWith({ type: 'splitAsked', id: page.id });
+    actions.onMarkTwoPages();
     expect(ctx.dispatch).toHaveBeenLastCalledWith({ type: 'splitAsked', id: page.id });
     const placed = { top: 0.3, bottom: 0.7 };
     actions.onTwoPages(placed);

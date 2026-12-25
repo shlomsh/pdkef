@@ -104,6 +104,11 @@
       "permanent": true
     },
     {
+      "source": "/scan-book-to-pdf",
+      "destination": "/scan-book-to-pdf/",
+      "permanent": true
+    },
+    {
       "source": "/highlight-pdf",
       "destination": "/highlight-pdf/",
       "permanent": true

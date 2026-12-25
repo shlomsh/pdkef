@@ -27,6 +27,7 @@ interface ScanSplitViewProps {
 export default function ScanSplitView({ selected, photo, shownAspect, splitting, failed, onOnePage, onTwoPages }: ScanSplitViewProps) {
   // Keyed by page in the parent's tree: a new page starts from its own question's line.
   const [spine, setSpine] = useState<Spine>(selected.question!.spine);
+  const across = selected.question!.axis === 'y';
   return (
     <>
       <div class={styles['photo-area']}>
@@ -37,8 +38,11 @@ export default function ScanSplitView({ selected, photo, shownAspect, splitting,
             src={photo}
             aspect={selected.aspect === null ? undefined : shownAspect}
             spine={spine}
+            axis={selected.question!.axis}
             onCommit={setSpine}
-            labels={{ group: t.splitLineGroup, top: t.splitLineTop, bottom: t.splitLineBottom }}
+            labels={across
+              ? { group: t.splitLineGroup, top: t.splitLineLeft, bottom: t.splitLineRight }
+              : { group: t.splitLineGroup, top: t.splitLineTop, bottom: t.splitLineBottom }}
           />
         )}
       </div>

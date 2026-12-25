@@ -97,10 +97,13 @@ function parsePins(value: unknown): Pins | null {
 }
 
 function parseQuestion(value: unknown): SplitQuestion | null {
-  const q = value as { spine?: { top?: unknown; bottom?: unknown }; rightToLeft?: unknown } | null | undefined;
+  const q = value as { spine?: { top?: unknown; bottom?: unknown }; rightToLeft?: unknown; axis?: unknown } | null | undefined;
   const { top, bottom } = q?.spine ?? {};
   const inside = (n: unknown): n is number => isNumber(n) && n >= 0 && n <= 1;
-  return inside(top) && inside(bottom) && typeof q?.rightToLeft === 'boolean' ? { spine: { top, bottom }, rightToLeft: q.rightToLeft } : null;
+  const axis = q?.axis === undefined ? 'x' : q.axis;
+  const order = q?.rightToLeft;
+  if (!inside(top) || !inside(bottom) || (axis !== 'x' && axis !== 'y') || (typeof order !== 'boolean' && order !== null)) return null;
+  return { spine: { top, bottom }, rightToLeft: order, axis };
 }
 
 function parsePage(value: unknown, fallbackFilter: ScanFilter): StoredScanPage {

@@ -25,7 +25,7 @@ afterEach(async () => {
   await harness.restore();
 });
 
-async function mount(page: ScanPage) {
+async function mount(page: ScanPage, phase: 'corners' | 'split' = 'corners') {
   const work = new ScanWork();
   work.pages = [page];
   work.previewBlobs.set(page.id, new Blob(['x']));
@@ -33,7 +33,7 @@ async function mount(page: ScanPage) {
   const setTurnedPreviews = (update: Record<string, string> | ((m: Record<string, string>) => Record<string, string>)) => { map = typeof update === 'function' ? update(map) : update; };
   function Host() {
     useScanView({
-      state: { ...initialScanState, phase: 'corners', selectedId: page.id }, dispatch: vi.fn(), work, hasPages: true, selected: page,
+      state: { ...initialScanState, phase, selectedId: page.id }, dispatch: vi.fn(), work, hasPages: true, selected: page,
       editorRef: { current: null }, headingRef: { current: null }, listRef: { current: null }, unmountedRef: { current: false },
       turnedPreviews: {}, setTurnedPreviews,
     });
@@ -54,6 +54,12 @@ describe('useScanView turned preview', () => {
     const turned = await mount(page);
     await harness.flush();
     expect(harness.reports()).toMatchObject([{ area: 'pdf_tool_run', step: 'scan_turn_preview', type: 'DOMException' }]);
+    expect(turned()[`${page.id}|1`]).toBe('blob:p');
+  });
+
+  it('makes the turned preview for the split screen too, so a turned page does not wait forever (SEO-69)', async () => {
+    const page = { ...newPage(new File(['x'], 'a.jpg'), 'document'), turns: 1, guessed: true, preview: 'blob:p' };
+    const turned = await mount(page, 'split');
     expect(turned()[`${page.id}|1`]).toBe('blob:p');
   });
 });

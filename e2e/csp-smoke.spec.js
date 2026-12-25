@@ -23,6 +23,7 @@ const routes = [
   '/pdf-to-image',
   '/image-to-pdf',
   '/scan-to-pdf',
+  '/scan-book-to-pdf',
   '/highlight-pdf',
   '/unlock',
   '/sign',

@@ -6,8 +6,19 @@ import type { FlattenFrom } from '../lib/flattenAnimation.ts';
 import type { PageSize, Placement, ProcessedPage } from '../lib/scanPipeline.ts';
 import type { SizeLimitId } from '../lib/scanBudget.ts';
 
-/** A PDF sheet that may be two book pages, waiting for a person to say: where the line starts, in the picture, and which page reads first. */
-export interface SplitQuestion { spine: Spine; rightToLeft: boolean }
+/** Which way a split line runs: 'x' between a left and a right page (a book's spine), 'y' between a top and a bottom
+ * document (two passports on one sheet). */
+export type SplitAxis = 'x' | 'y';
+
+/**
+ * A picture that may be two pages, waiting for a person to say (SCAN-67, SEO-69): a PDF sheet whose spine is unsure, a
+ * photo whose spine is sure (suggested), or any page a person marked as two.
+ * - `spine` is in the picture as shown, turned by the page's `turns`. For 'x' its ends are where the line crosses the top
+ *   and bottom edges, 0 to 1 across; for 'y', where it crosses the left and right edges, 0 to 1 down.
+ * - `rightToLeft`: the right page reads first. null when nothing has read it yet (a page marked by hand): the split's own
+ *   short lines decide. Always false for 'y', where the top page comes first.
+ */
+export interface SplitQuestion { spine: Spine; rightToLeft: boolean | null; axis: SplitAxis }
 
 export interface ScanPage {
   id: number;

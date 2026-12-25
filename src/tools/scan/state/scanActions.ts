@@ -11,11 +11,13 @@ import { UNDO_WINDOW_MS } from '#shell/useUndoWindow.ts';
 import { loadPipeline } from '../lib/loadPipeline.ts';
 import type { ScanFilter } from '../lib/filters.ts';
 import type { Quad } from '#lib/pageEnhance/quad.ts';
+import { FULL_QUAD, quadKey } from '../lib/quad.ts';
+import { paperHalves } from '../lib/photoSpread.ts';
 import type { Pins, Sides } from '../lib/edges/follow.ts';
 import type { Spine } from '#lib/pageEnhance/spine.ts';
-import { afterRemoval, newPage, patchPage, restoredPages, splitPage, tileDelta, turnPage } from '../lib/scanPages.ts';
+import { afterRemoval, markedAxis, markedSpine, readingOrder, newPage, patchPage, restoredPages, splitPage, tileDelta, turnPage } from '../lib/scanPages.ts';
 import { englishScanMessages as t } from '../messages.ts';
-import type { HeldRemoval, PageResult, ScanPage, ScanWork } from './scanWork.ts';
+import type { HeldRemoval, PageResult, ScanPage, ScanWork, SplitQuestion } from './scanWork.ts';
 
 /** Splitting a sheet at the spine gave fewer than two pages. */
 class ScanSplitTooFewPages extends DocumentError {
@@ -293,6 +295,19 @@ export function createEditActions(input: EditActionsInput) {
   /** From the page head: the sheet's question again. */
   const askSplit = () => { if (selected) dispatch({ type: 'splitAsked', id: selected.id }); };
 
+  /** Two pages, by hand (SEO-69): any page is marked as two, a line across its middle to start from. The line runs between
+   * the pages: up and down when the page as shown is wider than tall (a book open), across when it is taller (two documents
+   * one above the other). A page that already asks just shows its question. */
+  const markTwoPages = () => {
+    if (!selected) return;
+    if (!selected.question) {
+      const axis = markedAxis(selected);
+      const question: SplitQuestion = { spine: markedSpine(selected, axis), rightToLeft: null, axis };
+      setPages((current) => patchPage(current, selected.id, { question }));
+    }
+    dispatch({ type: 'splitAsked', id: selected.id });
+  };
+
   /** One page: the sheet is as it opened, and its result shows. */
   const answerOnePage = () => {
     if (!selected) return;
@@ -304,10 +319,12 @@ export function createEditActions(input: EditActionsInput) {
   const answerTwoPages = (spine: Spine) => {
     const page = selected;
     if (!page?.question) return;
-    const { rightToLeft } = page.question;
+    const { rightToLeft, axis } = page.question;
     dispatch({ type: 'splitStarted', id: page.id });
-    work.enqueue(async () => (await loadPipeline()).splitQuads(work.previewBlobs.get(page.id) ?? page.file, spine))
-      .then((quads) => {
+    // A framed photo is cut and read on its paper, never the table round it; a PDF sheet (the whole picture) keeps the sheet split.
+    const paper = quadKey(page.quad) === quadKey(FULL_QUAD) ? null : page.quad;
+    work.enqueue(async () => (await loadPipeline()).splitQuads(work.previewBlobs.get(page.id) ?? page.file, spine, page.turns, axis, paper))
+      .then(({ quads, lines }) => {
         if (quads.length < 2) {
           throw new ScanSplitTooFewPages({
             quads: quads.length,
@@ -316,19 +333,20 @@ export function createEditActions(input: EditActionsInput) {
             spineBottom: Math.round(spine.bottom * 1000) / 1000,
           });
         }
-        return quads;
+        const halves = paper ? paperHalves(paper, spine, page.turns, axis) : quads;
+        return readingOrder(halves, axis, rightToLeft, lines);
       })
       .then((quads) => quads, (err) => {
         reportError('pdf_tool_run', err, 'scan_split_sheet');
         return null;
       })
-      .then((quads) => {
+      .then((ordered) => {
         if (unmountedRef.current) return;
-        dispatch({ type: 'splitEnded', id: page.id, failed: !quads });
+        dispatch({ type: 'splitEnded', id: page.id, failed: !ordered });
         // Answered another way, or taken out, while this ran: nothing to split any more.
-        if (!quads || !work.pages.some((p) => p.id === page.id && p.question)) return;
-        const fresh = (rightToLeft ? [...quads].reverse() : quads).map((quad): ScanPage => (
-          { ...newPage(page.file, page.filter), quad, pins: null, guessed: true, found: true, edited: true, sheet: true, fine: false, opened: quad, question: null }
+        if (!ordered || !work.pages.some((p) => p.id === page.id && p.question)) return;
+        const fresh = ordered.map((quad): ScanPage => (
+          { ...newPage(page.file, page.filter), quad, turns: page.turns, pins: null, guessed: true, found: true, edited: true, sheet: true, fine: false, opened: quad, question: null }
         ));
         setPages((current) => splitPage(current, page.id, fresh));
         dropPageWork(input, page);
@@ -341,7 +359,7 @@ export function createEditActions(input: EditActionsInput) {
       });
   };
 
-  return { onTileKeyDown, commitCorners, chooseLook, rotatePage, showFailedPage, approveCorners, adjustCorners, askSplit, answerOnePage, answerTwoPages, openPage, selectPage, stepPage, closePage, retakePage };
+  return { onTileKeyDown, commitCorners, chooseLook, rotatePage, showFailedPage, approveCorners, adjustCorners, askSplit, markTwoPages, answerOnePage, answerTwoPages, openPage, selectPage, stepPage, closePage, retakePage };
 }
 
 interface PageViewInput {
@@ -364,6 +382,7 @@ export function pageViewActions({ edit, findPage, traceCorners, removePage, sele
     onTrace: traceCorners,
     onApprove: edit.approveCorners,
     onAskSplit: edit.askSplit,
+    onMarkTwoPages: edit.markTwoPages,
     onOnePage: edit.answerOnePage,
     onTwoPages: edit.answerTwoPages,
     onDone: edit.closePage,

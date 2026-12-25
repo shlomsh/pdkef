@@ -72,6 +72,9 @@ export interface ScanMessages extends DownloadMessages {
   splitLineGroup: string;
   splitLineTop: string;
   splitLineBottom: string;
+  splitLineLeft: string;
+  splitLineRight: string;
+  twoPagesAction: string;
   announceSplit: string;
   cornersDone: string;
   useCorners: string;
@@ -223,6 +226,9 @@ export const englishScanMessages: ScanMessages = {
   splitLineGroup: 'The line between the pages',
   splitLineTop: 'Top of the line',
   splitLineBottom: 'Bottom of the line',
+  splitLineLeft: 'Left end of the line',
+  splitLineRight: 'Right end of the line',
+  twoPagesAction: 'Two pages',
   announceSplit: 'Page {position} is now two pages.',
   cornersDone: 'Done',
   useCorners: 'Use these edges',

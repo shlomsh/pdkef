@@ -74,7 +74,7 @@ const LAZY_ONLY = [
     // Every tool that writes a PDF. /pdf-to-image/ is deliberately absent: it
     // reads with pdf.js and never builds a document, so it should not reach
     // pdf-lib at all, and listing it here would make that a requirement.
-    reachableFrom: ['sign', 'redact', 'highlight-pdf', 'merge', 'split', 'compress', 'unlock', 'image-to-pdf', 'scan-to-pdf', 'organize-pdf', 'rotate-pdf', 'remove-pages', 'add-page-numbers-to-pdf', 'extract-pdf-pages'],
+    reachableFrom: ['sign', 'redact', 'highlight-pdf', 'merge', 'split', 'compress', 'unlock', 'image-to-pdf', 'scan-to-pdf', 'scan-book-to-pdf', 'organize-pdf', 'rotate-pdf', 'remove-pages', 'add-page-numbers-to-pdf', 'extract-pdf-pages'],
   },
   {
     chunk: /^pdf\./,
@@ -87,9 +87,9 @@ const LAZY_ONLY = [
   {
     chunk: /^scan-late\./,
     why: 'Scan\'s warp, filters, edge guess (SCAN-01) and live camera (SCAN-08): nothing loads them until a photo is in or Start scanning (MEM-44)',
-    reachableFrom: ['scan-to-pdf'],
+    reachableFrom: ['scan-to-pdf', 'scan-book-to-pdf'],
   },
-  { chunk: /^page\.worker-/, why: "Scan's page worker (SCAN-21): the pipeline starts it once the first photo is in", reachableFrom: ['scan-to-pdf'] },
+  { chunk: /^page\.worker-/, why: "Scan's page worker (SCAN-21): the pipeline starts it once the first photo is in", reachableFrom: ['scan-to-pdf', 'scan-book-to-pdf'] },
   { chunk: /^highlight-late\./, why: "Highlight's late code, the rough.js pencil outline loaded on the first open mark among it (READ-13, MEM-44)", reachableFrom: ['highlight-pdf'] },
   { chunk: /^editor-late\./, why: 'the editors\' late code: rough.js and its pencil hatch (READ-13, READ-14), the PDF writers (MEM-44)', reachableFrom: ['highlight-pdf', 'sign', 'redact'] },
 ];
@@ -105,7 +105,7 @@ const LAZY_ONLY = [
 const PAGES = [
   '', 'he',
   'sign', 'redact', 'merge', 'compress', 'compress-image', 'split',
-  'unlock', 'image-to-pdf', 'scan-to-pdf', 'organize-pdf', 'rotate-pdf', 'remove-pages',
+  'unlock', 'image-to-pdf', 'scan-to-pdf', 'scan-book-to-pdf', 'organize-pdf', 'rotate-pdf', 'remove-pages',
   'add-page-numbers-to-pdf', 'extract-pdf-pages', 'pdf-to-image', 'highlight-pdf',
   'he/sign', 'he/merge', 'he/compress', 'id/sign', 'id/compress', 'id/redact', 'id',
   'about', 'blur-vs-blackout-vs-delete-pdf', 'he/photo-and-signature-size-for-forms',
@@ -211,7 +211,7 @@ const ENHANCE_TOOL_BUNDLES = ['scan-tool.js', 'highlight-tool.js'];
 const ENGINE = /^(?:pdf|pdf-lib)\.js$|[Ww]orker/;
 // Set to the measured counts. Budgets only go down. A page with no entry is not an island page and has 1.
 // MEM-48: signals and sha256 are in ui.js, eager, so each page lost those two.
-const LAZY_FILE_BUDGET = { '': 0, he: 0, sign: 3, 'he/sign': 3, 'id/sign': 3, redact: 2, 'highlight-pdf': 3, merge: 1, 'he/merge': 1, compress: 1, 'he/compress': 1, 'id/compress': 1, 'id/redact': 2, id: 0, 'compress-image': 1, 'scan-to-pdf': 2, split: 0, unlock: 0, 'image-to-pdf': 0, 'organize-pdf': 0, 'rotate-pdf': 0, 'remove-pages': 0, 'add-page-numbers-to-pdf': 0, 'extract-pdf-pages': 0, 'pdf-to-image': 0, 'he/split': 0, 'he/image-to-pdf': 0, 'he/pdf-to-image': 0 };
+const LAZY_FILE_BUDGET = { '': 0, he: 0, sign: 3, 'he/sign': 3, 'id/sign': 3, redact: 2, 'highlight-pdf': 3, merge: 1, 'he/merge': 1, compress: 1, 'he/compress': 1, 'id/compress': 1, 'id/redact': 2, id: 0, 'compress-image': 1, 'scan-to-pdf': 2, 'scan-book-to-pdf': 2, split: 0, unlock: 0, 'image-to-pdf': 0, 'organize-pdf': 0, 'rotate-pdf': 0, 'remove-pages': 0, 'add-page-numbers-to-pdf': 0, 'extract-pdf-pages': 0, 'pdf-to-image': 0, 'he/split': 0, 'he/image-to-pdf': 0, 'he/pdf-to-image': 0 };
 
 /** Runs the whole check; `io.dist` overrides dist/ for tests. Returns the exit code. */
 export function main(argv = [], io = {}) {

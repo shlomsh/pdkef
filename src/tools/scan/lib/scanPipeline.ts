@@ -14,15 +14,16 @@ import { MAX_SEARCH_MS } from '#lib/images/targetSizeSearch.js';
 import type { ScanFilter } from './filters.ts';
 import type { Quad } from '#lib/pageEnhance/quad.ts';
 import type { Spine } from '#lib/pageEnhance/spine.ts';
+import type { SplitAxis } from '../state/scanWork.ts';
 import type { Pins, Sides } from './edges/follow.ts';
 import { NO_WORKER, offThread } from './pageWork/offThread.ts';
 import type { PageJob, PageJobResult } from './pageWork/protocol.ts';
 import {
   OUTPUT_LONG_EDGE, drawCapped, guessWith, inspectWith, processWith, splitWith, traceWith,
-  type CanvasKit, type InspectedPhoto, type ProcessedPage, type ProcessedWithReport,
+  type CanvasKit, type InspectedPhoto, type ProcessedPage, type ProcessedWithReport, type SplitResult,
 } from './pageWork/steps.ts';
 
-export type { InspectedPhoto, ProcessedPage } from './pageWork/steps.ts';
+export type { InspectedPhoto, ProcessedPage, SplitResult } from './pageWork/steps.ts';
 export type PageSize = 'fit' | 'a4' | 'letter';
 /** placeImage's shape: PDF points, y from the page's bottom. */
 export interface Placement { pageWidth: number; pageHeight: number; x: number; y: number; width: number; height: number }
@@ -96,8 +97,8 @@ export function tracePage(photo: Blob, quad: Quad, pins: Pins | null = null): Pr
 }
 
 /** The two pages' corners for the line a person placed on a sheet, left page first. Off the thread like the guess. */
-export function splitQuads(photo: Blob, spine: Spine): Promise<Quad[]> {
-  return offThreadOr({ kind: 'split', image: photo, spine }, () => splitWith(pageKit, photo, spine));
+export function splitQuads(photo: Blob, spine: Spine, turns = 0, axis: SplitAxis = 'x', paper: Quad | null = null): Promise<SplitResult> {
+  return offThreadOr({ kind: 'split', image: photo, spine, turns, axis, paper }, () => splitWith(pageKit, photo, spine, turns, axis, paper));
 }
 
 /** One decode of a new photo: its corners, its upright size, and the preview the screen shows. */

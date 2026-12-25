@@ -58,6 +58,8 @@ export interface ScanPageViewerBodyProps {
     onDone: () => void;
     /** Open the One page or two question for the selected page. */
     onAskSplit: () => void;
+    /** Mark the selected page as two pages by hand. */
+    onMarkTwoPages: () => void;
     onOnePage: () => void;
     onTwoPages: (spine: Spine) => void;
     /** One page back or on (a mouse device's buttons and arrow keys); does nothing at the ends. */
@@ -241,6 +243,7 @@ export default function ScanPageViewerBody(props: ScanPageViewerBodyProps) {
             onAdjustCorners={actions.onAdjustCorners}
             onRotate={actions.onRotate}
             onRotateLeft={actions.onRotateLeft}
+            onMarkTwoPages={actions.onMarkTwoPages}
             onRetake={actions.onRetake}
             onRetakeCamera={actions.onRetakeCamera}
             onRemovePage={actions.onRemovePage}

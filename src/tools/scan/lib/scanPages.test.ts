@@ -5,13 +5,75 @@ import { FULL_QUAD, turnedPins } from './quad.ts';
 import type { ScanPage } from '../state/scanWork.ts';
 import {
   afterRemoval, exportKeyFor, failedPositions, isCurrentKey, newPage, partitionFiles, replacePage, partitionTurned,
-  pageFromDraft, patchPage, processArgs, restoredPages, resultKey, shownAspect, shownPhoto, tileDelta, turnKeyOf, turnPage, withInspection,
+  markedAxis, markedSpine, pageFromDraft, patchPage, readingOrder, processArgs, restoredPages, resultKey, shownAspect, shownPhoto, tileDelta, turnKeyOf, turnPage, withInspection,
 } from './scanPages.ts';
 
 const photo = (name = 'a.jpg') => new File(['x'], name, { type: 'image/jpeg' });
 const key = { altKey: false, metaKey: false, ctrlKey: false, shiftKey: false };
 
+describe('markedAxis', () => {
+  const page = (aspect: number, turns = 0, quad: Quad = FULL_QUAD) => ({ ...newPage(photo(), 'document'), aspect, turns, quad });
+  it('runs the line down a landscape photo whose corners are the whole picture (an open book)', () => {
+    expect(markedAxis(page(4 / 3))).toBe('x');
+  });
+  it('runs it across a portrait photo (two documents one above the other)', () => {
+    expect(markedAxis(page(3 / 4))).toBe('y');
+  });
+  it('goes by the page as shown: a portrait photo turned once is landscape', () => {
+    expect(markedAxis(page(3 / 4, 1))).toBe('x');
+  });
+  it('goes by the corners found on the photo, in pixels: a wide page found on a portrait photo', () => {
+    const wide: Quad = [{ x: 0.05, y: 0.35 }, { x: 0.95, y: 0.35 }, { x: 0.95, y: 0.65 }, { x: 0.05, y: 0.65 }];
+    expect(markedAxis(page(3 / 4, 0, wide))).toBe('x');
+  });
+});
+
+describe('markedSpine', () => {
+  const page = (aspect: number, quad: Quad = FULL_QUAD) => ({ ...newPage(photo(), 'document'), aspect, quad });
+  it('starts the line in the middle of the paper, not of the picture, so an off-centre book starts with equal halves', () => {
+    const offCentre: Quad = [{ x: 0.2, y: 0.1 }, { x: 0.6, y: 0.1 }, { x: 0.6, y: 0.9 }, { x: 0.2, y: 0.9 }];
+    const spine = markedSpine(page(2, offCentre), 'x');
+    expect(spine.top).toBeCloseTo(0.4, 6);
+    expect(spine.bottom).toBeCloseTo(0.4, 6);
+  });
+  it('carries a slanted paper\'s middle out to the picture\'s edges', () => {
+    const slanted: Quad = [{ x: 0.2, y: 0.25 }, { x: 0.6, y: 0.25 }, { x: 0.7, y: 0.75 }, { x: 0.3, y: 0.75 }];
+    // Middle 0.4 at the paper's top (y 0.25), 0.5 at its bottom (y 0.75): x = 0.35 + 0.2y.
+    const spine = markedSpine(page(2, slanted), 'x');
+    expect(spine.top).toBeCloseTo(0.35, 6);
+    expect(spine.bottom).toBeCloseTo(0.55, 6);
+  });
+  it('runs a line across through the middle of the paper\'s height', () => {
+    const upper: Quad = [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.1 }, { x: 0.9, y: 0.5 }, { x: 0.1, y: 0.5 }];
+    const spine = markedSpine(page(0.5, upper), 'y');
+    expect(spine.top).toBeCloseTo(0.3, 6);
+    expect(spine.bottom).toBeCloseTo(0.3, 6);
+  });
+  it('is the middle of the picture when the paper is the whole picture', () => {
+    expect(markedSpine(page(2), 'x')).toEqual({ top: 0.5, bottom: 0.5 });
+  });
+});
+
+describe('readingOrder', () => {
+  it("keeps the top piece first on 'y', even when the lines would say right to left", () => {
+    expect(readingOrder(['top', 'bottom'], 'y', null, { left: 1, right: 5 })).toEqual(['top', 'bottom']);
+  });
+  it('reads an unknown order from the lines: the right piece first when its lines are longer', () => {
+    expect(readingOrder(['left', 'right'], 'x', null, { left: 1, right: 5 })).toEqual(['right', 'left']);
+    expect(readingOrder(['left', 'right'], 'x', null, { left: 5, right: 1 })).toEqual(['left', 'right']);
+  });
+  it('trusts a known order over the lines', () => {
+    expect(readingOrder(['left', 'right'], 'x', true, { left: 5, right: 1 })).toEqual(['right', 'left']);
+    expect(readingOrder(['left', 'right'], 'x', false, { left: 1, right: 5 })).toEqual(['left', 'right']);
+  });
+});
+
 describe('scanPages', () => {
+  it('shows a turned page its turned preview, and waits for it', () => {
+    const page = { ...newPage(photo(), 'document'), preview: 'blob:p', turns: 1 };
+    expect(shownPhoto(page, {})).toBeNull();
+    expect(shownPhoto(page, { [`${page.id}|1`]: 'blob:t' })).toBe('blob:t');
+  });
   it('makes pages with fresh ids, the whole photo as corners and the look given', () => {
     const a = newPage(photo(), 'grayscale');
     const b = newPage(photo(), 'document');
@@ -101,6 +163,25 @@ describe('scanPages', () => {
     it('leaves a restored page at the turns its person left it at, even 0', () => {
       const page = newPage(photo(), 'document');
       expect(withInspection([page], page.id, sideways, null, false)[0].turns).toBe(0);
+    });
+    const asked = { spine: { top: 0.5, bottom: 0.52 }, rightToLeft: null, axis: 'x' } as const;
+    it('asks the split question the inspection found on a fresh photo', () => {
+      const page = newPage(photo(), 'document');
+      expect(withInspection([page], page.id, { ...sideways, question: asked }, null, true)[0].question).toEqual(asked);
+    });
+    it('drops the question when the person turned the page before the inspection came back: its line was read in another frame', () => {
+      const turned = { ...newPage(photo(), 'document'), turns: 1 };
+      expect(withInspection([turned], turned.id, { ...sideways, turns: 3, question: asked }, null, true)[0].question).toBeNull();
+      const still = { ...newPage(photo(), 'document'), turns: 3 };
+      expect(withInspection([still], still.id, { ...sideways, turns: 3, question: asked }, null, true)[0].question).toEqual(asked);
+    });
+    it('never asks on an edited page (the halves of a split) or a restored one (it keeps its saved question)', () => {
+      const edited = { ...newPage(photo(), 'document'), edited: true };
+      expect(withInspection([edited], edited.id, { ...sideways, question: asked }, null, true)[0].question).toBeNull();
+      const restored = { ...newPage(photo(), 'document'), question: { ...asked, rightToLeft: true } };
+      expect(withInspection([restored], restored.id, { ...sideways, question: asked }, null, false)[0].question).toEqual(restored.question);
+      const answered = newPage(photo(), 'document');
+      expect(withInspection([answered], answered.id, { ...sideways, question: asked }, null, false)[0].question).toBeNull();
     });
     it('leaves other pages alone', () => {
       const [a, b] = [newPage(photo(), 'document'), newPage(photo(), 'document')];
@@ -236,7 +317,7 @@ describe('a remembered page and what the warp is handed for it', () => {
 
   it('brings back the corners a page opened with and the split question it was asking', () => {
     const opened: Quad = [{ x: 0.2, y: 0.2 }, { x: 0.8, y: 0.2 }, { x: 0.8, y: 0.8 }, { x: 0.2, y: 0.8 }];
-    const question = { spine: { top: 0.4, bottom: 0.6 }, rightToLeft: true };
+    const question = { spine: { top: 0.4, bottom: 0.6 }, rightToLeft: true, axis: 'x' as const };
     expect(pageFromDraft(photo(), { ...stored, opened, question }), 'opened and question').toMatchObject({ opened, question });
   });
 

@@ -54,7 +54,7 @@ async function run(job: PageJob): Promise<unknown> {
   if (job.kind === 'inspect') return inspectWith(kit, job.photo);
   if (job.kind === 'guess') return guessWith(kit, job.image);
   if (job.kind === 'trace') return traceWith(kit, job.image, job.quad, job.pins);
-  if (job.kind === 'split') return splitWith(kit, job.image, job.spine);
+  if (job.kind === 'split') return splitWith(kit, job.image, job.spine, job.turns, job.axis, job.paper);
   const done = await processWith(kit, job.photo, job.quad, job.filter, job.paperEdges, job.pins, job.fine);
   return { ...done, measureError: done.measureError && cloneable(done.measureError) };
 }

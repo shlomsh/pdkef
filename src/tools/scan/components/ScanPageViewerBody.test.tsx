@@ -32,7 +32,7 @@ function mount(over: Over = {}, index = 0) {
   const actions = {
     onSelect: vi.fn(), onRotate: vi.fn(), onRotateLeft: vi.fn(), onAdjustCorners: vi.fn(), onCommit: vi.fn(), onFind: vi.fn(), onApprove: vi.fn(),
     onDone: vi.fn(), onStep: vi.fn(), onRetake: vi.fn(), onRemovePage: vi.fn(), onChooseLook: vi.fn(),
-    onAskSplit: vi.fn(), onOnePage: vi.fn(), onTwoPages: vi.fn(),
+    onAskSplit: vi.fn(), onMarkTwoPages: vi.fn(), onOnePage: vi.fn(), onTwoPages: vi.fn(),
   };
   const editor: { current: HTMLElement | null } = { current: null };
   const heading: { current: HTMLParagraphElement | null } = { current: null };
@@ -259,7 +259,7 @@ describe('ScanPageViewerBody', () => {
   });
 
   describe('split question', () => {
-    const asking = page(2, { question: { spine: { top: 0.5, bottom: 0.5 }, rightToLeft: false } });
+    const asking = page(2, { question: { spine: { top: 0.5, bottom: 0.5 }, rightToLeft: false, axis: 'x' } });
     const withQuestion = [six[0], asking, ...six.slice(2)];
 
     it('result mode shows a note and an ask button only when the page has a question', () => {
@@ -267,6 +267,17 @@ describe('ScanPageViewerBody', () => {
       expect(container!.textContent).toContain('This may be two book pages.');
       act(() => buttonText('One page or two?')!.click());
       expect(actions.onAskSplit).toHaveBeenCalledTimes(1);
+    });
+
+    it('the row has a Two pages button that marks any page, with or without a question', () => {
+      const { actions } = mount({}, 1);
+      const button = q('[data-page-actions] [data-two-pages]') as HTMLButtonElement;
+      expect(button.textContent).toBe(t.twoPagesAction);
+      act(() => button.click());
+      expect(actions.onMarkTwoPages).toHaveBeenCalledTimes(1);
+      unmount();
+      expect(mount({ pages: withQuestion, selected: asking, selectedIndex: 1 }).actions.onMarkTwoPages).not.toHaveBeenCalled();
+      expect(q('[data-page-actions] [data-two-pages]')).not.toBeNull();
     });
 
     it('result mode of a page with no question has no ask', () => {
@@ -341,7 +352,7 @@ describe('ScanPageViewerBody', () => {
   });
 
   describe('what the split view is given', () => {
-    const asking = page(2, { question: { spine: { top: 0.5, bottom: 0.55 }, rightToLeft: false } });
+    const asking = page(2, { question: { spine: { top: 0.5, bottom: 0.55 }, rightToLeft: false, axis: 'x' } });
     const withQuestion = [six[0], asking, ...six.slice(2)];
     const split = (over: Over = {}) => mount({ pages: withQuestion, selected: asking, selectedIndex: 1, view: 'split', ...over });
 

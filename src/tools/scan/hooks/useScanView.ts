@@ -51,7 +51,7 @@ function makeTurnedPreview(page: ScanPage, turnKey: string, { work, unmountedRef
 }
 
 /** What the person sees change with the view: the scroll to the top, the flatten into the result, the
- * last page's tile focused and in view when the viewer closes, and the turned preview the corner editor needs. */
+ * last page's tile focused and in view when the viewer closes, and the turned preview the corner editor and the split screen need. */
 export function useScanView(input: ScanViewInput) {
   const { state, dispatch, work, hasPages, selected, editorRef, headingRef, listRef, turnedPreviews } = input;
   const { selectedId } = state;
@@ -115,7 +115,7 @@ export function useScanView(input: ScanViewInput) {
 
   const turnKey = turnKeyOf(selected);
   useEffect(() => {
-    if (view !== 'corners' || !selected || !turnKey || turnedPreviews[turnKey]) return;
+    if ((view !== 'corners' && view !== 'split') || !selected || !turnKey || turnedPreviews[turnKey]) return;
     makeTurnedPreview(selected, turnKey, input);
   }, [view, turnKey, selected?.preview]);
   return { showResult };

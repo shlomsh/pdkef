@@ -12,6 +12,7 @@ describe('tool registry helpers', () => {
     expect(toolIdOf(toolsBySlug['remove-pages'])).toBe('edit-pdf');
     expect(toolIdOf(toolsBySlug['add-page-numbers-to-pdf'])).toBe('edit-pdf');
     expect(toolIdOf(toolsBySlug['extract-pdf-pages'])).toBe('split');
+    expect(toolIdOf(toolsBySlug['scan-book-to-pdf'])).toBe('scan-to-pdf');
   });
 
   it('listedTools leaves out variants only', () => {

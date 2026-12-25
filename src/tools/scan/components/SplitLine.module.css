@@ -67,3 +67,7 @@
 .handle:focus-visible .ring {
   border-width: 3px;
 }
+
+.handle.across {
+  cursor: ns-resize;
+}

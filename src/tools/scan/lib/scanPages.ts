@@ -1,8 +1,9 @@
-import { rotateQuad, type Quad } from '#lib/pageEnhance/quad.ts';
-import { FULL_QUAD, pinsKey, quadKey, turnedPins } from './quad.ts';
+import { rotateQuad, type Point, type Quad } from '#lib/pageEnhance/quad.ts';
+import type { Spine } from '#lib/pageEnhance/spine.ts';
+import { FULL_QUAD, pinsKey, quadKey, turnedPins, turnedQuad } from './quad.ts';
 import type { ScanFilter } from './filters.ts';
 import type { ScanDraftRestore } from './scanDraft.ts';
-import type { ScanPage } from '../state/scanWork.ts';
+import type { ScanPage, SplitAxis, SplitQuestion } from '../state/scanWork.ts';
 
 let nextId = 0;
 
@@ -44,7 +45,7 @@ export function pageFromDraft(file: File, stored: ScanDraftRestore['pages'][numb
 }
 
 /** What inspecting a photo found: its guessed corners and size; null when it could not be decoded. */
-interface Seen { quad: Quad | null; width: number; height: number; turns: number }
+interface Seen { quad: Quad | null; width: number; height: number; turns: number; question?: SplitQuestion | null }
 
 /** The turns a page has once inspection says `found`: a Rotate the person already made (turns not 0) wins.
  * Found from the guessed corners, so it is not applied to a page whose corners the person set. */
@@ -54,18 +55,25 @@ const inspectedTurns = (current: number, found: number): number => (current === 
  * `autoTurn` is true for a page added in this visit; a restored page keeps the turns its person left it at. */
 export function withInspection(pages: ScanPage[], id: number, seen: Seen | null, preview: string | null, autoTurn: boolean): ScanPage[] {
   const quad = seen?.quad ?? null;
-  return pages.map((p) => (
-    p.id !== id ? p : {
+  return pages.map((p) => {
+    if (p.id !== id) return p;
+    const fresh = autoTurn && !p.edited;
+    const turns = fresh ? inspectedTurns(p.turns, seen?.turns ?? 0) : p.turns;
+    return {
       ...p,
       guessed: true,
       found: !!quad,
       // New corners leave the old pins behind: they belonged to the corners they were placed with.
       ...(p.edited || !quad ? {} : { quad, pins: null }),
-      turns: autoTurn && !p.edited ? inspectedTurns(p.turns, seen?.turns ?? 0) : p.turns,
+      turns,
+      // SEO-69: a photo whose spine is sure is suggested as two pages. A restored page keeps its saved question and the halves
+      // of a split (edited) are never asked again. The line was read on the picture turned the inspection's way, so a page the
+      // person turned another way before it came back is not asked.
+      question: fresh && turns === (seen?.turns ?? 0) ? seen?.question ?? p.question : p.question,
       preview,
       aspect: seen ? seen.width / seen.height : null,
-    }
-  ));
+    };
+  });
 }
 
 export const patchPage = (pages: ScanPage[], id: number, changes: Partial<ScanPage>): ScanPage[] => (
@@ -76,6 +84,36 @@ export const patchPage = (pages: ScanPage[], id: number, changes: Partial<ScanPa
 export const turnPage = (pages: ScanPage[], id: number, by: 1 | -1 = 1): ScanPage[] => (
   pages.map((p) => (p.id === id ? { ...p, turns: (p.turns + by + 4) % 4, question: null } : p))
 );
+
+/** The pieces of a split in reading order: top first on 'y'; on 'x' the right piece first when the sheet reads right to left,
+ * or, when nothing has read it (`rightToLeft` null), when the right piece's lines are longer. `pieces` come first page first, left or top first. */
+export function readingOrder<T>(pieces: T[], axis: SplitAxis, rightToLeft: boolean | null, lines: { left: number; right: number }): T[] {
+  return axis === 'x' && (rightToLeft ?? lines.right > lines.left) ? [...pieces].reverse() : pieces;
+}
+
+/** Which way the line runs when a person marks a page as two (SEO-69): down a page wider than tall as it is shown (an open
+ * book), across one taller than wide (two documents one above the other). Measured on its corners in pixels, not in 0 to 1. */
+export function markedAxis(page: ScanPage): SplitAxis {
+  const aspect = shownAspect(page);
+  const [a, b, c, d] = turnedQuad(page.quad, page.turns);
+  const length = (p: { x: number; y: number }, q: { x: number; y: number }) => Math.hypot((q.x - p.x) * aspect, q.y - p.y);
+  return length(a, b) + length(d, c) > length(a, d) + length(b, c) ? 'x' : 'y';
+}
+
+/** Where the line starts when a person marks a page as two: through the middle of the paper as it is shown, carried out to the
+ * picture's edges (`axis` 'x': ends at its top and bottom, 'y': ends at its left and right), so an off-centre page starts with
+ * equal halves. */
+export function markedSpine(page: ScanPage, axis: SplitAxis): Spine {
+  const [a, b, c, d] = turnedQuad(page.quad, page.turns);
+  const mid = (p: Point, q: Point): Point => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+  // Along `run` (the coordinate the line travels), `across` at run 0 and run 1, through the two middles.
+  const ends = (from: Point, to: Point, run: 'x' | 'y', across: 'x' | 'y'): Spine => {
+    const span = to[run] - from[run];
+    const slope = Math.abs(span) < 1e-9 ? 0 : (to[across] - from[across]) / span;
+    return { top: from[across] - slope * from[run], bottom: from[across] + slope * (1 - from[run]) };
+  };
+  return axis === 'x' ? ends(mid(a, b), mid(d, c), 'y', 'x') : ends(mid(a, d), mid(b, c), 'x', 'y');
+}
 
 /** Page `id` replaced, in its place, by `fresh` (a sheet split in two). */
 export function splitPage(pages: ScanPage[], id: number, fresh: ScanPage[]): ScanPage[] {
