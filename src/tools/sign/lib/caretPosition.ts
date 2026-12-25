@@ -1,4 +1,16 @@
+import { TEXT_BOX_LINE_HEIGHT_EM } from '#editor/model/signGeometry.js';
+import { FONT_VERTICAL_METRICS } from '#editor/text/fonts.js';
 import { strongTextDirection } from '#editor/text/textDirection.js';
+
+/**
+ * Whether the browser's own caret, as tall as a face's ascent and descent,
+ * outgrows the padded line every field's font size is fitted to. Only then is
+ * ours drawn (TextCaret.tsx): the browser's is the better one wherever it fits.
+ */
+export function caretOutgrowsLine(fontFamily: string): boolean {
+  const metrics = (FONT_VERTICAL_METRICS as Record<string, { ascent: number; descent: number } | undefined>)[fontFamily];
+  return !!metrics && metrics.ascent + metrics.descent > TEXT_BOX_LINE_HEIGHT_EM;
+}
 
 /** A character's horizontal extent on screen, in CSS px. */
 export interface Extent { left: number; right: number }

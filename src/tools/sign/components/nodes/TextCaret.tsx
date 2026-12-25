@@ -35,7 +35,7 @@ interface TextCaretProps {
  * The text caret, drawn by us (PDK-130): the browser draws its own as tall as
  * the font's line metrics, up to twice the text line in some faces, so it ran
  * out of the field above and below, and CSS cannot set its height. This one is
- * one text line tall in every face.
+ * one text line tall, and drawn only for those faces (caretOutgrowsLine).
  *
  * It lies over `field` with the same text, font, padding and alignment, unseen,
  * and reads the caret's place from that copy. The real input keeps the focus,

@@ -12,6 +12,7 @@ import { combLayout, isComb } from '#editor/text/comb.js';
 import CombCells from './CombCells.tsx';
 import TextCaret from './TextCaret.tsx';
 import { useFieldCaret } from './useFieldCaret.ts';
+import { caretOutgrowsLine } from '../../lib/caretPosition.ts';
 import { englishSignMessages } from '../../messages';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { useTextFill } from '../fill/FillContext.tsx';
@@ -186,9 +187,9 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
   const isRtl = textDirection === 'rtl';
   const comb = isComb(element);
   const spannedField = !comb && !!element.minWidth;
-  // The caret is drawn here, never by the browser: CombCells draws a comb's at
-  // caretIndex, TextCaret any other box's at textCaret (useFieldCaret.ts).
-  const { caretIndex, textCaret, caretEvents, sync: syncCaret } = useFieldCaret(textareaRef, comb);
+  // CombCells draws a comb's caret at caretIndex, TextCaret a tall face's at
+  // textCaret (useFieldCaret.ts), and the browser any other.
+  const { caretIndex, textCaret, caretEvents, sync: syncCaret } = useFieldCaret(textareaRef, { comb, drawn: caretOutgrowsLine(face.fontFamily) });
   // That clipped placeholder takes its own script's direction, not the box's,
   // so it loses its end rather than its start: in an RTL box the English copy
   // overflowed leftward and a narrow cell showed "ype your text". Direction,

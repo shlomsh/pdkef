@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { caretX, type Extent } from './caretPosition.ts';
+import { caretOutgrowsLine, caretX, type Extent } from './caretPosition.ts';
 
 /**
  * The extents are what Chromium 1248 and WebKit 2370 painted for Arimo at 20px in a 300px box, and the
@@ -30,6 +30,13 @@ const NAME_THEN_HEBREW: [number, number][] = [
   [24, 37.3], [37.3, 48.5], [48.5, 59.6], [59.6, 65.2],
   [122.3, 136.9], [111.7, 122.3], [106.5, 111.7], [93, 106.5],
 ];
+
+describe('caretOutgrowsLine', () => {
+  it('is true for the tall faces, Gveret Levin included, and false for the plain ones', () => {
+    expect(['Gveret Levin', 'Heebo', 'Pacifico', 'Suranna'].map(caretOutgrowsLine)).toEqual([true, true, true, true]);
+    expect(['Arimo', 'Tinos', 'Caveat', 'Unknown'].map(caretOutgrowsLine)).toEqual([false, false, false, false]);
+  });
+});
 
 describe('caretX', () => {
   it('walks Hebrew from right to left', () => {

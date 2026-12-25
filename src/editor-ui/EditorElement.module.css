@@ -164,7 +164,8 @@
 /* A side handle dragged past the comb floor draws cells before any render (registry/text.ts). */
 .text-display[data-comb="on"] .text-caret-copy { display: none; }
 .text-caret-copy > span { visibility: hidden; }
-.text-caret-over-box { position: absolute; inset: 0; padding: var(--text-pad-em, .12em) 4px; }
+/* Over the resize handles (5), under the box's own bar (10): a dot must not cover the caret at a box's edge. */
+.text-caret-over-box { position: absolute; inset: 0; z-index: 6; padding: var(--text-pad-em, .12em) 4px; }
 .text-display[data-span="field"] .text-caret-over-box { padding-inline: var(--field-inset, 0px); }
 @media (prefers-reduced-motion: no-preference) {
   .text-comb-caret, .text-caret { animation: text-comb-caret-blink 1s step-end infinite; }

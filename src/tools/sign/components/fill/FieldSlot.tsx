@@ -8,6 +8,7 @@ import { useFieldCaret } from '../nodes/useFieldCaret.ts';
 import elementStyles from '#editor-ui/EditorElement.module.css';
 import type { TextElement } from '#editor/model/editorModel.ts';
 import { AUTOCORRECT_OFF, type EnterKeyHint, type FillSlot } from '../../lib/fill/fillTypes.ts';
+import { caretOutgrowsLine } from '../../lib/caretPosition.ts';
 import { slotFrame } from '../../lib/fill/slotFrame.ts';
 import styles from './fill.module.css';
 
@@ -272,9 +273,9 @@ export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, 
     }
     : null;
 
-  // The caret is drawn here, never by the browser: CombCells draws a comb's at
-  // caretIndex, TextCaret any other field's at textCaret (useFieldCaret.ts).
-  const { caretIndex, textCaret, caretEvents, sync: syncCaret } = useFieldCaret(inputRef, comb);
+  // CombCells draws a comb's caret at caretIndex, TextCaret a tall face's at
+  // textCaret (useFieldCaret.ts), and the browser any other.
+  const { caretIndex, textCaret, caretEvents, sync: syncCaret } = useFieldCaret(inputRef, { comb, drawn: caretOutgrowsLine(layout.font.fontFamily) });
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;

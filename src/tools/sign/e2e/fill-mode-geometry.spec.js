@@ -34,7 +34,8 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
  *    downloaded file, and text typed over an older whiteout shows (PDK-208).
  *    Every text used to paint above everything else.
  * 7. The text caret stays inside the field in a tall face (PDK-130). The browser's
- *    own is as tall as the font's line metrics: 2.2em in Suranna, in an 11px field.
+ *    own is as tall as the font's line metrics: 1.8em in Pacifico.
+ *    Hebrew typed in Pacifico is drawn in Gveret Levin, tall as well.
  *
  * All of it is rendered layout jsdom cannot see: line-height inheritance, an
  * input's own vertical centring of its value, floating-ui's placement against
@@ -274,8 +275,8 @@ async function typeAndCommitPlainField(page) {
   await input.focus();
   await page.keyboard.type('Ann Lee');
   // The focus ring paints outside the box; the caret is the one mark inside
-  // it that is not the text, so hide it (TextCaret.tsx draws it).
-  await page.locator('[data-text-part="caret"]').evaluate((node) => { node.style.display = 'none'; });
+  // it that is not the text, so hide it.
+  await input.evaluate((node) => node.style.setProperty('caret-color', 'transparent', 'important'));
   const clip = inset(await input.boundingBox(), 1);
   const ink = rgbOf(await input.evaluate((node) => getComputedStyle(node).color));
   const before = await inkBox(page, clip, ink);
@@ -413,8 +414,8 @@ test.describe('fill mode on a desktop', () => {
     const textarea = element.locator('textarea');
     await textarea.click();
     await element.getByRole('button', { name: 'Aa' }).click();
-    await page.locator('[data-font-picker-menu]').getByRole('option', { name: 'Suranna', exact: true }).click();
-    await expect.poll(() => textarea.evaluate((node) => getComputedStyle(node).fontFamily)).toContain('Suranna');
+    await page.locator('[data-font-picker-menu]').getByRole('option', { name: 'Pacifico', exact: true }).click();
+    await expect.poll(() => textarea.evaluate((node) => getComputedStyle(node).fontFamily)).toContain('Pacifico');
 
     /** The drawn caret and the letters around it, all in viewport px. */
     const read = (input) => input.evaluate((node) => {

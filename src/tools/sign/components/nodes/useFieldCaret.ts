@@ -4,59 +4,41 @@ import { combCharacters } from '#editor/text/comb.js';
 
 type TextField = HTMLInputElement | HTMLTextAreaElement;
 
-/** Longer than a tap, shorter than the half second iOS waits before its magnifier. */
-const HOLD_MS = 300;
-/** iOS can take a touch over without ever saying it ended: over once the caret has rested this long. */
-const REST_MS = 1000;
+/** The longest gap between the two touches of a double-tap, and how long iOS then takes to select the word. */
+const DOUBLE_TAP_MS = 400;
+const SELECTING_MS = 700;
 
 /**
- * Whether a finger is held on the field. iOS then moves a cursor of its own
- * under the finger, painted in `caret-color`, so ours gives way to it.
+ * True from the second touch of a double-tap until iOS has selected the word.
+ * iOS leaves its Cut, Copy and Paste menu closed when `caret-color` changes in
+ * the moment a word becomes selected, so the browser's colour has to be back
+ * before that (iPhone simulator, iOS 27.2). Never timed from `touchend`: after
+ * a tap iOS can hold that back until the next touch.
  */
-function useFingerHeld(ref: RefObject<TextField>, enabled: boolean): boolean {
-  const [held, setHeld] = useState(false);
+function useDoubleTapped(ref: RefObject<TextField>, enabled: boolean): boolean {
+  const [selecting, setSelecting] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!enabled || !el) return undefined;
-    let hold = 0;
-    let rest = 0;
-    let takenOver = false;
-    const end = () => {
-      clearTimeout(hold);
-      clearTimeout(rest);
-      takenOver = false;
-      setHeld(false);
+    let last = -Infinity;
+    let timer = 0;
+    const touched = () => {
+      const now = Date.now();
+      if (now - last <= DOUBLE_TAP_MS) {
+        clearTimeout(timer);
+        setSelecting(true);
+        timer = window.setTimeout(() => setSelecting(false), SELECTING_MS);
+      }
+      last = now;
     };
-    const start = () => {
-      end();
-      hold = window.setTimeout(() => setHeld(true), HOLD_MS);
-    };
-    const waitForRest = () => {
-      clearTimeout(rest);
-      rest = window.setTimeout(end, REST_MS);
-    };
-    const cancel = () => {
-      takenOver = true;
-      waitForRest();
-    };
-    const moved = () => {
-      if (takenOver) waitForRest();
-    };
-    el.addEventListener('touchstart', start, { passive: true });
-    el.addEventListener('touchend', end);
-    el.addEventListener('touchcancel', cancel);
-    el.addEventListener('input', end);
-    document.addEventListener('selectionchange', moved);
+    el.addEventListener('touchstart', touched, { passive: true });
     return () => {
-      end();
-      el.removeEventListener('touchstart', start);
-      el.removeEventListener('touchend', end);
-      el.removeEventListener('touchcancel', cancel);
-      el.removeEventListener('input', end);
-      document.removeEventListener('selectionchange', moved);
+      clearTimeout(timer);
+      setSelecting(false);
+      el.removeEventListener('touchstart', touched);
     };
   }, [enabled]);
-  return held;
+  return selecting;
 }
 
 /**
@@ -67,15 +49,15 @@ function useFingerHeld(ref: RefObject<TextField>, enabled: boolean): boolean {
  * - `caretIndex`, for a comb: the cell the next character lands in. The
  *   browser's own caret sits at the unspaced text position instead, mid-field
  *   on an RTL form, so CombCells.tsx draws this one.
- * - `textCaret`, for any other field: the offset TextCaret.tsx draws at. Null
+ * - `textCaret`, for any other field whose face needs it (`drawn`,
+ *   caretOutgrowsLine): the offset TextCaret.tsx draws at. Null
  *   while a range is selected: a selection has no caret, and iOS paints its
  *   handles in `caret-color`, so the browser's colour has to come back then.
- *   Null while a finger is held on the field too (useFingerHeld).
  *
  * `selectionchange` is what catches a caret moved by something none of the
  * element's own events cover (a keyboard's suggestion bar, the iOS loupe).
  */
-export function useFieldCaret(ref: RefObject<TextField>, comb: boolean): {
+export function useFieldCaret(ref: RefObject<TextField>, { comb, drawn }: { comb: boolean; drawn: boolean }): {
   caretIndex: number | null;
   textCaret: number | null;
   /** Spread onto the input/textarea. */
@@ -124,11 +106,11 @@ export function useFieldCaret(ref: RefObject<TextField>, comb: boolean): {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused, comb]);
 
-  const held = useFingerHeld(ref, focused && !comb);
+  const selecting = useDoubleTapped(ref, drawn && !comb);
 
   return {
     caretIndex,
-    textCaret: held ? null : textCaret,
+    textCaret: drawn && !selecting ? textCaret : null,
     caretEvents: { onFocus: sync, onBlur: hide, onKeyUp: sync, onClick: sync, onSelect: sync },
     sync,
   };

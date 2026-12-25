@@ -11,7 +11,7 @@ import { useFieldCaret } from './useFieldCaret.ts';
  */
 function CaretHost({ onCaretIndex }: { onCaretIndex: (index: number | null) => void }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const { caretIndex, caretEvents } = useFieldCaret(inputRef, true);
+  const { caretIndex, caretEvents } = useFieldCaret(inputRef, { comb: true, drawn: false });
   onCaretIndex(caretIndex);
   return (
     <input
@@ -103,7 +103,7 @@ describe('useFieldCaret', () => {
     let latest: number | null = null;
     function PlainHost() {
       const inputRef = useRef<HTMLInputElement | null>(null);
-      const { textCaret, caretEvents } = useFieldCaret(inputRef, false);
+      const { textCaret, caretEvents } = useFieldCaret(inputRef, { comb: false, drawn: true });
       latest = textCaret;
       return <input ref={inputRef} {...caretEvents} />;
     }
@@ -129,17 +129,17 @@ describe('useFieldCaret', () => {
     expect(latest).toBeNull();
   });
 
-  it('gives way to the iPhone cursor while a finger is held, and comes back when it lifts or iOS keeps the touch', () => {
+  it('hands the caret back on the second touch of a double-tap, before iOS selects the word, and never on a single one', () => {
     vi.useFakeTimers();
     try {
       let latest: number | null = null;
-      function PlainHost() {
+      function TallHost() {
         const inputRef = useRef<HTMLInputElement | null>(null);
-        const { textCaret, caretEvents } = useFieldCaret(inputRef, false);
+        const { textCaret, caretEvents } = useFieldCaret(inputRef, { comb: false, drawn: true });
         latest = textCaret;
         return <input ref={inputRef} {...caretEvents} />;
       }
-      host = mount(<PlainHost />);
+      host = mount(<TallHost />);
       const input = host.querySelector('input') as HTMLInputElement;
       act(() => {
         input.value = 'Ann';
@@ -147,32 +147,34 @@ describe('useFieldCaret', () => {
         input.setSelectionRange(3, 3);
         document.dispatchEvent(new Event('selectionchange'));
       });
-      const touch = (type: string) => act(() => { input.dispatchEvent(new Event(type)); });
+      const touch = () => act(() => { input.dispatchEvent(new Event('touchstart')); });
       const pass = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
-
-      touch('touchstart');
-      pass(100);
-      touch('touchend');
       pass(1000);
-      expect(latest, 'a tap never hides it').toBe(3);
-
-      touch('touchstart');
-      pass(400);
-      expect(latest, 'held').toBeNull();
-      touch('touchend');
-      expect(latest, 'lifted').toBe(3);
-
-      touch('touchstart');
-      pass(400);
-      touch('touchcancel');
+      touch();
+      expect(latest).toBe(3);
+      pass(1000);
+      expect(latest, 'a tap, with no touchend').toBe(3);
+      touch();
+      pass(200);
+      touch();
+      expect(latest, 'the second touch').toBeNull();
       pass(800);
-      act(() => { document.dispatchEvent(new Event('selectionchange')); });
-      pass(800);
-      expect(latest, 'iOS is still moving the caret').toBeNull();
-      pass(300);
-      expect(latest, 'the caret has come to rest').toBe(3);
+      expect(latest, 'nothing was selected').toBe(3);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('leaves the browser its caret in a face whose own fits', () => {
+    let latest: number | null = 0;
+    function ShortHost() {
+      const inputRef = useRef<HTMLInputElement | null>(null);
+      const { textCaret, caretEvents } = useFieldCaret(inputRef, { comb: false, drawn: false });
+      latest = textCaret;
+      return <input ref={inputRef} {...caretEvents} />;
+    }
+    host = mount(<ShortHost />);
+    act(() => (host.querySelector('input') as HTMLInputElement).focus());
+    expect(latest).toBeNull();
   });
 });
