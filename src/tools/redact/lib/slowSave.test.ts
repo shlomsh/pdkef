@@ -16,8 +16,8 @@ describe('reportSlowSave', () => {
   beforeEach(() => vi.mocked(reportError).mockClear());
   afterEach(() => vi.unstubAllGlobals());
 
-  it('says nothing at 4 seconds, encode and blur not added, or when the tab was hidden', () => {
-    reportSlowSave(save({ load: 500, open: 500, draw: 1500, encode: 1400, blur: 1300, finish: 500 }), 1000);
+  it('says nothing at 4 seconds, the parts of the drawing not added, or when the tab was hidden', () => {
+    reportSlowSave(save({ load: 500, open: 500, draw: 1500, render: 1500, pixels: 1500, encode: 1400, blur: 1300, finish: 500 }), 1000);
     reportSlowSave(save({ draw: 9000 }, { hidden: true }), 1000);
     expect(sent()).toEqual([]);
   });
@@ -44,9 +44,9 @@ describe('reportSlowSave', () => {
     ]);
   });
 
-  it('says how much of the drawing was the blur itself, and keeps the name of the step', () => {
-    reportSlowSave(save({ draw: 6600, encode: 900, blur: 5000 }), 100);
-    expect(sent()).toMatchObject([{ name: 'RedactDrawSlow', facts: { t_draw: 'le10s', t_encode: 'le1s', t_blur: 'le10s' } }]);
+  it('says how much of the drawing was the page, its pixels, the encode and the blur, and keeps the name of the step', () => {
+    reportSlowSave(save({ draw: 9000, render: 3000, pixels: 1500, encode: 900, blur: 2000 }), 100);
+    expect(sent()).toMatchObject([{ name: 'RedactDrawSlow', facts: { t_draw: 'le10s', t_render: 'le4s', t_pixels: 'le2.5s', t_encode: 'le1s', t_blur: 'le2.5s' } }]);
   });
 
   it('tells a save of half a minute from one of a minute and longer', () => {

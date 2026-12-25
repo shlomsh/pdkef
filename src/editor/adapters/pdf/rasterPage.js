@@ -48,14 +48,16 @@ function bytesOfDataUrl(url) {
  *
  * @param {import('pdfjs-dist').PDFPageProxy} pdfjsPage
  * @param {{ paint?: (ctx: CanvasRenderingContext2D | null, viewport: import('pdfjs-dist').PageViewport, canvas: HTMLCanvasElement) => void }} [options]
- * @returns {Promise<{ jpeg: Uint8Array, width: number, height: number, encodeMs: number }>}
- *   width and height are the page's size in PDF points; encodeMs is how long the JPEG encode took.
+ * @returns {Promise<{ jpeg: Uint8Array, width: number, height: number, renderMs: number, encodeMs: number }>}
+ *   width and height are the page's size in PDF points; renderMs is how long pdf.js took to draw it, encodeMs the JPEG encode.
  */
 export async function rasterizePageToJpeg(pdfjsPage, { paint } = {}) {
   const unit = pdfjsPage.getViewport({ scale: 1 });
   const scale = rasterScaleFor(unit.width, unit.height);
   // Paper white behind the page: JPEG has no alpha, a transparent page would come out black.
+  const renderStarted = performance.now();
   const canvas = await renderPageToCanvas(pdfjsPage, { scale });
+  const renderMs = performance.now() - renderStarted;
   let jpeg;
   let encodeMs;
   try {
@@ -75,7 +77,7 @@ export async function rasterizePageToJpeg(pdfjsPage, { paint } = {}) {
     throw new Error('The page picture came back empty.');
   }
   const { width, height } = pageGeometryFromPdfJsPage(pdfjsPage);
-  return { jpeg, width, height, encodeMs };
+  return { jpeg, width, height, renderMs, encodeMs };
 }
 
 /** Adds a page of the given size (points) holding only the JPEG, edge to edge.

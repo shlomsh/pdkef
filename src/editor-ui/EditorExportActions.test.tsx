@@ -57,6 +57,13 @@ describe('EditorExportActions parity contract', () => {
 
   (Object.keys(PROFILES) as Array<keyof typeof PROFILES>).forEach((tool) => {
     describe(`${tool} profile`, () => {
+      // Safari's plain Tab passes over a button with no tabindex of its own (PDK-122).
+      it('gives both buttons below the document their own tab stop', () => {
+        document.body.appendChild(container);
+        act(() => render(<EditorExportActions {...PROFILES[tool].makeProps()} />, container));
+        expect(Array.from(container.querySelectorAll('button'), (b) => b.getAttribute('tabindex'))).toEqual(['0', '0']);
+      });
+
       it('exposes a completion action row', () => {
         container = document.createElement('div');
         document.body.appendChild(container);

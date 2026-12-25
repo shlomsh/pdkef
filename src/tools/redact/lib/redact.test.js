@@ -341,6 +341,8 @@ describe('redactPdf library integration with real fixtures', () => {
     await redactPdf(getFixtureFile('num-5.pdf'), [{ id: 'r1', pageIndex: 3, ...element }], undefined, { trace });
     expect(blurRadii()).toHaveLength(blurred);
     expect(Object.keys(trace.timings().ms).filter((step) => step === 'blur')).toHaveLength(blurred);
+    expect(Object.keys(trace.timings().ms).filter((step) => step === 'pixels')).toHaveLength(blurred);
+    expect(trace.timings().ms).toHaveProperty('render');
   });
 
   it('leaves a trace that ends at save, all pages done, with the covered count', async () => {

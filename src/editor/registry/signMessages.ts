@@ -53,6 +53,8 @@ export const englishSignMessages: SignMessages = {
   lineActionTouch: 'Tap and drag to draw a line.',
   tipIdle: 'Tip: pick a tool to start.',
   tipEditText: 'Double-click a text box to edit it.',
+  tipNextField: 'Tab moves to the next field.',
+  tipTickBox: 'Space ticks a box.',
   keepOn: 'Keep {button} on',
   // Phone width only, beside a sentence that has just named the tool.
   keepOnShort: 'Keep on',
@@ -353,6 +355,8 @@ export const hebrewSignMessages: SignMessages = {
   lineActionTouch: 'הקישו וגררו כדי לצייר קו.',
   tipIdle: 'טיפ: בחרו כלי כדי להתחיל.',
   tipEditText: 'לחצו לחיצה כפולה על תיבת טקסט כדי לערוך אותה.',
+  tipNextField: 'מקש Tab עובר לשדה הבא.',
+  tipTickBox: 'מקש הרווח מסמן תיבה.',
   keepOn: 'להשאיר את {button} פעיל',
   keepOnShort: 'להשאיר פעיל',
   keepOnTitleOn: 'כבו כדי לחזור לפעולה חד-פעמית. {button} נשאר מסומן בכל מקרה.',

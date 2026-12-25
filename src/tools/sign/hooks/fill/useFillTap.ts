@@ -82,6 +82,17 @@ export interface FillTapHandlers {
 const ownedByElement = (target: Element | null): boolean =>
   target?.closest('[data-editor-element]') != null && fillKeyOf(target) === null;
 
+// With nothing armed only text already placed and the slot being typed in are typed into by a tap.
+// Another empty slot takes taps while typing only so iOS's keyboard arrows reach it (PDK-252,
+// fill.module.css .taps-skip-slots): to a tap it is the page.
+const passedOverSlot = (target: Element | null, tool: FillTool): boolean =>
+  tool === 'none' && fillKeyOf(target) !== null && target !== document.activeElement && target?.closest('[data-editor-element]') == null;
+
+// A mouse focuses on press, before its click can decide.
+const keepFocusOffPassedOverSlot = (event: FillMouseEvent | undefined, tool: FillTool): void => {
+  if (event && passedOverSlot(event.target as Element | null, tool)) event.preventDefault();
+};
+
 // The fill key of the tapped element's own textarea, when the element the tap landed on
 // (its hit overhang included, not only its rendered box) is a text element with a fill
 // input of its own. Null for a non-text element, or one production renders without one.
@@ -159,7 +170,7 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
 
   const decide = (target: Element | null, at: PagePoint, overlay: HTMLElement): FillTapDecision =>
     fillTapDecision({
-      onFillInput: fillKeyOf(target) !== null,
+      onFillInput: fillKeyOf(target) !== null && !passedOverSlot(target, tool),
       onElementBar: onElementBar(target),
       onElement: ownedByElement(target),
       elementFillKey: elementFillKeyOf(target),
@@ -207,8 +218,10 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
     return pressWasDrag(press, Date.now(), TAP_HOLD_LIMIT_MS);
   };
 
-  const onMouseDown = (event?: FillMouseEvent) =>
+  const onMouseDown = (event?: FillMouseEvent) => {
     pressDown(event?.target ?? null, event?.clientX ?? 0, event?.clientY ?? 0, mouseSlopOn(event?.target ?? null));
+    keepFocusOffPassedOverSlot(event, tool);
+  };
 
   const onClickCapture = (event: FillMouseEvent, pageIndex: number) => {
     if (tickBoxToggle?.(event)) return;
@@ -264,9 +277,7 @@ export default function useFillTap(options: UseFillTapOptions): FillTapHandlers 
     setAimedKey(reachAt(at, event.currentTarget)?.key ?? null);
   };
 
-  const onPointerLeave = () => {
-    setAimedKey(null);
-  };
+  const onPointerLeave = () => setAimedKey(null);
 
   const onTouchStart = (event: FillTouchEvent, pageIndex: number) => {
     if (event.touches.length > 1) {
