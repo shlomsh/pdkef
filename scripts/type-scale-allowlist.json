@@ -1,0 +1,97 @@
+[
+  {
+    "path": "src/tools/highlight/components/HighlightWorkspace.module.css",
+    "value": "0.5rem",
+    "reason": "Labels under the icons of a phone toolbar, sized to fit their button"
+  },
+  {
+    "path": "src/tools/highlight/components/PrintSheets.module.css",
+    "value": "14pt",
+    "reason": "Printed paper, not a screen"
+  },
+  {
+    "path": "src/tools/highlight/components/PrintSheets.module.css",
+    "value": "0.8em",
+    "reason": "Printed paper, not a screen"
+  },
+  {
+    "path": "src/tools/redact/components/RedactToolbar.module.css",
+    "value": "min(var(--type-ui-small), calc((100cqi - 2px) / 5.2))",
+    "reason": "Labels under the icons of a phone toolbar, sized to fit their button"
+  },
+  {
+    "path": "src/tools/sign/components/SignatureDialog.module.css",
+    "value": "2.2rem",
+    "reason": "A preview of the signature itself"
+  },
+  {
+    "path": "src/tools/sign/components/SignatureDialog.module.css",
+    "value": "1.2rem",
+    "reason": "A preview of the signature itself"
+  },
+  {
+    "path": "src/shell/Dropzone.module.css",
+    "value": "1.25rem",
+    "reason": "The empty state, before a file is open"
+  },
+  {
+    "path": "src/shell/Dropzone.module.css",
+    "value": "1.1rem",
+    "reason": "The empty state, before a file is open"
+  },
+  {
+    "path": "src/shell/Dropzone.module.css",
+    "value": "1.05rem",
+    "reason": "The empty state, before a file is open"
+  },
+  {
+    "path": "src/shell/Dropzone.module.css",
+    "value": "0.97rem",
+    "reason": "The empty state, before a file is open"
+  },
+  {
+    "path": "src/shell/Dropzone.module.css",
+    "value": "0.875rem",
+    "reason": "The empty state, before a file is open"
+  },
+  {
+    "path": "src/shell/Dropzone.module.css",
+    "value": "0.9rem",
+    "reason": "The empty state, before a file is open"
+  },
+  {
+    "path": "src/shell/Dropzone.module.css",
+    "value": "0.85rem",
+    "reason": "The empty state, before a file is open"
+  },
+  {
+    "path": "src/shell/OutputName.module.css",
+    "value": "max(1em, 16px)",
+    "reason": "Editing keeps the name at its own size, never under the 16px iOS zooms on"
+  },
+  {
+    "path": "src/shell/RatingWords.module.css",
+    "value": "1.4rem",
+    "reason": "A visitor's words, set as a handwritten note"
+  },
+  {
+    "path": "src/shell/RatingWords.module.css",
+    "value": "1.1rem",
+    "reason": "A visitor's words, set as a handwritten note"
+  },
+  {
+    "path": "src/shell/RatingWords.module.css",
+    "value": "1.6rem",
+    "reason": "A visitor's words, set as a handwritten note"
+  },
+  {
+    "path": "src/shell/pageGrid/PageGrid.module.css",
+    "value": "1.1rem",
+    "reason": "A lock glyph, not text"
+  },
+  {
+    "path": "src/editor-ui/SignToolbar.module.css",
+    "value": "min(var(--type-ui-small), calc(((100cqi - (var(--controls-per-row, 6) - 1) * var(--toolbar-gap)) / var(--controls-per-row, 6) - 8px) / 5.2))",
+    "reason": "Labels under the icons of a phone toolbar, sized to fit their button"
+  }
+]

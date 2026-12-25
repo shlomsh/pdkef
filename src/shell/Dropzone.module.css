@@ -384,7 +384,7 @@
 
 .drop-overlay p {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--type-ui-strong);
   font-weight: 600;
 }
 

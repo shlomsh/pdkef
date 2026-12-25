@@ -12,7 +12,7 @@
   height: 6.5rem;
   margin-top: 1rem;
   color: var(--color-muted);
-  font-size: 0.9375rem;
+  font-size: var(--type-ui);
   text-align: center;
   opacity: 0;
   animation: ratingFadeIn 0.4s var(--ease-out) forwards;
@@ -85,7 +85,7 @@
   margin: 0;
   text-align: center;
   color: var(--color-danger);
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
 }
 
 .link {
@@ -193,7 +193,7 @@
 .voted {
   margin: 1rem 0 0;
   color: var(--color-muted);
-  font-size: 0.9375rem;
+  font-size: var(--type-ui);
   text-align: center;
   opacity: 0;
   animation: ratingFadeIn 0.4s var(--ease-out) forwards;

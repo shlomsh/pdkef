@@ -22,7 +22,9 @@
      capped form, one line), and its phone card shrank to 219-249px. */
   width: 100%;
   max-width: 100%;
-  background: var(--color-surface);
+  /* The box around the tool (PDK-191). A loaded document sits on the box's own
+     soft fill, `--stage-fill`. */
+  background: var(--stage-fill);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
@@ -72,6 +74,18 @@
   }
 }
 
+/* The controls beside a document (320px and the card's padding on either side)
+   are a white column, the full height of the box. */
+@media (min-width: 1024px) {
+  .tool-card[data-tool-loaded]:has([data-rail], [data-fills-stage]) {
+    background: linear-gradient(var(--color-surface) 0 0) right / calc(320px + 2rem) 100% no-repeat, var(--stage-fill);
+  }
+
+  :global([dir='rtl']) .tool-card[data-tool-loaded]:has([data-rail], [data-fills-stage]) {
+    background-position: left, 0 0;
+  }
+}
+
 /* On a page-grid page the loaded card keeps the first screen's
    height, so nothing below jumps up when the hero condenses. 5.5rem is what
    is kept for the condensed hero (ToolHero.astro) and the stage's own
@@ -112,12 +126,11 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.6rem;
-  margin-top: var(--space-3);
 }
 
 .page-selector-label {
   color: var(--color-muted);
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   font-weight: 500;
 }
 
@@ -125,7 +138,7 @@
   flex: 1;
   min-width: 0;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--type-ui-strong);
   padding: 0.45rem 0.75rem;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -137,6 +150,13 @@
 /* The input is dir=ltr for the range text; in a right-to-left page it still starts at the right. */
 .page-selector-field:dir(rtl) .page-selector-input {
   text-align: right;
+}
+
+@media (pointer: fine) {
+  .page-selector-input {
+    height: 36px;
+    padding-block: 0;
+  }
 }
 
 .page-selector-input:focus {
@@ -152,7 +172,7 @@
 .page-selector-error {
   margin: 0.35rem 0 0;
   color: var(--color-danger);
-  font-size: 0.8rem;
+  font-size: var(--type-ui);
 }
 
 /* The low-key notice tools use for "skipped a file that wasn't a PDF" and
@@ -171,7 +191,7 @@
   background: var(--color-primary-soft);
   color: var(--color-text);
   border-radius: var(--radius-sm);
-  font-size: 0.88rem;
+  font-size: var(--type-ui);
 }
 
 /* A live region that is on the page before its line; while empty it takes no room, nor a gap, in the layout. */
@@ -227,7 +247,7 @@
   background: var(--color-danger-soft);
   color: var(--color-danger-ink);
   border-radius: var(--radius-sm);
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
   line-height: 1.5;
   animation: item-in 0.28s var(--ease-out);
 }
@@ -270,7 +290,7 @@
   cursor: pointer;
   text-align: center;
   font-weight: 600;
-  font-size: 1.02rem;
+  font-size: var(--type-ui-strong);
   letter-spacing: -0.01em;
   color: var(--color-surface);
   background: var(--color-primary);
@@ -324,7 +344,7 @@
   padding: 1rem;
   font: inherit;
   font-weight: 600;
-  font-size: 1.02rem;
+  font-size: var(--type-ui-strong);
   letter-spacing: -0.01em;
   color: var(--color-surface);
   background: var(--color-primary);

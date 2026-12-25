@@ -32,7 +32,7 @@
   background: none;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--type-ui);
   cursor: pointer;
 }
 

@@ -40,7 +40,7 @@
   min-width: 4rem;
   padding: 0.4rem 0;
   font: inherit;
-  font-size: 0.92rem;
+  font-size: var(--type-ui-strong);
   color: var(--color-text);
   background: transparent;
   border: 0;
@@ -68,7 +68,7 @@
   align-items: center;
   gap: 0.2rem;
   padding: 0.15rem 0.2rem 0.15rem 0.55rem;
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   white-space: nowrap;
   color: var(--color-primary-text);
@@ -104,7 +104,7 @@
   min-height: 2rem;
   padding: 0 0.5rem;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-muted);
   background: none;
@@ -120,7 +120,7 @@
 
 .status {
   min-width: 0;
-  font-size: 0.82rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -184,7 +184,7 @@
   min-height: 2.25rem;
   padding: 0 0.7rem;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-muted);
   background: none;
@@ -208,7 +208,7 @@
   min-height: 2.5rem;
   padding: 0 0.85rem;
   font: inherit;
-  font-size: 0.88rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   white-space: nowrap;
   color: var(--color-text);
@@ -305,7 +305,7 @@
 
 /* The three kinds of cover share what the arrows leave on the narrowest phones. */
 @media (max-width: 359px) {
-  .segment { padding: 0 0.1rem; font-size: 0.7rem; }
+  .segment { padding: 0 0.1rem; font-size: var(--type-ui-small); }
 }
 
 /* RED-38: 44px targets on touch. The chip's clear gets a halo so the chip

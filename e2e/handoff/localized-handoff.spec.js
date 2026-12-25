@@ -16,6 +16,6 @@ for (const [button, path] of [[0, '/he/compress/'], [1, '/he/sign/']]) {
     await page.locator('[class*="handoff-button"]:visible').nth(button).click();
     await page.waitForURL((url) => url.pathname === path);
     await waitForIsland(page);
-    await expect(page.locator('[data-tool-shell]')).toContainText('merged_first.pdf', { timeout: 10_000 });
+    await expect(page.locator('[data-tool-shell], [data-output-heading]').first()).toContainText('merged_first', { timeout: 10_000 });
   });
 }

@@ -1,2 +1,2 @@
 /* The one line in the done strip, in the muted text colour. */
-.line { margin: 0; font-size: 0.9rem; color: var(--color-muted); }
+.line { margin: 0; font-size: var(--type-ui); color: var(--color-muted); }

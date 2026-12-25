@@ -14,7 +14,7 @@
   text-align: center;
   text-decoration: none;
   font-weight: 600;
-  font-size: 1rem;
+  font-size: var(--type-ui-strong);
   letter-spacing: -0.01em;
   border-radius: var(--radius);
   border: 1px solid transparent;
@@ -50,7 +50,7 @@
 /* Visibly smaller than the label (Shlomi, browser check), never below the
    13px floor the rest of this pass holds status text to. */
 .detail {
-  font-size: 0.8125rem;
+  font-size: var(--type-ui-small);
   font-weight: 500;
 }
 
@@ -85,7 +85,7 @@
      two actually render at the same 36px, not just share a floor. */
   padding: 0.35rem 1.1rem;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-primary-text);
   background: var(--color-surface);

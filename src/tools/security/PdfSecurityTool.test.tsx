@@ -38,7 +38,7 @@ describe('PdfSecurityTool', () => {
   const s = useSecurityTool();
 
   const submitButtonText = () => s.container.querySelector('button[type="submit"]')?.textContent ?? '';
-  const stripText = () => s.container.querySelector('[data-fills-stage] > :first-child')?.textContent ?? '';
+  const stripText = () => s.container.querySelector('[data-output-heading]')?.textContent ?? '';
   const frameBusy = () => s.container.querySelector('[data-page-frame]')?.getAttribute('aria-busy');
   const downloadReady = () => s.container.querySelector('a[download]') !== null;
 
@@ -506,5 +506,48 @@ describe('PdfSecurityTool', () => {
       slow.release();
       await waitUntil(() => expect(s.announced()).not.toContain('Checking file'));
     });
+  });
+});
+
+describe('PdfSecurityTool output name, order and empty password', () => {
+  const s = useSecurityTool();
+  const heading = () => s.container.querySelector('[data-output-heading]');
+
+  it.each([['needs-password', 'Unlock PDF', 'Enter the PDF\'s password first.'], ['open', 'Protect PDF', 'Enter a new password first.']] as const)(
+    '%s: the button is never dead: pressed with no password it focuses the field and says what is missing', async (kind, label, missing) => {
+      s.mount();
+      await s.load(realFile(kind));
+      const button = s.buttonByText(label) as HTMLButtonElement;
+      expect(button.disabled).toBe(false);
+      s.input()!.blur();
+      await s.submit();
+      expect(document.activeElement).toBe(s.input());
+      expect(s.input()!.getAttribute('aria-invalid')).toBe('true');
+      expect(s.container.querySelector('[data-password-missing]')?.textContent).toBe(missing);
+      expect(s.announced()).toBe(missing);
+      await s.type('a');
+      expect(s.container.querySelector('[data-password-missing]')).toBeNull();
+      expect(s.input()!.getAttribute('aria-invalid')).toBeNull();
+    });
+
+  it('names the output above the preview, and a new name is what Download saves it as', async () => {
+    s.mount();
+    await s.load(realFile('needs-password', 'lease.pdf'));
+    expect(heading()!.textContent).toContain('lease_unlocked.pdf');
+    const name = heading()!.querySelector<HTMLElement>('[aria-label^="Output file name"]')!;
+    await act(async () => { name.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    await act(async () => { name.textContent = 'open copy'; name.dispatchEvent(new FocusEvent('blur')); });
+    await s.submitPassword(UNLOCK_PASSWORD);
+    expect(s.railDownload()!.getAttribute('download')).toBe('open copy.pdf');
+  });
+
+  it('has no file card, and ends on the quiet Replace file line', async () => {
+    s.mount();
+    await s.load(realFile('open'));
+    expect(s.container.querySelector('[data-tool-shell]')).toBeNull();
+    const layout = s.container.querySelector('[data-fills-stage]')!;
+    expect(layout.lastElementChild?.querySelector('[data-replace-line]')).not.toBeNull();
+    await s.click(layout.querySelector<HTMLButtonElement>('[data-replace-line] button'));
+    expect(heading()).not.toBeNull();
   });
 });

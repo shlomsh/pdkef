@@ -22,10 +22,12 @@ interface ResultSheetProps {
   presetKB: number | null;
   warmBuild: () => void;
   retry: () => void;
+  /** The output name is being edited: Download must not take the focus. */
+  renaming?: boolean;
 }
 
 /** The rail's finish block: Download (which is Try again after a failure), Share and the hand-offs, in flow. */
-export default function ResultSheet({ t, flow, prepared, fileName, detail, handoffTools, shown, presetKB, warmBuild, retry }: ResultSheetProps) {
+export default function ResultSheet({ t, flow, prepared, fileName, detail, handoffTools, shown, presetKB, warmBuild, retry, renaming }: ResultSheetProps) {
   return (
     <div class={styles['result-action']} data-result-action data-result-sheet={shown || undefined} hidden={!shown}>
       {shown && (
@@ -44,6 +46,7 @@ export default function ResultSheet({ t, flow, prepared, fileName, detail, hando
           onErrorTap={retry}
           onWarm={warmBuild}
           onDownloadClick={flow.onDownloadTap}
+          isOutputNameBeingRenamed={renaming}
         />
         <FinishRow
           ready={prepared.status === 'ready'}

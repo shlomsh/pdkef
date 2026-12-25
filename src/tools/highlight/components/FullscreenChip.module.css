@@ -12,7 +12,7 @@
   margin-block: -0.1rem;
   padding-inline: 0.5rem 0.65rem;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;

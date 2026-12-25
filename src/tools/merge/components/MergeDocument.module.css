@@ -12,7 +12,7 @@
   flex: none;
   font-weight: 400;
   color: var(--color-muted);
-  font-size: 0.8rem;
+  font-size: var(--type-ui-small);
 }
 
 @media (max-width: 767px) {
@@ -25,7 +25,7 @@
    page cell (see PdfMergeTool's onFirstKeyboardFocus) - the header's right
    slot. */
 .shortcuts-hint {
-  font-size: 0.78rem;
+  font-size: var(--type-ui);
   color: var(--color-muted);
 }
 
@@ -56,7 +56,7 @@
   min-height: 28px;
   padding: 0.1rem 0.5rem;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-text);
   background: none;
@@ -139,7 +139,7 @@
   min-height: 40px;
   padding: 0 4px;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--type-ui);
   font-weight: 400;
   color: var(--color-muted);
   background: transparent;
@@ -170,15 +170,6 @@
   }
 }
 
-/* Download beside the name: 44px (the touch target), 14px in, a 1.5px primary border, radius 10. */
-.phone-download a[data-quiet-download] {
-  padding: 0 14px;
-  font-size: 14px;
-  color: var(--color-primary-text);
-  border: 1.5px solid var(--color-primary);
-  border-radius: var(--radius-sm);
-}
-
 @media (min-width: 1024px) {
   .tool-row {
     display: none;
@@ -191,25 +182,9 @@
   margin-block-start: -2px;
 }
 
-.phone-download {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.header-history {
-  display: none;
-}
-
 @media (min-width: 1024px) {
-  .chip-block,
-  .phone-download {
+  .chip-block {
     display: none;
-  }
-
-  .header-history {
-    display: contents;
   }
 }
 
@@ -327,7 +302,7 @@
   gap: 6px;
   height: 34px;
   padding: 0 10px;
-  font-size: 13px;
+  font-size: var(--type-ui);
   color: var(--color-text);
   background: var(--color-primary-tint);
   border-radius: var(--radius-pill);
@@ -394,7 +369,7 @@
 
 .chip-pages {
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: var(--type-ui-small);
 }
 
 /* A locked file's chip matches its rail row: a lock in place of the page count. */

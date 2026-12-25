@@ -7,6 +7,7 @@ import {
   analyticsStatus, arrowFor, compareCaption, finishDetail, hasFinish, needsPdfjs, needsUnlockMessages,
   resultViewFor, runStatus, showCompare, statusAttr, stripNote, stripSizes,
 } from './islandView.ts';
+import { isolateLtr } from '#lib/text/format.js';
 import { metaOf } from './compressMeta.test-helper.ts';
 import { formatBytes } from './resultView.ts';
 
@@ -80,12 +81,23 @@ describe('what the finish shows', () => {
     expect(hasFinish(false, 'done', false)).toBe(false);
   });
 
-  it('shows the original size in a ready Download before the first result, with no compressing look', () => {
-    const file = { size: 123_456 };
-    expect(finishDetail(undefined, file, null)).toBe(formatBytes(123_456));
-    expect(finishDetail('9 KB', file, null)).toBe('9 KB');
-    expect(finishDetail(undefined, file, 500)).toBeUndefined();
-    expect(finishDetail(undefined, null, null)).toBeUndefined();
+  const file = { size: 123_456 };
+
+  it('says the size result once: before, after and how much smaller', () => {
+    const line = (detail: string | undefined, compressedSize: number | null, savings: number, t = englishCompressMessages) =>
+      finishDetail(t, { downloadDetail: detail, savingsPercent: savings }, file, compressedSize);
+    const before = formatBytes(123_456);
+    expect(line(undefined, null, 0)).toBe(before);
+    expect(line('9 KB', 9000, 93)).toBe(`${before} → 9 KB, 93% smaller`);
+    expect(line('9 KB', 9000, 0)).toBe(`${before} → 9 KB`);
+    // A missed target keeps its own wording, with no percentage beside it.
+    expect(line('closest achievable: 9 KB', 9000, 93)).toBe(`${before} → closest achievable: 9 KB`);
+    expect(finishDetail(englishCompressMessages, { downloadDetail: undefined, savingsPercent: 0 }, null, null)).toBeUndefined();
+  });
+
+  it('points the arrow the reading way and isolates each size in Hebrew', () => {
+    const out = finishDetail(hebrewCompressMessages, { downloadDetail: isolateLtr('9 KB', 'rtl'), savingsPercent: 93 }, file, 9000);
+    expect(out).toBe(`${isolateLtr(formatBytes(123_456), 'rtl')} ← ${isolateLtr('9 KB', 'rtl')}, ${hebrewCompressMessages.percentSmaller.replace('{percent}', '93')}`);
   });
 });
 

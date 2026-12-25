@@ -4,14 +4,14 @@ import { act } from 'preact/test-utils';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setScreen, resetScreen } from '../../test/support/screen.ts';
 import { waitUntil } from '../../test/support/waitUntil.ts';
-import { MIN_CELL, useStageFit } from './useStageFit.ts';
+import { MIN_CELL, useGridFit } from './useStageFit.ts';
 import type { FitItem } from './stageFit.ts';
 
 const items: FitItem[] = [{ span: 1, breakBefore: false }, { span: 1, breakBefore: false }];
 
 function Harness({ onCell }: { onCell: (cell: number | null) => void }) {
   const gridRef = useRef<HTMLUListElement>(null);
-  const cell = useStageFit(gridRef, items);
+  const { desktopCell: cell } = useGridFit(gridRef, items, () => ({ cell: 104, gap: 12 }));
   onCell(cell);
   return <ul ref={gridRef} />;
 }

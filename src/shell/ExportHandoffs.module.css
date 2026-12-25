@@ -23,7 +23,7 @@
   min-height: 44px;
   padding: 0.5rem 0.25rem;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--type-ui);
   font-weight: 500;
   color: var(--color-text);
   background: var(--color-surface);

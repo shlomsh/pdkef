@@ -3,6 +3,8 @@ import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
 export interface CompressMessages {
   /** Text direction; a size inside a sentence is bidi-isolated when 'rtl'. */
   dir: 'ltr' | 'rtl';
+  /** aria-label of the editable output name above the preview. */
+  fileNameLabel: string;
   skippedOne: string;
   skippedMany: string;
   levelHighDesc: string;
@@ -144,6 +146,8 @@ export interface CompressMessages {
   batchRowKept: string;
   batchRowMissed: string;
   batchRowFailed: string;
+  /** Under a set's photo this browser could not redraw: a tile is narrow, so two lines at most. */
+  batchRowTooLarge: string;
   batchRowSave: string;
   batchRowSaveLabel: string;
   batchRowOpenLabel: string;
@@ -160,6 +164,7 @@ export interface CompressMessages {
 
 export const englishCompressMessages: CompressMessages = {
   dir: 'ltr',
+  fileNameLabel: 'Output file name',
   skippedOne: 'Skipped "{name}" - not a PDF, JPG or PNG.',
   skippedMany: 'Skipped {count} files - not PDF, JPG or PNG files.',
   levelHighDesc: 'The smallest file. Photos and scans are scaled down the most.',
@@ -180,8 +185,8 @@ export const englishCompressMessages: CompressMessages = {
   compressionFailedTitle: 'Compression failed.',
   tryAgain: 'Try again',
   compressionFailedBody: 'The file may be password-protected or corrupted. Please try another PDF.',
-  originalSize: 'Original Size',
-  spaceSaved: 'Space Saved',
+  originalSize: 'Original size',
+  spaceSaved: 'Space saved',
   savedPercent: 'Saved {percent}%',
   closestAchievable: "Closest achievable size: {size} couldn't be reached without making the document unreadable, so this is the smallest readable result.",
   rasterizeNotice: 'Notice: Compression rasterizes PDF pages into images to reduce file size. Embedded links and text selection/copying will be disabled on the compressed document.',
@@ -197,8 +202,8 @@ export const englishCompressMessages: CompressMessages = {
   imageCompressionFailedBody: 'The file may be corrupted or an unsupported image. Please try another JPG or PNG.',
   photoTooLargeTitle: 'This photo didn’t compress.',
   photoTooLargeBody: 'At {size} pixels it may be too large for this browser. Try a smaller copy, or another browser.',
-  originalDimensions: 'Original Dimensions',
-  outputDimensions: 'Output Dimensions',
+  originalDimensions: 'Original dimensions',
+  outputDimensions: 'Output dimensions',
   imageClosestAchievable: "Closest achievable size: {size} couldn't be reached on this photo without making it unusable, so this is the smallest result found.",
   formatNotice: 'Notice: once compressed, the output is a JPEG. A transparent PNG background is filled in white, and re-encoding drops EXIF metadata, including location. A screenshot or scan of text can show visible JPEG artefacts, especially at a small target.',
   passthroughNotice: 'Already under the target, so the file is untouched: same file, same format, nothing re-encoded.',
@@ -278,6 +283,7 @@ export const englishCompressMessages: CompressMessages = {
   batchRowKept: 'Already under {target}, kept as it was',
   batchRowMissed: 'Over {target}, the smallest I could make',
   batchRowFailed: "Couldn't read this one",
+  batchRowTooLarge: 'Too large here. Try a smaller copy.',
   batchRowSave: 'Save',
   batchRowSaveLabel: 'Save {name}',
   batchRowOpenLabel: 'Compare {name}',
@@ -297,6 +303,7 @@ export const englishCompressMessages: CompressMessages = {
 // matching every incumbent on the Hebrew SERPs).
 export const hebrewCompressMessages: CompressMessages = {
   dir: 'rtl',
+  fileNameLabel: 'שם הקובץ שיישמר',
   skippedOne: 'דילגנו על "{name}" - זה לא קובץ PDF, JPG או PNG.',
   skippedMany: 'דילגנו על {count} קבצים - הם לא קבצי PDF, JPG או PNG.',
   levelHighDesc: 'הקובץ הקטן ביותר. תמונות וסריקות מוקטנות הכי הרבה.',
@@ -416,6 +423,7 @@ export const hebrewCompressMessages: CompressMessages = {
   batchRowKept: 'כבר מתחת ל-{target}, נשארה כמו שהיא',
   batchRowMissed: 'מעל {target}, הקטנה ביותר שהצלחנו',
   batchRowFailed: 'לא הצלחנו לקרוא את הקובץ הזה',
+  batchRowTooLarge: 'גדולה מדי כאן. נסו עותק קטן יותר.',
   batchRowSave: 'שמירה',
   batchRowSaveLabel: 'שמירת {name}',
   batchRowOpenLabel: 'השוואה של {name}',
@@ -435,6 +443,7 @@ export const hebrewCompressMessages: CompressMessages = {
 // Indonesian has no plural inflection, so One/Many pairs differ only by the count.
 const indonesianCompressMessages: CompressMessages = {
   dir: 'ltr',
+  fileNameLabel: 'Output file name',
   skippedOne: 'Melewati "{name}" - bukan file PDF, JPG, atau PNG.',
   skippedMany: 'Melewati {count} file - bukan file PDF, JPG, atau PNG.',
   levelHighDesc: 'Ukuran file terkecil. Foto dan hasil pindai diperkecil paling banyak.',
@@ -553,6 +562,7 @@ const indonesianCompressMessages: CompressMessages = {
   batchRowKept: 'Sudah di bawah {target}, dibiarkan apa adanya',
   batchRowMissed: 'Di atas {target}, sekecil yang bisa saya buat',
   batchRowFailed: 'Foto ini tidak bisa dibaca',
+  batchRowTooLarge: 'Terlalu besar di sini. Coba salinan yang lebih kecil.',
   batchRowSave: 'Simpan',
   batchRowSaveLabel: 'Simpan {name}',
   batchRowOpenLabel: 'Bandingkan {name}',

@@ -17,7 +17,7 @@ import { waitForIsland } from '../support/tool.js';
    without an <a href> to assert against - and "Split" was dropped
    entirely on Shlomi's decision, so it is not covered here. */
 
-test('Compress hands the merged file to Compress with the identity row naming it', async ({ page }) => {
+test('Compress hands the merged file to Compress with the heading naming it', async ({ page }) => {
   await page.goto('/merge/');
   await waitForIsland(page);
 
@@ -40,6 +40,6 @@ test('Compress hands the merged file to Compress with the identity row naming it
 
   // "first.pdf" first -> the hand-off's fileName "merged_first.pdf" (MERGE-03's
   // reversal back to the signed_/redacted_-style prefix), and Compress's
-  // identity row (ToolShell) reads it back verbatim as fileLabel.
-  await expect(page.locator('[data-tool-shell]')).toContainText('merged_first.pdf', { timeout: 10_000 });
+  // heading names its own output after it.
+  await expect(page.locator('[data-output-heading]').first()).toContainText('merged_first-compressed.pdf', { timeout: 10_000 });
 });

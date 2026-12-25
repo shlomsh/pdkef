@@ -3,6 +3,7 @@ import { Shrink, FileSignature, LockKeyhole, X as XIcon } from 'lucide-preact';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { formatFileSize } from '#lib/text/format.js';
 import FileName from '#shell/FileName.tsx';
+import { workspaceStyles } from '#shell/pageWorkspace/PageWorkspace.tsx';
 import PhoneFinish from '#shell/pageWorkspace/PhoneFinish.tsx';
 import docStyles from './MergeDocument.module.css';
 import { tagStyle } from './tagStyle.ts';
@@ -35,7 +36,7 @@ interface MergePhoneDownloadProps {
    the header. */
 export function MergePhoneDownload({ downloadFlow, prepared, fileName, detail, t, rating }: MergePhoneDownloadProps) {
   return (
-    <div class={docStyles['phone-download']} data-chip-download>
+    <div class={workspaceStyles['phone-download']} data-chip-download>
       <PhoneFinish
         flow={downloadFlow}
         prepared={prepared}

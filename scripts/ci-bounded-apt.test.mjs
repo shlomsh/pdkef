@@ -144,45 +144,40 @@ describe.runIf(process.platform === 'linux')('ci-bounded-apt.sh behaviour (GNU t
     expect(count(f)).toBe(2);
   });
 
-  it('kills a command that outlives the bound and retries', () => {
-    const f = counter();
-    const t0 = Date.now();
-    // oxlint-disable-next-line landmines/no-cold-start-in-test -- the bash wrapper's timeout and retries are what this runs
-    const r = run(['1', '1', 'bash', '-c', `printf x >> ${f}; sleep 5`]);
-    // oxlint-disable-next-line landmines/no-elapsed-time-bound -- the bound is the behaviour: unkilled, the two 5 s attempts take 10 s
-    expect(Date.now() - t0).toBeLessThan(10000);
-    expect(r.status).not.toBe(0);
-    expect(count(f)).toBe(2);
-  });
-
+  // Only the attempt under test runs into its 1 s bound, and `timeout`'s own exit status (124) says it was killed.
   // apt-get runs as a grandchild (npx -> playwright -> apt-get). If the runner's
   // timeout signalled only its direct child, a killed attempt would leave apt holding
   // the dpkg lock and the retry would fail on it. Ubuntu 26.04 ships uutils coreutils,
   // so this proves the process-group kill on the image CI actually uses.
-  it('kills the grandchildren of a command that outlives the bound', () => {
-    const pids = counter();
+  // The grandchild lets go of our pipes, or `run` would only return once it had ended by itself.
+  it('kills a command that outlives the first bound, grandchildren too, and retries', () => {
+    const f = counter();
+    const pid = counter();
     // oxlint-disable-next-line landmines/no-cold-start-in-test -- the bash wrapper's timeout and retries are what this runs
-    run(['1', '1', 'bash', '-c', `sleep 30 & echo $! >> ${pids}; wait`]);
-    const alive = (pid) => {
-      try { process.kill(Number(pid), 0); return true; } catch { return false; }
+    const r = run(['1', '5', 'bash', '-c', `printf x >> ${f}; [ "$(wc -c < ${f})" -ge 2 ] && exit 0; sleep 10 >/dev/null 2>&1 & echo $! > ${pid}; wait`]);
+    expect(r.stdout).toContain('attempt 1 of 2 failed (exit 124, bound 1s)');
+    expect(r.status).toBe(0);
+    expect(count(f)).toBe(2);
+    // A killed process stays listed as a zombie (Z) until something reaps it, so read its state, not whether it is listed.
+    const running = (id) => {
+      try { return !/\) [ZX] /.test(readFileSync(`/proc/${id}/stat`, 'utf8')); } catch { return false; }
     };
-    const all = readFileSync(pids, 'utf8').trim().split('\n');
-    // A killed child may not be reaped yet: poll up to 3 s before asserting.
-    const deadline = Date.now() + 3000;
-    let left = all.filter(alive);
-    while (left.length && Date.now() < deadline) {
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
-      left = all.filter(alive);
-    }
-    expect(left).toEqual([]);
+    expect(running(process.pid)).toBe(true);
+    const child = readFileSync(pid, 'utf8').trim();
+    expect(child).toMatch(/^\d+$/);
+    // The signal may still be on its way: look for up to 3 s, which only a surviving child uses up.
+    for (let look = 0; look < 30 && running(child); look++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    expect(running(child)).toBe(false);
   });
 
   it('bounds the retry by the second number', () => {
     const f = counter();
-    // attempt 1 fails fast; attempt 2 sleeps 2 s: over the 1 s first bound, within the 4 s retry bound.
+    // Attempt 1 fails fast; attempt 2 outlives the 1 s retry bound, far below the first one.
     // oxlint-disable-next-line landmines/no-cold-start-in-test -- the bash wrapper's timeout and retries are what this runs
-    const r = run(['1', '4', 'bash', '-c', `printf x >> ${f}; n=$(wc -c < ${f}); if [ "$n" -ge 2 ]; then sleep 2; else exit 1; fi`]);
-    expect(r.status).toBe(0);
+    const r = run(['20', '1', 'bash', '-c', `printf x >> ${f}; [ "$(wc -c < ${f})" -ge 2 ] || exit 7; sleep 10`]);
+    expect(r.stdout).toContain('attempt 1 of 2 failed (exit 7, bound 20s)');
+    expect(r.stdout).toContain('attempt 2 of 2 failed (exit 124, bound 1s)');
+    expect(r.status).toBe(124);
     expect(count(f)).toBe(2);
   });
 });

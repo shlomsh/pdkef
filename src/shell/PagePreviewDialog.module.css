@@ -113,7 +113,7 @@
   min-height: 56px;
   padding: 0.35rem 0.75rem;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--type-ui);
   font-weight: 600;
   color: var(--color-primary-text);
   background: var(--color-surface);
@@ -201,5 +201,5 @@
 .preview-loading {
   margin: 0;
   color: var(--color-muted);
-  font-size: 0.9rem;
+  font-size: var(--type-ui);
 }

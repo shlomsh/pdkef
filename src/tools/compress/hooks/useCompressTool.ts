@@ -21,6 +21,7 @@ import { photoTooLargeText } from '../lib/resultView.ts';
 import { buildKey } from '../lib/buildKey.ts';
 import { arrowFor, finishDetail, hasFinish, resultViewFor, runStatus, stripNote, stripSizes } from '../lib/islandView.ts';
 import { useCompressFinish } from './useCompressFinish.ts';
+import { useCompressOutputName } from './useCompressOutputName.ts';
 import { readPresetKB } from '../lib/presetLink.ts';
 
 const TARGET_SIZE_PRESETS_KB = [100, 200, 500, 1000];
@@ -136,8 +137,10 @@ export function useCompressTool({
   const targetSizePresets = isImageMode ? IMAGE_TARGET_SIZE_PRESETS_KB : TARGET_SIZE_PRESETS_KB;
 
   // COMP-04: `batch` is two or more photos, compressed one after another to one target.
+  // The name the file downloads under (renameable in the heading); a passthrough hands nothing out.
+  const output = useCompressOutputName(file, meta?.filename, kind);
   const { flow, batch, batchName } = useCompressFinish({
-    t, kind, prepared: { ...prepared, passthrough: !!prepared.meta?.passthrough }, fileName: meta?.filename ?? '', setAnnouncement, analyticsTool,
+    t, kind, prepared: { ...prepared, passthrough: !!prepared.meta?.passthrough }, fileName: output.fileName, setAnnouncement, analyticsTool,
   });
 
   const { handleFilesAdded, resetToEmpty } = useFileIntake({
@@ -166,13 +169,13 @@ export function useCompressTool({
   const hasFiles = !!file || batch.active;
   const isDone = hasFiles && status === 'done';
   const view = resultViewFor({ t, file, kind, level, targetKB, flatten }, { isDone, compressedSize, meta });
-  const { savingsPercent, downloadDetail } = view;
+  const { savingsPercent } = view;
 
   // Download is on screen from the first build on (silent, in its ready look), and Try again after a failure;
   // a passthrough has nothing to deliver.
   const finishShown = hasFinish(hasFiles, status, passthrough);
   const handoffs = compressHandoffItems(kind, t);
-  const detail = finishDetail(downloadDetail, file, compressedSize);
+  const detail = finishDetail(t, view, file, compressedSize);
 
   // What the strip's note line says about the PDF; the strip reserves its height whatever arrives.
   const note = stripNote(kind, analysis, flatten, t);
@@ -186,6 +189,6 @@ export function useCompressTool({
     actions: { warmBuild, handleLevelChange, handleFlattenChange, handleTargetKBChange, retry },
     file, level, targetKB, flatten, rejectedFiles, announcement, needsUnlockBytes, analysis,
     runnable, runCount, retryTap, fresh, meta, passthrough, unchanged, dimensions, rasterBytes, compressedSize,
-    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, view, finishShown, handoffs, detail, note, arrow, sizes, failureLine, tooLarge,
+    status, kind, isImageMode, targetSizePresets, hasFiles, isDone, output, view, finishShown, handoffs, detail, note, arrow, sizes, failureLine, tooLarge,
   };
 }

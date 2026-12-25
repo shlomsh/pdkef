@@ -33,14 +33,16 @@ describe('PdfRedactTool checks the copy before it downloads (PDK-179)', () => {
   };
 
   beforeEach(() => {
-    harness = installToolHarness();
+    harness = installToolHarness({ trackIndexedDb: true });
     downloads.length = 0;
     document.addEventListener('click', recordDownload, { capture: true });
   });
-  afterEach(() => {
+  afterEach(async () => {
     document.removeEventListener('click', recordDownload, { capture: true });
     act(() => render(null, container));
     container.remove();
+    // A save still running would point the next test's saved work at a file its fresh store does not have (PDK-15).
+    await harness.settle();
     harness.restore();
   });
 
