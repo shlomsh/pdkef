@@ -156,6 +156,6 @@ test.describe('Image to PDF with a damaged PNG', () => {
 
   test('a PNG nothing can read is named and left out, and the rest still builds', async ({ page }) => {
     expect(await buildFrom(page, [['good.png', pngBuffer], ['bad.png', notAPicture]])).toBe(1);
-    await expect(page.getByText('Skipped \u201cbad.png\u201d', { exact: false })).toBeVisible();
+    await expect(page.getByText('I couldn\u2019t read \u201cbad.png\u201d', { exact: false })).toBeVisible();
   });
 });
