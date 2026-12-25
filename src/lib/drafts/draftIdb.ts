@@ -8,14 +8,14 @@ export class DraftStoreOpenTimedOut extends WorkError {
   declare readonly limitMs: number;
 
   constructor({ limitMs, dbVersion }: { limitMs: number; dbVersion: number }) {
-    super('DraftStoreOpenTimedOut', 'opening the on-device store timed out', { op: 'open', bytes: 'unknown', db_version: dbVersion }, { limitMs });
+    super('DraftStoreOpenTimedOut', 'opening the store timed out', { op: 'open', bytes: 'unknown', db_version: dbVersion }, { limitMs });
   }
 }
 
 /** Another connection holds the on-device store, so its open is waiting (reported once, the open may still succeed). */
 class DraftStoreOpenBlocked extends WorkError {
   constructor({ dbVersion, waitedMs, limitMs }: { dbVersion: number; waitedMs: number; limitMs: number }) {
-    super('DraftStoreOpenBlocked', 'indexedDB open is blocked by another connection', { op: 'open', bytes: 'unknown', db_version: dbVersion, waited_ms: waitedMs, limit_ms: limitMs });
+    super('DraftStoreOpenBlocked', 'opening the store is blocked', { op: 'open', bytes: 'unknown', db_version: dbVersion, waited_ms: waitedMs, limit_ms: limitMs });
   }
 }
 
@@ -24,7 +24,7 @@ class DraftStoreTransactionStalled extends WorkError {
   declare readonly limitMs: number;
 
   constructor({ limitMs, store, mode }: { limitMs: number; store: string; mode: string }) {
-    super('DraftStoreTransactionStalled', 'a transaction on the on-device store is slow', { op: mode === 'readonly' ? 'read' : 'write', bytes: 'unknown', store, mode }, { limitMs });
+    super('DraftStoreTransactionStalled', 'the store is slow', { op: mode === 'readonly' ? 'read' : 'write', bytes: 'unknown', store, mode }, { limitMs });
   }
 }
 
