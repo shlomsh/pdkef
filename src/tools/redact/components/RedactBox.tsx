@@ -101,8 +101,7 @@ interface RedactBoxProps {
 // Floating UI middleware as src/tools/sign/components/DraggableWrapper.tsx so it flips below the box
 // instead of clipping off-screen near the top of a page; the same 8-handle resize UI as
 // ElementResizers renders for shapes (`.sign-element--shape .sign-element-resizer` in
-// global.css); and an outline on selection. At rest only a whiteout has one, a
-// hairline (PDK-188). Blackout/blur used to carry their own inline red delete button instead
+// global.css); and an outline on selection, none at rest (PDK-188). Blackout/blur used to carry their own inline red delete button instead
 // of this toolbar; a design review found the mismatch (different icon, colour and
 // position, the position itself moving between the resize-handles-shown and hidden
 // states) confusing enough to remove it in favour of one shared selection chrome for

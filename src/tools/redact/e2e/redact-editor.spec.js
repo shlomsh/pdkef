@@ -701,6 +701,16 @@ test.describe('delete shows the page as it will be saved (RED-13)', () => {
     const keepAfterDelete = await canvasRegionStats(pageCard, keepRatio);
     expect(keepAfterDelete.dark).toBeGreaterThan(keepBefore.dark * 0.8);
 
+    // PDK-188: like a whiteout, no mark at rest, a line under the mouse, dashes in Peek.
+    const place = pageCard.locator('[data-deleted-place]');
+    await place.hover();
+    await expect(place).toHaveCSS('outline-style', 'solid');
+    await page.mouse.move(2, 2);
+    await expect(place).toHaveCSS('outline-style', 'none');
+    await page.keyboard.down('Space');
+    await expect(place).toHaveCSS('outline-style', 'dashed');
+    await page.keyboard.up('Space');
+
     await expect(page.getByText('Deleted text', { exact: true })).toBeVisible();
     await page.locator('[role="toolbar"][aria-label="PDF redaction"]').getByRole('button', { name: 'Undo' }).click();
     await expect.poll(async () => (await canvasRegionStats(pageCard, secretRatio)).dark)

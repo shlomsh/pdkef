@@ -9,8 +9,8 @@ import type { BlurStrokeElement, RoundEnds, WhiteoutStrokeElement } from '../mod
  * type (E7.4 - this is the sole paint owner for fill/blur/border, so a host
  * component must never re-derive these from `element.type` itself).
  *
- * Whiteout has no border at all (RED-51): its hairline at rest (PDK-188) and
- * its selection outline are workspace chrome owned by PdfRedactTool.module.css's
+ * Whiteout has no border at all (RED-51): its outlines under
+ * the mouse and when selected (PDK-188) are workspace chrome owned by PdfRedactTool.module.css's
  * `.redact-box--whiteout` (outlines, so they take no space), not a
  * redaction-surface visual.
  *
