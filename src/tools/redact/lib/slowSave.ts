@@ -56,7 +56,7 @@ const SLOWEST = { load: RedactCodeLoadSlow, open: RedactOpenSlow, draw: RedactDr
 export function reportSlowSave(save: SaveTimings, checkMs: number): void {
   const ms: Partial<Record<SaveStage | 'check', number>> = { ...save.ms, check: checkMs };
   const steps = ['load', 'open', 'draw', 'finish', 'check'] as const;
-  // Encode and blur are part of draw, so they are never added to the total.
+  // Render, pixels, encode and blur are part of draw, so they are never added to the total.
   const total = steps.reduce((sum, step) => sum + (ms[step] ?? 0), 0);
   if (total <= SLOW_MS || save.hidden) return;
   const slowest = steps.reduce((worst, step) => ((ms[step] ?? 0) > (ms[worst] ?? 0) ? step : worst));
@@ -64,7 +64,7 @@ export function reportSlowSave(save: SaveTimings, checkMs: number): void {
   const cores = globalThis.navigator?.hardwareConcurrency;
   reportError('redact', new Slow({
     t_total: stageBand(total),
-    ...Object.fromEntries((['load', 'open', 'draw', 'encode', 'blur', 'finish', 'check'] as const)
+    ...Object.fromEntries((['load', 'open', 'draw', 'render', 'pixels', 'encode', 'blur', 'finish', 'check'] as const)
       .flatMap((step) => (ms[step] === undefined ? [] : [[`t_${step}`, stageBand(ms[step])]]))),
     bytes: save.bytes,
     pages: known(save.pages),

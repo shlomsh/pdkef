@@ -30,82 +30,26 @@ import { describeUiIcons, misplacedUiIcons, readUiIcons } from './uiIcons.mjs';
  * sample PDF, guide media and codec wasm: shell 319,995 (49 urls); whole app, no longer installed at
  * once, 2,788,676 (245 urls); largest single-page install 1,406,074 (/he/sign/, 86 urls); / 110,968.
  *
- * Per-page budgets are the heaviest measured closure of their kind plus 15 to
- * 20% headroom (tool pages: 1,700,000, +17%). The install budget is a decision, not headroom (see below).
+ * Shell, tool and home budgets are the heaviest measured closure of their kind plus 14 to 20% headroom. Any other
+ * page is measured without the shared files it is meant to load, which have limits of their own (`shared`). The install budget is a
+ * decision, not headroom (see below).
  */
+const EVERY_PAGE_SCRIPT = '/shared/site.js';
+
 export const BUDGETS = {
-  shell: 460_000,
-  tool: 1_700_000, // measured 1,453,772 for /sign/ (and /he/sign/), +17%
+  shell: 360_000, // measured 314,371 (2026-12-25), +15%; was 460,000
+  tool: 1_400_000, // measured 1,226,064 for /he/sign/ (2026-12-25), +14%; was 1,700,000
   home: 132_000, // measured 110,968 for / (107,418 /he/), +19%: MEM-35 took the Redact sample PDF out of the list (was 180,000)
-  // MEM-48: owner-approved rise (2026-11-12): /open/ and /drive/ now load the one UI file, which carries ~8 KB of
-  // home and tool glue they do not use; measured 44,156 for /open/ in a build with the real notes.
-  // MEM-45: owner-approved rise (2026-11-12): the page-measure code (request counts, LCP, open and export time)
-  // adds ~850 B to /shared/ui.js; measured 45,146 for /open/ with the real notes (45,200 approved).
-  // MEM-45: owner-approved rise (2026-11-12): the first-view cohort (`since`) and the second-destination sender
-  // add ~360 B; measured 45,504 for /open/ (45,600 approved).
-  // MEM-45: owner-approved rise (2026-11-12): device, browser, operating system and referrer buckets on the
-  // second destination add ~610 B; measured 46,114 for /open/ (46,200 approved). MEM-50 looks at why every
-  // telemetry change lands on this page.
-  // MEM-45: owner-approved rise (2026-11-13): the page view's mount time and the result helpers for hand-offs
-  // and Drive saves add ~100 B; measured 46,269 for /open/ with the real notes (46,300 approved).
-  // DRIVE-11: owner-approved rise (2026-11-14): the shared Open with chooser shows while a Drive file is still
-  // downloading and holds a tool picked early, ~100 B; measured 46,373 for /open/ in a local build, which has
-  // no notes store (46,400 approved).
-  // SCAN-58/59/60: owner-approved rise (2026-11-14): no /open/ file grew; the island uid Astro writes into
-  // /open/index.html changed with the build and compresses 24 B worse; measured 46,413 (46,500 approved).
-  // MEM-45 owner-approved rise (2026-11-15): the home page, /open/ and /drive/ name themselves on a hand-off;
-  // measured 46,506 locally, CI's build with notes runs about 55 B larger (46,600 approved).
-  // PDK-146: owner-approved rise (2026-12-13): the step diary (last 20 page steps, sent only with an error
-  // report) lives in /shared/site.js with the error reporter, +449 B; measured 46,691 for /open/ locally
-  // against 46,242 on main, CI's build runs about 55 B larger (46,800 approved).
-  // PDK-147: owner-approved rise (2026-12-14): every mapped JS file carries the error tracker's chunk id (a one-line prefix
-  // and a trailing comment, ~130-145 B brotli each), so error stacks resolve to source; measured 47,248 for /open/
-  // locally, CI runs about 55 B larger (47,400 approved).
-  // PDK-147: owner-approved rise (2026-12-14): every error report also goes to the analytics host's error tracking as a
-  // `$exception` with chunk ids and our context; /shared/site.js +419 B; measured 47,667 for /open/ locally,
-  // CI runs about 55 B larger (47,800 approved).
-  // PDK-147: owner-approved rise (2026-12-14): error reports carry the scrubbed message (Sign's FORM-11 scrubber,
-  // now shared), up to 3 causes and 20 frames; /shared/site.js +563 B; measured 48,230 for /open/ locally,
-  // CI runs about 55 B larger (48,350 approved).
-  // PDK-147: owner-approved rise (2026-12-14): on-device storage gets time limits and reports a blocked open
-  // (draftIdb.ts with withDeadline); /shared/ui.js +314 B; measured 48,544 for /open/ locally, CI runs about
-  // 55 B larger (48,650 approved).
-  // PDK-147: owner-approved rise (2026-12-14): time limits measure silence when the work reports progress, with a
-  // ceiling (withDeadline's progress and max); measured 48,659 for /open/ locally, CI runs about 55 B larger
-  // (48,750 approved).
-  // Launch: owner-approved rise (2026-12-15): errors we raise carry their facts and group by name, step and tool
-  // (diagnosedError.ts, exceptionEvent.ts, the watchdog's facts); measured 49,301 for /open/ locally, CI runs about
-  // 55 B larger (49,400 approved).
-  // Launch: owner-approved rise (2026-12-15): one error class per case on three pillar bases (document, code,
-  // work); /open/ carries the bases and the on-device store's three cases; measured 49,499 locally (49,600 approved).
-  // Owner-approved rise (2026-12-16): every time limit counts only visible, awake time (watchdog.ts's clock, also
-  // the editor's open limit), and error facts carry size and page-count bands; measured 49,843 for /open/ locally
-  // (50,000 approved, room for CI's larger build).
-  // Owner-approved rise (2026-12-16): the on-device store's stall report says how much a slow transaction wrote
-  // (draftIdb.ts); /open/ measured 50,139 locally (50,300 approved).
-  // Owner-approved rise (2026-12-16): the chunk-reload guard keeps its record in window.name when per-tab storage is unusable,
-  // and dropped reports say what kind of parse error; /open/ measured 50,492 locally (50,550 approved).
-  // PDK-158: owner-approved rise (2026-12-17): a just-picked file rides a chunk-failure reload (~435 B in /shared/ui.js),
-  // and the chunk_load drop names the failed file (/shared/site.js); /open/ measured 51,444 locally against 50,512 on
-  // main, CI's build runs about 55 B larger (51,550 approved).
-  // PDK-162: owner-approved rise (2026-12-20): a failed on-device save says how much it was storing and what the
-  // device had; /open/ measured 51,681 locally, CI's build runs about 55 B larger (51,800 approved).
-  // PDK-167: owner-approved rise (2026-12-20): a save writes the marks alone, beside the stored PDF, and entries saved
-  // the old way still open; /open/ measured 52,060 locally, CI's build runs about 55 B larger (52,200 approved).
-  // PDK-165: owner-approved rise (2026-12-20): Redact reports roughly how big an opened file and the device are, and
-  // hears of every failure so it can lower its memory for drawn pages; /open/ measured 52,538 locally against 52,117 on
-  // the base, CI's build runs about 55 B larger (52,600 approved).
-  // PDK-170: owner-approved rise (2026-12-21): an error report names the failures the page saw just before it, and a
-  // message is cut only between whole facts; /shared/site.js +323 B; /open/ measured 52,832 locally against 52,509 on
-  // the base, CI's build runs about 55 B larger (52,950 approved).
-  // PDK-181: owner-approved rise (2026-12-22): Redact's check of the saved copy says how it ended, why it held the copy
-  // and what the person did; /open/ measured 53,172 locally, CI's build runs about 55 B larger (53,300 approved).
-  // PDK-243: owner-approved rise (2026-12-25): every error report names what failed and why, with its cause chain, a
-  // timeline, and device, network and open-file facts; CI measured 51,769 for /open/ before it. A build without the
-  // PostHog tool measures 55,447; its chunk ids add about 415 B over the page's five scripts (55,900 approved).
-  // PDK-20: owner-approved rise (2026-12-25): the Google Drive trademark line in the footer and its styles add 71 B;
-  // measured 56,132 for /open/ against 56,061 on main, chunk ids included, 56,144 with PR 73 (56,400 approved).
-  other: 56_400, // was 55,900, 53,300, 52,950, 52,600, 52,200, 51,800, 51,550, 50,550, 50,300, 50,000, 49,600, 49,400, 48,750, 48,650, 48,350, 47,800, 47,400, 46,800, 46,600, 46,500, 46,400, 46,300, 46,200, 45,600, 45,200, 44,200, 42,000 before MEM-48 (measured 35,329 for /open/, +19%)
+  // The two files that carry the shared code, each held to its own limit, so growth names the file it came from. Until
+  // 2026-12-25 one number covered /open/ and every article: 28 owner-approved rises in six weeks (42,000 to 56,400), mostly
+  // for code in these two, while articles had 13 KB of room nobody watched. About 1,500 bytes of room each.
+  shared: {
+    '/shared/site.js': 22_000, // every page loads it; measured 20,475
+    '/shared/ui.js': 25_000, // every page with an island loads it; measured 23,407
+  },
+  // What a page carries beside them: /open/ without both, any other page without site.js.
+  open: 13_000, // measured 12,250 for /open/, +6%
+  other: 24_500, // measured 22,861 for the heaviest article (/he/photo-and-signature-size-for-forms/), +7%
   // Not headroom: a decision (MEM-15, MEM-35). The worker installs only the tools a person uses, so a first
   // visit costs the `/` document plus one page's closure: the heaviest of those (see installPaths) stays under this.
   // MEM-35 lowered it from the whole-app 5,000,000 (3,203,299 measured, 183 urls) to the single-page line.
@@ -234,12 +178,21 @@ export function findBudgetFailures({ shell, pages, toolPages, sizes, budgets }) 
   if (shellBytes > budgets.shell) {
     failures.push(`shell: ${shellBytes} brotli bytes, budget ${budgets.shell}`);
   }
+  for (const [file, budget] of Object.entries(budgets.shared)) {
+    if (!(file in sizes)) failures.push(`${file}: has a limit but no page loads it; point the limit at the file that replaced it`);
+    else if (sizes[file] > budget) failures.push(`${file}: ${sizes[file]} brotli bytes, budget ${budget}`);
+  }
   for (const [page, files] of Object.entries(pages)) {
-    const bytes = closureBytes(files, sizes);
-    const budget = toolPages.has(page) ? budgets.tool : HOME_PAGE.test(page) ? budgets.home : budgets.other;
+    const whole = toolPages.has(page) || HOME_PAGE.test(page);
+    // An article has no island, so ui.js there is new weight for that page and is counted.
+    const apart = whole ? [] : page === '/open/' ? Object.keys(budgets.shared) : [EVERY_PAGE_SCRIPT];
+    const counted = files.filter((f) => !apart.includes(f) || !(f in budgets.shared));
+    const bytes = closureBytes(counted, sizes);
+    const budget = toolPages.has(page) ? budgets.tool : whole ? budgets.home : page === '/open/' ? budgets.open : budgets.other;
     if (bytes > budget) {
-      const heaviest = [...new Set(files)].sort((a, b) => (sizes[b] ?? 0) - (sizes[a] ?? 0))[0];
-      failures.push(`${page}: closure is ${bytes} brotli bytes, budget ${budget} (heaviest asset ${heaviest}, ${sizes[heaviest] ?? 0} bytes)`);
+      const heaviest = [...new Set(counted)].sort((a, b) => (sizes[b] ?? 0) - (sizes[a] ?? 0))[0];
+      const what = whole ? 'closure' : 'closure without the shared files';
+      failures.push(`${page}: ${what} is ${bytes} brotli bytes, budget ${budget} (heaviest asset ${heaviest}, ${sizes[heaviest] ?? 0} bytes)`);
     }
   }
   const largest = largestPageInstall({ pages, sizes });
@@ -247,6 +200,14 @@ export function findBudgetFailures({ shell, pages, toolPages, sizes, budgets }) 
     failures.push(`install: ${largest.bytes} brotli bytes for the largest single-page install (${largest.page}), budget ${budgets.install}. Trim what that page reaches, do not raise the budget`);
   }
   return failures;
+}
+
+// The PostHog tool stamps a chunk id into every script (scripts/uploadErrorSymbols.mjs), about 150 bytes each. A build
+// without them reads low: on 2026-12-25 a limit set from one was missed on main. `readFile(url)` returns the text.
+export function findUnstampedShared(shared, readFile) {
+  return Object.keys(shared)
+    .filter((url) => !readFile(url).includes('//# chunkId='))
+    .map((url) => `${url}: carries no chunk id, so every size here reads low; run the whole npm run build`);
 }
 
 export function findForeignIslands({ pages, islands, sizes }) {
@@ -426,17 +387,21 @@ function main() {
   };
   const failures = checkPrecache({ shell: manifest.shell, pages: manifest.pages, islands, sizes, budgets: BUDGETS, astroFiles, isKeptStub });
   failures.push(...keptStubs.problems);
+  failures.push(...findUnstampedShared(BUDGETS.shared, (url) => {
+    const file = path.join(dist, url);
+    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  }));
   failures.push(...manifestIdentityProblems(manifest, {
     readPage: (url) => fs.readFileSync(path.join(dist, decodeURIComponent(fileOf(url)))),
     workerSource: fs.readFileSync(path.join(dist, 'sw.js'), 'utf8'),
     distFonts: distFontUrls(dist),
   }));
   failures.push(...repoOnlyProblems(dist));
-  // DEBT-76: an icon one tool alone imports must not ride in the ui chunk every island page loads; and when a page
-  // that loads ui.js is over budget, name the icons in it and who imports each.
+  // DEBT-76: an icon one tool alone imports must not ride in the ui chunk every island page loads; and when ui.js
+  // is over its limit, name the icons in it and who imports each.
   const uiIcons = readUiIcons(path.join(dist, '..'));
   failures.push(...uiIcons.problems, ...misplacedUiIcons(uiIcons.icons, uiIcons.users));
-  if (failures.some((f) => / budget \d+ \(heaviest asset /.test(f) && manifest.pages[f.split(':')[0]]?.includes('/shared/ui.js'))) {
+  if (failures.some((f) => f.startsWith('/shared/ui.js: '))) {
     failures.push(`/shared/ui.js carries ${uiIcons.icons.length} lucide icons:`, ...describeUiIcons(uiIcons.icons, uiIcons.users));
   }
   if (failures.length) {
@@ -444,7 +409,8 @@ function main() {
     console.error(`FAIL: ${failures.length} precache budget problem(s)`);
     process.exit(1);
   }
-  console.log(`PASS: shell and ${Object.keys(manifest.pages).length} page closures within budget`);
+  const shared = Object.entries(BUDGETS.shared).map(([f, budget]) => `${f} ${sizes[f]} of ${budget}`).join(', ');
+  console.log(`PASS: shell and ${Object.keys(manifest.pages).length} page closures within budget (${shared})`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

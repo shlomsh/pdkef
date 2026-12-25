@@ -42,6 +42,7 @@ import { resolveScope, runE2eProduct, runE2ePerf, runFonts, runExportGuards } fr
 import { resolveUnitScope, runUnitByImpact } from './unit-scope.mjs';
 import { typecheckSteps, runTypecheck } from './check-fast.mjs';
 import { main as checkBrowserTestCount } from './check-browser-test-count.mjs';
+import { recordGate, treeOf } from './pushGate.mjs';
 import { scriptClosure } from './script-closure.mjs';
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), '..');
@@ -221,7 +222,7 @@ export function canChangeBrowserTestCount(files) {
 }
 
 // The dist guards ci.yml's `build` job runs after `astro build`, in order.
-export const DIST_GUARD_STEPS = ['test:csp', 'test:seo', 'test:redirects', 'test:css', 'test:weight', 'test:lazy-modules', 'test:precache-budget', 'test:stable-names'];
+export const DIST_GUARD_STEPS = ['test:csp', 'test:seo', 'test:redirects', 'test:css', 'test:weight', 'test:request-count', 'test:lazy-modules', 'test:precache-budget', 'test:stable-names'];
 
 // ---------------------------------------------------------------------------
 // The pure step-plan builder: given the one computed scope, decide the
@@ -525,6 +526,7 @@ async function main() {
   if (stepIndex !== -1) process.exit(runStep(argv[stepIndex + 1], ctx));
 
   const startAll = Date.now();
+  const testedTree = mode === 'gate' && ctx.base && !ctx.dirty ? treeOf(ROOT) : null;
   const { base, dirty, scope, unitScope, typecheck } = ctx;
   printScope({ base, dirty, scope, unitScope });
 
@@ -562,6 +564,9 @@ async function main() {
   const totalSeconds = (Date.now() - startAll) / 1000;
   console.error(`[check:push] total: ${totalSeconds.toFixed(1)}s across ${timings.length} step(s)${failed ? `, stopped at "${failed}"` : ''}`);
   if (!failed && mode === 'gate') console.error('[check:push] Playwright is not part of this gate; run `npm run check:e2e` when the diff touches rendering (CI runs it all).');
+  // Recorded only when nothing changed while the steps ran: the pass is for the committed tree.
+  if (testedTree && !isTreeDirty() && treeOf(ROOT) === testedTree) recordGate(ROOT, { verdict: failed ? 'FAIL' : 'PASS', tree: testedTree });
+  else if (mode === 'gate') console.error('[check:push] verdict not recorded (uncommitted or untracked files, or no origin/main to compare with), so a push to main will be refused.');
   process.exit(failed ? 1 : 0);
 }
 

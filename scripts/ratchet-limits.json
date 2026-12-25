@@ -6,9 +6,9 @@
     "ci": 156
   },
   "css": {
-    "maxFamilyDuplication": 0.46,
+    "maxFamilyDuplication": 0.36,
     "maxPageDeadBytes": 7600,
-    "maxSinglePageUtilities": 148
+    "maxSinglePageUtilities": 25
   },
   "functionSize": {
     "functions": {
@@ -39,7 +39,7 @@
       "src/tools/sign/components/DraggableWrapper.tsx#DraggableWrapper": 386,
       "src/tools/sign/components/ElementToolbar.tsx#ElementToolbar": 360,
       "src/tools/sign/components/PdfWorkspace.tsx#PdfWorkspace": 490,
-      "src/tools/sign/components/SignToolbar.tsx#SignToolbar": 579,
+      "src/tools/sign/components/SignToolbar.tsx#SignToolbar": 577,
       "src/tools/sign/components/SignatureDialog.tsx#SignatureDialog": 532,
       "src/tools/sign/components/fill/FieldSlot.tsx#FieldSlot": 207,
       "src/tools/sign/components/nodes/TextNode.tsx#TextNode": 356,
