@@ -112,6 +112,19 @@ function isButton(context: PDFContext, field: PDFRef | PDFDict): boolean {
 }
 
 /**
+ * A button group's /Opt names its /Kids one by one, so a widget left behind takes its label with it.
+ *
+ * @returns the labels that stay, or null when none has to go
+ */
+function ownLabels(src: PDFContext, field: PDFDict, leftBehind: ReadonlySet<string>): PDFObject[] | null {
+  const kids = src.lookup(field.get(N('Kids')));
+  const labels = src.lookup(field.get(N('Opt')));
+  if (!(kids instanceof PDFArray) || !(labels instanceof PDFArray) || labels.size() !== kids.size() || !isButton(src, field)) return null;
+  const staying = labels.asArray().filter((_, i) => { const kid = kids.get(i); return !(kid instanceof PDFRef && leftBehind.has(kid.tag)); });
+  return staying.length === labels.size() ? null : staying;
+}
+
+/**
  * Deletes the `made` objects nothing leads to from the kept pages or the form. A field left behind was copied entry by
  * entry before that was known, so its value could stay as an object of its own: unreachable, but saved.
  */
@@ -291,16 +304,6 @@ function copyPages(sourceDoc: PDFDocument, newDoc: PDFDocument, indices: readonl
     return next === LEFT_BEHIND || next === GONE ? undefined : next;
   };
 
-  /** A button group's /Opt names its /Kids one by one, so a widget left behind takes its label with it. */
-  const keepOwnLabels = (field: PDFDict, target: PDFDict): void => {
-    const kids = src.lookup(field.get(N('Kids')));
-    const labels = src.lookup(field.get(N('Opt')));
-    if (!(kids instanceof PDFArray) || !(labels instanceof PDFArray) || labels.size() !== kids.size() || !isButton(src, field)) return;
-    const staying = kids.asArray().flatMap((kid, i) => (kid instanceof PDFRef && leftBehind.has(kid.tag) ? [] : [labels.get(i)]));
-    if (staying.length === kids.size()) return;
-    target.set(N('Opt'), dest.obj(staying.flatMap((label) => keep(label) ?? [])));
-  };
-
   const copy = (value: PDFObject): Copied => {
     if (value instanceof PDFRef) return copyRef(value);
     if (value instanceof PDFStream) {
@@ -314,7 +317,8 @@ function copyPages(sourceDoc: PDFDocument, newDoc: PDFDocument, indices: readonl
       // A form field (it has a name or a type) whose every widget or sub-field was left behind.
       const isField = value.has(N('T')) || value.has(N('FT'));
       if (isField && size(src, value.get(N('Kids'))) > 0 && size(dest, dict.get(N('Kids'))) === 0) return LEFT_BEHIND;
-      if (isField) keepOwnLabels(value, dict);
+      const labels = isField ? ownLabels(src, value, leftBehind) : null;
+      if (labels) dict.set(N('Opt'), dest.obj(labels.flatMap((label) => keep(label) ?? [])));
       return isGoTo(value) && value.has(N('D')) && !dict.has(N('D')) ? GONE : dict;
     }
     if (value instanceof PDFArray) {
