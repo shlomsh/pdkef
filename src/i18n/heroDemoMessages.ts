@@ -234,9 +234,7 @@ export const englishHeroDemoMessages: HeroDemoMessages = {
   blurSentLabel: 'Sent',
 };
 
-// LOC-16: an AI draft, not yet reviewed by a native speaker - the same
-// caveat hebrewSignMessages (src/editor/registry/signMessages.ts) and hebrewFileDropzoneMessages
-// carry. Pending Shlomi's read-through. Story one is an Israeli school
+// LOC-16; reviewed by Claude 2026-12-25 (PDK-30), at Shlomi's request. Story one is an Israeli school
 // setting (a parents' class group, a field-trip permission slip, an
 // Israeli-style class name and date); story two keeps the same Front
 // Desk / utility-bill shape with Israeli names, address and billing terms.
