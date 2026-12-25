@@ -111,6 +111,7 @@
    spill past the box rather than be clipped, so what was just typed stays
    visible either way. */
 .text-input { display: block; border: none; background: transparent; color: inherit; caret-color: currentColor; outline: none; resize: none; overflow: visible; width: 100%; height: 100%; min-width: 0; }
+.text-input[data-own-caret] { caret-color: transparent; }
 .text-input::placeholder { color: inherit; opacity: .45; }
 /* A text box that is selected but not being edited. Pointer events pass through
    to the wrapper, so the click selects and drags the element instead of placing
@@ -153,10 +154,20 @@
    is `.text-display`'s line-height, not the whole padded box: a flat 2px
    running the full cell height read as a thick bar covering the row (live
    report), not a caret. `translateX(-50%)` centres it on its own width,
-   whatever that resolves to, the same way the cells centre on theirs. */
-.text-comb-caret { position: absolute; top: var(--text-pad-em, .12em); height: 1.05em; width: max(1px, 0.06em); background: currentColor; transform: translateX(-50%); }
+   whatever that resolves to, the same way the cells centre on theirs.
+   .text-caret is any other text field's (TextCaret.tsx), in the unseen copy of
+   that field's text it reads its place from: the same bar, its top left to
+   where the text line starts, and beginning at its place as the browser's does. */
+.text-comb-caret, .text-caret { position: absolute; height: 1.05em; width: max(1px, 0.06em); background: currentColor; }
+.text-comb-caret { top: var(--text-pad-em, .12em); transform: translateX(-50%); }
+.text-caret-copy { pointer-events: none; white-space: pre; overflow: visible; }
+/* A side handle dragged past the comb floor draws cells before any render (registry/text.ts). */
+.text-display[data-comb="on"] .text-caret-copy { display: none; }
+.text-caret-copy > span { visibility: hidden; }
+.text-caret-over-box { position: absolute; inset: 0; padding: var(--text-pad-em, .12em) 4px; }
+.text-display[data-span="field"] .text-caret-over-box { padding-inline: var(--field-inset, 0px); }
 @media (prefers-reduced-motion: no-preference) {
-  .text-comb-caret { animation: text-comb-caret-blink 1s step-end infinite; }
+  .text-comb-caret, .text-caret { animation: text-comb-caret-blink 1s step-end infinite; }
 }
 @keyframes text-comb-caret-blink {
   50% { opacity: 0; }

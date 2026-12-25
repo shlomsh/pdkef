@@ -2,7 +2,7 @@ import { render, type ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import { act } from 'preact/test-utils';
 import { describe, it, expect, afterEach } from 'vitest';
-import { useCombCaret } from './useCombCaret.ts';
+import { useFieldCaret } from './useFieldCaret.ts';
 
 /**
  * A minimal host that wires the hook to a real `<input>`, the same way
@@ -11,7 +11,7 @@ import { useCombCaret } from './useCombCaret.ts';
  */
 function CaretHost({ onCaretIndex }: { onCaretIndex: (index: number | null) => void }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const { caretIndex, caretEvents } = useCombCaret(inputRef, true);
+  const { caretIndex, caretEvents } = useFieldCaret(inputRef, true);
   onCaretIndex(caretIndex);
   return (
     <input
@@ -34,7 +34,7 @@ function mount(vnode: ComponentChildren): HTMLDivElement {
   return host;
 }
 
-describe('useCombCaret', () => {
+describe('useFieldCaret', () => {
   let host = document.createElement('div');
 
   afterEach(() => {
@@ -97,5 +97,35 @@ describe('useCombCaret', () => {
       input.blur();
     });
     expect(latestCaretIndex).toBeNull();
+  });
+
+  it('gives a plain field its offset, and none while a range is selected, so iOS colours the handles', () => {
+    let latest: number | null = null;
+    function PlainHost() {
+      const inputRef = useRef<HTMLInputElement | null>(null);
+      const { textCaret, caretEvents } = useFieldCaret(inputRef, false);
+      latest = textCaret;
+      return <input ref={inputRef} {...caretEvents} />;
+    }
+    host = mount(<PlainHost />);
+    const input = host.querySelector('input') as HTMLInputElement;
+    expect(latest).toBeNull();
+
+    const select = (start: number, end: number) => act(() => {
+      input.setSelectionRange(start, end);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    act(() => {
+      input.value = 'Ann Lee';
+      input.focus();
+    });
+    select(3, 3);
+    expect(latest).toBe(3);
+    select(0, 3);
+    expect(latest).toBeNull();
+    select(4, 4);
+    expect(latest).toBe(4);
+    act(() => input.blur());
+    expect(latest).toBeNull();
   });
 });

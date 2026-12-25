@@ -10,7 +10,8 @@ import { describeTextFontSupport } from '../textMessages.ts';
 import FontSupportNotice from '../FontSupportNotice.tsx';
 import { combLayout, isComb } from '#editor/text/comb.js';
 import CombCells from './CombCells.tsx';
-import { useCombCaret } from './useCombCaret.ts';
+import TextCaret from './TextCaret.tsx';
+import { useFieldCaret } from './useFieldCaret.ts';
 import { englishSignMessages } from '../../messages';
 import type { SignMessages } from '#editor/registry/messages.ts';
 import { useTextFill } from '../fill/FillContext.tsx';
@@ -155,7 +156,7 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
   // Same value as support.family (both resolve through fonts.js against the
   // same inputs) - read from the shared descriptor so there is one source for
   // what actually renders, not two calls that merely happen to agree today.
-  const renderedFontFamily = typography.fontFamily;
+  const face = { fontFamily: typography.fontFamily, fontWeight: typography.fontWeight, fontStyle: typography.fontStyle };
   const fontMessage = describeTextFontSupport(support, t);
   const fontDescriptionId = useId();
   const needsAttention = support.status === 'incompatible';
@@ -185,11 +186,9 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
   const isRtl = textDirection === 'rtl';
   const comb = isComb(element);
   const spannedField = !comb && !!element.minWidth;
-  // The comb caret (useCombCaret.ts): null while the textarea has no focus,
-  // the live selectionStart while it does. The real textarea's own caret is
-  // hidden too (see the textarea's style below) since CombCells draws a
-  // caret of its own, at caretIndex.
-  const { caretIndex, caretEvents, sync: syncCaret } = useCombCaret(textareaRef, comb);
+  // The caret is drawn here, never by the browser: CombCells draws a comb's at
+  // caretIndex, TextCaret any other box's at textCaret (useFieldCaret.ts).
+  const { caretIndex, textCaret, caretEvents, sync: syncCaret } = useFieldCaret(textareaRef, comb);
   // That clipped placeholder takes its own script's direction, not the box's,
   // so it loses its end rather than its start: in an RTL box the English copy
   // overflowed leftward and a narrow cell showed "ype your text". Direction,
@@ -255,9 +254,7 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
           dir={textDirection}
           style={{
             fontSize: `${textFontSize}px`,
-            fontFamily: renderedFontFamily,
-            fontWeight: typography.fontWeight,
-            fontStyle: typography.fontStyle
+            ...face
           }}
         >
           {/* Kept measuring the real text even in comb layout, where the span
@@ -281,9 +278,7 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
             visible={comb}
             caretIndex={caretIndex}
             color={element.color || '#000000'}
-            fontFamily={renderedFontFamily}
-            fontWeight={typography.fontWeight}
-            fontStyle={typography.fontStyle}
+            {...face}
           />
         )}
         {/* Outside an edit session the textarea is inert: it cannot take the
@@ -310,6 +305,7 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
           className={`${elementStyles['text-input']}${fill ? ` ${elementStyles['text-input-fill']}` : (isEditing ? '' : ` ${elementStyles['text-input-inert']}`)}`}
           data-editor-text-input
           data-text-part="input"
+          data-own-caret={textCaret !== null || undefined}
           data-fill-input={fill ? '' : undefined}
           data-fill-key={fill ? fill.fillKey : undefined}
           enterkeyhint={fill ? fill.enterKeyHint : undefined}
@@ -323,26 +319,30 @@ export default function TextNode({ element, isActive, isEditing, onChange, onSel
           tabIndex={fill ? 0 : (isEditing ? undefined : -1)}
           value={element.text}
           placeholder={placeholder}
-          onInput={comb ? (event) => { handleInput(event); syncCaret(); } : handleInput}
-          onFocus={(event) => { if (!fill) onSelect(event); caretEvents.onFocus?.(); }}
-          onBlur={caretEvents.onBlur}
-          onKeyUp={caretEvents.onKeyUp}
-          onClick={caretEvents.onClick}
-          onSelect={caretEvents.onSelect}
+          onInput={(event) => { handleInput(event); syncCaret(); }}
+          {...caretEvents}
+          onFocus={(event) => { if (!fill) onSelect(event); caretEvents.onFocus(); }}
           onKeyDown={fill ? (event) => handleFillTextKey(fill, event) : undefined}
           aria-keyshortcuts={fill ? 'Alt+F10' : undefined}
           style={{
             textAlign,
             fontSize: `${textFontSize}px`,
-            fontFamily: renderedFontFamily,
-            fontWeight: typography.fontWeight,
-            fontStyle: typography.fontStyle,
+            ...face,
             // In comb layout the cells above are what you see; the textarea
             // stays underneath purely to take the typing. Its own caret is
             // hidden too (.text-display[data-comb="on"] .text-input) since
             // CombCells draws a caret of its own, at caretIndex below.
             color: comb ? 'transparent' : (element.color || '#000000'),
           }}
+        />
+        <TextCaret
+          key="caret"
+          field={textareaRef}
+          offset={textCaret}
+          text={element.text}
+          direction={placeholderDirection ?? textDirection}
+          className={elementStyles['text-caret-over-box']}
+          style={{ textAlign, ...face, color: element.color || '#000000' }}
         />
       </div>
       {/* Mounted before text changes so assistive technology announces updates.

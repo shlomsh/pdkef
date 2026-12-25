@@ -3,7 +3,8 @@ import usePdfCoordinates from '#editor-ui/hooks/usePdfCoordinates.ts';
 import { fieldTextInset, textElementLayout } from '#editor/text/textLayout.js';
 import { combLayout, isComb } from '#editor/text/comb.js';
 import CombCells from '../nodes/CombCells.tsx';
-import { useCombCaret } from '../nodes/useCombCaret.ts';
+import TextCaret from '../nodes/TextCaret.tsx';
+import { useFieldCaret } from '../nodes/useFieldCaret.ts';
 import elementStyles from '#editor-ui/EditorElement.module.css';
 import type { TextElement } from '#editor/model/editorModel.ts';
 import { AUTOCORRECT_OFF, type EnterKeyHint, type FillSlot } from '../../lib/fill/fillTypes.ts';
@@ -271,11 +272,9 @@ export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, 
     }
     : null;
 
-  // The comb caret (useCombCaret.ts): null while the input has no focus, the
-  // live selectionStart while it does. The real input's own caret is hidden
-  // for a comb (.slot-comb below) because it sits at the unspaced text
-  // position, not the cell boundary the next character lands at.
-  const { caretIndex, caretEvents, sync: syncCaret } = useCombCaret(inputRef, comb);
+  // The caret is drawn here, never by the browser: CombCells draws a comb's at
+  // caretIndex, TextCaret any other field's at textCaret (useFieldCaret.ts).
+  const { caretIndex, textCaret, caretEvents, sync: syncCaret } = useFieldCaret(inputRef, comb);
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
@@ -286,13 +285,36 @@ export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, 
   const handleBlur = (event: FocusEvent) => {
     setFocused(false);
     handOver(event);
-    caretEvents.onBlur?.();
+    caretEvents.onBlur();
     onLeave?.();
   };
 
   const handleFocus = () => {
     setFocused(true);
-    caretEvents.onFocus?.();
+    caretEvents.onFocus();
+  };
+
+  const inputStyle = {
+    ...box,
+    fontSize: `${layout.font.fontSize}px`,
+    fontFamily: layout.font.fontFamily,
+    fontWeight: layout.font.fontWeight,
+    fontStyle: layout.font.fontStyle,
+    '--text-pad-em': `${layout.font.paddingEm}em`,
+    // A field slot's own padding comes from the frame (slotFrame.ts),
+    // not the CSS default: it is whatever is left between the frame's
+    // (possibly field-sized) edges and the text line itself, so the
+    // line still lands exactly where the committed element's line
+    // will even though the box around it had to grow to cover the
+    // field. A free slot keeps the CSS default (fill.module.css's
+    // .slot rule).
+    ...(frame ? { paddingTop: `${frame.paddingTopPx}px`, paddingBottom: `${frame.paddingBottomPx}px` } : {}),
+    ...(inlineInsetPx !== null
+      ? { paddingLeft: `${inlineInsetPx}px`, paddingRight: `${inlineInsetPx}px`, textAlign: layout.textAlign }
+      : {}),
+    // The committed element's own ink; a comb's input text stays
+    // transparent (.slot-comb), the overlay draws it.
+    ...(comb ? {} : { color: element.color }),
   };
 
   return (
@@ -306,6 +328,7 @@ export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, 
         data-aimed={aimed || undefined}
         data-field-slot={fieldFrameBox ? '' : undefined}
         data-slot-comb={comb || undefined}
+        data-own-caret={textCaret !== null || undefined}
         className={`${styles.slot}${fieldFrameBox ? ` ${styles['field-slot']}` : ''}${aimed ? ` ${styles.aimed}` : ''}${comb ? ` ${styles['slot-comb']}` : ''}`}
         enterKeyHint={enterKeyHint}
         dir={direction}
@@ -315,36 +338,14 @@ export default function FieldSlot({ slot, enterKeyHint, aimed, pageWidthPoints, 
         // autocorrection as focus leaves for the next field (AUTOCORRECT_OFF).
         autocorrect={AUTOCORRECT_OFF}
         spellcheck={false}
-        onInput={comb ? (event) => { handleInput(event); syncCaret(); } : handleInput}
+        onInput={(event) => { handleInput(event); syncCaret(); }}
         onKeyDown={handleKeyDown}
-        onKeyUp={caretEvents.onKeyUp}
+        {...caretEvents}
         onFocus={handleFocus}
-        onClick={caretEvents.onClick}
-        onSelect={caretEvents.onSelect}
         onBlur={handleBlur}
-        style={{
-          ...box,
-          fontSize: `${layout.font.fontSize}px`,
-          fontFamily: layout.font.fontFamily,
-          fontWeight: layout.font.fontWeight,
-          fontStyle: layout.font.fontStyle,
-          '--text-pad-em': `${layout.font.paddingEm}em`,
-          // A field slot's own padding comes from the frame (slotFrame.ts),
-          // not the CSS default: it is whatever is left between the frame's
-          // (possibly field-sized) edges and the text line itself, so the
-          // line still lands exactly where the committed element's line
-          // will even though the box around it had to grow to cover the
-          // field. A free slot keeps the CSS default (fill.module.css's
-          // .slot rule).
-          ...(frame ? { paddingTop: `${frame.paddingTopPx}px`, paddingBottom: `${frame.paddingBottomPx}px` } : {}),
-          ...(inlineInsetPx !== null
-            ? { paddingLeft: `${inlineInsetPx}px`, paddingRight: `${inlineInsetPx}px`, textAlign: layout.textAlign }
-            : {}),
-          // The committed element's own ink; a comb's input text stays
-          // transparent (.slot-comb), the overlay draws it.
-          ...(comb ? {} : { color: element.color }),
-        }}
+        style={inputStyle}
       />
+      <TextCaret field={inputRef} offset={textCaret} text={value} direction={direction} className={styles['caret-over-slot']} style={inputStyle} />
       {cells && <CombOverlay cells={cells} element={element} font={layout.font} isRtl={direction === 'rtl'} caretIndex={caretIndex} box={fieldBox} />}
     </>
   );

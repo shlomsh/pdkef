@@ -42,7 +42,7 @@
       "src/tools/sign/components/SignToolbar.tsx#SignToolbar": 579,
       "src/tools/sign/components/SignatureDialog.tsx#SignatureDialog": 532,
       "src/tools/sign/components/fill/FieldSlot.tsx#FieldSlot": 207,
-      "src/tools/sign/components/nodes/TextNode.tsx#TextNode": 356,
+      "src/tools/sign/components/nodes/TextNode.tsx#TextNode": 355,
       "src/tools/sign/hooks/fill/useFillTap.ts#useFillTap": 240,
       "src/tools/sign/hooks/useWorkspaceGestures.ts#useWorkspaceGestures": 423,
       "src/tools/sign/hooks/useWorkspaceGestures.ts#useWorkspaceGestures.handlePageClick": 227,

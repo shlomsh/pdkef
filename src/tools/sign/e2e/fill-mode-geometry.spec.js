@@ -33,6 +33,8 @@ import { waitForIsland } from '../../../../e2e/support/tool.js';
  * 6. A whiteout drawn over typed text covers it on screen, as it does in the
  *    downloaded file, and text typed over an older whiteout shows (PDK-208).
  *    Every text used to paint above everything else.
+ * 7. The text caret stays inside the field in a tall face (PDK-130). The browser's
+ *    own is as tall as the font's line metrics: 2.2em in Suranna, in an 11px field.
  *
  * All of it is rendered layout jsdom cannot see: line-height inheritance, an
  * input's own vertical centring of its value, floating-ui's placement against
@@ -272,8 +274,8 @@ async function typeAndCommitPlainField(page) {
   await input.focus();
   await page.keyboard.type('Ann Lee');
   // The focus ring paints outside the box; the caret is the one mark inside
-  // it that is not the text, so hide it.
-  await input.evaluate((node) => node.style.setProperty('caret-color', 'transparent', 'important'));
+  // it that is not the text, so hide it (TextCaret.tsx draws it).
+  await page.locator('[data-text-part="caret"]').evaluate((node) => { node.style.display = 'none'; });
   const clip = inset(await input.boundingBox(), 1);
   const ink = rgbOf(await input.evaluate((node) => getComputedStyle(node).color));
   const before = await inkBox(page, clip, ink);
@@ -399,6 +401,82 @@ test.describe('fill mode on a desktop', () => {
     // The stacking never reorders the page: the iPhone's arrows, Tab and VoiceOver follow DOM order.
     const values = await page.locator('[data-fill-input]').evaluateAll((inputs) => inputs.map((input) => input.value));
     expect(values).toEqual(order.map((key) => ({ [FULL_NAME]: 'Ann Lee', [DATE_OF_BIRTH]: '29/10/1990' }[key] ?? '')));
+  });
+
+  test('the caret is one text line tall and inside the field in a tall face, at the place typing goes (PDK-130)', async ({ page }) => {
+    await openInFillMode(page, PRACTICE_FORM, 'practice-form.pdf');
+    const name = page.locator(`[data-fill-key="${FULL_NAME}"]`);
+    await name.focus();
+    await page.keyboard.type('Ann');
+    await name.evaluate((node) => node.blur());
+    const element = page.locator('[data-editor-element]').filter({ has: page.locator('textarea') });
+    const textarea = element.locator('textarea');
+    await textarea.click();
+    await element.getByRole('button', { name: 'Aa' }).click();
+    await page.locator('[data-font-picker-menu]').getByRole('option', { name: 'Suranna', exact: true }).click();
+    await expect.poll(() => textarea.evaluate((node) => getComputedStyle(node).fontFamily)).toContain('Suranna');
+
+    /** The drawn caret and the letters around it, all in viewport px. */
+    const read = (input) => input.evaluate((node) => {
+      const box = (rect) => ({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
+      const caret = document.querySelector('[data-text-part="caret"]');
+      const copy = caret.parentElement.querySelector('span').firstChild;
+      const letters = document.createRange();
+      letters.setStart(copy, 0);
+      letters.setEnd(copy, node.value.length);
+      const style = getComputedStyle(node);
+      return {
+        caret: box(caret.getBoundingClientRect()),
+        letters: box(letters.getBoundingClientRect()),
+        fontSize: parseFloat(style.fontSize),
+        native: style.caretColor,
+        ink: style.color,
+        drawn: getComputedStyle(caret).backgroundColor,
+      };
+    });
+    const middle = ({ left, right }) => (left + right) / 2;
+    const expectOneLine = (seen, field) => {
+      expect((seen.caret.bottom - seen.caret.top) / seen.fontSize, 'one text line tall').toBeCloseTo(1.05, 1);
+      expect(seen.caret.top, 'its top is inside the field').toBeGreaterThanOrEqual(field.y - 0.1);
+      expect(seen.caret.bottom, 'its bottom is inside the field').toBeLessThanOrEqual(field.y + field.height + 0.1);
+      expect(seen.native, "the browser's own is hidden").toBe('rgba(0, 0, 0, 0)');
+      expect(seen.drawn, 'in the ink of the text').toBe(seen.ink);
+    };
+
+    await textarea.focus();
+    await page.keyboard.press('End');
+    let seen = await read(textarea);
+    expectOneLine(seen, await textarea.boundingBox());
+    expect(Math.abs(middle(seen.caret) - seen.letters.right), 'after the last English letter').toBeLessThan(1.5);
+
+    // Two lines: the caret is on the one it types in, an empty first line included.
+    const lineOf = async () => {
+      const { caret, letters, fontSize } = await read(textarea);
+      return Math.round((caret.top - letters.top) / (fontSize * 1.05));
+    };
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+Enter');
+    const second = await lineOf();
+    await page.keyboard.press('ArrowUp');
+    await expect.poll(async () => second - await lineOf(), 'one line up').toBe(1);
+    await page.keyboard.press('Delete');
+
+    const date = page.locator(`[data-fill-key="${DATE_OF_BIRTH}"]`);
+    await date.focus();
+    await page.keyboard.type('שלום');
+    seen = await read(date);
+    expectOneLine(seen, await page.locator('[data-field-frame][data-focused]').boundingBox());
+    expect(Math.abs(middle(seen.caret) - seen.letters.left), 'after the last Hebrew letter').toBeLessThan(1.5);
+    await page.keyboard.press('Home');
+    await expect.poll(async () => {
+      const now = await read(date);
+      return Math.abs(middle(now.caret) - now.letters.right);
+    }, 'before the first Hebrew letter').toBeLessThan(1.5);
+
+    // A selected range has no caret, and iOS paints its handles in the caret's colour.
+    await date.selectText();
+    await expect(page.locator('[data-text-part="caret"]')).toHaveCount(0);
+    expect(await date.evaluate((node) => getComputedStyle(node).caretColor)).toBe(seen.ink);
   });
 
   test('every font puts digits at the same height in a cell (SIGN-38, 0245d8ba)', async ({ page }) => {
