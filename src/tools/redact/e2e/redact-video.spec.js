@@ -1,13 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { waitForIsland } from '../../../../e2e/support/tool.js';
 
-/** The poster and the logo laid over it: both load, and the logo keeps its round disc. */
-async function expectCover(cover) {
-  const pictures = cover.locator('img');
-  await expect(pictures).toHaveCount(2);
-  await expect.poll(() => pictures.evaluateAll((imgs) => imgs.every((img) => img.naturalWidth > 0))).toBe(true);
-  const { width, height } = await pictures.nth(1).boundingBox();
-  expect(Math.abs(width - height)).toBeLessThan(1);
+/** The poster is there, and its file loads. */
+async function expectPoster(cover) {
+  const poster = cover.locator('img');
+  await expect(poster).toHaveCount(1);
+  await expect.poll(() => poster.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
 }
 
 // SEO-59: the video plays in place. Nothing reaches the player's host before a press, and
@@ -26,7 +24,7 @@ test('the Redact video reaches its host only on press, and its frame passes the 
   await page.goto('/redact/');
   const video = page.locator('[data-tool-video]');
   await video.scrollIntoViewIfNeeded();
-  await expectCover(video);
+  await expectPoster(video);
   expect(playerRequests).toEqual([]);
   // The button lies over the whole poster, so any background of its own hides the picture.
   await expect(video.getByRole('button', { name: /^Play/ })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -46,7 +44,7 @@ test('the home video is a card after The O, and plays in place', async ({ page }
   await page.goto('/');
   const card = page.locator('[data-home-video]');
   await card.scrollIntoViewIfNeeded();
-  await expectCover(card);
+  await expectPoster(card);
   await card.getByRole('button', { name: /^Play/ }).click();
   await expect(card.locator('iframe')).toBeVisible();
 });

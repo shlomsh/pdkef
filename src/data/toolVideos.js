@@ -5,10 +5,10 @@
 /** @type {Record<string, { label: string; embed: string; poster: string; length: string; offer: { long: string; short: string; tip: string; close: string } }>} */
 export const toolVideos = {
   redact: {
-    label: 'How to blur text in a PDF, a one-minute video',
-    embed: 'https://www.youtube-nocookie.com/embed/6s03GAb_CoI?autoplay=1&rel=0',
-    poster: '/images/redaction-guide/how-to-blur-text-in-pdf-video.webp',
-    length: '1:01',
+    label: 'How to blur text in a PDF, a short video',
+    embed: 'https://www.youtube-nocookie.com/embed/JqY4qt17P4o?autoplay=1&rel=0',
+    poster: '/images/redaction-guide/how-to-blur-text-in-pdf-video.svg',
+    length: '1:16',
     offer: { long: 'New here? Watch how it works', short: 'Watch how it works', tip: 'New here? Watch how', close: 'Close' },
   },
 };

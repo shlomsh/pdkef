@@ -184,8 +184,9 @@ if (!isMainThread) {
 // again unnoticed.
 const MAX_FIRST_LOAD_BROTLI = 400_000;
 
-// Worst measured page is /redact/: its video poster (12,898) plus the app bar
-// logo, an SVG every page carries (1,273 brotli), 14,171 in all. The limit is
+// Worst measured page was /redact/ while its video poster was a photo file:
+// 12,898 plus the app bar logo, an SVG every page carries (1,273 brotli),
+// 14,171 in all. The poster is an SVG now, 6,112 brotli. The limit is
 // deliberately close: this site has no photography by design, so the realistic
 // ways this number moves are a genuine new asset (raise it, and say what
 // shipped) or an unoptimised one landing on the critical path (the regression). For scale, the defect

@@ -2,10 +2,7 @@
 // The video's poster and play button. Until someone presses play this is all there is:
 // the page loads nothing from the player's host. Pressing play makes the frame, the one
 // thing the CSP of a page with the video allows from there. `lazy` is for a page where
-// the poster sits far below the first screen; the dark backing covers it until it loads.
-// The logo is laid over the poster, above its "PDkef": the header has already loaded that file.
-// Its place fits today's poster, so a new poster checks it.
-import logo from '../assets/logo/logo.svg';
+// the poster sits far below the first screen; the mint backing covers it until it loads.
 
 interface Props {
   video: { label: string; embed: string; poster: string };
@@ -15,7 +12,7 @@ interface Props {
 const { video, lazy = false } = Astro.props;
 ---
 
-<div class="relative rounded-[var(--radius-lg)] bg-[var(--color-text)]">
+<div class="relative rounded-[var(--radius-lg)] bg-[var(--color-surface-sunken)]">
   <img
     class="block h-auto w-full rounded-[var(--radius-lg)]"
     src={video.poster}
@@ -24,13 +21,6 @@ const { video, lazy = false } = Astro.props;
     height="720"
     decoding="async"
     loading={lazy ? 'lazy' : undefined}
-  />
-  <img
-    class="absolute left-[5%] top-[13%] block h-auto w-[8.5%] rounded-full bg-[var(--color-surface)]"
-    src={logo.src}
-    alt=""
-    width="40"
-    height="40"
   />
   <button
     class="absolute inset-0 flex h-full w-full cursor-pointer items-center justify-center border-0 bg-transparent"
