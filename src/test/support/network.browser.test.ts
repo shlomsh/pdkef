@@ -46,7 +46,7 @@ describe('answerNetwork in the browser', () => {
     const codec = await fetch('/pdfjs-dist-wasm/openjpeg.wasm');
     const font = await new FontFace('Alef', `url(/fonts/Alef-Regular.ttf)`).load();
     const image = new Image();
-    image.src = '/images/brand/google-drive.png';
+    image.src = '/images/brand/google-drive-2026.png';
     await image.decode();
     expect(typeof networkCore).toBe('function');
     expect(font.status).toBe('loaded');

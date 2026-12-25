@@ -146,7 +146,7 @@ describe('FileDropzone', () => {
       expect(link.textContent).toBe('Open from Google Drive');
       expect(link.previousElementSibling?.tagName).toBe('INPUT');
       const logo = link.querySelector('img');
-      expect(logo.getAttribute('src')).toBe('/images/brand/google-drive.png');
+      expect(logo.getAttribute('src')).toBe('/images/brand/google-drive-2026.png');
       expect(logo.getAttribute('alt')).toBe('');
       expect(link.hidden).toBe(false);
     });

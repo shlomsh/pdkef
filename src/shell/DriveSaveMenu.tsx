@@ -39,7 +39,7 @@ export default function DriveSaveMenu({ drive }: { drive: Drive }) {
   };
   const saveItem = (
     <button type="button" role="menuitem" class={styles.item} onClick={drive.save}>
-      <img src="/images/brand/google-drive.png" alt="" width="16" height="16" />
+      <img src="/images/brand/google-drive-2026.png" alt="" width="16" height="16" />
       {labels.save}
     </button>
   );
