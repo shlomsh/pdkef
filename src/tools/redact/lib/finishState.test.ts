@@ -33,6 +33,9 @@ describe('finishStatusText', () => {
   it('says the copy was held (PDK-179)', () => {
     expect(finishStatusText(f({ phase: 'held' }))).toBe('I held redacted_x.pdf back. Something you meant to hide is still in it.');
   });
+  it('says how to go on, not that it was saved, while a copy waits for the next tool', () => {
+    expect(finishStatusText(f({ phase: 'saved', waitsFor: 'sign' }))).toBe('Your file is ready. Press “Sign it” again to go on.');
+  });
   it('says a change stopped the download', () => {
     expect(finishStatusText(f({ phase: 'cancelled' }))).toBe('You changed something, so that download stopped. Download again when ready.');
   });

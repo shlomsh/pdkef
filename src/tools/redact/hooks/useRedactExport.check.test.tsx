@@ -411,6 +411,20 @@ describe('useRedactExport waits for the saved-file check (PDK-179)', () => {
     expect(state.view.announcement).toBe(`${englishRedactMessages.savedStarted} ${unreadNote(unread)}`);
   });
 
+  it('a hand-off with an unread part waits for the person to read it, and the same press again goes on', async () => {
+    const unread = { structure: true, unusedParts: false, coveredWords: [] };
+    await act(async () => { void api.requestHandoff('compress'); });
+    await checking();
+    await act(async () => { verdict.resolve({ unread }); });
+    await until(() => !api.handoffBusy);
+    expect(sendHandoff).not.toHaveBeenCalled();
+    expect(state.save).toMatchObject({ at: 'saved', waitsFor: 'compress' });
+    expect(state.view.announcement).toBe(`Your file is ready. Press “Compress it” again to go on. ${unreadNote(unread)}`);
+    await act(async () => { await api.requestHandoff('compress'); });
+    expect(sendHandoff).toHaveBeenCalledTimes(1);
+    expect(buildRedactedFile).toHaveBeenCalledTimes(1);
+  });
+
   it('counts a hold with its reasons, and "Download anyway" as the answer (PDK-181)', async () => {
     await holdDownload();
     expect(counted()).toEqual([heldResult]);
