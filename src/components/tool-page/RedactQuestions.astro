@@ -1,6 +1,6 @@
 ---
-// /redact/'s questions, in the night the page's scroll story opens with (RedactStory.astro, whose
-// style carries the .rq rules too): the same sky, moon and type. Every answer starts folded, because
+// /redact/'s questions, in the sky the page's scroll story opens with (RedactStory.astro, whose
+// style carries the .rq rules and whose script sets day or night): the same sun or moon, and type. Every answer starts folded, because
 // eleven of them open were a wall of text; they are native <details>, so the words are in the static
 // HTML for search engines and nothing needs a script. `faq` is the array SeoSchema gets, so the
 // FAQPage JSON-LD and the page cannot drift.
@@ -8,10 +8,9 @@ import { stars } from '../../site-lib/nightSky';
 
 interface Props {
   faq: { question: string; answer: string }[];
-  tag: string;
   heading: string;
 }
-const { faq, tag, heading } = Astro.props;
+const { faq, heading } = Astro.props;
 // Kept off the words: beside the moon on a phone, around the heading and the moon on a wide screen.
 const skies = [
   { name: 'narrow', width: 390, height: 150, paths: stars(390, 150, 34, [[0, 24, 280, 150], [270, 0, 375, 78]]) },
@@ -23,7 +22,7 @@ const skies = [
   <div class="rs-cap" aria-hidden="true"></div>
   <div class="rq-night">
     {skies.map((sky) => (
-      <svg class={`rs-sky rq-sky rq-${sky.name}`} viewBox={`0 0 ${sky.width} ${sky.height}`} width={sky.width} height={sky.height} aria-hidden="true">
+      <svg class={`rs-sky rs-stars rq-sky rq-${sky.name}`} viewBox={`0 0 ${sky.width} ${sky.height}`} width={sky.width} height={sky.height} aria-hidden="true">
         {sky.paths.map((d, i) => <path d={d} stroke-width={2 + i * 1.2} stroke-opacity={0.5 + i * 0.15} />)}
       </svg>
     ))}
@@ -31,10 +30,13 @@ const skies = [
       <circle class="rs-moon" cx="-8" cy="-6" r="92" />
       <g class="rs-crater"><circle cx="47" cy="-34" r="10" /><circle cx="62" cy="-14" r="4.5" /><circle cx="36" cy="46" r="7.5" /><circle cx="56" cy="34" r="3.2" /><circle cx="30" cy="-73" r="4" /><circle cx="-42" cy="-38" r="13" /><circle cx="-12" cy="-58" r="5" /></g>
     </svg>
+    <svg class="rs-cloud rs-c1" viewBox="0 0 64 28" aria-hidden="true"><use href="#rs-cloud" /></svg>
+    <svg class="rs-cloud rs-c3" viewBox="0 0 64 28" aria-hidden="true"><use href="#rs-cloud" /></svg>
+    <svg class="rs-cloud rs-c4" viewBox="0 0 64 28" aria-hidden="true"><use href="#rs-cloud" /></svg>
     <div class="rq-lay">
       <div class="rq-head">
-        <span class="rq-tag">{tag}</span>
         <h2 id="questions">{heading}</h2>
+        <p class="rq-words"><span>Offline. </span><span>Safe. </span><span>Fast. </span><span>Private.</span></p>
       </div>
       <div class="rq-list">
         {faq.map((item) => (

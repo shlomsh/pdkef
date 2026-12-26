@@ -9,6 +9,17 @@
 @property --rs-ask { syntax: '<integer>'; inherits: true; initial-value: 0; }
 @property --rs-keep { syntax: '<integer>'; inherits: true; initial-value: 0; }
 
+/* The sky is the visitor's own, by their clock (RedactStory.astro's script). Day is the default. */
+:is(.rs, .rq) { --rs-sky: var(--color-sky); }
+[data-sky='night'] :is(.rs, .rq) { --rs-sky: var(--color-night); }
+:root:not([data-sky='night']) :is(.rs-stars, .rs-crater), [data-sky='night'] .rs-cloud { display: none !important; } /* over the layouts' own display */
+.rs-cloud { position: absolute; aspect-ratio: 64 / 28; fill: var(--color-surface); }
+@media (prefers-reduced-motion: no-preference) {
+  .rs-cloud { animation: rs-drift 16s ease-in-out infinite alternate; }
+  .rs-cloud:nth-of-type(even) { animation-duration: 23s; animation-direction: alternate-reverse; }
+}
+@keyframes rs-drift { from { translate: -14px 0; } to { translate: 18px 0; } }
+
 .rs {
   --rs-nav: calc(3.5rem + 1px); /* the app bar and its hairline */
   /* The logo's ink, for the screen's frame and his glasses: the night with a little light in it. */
@@ -17,9 +28,9 @@
   color: var(--color-text);
 }
 .rs-cap { height: clamp(2.75rem, 7.6vw, 7rem); background: var(--color-primary-tint); }
-.rs-cap::before { content: ''; display: block; height: 100%; background: var(--color-night); border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
+.rs-cap::before { content: ''; display: block; height: 100%; background: var(--rs-sky); border-radius: 50% 50% 0 0 / 100% 100% 0 0; }
 .rs-track { margin-top: -1px; }
-.rs-stage { position: relative; container-type: inline-size; overflow: clip; background: var(--color-night); }
+.rs-stage { position: relative; container-type: inline-size; overflow: clip; background: var(--rs-sky); }
 .rs-set {
   --u: min(100cqw / 390, 1.4px);
   --H: calc(var(--u) * 787); /* the stage's height */
@@ -32,12 +43,17 @@
 .rs-offline { display: none; }
 .rs-only-wide, .rs-on-computer { display: none; }
 
-/* The night. */
+/* The sky, with the hoopoe in it. */
 .rs-film { position: relative; height: var(--H); color: var(--color-bg); }
-.rs-crop { position: absolute; inset: 0; overflow: hidden; background: var(--color-night); }
+.rs-crop { position: absolute; inset: 0; overflow: hidden; background: var(--rs-sky); }
 .rs-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
 .rs-sky path { stroke: currentColor; stroke-linecap: round; fill: none; }
 .rs-bird { position: absolute; left: calc(50cqw - var(--u) * 259); top: calc(var(--H) - var(--u) * 311.9); width: calc(var(--u) * 360); height: calc(var(--u) * 360); overflow: visible; }
+/* Behind the sun, then in front of it, clear of the words. */
+.rs-c1 { left: calc(50cqw + var(--u) * 92); top: calc(var(--H) - var(--u) * 336); width: calc(var(--u) * 122); }
+.rs-c2 { display: none; }
+.rs-c3 { left: calc(50cqw - var(--u) * 232); top: calc(var(--H) - var(--u) * 58); width: calc(var(--u) * 190); }
+.rs-c4 { left: calc(50cqw + var(--u) * 92); top: calc(var(--H) - var(--u) * 34); width: calc(var(--u) * 150); }
 .rs-moon { fill: var(--color-citron); }
 .rs-crater { fill: var(--color-citron-ink); fill-opacity: 0.12; }
 .rs-shades { transform-origin: -17px -9px; }
@@ -63,7 +79,7 @@
 .rs-wifi { position: absolute; left: calc(50cqw + var(--u) * 105); top: calc(var(--H) - var(--u) * 183.6); width: calc(var(--u) * 66); height: calc(var(--u) * 55); overflow: visible; fill: var(--color-citron); }
 .rs-arc { fill: none; stroke: var(--color-citron); stroke-width: 10.5; stroke-linecap: round; }
 .rs-slash { fill: none; stroke-dasharray: 1 2; stroke-dashoffset: 1; }
-.rs-slash-gap { stroke: var(--color-night); stroke-width: 22; }
+.rs-slash-gap { stroke: var(--rs-sky); stroke-width: 22; }
 .rs-slash-line { stroke: var(--color-surface); stroke-width: 9; stroke-linecap: round; }
 
 /* The cabin. */
@@ -175,6 +191,10 @@
     --zoom: 1.6;
   }
   .rs-bird { left: calc(50cqw - var(--u) * 649); top: calc(var(--H) - var(--u) * 704.5); width: calc(var(--u) * 830); height: calc(var(--u) * 830); }
+  .rs-c1 { left: calc(50cqw + var(--u) * 500); top: calc(var(--H) - var(--u) * 372); width: calc(var(--u) * 230); }
+  .rs-c2 { display: block; left: calc(50cqw - var(--u) * 745); top: calc(var(--u) * 78); width: calc(var(--u) * 300); }
+  .rs-c3 { left: calc(50cqw - var(--u) * 770); top: calc(var(--H) - var(--u) * 142); width: calc(var(--u) * 440); }
+  .rs-c4 { left: calc(50cqw + var(--u) * 480); top: calc(var(--H) - var(--u) * 72); width: calc(var(--u) * 300); }
   .rs-say { left: calc(50cqw + var(--u) * 187); top: calc(var(--u) * 128); width: calc(var(--u) * 500); }
   .rs .rs-night-line { font-size: calc(var(--u) * 74); }
   .rs .rs-go { min-height: max(calc(var(--u) * 58), 44px); margin-top: calc(var(--u) * 26); padding: 0 max(calc(var(--u) * 32), 18px); font-size: max(calc(var(--u) * 22), 16px); }
@@ -238,16 +258,16 @@
 
 @keyframes rs-turn { 40% { translate: 3.4px 0; } }
 
-/* The questions below the story (RedactQuestions.astro), back in its night. */
+/* The questions below the story (RedactQuestions.astro), back in its sky. */
 .rq { margin: clamp(4rem, 9vw, 7rem) 0; color: var(--color-bg); }
 .rq .rs-cap { background: none; }
-.rq-night { position: relative; margin-top: -1px; overflow-x: clip; background: var(--color-night); }
+.rq-night { position: relative; margin-top: -1px; overflow-x: clip; background: var(--rs-sky); }
 .rq .rq-sky { position: absolute; inset: 0 auto auto 50%; translate: -50% 0; width: auto; height: auto; }
 .rq-wide { display: none; }
 .rq-moon { position: absolute; right: 1.4rem; top: -0.9rem; width: 5.2rem; }
 .rq-lay { position: relative; box-sizing: border-box; max-width: 1240px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
-.rq-tag { display: block; margin-bottom: 0.9rem; color: var(--color-citron); font-size: 1rem; font-weight: 700; }
-.rq h2 { max-width: 7em; margin: 0; font-size: clamp(2.9rem, 13vw, 3.6rem); line-height: 1; letter-spacing: -0.05em; font-weight: 800; color: inherit; }
+.rq h2 { margin: 0 0 0.9rem; color: var(--color-citron); font-size: 1rem; line-height: 1.5; letter-spacing: 0; font-weight: 700; }
+.rq .rq-words { margin: 0; font-size: clamp(2.9rem, 13vw, 3.6rem); line-height: 1; letter-spacing: -0.05em; font-weight: 800; color: inherit; }
 .rq-list { margin-top: 2.25rem; }
 .rq .faq-item { border-top: 1px solid color-mix(in srgb, var(--color-surface) 20%, transparent); }
 .rq .faq-item:last-child { border-bottom: 1px solid color-mix(in srgb, var(--color-surface) 20%, transparent); }
@@ -260,25 +280,33 @@
 .rq summary i::after { rotate: 90deg; }
 .rq [open] summary i::after { rotate: 0deg; }
 .rq [open] h3 { color: var(--color-citron); }
-.rq .faq-item p { max-width: 62ch; margin: 0; padding: 0.1rem 2.5rem 1.5rem 0; font-size: 1.05rem; line-height: 1.6; color: color-mix(in srgb, var(--color-bg) 86%, var(--color-night)); }
+.rq .faq-item p { max-width: 62ch; margin: 0; padding: 0.1rem 2.5rem 1.5rem 0; font-size: 1.05rem; line-height: 1.6; color: var(--color-bg); }
 @media (hover: hover) { .rq summary:hover h3 { color: var(--color-citron); } }
 @media (prefers-reduced-motion: no-preference) {
   .rq { interpolate-size: allow-keywords; }
   .rq details::details-content { height: 0; overflow: clip; transition: height 0.3s var(--ease-out), content-visibility 0.3s allow-discrete; }
   .rq details[open]::details-content { height: auto; }
 }
-/* Beside the moon: the heading stays in view while the list goes by. */
+.rq .rs-c1 { left: auto; right: -0.6rem; top: 2.3rem; width: 5rem; }
+.rq .rs-c3 { left: -1.4rem; top: auto; bottom: 0.6rem; width: 7rem; }
+.rq .rs-c4 { left: auto; right: 1.5rem; top: auto; bottom: 0.9rem; width: 4.4rem; }
+/* Beside the moon: the words stays in view while the list goes by. */
 @media (min-width: 1000px) {
   .rq-lay { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4.5rem; padding: 4.5rem 2.5rem 7rem; }
   .rq-night { overflow: clip; }
   .rq-narrow { display: none; }
   .rq-wide { display: block; }
   .rq-head { position: sticky; top: 8rem; align-self: start; margin-bottom: 25rem; } /* it stops above the moon */
-  .rq h2 { font-size: clamp(3.6rem, 5.1vw, 4.6rem); }
+  .rq h2 { font-size: 1.1rem; }
+  .rq .rq-words { font-size: clamp(3.8rem, 5.6vw, 5rem); }
+  .rq-words span { display: block; }
   .rq-list { margin-top: 0.4rem; }
   .rq summary { min-height: 4.4rem; }
   .rq h3 { font-size: 1.4rem; }
-  .rq-moon { right: auto; top: auto; left: calc(50% - 45rem); bottom: -8rem; width: 35rem; }
+  .rq-moon { right: auto; top: auto; left: calc(50% - 45rem); bottom: -11rem; width: 33rem; }
+  .rq .rs-c1 { left: calc(50% + 30rem); right: auto; top: auto; bottom: 1.2rem; width: 11rem; }
+  .rq .rs-c3 { left: calc(50% - 49rem); bottom: 1.5rem; width: 24rem; }
+  .rq .rs-c4 { left: calc(50% - 20rem); right: auto; bottom: 5rem; width: 13rem; }
 }
 
 /* Motion: the stage pins and the scenes lie on top of each other. The query is repeated in
@@ -312,7 +340,7 @@
     .rs-flap { display: block; }
     .rs-picture { background: var(--rs-ink); }
     .rs-tray { position: absolute; left: calc(50cqw - var(--u) * 195); top: var(--hinge); margin: 0; height: min(var(--u) * 716, var(--H) - var(--tray-y)); }
-    .rs-dim { display: block; position: absolute; left: calc(50cqw - var(--u) * 190); top: calc(var(--seat-y) + var(--u) * 73); width: calc(var(--u) * 380); height: calc(var(--u) * 307); border-radius: calc(var(--u) * 16); box-shadow: 0 0 0 100vmax color-mix(in srgb, color-mix(in srgb, var(--color-night), var(--color-black)) 88%, transparent); pointer-events: none; }
+    .rs-dim { display: block; position: absolute; left: calc(50cqw - var(--u) * 190); top: calc(var(--seat-y) + var(--u) * 73); width: calc(var(--u) * 380); height: calc(var(--u) * 307); border-radius: calc(var(--u) * 16); box-shadow: 0 0 0 100vmax color-mix(in srgb, color-mix(in srgb, var(--rs-sky), var(--color-black)) 88%, transparent); pointer-events: none; }
     .rs-pick-box { opacity: 1; }
     .rs[data-showing] .rs-disc i { animation: rs-ring 2.4s var(--ease-out) infinite; }
     .rs[data-restart] :is(.rs-film, .rs-crop, .rs-cabin, .rs-tilt, .rs-knob) { animation-name: none; }

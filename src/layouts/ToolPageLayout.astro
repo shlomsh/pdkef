@@ -274,7 +274,7 @@ if (video) {
   {showExamples && <ToolExamplesCard examples={tool.examples} sketch={tool.aboutSketch} iconPos={tool.aboutIconPos} icon={tool.icon} />}
 
   {video
-    ? <RedactQuestions faq={tool.faq} tag={messages.faqTag} heading={toolFaqHeading(messages, locale, tool.slug)} />
+    ? <RedactQuestions faq={tool.faq} heading={toolFaqHeading(messages, locale, tool.slug)} />
     : <ToolFaqCard faq={tool.faq} labels={{ tag: messages.faqTag, heading: toolFaqHeading(messages, locale, tool.slug) }} />}
 
   <RelatedGuides currentSlug={tool.slug} locale={locale} labels={{ relatedHeading: messages.relatedHeading, guideRead: messages.guideRead, guidesAlso: messages.guidesAlso, inEnglish: messages.inEnglish }} editionPaths={editionPaths} />

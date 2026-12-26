@@ -60,10 +60,13 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
         <div class="rs-film">
           <div class="rs-crop">
             {skies.map((sky) => (
-              <svg class={`rs-sky rs-only-${sky.name}`} viewBox={`0 0 ${sky.width} ${sky.height}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <svg class={`rs-sky rs-stars rs-only-${sky.name}`} viewBox={`0 0 ${sky.width} ${sky.height}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                 {sky.paths.map((d, i) => <path d={d} stroke-width={2 + i * 1.2} stroke-opacity={0.5 + i * 0.15} />)}
               </svg>
             ))}
+            <svg width="0" height="0" aria-hidden="true"><symbol id="rs-cloud" viewBox="0 0 64 28"><circle cx="18" cy="17" r="9"></circle><circle cx="33" cy="12" r="12"></circle><circle cx="48" cy="17" r="8"></circle><rect x="4" y="16" width="56" height="12" rx="6"></rect></symbol></svg>
+            <svg class="rs-cloud rs-c1" viewBox="0 0 64 28" aria-hidden="true"><use href="#rs-cloud" /></svg>
+            <svg class="rs-cloud rs-c2" viewBox="0 0 64 28" aria-hidden="true"><use href="#rs-cloud" /></svg>
             <svg class="rs-bird" viewBox="-86 -86 172 172" aria-hidden="true">
               <circle class="rs-moon" cx="-8" cy="-6" r="92" />
               <g class="rs-crater"><circle cx="47" cy="-34" r="10" /><circle cx="62" cy="-14" r="4.5" /><circle cx="36" cy="46" r="7.5" /><circle cx="56" cy="34" r="3.2" /><circle cx="30" cy="-73" r="4" /><circle cx="-74" cy="20" r="6" /></g>
@@ -76,6 +79,8 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
                 </g>
               </g>
             </svg>
+            <svg class="rs-cloud rs-c3" viewBox="0 0 64 28" aria-hidden="true"><use href="#rs-cloud" /></svg>
+            <svg class="rs-cloud rs-c4" viewBox="0 0 64 28" aria-hidden="true"><use href="#rs-cloud" /></svg>
             <div class="rs-say">
               <h2 class="rs-night-line" aria-live="polite">
                 <span class="rs-online"><span class="rs-on-phone">Turn on airplane mode</span><span class="rs-on-computer">Turn off your Wi-Fi</span> and give it&nbsp;a&nbsp;try. <span class="rs-pay rs-line-works">It still works.</span></span>
@@ -229,10 +234,15 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
 
 <script>
   import { offlineHint } from '../../site-lib/offlineHint';
+  import { skyAt } from '../../site-lib/theOSky';
 
   const story = document.querySelector<HTMLElement>('[data-redact-story]');
   const find = <T extends Element>(selector: string) => story!.querySelector<T>(selector)!;
   if (story) {
+    // Sun and clouds or moon and stars, by the visitor's clock, for the story and the questions below it.
+    const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('sky');
+    document.documentElement.dataset.sky = preview || (skyAt(new Date()) === 'night' ? 'night' : 'day');
+
     const track = find<HTMLElement>('.rs-track');
     const stage = find<HTMLElement>('.rs-stage');
     const picture = find<HTMLElement>('.rs-picture');

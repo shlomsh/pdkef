@@ -8,10 +8,10 @@ script), [`redactStory.css`](../src/components/tool-page/redactStory.css) (shape
 
 ## The story
 
-1. **Night.** The hoopoe's crest opens feather by feather, his bill taps the switch twice,
+1. **The sky.** The hoopoe's crest opens feather by feather, his bill taps the switch twice,
    "It still works." lights, and his sunglasses drop. The switch and the Wi-Fi signal show the visitor's
    real connection the whole time.
-2. **The seat in front.** The night shrinks and turns out to be a film on an airplane seat. The cabin
+2. **The seat in front.** The sky shrinks and turns out to be a film on an airplane seat. The cabin
    dims, a play button lands on the picture, a ten-second silent cut of the video plays behind it, and
    "Watch how it works" plays the full one in place. The play button and the bar are both citron, and
    nothing else in the dark is, because the video is the one thing to press here.
@@ -33,6 +33,14 @@ box, so they did not make the case.)
 The steps were run in the real tool on the same picture before they were drawn: Whiteout's box starts on
 Auto; Brush has a Size; the brush paints white; and Auto on the finished stroke takes the colour around
 it. If the tool changes, change the story. The page's words are in the same order.
+
+## Day or night
+
+The sky is the visitor's own: sun, blue and drifting clouds by day, moon and stars by night, from their
+clock with the home page's `skyAt` (its golden hour counts as day). The idea is offline, safe, fast and
+private; the night is only one of its two skies. Day is what the static page shows until the script sets
+`data-sky` on `<html>`. The sun is the moon without its craters, and `--color-sky` is deep enough for the
+white and citron words, so nothing else changes. On the dev server `?sky=day` or `?sky=night` shows either.
 
 ## Colours
 
@@ -66,7 +74,8 @@ also render `OfflineProof`, nor the small airplane line above it.
 
 ## The questions
 
-Below the story the FAQ goes back to its night (`RedactQuestions.astro`, styled by the `.rq` rules in
+Below the story the FAQ goes back to its sky, with one big line, "Offline. Safe. Fast. Private."
+(`RedactQuestions.astro`, styled by the `.rq` rules in
 `redactStory.css`). All answers start folded: eleven open ones, about 680 words, read as a wall. They are native
 `<details>`, so the text stays in the static HTML and nothing needs a script. Only the page with the story
 has this; the other tool pages keep `ToolFaqCard`. The stars keep off the words, and on a wide
