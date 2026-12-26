@@ -18,7 +18,7 @@ export const highlightPdfEntry = {
   subhead:
     'Open a paper and drag along a line to highlight it, the way you would with a marker. Click a highlight to change its color or add a comment beside it. Free, open source, and your file stays on your device.',
   // Said in the hero, where the subhead opens How it works instead (quietFirstScreen.css).
-  heroLine: 'Mark the lines that matter. Your file stays on your device.',
+  heroLine: 'Open a paper and drag along a line to highlight it, the way you would with a marker. Your file stays on your device.',
   ariaLabel: 'Highlight PDF tool',
   aboutHeading: 'How to highlight text in a PDF',
   aboutLead:
