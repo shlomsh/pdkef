@@ -464,8 +464,11 @@ test.describe('fill mode on a desktop', () => {
     await page.locator('[data-font-picker-menu]').getByRole('option', { name: 'Pacifico', exact: true }).click();
     await expect.poll(() => textarea.evaluate((node) => getComputedStyle(node).fontFamily)).toContain('Pacifico');
 
-    /** The drawn caret and the letters around it, all in viewport px. */
-    const read = (input) => input.evaluate((node) => {
+    /**
+     * The drawn caret, the letters around it and the field `frame` names (the input itself
+     * without one), in viewport px. One read, so a page that is still scrolling moves them all.
+     */
+    const read = (input, frame) => input.evaluate((node, selector) => {
       const box = (rect) => ({ left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom });
       const caret = document.querySelector('[data-text-part="caret"]');
       const copy = caret.parentElement.querySelector('span').firstChild;
@@ -476,25 +479,31 @@ test.describe('fill mode on a desktop', () => {
       return {
         caret: box(caret.getBoundingClientRect()),
         letters: box(letters.getBoundingClientRect()),
+        field: box((selector ? document.querySelector(selector) : node).getBoundingClientRect()),
         fontSize: parseFloat(style.fontSize),
         native: style.caretColor,
         ink: style.color,
         drawn: getComputedStyle(caret).backgroundColor,
       };
-    });
+    }, frame);
+    /** Arrow keys, never Home and End: on a Mac those scroll the page and leave the caret where it is. */
+    const moveCaret = async (input, key, presses, offset) => {
+      for (let i = 0; i < presses; i += 1) await page.keyboard.press(key);
+      await expect(input).toHaveJSProperty('selectionStart', offset);
+    };
     const middle = ({ left, right }) => (left + right) / 2;
-    const expectOneLine = (seen, field) => {
+    const expectOneLine = (seen) => {
       expect((seen.caret.bottom - seen.caret.top) / seen.fontSize, 'one text line tall').toBeCloseTo(1.05, 1);
-      expect(seen.caret.top, 'its top is inside the field').toBeGreaterThanOrEqual(field.y - 0.1);
-      expect(seen.caret.bottom, 'its bottom is inside the field').toBeLessThanOrEqual(field.y + field.height + 0.1);
+      expect(seen.caret.top, 'its top is inside the field').toBeGreaterThanOrEqual(seen.field.top - 0.1);
+      expect(seen.caret.bottom, 'its bottom is inside the field').toBeLessThanOrEqual(seen.field.bottom + 0.1);
       expect(seen.native, "the browser's own is hidden").toBe('rgba(0, 0, 0, 0)');
       expect(seen.drawn, 'in the ink of the text').toBe(seen.ink);
     };
 
     await textarea.focus();
-    await page.keyboard.press('End');
+    await moveCaret(textarea, 'ArrowRight', 3, 3);
     let seen = await read(textarea);
-    expectOneLine(seen, await textarea.boundingBox());
+    expectOneLine(seen);
     expect(Math.abs(middle(seen.caret) - seen.letters.right), 'after the last English letter').toBeLessThan(1.5);
 
     // Two lines: the caret is on the one it types in, an empty first line included.
@@ -502,20 +511,22 @@ test.describe('fill mode on a desktop', () => {
       const { caret, letters, fontSize } = await read(textarea);
       return Math.round((caret.top - letters.top) / (fontSize * 1.05));
     };
-    await page.keyboard.press('Home');
+    await moveCaret(textarea, 'ArrowLeft', 3, 0);
     await page.keyboard.press('Shift+Enter');
+    await expect(textarea).toHaveValue('\nAnn');
     const second = await lineOf();
     await page.keyboard.press('ArrowUp');
     await expect.poll(async () => second - await lineOf(), 'one line up').toBe(1);
     await page.keyboard.press('Delete');
+    await expect(textarea).toHaveValue('Ann');
 
     const date = page.locator(`[data-fill-key="${DATE_OF_BIRTH}"]`);
     await date.focus();
     await page.keyboard.type('שלום');
-    seen = await read(date);
-    expectOneLine(seen, await page.locator('[data-field-frame][data-focused]').boundingBox());
+    seen = await read(date, '[data-field-frame][data-focused]');
+    expectOneLine(seen);
     expect(Math.abs(middle(seen.caret) - seen.letters.left), 'after the last Hebrew letter').toBeLessThan(1.5);
-    await page.keyboard.press('Home');
+    await moveCaret(date, 'ArrowRight', 4, 0);
     await expect.poll(async () => {
       const now = await read(date);
       return Math.abs(middle(now.caret) - now.letters.right);

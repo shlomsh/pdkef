@@ -149,6 +149,12 @@ buttons and stopped at the first failure, so the worst button's number never pri
 - A spec whose number came only from macOS gets a Linux run before it reaches `main`: push its branch
   and `gh workflow run ci.yml --ref <branch>` (`ci.yml` runs automatically only on `main` and PRs).
 
+## Home and End do not move the caret on a Mac
+
+There they scroll the page and the text caret stays put (Chromium and WebKit), so a spec that presses them passes on CI's
+Linux and fails, or tests nothing, on a Mac (PDK-130's caret test). Move the caret with single arrow presses and assert
+`selectionStart` before reading anything: arrows go by side, so in Hebrew ArrowRight moves towards the start.
+
 ## `src/test/support/`
 
 The helpers other projects' tests import (`setup.js`, `astroContentStub.js`, `mockFileShare.js`,
