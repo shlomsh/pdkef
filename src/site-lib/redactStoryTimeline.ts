@@ -69,11 +69,13 @@ const feather = (angle: number, i: number): Stop[] => {
   ];
 };
 
-// The stroke over DRAFT, in the picture's own units (RedactStory.astro draws the same curve).
-/** @testSeam */
+// The stroke over DRAFT, in the picture's own units (RedactStory.astro draws this curve).
 export const BRUSH_LINE = [[172, 233], [202, 210], [228, 200], [268, 171]] as const;
 
-/** Points along the stroke at even distances: the stroke is drawn by length, so the ring must be too. */
+/**
+ * Points along the stroke at even distances: the stroke is drawn by length, so the ring must be too.
+ * @testSeam
+ */
 export function brushRoute(steps = 8): [number, number][] {
   const [a, b, c, d] = BRUSH_LINE;
   const at = (t: number): [number, number] => {

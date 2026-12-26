@@ -15,7 +15,7 @@
 //   host only on a press, like every video on this site.
 import logo from '../../assets/logo/logo.svg';
 import logoSource from '../../assets/logo/logo.svg?raw';
-import { FILM_SHARE } from '../../site-lib/redactStoryTimeline';
+import { BRUSH_LINE, FILM_SHARE } from '../../site-lib/redactStoryTimeline';
 import { redactStoryStyle } from '../inlineStyles';
 
 interface Props {
@@ -184,7 +184,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
                     <path class="rs-front" d="M28 118L158 203Q163 206 168 203L298 118V280Q298 288 290 288H36Q28 288 28 280z" />
                     <path class="rs-crease" d="M31 286L156 263Q163 261 170 263L295 286" />
                     <text class="rs-type rs-draft" x="221" y="209" transform="rotate(-33 221 202)" text-anchor="middle" font-size="30" letter-spacing="1">DRAFT</text>
-                    <path class="rs-stroke" d="M172 233C202 210 228 200 268 171" pathLength="1" />
+                    <path class="rs-stroke" d={`M${BRUSH_LINE[0]}C${BRUSH_LINE.slice(1).join(' ')}`} pathLength="1" />
                   </g>
                   <g class="rs-boxed" transform="translate(160 136)">
                     <rect class="rs-box" width="132" height="112" />
