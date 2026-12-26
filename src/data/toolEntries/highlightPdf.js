@@ -31,8 +31,6 @@ export const highlightPdfEntry = {
     { title: 'Change it or add a comment', text: 'Click a highlight for Comment, its colors and underline. Then download, and your marks open in any PDF viewer.' },
   ],
   faq: [
-    { question: 'Is Highlight PDF free?', answer: 'Yes. Like every tool on PDkef, it is free with no signup, no watermark and no page limit.' },
-    { question: 'Is my PDF uploaded?', answer: 'No. The highlighting, the comments and the download are all made in your browser. Your file never leaves your device, and there is no processing server.' },
     { question: 'How do I highlight text in a PDF?', answer: 'Open the PDF and drag along the line you want, as you would with a marker. Drag down to carry the highlight onto the next lines. Double-click marks one word and a third click its whole sentence, or the whole line on a scanned page.' },
     { question: 'How do I change or remove a highlight?', answer: 'Click it, or tap it on a touch screen. Its toolbar offers six colors, underline, Comment and Delete. Whatever you pick becomes your marker for the next lines.' },
     { question: 'Can I highlight a scanned PDF?', answer: 'Yes. The highlight reads the lines from the page image itself, so a scanned page or a photo of a book page works too, with no text layer needed.' },
@@ -40,5 +38,7 @@ export const highlightPdfEntry = {
     { question: 'Will my comments show in other PDF viewers?', answer: 'Yes. Highlights and comments are saved as standard PDF annotations, so they show in any PDF viewer, and they come back editable when you open the file here again.' },
     { question: 'Can I annotate a PDF here?', answer: 'Yes, the way you annotate when you read: highlight or underline the lines that matter and add a comment to any highlight. They are saved as standard PDF annotations. For text boxes, shapes or a signature, use Sign & Fill PDF.' },
     { question: 'Can I highlight Hebrew or Arabic text?', answer: 'Yes. On a right-to-left page the highlight follows the line from right to left, and a clicked word or sentence fills in from its first letter.' },
+    { question: 'Is Highlight PDF free?', answer: 'Yes. Like every tool on PDkef, it is free with no signup, no watermark and no page limit.' },
+    { question: 'Is my PDF uploaded?', answer: 'No. The highlighting, the comments and the download are all made in your browser. Your file never leaves your device, and there is no processing server.' },
   ],
 };
