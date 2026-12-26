@@ -1,6 +1,6 @@
 import { CommentIcon, TrashIcon } from '#editor-ui/toolIcons.tsx';
 import { TOP_COLORS, type Marker } from '../lib/marker/markerState.ts';
-import { englishHighlightMessages as t } from '../messages.ts';
+import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import LookMenu from './LookMenu.tsx';
 import MoreColors, { ColorCells } from './MoreColors.tsx';
 import styles from './MarkPanel.module.css';
@@ -26,6 +26,7 @@ interface MarkPanelProps {
  * strength in one menu), then Delete at the end. Comment leads because a highlight's next step is usually a thought about it.
  */
 export default function MarkPanel({ look, onChange, onComment, onDelete, menu, onMenuChange, menuSide = 'bottom' }: MarkPanelProps) {
+  const t = useHighlightMessages();
   return (
     <div class={styles.bar} data-marker-row>
       <button type="button" class={`${styles.act} ${styles.comment}`} aria-label={t.markComment} aria-keyshortcuts="C" title={t.markComment} onClick={onComment}>

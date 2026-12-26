@@ -7,13 +7,13 @@ import type { HistoryLogger } from '#editor/model/actionHistory.ts';
 import type { EditorElement, HighlightElement } from '#editor/model/editorModel.ts';
 import type { ElementsAction } from '#editor/model/elementsReducer.ts';
 import { createElementId } from '#editor/model/ids.ts';
-import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import type { ReadingDirection } from '#lib/pageLayout/bands.ts';
 import type { Marker } from '../lib/marker/markerState.ts';
 import { directionLatch, isMultiTouch, sidewaysEnough, swipeIntent } from '../lib/marker/swipeIntent.ts';
 import { createSwipeReader } from '#lib/pageLayout/swipeReader.ts';
 import { PAGE_HEIGHT_DEFAULT_PTS } from '#editor/model/signGeometry.js';
 import type { useClickMarks } from './useClickMarks.ts';
+import { useHighlightEditorMessages } from '../state/highlightMessagesContext.tsx';
 
 type Point = { x: number; y: number };
 
@@ -101,6 +101,7 @@ function followPointerOffset(origin: Point, offset: { dx: number; dy: number }) 
  * and commits once. Returns the pointerdown handler. A mouse press on a highlight starts nothing.
  */
 export function useMarkSwipe(o: MarkSwipeOptions): (event: PointerEvent) => void {
+  const editorT = useHighlightEditorMessages();
   const gestureCancelRef = useRef<(() => void) | null>(null);
   const pendingCancelRef = useRef<(() => void) | null>(null);
   const abandonRef = useRef<(() => void) | null>(null);
@@ -228,7 +229,7 @@ export function useMarkSwipe(o: MarkSwipeOptions): (event: PointerEvent) => void
       if (latch) followPointerOffset(origin, offset);
       startHighlightSwipe({
         dispatch: swipeDispatch, getPointerPercent: o.getPointerPercent, gestureCancelRef, logAction: o.logAction, setAnnouncement: o.setAnnouncement,
-        messages: englishSignMessages, nextElementIndex: o.elements.length, pageGeometry: o.geometry,
+        messages: editorT, nextElementIndex: o.elements.length, pageGeometry: o.geometry,
         direction: fallback,
         ...(latch ? { directionAt: () => latch(offset.dx, offset.dy) } : {}),
         ...(reader !== undefined ? { reader } : {}),

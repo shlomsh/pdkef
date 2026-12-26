@@ -9,6 +9,7 @@ import { createPageGeometry } from '#editor/geometry/coords.ts';
 import { clearPageActions, rotatePageAction } from '../lib/marks/pageEditActions.ts';
 import { DEFAULT_MARKER } from '../lib/marker/markerState.ts';
 import { useHighlightMarks } from './useHighlightMarks.ts';
+import { englishSignMessages } from '#editor/registry/signMessages.ts';
 
 vi.mock('#lib/telemetry/productAnalytics.ts', { spy: true });
 
@@ -124,9 +125,9 @@ describe('useHighlightMarks', () => {
     it('rotatePageAction turns a page a quarter at a time', () => {
       mount();
       expect(marks.pageTurns).toEqual({});
-      act(() => marks.dispatch(rotatePageAction(0, geometry)));
+      act(() => marks.dispatch(rotatePageAction(0, geometry, englishSignMessages)));
       expect(marks.pageTurns[0]).toBe(1);
-      act(() => marks.dispatch(rotatePageAction(0, geometry)));
+      act(() => marks.dispatch(rotatePageAction(0, geometry, englishSignMessages)));
       expect(marks.pageTurns[0]).toBe(2);
     });
 
@@ -134,7 +135,7 @@ describe('useHighlightMarks', () => {
       mount();
       act(() => addMark());
       const before = marks.state.elements[0];
-      act(() => marks.dispatch(rotatePageAction(0, geometry)));
+      act(() => marks.dispatch(rotatePageAction(0, geometry, englishSignMessages)));
       expect(marks.state.elements[0]).not.toEqual(before);
       act(() => marks.undo());
       expect(marks.pageTurns[0] ?? 0).toBe(0);
@@ -150,7 +151,7 @@ describe('useHighlightMarks', () => {
         marks.dispatch({ type: 'ADD_ELEMENT', payload: onPage1 });
         marks.dispatch({ type: 'ADD_ELEMENT', payload: comment('c1', 'm2', 1) });
       });
-      act(() => clearPageActions(marks.state.elements, 1).forEach((a) => marks.dispatch(a)));
+      act(() => clearPageActions(marks.state.elements, 1, englishSignMessages).forEach((a) => marks.dispatch(a)));
       expect(marks.state.elements.map((el) => el.id)).toEqual(['m1']);
       act(() => marks.undo());
       expect(marks.state.elements.map((el) => el.id).sort()).toEqual(['c1', 'm1', 'm2']);

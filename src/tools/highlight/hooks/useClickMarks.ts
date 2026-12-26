@@ -6,7 +6,6 @@ import type { ElementsAction } from '#editor/model/elementsReducer.ts';
 import { createElementId } from '#editor/model/ids.ts';
 import type { PageGeometry } from '#editor/geometry/coords.ts';
 import type { PageTextRun } from '#editor/geometry/textRuns.ts';
-import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { signElementTypeLabel } from '#editor/registry/signLabels.ts';
 import type { ReadingDirection } from '#lib/pageLayout/bands.ts';
 import { PAGE_HEIGHT_DEFAULT_PTS } from '#editor/model/signGeometry.js';
@@ -17,6 +16,7 @@ import type { Marker } from '../lib/marker/markerState.ts';
 import { planSweep } from '../lib/marker/sweep.ts';
 import { readScanUnit } from '../lib/marker/scanUnits.ts';
 import { sentenceBoxes, wordBoxes, type Box } from '../lib/text/textUnits.ts';
+import { useHighlightEditorMessages } from '../state/highlightMessagesContext.tsx';
 
 type Point = { x: number; y: number };
 
@@ -64,6 +64,7 @@ function scanBoxes(overlay: HTMLElement, unit: ClickUnit, pt: Point, geometry: P
  * one undo step. Nothing here follows the pointer; it all happens on a click.
  */
 export function useClickMarks(options: ClickMarksOptions) {
+  const editorT = useHighlightEditorMessages();
   const latest = useRef(options);
   latest.current = options;
   const press = useRef<{ id: string | null; laid: boolean }>({ id: null, laid: false });
@@ -113,10 +114,10 @@ export function useClickMarks(options: ClickMarksOptions) {
     if (!element) return;
     plan.replaceIds.forEach(() => o.dispatch({ type: 'UNDO' }));
     o.dispatch({ type: 'ADD_ELEMENT', payload: element });
-    const label = signElementTypeLabel(englishSignMessages, 'highlight');
+    const label = signElementTypeLabel(editorT, 'highlight');
     const index = o.elements.filter((el) => !plan.replaceIds.includes(el.id)).length;
-    o.logAction('add', 'ADD_SHAPE', o.pageIndex, formatMessage(englishSignMessages.addedShapeDescriptionTemplate, { label }), [captureAddedElement(element, index)]);
-    o.setAnnouncement(formatMessage(englishSignMessages.addedShapeAnnouncementTemplate, { label }));
+    o.logAction('add', 'ADD_SHAPE', o.pageIndex, formatMessage(editorT.addedShapeDescriptionTemplate, { label }), [captureAddedElement(element, index)]);
+    o.setAnnouncement(formatMessage(editorT.addedShapeAnnouncementTemplate, { label }));
     recordAction('place_mark');
     run.current = [];
     sequence.current = { id: element.id, unit: plan.unit };

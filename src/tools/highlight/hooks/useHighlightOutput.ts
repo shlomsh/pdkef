@@ -7,7 +7,7 @@ import { useStallWatch } from '#lib/hooks/useStallWatch.ts';
 import { known } from '#lib/telemetry/failed.ts';
 import { isOutOfMemory, outOfMemoryLine } from '#lib/telemetry/outOfMemory.ts';
 import type { ExportTrace } from '../lib/export/exportTrace.ts';
-import { englishShellMessages } from '#shell/shellMessages.ts';
+import { useHighlightShellMessages } from '../state/highlightMessagesContext.tsx';
 import { useDownloadDone } from '../components/DownloadDone.tsx';
 import { buildHandler, downloadHandler, shareHandler, type BuildInput } from '../lib/export/download.ts';
 import { HighlightExportStalled } from '../lib/export/highlightExportStalled.ts';
@@ -15,6 +15,7 @@ import { useHighlightShare } from './useHighlightShare.ts';
 
 /** What Download saves as (`highlighted_<name>` until the person types their own in the identity row), what the last download said, and the three ways a finished file leaves: Download, Share and Save to Google Drive. */
 export function useHighlightOutput(file: File | null, revision: number, source: Omit<BuildInput, 'outputName'>, setAnnouncement: (message: string) => void) {
+  const shellT = useHighlightShellMessages();
   const { parts, identityRename } = useOutputNameOverride(file, { prefix: 'highlighted_' });
   const share = usePdfShare();
   const latest = useLatestRun();
@@ -48,6 +49,6 @@ export function useHighlightOutput(file: File | null, revision: number, source: 
     return save();
   };
   const downloadFailed = failedAt?.file === file && failedAt.revision === revision;
-  const downloadFailure = downloadFailed && failedAt.outOfMemory ? outOfMemoryLine(englishShellMessages.outOfMemory, file?.size ?? 0) : null;
+  const downloadFailure = downloadFailed && failedAt.outOfMemory ? outOfMemoryLine(shellT.outOfMemory, file?.size ?? 0) : null;
   return { parts, identityRename, done, download, downloadFailed, downloadFailure, shareProps, drive };
 }

@@ -134,6 +134,20 @@ export const indonesianRedactMessages: RedactMessages = {
   savedStarted: 'Tersimpan. Unduhan dimulai.',
   downloadDeclined: 'Tidak ada yang disimpan. Unduh lagi saat siap.',
   pdfProtected: 'PDF ini dilindungi.',
+  needsUnlock: {
+    'needs-password': {
+      title: 'PDF ini memakai kata sandi',
+      body: 'Unlock membukanya di perangkat Anda, lalu Anda bisa menyensornya.',
+      unlockIt: 'Buka kuncinya',
+      handoffFailed: 'Tidak dapat membuka Unlock dengan file ini. Buka Unlock dan pilih file di sana.',
+    },
+    'owner-restricted': {
+      title: 'PDF ini dilindungi',
+      body: 'File ini terbuka tanpa kata sandi, tetapi tidak dapat diubah apa adanya. Unlock melepas perlindungan di perangkat Anda, lalu Anda bisa menyensornya.',
+      unlockIt: 'Buka kuncinya',
+      handoffFailed: 'Tidak dapat membuka Unlock dengan file ini. Buka Unlock dan pilih file di sana.',
+    },
+  },
   downloadStopped: 'Unduhan dihentikan.',
   downloadStoppedDetail: 'Unduhan dihentikan. {detail}',
   exportUpdated: 'PDkef diperbarui saat halaman ini terbuka. Muat ulang halaman untuk melanjutkan. Perubahan Anda tetap tersimpan.',

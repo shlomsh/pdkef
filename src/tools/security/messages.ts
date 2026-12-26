@@ -1,5 +1,8 @@
+import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
+import { hebrewSecurityMessages } from './lib/hebrew/messages.ts';
+
 /**
- * Unlock / Protect's strings. English only for now; the island takes a Partial of this over the
+ * Unlock / Protect's strings, one table per locale. The island takes a Partial of this over the
  * English table the way Split does. `{name}`-style tokens are filled with formatMessage.
  */
 export interface SecurityMessages {
@@ -20,6 +23,8 @@ export interface SecurityMessages {
   passwordMissingUnlock: string;
   passwordMissingProtect: string;
   /* Errors. */
+  /** The heading over a run that failed. */
+  failedTitle: string;
   wrongPassword: string;
   damaged: string;
   unlockFailed: string;
@@ -94,6 +99,7 @@ export const englishSecurityMessages: SecurityMessages = {
   fileNameLabel: 'Output file name',
   passwordMissingUnlock: "Enter the PDF's password first.",
   passwordMissingProtect: 'Enter a new password first.',
+  failedTitle: "That didn't work.",
   wrongPassword: 'The password may be incorrect.',
   damaged: 'This file could not be unlocked. It may be damaged.',
   unlockFailed: 'Something went wrong while unlocking this file. Please try again.',
@@ -151,3 +157,12 @@ export const englishSecurityMessages: SecurityMessages = {
   returnMerge: 'Merge',
   returnScan: 'Scan',
 };
+
+const securityMessages: Partial<Record<DocumentationLocaleId, SecurityMessages>> = {
+  en: englishSecurityMessages,
+  he: hebrewSecurityMessages,
+};
+
+export function getSecurityMessages(locale: DocumentationLocaleId): SecurityMessages {
+  return securityMessages[locale] ?? englishSecurityMessages;
+}

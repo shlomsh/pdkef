@@ -1,6 +1,7 @@
 import { handoffHrefOf, handoffKeyOf } from '../app/toolIds.ts';
 import { markReported, reportError } from '../telemetry/errorReport.ts';
 import { WorkError } from '../telemetry/diagnosedError.ts';
+import { hrefInPageLanguage } from './pageLanguage.ts';
 import { codeFailed, known } from '../telemetry/failed.ts';
 
 /** The on-device store would not take a file on its way to another tool. The store reports why; blocked storage is quiet. */
@@ -37,19 +38,15 @@ interface SendHandoffOptions {
 }
 
 /**
- * PDK-239: the page a person is on says which tools have a page in its language (`data-handoff-hrefs`,
- * written at build time by ToolStage.astro, keyed by English route). Anything it does not list, and
- * every English page, goes where `href` already points. So does an offline hand-off to a language page
- * this device has not cached: those are not precached, and the worker would answer with the home page.
+ * PDK-239: the target's page in the language of the page a person is on (pageLanguage.ts). An offline hand-off to a
+ * language page this device has not cached goes to the English one: those are not precached, and the worker would
+ * answer with the home page.
  */
 async function inPageLanguage(href: string, device: Device): Promise<string> {
-  const table = globalThis.document?.querySelector('[data-handoff-hrefs]')?.getAttribute('data-handoff-hrefs');
-  if (!table) return href;
-  const [path, query] = href.split('?');
-  const localized = (JSON.parse(table) as Record<string, string>)[path];
-  if (!localized) return href;
-  if (device.offline() && !(await device.has(localized))) return href;
-  return query ? `${localized}?${query}` : localized;
+  const localized = hrefInPageLanguage(href);
+  if (localized === href) return href;
+  if (device.offline() && !(await device.has(localized.split('?')[0]))) return href;
+  return localized;
 }
 
 /** Park without going anywhere, for a receiver that is already open (MERGE-26's Drive tab). Throws when the store would not take the file. */

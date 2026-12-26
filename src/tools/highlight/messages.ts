@@ -1,12 +1,23 @@
+import type { NeedsUnlockKind, NeedsUnlockMessages } from '#shell/NeedsUnlock.tsx';
+import type { DocumentationLocaleId } from '../../i18n/documentationLocales';
+import { feedbackIssue } from './lib/feedback/messages.ts';
+import { hebrewHighlightMessages } from './lib/hebrew/messages.ts';
 import type { CapsuleLabels } from './components/capsule/capsuleItems.ts';
 
-/** Highlight's strings. English only at launch; a localized edition follows the languages page. */
+/**
+ * Highlight's strings, one table per locale. The island renders the table it is given, over the English one
+ * (state/highlightMessagesContext.tsx); a localized edition follows the languages page.
+ */
 export interface HighlightMessages {
   emptyMessage: string;
   invalidPdf: string;
   needsPassword: string;
   ownerRestricted: string;
   didntOpen: string;
+  /** The protected-PDF state's strings, one set per kind. */
+  needsUnlock: Record<NeedsUnlockKind, NeedsUnlockMessages>;
+  /** The heading over a Download that made nothing. */
+  downloadFailedTitle: string;
   loadErrorLead: string;
   loadErrorUnlock: string;
   loadErrorTail: string;
@@ -84,6 +95,21 @@ export const englishHighlightMessages: HighlightMessages = {
   needsPassword: 'This PDF has a password. Unlock opens it.',
   ownerRestricted: 'This PDF is protected. Unlock takes the protection off.',
   didntOpen: "This PDF didn't open.",
+  needsUnlock: {
+    'needs-password': {
+      title: 'This PDF has a password',
+      body: 'Unlock opens it on your device, then you can highlight it.',
+      unlockIt: 'Unlock it',
+      handoffFailed: "Couldn't open Unlock with this file. Open Unlock and choose it there.",
+    },
+    'owner-restricted': {
+      title: 'This PDF is protected',
+      body: "It opens without a password, but Highlight PDF can't change it as it is. Unlock takes the protection off on your device, then you can highlight it.",
+      unlockIt: 'Unlock it',
+      handoffFailed: "Couldn't open Unlock with this file. Open Unlock and choose it there.",
+    },
+  },
+  downloadFailedTitle: "That didn't work.",
   loadErrorLead: 'It may be damaged, or locked with a password. A locked PDF opens in',
   loadErrorUnlock: 'Unlock',
   loadErrorTail: 'first.',
@@ -125,23 +151,7 @@ export const englishHighlightMessages: HighlightMessages = {
   feedback: {
     label: 'Feedback',
     title: 'Report a bug or suggest a feature for Highlight PDF (opens GitHub)',
-    name: 'Highlight PDF',
-    body: `## What would you like to report or suggest?
-
-Tell us about a bug, an idea, or anything about Highlight PDF you would like to share.
-
-## What happened (optional)
-
-- What were you trying to do?
-- What happened, and what did you expect?
-- How can we reproduce it?
-
-## Helpful details (optional)
-
-Browser and device, the feature involved (highlights, underlines, sketch strokes, comments, full screen, print, download), and the language of the document.
-
-Please leave out private documents and personal information. GitHub issues are public.
-`,
+    ...feedbackIssue,
   },
   downloadDone: 'Saved as {name}.',
   downloadDoneLabel: 'Your download',
@@ -174,3 +184,12 @@ Please leave out private documents and personal information. GitHub issues are p
     failed: 'That did not open. Please try again.',
   },
 };
+
+const highlightMessages: Partial<Record<DocumentationLocaleId, HighlightMessages>> = {
+  en: englishHighlightMessages,
+  he: hebrewHighlightMessages,
+};
+
+export function getHighlightMessages(locale: DocumentationLocaleId): HighlightMessages {
+  return highlightMessages[locale] ?? englishHighlightMessages;
+}

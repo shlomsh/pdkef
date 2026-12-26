@@ -391,6 +391,10 @@ The same screen on all nine pages, with the words in `localizedWords` (`practice
 English (Shlomi). The hero line is the edition's own first sentence, so titles, h1s and intros are untouched; a new edition
 needs a row there, or its unit test fails.
 
+PDK-273 (2026-12-26) added the Hebrew Redact, Highlight and Unlock pages on the same screen, so nine Hebrew tool pages
+carry it. Redact's Hebrew h1 leads with השחרה (blackout), not blur as in English: Google's Hebrew suggestions for טשטוש
+alone are about photos and eyesight.
+
 ## Open questions
 
 

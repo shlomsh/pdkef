@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import type { usePdfShare } from '#lib/output/usePdfShare.js';
-import { englishHighlightMessages as t } from '../messages.ts';
+import type { HighlightMessages } from '../messages.ts';
+import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 
 type SharePdf = Pick<ReturnType<typeof usePdfShare>, 'canSharePdf' | 'shareReady' | 'clearPrepared' | 'sharePrepared'>;
 type ShareResult = { status: string; error?: unknown };
 
 /** What a finished share attempt says, and whether it counts as a share. `keepForTap` is the automatic attempt's error. */
-function announceResult(result: ShareResult, setAnnouncement: (message: string) => void, keepForTap: boolean) {
+function announceResult(result: ShareResult, t: HighlightMessages, setAnnouncement: (message: string) => void, keepForTap: boolean) {
   if (result.status === 'shared') {
     setAnnouncement(t.shared);
     recordAction('share');
@@ -34,6 +35,7 @@ export function useHighlightShare({ share, prepareFile, resetKey, setAnnouncemen
   resetKey: unknown;
   setAnnouncement: (message: string) => void;
 }) {
+  const t = useHighlightMessages();
   const { shareReady, sharePrepared, clearPrepared } = share;
   const building = useRef(false);
   const wantsSheet = useRef(false);
@@ -46,7 +48,7 @@ export function useHighlightShare({ share, prepareFile, resetKey, setAnnouncemen
   useEffect(() => {
     if (!shareReady || !wantsSheet.current) return;
     wantsSheet.current = false;
-    void sharePrepared().then((result) => announceResult(result, setAnnouncement, true)); // reason: sharePrepared returns its failures in the result
+    void sharePrepared().then((result) => announceResult(result, t, setAnnouncement, true)); // reason: sharePrepared returns its failures in the result
   }, [shareReady]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per prepared file, inside the tap's activation window
 
   const onPrepareShare = async () => {
@@ -63,7 +65,7 @@ export function useHighlightShare({ share, prepareFile, resetKey, setAnnouncemen
     }
   };
 
-  const onShare = async () => announceResult(await sharePrepared(), setAnnouncement, false);
+  const onShare = async () => announceResult(await sharePrepared(), t, setAnnouncement, false);
 
   return { canShare: share.canSharePdf, shareReady, onPrepareShare, onShare };
 }

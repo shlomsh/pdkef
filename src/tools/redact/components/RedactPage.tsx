@@ -54,7 +54,7 @@ export default function RedactPage({ index: i, state, dispatch, pages, drawing, 
         pageLabel={formatMessage(editorText.pageLabel, { number: i + 1 })} clearLabel={editorText.clearPageLabel}
         onClear={elements.some(el => el.pageIndex === i) ? () => editing.clearPage(i) : null}
         clearOptions={editing.clearPageOptions(i)}
-        clearTitle={t.clearPageTitle}
+        clearTitle={t.clearPageTitle} lang={editorText.lang} dir={editorText.dir}
       />
       <div
         className={`${workspaceStyles['page-wrapper']} redact-draw-area`}

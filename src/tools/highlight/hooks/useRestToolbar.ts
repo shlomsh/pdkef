@@ -29,7 +29,7 @@ let activeClose: (() => void) | null = null;
  * (`openFor`). Pointer moves feed the rest detector through refs and timers, never state; state changes
  * once, when the detector reports a different resting mark (or an open, or the hint).
  */
-export function useRestToolbar() {
+export function useRestToolbar(exists?: (id: string) => boolean) {
   const [targetId, setTargetId] = useState<string | null>(null);
   const [restId, setRestId] = useState<string | null>(null);
   const [anchor, setAnchor] = useState<PanelAnchor | null>(null);
@@ -101,6 +101,10 @@ export function useRestToolbar() {
   }, [open, feed]);
 
   closeRef.current = close;
+
+  // A toolbar whose highlight is gone (deleted, undone) goes with it.
+  const gone = targetId !== null && !!exists && !exists(targetId);
+  useEffect(() => { if (gone) close(); }, [gone, close]);
 
   const clearHint = useCallback(() => {
     window.clearTimeout(hintTimer.current);

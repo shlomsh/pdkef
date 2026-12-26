@@ -3,7 +3,7 @@ import { useEffect, useReducer, useRef, useState } from 'preact/hooks';
 import { FILE_ACTIONS } from '#shell/ToolShell.tsx';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import { capsuleReducer, initialCapsule, type CapsuleMenu } from './capsuleState.ts';
-import { englishHighlightMessages } from '../../messages.ts';
+import { useHighlightMessages } from '../../state/highlightMessagesContext.tsx';
 import { foldedItems, moreDisplay, type CapsuleLabels } from './capsuleItems.ts';
 import controls from '#editor-ui/EditorControls.module.css';
 import styles from './ReadingCapsule.module.css';
@@ -32,8 +32,8 @@ export interface ReadingCapsuleProps {
 }
 
 const svg = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': true } as const;
-const UndoIcon = () => <svg {...svg}><path d="M3 7v6h6" /><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" /></svg>;
-const RedoIcon = () => <svg {...svg}><path d="M21 7v6h-6" /><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" /></svg>;
+const UndoIcon = () => <svg {...svg} class={styles.history}><path d="M3 7v6h6" /><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" /></svg>;
+const RedoIcon = () => <svg {...svg} class={styles.history}><path d="M21 7v6h-6" /><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13" /></svg>;
 export const PrintIcon = () => <svg {...svg}><path d="M6 9V2h12v7" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 14h12v8H6z" /></svg>;
 const DownloadIcon = () => <svg {...svg}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></svg>;
 const MoreIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>;
@@ -46,7 +46,8 @@ const ExitIcon = () => <svg {...svg}><path d="M8 3v3a2 2 0 0 1-2 2H3" /><path d=
  * through `data-mode`, which the CSS keys off.
  */
 export default function ReadingCapsule(p: ReadingCapsuleProps) {
-  const labels = p.labels ?? englishHighlightMessages.capsule;
+  const t = useHighlightMessages();
+  const labels = p.labels ?? t.capsule;
   const [state, dispatch] = useReducer(capsuleReducer, initialCapsule);
   const [width, setWidth] = useState(() => (typeof window === 'undefined' ? 1024 : window.innerWidth));
   const [menu, setMenu] = useState<'jump' | 'more' | null>(null);

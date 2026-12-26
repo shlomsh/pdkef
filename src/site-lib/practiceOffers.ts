@@ -85,6 +85,9 @@ const localizedWords: Record<string, { failed: string; failedMany: string; dropN
       'pdf-to-image': { stays: HE_STAYS, action: 'נסו על העמודים האלה', drop: 'גררו לכאן קובץ PDF' },
       compress: { stays: HE_STAYS, action: 'נסו על ה-PDF הזה', drop: 'גררו לכאן PDF או תמונה' },
       'image-to-pdf': { stays: 'התמונות נשארות אצלכם במכשיר.', action: 'נסו על התמונות האלה', drop: 'גררו לכאן תמונות' },
+      redact: { stays: HE_STAYS, action: 'נסו על המכתב הזה', drop: 'גררו לכאן PDF או תמונה' },
+      'highlight-pdf': { stays: HE_STAYS, action: 'נסו על המאמר הזה', drop: 'גררו לכאן קובץ PDF' },
+      unlock: { stays: HE_STAYS, action: 'נסו על המכתב הזה', drop: 'גררו לכאן קובץ PDF' },
       sign: { stays: 'המסמך נשאר אצלכם במכשיר.', action: 'נסו על הטופס הזה', drop: 'גררו לכאן קובץ PDF' },
     },
   },
@@ -116,6 +119,7 @@ export function offerFor(slug: string, locale = 'en'): ToolOffer | undefined {
 
 const letterAlt: Record<string, string> = {
   en: 'A practice letter with its private details covered.',
+  he: 'מכתב לתרגול שהפרטים הפרטיים בו מכוסים.',
   id: 'Surat latihan dengan data pribadi yang sudah ditutupi.',
 };
 

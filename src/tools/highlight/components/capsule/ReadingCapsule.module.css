@@ -60,7 +60,7 @@
 
 .file {
   max-width: 22ch;
-  margin-right: 6px;
+  margin-inline-end: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -87,6 +87,8 @@
   transition: background-color 120ms var(--ease-out), transform 120ms var(--ease-out);
 }
 .button { width: var(--target); }
+/* Undo and Redo point the other way on a right-to-left page, as on the main toolbar. */
+.history:dir(rtl) { transform: scaleX(-1); }
 .page {
   padding: 0 10px;
   min-width: var(--target);
@@ -110,8 +112,8 @@
   top: calc(100% + 8px);
   z-index: 210;
 }
-.more { right: 0; }
-.jump { left: 0; flex-direction: row; gap: 6px; align-items: center; min-width: 0; }
+.more { inset-inline-end: 0; }
+.jump { inset-inline-start: 0; flex-direction: row; gap: 6px; align-items: center; min-width: 0; }
 .number {
   width: 5rem;
   height: var(--target);

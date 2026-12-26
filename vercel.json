@@ -303,6 +303,21 @@
       "permanent": true
     },
     {
+      "source": "/he/redact",
+      "destination": "/he/redact/",
+      "permanent": true
+    },
+    {
+      "source": "/he/highlight-pdf",
+      "destination": "/he/highlight-pdf/",
+      "permanent": true
+    },
+    {
+      "source": "/he/unlock",
+      "destination": "/he/unlock/",
+      "permanent": true
+    },
+    {
       "source": "/he/how-to-sign-a-pdf-on-android",
       "destination": "/he/how-to-sign-a-pdf-on-android/",
       "permanent": true

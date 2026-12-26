@@ -2,8 +2,8 @@ import type { ActionHistoryEntry, HistoryLogger } from '#editor/model/actionHist
 import type { EditorElement, EditorElementPatch, HighlightElement } from '#editor/model/editorModel.ts';
 import type { ElementsAction } from '#editor/model/elementsReducer.ts';
 import { createElementId } from '#editor/model/ids.ts';
+import type { SignMessages } from '#editor/registry/messages.ts';
 import { signUpdateDescription } from '#editor/registry/signLabels.ts';
-import { englishSignMessages } from '#editor/registry/signMessages.ts';
 import { recordAction } from '#lib/telemetry/actionTrail.ts';
 import { buildMarkEdit } from '../marker/markEdit.ts';
 import type { Marker } from '../marker/markerState.ts';
@@ -19,6 +19,8 @@ interface MarkCommandDeps {
   /** Every change made on a highlight becomes the marker for the next stroke (R5). */
   rearm: (change: Partial<Marker>) => void;
   setAnnouncement: (message: string) => void;
+  /** The editor table its history lines and announcements are written from. */
+  messages: SignMessages;
 }
 
 interface MarkCommands {
@@ -29,19 +31,19 @@ interface MarkCommands {
 }
 
 /** What can be done to one highlight, wherever its controls are drawn: on the mark (a fine pointer) or up top (touch). */
-export function markCommands({ elements, dispatch, logAction, rearm, setAnnouncement }: MarkCommandDeps): MarkCommands {
+export function markCommands({ elements, dispatch, logAction, rearm, setAnnouncement, messages }: MarkCommandDeps): MarkCommands {
   return {
     change(mark, change) {
-      const { changes, entry } = buildMarkEdit(mark, change, (kind) => signUpdateDescription(englishSignMessages, kind, 'highlight'));
+      const { changes, entry } = buildMarkEdit(mark, change, (kind) => signUpdateDescription(messages, kind, 'highlight'));
       dispatch({ type: 'UPDATE_ELEMENT', payload: { id: mark.id, changes: changes as EditorElementPatch } });
       if (entry) dispatch({ type: 'ADD_ACTION_HISTORY', payload: entry as ActionHistoryEntry<EditorElement> });
       rearm(change);
       recordAction('edit_mark');
     },
     remove(mark) {
-      deleteWithComments(elements, mark.id, englishSignMessages, { dispatch, logAction });
+      deleteWithComments(elements, mark.id, messages, { dispatch, logAction });
       recordAction('delete_mark');
-      setAnnouncement(englishSignMessages.removedElement);
+      setAnnouncement(messages.removedElement);
     },
     comment(mark) {
       const { add, activeId } = openCommentFor(elements, mark, createElementId());

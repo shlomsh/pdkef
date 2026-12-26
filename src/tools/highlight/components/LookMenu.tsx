@@ -3,7 +3,7 @@ import controls from '#editor-ui/EditorControls.module.css';
 import { UNDERLINE_WIDTH } from '#editor/model/underlineInk.ts';
 import { formatMessage } from '#lib/text/formatMessage.ts';
 import type { Marker } from '../lib/marker/markerState.ts';
-import { englishHighlightMessages as t } from '../messages.ts';
+import { useHighlightMessages } from '../state/highlightMessagesContext.tsx';
 import Chevron from './Chevron.tsx';
 import OpacitySlider from './OpacitySlider.tsx';
 import { PANEL_MENU_MIDDLEWARE } from './panelMenuMiddleware.ts';
@@ -25,6 +25,7 @@ interface LookMenuProps {
 
 /** The underline's thickness: five lines, one tap each. A pick leaves the menu open so a person can compare. */
 function ThicknessRow({ look, onChange }: Pick<LookMenuProps, 'look' | 'onChange'>) {
+  const t = useHighlightMessages();
   const current = look.strokeWidth ?? UNDERLINE_WIDTH.default;
   const anyChecked = THICKNESS_OPTIONS.includes(current);
   return (
@@ -53,6 +54,7 @@ function ThicknessRow({ look, onChange }: Pick<LookMenuProps, 'look' | 'onChange
  * the stroke (Clean | Sketch | Pencil) and the strength (a highlight's opacity, an underline's thickness).
  */
 export default function LookMenu({ look, onChange, open, onOpenChange, placement = 'bottom' }: LookMenuProps) {
+  const t = useHighlightMessages();
   const scaled = useToolbarScaled();
   const sketch = look.stroke === 'sketch';
   const pencil = look.style === 'pencil';
