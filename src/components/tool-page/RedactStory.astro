@@ -1,21 +1,22 @@
 ---
 // The scroll story under the Redact tool (docs/redact-story.md): the hoopoe turns on airplane
-// mode, the night turns out to be a film on the seat in front, that screen plays the tool's
+// mode, the sky turns out to be a film on the seat in front, that screen plays the tool's
 // video, and the tray under it folds down with a document whose watermark the brush takes off.
 //
 // - When things happen is one table, src/site-lib/redactStoryTimeline.ts; shapes and layout are
 //   redactStory.css. Scroll is the only clock, one thing moves at a time.
 // - Two layouts, tall and wide, both counted in --u, one design pixel at 390 and at 1440 wide.
-// - Still version (reduced motion, no scroll timelines, a phone on its side): the same night,
+// - Still version (reduced motion, no scroll timelines, a phone on its side): the same sky,
 //   seat and tray, one under the other, with the brush halfway along the watermark.
 // - The bird is the logo's own file, so the two never drift apart.
 // - The envelope steps are what the tool does: Whiteout's box starts on Auto, the brush paints
 //   white, and Auto on the finished stroke takes the color around it.
-// - The clip is ours, silent, and plays offline once the night has been seen; the full video comes from its
+// - The clip is ours, silent, and plays offline once the sky has been seen; the full video comes from its
 //   host only on a press, like every video on this site.
 import logo from '../../assets/logo/logo.svg';
 import logoSource from '../../assets/logo/logo.svg?raw';
 import { BRUSH_LINE, FILM_SHARE } from '../../site-lib/redactStoryTimeline';
+import { stars } from '../../site-lib/nightSky';
 import { redactStoryStyle } from '../inlineStyles';
 
 interface Props {
@@ -41,19 +42,7 @@ const plane = 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l
 const play = 'M8 5v14l11-7z';
 const cursor = 'M2 1l15 12-7 .8 4 7-3 1.5-3.8-7L2 20z';
 
-// Stars as round dots, one path per brightness, kept off the words and the switch.
-type Box = [left: number, top: number, right: number, bottom: number];
-function stars(width: number, height: number, count: number, keepOff: Box[]): string[] {
-  const paths = ['', '', ''];
-  let seed = 7;
-  const next = (below: number) => (seed = (seed * 1103515245 + 12345) % 2147483648) % below;
-  for (let i = 0; i < count; i++) {
-    const [x, y] = [next(width), next(height)];
-    if (keepOff.some(([l, t, r, b]) => x >= l && x <= r && y >= t && y <= b)) continue;
-    paths[i % 3] += `M${x} ${y}h0`;
-  }
-  return paths;
-}
+// Kept off the words and the switch.
 const skies = [
   { name: 'tall', width: 390, height: 844, paths: stars(390, 844, 70, [[0, 90, 390, 400], [290, 560, 390, 844]]) },
   { name: 'wide', width: 1440, height: 900, paths: stars(1440, 900, 130, [[880, 110, 1420, 530], [860, 580, 1320, 800]]) },
@@ -71,10 +60,13 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
         <div class="rs-film">
           <div class="rs-crop">
             {skies.map((sky) => (
-              <svg class={`rs-sky rs-only-${sky.name}`} viewBox={`0 0 ${sky.width} ${sky.height}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <svg class={`rs-sky rs-stars rs-only-${sky.name}`} viewBox={`0 0 ${sky.width} ${sky.height}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
                 {sky.paths.map((d, i) => <path d={d} stroke-width={2 + i * 1.2} stroke-opacity={0.5 + i * 0.15} />)}
               </svg>
             ))}
+            <svg width="0" height="0" aria-hidden="true"><symbol id="rs-cloud" viewBox="0 0 64 28"><circle cx="18" cy="17" r="9"></circle><circle cx="33" cy="12" r="12"></circle><circle cx="48" cy="17" r="8"></circle><rect x="4" y="16" width="56" height="12" rx="6"></rect></symbol></svg>
+            <svg class="rs-cloud rs-c1" viewBox="0 0 64 28" aria-hidden="true"><use href="#rs-cloud" /></svg>
+            <svg class="rs-cloud rs-c2" viewBox="0 0 64 28" aria-hidden="true"><use href="#rs-cloud" /></svg>
             <svg class="rs-bird" viewBox="-86 -86 172 172" aria-hidden="true">
               <circle class="rs-moon" cx="-8" cy="-6" r="92" />
               <g class="rs-crater"><circle cx="47" cy="-34" r="10" /><circle cx="62" cy="-14" r="4.5" /><circle cx="36" cy="46" r="7.5" /><circle cx="56" cy="34" r="3.2" /><circle cx="30" cy="-73" r="4" /><circle cx="-74" cy="20" r="6" /></g>
@@ -87,6 +79,8 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
                 </g>
               </g>
             </svg>
+            <svg class="rs-cloud rs-c3" viewBox="0 0 64 28" aria-hidden="true"><use href="#rs-cloud" /></svg>
+            <svg class="rs-cloud rs-c4" viewBox="0 0 64 28" aria-hidden="true"><use href="#rs-cloud" /></svg>
             <div class="rs-say">
               <h2 class="rs-night-line" aria-live="polite">
                 <span class="rs-online"><span class="rs-on-phone">Turn on airplane mode</span><span class="rs-on-computer">Turn off your Wi-Fi</span> and give it&nbsp;a&nbsp;try. <span class="rs-pay rs-line-works">It still works.</span></span>
@@ -240,10 +234,15 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
 
 <script>
   import { offlineHint } from '../../site-lib/offlineHint';
+  import { skyAt } from '../../site-lib/theOSky';
 
   const story = document.querySelector<HTMLElement>('[data-redact-story]');
   const find = <T extends Element>(selector: string) => story!.querySelector<T>(selector)!;
   if (story) {
+    // Sun and clouds or moon and stars, by the visitor's clock, for the story and the questions below it.
+    const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('sky');
+    document.documentElement.dataset.sky = preview || (skyAt(new Date()) === 'night' ? 'night' : 'day');
+
     const track = find<HTMLElement>('.rs-track');
     const stage = find<HTMLElement>('.rs-stage');
     const picture = find<HTMLElement>('.rs-picture');
@@ -309,8 +308,8 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
       story.removeAttribute('data-restart');
     };
 
-    // The clip plays while the screen is the scene. It is asked for as the night arrives, whole and once, and played
-    // from memory: the night asks people to go offline, and it has to play for them too.
+    // The clip plays while the screen is the scene. It is asked for as the sky arrives, whole and once, and played
+    // from memory: the first scene asks people to go offline, and it has to play for them too.
     const lessData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
     const scrolled = () => (stage.getBoundingClientRect().top - track.getBoundingClientRect().top) / (track.offsetHeight - stage.offsetHeight);
     let asked = false;
@@ -347,7 +346,7 @@ const barcode = [106, 112, 121, 126, 136, 140, 150, 158, 163, 173, 178, 187, 196
 
     new ResizeObserver(() => { fit(); restart(); queue(); }).observe(stage);
 
-    // The night can still cover the button when a keyboard or a screen reader gets to it: go to its scene.
+    // The sky can still cover the button when a keyboard or a screen reader gets to it: go to its scene.
     const showScreen = () => {
       if (!pinned()) return;
       const at = scrolled();

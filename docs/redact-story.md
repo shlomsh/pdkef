@@ -8,10 +8,10 @@ script), [`redactStory.css`](../src/components/tool-page/redactStory.css) (shape
 
 ## The story
 
-1. **Night.** The hoopoe's crest opens feather by feather, his bill taps the switch twice,
+1. **The sky.** The hoopoe's crest opens feather by feather, his bill taps the switch twice,
    "It still works." lights, and his sunglasses drop. The switch and the Wi-Fi signal show the visitor's
    real connection the whole time.
-2. **The seat in front.** The night shrinks and turns out to be a film on an airplane seat. The cabin
+2. **The seat in front.** The sky shrinks and turns out to be a film on an airplane seat. The cabin
    dims, a play button lands on the picture, a ten-second silent cut of the video plays behind it, and
    "Watch how it works" plays the full one in place. The play button and the bar are both citron, and
    nothing else in the dark is, because the video is the one thing to press here.
@@ -33,6 +33,14 @@ box, so they did not make the case.)
 The steps were run in the real tool on the same picture before they were drawn: Whiteout's box starts on
 Auto; Brush has a Size; the brush paints white; and Auto on the finished stroke takes the colour around
 it. If the tool changes, change the story. The page's words are in the same order.
+
+## Day or night
+
+The sky is the visitor's own: sun, blue and drifting clouds by day, moon and stars by night, from their
+clock with the home page's `skyAt` (its golden hour counts as day). The idea is offline, safe, fast and
+private; the night is only one of its two skies. Day is what the static page shows until the script sets
+`data-sky` on `<html>`. The sun is the moon without its craters, and `--color-sky` is deep enough for the
+white and citron words, so nothing else changes. On the dev server `?sky=day` or `?sky=night` shows either.
 
 ## Colours
 
@@ -64,15 +72,24 @@ Few people turn their connection off because a page asks, so the scene helps:
 That heading shows only when a worker controls the page (MEM-39), or on the dev server. This page does not
 also render `OfflineProof`, nor the small airplane line above it.
 
+## The questions
+
+Below the story the FAQ goes back to its sky, with one big line, "Offline. Safe. Fast. Private."
+(`RedactQuestions.astro`, styled by the `.rq` rules in
+`redactStory.css`). All answers start folded: eleven open ones, about 680 words, read as a wall. They are native
+`<details>`, so the text stays in the static HTML and nothing needs a script. Only the page with the story
+has this; the other tool pages keep `ToolFaqCard`. The stars keep off the words, and on a wide
+screen the heading stays in view and stops above the sun or moon.
+
 ## Hazards met here
 
 - Safari draws a sliver of a panel turned exactly 90 degrees, so the latch and the tray are also hidden
   while edge-on.
 - Playwright's headless WebKit paints the opening tray as a slanted parallelogram. Safari on iOS paints the
   perspective right, so judge the tray in the Simulator.
-- The button lies behind the night for a third of the story. It takes no presses there
+- The button lies behind the sky for a third of the story. It takes no presses there
   (`pointer-events`), but stays in the tab order, and focus from a keyboard scrolls to its scene.
-- The clip is fetched whole as the night arrives and played from memory, because the night asks people to go
+- The clip is fetched whole as the sky arrives and played from memory, because the first scene asks people to go
   offline before they reach it, and a video tag's own requests come in pieces the worker cannot keep. Never
   with data saving on, never at page load, and it stays out of the precache
   (`/images/redaction-guide/` is a runtime-only folder).

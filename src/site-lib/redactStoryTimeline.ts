@@ -11,13 +11,13 @@ type Span = readonly [number, number];
 
 /** @testSeam */
 export const MOMENTS = {
-  // Night. The crest opens, his bill taps the switch twice, the shades drop. The switch and the
+  // The sky. The crest opens, his bill taps the switch twice, the shades drop. The switch and the
   // Wi-Fi are the visitor's own: only their connection turns them (redactStory.css).
   crest: [1, 6.5] as Span,
   taps: [[8, 9.8], [10.6, 12.4]] as readonly Span[],
   works: 13.5,
   shades: [16.5, 17.5] as Span,
-  // The night turns out to be the film on the screen of the seat in front.
+  // The sky turns out to be the film on the screen of the seat in front.
   pull: [19.5, 25.5] as Span,
   poster: 26,
   dim: [27.5, 29.5] as Span,
@@ -109,7 +109,7 @@ export function storyTracks(): Record<string, Stop[]> {
     ...Object.fromEntries(FEATHERS.map((angle, i) => [`f${i}`, feather(angle, i)])),
     nudge: tap('3.4px'),
     knob: tap('calc(var(--throw) * var(--way) * 0.2)'),
-    // The switch and the button take presses while the night is the scene, and leave the tab order once it is gone.
+    // The switch and the button take presses while the sky is the scene, and leave the tab order once it is gone.
     live: [
       [M.pull[0], 'visibility: visible; pointer-events: auto'],
       [M.pull[0] + 0.01, 'visibility: visible; pointer-events: none'],
@@ -135,7 +135,7 @@ export function storyTracks(): Record<string, Stop[]> {
     dim: [[M.dim[0], 'opacity: 0'], [M.dim[1], 'opacity: 1'], [M.back[0], 'opacity: 1'], [M.back[1], 'opacity: 0']],
     // Kept off until the film covers it, or its edge shows as a hairline round the film.
     poster: [[pullEnd, 'opacity: 0'], [pullEnd + 0.01, 'opacity: 1']],
-    // The night takes no presses for the button behind it; a keyboard still reaches it.
+    // The sky takes no presses for the button behind it; a keyboard still reaches it.
     watch: [[M.poster, 'pointer-events: none'], [M.poster + 0.01, 'pointer-events: auto']],
     clip: between(M.play, M.back[0]),
     bar: between(M.play, M.back[0]),

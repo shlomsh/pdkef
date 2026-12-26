@@ -9,6 +9,7 @@
 import BaseLayout from './BaseLayout.astro';
 import SeoSchema from '../components/SeoSchema.astro';
 import ToolStage from '../components/tool-page/ToolStage.astro';
+import RedactQuestions from '../components/tool-page/RedactQuestions.astro';
 import RedactStory from '../components/tool-page/RedactStory.astro';
 import { toolVideos } from '../data/toolVideos.js';
 import AppBar from '../components/AppBar.astro';
@@ -234,7 +235,7 @@ if (video) {
   {/* OfflineProof (DEMO-04): only Sign and Redact, the live status line
       only - see the component's own header comment for why the claim
       sentence is not rendered here anymore. The Redact story says the same line in
-      its own night, so a page with it does not repeat it. */}
+      its own sky, so a page with it does not repeat it. */}
   {isEditor && !video && <OfflineProof live={messages.offlineLive} />}
 
   {/* Only Sign declares `languages` today; every other tool renders nothing
@@ -272,7 +273,9 @@ if (video) {
 
   {showExamples && <ToolExamplesCard examples={tool.examples} sketch={tool.aboutSketch} iconPos={tool.aboutIconPos} icon={tool.icon} />}
 
-  <ToolFaqCard faq={tool.faq} labels={{ tag: messages.faqTag, heading: toolFaqHeading(messages, locale, tool.slug) }} />
+  {video
+    ? <RedactQuestions faq={tool.faq} heading={toolFaqHeading(messages, locale, tool.slug)} />
+    : <ToolFaqCard faq={tool.faq} labels={{ tag: messages.faqTag, heading: toolFaqHeading(messages, locale, tool.slug) }} />}
 
   <RelatedGuides currentSlug={tool.slug} locale={locale} labels={{ relatedHeading: messages.relatedHeading, guideRead: messages.guideRead, guidesAlso: messages.guidesAlso, inEnglish: messages.inEnglish }} editionPaths={editionPaths} />
 
