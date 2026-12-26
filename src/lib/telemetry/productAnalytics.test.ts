@@ -473,7 +473,7 @@ describe('performance measures (MEM-45)', () => {
       vi.advanceTimersByTime(500);
       reportToolLifecycleEvent('tool_file_accepted', 'sign');
     }
-    for (const source of ['restore', 'recent', 'camera'] as const) {
+    for (const source of ['restore', 'recent', 'camera', 'practice'] as const) {
       markArrival(source);
       vi.advanceTimersByTime(500);
       reportToolLifecycleEvent('tool_file_accepted', 'sign');
@@ -482,7 +482,7 @@ describe('performance measures (MEM-45)', () => {
     vi.advanceTimersByTime(500);
     reportToolLifecycleEvent('tool_file_accepted', 'sign');
     const withMs = (await sent()).map((e) => 'ms' in e.properties);
-    expect(withMs).toEqual([true, true, true, true, false, false, false, false]);
+    expect(withMs).toEqual([true, true, true, true, false, false, false, false, false]);
   });
 
   it('a mark older than 60 s leaves no ms: a rejected file does not lend its time to a later acceptance', async () => {

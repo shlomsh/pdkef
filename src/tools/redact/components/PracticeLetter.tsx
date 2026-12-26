@@ -26,12 +26,17 @@ const BLURRED = new Set([styles.name, styles.nameField, styles.face]);
  * The empty sheet's picture: the practice letter with Redact's marks on it, and one button that opens that
  * letter in the tool. The PDF is asked for by the press, never by the visit.
  */
-export default function PracticeLetter({ letter, onOpen }: { letter: OfferedLetter; onOpen: (files: File[]) => void }) {
+export default function PracticeLetter({ letter, ownPicks, onOpen }: {
+  letter: OfferedLetter;
+  /** How many times the person has given the tool a file of their own; one given after the press wins over the letter. */
+  ownPicks: { readonly current: number };
+  onOpen: (files: File[]) => void;
+}) {
   const [state, setState] = useState<'ready' | 'busy' | 'failed'>('ready');
   const stage = useRef<HTMLSpanElement>(null);
-  const run = useLatestRun();
+  const run = useLatestRun(() => [ownPicks.current]);
   useReplay(stage);
-  // The sheet goes when a file opens: a letter still on its way must not replace it.
+  // The sheet goes when a file opens; before that, while one is still being read, `ownPicks` has moved.
   useEffect(() => () => { run.invalidate(); }, []);
 
   const open = async () => {
@@ -44,11 +49,12 @@ export default function PracticeLetter({ letter, onOpen }: { letter: OfferedLett
       status = response.status;
       if (!response.ok) throw new Error('sample');
       const file = new File([await response.blob()], letter.fileName, { type: 'application/pdf' });
-      if (!ticket.isCurrent()) return;
       setState('ready');
+      if (!ticket.isCurrent()) return;
       markArrival('practice');
       onOpen(noteFileArrival([file], 'practice'));
     } catch (err) {
+      setState('ready');
       if (!ticket.isCurrent()) return;
       reportError('pdf_tool_run', codeFailed('RedactLoadSample', err, { asset: 'sample', status }), 'load_sample');
       setState('failed');

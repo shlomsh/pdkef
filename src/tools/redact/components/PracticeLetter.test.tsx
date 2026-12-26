@@ -19,6 +19,7 @@ describe('PracticeLetter', () => {
   let harness: ToolHarness;
   let opened: File[][];
   let arrived: PromiseWithResolvers<void>;
+  let ownPicks: { current: number };
   let answers: PromiseWithResolvers<Response>[];
   let asked: ReturnType<typeof answerInTurn>;
 
@@ -26,12 +27,13 @@ describe('PracticeLetter', () => {
     harness = installToolHarness();
     resetFileArrivalForTests();
     opened = [];
+    ownPicks = { current: 0 };
     arrived = Promise.withResolvers<void>();
     answers = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
     asked = answerInTurn('get', letter.href, ...answers.map((answer) => () => answer.promise));
     container = document.createElement('div');
     document.body.appendChild(container);
-    act(() => render(<PracticeLetter letter={letter} onOpen={(files) => { opened.push(files); arrived.resolve(); }} />, container));
+    act(() => render(<PracticeLetter letter={letter} ownPicks={ownPicks} onOpen={(files) => { opened.push(files); arrived.resolve(); }} />, container));
   });
   afterEach(() => {
     act(() => render(null, container));
@@ -78,7 +80,20 @@ describe('PracticeLetter', () => {
     expect(opened).toHaveLength(1);
   });
 
-  it('drops the letter when the person opened a file of their own first', async () => {
+  it('drops the letter when the person picked a file of their own that is still being read, and can be pressed again', async () => {
+    press();
+    await asked.arrived(1);
+    ownPicks.current += 1;
+    answers[0]!.resolve(pdf());
+    await until(() => button().getAttribute('aria-busy') === 'false');
+    expect(opened).toEqual([]);
+    expect(takeArrival()).toBeUndefined();
+    press();
+    await act(async () => { answers[1]!.resolve(pdf()); await arrived.promise; });
+    expect(opened).toHaveLength(1);
+  });
+
+  it('drops the letter when the sheet is gone by the time it comes', async () => {
     press();
     await asked.arrived(1);
     act(() => render(null, container));

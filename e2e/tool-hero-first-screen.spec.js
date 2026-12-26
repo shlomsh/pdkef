@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { devices, test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { waitForIsland } from './support/tool.js';
 import { startHeldPage, waitWhileHeld, paintOpportunities } from './support/heldPage.js';
@@ -268,16 +268,19 @@ for (const [route, sizes] of [['/sign/', [[390, 844], [768, 1024], [1023, 768]]]
       expect(probe.note, 'the airplane line under the card').toBe(route !== '/redact/');
       expect(probe.domOrder, 'DOM order hero, card, note').toBe(true);
       expect(probe.visualOrder, 'visual order hero, card, note').toBe(true);
-      expect(probe.how, 'How it works link').toBe(route === '/redact/' ? 'inline-flex' : 'none');
+      expect(probe.how, 'How it works link').toBe(route === '/redact/' ? 'flex' : 'none');
     });
   }
 }
 
 // PDK-267: on a phone the whole offer is one screen: the title, every word under it, the letter to try, Choose file,
 // and the row with the demo. The letter takes what the words leave, so a wider font makes it shorter, never the words.
-test('/redact/ on a phone shows the words, the letter, Choose file and the demo on one screen', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test('/redact/ on a phone shows the words, the letter, Choose file and the demo on one screen', async ({ browser, baseURL }) => {
+  // A real phone: its sheet also carries the line about Drive.
+  const context = await browser.newContext({ baseURL, userAgent: devices['iPhone 14'].userAgent, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
   await open(page, '/redact/');
+  await page.locator('[data-cloud-drive-hint]').waitFor();
   await expectInViewport(page, page.locator('h1'), 'h1');
   await expectInViewport(page, page.locator('[data-hero-sub]'), 'subhead');
   await expectInViewport(page, page.locator('[data-practice-letter]'), 'letter');
@@ -285,6 +288,7 @@ test('/redact/ on a phone shows the words, the letter, Choose file and the demo 
   await expectInViewport(page, page.locator('[data-video-offer="start"]'), 'Watch the demo');
   await expectInViewport(page, page.locator('[data-how-link]'), 'How it works');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'no horizontal overflow').toBeLessThanOrEqual(0);
+  await context.close();
 });
 
 for (const { width, height } of SIZES) {

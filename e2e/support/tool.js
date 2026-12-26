@@ -3,12 +3,12 @@ import { expect } from '@playwright/test';
 import { clearStorageKeepingRatingQuiet } from './rating.js';
 
 /**
- * Waits for the tool's own `client:load` island, not the rating board's, or on a page with no tool the first one (or in a scope such as
+ * Waits for the tool's own `client:load` island (in `#app`), not the rating board's or the Redact page's demo button, or on a page with no tool the first one (or in a scope such as
  * a second tab's page) to hydrate.
  * @param {import('@playwright/test').Page} page
  */
 export async function waitForIsland(page) {
-  await page.locator(':is([data-tool-page], body:not(:has([data-tool-page]))) astro-island[client="load"]:not([ssr])').first().waitFor();
+  await page.locator(':is([data-tool-page] #app, body:not(:has([data-tool-page]))) astro-island[client="load"]:not([ssr])').first().waitFor();
 }
 
 /**

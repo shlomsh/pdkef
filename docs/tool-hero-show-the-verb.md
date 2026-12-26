@@ -355,7 +355,7 @@ pill added, the sheet held five centred things, and none of them let a person tr
   moves when it arrives.
 - **The letter's picture keeps each line's real width** (`textLength`, from the PDF's own font), so a mark stays on its
   word whatever font a device draws the picture in.
-- **English only.** The letter is in English, so `/he/redact/` and `/id/redact/` keep the frosted-box verb.
+- **English only.** The letter is in English, so `/id/redact/` keeps the frosted-box verb (there is no Hebrew Redact page).
 - The layout is `redactFirstScreen.css`, emitted only on a page with a story, so no other tool carries it.
 
 ## Open questions

@@ -2,9 +2,20 @@ import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import PdfRedactTool from './PdfRedactTool.tsx';
+import { toolVideos } from '../../data/toolVideos.js';
+import { resetFileArrivalForTests, takeArrival } from '#lib/handoff/fileArrival.ts';
+import { HeldFile } from '../../test/support/heldFile.ts';
+import { answerInTurn, answerNetwork } from '../../test/support/network.ts';
+import { setInputFiles } from '../../test/support/setInputFiles.js';
 import { waitUntil } from '../../test/support/waitUntil.ts';
 
+const letter = {
+  fileName: 'letter.pdf', href: 'http://localhost:3000/letter.pdf', preview: '/letter.svg',
+  alt: 'Practice letter.', action: 'Try it on this letter', failed: '',
+};
+
 describe('PdfRedactTool before a file is opened', () => {
+  answerNetwork();
   let container = document.createElement('div');
 
   afterEach(() => {
@@ -26,10 +37,29 @@ describe('PdfRedactTool before a file is opened', () => {
     expect(dropzone?.textContent).toContain('Select or drop a PDF or picture to redact');
   });
 
+  it("a file of the person's own, picked while the letter is on its way, is not replaced by it", async () => {
+    document.body.appendChild(container);
+    resetFileArrivalForTests();
+    const answer = Promise.withResolvers<Response>();
+    const asked = answerInTurn('get', letter.href, () => answer.promise);
+    act(() => render(<PdfRedactTool practice={letter} />, container));
+    await waitUntil(() => container.querySelector('input[type="file"]') !== null);
+    const button = container.querySelector<HTMLElement>('[data-practice-letter]')!;
+
+    act(() => { button.click(); });
+    await asked.arrived(1);
+    const own = new HeldFile(new Uint8Array([1]), 'own.pdf');
+    act(() => setInputFiles(container.querySelector<HTMLInputElement>('input[type="file"]')!, [own]));
+    await own.started;
+    takeArrival();
+    answer.resolve(new Response('%PDF-1.7'));
+    await waitUntil(() => button.getAttribute('aria-busy') === 'false');
+    expect(takeArrival()).toBeUndefined();
+  });
+
   it('with a practice letter, the sheet is the letter, the heading and Choose file', async () => {
     document.body.appendChild(container);
-    const letter = { fileName: 'letter.pdf', href: '/letter.pdf', preview: '/letter.svg', alt: 'Practice letter.', action: 'Try it on this letter', failed: '' };
-    act(() => render(<PdfRedactTool practice={letter} />, container));
+    act(() => render(<PdfRedactTool practice={letter} video={toolVideos.redact} />, container));
     await waitUntil(() => container.querySelector('input[type="file"]') !== null);
 
     const sheet = container.querySelector('[data-empty-state]')!;

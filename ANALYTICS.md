@@ -92,9 +92,10 @@ Properties, each from a closed list and only where it says:
 - `source`, on every event but the page view: how the file it is about arrived. `pick`, `drop`
   and `paste` (chosen here), `replace` (chosen over a loaded file), `recent` (a recent-file tile on
   the home page), `handoff` (another tool's done row, with `from` naming that tool on the accepted
-  event), `restore` (the tool reopened the work it was on, with nobody asking), and `camera` (the first page of a scan came from the camera, live or the phone's own). Because later
-  events carry it too, the fresh lane (everything but `restore`) and the resume lane (`restore`)
-  read apart from the counts alone.
+  event), `restore` (the tool reopened the work it was on, with nobody asking), `camera` (the first page of a scan came from the camera, live or the phone's own),
+  and `practice` (the practice letter on the Redact page's empty sheet, not a file of the person's own). Because later
+  events carry it too, the fresh lane (everything but `restore` and `practice`), the resume lane (`restore`) and people
+  trying the tool (`practice`) read apart from the counts alone.
 - `visit`, on the page view only: `new`, or returning `today`, `week` (1 to 7 days), `month` (8 to
   30) or `older`. The browser keeps the day it last opened a tool page in its own storage and works
   the bucket out on the device; the day and the key never leave it, and no two events can be tied
@@ -210,6 +211,7 @@ additions if their question remains unanswered:
 | 2026-12-16 | Error reports may carry a file's size and page count as bands (the size bands the open-timeout facts already used, and pages 0, 1, 2-10, 11-50, 51-200, over 200), never exact, on error reports only. Exact byte counts that had shipped on some errors since 2026-12-15 move to the same bands, and pdf.js loading progress goes as a percentage. | A Redact export reported as stalled could not say whether a large file, a slow device or a hidden tab was the cause. A band is enough to tell those apart; an exact size or page count comes closer to describing one person's document. |
 | 2026-12-18 | The 10-50 MB size band splits into 10-25 MB and 25-50 MB. | Slow saves of 10-50 MB files on a person's device were reported; one band was too coarse to tell a large file from a very large one. |
 | 2026-12-24 | `tool_result_ready` is sent only when a run that was reported as started ends, in every tool that reports a status (PDK-232). | After one Download, each rebuild that followed a failed build was counted as a finished result with nothing delivered (one Merge page load sent 16 for 2 real ones). Ready counts before this date can be too high in Merge, Split, Edit PDF, PDF to Image, Image to PDF and Scan to PDF, on page loads that also have failures; started and failed counts are unchanged. |
+| 2026-12-26 | `practice` joins the `source` list (PDK-267): the practice letter opened from the Redact page's empty sheet. | One press now opens it, so without its own mark, people trying the tool would read as people bringing a file. |
 | 2026-12-25 | Usage and maintenance events go only to the analytics address, by beacon (PDK-150). `/api/report` stores star ratings and their comments only, and `errors:read` is removed. | One destination for events. The old daily counts expire on their own within 90 days. |
 | 2026-12-26 | Events made offline are kept on the device for up to 24 hours and sent when the connection is back; before, all but errors were dropped, and errors were lost with the tab. | PDkef works offline, so that use was invisible. A day covers a flight or a commute and stops short of a store of old activity. The list holds only what would have been sent, and is emptied as it is sent. |
 | 2026-12-26 | Builds opened at their `vercel.app` address and automated browsers send no events, and no Vercel page views. | The builds' own addresses were 86 page loads on 25 Dec and read as direct visits. Not an allowlist of `pdkef.com`: people reading through Google Translate arrive from its address. Direct counts before this date include them unless the host is filtered. |

@@ -1,7 +1,9 @@
 /* The letter is drawn in its own units, --u to one of its 595 by 640 points, so the marks stay on their words at
    any size. Base styles are the last frame: everything covered. */
 .band { position: relative; display: block; flex: 1 1 0; min-height: 22rem; width: 100%; padding: 0; overflow: hidden; background: var(--color-primary-soft); border: 0; color: var(--color-text); font: inherit; cursor: pointer; }
-.band:focus-visible { outline: 3px solid var(--color-primary); outline-offset: -3px; }
+/* Drawn over the letter and its fade, which would cover an inset outline. */
+.band:focus-visible { outline: none; }
+.band:focus-visible::after { content: ''; position: absolute; inset: 0; border: 3px solid var(--color-primary); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 
 /* As tall as the band lets it be: the last covered line stays above the action. */
 .stage { position: absolute; inset: 0; container-type: size; }
@@ -29,7 +31,7 @@
   .band:hover .action svg { translate: 3px 0; }
 }
 
-.failed { margin: 0; padding: .75rem 1rem 0; color: var(--color-danger-ink); font-size: var(--type-ui); }
+.failed { margin: 0; padding: .75rem 1rem; color: var(--color-danger-ink); font-size: var(--type-ui); text-wrap: balance; }
 
 /* A phone shows the letter's width, edge to edge, while the band is tall enough for the covered lines. */
 @media (max-width: 640px) {

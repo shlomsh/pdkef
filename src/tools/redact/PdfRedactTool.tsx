@@ -1,4 +1,4 @@
-import { useReducer } from 'preact/hooks';
+import { useReducer, useRef } from 'preact/hooks';
 import BasePdfTool from '#shell/BasePdfTool.tsx';
 import { withIslandBoundary } from '#lib/telemetry/IslandErrorBoundary.tsx';
 import RedactVerb from './verb/RedactVerb.tsx';
@@ -81,6 +81,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
     state, dispatch, setAnnouncement, setNeedsUnlock, getFileBytes: () => fileBytesRef.current, outOfMemory: shell.outOfMemory,
   });
 
+  const ownPicks = useRef(0);
   const { handleFilesAdded, fileBytesRef, draftSaveState, isRestoring, loadFailureLine, stillOpenLine, keptLine, slowOpen, reloadToRetry } = useRedactFileSession({
     state, dispatch, setAnnouncement, setNeedsUnlock,
     resetForNewFile: () => editor.resetForNewFile(), shellLines: shell,
@@ -108,7 +109,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
   return (
     <BasePdfTool
       hasFiles={!!file}
-      onFilesAdded={handleFilesAdded}
+      onFilesAdded={(files) => { ownPicks.current += 1; return handleFilesAdded(files); }}
       intake={{ multiple: false, accept: '.pdf,application/pdf,.png,image/png,.jpg,.jpeg,image/jpeg' }}
       identity={{
         file,
@@ -116,7 +117,7 @@ function PdfRedactToolInner({ shellMessages, video, practice }: Pick<PdfRedactTo
         // RED-77: a picture is one page by nature, so its line is the size alone.
         meta: describeFile(file, isPicture ? 0 : numPages, isFullscreenActive ? currentPage : null, shell),
       }}
-      empty={{ art: <RedactVerb />, message: t.emptyMessage, band: practice && <PracticeLetter letter={practice} onOpen={handleFilesAdded} /> }}
+      empty={{ art: <RedactVerb />, message: t.emptyMessage, band: practice && <PracticeLetter letter={practice} ownPicks={ownPicks} onOpen={handleFilesAdded} /> }}
       draft={{ saveState: draftSaveState, checking: isRestoring }}
       analytics={{ tool: 'redact' }}
       owns={{ shell: true, rating: true }}
