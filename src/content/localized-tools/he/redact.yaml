@@ -4,7 +4,8 @@
 # Google autocomplete in Israel (2026-12-26) completes "השחרת טקסט pdf", "השחרת
 # pdf" and "השחרת מסמך pdf", plus "מחיקת טקסט מקובץ pdf"; "טשטוש" alone goes to
 # photos, faces and eyesight, never to a PDF. So the title and h1 open with
-# השחרת טקסט and carry טשטוש and מחיקה second, the other way round from English.
+# השחרת טקסט and carry מחיקת טקסט מקובץ second, with טשטוש last, the other way
+# round from English. Wording approved by Shlomi, 2026-12-26.
 toolSlug: 'redact'
 locale: 'he'
 status: 'published'
@@ -13,13 +14,13 @@ reviewedAt: '2026-12-26'
 reviewNotes: >-
   2026-12-26: AI draft from the current English page; awaiting Shlomi's read-through.
 sourceHash: 'fnv1a64:6431e7afea952ffc'
-seoTitle: 'השחרת טקסט ב-PDF בחינם - טשטוש ומחיקה, בלי העלאה | PDkef'
+seoTitle: 'השחרת טקסט ב-PDF בחינם - מחיקת טקסט מקובץ וטשטוש | PDkef'
 seoDescription: >-
   השחרת טקסט ב-PDF, טשטוש פרטים או מחיקת טקסט ותמונות לתמיד, בחינם וישירות
   בדפדפן. בלי העלאה, בלי הרשמה ובלי סימן מים. קוד פתוח.
 schemaName: 'PDkef - השחרת וטשטוש PDF'
 toolName: 'טשטוש והשחרה ב-PDF'
-h1: 'השחרת טקסט ב-PDF בחינם: טשטוש ומחיקה'
+h1: 'השחרת טקסט ב-PDF בחינם: מחיקת טקסט מקובץ וטשטוש'
 h1Name: 'השחרת טקסט ב-PDF'
 subhead: >-
   השחירו פרטים פרטיים ב-PDF, טשטשו חלק מהעמוד, או מחקו טקסט ותמונות. למידע

@@ -4,7 +4,8 @@
 # Google autocomplete in Israel (2026-12-26) completes "סימון על pdf", "הוספת
 # הערות לקובץ pdf", "הערות על pdf" and "סימון טקסט"; "הדגשת טקסט" completes to
 # WhatsApp and social posts, and "מרקר" to stationery. So the title and h1 open
-# with סימון, keep הדגשה beside it (the tool's own word), and carry הערות.
+# with סימון על PDF and carry הוספת הערות לקובץ; הדגשה, the tool's own word, stays
+# in the page. Wording approved by Shlomi, 2026-12-26.
 toolSlug: 'highlight-pdf'
 locale: 'he'
 status: 'published'
@@ -13,14 +14,14 @@ reviewedAt: '2026-12-26'
 reviewNotes: >-
   2026-12-26: AI draft from the current English page; awaiting Shlomi's read-through.
 sourceHash: 'fnv1a64:2424ce603e21f5fc'
-seoTitle: 'סימון והדגשה על PDF בחינם - הוספת הערות, בלי העלאה | PDkef'
+seoTitle: 'סימון על PDF בחינם - הוספת הערות לקובץ, בלי העלאה | PDkef'
 seoDescription: >-
   סימון טקסט על PDF כמו במרקר, גם בעמודים סרוקים, והוספת הערות לכל הדגשה.
   בחינם, ישירות בדפדפן, בלי הרשמה ובלי העלאה.
 schemaName: 'PDkef - סימון והדגשה ב-PDF'
 toolName: 'הדגשת PDF'
-h1: 'סימון והדגשה על PDF בחינם: הוספת הערות לכל עמוד'
-h1Name: 'סימון והדגשה על PDF'
+h1: 'סימון על PDF בחינם: הוספת הערות לקובץ'
+h1Name: 'סימון על PDF'
 subhead: >-
   פתחו מאמר וגררו לאורך שורה כדי להדגיש אותה, כמו עם מרקר. לחצו על הדגשה כדי
   לשנות את הצבע שלה או להוסיף הערה לידה. חינם, קוד פתוח, והקובץ נשאר אצלכם
