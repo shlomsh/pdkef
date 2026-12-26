@@ -11,23 +11,21 @@ class SavedDraftGone extends WorkError {
 }
 
 /**
- * Reports a listed entry the store no longer holds, with what tells the causes apart: `others_stored` (the other listed
- * files: `none` of them points at the browser clearing the store), `work_left` (our own deletes take both records) and
- * how long ago the entry was saved.
+ * Reports a listed entry the store no longer holds, with what tells the causes apart: `others_listed` and `others_kept`
+ * (other files listed and none still stored points at the browser clearing the store), `work_left` (our own deletes take
+ * both records) and whether it was saved in the last day.
  */
 export async function reportDraftGone(tool: string, id: string, step: string) {
   const error = new SavedDraftGone(tool);
   try {
     const rows = readIndexEntries();
     const keys = await withStore('readonly', (store) => reqToPromise(store.getAllKeys()));
-    const others = rows.filter((row) => row.id !== id);
-    const stored = others.filter((row) => keys.includes(recentFileKey(row.id))).length;
-    const days = (Date.now() - (rows.find((row) => row.id === id)?.savedAt ?? NaN)) / 86_400_000;
-    let found = stored ? 'some' : 'none';
-    if (stored === others.length) found = others.length ? 'all' : 'no_others';
-    let age = days < 7 ? 'under_7d' : 'older';
-    if (days < 1) age = days < 1 / 24 ? 'under_1h' : 'under_1d';
-    error.add({ others_stored: found, work_left: keys.includes(workRecordKey(id)), saved_age: age });
+    error.add({
+      others_listed: rows.some((row) => row.id !== id),
+      others_kept: rows.some((row) => row.id !== id && keys.includes(recentFileKey(row.id))),
+      work_left: keys.includes(workRecordKey(id)),
+      saved_today: rows.some((row) => row.id === id && Date.now() - row.savedAt < 86_400_000),
+    });
   } catch {
     // expected: a store that cannot be read again leaves the report without these facts
   }

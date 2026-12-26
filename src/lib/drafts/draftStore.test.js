@@ -1169,7 +1169,7 @@ describe('saved work that is lost without telling anyone', () => {
     await withStore('readwrite', (store) => { store.clear(); });
     const report = vi.spyOn(errorReport, 'reportError');
     expect(await loadDraft('sign')).toBeNull();
-    expect(report.mock.calls).toEqual([['drafts', expect.objectContaining({ name: 'SavedDraftGone' }), 'load_draft']]);
+    await vi.waitFor(() => expect(report.mock.calls).toEqual([['drafts', expect.objectContaining({ name: 'SavedDraftGone' }), 'load_draft']]));
   });
 
   it('keeps both files when two saves run at once: one cleanup does not delete the other', async () => {

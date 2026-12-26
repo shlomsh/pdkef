@@ -23,6 +23,6 @@ describe('reportDraftGone', () => {
     await withStore('readwrite', (store) => { store.delete(`recent:${id}`); });
     const report = vi.spyOn(errorReport, 'reportError');
     await reportDraftGone('sign', id, 'load_draft');
-    expect(report.mock.calls[0][1].facts).toMatchObject({ others_stored: 'all', work_left: true, saved_age: 'under_1h' });
+    expect(report.mock.calls[0][1].facts).toMatchObject({ others_listed: true, others_kept: true, work_left: true, saved_today: true });
   });
 });
